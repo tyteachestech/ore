@@ -62,7 +62,7 @@ export async function askAboutCard(lib: Library, cardRef: string, a: { message: 
     session: `${vendor}:${p.session}`,
     ai: { vendor, model: p.model, prompt_version: prompt.version },
   }));
-  const r = await runChatTurn(lib, { prompt: "chat", system: prompt.text, message, schema: vendorSchema(ChatOutput), session, cwd: lib.root, onProgress });
+  const r = await runChatTurn(lib, { prompt: "chat", system: prompt.text, message, schema: vendorSchema(ChatOutput, vendor), session, cwd: lib.root, onProgress });
   const out = ChatOutput.parse(parseOutput(r.output));
   const proposal = out.card && !rubricProblem(kind, out.card.rubric) ? out.card : null;
   if (v && proposal && proposal.rubric.length !== v.rubric.length) {

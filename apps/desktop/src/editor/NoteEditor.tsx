@@ -1,5 +1,6 @@
 import { keepFolds } from "./folds";
 import { linkTitles } from "./paste-links";
+import { linkUrl, parseLinkUrl, type LinkTarget as Target } from "../../../../packages/core/src/note-link";
 import type { Editor } from "@milkdown/kit/core";
 import { editorViewCtx, serializerCtx } from "@milkdown/kit/core";
 import {
@@ -41,13 +42,16 @@ import { is } from "../keys";
 import { lineShown, menuPlace, type Side } from "../popup-place";
 
 /** What a link can point at (D39): a source, or a skill (its note, D41). */
-export type LinkTarget = { kind: "item" | "skill"; id: string; title: string };
+export type LinkTarget = Target & { title: string };
+export type SourceQuote = { target: LinkTarget; words: string };
 
 export type NoteEditorHandle = {
   focus: () => void;
   /** Notion's click below the note: the caret at the end, on a new empty line when the note ends in a block that
    *  holds no text (a diagram, a table, a list). */
   focusEnd: () => void;
+  /** Append the passage and its link together, with the caret on a fresh line below it. */
+  quote: (q: SourceQuote) => void;
   /** Notion's +: a new line at the end with the / menu open; Esc takes the line back out. */
   addBlock: () => void;
   /** A chapter's block (D115): `## heading` at the end, then one empty line per prompt, shown as a
@@ -145,8 +149,6 @@ type Menu = { kind: "slash" | "link" | "date"; query: string; from: number; to: 
 /** `icon` and `group` are the / menu's: each block draws its icon, and with nothing typed the rows sit under their group's name. */
 type Row = { label: string; sub?: string; names?: string[]; icon?: Icon; group?: string; run: () => void };
 
-const LINK_URL = /^ore:(item|skill)\/(.+)$/;
-
 /** Whether the last mousemove changed the pointer's position. WebKit also fires one when content
  *  moves under a resting pointer, which must not count as pointing at a menu row. */
 let pointerMoved = false;
@@ -228,6 +230,11 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
         v.dispatch(tr.setSelection(TextSelection.create(tr.doc, at + 2)).scrollIntoView());
         v.focus();
       }),
+    quote: (q) => {
+      if (editor.current) quoteNow(q);
+      else if (unread === null) wantQuotes.current.push(q);
+      else live.current.p.notify("Couldn’t add the quote. Check the source note and try again.", "error");
+    },
     scaffold: (heading, prompts) => (editor.current ? scaffoldNow(heading, prompts) : void (wantScaffold.current = { heading, prompts })),
     settle: () => {
       wantScaffold.current = null;
@@ -253,7 +260,28 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
       });
     },
     written: () => !!editor.current && scaffoldTitle.current !== null && editor.current.action((ctx) => blockIn(ctx.get(editorViewCtx).state).written),
-  }), []);
+  }), [unread]);
+  // A quotation is one edit of the live document. That keeps typing still on its way to
+  // disk, and a single ⌘Z removes just these lines, even straight after typing.
+  const wantQuotes = useRef<SourceQuote[]>([]);
+  const quoteNow = ({ target, words }: SourceQuote) =>
+    editor.current?.action((ctx) => {
+      const v = ctx.get(editorViewCtx);
+      const { doc, schema } = v.state;
+      const p = schema.nodes.paragraph!;
+      const end = doc.content.size;
+      const last = doc.lastChild;
+      const at = last?.type === p && last.content.size === 0 ? end - last.nodeSize : end;
+      const link = linkSchema.type(ctx).create({ href: linkUrl(target) });
+      const tr = closeHistory(v.state.tr).replaceWith(at, end, [
+        p.create(null, schema.text(target.title + " ↗", [link])),
+        p.create(null, schema.text(`“${words}”`)),
+        p.create(),
+      ]);
+      v.dispatch(tr.setSelection(TextSelection.atEnd(tr.doc)).scrollIntoView());
+      v.dispatch(closeHistory(v.state.tr));
+      v.focus();
+    });
   const wantScaffold = useRef<{ heading: string; prompts: string[] } | null>(null);
   const scaffoldTitle = useRef<string | null>(null);
   const scaffoldNow = (heading: string, prompts: string[]) =>
@@ -303,6 +331,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
       if (unreadable(original, markdownOf(e))) {
         void e.destroy();
         el.remove();
+        if (wantQuotes.current.splice(0).length) live.current.p.notify("Couldn’t add the quote. Check the source note and try again.", "error");
         return setUnread(original);
       }
       editor.current = e;
@@ -334,6 +363,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
           v.focus();
         });
       else if (wantFocus.current) e.action((ctx) => ctx.get(editorViewCtx).focus());
+      for (const q of wantQuotes.current.splice(0)) quoteNow(q);
     });
     return () => {
       gone = true;
@@ -370,8 +400,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
     if (!v) return null;
     const pos = v.posAtDOM(a, 0);
     const link = [...(v.state.doc.nodeAt(pos)?.marks ?? []), ...v.state.doc.resolve(pos).marks()].find((m) => m.type.name === "link");
-    const m = String(link?.attrs.href ?? "").match(LINK_URL);
-    return m ? { kind: m[1] as LinkTarget["kind"], id: m[2]! } : null;
+    return parseLinkUrl(String(link?.attrs.href ?? ""));
   };
 
   /** Removes the typed trigger ("/hea", "[[mak") before running a menu row. */
@@ -797,8 +826,8 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
       {drawing && !PHONE && (
         <Suspense fallback={null}>
           <DiagramEditor args={p.noteArgs} name={drawing.name} loaded={lastRead.get(`${p.dir}/${drawing.name}`)} notify={p.notify} onClose={closeDiagram} onFirstSave={linkDiagram} onRenamed={renamedDiagram} onLink={(href) => {
-            const m = href.match(LINK_URL);
-            if (m) p.onOpen({ kind: m[1] as LinkTarget["kind"], id: m[2]! });
+            const target = parseLinkUrl(href);
+            if (target) p.onOpen(target);
             else void openUrl(href);
           }} />
         </Suspense>
@@ -1199,6 +1228,17 @@ function menuPlugin(live: Live, setMenu: (m: Menu | null) => void, setIndex: (n:
             return false;
           },
           handleDOMEvents: {
+            // An Ore link also opens on a click without a mouseup. Never follow Milkdown's
+            // empty href, which would reload the app (F1490).
+            click: (_view, e) => {
+              const href = (e.target as HTMLElement).closest?.("a[data-ore-href]")?.getAttribute("data-ore-href");
+              if (!href) return false;
+              e.preventDefault();
+              const target = parseLinkUrl(href);
+              if (target) live.current.p.onOpen(target);
+              else live.current.p.notify("This link is incomplete. Edit it to point to a source or skill.", "error");
+              return true;
+            },
             // A to-do's checkbox is the list item's ::before, outside its text; a click there lands on the <li>.
             mousedown: (view, e) => {
               const li = e.target as HTMLElement;
@@ -1214,14 +1254,14 @@ function menuPlugin(live: Live, setMenu: (m: Menu | null) => void, setIndex: (n:
             },
           },
           handleClick: (view, pos, e) => {
-            // The anchor's href is sanitized (no ore: scheme), so read the link mark itself.
-            if (!(e.target as HTMLElement).closest?.("a")) return false;
+            // ProseMirror calls this on mouseup. Leave internal links for the click above.
+            const anchor = (e.target as HTMLElement).closest?.("a");
+            if (!anchor) return false;
+            if (anchor.hasAttribute("data-ore-href")) return true;
             const $pos = view.state.doc.resolve(pos);
             const link = [...(view.state.doc.nodeAt(pos)?.marks ?? []), ...$pos.marks()].find((m) => m.type.name === "link");
             const href = String(link?.attrs.href ?? "");
-            const m = href.match(LINK_URL);
-            if (m) live.current.p.onOpen({ kind: m[1] as LinkTarget["kind"], id: m[2]! });
-            else if (/^(?:https?:\/\/|mailto:)/i.test(href)) void openUrl(href).catch((err) => live.current.p.notify(`Couldn’t open the link: ${errorText(err)}`, "error"));
+            if (/^(?:https?:\/\/|mailto:)/i.test(href)) void openUrl(href).catch((err) => live.current.p.notify(`Couldn’t open the link: ${errorText(err)}`, "error"));
             else if (href.startsWith("#")) {
               // A heading in this note, as a source's own heading links go (Notion's block links).
               const slug = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");

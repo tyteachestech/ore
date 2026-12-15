@@ -42,7 +42,7 @@ import { citeSources, copyCited } from "./cite";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { Boundary } from "./Boundary";
 import { comingBackHome, Home } from "./Home";
-import { Feed, feedProof, type FeedPost, type FoundFeed } from "./Feed";
+import { Feed, feedProof, useFirstFollow, type FeedPost, type FoundFeed } from "./Feed";
 import { closeFeedPost } from "./feed-actions";
 import { Exercises } from "./Exercises";
 import { dueSkills, lastToday, rememberToday, ReviewPick } from "./ReviewPick";
@@ -118,19 +118,23 @@ const added = (iso: string) => {
 };
 
 /** Which sources the list shows, as folder tabs on the list's rule (D226): To read, Done, and Archived once
- *  there is any. The open tab's ▾ picks which details each row shows (Linear's Display properties). */
-function ViewMenu({ status, archived, go, details, toggle }: { status: Tab; archived: boolean; go: (s: Tab, focusList?: boolean) => void; details: Detail[]; toggle: (d: Detail) => void }) {
+ *  there is any. The compact skill view keeps its row options in the open tab. */
+function ViewMenu({ status, archived, go, after }: { status: Tab; archived: boolean; go: (s: Tab, focusList?: boolean) => void; after?: ReactNode }) {
   const views: HeadTab<Tab>[] = [
     { id: "toread", label: "To read", icon: PixelBook, tone: "read", keys: "go-toread" },
     { id: "done", label: "Done", icon: Check, tone: "done", keys: "go-done" },
     ...(archived || status === "archived" ? [{ id: "archived" as Tab, label: "Archived", icon: Archive, tone: "archived" }] : []),
   ];
+  return <HeadTabs label="Sources shown" tabs={views} value={status} onChange={(s) => go(s, false)} after={after} />;
+}
+
+function RowDetails({ details, toggle, compact }: { details: Detail[]; toggle: (d: Detail) => void; compact: boolean }) {
   return (
-    <HeadTabs label="Sources shown" tabs={views} value={status} onChange={(s) => go(s, false)} after={
     <DropdownMenu.Root modal={false}>
       <Hint text="Which details each row shows">
         <DropdownMenu.Trigger asChild>
           <button className="view-menu" aria-label="Row details">
+            {!compact && "Row details"}
             <CaretDown size={11} weight="bold" aria-hidden="true" />
           </button>
         </DropdownMenu.Trigger>
@@ -157,7 +161,6 @@ function ViewMenu({ status, archived, go, details, toggle }: { status: Tab; arch
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
-    } />
   );
 }
 
@@ -783,8 +786,8 @@ export function App() {
   const [passages, setPassages] = useState<{ id: string; back: boolean; forward: boolean }>();
 
   /** A skill's page (D46): its stats, skill note, questions and sources. */
-  const openSkill = useCallback((id: string | null) => {
-    setSub(null);
+  const openSkill = useCallback((id: string | null, sub: Sub = null) => {
+    setSubOf({ skill: id, sub });
     setSkillFind(undefined);
     setOpenId(null);
     setFinishing(false);
@@ -983,7 +986,7 @@ export function App() {
       // A link outlives what it points at (a skill deleted, a source folder removed in Finder).
       const there = t.kind === "skill" ? skills.some((s) => s.id === t.id) : !items || [...items, ...archived].some((i) => i.id === t.id);
       if (!there) return notify(`That ${t.kind === "skill" ? "skill" : "source"} is no longer in your library. Edit the link to point somewhere else, or remove it.`, "error");
-      if (t.kind === "item") openSource(t.id);
+      if (t.kind === "item") openSource(t.id, t.highlight && `ann:${t.highlight}`);
       else openSkill(t.id);
     },
     [openSource, openSkill, skills, items, archived, notify],
@@ -1474,6 +1477,7 @@ export function App() {
   const currentCourse = currentLine?.kind === "course" ? currentLine : null;
   const onHome = !openId && !onSkillPage && place === "home";
   const onFeed = !openId && !onSkillPage && place === "feed";
+  const firstFollow = useFirstFollow(followFeed, notify, onFeed || feedSplit);
   const overlay = palette || adding || help || !!settings || editing !== null || deleting !== null || (reviewing !== null && !reviewing.paused) || asking !== null;
   const overlayRef = useRef(overlay);
   overlayRef.current = overlay;
@@ -1515,9 +1519,9 @@ export function App() {
 
   // Keep keyboard focus on the list whenever it is the whole view (a skill page also has its note),
   // but not out of an open popover (a row's skill picker refiles it and stays open) or a row's rename
-  // field (Rename from ⌘K opens it as the palette closes).
+  // field (Rename from ⌘K opens it as the palette closes), or Search when Esc hands the keys back.
   useEffect(() => {
-    if (!openId && !overlay && !onSkillPage && !document.activeElement?.closest(".popover, .row-rename")) listRef.current?.focus({ preventScroll: true });
+    if (!openId && !overlay && !onSkillPage && !document.activeElement?.closest(".popover, .row-rename, .side-search")) listRef.current?.focus({ preventScroll: true });
   }, [openId, overlay, onSkillPage, items]);
   const skillPageShown = useRef<string | null>(null);
   useEffect(() => {
@@ -1963,7 +1967,8 @@ export function App() {
 
   /** The other skills a row is under, under its title (D114): its skill pills, as everywhere else. */
   const skillsOf = (ids: string[]) => <SkillChips ids={ids} skills={skills} />;
-  const view = <ViewMenu status={status} archived={archivedInSkill.length > 0} go={go} details={details} toggle={toggleDetail} />;
+  const rowDetails = <RowDetails details={details} toggle={toggleDetail} compact={onSkillPage} />;
+  const view = <ViewMenu status={status} archived={archivedInSkill.length > 0} go={go} after={onSkillPage ? rowDetails : undefined} />;
   // What a row's handlers and menus call, read when they run: a row re-renders only when what it
   // shows changes (below), so ↑↓ through a long list repaints two rows, not all of them.
   const live = useRef({ openSource, openRow, pickRange, pickToggle, retitle, doneRenaming, refile, createSkill, manyActions, rowActions, many, picked, boxPick });
@@ -2281,7 +2286,7 @@ export function App() {
   const toSearch = () => filterRef.current?.focus();
   const sources = (
     <>
-      <div className="list-bar">
+      <div className="list-bar source-bar">
         {view}
         <div className={`filter${filters.length ? " filtered" : ""}`} onMouseDown={(e) => e.currentTarget.contains(e.target as Node) && !(e.target as Element).closest("button, input") && (e.preventDefault(), toSearch())}>
           <MagnifyingGlass size={13} aria-hidden="true" />
@@ -2312,6 +2317,7 @@ export function App() {
           {!query && !filters.length && <kbd>{label(keys.filter)}</kbd>}
           <FilterButton items={tabAll} skills={skills} filters={filters} onChange={setFilters} back={toSearch} />
         </div>
+        {rowDetails}
       </div>
       {list}
     </>
@@ -2355,6 +2361,7 @@ export function App() {
         skills={skills}
         skill={sideSkill}
         within={!!openItem}
+        onSearch={() => setPalette(true)}
         home={onHome}
         onHome={goHome}
         // A post read from the Feed sits under Feed, as a source sits under its skill.
@@ -2408,7 +2415,7 @@ export function App() {
         {(onFeed || feedSplit) && (
           <div className={feedSplit ? "feed-col" : "contents"}>
             <Boundary onBack={goHome}>
-              <Feed skills={skills} tick={feedTick} blocked={overlay} onOpen={openPost} onFollow={() => (setFollowing(true), setAdding(true))} onCreateSkill={createSkill} notify={notify} reading={feedSplit ? feedPost!.url : null} stepOut={feedStep} checkOut={feedCheck} />
+              <Feed skills={skills} tick={feedTick} blocked={overlay} onOpen={openPost} follow={firstFollow} onFollow={() => (setFollowing(true), setAdding(true))} onCreateSkill={createSkill} notify={notify} reading={feedSplit ? feedPost!.url : null} stepOut={feedStep} checkOut={feedCheck} />
             </Boundary>
           </div>
         )}
@@ -2446,6 +2453,7 @@ export function App() {
             sideTab={sideTab}
             onShowSide={showSide}
             onPicked={choose}
+            floatingTutor={tutorOpen && !tutorDocked}
             onCloseSide={() => setSideOpen(false)}
             onToggleSide={toggleSide}
             jumpTo={jumpTo}
@@ -2625,6 +2633,7 @@ export function App() {
 
       {palette && (
         <Palette
+          giveBack={screenFocus}
           leave={reviewing && !reviewing.paused ? () => leaveReview.current?.() : undefined}
           actions={actions}
           recent={recent.flatMap((id) => (id === openId ? [] : (items ?? []).filter((i) => i.id === id)))}

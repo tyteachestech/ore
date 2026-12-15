@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { AGENTS, FIXTURES, journey, loaded, openSource, ore, type Rigged, select, TESTING, until } from "../harness";
+import { AGENTS, FIXTURES, journey, loaded, noteSaved, openSource, ore, type Rigged, select, TESTING, until } from "../harness";
 
 journey("notebook: a cell's output is folded until he opens it, a click or Enter shows it, and a highlight on the text around it still lands (D199)", async (page) => {
   const made = (await ore("add", join(FIXTURES, "numpy.ipynb"), "--no-enrich")) as { id: string };
@@ -94,7 +94,7 @@ journey("note: / makes a toggle heading and @ writes a date; both are still ther
     (await page.locator('.note-editor .toggle[data-level="2"] .toggle-summary', { hasText: "Why agents" }).isVisible()) &&
     (await page.locator(".note-editor .toggle p", { hasText: `Plan first, ${tomorrow}` }).isVisible());
   await until("a toggle heading with the date under it", kept);
-  await page.waitForTimeout(600); // the note saves after a pause
+  await noteSaved(page);
   await page.reload();
   await openSource(page, AGENTS);
   await until("both survive a reload", kept);
@@ -262,7 +262,7 @@ journey("note equations: /equation opens a TeX field that draws as he types; ↵
   await page.keyboard.type(" here");
   // The line's text, not its last DOM node: under load the typed words can land as more than one text node.
   await until("the field closes and he types after it", async () => !(await page.getByLabel("Equation (TeX)").count()) && / here$/.test((await pm.locator("p", { has: page.locator(".note-math") }).last().textContent()) ?? ""));
-  await page.waitForTimeout(600); // the note saves after a pause
+  await noteSaved(page);
   await page.reload();
   await openSource(page, AGENTS);
   await until("still drawn after a reload", async () => (await pm.locator(".note-math .katex annotation").last().textContent().catch(() => "")) === "\\pi r^2");
@@ -472,7 +472,7 @@ journey("note tables: / makes one, Tab adds a row, the column grip deletes a col
   await page.locator(".note-editor .note-table td", { hasText: "Memory" }).hover();
   await page.locator(".table-add.rows").click();
   await until("+ added a row", async () => (await cells()).length === 5);
-  await page.waitForTimeout(600); // the note saves after a pause
+  await noteSaved(page);
   await page.reload();
   await openSource(page, AGENTS);
   await until("the table survives a reload", async () => (await cells()).length === 5 && (await cells())[3]!.join() === ",Memory");
@@ -642,7 +642,7 @@ journey("note blocks: drag one by its ⋮⋮ handle, it stays moved after a relo
   await page.locator(".block-drop").waitFor();
   await page.mouse.up();
   await until("the dragged item is first", async () => (await items())[0]?.startsWith("Confidence") ?? false);
-  await page.waitForTimeout(600); // the note saves after a pause
+  await noteSaved(page);
   await page.reload();
   await openSource(page, TESTING);
   await until("the order survives a reload", async () => (await items())[0]?.startsWith("Confidence") ?? false);
@@ -786,7 +786,7 @@ journey("note format bar: select words, highlight them blue from the bar, and it
   await page.getByRole("button", { name: "Highlight: Blue" }).click();
   const marked = () => page.locator('.note-editor mark[data-color="blue"]', { hasText: "learning event" }).isVisible();
   await until("the words are highlighted", marked);
-  await page.waitForTimeout(600); // the note saves after a pause
+  await noteSaved(page);
   await page.reload();
   await openSource(page, TESTING);
   await until("the highlight survives a reload", marked);
@@ -803,9 +803,7 @@ journey("typing with an input method: Enter that picks a word neither sends an a
   // A question of its own, so nothing that ran before changes what it finds.
   await openSource(page, TESTING);
   await page.getByRole("tab", { name: "Collected" }).click();
-  const head = page.locator(".cp-head", { hasText: "Questions" });
-  const toggle = head.locator(".cp-toggle");
-  if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
+  const head = page.locator(".cp-tools");
   const ask = "Does this work in kana?";
   await head.getByRole("button", { name: "Ask a question" }).click();
   const fresh = page.getByLabel("New question");

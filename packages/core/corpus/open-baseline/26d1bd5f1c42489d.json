@@ -4,7 +4,7 @@
  "note": "lecture slides saved as a PDF, MIT OCW (CC BY-NC-SA)",
  "fp": {
   "type": "pdf",
-  "title": "MIT6_0001F16_Welcome",
+  "title": "WELCOME!",
   "author": "Bell, Ana",
   "words": 1485,
   "headings": [
@@ -48,12 +48,7 @@
   "first": "page 1 welcome download slides and py files and follow along 6",
   "last": "materials or our terms of use visit https ocw mit edu terms"
  },
- "flags": [
-  {
-   "rule": "title-bad",
-   "detail": "“MIT6_0001F16_Welcome”"
-  }
- ],
+ "flags": [],
  "coverage": {
   "lost": 0.07,
   "added": 0.025,

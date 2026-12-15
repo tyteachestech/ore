@@ -51,10 +51,11 @@ td.addRule("internal-link", {
 // Tables as GFM tables (the first row is the header), each cell's text on one line. Only the table's
 // own rows and cells count: a table nested in a cell (a layout table) is that cell's text, not more rows.
 const children = (el: Element, names: RegExp) => Array.from(el.children).filter((c) => names.test(c.nodeName));
-/** A cell's text, with a space where its blocks (a nested table's cells, lines, list items) meet. */
+/** A cell's text, with a space where its blocks (a nested table's cells, lines, list items) meet. A link keeps
+ *  where it goes: a cell that is one link (a notebook's "Run in Google Colab") was its words alone. */
 const cellText = (el: Element): string =>
   Array.from(el.childNodes)
-    .map((n) => (n.nodeType === 3 ? n.textContent ?? "" : n.nodeName === "IMG" ? ` ${td.turndown((n as Element).outerHTML)} ` : n.nodeType === 1 ? (/^(td|th|tr|p|div|li|br)$/i.test(n.nodeName) ? ` ${cellText(n as Element)} ` : cellText(n as Element)) : ""))
+    .map((n) => (n.nodeType === 3 ? n.textContent ?? "" : n.nodeName === "IMG" ? ` ${td.turndown((n as Element).outerHTML)} ` : n.nodeName === "A" && /^(?:https?:|mailto:)/i.test((n as Element).getAttribute("href") ?? "") && !(n as Element).querySelector("img") && cellText(n as Element).trim() ? `[${cellText(n as Element).replace(/\s+/g, " ").trim().replace(/([[\]])/g, "\\$1")}](${(n as Element).getAttribute("href")!.replace(/ /g, "%20").replace(/\(/g, "%28").replace(/\)/g, "%29")})` : n.nodeType === 1 ? (/^(td|th|tr|p|div|li|br)$/i.test(n.nodeName) ? ` ${cellText(n as Element)} ` : cellText(n as Element)) : ""))
     .join("");
 td.addRule("table", {
   filter: "table",
@@ -93,15 +94,16 @@ td.addRule("table", {
 });
 
 /** An HTML block in a Markdown file (a `<p>`, `<div>` or `<table>` on its own lines) as Markdown: the reader
- *  shows no raw HTML, so it read as if the paragraph wasn't there (Codex sweep 4). Code is left as written. */
-export function htmlBlocksToMarkdown(md: string): string {
+ *  shows no raw HTML, so it read as if the paragraph wasn't there (Codex sweep 4). Code is left as written.
+ *  `before` changes a block's HTML first (a notebook drops a button's icon). */
+export function htmlBlocksToMarkdown(md: string, before: (html: string) => string = (h) => h): string {
   const BLOCK = /^ {0,3}<(p|div|section|article|aside|figure|table|ul|ol|dl|blockquote|details|h[1-6]|center)\b/i;
   const out: string[] = [];
   let fence: string | null = null;
   let chunk: string[] = [];
   const flush = () => {
     const text = flattenRuby(chunk.join("\n"));
-    if (chunk.length) out.push(BLOCK.test(chunk[0]!) ? td.turndown(text) : text);
+    if (chunk.length) out.push(BLOCK.test(chunk[0]!) ? td.turndown(before(text)) : text);
     chunk = [];
   };
   for (const line of md.split("\n")) {
@@ -139,6 +141,41 @@ export function rewriteImageUrls(md: string, resolve: (url: string) => string | 
     const title = target?.title ? ` "${target.title.replace(/[\\"]/g, "\\$&")}"` : "";
     const destination = url.replace(/ /g, "%20").replace(/\(/g, "%28").replace(/\)/g, "%29");
     md = md.slice(0, node.position!.start.offset!) + `![${alt}](${destination}${title})` + md.slice(node.position!.end.offset!);
+  }
+  return md;
+}
+
+/** Sites whose whole address reads as a Markdown file's name. */
+const MD_SITES = new Set(["obsidian.md", "agents.md", "point.md", "999.md"]);
+/** A name that is a file, not a site, by how its address is written: Notion keeps the capitals of CLAUDE.md there, where
+ *  a site's is lower case. A capital or underscore settles it; an all-lowercase .md or .py is a file too, unless it is a
+ *  known site or has a site's parts (www.abc.com.py); brew.sh and docs.rs stay sites. */
+const isFileName = (name: string) =>
+  !/^www\.|\.(?:com|org|net|edu|gov|gob|co)\.[a-z]+$/i.test(name) &&
+  (/^[\w.-]+\.(?:md|py|sh|rs|pl|zip|mov|ps|cc)$/i.test(name) && /[A-Z_]/.test(name) || (/^[\w.-]+\.(?:md|py)$/.test(name) && !MD_SITES.has(name)));
+
+/** A file's name that Notion (or another editor) turned into a link to a site of that name, as the plain name it was:
+ *  "[CLAUDE.md](http://CLAUDE.md)" led nowhere, or to whoever owns the address. Only http:// with the name itself as
+ *  its text: a link someone made says something else, or is https. Code is left as written. */
+export function unlinkFileNames(md: string): string {
+  if (!/\]\(<?http:\/\/[\w.-]+\.[a-z]{2,3}\/?>?\)/i.test(md)) return md;
+  const { fromMarkdown } = require("mdast-util-from-markdown") as typeof import("mdast-util-from-markdown");
+  type Node = { type: string; url?: string; value?: string; children?: Node[]; position?: { start: { offset?: number }; end: { offset?: number } } };
+  const found: Node[] = [];
+  // The name may be in bold or set as code inside its link, and __init__.py reads as bold though it is the name.
+  const words = (n: Node): string | undefined => n.value ?? (n.children?.length === 1 ? words(n.children[0]!) : undefined);
+  const inside = (n: Node) => md.slice(n.children![0]!.position!.start.offset!, n.children!.at(-1)!.position!.end.offset!);
+  const walk = (n: Node) => {
+    const name = n.type === "link" && n.children?.length ? /^http:\/\/([^/]+)\/?$/.exec(n.url!)?.[1] : undefined;
+    const text = name && [n.children!.length === 1 ? words(n.children![0]!) : undefined, inside(n).replace(/\\/g, "")];
+    if (name && text && isFileName(name) && text.some((t) => t?.toLowerCase() === name.toLowerCase())) found.push(n);
+    else n.children?.forEach(walk);
+  };
+  walk(fromMarkdown(md));
+  for (const n of found.reverse()) {
+    // Bare, __init__.py would show as a bold "init": its underscores are escaped.
+    const name = inside(n).replace(/^__(\w+)__(?=\.)/, "\\_\\_$1\\_\\_");
+    md = md.slice(0, n.position!.start.offset!) + name + md.slice(n.position!.end.offset!);
   }
   return md;
 }

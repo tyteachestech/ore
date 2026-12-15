@@ -109,6 +109,12 @@ journey("review: Later on the only exercise left ends the session and leaves it 
   const shown = await minutes.innerText();
   // Teaching's one exercise is a question he answers in his own words; ⌘L works from inside the answer, as ⌘⌫ does.
   await startReview(page, /Teaching/);
+  const actions = page.locator(".answer-bar");
+  for (const [name, key] of [["Hint", "⌘'"], ["No idea", "⌘⌫"], ["Later", "⌘L"], ["Check", "⌘↵"]] as const) {
+    const button = actions.getByRole("button", { name, exact: true });
+    if (!(await button.locator("kbd").isVisible()) || (await button.locator("kbd").innerText()) !== key) throw new Error(`${name} is missing its ${key} key`);
+  }
+  if (await page.locator(".review-keys").count()) throw new Error("Two rows give the same actions");
   const field = page.getByRole("textbox", { name: "Your answer" });
   const sure = page.getByRole("radio", { name: "Think so" });
   await field.fill("half an answer");
@@ -124,6 +130,11 @@ journey("review: Later on the only exercise left ends the session and leaves it 
   await startReview(page, /Teaching/);
   await until("the answer is still there", async () => (await field.inputValue()) === "half an answer");
   await until("so is how sure he was", async () => (await sure.getAttribute("aria-checked")) === "true");
+  await actions.getByRole("button", { name: "Later", exact: true }).click();
+  await page.locator(".review").waitFor({ state: "detached" });
+  if (reviewLog() !== log) throw new Error("The Later button logged a review");
+  await startReview(page, /Teaching/);
+  await until("the button keeps the same draft as ⌘L", async () => (await field.inputValue()) === "half an answer" && (await sure.getAttribute("aria-checked")) === "true");
   await field.fill("");
   await sure.click(); // unpicked again, for the journeys after this one
   await page.keyboard.press("Escape");

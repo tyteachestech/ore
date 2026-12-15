@@ -774,7 +774,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
   const chips = (context || scope || !!carry.length || !!files.length) && (
     <div className="tutor-chips">
       {context && (
-        <span className="tutor-chip">
+        <span className="tutor-chip tutor-source">
           <span className="tutor-chip-title">{context.title}</span>
           <Hint text="Leave this source out">
             <button aria-label={`Leave “${context.title}” out`} onClick={() => { drop(); field.current?.focus(); }}>
@@ -784,15 +784,17 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
         </span>
       )}
       {selected && (
-        <Hint text={selected.length > 200 ? `${selected.slice(0, 200).trimEnd()}…` : selected} side="top">
-          <span className="tutor-chip">
-            <Quotes size={14} aria-hidden="true" />
-            <span className="tutor-chip-title">Selected</span>
+        <span className="tutor-chip tutor-quote">
+          <Quotes size={14} aria-hidden="true" />
+          <Hint text={selected.length > 200 ? `${selected.slice(0, 200).trimEnd()}…` : selected} side="top" through>
+            <span className="tutor-chip-title">{selected}</span>
+          </Hint>
+          <Hint text="Leave the selected words out">
             <button aria-label="Leave the selected words out" onClick={() => { setHeld(null); setLeft(selected); field.current?.focus(); }}>
               <X size={10} aria-hidden="true" />
             </button>
-          </span>
-        </Hint>
+          </Hint>
+        </span>
       )}
       {scope && pageSkill && (
         <span className="tutor-chip">
@@ -834,15 +836,17 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
       aria-label="Tutor"
       style={docked ? { width } : undefined}
       // A press in the message box clears the source's selection before its click lands: the words are held first,
-      // so the Selected chip's × is still there to be clicked, and what it leaves out stays out (F983).
+      // so the quote's × is still there to be clicked, and what it leaves out stays out (F983).
       // A press elsewhere (a reply's text, a menu) leaves them unheld, as before.
       onPointerDownCapture={(e) => selection && (e.target as Element).closest(".ask-input") && hold()}
       onKeyDown={(e) => {
-        if (e.key === "Escape" && !escTaken(e.nativeEvent)) {
-          e.preventDefault();
-          e.stopPropagation();
-          onClose();
-        }
+        if (e.key !== "Escape") return;
+        // An Esc something in the tutor took (a citation's list, a menu) ends here too: it went on to the source
+        // behind, which closed on the same press.
+        e.stopPropagation();
+        if (escTaken(e.nativeEvent)) return;
+        e.preventDefault();
+        onClose();
       }}
     >
       {docked && (
@@ -1195,6 +1199,10 @@ function marked(text: string, mentions: Mention[]) {
 
 const citeName = (c: AnyCitation) => ("url" in c ? siteName(c.site) : c.title);
 
+// Focus on attachment. A queued frame could move the keys into a list already closing on Esc.
+// A stable ref also leaves the second passage alone when a reply re-renders.
+const focusPassage = (button: HTMLButtonElement | null) => button?.focus({ preventScroll: true });
+
 /** One run of citations as a pill named for its first source, "+1" for each more; its card on hover
  *  says where each is and quotes it, and a click opens it. A pill for several lists them on a press and holds
  *  the list open, since a press that opened the first left the others to a pointer's hover: no way to them by
@@ -1202,15 +1210,14 @@ const citeName = (c: AnyCitation) => ("url" in c ? siteName(c.site) : c.title);
  *  elsewhere puts it away. Every source is also under Sources. */
 function Pill({ run, open }: { run: AnyCitation[]; open: (c: AnyCitation) => void }) {
   const [hover, setHover] = useState(false);
-  const [held, setHeld] = useState(false);
+  const [held, setHeld] = useState<"keys" | "pointer" | false>(false);
   const pill = useRef<HTMLButtonElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const many = run.length > 1;
   // A press by keyboard (no pointer in the click) puts the keys in the list.
   const press = (keys: boolean) => {
     if (!many) return open(run[0]!);
-    setHeld(!held);
-    if (!held && keys) requestAnimationFrame(() => card.current?.querySelector("button")?.focus());
+    setHeld(held ? false : keys ? "keys" : "pointer");
   };
   const away = (back: boolean) => {
     setHeld(false);
@@ -1218,9 +1225,9 @@ function Pill({ run, open }: { run: AnyCitation[]; open: (c: AnyCitation) => voi
     if (back) pill.current?.focus();
   };
   return (
-    <Tooltip.Root delayDuration={150} open={hover || held} onOpenChange={setHover}>
+    <Tooltip.Root delayDuration={150} open={hover || !!held} onOpenChange={setHover}>
       <Tooltip.Trigger asChild onFocus={onlyTabbed}>
-        <button ref={pill} className="cite" aria-expanded={many ? held : undefined} aria-label={run.map((c) => `Source ${c.n}: ${"url" in c ? (c.title ? `${c.title} (${c.site})` : c.site) : c.title}`).join("; ")} onClick={(e) => press(e.detail === 0)}>
+        <button ref={pill} className="cite" aria-expanded={many ? !!held : undefined} aria-label={run.map((c) => `Source ${c.n}: ${"url" in c ? (c.title ? `${c.title} (${c.site})` : c.site) : c.title}`).join("; ")} onClick={(e) => press(e.detail === 0)}>
           <span className="cite-name">{citeName(run[0]!)}</span>
           {many && <span className="cite-more">+{run.length - 1}</span>}
         </button>
@@ -1242,8 +1249,8 @@ function Pill({ run, open }: { run: AnyCitation[]; open: (c: AnyCitation) => voi
             rows[(rows.indexOf(document.activeElement as HTMLButtonElement) + (e.key === "ArrowDown" ? 1 : rows.length - 1)) % rows.length]?.focus();
           }}
         >
-          {run.map((c) => (
-            <button key={c.n} tabIndex={held ? 0 : -1} onClick={() => (away(false), open(c))}>
+          {run.map((c, i) => (
+            <button key={c.n} ref={i === 0 && held === "keys" ? focusPassage : undefined} tabIndex={held ? 0 : -1} onClick={() => (away(false), open(c))}>
               <span className="cite-where">{"url" in c ? c.site : c.heading ? `Your source › ${c.heading}` : "Your source"}</span>
               {c.title && <span className="cite-title">{c.title}</span>}
               <span className="cite-quote">{c.text}</span>

@@ -349,7 +349,10 @@ describe("devices in step", () => {
     const before = (await mac.files.list()).sort();
     await sync(mac);
     expect(existsSync(outside)).toBe(false);
-    for (const p of [".git/hooks/post-merge", ".GIT", ".Ore", "b.md", "items/a.md"]) expect(existsSync(join(lib.root, p))).toBe(false);
+    // F1421: On a case-insensitive Mac .GIT and .Ore already exist as .git and .ore. Check the attempted writes.
+    for (const p of [".git/hooks/post-merge", ".GIT/hooks/post-merge", ".Ore/logs/x", "b.md", "items/a.md"]) {
+      expect(existsSync(join(lib.root, p))).toBe(false);
+    }
     expect((await mac.files.list()).sort()).toEqual([...before, "items/good/notes.md", "..draft.md"].sort());
     // Left as they are on the server, not sent back as deletes, and not asked for again.
     expect([...s.head.values()].filter((e) => e.blob === null)).toEqual([]);

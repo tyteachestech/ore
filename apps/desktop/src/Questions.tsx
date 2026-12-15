@@ -1,11 +1,12 @@
 import { Plus, X } from "./icons";
-import { useCallback, useEffect, useRef, useState, type Dispatch, type KeyboardEvent as ReactKeyboardEvent, type SetStateAction } from "react";
+import { PixelQuestion } from "./PixelIcon";
+import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type KeyboardEvent as ReactKeyboardEvent, type SetStateAction } from "react";
 import { Grow } from "./Grow";
 import { askFirst, MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { Hint } from "./Hint";
 import { is, label, useKeymap, keepKeysIn } from "./keys";
 import { change } from "./change";
-import { ore, opt, PHONE, whileOut, type Annotation, type Question } from "./ore";
+import { ore, opt, removeEntry, PHONE, whileOut, type Annotation, type CardFull, type Question } from "./ore";
 import { rankScore } from "./match";
 import { errorText, focusQuietly, usable, useFocusBack, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
 import { passageText } from "./text";
@@ -17,7 +18,7 @@ import { passageText } from "./text";
 
 /** His question in one line: a highlight's question is his note, or its passage as the page shows it;
  *  a question he typed is his own text, kept as typed ("__init__", "*args"). */
-export const questionText = (q: Pick<Question, "exact" | "typed" | "note">) => q.note?.trim() || (typedQuestion(q) ? q.exact.replace(/\s+/g, " ").trim() : passageText(q.exact));
+export const questionText = (q: Pick<Question, "exact" | "typed" | "note">, passage?: string) => q.note?.trim() || (typedQuestion(q) ? q.exact.replace(/\s+/g, " ").trim() : passage ?? passageText(q.exact));
 
 export const typedQuestion = (q: Pick<Question, "typed">): boolean => q.typed;
 
@@ -53,6 +54,17 @@ export function AnswerBox({ q, item, quote, onSaved, onRewrite, onWriting, onClo
     drafts.set(q.id, t);
   };
   const [busy, setBusy] = useState(false);
+  // A Key point, a previous answer or a use may already have made the
+  // exercise. The scheduler keeps it, so don't offer to make another.
+  const [covered, setCovered] = useState<string>();
+  useEffect(() => {
+    let live = true;
+    ore<CardFull[]>("cards", opt("item", q.item)).then((cards) => {
+      if (live) setCovered(cards.some((c) => c.annotation === q.id || c.also?.includes(q.id)) ? q.id : undefined);
+    }, () => {});
+    return () => { live = false; };
+  }, [q.id, q.item]);
+  const already = covered === q.id;
   const field = useRef<HTMLTextAreaElement>(null);
   useFocusWhileMounted(field);
   const t = text.trim();
@@ -176,7 +188,7 @@ export function AnswerBox({ q, item, quote, onSaved, onRewrite, onWriting, onClo
     if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     if (is(e.nativeEvent, "finish")) {
       e.preventDefault();
-      void send("card");
+      void send(already ? "done" : "card");
     } else if (e.key === "Enter" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
       e.preventDefault();
       void send("contribution");
@@ -221,11 +233,11 @@ export function AnswerBox({ q, item, quote, onSaved, onRewrite, onWriting, onClo
         <button onClick={() => void send("done")} disabled={busy}>
           Answered
         </button>
-        <Hint text="Answered, and draft an exercise from your answer for review">
+        {already ? <span>This passage already has an exercise.</span> : <Hint text="Answered, and draft an exercise from your answer for review">
           <button className="primary" onClick={() => void send("card")} disabled={busy || (!t && !hasAnswer)}>
             Answered + exercise <kbd>{label(keys.finish)}</kbd>
           </button>
-        </Hint>
+        </Hint>}
       </div>
     </div>
   );
@@ -300,7 +312,7 @@ export function announce(q: Question, s: Saved, how: "contribution" | "done" | "
   let added = s.added;
   // Run only from the history, which puts the step back and says why if a write fails.
   const undo = async () => {
-    if (how !== "contribution") await ore("annotate", q.id, "--status", q.status);
+    if (how !== "contribution") await ore("annotate", q.id, "--field=question", "--status", q.status);
     if (added) await ore("answer", q.id, opt("remove", added));
     onUndone();
   };
@@ -309,7 +321,7 @@ export function announce(q: Question, s: Saved, how: "contribution" | "done" | "
     if (added) added = r.answers?.at(-1)?.ts;
     onUndone();
   };
-  notify(how === "contribution" ? "Added to your answer" : how === "card" ? (PHONE ? "Answered. Your Mac will draft the exercise" : "Answered. An exercise is on its way") : "Answered", "info", undo, s.again ? redo : undefined);
+  notify(how === "contribution" ? "Added to your answer" : how === "card" ? "Answered. Exercise requested" : "Answered", "info", undo, s.again ? redo : undefined);
 }
 
 /** Mark answered / Reopen and Delete on a list of questions, the same on the skill page and in the
@@ -324,7 +336,7 @@ export function useQuestionEdits(setQs: Dispatch<SetStateAction<Question[] | nul
         kind: "quiet",
         key: q.id,
         show: (on) => setQs((l) => l && l.map((x) => (x.id === q.id ? { ...x, status: on ? status : q.status } : x))),
-        write: (on) => ore("annotate", q.id, "--status", on ? status : was),
+        write: (on) => ore("annotate", q.id, "--field=question", "--status", on ? status : was),
       });
     },
     [notify, setQs],
@@ -344,7 +356,7 @@ export function useQuestionEdits(setQs: Dispatch<SetStateAction<Question[] | nul
             const to = at < 0 ? l.length : at;
             return i < 0 ? [...l.slice(0, to), q, ...l.slice(to)] : l;
           }),
-        write: (on) => ore("annotate", q.id, "--status", on ? "deleted" : q.status),
+        write: removeEntry(q.id, "question"),
       });
     },
     [notify, setQs],
@@ -352,14 +364,30 @@ export function useQuestionEdits(setQs: Dispatch<SetStateAction<Question[] | nul
   return { setStatus, remove };
 }
 
-/** Types a question in place, like a new skill in the sidebar: Enter saves it as a question snippet
- *  filed under these skills (as Raycast's Capture Question does), Esc or clicking away drops it. */
+type QuestionDraft = { text: string; busy?: boolean; error?: string };
+
+/** The Reader keeps the draft when Collected gives way to the note or another type of mark. */
+export function useQuestionDraft(open = false) {
+  const [draft, setDraft] = useState<QuestionDraft | null>(open ? { text: "" } : null);
+  const begin = () => setDraft((was) => was ?? { text: "" });
+  return { draft, setDraft, begin };
+}
+
+/** A question typed in place. Enter or clicking away saves it under these skills. Esc drops it. */
 /** `item`: the source he is asking from. A question lives under skills (D75), and is marked as one this source
  *  may answer: Collected lists only this source's questions (D219), so it would vanish as he asked it. */
-export function AskQuestion({ skills, item, onDone, notify }: { skills: string[]; item?: string; onDone: (added: boolean) => void; notify: Notify }) {
-  const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+export function AskQuestion({ skills, item, onDone, notify, editor }: {
+  skills: string[];
+  item?: string;
+  onDone: (added: boolean) => void;
+  notify: Notify;
+  editor?: ReturnType<typeof useQuestionDraft>;
+}) {
+  // The skill page opens the field itself. In the Reader it can already hold a refused question.
+  const local = useQuestionDraft(true);
+  const { draft, setDraft } = editor ?? local;
+  const { text = "", busy, error } = draft ?? {};
+  const cancel = () => (setDraft(null), onDone(false));
   // Asked (Enter) or dropped (Esc), focus goes back to the + that opened it; opened with nothing focused (a
   // click in WebKit, a key), to the panel's own Ask a question. A click away leaves it where it landed.
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
@@ -370,12 +398,13 @@ export function AskQuestion({ skills, item, onDone, notify }: { skills: string[]
   const giveBack = () => void (giving.current = true);
   useEffect(() => {
     const f = field.current;
-    const panel = f?.closest<HTMLElement>(".collected") ?? f?.closest<HTMLElement>(".skill-page") ?? f?.closest<HTMLElement>("section");
+    const panel = f?.closest<HTMLElement>(".collected, .cp") ?? f?.closest<HTMLElement>(".skill-page") ?? f?.closest<HTMLElement>("section");
     return () => {
       if (!giving.current) return;
-      const plus = panel?.querySelector<HTMLElement>("button[aria-label='Ask a question'], button[aria-label='Add a question']");
       setTimeout(() => {
         if (document.activeElement && document.activeElement !== document.body) return;
+        // Ask one disappears while editing. Afterward the filter may leave only Clear.
+        const plus = panel?.querySelector<HTMLElement>("button[aria-label='Ask a question'], button[aria-label='Add a question'], .qp-empty button, .cp-tools button:only-of-type");
         const to = opener && opener !== document.body && usable(opener) ? opener : plus;
         if (usable(to)) focusQuietly(to);
       });
@@ -383,7 +412,8 @@ export function AskQuestion({ skills, item, onDone, notify }: { skills: string[]
   }, [opener]);
   const add = async () => {
     if (!text.trim() || busy) return;
-    setBusy(true);
+    const pending = { text, busy: true };
+    setDraft(pending);
     try {
       // Not a `change` (change.ts): a failure is said in the field, not a toast, and its step needs the id the write
       // gives. Counted as one change being written instead, so a ⌘Z meanwhile waits for its step (F481).
@@ -398,30 +428,28 @@ export function AskQuestion({ skills, item, onDone, notify }: { skills: string[]
         return r;
       })());
       giveBack();
+      // A late answer belongs to this question, even if he cancelled and started another.
+      setDraft((current) => current === pending ? null : current);
       onDone(true);
       // Asking goes on the history: ⌘Z takes the question back, ⇧⌘Z asks it again.
       const set = (status: string) => ore("annotate", r.annotation.id, "--status", status).then(() => onDone(true));
       notify("Question added", "quiet", () => set("deleted"), () => set("open"));
     } catch (e) {
-      setError(errorText(e));
-      setBusy(false);
+      setDraft((current) => current === pending ? { text, error: errorText(e) } : current);
     }
   };
   return (
     <div className="q-ask">
       <input
         ref={field}
-        autoFocus
+        autoFocus={!text}
         className="field"
         aria-label="New question"
         placeholder="What do you want to find out?"
         value={text}
         readOnly={busy}
-        onChange={(e) => {
-          setText(e.target.value);
-          setError(null);
-        }}
-        onBlur={() => !busy && document.hasFocus() && (text.trim() ? void add() : onDone(false))}
+        onChange={(e) => setDraft({ text: e.target.value })}
+        onBlur={() => !busy && !error && document.hasFocus() && (text.trim() ? void add() : cancel())}
         onKeyDown={(e) => {
           keepKeysIn(e); // ⌘Z still reaches the app history
           if (e.nativeEvent.isComposing || e.keyCode === 229) return;
@@ -431,7 +459,7 @@ export function AskQuestion({ skills, item, onDone, notify }: { skills: string[]
           } else if (e.key === "Escape") {
             e.preventDefault();
             giveBack();
-            onDone(false);
+            cancel();
           }
         }}
       />
@@ -443,10 +471,9 @@ export function AskQuestion({ skills, item, onDone, notify }: { skills: string[]
 /** Open questions shown per group before "Show all". */
 const CAP = 6;
 
-/** The reader's Questions tab (D75): the open questions of this source's skills, the ones it may
- *  answer first. Click one (or ↑ ↓ ↵) to write toward its answer; a selection made before Q comes in
- *  as the quote. */
-export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote, onJumpHighlight, notify, ask, marked, filter }: {
+export type QuestionsProps = {
+  /** Mac Collected places this source's questions beside its other marks. */
+  context?: { show: boolean; empty: boolean; rows: (rows: Map<string, ReactNode>) => ReactNode };
   item: string;
   /** The source's skills: their names head the list, and a question typed here is filed under them. */
   skills: { id: string; name: string }[];
@@ -454,20 +481,32 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
   onClearQuote: () => void;
   onJumpQuote: (m: { quote: string; start?: number }) => void;
   onJumpHighlight: (id: string) => void;
+  /** A question on a passage has the same quote command as its highlight. */
+  quoteAction?: (id: string) => MenuAction[];
   notify: Notify;
-  /** Inside the Collected tab's Questions group, whose header holds the + and the arrows: bumped to ask one. */
-  ask?: number;
+  /** Shared by the Reader's Question button and the empty list's Ask one. */
+  ask?: ReturnType<typeof useQuestionDraft>;
   /** What decides which questions are this source's, as saved (D75): its question highlights and its skills.
    *  The list reads again when it changes. */
   marked?: string;
+};
+
+type CollectedQuestions = QuestionsProps & {
+  annotations: Annotation[];
+  read: (exact: string, start?: number) => string;
   /** Collected's filter (D219): only the questions whose words (or his answer's) match. */
   filter?: string;
-}) {
+};
+
+/** Questions for this source (D75), including matches and their own answer boxes. */
+export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote, onJumpHighlight, quoteAction, notify, ask, marked, filter, annotations, context, read }: CollectedQuestions) {
   const grouped = ask !== undefined;
   const [qs, setQs] = useState<Question[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [all, setAll] = useState(false);
-  const [asking, setAsking] = useState(false);
+  const local = useQuestionDraft();
+  const editor = ask ?? local;
+  const asking = !!editor.draft;
   const [version, setVersion] = useState(0);
   const changes = useLibraryChanges();
   const reload = useCallback(() => setVersion((v) => v + 1), []);
@@ -475,7 +514,6 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
   const [failed, setFailed] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const { setStatus, remove } = useQuestionEdits(setQs, notify);
-  useEffect(() => void (ask && setAsking(true)), [ask]);
   /** A question put back by ⌘Z: once drawn, it takes focus if focus fell to the page meanwhile. It stays owed for a
    *  moment, not one draw: the list read again after the undo draws the row anew, so focus put on the first row fell
    *  to the page with it (F355, CI on #731). He moving focus elsewhere ends it. */
@@ -518,12 +556,18 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
     }).then((ok) => ok || reload());
 
   const find = filter?.trim();
-  const listed = (qs ?? []).filter((q) => !find || rankScore([questionText(q), ...q.answers.map((a) => a.text)], find) > 0);
+  const byId = new Map(annotations.map((a) => [a.id, a]));
+  const fromHere = (q: Question) => q.here === "from" && !q.typed ? read(q.exact, byId.get(q.id)?.anchor?.start ?? q.start) : undefined;
+  const titleOf = (q: Question) => questionText(q, fromHere(q));
+  const excerptOf = (q: Question, match = q.matches.find((m) => m.item === item)) =>
+    !context ? "" : match?.quote ? read(match.quote, match.start) : fromHere(q) ?? "";
+  const listed = (qs ?? []).filter((q) => !find || rankScore([titleOf(q), q.exact, excerptOf(q), byId.get(q.id)?.note ?? "", ...q.answers.map((a) => a.text)], find) > 0);
   const here = listed.filter((q) => q.here === "match");
   // In Collected only those asked in this source (D219): the skill's others are on its page, and here, under
   // "Key points" and "Highlights" from this source, they read as this source's.
   const rest = listed.filter((q) => q.here !== "match" && (!grouped || q.here === "from"));
-  const shown = all || find ? rest : rest.slice(0, CAP);
+  const shown = context || all || find ? rest : rest.slice(0, CAP);
+  const show = !context || context.show;
   const order = [...here, ...shown];
 
   // ↑ ↓ move between questions, as in any list here; Enter or a click opens one.
@@ -542,11 +586,13 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
   const row = (q: Question) => {
     const match = q.matches.find((m) => m.item === item);
     const done = q.status === "done";
-    // One line, as Collected's other rows (D134): what it can do is in the ⋯ and right-click menus (links under it on the phone); delete last.
+    const title = titleOf(q);
+    const excerpt = excerptOf(q, match);
     const actions: MenuAction[] = [
       ...(done ? [] : [{ id: "answer", label: "Answer…", run: () => setOpen(q.id) }]),
       ...(match?.quote ? [{ id: "jump", label: "Jump to the passage", run: () => onJumpQuote({ quote: match.quote!, start: match.start }) }] : []),
       ...(q.here === "from" ? [{ id: "asked", label: "Show where it was asked", run: () => onJumpHighlight(q.id) }] : []),
+      ...(q.item === item && quoteAction ? quoteAction(q.id) : []),
       ...(match && !done ? [{ id: "dismiss", label: "Not answered here", run: () => void dismiss(q) }] : []),
       { id: "status", label: done ? "Reopen" : "Mark answered", run: () => void setStatus(q, done ? "open" : "done") },
       askFirst({ id: "delete", label: "Delete question", danger: true, divider: true, run: () => void remove(q) }, "Delete this question"),
@@ -556,8 +602,8 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
       <div className={`qp-q${open === q.id ? " open" : ""}${done ? " done" : ""}`}>
         <div className="qp-line">
           <button className="qp-row" data-q={q.id} aria-expanded={open === q.id} onClick={() => setOpen(open === q.id ? null : q.id)} disabled={done}>
-            <span className="qp-icon" aria-hidden="true">?</span>
-            <span className="qp-text">{questionText(q)}</span>
+            {context ? <PixelQuestion className="cp-symbol question" size={20} aria-label="Question" /> : <span className="qp-icon" aria-hidden="true">?</span>}
+            <span className="qp-text"><span>{title}</span>{excerpt && excerpt !== title && <span className="cp-quote">“{excerpt}”</span>}</span>
           </button>
           {!PHONE && <MoreButton label="Question actions" actions={actions} />}
         </div>
@@ -619,7 +665,7 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
           </Hint>
         </div>
       )}
-      {here.length > 0 && (
+      {show && here.length > 0 && (
         <section>
           <h3 className="qp-group">May be answered here</h3>
           {here.map(row)}
@@ -630,24 +676,22 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
           <h3 className="qp-group">
             {skills.map((s) => s.name).join(" · ") || "Your questions"}
             <Hint text="Ask a question">
-              <button className="icon-btn" aria-label="Ask a question" onClick={() => setAsking(true)}>
+              <button className="icon-btn" aria-label="Ask a question" onClick={editor.begin}>
                 <Plus size={12} weight="bold" aria-hidden="true" />
               </button>
             </Hint>
           </h3>
         )}
-        {asking && (
+        {show && asking && (
           <AskQuestion
+            editor={editor}
             skills={skills.map((s) => s.id)}
             item={item}
             notify={notify}
-            onDone={(added) => {
-              setAsking(false);
-              if (added) reload();
-            }}
+            onDone={(added) => { if (added) reload(); }}
           />
         )}
-        {failed && (
+        {show && failed && (
           <div className="empty-state err" role="alert">
             <p>{failed}</p>
             <button className="pill-btn" onClick={reload}>
@@ -655,16 +699,20 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
             </button>
           </div>
         )}
-        {qs && !order.length && !asking && !find && (
+        {show && (!context || context.empty) && qs && !order.length && !asking && !find && (
           <p className="quiet qp-empty">
             {grouped ? "No open questions from this source." : `No open questions${skills.length ? ` for ${skills.map((s) => s.name).join(" or ")}` : ""}.`}{" "}
-            <button className="qp-link" onClick={() => setAsking(true)}>
+            <button className="qp-link" onClick={(e) => {
+              // As on + Question, give WebKit the actual opener instead of its scroller.
+              focusQuietly(e.currentTarget);
+              editor.begin();
+            }}>
               Ask one
             </button>
           </p>
         )}
-        {shown.map(row)}
-        {rest.length > CAP && !find && (
+        {context ? context.rows(new Map(show ? shown.map((q) => [q.id, row(q)]) : [])) : shown.map(row)}
+        {!context && rest.length > CAP && !find && (
           <button className="answered-toggle" aria-expanded={all} onClick={() => setAll(!all)}>
             {all ? "Show fewer" : `Show all ${rest.length}`}
           </button>

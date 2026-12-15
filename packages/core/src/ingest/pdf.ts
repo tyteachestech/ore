@@ -86,14 +86,17 @@ function toItem(it: TextItem, font: (name: string) => string): Item {
 /** Math fonts set every variable in italic: that is notation, not emphasis. */
 const MATH_FONT = /^(?:cmmi|cmsy|cmex|cmbsy|msam|msbm|eufm|rsfs|stmary|wasy)|math|symbol/i;
 const BOLD_FONT = /bold|black|heavy|semibold|demi|[-_](?:bd|blk|medi)|^cm(?:ss)?bx|^sfbx/i;
-/** Typewriter faces: Courier, Consolas, Menlo, anything "Mono" (the Monotype foundry's aside), and TeX's (cmtt, sftt, lmtt, Nimbus Mono). */
-const MONO_FONT = /mono(?!type)|monaco|courier|consolas|menlo|inconsolata|typewriter|^(?:cm|sf|lm|ec|cmsl)tt|^nimbusmon/i;
+/** Typewriter faces: Courier, Consolas, Menlo, anything "Mono" (the Monotype foundry's aside), TeX's (cmtt, sftt,
+ *  lmtt, Nimbus Mono), and the ones book tools set code in without "mono" in the name: M+ 1m and 1mn
+ *  (Asciidoctor's PDFs), Source Code Pro, Fira Code, Cascadia Code, Iosevka, Lucida Console, Letter Gothic, Hack. */
+const MONO_FONT = /mono(?!type)|monaco|courier|consolas|menlo|inconsolata|typewriter|^(?:cm|sf|lm|ec|cmsl)tt|^nimbusmon|^m-?plus-?\d?(?:mn?(?![a-z])|code)|sourcecode|firacode|cascadia|iosevka|lucidacons|lettergothic|^hack(?![a-z])/i;
 const ITALIC_FONT = /italic|oblique|ita(?:l)?$|[-_]it(?:[A-Z]|$)|^cmti|^cmsl|^cmssi|^sfti|^sfsl/i;
 
 /** Bold and italic from the font's name ("NimbusRomNo9L-Medi", "Helvetica-BoldOblique", TeX's
  *  "CMBX10" and "CMTI10"), its subset tag ("ABCDEF+") left off. */
-function faceOf(font: string): { bold?: boolean; italic?: boolean; math?: boolean; mono?: boolean } {
-  const name = font.replace(/^[A-Z]{6}\+/, "");
+export function faceOf(font: string): { bold?: boolean; italic?: boolean; math?: boolean; mono?: boolean } {
+  // Prawn (Asciidoctor's PDFs) tags a subset in lower-case hex: "ab480e+mplus1mn-regular".
+  const name = font.replace(/^[A-Za-z0-9]{6}\+/, "");
   if (!name) return {};
   if (MATH_FONT.test(name)) return { math: true };
   if (MONO_FONT.test(name)) return { mono: true };
@@ -495,8 +498,9 @@ function plainFaces(pages: Item[][]): void {
   const total = chars(() => true);
   const bold = chars((i) => i.bold) > total * 0.4;
   const italic = chars((i) => i.italic) > total * 0.4;
-  // A paper typed in Courier is prose, not code.
-  const mono = chars((i) => i.mono) > total * 0.4;
+  // A paper typed in Courier is prose, not code: nearly all of it is. A programming book can be half code by
+  // the letter (the Chinese Pro Git is 46%: short sentences, long commands), and its code is still code.
+  const mono = chars((i) => i.mono) > total * 0.7;
   if (bold || italic || mono) for (const i of all) {
     if (bold) i.bold = undefined;
     if (italic) i.italic = undefined;

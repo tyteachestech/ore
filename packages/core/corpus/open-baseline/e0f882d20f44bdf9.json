@@ -6,7 +6,7 @@
   "type": "pdf",
   "title": "Pro Git",
   "author": "Scott Chacon, Ben Straub",
-  "words": 132030,
+  "words": 103697,
   "headings": [
    "## Pro Git",
    "### Scott Chacon, Ben Straub",
@@ -419,25 +419,17 @@
    "### Низкоуровневые команды",
    "## Индекс"
   ],
-  "code": 1,
+  "code": 1032,
   "tables": 0,
-  "math": 32,
+  "math": 11,
   "images": 80,
   "first": "page 1 this page is a scan and its words couldn t",
   "last": "хуки 377 post update 113 ц цвет 362 ш шаблоны коммитов 359"
  },
  "flags": [
   {
-   "rule": "html-left-in",
-   "detail": "18: <div id=\"footer\"> </div> <div id=\"footer\">"
-  },
-  {
-   "rule": "page-markup",
-   "detail": "2: <script type=\"text/javascript\"> <path>"
-  },
-  {
    "rule": "line-repeated",
-   "detail": "4, most “[missing figure: Ore keeps a PDF's first 80 figures; this one is in th” ×107"
+   "detail": "1, most “[missing figure: Ore keeps a PDF's first 80 figures; this one is in th” ×109"
   }
  ],
  "coverage": {

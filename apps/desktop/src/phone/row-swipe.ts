@@ -15,7 +15,7 @@ export function useHorizontalDrag(ref: RefObject<HTMLElement | null>, drag: Drag
 
 /** A row with Mail's swipes: it follows the finger, and past 40% of the row (or with a flick) letting go runs
  *  `act` for that side; otherwise it springs back. A still half second opens the row's menu instead (iOS's own
- *  half second, not the menu library's 700 ms, D145.4). The left edge stays the drawer's and the back swipe's.
+ *  half second, not the menu library's 700 ms, D145.4). The left edge stays free for the back swipe.
  *  `side`: the side showing under the row while it moves; `swiped`: this touch was a swipe or a hold, never a tap. */
 export function useRowSwipe(ref: RefObject<HTMLElement | null>, o: { /** Whether a touch may swipe or hold now (not while he renames it, or picks rows). */ on: () => boolean; /** The swipes this row has: a way it doesn't go comes back as 0. */ only?: (dx: number) => number; act: (side: "left" | "right") => void }) {
   const swiped = useRef(false);

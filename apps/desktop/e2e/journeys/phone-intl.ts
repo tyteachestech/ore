@@ -1,17 +1,17 @@
 // The iPhone's screens on the `intl` library (see intl.ts): at 390 pt a long word or a name with no spaces has
 // far less room, so each list, source, skill and exercise is opened with those on it.
 import { SKILLS, TITLES } from "../../scripts/mock/intl-text";
-import { journey, layout, phoneSource, tap } from "../harness";
+import { journey, layout, phoneSource, tap, phoneTab } from "../harness";
 
-journey("phone, other languages: Today and the drawer hold every name inside the screen", async (page) => {
+journey("phone, other languages: Today and Skills hold every name inside the screen", async (page) => {
   await page.locator(".home").waitFor();
   await layout(page, "phone-today");
   await page.locator(".home").evaluate((h) => h.scrollTo(0, h.scrollHeight));
   await layout(page, "phone-today-foot");
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await page.locator(".phone-drawer button").filter({ hasText: "Sources" }).waitFor();
-  await layout(page, "phone-drawer");
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Sources" }));
+  await phoneTab(page, "Skills");
+  await page.locator(".phone-skills section button").first().waitFor();
+  await layout(page, "phone-skills");
+  await phoneTab(page, "Sources");
   await page.locator(".phone-sources button").first().waitFor();
   await layout(page, "phone-sources");
 }, "phone");
@@ -27,8 +27,8 @@ for (const [key, title] of Object.entries(TITLES)) {
 
 for (const [key, name] of Object.entries(SKILLS)) {
   journey(`phone, other languages: the ${key} skill's page holds its name and its note`, async (page) => {
-    await tap(page, page.getByRole("button", { name: "Open menu" }));
-    await tap(page, page.locator(".phone-drawer button").filter({ hasText: name.slice(0, 20) }).first());
+    await phoneTab(page, "Skills");
+    await tap(page, page.locator(".phone-skills button").filter({ hasText: name.slice(0, 20) }).first());
     await page.locator(".skill-hero").filter({ hasText: name.slice(0, 20) }).waitFor();
     await layout(page, `phone-skill-${key}`);
   }, "phone");
