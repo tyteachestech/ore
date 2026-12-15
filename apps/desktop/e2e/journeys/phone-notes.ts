@@ -901,3 +901,29 @@ journey("phone: over selected words the format bar's Turn into, link field and c
     await page.evaluate(() => (document.documentElement.style.removeProperty("--keyboard"), document.documentElement.style.removeProperty("--type")));
   }
 }, "phone");
+
+journey("phone: a quote added on Mac opens the exact highlight from its source note", async (page) => {
+  // F-new-swipe-quote-jump. A source can have several marks, and this link points back into the open source.
+  const { addHighlight, createItem, openLibrary, setNotes } = await import("../../../../packages/core/src/index");
+  const title = "Reading the tide tables";
+  const exact = "Check the depth at the harbour mouth.";
+  await phoneWith(page, async () => {
+    const lib = openLibrary(PHONE_LIB);
+    const first = "Watch the tide change.";
+    const source = await createItem(lib, { type: "article", title, body: first + "\n\n" + exact });
+    addHighlight(source, { intent: "keep", exact: first, note: "At the pier" });
+    const mark = addHighlight(source, { intent: "keep", exact, note: "Before setting out" });
+    await setNotes(lib, source.meta.id, `[${title} ↗](ore:item/${source.meta.id}#highlight-${mark.id})\n\n“${exact}”`);
+    return source.dir;
+  }, async () => {
+    await phoneSource(page, title);
+    await tap(page, page.locator(".phone-tools").getByRole("button", { name: "Note", exact: true }));
+    const pageId = await page.evaluate(() => performance.timeOrigin);
+    await tap(page, page.locator(".phone-reader [contenteditable] a").filter({ hasText: title }));
+    await page.locator(".reader.noting").waitFor({ state: "detached" });
+    await page.locator(".reader-scroll[data-whole]").waitFor();
+    if (await page.evaluate(() => performance.timeOrigin) !== pageId) throw new Error("the note link reloaded the app");
+    await page.locator(".popup .field").waitFor();
+    if (await page.locator(".popup .field").inputValue() !== "Before setting out") throw new Error("the quote opened a different mark");
+  });
+}, "phone");

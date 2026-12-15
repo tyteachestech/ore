@@ -1228,6 +1228,13 @@ function menuPlugin(live: Live, setMenu: (m: Menu | null) => void, setIndex: (n:
             return false;
           },
           handleDOMEvents: {
+            // ProseMirror's handleClick runs on mouseup. Don't let the subsequent browser
+            // click also follow Milkdown's empty href and reload the app (F-new-swipe-note-reload).
+            click: (_view, e) => {
+              if (!(e.target as HTMLElement).closest?.("a[data-ore-href]")) return false;
+              e.preventDefault();
+              return true;
+            },
             // A to-do's checkbox is the list item's ::before, outside its text; a click there lands on the <li>.
             mousedown: (view, e) => {
               const li = e.target as HTMLElement;

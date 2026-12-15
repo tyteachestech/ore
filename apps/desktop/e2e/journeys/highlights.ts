@@ -48,10 +48,11 @@ journey("quote in source note: a pending edit survives the quote, undo and redo,
     if (!(await note.evaluate((el) => el === document.activeElement))) throw new Error("the quote left the cursor outside the note");
     const quoted = await note.innerText();
     if (!quoted.includes(draft) || !quoted.includes(`“${words}”`)) throw new Error(`lost my words or the passage: ${quoted}`);
-    await page.keyboard.press("Meta+z");
+    // Milkdown uses the platform modifier, including Ctrl on Linux (F-new-swipe-quote-keys).
+    await page.keyboard.press("ControlOrMeta+z");
     await link.waitFor({ state: "hidden" });
     if (!(await note.innerText()).includes(draft) || (await note.innerText()).includes(words)) throw new Error("undo did not take back just the quote");
-    await page.keyboard.press("Meta+Shift+z");
+    await page.keyboard.press("ControlOrMeta+Shift+z");
     await link.waitFor();
     await release(page, "notes");
     await until("the draft and linked passage both reached the file", async () => {
@@ -69,13 +70,13 @@ journey("quote in source note: a pending edit survives the quote, undo and redo,
     await page.locator("[cmdk-item][data-selected=true]", { hasText: /^Quote in source note/ }).waitFor();
     await page.keyboard.press("Enter");
     await until("⌘K quotes the open highlight", async () => (await link.count()) === 2);
-    await page.keyboard.press("Meta+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await until("undo takes back the quote made from the keyboard", async () => (await link.count()) === 1);
     await page.getByRole("tab", { name: "Collected" }).click();
     await page.locator(".cp-line", { hasText: words }).getByRole("button", { name: "Highlight actions" }).click();
     await page.getByRole("menuitem", { name: "Quote in source note" }).click();
     await until("the note opens again with the new quote", async () => (await link.count()) === 2);
-    await page.keyboard.press("Meta+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await until("the second quote undoes separately", async () => (await link.count()) === 1);
     await page.getByRole("tab", { name: "Collected" }).click();
     await page.locator(".qp-line", { hasText: "Does this hold for kids?" }).getByRole("button", { name: "Question actions" }).click();

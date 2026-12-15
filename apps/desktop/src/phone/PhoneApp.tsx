@@ -910,13 +910,13 @@ export function PhoneApp() {
   );
   // The note it was tapped in closes (a skill's note sits over everything), so what it names is what shows.
   // From a source's note, Back comes back to it; a Linked from row (`note`) opens the note it quotes.
-  const openLink = (t: { kind: "item" | "skill"; id: string }, note = false) => {
+  const openLink = (t: Omit<LinkTarget, "title">, note = false) => {
     const from = noting && openId && openId !== t.id ? openId : null;
     const fromSkillNote = skillNote && !openId ? skill : null;
     setSkillNote(false);
     setNoting(false);
     if (t.kind === "item") {
-      open(t.id, undefined, true);
+      open(t.id, t.highlight && `ann:${t.highlight}`, true);
       if (from) backTo.current.push(from);
       if (fromSkillNote) backToSkillNote.current = fromSkillNote;
       if (note) (setSide("note"), setNoting(true));
