@@ -45,7 +45,7 @@ const LIST_ITEM = /^( {0,3}(?:[-+*]|\d{1,9}[.)]))([ \t]+|$)/;
 /** Which characters are code (a fenced block's lines, an indented block's, a code span's text), where Markdown
  *  syntax does not apply: the reader shows each one as written. 1 marks code, 2 a fence line (never shown).
  *  An indented block is CommonMark's: 4 columns in, not a paragraph's lazy line, and in a list 4 past the item's text. */
-function codeOf(md: string): Uint8Array {
+export function codeOf(md: string): Uint8Array {
   const code = new Uint8Array(md.length);
   let open: { ch: string; len: number; quotes: number } | null = null;
   let at = 0;
