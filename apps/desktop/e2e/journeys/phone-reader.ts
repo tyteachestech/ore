@@ -575,6 +575,9 @@ journey("phone: a selection handle held at the bottom of the screen turns the pa
       const c = document.caretRangeFromPoint(x, y);
       // No text under the point (F475, once on CI): say where it was and what was there.
       if (!c) throw new Error(`no text at ${Math.round(x)},${Math.round(y)}: window ${innerWidth}×${innerHeight}, pane ${Math.round(b.top)} to ${Math.round(b.bottom)}, paragraph ${Math.round(end.getBoundingClientRect().top)} to ${Math.round(end.getBoundingClientRect().bottom)}, on top there: ${document.elementFromPoint(x, y)?.className ?? "nothing"}`);
+      // A button under the handle can also return a caret, but the selection must stay in the text.
+      if (!end.closest(".doc")!.contains(c.startContainer))
+        throw new Error(`the selection ends in ${document.elementFromPoint(x, y)?.outerHTML.slice(0, 100)} at ${x},${y}`);
       getSelection()!.setBaseAndExtent(t, 0, c.startContainer, c.startOffset);
       return { n, last: Number(end.textContent!.match(/Passage (\d+)/)![1]) };
     }, start);

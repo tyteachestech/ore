@@ -3602,23 +3602,30 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // highlight types show at the bottom of the screen (under the selection, iOS's Copy bar covers
   // them), as Apple Books shows its colours after a selection. One tap makes that type of highlight
   // and opens its popup. They act on pointerdown: a tap clears the selection before any click.
-  const [touchSel, setTouchSel] = useState(false);
+  const [touchSel, setTouchSel] = useState<"moving" | "ready" | null>(null);
   // The settled selection: iOS clears it when the button is touched, before any click arrives.
   const touchRange = useRef<Range | null>(null);
   useEffect(() => {
     if (!PHONE) return;
     let timer = 0;
+    const selected = () => {
+      const sel = window.getSelection();
+      const el = docEl.current;
+      if (!sel || sel.isCollapsed || !sel.rangeCount || !el) return null;
+      const r = sel.getRangeAt(0);
+      return el.contains(r.startContainer) && el.contains(r.endContainer) ? r : null;
+    };
     const settle = () => {
       clearTimeout(timer);
-      setTouchSel(false);
+      if (!selected()) return setTouchSel(null);
+      // Clear the full-width bar as soon as the handle moves. Waiting for the colours left the
+      // bottom line under a button, so dragging to it could no longer turn the page.
+      setTouchSel("moving");
       timer = window.setTimeout(() => {
-        const sel = window.getSelection();
-        const el = docEl.current;
-        if (!sel || sel.isCollapsed || !sel.rangeCount || !el) return;
-        const r = sel.getRangeAt(0);
-        if (!el.contains(r.startContainer) || !el.contains(r.endContainer)) return;
+        const r = selected();
+        if (!r) return setTouchSel(null);
         touchRange.current = r.cloneRange();
-        setTouchSel(true);
+        setTouchSel("ready");
       }, 300);
     };
     document.addEventListener("selectionchange", settle);
@@ -3692,7 +3699,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const highlightSelection = (intent: Intent) => {
     const r = touchRange.current;
     touchRange.current = null;
-    setTouchSel(false);
+    setTouchSel(null);
     if (!r || r.collapsed) return;
     // Inside a highlight he already made, that one opens with its note, as on the Mac (it made a second, empty one
     // inside the first: real-use round 15). A kind he tapped is given to it; plain Highlight leaves its kind.
@@ -4283,7 +4290,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           }}
         />
       )}
-      {touchSel && !popup && !closedBook && (
+      {touchSel === "ready" && !popup && !closedBook && (
         <div className="touch-highlight" role="group" aria-label="Highlight as">
           {INTENTS.map((i) => {
             const Glyph = ICON[i];
@@ -4654,7 +4661,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         </div>
       )}
       {PHONE && !closedBook && !find.open && (
-        <div className="phone-tools" role="group" aria-label="Reading tools" inert={barsHidden}>
+        <div className="phone-tools" role="group" aria-label="Reading tools" inert={barsHidden || !!touchSel}>
           {!asTranscript && <ReadingSections scroll={scrollRef} doc={docEl.current} ready={ready} onJump={markPlace} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
           {away !== "down" && collected}
           <button className={`phone-note-tool${notes.text?.trim() ? " has" : ""}`} onClick={() => p.onShowSide("note")}>

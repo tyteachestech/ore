@@ -3795,9 +3795,10 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .reading-for-sheet .pick-row { padding-top: 10px; padding-bottom: 10px; }
 .sheet.reading-for-sheet .pick-row .name { white-space: normal; overflow-wrap: anywhere; line-height: 1.4; color: var(--text); }
 .reading-for-sheet .pick-row .name span { display: -webkit-box; margin-top: 2px; font-size: 13px; font-weight: 400; color: var(--muted); -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-/* Leave the bar and the recording player their taps. The note page has neither. */
-.phone .phone-app:has(.phone-source .reader:not(:is(.noting, .dragging)) .player.audio) .toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px + var(--audio-bar)); }
-.phone .phone-app:has(.phone-source .reader:not(:is(.bars-hidden, .dragging, .noting)) .phone-tools) .toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px + var(--tools-lift) + var(--audio-bar)); }
+/* A recording drops to the foot when the reading tools slide away. Otherwise the player stays
+   raised, even during Find. Keep the toast clear of both. The note page has neither. */
+.phone .phone-app:has(.phone-source .reader:is(.bars-hidden, .dragging):not(.noting) .player.audio) .toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px + var(--audio-bar)); }
+.phone .phone-app:has(.phone-source .reader:not(:is(.bars-hidden, .dragging, .noting)) :is(.phone-tools, .player.audio)) .toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px + var(--tools-lift) + var(--audio-bar)); }
 .phone .toasts[data-over-chip] { translate: 0 calc(-52px - var(--tools-lift)); }
 /* On a tab the pick bar and any toasts leave the tab buttons clear. On a pushed list they
    move back down to the safe area. The toast stack always stays above a pick in progress. */
@@ -3816,7 +3817,7 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone .boundary .pill-btn { min-height: 44px; }
 .phone .toast-undo { min-height: 44px; margin: -12px -8px -12px 0; padding: 0 8px; display: inline-flex; align-items: center; }
 .phone .toast-x { width: 44px; height: 44px; margin: -12px -14px -12px -8px; }
-.phone .reader:is(.bars-hidden, .dragging, .noting) .phone-tools { transform: translateY(calc(100% + 24px)); opacity: 0; pointer-events: none; }
+.phone .reader:is(.dragging, .noting) .phone-tools, .phone .phone-tools[inert] { transform: translateY(calc(100% + 24px)); opacity: 0; pointer-events: none; }
 .phone-finish { display: flex; justify-content: center; padding: 32px 0 96px; }
 .phone-finish button { min-width: 160px; height: 44px; background: var(--paper); color: var(--ink, #141413); border: 0; font: 500 16px var(--font); }
 .phone-source .find-bar { top: 52px; left: 8px; right: 8px; width: auto; max-width: none; height: 44px; }
