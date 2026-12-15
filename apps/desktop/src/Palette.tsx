@@ -26,7 +26,7 @@ type Props = {
   loading?: boolean;
   skills: Skill[];
   skill: string | null;
-  onSkill: (id: string | null) => void;
+  onSkill: (id: string) => void;
   /** Opens a skill's page with its note scrolled to these words. */
   onSkillNote: (id: string, words: string) => void;
   /** Opens a source; `at` is where to land in it (Reader's `jumpTo`). */
@@ -76,6 +76,18 @@ const sourceLabel = (i: Source, query = "") => (
  *  `name` (else `value`) is ranked by `nameRank` and its `keywords` as aliases (`rowScore`). */
 type Row = { value: string; name?: string; score?: number; label: ReactNode; extra?: ReactNode; keywords?: string[]; run: () => void };
 type Group = { heading: string; score: number; rows: Row[]; scores: number[] };
+
+/** Only the Mac's empty field groups commands by task. Once he types, their full names (including “Go to”)
+ *  and aliases compete with every other result in one ranking (D401). */
+const TASKS = ["This source", "Practice", "Capture", "Go to", "Organize", "Preferences"] as const;
+const taskOf = (id: string): typeof TASKS[number] => {
+  if (["review", "review-skill", "tutor", "tutor-new"].includes(id)) return "Practice";
+  if (["add", "file", "add-tab", "feed-check"].includes(id)) return "Capture";
+  if (id.startsWith("go-") || ["home", "all", "back"].includes(id)) return "Go to";
+  if (["ambience", "ambience-stop", "sidebar", "settings", "shortcuts", "bigger", "smaller", "size-default"].includes(id) || /^(chips|width|page|font|spacing|detail):/.test(id)) return "Preferences";
+  if (id.startsWith("skill-") || ["new-skill", "edit-skill", "delete-skill", "new-collection", "filter"].includes(id)) return "Organize";
+  return "This source";
+};
 
 /** A group's rows that match, best first (a tie keeps their order: last touched, or the list's), cut to `max`;
  *  `fixed` scores every row alike (a link's rows, the matches in the text). */
@@ -347,6 +359,14 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
     const listed = byTitle.rows.flatMap((r) => (r.value.startsWith("source ") ? items.filter((i) => i.id === r.value.slice(7)) : []));
     titled.current = titledIn(listed, query);
     const linked = link ? linkRows(link, foundFeed?.from === link ? foundFeed.feed : undefined, items) : [];
+    const commands: Action[] = [
+      ...actions.filter((a) => query || !a.typed),
+      { id: "new-skill", label: "New skill…", keywords: ["add skill", "create skill"], run: () => (onNewSkill ? void run(onNewSkill) : open({ kind: "skill", collection: "" })) },
+      { id: "new-collection", label: "New collection…", keywords: ["section", "group", "folder", "create collection"], run: () => open({ kind: "collection" }) },
+    ];
+    const commandRow = (a: Action): Row => ({
+      value: a.label, label: query ? a.label : a.label.replace(/^Go to /, ""), keywords: a.keywords, extra: a.hint && <kbd>{a.hint}</kbd>, run: a.run,
+    });
     groups = [
       // A link (Raycast and Arc put what a pasted link can do first): the source it already is, its feed, adding it.
       group("Link", linked.map((r): Row => {
@@ -363,7 +383,6 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
       // The phone shows only Recent until he types, as Obsidian's search starts empty: skills and actions filled
       // half the sheet under it (Tyler 2026-12-09); the drawer lists the skills, and a word brings an action up.
       group("Skills", PHONE && !query ? [] : [
-        ...(skill ? [{ value: "All sources", label: "All sources", run: () => onSkill(null) }] : []),
         ...skills.map((s) => ({
           value: `Go to skill: ${s.name}`,
           name: s.name,
@@ -379,14 +398,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
         })),
       ], query ? undefined : 0.9),
       byTitle,
-      group(
-        "Actions",
-        PHONE && !query ? [] : [
-          ...actions.filter((a) => query || !a.typed).map((a) => ({ value: a.label, label: a.label, keywords: a.keywords, extra: a.hint && <kbd>{a.hint}</kbd>, run: a.run })),
-          { value: "New skill…", label: "New skill…", keywords: ["add skill", "create skill"], run: () => (onNewSkill ? void run(onNewSkill) : open({ kind: "skill", collection: "" })) },
-          { value: "New collection…", label: "New collection…", keywords: ["section", "group", "folder", "create collection"], run: () => open({ kind: "collection" }) },
-        ],
-      ),
+      ...(query ? [group("Actions", commands.map(commandRow))] : PHONE ? [] : TASKS.map((task) => group(task, commands.filter((a) => taskOf(a.id) === task).map(commandRow)))),
       // Collections come up by name only: nothing to show before he types one (the sidebar lists them).
       group("Collections", query && onCollection ? collections.flatMap((c): Row[] => [
         { value: `collection ${c}`, name: c, keywords: ["collection"], label: <><Folder size={16} className="palette-icon" aria-hidden="true" />{c}</>, extra: <span className="sub">collection</span>, run: () => onCollection(c, false) },
@@ -548,7 +560,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
             </button>
           )}
         </div>
-        <Command.List ref={more}>
+        <Command.List ref={more} className={!PHONE && !page && !query ? "palette-tasks" : undefined}>
           {(!page || page.kind === "source") && <Command.Empty>{loading ? "Loading sources…" : searching ? "Searching…" : "No matches"}</Command.Empty>}
           {groups.map((g, i) => (
             // Its heading and which showing of it this is, so a group keeps its items while groups move.

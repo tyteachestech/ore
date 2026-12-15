@@ -422,6 +422,8 @@ img.thumb { filter: brightness(0.86); }
    end and isn't faded as if more waited below (.fade-more). */
 [cmdk-list] { max-height: 360px; overflow-y: auto; overscroll-behavior: contain; padding: 6px; scroll-padding-block: 6px; }
 [cmdk-group-heading] { color: var(--faint); font-size: 11px; font-weight: 600; padding: 8px 10px 4px; }
+[cmdk-list].palette-tasks { max-height: 425px; }
+.palette-tasks [cmdk-group-heading] { font-size: 12px; font-weight: 500; padding-top: 10px; }
 [cmdk-item] { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border-radius: 6px; color: var(--text); }
 [cmdk-item][data-selected="true"] { background: var(--bg-active); }
 [cmdk-item] .sub { color: var(--faint); }

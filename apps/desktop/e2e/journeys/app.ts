@@ -29,9 +29,21 @@ journey("Tab shows a focus ring on a control whose hover is a fill (Home's gear)
   if (ring !== "solid") throw new Error(`the focused gear shows outline ${ring}`);
 });
 
-journey("⌘K ↵ on Home starts review, never flips a display setting", async (page) => {
+journey("⌘K groups commands by task before typing and ↵ on Home starts review, never flips a display setting", async (page) => {
   await page.keyboard.press("Meta+k");
   await page.locator("[cmdk-item]").first().waitFor();
+  const tasks = await page.locator("[cmdk-group]").evaluateAll((groups) =>
+    groups.map((g) => [g.querySelector("[cmdk-group-heading]")?.textContent, ...[...g.querySelectorAll("[cmdk-item]")].map((r) => r.firstChild?.textContent)]),
+  );
+  for (const [heading, ...commands] of [
+    ["Practice", "Start review", "Tutor chat…"],
+    ["Capture", "Add source", "Open file", "Add page from browser tab"],
+    ["Go to", "All sources", "Feed", "To read", "Done"],
+    ["Preferences", "Ambience…", "Settings"],
+  ]) {
+    const rows = tasks.find(([name]) => name === heading);
+    if (!rows || commands.some((c) => !rows.includes(c))) throw new Error(`Expected ${heading} to include ${commands}. Got ${JSON.stringify(tasks)}`);
+  }
   await page.keyboard.press("Enter");
   // The picker, or straight into review when he picked "everything" before.
   await page.getByRole("dialog", { name: "What to review" }).or(page.locator(".review")).first().waitFor();
@@ -1088,5 +1100,15 @@ journey("⌘K: All sources is a row wherever it isn't already open, the Feed too
   await page.keyboard.press("Enter");
   await page.locator(".tutor").waitFor({ state: "detached", timeout: 500 }).catch(() => {});
   if (await page.locator(".tutor").count()) throw new Error("All sources asked the tutor");
+  await page.locator('.sidebar .side-main[aria-pressed="true"]').filter({ hasText: "All sources" }).waitFor();
+  // On a skill page the destination belongs in Go to, not a second time under Skills.
+  await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+  await page.keyboard.press("Meta+k");
+  await palette.waitFor();
+  const all = palette.getByRole("option", { name: "All sources", exact: true });
+  if (await all.count() !== 1) throw new Error(`On a skill page the palette lists All sources ${await all.count()} times`);
+  await palette.locator("input").fill("All sources");
+  if (await all.count() !== 1) throw new Error("Searching on a skill page no longer has one All sources row");
+  await page.keyboard.press("Enter");
   await page.locator('.sidebar .side-main[aria-pressed="true"]').filter({ hasText: "All sources" }).waitFor();
 });
