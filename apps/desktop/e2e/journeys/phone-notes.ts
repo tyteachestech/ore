@@ -991,12 +991,13 @@ journey("phone: a quote added on Mac opens the exact highlight from its source n
   const { addHighlight, createItem, openLibrary, setNotes } = await import("../../../../packages/core/src/index");
   const title = "Reading the tide tables";
   const exact = "Check the depth at the harbour mouth.";
+  const question = "How deep is it at low tide?";
   await phoneWith(page, async () => {
     const lib = openLibrary(PHONE_LIB);
     const first = "Watch the tide change.";
     const source = await createItem(lib, { type: "article", title, body: first + "\n\n" + exact });
     addHighlight(source, { intent: "keep", exact: first, note: "At the pier" });
-    const mark = addHighlight(source, { intent: "keep", exact, note: "Before setting out" });
+    const mark = addHighlight(source, { intent: "question", exact, note: question });
     await setNotes(lib, source.meta.id, `[${title} ↗](ore:item/${source.meta.id}#highlight-${mark.id})\n\n“${exact}”`);
     return source.dir;
   }, async () => {
@@ -1007,10 +1008,15 @@ journey("phone: a quote added on Mac opens the exact highlight from its source n
     await page.locator(".reader.noting").waitFor({ state: "detached" });
     await page.locator(".reader-scroll[data-whole]").waitFor();
     if (await page.evaluate(() => performance.timeOrigin) !== pageId) throw new Error("the note link reloaded the app");
-    await page.locator(".popup .field").waitFor();
-    if (await page.locator(".popup .field").inputValue() !== "Before setting out") throw new Error("the quote opened a different mark");
+    const popup = page.getByRole("dialog", { name: "Highlight", exact: true });
+    await popup.waitFor();
+    if (await popup.getByRole("textbox", { name: "Question" }).inputValue() !== question) throw new Error("the quote opened a different mark");
     // A touch also sends mouseover. On iOS the half-second Mac preview opened over the mark after the jump.
     await Bun.sleep(600);
     if (await page.locator(".peek").isVisible()) throw new Error("the note link's hover preview covered the passage");
+    // F-new-swipe-phone-quote-edge. After the source slides back, both edges must be on screen.
+    const { x, width } = (await popup.boundingBox())!;
+    const screen = page.viewportSize()!.width;
+    if (x < 0 || x + width > screen) throw new Error(`the linked highlight runs from ${x} to ${x + width} on a ${screen} pt screen`);
   });
 }, "phone");
