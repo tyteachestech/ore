@@ -9,7 +9,7 @@ capture → (AI: prequestions, skills, topics) → read + highlight (one highlig
 ## 2. Library layout (`~/Ore`, override with `ORE_LIBRARY`)
 
 ```
-AGENTS.md                      # rules for agents editing this folder (CLAUDE.md symlinks to it); every `ore` command brings it up to the rules this Ore ships, a changed one copied to `.ore/AGENTS-before-…md` first (F814)
+AGENTS.md                      # rules for agents editing this folder (CLAUDE.md symlinks to it); every `ore` command except the read-only search preview (`excerpt`) brings it up to the rules this Ore ships, a changed one copied to `.ore/AGENTS-before-…md` first (F814)
 skills.yaml                    # Tyler's skills: id, name, priority (P1 Focus|P2 Normal|P3 Light, D173), hook; optional archived (D173); optional earned_peak (D63, saved before exercises leave a skill; a floor for peak/level, never current strength); optional goal (D102), icon (mc:<name>, a pixel skill icon, D157; an emoji or ph:<name> from before it draws nothing), color, collection (D36); optional `review: {goal_minutes, weekdays_only, new_per_day, remix, plan, reminder}` (D60, D66, D67; defaults 10, false, 10, true, "", ""; reminder is local "HH:MM")
 topics/<slug>.md               # frontmatter: id, name, status (active|wanted), skills[], aliases[]; body: AI summary
 items/<yyyy>/<slug>-<id>/
