@@ -125,7 +125,16 @@ export function sweep(phone: boolean) {
     }
     return false;
   };
-  const opacity = (el: Element) => { let o = 1; for (let a: Element | null = el; a && a !== document.body; a = a.parentElement) o *= Number(getComputedStyle(a).opacity); return o; };
+  const opacity = (el: Element, reading = false) => {
+    let o = 1;
+    for (let a: Element | null = el; a && a !== document.body; a = a.parentElement) {
+      const alpha = Number(getComputedStyle(a).opacity);
+      // A drag dims the row left behind or the panel about to close (D304). Still test the words at rest.
+      if (reading && alpha < 1 && a.matches(".row.dragged, .app.folding .sidebar > *, .mynotes.folding > :not(.divider)")) continue;
+      o *= alpha;
+    }
+    return o;
+  };
 
   // Cut by the side of the screen itself, and his to tap there: the box it runs over, or null. Not cut by a strip that
   // scrolls sideways (which clips it first), nor a page pushed aside beneath the next one.
@@ -209,7 +218,7 @@ export function sweep(phone: boolean) {
       done.add(el);
       if (!el.closest(".app, .phone-app, [role='dialog'], [role='menu'], [role='listbox'], .popover, .popup, .toast")) continue;
       // His own colours (a note's text), a source's own (its code, its tables), and what no one reads as words.
-      if (el.closest(".ProseMirror, pre, code, .katex, math, svg, [data-contrast='own']")) continue;
+      if (el.closest(".ProseMirror, pre, code, .katex, math, svg, .doc td.covered, [data-contrast='own']")) continue;
       if (!el.getClientRects().length || el.closest("[inert], :is([role=dialog], [role=menu], [role=listbox], [role=tooltip])[data-state=closed]") || el.closest(":disabled, [aria-disabled='true']")) continue;
       const s = getComputedStyle(el);
       if (s.visibility === "hidden" || opacity(el) < 0.05 || moving(el)) continue;
@@ -223,7 +232,7 @@ export function sweep(phone: boolean) {
       const bg = ground(el);
       if (!bg) continue;
       const fg = ink(s.color);
-      const o = opacity(el);
+      const o = opacity(el, true);
       const drawn = compositeOver([fg[0], fg[1], fg[2], fg[3] * o], bg);
       const px = parseFloat(s.fontSize);
       const need = px >= 24 || (px >= 18.66 && Number(s.fontWeight) >= 700) ? 3 : 4.5;

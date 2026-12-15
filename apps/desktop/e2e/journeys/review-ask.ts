@@ -329,6 +329,9 @@ journey("every-control sweep: visible closed triggers, selected tabs and transpa
     <button data-state="closed" style="background:white;color:#777"><span>probe contrast</span></button>
     <button role="tab" aria-selected="true" style="outline:none">probe tab</button>
     <button style="outline:2px solid transparent">probe outline</button>
+    <table class="doc"><tbody><tr><td class="covered" style="color:transparent">probe hidden answer</td></tr></tbody></table>
+    <div class="row dragged" style="opacity:0.4;color:black"><span>probe dragged</span></div>
+    <div class="mynotes folding" style="color:black"><span style="opacity:0.35">probe folding</span></div>
   </main>`);
   const check = () => page.evaluate(() => (window as unknown as { __controlsCheck: () => Promise<string[]> }).__controlsCheck());
   await page.keyboard.press("Tab");
@@ -341,6 +344,7 @@ journey("every-control sweep: visible closed triggers, selected tabs and transpa
     for (const k of [...w.__controls.keys()]) if (k.includes("probe")) w.__controls.delete(k);
     document.body.replaceChildren();
   });
+  if (/probe (hidden answer|dragged|folding)/.test(seen)) throw new Error(`measured hidden answers or drag previews: ${seen}`);
   for (const [rule, label] of [["low contrast", "probe contrast"], ["no ring", "probe tab"], ["faint ring", "probe outline"]] as const) {
     if (!seen.split("; ").some((f) => f.startsWith(rule) && f.includes(label))) throw new Error(`missed ${label}: ${seen || "none"}`);
   }
