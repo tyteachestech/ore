@@ -58,7 +58,7 @@ journey("phone: a long question on a skill page takes two lines before it cuts (
 journey("phone: a highlight's note being typed is still there after the app is quit with it open (F76)", async (page) => {
   // The note saved only when the popup closed: iOS quitting the app with it open lost what he typed.
   await phoneSource(page, TESTING);
-  await tap(page, page.locator(".phone-tools > :first-child"));
+  await tap(page, page.locator(".phone-tools .collected-chip"));
   await tap(page, page.locator("aside.mynotes button").filter({ hasText: "after one week" }));
   const field = page.locator(".popup .field");
   await field.waitFor();
@@ -75,7 +75,7 @@ journey("phone: a highlight's note being typed is still there after the app is q
   await until("the reader is back at his place", () => page.evaluate(() => (document.querySelector(".phone-reader .reader-scroll")?.scrollTop ?? 0) > 0));
   await Bun.sleep(300);
   if (await page.locator(".phone-reader .reader.bars-hidden").count()) throw new Error("the reader came back at his place with its bars hidden");
-  await tap(page, page.locator(".phone-tools > :first-child"));
+  await tap(page, page.locator(".phone-tools .collected-chip"));
   await kept.first().waitFor({ timeout: 6000 });
   await tap(page, kept);
   if ((await field.inputValue()) !== "A note typed on the bus, then the app was quit.") throw new Error(`the note came back as “${await field.inputValue()}”`);
@@ -399,7 +399,7 @@ journey("phone: a refused link is read out and focus stays on the field; + Note 
   if (!(await field.evaluate((e) => e === document.activeElement))) throw new Error("focus left the field he has to fix");
   await page.keyboard.press("Escape");
   await phoneSource(page, TESTING);
-  await tap(page, page.locator(".phone-tools > :nth-child(2)"));
+  await tap(page, page.locator(".phone-tools .phone-note-tool"));
   await page.locator(".reader.noting").waitFor();
   await until("focus is on the note's page, on screen", async () => page.evaluate(() => {
     const a = document.activeElement;
@@ -589,7 +589,7 @@ journey("phone: a link to a part of the page that wasn't saved says the next ste
 
 journey("phone: Back from a note's link returns to that note, and a Linked from row opens the note it quotes (Codex UX sweep 9)", async (page) => {
   await phoneSource(page, AGENTS);
-  await tap(page, page.locator(".phone-tools > :nth-child(2)"));
+  await tap(page, page.locator(".phone-tools .phone-note-tool"));
   await page.locator(".reader.noting").waitFor();
   const editor = page.locator(".phone-reader [contenteditable=true]").first();
   await editor.click();
@@ -601,7 +601,7 @@ journey("phone: Back from a note's link returns to that note, and a Linked from 
   await page.locator(".phone-reader [contenteditable] a").filter({ hasText: "The Testing Effect" }).first().click();
   await page.locator(".phone-reader .doc h1, .phone-reader .doc-head h1").filter({ hasText: "Testing" }).first().waitFor();
   // Its note's Linked from opens the note it quotes, not the article.
-  await tap(page, page.locator(".phone-tools > :nth-child(2)"));
+  await tap(page, page.locator(".phone-tools .phone-note-tool"));
   await tap(page, page.locator(".linked-from .backlink").filter({ hasText: AGENTS }).first());
   await page.locator(".reader.noting").waitFor({ timeout: 3000 });
   await page.locator(".mynotes").filter({ hasText: "Bus link:" }).waitFor();
@@ -616,7 +616,7 @@ journey("phone: Back from a note's link returns to that note, and a Linked from 
 journey("phone: a skill's note lists the notes that link to it under Linked from, and a row opens that note (real-use round 9)", async (page) => {
   // The Mac's skill page drew Linked from under its note; the phone's skill note drew the note alone.
   await phoneSource(page, AGENTS);
-  await tap(page, page.locator(".phone-tools > :nth-child(2)"));
+  await tap(page, page.locator(".phone-tools .phone-note-tool"));
   await page.locator(".reader.noting").waitFor();
   const editor = page.locator(".phone-reader [contenteditable=true]").first();
   await editor.click();
@@ -676,7 +676,7 @@ journey("phone: while he types in the note beside a source, its highlights' tint
   await phoneSource(page, TESTING);
   const tints = () => page.evaluate(() => ["keep", "card", "question", "apply"].reduce((n, k) => n + (CSS.highlights.get(`hl-${k}`)?.size ?? 0), 0));
   await until("the source's highlights are tinted", async () => (await tints()) > 0);
-  await tap(page, page.locator(".phone-tools > :nth-child(2)"));
+  await tap(page, page.locator(".phone-tools .phone-note-tool"));
   await page.locator(".reader.noting").waitFor();
   await until("focus is on the note", () => page.evaluate(() => !!document.activeElement?.closest(".mynotes")));
   await until("no tint is painted while the note has the keyboard", async () => (await tints()) === 0);
@@ -696,7 +696,7 @@ journey("phone: the tints are off before the note takes the focus, so opening it
     if ((e.target as Element).closest?.(".mynotes")) (window as unknown as { tintsAtFocus: number }).tintsAtFocus = ["keep", "card", "question", "apply"].reduce((n, k) => n + (CSS.highlights.get(`hl-${k}`)?.size ?? 0), 0);
   }, { capture: true }));
   await until("the source's highlights are tinted", () => page.evaluate(() => (CSS.highlights.get("hl-keep")?.size ?? 0) + (CSS.highlights.get("hl-card")?.size ?? 0) > 0));
-  await tap(page, page.locator(".phone-tools > :nth-child(2)"));
+  await tap(page, page.locator(".phone-tools .phone-note-tool"));
   await until("focus is on the note", () => page.evaluate(() => !!document.activeElement?.closest(".mynotes")));
   const at = await page.evaluate(() => (window as unknown as { tintsAtFocus?: number }).tintsAtFocus);
   if (at !== 0) throw new Error(`${at} highlights were still painted as the focus came into the note`);
@@ -780,7 +780,7 @@ journey("phone: words selected inside a highlight he already made open that high
   if ((await field.inputValue()) !== "Morning plan: recall before reading.") throw new Error(`the popup's note is “${await field.inputValue()}”: a second highlight was made inside the first`);
   await page.keyboard.press("Escape");
   // Three in the seed and the one he made: no fifth.
-  await until("Collected counts one new highlight, not two", async () => /Collected 4$/.test((await page.locator(".phone-tools > :first-child").innerText()).trim()));
+  await until("Collected counts one new highlight, not two", async () => /Collected 4$/.test((await page.locator(".phone-tools .collected-chip").innerText()).trim()));
 }, "phone");
 
 journey("phone: the bin on a highlight that has a note asks first, and a shake brings both back (D398)", async (page) => {
@@ -798,7 +798,7 @@ journey("phone: the bin on a highlight that has a note asks first, and a shake b
       await Bun.sleep(250);
       return false;
     }, 10000);
-    await tap(page, page.locator(".phone-tools > :first-child"));
+    await tap(page, page.locator(".phone-tools .collected-chip"));
     await tap(page, row.first());
     await field.waitFor();
   };

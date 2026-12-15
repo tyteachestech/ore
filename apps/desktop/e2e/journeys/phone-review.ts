@@ -566,13 +566,27 @@ journey("phone: the reader's bars go as he scrolls down, stay away as he scrolls
       }
     }, by);
     await Bun.sleep(400);
+    const bar = page.locator(".phone-tools");
+    const remaining = () => bar.locator(".read-sections circle[stroke-dashoffset]").getAttribute("stroke-dashoffset");
+    const start = Number(await remaining());
     await scroll(600);
     await until("a scroll down hides the bars", hidden);
+    await until("the whole bar clears the bottom edge and the progress ring advances", async () =>
+      await bar.evaluate((el) => el.getBoundingClientRect().top >= innerHeight) && Number(await remaining()) < start);
     await scroll(-200);
     await Bun.sleep(400);
     if (!(await hidden())) throw new Error("a scroll back up brought the bars over the text");
-    await Bun.sleep(300); // a tap that stops a scroll is no tap
-    const p = await pointAt(page, "practice 12 is", ".phone-reader .doc");
+    // Tap a line already in view. pointAt scrolled a distant paragraph here immediately before the
+    // tap, so the reader correctly treated it as a tap that stops scrolling (F748).
+    const p = await page.locator(".phone-reader .doc p").evaluateAll((paragraphs) => {
+      const range = document.createRange();
+      for (const paragraph of paragraphs) {
+        range.selectNodeContents(paragraph);
+        const r = range.getClientRects()[0];
+        if (r && r.top > 96 && r.bottom < innerHeight - 96) return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }
+      throw new Error("No line of text visible between the reader's bars");
+    });
     await page.touchscreen.tap(p.x, p.y);
     await until("a single tap brings the bars back", async () => !(await hidden()));
     await Bun.sleep(400);
@@ -592,7 +606,7 @@ journey("phone: Sections opens low with the text above it, pulls up to the top o
   const body = Array.from({ length: 30 }, (_, i) => `## Part ${i + 1} of the long book\n\nRetrieval practice is the act of pulling information out of memory. `.repeat(1) + "It works.\n").join("\n");
   await phoneWith(page, async () => (await createItem({ root: PHONE_LIB }, { type: "article", title: "A book of thirty parts", body })).dir, async () => {
     await phoneSource(page, "A book of thirty parts");
-    await tap(page, page.locator(".read-pill"));
+    await tap(page, page.locator(".read-sections"));
     const sheet = page.locator(".sections-sheet");
     await sheet.waitFor();
     await Bun.sleep(300);
@@ -623,7 +637,7 @@ journey("phone: Sections opens low with the text above it, pulls up to the top o
     await tap(page, page.getByRole("button", { name: "Back" }));
   });
   await phoneSource(page, TESTING);
-  await tap(page, page.locator(".read-pill"));
+  await tap(page, page.locator(".read-sections"));
   const sheet = page.locator(".sections-sheet");
   await sheet.waitFor();
   await Bun.sleep(300);

@@ -115,7 +115,7 @@ journey("phone: the add sheet says what a link will come in as before Add, its t
 journey("phone: a jump from Sections puts the heading below the Back bar, not under it (F73)", async (page) => {
   // The jump put the heading 24pt under the scroller's top, which on the phone is under the floating Back bar.
   await phoneSource(page, TESTING);
-  await tap(page, page.locator(".read-pill"));
+  await tap(page, page.locator(".read-sections"));
   await tap(page, page.locator(".sections-sheet .pick-row").last());
   await page.locator(".sections-sheet").waitFor({ state: "detached" });
   await until("the heading is in sight below the bar", () =>
@@ -1032,7 +1032,7 @@ journey("phone: every field on every screen stays in sight when the keyboard com
   // A source: its page, Find, the note, a highlight's note, Finish.
   await phoneSource(page, TESTING);
   note(...(await coveredFields(page, "source")));
-  await tap(page, page.locator(".phone-tools > :last-child"));
+  await tap(page, page.locator(".phone-tools [aria-label='Find in source']"));
   note(...(await coveredFields(page, "source, Find")));
   await esc();
   await tap(page, page.getByRole("button", { name: "Source actions" }));
@@ -1040,7 +1040,7 @@ journey("phone: every field on every screen stays in sight when the keyboard com
   note(...(await coveredFields(page, "source, Finish")));
   await esc();
   // A highlight's note, from Collected.
-  await tap(page, page.locator(".phone-tools > :first-child"));
+  await tap(page, page.locator(".phone-tools .collected-chip"));
   await tap(page, page.locator("aside.mynotes button").filter({ hasText: "after one week" }));
   await page.locator(".popup .field").waitFor();
   note(...(await coveredFields(page, "highlight's note")));

@@ -71,10 +71,10 @@ async function actionSheet() {
 }
 
 async function sections() {
-  const { ReadingPill } = await import("../../src/Outline");
+  const { ReadingSections } = await import("../../src/Outline");
   const doc = document.createElement("div");
   doc.innerHTML = Array.from({ length: 30 }, (_, i) => `<h2>Part ${i}</h2>`).join("");
-  await act(async () => root.render(<ReadingPill scroll={{ current: doc }} ready doc={doc} />));
+  await act(async () => root.render(<ReadingSections scroll={{ current: doc }} ready doc={doc} />));
   await act(async () => host.querySelector("button")!.click());
   const sheet = document.querySelector<HTMLElement>('[role="dialog"]')!;
   const list = sheet.querySelector<HTMLElement>(".pick-list")!;

@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { PHONE } from "../ore";
 
 /** A bottom sheet's layer on the phone: on the body, so it covers the whole screen it opened from, the reader's
- *  floating bar and pill included (inside that screen it sat in the layer of its ⋯ or pill, under the bar), and
+ *  reading tools included (inside that screen it could sit below the bar), and
  *  above toasts (styles.css). On the Mac it stays where it is. */
 export const sheetLayer = (sheet: ReactElement) => (PHONE ? createPortal(sheet, document.body) : sheet);
 
