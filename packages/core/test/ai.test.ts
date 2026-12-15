@@ -330,7 +330,7 @@ describe("AI adapter", () => {
     await expect(runAgent(lib, { prompt: "grade", cwd: lib.root, schema: Schema, input: {} })).rejects.toThrow(/claude returned invalid grade output twice/);
   });
 
-  // F-new-empty-enrich: Claude turns back a reply that breaks a size limit; out of its own corrections, it ends the run with an error.
+  // F1562: Claude turns back a reply that breaks a size limit; out of its own corrections, it ends the run with an error.
   test("Claude running out of its own corrections still gets Ore's second try, and its cost is counted", async () => {
     const lib = await tempLibrary();
     fakeClaude([{ rating: 3 }]);

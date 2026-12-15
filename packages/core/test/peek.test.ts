@@ -43,7 +43,7 @@ describe("peekLink", () => {
     }
   });
 
-  // F-new-peek-empty-page: the FT's and Diffusion Explainer's pages are drawn by scripts; the look said nothing, then the add refused them.
+  // F1565: the FT's and Diffusion Explainer's pages are drawn by scripts; the look said nothing, then the add refused them.
   test("a page drawn by scripts, with no text in it, says why before he adds it", async () => {
     const s = site();
     try {

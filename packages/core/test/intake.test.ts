@@ -4375,7 +4375,7 @@ test("PowerPoint: a large figure that comes again on three slides is kept on eac
   expect(item.body.split(/<!-- slide \d+ -->/).slice(1).map((s) => images(s).length)).toEqual([2, 2, 1]);
 });
 
-// F-new-file-name-links: Notion makes a link of any name that ends like a web address, so "CLAUDE.md" comes in
+// F1563: Notion makes a link of any name that ends like a web address, so "CLAUDE.md" comes in
 // as [CLAUDE.md](http://CLAUDE.md), a link to a site that isn't there.
 describe("a file's name that Notion turned into a link", () => {
   const body = async (md: string, html = false) => (await addText(await tempLibrary(), md, { html })).body;
@@ -4414,7 +4414,7 @@ describe("a file's name that Notion turned into a link", () => {
   });
 });
 
-// F-new-hf-space: a Hugging Face Space's page is only a frame around the article, which sits at an address of its own.
+// F1564: a Hugging Face Space's page is only a frame around the article, which sits at an address of its own.
 describe("a Hugging Face Space that is an article", () => {
   const link = "https://huggingface.co/spaces/acme/blogpost-demo";
   const inner = "https://acme-blogpost-demo.static.hf.space/index.html";

@@ -106,7 +106,7 @@ const NO_LIMITS = ["minItems", "maxItems", "minLength", "maxLength", "minimum", 
 
 /** JSON Schema for the vendor CLIs. Claude keeps the size limits: its CLI checks each reply against them and has the
  *  AI correct one that breaks them within the run, where an empty list used to pass and cost the whole run
- *  (F-new-empty-enrich). Codex's strict mode rejects some of them, so it gets none; zod enforces them for both. */
+ *  (F1562). Codex's strict mode rejects some of them, so it gets none; zod enforces them for both. */
 export function vendorSchema(schema: z.ZodType, vendor: Vendor): object {
   const dropped = new Set(["$schema", "pattern", "format", ...(vendor === "claude" ? [] : NO_LIMITS)]);
   const strip = (v: unknown): unknown => {

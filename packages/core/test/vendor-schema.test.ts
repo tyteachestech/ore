@@ -38,7 +38,7 @@ describe("AI output schemas", () => {
       expect(loose(vendorSchema(schema, "codex"), name)).toEqual([]);
     });
 
-  // F-new-empty-enrich: the limits were taken out for both, so Claude's own check passed a reply with no prequestions
+  // F1562: the limits were taken out for both, so Claude's own check passed a reply with no prequestions
   // and no topics, and Ore could only refuse it once the run was over.
   test("Claude is given the size limits, so it turns back an empty list while the AI can still fix it; Codex, whose strict mode refuses them, is not", () => {
     const lists = (vendor: "claude" | "codex") => (vendorSchema(EnrichOutput, vendor) as { properties: Record<string, object> }).properties;
