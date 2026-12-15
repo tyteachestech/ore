@@ -1174,10 +1174,26 @@ journey("phone: Search starts with Recent alone, marks what matched, and lists a
     await sheet.locator("[cmdk-group-heading]", { hasText: "Recent" }).waitFor();
     const headings = await sheet.locator("[cmdk-group-heading]").allTextContents();
     if (headings.join() !== "Recent") throw new Error(`the empty search shows ${headings.join(", ")}, not Recent alone`);
+    // A title can match a lecture and an article. The passage and the recording time distinguish them.
+    await sheet.locator("input").fill("test");
+    const lecture = sheet.getByRole("option").filter({ hasText: "Lecture 4" });
+    const article = sheet.getByRole("option").filter({ hasText: TESTING });
+    await until("both titles have a passage", async () => (await lecture.innerText()).includes("why testing yourself") && (await article.innerText()).includes("a practice test produces"));
+    if (!await lecture.getByText("Learning · 0:00", { exact: true }).count()) throw new Error("The lecture needs its skill and time");
+    if (!await article.getByText("Learning · Teaching", { exact: true }).count()) throw new Error("The article needs both its skills");
+    if (await article.locator("mark").count() !== 2) throw new Error("The matching word needs a mark in the title and in the passage");
+    if (!await lecture.locator('.thumb.none[data-kind="audio"]').count()) throw new Error("The recording has a generic article icon");
+    await sheet.locator("input").fill("why testing yourself");
+    await lecture.filter({ hasText: "why testing yourself" }).waitFor();
+    if (/…[\d:]+\]/.test(await lecture.innerText())) throw new Error("Search left part of a cut timestamp in the passage");
+    await sheet.locator("input").fill("the gap only");
+    await lecture.filter({ hasText: "The gap only shows" }).waitFor();
+    if (!await lecture.getByText("Learning · 0:30", { exact: true }).count()) throw new Error("The matched passage needs its own timestamp");
     await sheet.locator("input").fill("tidal");
     const mark = sheet.locator("[cmdk-item] .palette-title mark").first();
     await mark.waitFor();
     if ((await mark.textContent()) !== "tidal") throw new Error(`the title marks “${await mark.textContent()}”, not the word he typed`);
+    await sheet.getByText(/^The millpond filled/).waitFor(); // Only the title matched, so use the opening words.
     // Actions come back once he types a word that names one.
     await sheet.locator("input").fill("review");
     await sheet.getByRole("option", { name: "Start review" }).waitFor();

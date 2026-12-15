@@ -22,7 +22,7 @@ function mount(skills: Skill[]) {
   const root = createRoot(div);
   const el = (skills: Skill[], newSkill = 0): ReactElement => (
     <HintProvider>
-      <Sidebar newSkill={newSkill} skills={skills} skill={null} within={false} home onHome={() => {}} feed={false} onFeed={() => {}} loose={false} noSkill={false} onNoSkill={() => {}} hidden={false} peek={false} onPointer={() => {}} onOpen={() => {}} menu={() => []} onCreated={() => {}} onArrange={() => {}} onDeleteCollection={() => {}} />
+      <Sidebar newSkill={newSkill} skills={skills} skill={null} within={false} onSearch={() => {}} home onHome={() => {}} feed={false} onFeed={() => {}} loose={false} noSkill={false} onNoSkill={() => {}} hidden={false} peek={false} onPointer={() => {}} onOpen={() => {}} menu={() => []} onCreated={() => {}} onArrange={() => {}} onDeleteCollection={() => {}} />
     </HintProvider>
   );
   act(() => root.render(el(skills)));

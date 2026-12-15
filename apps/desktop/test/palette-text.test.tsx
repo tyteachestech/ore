@@ -51,7 +51,65 @@ test("⌘K lists a source that matches only in its text, however many matches th
     expect(inText[0]).toContain("Turing essay 0");
     // Best first and no more than a list can be read through.
     expect(inText).toHaveLength(20);
+    // A second query must clear those passages immediately, before another search can answer.
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")!.set!.call(input, "anotherword");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(document.querySelectorAll("[cmdk-item] .palette-hit")).toHaveLength(0);
   } finally {
+    await act(async () => root.unmount());
+    at.remove();
+  }
+});
+
+test("⌘K previews only the selected source and ignores a late answer for the preceding choice", async () => {
+  const [{ createRoot }, { Palette }] = await Promise.all([import("react-dom/client"), import("../src/Palette")]);
+  const items = ["First", "Second", "Third"].map((id) => ({
+    id, title: id + " essay", path: id + "/doc.md", type: "markdown", skills: ["practice"], captured_at: "2026-11-01T00:00:00Z",
+  } as Item));
+  const calls: string[][] = [];
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => release = resolve);
+  Object.assign(w, {
+    __TAURI_INTERNALS__: {
+      convertFileSrc: (p: string) => p,
+      invoke: async (_: string, { args }: { args: string[] }) => {
+        if (args[0] !== "excerpt") return [];
+        calls.push(args.slice(1));
+        const id = args[1]!.split("/")[0];
+        if (id === "First") await held;
+        return [{ id, text: id + " passage <em>as typed</em>" }];
+      },
+    },
+  });
+  const at = document.createElement("div");
+  document.body.append(at);
+  const root = createRoot(at);
+  const none = () => {};
+  await act(async () => root.render(<Palette actions={[]} recent={[]} items={items} skills={[]} skill={null} onSkill={none} onSkillNote={none} onOpen={none} onCreated={none} onClose={none} sourceActions={() => []} />));
+  try {
+    const input = at.querySelector<HTMLInputElement>("[cmdk-input]")!;
+    const type = async (query: string) => {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")!.set!.call(input, query);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+    };
+    await type("essay");
+    expect(calls).toEqual([["First/doc.md"]]);
+    await type("Second");
+    expect(calls).toEqual([["First/doc.md"], ["Second/doc.md"]]);
+    expect(at.textContent).toContain("Second passage <em>as typed</em>");
+    expect(at.querySelector("em")).toBeNull();
+    await act(async () => release());
+    expect(at.textContent).toContain("Second passage");
+    expect(at.textContent).not.toContain("First passage");
+    await type("zzzzzz");
+    expect(at.textContent).not.toContain("Second passage");
+  } finally {
+    release();
     await act(async () => root.unmount());
     at.remove();
   }

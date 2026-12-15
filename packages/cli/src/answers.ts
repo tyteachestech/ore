@@ -3,7 +3,7 @@
 // Types only. The app (apps/desktop/src/ore.ts) imports these and nothing else from here; before this file it
 // kept its own copies, and one had drifted (a search hit's `item` and `snippet`).
 import type {
-  AnchoredAnnotation, askAboutCard, attachAudiobook, chapterRecallFeedback, cardHistory, DiagramResult, explainTerm, gradeAnswer, importOpml, itemCardSkills, NotesResult, QuestionView, readExerciseChat, recallFeedback, recapAt, research, transcriptOf, TryView,
+  AnchoredAnnotation, askAboutCard, attachAudiobook, chapterRecallFeedback, cardHistory, DiagramResult, explainTerm, gradeAnswer, importOpml, itemCardSkills, NotesResult, QuestionView, readExerciseChat, recallFeedback, recapAt, research, sourceExcerpt, transcriptOf, TryView,
 } from "@ore/core";
 import type { Highlighted, ListedSource, ShownSource } from "./cmd-items.ts";
 import type { DueRow, ShownCard, SkillStatsRow } from "./cmd-study.ts";
@@ -11,6 +11,8 @@ import type { DueRow, ShownCard, SkillStatsRow } from "./cmd-study.ts";
 /** `ore peek <url>`: what a link will come in as, or why it would be refused; null when there is nothing quick to read. */
 export type { Peek } from "@ore/core";
 export type { Backlink, CardGem, Evidence, Intent, Prequestion, Priority, ReviewResult, SearchHit, Skill, SkillColor, Strength, Today, TryLine } from "@ore/core";
+/** One opening passage from `ore excerpt`. */
+export type SourceExcerpt = NonNullable<ReturnType<typeof sourceExcerpt>>;
 export type { SessionEnd } from "./cmd-study.ts";
 /** `ore feed import`: the feeds an OPML file listed, followed, already followed, or skipped with why. */
 export type FeedImport = Awaited<ReturnType<typeof importOpml>>;

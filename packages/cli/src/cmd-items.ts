@@ -1,6 +1,6 @@
 import { relative, resolve } from "node:path";
 import { MARKS, hasMark, marksOf, markStatus, markText, markView } from "@ore/core/marks";
-import { markSkillFolders, originalViewFile, paths, withLock } from "@ore/core";
+import { markSkillFolders, originalViewFile, paths, sourceExcerpt, withLock } from "@ore/core";
 import {
   digAnswer, digAsk, digReady, digState, dropDig, endDig, startDig, type Dig,
   reimportSource,
@@ -110,6 +110,15 @@ export type Highlighted = Annotation & { kept_from_feed?: true };
 const brief = (a: { id: string; exact: string; intent: string }) => ({ id: a.id, exact: a.exact, intent: a.intent });
 
 export const itemCommands: Record<string, Command> = {
+  excerpt: {
+    usage: "<path>…                      opening words for up to eight sources (paths from ls); skips unavailable ones",
+    async run(files) {
+      const lib = openLibrary();
+      const data = files.slice(0, 8).flatMap((path) => sourceExcerpt(lib, path) ?? []);
+      return { data, text: data.map((e) => e.text).join("\n") };
+    },
+  },
+
   add: {
     usage: "<url|path> | --stdin [--html] | --tab [--skill s] [--type t] [--for <question>] [--course] [--no-enrich]   ingest → items/, status inbox (--stdin: pasted text as a Markdown source, --html: the paste is HTML, its headings, tables, math, code and images kept; --tab: the page open in the frontmost Safari or Chrome window, as signed in there, D96; --for: added for a question, D75; --course: every lesson of a Claude Academy course or YouTube playlist as its own source, D79); enrich runs in background",
     options: { skill: { type: "string", multiple: true }, type: { type: "string" }, stdin: { type: "boolean" }, html: { type: "boolean" }, tab: { type: "boolean" }, for: { type: "string" }, course: { type: "boolean" }, "no-enrich": { type: "boolean" } },

@@ -175,6 +175,9 @@ kbd {
 .side-item.on { background: var(--bg-active); color: var(--text); box-shadow: var(--lift); }
 .side-main { display: flex; align-items: center; gap: 8px; width: 100%; height: 28px; padding: 0 10px; border-radius: 6px; color: inherit; text-align: left; }
 .side-main .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-search { width: calc(100% - 8px); height: 34px; margin: 0 4px 12px; padding: 0 8px; color: var(--text-read); background: var(--bg-hover); border-radius: 8px; }
+.side-search:hover { color: var(--text); background: var(--bg-active); }
+.side-search kbd { flex: none; margin-left: auto; }
 .side-item kbd { margin-left: 6px; }
 .side-item .mark { flex: none; display: grid; place-items: center; width: 18px; height: 20px; margin-left: -2px; position: relative; top: -1px; } /* centred on the label's capitals, not its line box */
 /* Beside a Geist label an emoji reads ~1px low (measured on his Retina screen, 2026-10-29). */
@@ -422,12 +425,23 @@ img.thumb { filter: brightness(0.86); }
    end and isn't faded as if more waited below (.fade-more). */
 [cmdk-list] { max-height: 360px; overflow-y: auto; overscroll-behavior: contain; padding: 6px; scroll-padding-block: 6px; }
 [cmdk-group-heading] { color: var(--faint); font-size: 11px; font-weight: 600; padding: 8px 10px 4px; }
+[cmdk-list].palette-tasks { max-height: 425px; }
+.palette-tasks [cmdk-group-heading] { font-size: 12px; font-weight: 500; padding-top: 10px; }
 [cmdk-item] { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border-radius: 6px; color: var(--text); }
 [cmdk-item][data-selected="true"] { background: var(--bg-active); }
 [cmdk-item] .sub { color: var(--faint); }
 [cmdk-item] kbd { margin-left: auto; flex: none; font-variant-numeric: tabular-nums; }
 [cmdk-empty] { color: var(--muted); padding: 16px; }
 [cmdk-list] + .panel-foot { border-top: 1px solid var(--border); /* edge: divider */ }
+/* Hold the passage's space while he moves through results. The selected row stays in reach above it. */
+.palette-preview { flex: none; min-height: 144px; padding: 18px 22px; background: color-mix(in srgb, var(--bg) 40%, var(--bg-raised)); color: var(--muted); border-top: 1px solid var(--border); /* edge: divider */ }
+.preview-meta { margin-bottom: 10px; overflow: hidden; white-space: pre; text-overflow: ellipsis; font-size: 12px; }
+.preview-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; font: 17px/1.5 var(--font-serif); color: var(--text); }
+@media (max-height: 520px) {
+  .palette-preview { min-height: 88px; padding: 8px 16px; }
+  .preview-meta { margin-bottom: 4px; }
+  .preview-text { -webkit-line-clamp: 2; font-size: 15px; }
+}
 
 /* Keyboard shortcuts (⌘/) */
 .panel.keys { width: min(560px, 90vw); }
@@ -3301,20 +3315,33 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone .palette-clear svg { box-sizing: content-box; padding: 3px; border-radius: 50%; background: var(--muted); }
 .phone .palette-close { display: grid; place-items: center; flex: none; height: 44px; padding: 0 4px 0 8px; background: none; border: 0; color: var(--text); font: 400 17px var(--font); }
 .phone .overlay .panel [cmdk-list] { flex: 1; min-height: 0; max-height: none; }
+/* The results scroller can take focus when another match unfolds. The rows keep their own focus cues. */
+.phone .panel:has(.palette-field) > [cmdk-list]:focus-visible { outline: none; }
 .phone .overlay .panel [cmdk-item] { min-height: 44px; height: auto; font-size: 16px; }
 /* A long title wraps, up to three lines, as Obsidian's search shows a whole name: cut to one line, two titles that
    start alike looked the same (Tyler 2026-12-09). The row grows with it, and a snippet under a hit keeps two lines. */
 .phone .overlay .panel [cmdk-item]:has(.palette-title, .palette-hit) { padding-block: 8px; }
+.phone .overlay .panel [cmdk-item]:has(.palette-result, .palette-hit) { align-items: flex-start; padding: 14px 12px; }
+.phone .tap-results [cmdk-item]:has(.palette-result, .palette-hit):not(:active) { background: none; }
+.phone [cmdk-item]:has(.palette-result, .palette-hit) > .thumb { margin-top: 1px; }
+.phone [cmdk-item]:has(.palette-result, .palette-hit) > .thumb.none { width: 22px; height: 22px; color: var(--muted); background: none; outline: none; }
+.phone [cmdk-item]:has(.palette-result, .palette-hit) > .thumb.none svg { width: 22px; height: 22px; }
+.phone .palette-result, .phone .palette-hit { display: flex; flex-direction: column; min-width: 0; gap: 5px; line-height: 1.4; }
+.phone .palette-result .palette-title, .phone .palette-hit .title { font-weight: 600; }
+.phone .palette-passage, .phone .palette-hit > .sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; white-space: normal; font-size: 15px; color: var(--text-read); }
+.phone :is(.palette-result, .palette-hit) .palette-detail { font-size: 13px; color: var(--muted); white-space: normal; overflow-wrap: anywhere; }
 .phone :is([cmdk-item] .palette-title, .palette-hit > .title) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; overflow-wrap: anywhere; }
-.phone .palette-hit > .sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+.phone .palette-hit > .sub { -webkit-line-clamp: 2; }
 /* What matched in a name is marked, as in the lists' search (.row .snip mark): he sees why it came up (Obsidian's search). */
 :is(.palette-title, .palette-hit > .title, [cmdk-item]) > mark, .palette-title mark, .phone .palette-hit .sub mark { background: var(--keep); color: inherit; font-weight: inherit; border-radius: 2px; }
+.phone :is(.palette-result, .palette-hit) mark { background: none; color: color-mix(in srgb, var(--keep-solid) 42%, var(--text)); }
+.phone :is(.palette-passage, .palette-hit .sub) mark { background: color-mix(in srgb, var(--keep) 55%, transparent); border-radius: 2px; }
 /* A source's other matches in the text, folded under its row: the count of places and a caret, a 44 pt target. */
-.palette-more { display: flex; align-items: center; justify-content: flex-end; gap: 2px; flex: none; min-width: 44px; height: 44px; margin: -8px -10px -8px auto; padding: 0 10px; background: none; border: 0; color: var(--muted); font: inherit; font-size: calc(13px * var(--type, 1)); font-variant-numeric: tabular-nums; }
+.palette-more { align-self: center; display: flex; align-items: center; justify-content: flex-end; gap: 2px; flex: none; min-width: 44px; height: 44px; margin: -8px -10px -8px auto; padding: 0 10px; background: none; border: 0; color: var(--muted); font: inherit; font-size: calc(13px * var(--type, 1)); font-variant-numeric: tabular-nums; }
 .palette-more svg { transition: transform var(--t-1) var(--ease-out); }
 .palette-more.open svg { transform: rotate(90deg); }
 /* Under its source: in line with the title above, past where the picture sits. */
-.palette-hit.under { padding-left: 42px; }
+.palette-hit.under { padding-left: 32px; }
 .phone .palette-kind { font-size: calc(12px * var(--type, 1)); color: var(--muted); }
 .phone .overlay .panel .panel-foot:not(:has(.err)) { display: none; }
 .phone .overlay .panel .panel-foot .right { display: none; }

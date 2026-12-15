@@ -39,13 +39,15 @@ async function main(argv: string[]): Promise<number> {
   })();
   const json = Boolean(values.json);
   const out = await cmd.run(positionals, values as Record<string, unknown>);
-  // Library history (D5): best effort, never fails the command.
-  try {
-    const lib = openLibrary();
-    refreshAgents(lib); // an old library gets today's rules for agents (F814), before the snapshot records them
-    snapshot(lib);
-  } catch {
-    /* no library yet, or git missing */
+  // Library history (D5): best effort. Moving through Search results never changes the library.
+  if (name !== "excerpt") {
+    try {
+      const lib = openLibrary();
+      refreshAgents(lib); // an old library gets today's rules for agents (F814), before the snapshot records them
+      snapshot(lib);
+    } catch {
+      /* no library yet, or git missing */
+    }
   }
   if (json) console.log(JSON.stringify(out.data, null, 2));
   else if (out.text) console.log(out.text);
