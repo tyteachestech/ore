@@ -119,12 +119,12 @@ journey("phone: a long title on Today and in Sources shows on two lines, with th
     const pic = row.querySelector(".thumb")!.getBoundingClientRect();
     const line = row.querySelector(".thumb-line")!;
     const at = line.getBoundingClientRect();
-    // On the picture, at its foot: the line takes no room of its own, and the picture is as big as the row.
+    // The line takes no room of its own under a picture or its compact format icon.
     // The line is shown and the dots are not (D326).
     const shown = getComputedStyle(line).display !== "none" && !(row.querySelector(".dot-bar") && getComputedStyle(row.querySelector(".dot-bar")!).display !== "none");
-    return shown && pic.width >= 112 && at.top >= pic.top && Math.abs(at.bottom - pic.bottom) <= 6 && at.left >= pic.left - 1 && at.right <= pic.right + 1;
+    return shown && pic.width === (row.querySelector("img.thumb") ? 112 : 44) && at.top >= pic.top && Math.abs(at.bottom - pic.bottom) <= 6 && at.left >= pic.left - 1 && at.right <= pic.right + 1;
   });
-  if (!meter) throw new Error("Today: the reading line is not on the foot of a 112 pt picture");
+  if (!meter) throw new Error("Today: the reading line is not on the foot of the picture or format icon");
   await page.evaluate(() => document.documentElement.style.setProperty("--type", "1"));
   await tap(page, page.getByRole("button", { name: "Open menu" }));
   await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Sources" }));
@@ -182,6 +182,10 @@ journey("phone: a file picked with + is read on the phone; a picture waits for t
   await pick("outline.pdf");
   await page.locator(".add-link").waitFor({ state: "detached" });
   await page.getByText("Added “Remembering on purpose”").waitFor();
+  const cover = page.locator(".home-read", { hasText: "Remembering on purpose" }).locator("img.thumb");
+  await cover.waitFor();
+  await until("Today keeps the PDF's first page at its full size", () => cover.evaluate((i: HTMLImageElement) =>
+    i.naturalWidth > 0 && i.width === 112 && i.height === 63));
   // Codex sweep 4: a Korean PDF whose font names its encoding read as only its punctuation without the CMaps.
   await pick("korean.pdf");
   await page.locator(".add-link").waitFor({ state: "detached" });

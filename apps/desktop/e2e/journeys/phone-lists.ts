@@ -169,7 +169,11 @@ journey("phone: a Sources row is a small picture, the title, a line of how long 
 
 journey("phone: under a Today title one line says how long is left and where the source is from, as the Mac's rows do (D341, F1325, F1326)", async (page) => {
   await page.locator(".home-read .title").first().waitFor();
-  // A larger phone still has room for the site at 28 pt. On a narrower one New and the time come first.
+  // Unfinished rows keep their progress, unopened rows share a single heading. Neither heading stands alone.
+  const groups = await page.locator(".home-cont h2, .home-cont .home-read").evaluateAll((els) =>
+    els.map((e) => e.matches("h2") ? e.textContent : e.querySelector(".thumb-line") ? "started" : "fresh").join("|"));
+  if (!/^Continue reading(\|started)+\|New to read(\|fresh)+$/.test(groups)) throw new Error(`Today groups: ${groups}`);
+  // A larger phone still has room for the site at 28 pt. On a narrower one the time comes first.
   for (const [width, t] of [[390, 1], [390, 28 / 17], [430, 28 / 17]] as const) {
     await page.setViewportSize({ width, height: 844 });
     await page.evaluate((t) => document.documentElement.style.setProperty("--type", String(t)), t);
@@ -177,12 +181,13 @@ journey("phone: under a Today title one line says how long is left and where the
       const [title, meta, r] = [row.querySelector(".title")!.getBoundingClientRect(), row.querySelector(".home-meta")!.getBoundingClientRect(), row.getBoundingClientRect()];
       const parts = [...row.querySelectorAll<HTMLElement>(".home-meta > span")].map((c) => ({ text: c.textContent ?? "", box: c.getBoundingClientRect() }));
       const onLine = parts.filter(({ box }) => box.width > 0 && box.height > 0 && Math.abs(box.top - meta.top) <= 1);
-      const fresh = row.querySelector(".home-new")?.getBoundingClientRect();
+      const icon = row.querySelector(".thumb.none")?.getBoundingClientRect();
       return {
         name: row.querySelector(".title")!.textContent!.slice(0, 30),
         line: onLine.map((c) => c.text).join(" | "),
-        // New leads the detail line and leaves the picture clear. The time still fits beside it.
-        newAtStart: fresh ? Math.abs(fresh.left - meta.left) <= 1 && onLine[0]?.text === "New" : null,
+        fresh: !row.querySelector(".thumb-line"),
+        compact: icon && icon.width === 44 && icon.height === 44 && Math.abs(title.left - icon.right - 12) <= 1,
+        repeated: !!row.querySelector(".home-new"),
         // Under the title, in the row, and nothing on the line cut to a stub: what doesn't fit drops whole.
         under: meta.top >= title.bottom - 1 && Math.abs(meta.left - title.left) <= 1 && meta.bottom <= r.bottom + 1,
         stubs: onLine.filter((c) => c.box.right > meta.right + 1).map((c) => c.text),
@@ -190,26 +195,22 @@ journey("phone: under a Today title one line says how long is left and where the
         chips: [...row.querySelectorAll<HTMLElement>(".chips-button, .chips-add")].filter((c) => c.getBoundingClientRect().width > 0).length,
       };
     }));
-    const fresh = rows.filter((r) => r.newAtStart !== null);
-    if (!fresh.length || fresh.some((r) => !r.newAtStart || !/^New \| \d+ (min|h)/.test(r.line))) {
-      throw new Error(`Today at ${t.toFixed(2)}: expected New beside the duration under the title: ${JSON.stringify(rows)}`);
-    }
-    const bad = rows.filter((r) => !r.under || r.stubs.length || r.chips);
+    if (!rows.some((r) => r.compact) || rows.some((r) => r.compact === false)) throw new Error(`Today at ${t.toFixed(2)}: missing covers should be 44pt icons: ${JSON.stringify(rows)}`);
+    const bad = rows.filter((r) => !r.under || r.stubs.length || r.chips || r.repeated || (r.fresh && !/^\d+ (min|h)/.test(r.line)));
     if (bad.length) throw new Error(`Today at ${t.toFixed(2)}: the detail line is off: ${JSON.stringify(bad)}`);
     if (!rows.some((r) => /\d+ (min|h)/.test(r.line))) throw new Error(`Today at ${t.toFixed(2)}: no row says how long is left: ${rows.map((r) => `"${r.line}"`).join(", ")}`);
     if ((t === 1 || width === 430) && !rows.some((r) => r.line.includes("anthropic.com"))) throw new Error(`Today at ${t.toFixed(2)}: no row says where its source is from: ${rows.map((r) => `"${r.line}"`).join(", ")}`);
   }
   // Give a new row the duration of a book at the largest bold size. Don't seed a book just to measure its label.
   await page.setViewportSize({ width: 320, height: 700 });
-  const fits = await page.locator(".home-new + .home-left").first().evaluate((time) => {
+  const fits = await page.locator(".home-read:not(:has(.thumb-line)) .home-left").first().evaluate((time) => {
     document.documentElement.style.setProperty("--bold", "1");
     time.textContent = "12 h 45 min";
     const box = time.getBoundingClientRect(), meta = time.parentElement!.getBoundingClientRect();
-    const label = time.previousElementSibling!.getBoundingClientRect();
-    return label.width > 0 && label.height > 0 && box.width > 0 && box.height > 0 && box.top >= label.bottom - 1 &&
+    return box.width > 0 && box.height > 0 && box.top >= meta.top - 1 &&
       box.bottom <= meta.bottom + 1 && box.right <= meta.right + 1 && time.scrollWidth <= time.clientWidth + 1;
   });
-  if (!fits) throw new Error("New pushes a long book’s duration out of sight at 320 pt");
+  if (!fits) throw new Error("A new book’s duration falls out of sight at 320 pt");
 }, "phone");
 
 journey("phone: an episode on a phone that can't hear speech says the Mac fills its transcript, not that it is on its way (F77)", async (page) => {
@@ -701,7 +702,7 @@ journey("phone: a hover on a Today row or skill shows or hides nothing, so one t
   const row = page.locator(".home-read").first();
   await row.waitFor();
   await row.hover();
-  const read = await row.evaluate((el) => ({ more: getComputedStyle(el.querySelector(".more")!).display, meter: el.querySelector(".thumb-line, .home-new") ? getComputedStyle(el.querySelector(".thumb-line, .home-new")!).visibility : "visible" }));
+  const read = await row.evaluate((el) => ({ more: getComputedStyle(el.querySelector(".more")!).display, meter: el.querySelector(".thumb-line") ? getComputedStyle(el.querySelector(".thumb-line")!).visibility : "visible" }));
   if (read.more !== "none" || read.meter !== "visible") throw new Error(`a hover on a Today row changes it: ⋯ ${read.more}, the reading line ${read.meter}`);
   const skill = page.locator(".home-skill").first();
   await skill.hover();

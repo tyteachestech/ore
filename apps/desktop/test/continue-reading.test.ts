@@ -27,6 +27,16 @@ test("a source just added and not opened yet joins the list by when it was added
   expect(continueReading(items, ["long"], now).map((i) => i.id)).toEqual(["new", "older", "long", "read"]);
 });
 
+test("iPhone Today puts unfinished sources ahead of recent arrivals before the five-row limit", () => {
+  const now = Date.parse("2026-12-14T12:00:00Z");
+  const fresh = (day: number): Item => ({ ...item(String(day), "New"), status: "inbox", captured_at: `2026-12-${day}T08:00:00Z` });
+  const older = item("reading", "Return here", "2026-11-01T09:00:00Z");
+  const newer = item("started", "Most recent", "2026-12-12T09:00:00Z");
+  const items = [fresh(14), older, fresh(10), fresh(13), fresh(12), newer, fresh(11)];
+  expect(continueReading(items, [], now, "unfinished-first").slice(0, 5).map((i) => i.id)).toEqual(["started", "reading", "14", "13", "12"]);
+  expect(continueReading(items, [], now).slice(0, 3).map((i) => i.id)).toEqual(["14", "13", "started"]);
+});
+
 // D341: under the title, how long is left of a source.
 test("a row says how long is left from where he is, and a new source its whole length", () => {
   expect(timeLeft({ words: 2300, type: "article" }, 0.4)).toBe("6 min left");
