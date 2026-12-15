@@ -496,7 +496,7 @@ journey("phone: a source's edit fields and the note's keyboard bar answer a 44pt
   await phoneSource(page, TESTING);
   const action = async (name: RegExp) => {
     await tap(page, page.getByRole("button", { name: "Source actions" }));
-    await tap(page, page.locator(".action-sheet button").filter({ hasText: name }));
+    await tap(page, page.locator(".action-sheet").getByRole("button", { name }));
   };
   await action(/^Rename/);
   await fits44(page, ".doc-head .title-edit", "the title field");

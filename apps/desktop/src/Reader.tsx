@@ -1,7 +1,7 @@
 import { readGuard } from "./reads";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { citedRange } from "./cite-pills";
-import { Copy, Eraser, Trash, ArrowLeft, CaretDown, CaretLeft, CaretRight, CaretUp, Check, Eye, EyeSlash, MagnifyingGlass, NotePencil, Pause, Play, Question, SidebarRight, Subtitles, X } from "./icons";
+import { Copy, Eraser, Trash, ArrowLeft, CaretDown, CaretLeft, CaretRight, CaretUp, Check, Eye, EyeSlash, MagnifyingGlass, NotePencil, Pause, Play, Question, SidebarRight, Stack, Subtitles, X } from "./icons";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as HoverCard from "@radix-ui/react-hover-card";
 import { Children, createContext, Fragment, isValidElement, lazy, memo, Suspense, useContext, type CSSProperties, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type TouchEvent, type ReactNode, type RefObject } from "react";
@@ -4024,11 +4024,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const menuActions = actions.filter((a) => !a.paletteOnly);
   // Nothing to finish while its text is still owed (an episode coming in, D227).
   const canFinish = !!doc && doc.status !== "done" && !doc.preview && !(doc.owed?.length && !doc.body.trim());
-  // On the phone Finish lives here and at the end of the source; the top bar stays Back and ⋯ (D156).
-  const phoneActions = menuActions.filter((a) => !["reveal", "path", "questions", "pin"].includes(a.id) && (a.id !== "original" || !!doc?.url));
-  const shownActions = PHONE
-    ? [...phoneActions.filter((a) => a.id === "finish").map((a) => ({ ...a, label: "Finish", hint: undefined })), ...phoneActions.filter((a) => a.id !== "finish")].map((a, i) => (i ? a : { ...a, divider: false }))
-    : menuActions;
+  const shownActions = PHONE ? phoneSourceActions(menuActions, !!doc?.url) : menuActions;
 
   if (error)
     return (
@@ -4887,6 +4883,29 @@ function ReadingFor({ qs, onOpen }: { qs: NonNullable<Doc["prequestions"]>; onOp
       </HoverCard.Portal>
     </HoverCard.Root>
   );
+}
+
+/** The phone keeps study within one tap of ⋯. Leave every other action in reach, including one a
+ *  particular source adds, like a PDF's original page. Archive and Restore stay last, on their own. */
+function phoneSourceActions(actions: MenuAction[], url: boolean): MenuAction[] {
+  const quick: Record<string, string> = { finish: "Finish", "review-source": "Review", "card-here": "Key point", collected: "Collected" };
+  const study: MenuAction[] = [], source: MenuAction[] = [], tools: MenuAction[] = [], archive: MenuAction[] = [];
+  for (const action of actions) {
+    const { id } = action;
+    if (["reveal", "path", "questions", "pin"].includes(id) || (id === "original" && !url)) continue;
+    if (id === "archive") {
+      archive.push(action);
+      continue;
+    }
+    const row = { ...action, divider: false };
+    if (quick[id]) study.push({ ...row, sheetQuick: quick[id], icon: id === "collected" ? <Stack /> : row.icon });
+    else if (["keep", "rename", "author", "toread", "skills", "importance"].includes(id)) source.push(row);
+    else tools.push(row);
+  }
+  if (study[0]) study[0].sheetHeading = "Study";
+  if (source[0]) source[0].sheetHeading = "Source";
+  if (tools[0]) tools[0].sheetHeading = "Tools";
+  return [...study, ...source, ...tools, ...archive];
 }
 
 /** D179 on the iPhone: Questions shows his guesses in a sheet. A tap returns to where he answers. */

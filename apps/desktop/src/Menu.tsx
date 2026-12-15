@@ -49,6 +49,9 @@ export type MenuAction = {
   danger?: boolean;
   /** A line above it, starting a new group (Readwise Reader, Finder). */
   divider?: boolean;
+  /** iPhone sheet only: a group starts here. Short labels share the top row, keeping the full action for VoiceOver. */
+  sheetHeading?: string;
+  sheetQuick?: string;
   /** Drawn before the label (a skill's icon). */
   icon?: ReactNode;
   /** A checkbox item, ticked when true (Linear's labels): in a submenu, or at the top of a ⋯ menu. */
@@ -366,14 +369,22 @@ function ActionSheet({ label, actions, className, icon, open: controlled, onOpen
   useLayoutEffect(() => {
     const from = previous.current;
     previous.current = stepId;
-    if (!open) return;
-    setHeight(inner.current?.offsetHeight);
-    if (stepId) inner.current?.querySelector<HTMLButtonElement>(".sheet-back")?.focus();
-    else if (from) Array.from(inner.current?.querySelectorAll("button") ?? []).find(b => b.dataset.step === from)?.focus();
+    const rows = inner.current;
+    if (!open || !rows) return setHeight(undefined);
+    // Dynamic Type can turn the top row into two while the sheet is open. Keep the whole
+    // scrollable list inside the animated step, or its last actions end up clipped.
+    const measure = () => setHeight(rows.offsetHeight);
+    measure();
+    const observer = new window.ResizeObserver(measure);
+    observer.observe(rows);
+    if (stepId) rows.querySelector<HTMLButtonElement>(".sheet-back")?.focus();
+    else if (from) Array.from(rows.querySelectorAll("button")).find(b => b.dataset.step === from)?.focus();
+    return () => observer.disconnect();
   }, [open, stepId]);
   const list = open ? listOf(actions) : [];
   const step = stepId ? list.find((a) => a.id === stepId) : undefined;
   const rows = step?.sub ?? list;
+  const quick = rows.filter((a) => a.sheetQuick);
   dismiss.current = () => (step ? setStepId(null) : close());
   const pick = (a: MenuAction) => {
     if (a.sub) return setStepId(a.id);
@@ -399,8 +410,19 @@ function ActionSheet({ label, actions, className, icon, open: controlled, onOpen
                       <span className="name">{step.label}</span>
                     </button>
                   )}
-                  {rows.map((a) => (
+                  {quick.length > 0 && (
+                    <div className="sheet-quick" role="group" aria-label={quick[0]!.sheetHeading}>
+                      {quick.map((a) => (
+                        <button key={a.id} className="pick-row" aria-label={a.label} onClick={() => pick(a)}>
+                          <Glyph a={a} />
+                          <span className="name">{a.sheetQuick}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {rows.filter((a) => !a.sheetQuick).map((a) => (
                     <Fragment key={a.id}>
+                      {a.sheetHeading && <h2 className="sheet-heading">{a.sheetHeading}</h2>}
                       {a.divider && !step && <div className="sheet-sep" role="separator" />}
                       <button className={`pick-row${a.danger ? " danger" : ""}`} data-step={a.sub ? a.id : undefined} role={a.checked === undefined ? undefined : "checkbox"} aria-checked={a.checked} onClick={() => pick(a)}>
                         {/* A row that ticks shows its tick, at the top too (the pick bar's Skills opens on the skills themselves). */}

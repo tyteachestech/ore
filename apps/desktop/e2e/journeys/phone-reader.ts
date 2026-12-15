@@ -32,6 +32,42 @@ journey("phone: Find makes room for Finish, and closing it brings Sections back 
   await sections.waitFor();
 }, "phone");
 
+journey("phone: Source actions puts study first, keeps the file tools and opens Review", async (page) => {
+  await phoneSource(page, TESTING);
+  await tap(page, page.getByRole("button", { name: "Source actions" }));
+  const sheet = page.getByRole("dialog", { name: "Source actions" });
+  await sheet.waitFor();
+  const order = (await sheet.locator("button .name, h2").allTextContents()).join("|");
+  if (!/^Finish\|Review\|Key point\|Collected\|Source\|Rename…\|(Edit|Add) author…\|Skills\|Importance\|Tools\|Edit exercises…\|Copy as Markdown\|Archive$/.test(order))
+    throw new Error(`Source actions: ${order}`);
+  const study = sheet.getByRole("group", { name: "Study" });
+  for (const [width, large] of [[390, false], [390, true], [320, true]] as const) {
+    if (large) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.evaluate(() => {
+        document.documentElement.style.setProperty("--type", String(28 / 17));
+        document.documentElement.style.setProperty("--bold", "1");
+      });
+    }
+    await until("the sheet fits after changing text size", () => sheet.evaluate((el) => {
+      const list = el.querySelector(".pick-list")!;
+      return Math.abs(list.clientHeight - list.parentElement!.clientHeight) <= 1 && el.getBoundingClientRect().bottom <= innerHeight + 1;
+    }));
+    const archive = sheet.getByRole("button", { name: "Archive", exact: true });
+    if (!(await archive.evaluate((b) => b.getBoundingClientRect().bottom <= b.closest(".pick-list")!.getBoundingClientRect().bottom + 1)))
+      throw new Error("Archive is cut off on a screen with room for the whole sheet");
+    const buttons = await study.getByRole("button").evaluateAll((buttons) => buttons.map((b) => {
+      const r = b.getBoundingClientRect(), label = b.querySelector(".name")!;
+      return { top: r.top, fits: r.width >= 44 && r.height >= 44 && label.scrollWidth <= label.clientWidth + 1 &&
+        !!b.querySelector("svg") && b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) };
+    }));
+    if (buttons.length !== 4 || buttons.some((b) => !b.fits) || new Set(buttons.map((b) => b.top)).size !== (large ? 2 : 1))
+      throw new Error(`Study actions at ${large ? "large" : "regular"} size: ${JSON.stringify(buttons)}`);
+  }
+  await tap(page, study.getByRole("button", { name: "Review this source" }));
+  await page.locator(".phone-full .review").waitFor();
+}, "phone");
+
 journey("phone: every row of a source's ⋯ sheet has its icon", async (page) => {
   await phoneSource(page, "The Story Spine");
   await tap(page, page.getByRole("button", { name: "Source actions" }));
@@ -450,7 +486,7 @@ journey("phone: a bottom sheet covers the reader's bar, the pill and a toast", a
 journey("phone: a key point being typed survives a relaunch, and goes when the text under it changed", async (page) => {
   await phoneSource(page, TESTING);
   await tap(page, page.getByRole("button", { name: "Source actions" }));
-  await tap(page, page.locator(".action-sheet button").filter({ hasText: "Add a key point here" }));
+  await tap(page, page.locator(".action-sheet").getByRole("button", { name: "Add a key point here" }));
   const field = page.getByRole("textbox", { name: "Key point" });
   await field.waitFor();
   await page.keyboard.type("Retrieval beats rereading after a week");
@@ -470,7 +506,7 @@ journey("phone: a key point being typed survives a relaunch, and goes when the t
   await page.reload();
   await phoneReaderReady(page);
   await tap(page, page.getByRole("button", { name: "Source actions" }));
-  await tap(page, page.locator(".action-sheet button").filter({ hasText: "Add a key point here" }));
+  await tap(page, page.locator(".action-sheet").getByRole("button", { name: "Add a key point here" }));
   await until("Add a key point here brings it back", async () => (await field.inputValue().catch(() => "")) === "Retrieval beats rereading after a week");
   await macChanges((lib) => itemFile(lib, "the-testing-effect", "doc.md"), "# The Testing Effect: Why Retrieval Beats Rereading\n", "# The Testing Effect: Why Retrieval Beats Rereading\n\nA new opening paragraph the Mac added.\n", async () => {
     await page.reload();
@@ -479,7 +515,7 @@ journey("phone: a key point being typed survives a relaunch, and goes when the t
     if (await field.count()) throw new Error("the line came back over text that changed under its anchor");
     await tap(page, page.locator(".phone-back").filter({ hasText: "Source" }));
     await tap(page, page.getByRole("button", { name: "Source actions" }));
-    await tap(page, page.locator(".action-sheet button").filter({ hasText: "Add a key point here" }));
+    await tap(page, page.locator(".action-sheet").getByRole("button", { name: "Add a key point here" }));
     await field.waitFor();
     if (await field.inputValue()) throw new Error("the line came back over text that changed under its anchor");
   });

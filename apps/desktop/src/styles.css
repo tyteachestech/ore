@@ -4451,6 +4451,24 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 /* Its icon (menu-icons.ts), as in the Mac's menus: the row's own 12px gap to the label. */
 .action-sheet .pick-row > .menu-icon { margin-right: 0; }
 .action-sheet .pick-row.danger .menu-icon { color: inherit; }
+/* Keep study together on one row or two even rows as Dynamic Type grows. The list scrolls as one,
+   leaving Archive below the file tools and out of the quick actions. */
+.action-sheet .pick-list:has(.sheet-quick) {
+  padding: 8px 6px 0;
+  max-height: min(82dvh, calc(100dvh - 96px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+}
+.action-sheet .sheet-heading { margin: 18px 14px 2px; color: var(--muted); font: 600 13px var(--font); }
+.sheet-quick { container: study / inline-size; flex: none; display: flex; flex-wrap: wrap; margin: 0 2px; gap: 6px; font-size: 13px; }
+.action-sheet .sheet-quick .pick-row {
+  flex: 1 0 calc(25% - 6px); min-width: 0; flex-direction: column; justify-content: center; gap: 7px; min-height: 76px;
+  padding: 12px 0; background: var(--bg-active); border-radius: 12px; font-size: inherit; text-align: center;
+}
+.action-sheet .sheet-quick .pick-row:active { background: var(--bg-hover); }
+.action-sheet .sheet-quick .name { flex: none; max-width: 100%; }
+.sheet-quick :is(.menu-icon, svg) { width: 23px; height: 23px; color: var(--text); }
+@container study (width < 21em) {
+  .action-sheet .sheet-quick .pick-row { flex-basis: calc(50% - 6px); }
+}
 .action-sheet .sheet-back { color: var(--muted); font-size: 14px; min-height: 44px; }
 .action-sheet .sheet-sep { height: 1px; margin: 6px 12px; background: var(--border); /* edge: divider */ }
 .action-sheet .menu-caret { color: var(--faint); }
