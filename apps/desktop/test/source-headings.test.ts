@@ -25,3 +25,21 @@ test("underlined headings start at the title and skip code, lists and section br
   expect(headingAt(list, text.indexOf("Methods"))).toBe(list[1]);
   expect(headingAt(list, text.indexOf("End"))).toBe(list[2]);
 });
+
+test("a code fence inside a list and a one-line code span leave later headings intact", () => {
+  const text = "## Start\n\n- ```sh\n  # comment\n  ```\n\n## Next\n\n```inline```\n\nAfter\n=====\n\nEnd";
+  const list = sourceHeadings(text);
+  expect(list).toEqual([
+    { start: 0, level: 2, title: "Start" },
+    { start: text.indexOf("## Next"), level: 2, title: "Next" },
+    { start: text.indexOf("After"), level: 1, title: "After" },
+  ]);
+  expect(headingAt(list, text.indexOf("comment"))).toBe(list[0]);
+  expect(headingAt(list, text.indexOf("inline"))).toBe(list[1]);
+  expect(headingAt(list, text.indexOf("End"))).toBe(list[2]);
+});
+
+test("backticks in the same line rule out a backtick fence", () => {
+  const text = "```a code example```\n\n## Chapter two\n";
+  expect(sourceHeadings(text)).toEqual([{ start: text.indexOf("##"), level: 2, title: "Chapter two" }]);
+});

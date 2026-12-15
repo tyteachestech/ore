@@ -1,5 +1,5 @@
 import { fromMarkdown } from "mdast-util-from-markdown";
-import { passageText } from "../../../packages/core/src/text-map";
+import { codeOf, passageText } from "../../../packages/core/src/text-map";
 
 type Heading = { start: number; level: number; title: string };
 
@@ -7,15 +7,15 @@ type Heading = { start: number; level: number; title: string };
  *  Offsets, like the highlights', are in the original text so repeated titles stay separate. */
 export function sourceHeadings(body: string) {
   const headings: Heading[] = [];
-  let fence: string | undefined;
+  // The text map also understands fences in lists and distinguishes a run of backticks
+  // on one line from the start of a block. Keep the common case of a prose book cheap.
+  const code = body.includes("```") || body.includes("~~~") ? codeOf(body) : undefined;
   let from = 0;
-  for (const m of body.matchAll(/^ {0,3}(?:(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*|(`{3,}|~{3,})(.*)|(-+|=+)[ \t]*|[ \t]*)\r?$/gm)) {
-    if (m[3]) {
-      if (!fence) fence = m[3];
-      else if (m[3].startsWith(fence) && !m[4]?.trim()) fence = undefined;
-    } else if (!fence && m[1]) {
+  for (const m of body.matchAll(/^ {0,3}(?:(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*|(?:`{3,}|~{3,}).*|(-+|=+)[ \t]*|[ \t]*)\r?$/gm)) {
+    const inCode = code?.[m.index + m[0].search(/\S/)];
+    if (!inCode && m[1]) {
       headings.push({ start: m.index, level: m[1].length, title: passageText(m[2]!).trim() });
-    } else if (!fence && m[5] && from < m.index) {
+    } else if (!inCode && m[3] && from < m.index) {
       // Only parse the block before a possible Setext underline. The Reader's Markdown
       // parser distinguishes a multiline heading from a list or a horizontal rule.
       const block = body.slice(from, m.index + m[0].length);

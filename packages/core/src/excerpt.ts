@@ -22,6 +22,16 @@ function* openingBlocks(md: string) {
     } else if (!fenced && /^(?:[ \t]*$| {0,3}#{1,6}[ \t])/.test(m[0])) {
       if (m.index > start) yield md.slice(start, m.index);
       start = end + 1;
+    } else if (!fenced && /^ {0,3}(?:-+|=+)[ \t]*$/.test(m[0]) && m.index > start) {
+      // A line of dashes can underline a title or divide sections. Parse only a
+      // candidate block, and keep the prose or list before a divider.
+      const { fromMarkdown } = require("mdast-util-from-markdown") as typeof import("mdast-util-from-markdown");
+      const node = fromMarkdown(md.slice(start, end)).children.at(-1);
+      if (node?.type === "heading" || node?.type === "thematicBreak") {
+        const before = node.position?.start.offset;
+        if (before) yield md.slice(start, start + before);
+        start = end + 1;
+      }
     }
   }
   if (start < md.length) yield md.slice(start);

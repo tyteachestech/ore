@@ -66,3 +66,16 @@ test("an unavailable, archived or out-of-library document has no preview", async
   writeFileSync(item.docPath, "---\nid: " + item.meta.id + "\nprivate: " + "x".repeat(64_000) + "\n---\nLong header");
   expect(sourceExcerpt(lib, path)).toBeUndefined();
 });
+
+test("the first passage skips underlined headings without skipping a list before a rule", async () => {
+  const lib = await tempLibrary();
+  for (const [first, passage] of [
+    ["Methods\n=======\n\n", "Try retrieval before rereading."],
+    ["An imported chapter\r\n=======\r\n\r\n", "Try retrieval before rereading."],
+    ["Methods **and**\nresults\n------\n", "Try retrieval before rereading."],
+    ["- Plan\n---\n", "Plan"],
+  ] as const) {
+    const item = await createItem(lib, { type: "markdown", title: "Notes", body: first + "Try retrieval before rereading." });
+    expect(sourceExcerpt(lib, relative(lib.root, item.docPath))?.text).toBe(passage);
+  }
+});
