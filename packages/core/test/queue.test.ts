@@ -23,6 +23,15 @@ describe("due queue ordering", () => {
     expect(ids(orderQueue([a3, b2, c1, a1, b1, a2]))).toEqual(["a1", "b1", "c1", "a2", "b2", "a3"]);
   });
 
+  test("an uneven backlog keeps the long topic in order after the other topics run out (F1566)", () => {
+    const long = Array.from({ length: 20_000 }, (_, i) => e({ id: `a${String(i).padStart(5, "0")}`, topics: [] }));
+    const short = Array.from({ length: 20_000 }, (_, i) => e({ id: `b${String(i).padStart(5, "0")}`, topics: [String(i)] }));
+    const start = performance.now();
+    const queue = orderQueue([...long, ...short]);
+    expect(performance.now() - start).toBeLessThan(500);
+    expect(ids(queue)).toEqual(ids([long[0]!, ...short, ...long.slice(1)]));
+  });
+
   test("priority weight dominates retrievability; ties broken by priority", () => {
     const p3low = e({ id: "p3", priority: "P3", topics: ["x"], retrievability: 0 }); // 1 × 1 = 1
     const p1mid = e({ id: "p1", priority: "P1", topics: ["x"], retrievability: 0.5 }); // 3 × .5 = 1.5
