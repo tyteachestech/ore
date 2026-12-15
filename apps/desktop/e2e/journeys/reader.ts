@@ -966,6 +966,22 @@ journey("reader toolbar at a narrow window: it never covers the sidebar toggle o
     });
     if (clash) throw new Error(`at ${width}px: ${clash}`);
   }
+  // F-new-swipe-narrow-note: Collected's search button still leaves one line for both tabs at 280px.
+  await page.getByRole("tab", { name: "Collected" }).press("Enter");
+  await page.getByRole("button", { name: "Filter collected" }).waitFor();
+  const edge = (await page.getByRole("separator", { name: "Resize the side panel" }).boundingBox())!;
+  await page.mouse.move(edge.x + edge.width / 2, edge.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(edge.x + 120, edge.y + 200, { steps: 6 });
+  await page.mouse.up();
+  await until("the panel reaches its minimum width", async () => (await page.locator(".mynotes").boundingBox())?.width === 280);
+  for (const name of ["Source note", "Collected"]) {
+    const fits = await page.getByRole("tab", { name, exact: true }).evaluate((el) => {
+      const icon = el.querySelector(".card-icon")?.getBoundingClientRect();
+      return icon && icon.width > 0 && el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth;
+    });
+    if (!fits) throw new Error(`${name} and its icon don't fit on one line in a 280px panel`);
+  }
 });
 
 journey("reader toolbar: Collected goes back to a chip per type when a type goes and they fit again", async (page) => {
@@ -1272,6 +1288,7 @@ journey("a long table keeps its header row in view down it and its first column 
 });
 
 journey("side panel tabs: a click glides the pill to the new tab, a key moves it at once (D306)", async (page) => {
+  await page.evaluate(() => localStorage.setItem("ore.notewidth", "280"));
   await openSource(page, AGENTS);
   const tabs = page.locator(".side-tabs");
   await tabs.waitFor();
@@ -1283,6 +1300,7 @@ journey("side panel tabs: a click glides the pill to the new tab, a key moves it
   try {
     await page.getByRole("tab", { name: "Collected" }).click();
     await until("a click glides a pill between the tabs", async () => (await page.locator(".side-tabs .seg-ghost").count()) === 1);
+    if ((await tabs.locator(".card-icon:visible").count()) !== 2) throw new Error("the sliding pill hid both tabs' icons");
   } finally {
     await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
   }

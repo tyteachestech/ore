@@ -4655,9 +4655,10 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .original-pager span { min-width: 52px; text-align: center; }
 .phone .original-pager { height: 44px; }
 .phone .original-pager .icon-btn { width: 44px; height: 44px; }
-/* Three tabs in a panel at its narrowest: the names stay, the icons go. */
+/* Count only tabs, never the sliding pill. At the minimum width leave room for Collected's search. */
 .mynotes-head { container-type: inline-size; }
-@container (max-width: 330px) { .side-tabs:has(> :nth-child(3)) .card-icon { display: none; } }
+@container (max-width: 330px) { .side-tabs:has(> button:nth-of-type(3)) .card-icon { display: none; } }
+@container (max-width: 270px) { .side-tabs button { padding-inline: 6px; } }
 
 /* Collected's filter (D219): the glass at the right of the side panel's tabs opens a full-width row under them;
    while it holds words, groups with no match go. */
