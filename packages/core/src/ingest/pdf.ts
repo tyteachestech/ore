@@ -28,12 +28,25 @@ export type Structure = "tables" | "formulas";
 // pdf.worker.mjs on disk, which a compiled `ore` (the app's bundled CLI) doesn't have.
 (globalThis as { pdfjsWorker?: unknown }).pdfjsWorker = pdfWorker;
 
-const MAX_FIGURES = 80;
+/** The size a PDF's figures may reach together: what the old limit of 80 figures of 5 MB each allowed at most. A
+ *  count cut whole books short (Pro Git kept 80 of its 189 figures, 9 MB in all) though the cost is the bytes his
+ *  library and Ore Sync carry, so only a runaway file is cut. */
+const MAX_FIGURES_BYTES = 400 * 1024 * 1024;
 /** Stands where a scanned page's words couldn't be read. */
 export const SCAN_UNREAD = "*This page is a scan, and its words couldn’t be read here. Open the original to see it.*";
-const MAX_FIGURE = 5 * 1024 * 1024;
-/** Where a figure past the first MAX_FIGURES was: marked, as a missing one is (D351), not left out unsaid (deep import pass, pdfs-06). */
-const PAST_FIGURES = `[missing figure: Ore keeps a PDF's first ${MAX_FIGURES} figures; this one is in the original]`;
+/** Where a figure past MAX_FIGURES_BYTES was: marked, as a missing one is (D351), not left out unsaid (deep import pass, pdfs-06). */
+const PAST_FIGURES = `[missing figure: Ore keeps a PDF's first ${MAX_FIGURES_BYTES / 1024 / 1024} MB of figures; this one is in the original]`;
+/** The figures a PDF keeps, each once, in order, up to the first that would take them past the budget. */
+function withinFigureBudget(figures: Asset[], budget: number): Asset[] {
+  const kept = new Map<string, Asset>();
+  let size = 0;
+  for (const f of figures) {
+    if (kept.has(f.name)) continue;
+    if ((size += f.data.length) > budget) break;
+    kept.set(f.name, f);
+  }
+  return [...kept.values()];
+}
 
 interface Item {
   str: string;
@@ -1011,7 +1024,7 @@ export async function pageTexts(data: Uint8Array): Promise<string[]> {
   return out;
 }
 
-export async function pdfToDoc(data: Uint8Array, regions: Region[] = []): Promise<PdfDoc> {
+export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureBudget = MAX_FIGURES_BYTES): Promise<PdfDoc> {
   const task = openPdf(data);
   const doc = await task.promise;
   const meta = await pdfMeta(doc);
@@ -1027,7 +1040,7 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = []): Promis
     // A figure that won't decode never costs the text. Reading the figures loads the page's fonts,
     // whose names say which text is bold or italic.
     const read = await pageFigures(page).catch(() => ({ figures: [], pageImage: false }));
-    const figs = read.figures.map((f) => png(f.width, f.height, f.rgba)).filter((d) => d.length <= MAX_FIGURE).map((d) => ({ name: assetName(d, "png"), data: d }));
+    const figs = read.figures.map((f) => png(f.width, f.height, f.rgba)).map((d) => ({ name: assetName(d, "png"), data: d }));
     pageImages.push(read.pageImage);
     const font = (id: string) => {
       try {
@@ -1044,7 +1057,7 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = []): Promis
   await task.destroy();
   // On three or more pages it is a logo or a header band, not a figure.
   const kept = figures.map((f) => f.filter((a) => (seen.get(a.name) ?? 0) < 3));
-  const assets = [...new Map(kept.flat().slice(0, MAX_FIGURES).map((a) => [a.name, a])).values()];
+  const assets = withinFigureBudget(kept.flat(), figureBudget);
   const body = bodySize(items);
   plainFaces(items);
   const structure = structureOf(items);

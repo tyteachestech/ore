@@ -3531,11 +3531,30 @@ describe("import coverage: PDF, deep import pass", () => {
     expect(odd.body).not.toMatch(/^#+ \d\.\d Part/m);
   });
 
-  test("PDF: figures past the 80 it keeps are marked where they were, not lost unsaid", async () => {
+  test("PDF: a detailed figure over 5 MB counts against the book budget", async () => {
+    const doc = await pdfToDoc(new Uint8Array(readFileSync(file("large-figure.pdf"))));
+    expect(doc.body).toContain("the river in flood");
+    expect(images(doc.body)).toHaveLength(1);
+    expect(doc.assets![0]!.data.length).toBeGreaterThan(5 * 1024 * 1024);
+  });
+
+  // Ore kept a PDF's first 80 figures and marked where each later one was: Pro Git lost 109 of its 189 (F1569).
+  // The count was never the cost; the bytes are, so a PDF keeps every figure until together they pass the size the
+  // old limit allowed at most, and only what a runaway file holds past that is marked (F791).
+  test("PDF: a book with more than 80 figures keeps every one; figures past the size a PDF may hold are marked where they were, not lost unsaid", async () => {
     const item = await addSource(await tempLibrary(), file("many-figures.pdf"));
-    expect(images(item.body)).toHaveLength(80);
-    expect(item.body.match(/\[missing figure: [^\]]+\]/g)).toHaveLength(2);
-    expect(item.body.indexOf("Figure 82 shows")).toBeLessThan(item.body.lastIndexOf("[missing figure"));
+    expect(images(item.body)).toHaveLength(82);
+    expect(item.body).not.toContain("[missing figure");
+    const whole = await pdfToDoc(new Uint8Array(readFileSync(file("many-figures.pdf"))));
+    const size = whole.assets!.reduce((n, a) => n + a.data.length, 0);
+    const cut = await pdfToDoc(new Uint8Array(readFileSync(file("many-figures.pdf"))), [], Math.floor(size * 0.6));
+    const keptN = cut.assets!.length;
+    const bytes = cut.assets!.reduce((n, a) => n + a.data.length, 0);
+    expect(bytes).toBeLessThanOrEqual(Math.floor(size * 0.6));
+    expect(bytes + whole.assets![keptN]!.data.length).toBeGreaterThan(Math.floor(size * 0.6));
+    expect(cut.body.match(/\[missing figure: [^\]]+\]/g)).toHaveLength(82 - keptN);
+    expect(cut.body.indexOf("Figure 82 shows")).toBeLessThan(cut.body.lastIndexOf("[missing figure"));
+    expect(cut.body.indexOf("[missing figure")).toBeGreaterThan(cut.body.lastIndexOf("](assets/"));
   });
 
   test("PDF: a metadata title that is a figure's file name (.eps) or arXiv's stamp loses to the page's own", async () => {

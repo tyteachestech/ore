@@ -6,7 +6,7 @@
 # - files/form-scan.pdf: a filled form whose page holds no text of its own, as a scanned form's doesn't.
 # - files/unordered-outline.pdf: bookmarks that list chapter 2 before chapter 1, with a section in each.
 # - files/nested-outline.pdf: four pages whose bookmarks have sections inside each chapter.
-# - files/many-figures.pdf: 82 pages, each with a figure of its own, past the 80 a PDF keeps.
+# - files/many-figures.pdf: 82 pages, each with a figure of its own, more than the 80 a PDF once kept.
 # - files/eps-title.pdf: metadata titled by a figure's file name ("raa_asRun.eps"), the real title on the page.
 # - files/jpx.pdf: a page whose figure is a JPEG 2000 image.
 import io, os, zlib
@@ -173,12 +173,28 @@ objs = [
     b"<< /Type /XObject /Subtype /Image /Width 64 /Height 48 /Filter /JPXDecode /Length %d >>\nstream\n" % len(jp2) + jp2 + b"\nendstream",
     b"<< /Length %d >>\nstream\n" % len(text) + text + b"endstream",
 ]
-pdf = bytearray(b"%PDF-1.5\n")
-offsets = []
-for i, o in enumerate(objs):
-    offsets.append(len(pdf))
-    pdf += b"%d 0 obj\n" % (i + 1) + o + b"\nendobj\n"
-xref = len(pdf)
-pdf += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1) + b"".join(b"%010d 00000 n \n" % o for o in offsets)
-pdf += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
-open(out("jpx.pdf"), "wb").write(pdf)
+
+
+def write_pdf(name, objs):
+    pdf = bytearray(b"%PDF-1.5\n")
+    offsets = []
+    for i, o in enumerate(objs):
+        offsets.append(len(pdf))
+        pdf += b"%d 0 obj\n" % (i + 1) + o + b"\nendobj\n"
+    xref = len(pdf)
+    pdf += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1) + b"".join(b"%010d 00000 n \n" % o for o in offsets)
+    pdf += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
+    open(out(name), "wb").write(pdf)
+
+
+write_pdf("jpx.pdf", objs)
+
+# Repeat 14 rows of gray noise. The pattern fits inside DEFLATE's window here,
+# but after conversion to RGB it no longer fits and the PNG exceeds 5 MiB.
+import random
+pixels = zlib.compress(random.Random(1).randbytes(1400 * 14) * 330)
+objs[4] = (b"<< /Type /XObject /Subtype /Image /Width 1400 /Height 4620 /ColorSpace /DeviceGray "
+           b"/BitsPerComponent 8 /Filter /FlateDecode /Length %d >>\nstream\n" % len(pixels) + pixels + b"\nendstream")
+text = text.replace(b"256 0 0 192 72 400", b"160 0 0 528 72 120")
+objs[5] = b"<< /Length %d >>\nstream\n" % len(text) + text + b"endstream"
+write_pdf("large-figure.pdf", objs)
