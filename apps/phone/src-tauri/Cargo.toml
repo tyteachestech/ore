@@ -19,6 +19,8 @@ tauri-plugin-notification = "2.8.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 base64 = "0.22"
+# The native picker holds an isolated copy until the core has imported it. MIT/Apache.
+tempfile = "3"
 # The phone's fetch of other sites (a web view can't: CORS and the CSP). MIT/Apache, rustls.
 ureq = { version = "2", features = ["json"] }
 

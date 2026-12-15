@@ -4,6 +4,7 @@
 // field's own Paste (iOS), never read without his tap. Any other words pasted there are a text source, as in
 // the Mac's Add box (paste.ts `entries`): added here at once, its exercises written by the Mac's catch-up.
 import { Working } from "../Working";
+import { invoke, isTauri, Resource } from "@tauri-apps/api/core";
 import { useEffect, useId, useRef, useState } from "react";
 import { Grow } from "../Grow";
 import { CaretRight, FileText, Image, X } from "../icons";
@@ -17,7 +18,23 @@ import { letDown, sheetLayer, useSwipeDown } from "./sheet";
 
 /** Files also holds pictures. Use their extensions there and reserve the image picker for Photos.
  *  Video needs the Mac's tools to hear, and OPML belongs to Follow. */
-const PICKED = FILE_TYPES.filter((type) => !["mp4", "mov", "m4v", "opml"].includes(type)).map((type) => `.${type}`).join(",");
+const TYPES = FILE_TYPES.filter((type) => !["mp4", "mov", "m4v", "opml"].includes(type));
+const PICKED = TYPES.map((type) => `.${type}`).join(",");
+type Picked = Pick<File, "name" | "size" | "arrayBuffer">;
+
+/** On iOS the two file inputs both open the same menu. Ask the shell for the chosen place directly.
+ *  The shell lends just this selection, one file at a time, until it is saved or refused. */
+async function pickNative(photos: boolean, take: (files: Picked[]) => Promise<void>) {
+  const batch = await invoke<[number, { name: string; size: number }[]] | null>("pick_sources", { photos, types: TYPES });
+  if (!batch) return take([]);
+  const [rid, files] = batch;
+  const selection = new Resource(rid);
+  try {
+    await take(files.map((file, index) => ({ ...file, arrayBuffer: () => invoke<ArrayBuffer>("picked_bytes", { rid, index }) })));
+  } finally {
+    await selection.close();
+  }
+}
 
 export type { Waiting } from "../ore";
 
@@ -156,13 +173,16 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const files = useRef<HTMLInputElement>(null);
   const photos = useRef<HTMLInputElement>(null);
-  const pick = async (input: HTMLInputElement) => {
-    const list = Array.from(input.files ?? []);
-    input.value = ""; // the same file can be picked again after a refusal
-    if (!list.length || busy) return;
+  const pick = async (list: Picked[]) => {
+    if (busy) return;
+    if (!list.length) {
+      if (up.current) setBusy(false);
+      else report("", "quiet");
+      return;
+    }
     // Nothing in it to read: said here, at once, not after it has sat under Coming in for an import to refuse.
     const empty = list.find((f) => !f.size);
-    if (empty) return setError(`“${empty.name}” is empty, so there is nothing to add.`);
+    if (empty) return failed(new Error(`“${empty.name}” is empty, so there is nothing to add.`), 0);
     setError(null);
     setBusy(true);
     let queued = 0;
@@ -176,6 +196,17 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
     } catch (e) {
       await failed(e, queued, list[queued]?.name);
     }
+  };
+  const fromInput = (input: HTMLInputElement) => {
+    const list = Array.from(input.files ?? []);
+    input.value = ""; // the same file can be picked again after a refusal
+    void pick(list);
+  };
+  const choose = (place: "files" | "photos") => {
+    if (!isTauri()) return (place === "files" ? files : photos).current?.click();
+    // The sheet comes back into view while the provider is still fetching a large file.
+    setBusy(true);
+    void pickNative(place === "photos", pick).catch((e) => failed(e, 0));
   };
   return sheetLayer(
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && dismiss(true)}>
@@ -230,14 +261,14 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
             </button>
           ) : (
             <>
-              <button className="add-link-file" type="button" disabled={busy} onClick={() => files.current?.click()}>
+              <button className="add-link-file" type="button" disabled={busy} onClick={() => choose("files")}>
                 <FileText /> Choose a file <CaretRight />
               </button>
-              <input ref={files} type="file" hidden multiple accept={PICKED} aria-label="Files" onChange={(e) => void pick(e.currentTarget)} />
-              <button className="add-link-file" type="button" disabled={busy} onClick={() => photos.current?.click()}>
+              <input ref={files} type="file" hidden multiple accept={PICKED} aria-label="Files" onChange={(e) => fromInput(e.currentTarget)} />
+              <button className="add-link-file" type="button" disabled={busy} onClick={() => choose("photos")}>
                 <Image /> Photo library <CaretRight />
               </button>
-              <input ref={photos} type="file" hidden multiple accept="image/*" aria-label="Photos" onChange={(e) => void pick(e.currentTarget)} />
+              <input ref={photos} type="file" hidden multiple accept="image/*" aria-label="Photos" onChange={(e) => fromInput(e.currentTarget)} />
             </>
           )}
         </form>
