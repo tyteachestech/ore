@@ -133,7 +133,7 @@ describe("AI vendor setting", () => {
 });
 
 describe("new-card limit and skill filter (D58, D60)", () => {
-  test("Home includes a quick quiz miss that arrives as the index opens (F-new-home-miss)", async () => {
+  test("Home includes a quick quiz miss that arrives as the index opens (F1567)", async () => {
     const { lib, cards } = await library(1);
     const now = T();
     const card = cards[0]!.meta.id;

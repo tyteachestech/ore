@@ -23,7 +23,7 @@ describe("due queue ordering", () => {
     expect(ids(orderQueue([a3, b2, c1, a1, b1, a2]))).toEqual(["a1", "b1", "c1", "a2", "b2", "a3"]);
   });
 
-  test("an uneven backlog keeps the long topic in order after the other topics run out (F-new-uneven-queue)", () => {
+  test("an uneven backlog keeps the long topic in order after the other topics run out (F1566)", () => {
     const long = Array.from({ length: 20_000 }, (_, i) => e({ id: `a${String(i).padStart(5, "0")}`, topics: [] }));
     const short = Array.from({ length: 20_000 }, (_, i) => e({ id: `b${String(i).padStart(5, "0")}`, topics: [String(i)] }));
     const start = performance.now();
