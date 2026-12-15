@@ -327,6 +327,7 @@ journey("every-control sweep: a slow call left out two seconds with nothing in v
 journey("every-control sweep: visible closed triggers, selected tabs and transparent outlines", async (page) => {
   await page.setContent(`<main class="app" style="background:white">
     <button data-state="closed" style="background:white;color:#777"><span>probe contrast</span></button>
+    <kbd aria-hidden="true" class="probe-key" style="background:white;color:#777">⌘K</kbd>
     <button role="tab" aria-selected="true" style="outline:none">probe tab</button>
     <button style="outline:2px solid transparent">probe outline</button>
     <table class="doc"><tbody><tr><td class="covered" style="color:transparent">probe hidden answer</td></tr></tbody></table>
@@ -345,7 +346,7 @@ journey("every-control sweep: visible closed triggers, selected tabs and transpa
     document.body.replaceChildren();
   });
   if (/probe (hidden answer|dragged|folding)/.test(seen)) throw new Error(`measured hidden answers or drag previews: ${seen}`);
-  for (const [rule, label] of [["low contrast", "probe contrast"], ["no ring", "probe tab"], ["faint ring", "probe outline"]] as const) {
+  for (const [rule, label] of [["low contrast", "probe contrast"], ["low contrast", "probe-key"], ["no ring", "probe tab"], ["faint ring", "probe outline"]] as const) {
     if (!seen.split("; ").some((f) => f.startsWith(rule) && f.includes(label))) throw new Error(`missed ${label}: ${seen || "none"}`);
   }
 });
