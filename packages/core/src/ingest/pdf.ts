@@ -34,7 +34,6 @@ export type Structure = "tables" | "formulas";
 const MAX_FIGURES_BYTES = 400 * 1024 * 1024;
 /** Stands where a scanned page's words couldn't be read. */
 export const SCAN_UNREAD = "*This page is a scan, and its words couldn’t be read here. Open the original to see it.*";
-const MAX_FIGURE = 5 * 1024 * 1024;
 /** Where a figure past MAX_FIGURES_BYTES was: marked, as a missing one is (D351), not left out unsaid (deep import pass, pdfs-06). */
 const PAST_FIGURES = `[missing figure: Ore keeps a PDF's first ${MAX_FIGURES_BYTES / 1024 / 1024} MB of figures; this one is in the original]`;
 /** The figures a PDF keeps, each once, in order, up to the first that would take them past the budget. */
@@ -1041,7 +1040,7 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureB
     // A figure that won't decode never costs the text. Reading the figures loads the page's fonts,
     // whose names say which text is bold or italic.
     const read = await pageFigures(page).catch(() => ({ figures: [], pageImage: false }));
-    const figs = read.figures.map((f) => png(f.width, f.height, f.rgba)).filter((d) => d.length <= MAX_FIGURE).map((d) => ({ name: assetName(d, "png"), data: d }));
+    const figs = read.figures.map((f) => png(f.width, f.height, f.rgba)).map((d) => ({ name: assetName(d, "png"), data: d }));
     pageImages.push(read.pageImage);
     const font = (id: string) => {
       try {
