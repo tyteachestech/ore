@@ -52,7 +52,7 @@ export type Followed = { feed: { url: string; title: string }; already: boolean;
  *  has moved on (another sheet, another page) and it only says so. */
 /** `start`: a link picked in Search (D390): the sheet opens on it and follows it at once, so the wait
  *  and a refusal show here, where he can fix the link. */
-export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFollowed }: { notify: Notify; skill?: string; follow?: boolean; start?: string; onClose: () => void; onAdded: (text: AddedText | undefined, open: boolean) => void; onFollowed?: (r: Followed, link: string) => void }) {
+export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFollowed }: { notify: Notify; skill?: string; follow?: boolean; start?: string; onClose: () => void; onAdded: (text: AddedText | undefined, open: boolean) => void | Promise<void>; onFollowed?: (r: Followed, link: string) => void }) {
   const place = follow ? FOLLOW : (skill ?? "");
   const left = leftLinks.get(place);
   const [url, setUrl] = useState(start ?? left?.text ?? "");
@@ -86,11 +86,17 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
     if (up.current) onClose();
     else report("", "quiet");
   };
-  const failed = (e: unknown, queued: number, file?: string) => {
+  const failed = async (e: unknown, queued: number, file?: string) => {
     // Each accepted link or file is already in the inbox. Import it even if the next one failed.
-    if (queued) onAdded(undefined, false);
+    const imported = queued && onAdded(undefined, false);
     const message = file ? `Couldn’t add “${file}”. ${errorText(e)}` : errorText(e);
-    if (!up.current) return void report(message, "error");
+    if (!up.current) {
+      // The files that made it get their own toasts. Put the refusal in front of those,
+      // instead of replacing the progress toast behind them.
+      await imported;
+      report("", "quiet");
+      return void report(message, "error");
+    }
     setError(message);
     setBusy(false);
     if (!file) field.current?.focus();
@@ -138,7 +144,7 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
         if (leftLinks.get(place)?.text === sent) remember(rest, null);
         if (up.current) { setUrl(rest); setPasted(null); }
       }
-      failed(e, queued);
+      await failed(e, queued);
     }
   };
   const began = useRef(false);
@@ -168,7 +174,7 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
       onAdded(undefined, up.current);
       done();
     } catch (e) {
-      failed(e, queued, list[queued]?.name);
+      await failed(e, queued, list[queued]?.name);
     }
   };
   return sheetLayer(

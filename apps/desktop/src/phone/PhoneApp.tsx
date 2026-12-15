@@ -989,7 +989,7 @@ export function PhoneApp() {
   /** Text pasted into Add is a source at once: it opens when its sheet was still up, as on the Mac (D109), and the
    *  toast says what happened, each with Undo: new (archived again), filed under a skill too, or back from Archived. */
   const added = (text: AddedText | undefined, show: boolean) => {
-    if (!text) return void refresh().then(bringIn);
+    if (!text) return refresh().then(bringIn);
     const here = destination.current;
     // The refresh can finish after he leaves. Keep the new source and its Undo in either case.
     void whileOut(refresh().then(() => addedText(text, show && destination.current === here)));
