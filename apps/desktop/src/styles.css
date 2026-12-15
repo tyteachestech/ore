@@ -3017,8 +3017,7 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .cite { display: inline-flex; align-items: center; gap: 3px; max-width: 136px; height: 18px; padding: 0 7px; margin-left: 2px; border-radius: 10px; vertical-align: 1px; background: var(--bg-active); color: var(--muted); font-size: 11px; line-height: 1; }
 .cite:hover, .cite:focus-visible, .cite[data-state$="open"] { background: color-mix(in srgb, var(--text) 14%, transparent); color: var(--text); outline: none; }
 .cite-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cite-more { flex: none; color: var(--faint); }
-.cite:hover .cite-more { color: var(--muted); }
+.cite-more { flex: none; }
 .cite-card {
   z-index: 30; width: 280px; padding: 4px; display: flex; flex-direction: column;
   background: var(--bg-raised); border-radius: 10px; box-shadow: var(--float);
