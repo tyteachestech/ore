@@ -142,6 +142,10 @@ When a sweep's triage is done, add a row per tester here.
 | 11-27 | Ore Cloud security | Claude | `packages/cloud` read with `/security-and-hardening`, then hostile files and links sent to the server run locally: zip bombs, private addresses, oversized and endless input, many imports at once | server | 5 (4 fixed, 1 open) | #572 |
 | 11-27 | [upgrade, rich](2026-11-27-upgrade-rich/) | Claude (cloud, scripted) | Libraries written by Ore of 11-06, 11-10, 11-17 and 11-24 (15 file types, highlights, notes with links and a diagram, chats, cards, reviews), read, written and reimported by master's CLI, then every skill, source and a review in master's Mac and iPhone builds | both | 1 | #781 |
 | 11-28 | [CLI recheck](2026-11-28-codex-cli-recheck/) json, agent, undo | Codex reads, Codex drafts, Claude reviews; Claude in cloud WebKit | Every `--json` answer, exit code and refused write; an agent's day by SKILL.md and AGENTS.md; every CLI undo and `ore doctor` on a broken library; an agent's writes with Review open | CLI | 25 (24 fixed, 1 open found by code review) | #580 |
+| 12-14 | [Swipe review](findings.md#table), library | Codex, Chromium, seed on `dd29284e` | Source switching, search, the Add window, an empty feed and the first skill note | Mac | 0 confirmed bugs, 9 design choices | — |
+| 12-14 | [Swipe review](findings.md#table), reading | Codex, Chromium, seed on `dd29284e` | Reader navigation, highlights, quoting a passage, tutor attachments and audio controls | Mac | 0 confirmed bugs, 7 design choices | — |
+| 12-14 | [Swipe review](findings.md#table), practice | Codex, Chromium, seed on `dd29284e` | Choosing a skill, exercise controls, revealing an answer and editing a plan | Mac | 0 confirmed bugs, 7 design choices | — |
+| 12-14 | [Swipe review](findings.md#table), phone | Codex, Chromium, seed on `dd29284e` | Move between Today, sources, reading, search, skills and import at 390 pt with touch | iPhone browser preview | 0 confirmed bugs, 7 design choices | — |
 
 Not counted here: the 2026-11-01 bug sweep and the 2026-11-08 stress test (Claude testers), the Impeccable design rounds, and rows found by Claude threads or Tyler.
 
