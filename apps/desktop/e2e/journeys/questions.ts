@@ -290,6 +290,14 @@ journey("reader questions: ask one, ⌘Z takes it back; its ⋯ menu marks it an
   await line.getByRole("button", { name: "Question actions" }).click();
   await page.getByRole("menuitem", { name: "Mark answered" }).click();
   await until("it is struck through", async () => (await page.locator(".qp-q.done", { hasText: ask }).count()) === 1);
+  // The struck question comes before all the other marks. Both keys must pass over it.
+  const first = page.locator(".cp-row").first();
+  for (const key of ["ArrowDown", "Enter"]) {
+    await page.getByRole("button", { name: "Filter collected" }).click();
+    const filter = page.getByRole("textbox", { name: "Filter collected" });
+    await filter.press(key);
+    if (!await first.evaluate((el) => el === document.activeElement)) throw new Error(`${key} stopped at the answered question`);
+  }
   await page.keyboard.press("Meta+z");
   await until("⌘Z reopens it", async () => (await page.locator(".qp-q.done", { hasText: ask }).count()) === 0);
   await line.click({ button: "right" });

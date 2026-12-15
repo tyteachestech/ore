@@ -11,7 +11,7 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import { rehypeMath, remarkPlugins } from "./math-md";
 import { withImages } from "./md-images";
 import { FigureView } from "./phone/FigureView";
-import { Collected, CollectedPanel, ICON, LABEL, MEANS, type Fit } from "./Collected";
+import { Collected, CollectedPanel, COLLECTED_ROW, ICON, LABEL, MEANS, type Fit } from "./Collected";
 import { PixelQuestion } from "./PixelIcon";
 import { FindBar, onceFound } from "./Find";
 import { backStart, frontEnd, unfold, unfoldAcross, unfoldFor } from "./front";
@@ -4785,7 +4785,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                   // ↓ or ↵ moves into the rows, as a skill page's search does (D203).
                   if (e.key !== "ArrowDown" && e.key !== "Enter") return;
                   e.preventDefault();
-                  sideBody.current?.querySelector<HTMLElement>(".cp-row:not(.cp-add), .qp-row")?.focus();
+                  sideBody.current?.querySelector<HTMLElement>(COLLECTED_ROW)?.focus();
                 }}
               />
             )
