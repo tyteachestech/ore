@@ -5231,12 +5231,16 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
                   >
                     {field}
                     <div className="preq-actions" onMouseDown={(e) => e.preventDefault()}>
-                      <button disabled={!!vals[i]} onClick={() => store(i, "no idea")}>
-                        No idea <kbd aria-hidden="true">?</kbd>
-                      </button>
-                      <button disabled={!vals[i]?.trim()} onClick={() => store(i, vals[i] ?? "")}>
-                        {nextQuestion(i) >= 0 ? "Save & next" : "Save"} <kbd aria-hidden="true">↵</kbd>
-                      </button>
+                      <Hint text={<>Record “no idea” <kbd>?</kbd></>} off={!!vals[i]} through>
+                        <button disabled={!!vals[i]} onClick={() => store(i, "no idea")}>
+                          No idea <kbd aria-hidden="true">?</kbd>
+                        </button>
+                      </Hint>
+                      <Hint text={<>Save <kbd>↵</kbd> New line <kbd>⇧↵</kbd></>} off={!vals[i]?.trim()} through>
+                        <button disabled={!vals[i]?.trim()} onClick={() => store(i, vals[i] ?? "")}>
+                          {nextQuestion(i) >= 0 ? "Save & next" : "Save"} <kbd aria-hidden="true">↵</kbd>
+                        </button>
+                      </Hint>
                     </div>
                   </div>
                 )}

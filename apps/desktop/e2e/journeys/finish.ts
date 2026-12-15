@@ -74,11 +74,17 @@ journey("prequestion: a visible No idea and Save & next advance once, like ? and
   const keys = await questions.locator("kbd").allTextContents();
   if (!keys.includes("?") || !keys.includes("↵")) throw new Error("the actions don't show their keys");
   if (!await save.isDisabled()) throw new Error("an empty guess can be saved");
+  const hint = page.getByRole("tooltip");
+  await unsure.hover();
+  await hint.filter({ hasText: "?" }).waitFor({ timeout: 2400 });
   const writes: string[] = [];
   page.on("request", (r) => { if (r.postData()?.includes('"prequestion",')) writes.push(r.postData()!); });
   await field.fill("Familiar words");
+  await hint.filter({ hasText: "?" }).waitFor({ state: "hidden", timeout: 1600 });
   await field.press("Shift+Enter");
   await page.keyboard.type("feel easy?");
+  await save.hover();
+  await hint.filter({ hasText: "↵" }).waitFor({ timeout: 2400 });
   await save.click();
   await until("the next question has the caret", () => field.evaluate((f) => f === document.activeElement && f.getAttribute("aria-label")?.startsWith("When does") === true));
   await unsure.click();
