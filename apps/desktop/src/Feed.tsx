@@ -49,16 +49,21 @@ export function PostThumb({ post, className = "thumb", size = 12 }: { post: Feed
 
 type Follow = (url: string, skills: string[]) => Promise<string | null>;
 
-// A link in progress survives a trip to a different screen, as the Add sheet's draft does.
-let firstLink = "";
-
-/** Feedly's first subscription, in place. Pass the same single link to the same command as Follow in Add. */
-function FirstFeed({ follow, notify, onFollowed }: { follow: Follow; notify: Notify; onFollowed: () => void }) {
-  const [value, setValue] = useState(firstLink);
+/** The app holds the first Follow across a trip Home. A newly mounted form gets the
+ *  same request, draft and error, and the toast covers the time away from the form. */
+export function useFirstFollow(follow: Follow, notify: Notify, visible: boolean) {
+  const draft = useRef("");
+  const field = useRef<HTMLTextAreaElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const field = useRef<HTMLTextAreaElement>(null);
+  const onFollowed = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (!busy || visible) return;
+    notify("Following…", "progress", undefined, undefined, undefined, false, "first-follow");
+    return () => { notify("", "quiet", undefined, undefined, undefined, false, "first-follow"); };
+  }, [busy, visible, notify]);
   const submit = async () => {
+    const value = draft.current;
     if (busy || !value.trim()) return;
     const list = entries(value);
     if (list.length !== 1 || list[0]?.kind !== "link" || !URL.canParse(list[0].url)) {
@@ -69,23 +74,32 @@ function FirstFeed({ follow, notify, onFollowed }: { follow: Follow; notify: Not
     setBusy(true);
     setError(null);
     const why = await follow(list[0].url, []);
-    if (!why && firstLink === value) firstLink = "";
     const box = field.current?.form;
-    if (!box) return why ? notify(why, "error") : undefined;
     setBusy(false);
-    if (why) setError(why);
-    else {
-      onFollowed();
-      if (box.contains(document.activeElement)) box.closest<HTMLElement>(".feed-list")?.focus({ preventScroll: true });
+    if (why) {
+      setError(why);
+      if (!box) notify(why, "error");
+      return;
     }
+    draft.current = "";
+    if (onFollowed.current) onFollowed.current();
+    else if (load("ore.feed.view") === "later") save("ore.feed.view", "recent");
+    if (box?.contains(document.activeElement)) box.closest<HTMLElement>(".feed-list")?.focus({ preventScroll: true });
   };
+  return { draft, field, busy, error, setError, submit, onFollowed };
+}
+
+/** Feedly's first subscription, in place. */
+function FirstFeed({ follow }: { follow: ReturnType<typeof useFirstFollow> }) {
+  const { draft, field, busy, error, setError, submit } = follow;
+  const [value, setValue] = useState(draft.current);
   return (
     <form className="empty-state first-feed" aria-label="Follow a publication" onSubmit={(e) => (e.preventDefault(), void submit())}>
       <h2>Follow your first publication</h2>
       <div className="first-feed-line">
         <Grow ref={field} value={value} aria-label="Link" inputMode="url" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
           placeholder="Blog, newsletter or YouTube channel link" readOnly={busy} aria-invalid={!!error} aria-describedby={error ? "follow-error" : undefined}
-          onChange={(e) => { firstLink = e.target.value; setValue(firstLink); setError(null); }}
+          onChange={(e) => { draft.current = e.target.value; setValue(draft.current); setError(null); }}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing || e.keyCode === 229) return;
             if (e.key === "Enter") {
@@ -119,7 +133,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
   onOpen: (post: FeedPost) => Promise<void> | void;
   /** Opens ⌘N, where a link is followed. */
   onFollow: () => void;
-  follow: Follow;
+  follow: ReturnType<typeof useFirstFollow>;
   onCreateSkill: (name: string) => Promise<Skill | undefined>;
   notify: Notify;
   /** The post open beside the list (D289): its row is marked, and posts read while it is open stay. */
@@ -147,9 +161,11 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
   });
   const [show, setShowState] = useState<Show>(() => (load("ore.feed.show") === "all" ? "all" : "unread"));
   const setView = (v: View) => (setViewState(v), save("ore.feed.view", v));
-  // A first follow can finish after he has already picked a different view.
-  const viewNow = useRef(view);
-  viewNow.current = view;
+  // A first follow can finish on a later visit or after he has picked a different view.
+  useEffect(() => {
+    follow.onFollowed.current = () => { if (view === "later") setView("recent"); };
+    return () => { follow.onFollowed.current = null; };
+  }, [follow.onFollowed, view]);
   const setShow = (v: Show) => (setShowState(v), save("ore.feed.show", v));
   const [cursor, setCursor] = useState<string | null>(null);
   const [keyed, setKeyed] = useState(false);
@@ -532,7 +548,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
   else if (!data) body = slowOpen ? <div className="empty-state"><Working stage="read" label="Opening your feeds…" /></div> : null;
   // Later outlives every feed (D385): with none followed, Later still lists what he kept; once it holds nothing, the way to follow one comes back (F982).
   else if (!feeds.length && (view !== "later" || !data.posts.some((p) => p.later)))
-    body = <FirstFeed follow={follow} notify={notify} onFollowed={() => { if (viewNow.current === "later") setView("recent"); }} />;
+    body = <FirstFeed follow={follow} />;
   else if (view === "later")
     body = shown.length ? grid(shown.map((p) => row(p, true))) : (
       <div className="empty-state">

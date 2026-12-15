@@ -592,16 +592,26 @@ journey("Feed: following the first feed by keyboard gives the post list focus (r
     if ((await field.inputValue()) !== url) throw new Error("the request failed and lost the link");
     if ((await page.locator(".view-menu h2").innerText()) !== "Later") throw new Error("a failed follow changed the view");
     await failNext(page, "feed follow", null);
+    const { calls } = oreCalls(page);
     await hold(page, "feed follow");
     await page.keyboard.press("Enter");
     await until("the follow is on the way", () => isHeld(page, "feed follow"));
     await box.getByText("Following…", { exact: true }).waitFor();
     await page.keyboard.press("Enter");
+    // The Feed unmounts on Home. Return before the publication answers and try Enter again.
+    await page.getByRole("button", { name: /^Home/ }).click();
+    await page.locator(".home-goal").waitFor();
+    if (!(await page.locator(".toast[data-kind=progress]", { hasText: "Following" }).isVisible())) throw new Error("going Home hid the pending follow");
+    await page.keyboard.press("Meta+3");
+    await box.getByText("Following…", { exact: true }).waitFor();
+    if ((await field.inputValue()) !== url || await field.isEditable()) throw new Error("the pending link can be replaced on return");
+    await field.press("Enter");
     await release(page, "feed follow");
     await box.waitFor({ state: "detached" });
     const list = page.getByRole("group", { name: "Feed", exact: true });
     if ((await page.locator(".view-menu h2").innerText()) !== "Recent") throw new Error("the new posts are hidden in Later");
     await list.getByText(title).waitFor();
+    if (calls.filter((a) => a[0] === "feed" && a[1] === "follow").length !== 1) throw new Error("returning to Feed followed the same link twice");
     const focus = await list.evaluate((el) => el === document.activeElement ? "Feed list" : document.activeElement?.tagName);
     if (focus !== "Feed list") throw new Error(`After following, focus is on ${focus}`);
     await page.keyboard.press("ArrowDown");

@@ -42,7 +42,7 @@ import { citeSources, copyCited } from "./cite";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { Boundary } from "./Boundary";
 import { comingBackHome, Home } from "./Home";
-import { Feed, feedProof, type FeedPost, type FoundFeed } from "./Feed";
+import { Feed, feedProof, useFirstFollow, type FeedPost, type FoundFeed } from "./Feed";
 import { closeFeedPost } from "./feed-actions";
 import { Exercises } from "./Exercises";
 import { dueSkills, lastToday, rememberToday, ReviewPick } from "./ReviewPick";
@@ -1477,6 +1477,7 @@ export function App() {
   const currentCourse = currentLine?.kind === "course" ? currentLine : null;
   const onHome = !openId && !onSkillPage && place === "home";
   const onFeed = !openId && !onSkillPage && place === "feed";
+  const firstFollow = useFirstFollow(followFeed, notify, onFeed || feedSplit);
   const overlay = palette || adding || help || !!settings || editing !== null || deleting !== null || (reviewing !== null && !reviewing.paused) || asking !== null;
   const overlayRef = useRef(overlay);
   overlayRef.current = overlay;
@@ -2414,7 +2415,7 @@ export function App() {
         {(onFeed || feedSplit) && (
           <div className={feedSplit ? "feed-col" : "contents"}>
             <Boundary onBack={goHome}>
-              <Feed skills={skills} tick={feedTick} blocked={overlay} onOpen={openPost} follow={followFeed} onFollow={() => (setFollowing(true), setAdding(true))} onCreateSkill={createSkill} notify={notify} reading={feedSplit ? feedPost!.url : null} stepOut={feedStep} checkOut={feedCheck} />
+              <Feed skills={skills} tick={feedTick} blocked={overlay} onOpen={openPost} follow={firstFollow} onFollow={() => (setFollowing(true), setAdding(true))} onCreateSkill={createSkill} notify={notify} reading={feedSplit ? feedPost!.url : null} stepOut={feedStep} checkOut={feedCheck} />
             </Boundary>
           </div>
         )}
