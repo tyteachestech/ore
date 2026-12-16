@@ -1,10 +1,10 @@
 import { Database } from "bun:sqlite";
 import { statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import type { Annotation } from "./annotations.ts";
+import { validRevision, type Annotation } from "./annotations.ts";
 import type { SourceRow } from "./catalog.ts";
 import { fileStamp, logFiles, sha256 } from "./fsutil.ts";
-import { isUlid, ulid } from "./ids.ts";
+import { ulid } from "./ids.ts";
 import { oncePerId, parseItemMeta, type Item } from "./items.ts";
 import { paths, type Library } from "./library.ts";
 
@@ -51,28 +51,81 @@ export function keepsListedFile(dir: string, stamp: string): boolean {
   } catch { return false; }
 }
 
-const validId = (id: string) => typeof id === "string" && isUlid(id);
-const validIdentity = (mark: Annotation) => !!mark && validId(mark.id) && validId(mark.item)
-  && Number.isSafeInteger(mark.rev) && mark.rev > 0
-  && typeof mark.ts === "string" && Number.isFinite(Date.parse(mark.ts));
+// The questions and plans are display projections. Losing a field in one
+// must not erase the evidence that another device's work is missing.
+type Revision = Pick<Annotation, "id" | "rev" | "ts">;
+export const versionOf = ({ id, rev, ts }: Revision) => JSON.stringify([id, rev, ts]);
+export function revisionsOf(owner: string, marks: Annotation[]): Revision[] {
+  return marks.filter(a => a.item === owner).map(({ id, rev, ts }) => ({ id, rev, ts }));
+}
+export function combineRevisions(older: Revision[] = [], current: Revision[] = []) {
+  return [...new Map([...older, ...current].map(r => [versionOf(r), r])).values()];
+}
+const validIdentity = (r: Revision) => !!r && typeof r.id === "string" && Number.isSafeInteger(r.rev) && r.rev > 0 && typeof r.ts === "string";
+
+// A damaged timestamp can still be a string. Check which copy of the
+// identities survived before asking for work missing from the local logs.
+// Only marked rows need a checksum, and a normal display hit never hashes.
+type SavedRow = SourceRow & { history?: { id: string; hash: string } };
+const historyHash = (dir: string, id: string, revisions: Revision[]) => sha256(JSON.stringify([dir, id, revisions]));
+export function encode(row: SourceRow) {
+  if (!row.revisions.length) return JSON.stringify(row);
+  const id = row.meta.id;
+  return JSON.stringify({ ...row, history: { id, hash: historyHash(row.dir, id, row.revisions) } });
+}
+
+function checkedHistory(dir: string, { history, revisions }: SavedRow) {
+  if (typeof history?.id !== "string" || !Array.isArray(revisions) || !revisions.every(validIdentity)) return;
+  if (history.hash === historyHash(dir, history.id, revisions)) return { id: history.id, revisions };
+}
+
+/** A display row with missing details can still warn of missing work.
+ *  Never use it to identify a readable copy or skip a file check. */
+export function recoveredHistory(lib: Library, stored: Stored) {
+  try {
+    if (resolve(stored.dir) !== stored.dir || dirname(dirname(stored.dir)) !== paths.items(lib)) return;
+    return checkedHistory(stored.dir, JSON.parse(stored.data));
+  } catch { return; }
+}
 
 /** Display needs a complete cache hit. A warning or a check for lost work
  *  can still use each intact identity when another one is damaged. */
-export function decode(lib: Library, stored: Stored, mode: "complete" | "partial" = "complete"): SourceRow | undefined {
+export function decode(lib: Library, stored: Stored, mode: "complete" | "partial" | "preview" = "complete"): SourceRow | undefined {
   try {
-    const row: SourceRow = JSON.parse(stored.data);
+    const row: SavedRow = JSON.parse(stored.data);
     if (row.dir !== stored.dir || resolve(row.dir) !== row.dir || dirname(dirname(row.dir)) !== paths.items(lib)) return;
     if (row.details.path !== relative(lib.root, join(row.dir, "doc.md"))) return;
-    if (!Array.isArray(row.questions) || !Array.isArray(row.tries) || !Array.isArray(row.links)) return;
-    if (row.firstHighlight !== undefined && !validId(row.firstHighlight)) {
-      if (mode === "complete") return;
+    for (const key of ["questions", "tries", "links"] as const) if (!Array.isArray(row[key])) {
+      if (mode !== "partial") return;
+      row[key] = [];
+    }
+    if (row.firstHighlight !== undefined && typeof row.firstHighlight !== "string") {
+      if (mode !== "partial") return;
       row.firstHighlight = undefined;
     }
-    if (!row.questions.every(validIdentity) || !row.tries.every(validIdentity)) {
-      if (mode === "complete") return;
-      row.questions = row.questions.filter(validIdentity);
-      row.tries = row.tries.filter(validIdentity);
+    if (!row.questions.every(validRevision) || !row.tries.every(validRevision)) {
+      if (mode !== "partial") return;
+      row.questions = row.questions.filter(validRevision);
+      row.tries = row.tries.filter(validRevision);
     }
+    // Either copy of an identity can survive damage to the other. A
+    // warning can also remember earlier work that isn't on display now.
+    if (mode === "partial") {
+      const seen = checkedHistory(stored.dir, row);
+      if (seen && seen.id !== row.meta.id) return;
+      row.revisions = seen?.revisions ?? revisionsOf(row.meta.id, [...row.questions, ...row.tries]);
+    } else {
+      // Earlier lists have no separate evidence. Keep their offline
+      // preview and refresh marked rows once the files are available.
+      if (row.revisions === undefined && !row.history && (mode === "preview" || (!row.questions.length && !row.tries.length)))
+        row.revisions = revisionsOf(row.meta.id, [...row.questions, ...row.tries]);
+      if (!Array.isArray(row.revisions) || !row.revisions.every(validIdentity)) return;
+      if (!row.unavailable && (row.revisions.length || row.questions.length || row.tries.length)) {
+        const marks = revisionsOf(row.meta.id, [...row.questions, ...row.tries]);
+        if (row.revisions.length !== marks.length || marks.some((m, i) => versionOf(m) !== versionOf(row.revisions[i]!))) return;
+      }
+    }
+    delete row.history;
     for (const file of [row.details.source_file, row.details.thumbnail, row.details.course_cover, row.details.original_view])
       if (file !== undefined && (resolve(file) !== file || dirname(file) !== row.dir)) return;
     row.meta = parseItemMeta(row.meta);
@@ -88,15 +141,33 @@ export const revision = (db: Database) => db.query<{ value: string }, []>("selec
 export const choice = ({ dir, meta }: Pick<Item, "dir" | "meta">) => sha256(JSON.stringify([dir, meta]));
 const choicePrefix = "catalog-choice/";
 
-export function rememberChoice(lib: Library, item: Item) {
+function readCatalog<T>(lib: Library, read: (db: Database) => T): T | undefined {
+  let db: Database | undefined;
+  try {
+    db = new Database(paths.index(lib), { readonly: true });
+    db.exec("pragma busy_timeout = 0");
+    return read(db);
+  } catch { return; }
+  finally { db?.close(); }
+}
+
+/** Observe just the generation before opening the first requested file.
+ *  No lock is held while we wait on a source. */
+export const catalogRevision = (lib: Library) => readCatalog(lib, revision);
+
+export function rememberChoices(lib: Library, observed: string | undefined, choices: ReadonlyMap<string, string | undefined>) {
+  if (!observed?.startsWith(VERSION) || !choices.size) return;
   let db: Database;
   try { db = new Database(paths.index(lib), { readwrite: true, create: false }); }
   catch { return; }
   try {
     db.exec("pragma busy_timeout = 0");
     db.transaction(() => {
-      if (!revision(db)?.startsWith(VERSION)) return;
-      db.run("insert or replace into meta values (?,?)", [choicePrefix + item.meta.id, choice(item)]);
+      if (revision(db) !== observed) return;
+      for (const [id, value] of choices) {
+        if (value === undefined) db.run("delete from meta where key = ?", [choicePrefix + id]);
+        else db.run("insert or replace into meta values (?,?)", [choicePrefix + id, value]);
+      }
       // A full refresh that began before this read cannot retire its choice.
       db.run("update meta set value = ? where key = 'catalog'", [VERSION + ulid()]);
     })();
@@ -126,7 +197,7 @@ export function cachedCatalog(lib: Library): SourceRow[] | null {
   return documents && oncePerId(documents.map(({ row }) => row));
 }
 
-export type ListedFolder = Pick<SourceRow, "firstHighlight" | "questions" | "tries"> & {
+export type ListedFolder = Pick<SourceRow, "firstHighlight" | "revisions"> & {
   id: string;
   title: string;
   stamp: string;
@@ -138,11 +209,15 @@ export function lastListing(lib: Library, rows = cachedRows(lib)) {
   const folders = new Map<string, ListedFolder>();
   if (rows) for (const stored of rows.values()) {
     const row = decode(lib, stored, "partial");
-    if (!row) continue;
+    if (!row) {
+      const saved = recoveredHistory(lib, stored);
+      if (saved) folders.set(stored.dir, { ...saved, stamp: "", title: "", firstHighlight: undefined });
+      continue;
+    }
     docs.push(row);
     folders.set(row.dir, {
       id: row.meta.id, title: row.meta.title, stamp: stored.stamp, firstHighlight: row.firstHighlight,
-      questions: row.questions, tries: row.tries,
+      revisions: row.revisions,
     });
   }
   // A warning keeps the selected folder from being mistaken for a Finder
@@ -158,7 +233,7 @@ export function cachedDocuments(lib: Library) {
   if (!rows) return null;
   const out: { row: SourceRow; stamp: string }[] = [];
   for (const stored of rows.values()) {
-    const row = decode(lib, stored);
+    const row = decode(lib, stored, "preview");
     if (!row) return null;
     out.push({ row, stamp: stored.stamp });
   }
@@ -166,13 +241,6 @@ export function cachedDocuments(lib: Library) {
 }
 
 function cachedRows(lib: Library) {
-  let db: Database | undefined;
-  try {
-    db = new Database(paths.index(lib), { readonly: true });
-    db.exec("pragma busy_timeout = 0");
-    const { rev, rows } = previous(db);
-    if (!rev?.startsWith(VERSION)) return null;
-    return rows;
-  } catch { return null; }
-  finally { db?.close(); }
+  const saved = readCatalog(lib, previous);
+  return saved?.rev?.startsWith(VERSION) ? saved.rows : null;
 }
