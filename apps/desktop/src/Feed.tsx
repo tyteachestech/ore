@@ -216,7 +216,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
     singleFlight(async () => {
       setChecking(true);
       try {
-        const d = await reads.load(ore, setData, true);
+        const d = await reads.load(ore, setData, () => ore<FeedData>("feed", "--refresh"));
         setCheckError(null);
         setLoadError(null);
         if (d?.teaching) awaitLines();

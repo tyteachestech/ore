@@ -1,0 +1,143 @@
+import { expect, test } from "bun:test";
+import { readerSource } from "../src/reader-source";
+import type { Doc } from "../src/ore";
+
+const tick = () => new Promise<void>((r) => setTimeout(r, 0));
+const book = (over: Partial<Doc> = {}) => ({
+  id: "book", body: "First chapter", title: "Book", skills: ["science"], captured_at: new Date().toISOString(), ...over,
+}) as Doc;
+const highlight = (id: string, note: string) => ({ id, note, status: "open", intent: "keep", anchor: null } as NonNullable<Doc["annotations"]>[number]);
+
+function screen() {
+  let doc: Doc | null = null;
+  let error: string | null = null;
+  let reloads = 0, changes = 0, landed = 0;
+  const messages: string[] = [], calls: string[][] = [], restored: string[] = [], merged: [boolean, number][] = [];
+  const waits: { resolve: (d: unknown) => void; fail: (e: Error) => void }[] = [];
+  const drafts = new Map<string, { was: string; note: string }>();
+  const source = readerSource({
+    run: async <T,>(...args: string[]) => {
+      calls.push(args);
+      if (args[0] === "opened") return undefined as T;
+      return new Promise<unknown>((resolve, fail) => waits.push({ resolve, fail })) as Promise<T>;
+    },
+    highlights: {
+      reading: () => landed,
+      read: (_, again, since) => { merged.push([again, since!]); },
+      setNote: async (id, note) => { restored.push(id + "=" + note); },
+    },
+    drafts,
+    show: (apply) => { doc = apply(doc); },
+    error: (e) => { error = e; },
+    giveUp: () => messages.push("gave up"),
+    first: () => messages.push("first"),
+  });
+  const open = (id = "book") => source.open(id, {
+    changed: () => changes++,
+    reload: () => reloads++,
+    warn: (why) => messages.push(why),
+  });
+  return { source, open, calls, drafts, restored, merged, messages,
+    land: () => landed++, doc: () => doc, error: () => error, reloads: () => reloads, changes: () => changes,
+    answer: async (i: number, value: unknown) => {
+      if (value instanceof Error) waits[i]!.fail(value);
+      else waits[i]!.resolve(value);
+      await tick();
+    },
+  };
+}
+
+test("leaving before the read starts or before its answer never opens or marks a source", async () => {
+  const s = screen();
+  s.open()(); // Strict mode mounts and discards the first effect.
+  const leave = s.open();
+  await tick();
+  expect(s.calls).toEqual([["show", "book", "--annotations"]]);
+  leave();
+  await s.answer(0, book());
+  expect(s.doc()).toBeNull();
+  expect(s.changes()).toBe(0);
+  expect(s.merged).toEqual([]);
+});
+
+test("a successful return clears an opening error and only the latest read can affect the document", async () => {
+  const s = screen();
+  s.open();
+  await tick();
+  await s.answer(0, new Error("The library is busy."));
+  expect(s.error()).toContain("busy");
+  s.open();
+  await tick();
+  s.open();
+  await tick();
+  await s.answer(2, book());
+  await s.answer(1, new Error("no item matches book"));
+  expect(s.doc()?.body).toBe("First chapter");
+  expect(s.error()).toBeNull();
+  expect(s.messages).toEqual(["first"]);
+  expect(s.changes()).toBe(1);
+});
+
+test("keep the skills and highlight saves that cross a read, recover drafts only against their original notes", async () => {
+  const s = screen();
+  s.drafts.set("a", { was: "same", note: "restored" });
+  s.drafts.set("b", { was: "older", note: "keep draft" });
+  const initial = book({ annotations: [highlight("a", "same"), highlight("b", "changed")] });
+  s.open();
+  await tick();
+  await s.answer(0, initial);
+  s.open();
+  await tick();
+  s.land();
+  await s.source.filings.writing(Promise.resolve());
+  await s.answer(1, { ...initial, skills: ["stale"] });
+  expect(s.doc()?.skills).toEqual(["science"]);
+  expect(s.restored).toEqual(["a=restored"]);
+  expect(s.merged).toEqual([[false, 0], [true, 0]]);
+  expect(s.changes()).toBe(1);
+  s.open();
+  await tick();
+  await s.answer(2, { ...initial, body: "New chapter" });
+  expect(s.reloads()).toBe(1);
+  expect(s.merged).toHaveLength(2);
+});
+
+test("a failed reread leaves the open page, reports unreadable text once and distinguishes a removed source", async () => {
+  const s = screen();
+  s.open();
+  await tick();
+  await s.answer(0, book({ preview: "https://example.org/post" }));
+  expect(s.changes()).toBe(0);
+  for (const i of [1, 2]) {
+    s.open();
+    await tick();
+    await s.answer(i, new Error("doc.md can’t be read"));
+    expect(s.error()).toBeNull();
+  }
+  expect(s.messages.filter((m) => m.includes("last read"))).toHaveLength(1);
+  s.open();
+  await tick();
+  await s.answer(3, new Error("no item matches book"));
+  expect(s.error()).toContain("no longer");
+});
+
+test("check only the open source for prequestions and discard a check overtaken by a fresh read", async () => {
+  const s = screen();
+  s.open();
+  await tick();
+  await s.answer(0, book());
+  const old = s.source.check("book");
+  expect(s.calls.at(-1)).toEqual(["ls", "--ids", "book"]);
+  s.open();
+  await tick();
+  await s.answer(2, book({ skills: ["new"] }));
+  await s.answer(1, [book({ skills: ["old"], prequestions: [{ q: "Late?" }] })]);
+  await old;
+  expect(s.doc()?.skills).toEqual(["new"]);
+  expect(s.doc()?.prequestions).toBeUndefined();
+  const current = s.source.check("book");
+  await s.answer(3, [book({ skills: ["fresh"], prequestions: [{ q: "Now?" }] })]);
+  await current;
+  expect(s.doc()?.prequestions).toEqual([{ q: "Now?" }]);
+  expect(s.doc()?.skills).toEqual(["fresh"]);
+});

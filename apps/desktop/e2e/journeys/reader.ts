@@ -1632,3 +1632,17 @@ journey("coming back after a week: the source asks where he stopped, ↵ shows t
   await page.waitForTimeout(600);
   if (await page.getByRole("dialog", { name: "Where you stopped" }).count()) throw new Error("it asked again the same day");
 });
+
+journey("Reader: a source that became available while away opens when the library answers again", async (page) => {
+  await page.getByRole("button", { name: /^All sources/ }).click();
+  await page.evaluate(() => ((window as unknown as { __ORE_FAIL: object }).__ORE_FAIL = { show: "The library is busy." }));
+  await page.locator(".row").filter({ hasText: TESTING }).first().click();
+  await page.locator(".reader [role=alert]").filter({ hasText: "The library is busy." }).waitFor();
+  await page.evaluate(() => ((window as unknown as { __ORE_FAIL: object }).__ORE_FAIL = {}));
+  await hold(page, "show", 4);
+  await awayAndBack(page);
+  await until("Reader requested the document again", () => isHeld(page, "show"));
+  await release(page, "show");
+  await page.locator(".doc-head").filter({ hasText: TESTING }).waitFor({ timeout: 3500 });
+  if (await page.locator(".reader [role=alert]").count()) throw new Error("the old error still covers the article");
+});

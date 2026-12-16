@@ -764,16 +764,24 @@ journey("phone: one tap reaches each bottom destination and Back returns from Ar
     await tap(page, nav.getByRole("button", { name, exact: true }));
     await check(name);
   }
-  await page.evaluate(() => ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = { ls: 1600 }));
+  // Sources and Archive arrive together. Moving to Archive needs no further list read.
+  await page.locator(".phone-sources li").first().waitFor();
+  await page.evaluate(() => ((window as unknown as { __ORE_FAIL?: object }).__ORE_FAIL = { ls: "Unexpected list read" }));
   await tap(page, page.getByRole("button", { name: "Archive", exact: true }));
   await page.getByRole("heading", { level: 1, name: "Archive" }).waitFor();
   const opening = page.locator(".phone-sublist [role=status]").filter({ hasText: "Opening" });
+  const content = page.locator(".phone-sublist li, .phone-sublist .phone-empty:not(.phone-opening)").first();
+  await content.waitFor();
+  if (await opening.count() || await page.getByText("Unexpected list read").count()) throw new Error("Archive discarded the loaded list");
+  if (await nav.count()) throw new Error("The underlying bar remains reachable while reading Archive");
+  // F1510: when a saved Archive opens cold, the message belongs to the visible page.
+  await page.addInitScript(() => ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = { ls: 1600 }));
+  await page.reload();
+  await page.getByRole("heading", { level: 1, name: "Archive" }).waitFor();
   await opening.waitFor({ timeout: 3000 });
   await page.evaluate(() => delete (window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW);
   await opening.waitFor({ state: "detached" });
-  if (await nav.count()) throw new Error("The underlying bar remains reachable while reading Archive");
-  await page.reload();
-  await page.getByRole("heading", { level: 1, name: "Archive" }).waitFor();
+  await content.waitFor();
   await swipe(page, [6, 300], [270, 300]);
   await check("Sources");
   await tap(page, nav.getByRole("button", { name: "Search", exact: true }));
