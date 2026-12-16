@@ -206,8 +206,14 @@ journey("two devices: an iCloud download holds only its article, and Try again r
       if (cmd === "library_scan" && !sessionStorage.getItem("arrived")) {
         const file = out.files.find(([p]) => p.endsWith("-${source.id}/doc.md"));
         if (!file) throw new Error("missing fixture");
-        out.files = out.files.filter((f) => f !== file);
-        out.waiting.push(file[0]);
+        if (sessionStorage.getItem("blocked")) {
+          const folder = file[0].slice(0, -"/doc.md".length);
+          out.files = out.files.filter(([p]) => !p.startsWith(folder + "/"));
+          out.blocked = [folder];
+        } else {
+          out.files = out.files.filter((f) => f !== file);
+          out.waiting.push(file[0]);
+        }
       }
       return out;
     };
@@ -229,7 +235,10 @@ journey("two devices: an iCloud download holds only its article, and Try again r
     await tap(phone, phone.locator(".phone-tools button").filter({ hasText: "Note" }));
     const note = phone.locator(".phone-reader [contenteditable=true]").first();
     await note.waitFor();
-    await phone.evaluate(() => sessionStorage.removeItem("arrived"));
+    await phone.evaluate(() => {
+      sessionStorage.removeItem("arrived");
+      sessionStorage.setItem("blocked", "yes");
+    });
     await phone.reload();
     const alert = phone.locator(".phone-reader [role=alert]");
     await alert.waitFor({ timeout: 3500 });

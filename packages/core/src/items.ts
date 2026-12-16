@@ -318,12 +318,21 @@ export function sourceFile(item: Item): string | undefined {
   return name && join(item.dir, name);
 }
 
-/** Candidate folders only: a lookup filters their names before probing doc.md. */
-export function itemFolders(lib: Library): string[] {
+/** Candidate folders only: a lookup filters their names before probing doc.md.
+ *  A list or an exact lookup can report a blocked year and still read its neighbors.
+ *  A partial id or a write needing every item must wait for the whole list. */
+export function itemFolders(lib: Library, blocked?: (error: unknown) => void): string[] {
   const root = paths.items(lib);
-  if (!existsSync(root)) return [];
-  return subdirs(root)
-    .flatMap((y) => subdirs(join(root, y)).map((d) => join(root, y, d)))
+  const folders = (dir: string) => {
+    try { return subdirs(dir); }
+    catch (e) {
+      if (!blocked || (e as { code?: string } | null)?.code !== "EBUSY") throw e;
+      blocked(e);
+      return [];
+    }
+  };
+  return folders(root)
+    .flatMap((y) => folders(join(root, y)).map((d) => join(root, y, d)))
     .sort();
 }
 
@@ -334,7 +343,8 @@ export function itemDirs(lib: Library): string[] {
 // Accepts a full id or a unique prefix/suffix of one.
 export function findItem(lib: Library, ref: string): Item {
   const key = ref.toUpperCase();
-  const folders = itemFolders(lib);
+  let blocked: unknown;
+  const folders = itemFolders(lib, isUlid(key) ? (error) => { blocked = error; } : undefined);
   const candidates = folders.filter((d) => {
     const id = d.slice(-26);
     return id === key || id.startsWith(key) || id.endsWith(key);
@@ -367,6 +377,7 @@ export function findItem(lib: Library, ref: string): Item {
   if (renamed.length > 1) throw new Error(`"${ref}" matches ${renamed.length} items; use more of the id`);
   const waiting = candidates.find((dir) => existsSync(join(dir, ".doc.md.icloud")));
   if (waiting) throw new Error(sourceWaiting(waiting));
+  if (blocked) throw blocked;
   throw new Error(`no item matches "${ref}"`);
 }
 
@@ -375,7 +386,8 @@ export const sourceWaiting = (dir: string) => `This source is in iCloud. Downloa
 /** An item's folder, found by its full id without reading its doc.md (a book's runs to megabytes); a copy or a
  *  folder renamed in Finder is looked up as `findItem` does. */
 export function findItemDir(lib: Library, id: string): string {
-  const hits = itemFolders(lib).filter((d) => d.endsWith(`-${id.toUpperCase()}`) && existsSync(join(d, "doc.md")));
+  const hits = itemFolders(lib, () => { /* findItem reports the block on a miss */ })
+    .filter((d) => d.endsWith(`-${id.toUpperCase()}`) && existsSync(join(d, "doc.md")));
   return hits.length === 1 ? hits[0]! : findItem(lib, id).dir;
 }
 

@@ -129,7 +129,11 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
     } catch { /* no usable cache */ }
     const rows: SourceRow[] = [];
     const changed: Stored[] = [];
-    for (const dir of itemFolders(lib)) {
+    let complete = true;
+    for (const dir of itemFolders(lib, (error) => {
+      complete = false;
+      unavailable.push(errorLine(error));
+    })) {
       const known = before?.rows.get(dir);
       let item: Item | undefined;
       let names: string[] = [];
@@ -184,7 +188,7 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
         waiting((e as { code?: string } | null)?.code === "EBUSY" ? errorLine(e) : `Couldn’t read ${relative(lib.root, dir)}/doc.md or its notes. ${errorLine(e)}`);
       }
     }
-    if (db && before && (changed.length || before.rows.size || !before.rev?.startsWith(VERSION))) {
+    if (complete && db && before && (changed.length || before.rows.size || !before.rev?.startsWith(VERSION))) {
       try { save(db, before.rev, changed, [...before.rows.keys()]); } catch { /* a later read can cache it */ }
     }
     return oncePerId(rows);

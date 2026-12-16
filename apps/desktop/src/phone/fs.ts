@@ -1,4 +1,5 @@
 import { Away, Changed, type Files } from "../../../../packages/core/src/sync/client";
+import { isUlid } from "../../../../packages/core/src/ids";
 
 // node:fs for the core on iPhone. The core reads and writes files synchronously, and a web view has no
 // synchronous file API, so the library's text files live in memory. On the phone they come from Ore's
@@ -422,7 +423,18 @@ function setUnavailable({ waiting, blocked: missing = [] }: Scan) {
   // On first launch even a name we have never seen must be listed, so a reader
   // can't merge only the device logs that happened to arrive (F-new-phone-blocked-logs).
   blocked = missing;
-  for (const r of blocked) if (r && !dirs.has(`${disk!.prefix}/${r}`)) listUnavailable(r);
+  for (const r of blocked) {
+    const p = `${disk!.prefix}/${r}`;
+    if (!r || dirs.has(p)) continue;
+    // A first scan may know only a folder's name. Keep a source discoverable
+    // by id and let a list report a missing year alongside the readable ones.
+    if (/^items\/\d{4}$/.test(r)) {
+      mkdirSync(p);
+      known.set(r, "unavailable");
+    } else if (/^items\/\d{4}\/[^/]+$/.test(r) && r.at(-27) === "-" && isUlid(r.slice(-26))) {
+      listUnavailable(r + "/doc.md");
+    } else listUnavailable(r);
+  }
   downloading.clear();
   for (const r of waiting) {
     downloading.add(r);
@@ -528,6 +540,7 @@ async function scan(retryFailed = false): Promise<boolean> {
 function pruneDirs() {
   const full = new Set<string>(["/"]);
   for (const f of files.keys()) for (let d = parent(f); !full.has(d); d = parent(d)) full.add(d);
+  for (const r of blocked) for (let d = `${disk!.prefix}/${r}`; !full.has(d); d = parent(d)) full.add(d);
   for (const d of [...dirs]) if (d.startsWith(disk!.prefix + "/") && !full.has(d)) deleteDir(d);
 }
 

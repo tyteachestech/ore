@@ -435,6 +435,48 @@ for (const whole of [false, true]) test(`a cold iPhone cannot use incomplete rat
   });
 });
 
+for (const scope of ["source", "year", "items", "unrelated"]) test(`a cold iPhone keeps a saved place when a source folder cannot be listed (${scope})`, async () => {
+  const out = await phone(String.raw`
+    const fs = await import("./src/phone/fs.ts");
+    import * as native from "node:fs";
+    mock.module("node:fs", () => ({ ...native, ...fs }));
+    const { sourceCatalog } = await import("../../packages/core/src/catalog.ts");
+    const { findItem } = await import("../../packages/core/src/items.ts");
+    const scope = "${scope}", root = (await import("node:os")).tmpdir() + "/ore-phone-" + crypto.randomUUID();
+    const id = "01M9X000000000000000000000", other = "01M9X000000000000000000001";
+    const folder = "items/2026/saved-" + id;
+    const doc = (id, title) => "---\nid: " + id + "\ntype: markdown\ntitle: " + title + "\ncaptured_at: '2026'\ntext_sha256: hash\nstatus: inbox\n---\nText";
+    const disk = { "skills.yaml": "skills: []" };
+    if (scope !== "items") disk["items/2025/ready-" + other + "/doc.md"] = doc(other, "Ready");
+    let blocked = { source: [folder], year: ["items/2026"], items: ["items"], unrelated: ["cards/a.md", "items/2026/memo.txt"] }[scope];
+    const shell = (cmd, args) => {
+      if (cmd === "library_scan") return { files: Object.keys(disk).map(p => [p,1,"1"]), waiting: [], blocked };
+      if (cmd === "library_read") return args.paths.map(p => disk[p]);
+      return invoke(cmd, args);
+    };
+    await mountDisk(root, "/folder", shell);
+    const list = () => {
+      const unavailable = [];
+      const titles = sourceCatalog({root}, unavailable).map(row => row.meta.title).sort();
+      return { titles, incomplete: unavailable.length > 0 };
+    };
+    const before = list();
+    if (scope !== "items") before.opened = findItem({root}, other).meta.title;
+    if (scope !== "unrelated") {
+      try { findItem({root}, id); } catch (e) { before.waiting = e.code === "EBUSY"; }
+    }
+    blocked = [];
+    disk[folder + "/doc.md"] = doc(id, "Saved");
+    await fs.rescan();
+    console.log(JSON.stringify({ before, after: list() }));
+  `);
+  const ready = scope === "items" ? [] : ["Ready"];
+  expect(out).toEqual({
+    before: { titles: ready, incomplete: scope !== "unrelated", ...(scope !== "items" && { opened: "Ready" }), ...(scope !== "unrelated" && { waiting: true }) },
+    after: { titles: [...ready, "Saved"], incomplete: false },
+  });
+});
+
 test("a shared source reaches the phone folder whole, before the inbox is cleared (F-new-share-interrupted)", async () => {
   const out = await phone(String.raw`
     import { command } from "./scripts/mock/phone-shell.ts";
