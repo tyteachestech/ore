@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { compileCli } from "../scripts/compile-cli.ts";
@@ -85,6 +85,22 @@ test("the bundled command waits for the Mac before it touches the library", asyn
   const item = JSON.parse(saved.out);
   expect(item.title).toBe("Écouter");
   expect(readFileSync(join(env.ORE_LIBRARY, item.path), "utf8")).toContain("音楽 last phrase");
+
+  // On Linux spawnSync can back its input with a file. Keep the permission byte
+  // out of a paste whether stdin is that file or the Mac's pipe.
+  const input = join(dir, "paste");
+  writeFileSync(input, "G# Tempo\n\nStart slowly.");
+  const fd = openSync(input, "r");
+  try {
+    const added = Bun.spawnSync([bin, "--from-app", "add", "--stdin", "--no-enrich", "--json"], {
+      env, cwd: dir, stdin: fd,
+    });
+    expect(added.exitCode).toBe(0);
+    expect(added.stdout.toString()[0]).toBe("R");
+    expect(JSON.parse(added.stdout.toString().slice(1)).title).toBe("Tempo");
+  } finally {
+    closeSync(fd);
+  }
 
   // Run the same check as CI with a hostile parent environment. Only private scratch files may change.
   const check = join(import.meta.dir, "../scripts/check-bundle.ts");
