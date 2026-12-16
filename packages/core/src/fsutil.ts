@@ -35,6 +35,16 @@ export function requireLocal(path: string): void {
     throw new Error(`“${basename(path)}” is in iCloud. Download it in Finder, then try again.`);
 }
 
+/** A whole-skill change must see all exercises and topics that name the skill. */
+export function localMarkdownNames(dir: string): string[] {
+  requireLocal(dir);
+  if (!existsSync(dir)) return [];
+  const names = readdirSync(dir);
+  const pending = names.find((n) => /^\.[^.].*\.md\.icloud$/i.test(n));
+  if (pending) throw new Error(`“${pending.slice(1, -7)}” is in iCloud. Download it in Finder, then try again.`);
+  return names.filter((n) => !n.startsWith(".") && n.endsWith(".md")).sort();
+}
+
 export const REVIEW_LOG = /^\d{4}-\d{2}\b.*\.jsonl$/;
 
 /** The month's logs can include separate devices and conflicted copies. A hidden

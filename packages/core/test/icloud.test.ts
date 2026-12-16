@@ -16,6 +16,7 @@ import { endSession, readSessions, startSession } from "../src/sessions.ts";
 import { acceptSuggestedSkill, loadSkills, removeSkill, restoreSkill, undoSuggestedSkill } from "../src/skills.ts";
 import { cardHistory, dueQueue, recordReview } from "../src/study.ts";
 import { reviewOpening, today } from "../src/today.ts";
+import { ensureTopic, readTopic } from "../src/topics.ts";
 import { tempLibrary } from "./helpers.ts";
 import { readProbe } from "./helpers/read-probe.ts";
 
@@ -397,6 +398,54 @@ for (const action of ["Accept", "Delete"]) test(`skill Undo waits for an individ
   expect(listCards(lib)[0]!.meta.skills).toEqual(["learning"]);
   expect(loadSkills(lib).skills.map((s) => s.id)).toContain("learning");
   expect(findItem(lib, item.meta.id).meta.skills).toEqual(action === "Accept" ? item.meta.skills : ["learning"]);
+});
+
+for (const scope of ["source", "topic"]) test(`deleting a skill waits for every file it may have to untag (${scope})`, async () => {
+  const { lib, item, card } = await library();
+  await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, skills: ["learning"] }));
+  const { topic } = ensureTopic(lib, { slug: "spacing", name: "Spacing", status: "active", skills: ["learning"] });
+  const file = scope === "source" ? item.docPath : topic.path;
+  const holder = evict(file);
+  const bytes = () => [paths.skills(lib), card.path, scope === "source" ? topic.path : item.docPath].map((p) => readFileSync(p, "utf8"));
+  const before = bytes();
+  await expect(removeSkill(lib, "learning")).rejects.toThrow(/iCloud.*Finder/);
+  expect(bytes()).toEqual(before);
+  renameSync(holder, file);
+  const { removed } = await removeSkill(lib, "learning");
+  expect(removed.items[0]?.id).toBe(item.meta.id);
+  expect(removed.topics[0]?.id).toBe(topic.slug);
+});
+
+for (const scope of ["exercise", "topic"]) test(`Undo Accept keeps a new skill that another file started using (${scope})`, async () => {
+  const { lib, item, card } = await library();
+  await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, suggested_skill: { name: "Spacing" } }));
+  const { skill, undo } = await acceptSuggestedSkill(lib, item.meta.id);
+  const file = scope === "exercise"
+    ? writeNewCard(lib, { kind: "card", item: item.meta.id, skills: [skill.id], topics: [], content_type: "fact", question: "How long?", answer: "One day", rubric: [] }).path
+    : ensureTopic(lib, { slug: "spacing", name: "Spacing", status: "active", skills: [skill.id] }).topic.path;
+  const holder = evict(file);
+  const restore = () => undoSuggestedSkill(lib, item.meta.id, undo);
+  const bytes = () => [paths.skills(lib), item.docPath, card.path].map((p) => readFileSync(p, "utf8"));
+  const before = bytes();
+  await expect(restore()).rejects.toThrow(/iCloud.*Finder/);
+  expect(bytes()).toEqual(before);
+  renameSync(holder, file);
+  await restore();
+  expect(loadSkills(lib).skills).toContainEqual(skill);
+  expect(findItem(lib, item.meta.id).meta.skills).not.toContain(skill.id);
+});
+
+test("Undo Delete waits for the topics named in its receipt", async () => {
+  const { lib } = await library();
+  const { topic } = ensureTopic(lib, { slug: "spacing", name: "Spacing", status: "active", skills: ["learning"] });
+  const { removed } = await removeSkill(lib, "learning");
+  const holder = evict(topic.path);
+  const before = readFileSync(paths.skills(lib), "utf8");
+  await expect(restoreSkill(lib, removed)).rejects.toThrow(/iCloud.*Finder/);
+  expect(readFileSync(paths.skills(lib), "utf8")).toBe(before);
+  renameSync(holder, topic.path);
+  await restoreSkill(lib, removed);
+  expect(readTopic(lib, topic.slug)?.meta.skills).toEqual(["learning"]);
 });
 
 test("Undo of a deleted skill skips actual deletions and waits for a single source in iCloud", async () => {
