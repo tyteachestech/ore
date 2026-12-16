@@ -54,6 +54,31 @@ test("one catalog lists active and archived sources across processes and rereads
   expect(gone.reads.filter((p) => p.endsWith("/doc.md"))).toEqual([b.docPath]);
 });
 
+test("one unavailable source retains its last title and retry information without hiding its neighbors", async () => {
+  const lib = await tempLibrary();
+  const a = await createItem(lib, { type: "markdown", title: "Available", body: "My text." });
+  const b = await createItem(lib, { type: "markdown", title: "Waiting", body: "Its text." });
+  const waiting = join(b.dir, ".doc.md.icloud");
+  listing(lib, { all: true });
+  renameSync(b.docPath, waiting);
+  const result = listing(lib, { all: true }).result;
+  expect(result.items).toMatchObject([{ id: a.meta.id }, { id: b.meta.id, title: "Waiting", unavailable: expect.stringMatching(/iCloud.*Finder/) }]);
+  expect(listing(lib, {}).result).toMatchObject([{ id: a.meta.id }]);
+  expect(listing(lib, { all: true, cached: true }).result.items).toHaveLength(2);
+  rmSync(paths.index(lib));
+  expect(listing(lib, { all: true }).result.unavailable).toEqual([expect.stringMatching(/iCloud.*Finder/)]);
+  renameSync(waiting, b.docPath);
+  const back = listing(lib, { all: true }).result;
+  expect(back.items[1].title).toBe("Waiting");
+  expect(back.items[1].unavailable).toBeUndefined();
+  expect(back.unavailable).toEqual([]);
+  const text = readFileSync(b.docPath, "utf8");
+  writeFileSync(b.docPath, "---\ntitle: [oops\n---\n");
+  expect(listing(lib, { all: true }).result.items[1].unavailable).toContain("doc.md");
+  writeFileSync(b.docPath, text);
+  expect(listing(lib, { all: true }).result.items[1].unavailable).toBeUndefined();
+});
+
 test("a copied index cannot show another library's sources, and direct edits and moves are picked up", async () => {
   const lib = await tempLibrary();
   const other = await tempLibrary();

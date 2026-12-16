@@ -3,10 +3,10 @@ import { readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { annotationsPath, isQuestionOnly } from "./annotations.ts";
 import { openDb } from "./db.ts";
-import { logFiles } from "./fsutil.ts";
+import { errorLine, logFiles } from "./fsutil.ts";
 import { ulid } from "./ids.ts";
 import { courseCoverFile, thumbnailFile } from "./ingest/thumbnail.ts";
-import { itemFolders, oncePerId, parseItemMeta, readItemDir, sourceFile, wordCount, type Item } from "./items.ts";
+import { itemFolders, oncePerId, parseItemMeta, readItemDir, sourceFile, sourceWaiting, wordCount, type Item } from "./items.ts";
 import { paths, type Library } from "./library.ts";
 import { readNotes } from "./notes.ts";
 import { originalViewFile } from "./original-view.ts";
@@ -28,7 +28,7 @@ export function sourceRow(lib: Library, item: Item) {
   };
 }
 
-export type SourceRow = ReturnType<typeof sourceRow>;
+export type SourceRow = ReturnType<typeof sourceRow> & { unavailable?: string };
 type Stored = { dir: string; stamp: string; data: string };
 
 function decode(lib: Library, stored: Stored): SourceRow | undefined {
@@ -50,6 +50,7 @@ function stamp(dir: string, names: string[]): string {
   if (names.includes("notes.md")) files.push(join(dir, "notes.md"));
   return JSON.stringify([names.filter((n) => !n.startsWith(".")).sort(), ...files.map((file) => {
     const s = statSync(file);
+    if (!s.isFile()) throw new Error("Expected a regular file.");
     return [s.mtimeMs, s.size, s.ctimeMs, s.ino];
   })]);
 }
@@ -102,7 +103,7 @@ function save(db: Database, rev: string | undefined, changed: Stored[], removed:
 }
 
 /** Both lists use one walk. A missing, busy or damaged index never makes the files inaccessible. */
-export function sourceCatalog(lib: Library): SourceRow[] {
+export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceRow[] {
   let db: Database | undefined;
   try {
     let before: ReturnType<typeof previous> | undefined;
@@ -114,9 +115,19 @@ export function sourceCatalog(lib: Library): SourceRow[] {
     const changed: Stored[] = [];
     for (const dir of itemFolders(lib)) {
       const known = before?.rows.get(dir);
+      const waiting = (reason: string) => {
+        const last = known && decode(lib, known);
+        if (last) {
+          before?.rows.delete(dir);
+          rows.push({ ...last, unavailable: reason });
+        } else unavailable.push(reason);
+      };
       try {
         const names = readdirSync(dir);
-        if (!names.includes("doc.md")) continue;
+        if (!names.includes("doc.md")) {
+          if (names.includes(".doc.md.icloud")) waiting(sourceWaiting(dir));
+          continue;
+        }
         const sig = stamp(dir, names);
         before?.rows.delete(dir);
         const cached = known?.stamp === sig && decode(lib, known);
@@ -127,7 +138,9 @@ export function sourceCatalog(lib: Library): SourceRow[] {
         const row = sourceRow(lib, readItemDir(dir));
         rows.push(row);
         if (before) changed.push({ dir, stamp: sig, data: JSON.stringify(row) });
-      } catch { /* as in listItems, skip an unreadable source */ }
+      } catch (e) {
+        waiting(`Couldn’t read ${relative(lib.root, dir)}/doc.md or its notes. ${errorLine(e)}`);
+      }
     }
     if (db && before && (changed.length || before.rows.size || !before.rev?.startsWith(VERSION))) {
       try { save(db, before.rev, changed, [...before.rows.keys()]); } catch { /* a later read can cache it */ }
