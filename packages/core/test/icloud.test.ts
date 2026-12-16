@@ -58,7 +58,7 @@ for (const scope of ["document", "renamed", "folder", "year"]) test(`Review keep
     priority: dueQueue(lib, tomorrow, {}, index)[0]?.priority,
     retention: index.cards()[0]?.retention,
   }));
-  const light = { priority: "P3", retention: 0.8 };
+  const light = { priority: "P3", retention: 0.8 } as const;
   expect(read()).toEqual(light);
   expect(sourceCatalog(lib)).toHaveLength(1);
   const holder = evict(path);
