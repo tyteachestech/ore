@@ -472,24 +472,26 @@ function setUnavailable({ waiting, blocked: missing = [], blockedDirs = [], agen
  *  The Reader needs every file of one article, the Feed every device's marks. */
 export const openingSource = (id: string) => readOpening({ id });
 export const openingFeed = () => readOpening("feeds");
+export const openingSkills = () => readOpening("skills.yaml");
 
-async function readOpening(target: { id: string } | "feeds") {
+async function readOpening(target: { id: string } | "feeds" | "skills.yaml") {
   const opening = mounting;
-  if (!opening || (target !== "feeds" && !isUlid(target.id))) return false;
+  if (!opening || (typeof target === "object" && !isUlid(target.id))) return false;
   const active = await opening;
   if (!active || opening !== mounting) return false;
   const { scan, ready, selected } = active;
-  // Both reads only check that skills.yaml exists. Reading the list of skills
-  // still waits for the file.
+  // The Reader and Feed only need skills.yaml to exist. Request its contents
+  // independently when the learner opens the list of skills.
   if (blockedPath("skills.yaml") || !scan.files.some(([r]) => r === "skills.yaml")) return false;
-  let dir = "feeds";
-  if (target !== "feeds") {
+  let dir: string;
+  if (typeof target === "string") dir = target;
+  else {
     // Never guess from a preview, a short id, a renamed folder or one of several copies.
     const docs = scan.files.filter(([r]) => r.endsWith(`-${target.id}/doc.md`) && /^items\/[^/]+\/[^/]+\/doc\.md$/.test(r));
     if (docs.length !== 1) return false;
     dir = parent(docs[0]![0]);
   }
-  const needed = (r: string) => r.startsWith(dir + "/") || (target === "feeds" && r === "feeds.yaml");
+  const needed = (r: string) => r === dir || r.startsWith(dir + "/") || (target === "feeds" && r === "feeds.yaml");
   if (blockedPath(dir) || blocked.some(needed) || scan.waiting.some(needed)) return false;
   // A slow file may share the native read. Ask for just these files once
   // across concurrent opens. Either read can finish it first.

@@ -8,7 +8,7 @@ const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
 // Run each screen's actual loader and the shared actions without mounting a browser.
 function screen(phone: boolean) {
   const source = readFileSync(new URL(phone ? "../src/phone/PhoneApp.tsx" : "../src/App.tsx", import.meta.url), "utf8");
-  const start = source.indexOf("  const [{ refresh, listChange: changeList }] = useState(");
+  const start = source.indexOf("  const [{ refresh, listChange: changeList");
   const end = source.indexOf(phone ? "  // A place saved for a source" : "  // Which reads of the skills", start);
   const code = new Bun.Transpiler({ loader: "tsx" }).transformSync(source.slice(start, end));
   const a = { id: "a", title: "A", skills: [], status: "reading" } as unknown as Item;
@@ -196,6 +196,29 @@ for (const phone of [false, true]) {
     expect(s.state().items.find((i) => i.id === "a")?.skills).toEqual(["outside"]);
   });
 }
+
+test("a late tab request reads the preview once and cannot replace a newer list", async () => {
+  const full = Promise.withResolvers<{ items: Item[]; unavailable: string[] }>();
+  const saved = Promise.withResolvers<{ items: Item[]; unavailable: string[] }>();
+  let requests = 0;
+  const shown: string[] = [];
+  const lists = sourceLists({
+    ore: ((...args: string[]) => args.includes("--cached") ? (++requests, saved.promise) : full.promise) as typeof import("../src/ore").ore,
+    items: rows => { if (Array.isArray(rows)) shown.push(...rows.map(r => r.title)); },
+    archived() {}, error() {},
+  });
+  const reading = lists.refresh();
+  expect(requests).toBe(0);
+  lists.preview();
+  lists.preview();
+  full.resolve({ items: [{ title: "Current" } as Item], unavailable: [] });
+  await reading;
+  saved.resolve({ items: [{ title: "Earlier" } as Item], unavailable: [] });
+  await settle();
+  lists.preview();
+  expect(requests).toBe(1);
+  expect(shown).toEqual(["Current"]);
+});
 
 test("iPhone lists ready sources before a slow inbox answers and after it fails", async () => {
   const s = screen(true);

@@ -393,10 +393,14 @@ journey("two devices: the phone shows the last Sources list during a slow read, 
     await phone.evaluate(async (fs) => (await import(fs)).saved(), "/src/phone/fs.ts");
     await ore("edit", id, "--title", edited);
     await ore("feed", "read", "https://example.org/field/winter");
+    // F-new-late-phone-sources: reopen Today first, then ask for a list.
+    await phoneTab(phone, "Today");
     await phone.evaluate(() => { sessionStorage.hold = "1"; sessionStorage.offline = "1"; });
     await phone.reload();
     await phone.waitForFunction(() => (window as Window & { readingFiles?: boolean }).readingFiles);
-    await row(AGENTS).waitFor();
+    if (await phone.getByRole("button", { name: "Today", exact: true }).getAttribute("aria-current") !== "page") throw new Error("didn't reopen Today");
+    await phoneTab(phone, "Sources");
+    await row(AGENTS).waitFor({ timeout: 3500 });
     if (await row(edited).count()) throw new Error("the phone applied an edit through a held read");
     // F-new-phone-open-while-loading: read the other article, including the highlights on disk.
     const answered: string[] = [];
@@ -410,6 +414,13 @@ journey("two devices: the phone shows the last Sources list during a slow read, 
     const posts = phone.locator(".phone-feed .phone-post");
     await posts.filter({ hasText: "Spring planting" }).waitFor({ timeout: 3500 });
     if (await posts.filter({ hasText: "Winter planting" }).count()) throw new Error("the phone ignored what the Mac read");
+    // F-new-phone-skill-held: a skill only needs its own label and known sources to open.
+    await phoneTab(phone, "Skills");
+    const learning = phone.locator(".phone-skills button").filter({ hasText: "Learning" });
+    await learning.waitFor({ timeout: 3500 });
+    await tap(phone, learning);
+    await phone.locator(".phone-skill .phone-sources button").filter({ hasText: TESTING }).waitFor({ timeout: 3500 });
+    await tap(phone, phone.locator(".phone-full:has(.phone-skill) .phone-back"));
     await phoneTab(phone, "Sources");
     await tap(phone, row(TESTING));
     const retry = phone.locator(".phone-reader").getByRole("alert").getByRole("button", { name: "Try again" });

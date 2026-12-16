@@ -578,8 +578,10 @@ function LibraryApp() {
   const [archived, setArchived] = useState<Item[] | null>(null);
   /** Live sources filed under no skill, as the Mac's No skill row counts them. */
   const loose = useMemo(() => items?.filter((i) => !i.archived_at && !i.preview && !i.skills.length) ?? null, [items]);
-  const [skills, setSkills] = useState<Skill[]>([]);
+  const [currentSkills, setSkills] = useState<Skill[]>([]);
+  const [firstSkills, setFirstSkills] = useState<Skill[]>([]);
   const [skillsKnown, setSkillsKnown] = useState(false);
+  const skills = skillsKnown || currentSkills.length ? currentSkills : firstSkills;
   const [skill, setSkill] = useState<string | null>(start.skill);
   const skillNow = useRef(skill);
   skillNow.current = skill;
@@ -709,7 +711,7 @@ function LibraryApp() {
   const [startKnown, setStartKnown] = useState(!start.openId);
   // A partial list can open a source, but only the first complete one can dismiss a saved place.
   const [confirmed, setConfirmed] = useState(false);
-  const [{ refresh, listChange: changeList }] = useState(() => sourceLists({
+  const [{ refresh, listChange: changeList, preview }] = useState(() => sourceLists({
     ore, items: setItems, archived: setArchived,
     // Only the lists need a preview at launch. Today checks the current ratings first.
     cached: start.tab === "sources" || start.tab === "archive",
@@ -732,6 +734,16 @@ function LibraryApp() {
   // A place saved for a source that has since left the library (deleted on the Mac, or a new build) opens on
   // where he was before it, not on an error with the source's id.
   const loaded = items !== null;
+  const needsList = rootTab === "sources" || rootTab === "skills" || searching || !!skill || !!course;
+  useEffect(() => {
+    if (!needsList) return;
+    preview();
+    if (skillsKnown || firstSkills.length || !isTauri()) return;
+    // A current answer always wins, including a skill list that became empty.
+    void import("./core").then(m => m.previewSkills()).then(early => {
+      if (early?.length) setFirstSkills(early);
+    }).catch(() => { /* The full skills request reports a failure. */ });
+  }, [needsList, preview, skillsKnown, firstSkills.length]);
   // The same for a Review this source he left open: it goes back to Today, not to an error.
   useEffect(() => {
     if (confirmed && reviewing?.source && !items!.some((i) => i.id === reviewing.source)) setReviewing(null);

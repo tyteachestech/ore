@@ -13,7 +13,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { deliverPendingShares, libraryDir, setLibraryRoot } from "./tauri-core";
 import { syncProblem } from "../sync-said";
 import { forgetPush, registerPush, syncNow } from "./sync";
-import { existsSync, folderKey, fresh, load, mkdirSync, mount, mountDisk, mountingDisk, openingFeed, openingSource, readdirSync, readFileSync, rescan, rmSync, saved, syncState, writeFileSync } from "./fs";
+import { existsSync, folderKey, fresh, load, mkdirSync, mount, mountDisk, mountingDisk, openingFeed, openingSkills, openingSource, readdirSync, readFileSync, rescan, rmSync, saved, syncState, writeFileSync } from "./fs";
 import { paths } from "../../../../packages/core/src/library";
 import { openStore, stored } from "./device-store";
 import { ready, restoreIndex, snapshotIndex } from "./sqlite";
@@ -199,6 +199,15 @@ function boot() {
   // A failed start (iCloud Drive off) tries again on the next command, once he has turned it on.
   booted.catch(() => (booted = null));
   return booted;
+}
+
+/** The regular skills command also marks old folders. During launch read only
+ *  the selected folder's skill file and leave that work to the regular command. */
+export async function previewSkills() {
+  if (!isTauri()) return;
+  void boot();
+  const [, { loadSkills }] = await Promise.all([libraryDir(), import("../../../../packages/core/src/skills")]);
+  if (await openingSkills()) return loadSkills({ root: ROOT }).skills;
 }
 
 /** The folder's changes read in before a write (fs.ts `fresh`); when something came, the screens are told

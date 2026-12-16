@@ -37,6 +37,8 @@ export function sourceLists(io: Lists) {
   const guard = readGuard();
   let missed = false;
   let opening: "first" | "waiting" | "current" = "first";
+  let requested = io.cached;
+  let previewRead: ReturnType<typeof guard.begin> | undefined;
   let unavailable: string | null = null;
   const unconfirmed = new Map<string, Item>();
   const show = (rows: Item[], ids?: readonly string[], preview = false) => {
@@ -55,6 +57,21 @@ export function sourceLists(io: Lists) {
     }
   };
 
+  // A phone can start on Today and need the list later, before the first
+  // read has finished. The same guard covers either order and repeated taps.
+  const preview = () => {
+    requested = true;
+    const read = previewRead;
+    if (!read || opening !== "waiting") return;
+    previewRead = undefined;
+    if (!read.unchanged()) return;
+    void io.ore<SourceList | null>("ls", "--cached", "--all").then((last) => {
+      // A later pending read still needs this preview. A write or a current
+      // answer (including an empty folder) makes it obsolete.
+      if (last?.items.length && opening === "waiting" && read.unchanged()) show(last.items, undefined, true);
+    }, () => { /* only the fresh read can report a failure */ });
+  };
+
   // Only Try again waits for the inbox and skills. If another refresh takes
   // over, its results finish the retry, even if the old read never answers.
   const retries: (() => void)[] = [];
@@ -71,14 +88,11 @@ export function sourceLists(io: Lists) {
     const read = guard.begin();
     missed = true;
     let current = false;
-    if (opening === "first" && io.cached && !ids) {
-      void io.ore<SourceList | null>("ls", "--cached", "--all").then((last) => {
-        // A second pending read still needs this preview. A write or any current
-        // answer (including an empty folder) makes it obsolete.
-        if (last?.items.length && opening === "waiting" && read.unchanged()) show(last.items, undefined, true);
-      }, () => { /* only the fresh read can report a failure */ });
+    if (opening === "first") {
+      opening = "waiting";
+      if (!ids) previewRead = read;
+      if (requested) preview();
     }
-    if (opening === "first") opening = "waiting";
     let problem: string | null = null;
     const report = () => io.error(unavailable ?? problem, !unavailable && !!problem);
     let alongside: Promise<void>[] = [];
@@ -98,6 +112,7 @@ export function sourceLists(io: Lists) {
       if ((missed = !read.lands())) return;
       current = true;
       opening = "current";
+      previewRead = undefined;
       show(rows.items, ids);
       // A targeted read knows nothing about the other files that failed.
       if (!ids) {
@@ -140,7 +155,7 @@ export function sourceLists(io: Lists) {
       return ok;
     });
   };
-  return { refresh, listChange };
+  return { refresh, listChange, preview };
 }
 
 const editable = (i: Item) => JSON.stringify([i.title, i.author, i.status, i.skills, i.priority, i.pinned_at, i.archived_at, i.course]);
