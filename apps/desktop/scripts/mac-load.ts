@@ -49,6 +49,10 @@ export function isTylers(dir: string, home = homedir()): boolean {
 export const isClaude = (command: string) =>
   /^(\S*\/)?claude(\s|$)|\/claude\.app\/Contents\/MacOS\/claude(\s|$)|^\/Applications\/Claude\.app\/|\/Contents\/Helpers\/disclaimer\s|\.claude\/shell-snapshots\//i.test(command);
 
+// Codex starts these tools in the checkout too. Their working directory is not evidence of a test run.
+const isConnector = (command: string) =>
+  /^\S*\/cua_node\/bin\/node(?:_repl)?(?:\s|$)|^\S*\/activitywatch-mcp-server-py\/bin\/python(?:\s|$)/.test(command);
+
 /** Processes started from `dir` (its path in their command or their working folder inside it), never `self`,
  *  its ancestors or its process group, and never a Claude session. */
 export function toStop(procs: Proc[], dir: string, self: number, spareGroup = true): number[] {
@@ -59,7 +63,7 @@ export function toStop(procs: Proc[], dir: string, self: number, spareGroup = tr
   const inside = (path?: string) => !!path && (path === dir || path.startsWith(dir + "/"));
   const named = (command: string) => command.split(dir).slice(1).some((after) => after === "" || /^[\/\s"']/.test(after));
   return procs
-    .filter((p) => !keep.has(p.pid) && p.pgid !== group && !isClaude(p.command))
+    .filter((p) => !keep.has(p.pid) && p.pgid !== group && !isClaude(p.command) && !isConnector(p.command))
     .filter((p) => named(p.command) || inside(p.cwd))
     .map((p) => p.pid);
 }

@@ -1,3 +1,4 @@
+import { cachedCatalog } from "@ore/core/catalog";
 import { readFileSync } from "node:fs";
 import { arrangeFeeds, closePost, unkeepPost, feedView, findFeed, followFeed, FeedSchema, importOpml, keepPreview, markLater, markRead, openLibrary, openPost, refreshFeeds, restoreFeed, setFeed, teachRunning, unfollowFeed, writeTeachLines } from "@ore/core";
 import { startEnrich, startTeach } from "./background.ts";
@@ -8,10 +9,11 @@ const SUBS = ["find", "follow", "import", "unfollow", "restore", "arrange", "set
 
 export const feedCommands: Record<string, Command> = {
   feed: {
-    usage: `[--refresh] | find <url> | follow <url> [--skill s] | import <file.opml> [--skill s] | unfollow <feed> | restore '<feed json>' --at N | arrange '["<feed url>",…]' | set <feed> [--name n] [--skill s] [--mute word] | read|unread <post url>… | later [--undo] <post url>… | open <post url> | close <item> | keep <item> | unkeep <item> | teach   the Feed: posts of the last 14 days from the feeds he follows (--refresh fetches them first). A post opened is a preview, kept as a source once he highlights or writes in it, or by keep; close drops it otherwise. import follows every feed another reader's OPML export lists, under the names it gives them (RSSHub routes are read from the site's own feed, or skipped with why). later keeps a post in the Feed past the 14 days until he keeps it or takes it off (--undo). set --mute (repeat it; "" clears) leaves out that feed's posts whose title holds the word or phrase. teach asks the AI, in one call, for a line on what each unread post would teach him (a refresh on the Mac starts it in the background)`,
-    options: { refresh: { type: "boolean" }, skill: { type: "string", multiple: true }, name: { type: "string" }, at: { type: "string" }, undo: { type: "boolean" }, mute: { type: "string", multiple: true }, run: { type: "string" } },
+    usage: `[--refresh | --cached] | find <url> | follow <url> [--skill s] | import <file.opml> [--skill s] | unfollow <feed> | restore '<feed json>' --at N | arrange '["<feed url>",…]' | set <feed> [--name n] [--skill s] [--mute word] | read|unread <post url>… | later [--undo] <post url>… | open <post url> | close <item> | keep <item> | unkeep <item> | teach   the Feed: posts of the last 14 days from the feeds he follows (--refresh fetches them first). A post opened is a preview, kept as a source once he highlights or writes in it, or by keep; close drops it otherwise. import follows every feed another reader's OPML export lists, under the names it gives them (RSSHub routes are read from the site's own feed, or skipped with why). later keeps a post in the Feed past the 14 days until he keeps it or takes it off (--undo). set --mute (repeat it; "" clears) leaves out that feed's posts whose title holds the word or phrase. teach asks the AI, in one call, for a line on what each unread post would teach him (a refresh on the Mac starts it in the background)`,
+    options: { cached: { type: "boolean" }, refresh: { type: "boolean" }, skill: { type: "string", multiple: true }, name: { type: "string" }, at: { type: "string" }, undo: { type: "boolean" }, mute: { type: "string", multiple: true }, run: { type: "string" } },
     async run([sub, ...args], f) {
       const lib = openLibrary();
+      if (f.cached && (sub || f.refresh)) throw new Error("use --cached by itself to read the saved Feed");
       if (sub && !(SUBS as readonly string[]).includes(sub)) throw new Error(`unknown subcommand "${sub}" (${SUBS.join("|")})`);
       if (sub === "find") {
         const found = await findFeed(need(args[0], "<url>"));
@@ -84,7 +86,9 @@ export const feedCommands: Record<string, Command> = {
       // The lines come a moment after the posts: the answer says a run is writing them (started here, or by a
       // follow, an import or another refresh), so the app reads again for them.
       const teaching = (refreshed ? (await startTeach(lib)) !== "skipped" : false) || (!process.env.ORE_NO_ENRICH && teachRunning(lib));
-      const view = feedView(lib);
+      const rows = f.cached ? cachedCatalog(lib) : undefined;
+      if (rows === null) return { data: null, text: "No saved list yet." };
+      const view = feedView(lib, new Date(), false, rows);
       const text = !view.feeds.length
         ? "Not following anything yet. `ore feed follow <url>` follows a blog, newsletter or YouTube channel."
         : view.posts.length

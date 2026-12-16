@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
+import { sourceCatalog, type SourceRow } from "./catalog.ts";
 import { readAnnotations } from "./annotations.ts";
 import { loadYaml, parseYaml } from "./frontmatter.ts";
 import { appendJsonl, deviceLog, readLog, writeAtomic } from "./fsutil.ts";
@@ -647,13 +648,10 @@ export type FeedPost = Post & { read: boolean; feed_title: string; preview?: str
 export type FeedView = { feeds: (Feed & { checked_at?: string; error?: string })[]; posts: FeedPost[]; kept: number };
 
 /** The Feed: posts from the last two weeks and the ones he put on Later (`later`), newest first, without the ones he kept as sources. */
-export function feedView(lib: Library, now = new Date(), withSummary = false): FeedView {
+export function feedView(lib: Library, now = new Date(), withSummary = false, catalog?: SourceRow[]): FeedView {
   const feeds = listFeeds(lib);
   const cache = readCache(lib);
   const read = readSet(lib);
-  // The same link written another way (http, www, tags) is the same post, as when adding it.
-  const kept = new Set(allItems(lib).flatMap((i) => (i.meta.url ? [linkKey(i.meta.url)] : [])));
-  const previews = new Map(listItems(lib, { preview: true }).flatMap((i) => (i.meta.url ? [[linkKey(i.meta.url), i.meta.id] as const] : [])));
   const later = new Map([...laterMarks(lib)].filter(([, m]) => m.on));
   const teach = readTeach(lib).lines;
   const seen = new Set<string>();
@@ -666,6 +664,16 @@ export function feedView(lib: Library, now = new Date(), withSummary = false): F
     })
     // After the feeds' own posts, so a Later post still listed shows as its feed has it now.
     .concat([...later.values()].flatMap((m) => (m.post ? [{ ...m.post, feed_title: feeds.find((f) => f.url === m.post!.feed)?.title ?? m.post.feed_title, listed: false }] : [])));
+  // Active and archived sources both count. A preview is still a post. An empty
+  // Feed needs neither a catalog nor a file walk, even on a brand new library.
+  const kept = new Set<string>();
+  const previews = new Map<string, string>();
+  if (all.length) for (const { meta } of catalog ?? sourceCatalog(lib)) {
+    if (!meta.url) continue;
+    const key = linkKey(meta.url);
+    if (meta.preview) previews.set(key, meta.id);
+    else kept.add(key);
+  }
   // The recent posts he kept as sources: they leave the Feed, and an empty Feed says where they went.
   const saved = new Set(all.filter((p) => p.listed && kept.has(linkKey(p.url))).map((p) => linkKey(p.url)));
   const posts = all

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { appendFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { readProbe } from "./helpers/read-probe.ts";
 import { join } from "node:path";
 import { addHighlight, reviseAnnotation } from "../src/annotations.ts";
 import { cleanDate } from "../src/ingest/check.ts";
@@ -258,6 +259,30 @@ describe("Later: a post he wants to read when he has the time (D385)", () => {
     return lib;
   };
   const later = (lib: Parameters<typeof feedView>[0], now?: Date) => feedView(lib, now).posts.filter((p) => p.later).map((p) => p.url);
+
+  test("cached Feed reuses saved links and previews while an archived article is unavailable", async () => {
+    const lib = await followed();
+    const extra = await createItem(lib, { type: "markdown", title: "Other", body: "A different subject." });
+    const preview = await openPost(lib, POST);
+    const feed = (cached = false) => readProbe(lib, `
+      const { feedCommands } = await import(core + "../../cli/src/cmd-feed.ts");
+      active = true;
+      const result = (await feedCommands.feed.run([], { cached: ${cached} })).data;
+    `);
+    expect(feed().result.posts).toMatchObject([{ preview: preview.meta.id }]);
+    const cached = feed(true);
+    expect(cached.result.posts).toMatchObject([{ preview: preview.meta.id }]);
+    expect(cached.reads).not.toContain(extra.docPath);
+    expect(cached.checks.filter((p) => p.startsWith(paths.items(lib)))).toEqual([]);
+    await keepPreview(lib, preview.meta.id);
+    await updateItemMeta(lib, preview.meta.id, (m) => ({ ...m, archived_at: iso(0) }));
+    const kept = feed();
+    expect(kept.result.posts).toEqual([]);
+    expect(kept.reads.filter((p) => p.endsWith("/doc.md"))).toEqual([preview.docPath]);
+    renameSync(preview.docPath, join(preview.dir, ".doc.md.icloud"));
+    expect(feed().result.kept).toBe(1);
+    expect(feed(true).result.posts).toEqual([]);
+  });
 
   test("a post is put on Later and taken off; a link that is no post is refused", async () => {
     const lib = await followed();

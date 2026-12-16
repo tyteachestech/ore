@@ -3,6 +3,8 @@ import { copyFileSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSyn
 import { join } from "node:path";
 import { rebuildIndex } from "../src/db";
 import { paths } from "../src/library";
+import { addHighlight, reviseAnnotation } from "../src/annotations";
+import { addSnippet } from "../src/ingest";
 import { createItem, renameItem, setItemArchived } from "../src/items";
 import type { Library } from "../src/library";
 import { tempLibrary } from "./helpers";
@@ -13,6 +15,64 @@ const listing = (lib: Library, options: object) => readProbe(lib, `
   active = true;
   const result = (await itemCommands.ls.run([], ${JSON.stringify(options)})).data;
 `);
+
+const skillList = (lib: Library, cmd: "questions" | "tries" | "backlinks", options: object = { skill: "learning" }) => readProbe(lib, `
+  const { itemCommands } = await import(core + "../../cli/src/cmd-items.ts");
+  active = true;
+  const result = (await itemCommands.${cmd}.run([], ${JSON.stringify(options)})).data;
+`);
+
+test("a skill reads indexed questions across commands and sees answers and later device edits", async () => {
+  const lib = await tempLibrary();
+  const { item, annotation } = await addSnippet(lib, { text: "Why space practice?", intent: "question", skills: ["learning"] });
+  const a = await createItem(lib, { type: "markdown", title: "Unrelated", body: "Leave this alone." });
+  expect(listing(lib, { all: true }).result.items).toMatchObject([{ id: a.meta.id }]);
+  const questions = skillList(lib, "questions");
+  expect(questions.result).toMatchObject([{ id: annotation.id, status: "open", typed: true }]);
+  expect(questions.reads.filter((p) => p.startsWith(paths.items(lib)))).toEqual([]);
+  reviseAnnotation(item, annotation, { status: "done", answers: [{ text: "Space it.", ts: new Date().toISOString(), item: a.meta.id }] });
+  const now = skillList(lib, "questions");
+  expect(now.result).toMatchObject([{ id: annotation.id, status: "done", answers: [{ item_title: "Unrelated" }] }]);
+  expect(now.reads).not.toContain(a.docPath);
+  await renameItem(lib, a.meta.id, "Source of answer");
+  expect(skillList(lib, "questions").result[0].answers[0].item_title).toBe("Source of answer");
+  writeFileSync(join(item.dir, "annotations.phone.jsonl"), JSON.stringify({ ...annotation, rev: 4, status: "deleted" }) + "\n");
+  expect(skillList(lib, "questions").result).toEqual([]);
+  expect(listing(lib, {}).result).toMatchObject([{ id: a.meta.id }]);
+});
+
+test("the skill and Trying now use the indexed try until its heading or plan changes", async () => {
+  const lib = await tempLibrary();
+  const a = await createItem(lib, { type: "markdown", title: "Work", body: "## Today\n\nWrite a lead.", skills: ["learning"] });
+  const mark = addHighlight(a, { exact: "Write a lead.", intent: "apply", note: "Before lunch" });
+  listing(lib, { all: true });
+  for (const options of [{ skill: "learning" }, { now: true }]) {
+    const tried = skillList(lib, "tries", options);
+    expect(tried.result).toMatchObject([{ id: mark.id, section: "Today", active: true, note: "Before lunch" }]);
+    expect(tried.reads.filter((p) => p.startsWith(paths.items(lib)))).toEqual([]);
+  }
+  writeFileSync(a.docPath, readFileSync(a.docPath, "utf8").replace("Today", "Later"));
+  expect(skillList(lib, "tries").result[0].section).toBe("Later");
+  reviseAnnotation(a, mark, { note: "Evening" });
+  expect(skillList(lib, "tries", { now: true }).result[0].note).toBe("Evening");
+  await setItemArchived(lib, a.meta.id, true);
+  expect(skillList(lib, "tries", { now: true }).result).toEqual([]);
+});
+
+test("Linked from opens from the catalog and changes with the note or title", async () => {
+  const lib = await tempLibrary();
+  const a = await createItem(lib, { type: "markdown", title: "Context", body: "A thought." });
+  const note = join(a.dir, "notes.md");
+  writeFileSync(note, "## See also\n\n- [Learn](ore:skill/learning) and [Learn](ore:skill/learning).\n\n`[Code](ore:skill/learning)`");
+  listing(lib, { all: true });
+  const links = skillList(lib, "backlinks");
+  expect(links.result).toMatchObject([{ from: { id: a.meta.id, title: "Context" }, heading: "See also", line: "Learn and Learn." }]);
+  expect(links.reads.filter((p) => p.startsWith(paths.items(lib)))).toEqual([]);
+  await renameItem(lib, a.meta.id, "Updated");
+  expect(skillList(lib, "backlinks").result[0].from.title).toBe("Updated");
+  writeFileSync(note, "No links here now.");
+  expect(skillList(lib, "backlinks").result).toEqual([]);
+});
 
 test("the last list is scoped to its library, never scans the sources, and is disposable", async () => {
   const lib = await tempLibrary();
@@ -52,6 +112,31 @@ test("one catalog lists active and archived sources across processes and rereads
   const gone = listing(lib, { archived: true });
   expect(gone.result).toMatchObject([{ title: "New" }]);
   expect(gone.reads.filter((p) => p.endsWith("/doc.md"))).toEqual([b.docPath]);
+});
+
+test("one unavailable source retains its last title and retry information without hiding its neighbors", async () => {
+  const lib = await tempLibrary();
+  const a = await createItem(lib, { type: "markdown", title: "Available", body: "My text." });
+  const b = await createItem(lib, { type: "markdown", title: "Waiting", body: "Its text." });
+  const waiting = join(b.dir, ".doc.md.icloud");
+  listing(lib, { all: true });
+  renameSync(b.docPath, waiting);
+  const result = listing(lib, { all: true }).result;
+  expect(result.items).toMatchObject([{ id: a.meta.id }, { id: b.meta.id, title: "Waiting", unavailable: expect.stringMatching(/iCloud.*Finder/) }]);
+  expect(listing(lib, {}).result).toMatchObject([{ id: a.meta.id }]);
+  expect(listing(lib, { all: true, cached: true }).result.items).toHaveLength(2);
+  rmSync(paths.index(lib));
+  expect(listing(lib, { all: true }).result.unavailable).toEqual([expect.stringMatching(/iCloud.*Finder/)]);
+  renameSync(waiting, b.docPath);
+  const back = listing(lib, { all: true }).result;
+  expect(back.items[1].title).toBe("Waiting");
+  expect(back.items[1].unavailable).toBeUndefined();
+  expect(back.unavailable).toEqual([]);
+  const text = readFileSync(b.docPath, "utf8");
+  writeFileSync(b.docPath, "---\ntitle: [oops\n---\n");
+  expect(listing(lib, { all: true }).result.items[1].unavailable).toContain("doc.md");
+  writeFileSync(b.docPath, text);
+  expect(listing(lib, { all: true }).result.items[1].unavailable).toBeUndefined();
 });
 
 test("a copied index cannot show another library's sources, and direct edits and moves are picked up", async () => {
