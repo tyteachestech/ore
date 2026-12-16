@@ -90,12 +90,19 @@ function inventory(root: string, mode: "scan" | "hash" | { copyTo: string }) {
   return { files, proof: JSON.stringify([names, hashes]), stamp: JSON.stringify([names, stamps]) };
 }
 
+// The link rename commits the switch. Its full receipt already proves the
+// destination, so a refused cleanup may wait as long as that proof still holds.
+function finishReceipt(root: string, receipt: string, local: string, directory: string) {
+  try { writeAtomic(receipt, JSON.stringify({ local, directory })); }
+  catch (e) { if (linkedFolder(root, receipt) !== "local") throw e; }
+}
+
 export async function copyLocal(root: string, known: string[], receipt: string) {
   const folder = linkedFolder(root, receipt);
   if (folder === "local") {
     // The switch may have completed just before the process died. Finish the receipt without copying again.
     const saved = JSON.parse(readFileSync(receipt, "utf8"));
-    if (saved.before) writeAtomic(receipt, JSON.stringify({ local: saved.local, directory: saved.directory }));
+    if (saved.before) finishReceipt(root, receipt, saved.local, saved.directory);
     return { local: saved.local as string, original: original() };
   }
   if (folder !== "icloud" || realpathSync(root) !== original()) {
@@ -141,7 +148,7 @@ export async function copyLocal(root: string, known: string[], receipt: string) 
       try { if (readlinkSync(link) === local) unlinkSync(link); } catch { /* The temporary link was replaced. */ }
       throw e;
     }
-    writeAtomic(receipt, JSON.stringify({ local, directory }));
+    finishReceipt(root, receipt, local, directory);
     return { local, original: lib.root, files: before.files.size };
   }));
 }

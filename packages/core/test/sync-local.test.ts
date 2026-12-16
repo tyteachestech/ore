@@ -135,7 +135,7 @@ test("a link out of the library cannot redirect the move's lock files or copy da
 });
 
 // Stop or alter a real copy at the OS boundary. The command, file reads, hashing, writes and rename all run.
-function fault(device: Awaited<ReturnType<typeof mac>>, kind: "stop" | "prepared" | "switched" | "edit" | "corrupt" | "added" | "retarget" | "late-source" | "late-copy") {
+function fault(device: Awaited<ReturnType<typeof mac>>, kind: "stop" | "prepared" | "switched" | "receipt" | "edit" | "corrupt" | "added" | "retarget" | "late-source" | "late-copy") {
   const preload = join(device.user, "fault.ts");
   writeFileSync(preload, [
     'import { mock } from "bun:test";',
@@ -153,6 +153,7 @@ function fault(device: Awaited<ReturnType<typeof mac>>, kind: "stop" | "prepared
     '    if (kind === "retarget") { fs.unlinkSync(process.env.ORE_LIBRARY); fs.writeFileSync(process.env.ORE_LIBRARY, "leave this alone"); }',
     '  },',
     '  renameSync(from, to) {',
+    '    if (kind === "receipt" && to.endsWith("/sync-local.json") && !JSON.parse(fs.readFileSync(from, "utf8")).before) throw new Error("Disk full");',
     '    renameSync(from, to);',
     '    if (to.endsWith("/sync-local.json")) {',
     '      if (kind === "prepared") process.kill(process.pid, "SIGKILL");',
@@ -165,6 +166,23 @@ function fault(device: Awaited<ReturnType<typeof mac>>, kind: "stop" | "prepared
   ].join("\n"));
   return Bun.spawnSync([process.execPath, "--preload", preload, cli, "sync", "local", "--confirm", "--json"], { env: device.env });
 }
+
+test("a committed local move succeeds even when shortening its receipt fails", async () => {
+  const device = await mac();
+  const { root, cloud, ore, home } = device;
+  const result = fault(device, "receipt");
+  const selected = realpathSync(root);
+  expect(selected).not.toBe(cloud);
+  expect(JSON.parse(readFileSync(join(home, "sync-local.json"), "utf8"))).toMatchObject({ local: selected, pending: expect.any(String) });
+  expect(ore("status").folder).toBe("local");
+  expect(result.exitCode).toBe(0);
+  expect(JSON.parse(result.stdout.toString())).toMatchObject({ local: selected, original: cloud });
+  writeFileSync(join(root, ".fresh"), "local");
+  expect(fault(device, "receipt").exitCode).toBe(0);
+  expect(ore("local", "--confirm").local).toBe(selected);
+  expect(readFileSync(join(root, ".fresh"), "utf8")).toBe("local");
+  expect(existsSync(join(cloud, ".fresh"))).toBe(false);
+});
 
 test("real process death on either side of the link swap always leaves one whole library, and retry keeps newer edits", async () => {
   const device = await mac();
