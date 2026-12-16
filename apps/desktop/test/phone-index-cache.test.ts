@@ -145,11 +145,12 @@ function phoneLibrary(script: string) {
   `);
 }
 
-for (const scope of ["document", "source", "year", "skill note", "drawings", "reviews"]) {
+// A topics download can delay an edit, never a local review (F-new-phone-review-topics).
+for (const scope of ["document", "source", "year", "skill note", "drawings", "topics", "reviews"]) {
   test(`Today on a cold iPhone can start another source’s review unless history is blocked (${scope})`, () => {
     const result = phoneLibrary(String.raw`
       const scope = "${scope}";
-      const path = { document: folder + "/doc.md", source: folder, year: "items/2026", "skill note": note, drawings: "skills/ai/diagrams", reviews: "reviews" }[scope];
+      const path = { document: folder + "/doc.md", source: folder, year: "items/2026", "skill note": note, drawings: "skills/ai/diagrams", topics: "topics", reviews: "reviews" }[scope];
       blocked = [path];
       if (scope !== "skill note") files[note] = "Remember this";
       await fs.mountDisk(lib.root, "/folder", shell, { local: true, syncing: false });

@@ -74,7 +74,7 @@ function noteBody(path: string): string {
 }
 
 function scan(lib: Library, errors: SyncReport["errors"]): { dirs: Map<string, string>; files: FileStat[] } {
-  // A busy source or drawing folder can wait for the next scan. Never apply
+  // Busy sources, drawings and topics can wait for the next scan. Never apply
   // this to reviews or exercises: the queue needs their complete history.
   const blocked = (error: unknown, dir: string) => errors.push({ path: relative(lib.root, dir), error: errorLine(error) });
   const dirs = sourceDirs(lib, blocked);
@@ -97,7 +97,6 @@ function scan(lib: Library, errors: SyncReport["errors"]): { dirs: Map<string, s
     }
     if (s) out.push({ path, kind, stamp: fileStamp(s) });
   };
-  const ls = visible;
   const together = (files: string[]) => files.length === 1 ? fileStamp(statSync(files[0]!))
     : JSON.stringify(files.map((name) => [basename(name), fileStamp(statSync(name))]));
   /** A note with its drawings: one entry, which changes when a drawing does (as a highlight log's device files). */
@@ -128,8 +127,8 @@ function scan(lib: Library, errors: SyncReport["errors"]): { dirs: Map<string, s
       throw new Error(`An exercise is in iCloud. Download “${f.slice(1, -7)}” in Finder, then try again.`);
     if (/^[0-9A-HJKMNP-TV-Z]{26}\.md$/.test(f)) add(join(cards, f), "card");
   }
-  for (const f of ls(paths.topics(lib))) if (f.endsWith(".md")) add(join(paths.topics(lib), f), "topic");
-  for (const f of ls(paths.reviews(lib))) if (REVIEW_LOG.test(f)) add(join(paths.reviews(lib), f), "review");
+  for (const f of searchFiles(paths.topics(lib))) if (f.endsWith(".md")) add(join(paths.topics(lib), f), "topic");
+  for (const f of visible(paths.reviews(lib))) if (REVIEW_LOG.test(f)) add(join(paths.reviews(lib), f), "review");
   add(paths.skills(lib), "config");
   add(paths.fsrsParams(lib), "config");
   return { dirs, files: out };
@@ -709,10 +708,15 @@ export function withIndex<T>(lib: Library, index: LibraryIndex | undefined, f: (
  *  the index, build just the rows for this read from the files. Keep the
  *  writer's database intact and never return a queue from an old snapshot. */
 function openForReview(lib: Library): LibraryIndex {
+  const file = paths.index(lib);
+  let damaged = false;
   try { return openIndex(lib, 200); }
   catch (e) {
     const { code = "", path } = e as { code?: string; path?: string };
-    const denied = path === dirname(paths.index(lib)) && ["EACCES", "EPERM", "EROFS"].includes(code);
+    // A failed repair can name the lock's temporary file or the damaged
+    // index itself. Rebuild from the library without attaching that index.
+    damaged = !!path && dirname(path) === dirname(file) && path.startsWith(file);
+    const denied = (path === dirname(file) || damaged) && ["EACCES", "EPERM", "EROFS"].includes(code);
     if (!denied && !/^SQLITE_(BUSY|LOCKED|READONLY|CANTOPEN)(_|$)/.test(code)) throw e;
   }
   // SQLite on Linux needs OPEN_URI explicitly for the read-only attachment.
@@ -723,7 +727,7 @@ function openForReview(lib: Library): LibraryIndex {
     // Preserve the same last-known rows for files iCloud is still bringing
     // in. Copy only scheduling tables in one committed read, never search
     // content or an uncommitted change. Detach before applying file changes.
-    if (existsSync(paths.index(lib))) copyReviewRows(db, paths.index(lib));
+    if (!damaged && existsSync(file)) copyReviewRows(db, file);
   } catch (e) { db.close(); throw e; }
   return syncIndexOnce(lib, db, true).index;
 }
