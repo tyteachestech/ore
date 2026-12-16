@@ -114,7 +114,18 @@ export class Database {
       try {
         st.bind(matchParams(sql, p));
         const out: T[] = [];
-        while (st.step()) out.push(st.getAsObject() as T);
+        // getAsObject reads every column name through WebAssembly for each
+        // exercise. Read them once after the first step. As on the Mac, a
+        // later column with the same name wins (the reviewed draft's state).
+        if (st.step()) {
+          const columns = st.getColumnNames();
+          do {
+            const values = st.get();
+            const row: Record<string, SqlValue> = {};
+            for (let i = 0; i < columns.length; i++) row[columns[i]!] = values[i]!;
+            out.push(row as T);
+          } while (st.step());
+        }
         return out;
       } finally {
         st.free();
