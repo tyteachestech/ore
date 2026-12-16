@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { copyFileSync, cpSync, mkdirSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { rebuildIndex, syncIndex } from "../src/db";
 import { documentDiskStamp, sourceCatalog } from "../src/catalog";
 import { paths } from "../src/library";
@@ -8,7 +8,7 @@ import { answerQuestion } from "../src/questions";
 import { libraryStats } from "../src/study";
 import { addHighlight, reviseAnnotation } from "../src/annotations";
 import { addSnippet } from "../src/ingest";
-import { createItem, renameItem, setItemArchived } from "../src/items";
+import { createItem, findItem, renameItem, setItemArchived } from "../src/items";
 import type { Library } from "../src/library";
 import { tempLibrary } from "./helpers";
 import { readProbe } from "./helpers/read-probe";
@@ -123,6 +123,142 @@ test("one catalog lists active and archived sources across processes and rereads
   const gone = listing(lib, { archived: true });
   expect(gone.result).toMatchObject([{ title: "New" }]);
   expect(gone.reads.filter((p) => p.endsWith("/doc.md"))).toEqual([b.docPath]);
+});
+
+// F-new-catalog-recent-edit, F-new-catalog-choice-neighbor
+for (const archived of [true, false]) test(`the list keeps the new title and archive status during a copy download (${archived ? "archive" : "restore"})`, async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "article", title: "Original", body: "Recall improves memory." });
+  const id = item.meta.id, copy = item.dir + " copy";
+  if (!archived) await setItemArchived(lib, id, true);
+  renameSync(item.dir, copy);
+  expect(sourceCatalog(lib)[0]?.dir).toBe(copy);
+  cpSync(copy, item.dir, { recursive: true });
+  await renameItem(lib, id, "Updated");
+  await setItemArchived(lib, id, archived);
+  if (!archived) mkdirSync(join(paths.items(lib), ".2001.icloud"));
+  const changed = listing(lib, { ids: id }).result[0];
+  expect(changed).toMatchObject({ dir: item.dir, title: "Updated" });
+  expect(!!changed.archived_at).toBe(archived);
+  renameSync(copy, join(dirname(copy), "." + basename(copy) + ".icloud"));
+  for (let run = 0; run < 2; run++) {
+    const row = listing(lib, { all: true }).result.items[0];
+    expect(row).toMatchObject({ dir: item.dir, title: "Updated", unavailable: expect.stringMatching(/copy.*Finder/) });
+    expect(!!row.archived_at).toBe(archived);
+    expect(() => findItem(lib, id)).toThrow(/copy.*Finder/);
+  }
+});
+
+// F-new-catalog-failed-choice
+test("an interrupted direct read cannot select an older copy for the next list", async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "article", title: "Original", body: "Recall improves memory." });
+  const id = item.meta.id, copy = item.dir + " copy";
+  const earlier = join(lib.root, "Earlier");
+  renameSync(item.dir, earlier);
+  cpSync(earlier, copy, { recursive: true });
+  await renameItem(lib, id, "Latest");
+  expect(sourceCatalog(lib)[0]?.dir).toBe(copy);
+  renameSync(earlier, item.dir);
+  const marker = join(item.dir, ".notes.md.icloud");
+  writeFileSync(marker, "");
+  const { result } = readProbe(lib, `
+    const { itemCommands } = await import(core + "../../cli/src/cmd-items.ts");
+    const result = await itemCommands.ls.run([], { ids: "${id}" }).catch(e => e.message);
+  `);
+  expect(result).toMatch(/Finder/);
+  rmSync(marker);
+  renameSync(copy, join(dirname(copy), "." + basename(copy) + ".icloud"));
+  expect(sourceCatalog(lib)[0]).toMatchObject({ dir: copy, meta: { title: "Latest" }, unavailable: expect.stringMatching(/copy.*Finder/) });
+});
+
+// F-new-catalog-expired-choice
+for (const updated of [false, true]) test(`a complete list supersedes a direct read when an old path returns (${updated ? "renamed" : "unchanged"})`, async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "article", title: "Initial", body: "Recall improves memory." });
+  const id = item.meta.id, copy = item.dir + " copy";
+  renameSync(item.dir, copy);
+  expect(sourceCatalog(lib)[0]?.dir).toBe(copy);
+  cpSync(copy, item.dir, { recursive: true });
+  await renameItem(lib, id, "Earlier selection");
+  expect(listing(lib, { ids: id }).result[0].title).toBe("Earlier selection");
+  const earlier = join(lib.root, "Earlier");
+  renameSync(item.dir, earlier);
+  if (updated) {
+    await renameItem(lib, id, "Later selection");
+    await setItemArchived(lib, id, true);
+  }
+  const title = updated ? "Later selection" : "Initial";
+  expect(listing(lib, { all: true }).result.items).toMatchObject([{ dir: copy, title }]);
+  renameSync(copy, join(dirname(copy), "." + basename(copy) + ".icloud"));
+  renameSync(earlier, item.dir);
+  for (let run = 0; run < 2; run++) {
+    const row = sourceCatalog(lib)[0];
+    expect(row).toMatchObject({ dir: copy, meta: { title }, unavailable: expect.stringMatching(/copy.*Finder/) });
+    expect(!!row?.meta.archived_at).toBe(updated);
+  }
+});
+
+// F-new-catalog-neighbor-reads
+test("a waiting book leaves unchanged questions and plans on disk", async () => {
+  const lib = await tempLibrary();
+  for (const intent of ["question", "apply"] as const) {
+    const item = await createItem(lib, { type: "article", title: intent, body: "Recall improves memory." });
+    addHighlight(item, { exact: item.body, intent });
+    if (intent === "apply") await renameItem(lib, item.meta.id, "New plan");
+  }
+  const book = await createItem(lib, { type: "article", title: "Book", body: "My book." });
+  const dir = join(book.dir, "..", "My book");
+  renameSync(book.dir, dir);
+  sourceCatalog(lib);
+  renameSync(join(dir, "doc.md"), join(dir, ".doc.md.icloud"));
+  const probe = listing(lib, { all: true });
+  expect(probe.result.items).toHaveLength(3);
+  expect(probe.reads.filter(p => p.startsWith(paths.items(lib)) && p.endsWith(".jsonl"))).toEqual([]);
+});
+
+// F-new-catalog-interrupted-history
+test("study excludes cached questions and plans while their source is unavailable", async () => {
+  const lib = await tempLibrary();
+  const source = async (title: string) => {
+    const item = await createItem(lib, { type: "article", title, body: "A question. A plan.", skills: ["learning"] });
+    addHighlight(item, { exact: "A question.", intent: "question" });
+    addHighlight(item, { exact: "A plan.", intent: "apply" });
+    return item;
+  };
+  const book = await source("Book"), other = await source("Other");
+  sourceCatalog(lib);
+  writeFileSync(join(book.dir, ".annotations.phone.jsonl.icloud"), "");
+  const row = sourceCatalog(lib).find(row => row.dir === book.dir)!;
+  for (const command of ["questions", "tries"] as const) {
+    expect(row[command]).toHaveLength(1);
+    const { result } = skillList(lib, command, { skill: "learning", "with-status": true });
+    expect(result[command]).toMatchObject([{ item: other.meta.id }]);
+    expect(result.warning).toContain("Finder");
+  }
+});
+
+// F-new-catalog-busy-history
+test("a busy question log during a copy check leaves the rest of the list usable", async () => {
+  const lib = await tempLibrary();
+  const book = await createItem(lib, { type: "article", title: "Book", body: "Recall improves memory." });
+  const other = await createItem(lib, { type: "article", title: "Available", body: "Another article." });
+  const mark = addHighlight(book, { exact: book.body, intent: "question" });
+  const copy = book.dir + " copy";
+  cpSync(book.dir, copy, { recursive: true });
+  sourceCatalog(lib);
+  renameSync(join(copy, "doc.md"), join(copy, ".doc.md.icloud"));
+  const { result } = readProbe(lib, `
+    mock.module("node:fs", () => ({ ...fs, readFileSync(p, ...args) {
+      if (p.startsWith(${JSON.stringify(book.dir + "/annotations.")})) throw Object.assign(new Error("Question busy"), { code: "EBUSY" });
+      return read(p, ...args);
+    }}));
+    const { sourceCatalog } = await import(core + "catalog.ts");
+    const result = sourceCatalog(lib);
+  `);
+  expect(result.filter((row: { unavailable?: string }) => !row.unavailable)).toMatchObject([{ dir: other.dir }]);
+  expect(result.find((row: { dir: string }) => row.dir === book.dir)?.unavailable).toContain("Question busy");
+  expect(sourceCatalog(lib).find(row => row.dir === book.dir)).toMatchObject({ questions: [{ id: mark.id }] });
 });
 
 // F-new-catalog-wait

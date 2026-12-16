@@ -1,9 +1,11 @@
 import { Database } from "bun:sqlite";
 import { statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+import type { Annotation } from "./annotations.ts";
 import type { SourceRow } from "./catalog.ts";
-import { fileStamp, logFiles } from "./fsutil.ts";
-import { oncePerId, parseItemMeta } from "./items.ts";
+import { fileStamp, logFiles, sha256 } from "./fsutil.ts";
+import { isUlid, ulid } from "./ids.ts";
+import { oncePerId, parseItemMeta, type Item } from "./items.ts";
 import { paths, type Library } from "./library.ts";
 
 // Display data only. No body, review state or write goes through this table. A new version
@@ -49,12 +51,28 @@ export function keepsListedFile(dir: string, stamp: string): boolean {
   } catch { return false; }
 }
 
-export function decode(lib: Library, stored: Stored): SourceRow | undefined {
+const validId = (id: string) => typeof id === "string" && isUlid(id);
+const validIdentity = (mark: Annotation) => !!mark && validId(mark.id) && validId(mark.item)
+  && Number.isSafeInteger(mark.rev) && mark.rev > 0
+  && typeof mark.ts === "string" && Number.isFinite(Date.parse(mark.ts));
+
+/** Display needs a complete cache hit. A warning or a check for lost work
+ *  can still use each intact identity when another one is damaged. */
+export function decode(lib: Library, stored: Stored, mode: "complete" | "partial" = "complete"): SourceRow | undefined {
   try {
     const row: SourceRow = JSON.parse(stored.data);
     if (row.dir !== stored.dir || resolve(row.dir) !== row.dir || dirname(dirname(row.dir)) !== paths.items(lib)) return;
     if (row.details.path !== relative(lib.root, join(row.dir, "doc.md"))) return;
     if (!Array.isArray(row.questions) || !Array.isArray(row.tries) || !Array.isArray(row.links)) return;
+    if (row.firstHighlight !== undefined && !validId(row.firstHighlight)) {
+      if (mode === "complete") return;
+      row.firstHighlight = undefined;
+    }
+    if (!row.questions.every(validIdentity) || !row.tries.every(validIdentity)) {
+      if (mode === "complete") return;
+      row.questions = row.questions.filter(validIdentity);
+      row.tries = row.tries.filter(validIdentity);
+    }
     for (const file of [row.details.source_file, row.details.thumbnail, row.details.course_cover, row.details.original_view])
       if (file !== undefined && (resolve(file) !== file || dirname(file) !== row.dir)) return;
     row.meta = parseItemMeta(row.meta);
@@ -64,11 +82,40 @@ export function decode(lib: Library, stored: Stored): SourceRow | undefined {
 
 export const revision = (db: Database) => db.query<{ value: string }, []>("select value from meta where key = 'catalog'").get()?.value;
 
+// A targeted read can confirm a rename or archive in a different folder
+// since the last list. Remember only the exact details to display during
+// a download. The choice never authorizes edits or clears a warning.
+export const choice = ({ dir, meta }: Pick<Item, "dir" | "meta">) => sha256(JSON.stringify([dir, meta]));
+const choicePrefix = "catalog-choice/";
+
+export function rememberChoice(lib: Library, item: Item) {
+  let db: Database;
+  try { db = new Database(paths.index(lib), { readwrite: true, create: false }); }
+  catch { return; }
+  try {
+    db.exec("pragma busy_timeout = 0");
+    db.transaction(() => {
+      if (!revision(db)?.startsWith(VERSION)) return;
+      db.run("insert or replace into meta values (?,?)", [choicePrefix + item.meta.id, choice(item)]);
+      // A full refresh that began before this read cannot retire its choice.
+      db.run("update meta set value = ? where key = 'catalog'", [VERSION + ulid()]);
+    })();
+  } catch { /* A read can succeed without the index. */ }
+  finally { db.close(); }
+}
+
+export function replaceListing(db: Database) {
+  db.run("delete from meta where key glob ?", [choicePrefix + "*"]);
+  db.run("insert or replace into meta values ('catalog', ?)", [VERSION + ulid()]);
+}
+
 export function previous(db: Database) {
   return db.transaction(() => {
     const rev = revision(db);
     const rows = rev?.startsWith(VERSION) ? db.query<Stored, []>("select * from catalog order by dir").all() : [];
-    return { rev, rows: new Map(rows.map((r) => [r.dir, r])) };
+    const pending = db.query<{ key: string; value: string }, [string]>("select key, value from meta where key glob ?").all(choicePrefix + "*");
+    const choices = new Map(pending.map(r => [r.key.slice(choicePrefix.length), r.value]));
+    return { rev, choices, rows: new Map(rows.map((r) => [r.dir, r])) };
   })();
 }
 
@@ -86,18 +133,29 @@ export type ListedFolder = Pick<SourceRow, "firstHighlight" | "questions" | "tri
 };
 
 /** Keep the identity of every folder separate from the one shown per source. */
-export function lastListing(lib: Library, rows?: Map<string, Stored>) {
-  const docs = (rows ? catalogDocuments(lib, rows) : cachedDocuments(lib)) ?? [];
-  const folders = new Map<string, ListedFolder>(docs.map(({ row, stamp }) =>
-    [row.dir, { id: row.meta.id, title: row.meta.title, stamp, firstHighlight: row.firstHighlight, questions: row.questions, tries: row.tries }]));
+export function lastListing(lib: Library, rows = cachedRows(lib)) {
+  const docs: SourceRow[] = [];
+  const folders = new Map<string, ListedFolder>();
+  if (rows) for (const stored of rows.values()) {
+    const row = decode(lib, stored, "partial");
+    if (!row) continue;
+    docs.push(row);
+    folders.set(row.dir, {
+      id: row.meta.id, title: row.meta.title, stamp: stored.stamp, firstHighlight: row.firstHighlight,
+      questions: row.questions, tries: row.tries,
+    });
+  }
   // A warning keeps the selected folder from being mistaken for a Finder
   // duplicate. Neither it nor the runner-up can establish ownership.
-  const selected = new Map(oncePerId(docs.map(({ row }) => row)).map(row =>
+  const selected = new Map(oncePerId(docs).map(row =>
     [row.meta.id, { dir: row.dir, available: !row.unavailable }]));
   return { folders, selected };
 }
 
-function catalogDocuments(lib: Library, rows: Map<string, Stored>) {
+/** Keep all folders, including copies, until the first scan has accounted for moves and deletions. */
+export function cachedDocuments(lib: Library) {
+  const rows = cachedRows(lib);
+  if (!rows) return null;
   const out: { row: SourceRow; stamp: string }[] = [];
   for (const stored of rows.values()) {
     const row = decode(lib, stored);
@@ -107,15 +165,14 @@ function catalogDocuments(lib: Library, rows: Map<string, Stored>) {
   return out;
 }
 
-/** Keep all folders, including copies, until the first scan has accounted for moves and deletions. */
-export function cachedDocuments(lib: Library) {
+function cachedRows(lib: Library) {
   let db: Database | undefined;
   try {
     db = new Database(paths.index(lib), { readonly: true });
     db.exec("pragma busy_timeout = 0");
     const { rev, rows } = previous(db);
     if (!rev?.startsWith(VERSION)) return null;
-    return catalogDocuments(lib, rows);
+    return rows;
   } catch { return null; }
   finally { db?.close(); }
 }
