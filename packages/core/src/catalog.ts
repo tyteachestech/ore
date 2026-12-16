@@ -165,11 +165,11 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
       // The folder walk reports missing folders first. Restore list order
       // before choosing the winner among duplicates, including prior ones.
       rows.sort((a, b) => a.dir < b.dir ? -1 : a.dir > b.dir ? 1 : 0);
-      const problemFor = unavailableOriginals(lib, blocked, lastListing(lib, before?.rows ?? new Map()));
+      const { forItem } = unavailableOriginals(lib, blocked, lastListing(lib, before?.rows ?? new Map()));
       const local = new Set<string>();
       for (const row of rows) {
         if (row.unavailable) continue;
-        const reason = problemFor(row);
+        const reason = forItem(row);
         if (reason) {
           row.unavailable = reason;
           complete = false;

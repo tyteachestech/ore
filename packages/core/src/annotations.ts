@@ -1,10 +1,10 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { MARKS, hasMark, marksOf, markText, withMarks, withMarkText, type MarkField } from "./marks.ts";
 import { z } from "zod";
 import { appendJsonl, deviceLog, latestRevs, logFiles, readLog, sha256 } from "./fsutil.ts";
 import { nowIso, ulid } from "./ids.ts";
-import { AiStamp, findItem, itemDirs, readItemDir, sourceWaiting, updateItemMeta, type Item } from "./items.ts";
+import { AiStamp, findItem, itemFolders, readItemDir, sourceWaiting, updateItemMeta, type Item } from "./items.ts";
 import type { Library } from "./library.ts";
 import { anchor, locate, quoteSelector, type Anchor } from "./anchoring.ts";
 
@@ -199,7 +199,7 @@ export function addPoint(item: Item, input: { at: number; note: string; intent: 
 export function findAnnotation(lib: Library, ref: string): { item: Item; annotation: Annotation } {
   const key = ref.toUpperCase();
   const hits: { dir: string; annotation: Annotation }[] = [];
-  for (const dir of itemDirs(lib)) {
+  for (const dir of itemFolders(lib)) {
     const files = logFiles(annotationsPath(dir));
     if (!files.some((f) => readFileSync(f, "utf8").includes(key.slice(0, 8)))) continue;
     const anns = latestRevs(annotationRevs(dir));
@@ -210,12 +210,16 @@ export function findAnnotation(lib: Library, ref: string): { item: Item; annotat
   if (hits.some(h => h.annotation.id !== hit.annotation.id || h.annotation.item !== hit.annotation.item))
     throw new Error(`"${ref}" matches ${hits.length} annotations; use more of the id`);
   // Finder can leave a different source's ID on the folder. Only this log's own document can own it.
-  if (hits.length === 1) checkOwner(readItemDir(hit.dir), hit.annotation);
+  if (hits.length === 1 && existsSync(join(hit.dir, "doc.md"))) checkOwner(readItemDir(hit.dir), hit.annotation);
   // A copied log repeats the same ID. Only the selected document's own
   // history can supply the revision to edit, including after a rename.
-  const item = findItem(lib, hit.annotation.item, { logDir: hit.dir });
+  const item = findItem(lib, hit.annotation.item, { logDirs: new Set(hits.map(h => h.dir)) });
   const own = hits.find(h => h.dir === item.dir);
-  if (!own) throw new Error("This highlight is in a copy of the source. Check the two folders in Finder.");
+  // A recovered file can make both copies readable. Never append to a
+  // stale revision, or choose between independent edits at the same revision.
+  if (!own || hits.some(({ annotation: a }) => a.rev > own.annotation.rev
+    || (a.rev === own.annotation.rev && a !== own.annotation && JSON.stringify(a) !== JSON.stringify(own.annotation))))
+    throw new Error("This highlight is in a copy of the source. Check the two folders in Finder.");
   checkOwner(item, own.annotation);
   return { item, annotation: own.annotation };
 }
