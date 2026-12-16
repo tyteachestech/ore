@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-app="/Applications/Ore.app"
+# Build and verify only. Promotion runs this in its private target before any swap.
 bundle="${CARGO_TARGET_DIR:-$HOME/Library/Caches/ore/target}/release/bundle/macos/Ore.app"
 build_app() {
   bun run tauri build --config src-tauri/tauri.release.json --bundles app "$@"
@@ -17,5 +17,3 @@ else
   build_app
 fi
 codesign --verify --deep --strict "$bundle"
-if [ -e "$app" ]; then trash "$app"; fi
-ditto "$bundle" "$app"

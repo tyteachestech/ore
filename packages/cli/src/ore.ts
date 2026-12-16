@@ -41,7 +41,7 @@ async function main(argv: string[]): Promise<number> {
   const out = await cmd.run(positionals, values as Record<string, unknown>);
   // Library history (D5): best effort. Moving through Search results never changes the library.
   // A sync settings or history read must leave the library alone, including its hidden files.
-  if (name !== "excerpt" && !(name === "ls" && values.cached) && !(name === "sync" && positionals.length)) {
+  if (name !== "excerpt" && !values.cached && !(name === "sync" && positionals.length)) {
     try {
       const lib = openLibrary();
       refreshAgents(lib); // an old library gets today's rules for agents (F814), before the snapshot records them

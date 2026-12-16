@@ -51,25 +51,41 @@ const err = (code: string, p: string) => Object.assign(new Error(`${code}: ${p}`
 
 // ---- persistence: writes and deletes go to IndexedDB in the background, in order.
 
+function openStore(name: string) {
+  return new Promise<IDBDatabase>((ok, fail) => {
+    const r = indexedDB.open(name, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("files");
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => fail(r.error);
+    r.onblocked = () => fail(new Error("The phone’s store is busy."));
+  });
+}
+
 let db: IDBDatabase | null = null;
 let chain: Promise<void> = Promise.resolve();
 /** `e`: the file to keep, "tombstone" for a deleted snapshot file, null to forget the path. */
 function persist(p: string, e: Entry | "tombstone" | null) {
-  if (disk) return p.startsWith(disk.prefix + "/") ? queue(p, e && e !== "tombstone" ? { text: e.text } : null) : undefined;
+  if (disk) {
+    // Only downloaded posts are kept here. All other files go to the library's own folder.
+    if (p !== disk.prefix + FEED) return p.startsWith(disk.prefix + "/") ? queue(p, e && e !== "tombstone" ? { text: e.text } : null) : undefined;
+    p = disk.root;
+  }
   if (!db) return;
-  chain = chain.then(
+  const connection = db;
+  const write = chain.then(
     () =>
       new Promise<void>((done) => {
         // Done once the transaction has committed, not when the request answers: a reload in between drops the write.
-        const tx = db!.transaction("files", "readwrite"), store = tx.objectStore("files");
+        const tx = connection.transaction("files", "readwrite"), store = tx.objectStore("files");
         if (e === "tombstone") store.put(null, p);
         else if (e) store.put(e, p);
         else store.delete(p);
         tx.oncomplete = tx.onerror = tx.onabort = () => done();
       }),
   );
+  chain = disk ? write.catch(() => {}) : write;
 }
-/** Resolves once every write made so far is in IndexedDB (the browser build; the phone's folder has `flush`). */
+/** Wait for IndexedDB (browser files or the phone’s cached Feed). Native library writes have `flush`. */
 export const saved = (): Promise<void> => chain;
 
 /** Loads the shipped snapshot, then the writes made on this phone on top, kept across new builds. Until
@@ -91,12 +107,7 @@ export async function mount(listed: Record<string, string | null>, id: string) {
   }
   // Ask iOS not to clear the phone's library when storage runs low.
   await navigator.storage?.persist?.().catch(() => false);
-  db = await new Promise<IDBDatabase>((ok, fail) => {
-    const r = indexedDB.open("ore-phone", 1);
-    r.onupgradeneeded = () => r.result.createObjectStore("files");
-    r.onsuccess = () => ok(r.result);
-    r.onerror = () => fail(r.error);
-  });
+  db = await openStore("ore-phone");
   const store = (mode: IDBTransactionMode) => db!.transaction("files", mode).objectStore("files");
   const get = (key: string) =>
     new Promise<unknown>((done) => {
@@ -112,7 +123,7 @@ export async function mount(listed: Record<string, string | null>, id: string) {
       r.onsuccess = () => done(r.result.map(String));
       r.onerror = () => done([]);
     });
-    const macChanged = (p: string) => !before || before[p] !== fresh[p];
+    const macChanged = (p: string) => p.endsWith(FEED) || !before || before[p] !== fresh[p];
     await new Promise<void>((done) => {
       const s = store("readwrite");
       for (const p of keys) if (p !== SNAPSHOT && p !== HASHES && !OWN_LOG.test(p) && macChanged(p)) s.delete(p);
@@ -175,15 +186,16 @@ function put(p: string, text: string, mtime = writeTime(p), bytes?: Uint8Array) 
   const e: Entry = bytes ? binary(bytes, mtime) : { text, mtime };
   setFile(p, e);
   addDirs(p);
-  if (SCRATCH.test(p)) return;
+  if (SCRATCH.test(p) && !p.endsWith(FEED)) return;
   if (bytes && disk) return p.startsWith(disk.prefix + "/") ? queue(p, { bytes }) : undefined;
   persist(p, e);
 }
 /** The lock and the search index are rebuilt each launch, never kept. */
 const SCRATCH = /\/\.(ore|index)\//;
+const FEED = "/.index/feeds.json";
 function drop(p: string) {
   deleteFile(p);
-  if (SCRATCH.test(p)) return;
+  if (SCRATCH.test(p) && !p.endsWith(FEED)) return;
   // A file from the snapshot gets a tombstone, so it stays deleted after a relaunch. One made on the
   // phone (every atomic write's temp file among them) is simply removed, or IndexedDB would keep a
   // dead key for each save.
@@ -299,6 +311,21 @@ export function flush(): Promise<void> {
  *  that (transcripts aside), up to a minute; what still hasn't come keeps the phone from writing over it (`downloading`). */
 export async function mountDisk(prefix: string, root: string, invoke: Invoke) {
   disk = { root, prefix, invoke };
+  // Restore downloaded posts alongside the scan. Only a Feed command needs to wait for this.
+  // Each native folder has its own key. A missing device store is a cold cache.
+  chain = openStore("ore-phone-feeds").then(async (store) => {
+    db = store;
+    const entry = await new Promise<Entry | undefined>((resolve) => {
+      const r = store.transaction("files").objectStore("files").get(root);
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => resolve(undefined);
+    });
+    const p = prefix + FEED;
+    if (typeof entry?.text === "string" && !files.has(p)) {
+      setFile(p, entry);
+      addDirs(p);
+    }
+  }).catch(() => {});
   let scan = await invoke<Scan>("library_scan", { root });
   // Only for what the lists need: a transcript still on its way (they are large, and many) comes in with a
   // later look at the folder, and never holds up the launch (it once did, for 72 s).
@@ -455,7 +482,7 @@ export function syncFiles(prefix: string, turn: <T>(f: () => Promise<T>) => Prom
   };
   const changed = () => new Changed("changed here meanwhile");
   return {
-    list: () => turn(async () => [...files.keys()].filter((p) => p.startsWith(prefix + "/") && !dirs.has(p)).map((p) => p.slice(prefix.length + 1))),
+    list: () => turn(async () => [...files.keys()].filter((p) => p.startsWith(prefix + "/") && !SCRATCH.test(p) && !dirs.has(p)).map((p) => p.slice(prefix.length + 1))),
     read: (r) => turn(() => read(r)),
     write: (r, bytes, before) => turn(async () => {
       if (!same(await read(r), before)) throw changed();

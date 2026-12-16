@@ -43,5 +43,5 @@ Add a step to `MAC_WALK` (JavaScript run in the page; it leans on the step befor
 
 - The Mac must be on and logged in. Asleep at 3:30, the pass runs when it wakes, and "Ore Nightly" shows its window
   for about half a minute.
-- It skips a night while the Mac is loaded (`mac-load.ts`), as the auto-update does.
+- It skips a night while the Mac is loaded (`mac-load.ts`). Nightly has its own build lock and never starts an install or retries one.
 - Reopen the 0.3% line if nights report changes nobody made, or miss one he sees.

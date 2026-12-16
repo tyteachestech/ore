@@ -93,6 +93,24 @@ export function muteFeedWord(feed: { url: string; title: string }, word: string,
 export function feedReads() {
   let stamp = 0;
   let writes: Promise<unknown> = Promise.resolve();
+  let local = 0;
+  let haveCurrent = false;
+  /** A mark can join the queue while a previous one is still being saved. Check the tail after waiting, too. */
+  async function read<T>(fetch: (again: boolean) => Promise<T>, accept?: (value: T) => void): Promise<T> {
+    for (let again = false; ; again = true) {
+      let tail;
+      do {
+        tail = writes;
+        await tail;
+      } while (tail !== writes);
+      const at = stamp;
+      const d = await fetch(again);
+      if (stamp === at) {
+        accept?.(d);
+        return d;
+      }
+    }
+  }
   return {
     marked: () => void stamp++,
     run: <A extends unknown[], R>(run: (...args: A) => Promise<R>) => (...args: A): Promise<R> => {
@@ -101,13 +119,31 @@ export function feedReads() {
       writes = Promise.allSettled([writes, p]);
       return p;
     },
-    /** `again`: asked a second time, where a plain read does (a check of the sites is made once). */
-    read: async <T,>(fetch: (again: boolean) => Promise<T>): Promise<T> => {
-      for (let again = false; ; again = true) {
-        await writes;
-        const at = stamp;
-        const d = await fetch(again);
-        if (stamp === at) return d;
+    read,
+    /** On opening, already downloaded posts can show before the check for newly kept sources.
+     *  A missing or damaged catalog can wait for the real answer. A successful check of the sites
+     *  also supersedes any local read started before those new posts were saved. */
+    async load(run: (...args: string[]) => Promise<FeedData | null>, show: (d: FeedData) => void, check?: () => Promise<FeedData>) {
+      const id = check ? local : ++local;
+      if (!check && id === 1 && !stamp) {
+        void run("feed", "--cached").then((d) => {
+          if (!haveCurrent && !stamp && id === local && d?.posts.length) show(d);
+        }).catch(() => {});
+      }
+      let shown: FeedData | undefined;
+      try {
+        await read((again) => check && !again ? check() : run("feed"), (d) => {
+          if (!check && id !== local) return;
+          if (!d) throw new Error("Couldn’t read the Feed.");
+          if (check) local++;
+          haveCurrent = true;
+          show(d);
+          shown = d;
+        });
+        return shown;
+      } catch (e) {
+        if (check || id === local) throw e;
+        return undefined;
       }
     },
   };

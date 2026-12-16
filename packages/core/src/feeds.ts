@@ -1,12 +1,13 @@
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
+import { sourceCatalog, type SourceRow } from "./catalog.ts";
 import { readAnnotations } from "./annotations.ts";
 import { loadYaml, parseYaml } from "./frontmatter.ts";
 import { appendJsonl, deviceLog, readLog, writeAtomic } from "./fsutil.ts";
 import { nowIso } from "./ids.ts";
 import { unreachable } from "./ingest/check.ts";
-import { addSource, linkKey } from "./ingest/index.ts";
+import { addSource, linkKey, type Turn } from "./ingest/index.ts";
 import { allItems, findItem, keepPreview, listItems, updateItemMeta, type AiStamp, type Item } from "./items.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
@@ -538,17 +539,17 @@ export async function setFeed(lib: Library, ref: string, patch: { title?: string
 
 /** Fetches every feed (or the named ones) and caches their posts; a feed that fails keeps its last
  *  posts and says why. Also clears previews left behind. */
-export async function refreshFeeds(lib: Library, only?: string[]): Promise<{ checked: number; failed: { feed: string; error: string }[] }> {
+export async function refreshFeeds(lib: Library, only?: string[], turn: Turn = (f) => f()): Promise<{ checked: number; failed: { feed: string; error: string }[] }> {
   // Reserve an order on disk, shared by separate CLI processes. Never hold the
   // library lock over the network; later refreshes and Follow can still finish.
-  const { feeds, generation } = await withLock(paths.lock(lib), () => {
+  const { feeds, generation } = await turn(() => withLock(paths.lock(lib), () => {
     const feeds = listFeeds(lib).filter((f) => !only?.length || only.includes(f.url));
     const cache = readCache(lib);
     const generation = (cache.generation ?? 0) + 1;
     cache.generation = generation;
     writeAtomic(cachePath(lib), JSON.stringify(cache));
     return { feeds, generation };
-  });
+  }));
   const results = await Promise.all(
     feeds.map(async (f) => {
       try {
@@ -559,23 +560,25 @@ export async function refreshFeeds(lib: Library, only?: string[]): Promise<{ che
       }
     }),
   );
-  await withLock(paths.lock(lib), () => {
-    const all = listFeeds(lib);
-    const cache = readCache(lib);
-    const now = nowIso();
-    for (const r of results) {
-      if (!all.some((f) => f.url === r.f.url && f.followed_at === r.f.followed_at)) continue;
-      const prev = cache.feeds[r.f.url];
-      if ((prev?.generation ?? 0) > generation) continue;
-      cache.feeds[r.f.url] = "error" in r
-        ? { generation, checked_at: now, error: r.error, ...(prev && !prev.error ? { failing_since: now } : prev?.failing_since ? { failing_since: prev.failing_since } : {}), posts: prev?.posts ?? [] }
-        : { generation, checked_at: now, posts: r.posts };
-    }
-    for (const url of Object.keys(cache.feeds)) if (!all.some((f) => f.url === url)) delete cache.feeds[url];
-    writeAtomic(cachePath(lib), JSON.stringify(cache));
+  await turn(async () => {
+    await withLock(paths.lock(lib), () => {
+      const all = listFeeds(lib);
+      const cache = readCache(lib);
+      const now = nowIso();
+      for (const r of results) {
+        if (!all.some((f) => f.url === r.f.url && f.followed_at === r.f.followed_at)) continue;
+        const prev = cache.feeds[r.f.url];
+        if ((prev?.generation ?? 0) > generation) continue;
+        cache.feeds[r.f.url] = "error" in r
+          ? { generation, checked_at: now, error: r.error, ...(prev && !prev.error ? { failing_since: now } : prev?.failing_since ? { failing_since: prev.failing_since } : {}), posts: prev?.posts ?? [] }
+          : { generation, checked_at: now, posts: r.posts };
+      }
+      for (const url of Object.keys(cache.feeds)) if (!all.some((f) => f.url === url)) delete cache.feeds[url];
+      writeAtomic(cachePath(lib), JSON.stringify(cache));
+    });
+    await clearPreviews(lib);
+    clearKeptLater(lib);
   });
-  await clearPreviews(lib);
-  clearKeptLater(lib);
   return { checked: feeds.length, failed: results.flatMap((r) => ("error" in r ? [{ feed: r.f.url, error: r.error! }] : [])) };
 }
 
@@ -647,13 +650,10 @@ export type FeedPost = Post & { read: boolean; feed_title: string; preview?: str
 export type FeedView = { feeds: (Feed & { checked_at?: string; error?: string })[]; posts: FeedPost[]; kept: number };
 
 /** The Feed: posts from the last two weeks and the ones he put on Later (`later`), newest first, without the ones he kept as sources. */
-export function feedView(lib: Library, now = new Date(), withSummary = false): FeedView {
+export function feedView(lib: Library, now = new Date(), withSummary = false, catalog?: SourceRow[]): FeedView {
   const feeds = listFeeds(lib);
   const cache = readCache(lib);
   const read = readSet(lib);
-  // The same link written another way (http, www, tags) is the same post, as when adding it.
-  const kept = new Set(allItems(lib).flatMap((i) => (i.meta.url ? [linkKey(i.meta.url)] : [])));
-  const previews = new Map(listItems(lib, { preview: true }).flatMap((i) => (i.meta.url ? [[linkKey(i.meta.url), i.meta.id] as const] : [])));
   const later = new Map([...laterMarks(lib)].filter(([, m]) => m.on));
   const teach = readTeach(lib).lines;
   const seen = new Set<string>();
@@ -666,6 +666,16 @@ export function feedView(lib: Library, now = new Date(), withSummary = false): F
     })
     // After the feeds' own posts, so a Later post still listed shows as its feed has it now.
     .concat([...later.values()].flatMap((m) => (m.post ? [{ ...m.post, feed_title: feeds.find((f) => f.url === m.post!.feed)?.title ?? m.post.feed_title, listed: false }] : [])));
+  // Active and archived sources both count. A preview is still a post. An empty
+  // Feed needs neither a catalog nor a file walk, even on a brand new library.
+  const kept = new Set<string>();
+  const previews = new Map<string, string>();
+  if (all.length) for (const { meta } of catalog ?? sourceCatalog(lib)) {
+    if (!meta.url) continue;
+    const key = linkKey(meta.url);
+    if (meta.preview) previews.set(key, meta.id);
+    else kept.add(key);
+  }
   // The recent posts he kept as sources: they leave the Feed, and an empty Feed says where they went.
   const saved = new Set(all.filter((p) => p.listed && kept.has(linkKey(p.url))).map((p) => linkKey(p.url)));
   const posts = all

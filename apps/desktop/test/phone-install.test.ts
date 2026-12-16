@@ -16,7 +16,7 @@ test("the Xcode project is rewritten when a Swift file is added or what ios:init
   expect(stamp()).not.toBe(second);
 });
 
-test("installs to the paired iPhone, not a watch or a simulator", () => {
+test("reads status from the paired iPhone", () => {
   const dev = (type: string, reality: string, udid: string, pairingState = "paired") => ({
     identifier: udid, hardwareProperties: { reality, platform: type === "iPhone" ? "iOS" : "watchOS", deviceType: type, udid },
     deviceProperties: { name: udid }, connectionProperties: { pairingState },
@@ -28,7 +28,7 @@ test("installs to the paired iPhone, not a watch or a simulator", () => {
 
 test("says which build the phone runs and how far behind it is", () => {
   expect(say("0.1.0.2500", 2510)).toContain("10 commits behind");
-  expect(say("0.1.0.2510", 2510)).toContain("this checkout's");
+  expect(say("0.1.0.2510", 2510)).toContain("does not verify the commit");
   expect(say("0.1.0", 2510)).toContain("assume it's old");
   expect(say(undefined, 2510)).toContain("isn't on the phone");
 });

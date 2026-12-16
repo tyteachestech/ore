@@ -87,8 +87,11 @@ async function keptFromFeed(lib: Library, item: Item): Promise<boolean> {
 /** `ore ls`: one source as a list row. */
 const listedJson = (logs: ReturnType<typeof enrichLogs>, row: SourceRow) => ({
   ...row.meta, ...row.details, dir: row.dir, ...enrichFailure(logs, row),
+  ...(row.unavailable && { unavailable: row.unavailable }),
 });
 export type ListedSource = ReturnType<typeof listedJson>;
+const sourceList = (items: ListedSource[], unavailable: string[]) => ({ items, unavailable });
+export type SourceList = ReturnType<typeof sourceList>;
 
 /** `ore show`: one source with its text and highlights, as the reader opens it. */
 const shownJson = async (lib: Library, item: Item, annotations: AnchoredAnnotation[]) => ({
@@ -286,12 +289,16 @@ export const itemCommands: Record<string, Command> = {
       const status = oneOf(f.status, ItemStatus.options, "status");
       if (f.all && (f.archived || f.ids !== undefined)) throw new Error("use --all on its own");
       if (f.cached && !f.all) throw new Error("use --cached with --all");
-      const selected = f.cached ? cachedCatalog(lib) : f.ids === undefined ? sourceCatalog(lib) : [...new Set(strs(f.ids))].flatMap((id) => {
+      const unavailable: string[] = [];
+      const selected: SourceRow[] | null = f.cached ? cachedCatalog(lib) : f.ids === undefined ? sourceCatalog(lib, unavailable) : [...new Set(strs(f.ids))].flatMap((id) => {
         // A source gone since (removed, or deleted in Finder) is left out: the app drops its row.
-        try { return [sourceRow(lib, findItem(lib, id))]; } catch { return []; }
+        try { return [sourceRow(lib, findItem(lib, id))]; } catch (e) {
+          if (e instanceof Error && e.message.startsWith("no item matches")) return [];
+          throw e;
+        }
       });
       if (!selected) return { data: null, text: "No saved list yet." };
-      const listed = selected.filter((i) => !i.meta.preview && !i.hidden);
+      const listed = selected.filter((i) => !i.meta.preview && !i.hidden && (f.all || !i.unavailable));
       const logs = f.cached ? () => ({}) : enrichLogs(lib);
       const items = listed.filter((i) =>
         (f.all || f.ids !== undefined || !!i.meta.archived_at === !!f.archived) && (!status || i.meta.status === status) &&
@@ -302,7 +309,7 @@ export const itemCommands: Record<string, Command> = {
         : f.archived ? "No archived sources." : f.ids !== undefined || status || f.skill || f.topic ? "No sources match."
           : listed.length ? "No sources outside the archive. `ore ls --archived` lists them."
           : "No sources yet. Add one with `ore add <url|path>`.";
-      return { data: f.all ? { items } : items, text };
+      return { data: f.all ? sourceList(items, unavailable) : items, text: f.all && unavailable.length ? [text, ...unavailable].join("\n") : text };
     },
   },
 
@@ -417,7 +424,7 @@ export const itemCommands: Record<string, Command> = {
     async run(_, f) {
       const lib = openLibrary();
       if (f.skill && !loadSkills(lib).skills.some((s) => s.id === f.skill)) throw new Error(`unknown skill "${f.skill}"`);
-      const data = listQuestions(lib, { skill: str(f.skill), item: str(f.item) });
+      const data = listQuestions(lib, { skill: str(f.skill), item: str(f.item) }, sourceCatalog(lib).filter((row) => !row.meta.preview && !row.unavailable));
       const text = data.length
         ? data
             .map((q) =>
@@ -454,7 +461,8 @@ export const itemCommands: Record<string, Command> = {
       const lib = openLibrary();
       if (f.skill && !loadSkills(lib).skills.some((s) => s.id === f.skill)) throw new Error(`unknown skill "${f.skill}"`);
       if (f.now && f.skill) throw new Error("give --skill or --now, not both");
-      const data = f.now ? tryingNow(lib) : listTries(lib, { skill: str(f.skill) });
+      const rows = sourceCatalog(lib).filter((row) => !row.meta.preview && !row.unavailable && !row.meta.archived_at);
+      const data = f.now ? tryingNow(lib, rows) : listTries(lib, { skill: str(f.skill) }, rows);
       const text = data.length
         ? data
             .map((t) =>
@@ -601,7 +609,7 @@ export const itemCommands: Record<string, Command> = {
       const lib = openLibrary();
       const skill = str(f.skill);
       const target = skill ? { kind: "skill" as const, id: skill } : { kind: "item" as const, id: findItem(lib, need(ref, "<item> or --skill")).meta.id };
-      const links = backlinks(lib, target);
+      const links = backlinks(lib, target, sourceCatalog(lib).filter((row) => !row.unavailable));
       const text = links.length ? links.map((l) => `${l.from.title}${l.heading ? ` › ${l.heading}` : ""}\n    ${l.line}`).join("\n") : "No links here yet.";
       return { data: links, text };
     },

@@ -4,6 +4,7 @@
 // bun, nvm and ~/.local/bin live) so its `#!/usr/bin/env bun` shebang and the AI CLIs are found.
 // ORE_LIBRARY, ORE_AI and ORE_NO_ENRICH pass through from the app's own environment.
 
+mod cli;
 mod cloud;
 mod sync_assets;
 
@@ -64,29 +65,11 @@ fn login_path() -> &'static str {
     })
 }
 
-/// (ore binary, PATH for the child). `$ORE_BIN`, then the compiled one the app carries, then
-/// `~/.bun/bin/ore`, then the login PATH.
+/// The CLI and the PATH it needs for optional tools.
 fn resolve() -> Result<(PathBuf, String), String> {
     let path = login_path();
     let home = home();
-    let mut candidates: Vec<PathBuf> = Vec::new();
-    if let Ok(bin) = env::var("ORE_BIN") {
-        if !bin.trim().is_empty() {
-            candidates.push(PathBuf::from(bin.trim()));
-        }
-    }
-    // The CLI an installed build carries beside the app as ore-cli (tauri.release.json, which
-    // app:install uses too; the app itself is MacOS/ore), compiled to bytecode: a call starts in
-    // ~25 ms against ~75 ms from source (D30). `tauri dev` carries none, so it runs the linked checkout.
-    if let Some(dir) = env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf)) {
-        candidates.push(dir.join("ore-cli"));
-    }
-    candidates.push(home.join(".bun/bin/ore"));
-    candidates.extend(path.split(':').filter(|d| !d.is_empty()).map(|d| Path::new(d).join("ore")));
-    let bin = candidates
-        .into_iter()
-        .find(|p| p.is_file())
-        .ok_or("ore CLI not found. Reinstall Ore, or run `bun link` in packages/cli.")?;
+    let bin = cli::resolve(&home, path)?;
     // The CLI's folder goes first on the child's PATH, so an AI the CLI starts finds the same `ore`;
     // not the bundled one's, where `ore` is the app itself, so there `~/.bun/bin` gives the checkout's.
     let dir = match bin.file_name() {

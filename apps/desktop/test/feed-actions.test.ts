@@ -376,3 +376,63 @@ test("an empty Recent says where the posts went: read, kept as sources, or none;
   // One kept and the rest on Later: his posts are not all in his sources, and Show all would show nothing.
   expect(emptyRecent({ feeds: [], posts: [post({ later: true })], kept: 1 }, "unread")).toBe("none");
 });
+
+function pendingFeed<T>() {
+  let resolve!: (d: T) => void, reject!: (reason: Error) => void;
+  const promise = new Promise<T>((ok, fail) => { resolve = ok; reject = fail; });
+  return { promise, resolve, reject };
+}
+const issue = (title: string): FeedData => ({ feeds: [], posts: [{ url: "post", title, feed_title: "News", feed: "feed", read: false }] });
+
+test("a delayed saved Feed never replaces current posts or a mark and an empty cache never claims there are no posts", async () => {
+  for (const when of ["first", "last", "marked", "empty", "missing", "broken"]) {
+    const reads = feedReads();
+    const stored = pendingFeed<FeedData | null>();
+    const disk = pendingFeed<FeedData>();
+    const shown: string[] = [];
+    const pending = reads.load((...args: string[]) => args.includes("--cached") ? stored.promise : disk.promise,
+      (d: FeedData) => shown.push(d.posts[0]?.title ?? "empty"));
+    await tick();
+    if (when === "marked") reads.marked();
+    if (when === "last") disk.resolve(issue("current"));
+    await tick();
+    if (when === "broken") stored.reject(new Error("unreadable"));
+    else stored.resolve(when === "missing" ? null : when === "empty" ? { posts: [], feeds: [] } : issue("saved"));
+    await tick();
+    expect(shown).toEqual(when === "last" ? ["current"] : when === "first" ? ["saved"] : []);
+    disk.resolve(issue("current"));
+    await pending;
+    expect(shown).toEqual(when === "first" ? ["saved", "current"] : ["current"]);
+  }
+});
+
+test("a late Feed read or failure cannot replace the newer check or a newer local read", async () => {
+  for (const check of [true, false]) for (const fail of [true, false]) {
+    const reads = feedReads();
+    const first = pendingFeed<FeedData>();
+    const shown: string[] = [];
+    const draw = (d: FeedData) => shown.push(d.posts[0]!.title);
+    const pending = reads.load((...args: string[]) => args.includes("--cached") ? Promise.resolve(null) : first.promise, draw);
+    await tick();
+    await reads.load(async () => issue("current"), draw, check ? async () => issue("current") : undefined);
+    if (fail) first.reject(new Error("old failure"));
+    else first.resolve(issue("old"));
+    expect(await pending).toBeUndefined();
+    expect(shown).toEqual(["current"]);
+  }
+});
+
+test("a new mark while waiting for the previous Feed write must reach disk before a read starts", async () => {
+  const reads = feedReads();
+  const a = pendingFeed<void>(), b = pendingFeed<void>();
+  const write = reads.run((p: Promise<void>) => p);
+  void write(a.promise);
+  let onDisk = false;
+  const pending = reads.read(async () => onDisk);
+  void write(b.promise);
+  a.resolve();
+  await tick();
+  onDisk = true;
+  b.resolve();
+  expect(await pending).toBe(true);
+});

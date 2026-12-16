@@ -1,6 +1,7 @@
 import { lastKey } from "./input-mode";
+import { useLate, Working } from "./Working";
 import { isDrafting } from "./drafting";
-import { mergeSourceRows } from "./source-rows";
+import { sourceLists } from "./source-rows";
 import { ranked } from "./match";
 import { Archive, ArrowLeft, ArrowRight, CaretDown, CaretRight, Check, Folder, GraduationCap, Tick, MagnifyingGlass, QuestionMark, SidebarSimple, X } from "./icons";
 import { ThumbLine } from "./Ring";
@@ -20,7 +21,7 @@ import { flushSync } from "react-dom";
 import { inTextField, is, isNotes, label, useKeymap, type KeyId } from "./keys";
 import { AddBox, DropOverlay, type Dropping } from "./Add";
 import { copiedFiles, pastesFiles, watchCopies } from "./copied";
-import { cancelOre, courseThumb, landing, lessonsOf, loadSkills, ore, oreWith, searchFieldsOf, oreJob, opt, PHONE, type FeedImport, type Item, type Priority, type Question as QuestionView, type SearchHit, type Skill, type Tab, type Today, inTab, touched } from "./ore";
+import { cancelOre, courseThumb, landing, lessonsOf, loadSkills, ore, oreWith, searchFieldsOf, oreJob, opt, PHONE, type FeedImport, type Item, type Priority, type SearchHit, type Skill, type Tab, type Today, inTab, touched } from "./ore";
 import { openOriginal, pathOf, revealInFinder } from "./original";
 import { Palette, snippet, type Action } from "./Palette";
 import { Tutor, TutorBubble, useTutorChat, useUnheard } from "./Tutor";
@@ -69,7 +70,6 @@ import type { Sub } from "./Forge";
 import { addArgs, dropPoint, entries, entryName, FILE_TYPES, fileKind, isFeedList, manyAdded, noteImage, pastedHtml, withHtml, type Entry, type FileKind } from "./paste";
 import { keepInSync } from "./sync";
 import { count, errorText, focusQuietly, keepScroll, keptScrolls, load, save, usable, wakeOpenScreens, wakeScreens, useNarrow } from "./util";
-import { questionText } from "./Questions";
 import { byline, DETAILS, loadDetails, saveDetails, siteOf, type Detail } from "./details";
 import { bigger, DEFAULT_SIZE, FONTS, PAGES, setFont, setPage, setSize, setSpacing, setWidth, smaller, SPACINGS, useReading, WIDTHS } from "./reading";
 
@@ -197,6 +197,7 @@ export function App() {
   useReminderAgent();
   const [items, setItems] = useState<Item[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
+  const sourcesReady = items !== null;
   // The skills as last seen stand in until this launch's answer comes (D299): the sidebar opens
   // whole, where it used to open as three bare words and jump when the icons arrived (F300).
   const [skills, setSkills] = useState<Skill[]>(lastSkills);
@@ -361,38 +362,10 @@ export function App() {
   const unheard = useUnheard(tutor.turns, tutorOpen);
   const listRef = useRef<HTMLDivElement>(null);
 
-  // Which list reads land, against the writes around them (reads.ts).
-  const guard = useRef(readGuard()).current;
-  const writing = guard.writing;
-  /** A change to the lists he can take back (change.ts): its writes count against the list's reads, and the list
-   *  is read again once the newest of them settles. */
-  const listChange = (c: Change) => change(notify, { out: writing, settled: () => void refresh(c.sources), ...c }).then((ok) => (ok || reread(), ok));
-  /** A read let go for a write that then failed: that change reads nothing again (change.ts), so this does. */
-  const missed = useRef(false);
-  const reread = () => void (missed.current && refresh());
-  const refresh = useCallback(async (sources?: readonly string[]) => {
-    // An overlapping or rejected read may cover other rows: finish with a full read in that case.
-    const ids = sources?.length && !missed.current ? sources : undefined;
-    missed.current = true;
-    const read = guard.begin();
-    try {
-      const [all, gone]: [Item[], Item[]] = ids
-        ? [await ore<Item[]>("ls", "--ids", ids.join(",")), []]
-        : await Promise.all([ore<Item[]>("ls"), ore<Item[]>("ls", "--archived")]);
-      if (!read.newest()) return;
-      if ((missed.current = !read.lands())) return;
-      if (ids) {
-        setItems((before) => mergeSourceRows(before, all, ids, false));
-        setArchived((before) => mergeSourceRows(before, all, ids, true));
-      } else {
-        setItems(all);
-        setArchived(gone);
-      }
-      setListError(null);
-    } catch (e) {
-      if (read.newest()) setListError(errorText(e));
-    }
-  }, []);
+  const [{ refresh, listChange: changeList }] = useState(() => sourceLists({
+    ore, items: setItems, archived: setArchived, error: setListError, cached: true,
+  }));
+  const listChange = (c: Change) => changeList(notify, c);
 
   // Which reads of the skills land, against the sidebar's layout writes (reads.ts).
   const skillReads = useRef(readGuard()).current;
@@ -421,7 +394,12 @@ export function App() {
     void refresh();
     reloadSkills();
   }, [refresh, reloadSkills]);
-  useEffect(reload, [reload]);
+  useEffect(() => {
+    // A discarded development mount must not consume the launch snapshot.
+    let live = true;
+    queueMicrotask(() => { if (live) reload(); });
+    return () => { live = false; };
+  }, [reload]);
   // Links added on the iPhone wait in the library's inbox (D223): the Mac imports them when it opens or comes
   // back to the front, and the lists read in whatever else the phone changed meanwhile.
   useEffect(() => {
@@ -1316,7 +1294,7 @@ export function App() {
   const wanted = useRef(new Set<string>());
   const flushWanted = useRef(0);
   useEffect(() => {
-    if (!q) return;
+    if (!q || !sourcesReady) return;
     let live = true;
     const t = setTimeout(() => {
       oreWith<SearchHit[]>(rest, "search", opt("query", q), "--sources", "--within").then(
@@ -1335,7 +1313,7 @@ export function App() {
       live = false;
       clearTimeout(t);
     };
-  }, [q, rest]);
+  }, [q, rest, sourcesReady]);
   const wantSnippet = useCallback(
     (id: string) => {
       if (asked.current.has(id)) return;
@@ -1366,19 +1344,6 @@ export function App() {
   /** On a skill page, the open questions each source may answer (D75's matches), so picking what to read
    *  next and chasing a question are one act (D130): a question mark on the row, the questions in its hint. */
   const [mayAnswer, setMayAnswer] = useState<Map<string, string[]>>(new Map());
-  useEffect(() => {
-    if (!onSkillPage) return;
-    let live = true;
-    ore<QuestionView[]>("questions", opt("skill", skill!)).then((qs) => {
-      if (!live) return;
-      const m = new Map<string, string[]>();
-      for (const q of qs) if (q.status === "open") for (const x of q.matches) m.set(x.item, [...(m.get(x.item) ?? []), questionText(q)]);
-      setMayAnswer(m);
-    }, () => live && setMayAnswer(new Map()));
-    return () => {
-      live = false;
-    };
-  }, [onSkillPage, skill, items]);
   /** On a skill page the first few, so Questions below stays in sight; "Show all" lists the rest. */
   const [showAll, setShowAll] = useState(false);
   useEffect(() => setShowAll(false), [skill, status]);
@@ -2069,7 +2034,9 @@ export function App() {
             <span className="row-line">
               <span className="title">{r.title}</span>
             </span>
-            {snip ? (
+            {r.unavailable ? (
+              <span className="snip" title={r.unavailable}>Unavailable</span>
+            ) : snip ? (
               <span className="snip">{snippet(snip, q)}</span>
             ) : !lesson && (() => {
               const by = authorOf(r);
@@ -2168,6 +2135,8 @@ export function App() {
       </WithMenu>
     );
   };
+  const waitingForList = !listError && (!sourcesReady || (!!q && hits.q !== q && !rows.length));
+  const listLate = useLate(waitingForList, 300);
   const line = (l: Line) => (l.kind === "course" ? courseRow(l) : row(l.item, l.lesson));
   const list = (
     // Right-click between or below the rows offers the list's create action (Finder's New Folder).
@@ -2192,11 +2161,12 @@ export function App() {
       onKeyDown={onListKey}
       onPointerMove={() => keyed && setKeyed(false)}
     >
+      {waitingForList && listLate && <div className="empty-state"><Working stage={sourcesReady ? "search" : "read"} label={sourcesReady ? "Searching sources…" : "Loading sources…"} /></div>}
       {listError && (
         <div className="empty-state err" role="alert">
           <p>{listError}</p>
           {/* After he fixes it in Terminal, the list comes back without a relaunch. */}
-          <button className="pill-btn" onClick={reload}>
+          <button className="pill-btn" onClick={() => { setListError(null); reload(); }}>
             Try again
           </button>
         </div>
@@ -2207,7 +2177,7 @@ export function App() {
         </div>
       ) : <div className="empty-state">{empty(status, keys)}</div>)}
       {q && hits.q === q && hits.error && <div className="empty-state err" role="alert">Couldn’t search the text: {hits.error} Titles still filter.</div>}
-      {q && hits.q === q && !hits.error && rows.length === 0 && (
+      {items && q && hits.q === q && !hits.error && rows.length === 0 && (
         <div className="empty-state">
           Nothing in {TABS.find((s) => s.id === status)?.label ?? "Archived"} matches “{q}”.{" "}
           {elsewhere.map((t) => <Fragment key={t.id}><button className="link" onClick={() => go(t.id)}>{t.n} in {t.label}</button>{" "}</Fragment>)}
@@ -2508,6 +2478,7 @@ export function App() {
             blocked={overlay}
             onOpen={openLink}
             onQuestion={(q) => openSource(q.item, q.id)}
+            onMatches={setMayAnswer}
             onOpenSource={(id) => openSource(id)}
             onAdded={() => void refresh()}
             onAddSource={() => setAdding(true)}

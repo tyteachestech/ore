@@ -1,4 +1,4 @@
-import { mergeSourceRows } from "../source-rows";
+import { sourceLists } from "../source-rows";
 // The iPhone shell: the main destinations at the foot, with a source and Review pushed over them.
 // Archive and No skill open over Sources and Skills, keeping the list underneath for Back.
 // Everything inside the screens is the Mac app's own code.
@@ -47,7 +47,6 @@ import { useToast } from "../Toast";
 import { Working } from "../Working";
 import { change, type Change } from "../change";
 import { skillActions, sourceActions, type Lists } from "../list-actions";
-import { readGuard } from "../reads";
 import { count, errorText, load, stepLanded, usable, useKeptScroll, wakeScreens, type Notify } from "../util";
 
 // The reading page's Auto follows the iPhone's Light or Dark mode (D311).
@@ -239,7 +238,7 @@ function SwipeRow({ id, item, row, onOpen }: { id: string; item: Item; row: RowA
   picking.current = !!row.picked;
   const on = !!row.picked?.includes(item.id);
   const at = Number(load(`ore.pos.${item.id}`) ?? 0) || 0;
-  const line = rowLine(item, at);
+  const line = item.unavailable ? "Unavailable" : rowLine(item, at);
   const mine = item.skills.flatMap((id) => row.skills.find((k) => k.id === id) ?? []);
   const { side, swiped } = useRowSwipe(ref, {
     // While he picks, a row only takes taps, as Mail's do in Select.
@@ -523,8 +522,6 @@ export function PhoneApp() {
   const [tab, setTab] = useState<TabId>(start.tab);
   const rootTab = tab === "archive" ? "sources" : tab === "loose" ? "skills" : tab;
   const child = tab === "archive" || tab === "loose" ? tab : null;
-  const tabNow = useRef(tab);
-  tabNow.current = tab;
   /** Feed posts open as previews; leaving one keeps it if he highlighted or wrote in it, else drops it (as on the Mac). */
   const previews = useRef(new Map<string, string>(start.openId && start.preview ? [[start.openId, start.preview]] : []));
   const [feedTick, setFeedTick] = useState(0);
@@ -658,46 +655,23 @@ export function PhoneApp() {
   };
   // Whether the library has answered for the source the saved place opens on (below, F120).
   const [startKnown, setStartKnown] = useState(!start.openId);
-  // Which list reads land, against the writes around them (reads.ts), as on the Mac: a read that began before a
-  // change's write settled would put the row back where it was (F622).
-  const guard = useRef(readGuard()).current;
-  /** A change to the lists he can take back (change.ts): its writes count against the lists' reads, and the lists
-   *  are read again once its newest write settles. */
-  const listChange = (c: Change) => change(notify, { out: guard.writing, settled: () => void refresh(c.sources), ...c }).then((ok) => (ok || reread(), ok));
-  /** A read let go for a write that then failed: that change reads nothing again (change.ts), so this does. */
-  const missed = useRef(false);
-  const reread = () => void (missed.current && refresh());
-  const refresh = useCallback(async (sources?: readonly string[]) => {
-    // An overlapping or rejected read may cover other rows: finish with a full read in that case.
-    const ids = sources?.length && !missed.current ? sources : undefined;
-    missed.current = true;
-    const read = guard.begin();
-    try {
-      const [all, sk, w, gone] = await Promise.all([
-        ore<Item[]>("ls", ...(ids ? ["--ids", ids.join(",")] : [])), ore<Skill[]>("skills"), ore<Waiting[]>("inbox"),
-        !ids && tabNow.current === "archive" ? ore<Item[]>("ls", "--archived") : undefined,
-      ]);
-      // The links waiting are no list a change shows ahead of its write: the newest read of them lands.
-      if (read.newest()) setWaiting(w.filter((l) => !removing.current.has(l.id)));
-      if (!read.newest()) return;
-      if ((missed.current = !read.lands())) return;
-      if (ids) {
-        setItems((before) => mergeSourceRows(before, all, ids, false));
-        setArchived((before) => before && mergeSourceRows(before, all, ids, true)); // Archive unread yet stays unread
-      } else setItems(all);
-      setSkills(sk);
-      void shareSkills(sk.filter((k) => !k.archived));
-      setError(null);
-      // A full read loads Archive only while it shows; targeted rows update either list above.
-      if (gone) setArchived(gone);
-    } catch (e) {
-      if (read.newest()) setError(errorText(e));
-      // A library that can't be listed can't say the saved source is gone: its reader opens and says what is
-      // wrong itself, as before F120, instead of staying shut for good (F128).
-      setStartKnown(true);
-    }
-  }, []);
-  useEffect(() => void (tab === "archive" && refresh()), [tab, refresh]);
+  const [{ refresh, listChange: changeList }] = useState(() => sourceLists({
+    ore, items: setItems, archived: setArchived,
+    error: (reason) => {
+      setError(reason);
+      // A failed read cannot tell us the saved source is gone. Let the Reader explain (F128).
+      if (reason) setStartKnown(true);
+    },
+    alongside: async () => {
+      const [skills, inbox] = await Promise.all([ore<Skill[]>("skills"), ore<Waiting[]>("inbox")]);
+      return () => {
+        setWaiting(inbox.filter((l) => !removing.current.has(l.id)));
+        setSkills(skills);
+        void shareSkills(skills.filter((k) => !k.archived));
+      };
+    },
+  }));
+  const listChange = (c: Change) => changeList(notify, c);
   // A place saved for a source that has since left the library (deleted on the Mac, or a new build) opens on
   // where he was before it, not on an error with the source's id.
   const loaded = items !== null;
@@ -712,7 +686,7 @@ export function PhoneApp() {
     if (!loaded || !id) return;
     if (items!.some((i) => i.id === id)) return setStartKnown(true);
     // A Feed post he was reading is in no list: it is still there unless it was cleared meanwhile (a day on).
-    void (start.preview ? ore("show", id).then(() => [{ id }], () => []) : ore<Item[]>("ls", "--archived"))
+    void (start.preview ? ore("show", id).then(() => [{ id }], () => []) : Promise.resolve(archived ?? []))
       .then((archived) => {
         if (archived.some((i) => i.id === id)) return;
         previews.current.delete(id);
@@ -1274,7 +1248,7 @@ export function PhoneApp() {
   const pushed = !!(skillOf || courseOf.length || settings || over);
   const covered = !!child || pushed;
   const childItems = child === "archive" ? archived : loose;
-  // Only the page in front can announce the read. Archive loads separately on its first visit.
+  // Only the page in front can announce the read.
   const readStatus = error ? <p className="phone-error">{error}</p> : (child ? childItems === null : !loaded) && (
     <p className="phone-empty phone-opening">
       <Working label="Opening your library" stage="read" />
