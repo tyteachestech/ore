@@ -213,7 +213,7 @@ type LibraryMode = { local: boolean; syncing: boolean };
 let disk: { root: string; prefix: string; invoke: Invoke } & LibraryMode | null = null;
 /** Each file's stamp (mtime and size) as last read or written, to tell what the Mac changed since. */
 const known = new Map<string, string>();
-/** Files whose read came back null, by stamp, and how many times at it: a failed read may pass on the next
+/** Files still awaiting a successful read, by stamp and number of null replies. A failed read may pass on the next
  *  scan (iCloud still writing it), but one that never reads (not UTF-8) is asked again only once it changes. */
 const failed = new Map<string, { stamp: string; tries: number }>();
 const TRIES = 3;
@@ -389,6 +389,14 @@ function setDownloading(waiting: string[]) {
  *  null for each) isn't marked as seen, so the next rescans ask again (TRIES in all) rather than keep stale text. */
 async function read(list: Stamped[]): Promise<number> {
   let landed = 0;
+  // A scan can say a download finished just before the whole library_read call is
+  // interrupted. Keep both placeholders and old copies guarded until we have the
+  // actual text. An interrupted request spends none of the per-file retry budget.
+  for (const [r, , stamp] of list) {
+    if (unsent.has(r)) continue;
+    if (failed.get(r)?.stamp !== stamp) failed.set(r, { stamp, tries: 0 });
+    listUnavailable(r);
+  }
   const parts: Stamped[][] = [];
   for (let i = 0; i < list.length; i += 400) parts.push(list.slice(i, i + 400));
   // Asked for together: one after another, seven parts of a 950-source library held the launch about 260 ms.
@@ -400,8 +408,7 @@ async function read(list: Stamped[]): Promise<number> {
       const text = texts[j];
       if (text == null) {
         const f = failed.get(r);
-        failed.set(r, { stamp, tries: f?.stamp === stamp ? f.tries + 1 : 1 });
-        listUnavailable(r);
+        if (f?.stamp === stamp) f.tries++;
         return;
       }
       failed.delete(r);
@@ -448,7 +455,7 @@ async function scan(): Promise<boolean> {
   setDownloading(scan.waiting);
   const seen = new Set([...scan.files.map(([rel]) => rel), ...scan.waiting]);
   const given = (r: string, stamp: string) => failed.get(r)?.stamp === stamp && failed.get(r)!.tries >= TRIES;
-  const changed = scan.files.filter(([r, , stamp]) => known.get(r) !== stamp && !unsent.has(r) && !given(r, stamp));
+  const changed = scan.files.filter(([r, , stamp]) => (known.get(r) !== stamp || failed.has(r)) && !unsent.has(r) && !given(r, stamp));
   const gone = [...known.keys()].filter((r) => !seen.has(r) && !unsent.has(r));
   for (const r of gone) {
     known.delete(r);

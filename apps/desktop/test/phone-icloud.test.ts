@@ -520,3 +520,35 @@ test("a review log that went away cannot look current or disappear until the nex
   }
   expect(fs.existsSync(path)).toBe(false);
 });
+
+test("a lost native read can't turn a waiting month or a changed note into an empty edit or sync", async () => {
+  const month = "reviews/lost-batch.iphone.jsonl", note = "items/changed-batch/notes.md";
+  mac(note, "before");
+  waiting = [month];
+  let interrupt = false;
+  try {
+    await mountDisk(P, "/root", async (cmd, args, options) => {
+      if (interrupt && cmd === "library_read") throw new Error("read interrupted");
+      return invoke(cmd, args, options);
+    });
+    waiting = [];
+    mac(month, "my ratings");
+    mac(note, "after");
+    interrupt = true;
+    await expect(rescan()).rejects.toThrow("read interrupted");
+    const sync = syncFiles(P, (f) => f());
+    for (const r of [month, note]) {
+      const file = `${P}/${r}`;
+      expect(() => fs.readFileSync(file, "utf8")).toThrow(/could not be read|downloading/);
+      expect(() => fs.appendFileSync(file, "new")).toThrow(/could not be read|downloading/);
+      await expect(sync.read(r)).rejects.toBeInstanceOf(Away);
+    }
+    interrupt = false;
+    expect(await rescan()).toBe(true);
+    expect(fs.readFileSync(P + "/" + month, "utf8")).toBe("my ratings");
+    expect(fs.readFileSync(P + "/" + note, "utf8")).toBe("after");
+  } finally {
+    waiting = [];
+    await mountDisk(P, "/root", invoke);
+  }
+});
