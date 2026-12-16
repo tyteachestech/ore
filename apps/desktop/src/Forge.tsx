@@ -493,8 +493,8 @@ function AddTry({ skill, onAdd, onClose }: { skill: string; onAdd: (plan: string
 }
 
 /** One line of the plan, edited in place: Enter or a click away saves, Esc puts back what was there (D211). */
-/** A plan line whose save failed, by try and line: it opens on his words again (Codex UX sweep 5: Back dropped them),
- *  after the app is opened again too (real-use round 5: kept in memory, a relaunch lost them). */
+/** Keep each line as he types. A partial refresh can close the page without a blur,
+ *  just as a failed save followed by Back or a restart used to lose his words. */
 const planDrafts = kept<{ from: string; to: string }>("ore.try-plan-unsaved");
 
 function PlanField({ label, hint, value, draftKey, onSave }: { label: string; hint: string; value: string; draftKey: string; onSave: (v: string) => Promise<boolean> }) {
@@ -508,9 +508,10 @@ function PlanField({ label, hint, value, draftKey, onSave }: { label: string; hi
   }, [value, draftKey]);
   const save = () => {
     const to = v.trim();
-    if (to === value) return;
-    planDrafts.set(draftKey, { from: value, to });
-    void onSave(to).then((ok) => ok && planDrafts.delete(draftKey));
+    if (to === value) return planDrafts.delete(draftKey);
+    void onSave(to).then((ok) => {
+      if (ok && planDrafts.get(draftKey)?.to === v) planDrafts.delete(draftKey);
+    });
   };
   return (
     <label className="plan-line">
@@ -519,7 +520,12 @@ function PlanField({ label, hint, value, draftKey, onSave }: { label: string; hi
         className="field"
         placeholder={hint}
         value={v}
-        onChange={(e) => setV(e.target.value)}
+        onChange={(e) => {
+          const to = e.target.value;
+          setV(to);
+          if (to === value) planDrafts.delete(draftKey);
+          else planDrafts.set(draftKey, { from: value, to });
+        }}
         onBlur={() => document.hasFocus() && save()}
         onKeyDown={(e) => {
           keepKeysIn(e);

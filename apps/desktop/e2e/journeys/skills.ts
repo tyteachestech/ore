@@ -1145,3 +1145,26 @@ journey("Trying now keeps a reflection with its plan when another choice arrives
       throw new Error("The reflection was saved against the wrong plan");
   });
 });
+
+journey("Forge keeps an unsubmitted plan through a partial refresh", async (page) => {
+  await withPickedPlan(async (first, picked, path, placeholder) => {
+    await page.getByRole("button", { name: /^Learning/ }).first().click();
+    await page.locator(`.try-now[data-try="${picked}"] .try-line`).click();
+    const field = page.locator(".plan-line").filter({ hasText: "I’ll" }).locator("textarea");
+    const words = "Read the first paragraph to a friend";
+    await field.fill(words);
+    renameSync(path, placeholder);
+    await awayAndBack(page);
+    const warning = page.getByRole("alert").filter({ hasText: /techniques.*iCloud/ });
+    await warning.waitFor();
+    renameSync(placeholder, path);
+    await warning.getByRole("button", { name: "Try again" }).click();
+    await warning.waitFor({ state: "detached" });
+    if ((await field.inputValue()) !== words) throw new Error("The refresh discarded an unsubmitted plan");
+    const plan = async (id: string) => (await ore("tries", "--skill=learning") as { id: string; note: string }[]).find(t => t.id === id)?.note;
+    if ((await plan(picked)) !== "Read the draft aloud") throw new Error("The refresh submitted the draft");
+    await field.press("Enter");
+    await until("the restored plan saves under its original ID", async () => (await plan(picked)) === words);
+    if ((await plan(first)) !== "Sketch the outline") throw new Error("The draft changed the wrong plan");
+  });
+});
