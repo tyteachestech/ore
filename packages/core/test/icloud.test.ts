@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { copyFileSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { listCards, writeNewCard } from "../src/cards.ts";
 import { doctor } from "../src/doctor.ts";
 import { addSnippet } from "../src/ingest/index.ts";
 import { findItem } from "../src/items.ts";
+import { addHighlight, annotationsPath, readAnnotations } from "../src/annotations.ts";
+import { deviceLog } from "../src/fsutil.ts";
 import { paths } from "../src/library.ts";
 import { getNotes, setNotes } from "../src/notes.ts";
 import { readReviews, reviewLogFiles } from "../src/reviews.ts";
@@ -34,7 +36,11 @@ test("opening one undownloaded source explains how to get it back while another 
   renameSync(waiting, item.docPath);
   expect(findItem(lib, item.meta.id).body).toContain("Spacing beats massing.");
 });
-const evict = (f: string) => renameSync(f, join(dirname(f), `.${basename(f)}.icloud`));
+const evict = (f: string) => {
+  const holder = join(dirname(f), `.${basename(f)}.icloud`);
+  renameSync(f, holder);
+  return holder;
+};
 const messages = async (lib: { root: string }) => (await doctor(lib)).issues.map((i) => `${i.path}: ${i.message}`);
 
 describe("iCloud: a file not downloaded yet", () => {
@@ -121,4 +127,75 @@ describe("iCloud: logs arriving late or out of order", () => {
     expect(readReviews(lib).map((r) => r.ts.slice(0, 10))).toEqual(["2026-06-01", "2026-06-05", "2026-06-20"]);
     expect(cardHistory(lib, id, at("21")).reviews.map((r) => r.rating)).toEqual([3, 3, 1]);
   });
+});
+
+test("an offloaded review log cannot make a second rating start from an empty history", async () => {
+  const { lib, card, item } = await library();
+  await recordReview(lib, card.meta.id, { rating: 3, confidence: 2 });
+  const path = reviewLogFiles(lib)[0]!;
+  const holder = evict(path);
+  expect(findItem(lib, item.meta.id).body).toContain("Spacing");
+  await expect(recordReview(lib, card.meta.id, { rating: 2, confidence: 2 })).rejects.toThrow(/review.*iCloud|iCloud.*review/i);
+  expect(existsSync(path)).toBe(false);
+  renameSync(holder, path);
+  expect(readReviews(lib)).toHaveLength(1);
+  await recordReview(lib, card.meta.id, { rating: 2, confidence: 2 });
+  expect(readReviews(lib)[1]!.state_before.reps).toBe(1);
+});
+
+test("an offloaded note stays protected even while its source text is downloaded", async () => {
+  const { lib, item } = await library();
+  const path = join(item.dir, "notes.md");
+  await setNotes(lib, item.meta.id, "first draft\n");
+  const holder = evict(path);
+  expect(findItem(lib, item.meta.id).body).toContain("Spacing");
+  await expect(setNotes(lib, item.meta.id, "second draft\n")).rejects.toThrow(/notes.md.*iCloud|iCloud.*notes.md/i);
+  expect(existsSync(path)).toBe(false);
+  renameSync(holder, path);
+  expect(getNotes(lib, item.meta.id).text).toBe("first draft\n");
+});
+
+test("an offloaded highlight log cannot be replaced by a new first highlight", async () => {
+  const { item } = await library();
+  const mark = addHighlight(item, { exact: "Spacing beats massing.", intent: "keep", start: 0 });
+  const path = deviceLog(annotationsPath(item.dir));
+  const holder = evict(path);
+  expect(() => addHighlight(item, { exact: "Spacing beats massing.", intent: "question", start: 0 })).toThrow(/iCloud/i);
+  expect(existsSync(path)).toBe(false);
+  renameSync(holder, path);
+  expect(readAnnotations(item).map((a) => a.id)).toContain(mark.id);
+});
+
+// Exercise the actual Darwin process policy during a CLI read. Never create, evict or download a real iCloud file.
+if (process.platform === "darwin") test("a list command leaves ordinary dataless filenames in iCloud", async () => {
+  const { lib, item } = await library();
+  const cli = new URL("../../cli/src/ore.ts", import.meta.url).pathname;
+  const script = `
+    import { dlopen } from "bun:ffi";
+    import fs from "node:fs";
+    import { mock } from "bun:test";
+    const libSystem = dlopen("/usr/lib/libSystem.B.dylib", {
+      getiopolicy_np: { args: ["int", "int"], returns: "int" },
+      setiopolicy_np: { args: ["int", "int", "int"], returns: "int" },
+    });
+    libSystem.symbols.setiopolicy_np(3, 0, 2);
+    const read = fs.readFileSync;
+    mock.module("node:fs", () => ({ ...fs,
+      readFileSync(p, ...args) {
+        if (p === ${JSON.stringify(item.docPath)}) {
+          if (libSystem.symbols.getiopolicy_np(3, 0) !== 1) throw new Error("would download");
+          throw Object.assign(new Error("File is offline"), {code:"EDEADLK"});
+        }
+        return read(p,...args);
+      }
+    }));
+    process.argv = [process.execPath, ${JSON.stringify(cli)}, "ls", "--all", "--json"];
+    await import(${JSON.stringify(cli)});
+  `;
+  const result = Bun.spawnSync([process.execPath, "--eval", script], { env: { ...process.env, ORE_LIBRARY: lib.root, ORE_NO_ENRICH: "1" } });
+  expect(result.stderr.toString()).toBe("");
+  expect(result.exitCode).toBe(0);
+  const reason = JSON.parse(result.stdout.toString()).unavailable[0];
+  expect(reason).not.toContain("would download");
+  expect(reason).toMatch(/iCloud.*download.*Finder/i);
 });

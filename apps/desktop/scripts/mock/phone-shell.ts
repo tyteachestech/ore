@@ -39,7 +39,7 @@ function land(p: string, bytes: Uint8Array | string) {
 export function command(root: string, cmd: string, args: any, body?: Uint8Array, path?: string): unknown {
   switch (cmd) {
     case "library_dir":
-      return root;
+      return { root, local: false, syncing: false };
     case "library_scan": {
       const out = { files: [] as [string, number, string][], waiting: [] as string[], other: [] as string[] };
       walk(root, "", out);

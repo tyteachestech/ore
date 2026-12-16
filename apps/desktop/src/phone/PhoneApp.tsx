@@ -10,7 +10,7 @@ import { flushSync } from "react-dom";
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Boundary } from "../Boundary";
 import { FillingLine, useFilling } from "../Filling";
-import { AddLink, WaitingLinks, macOnly, type Followed, type Waiting } from "./AddLink";
+import { AddLink, WaitingLinks, macOnly, retryMessage, type Followed, type Waiting } from "./AddLink";
 import { PhoneFeed } from "./Feed";
 import { closeFeedPost, feedProof, type FeedPost } from "../feed-actions";
 import { useHorizontalDrag, useRowSwipe } from "./row-swipe";
@@ -22,6 +22,7 @@ import type { Sub } from "../Forge";
 import { ranked } from "../match";
 import { SkillPage } from "../SkillPage";
 import { PhoneSettings } from "./Settings";
+import { isTauri, libraryDir } from "./tauri-core";
 import { planReminders } from "./reminder";
 import { followAppearance } from "./appearance";
 import { useNativeUndo } from "./native-undo";
@@ -519,6 +520,44 @@ function Back({ label, onClick, stay, title, children }: { children?: ReactNode;
 }
 
 export function PhoneApp() {
+  const [ready, setReady] = useState(() => !isTauri());
+  const [choose, setChoose] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const open = useCallback((local?: boolean) => {
+    setBusy(true);
+    setError("");
+    void libraryDir(local).then((folder) => folder ? setReady(true) : setChoose(true), (e) => setError(errorText(e)))
+      .finally(() => setBusy(false));
+  }, []);
+  useEffect(() => { if (isTauri()) open(); }, [open]);
+  if (ready) return <LibraryApp />;
+  if (!choose && !error) return <div className="phone-root"><p className="phone-empty phone-opening"><Working label="Opening library" stage="read" /></p></div>;
+  // An older version could have returned to iCloud after switching off sync. Never write
+  // a share or restore an open source into either copy until the owner has chosen.
+  return (
+    <div className="phone-app">
+      <div className="phone-root">
+        <main className="phone-page phone-settings phone-library-choice">
+          <h1>{choose ? "Choose a library" : "Couldn’t open Ore"}</h1>
+          {choose && <p>Ore found a library on this iPhone. If you switched back to iCloud Drive, open that copy. Neither library will move.</p>}
+          <div className="settings-card phone-settings-found">
+            {choose ? (
+              <>
+                <button className="phone-settings-result" disabled={busy} onClick={() => open(true)}>On this iPhone<CaretRight size={16} aria-hidden="true" /></button>
+                <button className="phone-settings-result" disabled={busy} onClick={() => open(false)}>iCloud Drive<CaretRight size={16} aria-hidden="true" /></button>
+              </>
+            ) : <button className="phone-settings-result" disabled={busy} onClick={() => open()}>Try again</button>}
+          </div>
+          {busy && <Working label="Opening library" stage="read" />}
+          {error && <p className="phone-error" role="alert">{error}</p>}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+function LibraryApp() {
   const [start] = useState(loadPlace);
   const [tab, setTab] = useState<TabId>(start.tab);
   const rootTab = tab === "archive" ? "sources" : tab === "loose" ? "skills" : tab;
@@ -752,7 +791,7 @@ export function PhoneApp() {
       }
       for (const f of r.failed) {
         const mac = macOnly(f.error);
-        notify(mac ?? `Couldn’t read ${f.url.replace(/^https?:\/\/(www\.)?/, "").split("/")[0]} here. Your Mac will try it.`, mac ? "info" : "error");
+        notify(mac ?? retryMessage(`Couldn’t read ${f.url.replace(/^https?:\/\/(www\.)?/, "").split("/")[0]} here.`), mac ? "info" : "error");
       }
     } catch {
       // The list says what is still waiting.
@@ -777,7 +816,7 @@ export function PhoneApp() {
     // Leaving the screen plans the reminders again: today's goes once the goal is met (the Mac's changes, in `pulled`).
     const seen = () => (document.hidden ? void planReminders() : check());
     const every = setInterval(back, 30_000);
-    const failed = (e: Event) => notify(`Couldn’t save to iCloud: ${(e as CustomEvent<string>).detail}`, "error");
+    const failed = (e: Event) => notify(`Couldn’t save changes: ${(e as CustomEvent<string>).detail}`, "error");
     // Ore Sync's news (phone/sync.ts): a conflict, a refusal, a sync that failed.
     const synced = (e: Event) => notify((e as CustomEvent<{ text: string; kind: "info" | "error" }>).detail.text, (e as CustomEvent<{ text: string; kind: "info" | "error" }>).detail.kind);
     addEventListener("visibilitychange", seen);

@@ -1,7 +1,7 @@
 // `bun run phone:pull`: copies Ore's library off Tyler's iPhone (the dev build, over Wi-Fi with `devicectl`) and
 // compares it with the Mac's, so a thread can see what the phone holds without asking him for screenshots.
 // Read only: it copies from the phone and reads the Mac's library, and writes only its own folder in the cache.
-// Works while Ore Sync is on, which keeps the phone's library in the app's own container (lib.rs `sync_dir`);
+// Works on a phone that has joined Ore Sync, with the library in the app's own container (lib.rs `library_dir`);
 // with iCloud Drive the library is in iCloud, not the container, and this says so.
 import { Database } from "bun:sqlite";
 import { spawnSync } from "node:child_process";

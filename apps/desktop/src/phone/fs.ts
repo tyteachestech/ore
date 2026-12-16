@@ -2,7 +2,7 @@ import { Away, Changed, type Files } from "../../../../packages/core/src/sync/cl
 
 // node:fs for the core on iPhone. The core reads and writes files synchronously, and a web view has no
 // synchronous file API, so the library's text files live in memory. On the phone they come from Ore's
-// iCloud Drive folder, which is the Mac's library (D78.6, D222): loaded at launch, every write sent back
+// local folder or the Mac's iCloud Drive folder (D78.6, D222): loaded at launch, every write sent back
 // to the folder, and the Mac's changes read in again when the app comes back (`mountDisk`). In a browser
 // (the e2e journeys, `vite` at phone size) they come from a snapshot, kept in IndexedDB (`mount`).
 
@@ -182,7 +182,7 @@ const writeTime = (p: string) => (writtenAt = Math.max(Date.now(), writtenAt + 1
 function put(p: string, text: string, mtime = writeTime(p), bytes?: Uint8Array) {
   if (disk && downloading.has(rel(p))) throw Object.assign(new Error("This file is still downloading from iCloud: try again in a moment"), { code: "EBUSY" });
   // A listed file whose read failed is not empty, even when no earlier copy is in memory.
-  if (disk && failed.has(rel(p))) throw Object.assign(new Error("This file could not be read from iCloud: try again in a moment"), { code: "EBUSY" });
+  if (disk && failed.has(rel(p))) throw Object.assign(new Error(`This file could not be read ${disk.local ? "on this iPhone" : "from iCloud"}: try again in a moment`), { code: "EBUSY" });
   const e: Entry = bytes ? binary(bytes, mtime) : { text, mtime };
   setFile(p, e);
   addDirs(p);
@@ -202,12 +202,13 @@ function drop(p: string) {
   persist(p, shipped.has(p) ? "tombstone" : null);
 }
 
-// ---- on the phone: Ore's iCloud Drive folder (apps/phone/src-tauri/src/lib.rs).
+// ---- on the phone: the selected folder (apps/phone/src-tauri/src/lib.rs).
 
 type Invoke = <T>(cmd: string, args: Record<string, unknown> | Uint8Array, options?: { headers: Record<string, string> }) => Promise<T>;
 type Stamped = [rel: string, mtime: number, stamp: string];
 type Scan = { files: Stamped[]; waiting: string[]; other?: string[] };
-let disk: { root: string; prefix: string; invoke: Invoke } | null = null;
+type LibraryMode = { local: boolean; syncing: boolean };
+let disk: { root: string; prefix: string; invoke: Invoke } & LibraryMode | null = null;
 /** Each file's stamp (mtime and size) as last read or written, to tell what the Mac changed since. */
 const known = new Map<string, string>();
 /** Files whose read came back null, by stamp, and how many times at it: a failed read may pass on the next
@@ -237,7 +238,8 @@ let scannedAt = 0;
 /** For Settings: when the folder last took a write or a scan, and the last write it refused. */
 let lastSync = 0;
 let lastError: string | null = null;
-export const syncState = () => ({ icloud: !!disk, at: lastSync, scanned: scannedAt, unsent: unsent.size + inFlight, downloading: downloading.size, error: lastError });
+export const syncState = () => ({ icloud: !!disk && !disk.local, local: !!disk?.local, at: lastSync, scanned: scannedAt, unsent: unsent.size + inFlight, downloading: downloading.size, error: lastError });
+export const localOnly = () => !!disk?.local && !disk.syncing;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 const rel = (p: string) => p.slice(disk!.prefix.length + 1);
@@ -309,8 +311,8 @@ export function flush(): Promise<void> {
 
 /** Loads the library from the folder. On a first launch iCloud may still be downloading it: waits for
  *  that (transcripts aside), up to a minute; what still hasn't come keeps the phone from writing over it (`downloading`). */
-export async function mountDisk(prefix: string, root: string, invoke: Invoke) {
-  disk = { root, prefix, invoke };
+export async function mountDisk(prefix: string, root: string, invoke: Invoke, { local, syncing }: LibraryMode = { local: false, syncing: false }) {
+  disk = { root, prefix, invoke, local, syncing };
   // Restore downloaded posts alongside the scan. Only a Feed command needs to wait for this.
   // Each native folder has its own key. A missing device store is a cold cache.
   chain = openStore("ore-phone-feeds").then(async (store) => {
@@ -326,13 +328,13 @@ export async function mountDisk(prefix: string, root: string, invoke: Invoke) {
       addDirs(p);
     }
   }).catch(() => {});
-  let scan = await invoke<Scan>("library_scan", { root });
+  let scan = await invoke<Scan>("library_scan", { root, local });
   // Only for what the lists need: a transcript still on its way (they are large, and many) comes in with a
   // later look at the folder, and never holds up the launch (it once did, for 72 s).
   const held = () => scan.waiting.some((r) => !/\.vtt$/i.test(r));
   for (let i = 0; held() && i < 60; i++) {
     await new Promise((r) => setTimeout(r, 1000));
-    scan = await invoke<Scan>("library_scan", { root });
+    scan = await invoke<Scan>("library_scan", { root, local });
   }
   setDownloading(scan.waiting);
   await read(scan.files);
@@ -434,7 +436,7 @@ async function scan(): Promise<boolean> {
   if (!disk) return false;
   scannedAt = Date.now();
   await flush();
-  const scan = await disk.invoke<Scan>("library_scan", { root: disk.root });
+  const scan = await disk.invoke<Scan>("library_scan", { root: disk.root, local: disk.local });
   setDownloading(scan.waiting);
   const seen = new Set([...scan.files.map(([rel]) => rel), ...scan.waiting]);
   const given = (r: string, stamp: string) => failed.get(r)?.stamp === stamp && failed.get(r)!.tries >= TRIES;
@@ -469,6 +471,7 @@ const fatal = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 export function syncFiles(prefix: string, turn: <T>(f: () => Promise<T>) => Promise<T>): Files {
   const full = (r: string) => `${prefix}/${r}`;
   const read = async (r: string): Promise<Uint8Array | null> => {
+    if (failed.has(r) || downloading.has(r)) throw new Away(r);
     const p = full(r);
     if (!files.has(p) || dirs.has(p)) return null;
     // Listed but not loaded: it is here, so never a delete; it waits for a sync that can read it.
@@ -482,7 +485,12 @@ export function syncFiles(prefix: string, turn: <T>(f: () => Promise<T>) => Prom
   };
   const changed = () => new Changed("changed here meanwhile");
   return {
-    list: () => turn(async () => [...files.keys()].filter((p) => p.startsWith(prefix + "/") && !SCRATCH.test(p) && !dirs.has(p)).map((p) => p.slice(prefix.length + 1))),
+    list: () => turn(async () => {
+      // Anything missing from this list that was synced before would be sent as a deletion.
+      const paths = new Set([...failed.keys(), ...downloading]);
+      for (const p of files.keys()) if (p.startsWith(prefix + "/") && !SCRATCH.test(p) && !dirs.has(p)) paths.add(p.slice(prefix.length + 1));
+      return [...paths];
+    }),
     read: (r) => turn(() => read(r)),
     write: (r, bytes, before) => turn(async () => {
       if (!same(await read(r), before)) throw changed();

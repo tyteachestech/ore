@@ -2,7 +2,7 @@ import { constants, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSy
 import { basename, join } from "node:path";
 import { z } from "zod";
 import { parseFrontmatter, stringifyFrontmatter } from "./frontmatter.ts";
-import { errorLine, sha256, subdirs, writeAtomic } from "./fsutil.ts";
+import { errorLine, fileStamp, sha256, subdirs, writeAtomic } from "./fsutil.ts";
 import { nowIso, slugify, ulid } from "./ids.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
@@ -241,7 +241,7 @@ export function writeSource(dir: string, source: NonNullable<NewItem["source"]>)
   renameSync(`${to}.part`, to);
 }
 
-/** Each doc.md as last parsed, kept while the file is the same one (its time, size and, on disk, its inode: a save
+/** Each doc.md as last parsed, kept while the file is the same one (its time, size and, on disk, change time and inode: a save
  *  replaces the file). One command reads every source several times over (the lists, the index, the queue), and
  *  the iPhone runs every command in one process, where parsing 1,900 sources' frontmatter again was most of each
  *  command's wait (F931). The meta is shared between reads: change a copy (`{ ...meta }`), never it; under
@@ -263,7 +263,7 @@ const frozen = <T>(v: T): T => {
 export function readItemDir(dir: string): Item {
   const docPath = join(dir, "doc.md");
   const s = statSync(docPath);
-  const stamp = `${s.mtimeMs}:${s.size}:${(s as { ino?: number }).ino ?? ""}`;
+  const stamp = fileStamp(s);
   let hit = parsed.get(docPath);
   const settled = Math.abs(Date.now() - s.mtimeMs) >= TICK_MS;
   const text = hit?.stamp === stamp && hit.text === undefined ? undefined : readFileSync(docPath, "utf8");
@@ -328,6 +328,7 @@ export function findItem(lib: Library, ref: string): Item {
       // A hand edit or a sync conflict broke its frontmatter: say which file and where, not the parser's words alone
       // (real-use round 8: "YAML Parse error: Unexpected character" on a note save named no file).
       // One he has no permission to read already says where and what to check.
+      if (["EDEADLK", "EDEADLOCK"].includes((e as { code?: string } | null)?.code ?? "")) throw new Error(sourceWaiting(hits[0]!));
       if (["EACCES", "EPERM"].includes((e as { code?: string } | null)?.code ?? "")) throw new Error(errorLine(e));
       throw new Error(`This source’s doc.md can’t be read (${errorLine(e)}). Fix the lines between the --- lines at the top of ${basename(hits[0]!)}/doc.md`);
     }

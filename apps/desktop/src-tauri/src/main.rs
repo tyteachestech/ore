@@ -6,13 +6,14 @@
 
 mod cli;
 mod cloud;
+mod sync_assets;
 
 use serde_json::Value;
 use std::env;
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::collections::HashMap;
@@ -197,7 +198,25 @@ fn run(args: Vec<String>, stdin: Option<String>, app: Option<AppHandle>, job: Op
 /// `job` names a run `ore_cancel` can stop.
 #[tauri::command]
 async fn ore(app: AppHandle, args: Vec<String>, stdin: Option<String>, job: Option<String>) -> Result<Value, String> {
-    tauri::async_runtime::spawn_blocking(move || run(args, stdin, Some(app), job)).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        let scope = (args == ["sync", "local", "--confirm"]).then(|| app.asset_protocol_scope());
+        let result = run(args, stdin, Some(app), job)?;
+        if let Some(scope) = scope {
+            // The two paths come only from the successful CLI, never from the webview (F-new-sync-asset-scope).
+            let retry = "The library moved. Check the ~/Ore link and reopen Ore to see images and media.";
+            let original = Path::new(result["original"].as_str().ok_or(retry)?);
+            let local = Path::new(result["local"].as_str().ok_or(retry)?);
+            if !(scope.is_allowed(original) || scope.is_allowed(local))
+                || !sync_assets::switch(&home(), &library(), original, local, |path, allow| {
+                    if allow { scope.allow_directory(path, true).is_ok() }
+                    else { scope.forbid_directory(path, true).is_ok() }
+                })
+            {
+                return Err(retry.to_string());
+            }
+        }
+        Ok(result)
+    }).await.map_err(|e| e.to_string())?
 }
 
 /// Stops the run named `job` (Cancel on an add): SIGTERM to its process group; `ore` takes out what it

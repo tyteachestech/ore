@@ -1,7 +1,13 @@
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, statSync, writeFileSync } from "node:fs";
+import type { Stats } from "node:fs";
 import { hostname } from "node:os";
 import { dirname, basename, join } from "node:path";
 import { slugify } from "./ids.ts";
+
+/** An editor or sync can replace a file with the same size and mtime. The phone's stand-in
+ *  uses strictly increasing write times. Disk files also have a change time and inode. */
+export const fileStamp = (s: Pick<Stats, "mtimeMs" | "size" | "ctimeMs" | "ino">) =>
+  `${s.mtimeMs}:${s.size}:${s.ctimeMs ?? ""}:${s.ino ?? ""}`;
 
 /** A library folder's entries, without dotfiles (Finder's .DS_Store, AppleDouble ._ files, our temp files),
  *  in name order: the filesystem's own order differs by Mac and Bun, and readers keep the first copy they read. */
@@ -11,6 +17,13 @@ export const visible = (dir: string): string[] => (existsSync(dir) ? readdirSync
 export const subdirs = (dir: string): string[] =>
   existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith(".")).map((d) => d.name).sort() : [];
 
+/** A missing file with a File Provider placeholder is still the user's file. Never start
+ *  a new note or log at its name while its previous contents are unavailable. */
+export function requireLocal(path: string): void {
+  if (existsSync(join(dirname(path), `.${basename(path)}.icloud`)))
+    throw new Error(`“${basename(path)}” is in iCloud. Download it in Finder, then try again.`);
+}
+
 // Atomic write: temp file in the same directory, then rename.
 /** The real time, for a file's age and the machine's boot: `ore` can run with a moved clock (ORE_CLOCK_OFFSET_MS,
  *  F739, whose Date carries its `offset`), and a file written a moment ago must not look days old to a lock or a prune.
@@ -18,6 +31,7 @@ export const subdirs = (dir: string): string[] =>
 export const realNow = () => Date.now() - ((Date as unknown as { offset?: number }).offset ?? 0);
 
 export function writeAtomic(path: string, content: string | Uint8Array): void {
+  requireLocal(path);
   mkdirSync(dirname(path), { recursive: true });
   const tmp = join(dirname(path), `.${basename(path)}.${process.pid}.${Date.now()}.tmp`);
   writeFileSync(tmp, content);
@@ -28,6 +42,7 @@ export function writeAtomic(path: string, content: string | Uint8Array): void {
 // lost its newline (a crash or a sync mid-write, an editor that drops the final newline) gets one first,
 // so the new record never joins that line and makes both unreadable.
 export function appendJsonl(path: string, record: object): void {
+  requireLocal(path);
   mkdirSync(dirname(path), { recursive: true });
   appendFileSync(path, (endsOpen(path) ? "\n" : "") + JSON.stringify(record) + "\n");
 }
@@ -116,6 +131,7 @@ export function errorLine(e: unknown): string {
   // A folder or file he (or a sync) made read-only: say where and what to check, not the raw EACCES with a temp name.
   const code = (e as { code?: string } | null)?.code;
   const path = (e as { path?: string } | null)?.path;
+  if (code === "EDEADLK" || code === "EDEADLOCK") return `This file is in iCloud. Download ${path ? `“${basename(path)}”` : "it"} in Finder, then try again.`;
   // A temp file of an atomic write names its folder; anything else names itself.
   if ((code === "EACCES" || code === "EPERM") && path) return `Ore doesn’t have permission to use ${/\.tmp$/.test(path) ? dirname(path) : path}: check its permissions in Finder › Get Info (Sharing & Permissions)`;
   if (code === "EROFS" && path) return `Ore can’t write to ${/\.tmp$/.test(path) ? dirname(path) : path}: its disk is read-only`;

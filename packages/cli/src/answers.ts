@@ -74,3 +74,5 @@ export type SyncResult = import("@ore/core/sync/client").Result;
 export type SyncHistory = Awaited<ReturnType<typeof import("@ore/core/sync/mac").noteHistory>>;
 /** `ore sync status`. */
 export type SyncStatus = import("@ore/core/sync/mac").SyncStatus;
+/** `ore sync local --confirm`. */
+export type SyncMove = Awaited<ReturnType<typeof import("@ore/core/sync/mac").moveLocal>>;
