@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
-import { copyFileSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { rebuildIndex } from "../src/db";
+import { rebuildIndex, syncIndex } from "../src/db";
+import { sourceCatalog } from "../src/catalog";
 import { paths } from "../src/library";
 import { addHighlight, reviseAnnotation } from "../src/annotations";
 import { addSnippet } from "../src/ingest";
@@ -173,4 +174,51 @@ test("F294: targeted listing reads a changed archived row without reading unrela
   expect(probe.result[0].archived_at).toBeTruthy();
   expect(probe.reads.filter((p) => p === b.docPath)).toHaveLength(0);
   expect(probe.reads.filter((p) => p === a.docPath)).toHaveLength(1);
+});
+
+test("a same-size direct edit with the old timestamp updates the list and search in a long-running app", async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "markdown", title: "Before", body: "alpha" });
+  const text = readFileSync(item.docPath, "utf8");
+  const old = new Date("2024-01-02T03:04:05Z");
+  const snapshot = () => {
+    const { index } = syncIndex(lib);
+    try {
+      return [sourceCatalog(lib)[0]!.meta.title, index.items()[0]!.title];
+    } finally { index.close(); }
+  };
+  utimesSync(item.docPath, old, old);
+  expect(snapshot()).toEqual(["Before", "Before"]);
+  await Bun.sleep(20);
+  writeFileSync(item.docPath, text.replace("Before","Edited"));
+  utimesSync(item.docPath, old, old);
+  expect(snapshot()).toEqual(["Edited", "Edited"]);
+});
+
+test("a transiently offloaded source returns to search after recovery without another file edit", async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "markdown", title: "Survivor", body: "text" });
+  const result = readProbe(lib, `
+    let missing = true;
+    mock.module("node:fs", () => ({ ...fs,
+      readFileSync(p, ...args) {
+        if (missing && p === ${JSON.stringify(item.docPath)}) throw Object.assign(new Error("File is offline"), {code:"EDEADLK"});
+        return read(p,...args);
+      }
+    }));
+    const { syncIndex } = await import(core + "db.ts");
+    const { findItem } = await import(core + "items.ts");
+    let message = "";
+    try { findItem(lib,${JSON.stringify(item.meta.id)}); } catch (e) { message = e.message; }
+    const a = syncIndex(lib);
+    const errors = a.report.errors;
+    a.index.close();
+    missing = false;
+    const b = syncIndex(lib);
+    const result = { message, errors, titles: b.index.items().map((d) => d.title) };
+    b.index.close();
+  `).result;
+  expect(result.errors).toHaveLength(1);
+  expect(result.titles).toEqual(["Survivor"]);
+  expect(result.message).toMatch(/iCloud.*download.*Finder/i);
 });

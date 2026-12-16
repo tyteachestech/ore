@@ -2,7 +2,7 @@ import { markSkillDir, skillDir } from "./skill-path.ts";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, relative } from "node:path";
 import { diff3Merge } from "node-diff3";
-import { sha256, writeAtomic } from "./fsutil.ts";
+import { requireLocal, sha256, writeAtomic } from "./fsutil.ts";
 import { slugify } from "./ids.ts";
 import { nowIso } from "./ids.ts";
 import { findItem, updateItemMeta, type Item } from "./items.ts";
@@ -104,7 +104,10 @@ function noteFile(lib: Library, ref: NoteRef): { path: string; key: { item: stri
 
 /** A skill's folder says whose it is once Ore has written into it, so a rename in Finder is followed (F1080). */
 const marked = (_lib: Library, f: ReturnType<typeof noteFile>) => "skill" in f.key && markSkillDir(dirname(f.path), f.key.skill);
-const read = (path: string) => (existsSync(path) ? readFileSync(path, "utf8") : "");
+const read = (path: string) => {
+  requireLocal(path);
+  return existsSync(path) ? readFileSync(path, "utf8") : "";
+};
 const result = (lib: Library, f: ReturnType<typeof noteFile>, text: string): NotesResult => ({ ...f.key, text, path: relative(lib.root, f.path), dir: dirname(f.path) });
 
 export function getNotes(lib: Library, ref: NoteRef): NotesResult {

@@ -37,6 +37,19 @@ async function main(argv: string[]): Promise<number> {
       throw new Error(`${flag ? `unknown option ${flag}` : bare ? `${bare} needs a value (write ${bare}=<value> for one that starts with "-")` : msg.split(". ")[0]} (ore ${name} --help)`);
     }
   })();
+  // On macOS an ordinary filename can be cloud-only. A display command must not wait for a
+  // download on another source. This is the CLI process's policy only (Darwin sys/resource.h).
+  // Explicit imports, sync, writes and other tools keep their normal download behavior.
+  const display = ["ls", "show", "excerpt", "questions", "tries", "backlinks", "search", "today", "due", "stats"].includes(name)
+    || (!positionals.length && (name === "skills" || (name === "feed" && !values.refresh)));
+  if (display && process.platform === "darwin") {
+    const { dlopen } = await import("bun:ffi");
+    const libc = dlopen("/usr/lib/libSystem.B.dylib", { setiopolicy_np: { args: ["int", "int", "int"], returns: "int" } });
+    try {
+      // IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_PROCESS, IOPOL_MATERIALIZE_DATALESS_FILES_OFF.
+      libc.symbols.setiopolicy_np(3, 0, 1);
+    } finally { libc.close(); }
+  }
   const json = Boolean(values.json);
   const out = await cmd.run(positionals, values as Record<string, unknown>);
   // Library history (D5): best effort. Moving through Search results never changes the library.

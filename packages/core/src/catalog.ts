@@ -3,7 +3,7 @@ import { readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { annotationRevs, annotationsPath, isQuestionOnly, readAnnotations } from "./annotations.ts";
 import { openDb } from "./db.ts";
-import { errorLine, latestRevs, logFiles } from "./fsutil.ts";
+import { errorLine, fileStamp, latestRevs, logFiles } from "./fsutil.ts";
 import { ulid } from "./ids.ts";
 import { courseCoverFile, thumbnailFile } from "./ingest/thumbnail.ts";
 import { itemFolders, oncePerId, parseItemMeta, readItemDir, sourceFile, sourceWaiting, wordCount, type Item } from "./items.ts";
@@ -16,7 +16,7 @@ import { questionsIn } from "./questions.ts";
 
 // Display data only. No body, review state or write goes through this table. A new version
 // invalidates just the catalog, leaving search and the review queue alone.
-const VERSION = "4/";
+const VERSION = "5/";
 export function sourceRow(lib: Library, item: Item) {
   const { dir, meta } = item;
   const original_view = originalViewFile(item);
@@ -59,7 +59,7 @@ function stamp(dir: string, names: string[]): string {
   return JSON.stringify([names.filter((n) => !n.startsWith(".")).sort(), ...files.map((file) => {
     const s = statSync(file);
     if (!s.isFile()) throw new Error("Expected a regular file.");
-    return [s.mtimeMs, s.size, s.ctimeMs, s.ino];
+    return fileStamp(s);
   })]);
 }
 

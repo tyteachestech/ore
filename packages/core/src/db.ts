@@ -5,7 +5,7 @@ import { Database } from "bun:sqlite";
 import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import { annotationsPath, readAnnotations } from "./annotations.ts";
-import { errorLine, logFiles, subdirs, visible } from "./fsutil.ts";
+import { errorLine, fileStamp, logFiles, subdirs, visible } from "./fsutil.ts";
 import { readCardFile } from "./cards.ts";
 import { parseFrontmatter } from "./frontmatter.ts";
 import { ID_END, readItemDir } from "./items.ts";
@@ -17,12 +17,12 @@ import { desiredRetention, loadSkills, type Priority } from "./skills.ts";
 
 // .index/library.sqlite is a disposable cache of the files: FTS5 search plus
 // card states replayed from the review log. Every open syncs it by comparing
-// file mtimes and sizes, so direct file edits by agents are picked up.
-const SCHEMA_VERSION = "10"; // 10: fts.chars keeps runs apart; 9: items.priority, the importance he set on a source; 5: card_state.sig, so a new review replays only its own card; 6: rebuilt once to drop doubled search rows; 7: again, for rows from copied folders; 8: fts.chars, words inside Chinese, Japanese and Thai
+// each file's stamp, including each log in a group, so same-size edits are picked up.
+const SCHEMA_VERSION = "11"; // 11: per-file stamps; 10: fts.chars keeps runs apart; 9: items.priority, the importance he set on a source; 5: card_state.sig, so a new review replays only its own card; 6: rebuilt once to drop doubled search rows; 7: again, for rows from copied folders; 8: fts.chars, words inside Chinese, Japanese and Thai
 
 const SCHEMA = `
 create table meta(key text primary key, value text);
-create table files(path text primary key, kind text, mtime real, size integer);
+create table files(path text primary key, kind text, stamp text);
 create table items(id text primary key, path text, title text, type text, status text, skills text, topics text, finished_at text, enriched_at text, archived integer, priority text);
 create table cards(id text primary key, path text, kind text, state text, item text, annotation text, from_notes integer, content_type text, skills text, topics text, question text, created text);
 create table card_state(id text primary key, retention real, fsrs text, due text, reps integer, sig text);
@@ -30,7 +30,7 @@ create virtual table fts using fts5(kind unindexed, ref unindexed, item unindexe
 `;
 
 type FileKind = "doc" | "ann" | "notes" | "skill-notes" | "card" | "topic" | "review" | "config";
-interface FileStat { path: string; kind: FileKind; mtime: number; size: number }
+interface FileStat { path: string; kind: FileKind; stamp: string }
 
 /** The source folders the index reads, each with its source's id: one folder per id, as `listItems` lists
  *  them. A folder named as Ore names it (`<slug>-<id>`) is the one; a folder renamed in Finder, whose name
@@ -79,20 +79,22 @@ function scan(lib: Library, dirs: Map<string, string>): FileStat[] {
   const add = (path: string, kind: FileKind) => {
     if (!existsSync(path)) return;
     const s = statSync(path);
-    out.push({ path, kind, mtime: s.mtimeMs, size: s.size });
+    out.push({ path, kind, stamp: fileStamp(s) });
   };
   const ls = visible;
+  const together = (files: string[]) => files.length === 1 ? fileStamp(statSync(files[0]!))
+    : JSON.stringify(files.map((name) => [basename(name), fileStamp(statSync(name))]));
   /** A note with its drawings: one entry, which changes when a drawing does (as a highlight log's device files). */
   const addNote = (path: string, kind: FileKind) => {
     if (!existsSync(path)) return;
-    const stats = [path, ...ls(join(dirname(path), "diagrams")).filter((f) => f.endsWith(".excalidraw")).map((f) => join(dirname(path), "diagrams", f))].map((f) => statSync(f));
-    out.push({ path, kind, mtime: Math.max(...stats.map((s) => s.mtimeMs)), size: stats.reduce((t, s) => t + s.size, 0) });
+    const files = [path, ...ls(join(dirname(path), "diagrams")).filter((f) => f.endsWith(".excalidraw")).map((f) => join(dirname(path), "diagrams", f))];
+    out.push({ path, kind, stamp: together(files) });
   };
   for (const dir of dirs.keys()) {
     add(join(dir, "doc.md"), "doc");
     // One entry for a source's highlight log however many device files it spans (they are indexed together).
-    const logs = logFiles(annotationsPath(dir)).map((f) => statSync(f));
-    if (logs.length) out.push({ path: annotationsPath(dir), kind: "ann", mtime: Math.max(...logs.map((s) => s.mtimeMs)), size: logs.reduce((t, s) => t + s.size, 0) });
+    const logs = logFiles(annotationsPath(dir));
+    if (logs.length) out.push({ path: annotationsPath(dir), kind: "ann", stamp: together(logs) });
     addNote(join(dir, "notes.md"), "notes");
   }
   // A removed skill's notes stay on disk for recovery, but out of search: they can't be opened.
@@ -515,7 +517,7 @@ function syncIndexOnce(lib: Library): { index: LibraryIndex; report: SyncReport 
   const db = openDb(lib);
   try {
     const known = new Map(
-      db.query<{ path: string; kind: FileKind; mtime: number; size: number }, []>("select * from files").all().map((r) => [r.path, r]),
+      db.query<FileStat, []>("select * from files").all().map((r) => [r.path, r]),
     );
     const dirs = sourceDirs(lib);
     // A folder gone or renamed away is known by the id it was indexed under.
@@ -524,7 +526,7 @@ function syncIndexOnce(lib: Library): { index: LibraryIndex; report: SyncReport 
     const current = scan(lib, dirs);
     const own = current.filter((f) => {
       const k = known.get(f.path);
-      return !k || k.mtime !== f.mtime || k.size !== f.size;
+      return !k || k.stamp !== f.stamp;
     });
     // Search rows that carry their owner's name go again when it changes: a source's highlights and notes
     // with its doc.md (its title), the skills' notes with skills.yaml (their names), so the index is a rebuild's.
@@ -562,13 +564,16 @@ function syncIndexOnce(lib: Library): { index: LibraryIndex; report: SyncReport 
           // Otherwise always, not only for files this process saw before: several `ore` processes sync at once (the
           // app's launch), and one that read the files table before another committed would index a file twice.
           if (!fresh) dropFile(db, lib, f.path, f.kind, idOf);
+          let stamp = f.stamp;
           try {
             indexFile(db, lib, f, part);
           } catch (e) {
             if (corruptIndex(e)) throw e;
+            // A temporary I/O failure may clear without a file edit. A syntax error waits for an edit.
+            if ((e as { code?: string } | null)?.code) stamp = "";
             report.errors.push({ path: relative(lib.root, f.path), error: errorLine(e) });
           }
-          db.run("insert or replace into files values (?,?,?,?)", [f.path, f.kind, f.mtime, f.size]);
+          db.run("insert or replace into files values (?,?,?)", [f.path, f.kind, stamp]);
         }
         if ([...changed, ...removed].some((f) => f.kind === "card" || f.kind === "review" || f.kind === "config") || set() !== before) recomputeStates(db, lib);
       })();

@@ -2035,7 +2035,7 @@ export function App() {
               <span className="title">{r.title}</span>
             </span>
             {r.unavailable ? (
-              <span className="snip" title={r.unavailable}>Unavailable</span>
+              <span className="snip">Unavailable</span>
             ) : snip ? (
               <span className="snip">{snippet(snip, q)}</span>
             ) : !lesson && (() => {
