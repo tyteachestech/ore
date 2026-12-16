@@ -430,12 +430,18 @@ test("offloaded folders preserve every previously synced child and don’t hold 
   const { code } = await a.ore("sync", "on");
   await b.ore("sync", "join", code);
   await a.ore("notes", "--skill", "learning", "--set", "unavailable");
+  // Its own marker identifies the available note even while a sibling is missing.
+  await a.ore("notes", "--skill", "ai", "--set", "before");
   await a.ore("sync");
   await b.ore("sync");
+  expect((await b.ore("notes", "--skill", "ai")).text).toBe("before");
 
   const held = join(a.home, "off-disk");
   renameSync(a.file("skills/learning"), held);
   writeFileSync(a.file("skills/.learning.icloud"), "stand-in");
+  // A first note is different. The missing folder could already hold it after a rename.
+  await expect(a.ore("notes", "--skill", "teaching", "--set", "first draft")).rejects.toThrow(/learning.*iCloud/);
+  expect(existsSync(a.file("skills/teaching"))).toBe(false);
   await a.ore("notes", "--skill", "ai", "--set", "available");
   // No iCloud helper or external tools in this simulated home.
   a.env.PATH = a.home;
@@ -451,4 +457,9 @@ test("offloaded folders preserve every previously synced child and don’t hold 
   renameSync(held, a.file("skills/learning"));
   await a.ore("sync");
   expect((await a.ore("notes", "--skill", "learning")).text).toBe("the phone’s edit");
+  await a.ore("notes", "--skill", "teaching", "--set", "first draft");
+  await a.ore("sync");
+  await b.ore("sync");
+  expect((await b.ore("notes", "--skill", "teaching")).text).toBe("first draft");
+  expect((await b.ore("notes", "--skill", "ai")).text).toBe("available");
 }, 30_000);
