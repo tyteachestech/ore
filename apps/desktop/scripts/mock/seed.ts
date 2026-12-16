@@ -1,18 +1,32 @@
 // Seeds a realistic scratch library for screenshots: bun seed.ts <root>
 import { addMess } from "./mess.ts";
-import { $ } from "bun";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import {
-  addSkill, addText, addTutorCard, findItem, initLibrary, readAnnotations, recordReview, setItemStatus, setSkillLook, skillNotesPath, updateItemMeta, writeCardMeta, writeNewCard, startSession, endSession,
+  addHighlight, addSkill, addSource, addText, markEnrichSkipped, addTutorCard, findItem, initLibrary, readAnnotations, recordReview, setItemStatus, setSkillLook, skillNotesPath, updateItemMeta, writeCardMeta, writeNewCard, startSession, endSession,
 } from "../../../../packages/core/src/index.ts";
 
 const root = process.argv[2]!;
 await initLibrary(root);
 const lib = { root };
-const CLI = `${import.meta.dir}/../../../../packages/cli/src/ore.ts`;
 process.env.ORE_LIBRARY = root;
+
+// F-new-seed-startup. Use the same import as ore add --no-enrich without
+// starting another runtime for each sample. Limit the fake tool to this file.
+export async function seedMedia(file: string, skill: string, tool: "transcribe" | "ocr") {
+  const key = tool === "ocr" ? "ORE_OCR" : "ORE_TRANSCRIBE";
+  const before = process.env[key];
+  try {
+    process.env[key] = join(dirname(file), tool);
+    const item = await addSource(lib, file, { skills: [skill] });
+    if (!item.kept) markEnrichSkipped(lib, item.meta.id);
+    return item;
+  } finally {
+    if (before === undefined) delete process.env[key];
+    else process.env[key] = before;
+  }
+}
 
 await setSkillLook(lib, "ai", { icon: "mc:ai", color: "purple", collection: "Ty Teaches Tech" });
 await setSkillLook(lib, "learning", { icon: "mc:brain", color: "pink", collection: "Ty Teaches Tech" });
@@ -92,11 +106,10 @@ const LECTURE_VTT = "WEBVTT\n\n" + [
   writeFileSync(file, wav);
   writeFileSync(join(tmp, "lecture.vtt"), LECTURE_VTT);
   writeFileSync(join(tmp, "transcribe"), `#!/bin/sh\ncat '${join(tmp, "lecture.vtt")}'\n`, { mode: 0o755 });
-  const out = await $`bun ${CLI} add ${file} --skill learning --no-enrich --json`.env({ ...process.env, ORE_TRANSCRIBE: join(tmp, "transcribe") }).quiet();
-  const lecture = JSON.parse(out.stdout.toString()) as { id: string };
-  await $`bun ${CLI} highlight ${lecture.id} --exact ${"the memory gets stronger"} --intent keep`.quiet();
-  await $`bun ${CLI} highlight ${lecture.id} --exact ${"The gap only shows after a delay"} --intent question`.quiet();
-  await $`rm -rf ${tmp}`.quiet();
+  const lecture = await seedMedia(file, "learning", "transcribe");
+  addHighlight(lecture, { exact: "the memory gets stronger", intent: "keep" }, lib);
+  addHighlight(lecture, { exact: "The gap only shows after a delay", intent: "question" }, lib);
+  rmSync(tmp, { recursive: true, force: true });
 }
 
 await updateItemMeta(lib, a1.meta.id, (m) => ({ ...m, prequestions: [
@@ -113,12 +126,12 @@ await setItemStatus(lib, a1.meta.id, "reading");
 await setItemStatus(lib, a3.meta.id, "done");
 await setItemStatus(lib, a5.meta.id, "done");
 
-await $`bun ${CLI} highlight ${a1.meta.id} --exact ${"Retrieval practice is the act of pulling information out of memory rather than putting it back in."} --intent keep`.quiet();
-await $`bun ${CLI} highlight ${a1.meta.id} --exact ${"after one week the tested group remembered roughly 50% more"} --intent card`.quiet();
-await $`bun ${CLI} highlight ${a1.meta.id} --exact ${"this is called the hypercorrection effect"} --intent question --note ${"Does this hold for kids?"}`.quiet();
-await $`bun ${CLI} highlight ${a2.meta.id} --exact ${"Start with the simplest solution possible"} --intent question`.quiet();
+addHighlight(a1, { exact: "Retrieval practice is the act of pulling information out of memory rather than putting it back in.", intent: "keep" }, lib);
+addHighlight(a1, { exact: "after one week the tested group remembered roughly 50% more", intent: "card" }, lib);
+addHighlight(a1, { exact: "this is called the hypercorrection effect", intent: "question", note: "Does this hold for kids?" }, lib);
+addHighlight(a2, { exact: "Start with the simplest solution possible", intent: "question" }, lib);
 // A technique to try on his own work (D127), the one the end of a review shows (D148).
-await $`bun ${CLI} highlight ${a3.meta.id} --exact ${"The spine forces cause and effect"} --intent apply --note ${"Outline Thursday's video on the spine before writing"}`.quiet();
+addHighlight(a3, { exact: "The spine forces cause and effect", intent: "apply", note: "Outline Thursday's video on the spine before writing" }, lib);
 // A skill note longer than the column, so a ⌘K match at its end has to scroll there.
 const habitNote = skillNotesPath(lib, "habits");
 mkdirSync(join(habitNote, ".."), { recursive: true });

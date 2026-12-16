@@ -3,17 +3,15 @@
 // Chinese, Japanese and Thai (no spaces to break a line at), Hindi (marks that join), emoji (families, skin tones,
 // flags), and words too long for any column; a podcast episode and a photographed page among the sources.
 // All text is written for Ore. Same text on every run: bun seed-intl.ts <root>
-import { $ } from "bun";
-import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { LONG_ID, LONG_WORD, SKILLS, TITLES } from "./intl-text.ts";
-import { addSkill, addText, recordReview, setItemStatus, skillNotesPath, updateItemMeta, writeNewCard } from "../../../../packages/core/src/index.ts";
+import { addHighlight, addSkill, addText, recordReview, setItemStatus, skillNotesPath, updateItemMeta, writeNewCard } from "../../../../packages/core/src/index.ts";
 
 const root = process.argv[2]!;
-await import("./seed.ts"); // the same argument: the seed's sources and skills come first, so a walk written for it still finds them
+const { seedMedia } = await import("./seed.ts"); // the same argument: the seed's sources and skills come first, so a walk written for it still finds them
 const lib = { root };
-const CLI = `${import.meta.dir}/../../../../packages/cli/src/ore.ts`;
 const FILES = `${import.meta.dir}/../../../../packages/core/test/fixtures/intake/files`;
 
 const skill: Record<string, string> = {};
@@ -79,10 +77,9 @@ const tmp = mkdtempSync(join(tmpdir(), "ore-seed-intl-"));
   const file = join(tmp, `${TITLES.podcast.replace(/[:?]/g, "")}.wav`);
   writeFileSync(file, wav);
   writeFileSync(join(tmp, "transcribe"), `#!/bin/sh\ncat '${join(tmp, "episode.vtt")}'\n`, { mode: 0o755 });
-  const out = await $`bun ${CLI} add ${file} --skill ${skill.arabic!} --no-enrich --json`.env({ ...process.env, ORE_LIBRARY: root, ORE_TRANSCRIBE: join(tmp, "transcribe") }).quiet();
-  const episode = JSON.parse(out.stdout.toString()) as { id: string };
-  await updateItemMeta(lib, episode.id, (m) => ({ ...m, title: TITLES.podcast, url: "https://example.org/podcast/42.mp3", author: "بودكاست التعلّم", published: "2026-01-15" }));
-  await $`bun ${CLI} highlight ${episode.id} --exact ${"لأننا لم نحاول استرجاعه"} --intent keep --note ${"جرّب هذا غدًا ✅"}`.env({ ...process.env, ORE_LIBRARY: root }).quiet();
+  const episode = await seedMedia(file, skill.arabic!, "transcribe");
+  await updateItemMeta(lib, episode.meta.id, (m) => ({ ...m, title: TITLES.podcast, url: "https://example.org/podcast/42.mp3", author: "بودكاست التعلّم", published: "2026-01-15" }));
+  addHighlight(episode, { exact: "لأننا لم نحاول استرجاعه", intent: "keep", note: "جرّب هذا غدًا ✅" }, lib);
 }
 // A photographed page: the picture kept, its words as a stand-in for the Mac's text recognition reads them.
 {
@@ -95,18 +92,16 @@ const tmp = mkdtempSync(join(tmpdir(), "ore-seed-intl-"));
   writeFileSync(join(tmp, "ocr"), `#!/bin/sh\ncat '${join(tmp, "ocr.json")}'\n`, { mode: 0o755 });
   const photo = join(tmp, `${TITLES.photo}.png`);
   copyFileSync(join(FILES, "screenshot.png"), photo);
-  await $`bun ${CLI} add ${photo} --skill ${skill.japanese!} --no-enrich --json`.env({ ...process.env, ORE_LIBRARY: root, ORE_OCR: join(tmp, "ocr") }).quiet();
+  await seedMedia(photo, skill.japanese!, "ocr");
 }
-await $`rm -rf ${tmp}`.quiet();
+rmSync(tmp, { recursive: true, force: true });
 
-const hl = (id: string, exact: string, intent: string, note?: string) =>
-  $`bun ${CLI} highlight ${id} --exact ${exact} --intent ${intent} ${note ? ["--note", note] : []}`.env({ ...process.env, ORE_LIBRARY: root }).quiet();
-await hl(arabic.meta.id, "ممارسة الاسترجاع هي سحب المعلومة من الذاكرة بدل إعادتها إليها.", "keep", "هل يصحّ هذا للأطفال؟ (see Karpicke 2008)");
-await hl(arabic.meta.id, "تذكّرت مجموعة الاختبار نحو 50% أكثر بعد أسبوع واحد", "card");
-await hl(chinese.meta.id, "一周后测验组多记住约50%", "question", "这对儿童也成立吗？需要查一下原始论文的样本量和年龄范围。");
-await hl(japanese.meta.id, "忘れかけた頃に思い出すことで記憶を強くする方法です", "keep", `${LONG_WORD}!`);
-await hl(emoji.meta.id, "👨‍👩‍👧‍👦 is one family", "apply", "🧪👩🏽‍🔬 try on Thursday 🇯🇵");
-await hl(hebrew.meta.id, "תרגול שליפה הוא משיכת מידע מהזיכרון", "keep", "לבדוק את המקור");
+addHighlight(arabic, { exact: "ممارسة الاسترجاع هي سحب المعلومة من الذاكرة بدل إعادتها إليها.", intent: "keep", note: "هل يصحّ هذا للأطفال؟ (see Karpicke 2008)" }, lib);
+addHighlight(arabic, { exact: "تذكّرت مجموعة الاختبار نحو 50% أكثر بعد أسبوع واحد", intent: "card" }, lib);
+addHighlight(chinese, { exact: "一周后测验组多记住约50%", intent: "question", note: "这对儿童也成立吗？需要查一下原始论文的样本量和年龄范围。" }, lib);
+addHighlight(japanese, { exact: "忘れかけた頃に思い出すことで記憶を強くする方法です", intent: "keep", note: `${LONG_WORD}!` }, lib);
+addHighlight(emoji, { exact: "👨‍👩‍👧‍👦 is one family", intent: "apply", note: "🧪👩🏽‍🔬 try on Thursday 🇯🇵" }, lib);
+addHighlight(hebrew, { exact: "תרגול שליפה הוא משיכת מידע מהזיכרון", intent: "keep", note: "לבדוק את המקור" }, lib);
 
 writeFileSync(join(arabic.dir, "notes.md"), `## الفكرة الكبرى\n\nالاختبار حدث تعلّم، لا مجرد قياس. الفائدة تظهر بعد تأخير (delay ≥ 1 يوم).\n\n- الجهد > السهولة\n- 日本語と العربية في سطر واحد 🧠\n- ${LONG_WORD}${LONG_WORD}\n\n> ملاحظة: راجع الفصل ٣.\n`);
 writeFileSync(join(chinese.dir, "notes.md"), `## 要点\n\n测试是一种学习，而不仅仅是测量。${"这句话没有空格可以换行".repeat(12)}\n\n1. 分散练习\n2. 混合主题 🔀\n`);
