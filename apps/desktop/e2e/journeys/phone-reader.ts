@@ -1151,6 +1151,7 @@ journey("phone: a delayed skills list and a failed source list each keep their o
   await page.addInitScript(`
     if (sessionStorage.heldSkills) window.__ORE_SLOW = { skills: 60000 };
     if (sessionStorage.failedSources) window.__ORE_FAIL = { ls: "Sources are downloading." };
+    if (sessionStorage.failedInbox) window.__ORE_FAIL = { inbox: "Cannot read inbox." };
   `);
   const issues: string[] = [];
   await page.evaluate(() => sessionStorage.setItem("heldSkills", "1"));
@@ -1187,4 +1188,26 @@ journey("phone: a delayed skills list and a failed source list each keep their o
   await tap(page, retry);
   await skill.locator(".phone-sources li button").first().waitFor();
   if (await retry.isVisible()) throw new Error("the error remained after a successful retry");
+
+  // A successful list can show its rows while the capture queue is still being checked.
+  await tap(page, page.locator(".phone-full:has(.phone-skill) .phone-back"));
+  await skill.waitFor({ state: "detached" });
+  await phoneTab(page, "Sources");
+  await page.evaluate(() => sessionStorage.setItem("failedInbox", "1"));
+  await page.reload();
+  await phoneTab(page, "Sources");
+  const sources = page.locator(".phone-root");
+  await sources.getByRole("alert").filter({ hasText: "Cannot read inbox." }).waitFor();
+  await page.evaluate(() => {
+    sessionStorage.removeItem("failedInbox");
+    Object.assign(window, { __ORE_FAIL: {}, __ORE_SLOW: { inbox: 60000 } });
+  });
+  await tap(page, sources.getByRole("button", { name: "Try again", exact: true }));
+  await page.waitForFunction(() => (window as unknown as { __ORE_PENDING?: number }).__ORE_PENDING === 1);
+  await sources.locator(".phone-sources li button").first().waitFor();
+  if (!await sources.getByRole("status").filter({ hasText: "Checking" }).isVisible()) {
+    throw new Error("Sources stopped reporting progress before the inbox retry answered");
+  }
+  await page.reload();
+  await sources.locator(".phone-sources li button").first().waitFor();
 }, "phone");
