@@ -119,6 +119,30 @@ for (const folder of ["cards", "reviews"] as const) test(`a course edit waits fo
   expect(findCard(lib, card.meta.id).meta.skills).toEqual(["teaching"]);
 });
 
+for (const action of ["file", "rename", "archive"]) test(`a course change waits for an offloaded lesson before editing the others (${action}, F-new-course-hidden-lesson)`, async () => {
+  const lib = await tempLibrary();
+  const lesson = (part: number) => createItem(lib, { type: "markdown", title: "Lesson " + part, body: "Recall helps.",
+    course: { id: "course-test", title: "Original", part }, skills: ["learning"] });
+  const first = await lesson(1);
+  const last = await lesson(2);
+  const args = action === "archive" ? ["course", "archive", "course-test"] :
+    ["course", "set", "course-test", "--title", "Changed", ...(action === "file" ? ["--skills", "teaching"] : [])];
+  const pending = join(last.dir, ".doc.md.icloud");
+  renameSync(last.docPath, pending);
+  const before = saved(lib);
+  const result = await ore(lib, args);
+  expect(result.code).toBe(1);
+  expect(result.data.error).toMatch(/iCloud.*Finder/);
+  expect(saved(lib)).toEqual(before);
+  renameSync(pending, last.docPath);
+  expect((await ore(lib, args)).code).toBe(0);
+  for (const source of [first, last]) {
+    const { meta } = findItem(lib, source.meta.id);
+    if (action === "archive") expect(meta.archived_at).toBeTruthy();
+    else expect(meta).toMatchObject({ course: { title: "Changed" }, skills: [action === "file" ? "teaching" : "learning"] });
+  }
+});
+
 for (const folder of ["cards", "reviews"] as const) test(`a combined source edit waits for the filing before changing metadata (${folder}, F-new-edit-filing-folder)`, async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "markdown", title: "Learning", body: "Recall helps.", skills: ["learning"] });
