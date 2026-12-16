@@ -702,14 +702,13 @@ function LibraryApp() {
       // A failed read cannot tell us the saved source is gone. Let the Reader explain (F128).
       if (reason) setStartKnown(true);
     },
-    alongside: async () => {
-      const [skills, inbox] = await Promise.all([ore<Skill[]>("skills"), ore<Waiting[]>("inbox")]);
-      return () => {
-        setWaiting(inbox.filter((l) => !removing.current.has(l.id)));
+    alongside: () => [
+      ore<Skill[]>("skills").then((skills) => () => {
         setSkills(skills);
         void shareSkills(skills.filter((k) => !k.archived));
-      };
-    },
+      }),
+      ore<Waiting[]>("inbox").then((inbox) => () => setWaiting(inbox.filter((l) => !removing.current.has(l.id)))),
+    ],
   }));
   const listChange = (c: Change) => changeList(notify, c);
   // A place saved for a source that has since left the library (deleted on the Mac, or a new build) opens on
@@ -1282,7 +1281,24 @@ function LibraryApp() {
   const covered = !!child || pushed;
   const childItems = child === "archive" ? archived : loose;
   // Only the page in front can announce the read.
-  const readStatus = error ? <p className="phone-error">{error}</p> : (child ? childItems === null : !loaded) && (
+  const [checking, setChecking] = useState(false);
+  const tryAgain = async () => {
+    setChecking(true);
+    try {
+      await (await import("./core")).rereadLocal();
+      await refresh();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setChecking(false);
+    }
+  };
+  const readStatus = error ? (
+    <div className="phone-error">
+      <p role="alert">{error}</p>
+      <button className="pill-btn" disabled={checking} onClick={tryAgain}>{checking ? "Checking…" : "Try again"}</button>
+    </div>
+  ) : (child ? childItems === null : !loaded) && (
     <p className="phone-empty phone-opening">
       <Working label="Opening your library" stage="read" />
     </p>

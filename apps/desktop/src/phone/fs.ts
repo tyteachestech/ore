@@ -179,10 +179,12 @@ const binary = (bytes: Uint8Array, mtime: number, unread?: true): Entry => ({
 let writtenAt = 0;
 const writeTime = (p: string) => (writtenAt = Math.max(Date.now(), writtenAt + 1, (files.get(p)?.mtime ?? 0) + 1));
 /** `text` is the file's, or ignored when `bytes` are given. Explicit times (utimes) stay exact. */
-function put(p: string, text: string, mtime = writeTime(p), bytes?: Uint8Array) {
+function requireAvailable(p: string) {
   if (disk && downloading.has(rel(p))) throw Object.assign(new Error("This file is still downloading from iCloud: try again in a moment"), { code: "EBUSY" });
-  // A listed file whose read failed is not empty, even when no earlier copy is in memory.
   if (disk && failed.has(rel(p))) throw Object.assign(new Error(`This file could not be read ${disk.local ? "on this iPhone" : "from iCloud"}: try again in a moment`), { code: "EBUSY" });
+}
+function put(p: string, text: string, mtime = writeTime(p), bytes?: Uint8Array) {
+  requireAvailable(p);
   const e: Entry = bytes ? binary(bytes, mtime) : { text, mtime };
   setFile(p, e);
   addDirs(p);
@@ -309,8 +311,7 @@ export function flush(): Promise<void> {
   return sending;
 }
 
-/** Loads the library from the folder. On a first launch iCloud may still be downloading it: waits for
- *  that (transcripts aside), up to a minute; what still hasn't come keeps the phone from writing over it (`downloading`). */
+/** Load the files already on this phone. The next scan brings in late downloads. */
 export async function mountDisk(prefix: string, root: string, invoke: Invoke, { local, syncing }: LibraryMode = { local: false, syncing: false }) {
   disk = { root, prefix, invoke, local, syncing };
   // Restore downloaded posts alongside the scan. Only a Feed command needs to wait for this.
@@ -328,14 +329,7 @@ export async function mountDisk(prefix: string, root: string, invoke: Invoke, { 
       addDirs(p);
     }
   }).catch(() => {});
-  let scan = await invoke<Scan>("library_scan", { root, local });
-  // Only for what the lists need: a transcript still on its way (they are large, and many) comes in with a
-  // later look at the folder, and never holds up the launch (it once did, for 72 s).
-  const held = () => scan.waiting.some((r) => !/\.vtt$/i.test(r));
-  for (let i = 0; held() && i < 60; i++) {
-    await new Promise((r) => setTimeout(r, 1000));
-    scan = await invoke<Scan>("library_scan", { root, local });
-  }
+  const scan = await invoke<Scan>("library_scan", { root, local });
   setDownloading(scan.waiting);
   await read(scan.files);
   listOthers(scan.other);
@@ -373,9 +367,22 @@ export async function load(p: string): Promise<boolean> {
   return true;
 }
 
+// Keep the name in its directory. Otherwise a missing month looks like no reviews and a preview
+// with a note looks empty. The sentinel is memory only and disappears on arrival or removal.
+function listUnavailable(r: string) {
+  const p = `${disk!.prefix}/${r}`;
+  if (files.has(p)) return;
+  setFile(p, { text: "", mtime: -1 });
+  addDirs(p);
+  known.set(r, "unavailable");
+}
+
 function setDownloading(waiting: string[]) {
   downloading.clear();
-  for (const r of waiting) downloading.add(r);
+  for (const r of waiting) {
+    downloading.add(r);
+    listUnavailable(r);
+  }
 }
 
 /** Reads in `list`; how many came in. One that can't be read (gone, a failed read, not UTF-8: lib.rs answers
@@ -394,6 +401,7 @@ async function read(list: Stamped[]): Promise<number> {
       if (text == null) {
         const f = failed.get(r);
         failed.set(r, { stamp, tries: f?.stamp === stamp ? f.tries + 1 : 1 });
+        listUnavailable(r);
         return;
       }
       failed.delete(r);
@@ -524,6 +532,8 @@ class Bytes extends Uint8Array {
  *  whatever it holds, and a shared .md read back as a string came in empty (PHONE-04). */
 export function readFileSync(p: string, enc?: unknown): string {
   const e = files.get(p);
+  // A previously readable article may stay open. Never substitute old or empty edits or ratings.
+  if (!e || e.mtime === -1 || !p.endsWith("/doc.md")) requireAvailable(p);
   if (!e) throw err("ENOENT", p);
   if (e.unread && !e.bytes) throw Object.assign(new Error(`not loaded on iPhone: ${p}`), { code: "EISDIR" });
   // One block copy: Bytes.from walked an hour's audio byte by byte and held over a gigabyte while it did.
@@ -538,6 +548,7 @@ export function mkdirSync(p: string, _o?: unknown) {
   addDirs(p + "/x");
 }
 export const unlinkSync = (p: string) => {
+  requireAvailable(p);
   if (!files.has(p)) throw err("ENOENT", p);
   drop(p);
 };
@@ -549,6 +560,10 @@ export function rmdirSync(p: string) {
   deleteDir(p);
 }
 export function rmSync(p: string, _o?: unknown) {
+  if (disk) for (const r of [...downloading, ...failed.keys()]) {
+    const file = `${disk.prefix}/${r}`;
+    if (file === p || file.startsWith(p + "/")) requireAvailable(file);
+  }
   // A folder goes whole on disk, with what the phone never loaded (a source's original PDF).
   if (disk && dirs.has(p) && p.startsWith(disk.prefix + "/")) {
     sent.add(rel(p));
@@ -558,6 +573,7 @@ export function rmSync(p: string, _o?: unknown) {
   for (const d of [...dirs]) if (d === p || d.startsWith(p + "/")) deleteDir(d);
 }
 export function renameSync(a: string, b: string) {
+  requireAvailable(a);
   copyFileSync(a, b);
   drop(a);
 }
@@ -583,7 +599,9 @@ export function readdirSync(p: string, o?: { withFileTypes?: boolean }): any {
 export function statSync(p: string) {
   if (!existsSync(p)) throw err("ENOENT", p);
   const e = files.get(p);
-  const m = e?.mtime ?? 1;
+  // Invalidate any cached log or annotation read when the new version could not be loaded.
+  const away = disk && (downloading.has(rel(p)) || failed.has(rel(p)));
+  const m = away ? -1 : e?.mtime ?? 1;
   return { mtimeMs: m, mtime: new Date(m), size: e?.bytes?.length ?? e?.text.length ?? 0, isDirectory: () => !e, isFile: () => !!e };
 }
 export const lstatSync = statSync;
@@ -598,6 +616,7 @@ export function readlinkSync(p: string): never {
 const open = new Map<number, string>();
 export function openSync(p: string, flags?: string) {
   if (flags === "r") {
+    requireAvailable(p);
     if (!files.has(p)) throw err("ENOENT", p);
   } else {
     if (flags === "wx" && files.has(p)) throw err("EEXIST", p);

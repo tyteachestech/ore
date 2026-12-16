@@ -147,7 +147,7 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
         rows.push(row);
         if (before) changed.push({ dir, stamp: sig, data: JSON.stringify(row) });
       } catch (e) {
-        waiting(`Couldn’t read ${relative(lib.root, dir)}/doc.md or its notes. ${errorLine(e)}`);
+        waiting((e as { code?: string } | null)?.code === "EBUSY" ? errorLine(e) : `Couldn’t read ${relative(lib.root, dir)}/doc.md or its notes. ${errorLine(e)}`);
       }
     }
     if (db && before && (changed.length || before.rows.size || !before.rev?.startsWith(VERSION))) {

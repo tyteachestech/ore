@@ -441,3 +441,82 @@ test("a phone never syncs a failed read as a deletion or as an older in-memory c
   await rescan();
   expect(await library.read(path)).toEqual(new TextEncoder().encode("newer"));
 });
+
+test("a waiting article never holds the rest of the phone library at launch", async () => {
+  mac("skills.yaml", "skills: []\n");
+  mac("items/ready/doc.md", "Already on this iPhone.");
+  const missing = "items/wait/doc.md";
+  const month = "reviews/2026-03.mac.jsonl";
+  waiting = [missing, month];
+  let scans = 0;
+  try {
+    await mountDisk(P, "/root", async (cmd, args, options) => {
+      if (cmd === "library_scan" && ++scans > 1) throw new Error("waited for a single document before returning");
+      return invoke(cmd, args, options);
+    });
+    expect(scans).toBe(1);
+    expect(fs.readFileSync(P + "/items/ready/doc.md", "utf8")).toBe("Already on this iPhone.");
+    expect(fs.readdirSync(P + "/items")).toContain("wait");
+    expect(() => fs.readFileSync(P + "/" + missing, "utf8")).toThrow(/still downloading/);
+    expect(fs.readdirSync(P + "/reviews")).toContain("2026-03.mac.jsonl");
+    expect(() => fs.readFileSync(P + "/" + month, "utf8")).toThrow(/still downloading/);
+  } finally {
+    waiting = [];
+    mac(missing, "Landed.");
+    mac(month, "real history");
+    await mountDisk(P, "/root", invoke);
+  }
+  expect(fs.readFileSync(P + "/" + missing, "utf8")).toBe("Landed.");
+  expect(fs.readFileSync(P + "/" + month, "utf8")).toBe("real history");
+});
+
+test("a waiting note or failed log prevents deleting its whole folder and only its folder", async () => {
+  const prefix = "items/preview-wait";
+  const note = prefix + "/notes.md";
+  const log = prefix + "/annotations.ipad.jsonl";
+  mac(prefix + "/doc.md", "A preview");
+  mac(log, "My highlight");
+  unreadable.add(log);
+  waiting = [note];
+  await rescan();
+  sent.length = 0;
+  try {
+    expect(() => fs.rmSync(P + "/" + prefix, { recursive: true })).toThrow(/(still downloading|could not be read)/);
+    expect(fs.existsSync(P + "/" + prefix + "/doc.md")).toBe(true);
+    expect(fs.existsSync(P + "/" + log)).toBe(true);
+    expect(() => fs.unlinkSync(P + "/" + log)).toThrow(/could not be read/);
+    fs.writeFileSync(P + "/items/ready/notes.md", "A different note");
+    await flush();
+    expect(sent).toEqual([["items/ready/notes.md", "A different note"]]);
+  } finally {
+    waiting = [];
+    mac(note, "Arrived later");
+    await rescan();
+  }
+  expect(fs.readFileSync(P + "/" + note, "utf8")).toBe("Arrived later");
+  expect(fs.readFileSync(P + "/" + log, "utf8")).toBe("My highlight");
+});
+
+test("a review log that went away cannot look current or disappear until the next scan", async () => {
+  const r = "reviews/2026-04.mac.jsonl", path = P + "/" + r;
+  mac(r, "my ratings");
+  await rescan();
+  const stamp = fs.statSync(path).mtimeMs;
+  mac(r, "more ratings");
+  unreadable.add(r);
+  await rescan();
+  expect(fs.statSync(path).mtimeMs).not.toBe(stamp);
+  expect(() => fs.readFileSync(path, "utf8")).toThrow(/could not be read/);
+  await rescan();
+  expect(fs.readFileSync(path, "utf8")).toBe("more ratings");
+  mac(r, null);
+  waiting = [r];
+  await rescan();
+  try {
+    expect(() => fs.readFileSync(path, "utf8")).toThrow(/still downloading/);
+  } finally {
+    waiting = [];
+    await rescan();
+  }
+  expect(fs.existsSync(path)).toBe(false);
+});

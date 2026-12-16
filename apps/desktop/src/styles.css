@@ -3452,6 +3452,7 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone-thumb.none svg { width: 16px; height: 16px; }
 .phone-empty, .phone-error { color: var(--muted); padding: 16px; }
 .phone-error { color: var(--error); }
+.phone-error > .pill-btn { min-height: 44px; margin-top: 8px; }
 /* Shown only once the wait is felt (a slide's time): a library that opens at once never flashes it. */
 .phone-opening { animation: hint-in var(--t-4) var(--t-4) both; }
 /* No hardware keyboard on the phone: the key hints have nothing to point at. */

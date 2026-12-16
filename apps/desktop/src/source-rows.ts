@@ -25,7 +25,7 @@ type Lists = {
   /** Mac processes can read a snapshot in parallel. The phone builds its index in memory. */
   cached?: boolean;
   /** The phone also refreshes its skills and capture queue while reading the list. */
-  alongside?: () => Promise<() => void>;
+  alongside?: () => Promise<() => void>[];
 };
 
 /** One reader on both devices. A change settling across a full read owes a full
@@ -61,16 +61,25 @@ export function sourceLists(io: Lists) {
     }
     first = false;
     try {
-      const [rows, extra] = await Promise.all([
-        ids ? io.ore<Item[]>("ls", "--ids", ids.join(",")).then((items) => ({ items, unavailable: [] })) : io.ore<SourceList>("ls", "--all"),
-        io.alongside?.(),
-      ]);
+      const list = ids ? io.ore<Item[]>("ls", "--ids", ids.join(",")).then((items) => ({ items, unavailable: [] })) : io.ore<SourceList>("ls", "--all");
+      // Each part can appear as soon as it is read. A stalled inbox must not stall the sources or skills.
+      let problem: string | null = null;
+      for (const part of io.alongside?.() ?? []) {
+        void part.then((apply) => {
+          if (read.lands()) apply();
+        }).catch((e) => {
+          if (!read.lands()) return;
+          problem ??= errorText(e);
+          if (current) io.error(problem);
+        });
+      }
+      const rows = await list;
       if (!read.newest()) return;
       if ((missed = !read.lands())) return;
       current = true;
       show(rows.items, ids);
-      extra?.();
-      io.error(rows.unavailable[0] ?? null);
+      problem = rows.unavailable[0] ?? problem;
+      io.error(problem);
     } catch (e) {
       if (read.newest()) io.error(errorText(e));
     }

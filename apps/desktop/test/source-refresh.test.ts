@@ -16,7 +16,7 @@ function screen(phone: boolean) {
   let items = [a, b], archived: Item[] = [];
   const disk = [a, b].map((i) => ({ ...i }));
   const calls: string[][] = [], held: (() => void)[] = [];
-  const control = { hold: false, fail: false, waitForCache: false, cache: null as Item[] | null };
+  const control = { hold: false, fail: false, inbox: "ready", waitForCache: false, cache: null as Item[] | null };
   let undo!: () => Promise<unknown>;
   const deps = {
     sourceLists, useState: <T>(init: () => T) => [init()],
@@ -30,6 +30,10 @@ function screen(phone: boolean) {
         return;
       }
       if (args[0] === "edit") { disk.find((i) => i.id === args[1])!.skills = args[3]!.split(","); return; }
+      if (args[0] === "inbox") {
+        if (control.inbox === "fail") throw new Error("Inbox unavailable");
+        if (control.inbox === "hold") return new Promise((resolve) => held.push(() => resolve([])));
+      }
       if (args[0] !== "ls") return [];
       const rows = structuredClone(disk.filter((i) => args.includes("--all") || (args.includes("--ids") ? args[2]!.split(",").includes(i.id) : !!i.archived_at === args.includes("--archived"))));
       const cached = args.includes("--cached");
@@ -135,4 +139,20 @@ test("filing from a saved list cannot overwrite a change made while Ore was clos
   expect(s.calls.some(([cmd]) => cmd === "edit")).toBe(false);
   expect(s.disk[0]!.skills).toEqual(["outside"]);
   expect(s.state().items.find((i) => i.id === "a")?.skills).toEqual(["outside"]);
+});
+
+test("iPhone lists ready sources before a slow inbox answers and after it fails", async () => {
+  const s = screen(true);
+  s.disk[1]!.title = "Already available";
+  s.control.inbox = "hold";
+  const slow = s.refresh();
+  await settle();
+  expect(s.state().items[1]?.title).toBe("Already available");
+  s.control.inbox = "fail";
+  s.disk[1]!.title = "New after the scan";
+  await s.refresh();
+  expect(s.state().items[1]?.title).toBe("New after the scan");
+  for (const release of s.held) release();
+  await slow;
+  expect(s.state().items[1]?.title).toBe("New after the scan");
 });

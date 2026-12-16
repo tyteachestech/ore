@@ -4,7 +4,7 @@ import { type Page } from "playwright";
 import { join } from "node:path";
 import { $ } from "bun";
 import { testSyncEnv } from "../../scripts/mock/sync-env";
-import { AGENTS, FIXTURES, journey, LIB, ore, openSource, phoneOnMacLibrary, phoneSource, phoneTab, tap, until } from "../harness";
+import { AGENTS, TESTING, FIXTURES, journey, LIB, ore, openSource, phoneOnMacLibrary, phoneSource, phoneTab, tap, until } from "../harness";
 
 const STORY = "The Story Spine";
 const idOf = async (title: string) => ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === title)!.id;
@@ -156,6 +156,40 @@ journey("two devices: a shared file opens on the iPhone before a stalled sync re
     if (/your Mac/i.test(await waiting.innerText())) throw new Error("A local share promised delivery to the Mac while sync was off");
     await tap(phone, waiting.getByRole("button", { name: "Remove" }));
     await waiting.waitFor({ state: "hidden" });
+  } finally {
+    await phone.close();
+  }
+});
+
+journey("two devices: an iCloud download holds only its article, and Try again reads it locally", async () => {
+  const source = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === TESTING)!;
+  const phone = await phoneOnMacLibrary(`
+    const bridge = window.__TAURI_INTERNALS__, invoke = bridge.invoke;
+    bridge.invoke = async (cmd, ...args) => {
+      const out = await invoke(cmd, ...args);
+      if (cmd === "library_scan" && !sessionStorage.getItem("arrived")) {
+        const file = out.files.find(([p]) => p.endsWith("-${source.id}/doc.md"));
+        if (!file) throw new Error("missing fixture");
+        out.files = out.files.filter((f) => f !== file);
+        out.waiting.push(file[0]);
+      }
+      return out;
+    };
+  `);
+  try {
+    await phoneTab(phone, "Sources");
+    const row = (name: string) => phone.locator(".phone-sources button").filter({ hasText: name });
+    await row(AGENTS).waitFor({ timeout: 4500 });
+    const retry = phone.getByRole("button", { name: "Try again", exact: true });
+    await retry.waitFor({ timeout: 3000 });
+    const message = await phone.getByRole("alert").filter({ hasText: /iCloud/ }).innerText();
+    if (message.includes(source.id) || /Finder/.test(message)) throw new Error("the phone showed a file path or Mac instructions");
+    if (await row(TESTING).count()) throw new Error("an unavailable article was listed as ready");
+    await phone.evaluate(() => sessionStorage.setItem("arrived", "yes"));
+    await tap(phone, retry);
+    await row(TESTING).waitFor({ timeout: 3500 });
+    await retry.waitFor({ state: "detached" });
+    await phoneSource(phone, TESTING);
   } finally {
     await phone.close();
   }
