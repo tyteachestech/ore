@@ -700,9 +700,11 @@ export function statSync(p: string, options?: { throwIfNoEntry?: boolean }) {
 function info(p: string) {
   const e = files.get(p);
   // Invalidate any cached log or annotation read when the new version could not be loaded.
-  const away = disk && (downloading.has(rel(p)) || failed.has(rel(p)) || blockedPath(rel(p)));
+  const name = disk && rel(p);
+  const away = name && (downloading.has(name) || failed.has(name) || blockedPath(name));
   const m = away ? -1 : e?.mtime ?? 1;
-  return { mtimeMs: m, mtime: new Date(m), size: e?.bytes?.length ?? e?.text.length ?? 0, isDirectory: () => !e, isFile: () => !!e };
+  const diskStamp = name && !away ? known.get(name) : undefined;
+  return { mtimeMs: m, mtime: new Date(m), size: e?.bytes?.length ?? e?.text.length ?? 0, diskStamp, isDirectory: () => !e, isFile: () => !!e };
 }
 export const lstatSync = statSync;
 export const realpathSync = (p: string) => p;

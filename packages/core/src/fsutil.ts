@@ -4,10 +4,10 @@ import { hostname } from "node:os";
 import { dirname, basename, join } from "node:path";
 import { slugify } from "./ids.ts";
 
-/** An editor or sync can replace a file with the same size and mtime. The phone's stand-in
- *  uses strictly increasing write times. Disk files also have a change time and inode. */
-export const fileStamp = (s: Pick<Stats, "mtimeMs" | "size" | "ctimeMs" | "ino">) =>
-  `${s.mtimeMs}:${s.size}:${s.ctimeMs ?? ""}:${s.ino ?? ""}`;
+/** The phone also supplies its native scanner's version across launches. Keep the
+ *  in-memory time too, so a new write invalidates a row before reaching disk. */
+export const fileStamp = (s: Pick<Stats, "mtimeMs" | "size"> & Partial<Pick<Stats, "ctimeMs" | "ino">> & { diskStamp?: string }) =>
+  `${s.mtimeMs}:${s.size}:${s.diskStamp ?? `${s.ctimeMs ?? ""}:${s.ino ?? ""}`}`;
 
 /** A library folder's entries, without dotfiles (Finder's .DS_Store, AppleDouble ._ files, our temp files),
  *  in name order: the filesystem's own order differs by Mac and Bun, and readers keep the first copy they read. */
