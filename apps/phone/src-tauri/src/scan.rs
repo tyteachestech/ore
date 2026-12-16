@@ -73,6 +73,9 @@ pub struct Scan {
     other: Vec<String>,
     /// A file or subtree that could not be checked. Its absence is never evidence of deletion.
     blocked: Vec<String>,
+    /// A Mac-created library has this one alias, never opened or sent as a file.
+    #[serde(rename = "agentLink")]
+    agent_link: bool,
 }
 
 pub fn scan(root: &Path, local: bool, download: fn(&Path)) -> Scan {
@@ -115,6 +118,9 @@ fn walk(dir: &Path, rel: &str, out: &mut Scan, local: bool, download: fn(&Path))
         if meta.is_dir() {
             walk(&e, &r, out, local, download);
         } else if !meta.is_file() {
+            if r == "CLAUDE.md" && meta.is_symlink() {
+                out.agent_link = fs::read_link(&e).is_ok_and(|target| target.as_os_str() == "AGENTS.md");
+            }
             out.blocked.push(r);
         } else if let Some(real) = name
             .strip_prefix('.')
@@ -261,6 +267,26 @@ mod tests {
         let mut paths: Vec<_> = list.files.iter().map(|f| f.0.as_str()).collect();
         paths.sort_unstable();
         assert_eq!(paths, ["skills/Work/My course/.skill", "skills/Work/My course/notes.md"]);
+    }
+
+    #[test]
+    fn only_the_exact_agent_link_is_recognised_and_never_followed() {
+        let folder = tempfile::tempdir().unwrap();
+        let root = folder.path();
+        fs::write(root.join("AGENTS.md"), "saved").unwrap();
+        let link = root.join("CLAUDE.md");
+        for (target, allowed) in [("AGENTS.md", true), ("../AGENTS.md", false), ("other", false)] {
+            symlink(target, &link).unwrap();
+            let result = serde_json::to_value(scan(root, true, offline)).unwrap();
+            assert_eq!(result["blocked"], serde_json::json!(["CLAUDE.md"]));
+            assert_eq!(result["agentLink"].as_bool().unwrap_or(false), allowed);
+            assert!(inside(root.to_str().unwrap(), "CLAUDE.md").is_err());
+            fs::remove_file(&link).unwrap();
+        }
+        fs::create_dir(root.join("items")).unwrap();
+        symlink("AGENTS.md", root.join("items/CLAUDE.md")).unwrap();
+        let result = serde_json::to_value(scan(root, true, offline)).unwrap();
+        assert!(!result["agentLink"].as_bool().unwrap_or(false));
     }
 
     #[test]

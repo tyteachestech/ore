@@ -223,10 +223,6 @@ const flight = singleFlight(async (): Promise<Result | null> => {
     if (!active()) throw new Error("Ore Sync stopped.");
     if (startedWithSettings && !settings()) throw new Error(MISSING_LIBRARY);
   };
-  const files = syncFiles(prefix, (f) => turn(() => {
-    current();
-    return f();
-  }));
   const request = (async (url: RequestInfo | URL, init?: RequestInit) => {
     current();
     return viaShell(url, init);
@@ -253,6 +249,10 @@ const flight = singleFlight(async (): Promise<Result | null> => {
       return null;
     }
     const state = saved ?? emptyState();
+    const files = syncFiles(prefix, (f) => turn(() => {
+      current();
+      return f();
+    }), state);
     // The files on disk first, then the state that says they came: never a state ahead of the folder.
     const save = async () => {
       if (!active()) return;

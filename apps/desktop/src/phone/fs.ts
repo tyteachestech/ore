@@ -1,4 +1,4 @@
-import { Away, Changed, type Files } from "../../../../packages/core/src/sync/client";
+import { Away, Changed, type Files, type State } from "../../../../packages/core/src/sync/client";
 import { openStore, stored } from "./device-store";
 import { isUlid } from "../../../../packages/core/src/ids";
 import { listed, PICTURE } from "./scan-files";
@@ -196,7 +196,7 @@ function drop(p: string) {
 
 type Invoke = <T>(cmd: string, args: Record<string, unknown> | Uint8Array, options?: { headers: Record<string, string> }) => Promise<T>;
 type Stamped = [rel: string, mtime: number, stamp: string];
-type Scan = { files: Stamped[]; waiting: string[]; other?: string[]; blocked?: string[] };
+type Scan = { files: Stamped[]; waiting: string[]; other?: string[]; blocked?: string[]; agentLink?: boolean };
 export type LibraryMode = { local: boolean; syncing: boolean; relative?: string | null };
 let disk: { root: string; key: string; prefix: string; invoke: Invoke } & LibraryMode | null = null;
 /** Each file's native stamp as last read or written, to tell what the Mac changed since. */
@@ -224,6 +224,7 @@ const downloading = new Set<string>();
 // The shell can lose an entire subtree, including names we have never seen on this launch.
 // Keep the readable pages. Neither a missing entry nor a stale one can authorize a write.
 let blocked: string[] = [];
+let agentLink = false;
 const blockedPath = (path: string) => blocked.some((p) => !p || path === p || path.startsWith(p + "/"));
 let sending: Promise<void> = Promise.resolve();
 // A later note must not create the source folder, or remove its inbox entry,
@@ -411,10 +412,11 @@ function listUnavailable(r: string) {
   known.set(r, "unavailable");
 }
 
-function setUnavailable({ waiting, blocked: missing = [] }: Scan) {
+function setUnavailable({ waiting, blocked: missing = [], agentLink: alias }: Scan) {
   // On first launch even a name we have never seen must be listed, so a reader
   // can't merge only the device logs that happened to arrive (F-new-phone-blocked-logs).
   blocked = missing;
+  agentLink = alias === true;
   for (const r of blocked) {
     const p = `${disk!.prefix}/${r}`;
     if (!r || dirs.has(p)) continue;
@@ -542,7 +544,7 @@ function pruneDirs() {
 const same = (a: Uint8Array | null, b: Uint8Array | null) => (a === null || b === null ? a === b : a.byteLength === b.byteLength && a.every((x, i) => x === b[i]));
 const fatal = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
-export function syncFiles(prefix: string, turn: <T>(f: () => Promise<T>) => Promise<T>): Files {
+export function syncFiles(prefix: string, turn: <T>(f: () => Promise<T>) => Promise<T>, history?: State): Files {
   const full = (r: string) => `${prefix}/${r}`;
   const read = async (r: string, writing = false): Promise<Uint8Array | null> => {
     // A pull can reach a share before the next listing. Defer even a new
@@ -565,9 +567,16 @@ export function syncFiles(prefix: string, turn: <T>(f: () => Promise<T>) => Prom
     list: () => turn(async () => {
       // Anything missing from this list that was synced before would be sent as a deletion.
       await saveToDisk();
-      if (blocked.length) throw new Error("Ore couldn’t check every file on this iPhone. Check the library folder and try again.");
       const paths = new Set([...failed.keys(), ...downloading]);
       for (const p of files.keys()) if (p.startsWith(prefix + "/") && !scratch(p) && !dirs.has(p)) paths.add(p.slice(prefix.length + 1));
+      if (blocked.length) {
+        if (!agentLink || !history || blocked.some((p) => p !== "CLAUDE.md"))
+          throw new Error("Ore couldn’t check every file on this iPhone. Check the library folder and try again.");
+        // As on Mac, the generated link is not a file to upload. A file or
+        // subtree it displaced must still return Away, never a deletion.
+        for (const p of paths) if (blockedPath(p)) paths.delete(p);
+        for (const f of Object.values(history.files)) if (f.hash !== null && blockedPath(f.path)) paths.add(f.path);
+      }
       return [...paths];
     }),
     read: (r) => turn(() => read(r)),

@@ -343,6 +343,48 @@ test("damaged phone history pauses sync without replacing the cursor or sending 
   expect(out).toEqual({ results: [[true, true], [true, true], [true, true]], requests: 0 });
 });
 
+test("the generated agent link lets a phone sync without claiming a missing file was deleted (F-new-phone-agent-link)", async () => {
+  const out = await phone(`
+    store.clear();
+    const { mkdtempSync, symlinkSync, unlinkSync, rmSync, writeFileSync: put } = await import("node:fs");
+    const { rescan } = await import("./src/phone/fs.ts");
+    const { command } = await import("./scripts/mock/phone-shell.ts");
+    const { tmpdir } = await import("node:os");
+    const dir = mkdtempSync(tmpdir() + "/ore-link-");
+    let seq = 0, readLink = false, removes = 0;
+    const shell = async (cmd,args) => {
+      if (cmd === "library_read" && args.paths.includes("CLAUDE.md")) readLink = true;
+      return command(dir, cmd, args);
+    };
+    remote = (path, method) => {
+      if (method === "GET") return Response.json({seq, entries: []});
+      if (method === "DELETE") removes++;
+      const id = path.split("/")[3].split("?")[0];
+      return Response.json({entry:{id, seq:++seq, version:1, blob:method==="PUT"?"b"+seq:null, size:0}});
+    };
+    try {
+      put(dir + "/skills.yaml", "skills: []");
+      put(dir + "/AGENTS.md", "instructions");
+      const path = dir + "/CLAUDE.md";
+      symlinkSync("AGENTS.md", path);
+      await mountDisk("/lib", dir, shell, { local:true, syncing:true });
+      const r = await run();
+      const first = { complete:!!r && !r.pending, uploaded:seq, readLink };
+      unlinkSync(path);
+      put(path, "a separate document");
+      await rescan();
+      await run();
+      const afterFile = seq;
+      unlinkSync(path);
+      symlinkSync("AGENTS.md", path);
+      await rescan();
+      const blocked = await run();
+      console.log(JSON.stringify({first, afterFile, protected:!blocked || !!blocked.pending, removes}));
+    } finally { rmSync(dir, {recursive:true, force:true}); }
+  `);
+  expect(out).toEqual({ first: { complete: true, uploaded: 2, readLink: false }, afterFile: 3, protected: true, removes: 0 });
+});
+
 test("an incomplete native scan cannot sync a deletion and available articles stay readable", async () => {
   const out = await phone(`
     store.clear();

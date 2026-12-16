@@ -4,7 +4,7 @@
 // D222 has them; iCloud's own transport (its delay, `.icloud` placeholders) is not stood in for.
 // PORT, ORE_PHONE_DISK=<folder>. POST /<command> with the command's args as JSON (library_write: the raw bytes,
 // its place in x-path). `phoneShell(port)` is the page's side: an init script that routes the commands here.
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
 import { fileStamp } from "../../../../packages/core/src/fsutil";
 import { synced } from "../../../../packages/core/src/sync/client";
@@ -18,13 +18,17 @@ const stamp = (p: string): [number, string] => {
   const s = statSync(p);
   return [Math.floor(s.mtimeMs), fileStamp(s)];
 };
-function walk(root: string, rel: string, out: { files: [string, number, string][]; waiting: string[]; other: string[]; blocked: string[] }) {
+function walk(root: string, rel: string, out: { files: [string, number, string][]; waiting: string[]; other: string[]; blocked: string[]; agentLink?: boolean }) {
   for (const e of readdirSync(join(root, rel), { withFileTypes: true })) {
     const r = rel ? `${rel}/${e.name}` : e.name;
     if (!synced(r) || /^\..*\.tmp$/.test(e.name)) continue;
     if (e.isDirectory()) walk(root, r, out);
-    else if (!e.isFile()) out.blocked.push(r);
-    else if (listed(e.name)) out.files.push([r, ...stamp(join(root, r))]);
+    else if (!e.isFile()) {
+      if (r === "CLAUDE.md" && e.isSymbolicLink()) {
+        try { out.agentLink = readlinkSync(join(root, r)) === "AGENTS.md"; } catch { /* keep it blocked */ }
+      }
+      out.blocked.push(r);
+    } else if (listed(e.name)) out.files.push([r, ...stamp(join(root, r))]);
     else out.other.push(r);
   }
 }
