@@ -192,3 +192,67 @@ test("damaged phone history pauses sync without replacing the cursor or sending 
   `);
   expect(out).toEqual({ results: [[true, true], [true, true], [true, true]], requests: 0 });
 });
+
+test("an incomplete native scan cannot sync a deletion and available articles stay readable", async () => {
+  const out = await phone(`
+    store.clear();
+    const { rescan, rmSync } = await import("./src/phone/fs.ts");
+    const a = "items/a/notes.md", b = "reviews/2026-12.mac.jsonl", c = "items/c/doc.md";
+    const ready = new Map([[a, "saved note"], [b, "rating"], [c, "read this"]]);
+    let blocked = [], seq = 0;
+    const removed = [];
+    const shell = (cmd, args) => {
+      if (cmd === "library_scan") return { files: [...ready.keys()].map(p => [p,1,"1"]), waiting: [], blocked };
+      if (cmd === "library_read") return args.paths.map(p => ready.get(p));
+      return invoke(cmd, args);
+    };
+    remote = (path, method) => {
+      if (method === "GET") return Response.json({ seq, entries: [] });
+      const id = path.split("/")[3].split("?")[0];
+      if (method === "DELETE") removed.push(id);
+      return Response.json({ entry: { id, seq: ++seq, version: 1, blob: method === "PUT" ? "b" + seq : null, size: 0 } });
+    };
+    await mountDisk("/lib", "/folder", shell, { local: true, syncing: true });
+    await run();
+    ready.delete(a);
+    ready.delete(b);
+    blocked = ["items/a", b];
+    await rescan();
+    await run();
+    const readable = readFileSync("/lib/" + c, "utf8");
+    const refused = [];
+    for (const op of [() => rmSync("/lib/items"), () => writeFileSync("/lib/" + b, "replacement")]) {
+      try { op(); } catch { refused.push(true); }
+    }
+    const before = removed.length;
+    // The note is really gone. The rating comes back unchanged.
+    blocked = [];
+    ready.set(b, "rating");
+    await rescan();
+    await run();
+    const expected = await fileId(await keysFrom(raw), a);
+    console.log(JSON.stringify({ before, readable, refused, deletedOnce: removed.length === 1 && removed[0] === expected }));
+  `);
+  expect(out).toEqual({ before: 0, readable: "read this", refused: [true, true], deletedOnce: true });
+});
+
+test("hidden files outside device folders sync and a real deletion reaches the phone disk", async () => {
+  const out = await phone(`
+    const { syncFiles, flush } = await import("./src/phone/fs.ts");
+    const nested = "skills/.index/notes.md";
+    const shell = (cmd, args) => {
+      if (cmd === "library_scan") return { files: [[nested, 1, "1"]], waiting: [], other: [".gitignore"] };
+      if (cmd === "library_read") return ["real note"];
+      if (cmd === "library_bytes") return btoa("hidden");
+      if (cmd === "library_apply") { calls.push(...args.ops); return []; }
+      throw new Error(cmd);
+    };
+    await mountDisk("/lib", "/folder", shell, { local: true, syncing: true });
+    const fs = syncFiles("/lib", f => f());
+    const paths = (await fs.list()).sort();
+    await fs.remove(".gitignore", new TextEncoder().encode("hidden"));
+    await flush();
+    console.log(JSON.stringify({ paths, calls }));
+  `);
+  expect(out).toEqual({ paths: [".gitignore", "skills/.index/notes.md"], calls: [[".gitignore", null, false]] });
+});

@@ -49,6 +49,6 @@ jobs:
       # likely bugs, not style. After the build, which makes the dist-phone/ the crate embeds.
       - working-directory: apps/phone/src-tauri
         run: cargo clippy --target aarch64-apple-ios-sim --lib -- -D warnings
-      - name: Check handoff on disposable folders
+      - name: Check handoff and library scans on disposable folders
         working-directory: apps/phone/src-tauri
-        run: cargo test --locked --lib handoff
+        run: cargo test --locked --lib

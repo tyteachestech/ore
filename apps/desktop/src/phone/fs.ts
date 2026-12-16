@@ -181,23 +181,23 @@ const writeTime = (p: string) => (writtenAt = Math.max(Date.now(), writtenAt + 1
 /** `text` is the file's, or ignored when `bytes` are given. Explicit times (utimes) stay exact. */
 function requireAvailable(p: string) {
   if (disk && downloading.has(rel(p))) throw Object.assign(new Error("This file is still downloading from iCloud: try again in a moment"), { code: "EBUSY" });
-  if (disk && failed.has(rel(p))) throw Object.assign(new Error(`This file could not be read ${disk.local ? "on this iPhone" : "from iCloud"}: try again in a moment`), { code: "EBUSY" });
+  if (disk && (failed.has(rel(p)) || (!scratch(p) && blockedPath(rel(p))))) throw Object.assign(new Error(`This file could not be read ${disk.local ? "on this iPhone" : "from iCloud"}: try again in a moment`), { code: "EBUSY" });
 }
 function put(p: string, text: string, mtime = writeTime(p), bytes?: Uint8Array) {
   requireAvailable(p);
   const e: Entry = bytes ? binary(bytes, mtime) : { text, mtime };
   setFile(p, e);
   addDirs(p);
-  if (SCRATCH.test(p) && !p.endsWith(FEED)) return;
+  if (scratch(p) && !p.endsWith(FEED)) return;
   if (bytes && disk) return p.startsWith(disk.prefix + "/") ? queue(p, { bytes }) : undefined;
   persist(p, e);
 }
 /** The lock and the search index are rebuilt each launch, never kept. */
-const SCRATCH = /\/\.(ore|index)\//;
+const scratch = (p: string) => disk ? p.startsWith(disk.prefix + "/") && /^\.(ore|index)\//i.test(rel(p)) : /\/\.(ore|index)\//.test(p);
 const FEED = "/.index/feeds.json";
 function drop(p: string) {
   deleteFile(p);
-  if (SCRATCH.test(p) && !p.endsWith(FEED)) return;
+  if (scratch(p) && !p.endsWith(FEED)) return;
   // A file from the snapshot gets a tombstone, so it stays deleted after a relaunch. One made on the
   // phone (every atomic write's temp file among them) is simply removed, or IndexedDB would keep a
   // dead key for each save.
@@ -208,7 +208,7 @@ function drop(p: string) {
 
 type Invoke = <T>(cmd: string, args: Record<string, unknown> | Uint8Array, options?: { headers: Record<string, string> }) => Promise<T>;
 type Stamped = [rel: string, mtime: number, stamp: string];
-type Scan = { files: Stamped[]; waiting: string[]; other?: string[] };
+type Scan = { files: Stamped[]; waiting: string[]; other?: string[]; blocked?: string[] };
 type LibraryMode = { local: boolean; syncing: boolean };
 let disk: { root: string; prefix: string; invoke: Invoke } & LibraryMode | null = null;
 /** Each file's stamp (mtime and size) as last read or written, to tell what the Mac changed since. */
@@ -222,7 +222,7 @@ const TRIES = 3;
  *  call each (lib.rs `library_write`): as base64 text an hour's audio cost several times its size. */
 type Op = { text: string } | { bytes: Uint8Array } | null;
 const unsent = new Map<string, Op>();
-/** Paths this phone has sent or asked to delete since launch: a delete of one still goes to the folder
+/** Paths listed without a stamp or already sent since launch: a delete still goes to the folder
  *  even before the folder's stamp for it comes back (or a folder, which has no stamp). */
 const sent = new Set<string>();
 /** The flush that last sent each path: a failed batch keeps a path for the next try only while no newer
@@ -232,6 +232,10 @@ let flushes = 0;
 /** Files iCloud hasn't downloaded yet. Writing one would replace the real file with what the phone
  *  wrongly thinks is there (an empty log, say), so that waits until it arrives. */
 const downloading = new Set<string>();
+// The shell can lose an entire subtree, including names we have never seen on this launch.
+// Keep the readable pages. Neither a missing entry nor a stale one can authorize a write.
+let blocked: string[] = [];
+const blockedPath = (path: string) => blocked.some((p) => !p || path === p || path.startsWith(p + "/"));
 let sending: Promise<void> = Promise.resolve();
 /** Operations handed to the flush chain, including batches waiting behind the current native call. */
 let inFlight = 0;
@@ -332,6 +336,7 @@ export async function mountDisk(prefix: string, root: string, invoke: Invoke, { 
     }
   }).catch(() => {});
   const scan = await invoke<Scan>("library_scan", { root, local });
+  blocked = scan.blocked ?? [];
   setDownloading(scan.waiting);
   await read(scan.files);
   listOthers(scan.other);
@@ -346,9 +351,10 @@ function listOthers(other: string[] = []) {
   // One the Mac deleted since leaves the listing too.
   const now = new Set(other.map((r) => `${disk!.prefix}/${r}`));
   let gone = false;
-  for (const [p, e] of files) if (e.unread && !now.has(p)) gone = deleteFile(p);
+  for (const [p, e] of files) if (e.unread && !now.has(p) && !blockedPath(rel(p))) gone = deleteFile(p);
   if (gone) pruneDirs();
   for (const r of other) {
+    sent.add(r);
     const p = `${disk!.prefix}/${r}`;
     if (files.has(p)) continue;
     setFile(p, { text: "", mtime: 0, unread: true });
@@ -454,17 +460,18 @@ async function scan(retryFailed = false): Promise<boolean> {
   scannedAt = Date.now();
   await flush();
   const scan = await disk.invoke<Scan>("library_scan", { root: disk.root, local: disk.local });
+  blocked = scan.blocked ?? [];
   setDownloading(scan.waiting);
   const seen = new Set([...scan.files.map(([rel]) => rel), ...scan.waiting]);
   const given = (r: string, stamp: string) => !retryFailed && failed.get(r)?.stamp === stamp && failed.get(r)!.tries >= TRIES;
   const changed = scan.files.filter(([r, , stamp]) => (known.get(r) !== stamp || failed.has(r)) && !unsent.has(r) && !given(r, stamp));
-  const gone = [...known.keys()].filter((r) => !seen.has(r) && !unsent.has(r));
+  const gone = [...known.keys()].filter((r) => !seen.has(r) && !unsent.has(r) && !blockedPath(r));
   for (const r of gone) {
     known.delete(r);
     deleteFile(`${disk.prefix}/${r}`);
   }
   if (gone.length) pruneDirs();
-  for (const r of failed.keys()) if (!seen.has(r)) failed.delete(r);
+  for (const r of failed.keys()) if (!seen.has(r) && !blockedPath(r)) failed.delete(r);
   const landed = await read(changed);
   listOthers(scan.other);
   lastSync = Date.now();
@@ -488,7 +495,7 @@ const fatal = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 export function syncFiles(prefix: string, turn: <T>(f: () => Promise<T>) => Promise<T>): Files {
   const full = (r: string) => `${prefix}/${r}`;
   const read = async (r: string): Promise<Uint8Array | null> => {
-    if (failed.has(r) || downloading.has(r)) throw new Away(r);
+    if (failed.has(r) || downloading.has(r) || blockedPath(r)) throw new Away(r);
     const p = full(r);
     if (!files.has(p) || dirs.has(p)) return null;
     // Listed but not loaded: it is here, so never a delete; it waits for a sync that can read it.
@@ -504,8 +511,9 @@ export function syncFiles(prefix: string, turn: <T>(f: () => Promise<T>) => Prom
   return {
     list: () => turn(async () => {
       // Anything missing from this list that was synced before would be sent as a deletion.
+      if (blocked.length) throw new Error("Ore couldn’t check every file on this iPhone. Check the library folder and try again.");
       const paths = new Set([...failed.keys(), ...downloading]);
-      for (const p of files.keys()) if (p.startsWith(prefix + "/") && !SCRATCH.test(p) && !dirs.has(p)) paths.add(p.slice(prefix.length + 1));
+      for (const p of files.keys()) if (p.startsWith(prefix + "/") && !scratch(p) && !dirs.has(p)) paths.add(p.slice(prefix.length + 1));
       return [...paths];
     }),
     read: (r) => turn(() => read(r)),
@@ -569,7 +577,8 @@ export function rmdirSync(p: string) {
   deleteDir(p);
 }
 export function rmSync(p: string, _o?: unknown) {
-  if (disk) for (const r of [...downloading, ...failed.keys()]) {
+  if (disk && p.startsWith(disk.prefix + "/")) requireAvailable(p);
+  if (disk) for (const r of [...downloading, ...failed.keys(), ...blocked]) {
     const file = `${disk.prefix}/${r}`;
     if (file === p || file.startsWith(p + "/")) requireAvailable(file);
   }
@@ -609,7 +618,7 @@ export function statSync(p: string) {
   if (!existsSync(p)) throw err("ENOENT", p);
   const e = files.get(p);
   // Invalidate any cached log or annotation read when the new version could not be loaded.
-  const away = disk && (downloading.has(rel(p)) || failed.has(rel(p)));
+  const away = disk && (downloading.has(rel(p)) || failed.has(rel(p)) || blockedPath(rel(p)));
   const m = away ? -1 : e?.mtime ?? 1;
   return { mtimeMs: m, mtime: new Date(m), size: e?.bytes?.length ?? e?.text.length ?? 0, isDirectory: () => !e, isFile: () => !!e };
 }

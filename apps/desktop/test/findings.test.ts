@@ -7,8 +7,8 @@ import { join } from "node:path";
 // test that keeps it fixed, which must exist.
 const root = join(import.meta.dir, "../../..");
 // style-check.ts is part of the suite: `bun run e2e` ends with it, and CI fails on its findings.
-// The phone job runs the Swift tests and the Rust tests beside the handoff code on macOS.
-const SUITE = ["packages/core/test", "packages/cli/test", "packages/cloud/test", "apps/desktop/test", "apps/desktop/e2e", "apps/phone/test", "apps/phone/src-tauri/src/handoff.rs", "apps/desktop/scripts/mock/style-check.ts"];
+// The phone job runs the Swift tests and the Rust tests in the phone shell on macOS.
+const SUITE = ["packages/core/test", "packages/cli/test", "packages/cloud/test", "apps/desktop/test", "apps/desktop/e2e", "apps/phone/test", "apps/phone/src-tauri/src", "apps/desktop/scripts/mock/style-check.ts"];
 const TEST_FILE = /\.(?:tsx?|swift|rs)$/;
 
 function files(dir: string): string[] {

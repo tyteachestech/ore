@@ -1,59 +1,14 @@
 // The iPhone app is a web view: the core runs inside it (apps/desktop/src/phone/core.ts). This shell
 // gives it this phone's local library, or the original iCloud Drive folder on an iCloud-only phone.
 mod handoff;
+mod scan;
+use scan::{inside, picture, stamp, Scan};
 use std::fs;
-use std::path::{Component, Path, PathBuf};
-use std::time::UNIX_EPOCH;
+use std::path::{Path, PathBuf};
 
 use base64::Engine;
 use serde::Serialize;
 use tauri::Manager;
-
-/// What the phone loads: the text files, and a source's small picture as a data URL (as the snapshot did).
-fn wanted(name: &str) -> bool {
-    let lower = name.to_ascii_lowercase();
-    [".md", ".yaml", ".yml", ".json", ".jsonl", ".excalidraw", ".vtt"].iter().any(|e| lower.ends_with(e)) || picture(&lower).is_some()
-}
-fn picture(name: &str) -> Option<&'static str> {
-    let (stem, ext) = name.rsplit_once('.')?;
-    if stem != "thumbnail" && stem != "course-cover" {
-        return None;
-    }
-    Some(match ext {
-        "jpg" | "jpeg" => "jpeg",
-        "png" => "png",
-        "webp" => "webp",
-        "gif" => "gif",
-        _ => return None,
-    })
-}
-
-/// A path the web view names inside the library, never outside it.
-fn inside(root: &str, rel: &str) -> Result<PathBuf, String> {
-    let p = Path::new(rel);
-    if p.components().all(|c| matches!(c, Component::Normal(_))) {
-        Ok(Path::new(root).join(p))
-    } else {
-        Err(format!("not a library path: {rel}"))
-    }
-}
-
-/// "mtime:size", which tells the web view a file changed on the Mac since it last read it.
-fn stamp(p: &Path) -> Option<(f64, String)> {
-    let m = fs::metadata(p).ok()?;
-    let ms = m.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_millis() as f64;
-    Some((ms, format!("{ms}:{}", m.len())))
-}
-
-#[derive(Serialize)]
-struct Scan {
-    /// [path, mtime ms, stamp] for every file the phone loads.
-    files: Vec<(String, f64, String)>,
-    /// Files iCloud hasn't downloaded yet; each has been asked for.
-    waiting: Vec<String>,
-    /// Every other file (a source's audio, PDF, images): listed, so the core sees it, but not read.
-    other: Vec<String>,
-}
 
 #[derive(Serialize)]
 struct Location {
@@ -106,45 +61,7 @@ async fn library_dir(app: tauri::AppHandle, choice: Option<bool>) -> Result<Opti
 
 #[tauri::command]
 async fn library_scan(root: String, local: bool) -> Scan {
-    let mut out = Scan { files: vec![], waiting: vec![], other: vec![] };
-    // Asks iCloud for the folder itself too, so new files the Mac added come down.
-    if !local {
-        download(Path::new(&root));
-    }
-    walk(Path::new(&root), "", &mut out, local);
-    out
-}
-
-fn walk(dir: &Path, rel: &str, out: &mut Scan, local: bool) {
-    let Ok(entries) = fs::read_dir(dir) else { return };
-    for e in entries.flatten() {
-        let name = e.file_name().to_string_lossy().into_owned();
-        let path = e.path();
-        let is_dir = e.file_type().map(|t| t.is_dir()).unwrap_or(false);
-        // A file iCloud hasn't downloaded shows as ".<name>.icloud": ask for it.
-        if !local && !is_dir && name.starts_with('.') && name.ends_with(".icloud") {
-            let real = &name[1..name.len() - ".icloud".len()];
-            if wanted(real) {
-                download(&dir.join(real));
-                out.waiting.push(if rel.is_empty() { real.to_string() } else { format!("{rel}/{real}") });
-            }
-            continue;
-        }
-        // Dot folders are per device (.index, .ore, .git: the Mac keeps them out of iCloud).
-        if name.starts_with('.') {
-            continue;
-        }
-        let r = if rel.is_empty() { name.clone() } else { format!("{rel}/{name}") };
-        if is_dir {
-            walk(&path, &r, out, local);
-        } else if wanted(&name) {
-            if let Some((ms, s)) = stamp(&path) {
-                out.files.push((r, ms, s));
-            }
-        } else {
-            out.other.push(r);
-        }
-    }
+    scan::scan(Path::new(&root), local, download)
 }
 
 /// Each file's text (a picture as a data URL), or None if it went away.

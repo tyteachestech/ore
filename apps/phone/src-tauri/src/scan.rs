@@ -1,0 +1,204 @@
+use serde::Serialize;
+use std::fs;
+use std::path::{Component, Path, PathBuf};
+use std::time::UNIX_EPOCH;
+
+/// What the phone loads: the text files, and a source's small picture as a data URL (as the snapshot did).
+fn wanted(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    [".md", ".yaml", ".yml", ".json", ".jsonl", ".excalidraw", ".vtt"]
+        .iter()
+        .any(|e| lower.ends_with(e))
+        || picture(&lower).is_some()
+}
+pub fn picture(name: &str) -> Option<&'static str> {
+    let (stem, ext) = name.rsplit_once('.')?;
+    if stem != "thumbnail" && stem != "course-cover" {
+        return None;
+    }
+    Some(match ext {
+        "jpg" | "jpeg" => "jpeg",
+        "png" => "png",
+        "webp" => "webp",
+        "gif" => "gif",
+        _ => return None,
+    })
+}
+
+/// A path the web view names inside the library, never outside it.
+pub fn inside(root: &str, rel: &str) -> Result<PathBuf, String> {
+    let mut path = PathBuf::from(root);
+    if rel.is_empty() || !fs::symlink_metadata(&path).is_ok_and(|m| m.is_dir()) {
+        return Err("Ore couldn’t open the library folder. Try again.".into());
+    }
+    for part in Path::new(rel).components() {
+        let Component::Normal(name) = part else {
+            return Err(format!("not a library path: {rel}"));
+        };
+        path.push(name);
+        match fs::symlink_metadata(&path) {
+            Ok(m) if m.file_type().is_symlink() => return Err(format!("A link blocked this file: {rel}")),
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(format!("{rel}: {e}")),
+            _ => {}
+        }
+    }
+    Ok(path)
+}
+
+/// "mtime:size", which tells the web view a file changed on the Mac since it last read it.
+pub fn stamp(p: &Path) -> Option<(f64, String)> {
+    modified(&fs::symlink_metadata(p).ok()?)
+}
+
+fn modified(m: &fs::Metadata) -> Option<(f64, String)> {
+    if !m.is_file() {
+        return None;
+    }
+    let ms = m.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_millis() as f64;
+    Some((ms, format!("{ms}:{}", m.len())))
+}
+
+#[derive(Default, Serialize)]
+pub struct Scan {
+    /// [path, mtime ms, stamp] for every file the phone loads.
+    files: Vec<(String, f64, String)>,
+    /// Files iCloud hasn't downloaded yet; each has been asked for.
+    waiting: Vec<String>,
+    /// Every other file (a source's audio, PDF, images): listed, so the core sees it, but not read.
+    other: Vec<String>,
+    /// A file or subtree that could not be checked. Its absence is never evidence of deletion.
+    blocked: Vec<String>,
+}
+
+pub fn scan(root: &Path, local: bool, download: fn(&Path)) -> Scan {
+    let mut out = Scan::default();
+    // Asks iCloud for the folder itself too, so new files the Mac added come down.
+    if !local {
+        download(root);
+    }
+    walk(root, "", &mut out, local, download);
+    out
+}
+
+fn walk(dir: &Path, rel: &str, out: &mut Scan, local: bool, download: fn(&Path)) {
+    if !fs::symlink_metadata(dir).is_ok_and(|m| m.is_dir()) {
+        out.blocked.push(rel.to_owned());
+        return;
+    }
+    let Ok(entries) = fs::read_dir(dir) else {
+        out.blocked.push(rel.to_owned());
+        return;
+    };
+    for entry in entries {
+        let Some((e, name)) = entry.ok().and_then(|e| Some((e.path(), e.file_name().into_string().ok()?))) else {
+            out.blocked.push(rel.to_owned());
+            continue;
+        };
+        // Match sync/client.ts and sync/folder.ts. Other dot files belong to the library.
+        if (rel.is_empty() && matches!(name.to_ascii_lowercase().as_str(), ".index" | ".ore" | ".git"))
+            || name.eq_ignore_ascii_case(".DS_Store")
+            || (name.starts_with('.') && name.ends_with(".tmp"))
+        {
+            continue;
+        }
+        let relative = |n: &str| if rel.is_empty() { n.to_string() } else { format!("{rel}/{n}") };
+        let r = relative(&name);
+        let Ok(meta) = fs::symlink_metadata(&e) else {
+            out.blocked.push(r);
+            continue;
+        };
+        if meta.is_dir() {
+            walk(&e, &r, out, local, download);
+        } else if !meta.is_file() {
+            out.blocked.push(r);
+        } else if let Some(real) = name
+            .strip_prefix('.')
+            .and_then(|s| s.strip_suffix(".icloud"))
+            .filter(|s| !s.is_empty())
+        {
+            let path = dir.join(real);
+            if fs::symlink_metadata(&path).is_ok() {
+                continue;
+            }
+            if local {
+                out.blocked.push(relative(real));
+            } else if wanted(real) {
+                download(&path);
+                out.waiting.push(relative(real));
+            }
+        } else if wanted(&name) {
+            if let Some((ms, s)) = modified(&meta) {
+                out.files.push((r, ms, s));
+            } else {
+                out.blocked.push(r);
+            }
+        } else {
+            out.other.push(r);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::symlink;
+
+    fn offline(_: &Path) {
+        panic!("local library asked for an iCloud download");
+    }
+
+    #[test]
+    fn hidden_library_files_are_listed_and_links_never_followed() {
+        let folder = tempfile::tempdir().unwrap();
+        let root = folder.path();
+        for name in [
+            ".hidden/notes.md",
+            ".gitignore",
+            ".git/config",
+            ".index/cache.md",
+            ".ore/session",
+            ".DS_Store",
+            ".file.tmp",
+            "items/.git/local.md",
+        ] {
+            let path = root.join(name);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, "saved").unwrap();
+        }
+        let outside = tempfile::tempdir().unwrap();
+        fs::write(outside.path().join("notes.md"), "outside").unwrap();
+        symlink(outside.path(), root.join("linked")).unwrap();
+        symlink(outside.path().join("notes.md"), root.join("file.md")).unwrap();
+        let list = scan(root, true, offline);
+        let mut paths: Vec<_> = list.files.iter().map(|f| f.0.as_str()).collect();
+        paths.sort_unstable();
+        assert_eq!(paths, [".hidden/notes.md", "items/.git/local.md"]);
+        assert_eq!(list.other, [".gitignore"]);
+        assert!(list.blocked.contains(&"linked".to_string()));
+        assert!(list.blocked.contains(&"file.md".to_string()));
+        assert!(inside(root.to_str().unwrap(), "linked/notes.md").is_err());
+        assert!(inside(root.to_str().unwrap(), "file.md").is_err());
+    }
+
+    #[test]
+    fn incomplete_folder_and_failed_stamp_are_distinct_from_a_real_deletion() {
+        let folder = tempfile::tempdir().unwrap();
+        let root = folder.path();
+        let mut list = Scan::default();
+        // A directory disappeared between the parent listing and opening it.
+        walk(&root.join("items"), "items", &mut list, true, offline);
+        assert_eq!(list.blocked, ["items"]);
+        // A stamp cannot be represented by the phone, even though the entry is visible.
+        let path = root.join("notes.md");
+        let f = fs::File::create(&path).unwrap();
+        f.set_modified(UNIX_EPOCH - std::time::Duration::from_secs(2)).unwrap();
+        fs::write(root.join("ready.md"), "readable").unwrap();
+        let listed = scan(root, true, offline);
+        assert_eq!(listed.blocked, ["notes.md"]);
+        assert_eq!(listed.files[0].0, "ready.md");
+        fs::remove_file(path).unwrap();
+        let current = scan(root, true, offline);
+        assert!(current.blocked.is_empty());
+        assert_eq!(current.files.len(), 1);
+    }
+}
