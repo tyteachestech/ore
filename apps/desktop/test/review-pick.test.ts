@@ -1,6 +1,20 @@
 import { expect, test } from "bun:test";
 import type { Skill, Today } from "../src/ore";
-import { dueSkills } from "../src/ReviewPick";
+import { dueSkills, knowsDue, pickerSkills } from "../src/ReviewPick";
+
+test("the picker prefers the queue’s labels over last launch, then honors an arriving archive or deletion", () => {
+  const today = {
+    skills: [{ skill: "a", due: 1 }, { skill: "b", due: 4 }],
+    review_skills: [{ id: "a", name: "Writing", priority: "P1" }, { id: "b", name: "Reading", priority: "P3" }],
+  } as Today;
+  const saved: Skill[] = [{ id: "a", name: "Old name", priority: "P3" }];
+  const current = pickerSkills(today, saved, true);
+  expect(knowsDue(today, current)).toBe(true);
+  expect(dueSkills(today, current).map((r) => r.skill.name)).toEqual(["Writing", "Reading"]);
+  const newer: Skill[] = [{ ...saved[0]!, archived: true }, { id: "b", name: "Editing", priority: "P3" }];
+  expect(dueSkills(today, pickerSkills(today, newer, false)).map((r) => r.skill.name)).toEqual(["Editing"]);
+  expect(pickerSkills(today, [], false)).toEqual([]);
+});
 
 test("what to review lists only skills with cards due, most due first (D80)", () => {
   const skills = [{ id: "a", name: "A" }, { id: "b", name: "B" }, { id: "c", name: "C" }] as Skill[];

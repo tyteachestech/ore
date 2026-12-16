@@ -1162,6 +1162,15 @@ journey("phone: a delayed skills list and a failed source list each keep their o
   if (!await page.locator(".phone-root").getByRole("status").filter({ hasText: /Opening|Loading/ }).first().isVisible()) {
     issues.push("Skills stopped showing progress as soon as Sources arrived");
   }
+  // The queue already read the names. Keep the separate Skills request
+  // pending and check that the picker can offer the complete choice.
+  await phoneTab(page, "Today");
+  const start = page.locator(".home .home-go");
+  await start.waitFor({ timeout: 5000 });
+  await tap(page, start);
+  const choices = page.locator(".review-pick .pick-row");
+  await choices.nth(1).waitFor();
+  if (!await choices.filter({ hasText: "Learning" }).isVisible()) issues.push("What to review lost Learning before Skills arrived");
 
   await page.evaluate(() => {
     sessionStorage.removeItem("heldSkills");

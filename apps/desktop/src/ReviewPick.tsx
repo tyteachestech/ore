@@ -31,6 +31,11 @@ let seen: Today | null = null;
 export const rememberToday = (t: Today) => void (seen = t);
 export const lastToday = () => seen;
 
+/** Until the first Skills response, use the labels the queue actually read.
+ *  A loaded list takes precedence, including deletions and archived skills. */
+export const pickerSkills = (today: Today | null, skills: Skill[], loading: boolean) =>
+  loading && today?.review_skills ? today.review_skills : skills;
+
 /** Skills with cards due, Focus first, then most due first: the ones a session would help most. Last, "No skill"
  *  for the exercises filed under none, so every row ticked is the whole session and unticking it is his call (D80, D204). */
 export const dueSkills = (today: Today, skills: Skill[]) => [

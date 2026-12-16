@@ -5,7 +5,7 @@ import { readItemDir } from "./items.ts";
 import type { Library } from "./library.ts";
 import { readReviews, type reviewHistory, type Review } from "./reviews.ts";
 import { readSessions } from "./sessions.ts";
-import { loadSkills, unfiled } from "./skills.ts";
+import { loadSkills, unfiled, type Skill } from "./skills.ts";
 import { localDay } from "./ids.ts";
 import { loadParams, merged, nextState, zoneOf } from "./scheduler.ts";
 import { activeMs as active, medians, orderedDue, selectDue, selectDueFrom, type QueueOptions } from "./study.ts";
@@ -169,6 +169,8 @@ export interface Today {
    *  today that count (weekends are skipped under weekdays only), and something is due. */
   away: boolean;
   skills: ({ skill: string; due: number } & Omit<Strength, "explain">)[];
+  /** Labels from the same read as the counts, for What to review at launch. */
+  review_skills?: Pick<Skill, "id" | "name" | "priority" | "icon" | "color">[];
   /** Sources whose doc.md can't be read (files-10): they drop out of every list, so Home names them. */
   unreadable: { dir: string; error: string }[];
 }
@@ -298,6 +300,8 @@ function summarize(index: LibraryIndex, now: Date, inputs: DayInputs): Today {
     days_met: daysMet.size,
     away,
     skills,
+    review_skills: skillList.filter((_, i) => skills[i]!.due > 0)
+      .map(({ id, name, priority, icon, color }) => ({ id, name, priority, icon, color })),
     unreadable: unreadable(index),
   };
 }
