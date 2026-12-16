@@ -449,7 +449,13 @@ export const itemCommands: Record<string, Command> = {
     async run(_, f) {
       const lib = openLibrary();
       if (f.skill && !loadSkills(lib).skills.some((s) => s.id === f.skill)) throw new Error(`unknown skill "${f.skill}"`);
-      const data = listQuestions(lib, { skill: str(f.skill), item: str(f.item) }, sourceCatalog(lib).filter((row) => !row.meta.preview && !row.unavailable));
+      const unavailable: string[] = [];
+      const rows = sourceCatalog(lib, unavailable).filter((row) => !row.meta.preview);
+      const skill = str(f.skill);
+      // With no cached row we cannot tell which skill this source belongs to.
+      const missing = unavailable[0] ?? rows.find((r) => r.unavailable && !r.meta.archived_at && (!skill || r.meta.skills.includes(skill)))?.unavailable;
+      if (missing) throw new Error(`Couldn’t load all questions. ${missing}`);
+      const data = listQuestions(lib, { skill, item: str(f.item) }, rows.filter((r) => !r.unavailable));
       const text = data.length
         ? data
             .map((q) =>

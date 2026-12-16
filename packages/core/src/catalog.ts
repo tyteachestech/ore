@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import { readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import { annotationRevs, annotationsPath, isQuestionOnly, readAnnotations } from "./annotations.ts";
+import { annotationRevs, annotationsPath, isQuestionOnly, readAnnotations, waitingForHighlights } from "./annotations.ts";
 import { openDb } from "./db.ts";
 import { errorLine, fileStamp, latestRevs, logFiles } from "./fsutil.ts";
 import { ulid } from "./ids.ts";
@@ -18,6 +18,11 @@ import { questionsIn } from "./questions.ts";
 // invalidates just the catalog, leaving search and the review queue alone.
 const VERSION = "5/";
 export function sourceRow(lib: Library, item: Item) {
+  if (readdirSync(item.dir).some(waitingForHighlights)) throw new Error(sourceWaiting(item.dir));
+  return rowFor(lib, item);
+}
+
+function rowFor(lib: Library, item: Item) {
   const { dir, meta } = item;
   const original_view = originalViewFile(item);
   const latest = latestRevs(annotationRevs(dir));
@@ -136,6 +141,11 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
           if (names.includes(".doc.md.icloud")) waiting(sourceWaiting(dir));
           continue;
         }
+        // A placeholder can be new even when every local file still has its old stamp.
+        if (names.some(waitingForHighlights)) {
+          waiting(sourceWaiting(dir));
+          continue;
+        }
         const sig = stamp(dir, names);
         before?.rows.delete(dir);
         const cached = known?.stamp === sig && decode(lib, known);
@@ -143,7 +153,7 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
           rows.push(cached);
           continue;
         }
-        const row = sourceRow(lib, readItemDir(dir));
+        const row = rowFor(lib, readItemDir(dir));
         rows.push(row);
         if (before) changed.push({ dir, stamp: sig, data: JSON.stringify(row) });
       } catch (e) {

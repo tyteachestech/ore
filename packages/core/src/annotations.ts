@@ -1,10 +1,10 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { MARKS, hasMark, marksOf, markText, withMarks, withMarkText, type MarkField } from "./marks.ts";
 import { z } from "zod";
 import { appendJsonl, deviceLog, latestRevs, logFiles, readLog, sha256 } from "./fsutil.ts";
 import { nowIso, ulid } from "./ids.ts";
-import { AiStamp, findItem, itemDirs, updateItemMeta, type Item } from "./items.ts";
+import { AiStamp, findItem, itemDirs, sourceWaiting, updateItemMeta, type Item } from "./items.ts";
 import type { Library } from "./library.ts";
 import { anchor, locate, quoteSelector, type Anchor } from "./anchoring.ts";
 
@@ -74,6 +74,9 @@ function fromResearch(intent: unknown) {
 
 /** A source's highlight log, read across devices (`annotations.jsonl` and `annotations.<device>.jsonl`). */
 export const annotationsPath = (dir: string) => join(dir, "annotations.jsonl");
+/** A log left in iCloud may contain a newer edit, answer or deletion. */
+export const waitingForHighlights = (name: string) => /^\.annotations(?:[. ].*)?\.jsonl\.icloud$/i.test(name);
+
 /** Every revision of every highlight in the source folder `dir`, deleted ones included. */
 export function annotationRevs(dir: string): Annotation[] {
   const rows = readLog<Annotation>(annotationsPath(dir))
@@ -99,7 +102,12 @@ export function annotationRevs(dir: string): Annotation[] {
   return rows;
 }
 
-const append = (item: Item, a: Annotation) => appendJsonl(deviceLog(annotationsPath(item.dir)), AnnotationSchema.parse(a));
+function append(item: Item, a: Annotation) {
+  // Read-only uses like statistics can still use local logs. Never write a
+  // revision against a partial history, even to a different device's file.
+  if (readdirSync(item.dir).some(waitingForHighlights)) throw new Error(sourceWaiting(item.dir));
+  appendJsonl(deviceLog(annotationsPath(item.dir)), AnnotationSchema.parse(a));
+}
 
 // Latest rev of each live annotation (deleted ones omitted).
 export function readAnnotations(item: Item, latest = latestRevs(annotationRevs(item.dir))): Annotation[] {

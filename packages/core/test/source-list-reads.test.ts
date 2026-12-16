@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { rebuildIndex, syncIndex } from "../src/db";
 import { sourceCatalog } from "../src/catalog";
 import { paths } from "../src/library";
+import { answerQuestion } from "../src/questions";
+import { libraryStats } from "../src/study";
 import { addHighlight, reviseAnnotation } from "../src/annotations";
 import { addSnippet } from "../src/ingest";
 import { createItem, renameItem, setItemArchived } from "../src/items";
@@ -221,4 +223,37 @@ test("a transiently offloaded source returns to search after recovery without an
   expect(result.errors).toHaveLength(1);
   expect(result.titles).toEqual(["Survivor"]);
   expect(result.message).toMatch(/iCloud.*download.*Finder/i);
+});
+
+for (const file of ["doc.md", "annotations.phone.jsonl"]) {
+  for (const warm of [false, true]) test(`skill questions report an unavailable ${file} on a ${warm ? "warm" : "cold"} read and recover`, async () => {
+    const lib = await tempLibrary();
+    const item = await createItem(lib, { type: "markdown", title: "Study", body: "How long?", skills: ["learning"] });
+    const question = addHighlight(item, { exact: "How long?", intent: "question" });
+    const phone = join(item.dir, "annotations.phone.jsonl");
+    writeFileSync(phone, JSON.stringify({ ...question, rev: 2, status: "done" }) + "\n");
+    if (warm) expect(skillList(lib, "questions").result).toMatchObject([{ id: question.id, status: "done" }]);
+    const placeholder = join(item.dir, `.${file}.icloud`);
+    renameSync(join(item.dir, file), placeholder);
+    const { result } = readProbe(lib, `
+      const { itemCommands } = await import(core + "../../cli/src/cmd-items.ts");
+      const result = await itemCommands.questions.run([], {skill: "learning"}).then(r => r.data, e => e.message);
+    `);
+    expect(result).toMatch(/iCloud.*Finder/);
+    if (warm) expect(listing(lib, { all: true }).result.items[0].unavailable).toMatch(/iCloud.*Finder/);
+    renameSync(placeholder, join(item.dir, file));
+    expect(skillList(lib, "questions").result).toMatchObject([{ id: question.id, status: "done" }]);
+  });
+}
+
+test("answering a question waits for an offloaded device revision instead of editing stale highlights", async () => {
+  const lib = await tempLibrary();
+  const { item, annotation } = await addSnippet(lib, { text: "Why practice?", intent: "question", skills: ["learning"] });
+  const placeholder = join(item.dir, ".annotations.phone.jsonl.icloud");
+  writeFileSync(placeholder, JSON.stringify({ ...annotation, rev: 2, answers: [{ text: "First", ts: annotation.ts }] }) + "\n");
+  expect(libraryStats(lib).skills.length).toBeGreaterThan(0);
+  await expect(answerQuestion(lib, annotation.id, { text: "Second" })).rejects.toThrow(/iCloud.*Finder/);
+  renameSync(placeholder, join(item.dir, "annotations.phone.jsonl"));
+  const { question } = await answerQuestion(lib, annotation.id, { text: "Second" });
+  expect(question.answers?.map((a) => a.text)).toEqual(["First", "Second"]);
 });
