@@ -138,7 +138,7 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
       // No children were listed. Keep just this folder’s last known rows so
       // Feed can still recognise saved posts, including archived ones.
       if (before) for (const stored of before.rows.values()) {
-        if (!stored.dir.startsWith(folder + "/")) continue;
+        if (stored.dir !== folder && !stored.dir.startsWith(folder + "/")) continue;
         const row = decode(lib, stored);
         if (row) rows.push({ ...row, unavailable: reason });
       }

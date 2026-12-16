@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { tempLibrary } from "../../../packages/core/test/helpers";
 import { writeCardMeta, writeNewCard } from "../../../packages/core/src/cards";
 import { importQueued, queueLink, queuedLinks } from "../../../packages/core/src/inbox";
@@ -145,6 +145,28 @@ for (const filed of [false, true]) test(`Undo and Redo restore the playlist orde
   expect(order()).toEqual([1, 5]);
 });
 
+test("Undo and Redo of a new lesson leave an exercise created after import alone (F-new-course-exercise-after-add)", async () => {
+  const { lib, ore, show } = await library();
+  const url = "https://example.org/course", title = "Practice";
+  const page = `<html><body><article><h1>${title}</h1>${"<p>Leave time between attempts so you learn how to recall what you read.</p>".repeat(6)}</article></body></html>`;
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (_url: string | URL | Request) => new Response(page, { headers: { "content-type": "text/html" } })) as typeof fetch;
+  const added = await addCourse(lib, { title, url, lessons: [{ title, url: url + "/first" }] }, { skills: ["learning"] })
+    .finally(() => { globalThis.fetch = real; });
+  expect(added.failed).toEqual([]);
+  const { id, type } = added.added[0]!.meta;
+  expect(added.filings).toEqual([{ id, filed: ["learning"], preserved: {} }]);
+  const step = importHistory([{ ...added, lessons: [{ id, type, title, part: 1 }] }], ore, async () => {});
+  const exercise = writeNewCard(lib, { kind: "card", item: id, skills: ["learning"], topics: [], content_type: "fact", question: "When?", answer: "Tomorrow", rubric: [] });
+  await step.undo!();
+  expect(await show(id)).toMatchObject({ skills: [], archived_at: expect.any(String) });
+  expect(itemCardSkills(lib, id)[exercise.meta.id]).toEqual(["learning"]);
+  writeCardMeta(exercise, { ...exercise.meta, skills: ["teaching"] });
+  await step.redo!();
+  expect((await show(id)).skills).toEqual(["learning"]);
+  expect(itemCardSkills(lib, id)[exercise.meta.id]).toEqual(["teaching"]);
+});
+
 test("Undo pauses automatic retrieval of a partial shared playlist until Redo", async () => {
   const { lib, ore, add, show } = await library();
   const { id, title, type } = await add("Spacing", "learning");
@@ -209,12 +231,16 @@ test("Undo of Keep as source survives opening the post and a later enrichment st
 test("Redo of Keep as source survives leaving the Reader after Undo", async () => {
   const { lib, ore, show, id, url } = await openFeedPost();
   const kept = await ore<KeptPost>("feed", "keep", id);
+  const search = () => ore<{ item: string }[]>("search", "practice");
+  expect(await search()).toMatchObject([{ item: id }]);
   const replay = keptPostHistory(id, kept.previewVersion!, ore);
   await replay(false);
   await ore("feed", "close", id);
   expect(feedView(lib).posts.map((p) => p.url)).toEqual([url]);
+  expect(await search(), "a Feed preview kept for Redo stays out of Search").toEqual([]);
   await replay(true);
   expect((await show(id)).preview).toBeUndefined();
+  expect(await search()).toMatchObject([{ item: id }]);
   await replay(false);
   await ore("feed", "close", id);
   await clearPreviews(lib, Date.now() + 2 * 86_400_000);
@@ -272,6 +298,28 @@ test("Redo never adopts a Finder edit made after Feed Undo", async () => {
   await ore("feed", "close", id);
   await clearPreviews(lib, Date.now() + 2 * 86_400_000);
   expect(findItem(lib, id).body).toContain("My correction.");
+});
+
+for (const action of ["close", "cleanup"]) test(`a synced post edited after Feed Undo survives ${action} without a local receipt (F-new-feed-undo-synced-body)`, async () => {
+  const { lib, ore, id } = await openFeedPost();
+  const kept = await ore<KeptPost>("feed", "keep", id);
+  await keptPostHistory(id, kept.previewVersion!, ore)(false);
+  const path = findItem(lib, id).docPath;
+  const released = readFileSync(path, "utf8").replaceAll("\n", "\r\n");
+  // Only the post travels with sync. The other device has no local Undo history.
+  for (const edited of [false, true]) {
+    const other = await library();
+    const copy = join(other.lib.root, relative(lib.root, path));
+    await Bun.write(copy, edited ? released + "\r\nMy correction." : released);
+    if (action === "close") await other.ore("feed", "close", id);
+    else await clearPreviews(other.lib, Date.now() + 2 * 86_400_000);
+    if (!edited) expect(() => findItem(other.lib, id)).toThrow(/no item matches/);
+    else {
+      const saved = findItem(other.lib, id);
+      expect(saved.body).toContain("My correction.");
+      expect(saved.meta.preview).toBeUndefined();
+    }
+  }
 });
 
 test("leaving an ordinary Feed preview still discards it immediately", async () => {

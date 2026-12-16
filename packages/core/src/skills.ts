@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import type * as YAMLLib from "yaml";
 import { z } from "zod";
 import { listCards, readCardFile, writeCardMeta } from "./cards.ts";
+import { withIndex } from "./db.ts";
 import { parseYaml, stringifyFrontmatter, loadYaml } from "./frontmatter.ts";
 import { isOther, tidyCollection } from "./collection-name.ts";
 import { saveAutomaticUpdate, saveKeptPost } from "./feed-undo.ts";
@@ -193,12 +194,15 @@ export const desiredRetention = (skillIds: string[], skills: Skill[], own?: Prio
 
 /** The importance he set on a card's source, if any; a card whose source is gone has none. */
 export function sourcePriority(lib: Library, item: string): Priority | undefined {
+  if (!isUlid(item)) return;
   try {
-    // By its whole id only: `findItem` also takes a part of one, and a card with none would match any source.
     const meta = findItem(lib, item).meta;
     return meta.id === item ? meta.priority : undefined;
   } catch {
-    return undefined;
+    // While a source downloads use the same importance as Review. A scan
+    // drops a real deletion. An unavailable index must never block a rating.
+    try { return withIndex(lib, undefined, (i) => i.items().find((row) => row.id === item)?.priority ?? undefined); }
+    catch { return undefined; }
   }
 }
 

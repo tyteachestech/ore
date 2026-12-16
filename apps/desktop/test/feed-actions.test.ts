@@ -136,7 +136,7 @@ test("Read later on a pick puts on Later only the posts not there yet, in one wr
   expect(posts.map((p) => p.read)).toEqual([false, false, true]);
   expect(calls).toEqual([["feed", "later", "b", "c"]]);
   h.undo(); await tick();
-  expect(posts.map((p) => !!p.later)).toEqual([true, false, false]);
+  expect(posts.map((p) => p.later)).toEqual([true, undefined, undefined]);
   expect(calls[1]).toEqual(["feed", "later", "--undo", "b", "c"]);
   await markFeedLater(posts[0]!, false, io);
   expect(posts.map((p) => !!p.later)).toEqual([false, false, false]);
@@ -282,7 +282,7 @@ test("Move up twice before the screen draws again moves the feed two places (F97
   const { notify } = steps();
   const feed = (url: string) => ({ url, title: url, skills: [], followed_at: "2026-11-01" }) as FeedInfo;
   // A screen: what get() reads is the data as last drawn, and a set lands only when React draws again.
-  const drawn = { current: { feeds: ["A", "B", "C"].map(feed), posts: [] } as FeedData | null };
+  const drawn = { current: { feeds: ["A", "B", "C"].map(feed), posts: [], kept: 0 } as FeedData | null };
   const pending: ((d: FeedData | null) => FeedData | null)[] = [];
   const writes: string[] = [];
   const io = screenFeedsIo(drawn, (u) => void pending.push(u), { notify, out: feedReads().writing, run: async (...a: string[]) => void writes.push(a.at(-1)!), read: () => {} });
@@ -307,7 +307,7 @@ function feedScreen(data: FeedData) {
 }
 
 test("Unfollow takes the feed and its posts off the screen, and Undo puts both back where they were", async () => {
-  const f = feedScreen({ feeds: [info("f1", { title: "One" }), info("f2")], posts: [post("a"), post("b", { feed: "f2" }), post("c")] });
+  const f = feedScreen({ feeds: [info("f1", { title: "One" }), info("f2")], posts: [post("a"), post("b", { feed: "f2" }), post("c")], kept: 0 });
   await unfollowFeed(f.data().feeds[0]!, f.io);
   expect(f.data().feeds.map((x) => x.url)).toEqual(["f2"]);
   expect(f.data().posts.map((p) => p.url)).toEqual(["b"]);
@@ -321,7 +321,7 @@ test("Unfollow takes the feed and its posts off the screen, and Undo puts both b
 for (const held of ["library", "refresh"]) test(`a late Feed read keeps the order saved from cached posts (${held})`, async () => {
   const { notify, h } = steps();
   const reads = feedReads();
-  const initial = { feeds: [info("a"), info("b"), info("c")], posts: [post("one", { feed: "a" })] };
+  const initial = { feeds: [info("a"), info("b"), info("c")], posts: [post("one", { feed: "a" })], kept: 0 };
   const now = { current: null as FeedData | null };
   const old = pendingFeed<FeedData>();
   const writes: string[][] = [];
@@ -352,7 +352,7 @@ for (const held of ["library", "refresh"]) test(`a late Feed read keeps the orde
 });
 
 test("a feed moved up is saved as the feeds' whole order, with Undo", async () => {
-  const f = feedScreen({ feeds: [info("f1"), info("f2"), info("f3")], posts: [] });
+  const f = feedScreen({ feeds: [info("f1"), info("f2"), info("f3")], posts: [], kept: 0 });
   await moveFeed(f.data().feeds[2]!, -1, f.io);
   expect(f.data().feeds.map((x) => x.url)).toEqual(["f1", "f3", "f2"]);
   expect(f.calls).toEqual([["feed", "arrange", JSON.stringify(["f1", "f3", "f2"])]]);
@@ -404,7 +404,7 @@ test("an empty Recent says where the posts went: read, kept as sources, or none;
   const post = (over: Partial<FeedPost> = {}) => ({ url: "https://a.example/p", feed: "https://a.example/feed", title: "P", feed_title: "A", read: true, ...over }) as FeedPost;
   expect(emptyRecent({ feeds: [], posts: [], kept: 3 }, "all")).toBe("kept");
   expect(emptyRecent({ feeds: [], posts: [], kept: 3 }, "unread")).toBe("kept");
-  expect(emptyRecent({ feeds: [], posts: [] }, "all")).toBe("none");
+  expect(emptyRecent({ feeds: [], posts: [], kept: 0 }, "all")).toBe("none");
   expect(emptyRecent({ feeds: [], posts: [post()], kept: 1 }, "unread")).toBe("read");
   // One kept and the rest on Later: his posts are not all in his sources, and Show all would show nothing.
   expect(emptyRecent({ feeds: [], posts: [post({ later: true })], kept: 1 }, "unread")).toBe("none");
@@ -415,7 +415,7 @@ function pendingFeed<T>() {
   const promise = new Promise<T>((ok, fail) => { resolve = ok; reject = fail; });
   return { promise, resolve, reject };
 }
-const issue = (title: string): FeedData => ({ feeds: [], posts: [{ url: "post", title, feed_title: "News", feed: "feed", read: false }] });
+const issue = (title: string): FeedData => ({ feeds: [], posts: [{ url: "post", title, feed_title: "News", feed: "feed", read: false }], kept: 0 });
 
 test("a delayed saved Feed never replaces current posts or a mark and an empty cache never claims there are no posts", async () => {
   for (const when of ["first", "last", "marked", "empty", "missing", "broken"]) {
@@ -430,7 +430,7 @@ test("a delayed saved Feed never replaces current posts or a mark and an empty c
     if (when === "last") disk.resolve(issue("current"));
     await tick();
     if (when === "broken") stored.reject(new Error("unreadable"));
-    else stored.resolve(when === "missing" ? null : when === "empty" ? { posts: [], feeds: [] } : issue("saved"));
+    else stored.resolve(when === "missing" ? null : when === "empty" ? { posts: [], feeds: [], kept: 0 } : issue("saved"));
     await tick();
     expect(shown).toEqual(when === "last" ? ["current"] : when === "first" ? ["saved"] : []);
     disk.resolve(issue("current"));

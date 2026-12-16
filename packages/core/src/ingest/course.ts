@@ -238,7 +238,8 @@ export async function addCourse(lib: Library, plan: CoursePlan, opts: { skills?:
       await makeThumbnail(item);
       added.push(item);
       // An archived lesson still contributes its skills the next time the course is added.
-      if (filed.length) filings.push({ id: item.meta.id, filed });
+      // A new lesson had no exercises. An empty map keeps later arrivals out of Undo.
+      if (filed.length) filings.push({ id: item.meta.id, filed, preserved: {} });
     } catch (e) {
       failed.push({ part, title: l.title, error: (e as Error).message });
     }

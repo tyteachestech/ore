@@ -7,7 +7,7 @@ import type {
 } from "@ore/core";
 import type { Highlighted, ListedSource, ShownSource } from "./cmd-items.ts";
 export type { AddedCourse, AddedSource, AppliedFiling, InboxImports, SourceList } from "./cmd-items.ts";
-export type { KeptPost, ReleasedPost } from "./cmd-feed.ts";
+export type { FeedData, KeptPost, ReleasedPost } from "./cmd-feed.ts";
 import type { DueRow, ShownCard, SkillStatsRow } from "./cmd-study.ts";
 
 /** Whether an archive or restore changed the source or skill. */

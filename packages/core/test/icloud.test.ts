@@ -1,17 +1,19 @@
 import { describe, expect, test } from "bun:test";
-import { copyFileSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { listCards, writeNewCard } from "../src/cards.ts";
+import { sourceCatalog } from "../src/catalog.ts";
+import { withIndex } from "../src/db.ts";
 import { doctor } from "../src/doctor.ts";
 import { addSnippet } from "../src/ingest/index.ts";
-import { findItem } from "../src/items.ts";
+import { findItem, setItemPriority } from "../src/items.ts";
 import { addHighlight, annotationsPath, readAnnotations } from "../src/annotations.ts";
 import { deviceLog } from "../src/fsutil.ts";
 import { paths } from "../src/library.ts";
 import { getNotes, setNotes } from "../src/notes.ts";
 import { readReviews, reviewLogFiles } from "../src/reviews.ts";
 import { endSession, readSessions, startSession } from "../src/sessions.ts";
-import { cardHistory, recordReview } from "../src/study.ts";
+import { cardHistory, dueQueue, recordReview } from "../src/study.ts";
 import { today } from "../src/today.ts";
 import { tempLibrary } from "./helpers.ts";
 import { readProbe } from "./helpers/read-probe.ts";
@@ -44,6 +46,104 @@ const evict = (f: string) => {
   return holder;
 };
 const messages = async (lib: { root: string }) => (await doctor(lib)).issues.map((i) => `${i.path}: ${i.message}`);
+
+for (const scope of ["document", "renamed", "folder", "year"]) test(`Review keeps a source’s own importance while it is offloaded on Mac (${scope}, F-new-mac-offloaded-priority)`, async () => {
+  const { lib, item } = await library();
+  await setItemPriority(lib, item.meta.id, "P3");
+  const dir = scope === "renamed" ? join(dirname(item.dir), "My reading") : item.dir;
+  if (dir !== item.dir) renameSync(item.dir, dir);
+  const path = scope === "year" ? dirname(dir) : scope === "folder" ? dir : join(dir, "doc.md");
+  const tomorrow = new Date(Date.now() + 864e5);
+  const read = () => withIndex(lib, undefined, (index) => ({
+    priority: dueQueue(lib, tomorrow, {}, index)[0]?.priority,
+    retention: index.cards()[0]?.retention,
+  }));
+  const light = { priority: "P3", retention: 0.8 };
+  expect(read()).toEqual(light);
+  expect(sourceCatalog(lib)).toHaveLength(1);
+  const holder = evict(path);
+  expect(read()).toEqual(light);
+  expect(sourceCatalog(lib)[0]?.unavailable).toMatch(/iCloud.*Finder/);
+  renameSync(holder, path);
+  expect(read()).toEqual(light);
+  expect(sourceCatalog(lib)[0]?.unavailable).toBeUndefined();
+  rmSync(path, { recursive: true });
+  expect(read()).toEqual({ priority: "P1", retention: 0.92 });
+  expect(sourceCatalog(lib)).toEqual([]);
+});
+
+for (const scope of ["regular", "renamed", "stat"]) test(`a failed Mac document read keeps the last importance until the changed file is readable (${scope}, F-new-mac-unreadable-priority)`, async () => {
+  const { lib, item } = await library();
+  await setItemPriority(lib, item.meta.id, "P3");
+  const dir = scope === "renamed" ? join(dirname(item.dir), "My reading") : item.dir;
+  if (dir !== item.dir) renameSync(item.dir, dir);
+  const path = join(dir, "doc.md");
+  expect(withIndex(lib, undefined, (i) => i.cards()[0]?.retention)).toBe(0.8);
+  writeFileSync(path, readFileSync(path, "utf8").replace("priority: P3", "priority: P2"));
+  const { result } = readProbe(lib, `
+    mock.module("node:fs", () => ({ ...fs,
+      ${scope === "stat" ? "statSync" : "readFileSync"}(p, ...args) {
+        if (active && p === ${JSON.stringify(path)}) throw Object.assign(new Error("File is offline"), { code: "EDEADLK", path: p });
+        return ${scope === "stat" ? "stat" : "read"}(p,...args);
+      }
+    }));
+    const { withIndex } = await import(core + "db.ts");
+    const retention = () => withIndex(lib, undefined, i => i.cards()[0]?.retention);
+    active = true;
+    const during = retention();
+    active = false;
+    const result = { during, after: retention() };
+  `);
+  expect(result).toEqual({ during: 0.8, after: 0.88 });
+});
+
+test("a rating during a source download agrees with the queue and the replay after recovery (F-new-mac-rating-download)", async () => {
+  const { lib, item, card } = await library();
+  await setItemPriority(lib, item.meta.id, "P3");
+  const now = new Date(Date.now() + 864e5);
+  const expected = cardHistory(lib, card.meta.id, now).next[3];
+  expect(dueQueue(lib, now)[0]?.priority).toBe("P3");
+  const holder = evict(item.docPath);
+  const saved = await recordReview(lib, card.meta.id, { rating: 3, confidence: 2, now });
+  expect(saved.due_next).toBe(expected);
+  renameSync(holder, item.docPath);
+  expect(withIndex(lib, undefined, (i) => i.cards()[0]?.fsrs)).toEqual(saved.state_after);
+  expect(readReviews(lib)).toHaveLength(1);
+});
+
+for (const change of ["removed", "malformed", "replaced"]) test(`a ${change} source cannot supply an old priority for a rating`, async () => {
+  const { lib, item, card } = await library();
+  const now = new Date(Date.now() + 864e5);
+  const expected = cardHistory(lib, card.meta.id, now).next[3];
+  await setItemPriority(lib, item.meta.id, "P3");
+  expect(dueQueue(lib, now)[0]?.priority).toBe("P3");
+  if (change === "removed") rmSync(item.docPath);
+  else if (change === "malformed") writeFileSync(item.docPath, "---\ntitle: [broken\n---\n");
+  else writeFileSync(item.docPath, readFileSync(item.docPath, "utf8").replace("priority: P3", "priority: P1"));
+  const saved = await recordReview(lib, card.meta.id, { rating: 3, confidence: 2, now });
+  expect(saved.due_next).toBe(expected);
+});
+
+test("ending Review checks the library once while several exercises share an offloaded source (F-new-session-offloaded-reads)", async () => {
+  const { lib, item, card } = await library();
+  await setItemPriority(lib, item.meta.id, "P3");
+  const other = writeNewCard(lib, { kind: "card", item: item.meta.id, skills: ["learning"], topics: [], content_type: "fact", question: "When?", answer: "Later", rubric: [] });
+  const { item: neighbor } = await addSnippet(lib, { text: "A separate source." });
+  const ids = [card.meta.id, other.meta.id];
+  const now = new Date();
+  for (const id of ids) await recordReview(lib, id, { rating: 3, confidence: 2, now: new Date(+now - 14 * 864e5) });
+  await startSession(lib, now);
+  for (const id of ids) await recordReview(lib, id, { rating: 3, confidence: 2, now });
+  expect(today(lib, now).due).toBe(0);
+  evict(item.docPath);
+  const probe = readProbe(lib, `
+    const { endSession } = await import(core + "sessions.ts");
+    active = true;
+    const result = await endSession(lib, new Date(), "check");
+  `);
+  expect(probe.result).toMatchObject({ reviews: 2, kept: 2, caught_up: true });
+  expect(probe.checks.filter((path) => path === neighbor.docPath)).toHaveLength(1);
+});
 
 describe("iCloud: a file not downloaded yet", () => {
   test("a source whose doc.md iCloud hasn't downloaded is waiting, never an add to delete (F1232)", async () => {

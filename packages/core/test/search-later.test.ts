@@ -1,11 +1,31 @@
 import { afterEach, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { createItem, wordCount } from "../src/items.ts";
-import { openIndex, rebuildIndex } from "../src/db.ts";
+import { createItem, keepPreview, wordCount } from "../src/items.ts";
+import { openIndex, rebuildIndex, withIndex } from "../src/db.ts";
 import { tempLibrary } from "./helpers.ts";
 
 afterEach(() => void delete process.env.ORE_SEARCH_LATER);
+
+for (const later of [false, true]) test(`an unsaved Feed post stays out of search and library retrieval until kept (${later ? "deferred" : "full"}, F-new-preview-retrieval)`, async () => {
+  if (later) process.env.ORE_SEARCH_LATER = "1";
+  const lib = await tempLibrary();
+  const post = await createItem(lib, { type: "article", title: "Spaced practice", body: "Garnet", preview: true });
+  // A note can arrive before the other device's Keep.
+  writeFileSync(join(post.dir, "notes.md"), "Garnet");
+  const read = () => withIndex(lib, undefined, (index) => ({
+    titles: index.items().map((i) => i.title),
+    hits: index.search("Garnet").map((r) => r.kind).sort(),
+    sources: index.sourcesMatching(["Garnet"], 1),
+    notes: index.notesMatching(["Garnet"], 1).map((r) => r.item),
+    broken: index.unindexedDocs(),
+  }));
+  expect(read()).toEqual({ titles: [], hits: [], sources: [], notes: [], broken: [] });
+  await keepPreview(lib, post.meta.id);
+  expect(read()).toEqual({
+    titles: ["Spaced practice"], hits: ["item", "notes"], sources: [post.meta.id], notes: [post.meta.id], broken: [],
+  });
+});
 
 // The iPhone builds its index at every launch, and the search rows were half of a 5 s launch at 1,900 sources
 // (F931): with ORE_SEARCH_LATER a first build leaves them for the first search.

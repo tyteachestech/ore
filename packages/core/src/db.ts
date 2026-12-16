@@ -8,7 +8,7 @@ import { annotationsPath, readAnnotations } from "./annotations.ts";
 import { errorLine, fileStamp, logFiles, visible } from "./fsutil.ts";
 import { readCardFile } from "./cards.ts";
 import { parseFrontmatter } from "./frontmatter.ts";
-import { ID_END, itemFolders, readItemDir } from "./items.ts";
+import { ID_END, itemFolders, readItemDir, sourceWaiting } from "./items.ts";
 import { paths, type Library } from "./library.ts";
 import { diagramPath, parseScene, sceneOutline } from "./diagrams.ts";
 import { readReviews, type FsrsState, type Review } from "./reviews.ts";
@@ -18,12 +18,12 @@ import { desiredRetention, loadSkills, type Priority } from "./skills.ts";
 // .index/library.sqlite is a disposable cache of the files: FTS5 search plus
 // card states replayed from the review log. Every open syncs it by comparing
 // each file's stamp, including each log in a group, so same-size edits are picked up.
-const SCHEMA_VERSION = "12"; // 12: paths relative to the library; 11: per-file stamps; 10: fts.chars keeps runs apart; 9: items.priority, the importance he set on a source; 5: card_state.sig, so a new review replays only its own card; 6: rebuilt once to drop doubled search rows; 7: again, for rows from copied folders; 8: fts.chars, words inside Chinese, Japanese and Thai
+const SCHEMA_VERSION = "13"; // 13: hide unsaved Feed previews; 12: paths relative to the library; 11: per-file stamps; 10: fts.chars keeps runs apart; 9: items.priority, the importance he set on a source; 5: card_state.sig, so a new review replays only its own card; 6: rebuilt once to drop doubled search rows; 7: again, for rows from copied folders; 8: fts.chars, words inside Chinese, Japanese and Thai
 
 const SCHEMA = `
 create table meta(key text primary key, value text);
 create table files(path text primary key, kind text, stamp text);
-create table items(id text primary key, path text, title text, type text, status text, skills text, topics text, finished_at text, enriched_at text, archived integer, priority text);
+create table items(id text primary key, path text, title text, type text, status text, skills text, topics text, finished_at text, enriched_at text, archived integer, priority text, preview integer);
 create table cards(id text primary key, path text, kind text, state text, item text, annotation text, from_notes integer, content_type text, skills text, topics text, question text, created text);
 create table card_state(id text primary key, retention real, fsrs text, due text, reps integer, sig text);
 create virtual table fts using fts5(kind unindexed, ref unindexed, item unindexed, title, body, chars);
@@ -43,13 +43,15 @@ function sourceDirs(lib: Library, blocked: (error: unknown, dir: string) => void
   for (const dir of itemFolders(lib, blocked)) {
     if (ID_END.test(dir)) dirs.set(dir, dir.slice(-26));
     else if (existsSync(join(dir, "doc.md"))) renamed.push(dir);
+    else if (existsSync(join(dir, ".doc.md.icloud"))) blocked(sourceWaiting(dir), dir);
   }
   const named = new Set(dirs.values());
   for (const dir of renamed.sort()) {
     let id: string;
     try {
       id = readItemDir(dir).meta.id;
-    } catch {
+    } catch (e) {
+      if ((e as { code?: string } | null)?.code) blocked(e, dir);
       continue;
     }
     if (!named.has(id)) (named.add(id), dirs.set(dir, id));
@@ -89,9 +91,9 @@ function scan(lib: Library, errors: SyncReport["errors"]): { dirs: Map<string, s
     // Files can disappear after listing, including any of thousands of exercises.
     // Ask once for both presence and the current stamp.
     const s = statSync(path, { throwIfNoEntry: false });
-    if (kind === "doc" && s && "unavailable" in s && s.unavailable) {
-      blocked(s.unavailable, path);
-      return;
+    if (kind === "doc") {
+      if (!s && existsSync(join(dirname(path), ".doc.md.icloud"))) return blocked(sourceWaiting(dirname(path)), path);
+      if (s && "unavailable" in s && s.unavailable) return blocked(s.unavailable, path);
     }
     if (s) out.push({ path, kind, stamp: fileStamp(s) });
   };
@@ -105,7 +107,12 @@ function scan(lib: Library, errors: SyncReport["errors"]): { dirs: Map<string, s
     out.push({ path, kind, stamp: together(files) });
   };
   for (const dir of dirs.keys()) {
-    add(join(dir, "doc.md"), "doc");
+    const doc = join(dir, "doc.md");
+    try { add(doc, "doc"); }
+    catch (e) {
+      if (!(e as { code?: string } | null)?.code) throw e;
+      blocked(e, doc);
+    }
     // One entry for a source's highlight log however many device files it spans (they are indexed together).
     const logs = logFiles(annotationsPath(dir), searchFiles(dir));
     if (logs.length) out.push({ path: annotationsPath(dir), kind: "ann", stamp: together(logs) });
@@ -243,7 +250,7 @@ export class LibraryIndex {
 
   items(): ItemRow[] {
     return this.db
-      .query<Record<string, unknown>, []>("select * from items")
+      .query<Record<string, unknown>, []>("select * from items where preview = 0")
       .all()
       .map((r) => ({ ...(r as unknown as ItemRow), skills: JSON.parse(r.skills as string), topics: JSON.parse(r.topics as string) }));
   }
@@ -285,10 +292,10 @@ export class LibraryIndex {
     const needBody = spelled.length > 0 || unspaced.length > 0;
     const capped = !spelled.length && !bySource && !within && !without?.length;
     // A hit in the title counts five times one in the body (bm25 weights by column). Archived sources,
-    // and everything in them, stay out.
+    // unsaved Feed previews and everything in them stay out.
     const rows = this.db
       .query<Omit<SearchHit, "snippet"> & { id: number; body?: string; annotation: string | null }, [string, string, number]>(
-        `select rowid as id, kind, ref, item, title${needBody ? ", body" : ""}, case when kind = 'card' then (select annotation from cards where cards.id = fts.ref) end as annotation from fts where fts match ? and (item is null or item not in (select id from items where archived = 1)) order by (kind = 'item' and title = ? collate nocase) desc, bm25(fts, 0, 0, 0, 5, 1, 1) limit ?`,
+        `select rowid as id, kind, ref, item, title${needBody ? ", body" : ""}, case when kind = 'card' then (select annotation from cards where cards.id = fts.ref) end as annotation from fts where fts match ? and (item is null or item not in (select id from items where archived = 1 or preview = 1)) order by (kind = 'item' and title = ? collate nocase) desc, bm25(fts, 0, 0, 0, 5, 1, 1) limit ?`,
       )
       .all(match, query.trim().normalize("NFC"), capped ? limit : -1);
     const seen = new Set<string>();
@@ -420,16 +427,16 @@ function addFts(db: Database, [kind, ref, item, title, body]: [string, string, s
 }
 
 /** `part`: the file's rows (what the lists and the queue read), its search rows, or both (`SEARCH_LATER`). */
-function indexFile(db: Database, lib: Library, f: Pick<FileStat, "path" | "kind">, part: "rows" | "search" | "both" = "both"): void {
+function indexFile(db: Database, lib: Library, f: Pick<FileStat, "path" | "kind">, part: "rows" | "search" | "both", doc?: ReturnType<typeof readItemDir>): void {
   const dir = dirname(f.path);
   const rows = part !== "search", search = part !== "rows";
   if (f.kind === "doc") {
-    const item = readItemDir(dir);
+    const item = doc ?? readItemDir(dir);
     const m = item.meta;
-    if (rows) db.run("insert or replace into items values (?,?,?,?,?,?,?,?,?,?,?)", [
-      m.id, relative(lib.root, f.path), m.title, m.type, m.status, JSON.stringify(m.skills), JSON.stringify(m.topics), m.finished_at ?? null, m.enriched_at ?? null, m.archived_at ? 1 : 0, m.priority ?? null,
+    if (rows) db.run("insert or replace into items values (?,?,?,?,?,?,?,?,?,?,?,?)", [
+      m.id, relative(lib.root, f.path), m.title, m.type, m.status, JSON.stringify(m.skills), JSON.stringify(m.topics), m.finished_at ?? null, m.enriched_at ?? null, m.archived_at ? 1 : 0, m.priority ?? null, m.preview ? 1 : 0,
     ]);
-    if (search) addFts(db, ["item", m.id, m.id, m.title, item.body]);
+    if (search && !m.preview) addFts(db, ["item", m.id, m.id, m.title, item.body]);
   } else if (f.kind === "card") {
     const c = readCardFile(f.path);
     const m = c.meta;
@@ -441,11 +448,13 @@ function indexFile(db: Database, lib: Library, f: Pick<FileStat, "path" | "kind"
     // Everything else is search rows only.
   } else if (f.kind === "ann") {
     const item = readItemDir(dir);
+    if (item.meta.preview) return;
     for (const a of readAnnotations(item)) {
       addFts(db, ["annotation", a.id, item.meta.id, `${marksOf(a).join(",") || "keep"}: ${item.meta.title}`, [a.exact, visibleWords(a)].filter(Boolean).join("\n")]);
     }
   } else if (f.kind === "notes") {
     const item = readItemDir(dir);
+    if (item.meta.preview) return;
     addFts(db, ["notes", item.meta.id, item.meta.id, `My notes: ${item.meta.title}`, noteBody(f.path)]);
   } else if (f.kind === "skill-notes") {
     // The skill the folder is marked as: after a rename in Finder its name is no longer the id (real-use round 16).
@@ -588,10 +597,13 @@ function syncIndexOnce(lib: Library): { index: LibraryIndex; report: SyncReport 
         for (const f of changed) {
           // Otherwise always, not only for files this process saw before: several `ore` processes sync at once (the
           // app's launch), and one that read the files table before another committed would index a file twice.
-          if (!fresh) dropFile(db, lib, f.path, f.kind, idOf);
           let stamp = f.stamp;
           try {
-            indexFile(db, lib, f, part);
+            // A Mac file can look present until the read itself (EDEADLK).
+            // Read it before dropping its last known importance and search row.
+            const doc = f.kind === "doc" ? readItemDir(dirname(f.path)) : undefined;
+            if (!fresh) dropFile(db, lib, f.path, f.kind, idOf);
+            indexFile(db, lib, f, part, doc);
           } catch (e) {
             if (corruptIndex(e)) throw e;
             // An incomplete exercise set cannot tell Today or a session that
@@ -600,6 +612,7 @@ function syncIndexOnce(lib: Library): { index: LibraryIndex; report: SyncReport 
             if (f.kind === "card" && code && ["EBUSY", "EACCES", "EPERM", "EIO", "EDEADLK", "EDEADLOCK"].includes(code)) throw e;
             // A temporary I/O failure may clear without a file edit. A syntax error waits for an edit.
             if (code) stamp = "";
+            else if (!fresh && f.kind === "doc") dropFile(db, lib, f.path, f.kind, idOf);
             report.errors.push({ path: relative(lib.root, f.path), error: errorLine(e) });
           }
           db.run("insert or replace into files values (?,?,?)", [relative(lib.root, f.path), f.kind, stamp]);

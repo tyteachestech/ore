@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { readFileSync } from "node:fs";
 import { type Locator, type Page } from "playwright";
 import { $ } from "bun";
-import { AGENTS, doubleTap, askFieldIsPlain, fits44, itemFile, journey, longPassages, macChanges, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press as hold, swipe, tap, TESTING, until, phoneTab } from "../harness";
+import { AGENTS, doubleTap, askFieldIsPlain, fits44, itemFile, journey, longPassages, macChanges, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press as hold, slid, swipe, tap, TESTING, until, phoneTab } from "../harness";
 
 // iPhone sizes, not the Mac's (Tyler 2026-11-13, option A): list titles 17 pt, every tap 44 pt, the bar's buttons round.
 journey("phone: Finish comes straight after a source's text, with the room for the bars under it (F88)", async (page) => {
@@ -1144,4 +1144,47 @@ journey("phone: Finish's card sits inside the screen, the source keeps its width
   await card.waitFor({ state: "detached" });
   await Bun.sleep(500);
   if (Math.abs((await at()) - was) > 2) throw new Error(`he was ${was} pt down the source; after Finish was closed he is at ${await at()}`);
+}, "phone");
+
+journey("phone: a delayed skills list and a failed source list each keep their own status and retry", async (page) => {
+  // These reads land independently. Keep one pending until navigation discards its page.
+  await page.addInitScript(`
+    if (sessionStorage.heldSkills) window.__ORE_SLOW = { skills: 60000 };
+    if (sessionStorage.failedSources) window.__ORE_FAIL = { ls: "Sources are downloading." };
+  `);
+  const issues: string[] = [];
+  await page.evaluate(() => sessionStorage.setItem("heldSkills", "1"));
+  await page.reload();
+  await phoneTab(page, "Sources");
+  await page.locator(".phone-sources li button").first().waitFor();
+  await phoneTab(page, "Skills");
+  if (!await page.locator(".phone-root").getByRole("status").filter({ hasText: /Opening|Loading/ }).first().isVisible()) {
+    issues.push("Skills stopped showing progress as soon as Sources arrived");
+  }
+
+  await page.evaluate(() => {
+    sessionStorage.removeItem("heldSkills");
+    sessionStorage.setItem("failedSources", "1");
+  });
+  await page.reload();
+  await phoneTab(page, "Skills");
+  await page.getByText("Sources are downloading.").first().waitFor();
+  await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
+  const skill = page.locator(".phone-skill");
+  await skill.locator("h1").filter({ hasText: "Learning" }).waitFor();
+  const retry = skill.getByRole("button", { name: "Try again", exact: true });
+  if (await skill.getByText(/Nothing to read|No sources match/).isVisible()) issues.push("an unread skill claimed to be empty");
+  if (!await skill.getByText("Sources are downloading.").isVisible() || !await retry.isVisible()) {
+    issues.push("the skill hid the read failure or its retry");
+  }
+  await page.evaluate(() => {
+    sessionStorage.removeItem("failedSources");
+    Object.assign(window, { __ORE_FAIL: {} });
+  });
+  if (issues.length) throw new Error(issues.join(", "));
+  await slid(page);
+  await fits44(page, ".phone-skill .phone-error button", "Retry reading this skill’s sources");
+  await tap(page, retry);
+  await skill.locator(".phone-sources li button").first().waitFor();
+  if (await retry.isVisible()) throw new Error("the error remained after a successful retry");
 }, "phone");

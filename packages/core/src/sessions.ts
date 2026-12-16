@@ -9,7 +9,7 @@ import { findCard } from "./cards.ts";
 import { findVariant } from "./remix.ts";
 import { loadParams, merged, retrievability } from "./scheduler.ts";
 import { desiredRetention, loadSkills, reviewSettings, sourcePriority } from "./skills.ts";
-import { ACTIVE_CAP_MS, isCaughtUp } from "./study.ts";
+import { ACTIVE_CAP_MS, sessionQueue } from "./study.ts";
 import { gemGrade, type GemGrade } from "./today.ts";
 
 export interface SessionReceipt {
@@ -165,8 +165,8 @@ export const DEPTH_CAP_DAYS = 30;
 export function endSession(lib: Library, now = new Date(), caughtUp: boolean | "check" = false, which?: string): Promise<EndReceipt> {
   return withLock(paths.lock(lib), () => {
     // A rating or Undo from another window cannot slip between checking the queue and writing the receipt.
-    const empty = caughtUp === "check" ? isCaughtUp(lib, now) : caughtUp;
-    return receipt(lib, now, empty, which ?? openSessionId(lib));
+    const checked = caughtUp === "check" ? sessionQueue(lib, now) : { caughtUp, items: undefined };
+    return receipt(lib, now, checked.caughtUp, which ?? openSessionId(lib), checked.items);
   });
 }
 
@@ -193,7 +193,7 @@ export function sessionMissed(lib: Library, id: string): { card: string; questio
   });
 }
 
-function receipt(lib: Library, now: Date, caughtUp: boolean, id: string | null): EndReceipt {
+function receipt(lib: Library, now: Date, caughtUp: boolean, id: string | null, items?: ReturnType<typeof sessionQueue>["items"]): EndReceipt {
   if (!id) throw new Error("no open session (ore session start)");
   if (!readSessions(lib).some((r) => r.type === "start" && r.id === id)) throw new Error(`no session ${id}`);
   const w = loadParams(lib);
@@ -204,7 +204,7 @@ function receipt(lib: Library, now: Date, caughtUp: boolean, id: string | null):
     let k: number | undefined;
     try {
       const { skills: own, item } = findCard(lib, card).meta;
-      k = desiredRetention(own, skills, sourcePriority(lib, item));
+      k = desiredRetention(own, skills, items ? items.get(item)?.priority : sourcePriority(lib, item));
     } catch {
       k = undefined;
     }
