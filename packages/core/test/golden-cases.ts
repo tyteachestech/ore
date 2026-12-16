@@ -4,6 +4,16 @@ import { join } from "node:path";
 // each one into the same doc.md as the Mac (#549).
 export const FIX = join(import.meta.dir, "fixtures/intake");
 
+// Both importers see the same saved video for each player. Reusing the talk on unrelated pages
+// puts duplicate evidence in the library the retrieval tests search.
+export const goldenPlayer = `#!/bin/sh
+case "$*" in
+  *oreGolden02*) cat '${join(FIX, "video/leaf.info.json")}' ;;
+  *oreGolden03*) cat '${join(FIX, "video/cup.info.json")}' ;;
+  *) cat '${join(FIX, "video/talk.info.json")}' ;;
+esac
+`;
+
 const HTML = "text/html; charset=utf-8";
 // Each golden doc is also a source in the Ask eval (eval/ask.ts): a new one on the same topic as a
 // question there can crowd out that question's evidence, so pick a fixture's subject apart from theirs.
@@ -52,8 +62,8 @@ export const CASES: { name: string; add: string; serve?: Record<string, [string,
   { name: "web-hn-thread", add: "https://news.ycombinator.com/item?id=11408447", serve: { "https://news.ycombinator.com/item?id=11408447": ["web/hn-thread.html", HTML] }, rewritten: true },
   { name: "web-speakerdeck", add: "https://speakerdeck.com/jennybc/how-to-name-files", serve: { "https://speakerdeck.com/jennybc/how-to-name-files": ["web/speakerdeck.html", HTML] }, rewritten: true },
   { name: "web-discourse", add: "https://meta.discourse.org/t/discourse-new-user-guide/96331", serve: { "https://meta.discourse.org/t/discourse-new-user-guide/96331": ["web/discourse-topic.html", HTML] }, rewritten: true },
-  { name: "web-sequence", add: "https://example.com/courseware/cup", serve: { "https://example.com/courseware/cup": ["web/sequence.html", HTML], "https://captions.test/talk.en.vtt": ["video/talk.en.vtt", "text/vtt"] } },
-  { name: "web-lesson-video", add: "https://example.com/notebook", serve: { "https://example.com/notebook": ["web/lesson-video.html", HTML], "https://captions.test/talk.en.vtt": ["video/talk.en.vtt", "text/vtt"] } },
+  { name: "web-sequence", add: "https://example.com/courseware/cup", serve: { "https://example.com/courseware/cup": ["web/sequence.html", HTML], "https://captions.test/cup.vtt": ["video/cup.vtt", "text/vtt"] } },
+  { name: "web-lesson-video", add: "https://example.com/notebook", serve: { "https://example.com/notebook": ["web/lesson-video.html", HTML], "https://captions.test/leaf.vtt": ["video/leaf.vtt", "text/vtt"] } },
   { name: "web-academy-lesson", add: "https://academy.claude.com/courses/ai-fluency-framework-foundations/introduction-to-ai-fluency", serve: { "https://academy.claude.com/courses/ai-fluency-framework-foundations/introduction-to-ai-fluency": ["web/academy-lesson.html", HTML], "https://academy.claude.com/assets/v1/content/courses/ai-fluency-framework-foundations/lessons/01-introduction-to-ai-fluency/index-lyovv4rv.js": ["web/academy-lesson.js", "text/javascript"], "https://captions.test/talk.en.vtt": ["video/talk.en.vtt", "text/vtt"] }, rewritten: true },
   // A ChatGPT answer pasted as HTML (ore add --stdin --html), written for Ore in the shape its page copies.
   { name: "pasted-chatgpt", add: join(FIX, "files/chatgpt-copy.html"), paste: true, serve: { "https://images.example.org/starter-rise.png": ["files/screenshot.png", "image/png"] } },

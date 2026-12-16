@@ -137,8 +137,26 @@ export function splitPassages(body: string): Omit<Passage, "id" | "item" | "titl
 export function retrieve(lib: Library, question: string, max = PASSAGES, only?: string | string[], index?: LibraryIndex): Passage[] {
   const terms = queryTerms(question);
   if (!terms.length) return [];
-  // Six lost a two-source question's second source among 250.
-  const ids = only === undefined ? withIndex(lib, index, (idx) => idx.sourcesMatching(terms, 8)) : [only].flat();
+  const ids = only === undefined ? withIndex(lib, index, (idx) => {
+    const ranked = idx.sourcesMatching(terms, 8);
+    if (ranked.length < 8) return ranked;
+    // A question about two subjects can fill all eight places with the first (F729).
+    // Keep six whole-question matches. Each side gets a chance to bring in one strong
+    // term match outside those six. Still open at most eight files, even for long chats.
+    const parts = question.split(/\b(?:and|versus|vs)\b/i).map(queryTerms).filter((part) => part.length);
+    if (parts.length < 2) return ranked;
+    const picks = new Set(ranked.slice(0, 6));
+    for (const part of parts.slice(-2)) {
+      for (const term of part.slice(0, 4)) {
+        const best = idx.sourcesMatching([term], 1)[0];
+        if (best && !picks.has(best)) {
+          picks.add(best);
+          break;
+        }
+      }
+    }
+    return [...new Set([...picks, ...ranked])].slice(0, 8);
+  }) : [only].flat();
   // Link targets and footnote marks aren't words he reads; a word in the title or heading counts as half a match.
   const tokens = (s: string) => s.replace(/\]\([^)]*\)|\[\^\d+\]/g, " ").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
   const words = (s: string) => new Set(tokens(s));

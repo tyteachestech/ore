@@ -1600,11 +1600,11 @@ describe("import coverage: video", () => {
   });
 
   test("a lesson with a VideoObject keeps the transcript and the written exercise", async () => {
-    ytdlp({ title: "Why We Forget", webpage_url: "https://www.youtube.com/watch?v=oreGolden01", subtitles: { en: [{ ext: "vtt", url: "https://captions.test/en.vtt" }] } });
+    ytdlp({ title: "Drawing a leaf", webpage_url: "https://www.youtube.com/watch?v=oreGolden02", subtitles: { en: [{ ext: "vtt", url: "https://captions.test/en.vtt" }] } });
     const url = "https://example.com/notebook";
     serve({ [url]: { body: web("lesson-video.html"), type: HTML }, "https://captions.test/en.vtt": { body: VTT, type: "text/vtt" } });
     const item = await addSource(await tempLibrary(), url);
-    expect(item.meta).toMatchObject({ type: "article", title: "A field notebook", author: "Maya Reed", published: "2026-11-28T09:00:00+00:00", video: "https://www.youtube.com/watch?v=oreGolden01" });
+    expect(item.meta).toMatchObject({ type: "article", title: "A field notebook", author: "Maya Reed", published: "2026-11-28T09:00:00+00:00", video: "https://www.youtube.com/watch?v=oreGolden02" });
     expect(item.body).toStartWith("## Video transcript\n\n[00:00] Welcome to the talk.");
     expect(item.body).toContain("[01:00] Then we train the model.");
     expect(item.body).toContain("Take a pencil");
@@ -1613,11 +1613,11 @@ describe("import coverage: video", () => {
   });
 
   test("Open edX: read every tab in order, without the player controls or raw markup", async () => {
-    ytdlp({ title: "Reading the scale", webpage_url: "https://www.youtube.com/watch?v=oreGolden01", subtitles: { en: [{ ext: "vtt", url: "https://captions.test/en.vtt" }] } });
+    ytdlp({ title: "Reading the scale", webpage_url: "https://www.youtube.com/watch?v=oreGolden03", subtitles: { en: [{ ext: "vtt", url: "https://captions.test/en.vtt" }] } });
     const url = "https://example.com/courseware/cup";
     serve({ [url]: { body: web("sequence.html"), type: HTML }, "https://captions.test/en.vtt": { body: VTT, type: "text/vtt" } });
     const item = await addSource(await tempLibrary(), url);
-    expect(item.meta).toMatchObject({ type: "article", title: "Reading a measuring cup", video: "https://www.youtube.com/watch?v=oreGolden01" });
+    expect(item.meta).toMatchObject({ type: "article", title: "Reading a measuring cup", video: "https://www.youtube.com/watch?v=oreGolden03" });
     expect(item.body).toContain("[00:00] Welcome to the talk.");
     expect(item.body).toMatch(/## The first mark[\s\S]*Place the cup[\s\S]*## A second reading[\s\S]*empty the cup/);
     expect(item.body).toContain(`[Exercise](${url})`);
@@ -1637,7 +1637,7 @@ describe("import coverage: video", () => {
       return addSource(lib, url);
     };
     await expect(read(page.replace("vertical", "unknown"))).rejects.toThrow(/course tab/);
-    await expect(read(page.replace("oreGolden01", "missing"))).rejects.toThrow(/lesson video/);
+    await expect(read(page.replace("oreGolden03", "missing"))).rejects.toThrow(/lesson video/);
     writeFileSync(join(bin, "yt-dlp"), '#!/bin/sh\necho "video unavailable" >&2\nexit 1\n');
     chmodSync(join(bin, "yt-dlp"), 0o755);
     await expect(read(page)).rejects.toThrow(/video unavailable/i);

@@ -93,6 +93,17 @@ The Leitner system was proposed by Sebastian Leitner, who wrote about the Leitne
     expect(retrieve(lib, "Who came up with the Leitner system?")[0]!.heading).toBe("Origin");
   });
 
+  test("a second subject keeps its strongest source among many matches for the first", async () => {
+    const lib = await tempLibrary();
+    for (let i = 0; i < 10; i++) await createItem(lib, { type: "article", title: `Orchard harvest dates ${i}`, body: "Check orchard fruit before harvest. Dates shift by region." });
+    for (let i = 0; i < 40; i++) await createItem(lib, { type: "article", title: `Field guide ${i}`, body: "Collecting shells by the bay." });
+    const tides = await createItem(lib, { type: "article", title: "Coastal notes", body: "Plan around tides. A low spring tide exposes the sea floor." });
+    const ps = retrieve(lib, "Compare orchard harvest dates and tides.");
+    expect(ps.some((p) => p.item === tides.meta.id)).toBe(true);
+    expect(ps.some((p) => p.title.startsWith("Orchard"))).toBe(true);
+    expect(new Set(ps.map((p) => p.item)).size).toBeLessThanOrEqual(8);
+  });
+
   test("a long passage that names a word never scores below one that only sits under it in the title", async () => {
     const lib = await tempLibrary();
     const filler = (n: number) => Array.from({ length: n }, (_, i) => `Filler sentence ${i} about other things.`).join(" ");

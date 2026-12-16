@@ -3,31 +3,20 @@ id: <id>
 type: article
 title: A field notebook
 url: https://example.com/notebook
-video: https://www.youtube.com/watch?v=oreGolden01
+video: https://www.youtube.com/watch?v=oreGolden02
 author: Maya Reed
 published: 2026-11-28T09:00:00+00:00
 captured_at: <time>
-text_sha256: 3d76c9853dce7aa3c25d5cd7df6cc76ce11343690a75d77d169b04456cdd76de
+text_sha256: a70aac2599bfe90ce60e5be587aee7cc040538e1b631ee07eb820ea520d1e5bd
 status: inbox
 skills: []
 topics: []
 ---
 ## Video transcript
 
-### The forgetting curve
+[00:00] Trace the outer edge of the leaf first.
 
-[00:00] welcome back today we're looking at memory and why we forget most of what we read the first idea is the forgetting curve
-
-### Fighting it
-
-[01:02] so how do we fight it we test ourselves and we space the tests out over days thanks for watching
-
-## From the description
-
-A short talk on forgetting and practice.
-  
-00:00 The forgetting curve  
-01:00 Fighting it
+[01:00] Draw the veins from the stem to the edge.
 
 <!-- end of video transcript -->
 
