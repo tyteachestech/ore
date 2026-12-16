@@ -2,7 +2,7 @@ import { type Page } from "playwright";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { openLibrary, writeNewCard } from "../../../../packages/core/src/index";
-import { answered, awayAndBack, hold, isHeld, journey, LIB, loaded, openSource, ore, oreCalls, release, reveal, searchPick, select, settled, startReview, TESTING, type TryRec, until } from "../harness";
+import { answered, awayAndBack, duringReply, hold, isHeld, journey, LIB, loaded, openSource, ore, oreCalls, release, reveal, searchPick, select, settled, startReview, TESTING, type TryRec, until } from "../harness";
 
 journey("try it: 4 marks a technique, the Forge makes it the one he is trying, each use is kept (through a failed save and a reload), and the third makes it his", async (page) => {
   await openSource(page, TESTING);
@@ -639,19 +639,6 @@ journey("forge: rehearse from memory, pick a different cue, then undo the plan w
   }
 });
 
-// An answer held after the write landed lets him keep typing in the same field.
-async function duringReply(page: Page, command: "tried" | "try", save: () => Promise<void>, type: () => Promise<void>) {
-  await page.evaluate(cmd => { Object.assign(window, { __ORE_SLOW: { [cmd]: 60000 } }); }, command);
-  try {
-    await save();
-    await until("the write is saved and its reply held", () => isHeld(page, command));
-    await type();
-  } finally {
-    await page.evaluate(() => { Object.assign(window, { __ORE_SLOW: {} }); });
-    await release(page, command);
-  }
-}
-
 journey("forge: a late save leaves the newer reflection in its field and records one use", async (page) => {
   const id = await newTry(page, "Creativity", "Draw an outline");
   try {
@@ -768,5 +755,28 @@ journey("forge: a choice changed on another device leaves the preceding Undo rea
   } finally {
     await ore("annotate", id, "--status=deleted");
     await ore("annotate", first.id, "--status=deleted");
+  }
+});
+
+journey("forge: a plan reopened while its write waits shows the save and keeps the next draft", async (page) => {
+  const id = await newTry(page, "Creativity", "Outline the essay");
+  try {
+    const field = page.locator(".plan-line", { hasText: "I’ll" }).locator("textarea");
+    await hold(page, "try");
+    await field.fill("Write the introduction");
+    await field.press("Enter");
+    await until("the write is waiting", () => isHeld(page, "try"));
+    await page.locator(".sidebar .side-item", { hasText: /^Learning$/ }).first().click();
+    await page.locator(".skill-hero").waitFor();
+    await page.getByRole("button", { name: "Back", exact: true }).first().click();
+    await page.locator(".try-title", { hasText: "Outline the essay" }).waitFor();
+    await field.fill("Write one paragraph");
+    await release(page, "try");
+    await settled(page);
+    await page.locator(".try-title", { hasText: "Write the introduction" }).waitFor();
+    if ((await field.inputValue()) !== "Write one paragraph") throw new Error("The save erased the next draft");
+  } finally {
+    await release(page, "try");
+    await ore("annotate", id, "--status=deleted");
   }
 });

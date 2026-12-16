@@ -1,7 +1,7 @@
 import { existsSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { type Page } from "playwright";
-import { AGENTS, answered, awayAndBack, BRIDGE, failNext, hold, isHeld, journey, openSource, ore, oreCalls, release, type Rigged, settled, TESTING, unhold, until } from "../harness";
+import { AGENTS, answered, awayAndBack, BRIDGE, duringReply, failNext, hold, isHeld, journey, openSource, ore, oreCalls, release, type Rigged, settled, TESTING, unhold, until } from "../harness";
 
 journey("All sources and a skill: a slow first read shows which lists are still loading (F-new-library-wait)", async (page) => {
   await page.addInitScript('window.__ORE_HOLD = { ls: Array(8).fill("manual"), questions: Array(8).fill("manual"), "tries --skill=learning": Array(8).fill("manual") }');
@@ -1245,5 +1245,55 @@ journey("Questions stay readable on the skill and in Collected beside a download
   } finally {
     if (existsSync(placeholder)) renameSync(placeholder, path);
     await ore("annotate", q.annotation.id, "--status=deleted");
+  }
+});
+
+// Try again has already read the old list when a local edit lands.
+for (const [skill, name] of [
+  [true, "Questions: a delayed retry keeps the answered status on the skill"],
+  [false, "Questions: a delayed retry keeps the saved answer in Collected"],
+] as const) journey(name, async (page) => {
+  const title = "Does this hold for kids?";
+  const answer = "Yes, for younger readers too.";
+  const warning = page.getByRole("alert").filter({ hasText: "Waiting for questions" });
+  await page.evaluate(() => { Object.assign(window, {
+    __ORE_EDIT: { questions: (q: object) => ({ ...q, warning: "Waiting for questions" }) },
+  }); });
+  if (skill) await page.getByRole("button", { name: /^Learning/ }).first().click();
+  else {
+    await openSource(page, TESTING);
+    await page.getByRole("tab", { name: "Collected" }).click();
+  }
+  await warning.waitFor();
+  await page.evaluate(() => { Object.assign(window, { __ORE_EDIT: {} }); });
+  const row = page.locator(skill ? ".skill-col.side .question-quote" : ".qp-row").filter({ hasText: title });
+  const piece = page.getByRole("button", { name: "Edit: " + answer });
+  await duringReply(page, "questions", () => warning.getByRole("button", { name: "Try again" }).click(), async () => {
+    if (skill) {
+      await row.click({ button: "right" });
+      const changed = answered(page, "annotate");
+      await page.getByRole("menuitem", { name: "Mark answered" }).click();
+      await changed;
+      await row.waitFor({ state: "hidden" });
+    } else {
+      await row.click();
+      const field = page.getByLabel("Your answer to " + title);
+      await field.fill(answer);
+      await field.press("Enter");
+      await piece.waitFor();
+    }
+  });
+  await settled(page);
+  await warning.waitFor({ state: "detached" });
+  const stale = skill ? await row.isVisible() : !await piece.isVisible();
+  if (!skill) await page.keyboard.press("Escape");
+  await page.keyboard.press("Meta+z");
+  await settled(page);
+  if (stale) throw new Error("The reply replaced a saved edit with the older question");
+  if (skill) await row.waitFor();
+  else {
+    await row.click();
+    await page.getByLabel("Your answer to " + title).waitFor();
+    await piece.waitFor({ state: "hidden" });
   }
 });

@@ -12,7 +12,7 @@ import { change, valueChange, type Change } from "./change";
 import { ore, opt, removeEntry, rereadLocal, PHONE, type CardFull, type SavedTry, type Skill, type Try, type TryList } from "./ore";
 import { useLate, Working } from "./Working";
 import { passageText } from "./text";
-import { errorText, kept, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
+import { errorText, kept, useFocusWhileMounted, useLibraryChanges, wakeOnLanding, type Notify } from "./util";
 
 // The apply half of a skill (D322). An idea he marked to try is a stone: it waits, then it is the one
 // he is trying now, and each use swells its dots; once it is his it is a tool, a pickaxe beside the skill's
@@ -133,7 +133,9 @@ export function useTries(skill: string, notify: Notify) {
   const [retrying, setRetrying] = useState(false);
   const changes = useLibraryChanges();
   const version = useRef(0);
+  const mounted = useRef(false);
   const reload = useCallback(async (retry = false) => {
+    if (!mounted.current) return;
     const read = ++version.current;
     if (retry) setRetrying(true);
     try {
@@ -150,10 +152,11 @@ export function useTries(skill: string, notify: Notify) {
     }
   }, [skill]);
   useEffect(() => {
-    let live = true;
-    queueMicrotask(() => { if (live) void reload(); });
+    mounted.current = true;
+    const at = version.current;
+    queueMicrotask(() => { if (at === version.current) void reload(); });
     return () => {
-      live = false;
+      mounted.current = false;
       version.current++;
     };
   }, [reload, changes]);
@@ -161,7 +164,10 @@ export function useTries(skill: string, notify: Notify) {
   const save = async (edit: Change) => {
     let read: Promise<unknown> | undefined;
     // The write stands even if the re-read fails: he can undo it, and a second Enter must not write it twice.
-    const ok = await change(notify, { ...edit, settled: () => void (read = reload()) });
+    const ok = await change(notify, {
+      ...edit, settled: () => void (read = reload()),
+      out: write => wakeOnLanding()(write), // A plan reopened before this write ran has its own list.
+    });
     await read;
     return ok;
   };

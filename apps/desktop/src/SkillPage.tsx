@@ -20,8 +20,8 @@ import { DotRing } from "./Ring";
 import { Gem, GEM_WORD, gemHint, GemRing, levelRing, NearGoal, type GemKind } from "./Gem";
 import { change, valueChange } from "./change";
 import { addedAgain, importHistory } from "./import-actions";
-import { depthText, levelProgress, ore, opt, PHONE, rereadLocal, type AddedSource, type Question, type QuestionList, type Research, type Skill, type SkillStats } from "./ore";
-import { AnswerBox, AskQuestion, announce, questionText, typedQuestion, useQuestionEdits } from "./Questions";
+import { depthText, levelProgress, ore, opt, PHONE, type AddedSource, type Question, type Research, type Skill, type SkillStats } from "./ore";
+import { AnswerBox, AskQuestion, announce, questionText, typedQuestion, useQuestionEdits, useQuestions } from "./Questions";
 import { SkillChip, SkillName } from "./Skills";
 import { Roll } from "./Roll";
 import { errorText, focusQuietly, kept, load, save, usable, useFocusBack, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
@@ -640,10 +640,7 @@ function Growth({ points }: { points: SkillStats["growth"] }) {
  *  Begin research runs D17 research, and a source added from it is linked to the question. Nothing
  *  counts or badges them (D23). */
 function Questions({ skill, onMatches, onQuestion, onOpenSource, onAdded, notify }: { skill: Skill; onMatches: Props["onMatches"]; onQuestion: (q: Question) => void; onOpenSource: (id: string) => void; onAdded: () => void; notify: Notify }) {
-  const [qs, setQs] = useState<Question[] | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [retrying, setRetrying] = useState(false);
-  const checkLocal = useRef(false);
+  const { qs, setQs, failed: loadError, retrying, reload, retry, writing } = useQuestions("skill", skill.id);
   const loading = !loadError && (qs === null || retrying);
   const opening = useLate(loading, 300);
   const [showAnswered, setShowAnswered] = useState(false);
@@ -651,48 +648,6 @@ function Questions({ skill, onMatches, onQuestion, onOpenSource, onAdded, notify
   const [asking, setAsking] = useState(false);
   const askRef = useRef<HTMLButtonElement>(null);
   useFocusBack(asking, askRef);
-  const [version, setVersion] = useState(0);
-  const changes = useLibraryChanges();
-  const reload = () => setVersion((v) => v + 1);
-  /** Goes up when a write to an answer's pieces starts or ends (AnswerBox `onWriting`): a read out across one is made again. */
-  const writes = useRef(0);
-  /** A read landed while a write was out: it is made again once, when that write ends (odd = one is out). */
-  const owed = useRef(false);
-  const writing = useCallback(() => {
-    if (++writes.current % 2 === 0 && owed.current) {
-      owed.current = false;
-      setVersion((v) => v + 1);
-    }
-  }, []);
-
-  useEffect(() => {
-    let live = true;
-    const at = writes.current;
-    setLoadError(null);
-    queueMicrotask(async () => {
-      if (!live) return;
-      try {
-        // Only an explicit retry reopens files the phone stopped asking for.
-        if (checkLocal.current) {
-          checkLocal.current = false;
-          await rereadLocal();
-          if (!live) return;
-        }
-        const { questions, warning } = await ore<QuestionList>("questions", opt("skill", skill.id), "--with-status");
-        if (!live) return;
-        if (writes.current !== at) return writes.current % 2 ? (owed.current = true) : reload();
-        setQs(questions);
-        setLoadError(warning);
-      } catch (e) {
-        if (!live) return;
-        setLoadError(errorText(e));
-      }
-      setRetrying(false);
-    });
-    return () => {
-      live = false;
-    };
-  }, [skill.id, version, changes]);
 
   useLayoutEffect(() => {
     if (!onMatches) return;
@@ -703,7 +658,7 @@ function Questions({ skill, onMatches, onQuestion, onOpenSource, onAdded, notify
     onMatches(matches);
   }, [qs, onMatches]);
 
-  const { setStatus, remove } = useQuestionEdits(setQs, notify);
+  const { setStatus, remove } = useQuestionEdits(setQs, notify, writing);
 
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState("");
@@ -760,7 +715,7 @@ function Questions({ skill, onMatches, onQuestion, onOpenSource, onAdded, notify
       {loading && opening && <p className="quiet"><Working stage="read" label="Loading questions…" /></p>}
       {loadError && <div className="empty-state err" role="alert">
         <p>{loadError}</p>
-        <button className="pill-btn" onClick={() => { checkLocal.current = true; setRetrying(true); reload(); }}>Try again</button>
+        <button className="pill-btn" onClick={retry}>Try again</button>
       </div>}
       {!retrying && !loadError && qs && !qs.length && !asking && !find && <p className="quiet">No questions yet. Add one with +, or highlight a passage as a question while you read.</p>}
       {!retrying && !loadError && qs && find && !found.length && <p className="quiet">No questions match “{find}”.</p>}
@@ -806,7 +761,7 @@ function QuestionRow({ q, skill, onQuestion, onOpenSource, onAdded, onStatus, on
   onRemove: (q: Question) => void;
   /** After his answer changed: the list reloads. */
   onChanged: () => void;
-  onWriting: () => void;
+  onWriting: (write: Promise<unknown>) => void;
   notify: Notify;
 }) {
   const [found, setFound] = useState<Research["sources"] | null>(null);
