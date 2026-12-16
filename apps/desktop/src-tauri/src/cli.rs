@@ -1,8 +1,10 @@
+use std::collections::HashMap;
 use std::env;
 use std::io::{Read, Write};
-use std::os::unix::process::ExitStatusExt;
-use std::process::{ChildStderr, Command, Output, Stdio};
+use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::{Path, PathBuf};
+use std::process::{ChildStderr, Command, Output, Stdio};
+use std::sync::{Mutex, OnceLock};
 
 /// A release must keep the same command code through a pull or a rollback (D30).
 /// Only Nightly and development builds can opt into another CLI for a test.
@@ -72,6 +74,51 @@ fn trapped(status: std::process::ExitStatus) -> bool {
     status.signal() == Some(SIGTRAP) || status.code() == Some(TRAP_EXIT)
 }
 
+enum State { Waiting, Running(u32), Cancelled }
+
+fn jobs() -> &'static Mutex<HashMap<String, State>> {
+    static JOBS: OnceLock<Mutex<HashMap<String, State>>> = OnceLock::new();
+    JOBS.get_or_init(Default::default)
+}
+
+/// Reserve a named job before resolving the login PATH. Cancel and the one-byte
+/// permission to run use the same lock. Neither a long wait nor a paste holds it.
+#[derive(Default)]
+pub struct Job(Option<String>);
+
+impl Job {
+    pub fn new(name: Option<String>) -> Result<Self, String> {
+        if let Some(id) = &name {
+            let mut jobs = jobs().lock().unwrap();
+            if jobs.contains_key(id) { return Err("This command is already running.".into()); }
+            jobs.insert(id.clone(), State::Waiting);
+        }
+        Ok(Self(name))
+    }
+
+    fn active<T>(&self, action: impl FnOnce(&mut State) -> T) -> Result<T, String> {
+        let Some(name) = &self.0 else { return Ok(action(&mut State::Waiting)) };
+        match jobs().lock().unwrap().get_mut(name) {
+            None | Some(State::Cancelled) => Err("Cancelled.".into()),
+            Some(state) => Ok(action(state)),
+        }
+    }
+
+    pub fn cancel(name: &str) {
+        let mut jobs = jobs().lock().unwrap();
+        let Some(state) = jobs.get_mut(name) else { return };
+        if let State::Running(pid) = std::mem::replace(state, State::Cancelled) {
+            let _ = Command::new("kill").args(["-s", "TERM", "--", &format!("-{pid}")]).status();
+        }
+    }
+}
+
+impl Drop for Job {
+    fn drop(&mut self) {
+        if let Some(name) = &self.0 { jobs().lock().unwrap().remove(name); }
+    }
+}
+
 /// A Mac runtime can trap before any library code runs. The bundled helper says "R" when
 /// ready and cannot open a library until we send "G". Only a trap before that handshake
 /// can start one replacement. Even a failed write to the pipe might have delivered a save.
@@ -79,40 +126,40 @@ pub fn execute(
     cmd: &mut Command,
     bundled: bool,
     input: Option<&str>,
-    mut register: impl FnMut(u32) -> bool,
+    job: &Job,
     read_errors: impl Fn(ChildStderr) -> String + Sync,
 ) -> Result<(Output, String), String> {
     cmd.stdin(if bundled || input.is_some() { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    // Its own group, so Cancel stops the tools it runs too (yt-dlp, the transcriber).
+    if job.0.is_some() { cmd.process_group(0); }
     let mut replaced = false;
     loop {
-        let mut child = cmd.spawn().map_err(|e| format!("could not run ore: {e}"))?;
-        let active = register(child.id());
+        let mut child = job.active(|state| cmd.spawn().inspect(|child| *state = State::Running(child.id())))?
+            .map_err(|e| format!("could not run ore: {e}"))?;
         let pipe = child.stderr.take().unwrap();
         let (start, sent, output, errors) = std::thread::scope(|scope| {
             let drain = scope.spawn(|| read_errors(pipe));
             let start = if bundled { readiness(child.stdout.as_mut().unwrap()) } else { Start::Ready };
-            let stdin = child.stdin.take();
-            let send = active && start == Start::Ready;
-            let write = move || -> std::io::Result<()> {
-                if let Some(mut pipe) = stdin.filter(|_| send) {
-                    if bundled { pipe.write_all(b"G")?; }
-                    if let Some(text) = input { pipe.write_all(text.as_bytes())?; }
+            let mut stdin = child.stdin.take();
+            // A successful go-ahead is final. Never replace this process after it.
+            let permission = job.active(|_| {
+                if bundled && start == Start::Ready { stdin.as_mut().unwrap().write_all(b"G") }
+                else { Ok(()) }
+            });
+            let mut writer = None;
+            if matches!(permission, Ok(Ok(()))) && start == Start::Ready {
+                if let (Some(text), Some(mut pipe)) = (input, stdin.take()) {
+                    writer = Some(scope.spawn(move || pipe.write_all(text.as_bytes())));
                 }
-                Ok(())
-            };
-            // Drain output while sending a large paste. A one-byte go-ahead cannot fill the pipe.
-            let (sent, out) = if input.is_some() {
-                let writer = scope.spawn(write);
-                let out = child.wait_with_output();
-                (writer.join().unwrap(), out)
-            } else {
-                (write(), child.wait_with_output())
-            };
+            }
+            drop(stdin); // EOF on a refusal, cancellation, or a command with no input.
+            let out = child.wait_with_output();
+            let sent = permission.map(|go| writer.map_or(go, |w| w.join().unwrap()));
             (start, sent, out, drain.join().unwrap_or_default())
         });
-        if !active { return Err("Cancelled.".into()); }
+        let sent = sent?;
         let out = output.map_err(|e| format!("could not wait for ore: {e}"))?;
         if start != Start::Ready {
             if start == Start::Closed && !replaced && trapped(out.status) {
@@ -159,26 +206,23 @@ pub fn one_line_error(stderr: &[u8], code: Option<i32>, command: &str) -> String
 
 #[cfg(test)]
 mod tests {
-    use super::one_line_error;
+    use super::{one_line_error, Job};
     use std::io::Read;
     use std::process::{Command, Output};
 
     // Use a real child with the same pipes as the bundled CLI. The second start sees the
     // first start's mark, and only a command that received the go-ahead records a save.
-    fn launches(script: &str, gated: bool, input: Option<&str>, cancel_second: bool) -> (usize, String, Result<(Output, String), String>) {
+    fn launches(script: &str, gated: bool, input: Option<&str>) -> (usize, String, Result<(Output, String), String>) {
         let dir = std::env::temp_dir().join(format!("ore-command-{}-{:?}", std::process::id(), std::thread::current().id()));
         std::fs::create_dir(&dir).unwrap();
         let mut cmd = Command::new("/bin/sh");
-        cmd.current_dir(&dir).arg("-c").arg(script);
-        let mut started = 0;
-        let result = super::execute(&mut cmd, gated, input, |_| {
-            started += 1;
-            !cancel_second || started == 1
-        }, |mut pipe| {
+        cmd.current_dir(&dir).arg("-c").arg(format!("echo start >>started\n{script}"));
+        let result = super::execute(&mut cmd, gated, input, &Job::default(), |mut pipe| {
             let mut errors = String::new();
             pipe.read_to_string(&mut errors).unwrap();
             errors
         });
+        let started = std::fs::read_to_string(dir.join("started")).unwrap().lines().count();
         let saved = std::fs::read_to_string(dir.join("saved")).unwrap_or_default();
         std::fs::remove_dir_all(dir).unwrap();
         (started, saved, result)
@@ -205,14 +249,14 @@ mod tests {
     fn replace_a_trapped_start_only_before_sending_the_command() {
         let script = format!("if ! test -f tried; then touch tried; exit 133; fi\n{SAVE}");
         let paste = "Écouter 音楽 ".repeat(20_000);
-        let (started, saved, result) = launches(&script, true, Some(&paste), false);
+        let (started, saved, result) = launches(&script, true, Some(&paste));
         let (out, _) = result.unwrap();
         assert_eq!(started, 2);
         assert_eq!(saved, "saved");
         assert!(out.status.success());
         assert_eq!(out.stdout, paste.as_bytes());
 
-        let (started, saved, result) = launches(&format!("{SAVE}\nexit 133"), true, None, false);
+        let (started, saved, result) = launches(&format!("{SAVE}\nexit 133"), true, None);
         assert_eq!(started, 1);
         assert_eq!(saved, "saved");
         let (out, err) = result.unwrap();
@@ -224,24 +268,61 @@ mod tests {
     }
 
     #[test]
-    fn a_second_failed_start_a_refusal_or_cancel_never_runs_the_change() {
+    fn a_second_failed_start_or_a_refusal_never_runs_the_change() {
         for (script, starts) in [("exit 133", 2), ("exit 1", 1), ("exit 143", 1), ("printf X; cat >>saved; exit 133", 1)] {
-            let (started, saved, result) = launches(script, true, Some("do not send"), false);
+            let (started, saved, result) = launches(script, true, Some("do not send"));
             assert_eq!(started, starts);
             assert!(saved.is_empty());
             assert!(result.unwrap_err().contains("No command was sent"));
         }
-        let script = format!("if ! test -f tried; then touch tried; exit 133; fi\n{SAVE}");
-        let (_, saved, cancelled) = launches(&script, true, None, true);
-        assert!(saved.is_empty());
-        assert!(cancelled.is_err());
+    }
+
+    #[test]
+    fn cancel_while_resolving_the_command_prevents_the_first_start() {
+        let job = Job::new(Some("add".into())).unwrap();
+        Job::cancel("add");
+        let mut cmd = Command::new("no-such-helper"); // any actual spawn fails differently
+        let result = super::execute(&mut cmd, true, None, &job, |_| String::new());
+        assert_eq!(result.unwrap_err(), "Cancelled.");
+        drop(job);
+        assert!(Job::new(Some("add".into())).is_ok());
+    }
+
+    #[test]
+    fn cancel_while_waiting_for_ready_withholds_the_command_and_the_paste() {
+        use std::io::{BufRead, BufReader};
+        let dir = std::env::temp_dir().join(format!("ore-cancel-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let mut cmd = Command::new("/bin/sh");
+        // SIGTERM can be pending while the real helper is in a synchronous read.
+        cmd.current_dir(&dir).arg("-c").arg(r#"
+            if ! test -f tried; then touch tried; exit 133; fi
+            trap '' TERM
+            echo holding >&2
+            while ! test -e proceed; do sleep 0.01; done
+            printf R
+            cat >received
+        "#);
+        let job = Job::new(Some("paste".into())).unwrap();
+        let result = super::execute(&mut cmd, true, Some("private paste"), &job, |pipe| {
+            let mut line = String::new();
+            BufReader::new(pipe).read_line(&mut line).unwrap();
+            if line.is_empty() { return line; } // the first start trapped
+            Job::cancel("paste");
+            std::fs::write(dir.join("proceed"), "").unwrap();
+            line
+        });
+        let received = std::fs::read(dir.join("received")).unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
+        assert!(received.is_empty(), "a cancelled helper received {received:?}");
+        assert_eq!(result.unwrap_err(), "Cancelled.");
     }
 
     #[test]
     fn a_refusal_while_sending_a_paste_preserves_the_command_error() {
         let text = "x".repeat(2_000_000);
         let script = "printf R; echo 'ore: unknown skill' >&2; exit 1";
-        let (starts, saved, result) = launches(script, true, Some(&text), false);
+        let (starts, saved, result) = launches(script, true, Some(&text));
         assert_eq!(starts, 1);
         assert!(saved.is_empty());
         let (out, err) = result.unwrap();
@@ -251,11 +332,11 @@ mod tests {
     #[test]
     fn progress_can_fill_the_pipe_before_ready_and_unbundled_tools_get_plain_stdin() {
         let script = format!("head -c 262144 /dev/zero >&2\n{SAVE}");
-        let (_, _, result) = launches(&script, true, Some("hello"), false);
+        let (_, _, result) = launches(&script, true, Some("hello"));
         let (out, err) = result.unwrap();
         assert_eq!(err.len(), 262144);
         assert_eq!(out.stdout, b"hello");
-        let (started, _, result) = launches("cat; exit 133", false, Some("Ready"), false);
+        let (started, _, result) = launches("cat; exit 133", false, Some("Ready"));
         assert_eq!(started, 1);
         assert_eq!(result.unwrap().0.stdout, b"Ready");
     }

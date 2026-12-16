@@ -16,9 +16,7 @@ use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::collections::HashMap;
-use std::os::unix::process::CommandExt;
-use std::sync::{Mutex, OnceLock};
+use std::sync::OnceLock;
 use std::thread;
 use std::time::{Duration, Instant};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
@@ -93,29 +91,11 @@ fn resolve(args: &[String]) -> Result<(PathBuf, String), String> {
 
 /// Runs `ore <args> --json`. A long step's `{"progress":…}` lines on stderr (`ore add --course`) go to
 /// the window as `ore-progress` events while it runs; the rest of stderr is kept for the error line.
-/// A cancellable job holds its process group. None keeps Cancel in force across a failed start.
-fn jobs() -> &'static Mutex<HashMap<String, Option<u32>>> {
-    static JOBS: OnceLock<Mutex<HashMap<String, Option<u32>>>> = OnceLock::new();
-    JOBS.get_or_init(Default::default)
-}
-
-fn run(args: Vec<String>, stdin: Option<String>, app: Option<AppHandle>, job: Option<String>) -> Result<Value, String> {
+fn run(args: Vec<String>, stdin: Option<String>, app: Option<AppHandle>, job: cli::Job) -> Result<Value, String> {
     let (bin, path) = resolve(&args)?;
     let (mut cmd, bundled) = cli::command(&bin, &args);
     cmd.env("PATH", path);
-    // Its own process group, so Cancel stops the tools it runs too (yt-dlp, the transcriber).
-    if job.is_some() {
-        cmd.process_group(0);
-    }
-    let register = |pid| {
-        if let Some(j) = &job {
-            let mut running = jobs().lock().unwrap();
-            if running.get(j) == Some(&None) { return false; }
-            running.insert(j.clone(), Some(pid));
-        }
-        true
-    };
-    let result = cli::execute(&mut cmd, bundled, stdin.as_deref(), register, |pipe| {
+    let (out, err) = cli::execute(&mut cmd, bundled, stdin.as_deref(), &job, |pipe| {
         let mut rest = String::new();
         for line in BufReader::new(pipe).lines().map_while(Result::ok) {
             let said = serde_json::from_str::<Value>(&line).ok();
@@ -133,11 +113,8 @@ fn run(args: Vec<String>, stdin: Option<String>, app: Option<AppHandle>, job: Op
             }
         }
         rest
-    });
-    if let Some(j) = &job {
-        jobs().lock().unwrap().remove(j);
-    }
-    let (out, err) = result?;
+    })?;
+    drop(job);
     if !out.status.success() {
         return Err(cli::one_line_error(err.as_bytes(), out.status.code(), args.first().map_or("", String::as_str)));
     }
@@ -151,6 +128,7 @@ fn run(args: Vec<String>, stdin: Option<String>, app: Option<AppHandle>, job: Op
 /// `job` names a run `ore_cancel` can stop.
 #[tauri::command]
 async fn ore(app: AppHandle, args: Vec<String>, stdin: Option<String>, job: Option<String>) -> Result<Value, String> {
+    let job = cli::Job::new(job)?;
     tauri::async_runtime::spawn_blocking(move || {
         let scope = (args == ["sync", "local", "--confirm"]).then(|| app.asset_protocol_scope());
         let result = run(args, stdin, Some(app), job)?;
@@ -176,9 +154,7 @@ async fn ore(app: AppHandle, args: Vec<String>, stdin: Option<String>, job: Opti
 /// wrote before it exits. Nothing running under that name is not an error: it just finished.
 #[tauri::command]
 fn ore_cancel(job: String) {
-    if let Some(pid) = jobs().lock().unwrap().get_mut(&job).and_then(Option::take) {
-        let _ = Command::new("kill").args(["-s", "TERM", "--", &format!("-{pid}")]).status();
-    }
+    cli::Job::cancel(&job);
 }
 
 /// The daily reminder (D67) is a LaunchAgent that runs this binary with `--remind` at his time, so
@@ -291,7 +267,7 @@ fn refresh_reminder() {
 }
 
 fn remind() {
-    let Ok(note) = run(vec!["remind".into()], None, None, None) else { return };
+    let Ok(note) = run(vec!["remind".into()], None, None, cli::Job::default()) else { return };
     if note["notify"] != Value::Bool(true) {
         return;
     }
