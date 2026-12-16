@@ -442,6 +442,7 @@ export async function acceptSuggestedSkill(lib: Library, ref: string): Promise<{
     const item = findItem(lib, ref);
     const s = item.meta.suggested_skill;
     if (!s) throw new Error(`${item.meta.id} has no suggested skill`);
+    const exercises = listCards(lib, item.meta.id);
     const skills = loadSkills(lib).skills;
     let skill = matchSkill(skills, s.name);
     const created = !skill;
@@ -459,7 +460,7 @@ export async function acceptSuggestedSkill(lib: Library, ref: string): Promise<{
     const undo = { suggestion: s, skill: id, created, archived, filed: !item.meta.skills.includes(id), cards, topics };
     const meta = parseItemMeta({ ...item.meta, skills: [...new Set([...item.meta.skills, id])], suggested_skill: undefined });
     writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
-    for (const c of listCards(lib, meta.id).filter((c) => !c.meta.skills.includes(id))) {
+    for (const c of exercises.filter((c) => !c.meta.skills.includes(id))) {
       writeCardMeta(c, { ...c.meta, skills: [...c.meta.skills, id] });
       cards.push(c.meta.id);
     }
@@ -493,20 +494,25 @@ export async function undoSuggestedSkill(lib: Library, ref: string, input: Sugge
   return withLock(paths.lock(lib), () => {
     const item = findItem(lib, ref);
     const id = r.skill;
+    const cards = new Set(r.cards);
+    const exercises = id && (r.created || cards.size) ? listCards(lib) : [];
     const off = (skills: string[]) => skills.filter((x) => x !== id);
     const meta = parseItemMeta({ ...item.meta, skills: id && r.filed ? off(item.meta.skills) : item.meta.skills, suggested_skill: r.suggestion });
     writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
     if (!id) return meta;
-    const cards = new Set(r.cards);
-    for (const c of listCards(lib).filter((c) => cards.has(c.meta.id) && c.meta.skills.includes(id))) writeCardMeta(c, { ...c.meta, skills: off(c.meta.skills) });
+    for (const c of exercises) if (cards.has(c.meta.id) && c.meta.skills.includes(id)) writeCardMeta(c, { ...c.meta, skills: off(c.meta.skills) });
     for (const t of r.topics.map((slug) => readTopic(lib, slug)))
       if (t?.meta.skills.includes(id)) writeTopic({ ...t, meta: { ...t.meta, skills: off(t.meta.skills) } });
     if (r.archived) {
       const doc = loadYaml().parseDocument(readFileSync(paths.skills(lib), "utf8"));
       if (setArchived(doc, id, true)) writeAtomic(paths.skills(lib), doc.toString({ lineWidth: 0 }));
     }
-    const used = allItems(lib).some((i) => i.meta.skills.includes(id)) || listCards(lib).some((c) => c.meta.skills.includes(id)) || listTopics(lib).some((t) => t.meta.skills.includes(id));
-    if (r.created && !used) {
+    if (!r.created) return meta;
+    // The receipt's exercises just lost this skill. Only another exercise can still need it.
+    const used = allItems(lib).some((i) => i.meta.skills.includes(id))
+      || exercises.some((c) => !cards.has(c.meta.id) && c.meta.skills.includes(id))
+      || listTopics(lib).some((t) => t.meta.skills.includes(id));
+    if (!used) {
       const doc = loadYaml().parseDocument(readFileSync(paths.skills(lib), "utf8"));
       const list = doc.get("skills") as YAMLLib.YAMLSeq<YAMLLib.YAMLMap>;
       const i = list.items.findIndex((m) => m.get("id") === id);
@@ -752,6 +758,8 @@ export async function restoreSkill(lib: Library, input: RemovedSkill): Promise<S
     const doc = loadYaml().parseDocument(readFileSync(paths.skills(lib), "utf8"));
     const list = doc.get("skills") as YAMLLib.YAMLSeq<YAMLLib.YAMLMap>;
     if (list.items.some((m) => m.get("id") === id)) throw new Error(`a skill "${id}" already exists`);
+    const cards = new Map(r.cards.map((c) => [c.id, c.at]));
+    const exercises = cards.size ? listCards(lib) : [];
     const kept = r.yaml === undefined ? undefined : (loadYaml().parseDocument(r.yaml).contents as YAMLLib.YAMLSeq<YAMLLib.YAMLMap> | null)?.items?.[0];
     const node = kept && typeof kept.get === "function" && kept.get("id") === id ? kept : (doc.createNode(r.skill) as YAMLLib.YAMLMap);
     if (!list.items.length) list.flow = false; // a list the delete emptied was written `[]`; it goes back as lines
@@ -765,8 +773,7 @@ export async function restoreSkill(lib: Library, input: RemovedSkill): Promise<S
       const meta = parseItemMeta({ ...rest, skills: putBack(item.meta.skills, id, was.at), ...(was.archived ? {} : archived_at ? { archived_at } : {}) });
       writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
     }
-    const cards = new Map(r.cards.map((c) => [c.id, c.at]));
-    for (const c of listCards(lib).filter((c) => cards.has(c.meta.id) && !c.meta.skills.includes(id))) writeCardMeta(c, { ...c.meta, skills: putBack(c.meta.skills, id, cards.get(c.meta.id)) });
+    for (const c of exercises) if (cards.has(c.meta.id) && !c.meta.skills.includes(id)) writeCardMeta(c, { ...c.meta, skills: putBack(c.meta.skills, id, cards.get(c.meta.id)) });
     for (const { id: slug, at } of r.topics) {
       const t = readTopic(lib, slug);
       if (t && !t.meta.skills.includes(id)) writeTopic({ ...t, meta: { ...t.meta, skills: putBack(t.meta.skills, id, at) } });

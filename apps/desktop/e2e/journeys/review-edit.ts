@@ -4,23 +4,27 @@ import { answered, typeFact, awayAndBack, hold, isHeld, journey, openSource, ore
 
 for (const ratedBefore of [false, true]) journey(`review: a Tutor card with no passage still offers Open in source after the answer, and it opens that source; ${ratedBefore ? "earned end screen" : "no ratings"} (F107)`, async (page) => {
   const log = oreCalls(page);
-  const donor = ((await ore("due")) as { id: string; kind: string; question: string }[]).find(x => x.kind === "card" && !x.question.includes("Story Spine"));
+  // The full list identifies the exercise. The queue sent to Review omits questions (F-new-review-edit-queue).
+  const due = await ore("due") as { id: string; kind: string; question: string }[];
+  const question = "Which word links the Story Spine's middle beats?";
+  const tutor = due.find(x => x.question === question);
+  if (!tutor) throw new Error("the seeded Tutor exercise is missing");
+  const donor = due.find(x => x.kind === "card" && !x.question.includes("Story Spine"));
   if (ratedBefore && !donor) throw new Error("needs a due Fact exercise before the Tutor exercise");
   // Force both exits on every run, independent of earlier journeys' ratings and queue order.
   await page.route(/\/ore$/, async route => {
     const args = (route.request().postDataJSON() as { args?: string[] }).args ?? [];
     if (args[0] !== "due" || !args.includes("--skill=storytelling-writing")) return route.fallback();
     const response = await route.fetch();
-    const items = (await response.json()) as { id: string; question: string }[];
-    const target = items.find(x => x.question === "Which word links the Story Spine's middle beats?");
-    if (!target) throw new Error("the seeded Tutor exercise is missing");
+    const items = (await response.json()) as { id: string }[];
+    const target = items.find(x => x.id === tutor.id);
+    if (!target) throw new Error("the Tutor exercise is missing from the Storytelling queue");
     await route.fulfill({ response, json: ratedBefore ? [donor, target] : [target] });
   });
   try {
     // The seed's Storytelling card: the tutor kept it, so it has its source but no passage in it.
     await startReview(page, /Storytelling/);
     const q = page.locator(".review-q");
-    const question = "Which word links the Story Spine's middle beats?";
     // Reach the target through the same rating path that made the original journey depend on queue order.
     let rated = 0;
     for (let n = 0; (await q.innerText()) !== question; n++) {

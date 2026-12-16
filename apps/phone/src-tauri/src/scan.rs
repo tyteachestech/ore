@@ -13,6 +13,19 @@ fn wanted(name: &str) -> bool {
         .any(|e| lower.ends_with(e))
         || picture(&lower).is_some()
 }
+
+// A .name.icloud file does not tell us the type of the missing entry. Recognize
+// Ore's folders by location, including Finder-renamed sources but not stray files.
+fn library_folder(parent: &str, name: &str) -> bool {
+    let year = |s: &str| s.len() == 4 && s.bytes().all(|b| b.is_ascii_digit());
+    match parent {
+        "" => matches!(name, "cards" | "reviews" | "sessions" | "items"),
+        "items" => year(name),
+        _ => parent.strip_prefix("items/").is_some_and(year)
+            && !name.starts_with('.') && Path::new(name).extension().is_none(),
+    }
+}
+
 pub fn picture(name: &str) -> Option<&'static str> {
     let (stem, ext) = name.rsplit_once('.')?;
     if stem != "thumbnail" && stem != "course-cover" {
@@ -140,13 +153,20 @@ fn walk(dir: &Path, rel: &str, out: &mut Scan, local: bool, download: fn(&Path))
         } else if let Some(real) = name
             .strip_prefix('.')
             .and_then(|s| s.strip_suffix(".icloud"))
-            .filter(|s| !s.is_empty())
         {
-            let path = dir.join(real);
-            if fs::symlink_metadata(&path).is_ok() {
+            if matches!(real, "" | "." | "..") || real.contains('\\') {
                 continue;
             }
-            if local {
+            let path = dir.join(real);
+            let Err(error) = fs::symlink_metadata(&path) else { continue };
+            let request = !local && error.kind() == std::io::ErrorKind::NotFound;
+            if library_folder(rel, real) {
+                // The phone must guard descendants too, including a log it hasn't seen yet.
+                out.block_dir(&relative(real));
+                if request {
+                    download(&path);
+                }
+            } else if !request {
                 out.blocked.push(relative(real));
             } else if wanted(real) {
                 download(&path);
@@ -335,6 +355,51 @@ mod tests {
         assert!(list.blocked.contains(&"file.md".to_string()));
         assert!(inside(root.to_str().unwrap(), "linked/notes.md").is_err());
         assert!(inside(root.to_str().unwrap(), "file.md").is_err());
+    }
+
+    #[test]
+    fn offloaded_folders_stay_blocked_until_the_next_complete_scan() {
+        // F-new-phone-folder-placeholders: the metadata file itself is a regular file.
+        static REQUESTS: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+        let folder = tempfile::tempdir().unwrap();
+        let root = folder.path();
+        let dirs = ["cards", "items/2025", "items/2026/My Essays", "reviews", "sessions"];
+        fs::create_dir_all(root.join("items/2026")).unwrap();
+        let marker = |rel: &str| {
+            let path = root.join(rel);
+            path.with_file_name(format!(".{}.icloud", path.file_name().unwrap().to_str().unwrap()))
+        };
+        for rel in dirs {
+            fs::write(marker(rel), "").unwrap();
+        }
+        for rel in ["items/2026/memo.txt", "items/2026/.stray.txt.icloud", "items/2026/....icloud", ".items.icloud"] {
+            fs::write(root.join(rel), "").unwrap();
+        }
+        symlink("missing", root.join("items/2026/linked")).unwrap();
+        fs::write(marker("items/2026/linked"), "").unwrap();
+        for local in [false, true] {
+            let mut list = scan(root, local, if local { offline } else {
+                |path| REQUESTS.lock().unwrap().push(path.to_owned())
+            });
+            list.blocked_dirs.sort();
+            assert_eq!(list.blocked_dirs, dirs);
+            assert!(dirs.iter().all(|dir| list.blocked.iter().any(|p| p == dir)));
+            assert_eq!(list.other, ["items/2026/memo.txt"]);
+            assert!(list.waiting.is_empty());
+        }
+        let mut requested = std::mem::take(&mut *REQUESTS.lock().unwrap());
+        requested.sort();
+        let expected = std::iter::once(root.to_owned()).chain(dirs.map(|dir| root.join(dir))).collect::<Vec<_>>();
+        assert_eq!(requested, expected);
+        for (dir, name) in dirs.into_iter().zip(["one.md", "saved/doc.md", "doc.md", "2026-01.mac.jsonl", "2026-01.mac.jsonl"]) {
+            fs::remove_file(marker(dir)).unwrap();
+            land(&root.join(dir).join(name), b"saved").unwrap();
+        }
+        for local in [false, true] {
+            let list = scan(root, local, if local { offline } else { |_| {} });
+            assert!(list.blocked_dirs.is_empty());
+            assert_eq!(list.files.len(), dirs.len());
+        }
     }
 
     #[test]
