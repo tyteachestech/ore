@@ -4,6 +4,17 @@ import { Window } from "happy-dom";
 
 const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
+// The native shell owns asset URLs. sync_assets.rs exercises the actual symlink and permission change.
+test("only a successful confirmed Mac switch refreshes the active library's asset permissions", () => {
+  const rust = source("../src-tauri/src/main.rs");
+  const command = rust.slice(rust.indexOf("async fn ore("), rust.indexOf("fn ore_cancel("));
+  expect(command).toContain('["sync", "local", "--confirm"]');
+  expect(command.indexOf("run(args,")).toBeLessThan(command.indexOf("sync_assets::switch("));
+  expect(command).toContain("scope.is_allowed(");
+  expect(command).toContain("scope.forbid_directory(");
+  expect(command).toContain("scope.allow_directory(");
+});
+
 // Native AppKit focus cannot run in Bun. Keep the native delivery contract here and exercise
 // the receiving page below; an actual menu click still needs a Mac shell check.
 test("native menu commands reach the focused webview without raising main first", () => {
