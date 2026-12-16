@@ -36,11 +36,11 @@ async function app() {
     ore: async (cmd: string) => {
       commands.push(cmd);
       if (cmd === "ls") return { items: structuredClone(disk.sources), unavailable: [] };
-      if (cmd === "inbox") return { added: [], failed: [] };
+      if (cmd === "inbox") return { added: [], failed: [], errors: [] };
       throw new Error(`Unexpected command: ${cmd}`);
     },
     loadSkills: async () => { commands.push("skills"); return structuredClone(disk.skills); },
-    setItems: (all: unknown[]) => { items = all; }, setArchived() {}, setListError() {},
+    setItems: (all: unknown[]) => { items = all; }, setArchived() {}, setListError() {}, setSourcesReady() {},
     setSkills: (all: Skill[]) => { skills = all; },
     setSkillsLoading: (loading: boolean) => { skillsLoading = loading; },
     setSkill: (fn: (k: string | null) => string | null) => { selected = fn(selected); },

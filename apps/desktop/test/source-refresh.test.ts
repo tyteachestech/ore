@@ -16,7 +16,8 @@ function screen(phone: boolean) {
   let items = [a, b], archived: Item[] = [];
   const disk = [a, b].map((i) => ({ ...i }));
   const calls: string[][] = [], held: (() => void)[] = [];
-  const control = { hold: false, fail: false, inbox: "ready", waitForCache: false, cache: null as Item[] | null };
+  let ready = false, error: string | null = null;
+  const control = { unavailable: [] as string[], hold: false, fail: false, inbox: "ready", waitForCache: false, cache: null as Item[] | null };
   let undo!: () => Promise<unknown>;
   const deps = {
     sourceLists, useState: <T>(init: () => T) => [init()],
@@ -37,21 +38,33 @@ function screen(phone: boolean) {
       if (args[0] !== "ls") return [];
       const rows = structuredClone(disk.filter((i) => args.includes("--all") || (args.includes("--ids") ? args[2]!.split(",").includes(i.id) : !!i.archived_at === args.includes("--archived"))));
       const cached = args.includes("--cached");
-      const result = cached ? control.cache && { items: control.cache, unavailable: [] } : args.includes("--all") ? { items: rows, unavailable: [] } : rows;
+      const result = cached ? control.cache && { items: control.cache, unavailable: [] } : args.includes("--all") ? { items: rows, unavailable: control.unavailable } : rows;
       return (cached ? control.waitForCache : control.hold) ? new Promise((resolve) => held.push(() => resolve(result))) : result;
     },
     setItems: (v: Item[] | ((all: Item[]) => Item[])) => { items = typeof v === "function" ? v(items) : v; },
     setArchived: (v: Item[] | ((all: Item[]) => Item[])) => { archived = typeof v === "function" ? v(archived) : v; },
-    setListError() {}, errorText: String,
-    tabNow: { current: "archive" }, removing: { current: new Set() }, setWaiting() {}, setSkills() {}, shareSkills() {}, setError() {}, setStartKnown() {},
+    setListError: (s: string | null) => { error = s; }, setSourcesReady: (v: boolean) => { ready = v; }, errorText: String,
+    tabNow: { current: "archive" }, removing: { current: new Set() }, setWaiting() {}, setSkills() {}, shareSkills() {}, setError: (s: string | null) => { error = s; }, setStartKnown() {},
   };
   const { listChange, refresh } = new Function(...Object.keys(deps), code + "\nreturn { listChange, refresh };")(...Object.values(deps));
   const actions = sourceActions({ ...deps, ore: deps.ore as never, change: listChange, skillChange: listChange, items: deps.setItems, archived: deps.setArchived, skills: [], reloadSkills() {} });
-  return { a, disk, actions, refresh, control, calls, held, state: () => ({ items, archived }), undo: () => undo() };
+  return { a, disk, actions, refresh, control, calls, held, state: () => ({ items, archived, ready, error }), undo: () => undo() };
 }
 
 for (const phone of [false, true]) {
   const device = phone ? "iPhone" : "Mac";
+  test(`${device}: refreshing one source keeps the other source’s read error until a full read succeeds`, async () => {
+    const s = screen(phone);
+    s.control.unavailable = ["B needs downloading"];
+    await s.refresh();
+    expect(s.state().error).toBe("B needs downloading");
+    s.control.unavailable = [];
+    await s.refresh(["a"]);
+    expect(s.state().error).toBe("B needs downloading");
+    await s.refresh();
+    expect(s.state().error).toBeNull();
+  });
+
   test(`F294 ${device}: one archive reads one changed row; Undo and filing do the same`, async () => {
     const s = screen(phone);
     await s.actions.archive(s.a); await settle();
@@ -111,6 +124,20 @@ test("an indexed library opens during a slow refresh, then both lists switch to 
   s.control.hold = false;
   await s.refresh();
   expect(s.calls.filter((c) => c.includes("--cached"))).toHaveLength(1);
+});
+
+test("a preview missing the open source cannot confirm it is gone", async () => {
+  const s = screen(false);
+  s.control.hold = true;
+  s.control.cache = [s.a];
+  const full = s.refresh();
+  await settle();
+  expect(s.state().items.map((i) => i.id)).toEqual(["a"]);
+  expect(s.state().ready).toBe(false);
+  for (const land of s.held) land();
+  await full;
+  expect(s.state().items.map((i) => i.id)).toEqual(["a", "b"]);
+  expect(s.state().ready).toBe(true);
 });
 
 test("a late saved list cannot replace current source rows", async () => {

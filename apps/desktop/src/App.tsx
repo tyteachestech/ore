@@ -186,7 +186,7 @@ export function App() {
   useReminderAgent();
   const [items, setItems] = useState<Item[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
-  const sourcesReady = items !== null;
+  const [sourcesReady, setSourcesReady] = useState(false);
   // The skills as last seen stand in until this launch's answer comes (D299): the sidebar opens
   // whole, where it used to open as three bare words and jump when the icons arrived (F300).
   const [skills, setSkills] = useState<Skill[]>(lastSkills);
@@ -354,7 +354,7 @@ export function App() {
   const listRef = useRef<HTMLDivElement>(null);
 
   const [{ refresh, listChange: changeList }] = useState(() => sourceLists({
-    ore, items: setItems, archived: setArchived, error: setListError, cached: true,
+    ore, items: setItems, archived: setArchived, error: setListError, cached: true, confirmed: () => setSourcesReady(true),
   }));
   const listChange = (c: Change) => changeList(notify, c);
 
@@ -841,13 +841,13 @@ export function App() {
   }, [openId]);
   // The source it reopened in is gone (archived or deleted elsewhere since): Home.
   useEffect(() => {
-    if (!items || !reopened.current) return;
+    if (!items || !sourcesReady || listError || !reopened.current) return;
     if (openId === reopened.current) {
       if (items.some((i) => i.id === openId)) setCursor(openId);
       else if (!archived.some((i) => i.id === openId)) setOpenId(null); // both lists land together; an archived source is one he can write in too
     }
     reopened.current = null;
-  }, [items, archived, openId]);
+  }, [items, archived, openId, sourcesReady, listError]);
   const lastOpen = useRef<string | null>(null);
   useEffect(() => {
     const left = lastOpen.current;
@@ -928,12 +928,12 @@ export function App() {
   const openLink = useCallback(
     (t: Omit<LinkTarget, "title">) => {
       // A link outlives what it points at (a skill deleted, a source folder removed in Finder).
-      const there = t.kind === "skill" ? skills.some((s) => s.id === t.id) : !items || [...items, ...archived].some((i) => i.id === t.id);
+      const there = t.kind === "skill" ? skills.some((s) => s.id === t.id) : !sourcesReady || !!listError || !items || [...items, ...archived].some((i) => i.id === t.id);
       if (!there) return notify(`That ${t.kind === "skill" ? "skill" : "source"} is no longer in your library. Edit the link to point somewhere else, or remove it.`, "error");
       if (t.kind === "item") openSource(t.id, t.highlight && `ann:${t.highlight}`);
       else openSkill(t.id);
     },
-    [openSource, openSkill, skills, items, archived, notify],
+    [openSource, openSkill, skills, items, archived, notify, sourcesReady, listError],
   );
 
   const targets: LinkTarget[] = useMemo(
@@ -2101,7 +2101,7 @@ export function App() {
       </WithMenu>
     );
   };
-  const waitingForList = !listError && (!sourcesReady || (!!q && hits.q !== q && !rows.length));
+  const waitingForList = !listError && !rows.length && (!sourcesReady || (!!q && hits.q !== q));
   const listLate = useLate(waitingForList, 300);
   const line = (l: Line) => (l.kind === "course" ? courseRow(l) : row(l.item, l.lesson));
   const list = (
@@ -2132,18 +2132,18 @@ export function App() {
         <div className="empty-state err" role="alert">
           <p>{listError}</p>
           {/* After he fixes it in Terminal, the list comes back without a relaunch. */}
-          <button className="pill-btn" onClick={() => { setListError(null); reload(); }}>
+          <button className="pill-btn" onClick={() => { setSourcesReady(false); setListError(null); reload(); }}>
             Try again
           </button>
         </div>
       )}
-      {!listError && items && !q && rows.length === 0 && (filters.length ? (
+      {!listError && sourcesReady && !q && rows.length === 0 && (filters.length ? (
         <div className="empty-state">
           Nothing in {TABS.find((s) => s.id === status)?.label ?? "Archived"} matches these filters. <button className="link" onClick={() => setFilters([])}>Clear them</button>
         </div>
       ) : <div className="empty-state">{empty(status, keys)}</div>)}
       {q && hits.q === q && hits.error && <div className="empty-state err" role="alert">Couldn’t search the text: {hits.error} Titles still filter.</div>}
-      {items && q && hits.q === q && !hits.error && rows.length === 0 && (
+      {!listError && sourcesReady && q && hits.q === q && !hits.error && rows.length === 0 && (
         <div className="empty-state">
           Nothing in {TABS.find((s) => s.id === status)?.label ?? "Archived"} matches “{q}”.{" "}
           {elsewhere.map((t) => <Fragment key={t.id}><button className="link" onClick={() => go(t.id)}>{t.n} in {t.label}</button>{" "}</Fragment>)}
@@ -2462,7 +2462,7 @@ export function App() {
         ) : onHome ? (
           <Home
             items={items ?? []}
-            empty={items?.length === 0}
+            empty={sourcesReady && !listError && items?.length === 0}
             skills={skills}
             skillsLoading={skillsLoading}
             recent={recent}
@@ -2575,7 +2575,7 @@ export function App() {
           actions={actions}
           recent={recent.flatMap((id) => (id === openId ? [] : (items ?? []).filter((i) => i.id === id)))}
           items={items ?? []}
-          loading={!items}
+          loading={!sourcesReady && !listError}
           skills={skills}
           skill={skill}
           onSkill={openSkill}

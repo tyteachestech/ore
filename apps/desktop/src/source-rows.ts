@@ -24,6 +24,8 @@ type Lists = {
   error: (message: string | null) => void;
   /** Mac processes can read a snapshot in parallel. The phone builds its index in memory. */
   cached?: boolean;
+  /** A preview can show rows, but only a full read can confirm an absence. */
+  confirmed?: () => void;
   /** The phone also refreshes its skills and capture queue while reading the list. */
   alongside?: () => Promise<() => void>[];
 };
@@ -34,6 +36,7 @@ export function sourceLists(io: Lists) {
   const guard = readGuard();
   let missed = false;
   let first = true;
+  let unavailable: string | null = null;
   const unconfirmed = new Map<string, Item>();
   const show = (rows: Item[], ids?: readonly string[], preview = false) => {
     if (ids) for (const id of ids) unconfirmed.delete(id);
@@ -70,7 +73,7 @@ export function sourceLists(io: Lists) {
         }).catch((e) => {
           if (!read.lands()) return;
           problem ??= errorText(e);
-          if (current) io.error(problem);
+          if (current) io.error(unavailable ?? problem);
         });
       }
       const rows = await list;
@@ -78,8 +81,12 @@ export function sourceLists(io: Lists) {
       if ((missed = !read.lands())) return;
       current = true;
       show(rows.items, ids);
-      problem = rows.unavailable[0] ?? problem;
-      io.error(problem);
+      // A targeted read knows nothing about the other files that failed.
+      if (!ids) {
+        unavailable = rows.unavailable[0] ?? null;
+        io.confirmed?.();
+      }
+      io.error(unavailable ?? problem);
     } catch (e) {
       if (read.newest()) io.error(errorText(e));
     }

@@ -1563,9 +1563,34 @@ journey("the app reopens in the source whose note he was writing, and on Home on
     await page.locator(".mynotes .note-editor .ProseMirror").first().click();
     await page.keyboard.type("Back where I was. ");
     await until("the note is saved", async () => (await note()).includes("Back where I was."));
-    await page.reload();
-    await page.locator(".doc-head").filter({ hasText: AGENTS }).waitFor();
-    await page.locator(".mynotes .note-editor").getByText("Back where I was.").first().waitFor();
+    // Last launch's list predates the source being written in. Its absence
+    // there must not close the Reader while the full list is still loading.
+    const others = ((await ore("ls")) as { id: string }[]).filter((row) => row.id !== id);
+    const path = /\/ore$/;
+    let showCurrent!: () => void;
+    const current = new Promise<void>((resolve) => { showCurrent = resolve; });
+    let preview!: () => void;
+    const last = new Promise<void>((resolve) => { preview = resolve; });
+    await page.route(path, async (route) => {
+      const args = route.request().postDataJSON().args as string[];
+      if (args[0] === "ls" && args.includes("--cached")) {
+        await route.fulfill({ json: { items: others, unavailable: [] } });
+        return preview();
+      }
+      if (args[0] === "show" && args[1] === id) await last;
+      if (args[0] === "ls" && args.includes("--all")) await current;
+      return route.fallback();
+    });
+    try {
+      await page.reload();
+      await page.locator(".doc-head, .home-today").first().waitFor();
+      if (await page.locator(".home-today").isVisible()) throw new Error("a stale preview closed the source being written in");
+      await page.locator(".mynotes .note-editor").getByText("Back where I was.").first().waitFor();
+    } finally {
+      preview();
+      showCurrent();
+      await page.unroute(path);
+    }
     // A source he only read, or one he left, is not reopened: the app opens on Home.
     await page.keyboard.press("Escape");
     await page.locator(".doc-head").waitFor({ state: "detached" });
