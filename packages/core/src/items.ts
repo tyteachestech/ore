@@ -294,7 +294,7 @@ export function sourceFile(item: Item): string | undefined {
 }
 
 /** Candidate folders only: a lookup filters their names before probing doc.md. */
-function itemFolders(lib: Library): string[] {
+export function itemFolders(lib: Library): string[] {
   const root = paths.items(lib);
   if (!existsSync(root)) return [];
   return subdirs(root)
@@ -357,8 +357,8 @@ export const ID_END = /-[0-9A-HJKMNP-TV-Z]{26}$/;
 
 /** One item per id: a copy Finder or iCloud made ("… 2", "… copy") lists once, as the folder ending in
  *  the id; `ore doctor` names the copy. */
-const oncePerId = (items: Item[]): Item[] => {
-  const best = new Map<string, Item>();
+export const oncePerId = <T extends Pick<Item, "meta" | "dir">>(items: T[]): T[] => {
+  const best = new Map<string, T>();
   for (const i of items) {
     const had = best.get(i.meta.id);
     if (!had || (!had.dir.endsWith(i.meta.id) && i.dir.endsWith(i.meta.id))) best.set(i.meta.id, i);

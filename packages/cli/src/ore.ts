@@ -40,7 +40,7 @@ async function main(argv: string[]): Promise<number> {
   const json = Boolean(values.json);
   const out = await cmd.run(positionals, values as Record<string, unknown>);
   // Library history (D5): best effort. Moving through Search results never changes the library.
-  if (name !== "excerpt") {
+  if (name !== "excerpt" && !(name === "ls" && values.cached)) {
     try {
       const lib = openLibrary();
       refreshAgents(lib); // an old library gets today's rules for agents (F814), before the snapshot records them

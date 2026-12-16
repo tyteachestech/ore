@@ -97,10 +97,10 @@ export const deviceName = (): string => slugify(process.env.ORE_DEVICE || hostna
 export const deviceLog = (path: string): string => path.replace(/\.jsonl$/, `.${deviceName()}.jsonl`);
 
 /** Every file of the log at `path`: the shared one, each device's, and conflicted copies of either. */
-export function logFiles(path: string): string[] {
+export function logFiles(path: string, names?: string[]): string[] {
   const dir = dirname(path);
   const stem = basename(path, ".jsonl");
-  return visible(dir)
+  return (names ?? visible(dir))
     .filter((f) => f.endsWith(".jsonl") && (f === `${stem}.jsonl` || f.startsWith(`${stem}.`) || f.startsWith(`${stem} `)))
     .sort()
     .map((f) => join(dir, f));

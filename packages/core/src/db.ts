@@ -326,16 +326,17 @@ export class LibraryIndex {
   }
 }
 
-function openDb(lib: Library): Database {
+/** Open the disposable database without a file scan. Lists can fall back to files on contention. */
+export function openDb(lib: Library, waitMs = 5000): Database {
   const path = paths.index(lib);
   mkdirSync(dirname(path), { recursive: true });
   const db = new Database(path, { create: true });
   try {
     // The app runs several `ore` processes at once (Home, a review, a background enrich): wait for a lock instead of failing.
-    db.exec("pragma busy_timeout = 5000");
+    db.exec(`pragma busy_timeout = ${waitMs}`);
     // Switching a new file to WAL doesn't wait on busy_timeout (2 of 8 processes opening a fresh index at
     // once failed here on Tyler's Mac), so it waits as long by hand.
-    for (const until = Date.now() + 5000; ; ) {
+    for (const until = Date.now() + waitMs; ; ) {
       try {
         db.exec("pragma journal_mode = wal");
         break;
@@ -626,6 +627,7 @@ export function rebuildIndex(lib: Library): SyncReport {
     try {
       db.transaction(() => {
         for (const t of ["files", "items", "cards", "card_state", "fts"]) db.run(`delete from ${t}`);
+        db.run("delete from meta where key = 'catalog'");
       })();
     } finally {
       db.close();

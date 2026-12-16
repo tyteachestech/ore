@@ -1,3 +1,4 @@
+import { cachedCatalog, sourceCatalog, sourceRow, type SourceRow } from "@ore/core/catalog";
 import { relative, resolve } from "node:path";
 import { MARKS, hasMark, marksOf, markStatus, markText, markView } from "@ore/core/marks";
 import { markSkillFolders, originalViewFile, paths, sourceExcerpt, withLock } from "@ore/core";
@@ -22,9 +23,9 @@ import {
   undoPageText,
   redoPageText,
   enrichLogs, markEnrichSkipped, type Item, type Library,
-  acceptSuggestedSkill, keepPreview, addHighlight, addPoint, backfillSource, courseCoverFile, makeCourseCover, thumbnailFile, wordCount, addSnippet, addSource, addTab, addText, anchorAnnotations, AnnotationStatus, dismissSuggestedSkill, findAnnotation, findItem, Intent, isQuestionOnly, ItemStatus, ItemType, undoSuggestedSkill,
+  acceptSuggestedSkill, keepPreview, addHighlight, addPoint, backfillSource, courseCoverFile, makeCourseCover, thumbnailFile, addSnippet, addSource, addTab, addText, anchorAnnotations, AnnotationStatus, dismissSuggestedSkill, findAnnotation, findItem, Intent, ItemStatus, ItemType, undoSuggestedSkill,
   addCourse, courseLessons, isCourseUrl, peekLink, planCourse, renameCourse, setCourseArchived, setCourseSkills,
-  appendNote, attachToNote, backlinks, getDiagram, getNotes, linkDiagram, movedDiagram, newDiagram, renameDiagram, setDiagram, listItems, answerQuestion, matchQuestion, questionFor, checkSkills, listQuestions, listTries, tryingNow, tryLine, markTried, planTry, addTry, useCount, loadSkills, readNotes, openLibrary, setSkillLook, archiveSkill, addSkill, arrangeSkills, SkillLayoutSchema, removeSkill, restoreSkill, renameItem, setItemAuthor, setItemPriority, checkPriority, setItemArchived, setItemPinned, fileItemSkills, SkillColor, sourceFile, reviseAnnotation, highlightMove, setItemStatus, markOpened, transcriptOf, attachAudiobook, removeAudiobook, restoreAudiobook, setNotes, setPrequestionAttempt, stringifyFrontmatter, audioOf,
+  appendNote, attachToNote, backlinks, getDiagram, getNotes, linkDiagram, movedDiagram, newDiagram, renameDiagram, setDiagram, listItems, answerQuestion, matchQuestion, questionFor, checkSkills, listQuestions, listTries, tryingNow, tryLine, markTried, planTry, addTry, useCount, loadSkills, openLibrary, setSkillLook, archiveSkill, addSkill, arrangeSkills, SkillLayoutSchema, removeSkill, restoreSkill, renameItem, setItemAuthor, setItemPriority, checkPriority, setItemArchived, setItemPinned, fileItemSkills, SkillColor, sourceFile, reviseAnnotation, highlightMove, setItemStatus, markOpened, transcriptOf, attachAudiobook, removeAudiobook, restoreAudiobook, setNotes, setPrequestionAttempt, stringifyFrontmatter, audioOf,
   type AnchoredAnnotation, type Annotation, type AnnotationPatch,
 } from "@ore/core";
 import type { Command } from "./types.ts";
@@ -46,7 +47,7 @@ const INTENTS = Intent.options;
 
 /** `enrich_error`: why background enrich failed, for a source it never enriched (the reader shows it at once);
  *  `enrich_skipped`: it was added with no enrich on its way, so nothing is writing its prequestions. */
-const enrichFailure = (logs: ReturnType<typeof enrichLogs>, i: Item) => (i.meta.enriched_at ? {} : logs(i.meta.id));
+const enrichFailure = (logs: ReturnType<typeof enrichLogs>, i: Pick<Item, "meta">) => (i.meta.enriched_at ? {} : logs(i.meta.id));
 
 const originalView = (item: Item) => {
   const original_view = originalViewFile(item);
@@ -84,9 +85,8 @@ async function keptFromFeed(lib: Library, item: Item): Promise<boolean> {
 }
 
 /** `ore ls`: one source as a list row. */
-const listedJson = (lib: Library, logs: ReturnType<typeof enrichLogs>, i: Item) => ({
-  ...originalView(i),
-  ...i.meta, path: relative(lib.root, i.docPath), dir: i.dir, source_file: sourceFile(i), thumbnail: thumbnailFile(i), course_cover: i.meta.course ? courseCoverFile(i) : undefined, words: wordCount(i.body), has_notes: readNotes(i).trim() !== "", ...enrichFailure(logs, i),
+const listedJson = (logs: ReturnType<typeof enrichLogs>, row: SourceRow) => ({
+  ...row.meta, ...row.details, dir: row.dir, ...enrichFailure(logs, row),
 });
 export type ListedSource = ReturnType<typeof listedJson>;
 
@@ -279,26 +279,30 @@ export const itemCommands: Record<string, Command> = {
   },
 
   ls: {
-    usage: "[--status s] [--skill s] [--topic t] [--archived] [--ids id,id]   --archived lists only archived sources; --ids reads named sources, including archived ones",
-    options: { status: { type: "string" }, skill: { type: "string" }, topic: { type: "string" }, archived: { type: "boolean" }, ids: { type: "string" } },
+    usage: "[--status s] [--skill s] [--topic t] [--archived | --all [--cached] | --ids id,id]   --archived lists only archived sources; --all includes both lists; --cached reads the last list or null; --ids reads named sources, including archived ones",
+    options: { status: { type: "string" }, skill: { type: "string" }, topic: { type: "string" }, archived: { type: "boolean" }, all: { type: "boolean" }, cached: { type: "boolean" }, ids: { type: "string" } },
     async run(_, f) {
       const lib = openLibrary();
       const status = oneOf(f.status, ItemStatus.options, "status");
-      const selected = f.ids === undefined ? listItems(lib, { archived: !!f.archived }) : [...new Set(strs(f.ids))].flatMap((id) => {
+      if (f.all && (f.archived || f.ids !== undefined)) throw new Error("use --all on its own");
+      if (f.cached && !f.all) throw new Error("use --cached with --all");
+      const selected = f.cached ? cachedCatalog(lib) : f.ids === undefined ? sourceCatalog(lib) : [...new Set(strs(f.ids))].flatMap((id) => {
         // A source gone since (removed, or deleted in Finder) is left out: the app drops its row.
-        try { return [findItem(lib, id)]; } catch { return []; }
+        try { return [sourceRow(lib, findItem(lib, id))]; } catch { return []; }
       });
-      const items = selected.filter(
-        (i) => !i.meta.preview && !isQuestionOnly(i) && (!status || i.meta.status === status) && (!f.skill || i.meta.skills.includes(f.skill as string)) && (!f.topic || i.meta.topics.includes(f.topic as string)),
-      );
-      const logs = enrichLogs(lib);
-      const data = items.map((i) => listedJson(lib, logs, i));
+      if (!selected) return { data: null, text: "No saved list yet." };
+      const listed = selected.filter((i) => !i.meta.preview && !i.hidden);
+      const logs = f.cached ? () => ({}) : enrichLogs(lib);
+      const items = listed.filter((i) =>
+        (f.all || f.ids !== undefined || !!i.meta.archived_at === !!f.archived) && (!status || i.meta.status === status) &&
+        (!f.skill || i.meta.skills.includes(f.skill as string)) && (!f.topic || i.meta.topics.includes(f.topic as string)),
+      ).map((i) => listedJson(logs, i));
       const text = items.length
-        ? table(items.map((i) => [i.meta.id, i.meta.status, i.meta.type, i.meta.enriched_at ? "enriched" : "-", i.meta.title]))
+        ? table(items.map((i) => [i.id, i.status, i.type, i.enriched_at ? "enriched" : "-", i.title]))
         : f.archived ? "No archived sources." : f.ids !== undefined || status || f.skill || f.topic ? "No sources match."
-          : listItems(lib, { archived: true }).some((i) => !isQuestionOnly(i)) ? "No sources outside the archive. `ore ls --archived` lists them."
+          : listed.length ? "No sources outside the archive. `ore ls --archived` lists them."
           : "No sources yet. Add one with `ore add <url|path>`.";
-      return { data, text };
+      return { data: f.all ? { items } : items, text };
     },
   },
 

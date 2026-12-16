@@ -1,0 +1,137 @@
+import { Database } from "bun:sqlite";
+import { readdirSync, statSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+import { annotationsPath, isQuestionOnly } from "./annotations.ts";
+import { openDb } from "./db.ts";
+import { logFiles } from "./fsutil.ts";
+import { ulid } from "./ids.ts";
+import { courseCoverFile, thumbnailFile } from "./ingest/thumbnail.ts";
+import { itemFolders, oncePerId, parseItemMeta, readItemDir, sourceFile, wordCount, type Item } from "./items.ts";
+import { paths, type Library } from "./library.ts";
+import { readNotes } from "./notes.ts";
+import { originalViewFile } from "./original-view.ts";
+
+// Display data only. No body, review state or write goes through this table. A new version
+// invalidates just the catalog, leaving search and the review queue alone.
+const VERSION = "1/";
+export function sourceRow(lib: Library, item: Item) {
+  const { dir, meta } = item;
+  const original_view = originalViewFile(item);
+  return {
+    dir, meta, hidden: isQuestionOnly(item),
+    details: {
+      path: relative(lib.root, item.docPath), source_file: sourceFile(item),
+      thumbnail: thumbnailFile(item), course_cover: meta.course ? courseCoverFile(item) : undefined,
+      words: wordCount(item.body), has_notes: readNotes(item).trim() !== "",
+      ...(original_view && { original_view }),
+    },
+  };
+}
+
+export type SourceRow = ReturnType<typeof sourceRow>;
+type Stored = { dir: string; stamp: string; data: string };
+
+function decode(lib: Library, stored: Stored): SourceRow | undefined {
+  try {
+    const row: SourceRow = JSON.parse(stored.data);
+    if (row.dir !== stored.dir || resolve(row.dir) !== row.dir || dirname(dirname(row.dir)) !== paths.items(lib)) return;
+    if (row.details.path !== relative(lib.root, join(row.dir, "doc.md"))) return;
+    for (const file of [row.details.source_file, row.details.thumbnail, row.details.course_cover, row.details.original_view])
+      if (file !== undefined && (resolve(file) !== file || dirname(file) !== row.dir)) return;
+    row.meta = parseItemMeta(row.meta);
+    return row;
+  } catch { return; }
+}
+
+// Include the names themselves: a second device can supply a new highlight log whose
+// time is older than the first one's. An atomic save can preserve size and mtime.
+function stamp(dir: string, names: string[]): string {
+  const files = [join(dir, "doc.md"), ...logFiles(annotationsPath(dir), names)];
+  if (names.includes("notes.md")) files.push(join(dir, "notes.md"));
+  return JSON.stringify([names.filter((n) => !n.startsWith(".")).sort(), ...files.map((file) => {
+    const s = statSync(file);
+    return [s.mtimeMs, s.size, s.ctimeMs, s.ino];
+  })]);
+}
+
+const revision = (db: Database) => db.query<{ value: string }, []>("select value from meta where key = 'catalog'").get()?.value;
+
+function previous(db: Database) {
+  return db.transaction(() => {
+    const rev = revision(db);
+    const rows = rev?.startsWith(VERSION) ? db.query<Stored, []>("select * from catalog order by dir").all() : [];
+    return { rev, rows: new Map(rows.map((r) => [r.dir, r])) };
+  })();
+}
+
+/** Last complete list at launch. Do not open or upgrade the main index, wait on a
+ *  writer, scan folders, or infer an empty library from a cache miss. */
+export function cachedCatalog(lib: Library): SourceRow[] | null {
+  let db: Database | undefined;
+  try {
+    db = new Database(paths.index(lib), { readonly: true });
+    db.exec("pragma busy_timeout = 0");
+    const { rev, rows } = previous(db);
+    if (!rev?.startsWith(VERSION)) return null;
+    const out: SourceRow[] = [];
+    for (const stored of rows.values()) {
+      const row = decode(lib, stored);
+      if (!row) return null;
+      out.push(row);
+    }
+    return oncePerId(out);
+  } catch { return null; }
+  finally { db?.close(); }
+}
+
+function save(db: Database, rev: string | undefined, changed: Stored[], removed: string[]) {
+  db.transaction(() => {
+    // Take the write lock only after reading files. A concurrent refresh or reindex
+    // that finished during the scan owns the next snapshot.
+    db.run("delete from meta where key = ''");
+    if (revision(db) !== rev) return;
+    if (!rev?.startsWith(VERSION)) {
+      db.run("drop table if exists catalog");
+      db.run("create table catalog(dir text primary key, stamp text, data text)");
+    }
+    for (const dir of removed) db.run("delete from catalog where dir = ?", [dir]);
+    const write = db.query("insert or replace into catalog values (?,?,?)");
+    for (const row of changed) write.run(row.dir, row.stamp, row.data);
+    db.run("insert or replace into meta values ('catalog', ?)", [VERSION + ulid()]);
+  })();
+}
+
+/** Both lists use one walk. A missing, busy or damaged index never makes the files inaccessible. */
+export function sourceCatalog(lib: Library): SourceRow[] {
+  let db: Database | undefined;
+  try {
+    let before: ReturnType<typeof previous> | undefined;
+    try {
+      db = openDb(lib, 30);
+      before = previous(db);
+    } catch { /* no usable cache */ }
+    const rows: SourceRow[] = [];
+    const changed: Stored[] = [];
+    for (const dir of itemFolders(lib)) {
+      const known = before?.rows.get(dir);
+      try {
+        const names = readdirSync(dir);
+        if (!names.includes("doc.md")) continue;
+        const sig = stamp(dir, names);
+        before?.rows.delete(dir);
+        const cached = known?.stamp === sig && decode(lib, known);
+        if (cached) {
+          rows.push(cached);
+          continue;
+        }
+        const row = sourceRow(lib, readItemDir(dir));
+        rows.push(row);
+        if (before) changed.push({ dir, stamp: sig, data: JSON.stringify(row) });
+      } catch { /* as in listItems, skip an unreadable source */ }
+    }
+    if (db && before && (changed.length || before.rows.size || !before.rev?.startsWith(VERSION))) {
+      try { save(db, before.rev, changed, [...before.rows.keys()]); } catch { /* a later read can cache it */ }
+    }
+    return oncePerId(rows);
+  } finally { db?.close(); }
+}
