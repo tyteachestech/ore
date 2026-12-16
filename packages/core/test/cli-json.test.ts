@@ -8,7 +8,7 @@ import { findCard, listCards, writeNewCard } from "../src/cards.ts";
 import { appendJsonl } from "../src/fsutil.ts";
 import { catchUpDue } from "../src/catchup.ts";
 import { createItem, findItem, readItemDir, updateItemMeta } from "../src/items.ts";
-import { ulid } from "../src/ids.ts";
+import { copiedQuestion, offloadQuestion } from "./helpers/copied-question.ts";
 import { paths, type Library } from "../src/library.ts";
 import { findVariant, type Variant } from "../src/remix.ts";
 import { fileItemSkills, loadSkills } from "../src/skills.ts";
@@ -725,16 +725,8 @@ test("reselecting a passage waits for the annotation writer and preserves its ch
 // F-new-source-reselected-question
 for (const listed of [false, true]) for (const named of [false, true]) {
   test(`a range edit cannot revise the stale copy of a recovered question (${listed ? "listed" : "cold"}, ${named ? "ID" : "renamed"})`, async () => {
-    const lib = await tempLibrary();
-    const item = await createItem(lib, { type: "article", title: "Learn", body: "Recall improves memory." });
-    const mark = addHighlight(item, { exact: "Recall improves", intent: "question" });
-    const original = join(dirname(item.dir), "zzz-" + ulid());
-    const copy = named ? item.dir : join(dirname(item.dir), "Earlier");
-    renameSync(item.dir, original);
-    cpSync(original, copy, { recursive: true });
-    if (listed) expect(sourceCatalog(lib).map(row => row.dir)).toEqual([copy]);
-    reviseAnnotation(readItemDir(original), mark, { note: "A newer question." });
-    const edit = (exact: string) => ore(lib, ["highlight", item.meta.id, "--exact", exact, "--intent", "question", "--note", "Changed."]);
+    const { lib, id, mark, copy } = await copiedQuestion(listed ? "both listed" : "cold", named ? "capture" : "Earlier");
+    const edit = (exact: string) => ore(lib, ["highlight", id, "--exact", exact, "--intent", "question", "--note", "Changed."]);
     for (const conflict of [false, true]) {
       if (conflict) reviseAnnotation(readItemDir(copy), mark, { note: "A separate edit." });
       const before = saved(lib);
@@ -749,6 +741,19 @@ for (const listed of [false, true]) for (const named of [false, true]) {
     expect((await edit(mark.exact)).data).toMatchObject({ id: mark.id, rev: 3 });
   });
 }
+
+// F-new-source-pending-original
+test("a pending original prevents both a passage edit and an edit by question ID", async () => {
+  const { lib, id, mark, original } = await copiedQuestion("cold", "same ID", "My book");
+  offloadQuestion(original);
+  const before = saved(lib);
+  for (const action of [["highlight", id, "--exact", mark.exact, "--intent", "question"], ["annotate", mark.id]]) {
+    const result = await ore(lib, [...action, "--note", "Changed."]);
+    expect(result.code).toBe(1);
+    expect(result.data.error).toMatch(/Download .*My book.*Finder/);
+    expect(saved(lib)).toEqual(before);
+  }
+});
 
 // F-new-review-multiple-checks
 test("Review checks the selected skills in one read, even when No skill and a shared plan are picked", async () => {

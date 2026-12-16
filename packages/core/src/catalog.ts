@@ -31,6 +31,9 @@ function rowFor(lib: Library, item: Item) {
   const note = readNotes(item);
   return {
     dir, meta, hidden: isQuestionOnly(item, latest),
+    // Keep one ID from the append-only history, whatever marks it carries.
+    // Only the live log can confirm it still belongs to this document.
+    firstHighlight: latest.find(a => a.item === meta.id)?.id,
     questions: questionsIn(item, marks), tries: triesIn(item, marks), links: linkLines(note),
     details: {
       path: relative(lib.root, item.docPath), source_file: sourceFile(item),
@@ -88,6 +91,7 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
     const remaining = new Set(before?.rows.keys());
     let rows: SourceRow[] = [];
     const blocked = new Map<string, string>();
+    const incomplete = new Map<string, string>();
     const changed: Stored[] = [];
     let complete = true;
     for (const dir of itemFolders(lib, (error, folder) => {
@@ -109,12 +113,15 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
       const waiting = (reason: string) => {
         const last = known && decode(lib, known);
         if (item) {
+          // This document identifies the source while its notes or highlights
+          // download. A second folder with that ID cannot supply the missing work.
+          incomplete.set(item.meta.id, reason);
           // The document still tells us the URL, skills and archive status. A
           // partial row keeps Feed accurate but never validates a later read.
           const prior = last?.meta.id === item.meta.id ? last : undefined;
           const row: SourceRow = {
             dir, meta: item.meta, hidden: prior?.hidden ?? false, unavailable: reason,
-            questions: [], tries: [], links: prior?.links ?? [],
+            firstHighlight: prior?.firstHighlight, questions: [], tries: [], links: prior?.links ?? [],
             details: {
               source_file: undefined, thumbnail: undefined, course_cover: undefined, ...prior?.details,
               path: relative(lib.root, item.docPath), words: wordCount(item.body),
@@ -159,6 +166,13 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
         if (before) changed.push({ dir, stamp: sig, data: JSON.stringify(row) });
       } catch (e) {
         waiting((e as { code?: string } | null)?.code === "EBUSY" ? errorLine(e) : `Couldn’t read ${relative(lib.root, dir)}/doc.md or its notes. ${errorLine(e)}`);
+      }
+    }
+    if (incomplete.size) for (const row of rows) {
+      const reason = incomplete.get(row.meta.id);
+      if (reason && !row.unavailable) {
+        row.unavailable = reason;
+        complete = false;
       }
     }
     if (blocked.size) {

@@ -212,8 +212,15 @@ journey("review: a slow check-in can be skipped or closed before its answer retu
       await waiting.getByRole("status").filter({ hasText: "Checking your plans…" }).waitFor({ timeout: 3000 });
       if (!await waiting.evaluate(el => el.contains(document.activeElement))) throw new Error("focus stayed behind Review");
       if (close) {
+        // F-new-review-tooltip-escape. WebKit reaches buttons with ⌥Tab.
+        const webkit = page.context().browser()?.browserType().name() === "webkit";
+        await page.keyboard.press(webkit ? "Alt+Tab" : "Tab");
+        const hint = page.getByRole("tooltip").filter({ hasText: "Leave review" });
+        await hint.waitFor({ timeout: 3000 });
+        // F-new-review-waiting-hint
+        if (!(await hint.textContent())?.includes("Esc")) throw new Error("Leave review was missing its Escape shortcut");
         await page.keyboard.press("Escape");
-        await page.locator(".review").waitFor({ state: "detached" });
+        await page.locator(".review").waitFor({ state: "detached", timeout: 3000 });
         await until("focus returns to Start review", () => home.evaluate(el => el === document.activeElement));
       } else {
         await waiting.getByRole("button", { name: "Skip check-in" }).click();
@@ -272,6 +279,20 @@ journey("review: a day after he last touched what he is trying, a session starts
     const ask = page.locator(".checkin");
     await ask.filter({ hasText: "Shoes by the door" }).waitFor();
     await ask.getByText("when I lock up at night").waitFor();
+    // F-new-review-waiting-hint. Now Escape means Not yet.
+    const leave = page.getByRole("button", { name: "Leave review" });
+    await leave.hover();
+    const hint = page.getByRole("tooltip").filter({ hasText: "Leave review" });
+    await hint.waitFor();
+    if ((await hint.textContent())?.includes("Esc")) throw new Error("Leave review still claimed Escape on the question");
+    // F-new-review-question-focus. The loaded question took focus from
+    // the waiting dialog, which must still remember the way back to Home.
+    await leave.click();
+    await page.locator(".review").waitFor({ state: "detached" });
+    const home = page.getByRole("button", { name: "Start review" });
+    await until("leaving the check-in question returns focus to Home", () => home.evaluate(el => el === document.activeElement));
+    await page.evaluate(() => localStorage.removeItem("ore.try-checkin"));
+    await startReview(page, null, false, "check-in");
     await page.keyboard.press("Escape"); // Not yet
     await ask.waitFor({ state: "detached" });
     await page.locator(".review-q").waitFor();

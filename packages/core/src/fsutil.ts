@@ -40,10 +40,11 @@ export function requireLocal(path: string): void {
 }
 
 /** Check the Mac placeholder and the phone's blocked path before treating a file or
- *  folder as absent. The phone may keep an old document readable during a download. */
-export function localStat(path: string) {
-  requireLocal(path);
+ *  folder as absent. Finder can leave the placeholder beside a readable file.
+ *  The phone can keep old bytes too, but explicitly marks those unavailable. */
+export function localStat(path: string, readOnly = false) {
   const info = statSync(path, { throwIfNoEntry: false });
+  if (!readOnly || !info) requireLocal(path);
   if (info && "unavailable" in info && info.unavailable) throw info.unavailable;
   return info;
 }

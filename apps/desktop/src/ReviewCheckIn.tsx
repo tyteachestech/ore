@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "./icons";
-import { Hint } from "./Hint";
+import { escTaken, Hint } from "./Hint";
 import { change } from "./change";
 import { askMole, Did, Stone, tryLabel, writeUse, usesOf } from "./Forge";
 import { ore, type Try } from "./ore";
@@ -34,7 +34,9 @@ export function ReviewCheckIn({ pick, onClose, notify, giveBack, under, children
   const waiting = plan === undefined;
   const later = useLate(waiting, 600);
   const root = useRef<HTMLDivElement>(null);
-  useFocusWhileMounted(root, giveBack, waiting);
+  // The question's field takes focus inside the same dialog. Keep the
+  // original opener until this dialog closes or gives way to the exercise.
+  useFocusWhileMounted(root, giveBack, plan !== null);
   useEffect(() => {
     if (!waiting) return;
     let live = true;
@@ -65,7 +67,7 @@ export function ReviewCheckIn({ pick, onClose, notify, giveBack, under, children
     <Trap off={under}>
       <div className="review" ref={root} tabIndex={-1} role="dialog" aria-modal="true" aria-label={waiting ? "Review" : "Did you try it?"} data-gives-back=""
         onKeyDown={e => {
-          if (under || e.key !== "Escape" || e.defaultPrevented) return;
+          if (under || e.key !== "Escape" || escTaken(e.nativeEvent)) return;
           e.preventDefault();
           e.stopPropagation();
           if (waiting) onClose();
@@ -73,7 +75,7 @@ export function ReviewCheckIn({ pick, onClose, notify, giveBack, under, children
         }}>
         <div className="review-head" data-tauri-drag-region>
           <span className="review-head-gap" />
-          <Hint text="Leave review">
+          <Hint text={waiting ? <>Leave review <kbd>Esc</kbd></> : "Leave review"}>
             <button className="quiz-close" aria-label="Leave review" onClick={() => onClose()}>
               <X size={16} weight="bold" aria-hidden="true" />
             </button>

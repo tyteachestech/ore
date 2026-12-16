@@ -440,21 +440,23 @@ test("overlapping filing and import Undo settle in the order asked", async () =>
   expect((await show(id)).skills).toEqual(["ai", "teaching", "learning"]);
 });
 
-// F-new-import-filing-save
+// F-new-import-filing-save, F-new-source-readable-pending
 test("a refused source save rolls back exercise, topic and archived skill edits before import retry", async () => {
-  const { lib, ore, add, show } = await library();
+  const { lib, ore, add } = await library();
   const { id } = await add("Group practice", "ai");
   const topic = ensureTopic(lib, { slug: "group", name: "Group", status: "active", skills: ["ai"] }).topic;
   await updateItemMeta(lib, id, (meta) => ({ ...meta, topics: [topic.slug] }));
   const exercises = [["ai"], ["learning"]].map((skills) =>
     writeNewCard(lib, { kind: "card", item: id, skills, topics: [], content_type: "fact", question: "When?", answer: "Tomorrow", rubric: [] }));
   await ore("skills", "archive", "learning");
-  const before = [topic.path, ...exercises.map((c) => c.path)].map((path) => [path, readFileSync(path, "utf8")] as const);
+  const source = findItem(lib, id);
+  const before = [source.docPath, topic.path, ...exercises.map((c) => c.path)].map((path) => [path, readFileSync(path, "utf8")] as const);
   // Finder may already have supplied the text but still refuse its replacement.
-  const blocked = join(findItem(lib, id).dir, ".doc.md.icloud");
+  const blocked = join(source.dir, ".doc.md.icloud");
   writeFileSync(blocked, "unavailable");
   await expect(add("Group practice", "learning")).rejects.toThrow(/iCloud/);
-  expect((await show(id)).skills).toEqual(["ai"]);
+  expect(() => findItem(lib, id)).toThrow(/iCloud/);
+  expect(await ore("show", id)).toMatchObject({ skills: ["ai"] });
   expect(itemCardSkills(lib, id)[exercises[0]!.meta.id]).toEqual(["ai"]);
   for (const [path, text] of before) expect(readFileSync(path, "utf8")).toBe(text);
   expect(loadSkills(lib).skills.find((s) => s.id === "learning")!.archived).toBe(true);
