@@ -1285,7 +1285,14 @@ for (const [skill, name] of [
   });
   await settled(page);
   await warning.waitFor({ state: "detached" });
+  await page.getByRole("status").filter({ hasText: "Loading questions" }).waitFor({ state: "hidden" });
   const stale = skill ? await row.isVisible() : !await piece.isVisible();
+  if (skill && !stale) {
+    const tabs = page.getByRole("tablist", { name: "Questions shown" });
+    await tabs.getByRole("tab", { name: "Answered" }).click();
+    await row.waitFor();
+    await tabs.getByRole("tab", { name: "Questions" }).click();
+  }
   if (!skill) await page.keyboard.press("Escape");
   await page.keyboard.press("Meta+z");
   await settled(page);
