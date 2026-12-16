@@ -235,12 +235,16 @@ export function selectDue(index: LibraryIndex, now: Date, reviews: Review[], rec
   return { cards, skills, items, due, retries, drafts, newToday, ownToday };
 }
 
-/** Session end only needs to know whether anything remains. Called under the review lock. */
-export function isCaughtUp(lib: Library, now: Date): boolean {
+/** The session receipt also needs the source priorities this check just read. */
+export function sessionQueue(lib: Library, now: Date) {
   return withIndex(lib, undefined, (index) => {
-    const { due, retries, drafts } = selectDue(index, now, readReviews(lib), readSessions(lib));
-    return !due.length && !retries.length && !drafts.length;
+    const { due, retries, drafts, items } = selectDue(index, now, readReviews(lib), readSessions(lib));
+    return { caughtUp: !due.length && !retries.length && !drafts.length, items };
   });
+}
+
+export function isCaughtUp(lib: Library, now: Date): boolean {
+  return sessionQueue(lib, now).caughtUp;
 }
 
 // Order the selected exercises, opening on a likely recall (D176), spacing likely

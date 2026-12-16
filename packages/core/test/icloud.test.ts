@@ -124,6 +124,27 @@ for (const change of ["removed", "malformed", "replaced"]) test(`a ${change} sou
   expect(saved.due_next).toBe(expected);
 });
 
+test("ending Review checks the library once while several exercises share an offloaded source (F-new-session-offloaded-reads)", async () => {
+  const { lib, item, card } = await library();
+  await setItemPriority(lib, item.meta.id, "P3");
+  const other = writeNewCard(lib, { kind: "card", item: item.meta.id, skills: ["learning"], topics: [], content_type: "fact", question: "When?", answer: "Later", rubric: [] });
+  const { item: neighbor } = await addSnippet(lib, { text: "A separate source." });
+  const ids = [card.meta.id, other.meta.id];
+  const now = new Date();
+  for (const id of ids) await recordReview(lib, id, { rating: 3, confidence: 2, now: new Date(+now - 14 * 864e5) });
+  await startSession(lib, now);
+  for (const id of ids) await recordReview(lib, id, { rating: 3, confidence: 2, now });
+  expect(today(lib, now).due).toBe(0);
+  evict(item.docPath);
+  const probe = readProbe(lib, `
+    const { endSession } = await import(core + "sessions.ts");
+    active = true;
+    const result = await endSession(lib, new Date(), "check");
+  `);
+  expect(probe.result).toMatchObject({ reviews: 2, kept: 2, caught_up: true });
+  expect(probe.checks.filter((path) => path === neighbor.docPath)).toHaveLength(1);
+});
+
 describe("iCloud: a file not downloaded yet", () => {
   test("a source whose doc.md iCloud hasn't downloaded is waiting, never an add to delete (F1232)", async () => {
     const { lib, item } = await library();
