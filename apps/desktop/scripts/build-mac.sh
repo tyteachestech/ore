@@ -23,3 +23,5 @@ else
   bun run tauri build "$@" --bundles app
 fi
 codesign --verify --deep --strict "$bundle"
+# Verify the installed layout and runtime permissions, including the CLI's Mac file policy.
+bun scripts/check-bundle.ts "$bundle"

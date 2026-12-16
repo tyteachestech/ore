@@ -97,6 +97,16 @@ function fixture() {
       const step = cmd.slice(1).join(" ");
       if (step === local.fail) throw new Error(`failed ${step}`);
       if (cmd[1] === "install" || cmd[1] === "audit") return "";
+      if (cmd[1] === "apps/desktop/scripts/check-bundle.ts") {
+        expect(cmd[2]).toStartWith(state + "/.stage-");
+        expect(readFileSync(join(cmd[2]!, "Contents/MacOS/ore-cli"), "utf8")).toContain("echo new");
+        expect(readFileSync(cli, "utf8")).toBe("old");
+        if (local.fail === "staged start") throw new Error("the helper failed in the staged copy");
+        if (local.fail === "moved during check") ci.master = "b".repeat(40);
+        if (local.fail === "changed during check") writeFileSync(join(cmd[2]!, "Contents/MacOS/ore-cli"), "changed");
+        local.checks.push("staged helper");
+        return "";
+      }
       if (step === "run app:build") {
         const bin = join(build!.CARGO_TARGET_DIR!, "release/bundle/macos/Ore.app/Contents/MacOS");
         mkdirSync(bin, { recursive: true });
@@ -145,6 +155,23 @@ test("a green PR, old run, missing shard or unfinished stress job cannot qualify
   ci.test.jobs.pop();
   await expect(go("promote", sha)).rejects.toThrow("e2e (16/16)");
   expect(read()).toBe("old");
+});
+
+test("a signed helper must work in the staged app before it can replace the current one", async () => {
+  for (const [failure, reason] of [
+    ["staged start", "helper failed"],
+    ["moved during check", "Master moved"],
+    ["changed during check", "staged build changed"],
+  ] as const) {
+    const { sha, go, local, read } = fixture();
+    local.fail = failure;
+    await expect(go("promote", sha)).rejects.toThrow(reason);
+    expect(read()).toBe("old");
+  }
+  const { sha, go, local } = fixture();
+  await go("promote", sha);
+  await go("rollback", sha);
+  expect(local.checks).toEqual(["run release:check", "run bench:ux --rounds 5", "staged helper"]);
 });
 
 test("a WebKit smoke failure or a missed native timing leaves the working app alone", async () => {

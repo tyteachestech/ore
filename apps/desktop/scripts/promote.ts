@@ -65,7 +65,9 @@ function build(sha: string, scratch: string, machine: Machine) {
   run(["bun", "run", "release:check"], { ...opts, env: { ...env, ORE_BRIDGE_BIN: cli } });
   run(["bun", "run", "bench:ux", "--rounds", "5"], { ...opts, env: { ...env, ORE_BIN: cli } });
   checkout(sha, { ...machine, repo: cwd });
-  return { app, fingerprint };
+  // A copy has its own filesystem identity. Its signed helper must start from that exact location.
+  const checkStaged = (copy: string) => run(["bun", "apps/desktop/scripts/check-bundle.ts", copy], opts);
+  return { app, fingerprint, checkStaged };
 }
 
 // The receipt and both complete bundles exist before the single atomic exchange.
@@ -99,8 +101,13 @@ function exchange(sha: string, scratch: string, machine: Machine, candidate?: Re
     try {
       const copy = join(stage, "Ore.app");
       run(["ditto", candidate.app, copy]);
+      const verifyCopy = () => {
+        if (verify(copy, run) !== candidate.fingerprint) throw new Error("The staged build changed after local checks.");
+      };
+      verifyCopy();
+      candidate.checkStaged(copy);
       evidence(sha, machine);
-      if (verify(copy, run) !== candidate.fingerprint) throw new Error("The staged build changed after local checks.");
+      verifyCopy();
       writeFileSync(join(stage, "receipt.json"), JSON.stringify({ sha, before: current, after: candidate.fingerprint }), { flag: "wx" });
       renameSync(stage, dir);
     } finally {

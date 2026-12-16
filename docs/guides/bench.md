@@ -8,6 +8,8 @@
 
 Run `bun run bench:ux --rounds 5` from a clean commit on an idle Mac with an unlocked display. It launches [Ore Nightly](nightly.md), the Tauri test build with the compiled CLI and the Mac's WebKit, in a fresh process per round. The nightly build cache uses the commit ID, so commit the change before comparing revisions. Keep the window visible and leave the controls alone. The default is three rounds.
 
+A fresh Mac build checks its signed helper in a disposable library, including the first run of the helper. The check runs on local, Nightly and CI builds. Promotion checks the copy after staging too. On a new bundle macOS can spend over a second before any of the first executable's code runs. Keep the helper check time separate from the first app launch. The five app processes still start from scratch, including the first one. A copy moved onto the Mac without the staged check may pay that cost on first open.
+
 Each run builds a disposable library using the same 953 sources as the regular bench plus one fixed article. It fills the library to 10,000 exercises with the stress seed's pattern of reviews from weeks ago. It checks the total through `ore today` and prints the actual due count (about 9,500). Setup includes indexing and takes several minutes. Sync and enrichment are isolated, and each round records a real rating in that disposable library. The runner ignores `BENCH_LIB`.
 
 | Goal | From | Until | Under |

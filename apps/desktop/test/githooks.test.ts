@@ -45,7 +45,7 @@ test("the local builder signs and verifies the Mac bundle without installing it 
   mkdirSync(tools);
   // No real build, signing identity or access to the installed app. Only these four commands are available.
   for (const [name, command] of Object.entries({
-    bun: 'echo "bun $* identity=$APPLE_SIGNING_IDENTITY"',
+    bun: 'echo "bun $* identity=$APPLE_SIGNING_IDENTITY"; if [ "$1" = scripts/check-bundle.ts ]; then exit "$HELPER_STATUS"; fi',
     codesign: 'echo "codesign $*"; if [ "$1" = --verify ]; then exit "$VERIFY_STATUS"; fi',
     trash: 'echo "trash $1"',
     ditto: 'echo "copy $1 to $2"',
@@ -54,9 +54,10 @@ test("the local builder signs and verifies the Mac bundle without installing it 
   const entry = JSON.parse(readFileSync(join(desktop, "package.json"), "utf8")).scripts["app:build"];
   expect(entry).toBe("sh scripts/build-mac.sh");
   const script = join(desktop, "scripts/build-mac.sh");
+  let helperStatus = 0;
   const run = (verify: number, identity = "", ...args: string[]) => {
     const r = Bun.spawnSync(["/bin/sh", script, ...args], {
-      env: { PATH: tools, CARGO_TARGET_DIR: target, HOME: tmp, APPLE_SIGNING_IDENTITY: identity, VERIFY_STATUS: String(verify) },
+      env: { PATH: tools, CARGO_TARGET_DIR: target, HOME: tmp, APPLE_SIGNING_IDENTITY: identity, VERIFY_STATUS: String(verify), HELPER_STATUS: String(helperStatus) },
     });
     return { exit: r.exitCode, calls: r.stdout.toString().trim().split("\n") };
   };
@@ -64,16 +65,17 @@ test("the local builder signs and verifies the Mac bundle without installing it 
   const sign = "codesign --force --sign - --options runtime";
   const plist = "src-tauri/ore-cli.entitlements.plist";
   const check = `codesign --verify --deep --strict ${bundle}`;
+  const smoke = (app: string, identity: string) => `bun scripts/check-bundle.ts ${app} identity=${identity}`;
   const local = [
     `${build} --no-sign identity=`,
     `${sign} --entitlements ${plist} ${bundle}/Contents/MacOS/ore-cli`,
     `${sign} ${bundle}`,
     check,
   ];
-  expect(run(0)).toEqual({ exit: 0, calls: local });
-  expect(run(0, "-").calls).toEqual([`${local[0]}-`, ...local.slice(1)]);
+  expect(run(0)).toEqual({ exit: 0, calls: [...local, smoke(bundle, "")] });
+  expect(run(0, "-").calls).toEqual([`${local[0]}-`, ...local.slice(1), smoke(bundle, "-")]);
   expect(run(1)).toEqual({ exit: 1, calls: local });
-  expect(run(0, "Other identity")).toEqual({ exit: 0, calls: [`${build} identity=Other identity`, check] });
+  expect(run(0, "Other identity")).toEqual({ exit: 0, calls: [`${build} identity=Other identity`, check, smoke(bundle, "Other identity")] });
   expect(run(1, "Other identity")).toEqual({ exit: 1, calls: [`${build} identity=Other identity`, check] });
   // A launch measurement must include the same local signing as the release build,
   // without using an Apple identity or ever targeting the everyday app.
@@ -84,8 +86,17 @@ test("the local builder signs and verifies the Mac bundle without installing it 
     `${sign} ${nightly}`,
     `codesign --verify --deep --strict ${nightly}`,
   ];
-  expect(run(0, "Other identity", "--nightly")).toEqual({ exit: 0, calls: probe });
+  expect(run(0, "Other identity", "--nightly")).toEqual({ exit: 0, calls: [...probe, smoke(nightly, "-")] });
+  helperStatus = 23;
+  expect(run(0).exit).toBe(23);
+  expect(run(0, "", "--nightly").exit).toBe(23);
   expect(run(1, "", "--nightly")).toEqual({ exit: 1, calls: probe });
   const contents = readFileSync(join(desktop, plist), "utf8");
   expect(contents.match(/<dict>([\s\S]*)<\/dict>/)?.[1]?.replace(/\s/g, "")).toBe("<key>com.apple.security.cs.allow-jit</key><true/>");
+});
+
+test("the Mac packaging job checks the helper inside the finished app", () => {
+  const action = readFileSync(join(import.meta.dir, "../../../.github/workflows/release.yml"), "utf8");
+  expect(action).toContain("bun apps/desktop/scripts/check-bundle.ts target/release/bundle/macos/Ore.app");
+  expect(action).not.toContain("ls apps/desktop/src-tauri/binaries/");
 });

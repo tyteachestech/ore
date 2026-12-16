@@ -206,6 +206,10 @@ The subprocess tests force a stop before the go-ahead and after saving, and chec
 
 Two local Mac bundles from separate source archives at `dd7df754` and `e8e61796` passed strict signature and identifier checks. The second build ran the release WebKit smoke test with its own compiled CLI. The gate still requires current checks and local timings before a real installation.
 
+A separate experiment on a newly signed test build timed the operating-system work before Rust main. Checking its helper in an empty library took 856 ms for initialization and 35 ms for Today. The app then reached main in 6 ms. A fresh copy made with `ditto` took 1,215 ms to reach main. On another copy the helper checks took 1,289 and 29 ms, then the first app invocation after the move reached main in 6 ms. These measurements stop before the window opens. Preparing a copy changes when the cost occurs. An unmanaged copy can still pay it on first open.
+
+The local build, Nightly and CI now exercise the helper **inside** the app. They check that it accepts the Mac protocol, opens a new library, files a note, lists and finds it, and reads Today. Promotion runs this on the final staged copy too and rechecks both executables before exchange [F-new-bundle-check]. Any failure blocks the build or promotion. No launch of the app window is discarded.
+
 The exchange rehearsal used those bundles and a temporary Applications folder. It supplied test responses for GitHub, the build and whether Ore was running. It used real signature checks, copies, receipts and the Swift file exchange. With Ore reported running, neither app changed. Interrupting right after the exchange left the original and the receipt in place. Changing the receipt made rollback refuse. Restoring it allowed a rollback. A second promotion and rollback restored both original executable hashes and removed the receipt. This tests recovery independently of permission to ship. Nothing was installed or deployed.
 
 ## Checking the smaller screens

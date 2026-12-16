@@ -1,0 +1,45 @@
+// A valid signature alone doesn't tell us whether the packaged helper can run with its
+// final runtime permissions. Use the built copy only, with no user home, library or keys.
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { AddedSource, Item, SearchHit, Skill, Today } from "../../../packages/cli/src/answers";
+import { testSyncEnv } from "./mock/sync-env";
+
+const app = process.argv[2];
+if (!app) throw new Error("Give the path to the Mac app to check.");
+const bin = join(realpathSync(app), "Contents/MacOS/ore-cli");
+if (realpathSync(bin) !== bin) throw new Error("Expected the helper inside the app.");
+const home = realpathSync(mkdtempSync(join(tmpdir(), "ore-bundle-")));
+const lib = join(home, "library");
+const env = {
+  HOME: home, TMPDIR: home, PATH: "/usr/bin:/bin", ORE_LIBRARY: lib,
+  ORE_NO_ENRICH: "1", ...testSyncEnv(lib, {}),
+};
+
+function command<T>(args: string[], body = ""): T {
+  const r = spawnSync(bin, ["--from-app", ...args, "--json"], {
+    cwd: home, env, input: "G" + body, encoding: "utf8", timeout: 30_000,
+  });
+  if (r.status !== 0) throw new Error(`Bundled ${args[0]} failed. ${r.error?.message || r.signal || r.stderr}`);
+  if (!r.stdout.startsWith("R")) throw new Error(`Bundled ${args[0]} did not signal readiness.`);
+  return JSON.parse(r.stdout.slice(1));
+}
+
+const start = performance.now();
+try {
+  command(["init"]);
+  const skill = command<Skill>(["skills", "add", "Piano"]);
+  const title = "Notes on recall";
+  const source = command<AddedSource>(["add", "--stdin", "--no-enrich", "--skill", skill.id], `# ${title}\n\nRetrieval beats rereading.`);
+  const rows = command<Item[]>(["ls"]);
+  const hits = command<SearchHit[]>(["search", "recall"]);
+  if (!source.id || rows.length !== 1 || rows[0]?.id !== source.id || rows[0]?.title !== title ||
+      !hits.some(hit => hit.item === source.id && hit.title === title))
+    throw new Error("The bundled helper could not save and find its test source.");
+  if (command<Today>(["today"]).exercises !== 0) throw new Error("Unexpected progress in an empty exercise library.");
+  console.log(`Checked bundled helper in ${Math.round(performance.now() - start)} ms.`);
+} finally {
+  rmSync(home, { recursive: true, force: true });
+}

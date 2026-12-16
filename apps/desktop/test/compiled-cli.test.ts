@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { compileCli } from "../scripts/compile-cli.ts";
@@ -46,7 +46,9 @@ test("the compiled CLI reads a Korean PDF whose font names its encoding", async 
 // The helper must leave the rest of stdin intact, even when a whole paste follows in one write.
 test("the bundled command waits for the Mac before it touches the library", async () => {
   const dir = mkdtempSync(join(tmpdir(), "ore-compiled-"));
-  const bin = join(dir, "ore-cli");
+  const mac = join(dir, "Contents/MacOS");
+  mkdirSync(mac, { recursive: true });
+  const bin = join(mac, "ore-cli");
   await compileCli(bin);
   const env = { ...process.env, ORE_LIBRARY: join(dir, "library"), ORE_NO_ENRICH: "1" };
   async function send(args: string[], input: string) {
@@ -81,4 +83,19 @@ test("the bundled command waits for the Mac before it touches the library", asyn
   const item = JSON.parse(saved.out);
   expect(item.title).toBe("Écouter");
   expect(readFileSync(join(env.ORE_LIBRARY, item.path), "utf8")).toContain("音楽 last phrase");
+
+  // Run the same check as CI with a hostile parent environment. Only private scratch files may change.
+  const check = join(import.meta.dir, "../scripts/check-bundle.ts");
+  const verify = () => Bun.spawnSync([process.execPath, check, dir], { env: { ...env, ORE_BIN: "/no-such-file", ORE_LIBRARY: join(dir, "untouched") } });
+  const healthy = verify();
+  expect(healthy.stderr.toString()).toBe("");
+  expect(healthy.exitCode).toBe(0);
+  expect(healthy.stdout.toString()).toContain("Checked bundled helper");
+  expect(existsSync(join(dir, "untouched"))).toBe(false);
+  rmSync(bin);
+  writeFileSync(bin, "#!/bin/sh\necho '{}'\n", { mode: 0o755 });
+  const refused = verify();
+  expect(refused.exitCode).not.toBe(0);
+  expect(refused.stderr.toString()).toContain("did not signal readiness");
+  rmSync(dir, { recursive: true, force: true });
 }, 60_000);
