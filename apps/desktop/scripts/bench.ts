@@ -22,6 +22,7 @@ import { join } from "node:path";
 import { $ } from "bun";
 import { compileCli } from "./compile-cli.ts";
 import { readLimits, RUNNER } from "./bench-limits.ts";
+import { openPhoneHome } from "./bench-phone-ux.ts";
 import { phoneShell, serveShell } from "./mock/phone-shell.ts";
 import { STRESS_TITLES } from "./mock/stress-limits.ts";
 import { stressEpub } from "../../../packages/core/test/fixtures/intake/stress-epub.ts";
@@ -295,11 +296,7 @@ const stressSteps: typeof steps = [
 
 // The iPhone build in WebKit as he holds it (390×844, touch), its library mounted through the shell.
 const phoneSteps: typeof steps = [
-  ["iPhone: open the app", async (page) => measure(page, async () => {
-    await page.goto(phoneUrl);
-    await page.locator(".phone-app").waitFor();
-    await page.locator(".phone-opening").waitFor({ state: "detached" });
-  }, true)],
+  ["iPhone: open the app", (page) => measure(page, () => openPhoneHome(page, phoneUrl), true)],
   ["iPhone: Sources list", async (page) => measure(page, async () => {
     await page.getByRole("navigation", { name: "Library" }).getByRole("button", { name: "Sources" }).tap();
     await page.locator(".phone-sources button").filter({ hasText: BIG }).first().waitFor();
@@ -327,8 +324,7 @@ const phoneSteps: typeof steps = [
     // ("iPhone: open the app"), so this one counts from his tap, as the Mac's does: timed from the reload, it was
     // the launch twice over (F931).
     await page.evaluate(() => localStorage.removeItem("ore-phone-place"));
-    await page.goto(phoneUrl);
-    await page.locator(".phone-opening").waitFor({ state: "detached" });
+    await openPhoneHome(page, phoneUrl);
     await measure(page, async () => {});
     return measure(page, async () => {
       await page.getByRole("button", { name: "Start review" }).first().tap();

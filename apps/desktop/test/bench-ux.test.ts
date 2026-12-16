@@ -5,8 +5,36 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createItem, initLibrary, writeNewCard, dueQueue, listCards } from "../../../packages/core/src/index";
 import { diagnose, fillBacklog, homeProbe, trackHomeLaunch, uxReport, walk } from "../scripts/bench-ux";
+import { openPhoneHome } from "../scripts/bench-phone-ux";
 
 const quick = { launch: 1499, skill: 299, feed: 499, feedback: 99, article: 249, start: 499, next: 149 };
+
+test("phone stress charges a late mount to launch and starts Review only when a tap can land (F-new-stress-early-clock)", async () => {
+  // Navigation can return before even the opening message is on screen.
+  const doc = new Window().document;
+  const frames = ["", '<div class="phone-app"><p class="phone-opening"></p></div>', '<div class="phone-app"></div>',
+    '<div class="phone-app"><div class="home"><button class="home-go" disabled>Start review</button></div></div>',
+    '<div class="phone-app"><div class="home"><button class="home-go">Start review</button></div></div>'];
+  let frame = 0, taps = 0;
+  function wait(ready: () => boolean) {
+    while (!ready()) {
+      if (++frame >= frames.length) throw new Error("Never ready");
+      doc.body.innerHTML = frames[frame]!;
+    }
+  }
+  await openPhoneHome({
+    goto: async () => {},
+    locator: (selector: string) => ({
+      waitFor: async ({ state = "visible" } = {}) => wait(() => !!doc.querySelector(selector) === (state !== "detached")),
+      tap: async ({ trial = false } = {}) => {
+        wait(() => doc.querySelector(selector)?.hasAttribute("disabled") === false);
+        if (!trial) taps++;
+      },
+    }),
+  } as unknown as Parameters<typeof openPhoneHome>[0], "http://localhost/");
+  expect(frame).toBe(4);
+  expect(taps).toBe(0);
+});
 
 test("CLI diagnostics time the compact queue that opens Review (F-new-bench-review-queue)", async () => {
   const root = mkdtempSync(join(tmpdir(), "ore-bench-cli-"));
