@@ -19,7 +19,15 @@ export function readProbe(lib: Library, body: string): { reads: string[]; checks
     ${body}
     console.log(JSON.stringify({ reads, checks, result }));
   `;
-  const run = Bun.spawnSync([process.execPath, "--eval", script], { env: { ...process.env, ORE_NO_ENRICH: "1", ORE_LIBRARY: lib.root }, stdout: "pipe", stderr: "pipe" });
+  // These children count file calls, not elapsed time. On Apple Silicon the
+  // pinned interpreter has trapped in JSC's JIT startup before the first
+  // instrumented read. Use interpreter mode only for these isolated probes.
+  // The CLI, its Darwin file-policy test (bun:ffi) and timings need normal JIT.
+  const interpreter = process.platform === "darwin" && process.arch === "arm64" ? { BUN_JSC_useJIT: "0" } : {};
+  const run = Bun.spawnSync([process.execPath, "--eval", script], {
+    env: { ...process.env, ...interpreter, ORE_NO_ENRICH: "1", ORE_LIBRARY: lib.root },
+    stdout: "pipe", stderr: "pipe",
+  });
   expect(run.stderr.toString()).toBe("");
   expect(run.exitCode).toBe(0);
   return JSON.parse(run.stdout.toString());
