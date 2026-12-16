@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, resolve, sep } from "node:path";
+import { basename, join, resolve, sep } from "node:path";
 import { z } from "zod";
 import { localStat, requireLocal } from "./fsutil.ts";
 import { paths, type Library } from "./library.ts";
@@ -14,14 +14,14 @@ export const SkillId = z.string().refine((id) => id.trim() !== "" && id !== "." 
  *  and a skill's note is his writing only, with no place for one). Hidden, so Finder carries it with the folder. */
 const MARK = ".skill";
 
-type Blocked = (path: string, error: unknown) => void;
+type Blocked = (error: unknown) => void;
 const markOf = (dir: string, blocked?: Blocked): string | undefined => {
   const path = join(dir, MARK);
   try {
     if (blocked) requireLocal(path);
     return readFileSync(path, "utf8").trim() || undefined;
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== "ENOENT") blocked?.(path, e);
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") blocked?.(e);
     return undefined;
   }
 };
@@ -38,7 +38,7 @@ export function skillFolders(lib: Library, blocked?: Blocked): { id: string; dir
   const walk = (at: string, depth: number) => {
     let names: string[];
     try { names = readdirSync(at); } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== "ENOENT") blocked?.(at, e);
+      if ((e as NodeJS.ErrnoException).code !== "ENOENT") blocked?.(e);
       return;
     }
     for (const name of names) {
@@ -48,7 +48,7 @@ export function skillFolders(lib: Library, blocked?: Blocked): { id: string; dir
       try {
         const info = blocked ? localStat(dir) : statSync(dir, { throwIfNoEntry: false });
         if (!info?.isDirectory()) continue;
-      } catch (e) { blocked?.(dir, e); continue; }
+      } catch (e) { blocked?.(e); continue; }
       const mark = markOf(dir, blocked);
       if (mark || depth === 0) all.push({ id: mark ?? n, dir, named: depth === 0 ? n : "", depth });
       if (!mark && depth < 3) walk(dir, depth + 1);
@@ -77,25 +77,22 @@ export function markSkillFolders(lib: Library, ids?: string[]): void {
 }
 
 /** A skill's folder: the one named by its id, or, once that is gone or is another skill's, the one marked with it. */
-export function skillDir(lib: Library, id: string, skillIds?: string[]): string {
+export function skillDir(lib: Library, id: string, strict = false): string {
   SkillId.parse(id);
   const root = resolve(paths.skillNotes(lib));
   const dir = resolve(join(root, id));
   if (!dir.startsWith(root + sep)) throw new Error("skill folder must stay inside skills/");
-  if (skillIds) {
+  if (strict) {
     localStat(root);
     localStat(dir);
   }
-  const mark = markOf(dir, skillIds ? (_path, error) => { throw error; } : undefined);
+  const mark = markOf(dir, strict ? (error) => { throw error; } : undefined);
   if (mark === id || (mark === undefined && existsSync(dir))) return dir;
-  // A note must not start a second folder while a renamed or grouped original may
-  // still be downloading. A sibling at its own skill's name can wait independently.
+  // A renamed folder can have another listed skill's name. Use a confirmed
+  // marker anywhere, but never start a second note while its identity is unclear.
   let waiting: unknown;
-  const blocked: Blocked = (path, error) => {
-    if (dirname(path) === root && skillIds?.includes(basename(path))) return;
-    waiting ??= error;
-  };
-  const marked = skillFolders(lib, skillIds ? blocked : undefined).find((f) => f.id === id && markOf(f.dir) === id)?.dir;
+  const blocked: Blocked = (error) => { waiting ??= error; };
+  const marked = skillFolders(lib, strict ? blocked : undefined).find((f) => f.id === id && markOf(f.dir) === id)?.dir;
   if (marked) return marked;
   if (waiting) throw waiting;
   if (mark === undefined) return dir;

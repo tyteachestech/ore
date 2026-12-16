@@ -133,12 +133,15 @@ export function cardsForChange(lib: Library): Card[] {
   return uniqueCards(localMarkdownNames(dir).map((name) => readCardFile(join(dir, name))));
 }
 
+type CardFile = { path: string; meta: { id: string } };
+const preferredCardFile = (c: CardFile) => basename(c.path) === `${c.meta.id}.md`;
+
 /** Lists skip unreadable exercises. Only the preferred file can clear its id
  *  straight away. Otherwise a renamed file might still be waiting behind a
  *  readable copy, and only its contents can distinguish that from a deletion. */
 export function checkReceiptExercises(lib: Library, ids: Iterable<string>, exercises: Card[]) {
   const missing = new Set(ids);
-  for (const c of exercises) if (missing.has(c.meta.id) && basename(c.path) === `${c.meta.id}.md`) missing.delete(c.meta.id);
+  for (const c of exercises) if (missing.has(c.meta.id) && preferredCardFile(c)) missing.delete(c.meta.id);
   if (!missing.size) return;
   const dir = paths.cards(lib);
   const candidates = localMarkdownNames(dir, (name) => {
@@ -148,11 +151,11 @@ export function checkReceiptExercises(lib: Library, ids: Iterable<string>, exerc
   for (const name of candidates) readCardFile(join(dir, name));
 }
 
-function uniqueCards<T extends { path: string; meta: { id: string } }>(cards: T[]): T[] {
-  const own = new Set(cards.filter((c) => basename(c.path) === `${c.meta.id}.md`).map((c) => c.meta.id));
+function uniqueCards<T extends CardFile>(cards: T[]): T[] {
+  const own = new Set(cards.filter(preferredCardFile).map((c) => c.meta.id));
   const seen = new Set<string>();
   return cards.filter((c) => {
-    if (seen.has(c.meta.id) || (own.has(c.meta.id) && basename(c.path) !== `${c.meta.id}.md`)) return false;
+    if (seen.has(c.meta.id) || (own.has(c.meta.id) && !preferredCardFile(c))) return false;
     seen.add(c.meta.id);
     return true;
   });

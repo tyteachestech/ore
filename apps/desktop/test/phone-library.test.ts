@@ -553,7 +553,7 @@ for (const elapsed of [1100, -1000]) test(`the first command rechecks a listing 
   expect(out).toEqual({ scans: 2, review: '{"rating":3}' });
 });
 
-for (const folder of ["skills", "skills/learning", "skills/Study", "skills/Work", "skills/Work/My course", "skills/Work/My course/.skill"]) test(`the phone waits for the skill note's folder before opening an empty editor (${folder}, F-new-phone-note-parent)`, async () => {
+for (const folder of ["skills", "skills/learning", "skills/habits", "skills/Study", "skills/Work", "skills/Work/My course", "skills/Work/My course/.skill"]) test(`the phone waits for the skill note's folder before opening an empty editor (${folder}, F-new-phone-note-parent)`, async () => {
   const out = await phone(String.raw`
     const fs = await import("./src/phone/fs.ts");
     import * as native from "node:fs";

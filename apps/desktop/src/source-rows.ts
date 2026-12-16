@@ -21,7 +21,8 @@ type Lists = {
   ore: typeof ore;
   items: SetRows;
   archived: SetRows;
-  error: (message: string | null) => void;
+  /** An inbox or skills failure alone needn't interrupt a title search. */
+  error: (message: string | null, alongside?: boolean) => void;
   /** Offer prior rows while checking the current files. */
   cached?: boolean;
   /** A preview can show rows, but only a full read can confirm an absence. */
@@ -79,6 +80,7 @@ export function sourceLists(io: Lists) {
     }
     if (opening === "first") opening = "waiting";
     let problem: string | null = null;
+    const report = () => io.error(unavailable ?? problem, !unavailable && !!problem);
     let alongside: Promise<void>[] = [];
     try {
       const list = ids ? io.ore<Item[]>("ls", "--ids", ids.join(",")).then((items) => ({ items, unavailable: [] })) : io.ore<SourceList>("ls", "--all");
@@ -89,7 +91,7 @@ export function sourceLists(io: Lists) {
         }).catch((e) => {
           if (!read.lands()) return;
           problem ??= errorText(e);
-          if (current) io.error(unavailable ?? problem);
+          if (current) report();
         }));
       const rows = await list;
       if (!read.newest()) return;
@@ -108,7 +110,7 @@ export function sourceLists(io: Lists) {
     } finally {
       const finish = () => {
         if (!read.newest()) return;
-        if (current && read.lands()) io.error(unavailable ?? problem);
+        if (current && read.lands()) report();
         for (const done of retries.splice(0)) done();
       };
       if (retries.length) void Promise.all(alongside).then(finish);

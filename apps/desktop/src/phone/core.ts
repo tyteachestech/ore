@@ -13,7 +13,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { deliverPendingShares, libraryDir, setLibraryRoot } from "./tauri-core";
 import { syncProblem } from "../sync-said";
 import { forgetPush, registerPush, syncNow } from "./sync";
-import { existsSync, folderKey, fresh, load, mkdirSync, mount, mountDisk, openingSource, readdirSync, readFileSync, rescan, rmSync, saved, syncState, writeFileSync } from "./fs";
+import { existsSync, folderKey, fresh, load, mkdirSync, mount, mountDisk, mountingDisk, openingSource, readdirSync, readFileSync, rescan, rmSync, saved, syncState, writeFileSync } from "./fs";
 import { paths } from "../../../../packages/core/src/library";
 import { openStore, stored } from "./device-store";
 import { ready, restoreIndex, snapshotIndex } from "./sqlite";
@@ -264,9 +264,9 @@ export async function fill(landed: () => void): Promise<void> {
 
 /** Try again. Check the local files even when a sync request is still out. */
 export const rereadLocal = async () => {
-  if (!booted || !isTauri()) return;
-  // A second scan would contend with the mount for the same files and
-  // hold every ready article behind its turn. The first sync can still be out.
+  // During launch the Reader asks again for just the selected files. A
+  // second scan would queue its retry behind unrelated downloads.
+  if (!booted || !isTauri() || mountingDisk()) return;
   await booted;
   await exclusive(() => rescan({ retryFailed: true }));
 };

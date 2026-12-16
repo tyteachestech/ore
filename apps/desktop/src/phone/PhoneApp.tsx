@@ -584,7 +584,7 @@ function LibraryApp() {
   const skillNow = useRef(skill);
   skillNow.current = skill;
   const [skillNote, setSkillNote] = useState(!!start.skillNote);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ message: string; alongside?: boolean } | null>(null);
   const [openId, setOpenId] = useState<string | null>(start.openId);
   // Back may blur before its tap in WebKit. On closing a source or skill (Back, Archive, Undo),
   // return focus to the screen revealed, including a note a link took him away from (F399, F1195).
@@ -713,8 +713,8 @@ function LibraryApp() {
     ore, items: setItems, archived: setArchived,
     // Only the lists need a preview at launch. Today checks the current ratings first.
     cached: start.tab === "sources" || start.tab === "archive",
-    error: (reason) => {
-      setError(reason);
+    error: (reason, alongside) => {
+      setError(reason ? { message: reason, alongside } : null);
       // A failed read cannot tell us the saved source is gone. Let the Reader explain (F128).
       if (reason) setStartKnown(true);
       else setConfirmed(true);
@@ -1310,20 +1310,21 @@ function LibraryApp() {
       await rereadLocal();
       await refresh(undefined, { retry: true });
     } catch (e) {
-      setError(errorText(e));
+      setError({ message: errorText(e) });
     } finally {
       setChecking(false);
     }
   };
   const waitingForSkills = !skillsKnown && (rootTab === "skills" || rootTab === "today");
-  const readStatus = error ? (
+  const readError = error && (
     <div className="phone-error">
-      <p role="alert">{error}</p>
+      <p role="alert">{error.message}</p>
       <button className="pill-btn" disabled={checking} aria-label={checking ? "Checking…" : undefined} onClick={tryAgain}>
         {checking ? <Working stage="read" label="Checking…" /> : "Try again"}
       </button>
     </div>
-  ) : (child ? childItems === null : !loaded || waitingForSkills) && (
+  );
+  const readStatus = error ? !searching && readError : (child ? childItems === null : !loaded || waitingForSkills) && (
     <p className="phone-empty phone-opening">
       <Working label="Opening your library" stage="read" />
     </p>
@@ -1631,6 +1632,7 @@ function LibraryApp() {
           recent={[...(items ?? [])].sort((a, b) => touched(b).localeCompare(touched(a))).slice(0, 8)}
           items={items ?? []}
           loading={!confirmed && !error}
+          sourceError={!error?.alongside && readError}
           skills={skills}
           skill={null}
           onSkill={(id) => setSkill(id)}

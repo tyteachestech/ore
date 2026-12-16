@@ -68,7 +68,7 @@ test("a busy index keeps a downloading source’s importance and refuses missing
   }
 });
 
-for (const state of ["an old index", "a checkpoint without sidecars", "no index", "no folder"]) test(`a read-only index directory still shows current progress with ${state}`, async () => {
+for (const state of ["an old index", "a checkpoint without sidecars", "a damaged index", "no index", "no folder"]) test(`a read-only index directory still shows current progress with ${state}`, async () => {
   const lib = await tempLibrary();
   const item = await addText(lib, "# Cooking\n\nTaste as you go.");
   await setItemPriority(lib, item.meta.id, "P3");
@@ -85,7 +85,8 @@ for (const state of ["an old index", "a checkpoint without sidecars", "no index"
   }
   if (!present) rmSync(file);
   await recordReview(lib, card.meta.id, { confidence: 2, rating: 3, now });
-  if (present) renameSync(item.docPath, join(item.dir, ".doc.md.icloud"));
+  if (state === "a damaged index") writeFileSync(file, "incomplete download"); // F-new-readonly-corrupt
+  else if (present) renameSync(item.docPath, join(item.dir, ".doc.md.icloud"));
   if (state === "no folder") rmSync(dirname(file), { recursive: true });
   const folder = state === "no folder" ? lib.root : dirname(file);
   const mode = statSync(folder).mode;

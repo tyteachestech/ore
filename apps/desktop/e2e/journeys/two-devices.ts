@@ -4,7 +4,7 @@ import { type Page } from "playwright";
 import { join } from "node:path";
 import { $ } from "bun";
 import { testSyncEnv } from "../../scripts/mock/sync-env";
-import { AGENTS, TESTING, FIXTURES, journey, LIB, ore, openSource, phoneOnMacLibrary, phoneSource, phoneTab, tap, until } from "../harness";
+import { AGENTS, TESTING, FIXTURES, journey, LIB, ore, openSource, phoneOnMacLibrary, phoneReaderReady, phoneSource, phoneTab, tap, until } from "../harness";
 
 const STORY = "The Story Spine";
 const idOf = async (title: string) => ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === title)!.id;
@@ -347,29 +347,25 @@ journey("two devices: an iCloud download holds only its article, and Try again r
 journey("two devices: the phone shows the last Sources list during a slow read, then shows the Mac edit", async () => {
   const id = await idOf(AGENTS);
   const edited = "Ω Renamed on the Mac while Ore was closed";
+  const ready = await idOf(TESTING);
   const phone = await phoneOnMacLibrary(`
     const shell = window.__TAURI_INTERNALS__, native = shell.invoke;
     const held = new Promise(resolve => window.releaseRead = resolve);
     const delayed = path => path.endsWith("-${id}/doc.md");
     shell.invoke = async (cmd, args, opts) => {
       if (!sessionStorage.getItem("hold")) return native(cmd, args, opts);
-      if (cmd === "library_scan") {
-        const out = await native(cmd, args, opts);
-        // The edited article and the skills list share a slow batch, as in a large library.
-        const slow = out.files.filter(([path]) => delayed(path) || path === "skills.yaml");
-        out.files = out.files.filter(file => !slow.includes(file));
-        while (out.files.length % 400) out.files.push(["padding/" + out.files.length + ".md", 1, "1"]);
-        out.files.push(...slow);
-        return out;
+      // Hold only reads that actually need the slow document. The other
+      // article is in the same native batch on this small library.
+      if (cmd === "library_read" && args.paths.some(delayed)) {
+        window.readingFiles = true;
+        await held;
+        window.readingFiles = false;
       }
-      if (cmd === "library_read") {
-        if (args.paths.some(delayed)) {
-          window.readingFiles = true;
-          await held;
-          window.readingFiles = false;
-        }
-        const out = await native(cmd, args, opts);
-        return out.map((text, i) => args.paths[i].startsWith("padding/") ? "" : text);
+      // The first attempt to open just the selected article fails. Try
+      // again should read it afresh without waiting for the unrelated file.
+      if (cmd === "library_read" && !window.tried && args.paths.every(p => p.includes("-${ready}/"))) {
+        window.tried = true;
+        return args.paths.map(() => null);
       }
       if (cmd === "library_apply" && window.readingFiles) window.wroteEarly = true;
       return native(cmd, args, opts);
@@ -398,8 +394,12 @@ journey("two devices: the phone shows the last Sources list during a slow read, 
     // A request to try a failed read again must not take the write queue
     // while the first scan is still waiting on that same file.
     await phone.evaluate(async (core) => { void (await import(core)).rereadLocal(); }, "/src/phone/core.ts");
-    await phoneSource(phone, TESTING);
-    const show = ["show", await idOf(TESTING), "--annotations"];
+    await tap(phone, row(TESTING));
+    const retry = phone.locator(".phone-reader").getByRole("alert").getByRole("button", { name: "Try again" });
+    await retry.waitFor();
+    await tap(phone, retry);
+    await phoneReaderReady(phone);
+    const show = ["show", ready, "--annotations"];
     const expected = await ore(...show) as { body: string; annotations: unknown[]; skills: string[] };
     const opened = await phoneOre(phone, ...show);
     if (opened.body !== expected.body || !expected.annotations.length || JSON.stringify(opened.annotations) !== JSON.stringify(expected.annotations)

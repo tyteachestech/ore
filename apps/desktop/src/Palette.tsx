@@ -27,6 +27,8 @@ type Props = {
   items: Item[];
   /** The sources are not in yet (just launched): a title he typed can't be matched, so Enter must not fall to Ask (F993). */
   loading?: boolean;
+  /** The phone's source list and retry stay visible above the keyboard. */
+  sourceError?: ReactNode;
   skills: Skill[];
   skill: string | null;
   onSkill: (id: string) => void;
@@ -235,7 +237,7 @@ export const textHits = <H extends Pick<Hit, "item">>(hits: H[], listed: Pick<It
 
 /** ⌘K: recent sources, actions, skills, sources and courses by title, then sources whose text matches
  *  (`ore search`, SQLite FTS5) in their own group below. */
-export function Palette({ actions, recent, items, loading, skills, skill, onSkill, onSkillNote, onOpen, onAsk, onLink, sourceActions, onCreated, onNewSkill, onCollection, onClose, giveBack, leave }: Props) {
+export function Palette({ actions, recent, items, loading, sourceError, skills, skill, onSkill, onSkillNote, onOpen, onAsk, onLink, sourceActions, onCreated, onNewSkill, onCollection, onClose, giveBack, leave }: Props) {
   const [q, setQ] = useState("");
   const [page, setPage] = useState<Page | null>(null);
   const query = q.trim();
@@ -605,7 +607,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
             e.stopPropagation();
             setNumbers(false);
             pick(n);
-          } else if (e.key === "Tab") {
+          } else if (e.key === "Tab" && !sourceError) {
             e.preventDefault(); // one input; arrows move through the list
             // Tab on a source steps into what can be done with it (Raycast's ⌘K on a result, Linear's Tab).
             if (!e.shiftKey && stepInto) open({ kind: "source", id: stepInto.id, title: stepInto.title });
@@ -664,7 +666,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
           )}
         </div>
         <Command.List ref={more} className={!PHONE && !page && !query ? "palette-tasks" : undefined}>
-          {(!page || page.kind === "source") && <Command.Empty>{loading ? "Loading sources…" : searching ? "Searching…" : "No matches"}</Command.Empty>}
+          {!sourceError && (!page || page.kind === "source") && <Command.Empty>{loading ? "Loading sources…" : searching ? "Searching…" : "No matches"}</Command.Empty>}
           {groups.map((g, i) => (
             // Its heading and which showing of it this is, so a group keeps its items while groups move.
             <Command.Group key={`${g.heading} ${groups.slice(0, i).filter((h) => h.heading === g.heading).length}`} heading={g.heading || undefined}>
@@ -680,6 +682,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
             </Command.Group>
           ))}
         </Command.List>
+        {sourceError}
         {!PHONE && query && stepInto && <SourcePreview key={stepInto.id + stepInto.text_sha256} item={stepInto} skills={names} />}
         <div className="panel-foot">
           {error && <span className="err">{error}</span>}

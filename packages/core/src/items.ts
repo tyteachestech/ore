@@ -346,25 +346,32 @@ export function itemDirs(lib: Library): string[] {
   return itemFolders(lib).filter((d) => existsSync(join(d, "doc.md")));
 }
 
+// A duplicate may be readable while the original is unavailable. Verify
+// every candidate before choosing the same winner as the source list.
+function localItem(dir: string): Item | undefined {
+  if (localStat(join(dir, "doc.md"))) return readItemDir(dir);
+}
+
 // Accepts a full id or a unique prefix/suffix of one.
 export function findItem(lib: Library, ref: string): Item {
   const key = ref.toUpperCase();
   let blocked: unknown;
   const exact = isUlid(key);
-  const folders = itemFolders(lib, exact ? (error, dir) => {
-    if (dir.endsWith(`-${key}`)) throw error;
+  const matches = (dir: string) => {
+    const id = dir.slice(-26);
+    return id.startsWith(key) || id.endsWith(key);
+  };
+  const folders = itemFolders(lib, (error, dir) => {
+    if (matches(dir) || (!exact && !ID_END.test(dir))) throw error;
     blocked = error;
-  } : undefined);
-  const candidates = folders.filter((d) => {
-    const id = d.slice(-26);
-    return id === key || id.startsWith(key) || id.endsWith(key);
   });
-  const hits = candidates.filter((d) => existsSync(join(d, "doc.md")));
-  // Folders all ending in one id are a copy (Finder, iCloud): open the one the lists show (F176).
-  if (hits.length > 1 && new Set(hits.map((d) => d.slice(-26))).size === 1) {
-    const one = oncePerId(readable(hits, readItemDir))[0];
+  const candidates = folders.filter(matches);
+  // Include folders whose doc.md has become a placeholder (F-new-import-same-id).
+  if (candidates.length > 1 && new Set(candidates.map((d) => d.slice(-26))).size === 1) {
+    const one = oncePerId(candidates.flatMap((dir) => localItem(dir) ?? []))[0];
     if (one) return one;
   }
+  const hits = candidates.filter((d) => existsSync(join(d, "doc.md")));
   if (hits.length > 1) throw new Error(`"${ref}" matches ${hits.length} items; use more of the id`);
   if (hits.length === 1) {
     try {
@@ -411,9 +418,12 @@ export const sourceWaiting = (dir: string) => `This source is in iCloud. Downloa
 /** An item's folder, found by its full id without reading its doc.md (a book's runs to megabytes); a copy or a
  *  folder renamed in Finder is looked up as `findItem` does. */
 export function findItemDir(lib: Library, id: string): string {
-  const hits = itemFolders(lib, () => { /* findItem reports the block on a miss */ })
-    .filter((d) => d.endsWith(`-${id.toUpperCase()}`) && existsSync(join(d, "doc.md")));
-  return hits.length === 1 ? hits[0]! : findItem(lib, id).dir;
+  const suffix = `-${id.toUpperCase()}`;
+  const candidates = itemFolders(lib, (error, dir) => {
+    if (dir.endsWith(suffix)) throw error;
+  }).filter((d) => d.endsWith(suffix));
+  if (candidates.length === 1 && existsSync(join(candidates[0]!, "doc.md"))) return candidates[0]!;
+  return findItem(lib, id).dir;
 }
 
 /** A folder named as Ore names it: `<slug>-<26-letter id>`. */
@@ -461,9 +471,8 @@ export function itemsForChange(lib: Library, needed?: ReadonlySet<string>): Item
   for (const dir of itemFolders(lib, unavailable)) {
     if (unrelated(dir)) continue;
     try {
-      if (!localStat(join(dir, "doc.md"))) continue;
-      const item = readItemDir(dir);
-      if (!item.meta.preview && (!needed || needed.has(item.meta.id))) items.push(item);
+      const item = localItem(dir);
+      if (item && !item.meta.preview && (!needed || needed.has(item.meta.id))) items.push(item);
     } catch (e) { unavailable(e, dir); }
   }
   const found = oncePerId(items);

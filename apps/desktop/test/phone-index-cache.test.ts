@@ -145,11 +145,102 @@ function phoneLibrary(script: string) {
   `);
 }
 
-for (const scope of ["document", "source", "year", "skill note", "drawings", "reviews"]) {
+test("a ready article and its highlights can open and retry beside a slow file in the same read (F-new-phone-same-batch)", () => {
+  const result = phoneLibrary(String.raw`
+    const { findItem } = await import("../../packages/core/src/items.ts");
+    const dir = "items/2025/ready-" + good + "/";
+    const savedNote = dir + "notes.md", log = dir + "annotations.mac.jsonl";
+    files[savedNote] = "Original note";
+    files[log] = "Original highlight";
+    const slow = folder + "/doc.md";
+    files[slow] = doc(id, "Slow");
+    const reading = Promise.withResolvers(), release = Promise.withResolvers();
+    let attempts = 0;
+    const mount = fs.mountDisk(lib.root, "/folder", async (cmd, args) => {
+      if (cmd !== "library_read") return shell(cmd, args);
+      if (args.paths.includes(slow)) {
+        const old = await shell(cmd, args);
+        reading.resolve();
+        await release.promise;
+        return old;
+      }
+      if (!args.paths.every(p => p.startsWith(dir))) throw Error("Asked for unrelated files");
+      if (++attempts === 1) return args.paths.map(() => null);
+      return shell(cmd, args);
+    });
+    await reading.promise;
+    files[dir + "doc.md"] = doc(good, "New title");
+    files[savedNote] = "New note";
+    files[log] = "New highlight";
+    const read = () => [findItem(lib, good).meta.title, getNotes(lib, good).text, fs.readFileSync(lib.root + "/" + log, "utf8")];
+    const states = [];
+    const article = (async () => {
+      states.push(await fs.openingSource(good).catch(e => e.code));
+      const retry = await Promise.all([fs.openingSource(good), fs.openingSource(good)]);
+      if (retry.every(Boolean)) states.push(read());
+    })();
+    // Every unheld native response is synchronous. Check before we release the slow one.
+    await new Promise(resolve => setImmediate(resolve));
+    const before = states.slice();
+    release.resolve();
+    await Promise.all([mount, article]);
+    console.log(JSON.stringify({ before, after: read(), attempts, due: today(lib).due }));
+  `);
+  const expected = ["New title", "New note", "New highlight"];
+  expect(JSON.parse(result)).toEqual({ before: ["EBUSY", expected], after: expected, attempts: 2, due: 1 });
+});
+
+test("a phone launch retry drops the previous listing’s deleted sources and exercises (F-new-phone-retry-deleted)", () => {
+  const result = phoneLibrary(String.raw`
+    // One library spanning multiple native reads. Opening the first article
+    // succeeds before an interruption while loading the last one.
+    for (let n = 100; n <= 500; n++) {
+      const key = id.slice(0, -3) + n;
+      files["items/2026/article-" + key + "/doc.md"] = doc(key, "Reading " + n);
+    }
+    const stop = Promise.withResolvers();
+    const late = "article-" + id.slice(0, -3) + "500/doc.md";
+    const first = fs.mountDisk(lib.root, "/folder", async (cmd, args) => {
+      if (cmd === "library_read" && args.paths.some(p => p.endsWith(late))) return stop.promise;
+      return shell(cmd, args);
+    }).then(() => "completed", e => e.message);
+    const opened = await fs.openingSource(good);
+    stop.reject(new Error("interrupted"));
+    const error = await first;
+    for (const path in files) if (path !== "skills.yaml") delete files[path];
+    await fs.mountDisk(lib.root, "/folder", shell);
+    console.log(JSON.stringify({ opened, error, due: today(lib).due, queue: dueQueue(lib).length, sources: sourceCatalog(lib).length }));
+  `);
+  expect(JSON.parse(result)).toEqual({ opened: true, error: "interrupted", due: 0, queue: 0, sources: 0 });
+});
+
+for (const delayed of ["library_scan", "library_read"]) test(`a superseded phone ${delayed} cannot bring back deleted sources or exercises`, () => {
+  const result = phoneLibrary(String.raw`
+    const held = Promise.withResolvers(), release = Promise.withResolvers();
+    const old = fs.mountDisk(lib.root, "/folder", async (cmd, args) => {
+      const answer = await shell(cmd, args);
+      if (cmd === "${delayed}") {
+        held.resolve();
+        await release.promise;
+      }
+      return answer;
+    });
+    await held.promise;
+    for (const path in files) if (path !== "skills.yaml") delete files[path];
+    await fs.mountDisk(lib.root, "/folder", shell);
+    release.resolve();
+    await old;
+    console.log(JSON.stringify({ due: today(lib).due, queue: dueQueue(lib).length, sources: sourceCatalog(lib).length }));
+  `);
+  expect(JSON.parse(result)).toEqual({ due: 0, queue: 0, sources: 0 });
+});
+
+// A topics download can delay an edit, never a local review (F-new-phone-review-topics).
+for (const scope of ["document", "source", "year", "skill note", "drawings", "topics", "reviews"]) {
   test(`Today on a cold iPhone can start another source’s review unless history is blocked (${scope})`, () => {
     const result = phoneLibrary(String.raw`
       const scope = "${scope}";
-      const path = { document: folder + "/doc.md", source: folder, year: "items/2026", "skill note": note, drawings: "skills/ai/diagrams", reviews: "reviews" }[scope];
+      const path = { document: folder + "/doc.md", source: folder, year: "items/2026", "skill note": note, drawings: "skills/ai/diagrams", topics: "topics", reviews: "reviews" }[scope];
       blocked = [path];
       if (scope !== "skill note") files[note] = "Remember this";
       await fs.mountDisk(lib.root, "/folder", shell, { local: true, syncing: false });
@@ -298,6 +389,26 @@ for (const undo of [true, false]) for (const renamed of [false, true]) test(`a b
   `);
   const filed = [["ai"], ["ai"]], empty = [[], []];
   expect(JSON.parse(result)).toEqual({ refused: true, during: undo ? filed : empty, after: undo ? empty : filed });
+});
+
+test("a phone import waits for the original document even when a second folder ends in its ID", () => {
+  const result = phoneLibrary(String.raw`
+    const { fileItemSkills } = await import("../../packages/core/src/skills.ts");
+    const original = "items/2025/ready-" + good + "/doc.md", copy = "items/2025/zzz-" + good + "/doc.md";
+    files[original] = files[original].replace("status: inbox", "status: inbox\nskills: [ai]");
+    files[copy] = files[original];
+    const before = files[copy];
+    blocked = [original];
+    await fs.mountDisk(lib.root, "/folder", shell);
+    const undo = () => fileItemSkills(lib, good, { filed: ["ai"], preserved: {}, undo: true });
+    const refused = await undo().then(() => false, e => e.code === "EBUSY");
+    blocked = [];
+    await fs.rescan();
+    await undo();
+    await fs.flush();
+    console.log(JSON.stringify({ refused, copyUntouched: files[copy] === before, changed: files[original] !== before }));
+  `);
+  expect(JSON.parse(result)).toEqual({ refused: true, copyUntouched: true, changed: true });
 });
 
 test("Undo Delete on a cold phone waits for the whole topics folder (F-new-undo-topics-folder)", () => {

@@ -7,7 +7,7 @@ import { sourceCatalog } from "../src/catalog.ts";
 import { withIndex } from "../src/db.ts";
 import { doctor } from "../src/doctor.ts";
 import { addSnippet } from "../src/ingest/index.ts";
-import { findItem, setItemPriority, updateItemMeta } from "../src/items.ts";
+import { findItem, findItemDir, setItemPriority, updateItemMeta } from "../src/items.ts";
 import { addHighlight, annotationsPath, readAnnotations } from "../src/annotations.ts";
 import { deviceLog } from "../src/fsutil.ts";
 import { paths } from "../src/library.ts";
@@ -561,19 +561,26 @@ for (const scope of ["file", "folder", "second folder ending in the id"]) test(`
   expect(readFileSync(doc, "utf8")).toBe(before[1]!);
 });
 
-test("Undo of an import cannot unfile a copy while the original source is away (F-new-import-source-copy)", async () => {
+for (const sameSuffix of [false, true]) test(`Undo of an import cannot unfile a copy while the original source is away (${sameSuffix ? "F-new-import-same-id" : "F-new-import-source-copy"})`, async () => {
   const { lib, item } = await library();
   const id = item.meta.id;
   const { filed, preserved } = await fileItemSkills(lib, id, { filed: ["teaching"] });
-  const copy = item.dir + " copy";
+  const copy = sameSuffix ? join(dirname(item.dir), "zzz-" + id) : item.dir + " copy";
   mkdirSync(copy);
   const doc = join(copy, "doc.md");
   copyFileSync(item.docPath, doc);
   const before = readFileSync(doc, "utf8");
   const undo = () => fileItemSkills(lib, id, { filed, preserved, undo: true });
+  const card = listCards(lib)[0]!;
+  const exercise = readFileSync(card.path, "utf8");
   for (const original of [item.docPath, item.dir]) {
     const holder = evict(original);
     await expect(undo()).rejects.toThrow(/iCloud.*Finder/);
+    expect(() => findItemDir(lib, id)).toThrow(/iCloud.*Finder/);
+    await expect(setItemPriority(lib, id, "P3")).rejects.toThrow(/iCloud.*Finder/);
+    await expect(setNotes(lib, id, "My edits")).rejects.toThrow(/iCloud.*Finder/);
+    expect(existsSync(join(copy, "notes.md"))).toBe(false);
+    expect(readFileSync(card.path, "utf8")).toBe(exercise);
     expect(readFileSync(doc, "utf8")).toBe(before);
     renameSync(holder, original);
   }
@@ -653,6 +660,8 @@ for (const whole of [false, true]) test(`a skill note waits for its folder befor
   const lib = await tempLibrary();
   const ref = { skill: "learning" };
   const { dir } = await setNotes(lib, ref, "Prior note");
+  // Only the marker proves that Teaching already has its own folder.
+  if (!whole) await setNotes(lib, { skill: "teaching" }, "Ready");
   const folder = whole ? dirname(dir) : dir;
   const holder = evict(folder);
   expect(() => getNotes(lib, ref)).toThrow(/iCloud.*Finder/);
@@ -665,6 +674,33 @@ for (const whole of [false, true]) test(`a skill note waits for its folder befor
   expect(saved.merged).toBe(true);
   expect(saved.text).toContain("Prior note");
   expect(saved.text).toContain("New text");
+});
+
+test("a renamed note can occupy another listed skill’s folder (F-new-skill-sibling)", async () => {
+  const lib = await tempLibrary();
+  const ref = { skill: "learning" };
+  const { dir } = await setNotes(lib, ref, "Original");
+  const moved = join(dirname(dir), "teaching");
+  renameSync(dir, moved);
+  expect(getNotes(lib, ref).text).toBe("Original");
+  const other = { skill: "habits" };
+  const ready = await setNotes(lib, other, "Ready");
+  renameSync(ready.dir, join(dirname(dir), "My habits"));
+  const holder = evict(moved);
+  expect(() => getNotes(lib, ref)).toThrow(/iCloud.*Finder/);
+  await expect(setNotes(lib, ref, "New draft", "")).rejects.toThrow(/iCloud.*Finder/);
+  expect(existsSync(dir)).toBe(false);
+  // Its own marker is readable, so the other renamed note can still be edited.
+  expect(getNotes(lib, other).text).toBe("Ready");
+  expect((await setNotes(lib, other, "Updated", "Ready")).merged).toBe(false);
+  renameSync(holder, moved);
+  const edit = await setNotes(lib, ref, "New draft", "");
+  expect(edit.merged).toBe(true);
+  expect(edit.dir).toBe(moved);
+  expect(edit.text).toContain("Original");
+  expect(edit.text).toContain("New draft");
+  expect(getNotes(lib, other).text).toBe("Updated");
+  expect(existsSync(dir)).toBe(false);
 });
 
 for (const scope of ["renamed folder", "nested folder", "group", "marker"]) test(`a moved skill note never starts again in its old folder (${scope}, F-new-note-moved-away)`, async () => {
