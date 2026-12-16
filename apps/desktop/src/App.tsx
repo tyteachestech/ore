@@ -558,9 +558,10 @@ export function App() {
         setFinishing(false);
       };
       // One source added by hand, while not reading and still where he was: it opens (D109).
-      const opens = !!at && !failure && !forQuestion && list.length === 1 && !!first && first === at && !from.openId && viewRef.current === from;
+      const stillHere = !from.openId && viewRef.current === from;
+      const opens = !!at && !failure && !forQuestion && list.length === 1 && !!first && first === at && stillHere;
       if (opens) openSource(at);
-      else if (at && failure) show();
+      else if (at && failure && stillHere) show();
       const message = list.length > 1 ? manyAdded(results.length, here) : added || (last ? `Added “${last.title}”` : "");
       const { undo, redo } = importHistory(results, ore, refresh, opens ? (source) => setOpenId((id) => id === source ? null : id) : undefined);
       if (failure) {

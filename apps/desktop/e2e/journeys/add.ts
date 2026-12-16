@@ -81,6 +81,20 @@ journey("add a list where one fails: ⌘Z still takes back the ones that went in
   await until("the one that went in is listed", async () => (await rows.count()) === before + 1);
   await page.keyboard.press("Meta+z");
   await until("⌘Z takes it back", async () => (await rows.count()) === before);
+
+  // A half-successful list pasted while reading must leave that source open, including on Undo.
+  await openSource(page, TESTING);
+  await page.keyboard.press("Meta+KeyN");
+  await box.fill(`${FIXTURES}/math-note.md\n/tmp/ore-e2e-no-such-file.pdf`);
+  await page.keyboard.press("Enter");
+  await page.locator(".add-box").getByText("Added 1 of 2", { exact: false }).waitFor();
+  await page.keyboard.press("Escape");
+  await box.waitFor({ state: "hidden" });
+  const reading = page.locator(".doc-head").filter({ hasText: TESTING });
+  if (!await reading.isVisible()) throw new Error("a partial add closed the source being read");
+  await page.keyboard.press("Meta+z");
+  await settled(page);
+  if (!await reading.isVisible()) throw new Error("Undo of a partial add closed the source being read");
 });
 
 journey("cancel an add from its toast: nothing is added, and the link stays in the box", async (page) => {
