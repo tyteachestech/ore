@@ -1,7 +1,7 @@
 import { Archive, ArrowCounterClockwise, ArrowSquareOut, CaretLeft, CaretRight, ChatCircleDots, Check, Circle, Clock, PencilSimple, ThumbsDown, Trash, X } from "./icons";
 import { listen } from "@tauri-apps/api/event";
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
-import { Children, useEffect, useReducer, useRef, useState, type MutableRefObject } from "react";
+import { Children, useEffect, useImperativeHandle, useReducer, useRef, useState, type MutableRefObject } from "react";
 import { Grow } from "./Grow";
 import { reviewChecks, suggestedRating } from "./review-checks";
 import { Ask, type useAskChats } from "./Ask";
@@ -19,9 +19,10 @@ import { keydownFor } from "./menubar";
 import { ownsUndo } from "./history";
 import { change } from "./change";
 import { nothingDue, ReviewSession, variantOpt, type End } from "./review-session";
-import { cardQuotes, ore, opt, PHONE, rereadLocal, rescuedWorthSaying, type Annotation, type CardFull, type CardGem, type Grade, type Skill, type ReviewProgress, type Try } from "./ore";
+import { cardQuotes, ore, opt, PHONE, rereadLocal, rescuedWorthSaying, type Annotation, type CardFull, type CardGem, type Grade, type Skill, type ReviewProgress } from "./ore";
 import { tick } from "./phone/haptics";
-import { askMole, Did, Stone, tryLabel, writeUse, usesOf } from "./Forge";
+import { Stone } from "./Forge";
+import { ReviewCheckIn } from "./ReviewCheckIn";
 import { endMood, endSays, endTiles, endVoice, levelUps, recallLine, weeksAgo, type Tile } from "./end-says";
 import { HOLD_MS, MoleSays } from "./MoleSays";
 import { DotNumber, minutes, minutesText, Ring, ringDots } from "./Ring";
@@ -794,7 +795,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     }
   };
 
-  if (leave) leave.current = () => s.finish(false);
+  // A later check-in has no session to finish. Release the old handler on unmount.
+  useImperativeHandle(leave, () => () => s.finish(false), [s]);
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
   keyRef.current = (e: KeyboardEvent) => {
     const was = lastKey.current;
@@ -2056,88 +2058,17 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
 }
 
 
-const CHECKED_IN = "ore.try-checkin";
-const dayOf = (ts: string | number | Date) => new Date(ts).toLocaleDateString("sv");
-const asked = () => {
-  try {
-    return localStorage.getItem(CHECKED_IN) === dayOf(Date.now());
-  } catch {
-    return false;
-  }
-};
-
-/** The try to ask about as a session starts (D324): of the ones he is trying now in the skills under review,
- *  the one he has left alone longest, and only one he last touched before today. Once a day, never in the quick
- *  quiz or a review of one source. */
-function useCheckIn(pick: string[] | null, source: string | undefined, quick: boolean): [Try | null | undefined, () => void] {
-  const [t, setT] = useState<Try | null | undefined>(() => (quick || source || asked() ? null : undefined));
-  useEffect(() => {
-    if (t !== undefined) return;
-    let live = true;
-    const all = pick ? Promise.all(pick.map((s) => ore<Try[]>("tries", opt("skill", s)))).then((l) => l.flat().filter((x) => x.active)) : ore<Try[]>("tries", "--now");
-    all.then(
-      (ts) => {
-        if (!live) return;
-        const today = dayOf(Date.now());
-        const one = ts.filter((x) => dayOf(x.ts) < today).sort((a, b) => a.ts.localeCompare(b.ts))[0] ?? null;
-        if (one) {
-          try {
-            localStorage.setItem(CHECKED_IN, today);
-          } catch {
-            // Asked again next session: no harm.
-          }
-        }
-        setT(one);
-      },
-      () => live && setT(null), // The session says what is wrong with the library, not this.
-    );
-    return () => {
-      live = false;
-    };
-  }, [t, pick]);
-  return [t, () => setT(null)];
-}
-
-/** Review, with one question first on the days it applies: did he use the thing he is trying? It is asked where he
- *  reliably is, takes how it went, and one key ("Not yet", Esc) goes past it. */
-/** Check pressed with no confidence picked: the label says what is missing; orange alone read as nothing happening
- *  (real-use rounds 10 and 13). */
+/** Check pressed with no confidence picked: the label says what is missing.
+ *  Orange alone read as nothing happening (real-use rounds 10 and 13). */
 const SURE_FIRST = "How sure are you? Pick one to check.";
 
 export function Review(props: Parameters<typeof Session>[0]) {
-  // Two minutes after days away start on an exercise, no question first: the check-in waits for his next full session.
-  const [t, pass] = useCheckIn(props.pick, props.source, !!props.quick || !!props.short);
-  if (t === undefined) return <div className="review" aria-label="Review" />;
-  if (!t) return <Session {...props} />;
-  const save = async (text: string, mine: boolean) => {
-    const use = writeUse(t, text, mine);
-    if (!(await change(props.notify, { message: use.msg, kind: "quiet", write: (on) => (on ? use.run() : use.undo()) }))) return false;
-    if (text) askMole(t.id);
-    return true;
-  };
+  const session = <Session {...props} />;
+  // Quick quizzes, a single source and the two-minute return go straight to an exercise.
+  if (props.quick || props.source || props.short) return session;
   return (
-    <Trap>
-    <div className="review" role="dialog" aria-modal="true" aria-label="Did you try it?" data-gives-back="">
-      <div className="review-head" data-tauri-drag-region>
-        <span className="review-head-gap" />
-        <Hint text="Leave review">
-          <button className="quiz-close" aria-label="Leave review" onClick={() => props.onClose()}>
-            <X size={16} weight="bold" aria-hidden="true" />
-          </button>
-        </Hint>
-      </div>
-      <div className="review-body">
-        <div className="checkin" data-try={t.id}>
-          <p className="checkin-ask">Did you try it?</p>
-          <h1 className="checkin-plan">
-            <Stone uses={usesOf(t)} size={18} />
-            <span>{tryLabel(t)}</span>
-          </h1>
-          {t.when && <p className="checkin-when">when {t.when}</p>}
-          <Did t={t} skip="Not yet" onSave={save} onClose={pass} />
-        </div>
-      </div>
-    </div>
-    </Trap>
+    <ReviewCheckIn pick={props.pick} under={props.under} onClose={props.onClose} notify={props.notify} giveBack={props.giveBack}>
+      {session}
+    </ReviewCheckIn>
   );
 }

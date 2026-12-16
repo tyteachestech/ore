@@ -1,6 +1,28 @@
 import { join } from "node:path";
 import { doubleTap, journey, keyboardUp, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press, settled, slid, swipe, tap, TESTING, until, tapFact, phoneTab } from "../harness";
 
+// F-new-review-blank-check. The phone's commands share a runtime. Confirm
+// that a pending answer leaves the actual queue usable and the buttons reachable.
+journey("phone: a slow check-in does not block starting the exercises", async (page) => {
+  await page.evaluate(() => localStorage.setItem("e2e.check-in", "1"));
+  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await settled(page);
+  await page.evaluate(() => { Object.assign(window, { __ORE_SLOW: { tries: 60000 } }); });
+  await tap(page, page.locator(".review-pick").getByRole("button", { name: "Start review" }));
+  await page.locator(".review").getByRole("status").filter({ hasText: "Checking your plans…" }).waitFor();
+  const skip = page.getByRole("button", { name: "Skip check-in" });
+  await skip.waitFor();
+  // F-new-review-check-layout. Read the real tap target at the phone's text size.
+  const target = await skip.boundingBox();
+  const status = await page.locator(".review").getByRole("status").boundingBox();
+  if (!target || !status || target.height < 44 || target.y - status.y - status.height < 8 || Math.abs(target.x - status.x) > 1)
+    throw new Error(`Review's wait and Skip overlap or drift apart: ${JSON.stringify({ status, target })}`);
+  await tap(page, skip);
+  await page.locator(".review-q").waitFor();
+  if (await page.evaluate(() => localStorage.getItem("ore.try-checkin"))) throw new Error("the phone counted an unseen check-in");
+  await page.reload(); // drop the deliberately held answer
+}, "phone");
+
 journey("phone: the check-in before a session asks about what he is trying, its buttons are 44 pt taps, and Not yet goes on to the first exercise (D324)", async (page) => {
   // The seed's library has something he is trying, last touched before today.
   await page.evaluate(() => localStorage.setItem("e2e.check-in", "1"));

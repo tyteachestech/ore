@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { probeInterpreter } from "../../../packages/core/test/helpers/read-probe";
 
 // A fresh page and the real disk queue. No Keychain, session, push token or network.
 async function phone(scenario: string) {
@@ -45,12 +46,23 @@ async function phone(scenario: string) {
     const state = () => store.get("ore.sync-state");
     ${scenario}
   `;
-  const p = Bun.spawn([process.execPath, "-e", script], { cwd: `${import.meta.dir}/..`, stdout: "pipe", stderr: "pipe" });
+  const p = Bun.spawn([process.execPath, "-e", script], {
+    cwd: `${import.meta.dir}/..`, stdout: "pipe", stderr: "pipe", env: { ...process.env, ...probeInterpreter },
+  });
   const [out, err, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
   expect(err).toBe("");
   expect(code).toBe(0);
   return JSON.parse(out);
 }
+
+// F-new-bun-startup-trap. Run through the real subprocess boundary. Disabling
+// JIT in the parent would also affect Bun's Mac file-policy and timing checks.
+test("a phone probe opts out of the Apple Silicon startup trap without changing the test runner", async () => {
+  const parent = process.env.BUN_JSC_useJIT;
+  const child = await phone(`console.log(JSON.stringify(process.env.BUN_JSC_useJIT ?? null));`);
+  expect(child).toBe(process.platform === "darwin" && process.arch === "arm64" ? "0" : parent ?? null);
+  expect(process.env.BUN_JSC_useJIT).toBe(parent);
+});
 
 test("turning Ore Sync off never forgets sync history or restarts if the phone refused the change", async () => {
   const out = await phone(`

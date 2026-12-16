@@ -1,5 +1,6 @@
 import { cachedCatalog, listedItem, sourceCatalog, sourceRow, type SourceRow } from "@ore/core/catalog";
 import { relative, resolve } from "node:path";
+import { NO_SKILL } from "@ore/core/no-skill";
 import { MARKS, hasMark, marksOf, markStatus, markText, markView } from "@ore/core/marks";
 import { markSkillFolders, originalViewFile, paths, sourceExcerpt, withLock } from "@ore/core";
 import {
@@ -108,11 +109,12 @@ function appliedFiling({ meta, filed, preserved, topicSkills, move }: Awaited<Re
 export type AppliedFiling = ReturnType<typeof appliedFiling>;
 
 /** Only a complete read of a skill can say it has no questions or techniques. */
-function markedSources(lib: Library, skill: string | undefined) {
+function markedSources(lib: Library, pick?: string[]) {
+  if (pick && !pick.length) return { rows: [], missing: undefined };
   const unavailable: string[] = [];
   const rows = sourceCatalog(lib, unavailable).filter(row => !row.meta.preview);
   // Without a cached row we cannot tell which skill this source belongs to.
-  const missing = unavailable[0] ?? rows.find(r => r.unavailable && !r.meta.archived_at && (!skill || r.meta.skills.includes(skill)))?.unavailable;
+  const missing = unavailable[0] ?? rows.find(r => r.unavailable && !r.meta.archived_at && (!pick || pick.some(s => r.meta.skills.includes(s))))?.unavailable;
   return { rows: rows.filter(r => !r.unavailable), missing };
 }
 
@@ -479,7 +481,7 @@ export const itemCommands: Record<string, Command> = {
       const lib = openLibrary();
       if (f.skill && !loadSkills(lib).skills.some((s) => s.id === f.skill)) throw new Error(`unknown skill "${f.skill}"`);
       const skill = str(f.skill);
-      const { rows, missing } = markedSources(lib, skill);
+      const { rows, missing } = markedSources(lib, skill ? [skill] : undefined);
       const data = listQuestions(lib, { skill, item: str(f.item) }, rows);
       const warning = missing ? `Couldn’t load all questions. ${missing}` : null;
       if (warning && !data.length && !f["with-status"]) throw new Error(warning);
@@ -513,16 +515,20 @@ export const itemCommands: Record<string, Command> = {
   },
 
   tries: {
-    usage: "[--skill s | --now] [--with-status]   techniques he plans to try on his own work (Apply highlights, D127), to try first, with his plan and, once tried, how it went; --now: only the one he is trying now in each skill; --with-status: include a warning for unavailable sources",
-    options: { skill: { type: "string" }, now: { type: "boolean" }, "with-status": { type: "boolean" } },
+    usage: "[--now] [--skill s] [--with-status]   techniques he plans to try on his own work (Apply highlights, D127), to try first, with his plan and, once tried, how it went; --now: only the one he is trying now per skill (repeat --skill to select several); --with-status: include a warning for unavailable sources",
+    options: { skill: { type: "string", multiple: true }, now: { type: "boolean" }, "with-status": { type: "boolean" } },
     async run(_, f) {
       const lib = openLibrary();
-      if (f.skill && !loadSkills(lib).skills.some((s) => s.id === f.skill)) throw new Error(`unknown skill "${f.skill}"`);
-      if (f.now && f.skill) throw new Error("give --skill or --now, not both");
-      const skill = str(f.skill);
-      const { rows, missing } = markedSources(lib, skill);
+      const skills = strs(f.skill);
+      if (f.skill !== undefined && !skills.length) throw new Error("give a skill");
+      if (!f.now && skills.length > 1) throw new Error("use --now to select several skills");
+      // No skill has exercises but no plan of its own. It can be checked
+      // alongside real skills without hiding their plans (D204).
+      const pick = skills.length ? skills.filter(s => !f.now || s !== NO_SKILL) : undefined;
+      if (pick) checkSkills(lib, pick);
+      const { rows, missing } = markedSources(lib, pick);
       const live = rows.filter(row => !row.meta.archived_at);
-      const data = f.now ? tryingNow(lib, live) : listTries(lib, { skill }, live);
+      const data = f.now ? tryingNow(lib, live, pick) : listTries(lib, { skill: pick?.[0] }, live);
       const warning = missing ? `Couldn’t load all techniques. ${missing}` : null;
       // Preserve the array for existing callers. With no rows, only the
       // status response can tell an incomplete list from a confirmed empty one.
