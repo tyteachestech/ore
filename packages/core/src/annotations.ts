@@ -206,16 +206,18 @@ export function findAnnotation(lib: Library, ref: string): { item: Item; annotat
     for (const a of anns) if (a.id === key || a.id.startsWith(key) || a.id.endsWith(key)) hits.push({ dir, annotation: a });
   }
   if (hits.length === 0) throw new Error(`no annotation matches "${ref}"`);
-  if (hits.length > 1) throw new Error(`"${ref}" matches ${hits.length} annotations; use more of the id`);
   const hit = hits[0]!;
+  if (hits.some(h => h.annotation.id !== hit.annotation.id || h.annotation.item !== hit.annotation.item))
+    throw new Error(`"${ref}" matches ${hits.length} annotations; use more of the id`);
   // Finder can leave a different source's ID on the folder. Only this log's own document can own it.
-  const item = readItemDir(hit.dir);
-  checkOwner(item, hit.annotation);
-  // A matching log and document can both belong to a Finder copy. Account for
-  // any unavailable original before accepting this folder as the write target.
-  if (findItem(lib, item.meta.id, { logDir: hit.dir }).dir !== hit.dir)
-    throw new Error("This highlight is in a copy of the source. Check the two folders in Finder.");
-  return { item, annotation: hit.annotation };
+  if (hits.length === 1) checkOwner(readItemDir(hit.dir), hit.annotation);
+  // A copied log repeats the same ID. Only the selected document's own
+  // history can supply the revision to edit, including after a rename.
+  const item = findItem(lib, hit.annotation.item, { logDir: hit.dir });
+  const own = hits.find(h => h.dir === item.dir);
+  if (!own) throw new Error("This highlight is in a copy of the source. Check the two folders in Finder.");
+  checkOwner(item, own.annotation);
+  return { item, annotation: own.annotation };
 }
 
 export function onlyQuestion(a: Annotation): boolean {

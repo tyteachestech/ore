@@ -26,7 +26,7 @@ import {
   acceptSuggestedSkill, keepPreview, addHighlight, addPoint, backfillSource, courseCoverFile, makeCourseCover, thumbnailFile, addSnippet, addSource, addTab, addText, anchorAnnotations, AnnotationStatus, dismissSuggestedSkill, findAnnotation, findItem, Intent, ItemStatus, ItemType, undoSuggestedSkill,
   addCourse, type CourseAdded, courseLessons, isCourseUrl, peekLink, planCourse, renameCourse, setCourseArchived, setCourseSkills,
   appendNote, attachToNote, backlinks, getDiagram, getNotes, linkDiagram, movedDiagram, newDiagram, renameDiagram, setDiagram, listItems, answerQuestion, matchQuestion, questionFor, checkSkills, listQuestions, listTries, tryingNow, tryLine, markTried, planTry, addTry, useCount, loadSkills, libraryRoot, openLibrary, setSkillLook, archiveSkill, addSkill, arrangeSkills, SkillLayoutSchema, removeSkill, restoreSkill, renameItem, setItemAuthor, setItemPriority, checkPriority, setItemArchived, setItemPinned, fileItemSkills, SkillColor, sourceFile, reviseAnnotation, highlightMove, setItemStatus, markOpened, transcriptOf, attachAudiobook, removeAudiobook, restoreAudiobook, setNotes, setPrequestionAttempt, stringifyFrontmatter, audioOf,
-  type AnchoredAnnotation, type Annotation, type AnnotationPatch,
+  type AnchoredAnnotation, type Annotation, type AnnotationPatch, type PlanInput,
 } from "@ore/core";
 import type { Command } from "./types.ts";
 
@@ -548,18 +548,24 @@ export const itemCommands: Record<string, Command> = {
   },
 
   try: {
-    usage: '<try> [--plan "<I\'ll…>"] [--when "<When…>"] [--if "<what might get in the way, and then>"] [--pick | --undo-pick <undoPick>] | --skill s --plan "<I\'ll…>" [--when "<When…>"]   write a try\'s plan, or --pick it as the one he is trying now in its skill; with --skill, a new try with no passage behind it (D322)',
-    options: { "if-version": { type: "string" }, "undo-pick": { type: "string" }, plan: { type: "string" }, when: { type: "string" }, if: { type: "string" }, pick: { type: "boolean" }, skill: { type: "string" } },
+    usage: '<try> [--plan "<I\'ll…>"] [--when "<When…>"] [--if "<what might get in the way, and then>"] [--if-fields <json>] [--if-version <version>] [--pick | --undo-pick <undoPick>] | --skill s --plan "<I\'ll…>" [--when "<When…>"]   write a try\'s plan, or --pick it as the one he is trying now in its skill; with --skill, a new try with no passage behind it (D322)',
+    options: { "if-fields": { type: "string" }, "if-version": { type: "string" }, "undo-pick": { type: "string" }, plan: { type: "string" }, when: { type: "string" }, if: { type: "string" }, pick: { type: "boolean" }, skill: { type: "string" } },
     async run([ref], f) {
       const lib = openLibrary();
       if (f.skill !== undefined) {
         if (f["undo-pick"] !== undefined) throw new Error("--undo-pick goes alone");
+        if (f["if-fields"] !== undefined) throw new Error("--if-fields only applies to an existing plan.");
         if (ref) throw new Error("--skill adds a new try; leave out the try's id");
         if (!loadSkills(lib).skills.some((s) => s.id === f.skill)) throw new Error(`unknown skill "${f.skill}"`);
         const { tried, item } = await addTry(lib, { skill: f.skill as string, plan: need(str(f.plan), "--plan"), when: str(f.when) });
         return { data: tryView(item, tried), text: `Try ${tried.id}: to try` };
       }
-      const saved = await planTry(lib, need(ref, "<try>"), { ifVersion: str(f["if-version"]), plan: str(f.plan), when: str(f.when), obstacle: str(f.if), pick: !!f.pick, undoPick: str(f["undo-pick"]) });
+      let ifFields: PlanInput["ifFields"];
+      if (f["if-fields"] !== undefined) {
+        try { ifFields = JSON.parse(str(f["if-fields"]) ?? ""); }
+        catch { throw new Error("--if-fields needs the previous plan lines as JSON."); }
+      }
+      const saved = await planTry(lib, need(ref, "<try>"), { ifFields, ifVersion: str(f["if-version"]), plan: str(f.plan), when: str(f.when), obstacle: str(f.if), pick: !!f.pick, undoPick: str(f["undo-pick"]) });
       const { tried } = saved;
       return { data: savedTry(saved), text: `Try ${tried.id}: ${f.pick ? "trying now" : f["undo-pick"] ? "choice undone" : "plan saved"} · used ${useCount(tried)}×` };
     },

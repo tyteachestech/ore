@@ -1,4 +1,4 @@
-import { hasMark, markStatus, markText, markView, PICK_CHANGED } from "./marks.ts";
+import { hasMark, markStatus, markText, markView, PICK_CHANGED, PLAN_CHANGED } from "./marks.ts";
 import { findAnnotation, readAnnotations, reviseAnnotation, type Annotation, type AnnotationPatch } from "./annotations.ts";
 import { addSnippet } from "./ingest/index.ts";
 import { listItems, type Item } from "./items.ts";
@@ -91,6 +91,8 @@ export const reflections = (a: Annotation): string[] => [...(a.uses ?? []).map((
 export interface PlanInput {
   /** A rehearsal must still be looking at the same open plan when its write takes the lock. */
   ifVersion?: string;
+  /** Saved values of just the lines being edited, including empty ones. */
+  ifFields?: Pick<PlanInput, "plan" | "when" | "obstacle">;
   /** "I'll…": what he will do. Empty clears it, except on a try he typed, which is its plan. */
   plan?: string;
   /** "When…": the moment that cues it. Empty clears it. */
@@ -109,7 +111,16 @@ export async function planTry(lib: Library, ref: string, input: PlanInput): Prom
     const { item, annotation } = findAnnotation(lib, ref);
     if (annotation.status === "deleted" || !hasMark(annotation, "apply")) throw new Error(`${annotation.id} is a ${annotation.intent} highlight, not a try`);
     if (input.ifVersion !== undefined && (markStatus(annotation, "apply") !== "open" || input.ifVersion !== `${annotation.rev}/${annotation.ts}`)) {
-      throw new Error("This plan changed. Check the latest version before saving.");
+      throw new Error(PLAN_CHANGED);
+    }
+    const before = input.ifFields;
+    if (before !== undefined) {
+      const lines = (["plan", "when", "obstacle"] as const).filter(k => input[k] !== undefined);
+      if (!before || typeof before !== "object" || input.pick || input.undoPick !== undefined ||
+        !lines.length || Object.keys(before).length !== lines.length || lines.some(k => typeof before[k] !== "string"))
+        throw new Error("--if-fields needs the previous text of exactly the plan lines being edited.");
+      const saved = { plan: markText(annotation, "apply"), when: annotation.when ?? "", obstacle: annotation.obstacle ?? "" };
+      if (lines.some(k => saved[k] !== before[k])) throw new Error(PLAN_CHANGED);
     }
     if (input.pick && markStatus(annotation, "apply") !== "open") throw new Error("this one is already yours; put it back to try it again");
     if (input.undoPick !== undefined) {

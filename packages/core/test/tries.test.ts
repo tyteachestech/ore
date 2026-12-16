@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { archiveSkill } from "../src/skills.ts";
-import { addHighlight, findAnnotation, isQuestionOnly, readAnnotations } from "../src/annotations.ts";
+import { addHighlight, findAnnotation, isQuestionOnly, readAnnotations, reviseAnnotation } from "../src/annotations.ts";
 import { pendingHighlights } from "../src/ai/enrich.ts";
 import { listCards, writeNewCard } from "../src/cards.ts";
 import { addText } from "../src/ingest/index.ts";
 import { findItem } from "../src/items.ts";
+import { paths } from "../src/library.ts";
+import { withLock } from "../src/lock.ts";
 import { addTry, listTries, markTried, planTry, reflections, tryingNow, useCount } from "../src/tries.ts";
 import { tempLibrary } from "./helpers.ts";
 
@@ -235,6 +237,24 @@ describe("the rest of the apply loop: each use keeps its moment, and what he is 
     await markTried(lib, b.id, {});
     expect(tryingNow(lib)).toEqual([]);
   });
+});
+
+test("a plan edit compares only the lines it changes after taking the write lock", async () => {
+  const lib = await tempLibrary();
+  const { tried, item } = await addTry(lib, { skill: "learning", plan: "Outline", when: "Tuesday" });
+  let pending!: ReturnType<typeof planTry>;
+  await withLock(paths.lock(lib), () => {
+    pending = planTry(lib, tried.id, { plan: "Draft", when: "Friday", ifFields: { plan: "Outline", when: "Tuesday" } });
+    reviseAnnotation(item, tried, { note: "Draw the scene" }, "apply");
+  });
+  await expect(pending).rejects.toThrow(/plan changed/);
+  expect(listTries(lib)[0]).toMatchObject({ note: "Draw the scene", when: "Tuesday", rev: 2 });
+  await planTry(lib, tried.id, { when: "", ifFields: { when: "Tuesday" } });
+  await planTry(lib, tried.id, { obstacle: "No paper", ifFields: { obstacle: "" } });
+  await expect(planTry(lib, tried.id, { obstacle: "No pen", ifFields: { obstacle: "" } })).rejects.toThrow(/plan changed/);
+  await expect(planTry(lib, tried.id, { when: "Friday", ifFields: { when: "Tuesday" } })).rejects.toThrow(/plan changed/);
+  expect(listTries(lib)[0]).toMatchObject({ note: "Draw the scene", obstacle: "No paper", rev: 4 });
+  expect(listTries(lib)[0]?.when).toBeUndefined();
 });
 
 test("a rehearsal can only replace the open plan it actually showed, even after an offline edit", async () => {

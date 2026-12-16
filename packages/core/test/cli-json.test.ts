@@ -41,6 +41,24 @@ function saved(lib: Library): Record<string, string> {
   return files;
 }
 
+test("try validates the expected plan lines and never echoes them on failure", async () => {
+  const lib = await tempLibrary();
+  const { id } = (await ore(lib, ["try", "--skill=learning", "--plan=Private words"])).data;
+  const guard = (was: string) => "--if-fields=" + was;
+  const first = await ore(lib, ["try", id, "--plan=Updated", guard('{"plan":"Private words"}')]);
+  expect(first.data).toMatchObject({ note: "Updated" });
+  const before = saved(lib);
+  for (const was of ['{"plan":"Private words"}', 'Private words', 'null', '[]', '{}', '{"plan":1}', '{"when":""}', '{"plan":"Updated","other":""}']) {
+    const result = await ore(lib, ["try", id, "--plan=Draft", guard(was)]);
+    expect(result.code).toBe(1);
+    expect(result.data.error).toMatch(/plan changed|--if-fields/);
+    expect(result.data.error).not.toMatch(/Private words|Updated|Draft/);
+  }
+  for (const args of [["--skill=learning", "--plan=Draft"], [id, "--pick"], [id, "--plan=Draft", "--when=Noon"]])
+    expect((await ore(lib, ["try", ...args, guard('{"plan":"Updated"}')])).code).toBe(1);
+  expect(saved(lib)).toEqual(before);
+});
+
 test("annotate validates every flag before moving a passage (JSON-04)", async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "markdown", title: "Learning", body: "Recall improves memory.\n\nSpacing practice helps retention." });
