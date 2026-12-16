@@ -31,10 +31,24 @@ const watch = (el: Element, on: () => void) => {
   if (!o) {
     const io = new IntersectionObserver(
       (entries) => {
+        // Replacing a plain row with its menus makes the browser check styles all the
+        // way up the list. Prepare a few neighbours at once, so a held arrow key doesn't
+        // pay that cost on each scroll. Ignore late entries from a disconnected observer.
+        const active = observers.get(root);
+        if (active?.io !== io) return;
+        const { rows } = active;
+        const reveal = (row: Element) => {
+          if (!rows.has(row)) return;
+          for (const f of waiting.get(row) ?? []) f();
+          stop(root, row);
+        };
         for (const e of entries) {
-          if (!e.isIntersecting) continue;
-          for (const f of waiting.get(e.target) ?? []) f();
-          stop(root, e.target);
+          if (!e.isIntersecting || !rows.has(e.target)) continue;
+          reveal(e.target);
+          for (const step of ["previousElementSibling", "nextElementSibling"] as const) {
+            let row = e.target[step];
+            for (let i = 0; row && i < 5; i++, row = row[step]) reveal(row);
+          }
         }
       },
       { root, rootMargin: "100% 0px" },

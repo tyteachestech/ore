@@ -74,6 +74,9 @@ import { count, errorText, focusQuietly, keepScroll, keptScrolls, load, save, us
 import { byline, DETAILS, loadDetails, saveDetails, siteOf, type Detail } from "./details";
 import { bigger, DEFAULT_SIZE, FONTS, PAGES, setFont, setPage, setSize, setSpacing, setWidth, smaller, SPACINGS, useReading, WIDTHS } from "./reading";
 
+// dnd-kit rebuilds the listeners for every source when this object changes. Moving the
+// keyboard cursor has no effect on what starts a drag.
+const ROW_DRAG = { activationConstraint: { distance: 6 } };
 /** wry on macOS reports file-drop positions in CSS points (see dropPoint). */
 const MAC = navigator.userAgent.includes("Mac");
 
@@ -343,7 +346,7 @@ export function App() {
   const [pinDrop, setPinDrop] = useState<PinGap | null>(null);
   /** The sidebar skill under a Continue reading row dragged from Home (F10), lit as the lists light theirs. */
   const [homeDrop, setHomeDrop] = useState<string | null>(null);
-  const rowSensors = useSensors(useSensor(RowSensor, { activationConstraint: { distance: 6 } }));
+  const rowSensors = useSensors(useSensor(RowSensor, ROW_DRAG));
   const { notify, progress, clear: clearToast, view: toast } = useToast();
   const tutor = useTutorChat(notify);
   const asks = useAskChats(notify);
