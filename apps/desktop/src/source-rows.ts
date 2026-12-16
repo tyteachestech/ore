@@ -51,7 +51,7 @@ export function sourceLists(io: Lists) {
     }
   };
 
-  const refresh = async (sources?: readonly string[]) => {
+  const refresh = async (sources?: readonly string[], options?: { retry: boolean }) => {
     const ids = sources?.length && !missed ? sources : undefined;
     const read = guard.begin();
     missed = true;
@@ -67,15 +67,14 @@ export function sourceLists(io: Lists) {
       const list = ids ? io.ore<Item[]>("ls", "--ids", ids.join(",")).then((items) => ({ items, unavailable: [] })) : io.ore<SourceList>("ls", "--all");
       // Each part can appear as soon as it is read. A stalled inbox must not stall the sources or skills.
       let problem: string | null = null;
-      for (const part of io.alongside?.() ?? []) {
-        void part.then((apply) => {
+      const alongside = (io.alongside?.() ?? []).map((part) =>
+        part.then((apply) => {
           if (read.lands()) apply();
         }).catch((e) => {
           if (!read.lands()) return;
           problem ??= errorText(e);
           if (current) io.error(unavailable ?? problem);
-        });
-      }
+        }));
       const rows = await list;
       if (!read.newest()) return;
       if ((missed = !read.lands())) return;
@@ -85,6 +84,12 @@ export function sourceLists(io: Lists) {
       if (!ids) {
         unavailable = rows.unavailable[0] ?? null;
         io.confirmed?.();
+      }
+      // Try again covers the skills and inbox too. Only that button waits for
+      // them, after the sources are usable. Navigation still follows the list.
+      if (options?.retry) {
+        await Promise.all(alongside);
+        if (!read.lands()) return;
       }
       io.error(unavailable ?? problem);
     } catch (e) {

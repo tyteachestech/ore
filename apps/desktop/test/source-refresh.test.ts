@@ -188,3 +188,22 @@ test("iPhone lists ready sources before a slow inbox answers and after it fails"
   await slow;
   expect(s.state().items[1]?.title).toBe("New after the scan");
 });
+
+test("iPhone keeps checking a retried inbox after showing the new sources", async () => {
+  const s = screen(true);
+  s.control.inbox = "fail";
+  await s.refresh();
+  await settle();
+  expect(s.state().error).toBe("Inbox unavailable");
+
+  s.control.inbox = "hold";
+  s.disk[1]!.title = "Available during retry";
+  let finished = false;
+  const retry = s.refresh(undefined, { retry: true }).then(() => { finished = true; });
+  await settle();
+  expect(s.state().items[1]?.title).toBe("Available during retry");
+  expect({ finished, error: s.state().error }).toEqual({ finished: false, error: "Inbox unavailable" });
+  for (const release of s.held) release();
+  await retry;
+  expect(s.state().error).toBeNull();
+});
