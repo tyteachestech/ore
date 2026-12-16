@@ -2,7 +2,7 @@ import { draftAgain, isDrafting } from "./drafting";
 import { rememberToday } from "./ReviewPick";
 import { waiting } from "./Home";
 import { newSession, rated, sfx, warm } from "./sfx";
-import { afterAnswer, lastWin, opt, ore, PHONE, putOff, type CardFull, type ReviewEntry, type Grade, type ReviewResult, type SessionEnd, type Today } from "./ore";
+import { afterAnswer, lastWin, opt, ore, PHONE, putOff, type CardFull, type ReviewEntry, type ReviewOpening, type ReviewProgress, type Grade, type ReviewResult, type SessionEnd, type Today } from "./ore";
 import { Stale } from "./history";
 import { errorText, type Forget, type Notify } from "./util";
 
@@ -19,7 +19,7 @@ const ACTIVE_CAP_MS = 3 * 60_000;
 
 /** The session receipt, and today before and after it (for the ring and level-ups). `dig`: a skill ready to be
  *  explained whole (D325), offered once on the end screen; null when none. */
-export type End = { session: SessionEnd; today: Today; before: Today | null; dig?: { skill: string; goal: string } | null; /** It crossed midnight: the ring's minutes are the new day's alone, and say so. */ turned?: boolean };
+export type End = { session: SessionEnd; today: Today; before: ReviewProgress | null; dig?: { skill: string; goal: string } | null; /** It crossed midnight: the ring's minutes are the new day's alone, and say so. */ turned?: boolean };
 
 /** A rating as he gave it: the exercise, his answer and how sure he was, and the AI's grade if it gave one (D21). */
 export type Answer = {
@@ -70,7 +70,7 @@ export const variantOpt = (c: CardFull) => (c.variant ? [opt("variant", c.varian
 
 /** Why a session has no cards, honestly: the pick leaves out skills with cards due, or the daily limits hold
  *  new cards back (D65), and only then "nothing is due". */
-export function nothingDue(t: Today | null, pick: string[] | null, source?: string, none = false): string {
+export function nothingDue(t: ReviewProgress | null, pick: string[] | null, source?: string, none = false): string {
   if (source && isDrafting(source)) return "This source’s exercises are still being drafted.";
   // No exercises at all is not "none due": waiting won't bring one, so it says what does (real-use round 5, iPhone).
   if (source && none) return `This source has no exercises yet. ${PHONE ? "AI runs on your Mac for now: it drafts them after you Finish the source." : "Mark Key points in it and Finish it: they start the next day."}`;
@@ -106,7 +106,7 @@ export class ReviewSession<S> {
   /** Why the session could not start. */
   error: string | null = null;
   /** Today as the session started, for the quick quiz's ring. */
-  start: Today | null = null;
+  start: ReviewProgress | null = null;
   /** D246: the day's goal closed during this session. The mole says so once, over the next exercise, and the
    *  session goes on: everything after is extra, and Esc (his Done) ends it on the end screen. */
   goalSaid = false;
@@ -148,7 +148,7 @@ export class ReviewSession<S> {
   /** The goal closed on a miss and one more card was served first (D177): the next answer ends the session. */
   private wonLast = false;
   private goalTold = false;
-  private before: Today | null = null;
+  private before: ReviewProgress | null = null;
   /** The local day `before` was read on. */
   private beforeDay = "";
   /** What was rated since midnight that no new day's start has counted yet (its Today read failed): the next
@@ -257,19 +257,19 @@ export class ReviewSession<S> {
           if (!live) return void run("session", "end", s.id).catch(() => {});
           this.session = { id: s.id, open: true };
         }
-        const t = run<Today>("today").then((t) => {
-          this.before = t;
-          this.beforeDay = localDay();
-          this.start = t;
-          this.changed();
-        }, () => {});
         // --start: a session opens on a likely recall (D176); the quick quiz asks the card that is next.
+        // Ask for progress with the queue so the ring and first question see the same ratings.
         const args = pickArgs(this.pick, this.source);
-        const q = await run<ReviewEntry[]>("due", "--review", ...(quick ? [] : ["--start"]), ...args);
+        const { today, queue: q } = await run<ReviewOpening>("due", "--review", ...(quick ? [] : ["--start"]), "--with-today", ...args);
         if (!live) return;
+        if (today) {
+          this.before = today;
+          this.beforeDay = localDay();
+          this.start = today;
+          this.changed();
+        }
         if (!q.length) {
           // Let Today explain an empty queue. A source with future reviews can offer those in place.
-          await t;
           // One skill asked for (its page's Review) can offer them too: with nothing due it only said so, where a
           // source offered practice (real-use round 13). A pick of several is the day's choice, not a wish to practise.
           if ((this.source ? !isDrafting(this.source) : this.pick?.length === 1) && !quick) {

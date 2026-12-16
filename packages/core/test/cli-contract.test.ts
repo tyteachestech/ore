@@ -42,6 +42,19 @@ describe("the CLI as an agent drives it", () => {
     expect(JSON.parse(review.out)).toEqual(keep);
     const terminal = await ore(lib.root, ["due", "--start", "--source", item.meta.id, "--review"]);
     expect(terminal.out).toContain("Which practice?");
+    // Review this source includes its unseen draft. The day’s total still follows the daily limit.
+    const opening = await ore(lib.root, [...args, "--review", "--with-today"]);
+    expect(opening.err).toBe("");
+    const start = JSON.parse(opening.out) as import("../../cli/src/answers").ReviewOpening;
+    expect(start.queue).toEqual(keep);
+    expect(start.today?.due).toBe(1);
+    const other = await ore(lib.root, ["due", "--skill", "other", "--review", "--with-today", "--json"]);
+    expect(JSON.parse(other.out)).toEqual({ today: start.today, queue: [] });
+    const limited = await ore(lib.root, ["due", "--review", "--with-today", "--limit", "0", "--json"]);
+    expect(JSON.parse(limited.out)).toEqual({ today: start.today, queue: [] });
+    const invalid = await ore(lib.root, ["due", "--with-today", "--json"]);
+    expect(invalid.code).toBe(1);
+    expect(invalid.err).toContain("--review --json");
   });
 
   test("excerpt returns only the opening words from a listed path, without refreshing or indexing the library", async () => {

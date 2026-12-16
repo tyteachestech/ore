@@ -782,7 +782,7 @@ function subline(t: Today, empty?: boolean): string {
 }
 
 /** New cards the daily limits held back (D65), so "caught up" never reads as "there's nothing left". */
-export function waiting(t: Today): string {
+export function waiting(t: Pick<Today, "new_waiting" | "new_per_day">): string {
   const n = t.new_waiting;
   const cards = count(n, "new exercise");
   if (!t.new_per_day) return `${cards} wait. New exercises are off in Settings.`;

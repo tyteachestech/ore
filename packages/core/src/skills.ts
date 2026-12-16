@@ -231,7 +231,7 @@ export const matchSkill = (skills: Skill[], name: string): Skill | undefined =>
 // loading; the app just doesn't draw an icon it can't read.
 export const isSkillIcon = (icon: string): boolean => /^mc:[A-Za-z0-9]+(_[A-Za-z0-9]+)*$/.test(icon);
 
-export const reviewSettings = (lib: Library): ReviewSettings => ({ ...REVIEW_DEFAULTS, ...loadSkills(lib).review });
+export const reviewSettings = (lib: Library, file = loadSkills(lib)): ReviewSettings => ({ ...REVIEW_DEFAULTS, ...file.review });
 
 // Change the daily review settings in skills.yaml (D60), keeping comments.
 export async function setReviewSettings(lib: Library, patch: Partial<ReviewSettings>): Promise<ReviewSettings> {

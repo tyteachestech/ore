@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createItem, followFeed, listCards, recordReview, refreshFeeds, updateItemMeta, writeNewCard, type Library } from "../../../packages/core/src/index.ts";
+import type { ReviewOpening } from "../../../packages/cli/src/answers";
 import { compileCli } from "./compile-cli";
 import { LIMITS } from "./mock/stress-limits";
 import { testSyncEnv } from "./mock/sync-env";
@@ -207,16 +208,10 @@ export async function diagnose(bin: string, article: string) {
   await measure("show article", "show", article);
   const started = performance.now();
   const session = await measure<{ id: string }>("session start", "session", "start");
-  const [id] = await Promise.all([
-    (async () => {
-      const queue = await measure<{ id: string }[]>("due --review --start", "due", "--review", "--start");
-      const first = queue[0]!.id;
-      await measure("first exercise", "card", "show", first, "--review");
-      ms["start through first exercise"] = Math.round(performance.now() - started);
-      return first;
-    })(),
-    measure("today", "today"),
-  ]);
+  const { queue } = await measure<ReviewOpening>("due --review --start --with-today", "due", "--review", "--start", "--with-today");
+  const id = queue[0]!.id;
+  await measure("first exercise", "card", "show", id, "--review");
+  ms["start through first exercise"] = Math.round(performance.now() - started);
   await measure("rating", "review", id, "--rating", "2", "--confidence", "1", "--session", session.id);
   await measure("session end", "session", "end", session.id);
   return ms;

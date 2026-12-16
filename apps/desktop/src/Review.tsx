@@ -19,7 +19,7 @@ import { keydownFor } from "./menubar";
 import { ownsUndo } from "./history";
 import { change } from "./change";
 import { nothingDue, ReviewSession, variantOpt, type End } from "./review-session";
-import { cardQuotes, ore, opt, PHONE, rereadLocal, rescuedWorthSaying, type Annotation, type CardFull, type CardGem, type Grade, type Skill, type Today, type Try } from "./ore";
+import { cardQuotes, ore, opt, PHONE, rereadLocal, rescuedWorthSaying, type Annotation, type CardFull, type CardGem, type Grade, type Skill, type ReviewProgress, type Try } from "./ore";
 import { tick } from "./phone/haptics";
 import { askMole, Did, Stone, tryLabel, writeUse, usesOf } from "./Forge";
 import { endMood, endSays, endTiles, endVoice, levelUps, recallLine, weeksAgo, type Tile } from "./end-says";
@@ -1621,7 +1621,7 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
     window.addEventListener("keydown", on);
     return () => window.removeEventListener("keydown", on);
   }, [missedOpen]);
-  const part = (x: Today | null) => (!x ? 0 : x.met ? 1 : x.goal_ms ? x.active_ms / x.goal_ms : 0);
+  const part = (x: ReviewProgress | null) => (!x ? 0 : x.met ? 1 : x.goal_ms ? x.active_ms / x.goal_ms : 0);
   const closed = t.met && !!b && !b.met;
   // Caught up short of the goal still counts (D60), but it isn't the goal being met.
   const short = t.counts && t.caught_up && t.active_ms < t.goal_ms;

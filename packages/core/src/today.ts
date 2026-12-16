@@ -1,14 +1,14 @@
 import { dirname } from "node:path";
-import { openIndex, withIndex, type CardRow, type LibraryIndex } from "./db.ts";
+import { withIndex, type CardRow, type LibraryIndex } from "./db.ts";
 import { errorLine } from "./fsutil.ts";
 import { readItemDir } from "./items.ts";
 import type { Library } from "./library.ts";
 import { readReviews, reviewHistory, type Review } from "./reviews.ts";
 import { readSessions } from "./sessions.ts";
-import { loadSkills, reviewSettings, unfiled } from "./skills.ts";
+import { loadSkills, unfiled } from "./skills.ts";
 import { localDay } from "./ids.ts";
 import { loadParams, merged, nextState, zoneOf } from "./scheduler.ts";
-import { activeMs as active, medians, selectDue } from "./study.ts";
+import { activeMs as active, medians, orderedDue, selectDue, selectDueFrom, type QueueOptions } from "./study.ts";
 
 // Home's Today and Skills (D58, D60, D62): the daily goal, what is due, and skill strength.
 
@@ -76,8 +76,10 @@ export const mergedReviews = (cards: CardRow[], reviews: Review[], w?: number[])
   return merged(reviews, (card) => retention.get(card), w);
 };
 
+const isSolid = (c: CardRow) => (c.fsrs?.stability ?? 0) >= SOLID_DAYS;
+
 /** `reviews` as `mergedReviews` gives them: a review's saved state is where its own device stood. */
-export function strength(cards: CardRow[], reviews: Review[], skill: string, w?: number[], now = new Date(), earnedPeak = 0): Strength {
+function skillStanding(cards: CardRow[], reviews: Review[], skill: string, earnedPeak = 0) {
   const mine = cards.filter((c) => c.state !== "retired" && c.skills.includes(skill));
   // The peak counts retired exercises too: a level, once earned, never drops (D63).
   const ids = new Set(cards.filter((c) => c.skills.includes(skill)).map((c) => c.id));
@@ -101,9 +103,13 @@ export function strength(cards: CardRow[], reviews: Review[], skill: string, w?:
     peak = Math.max(peak, solidNow);
   }
   const live = mine.filter((c) => c.state === "live");
-  const isSolid = (c: CardRow) => (c.fsrs?.stability ?? 0) >= SOLID_DAYS;
   const solid = live.filter(isSolid);
   const top = Math.max(earnedPeak, peak, solid.length);
+  return { mine, live, solid, top, wasSolid, fell, applied, solidAt };
+}
+
+export function strength(cards: CardRow[], reviews: Review[], skill: string, w?: number[], now = new Date(), earnedPeak = 0): Strength {
+  const { mine, live, solid, top, wasSolid, fell, applied, solidAt } = skillStanding(cards, reviews, skill, earnedPeak);
   const next = (c: CardRow) => new Date(Math.max(Date.parse(c.fsrs!.due), now.getTime()));
   const ready = live.filter((c) => c.fsrs && !isSolid(c) && nextState(c.fsrs, next(c), 3, c.retention, w, zoneOf(next(c))).stability >= SOLID_DAYS);
   const tonight = new Date(now);
@@ -167,97 +173,135 @@ export interface Today {
   unreadable: { dir: string; error: string }[];
 }
 
+// Read the log after the index refresh so a miss seen by the index also gets its retry.
+function dayInputs(index: LibraryIndex, now: Date) {
+  const { reviews, undone } = reviewHistory(index.lib);
+  const receipts = readSessions(index.lib);
+  return { reviews, undone, receipts, selected: selectDue(index, now, reviews, receipts), w: loadParams(index.lib) };
+}
+
 export function today(lib: Library, now = new Date()): Today {
-  // Read the log after the index refresh so a miss seen by the index also gets its retry.
-  const index = openIndex(lib);
-  try {
-    const s = reviewSettings(lib);
-    const goal = s.goal_minutes * 60_000;
-    const { reviews, undone } = reviewHistory(lib);
-    const byDay = new Map<string, Review[]>();
-    for (const r of reviews) {
-      const d = localDay(r.ts);
-      const list = byDay.get(d);
-      if (list) list.push(r);
-      else byDay.set(d, [r]);
-    }
-    // A receipt records what its window saw at the end. Undo can remove a rating that another window
-    // relied on, so only receipts that still agree with the day's review log carry historical credit.
-    const caughtUpDays = new Set<string>();
-    const receipts = readSessions(lib);
-    for (const r of receipts) {
-      if (r.type !== "end" || !r.caught_up) continue;
-      const day = localDay(r.ts);
-      // A rating taken back after the receipt revokes it, unless the card was rated again since (a redo, or a
-      // retry): then the queue the receipt saw empty is empty again. Across midnight too: the window is time, not day.
-      const revoked = undone.some((u) => u.reviewAt <= r.ts && r.ts <= u.undoneAt && !reviews.some((x) => x.card === u.card && x.ts > u.undoneAt && localDay(x.ts) === day));
-      if (!revoked) caughtUpDays.add(day);
-    }
-    const counts = (day: string) => !(s.weekdays_only && isWeekend(day));
-    const metOn = (day: string) => counts(day) && (active(byDay.get(day) ?? []) >= goal || ((byDay.get(day)?.length ?? 0) > 0 && caughtUpDays.has(day)));
+  return withIndex(lib, undefined, (index) => summarize(index, now, dayInputs(index, now)));
+}
 
-    const { cards, skills: skillList, due, retries, drafts, newToday } = selectDue(index, now, reviews, receipts);
-    const queue = [...due, ...retries, ...drafts];
-    const day = localDay(now);
-    const done = byDay.get(day) ?? [];
-    const caughtUp = queue.length === 0;
-    const met = counts(day) && (active(done) >= goal || (done.length > 0 && caughtUp));
+/** A session starts with the whole day's progress even if he picked one skill or one source.
+ *  Use one clock, one index check and the same ratings for both. A later refresh checks again. */
+export function reviewOpening(lib: Library, now: Date, opts: QueueOptions) {
+  return withIndex(lib, undefined, (index) => {
+    const day = dayInputs(index, now);
+    const selection = opts.skills || opts.item || opts.early || opts.newLimit === false
+      ? selectDueFrom(day.selected, opts)
+      : day.selected;
+    const queue = orderedDue(selection, day.reviews, opts, day.w);
+    // As with the separate reads, failure of the optional summary should not hide a valid queue.
+    // A missing rating or exercise fails the shared check above.
+    let today: ReturnType<typeof openingProgress> | null = null;
+    try { today = openingProgress(day); } catch {}
+    return { today, queue };
+  });
+}
 
-    const monday = new Date(now);
-    monday.setHours(12, 0, 0, 0);
-    monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
-    const week = Array.from({ length: 7 }, (_, i) => {
-      const d = new Date(monday);
-      d.setDate(monday.getDate() + i);
-      const date = localDay(d);
-      const status: DayStatus = !counts(date) ? "off" : (date === day ? met : metOn(date)) ? "met" : (byDay.get(date)?.length ?? 0) > 0 ? "short" : "open";
-      return { date, status, active_ms: active(byDay.get(date) ?? []) };
-    });
-    const daysMet = new Set([...byDay.keys()].filter((d) => d !== day && metOn(d)));
-    if (met) daysMet.add(day);
+type DayInputs = ReturnType<typeof dayInputs>;
 
-    // The two days before today that count toward the goal, newest first.
-    const before: string[] = [];
-    for (const d = new Date(now); before.length < 2; ) {
-      d.setDate(d.getDate() - 1);
-      if (counts(localDay(d))) before.push(localDay(d));
-    }
-    // No review since the day before the older of the two: one on a day off in between still ends the gap. A line
-    // dated ahead of today (a clock set wrong, then right) is not a review he just made.
-    const last = [...byDay.keys()].filter((d) => d <= day).sort().at(-1);
-    const away = !!last && last < before[1]! && queue.length > 0;
-
-    const med = medians(reviews, new Map(cards.map((c) => [c.id, c.kind])));
-    const estimate = queue.reduce((t, e) => t + med[e.kind], 0);
-    const w = loadParams(lib);
-    const history = mergedReviews(cards, reviews, w);
-    const skills = skillList.map((k) => {
-      const { explain: _, ...st } = strength(cards, history, k.id, w, now, k.earned_peak);
-      return { skill: k.id, due: k.archived ? 0 : queue.filter((e) => e.skills.includes(k.id)).length, ...st };
-    });
-    return {
-      ...s,
-      counts: counts(day),
-      active_ms: active(done),
-      goal_ms: goal,
-      met,
-      caught_up: caughtUp,
-      due: queue.length,
-      no_skill_due: queue.filter((e) => unfiled(e.skills, skillList)).length,
-      new_today: newToday,
-      new_waiting: cards.filter((c) => c.state !== "retired" && !c.fsrs).length - drafts.length,
-      exercises: cards.filter((c) => c.state !== "retired").length,
-      estimate_ms: estimate,
-      slice_ms: Math.max(0, Math.min(estimate, goal - active(done))),
-      week,
-      days_met: daysMet.size,
-      away,
-      skills,
-      unreadable: unreadable(index),
-    };
-  } finally {
-    index.close();
+function progress({ reviews, selected, w }: DayInputs) {
+  const s = selected.settings;
+  const goal = s.goal_minutes * 60_000;
+  const byDay = new Map<string, Review[]>();
+  for (const r of reviews) {
+    const d = localDay(r.ts);
+    const list = byDay.get(d);
+    if (list) list.push(r);
+    else byDay.set(d, [r]);
   }
+  const counts = (day: string) => !(s.weekdays_only && isWeekend(day));
+  const { cards, due, retries, drafts, today: day } = selected;
+  const queue = [...due, ...retries, ...drafts];
+  const done = byDay.get(day) ?? [];
+  const caughtUp = queue.length === 0;
+  const activeMs = active(done);
+  const met = counts(day) && (activeMs >= goal || (done.length > 0 && caughtUp));
+
+  const history = mergedReviews(cards, reviews, w);
+  const totals = {
+    goal_minutes: s.goal_minutes, goal_ms: goal, counts: counts(day), active_ms: activeMs, met,
+    due: queue.length, new_per_day: s.new_per_day,
+    new_waiting: cards.filter((c) => c.state !== "retired" && !c.fsrs).length - drafts.length,
+    exercises: cards.filter((c) => c.state !== "retired").length,
+  };
+  return { totals, s, day, byDay, counts, queue, history, w };
+}
+
+/** The session needs the starting level for its end screen. Forecasts wait for that screen. */
+function openingProgress(inputs: DayInputs) {
+  const { totals, history } = progress(inputs);
+  const skills = inputs.selected.skills.map((k) => {
+    const { solid, top } = skillStanding(inputs.selected.cards, history, k.id, k.earned_peak);
+    return { skill: k.id, solid: solid.length, peak: top, level: level(top) };
+  });
+  return { ...totals, skills };
+}
+
+function summarize(index: LibraryIndex, now: Date, inputs: DayInputs): Today {
+  const { selected: { cards, skills: skillList, newToday }, reviews, undone, receipts } = inputs;
+  const { totals, s, byDay, counts, day, queue, history, w } = progress(inputs);
+  const { met, goal_ms: goal } = totals;
+  // A receipt records what its window saw at the end. Undo can remove a rating that another window
+  // relied on, so only receipts that still agree with the day's review log carry historical credit.
+  const caughtUpDays = new Set<string>();
+  for (const r of receipts) {
+    if (r.type !== "end" || !r.caught_up) continue;
+    const day = localDay(r.ts);
+    // A rating taken back after the receipt revokes it, unless the card was rated again since (a redo, or a
+    // retry): then the queue the receipt saw empty is empty again. Across midnight too: the window is time, not day.
+    const revoked = undone.some((u) => u.reviewAt <= r.ts && r.ts <= u.undoneAt && !reviews.some((x) => x.card === u.card && x.ts > u.undoneAt && localDay(x.ts) === day));
+    if (!revoked) caughtUpDays.add(day);
+  }
+  const metOn = (day: string) => counts(day) && (active(byDay.get(day) ?? []) >= goal || ((byDay.get(day)?.length ?? 0) > 0 && caughtUpDays.has(day)));
+
+  const monday = new Date(now);
+  monday.setHours(12, 0, 0, 0);
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    const date = localDay(d);
+    const status: DayStatus = !counts(date) ? "off" : (date === day ? met : metOn(date)) ? "met" : (byDay.get(date)?.length ?? 0) > 0 ? "short" : "open";
+    return { date, status, active_ms: active(byDay.get(date) ?? []) };
+  });
+  const daysMet = new Set([...byDay.keys()].filter((d) => d !== day && metOn(d)));
+  if (met) daysMet.add(day);
+
+  // The two days before today that count toward the goal, newest first.
+  const before: string[] = [];
+  for (const d = new Date(now); before.length < 2; ) {
+    d.setDate(d.getDate() - 1);
+    if (counts(localDay(d))) before.push(localDay(d));
+  }
+  // No review since the day before the older of the two: one on a day off in between still ends the gap. A line
+  // dated ahead of today (a clock set wrong, then right) is not a review he just made.
+  const last = [...byDay.keys()].filter((d) => d <= day).sort().at(-1);
+  const away = !!last && last < before[1]! && queue.length > 0;
+
+  const med = medians(reviews, new Map(cards.map((c) => [c.id, c.kind])));
+  const estimate = queue.reduce((t, e) => t + med[e.kind], 0);
+  const skills = skillList.map((k) => {
+    const { explain: _, ...st } = strength(cards, history, k.id, w, now, k.earned_peak);
+    return { skill: k.id, due: k.archived ? 0 : queue.filter((e) => e.skills.includes(k.id)).length, ...st };
+  });
+  return {
+    ...s,
+    ...totals,
+    caught_up: queue.length === 0,
+    no_skill_due: queue.filter((e) => unfiled(e.skills, skillList)).length,
+    new_today: newToday,
+    estimate_ms: estimate,
+    slice_ms: Math.max(0, Math.min(estimate, goal - totals.active_ms)),
+    week,
+    days_met: daysMet.size,
+    away,
+    skills,
+    unreadable: unreadable(index),
+  };
 }
 
 /** Read again for the reason: a folder that reads now lost its row to another with the same id, which doctor names. */

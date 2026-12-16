@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import {
   checkAiModel, prequestionEvidence,
-  AiStamp, CardState, cardStates, calibration, raterStats, loadParams, addCellCard, addFigureCard, figureFile, findItem, findItemDir, cardsToRemix, firstEndThisWeek, readReviews, doctor, findVariant, inHeadOk, cardHistory, loadSkills, rejectVariant, remixCard, restoreVariant, remixStats, reviewVersion, writeVariantContent, dueQueue, endSession, sessionMissed, findCard, libraryStats, skillReport, listCards, openIndex, openLibrary, optimize, paths,
+  AiStamp, CardState, cardStates, calibration, raterStats, loadParams, addCellCard, addFigureCard, figureFile, findItem, findItemDir, cardsToRemix, firstEndThisWeek, readReviews, doctor, findVariant, inHeadOk, cardHistory, loadSkills, rejectVariant, remixCard, restoreVariant, remixStats, reviewVersion, writeVariantContent, dueQueue, reviewOpening, endSession, sessionMissed, findCard, libraryStats, skillReport, listCards, openIndex, openLibrary, optimize, paths,
   mergedReviews, readCardFile, rebuildIndex, recordReview, reminderNote, reviewSettings, skillsFileProblems, setAiVendor, setAiModel, setJobAi, jobAi, AI_JOBS, savedModel, listModels, chooseVendor, setReviewSettings, snapshot, historyPaused, startSession, reopenSession, today, undoReview, withLock, writeCardContent, writeCardMeta, type AiJob, type Card, type Library, type QueueEntry, type EndReceipt, type Variant,
 } from "@ore/core";
 import { startCatchUp, startPendingRemix, startRemix } from "./background.ts";
@@ -65,6 +65,10 @@ const reviewRow = (e: QueueEntry) => ({
   retrievability: Number(e.retrievability.toFixed(4)), relearn: e.relearn,
 });
 export type ReviewRow = ReturnType<typeof reviewRow>;
+function openingJson({ today, queue }: ReturnType<typeof reviewOpening>, limit?: number) {
+  return { today, queue: (limit === undefined ? queue : queue.slice(0, limit)).map(reviewRow) };
+}
+export type ReviewOpening = ReturnType<typeof openingJson>;
 /** `ore due`: one exercise in queue order. */
 const dueJson = (e: QueueEntry) => ({
   ...reviewRow(e), kind: e.kind, content_type: e.content_type, item: e.item, topics: e.topics,
@@ -173,17 +177,22 @@ export const studyCommands: Record<string, Command> = {
   },
 
   due: {
-    usage: "[--limit N] [--skill s]... [--source id] [--early] [--all] [--start] [--review]   ordered review queue: due cards (never more than two likely misses in a row, D360), then up to the day's new drafts (review.new_per_day); --skill keeps cards of those skills (- for the ones filed under no skill); --source keeps one source's cards, every unseen draft of it included (Review this source); --early (with --source or --skill): only the future reviews from that source or those skills, soonest due first; --all: every unseen draft, past the day's new-card limits; --start: a session's first fetch, opening on the likeliest recall of the first ten (D176); --review: with --json send only the queue fields needed in a session",
-    options: { limit: { type: "string" }, skill: { type: "string", multiple: true }, source: { type: "string" }, early: { type: "boolean" }, all: { type: "boolean" }, start: { type: "boolean" }, review: { type: "boolean" } },
+    usage: "[--limit N] [--skill s]... [--source id] [--early] [--all] [--start] [--review [--with-today]]   ordered review queue: due cards (never more than two likely misses in a row, D360), then up to the day's new drafts (review.new_per_day); --skill keeps cards of those skills (- for the ones filed under no skill); --source keeps one source's cards, every unseen draft of it included (Review this source); --early (with --source or --skill): only the future reviews from that source or those skills, soonest due first; --all: every unseen draft, past the day's new-card limits; --start: a session's first fetch, opening on the likeliest recall of the first ten (D176); --review: with --json send only the queue fields needed in a session; --with-today includes the day's starting progress alongside that queue",
+    options: { limit: { type: "string" }, skill: { type: "string", multiple: true }, source: { type: "string" }, early: { type: "boolean" }, all: { type: "boolean" }, start: { type: "boolean" }, review: { type: "boolean" }, "with-today": { type: "boolean" } },
     async run(_, f) {
       const lib = openLibrary();
       const picked = strs(f.skill);
       const item = typeof f.source === "string" ? findItem(lib, f.source).meta.id : undefined;
       if (f.early && !item && !picked.length) throw new Error("--early needs --source or --skill");
       // One source picked by name: every draft of it, as Review this skill's pick of a skill is still the day's.
-      const all = dueQueue(lib, new Date(), { skills: picked.length ? picked : undefined, item, newLimit: !f.all && !item, start: !!f.start, early: !!f.early });
+      const opts = { skills: picked.length ? picked : undefined, item, newLimit: !f.all && !item, start: !!f.start, early: !!f.early };
       const limit = int(f.limit, "limit");
       if (limit !== undefined && limit < 0) throw new Error("--limit must be 0 or more"); // slice(0, -1) would drop the last
+      if (f["with-today"]) {
+        if (!f.review || !f.json) throw new Error("--with-today needs --review --json");
+        return { data: openingJson(reviewOpening(lib, new Date(), opts), limit) };
+      }
+      const all = dueQueue(lib, new Date(), opts);
       const q = limit === undefined ? all : all.slice(0, limit);
       const data = f.review ? q.map(reviewRow) : q.map(dueJson);
       if (f.json) return { data }; // The app never reads the terminal listing of the entire backlog.

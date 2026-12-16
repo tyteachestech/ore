@@ -131,6 +131,8 @@ The first build without a saved image still took **2,101 ms**. From the host req
 
 The optimized Simulator build at `43858fba` took **1,910 ms** from web navigation with a fresh index and 1,079 ms reopening it. Including launch from the host, the same runs took **5,088** and **3,246** ms. A separate first launch with more timing points took **1,586 ms** from navigation and **4,496 ms** from the host. The folder listing took 302 ms, reading files 296 ms, parsing and indexing changes 329 ms, rebuilding the review states 119 ms and listing sources 116 ms. The test only counted Start review once the button was enabled and the touch point hit it.
 
+At `ba74e69b`, a fresh device store in an optimized Simulator build took **1,757 ms** from web navigation and **6,028 ms** from the host request. Five reopens took 846, 843, 847, 848 and 820 ms from navigation, or 2,726–2,842 ms from the host. A 390-point WebKit run on a freshly generated library took 1,351 ms from navigation and 703–1,139 ms on offline reopens. The slowest skill, cached Feed and article took 177, 24 and 225 ms. The two starting points measure different parts of launch.
+
 A separate run of the native scanner on a disposable Mac disk read 11,726 files totaling 14.7 MB. Two first reads took 1,315 and 1,342 ms for file contents alone. Reading the same folders again took 222 and 223 ms. These are sequential file reads on the Mac. The phone requests multiple groups of files together. A warm disk and a saved index each matter, and a fast repeat run does not establish a fast first launch.
 
 That scanner check also revealed that the standard Mac link from `CLAUDE.md` to `AGENTS.md` blocked every upload [F-new-phone-agent-link]. The phone recognizes only that exact link at the library root, never opens it and never sends it. If it replaces a previously synced file, the other device keeps its copy. Repeating the interrupted transfer test with the link present again matched all 42 content files and 13 ratings.
@@ -168,6 +170,16 @@ At `9e8eac18`, the five Mac launches took 2,249, 983, 992, 988 and 911 ms. The f
 
 Each exercise opens with its own read, yet the first queue response included every question. In a separate generated library with 9,542 due, `ore due --review --start --json` reduced the data sent from 3,859,468 to 1,961,639 bytes [F-new-review-queue-payload]. The ordinary `due` response still includes each question. The queue changes with time, so the comparison used the same clock for both builds at 11:19:40 and again at 11:22:10 UTC on December 16. Both times, all 9,542 IDs, positions, states, skills, due dates, recall estimates and retry flags agreed. This checks the data crossing the bridge. The screen timing must be measured separately.
 
+### Checking Today and the opening queue together
+
+The old session asked for Today and the queue in parallel. The iPhone executes those requests in sequence. Even a fresh index needed two file checks. `due --review --with-today --json` checks the files once and uses the same clock, skill settings, exercises and ratings for both answers [F-new-review-day-reads]. A selected skill or source can include exercises outside the ordinary queue, so its filter runs on the original set. The day keeps its own limit. Ratings, edits, Undo and each later queue request check the library again.
+
+The first combined version computed every skill forecast before returning the first question. In 12 alternating desktop WebKit trials it took a median 384 ms, up from 353 ms. Starting Review now requests just the progress it shows and the current level, peak and solid count used by the end screen. Home and the end screen still request full forecasts. Repeating the 12 trials with this version gave 338 ms for the old path and 317 ms for the new one. Both used the same compiled CLI over the local test bridge. These trials measure time from confirming the picker to seeing a question. They exclude native startup.
+
+Four local WebKit trials in each iPhone build at 390 points on the stress library (3,000 due) gave a median 291 ms from confirming the picker to seeing the first question and 205 ms after the change. From the first tap, including the picker, the same trials took 745 ms and 655 ms. Separate injected waits of 200, 650 and 1,200 ms confirmed that the initial check of the folder still precedes a new session. The next exercise can trigger a second scan if the first took over a second.
+
+At 11:19:40 and 11:22:10 UTC on December 16 the previous commands and the combined command agreed on all 9,542 exercises, their positions and scheduling fields. A quick quiz, a single skill, a skill without exercises and a limit of ten also matched. Initial progress matched the corresponding fields in Today. The entire Today response used by Home and the end screen was unchanged.
+
 ### Opening a copy and competing commands
 
 This separate Mac check ran the core on APFS copies of a generated Simulator folder with 954 sources and 10,000 exercises. Each copy changed the identities of 11,726 files. “Together” starts two commands against the same empty index and records the slower one. These are elapsed times for reconciling the index, before drawing any screen.
@@ -182,7 +194,9 @@ The second process previously repeated the entire rebuild. It now checks for ano
 
 ### A runtime failure before a library command
 
-On this Apple Silicon Mac, six different command checks stopped in Bun's JavaScriptCore startup path [F-new-bun-startup-trap]. A child running only `process.stdout.write("ready")` under `bun test` stopped with the same SIGTRAP on invocation 6,093. No library or Ore imports are needed to reproduce it. This one run cannot estimate the failure rate. A separate check with the source CLI returned five expected titles and a nonempty exercise list from each of four historical libraries. All 44 commands answered.
+On this Apple Silicon Mac, seven different command checks stopped in Bun's JavaScriptCore startup path [F-new-bun-startup-trap]. A child running only `process.stdout.write("ready")` under `bun test` stopped with the same SIGTRAP on invocation 6,093. No library or Ore imports are needed to reproduce it. This one run cannot estimate the failure rate. A separate check with the source CLI returned five expected titles and a nonempty exercise list from each of four historical libraries. All 44 commands answered.
+
+At 04:46:24 Pacific time the seventh test failure occurred during a check of backlinks while an iCloud note was unavailable. A separate command-line check of the same behavior passed with an existing index for both the source and signed CLI. At 04:47:59 the signed CLI itself stopped on a fresh library [F-new-signed-start]. The crash reports show one thread and the same JavaScriptCore startup frames as the standalone “ready” case. Keeping this as a separate application finding matters because the signed build had previously completed 3,200 starts.
 
 If a runtime crash reaches the Mac app, the shell cannot tell from the crash banner whether the command already saved a change. The message asks the learner to check before trying again [F-new-bun-error-banner]. The crash itself remains open. The application and tests keep Bun 1.4.4 and do not automatically repeat failed commands.
 

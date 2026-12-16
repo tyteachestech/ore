@@ -29,7 +29,9 @@ async function open(o: { queue?: ReviewEntry[]; quick?: boolean; slow?: string[]
   const waiting: Call[] = [];
   const slow = new Set(o.slow ?? []);
   let n = 0;
-  const answer = (args: string[]): unknown => {
+  const answer = (args: string[], override?: unknown): unknown => {
+    if (args.includes("--with-today")) return { queue: override ?? o.queue ?? [due("a"), due("b"), due("c")], today: o.today ?? today() };
+    if (override != null) return override;
     const [a, b] = args;
     if (a === "session" && b === "start") return { id: "S1" };
     if (a === "session" && b === "end") return receipt;
@@ -49,7 +51,7 @@ async function open(o: { queue?: ReviewEntry[]; quick?: boolean; slow?: string[]
     if (o.failReopen && args[0] === "session" && args[1] === "reopen") return Promise.reject(new Error("reopen refused"));
     if (args[0] === "card" && args[1] === "show" && o.deleted?.includes(args[2]!)) return Promise.reject(new Error(`no card matches "${args[2]}"`));
     if (!slow.has(args[0]!)) return Promise.resolve(answer(args));
-    return new Promise((ok, no) => waiting.push({ args, land: (v) => ok(v ?? answer(args)), fail: (why) => no(new Error(why)) }));
+    return new Promise((ok, no) => waiting.push({ args, land: (v) => ok(answer(args, v)), fail: (why) => no(new Error(why)) }));
   }) as never;
   /** Every step put on the app history, oldest first: what ⌘Z and ⇧⌘Z would run. `gone`: taken off it. */
   const steps: { name: string; undo?: () => Promise<unknown>; redo?: () => Promise<unknown>; gone?: boolean }[] = [];
@@ -91,7 +93,7 @@ async function open(o: { queue?: ReviewEntry[]; quick?: boolean; slow?: string[]
 
 test("it starts a session, reads today and what is due, and names the session in every rating", async () => {
   const t = await open();
-  expect(t.calls).toEqual(["session start", "today", "due --review --start"]);
+  expect(t.calls).toEqual(["session start", "due --review --start --with-today"]);
   expect(t.ids()).toEqual(["a", "b", "c"]);
   await t.rate("a");
   expect(t.wrote("review a")[0]).toContain("--session=S1");
@@ -1014,7 +1016,7 @@ for (const fails of [false, true]) test(`F660: closing during a ${fails ? "faile
       }
       if (args[0] === "today") return today();
       if (args[0] === "card" && args[1] === "show") return { state: "active" };
-      if (args[0] === "due") { began(); return [due(c.meta.id)]; }
+      if (args[0] === "due") { began(); const queue = [due(c.meta.id)]; return args.includes("--with-today") ? { today: today(), queue } : queue; }
       if (args[0] === "review") {
         writing(); await held;
         if (fails) throw new Error("save failed");

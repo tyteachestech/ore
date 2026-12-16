@@ -14,7 +14,7 @@ import { appendReview, appendUndo, lineId, questionHash, readReviews, reviewTime
 import { emptyState, loadParams, merged, nextState, replay, retrievability, zoneOf } from "./scheduler.ts";
 import { NO_SKILL } from "./no-skill.ts";
 import { openSessionId, openSessionIds, readSessions, type SessionReceipt } from "./sessions.ts";
-import { archivedOnly, cardPriority, unfiled, desiredRetention, loadSkills, REVIEW_DEFAULTS, sourcePriority } from "./skills.ts";
+import { archivedOnly, cardPriority, unfiled, desiredRetention, loadSkills, reviewSettings, sourcePriority } from "./skills.ts";
 import { retentionMetric } from "./stats.ts";
 import { gemPast, growth, mergedReviews, SOLID_DAYS, strength } from "./today.ts";
 
@@ -180,8 +180,12 @@ const RECENT_MS = 7 * 864e5;
 // Home needs the same exercises as Review, including today's choice of drafts, but no
 // recall predictions or ordering. Keep the original rows so Home can reuse them for strength.
 export function selectDue(index: LibraryIndex, now: Date, reviews: Review[], receipts: SessionReceipt[], opts: QueueOptions = {}) {
+  return selectDueFrom(dueInputs(index, now, reviews, receipts), opts);
+}
+
+function dueInputs(index: LibraryIndex, now: Date, reviews: Review[], receipts: SessionReceipt[]) {
   const lib = index.lib;
-  const { skills, review } = loadSkills(lib);
+  const file = loadSkills(lib);
   const items = new Map(index.items().map((i) => [i.id, i]));
   const today = localDay(now);
   // Relearn passes are owed for misses today, or since an open session began if that was earlier (a
@@ -195,15 +199,22 @@ export function selectDue(index: LibraryIndex, now: Date, reviews: Review[], rec
     if (own) own.push(r);
     else ownToday.set(r.card, [r]);
   }
+  return {
+    now, today, ownToday, items, cards: index.cards(), skills: file.skills,
+    settings: reviewSettings(lib, file), newToday: firstSeenToday(reviews, today),
+  };
+}
+
+/** A skill or source can include exercises excluded from the day. Reapply its rules
+ *  to the same inputs, including archived skills and drafts held back by the limit. */
+export function selectDueFrom(inputs: ReturnType<typeof dueInputs>, opts: QueueOptions) {
+  const { now, today, ownToday, items, cards, skills, settings, newToday } = inputs;
   const limit = opts.newLimit !== false;
-  const newToday = firstSeenToday(reviews, today);
-  const dailyLimit = review?.new_per_day ?? REVIEW_DEFAULTS.new_per_day;
-  const newLeft = limit ? Math.max(0, dailyLimit - newToday) : Infinity;
+  const newLeft = limit ? Math.max(0, settings.new_per_day - newToday) : Infinity;
   const picked = opts.skills && new Set(opts.skills);
 
   const due: CardRow[] = [], retries: CardRow[] = [];
   const unseen: { card: CardRow; finishedAt: string; tier: number }[] = [];
-  const cards = index.cards();
   for (const c of cards) {
     if (c.state === "retired") continue;
     if (opts.item && c.item !== opts.item) continue;
@@ -232,7 +243,7 @@ export function selectDue(index: LibraryIndex, now: Date, reviews: Review[], rec
     .sort((a, b) => b.finishedAt.localeCompare(a.finishedAt) || a.tier - b.tier || a.card.id.localeCompare(b.card.id));
   const room = new Set(recent.slice(0, Math.ceil(newLeft / 2)));
   const drafts = [...room, ...unseen.filter((u) => !room.has(u))].slice(0, newLeft).map((u) => u.card);
-  return { cards, skills, items, due, retries, drafts, newToday, ownToday };
+  return { ...inputs, due, retries, drafts };
 }
 
 /** The session receipt also needs the source priorities this check just read. */
@@ -253,41 +264,45 @@ export function dueQueue(lib: Library, now = new Date(), opts: QueueOptions = {}
   if (opts.early && !opts.item && !opts.skills?.length) return [];
   return withIndex(lib, open, (index) => {
     const reviews = readReviews(lib);
-    const { skills, items, due, retries, drafts, ownToday } = selectDue(index, now, reviews, readSessions(lib), opts);
-    const w = loadParams(lib);
-    const entry = (c: CardRow, relearn = false): QueueEntry => ({
-      id: c.id,
-      kind: c.kind,
-      state: c.state,
-      content_type: c.content_type,
-      item: c.item,
-      skills: c.skills,
-      topics: c.topics,
-      priority: cardPriority(c.skills, skills, items.get(c.item)?.priority),
-      question: c.question,
-      due: c.fsrs?.due ?? null,
-      retrievability: retrievability(c.fsrs, now, c.retention, w),
-      relearn,
-    });
-    const entries = due.map((c) => entry(c));
-    if (opts.early) return entries.sort((a, b) => Date.parse(a.due!) - Date.parse(b.due!) || a.id.localeCompare(b.id));
-
-    const ordered = orderQueue(entries);
-    // The misses he has just made in a row count toward D360's two, so a fetch after them opens on a likely recall.
-    const mine = [...ownToday.values()].flat().sort((a, b) => a.ts.localeCompare(b.ts));
-    let missed = 0;
-    while (missed < mine.length && mine[mine.length - 1 - missed]!.rating === 1) missed++;
-    const live = pace(opts.start ? winFirst(ordered) : ordered, missed);
-    // New exercises get every fifth place while due exercises last (D144).
-    const out: QueueEntry[] = [];
-    let next = 0;
-    for (const e of live) {
-      out.push(e);
-      if (out.length % NEW_EVERY === NEW_EVERY - 1 && next < drafts.length) out.push(entry(drafts[next++]!));
-    }
-    while (next < drafts.length) out.push(entry(drafts[next++]!));
-    return retries.length ? placeRetries(out, retries.map((c) => entry(c, true)), reviews) : out;
+    return orderedDue(selectDue(index, now, reviews, readSessions(lib), opts), reviews, opts, loadParams(lib));
   });
+}
+
+/** Order an existing selection. Starting Review can use the one Today just counted. */
+export function orderedDue(selected: ReturnType<typeof selectDue>, reviews: Review[], opts: QueueOptions, w: number[] | undefined): QueueEntry[] {
+  const { skills, items, due, retries, drafts, ownToday, now } = selected;
+  const entry = (c: CardRow, relearn = false): QueueEntry => ({
+    id: c.id,
+    kind: c.kind,
+    state: c.state,
+    content_type: c.content_type,
+    item: c.item,
+    skills: c.skills,
+    topics: c.topics,
+    priority: cardPriority(c.skills, skills, items.get(c.item)?.priority),
+    question: c.question,
+    due: c.fsrs?.due ?? null,
+    retrievability: retrievability(c.fsrs, now, c.retention, w),
+    relearn,
+  });
+  const entries = due.map((c) => entry(c));
+  if (opts.early) return entries.sort((a, b) => Date.parse(a.due!) - Date.parse(b.due!) || a.id.localeCompare(b.id));
+
+  const ordered = orderQueue(entries);
+  // The misses he has just made in a row count toward D360's two, so a fetch after them opens on a likely recall.
+  const mine = [...ownToday.values()].flat().sort((a, b) => a.ts.localeCompare(b.ts));
+  let missed = 0;
+  while (missed < mine.length && mine[mine.length - 1 - missed]!.rating === 1) missed++;
+  const live = pace(opts.start ? winFirst(ordered) : ordered, missed);
+  // New exercises get every fifth place while due exercises last (D144).
+  const out: QueueEntry[] = [];
+  let next = 0;
+  for (const e of live) {
+    out.push(e);
+    if (out.length % NEW_EVERY === NEW_EVERY - 1 && next < drafts.length) out.push(entry(drafts[next++]!));
+  }
+  while (next < drafts.length) out.push(entry(drafts[next++]!));
+  return retries.length ? placeRetries(out, retries.map((c) => entry(c, true)), reviews) : out;
 }
 
 export interface SkillStats {

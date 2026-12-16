@@ -8,7 +8,7 @@ import type {
 import type { Highlighted, ListedSource, ShownSource } from "./cmd-items.ts";
 export type { AddedCourse, AddedSource, AppliedFiling, InboxImports, SourceList } from "./cmd-items.ts";
 export type { FeedData, KeptPost, ReleasedPost } from "./cmd-feed.ts";
-import type { DueRow, ReviewRow, ShownCard, SkillStatsRow } from "./cmd-study.ts";
+import type { DueRow, ReviewOpening, ReviewRow, ShownCard, SkillStatsRow } from "./cmd-study.ts";
 
 /** Whether an archive or restore changed the source or skill. */
 export type ArchiveChange = Awaited<ReturnType<typeof archiveSkill | typeof setItemArchived>>;
@@ -64,6 +64,9 @@ export type ChapterFeedback = Omit<Said<typeof chapterRecallFeedback>, "item" | 
 export type DueEntry = DueRow;
 /** `ore due --review`, the session's copy of the queue. */
 export type ReviewEntry = ReviewRow;
+/** `ore due --review --with-today`, checked together at the start of a session. */
+export type { ReviewOpening };
+export type ReviewProgress = NonNullable<ReviewOpening["today"]>;
 /** `ore card show` and `ore card set`. */
 export type CardFull = Any<ShownCard>;
 export type CardHistory = ReturnType<typeof cardHistory>;

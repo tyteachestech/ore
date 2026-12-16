@@ -16,10 +16,12 @@ for (const ratedBefore of [false, true]) journey(`review: a Tutor card with no p
     const args = (route.request().postDataJSON() as { args?: string[] }).args ?? [];
     if (args[0] !== "due" || !args.includes("--skill=storytelling-writing")) return route.fallback();
     const response = await route.fetch();
-    const items = (await response.json()) as { id: string }[];
+    const reply = await response.json();
+    const items: { id: string }[] = args.includes("--with-today") ? reply.queue : reply;
     const target = items.find(x => x.id === tutor.id);
     if (!target) throw new Error("the Tutor exercise is missing from the Storytelling queue");
-    await route.fulfill({ response, json: ratedBefore ? [donor, target] : [target] });
+    const queue = ratedBefore ? [donor, target] : [target];
+    await route.fulfill({ response, json: args.includes("--with-today") ? { ...reply, queue } : queue });
   });
   try {
     // The seed's Storytelling card: the tutor kept it, so it has its source but no passage in it.
