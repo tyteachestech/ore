@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { writeFileSync } from "node:fs";
 import { type Locator, type Page } from "playwright";
-import { AGENTS, answered, BRIDGE, failNext, foundOnScreen, hasCaret, hold, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, oreCalls, pickWithKeys, release, settled, TESTING, textFile, until } from "../harness";
+import { AGENTS, answered, BRIDGE, failNext, foundOnScreen, hasCaret, hold, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, oreCalls, pickWithKeys, release, settled, TESTING, textFile, unhold, until } from "../harness";
 
 /** The text of the focused control, or null with focus on <body>. */
 const focusedOn = (page: Page) => page.evaluate(() => (document.activeElement === document.body ? null : (document.activeElement?.textContent ?? "").trim()));
@@ -967,28 +967,50 @@ journey("list: an archive whose save hangs never freezes the list; a read starte
 });
 
 journey("course: a rename from its menu goes on the history; ⌘Z puts the old name back, ⇧⌘Z renames it again", async (page) => {
-  // A course needs a course site to add; two sources made its lessons stand in.
+  // A course needs a course site to add. Stand in three lessons, including an archived one.
   if (!LIB) throw new Error("this journey edits the library: set ORE_LIBRARY to the running mock's");
   // Core by path, so the desktop's typecheck doesn't take in core's sources.
   const { updateItemMeta } = (await import(join(import.meta.dir, "../../../../packages/core/src/items.ts"))) as { updateItemMeta: (lib: { root: string }, id: string, patch: (m: object) => object) => Promise<unknown> };
-  const made = await Promise.all(["One", "Two"].map((n) => fetch(`http://localhost:${BRIDGE}/ore`, { method: "POST", body: JSON.stringify({ args: ["add", "--stdin", "--no-enrich", "--json"], stdin: `# Lesson ${n}\n\nA lesson.` }) }).then((r) => r.json() as Promise<{ id: string }>)));
-  for (const [i, m] of made.entries()) await updateItemMeta({ root: LIB }, m.id, (x) => ({ ...x, course: { id: "spacing-course", title: "Spacing course", part: i + 1 } }));
+  const made = await Promise.all(["One", "Two", "Three"].map((n) => fetch(`http://localhost:${BRIDGE}/ore`, { method: "POST", body: JSON.stringify({ args: ["add", "--stdin", "--no-enrich", "--json"], stdin: `# Lesson ${n}\n\nA lesson.` }) }).then((r) => r.json() as Promise<{ id: string }>)));
+  const setLessonTitles = async (title: string) => {
+    for (const [i, m] of made.entries()) await updateItemMeta({ root: LIB }, m.id, (x) => ({ ...x, course: { id: "spacing-course", title, part: i + 1 } }));
+  };
   try {
+    await setLessonTitles("Old course title");
+    await ore("archive", made[2]!.id);
+    await ore("ls", "--all");
+    await setLessonTitles("Spacing course");
+    await page.addInitScript('window.__ORE_HOLD = { "ls --all": Array(8).fill("manual") }');
     await page.reload();
+    await until("checking the course lessons", () => isHeld(page, "ls --all"));
     await page.getByRole("button", { name: /^All sources/ }).click();
     const row = page.locator(".list .row.course");
+    // A name from the cache cannot become Undo's inverse after an outside rename.
+    await row.filter({ hasText: "Old course title" }).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Rename…" }).click();
+    await row.getByRole("textbox", { name: "Course title" }).fill("Stale rename");
+    const calls = oreCalls(page);
+    await page.keyboard.press("Enter");
+    await until("the cached lessons are verified before Rename", async () => calls.calls.some((a) => a[0] === "course" || a.includes("--ids")));
+    const checked = calls.calls.find((a) => a.includes("--ids"))?.[2]?.split(",");
+    if (!made.every(({ id }) => checked?.includes(id))) throw new Error("Rename did not check all the course’s lessons");
+    await page.getByText(/This source changed/).first().waitFor();
+    if (calls.calls.some((a) => a[0] === "course")) throw new Error("Rename used a stale course title");
+    await page.keyboard.press("Escape");
+    await unhold(page, "ls --all");
     await row.filter({ hasText: "Spacing course" }).waitFor();
     await row.filter({ hasText: "Spacing course" }).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Rename…" }).click();
     await page.locator(".list .row.course").getByLabel("Title").fill("Spacing, renamed");
     await page.keyboard.press("Enter");
     await row.filter({ hasText: "Spacing, renamed" }).waitFor();
-    await page.waitForTimeout(300); // the write lands, then its step is on the history
+    await loaded(page);
     await page.keyboard.press("Meta+z");
     await until("⌘Z puts the old name back", async () => (await row.filter({ hasText: "Spacing course" }).count()) === 1);
     await page.keyboard.press("Meta+Shift+z");
     await until("⇧⌘Z renames it again", async () => (await row.filter({ hasText: "Spacing, renamed" }).count()) === 1);
   } finally {
+    await unhold(page, "ls --all");
     for (const m of made) await ore("archive", m.id).catch(() => {});
   }
 });

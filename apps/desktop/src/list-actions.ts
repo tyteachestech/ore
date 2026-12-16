@@ -254,6 +254,24 @@ export function sourceActions(env: SourceLists) {
   };
   const fileMany = (sel: Item[], k: Skill, on: boolean) => fileItems(sel, count(sel.length, "source"), k, on);
 
+  /** Course titles live on every lesson, including archived ones. Verify the
+   *  same rows before trusting a cached name as the inverse of Rename. */
+  const renameCourse = (c: { id: string; title: string }, lessons: Item[], typed: string) => {
+    const title = typed.trim();
+    if (!title || title === c.title) return Promise.resolve(true);
+    const sources = lessons.map((i) => i.id);
+    return change(valueChange({
+      message: `Renamed to “${title}”`, kind: "quiet", key: [`course ${c.id}`, ...sources], sources,
+      field: `course ${c.id} title`, before: c.title, after: title,
+      show: (name) => {
+        const rename = (all: Item[]) => all.map((i) => i.course?.id === c.id ? { ...i, course: { ...i.course, title: name } } : i);
+        env.items(rename);
+        env.archived(rename);
+      },
+      write: (name) => ore("course", "set", c.id, opt("title", name)),
+    }));
+  };
+
   /** Archives a course's listed lessons (files and exercises kept), in one write. Undo brings back the lessons
    *  this Archive put away, not one he archived before it (F573): the write's answer names them. */
   const archiveCourse = (c: { id: string; title: string }, lessons: Item[]) => {
@@ -271,7 +289,7 @@ export function sourceActions(env: SourceLists) {
     });
   };
 
-  return { archive, restore, moveTo, pin, movePinned, pinMoves, retitle, setImportance, refile, fileUnder, archiveMany, restoreMany, moveMany, fileItems, fileMany, importanceMany, pinMany, archiveCourse, rearchive };
+  return { archive, restore, moveTo, pin, movePinned, pinMoves, retitle, setImportance, refile, fileUnder, archiveMany, restoreMany, moveMany, fileItems, fileMany, importanceMany, pinMany, renameCourse, archiveCourse, rearchive };
 }
 
 /** A layout from an earlier step, under the names its collections have now: a collection of `to` that no longer

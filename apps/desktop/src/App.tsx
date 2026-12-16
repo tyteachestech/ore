@@ -1652,18 +1652,13 @@ export function App() {
   ];
 
   type CourseLine = Extract<Line, { kind: "course" }>;
-  /** Renames a course on every lesson: optimistic, put back if the write fails. On the history, as a source's rename is. */
-  const recourse = (id: string, before: string, t: string) => {
-    if (!t || t === before) return Promise.resolve(true);
-    const show = (title: string) => setItems((all) => all?.map((i) => (i.course?.id === id ? { ...i, course: { ...i.course, title } } : i)) ?? all);
-    return listChange({ message: `Renamed to “${t}”`, kind: "quiet", key: `course ${id}`, show: (on) => show(on ? t : before), write: (on) => ore("course", "set", id, opt("title", on ? t : before)) });
-  };
   const courseSkills = (c: CourseLine) => [...new Set(c.lessons.flatMap((l) => l.skills))];
   /** Files every lesson of a course under a skill, or takes them all off it. Lesson by lesson, as for a
    *  selection: each keeps its other skills, and Undo gives each back exactly what it had. */
   const fileCourse = (c: CourseLine, k: Skill, on = !c.lessons.every((l) => l.skills.includes(k.id))) => void sourceList.fileItems(wholeCourse(c), `“${c.title}”`, k, on);
   /** Every listed lesson of the course, whatever the page shows: a skill's page rows hold only that skill's. */
   const wholeCourse = (c: CourseLine) => (items ?? []).filter((i) => i.course?.id === c.id);
+  const renameCourse = (c: CourseLine, title: string) => sourceList.renameCourse(c, [...wholeCourse(c), ...archived.filter((i) => i.course?.id === c.id)], title);
   const archiveCourse = (c: CourseLine) => {
     const lessons = wholeCourse(c);
     if (openId && lessons.some((l) => l.id === openId)) setOpenId(null);
@@ -2079,7 +2074,7 @@ export function App() {
           </span>
         )}
         {renamingRow === key ? (
-          <TitleField value={c.title} label="Course title" onSave={(t) => recourse(c.id, c.title, t.trim())} onClose={doneRenaming} />
+          <TitleField value={c.title} label="Course title" onSave={(t) => renameCourse(c, t)} onClose={doneRenaming} />
         ) : (
           <span className="row-main">
             <span className="row-line">
