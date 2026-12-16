@@ -147,6 +147,59 @@ function phoneLibrary(script: string) {
   `);
 }
 
+// F-new-source-phone-pending-original
+for (const document of [true, false]) test(`a phone waits for the renamed article’s missing history (${document ? "document here" : "both downloading"})`, () => {
+  const result = phoneLibrary(String.raw`
+    const { findItem, itemsForChange } = await import("../../packages/core/src/items.ts");
+    const dir = "items/2025/ready-" + good + "/", original = "items/2025/My book/";
+    files[dir + "doc.md"] = files[dir + "doc.md"].replace("'2026'", "'2025-02-01'");
+    const waiting = [original + "annotations.iphone.jsonl"];
+    if (${document}) files[original + "doc.md"] = files[dir + "doc.md"];
+    else waiting.push(original + "doc.md");
+    await fs.mountDisk(lib.root, "/folder", async (cmd, args) => {
+      const reply = await shell(cmd, args);
+      if (cmd === "library_scan") reply.waiting = waiting;
+      return reply;
+    });
+    const lookup = f => { try { return f().dir; } catch (e) { return e.code ?? e.message; } };
+    console.log(JSON.stringify({
+      read: lookup(() => findItem(lib, good, { readOnly: true })),
+      write: lookup(() => findItem(lib, good)),
+      filing: lookup(() => itemsForChange(lib, new Set([good]))[0]),
+      available: sourceCatalog(lib).filter(row => !row.unavailable).map(row => row.dir),
+    }));
+  `);
+  expect(JSON.parse(result)).toEqual({ read: "EBUSY", write: "EBUSY", filing: "EBUSY", available: [] });
+});
+
+// F-new-source-independent-log
+for (const other of [true, false]) test(`a passage edit waits only for a device log that can belong to its source (${other ? "different source" : "same source"})`, () => {
+  const result = phoneLibrary(String.raw`
+    process.env.ORE_LIBRARY = lib.root;
+    process.env.ORE_DEVICE = "iphone";
+    const { itemCommands } = await import("../../packages/cli/src/cmd-items.ts");
+    const { findAnnotation } = await import("../../packages/core/src/annotations.ts");
+    const dir = "items/2025/ready-" + good + "/";
+    const question = { id: "01M9X000000000000000000002", item: good, rev: 1, ts: "2026-06-01",
+      intent: "question", exact: "Text", prefix: "", suffix: "", start: 0, end: 4, status: "open" };
+    files[dir + "annotations.mac.jsonl"] = JSON.stringify(question) + "\n";
+    files[folder + "/doc.md"] = doc(${other} ? id : good, "Saved");
+    await fs.mountDisk(lib.root, "/folder", async (cmd, args) => {
+      const reply = await shell(cmd, args);
+      if (cmd === "library_scan") reply.waiting = [folder + "/annotations.iphone.jsonl"];
+      return reply;
+    });
+    const edit = itemCommands.highlight.run([good], { exact: "Text", intent: "question", note: "Why?" });
+    const revision = await edit.then(r => r.data.rev, e => e.code);
+    await fs.flush();
+    let found;
+    try { found = findAnnotation(lib, question.id).annotation.rev; } catch (e) { found = e.code; }
+    console.log(JSON.stringify({ revision, found, saved: !!files[dir + "annotations.iphone.jsonl"] }));
+  `);
+  const revision = other ? 2 : "EBUSY";
+  expect(JSON.parse(result)).toEqual({ revision, found: revision, saved: other });
+});
+
 test("a ready article and its highlights can open and retry beside a slow file in the same read (F-new-phone-same-batch)", () => {
   const result = phoneLibrary(String.raw`
     const { findItem } = await import("../../packages/core/src/items.ts");

@@ -10,6 +10,7 @@ import { createItem, findItem, findItemDir, itemsForChange, listItems, readItemD
 import { setNotes } from "../src/notes.ts";
 import { fileItemSkills, removeSkill, restoreSkill } from "../src/skills.ts";
 import { tempLibrary } from "./helpers.ts";
+import { copiedQuestion, offloadQuestion } from "./helpers/copied-question.ts";
 import { readProbe } from "./helpers/read-probe.ts";
 
 for (const operation of ["notes", "directory"]) test(`${operation} lookup checks only matching source documents`, async () => {
@@ -127,18 +128,9 @@ test("a damaged original cannot be replaced by the same folder name in another y
 });
 
 // F-new-source-log-folders, F-new-source-diverged-log, F-new-source-question-recovered
-for (const state of ["listed", "both listed", "cold"]) for (const problem of ["damage", "document"]) {
+for (const state of ["listed", "both listed", "cold"] as const) for (const problem of ["damage", "document"]) {
   test(`a copied question cannot take an edit while its newer log sits under a different ID (${state}, ${problem})`, async () => {
-    const lib = await tempLibrary();
-    const a = await createItem(lib, { type: "article", title: "Learn", body: "A thought." });
-    const mark = addHighlight(a, { exact: a.body, intent: "question" });
-    const id = a.meta.id, year = dirname(a.dir);
-    const original = join(year, "zzz-" + ulid()), copy = join(year, "Earlier");
-    renameSync(a.dir, original);
-    if (state === "listed") expect(sourceCatalog(lib).map(row => row.dir)).toEqual([original]);
-    cpSync(original, copy, { recursive: true });
-    if (state === "both listed") expect(sourceCatalog(lib).map(row => row.dir)).toEqual([copy]);
-    reviseAnnotation(readItemDir(original), mark, { note: "Newer question" });
+    const { lib, id, mark, original, copy } = await copiedQuestion(state);
     const doc = join(original, "doc.md"), saved = readFileSync(doc);
     if (problem === "damage") writeFileSync(doc, "---\ntitle: [\n---\n");
     else renameSync(doc, join(original, ".doc.md.icloud"));
@@ -165,6 +157,29 @@ for (const state of ["listed", "both listed", "cold"]) for (const problem of ["d
     await expect(fileItemSkills(lib, id, { filed: ["teaching"] })).rejects.toThrow(/copy.*Finder/);
     rmSync(copy, { recursive: true });
     expect(findAnnotation(lib, mark.id)).toMatchObject({ item: { dir: original }, annotation: { rev: 2 } });
+  });
+}
+
+// F-new-source-pending-original
+for (const listing of ["cold", "both listed"] as const) for (const name of ["capture", "same ID"] as const) {
+  test(`an older question waits for the renamed original’s document and log (${listing}, ${name})`, async () => {
+    const { lib, id, mark, original, copy } = await copiedQuestion(listing, name, "My book");
+    const log = offloadQuestion(original);
+    const warning = /Download .*My book.*Finder/;
+    for (let run = 0; run < 2; run++) {
+      expect(() => listedItem(lib, id)).toThrow(warning);
+      expect(() => findItemDir(lib, id)).toThrow(warning);
+      expect(() => findItem(lib, id)).toThrow(warning);
+      expect(() => itemsForChange(lib, new Set([id]))).toThrow(warning);
+      expect(() => findAnnotation(lib, mark.id)).toThrow(warning);
+      expect(sourceCatalog(lib).filter(row => !row.unavailable)).toEqual([]);
+    }
+    renameSync(join(original, "." + log + ".icloud"), join(original, log));
+    expect(() => findAnnotation(lib, mark.id)).toThrow(warning);
+    renameSync(join(original, ".doc.md.icloud"), join(original, "doc.md"));
+    expect(() => findAnnotation(lib, mark.id)).toThrow(/copy.*Finder/);
+    rmSync(copy, { recursive: true });
+    expect(findAnnotation(lib, mark.id).annotation.rev).toBe(2);
   });
 }
 
@@ -260,7 +275,7 @@ for (const scenario of copies) test(`a copy cannot replace an unresolved origina
   }
 });
 
-// F-new-source-capture-shares, F-new-source-independent-notes
+// F-new-source-capture-shares, F-new-source-independent-notes, F-new-source-share-neighbor
 const neighbors = [
   { offline: "document", listed: true },
   { offline: "folder", listed: true },
@@ -271,6 +286,9 @@ const neighbors = [
   { offline: "placeholder", listed: true, retitled: true },
   { offline: "placeholder", url: "https://example.test/lesson" },
   { offline: "placeholder", file: "Reading material.md" },
+  { offline: "placeholder", file: "Reading material.md", notes: true },
+  { offline: "placeholder", file: "Reading material.md", notes: true, listed: true },
+  { offline: "placeholder", file: "Long reading assignment ".repeat(4) + "notes.md", notes: true },
 ];
 // F-new-source-unrelated-copy, F-new-source-unrelated-file, F-new-source-cold-neighbor
 for (const scenario of neighbors) test(`an unrelated download leaves the article, its question and filing receipt usable ${JSON.stringify(scenario)}`, async () => {
@@ -299,6 +317,8 @@ for (const scenario of neighbors) test(`an unrelated download leaves the article
   }
   for (let run = 0; run < 2; run++) {
     expect(listedItem(lib, id).dir).toBe(a.dir);
+    expect(findItemDir(lib, id)).toBe(a.dir);
+    expect(findItem(lib, id).dir).toBe(a.dir);
     expect(itemsForChange(lib, new Set([id]))[0]?.dir).toBe(a.dir);
     expect(findAnnotation(lib, mark.id).item.dir).toBe(a.dir);
     const rows = sourceCatalog(lib).filter(row => !row.unavailable && row.meta.id === id);
@@ -352,6 +372,26 @@ test("a targeted lookup never opens the body of an unrelated renamed book", asyn
   `);
   expect(probe.result).toBe(a.body);
   expect(probe.reads.filter(p => p.endsWith("/doc.md"))).toEqual([a.docPath]);
+});
+
+// F-new-source-noted-reads
+for (const shared of [false, true]) test(`ls --ids skips a renamed book with notes before the first listing (${shared ? "shared file" : "article"})`, async () => {
+  const lib = await tempLibrary();
+  const target = await createItem(lib, {
+    type: "markdown", title: "Learning", body: "Practice helps.",
+    capture: shared ? { id: ulid(), added: new Date().toISOString(), file: "Study notes.md", url: "Study notes.md" } : undefined,
+    source: shared ? { ext: "md", data: "Practice helps." } : undefined,
+  });
+  const other = await createItem(lib, { type: "article", title: "Other", body: "A different book." });
+  writeFileSync(join(other.dir, "notes.md"), "My reading notes.");
+  renameSync(other.dir, join(dirname(other.dir), "My book"));
+  const probe = readProbe(lib, `
+    const { itemCommands } = await import(core + "../../cli/src/cmd-items.ts");
+    active = true;
+    const result = (await itemCommands.ls.run([], { ids: "${target.meta.id}" })).data;
+  `);
+  expect(probe.result).toMatchObject([{ id: target.meta.id }]);
+  expect(probe.reads.filter(path => path.includes("/items/"))).toEqual([target.docPath]);
 });
 
 // F-new-source-unrelated-logs, F-new-source-renamed-reads
@@ -664,6 +704,34 @@ for (const shared of [true, false]) for (const listed of [false, true]) {
   });
 }
 
+// F-new-source-retitled-marks
+for (const intent of ["keep", "card", "question", "apply"] as const) {
+  test(`listing a retitled source keeps its local highlights usable during another download (${intent})`, async () => {
+    const lib = await tempLibrary();
+    const item = await createItem(lib, { type: "article", title: "Learn", body: "Retrieval helps." });
+    const mark = addHighlight(item, { exact: item.body, intent });
+    const id = item.meta.id;
+    await renameItem(lib, id, "Learning");
+    const other = join(dirname(item.dir), "Other");
+    mkdirSync(other);
+    writeFileSync(join(other, ".doc.md.icloud"), "");
+    const current = () => {
+      expect(listedItem(lib, id).dir).toBe(item.dir);
+      expect(findItemDir(lib, id)).toBe(item.dir);
+      expect(findItem(lib, id).dir).toBe(item.dir);
+      expect(itemsForChange(lib, new Set([id]))[0]?.dir).toBe(item.dir);
+      return findAnnotation(lib, mark.id);
+    };
+    expect(current().annotation.rev).toBe(1);
+    expect(sourceCatalog(lib).filter(row => !row.unavailable)).toMatchObject([{ dir: item.dir }]);
+    const local = current();
+    reviseAnnotation(local.item, local.annotation, { note: "Try it tomorrow." });
+    expect(current().annotation.rev).toBe(2);
+    expect(sourceCatalog(lib).filter(row => !row.unavailable)).toMatchObject([{ dir: item.dir }]);
+    expect(current().annotation.rev).toBe(2);
+  });
+}
+
 // F-new-source-preview-reads
 for (const listed of [false, true]) test(`opening a Feed preview checks no other ordinary source (${listed ? "listed" : "cold"})`, async () => {
   const lib = await tempLibrary();
@@ -681,7 +749,19 @@ for (const listed of [false, true]) test(`opening a Feed preview checks no other
   expect(probe.checks.filter(path => path === other.docPath)).toEqual([]);
 });
 
-// F-new-source-offline-copy-history
+// F-new-source-selected-history
+test("an empty second copy cannot prove the selected source’s history is complete", async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "article", title: "Learn", body: "A thought." });
+  cpSync(item.dir, item.dir + " copy", { recursive: true });
+  writeFileSync(join(item.dir, ".annotations.iphone.jsonl.icloud"), "");
+  const reason = /Download.*learn-.*Finder/;
+  expect(() => findItem(lib, item.meta.id)).toThrow(reason);
+  expect(() => itemsForChange(lib, new Set([item.meta.id]))).toThrow(reason);
+  expect(() => listedItem(lib, item.meta.id)).toThrow(reason);
+});
+
+// F-new-source-offline-copy-history, F-new-source-reader-pending-history
 for (const listed of [false, true]) test(`a pending device history in a copy cannot be treated as empty (${listed ? "listed" : "cold"})`, async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "article", title: "Learn", body: "Recall improves memory." });
@@ -692,8 +772,10 @@ for (const listed of [false, true]) test(`a pending device history in a copy can
   const waiting = join(copy, ".annotations.other.jsonl.icloud");
   writeFileSync(waiting, JSON.stringify({ ...mark, rev: 2, note: "Another device" }) + "\n");
   const reason = /Download.*copy.*Finder/;
+  expect(() => listedItem(lib, item.meta.id)).toThrow(reason);
   expect(() => findAnnotation(lib, mark.id)).toThrow(reason);
   expect(() => itemsForChange(lib, new Set([item.meta.id]))).toThrow(reason);
+  expect(sourceCatalog(lib).filter(row => !row.unavailable)).toEqual([]);
   renameSync(join(copy, "doc.md"), join(copy, ".doc.md.icloud"));
   expect(() => findAnnotation(lib, mark.id)).toThrow(reason);
   expect(() => itemsForChange(lib, new Set([item.meta.id]))).toThrow(reason);

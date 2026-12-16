@@ -2,8 +2,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { MARKS, hasMark, marksOf, markText, withMarks, withMarkText, type MarkField } from "./marks.ts";
 import { z } from "zod";
-import { appendJsonl, deviceLog, latestRevs, logFiles, readLog, revisionKey, sha256, waitingForHighlights } from "./fsutil.ts";
-import { nowIso, ulid } from "./ids.ts";
+import { appendJsonl, deviceLog, latestRevs, localStat, logFiles, readLog, revisionKey, sha256, waitingForHighlights } from "./fsutil.ts";
+import { isUlid, nowIso, ulid } from "./ids.ts";
 import { AiStamp, findItem, itemFolders, readItemDir, sourceWaiting, updateItemMeta, type Item } from "./items.ts";
 import type { Library } from "./library.ts";
 import { anchor, locate, quoteSelector, type Anchor } from "./anchoring.ts";
@@ -207,16 +207,30 @@ export function addPoint(item: Item, input: { at: number; note: string; intent: 
 export function findAnnotation(lib: Library, ref: string): { item: Item; annotation: Annotation } {
   const key = ref.toUpperCase();
   const hits: { dir: string; annotation: Annotation }[] = [];
+  const waiting: { dir: string; error: unknown }[] = [];
   for (const dir of itemFolders(lib)) {
-    const files = logFiles(annotationsPath(dir));
-    if (!files.some((f) => readFileSync(f, "utf8").includes(key.slice(0, 8)))) continue;
-    const anns = latestRevs(annotationRevs(dir));
-    for (const a of anns) if (a.id === key || a.id.startsWith(key) || a.id.endsWith(key)) hits.push({ dir, annotation: a });
+    try {
+      const files = logFiles(annotationsPath(dir));
+      if (!files.some((f) => readFileSync(f, "utf8").includes(key.slice(0, 8)))) continue;
+      const anns = latestRevs(annotationRevs(dir));
+      for (const a of anns) if (a.id === key || a.id.startsWith(key) || a.id.endsWith(key)) hits.push({ dir, annotation: a });
+    } catch (error) {
+      // A partial ID could match any missing highlight. For a full ID,
+      // check which document owns the downloading log after finding a hit.
+      if (!isUlid(key) || (error as { code?: string })?.code !== "EBUSY") throw error;
+      waiting.push({ dir, error });
+    }
   }
+  if (!hits.length && waiting.length) throw waiting[0]!.error;
   if (hits.length === 0) throw new Error(`no annotation matches "${ref}"`);
   const hit = hits[0]!;
   if (hits.some(h => h.annotation.id !== hit.annotation.id || h.annotation.item !== hit.annotation.item))
     throw new Error(`"${ref}" matches ${hits.length} annotations; use more of the id`);
+  for (const { dir, error } of waiting) {
+    if (!localStat(join(dir, "doc.md"))) throw error;
+    const owner = readItemDir(dir).meta.id;
+    if (!isUlid(owner) || owner === hit.annotation.item) throw error;
+  }
   // Finder can leave a different source's ID on the folder. Only this log's own document can own it.
   if (hits.length === 1 && existsSync(join(hit.dir, "doc.md"))) checkOwner(readItemDir(hit.dir), hit.annotation);
   // A copied log repeats the same ID. Only the selected document's own

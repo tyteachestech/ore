@@ -8,7 +8,7 @@ import { paths, type Library } from "./library.ts";
 
 // Display data only. No body, review state or write goes through this table. A new version
 // invalidates just the catalog, leaving search and the review queue alone.
-export const VERSION = "5/";
+export const VERSION = "6/";
 export type Stored = { dir: string; stamp: string; data: string };
 
 // Include the names themselves: a second device can supply a new highlight log whose
@@ -58,15 +58,14 @@ export type ListedFolder = {
   id: string;
   title: string;
   stamp: string;
-  questions: SourceRow["questions"];
-  tries: SourceRow["tries"];
+  firstHighlight?: string;
 };
 
 /** Keep the identity of every folder separate from the one shown per source. */
 export function lastListing(lib: Library, rows?: Map<string, Stored>) {
   const docs = (rows ? catalogDocuments(lib, rows) : cachedDocuments(lib)) ?? [];
   const folders = new Map<string, ListedFolder>(docs.map(({ row, stamp }) =>
-    [row.dir, { id: row.meta.id, title: row.meta.title, stamp, questions: row.questions, tries: row.tries }]));
+    [row.dir, { id: row.meta.id, title: row.meta.title, stamp, firstHighlight: row.firstHighlight }]));
   const listed = new Map(oncePerId(docs.map(({ row }) => row)).map(row => [row.meta.id, row.dir]));
   return { folders, listed };
 }
