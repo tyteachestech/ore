@@ -419,7 +419,7 @@ export const itemCommands: Record<string, Command> = {
             note: str(f.note),
             start: int(f.start, "start"),
             looked_up: f["looked-up"] === true,
-          });
+          }, lib);
         return { item, a };
       });
       const kept = await keptFromFeed(lib, item);

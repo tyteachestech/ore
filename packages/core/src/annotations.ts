@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { MARKS, hasMark, marksOf, markText, withMarks, withMarkText, type MarkField } from "./marks.ts";
 import { z } from "zod";
-import { appendJsonl, deviceLog, latestRevs, logFiles, readLog, sha256 } from "./fsutil.ts";
+import { appendJsonl, deviceLog, latestRevs, logFiles, readLog, revisionKey, sha256, waitingForHighlights } from "./fsutil.ts";
 import { nowIso, ulid } from "./ids.ts";
 import { AiStamp, findItem, itemFolders, readItemDir, sourceWaiting, updateItemMeta, type Item } from "./items.ts";
 import type { Library } from "./library.ts";
@@ -74,8 +74,7 @@ function fromResearch(intent: unknown) {
 
 /** A source's highlight log, read across devices (`annotations.jsonl` and `annotations.<device>.jsonl`). */
 export const annotationsPath = (dir: string) => join(dir, "annotations.jsonl");
-/** A log left in iCloud may contain a newer edit, answer or deletion. */
-export const waitingForHighlights = (name: string) => /^\.annotations(?:[. ].*)?\.jsonl\.icloud$/i.test(name);
+export { waitingForHighlights };
 
 /** Every revision of every highlight in the source folder `dir`, deleted ones included. */
 export function annotationRevs(dir: string): Annotation[] {
@@ -135,7 +134,7 @@ export interface HighlightInput {
 // already highlighted, exactly, gives back that highlight. Selecting past the edge of one highlight
 // gives back that one, grown to cover both, instead of a second on top of it (Readwise Reader). A
 // passage inside a bigger highlight (a snippet's whole text) is its own; over two, no note is merged away.
-export function addHighlight(item: Item, input: HighlightInput): Annotation {
+export function addHighlight(item: Item, input: HighlightInput, lib?: Library): Annotation {
   const span = locate(item.body, input.exact, input.start);
   if (!span) throw new Error(`text not found in item ${item.meta.id}: "${input.exact.slice(0, 60)}"`);
   const live = readAnnotations(item).filter((a) => !a.point);
@@ -149,7 +148,16 @@ export function addHighlight(item: Item, input: HighlightInput): Annotation {
     if (input.looked_up && !existing.looked_up) patch.looked_up = true;
     if (input.note?.trim()) patch.note = input.note.trim();
     const field = input.intent === "card" ? "keep" : input.intent;
-    return Object.keys(patch).length ? reviseAnnotation(item, existing, patch, patch.note ? field : undefined) : existing;
+    if (!Object.keys(patch).length) return existing;
+    checkOwner(item, existing);
+    // The command holds the lock. A reselected passage is an edit, so
+    // validate the same history as a command naming the highlight directly.
+    if (lib) {
+      const current = findAnnotation(lib, existing.id);
+      if (current.item.dir !== item.dir || revisionKey(current.annotation) !== revisionKey(existing))
+        throw new Error("This highlight changed. Reopen the source and try again.");
+    }
+    return reviseAnnotation(item, existing, patch, patch.note ? field : undefined);
   }
   const ann: Annotation = {
     id: ulid(),
@@ -218,7 +226,7 @@ export function findAnnotation(lib: Library, ref: string): { item: Item; annotat
   // A recovered file can make both copies readable. Never append to a
   // stale revision, or choose between independent edits at the same revision.
   if (!own || hits.some(({ annotation: a }) => a.rev > own.annotation.rev
-    || (a.rev === own.annotation.rev && a !== own.annotation && JSON.stringify(a) !== JSON.stringify(own.annotation))))
+    || (a.rev === own.annotation.rev && a !== own.annotation && revisionKey(a) !== revisionKey(own.annotation))))
     throw new Error("This highlight is in a copy of the source. Check the two folders in Finder.");
   checkOwner(item, own.annotation);
   return { item, annotation: own.annotation };
