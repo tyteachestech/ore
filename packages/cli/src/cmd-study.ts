@@ -27,7 +27,7 @@ const variantJson = (lib: Library, c: Card, v: Variant, state: CardState) => ({
 });
 // Text edits leave the schedule untouched. Read it before committing anything that needs it in the reply.
 const progress = (lib: Library, c: Card, variant: boolean) => ({
-  state: cardStates(lib)(c), history: cardHistory(lib, c.meta.id), in_head_ok: !variant && inHeadOk(lib, c),
+  state: cardStates(lib)(c), history: cardHistory(lib, c), in_head_ok: !variant && inHeadOk(lib, c),
 });
 /** A card, or one of its variants, as review shows it: every `card show` and `card set` answers in this one
  *  shape, so an edit or a bad version keeps what review draws. history: its reviews and where each rating puts
@@ -59,14 +59,23 @@ const sourceDir = (lib: Library, c: Card) => {
     return {}; // its source is gone: the text stands alone
   }
 };
-/** The session opens each question separately. Don't send a whole library's text to the web view first. */
+/** The session needs the order at once and each question only as it opens. */
 const reviewRow = (e: QueueEntry) => ({
   id: e.id, state: e.state, skills: e.skills, due: e.due,
   retrievability: Number(e.retrievability.toFixed(4)), relearn: e.relearn,
 });
 export type ReviewRow = ReturnType<typeof reviewRow>;
-function openingJson({ today, queue }: ReturnType<typeof reviewOpening>, limit?: number) {
-  return { today, queue: queue.slice(0, limit).map(reviewRow) };
+function openingJson({ today, queue }: ReturnType<typeof reviewOpening>, limit?: number, lib?: Library) {
+  const rows = queue.slice(0, limit).map(reviewRow);
+  // Save a second command for the first exercise only. If it changed or
+  // couldn't be read, leave the usual card show and its error handling in place.
+  if (lib && rows.length) {
+    try {
+      const card = findCard(lib, rows[0]!.id);
+      if (card.meta.id === rows[0]!.id) return { today, queue: rows, first: shownJson(lib, card, reviewVersion(lib, card)) };
+    } catch { /* The queue itself is still usable. */ }
+  }
+  return { today, queue: rows };
 }
 export type ReviewOpening = ReturnType<typeof openingJson>;
 /** `ore due`: one exercise in queue order. */
@@ -180,8 +189,8 @@ export const studyCommands: Record<string, Command> = {
   },
 
   due: {
-    usage: "[--limit N] [--skill s]... [--source id] [--early] [--all] [--start] [--review [--with-today]]   ordered review queue: due cards (never more than two likely misses in a row, D360), then up to the day's new drafts (review.new_per_day); --skill keeps cards of those skills (- for the ones filed under no skill); --source keeps one source's cards, every unseen draft of it included (Review this source); --early (with --source or --skill): only the future reviews from that source or those skills, soonest due first; --all: every unseen draft, past the day's new-card limits; --start: a session's first fetch, opening on the likeliest recall of the first ten (D176); --review: with --json send only the queue fields needed in a session; --with-today includes the day's starting progress alongside that queue",
-    options: { limit: { type: "string" }, skill: { type: "string", multiple: true }, source: { type: "string" }, early: { type: "boolean" }, all: { type: "boolean" }, start: { type: "boolean" }, review: { type: "boolean" }, "with-today": { type: "boolean" } },
+    usage: "[--limit N] [--skill s]... [--source id] [--early] [--all] [--start] [--review [--with-today [--with-first]]]   ordered review queue: due cards (never more than two likely misses in a row, D360), then up to the day's new drafts (review.new_per_day); --skill keeps cards of those skills (- for the ones filed under no skill); --source keeps one source's cards, every unseen draft of it included (Review this source); --early (with --source or --skill): only the future reviews from that source or those skills, soonest due first; --all: every unseen draft, past the day's new-card limits; --start: a session's first fetch, opening on the likeliest recall of the first ten (D176); --review: with --json send only the queue fields needed in a session; --with-today includes the day's starting progress alongside that queue, --with-first also asks for the first exercise as card show --review would return it",
+    options: { limit: { type: "string" }, skill: { type: "string", multiple: true }, source: { type: "string" }, early: { type: "boolean" }, all: { type: "boolean" }, start: { type: "boolean" }, review: { type: "boolean" }, "with-today": { type: "boolean" }, "with-first": { type: "boolean" } },
     async run(_, f) {
       const lib = openLibrary();
       const picked = strs(f.skill);
@@ -191,9 +200,10 @@ export const studyCommands: Record<string, Command> = {
       const opts = { skills: picked.length ? picked : undefined, item, newLimit: !f.all && !item, start: !!f.start, early: !!f.early };
       const limit = int(f.limit, "limit");
       if (limit !== undefined && limit < 0) throw new Error("--limit must be 0 or more"); // slice(0, -1) would drop the last
+      if (f["with-first"] && !f["with-today"]) throw new Error("--with-first needs --with-today");
       if (f["with-today"]) {
         if (!f.review || !f.json) throw new Error("--with-today needs --review --json");
-        return { data: openingJson(reviewOpening(lib, new Date(), opts), limit) };
+        return { data: openingJson(reviewOpening(lib, new Date(), opts), limit, f["with-first"] ? lib : undefined) };
       }
       const all = dueQueue(lib, new Date(), opts);
       const q = all.slice(0, limit);

@@ -144,6 +144,14 @@ test("opening Review gets Today and the ordered exercises from one check of the 
   });
   expect(probe.result.queue.map((e: { id: string }) => e.id)).toEqual([card.meta.id]);
   expect(probe.reads.filter((f) => f.includes("/reviews/") && f.endsWith(".jsonl"))).toHaveLength(1);
+  // F-new-review-first-command
+  const opening = readProbe(lib, `
+    const { studyCommands } = await import(core + "../../cli/src/cmd-study.ts");
+    active = true;
+    const { data: result } = await studyCommands.due.run([], { review: true, start: true, json: true, skill: ["learning"], "with-today": true, "with-first": true });
+  `);
+  expect(opening.result.first.id).toBe(card.meta.id);
+  expect(opening.reads.filter(f => f === card.path)).toHaveLength(1);
   // Adding progress and filtering the queue must read settings no more often than an ordinary queue.
   const plain = readProbe(lib, `
     const { studyCommands } = await import(core + "../../cli/src/cmd-study.ts");
@@ -218,4 +226,29 @@ test("Review keeps search results current across a skill rename and a book remov
   rmSync(dir, { recursive: true });
   today(lib);
   expect(hits()).toEqual(["Notes: Geography"]);
+});
+
+// F-new-review-first-moved
+test("the opening command omits an exercise replaced after it chose the queue", async () => {
+  const lib = await tempLibrary();
+  const item = await addText(lib, "# London\n\nA city on the Thames.");
+  const card = writeNewCard(lib, { kind: "card", item: item.meta.id, skills: ["learning"], topics: [], content_type: "fact", question: "Where?", answer: "London", rubric: [] });
+  const other = writeNewCard(lib, { kind: "card", item: item.meta.id, skills: ["learning"], topics: [], content_type: "fact", question: "Which river?", answer: "Thames", rubric: [] });
+  await recordReview(lib, card.meta.id, { confidence: 2, rating: 3, now: new Date(Date.now() - 30 * 86400_000) });
+  expect(today(lib).due).toBe(1);
+  const { result } = readProbe(lib, `
+    let readsOfExercise = 0;
+    mock.module("node:fs", () => ({ ...fs,
+      readFileSync(p, ...args) {
+        const content = read(p, ...args);
+        if (p !== ${JSON.stringify(card.path)}) return content;
+        readsOfExercise++;
+        return content.replace(${JSON.stringify(card.meta.id)}, ${JSON.stringify(other.meta.id)});
+      }
+    }));
+    const { studyCommands } = await import(core + "../../cli/src/cmd-study.ts");
+    const { data } = await studyCommands.due.run([], { json: true, review: true, start: true, "with-today": true, "with-first": true });
+    const result = { readsOfExercise, queued: data.queue[0]?.id, received: data.first?.id ?? null };
+  `);
+  expect(result).toEqual({ readsOfExercise: 1, queued: card.meta.id, received: null });
 });

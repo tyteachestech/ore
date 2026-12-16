@@ -63,6 +63,21 @@ describe("the CLI as an agent drives it", () => {
     const start = JSON.parse(opening.out) as import("../../cli/src/answers").ReviewOpening;
     expect(start.queue).toEqual(keep);
     expect(start.today?.due).toBe(1);
+    // F-new-review-first-command
+    expect(start).not.toHaveProperty("first");
+    const openingFirst = await ore(lib.root, [...args, "--review", "--with-today", "--with-first"]);
+    expect(openingFirst.err).toBe("");
+    const shown = await ore(lib.root, ["card", "show", live.meta.id, "--review", "--json"]);
+    expect(shown.err).toBe("");
+    const { first, ...rest } = JSON.parse(openingFirst.out);
+    const ordinary = JSON.parse(shown.out);
+    expect(rest).toEqual(start);
+    // Forecast dates use each command's wall clock.
+    expect(first).toEqual({ ...ordinary, history: { ...ordinary.history, next: expect.any(Object) } });
+    const empty = await ore(lib.root, [...args, "--limit", "0", "--review", "--with-today", "--with-first"]);
+    expect(JSON.parse(empty.out)).toEqual({ today: start.today, queue: [] });
+    const missing = await ore(lib.root, [...args, "--with-first"]);
+    expect(missing.err).toContain("--with-first needs --with-today");
     const other = await ore(lib.root, ["due", "--skill", "other", "--review", "--with-today", "--json"]);
     expect(JSON.parse(other.out)).toEqual({ today: start.today, queue: [] });
     const limited = await ore(lib.root, ["due", "--review", "--with-today", "--limit", "0", "--json"]);

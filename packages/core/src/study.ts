@@ -1,7 +1,7 @@
 import { visibleWords } from "./marks.ts";
 import { dirname, join } from "node:path";
 import { annotationRevs } from "./annotations.ts";
-import { findCard } from "./cards.ts";
+import { findCard, type Card } from "./cards.ts";
 import { withIndex, withReviewIndex, type CardRow, type LibraryIndex } from "./db.ts";
 import { deviceLog, latestRevs, readJsonl } from "./fsutil.ts";
 import { itemDirs, type AiStamp } from "./items.ts";
@@ -405,8 +405,9 @@ type Rating = 1 | 2 | 3 | 4;
 
 /** A card's reviews, where each rating would put the next one (D149), and its gem: as it is now and as each
  *  rating would leave it, with the days of memory (FSRS stability) that rating adds. */
-export function cardHistory(lib: Library, cardRef: string, now = new Date()): { reviews: { ts: string; rating: Rating }[]; next: Record<Rating, string>; gem: CardGem & { after: Record<Rating, CardGem & { days: number }> } } {
-  const { retention, w, prior, before, at } = stateBefore(lib, findCard(lib, cardRef), now);
+export function cardHistory(lib: Library, cardRef: string | Card, now = new Date()): { reviews: { ts: string; rating: Rating }[]; next: Record<Rating, string>; gem: CardGem & { after: Record<Rating, CardGem & { days: number }> } } {
+  const card = typeof cardRef === "string" ? findCard(lib, cardRef) : cardRef;
+  const { retention, w, prior, before, at } = stateBefore(lib, card, now);
   const after = (rating: Rating) => nextState(before, at, rating, retention, w, zoneOf(now));
   const solid = (stability: number) => stability >= SOLID_DAYS;
   const was = prior.length ? before.stability : 0;

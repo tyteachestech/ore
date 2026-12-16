@@ -66,7 +66,7 @@ export type ChapterFeedback = Omit<Said<typeof chapterRecallFeedback>, "item" | 
 export type DueEntry = DueRow;
 /** `ore due --review`, the session's copy of the queue. */
 export type ReviewEntry = ReviewRow;
-/** `ore due --review --with-today`, checked together at the start of a session. */
+/** `ore due --review --with-today`, with the opening exercise when requested and available. */
 export type { ReviewOpening };
 export type ReviewProgress = NonNullable<ReviewOpening["today"]>;
 /** `ore card show` and `ore card set`. */
