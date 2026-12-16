@@ -353,7 +353,7 @@ function localItem(dir: string): Item | undefined {
 }
 
 // Accepts a full id or a unique prefix/suffix of one.
-export function findItem(lib: Library, ref: string, opts: { readOnly?: boolean } = {}): Item {
+export function findItem(lib: Library, ref: string, opts: { readOnly?: boolean; listedId?: (dir: string) => string | undefined } = {}): Item {
   const key = ref.toUpperCase();
   let blocked: unknown;
   const exact = isUlid(key);
@@ -397,8 +397,10 @@ export function findItem(lib: Library, ref: string, opts: { readOnly?: boolean }
       if (["EDEADLK", "EDEADLOCK"].includes((e as { code?: string } | null)?.code ?? "")) throw new Error(sourceWaiting(dir));
       if (["EACCES", "EPERM"].includes((e as { code?: string } | null)?.code ?? "")) throw new Error(errorLine(e));
       damaged ??= new Error(`This source’s doc.md can’t be read (${errorLine(e)}). Fix the lines between the --- lines at the top of ${basename(dir)}/doc.md`);
-      // Only a read can skip a malformed duplicate as the source list does.
-      if (!opts.readOnly) throw damaged;
+      // The list can skip a malformed duplicate. A source it previously verified
+      // in this folder is unavailable instead, never replaced with an older copy.
+      const listed = opts.listedId?.(dir);
+      if (!opts.readOnly || (listed && matchesId(listed))) throw damaged;
     }
   }
   const hits = oncePerId(found);

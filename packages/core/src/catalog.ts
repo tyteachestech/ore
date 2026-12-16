@@ -6,7 +6,7 @@ import { openDb } from "./db.ts";
 import { errorLine, fileStamp, latestRevs, logFiles } from "./fsutil.ts";
 import { ulid } from "./ids.ts";
 import { courseCoverFile, thumbnailFile } from "./ingest/thumbnail.ts";
-import { itemFolders, oncePerId, parseItemMeta, readItemDir, sourceFile, sourceWaiting, wordCount, type Item } from "./items.ts";
+import { findItem, itemFolders, oncePerId, parseItemMeta, readItemDir, sourceFile, sourceWaiting, wordCount, type Item } from "./items.ts";
 import { paths, type Library } from "./library.ts";
 import { readNotes } from "./notes.ts";
 import { linkLines } from "./links.ts";
@@ -87,6 +87,12 @@ function previous(db: Database) {
 export function cachedCatalog(lib: Library): SourceRow[] | null {
   const documents = cachedDocuments(lib);
   return documents && oncePerId(documents.map(({ row }) => row));
+}
+
+/** The Reader and a single-row refresh use the same source. Consult the last list
+ *  only on damage, and only to rule out a substitute. The document still supplies every word. */
+export function listedItem(lib: Library, ref: string) {
+  return findItem(lib, ref, { readOnly: true, listedId: dir => cachedCatalog(lib)?.find(row => row.dir === dir)?.meta.id });
 }
 
 /** Keep all folders, including copies, until the first scan has accounted for moves and deletions. */

@@ -120,6 +120,27 @@ for (const present of [true, false]) test(`Import Undo checks the document ID be
   if (present) expect(findItem(lib, target.meta.id).meta.skills).toEqual(["learning"]);
 });
 
+test("Reader never substitutes a stale copy for a listed source whose frontmatter broke (F-new-reader-cached-original)", async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { title: "Learning", type: "article", body: "Original." });
+  const copy = join(dirname(item.dir), "zzz-" + item.meta.id);
+  mkdirSync(copy);
+  const original = readFileSync(item.docPath, "utf8");
+  writeFileSync(join(copy, "doc.md"), original.replace("Original.", "Outdated."));
+  const list = async () => (await ore(lib, ["ls", "--all"])).data.items;
+  expect(await list()).toMatchObject([{ id: item.meta.id, dir: item.dir }]);
+  writeFileSync(item.docPath, "---\ntitle: [\n---\n");
+  expect(await list()).toMatchObject([{ dir: item.dir, unavailable: expect.any(String) }]);
+  const lookup = async () => Promise.all([ore(lib, ["show", item.meta.id, "--annotations"]), ore(lib, ["ls", "--ids", item.meta.id])]);
+  const failed = await lookup();
+  expect(failed.map(r => r.code)).toEqual([1, 1]);
+  for (const r of failed) expect(r.data.error).toContain(basename(item.dir));
+  writeFileSync(item.docPath, original);
+  const [shown, listed] = await lookup();
+  expect(shown.data).toMatchObject({ dir: item.dir, body: item.body });
+  expect(listed.data).toMatchObject([{ dir: item.dir }]);
+});
+
 for (const name of ["aaa", "zzz"]) test(`Reader opens the listed article beside a damaged duplicate (${name}, F-new-reader-duplicate)`, async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { title: "Learning", type: "article", body: "Space your practice." });

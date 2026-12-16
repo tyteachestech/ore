@@ -1,4 +1,4 @@
-import { cachedCatalog, sourceCatalog, sourceRow, type SourceRow } from "@ore/core/catalog";
+import { cachedCatalog, listedItem, sourceCatalog, sourceRow, type SourceRow } from "@ore/core/catalog";
 import { relative, resolve } from "node:path";
 import { MARKS, hasMark, marksOf, markStatus, markText, markView } from "@ore/core/marks";
 import { markSkillFolders, originalViewFile, paths, sourceExcerpt, withLock } from "@ore/core";
@@ -340,7 +340,7 @@ export const itemCommands: Record<string, Command> = {
       const unavailable: string[] = [];
       const selected: SourceRow[] | null = f.cached ? cachedCatalog(lib) : f.ids === undefined ? sourceCatalog(lib, unavailable) : [...new Set(strs(f.ids))].flatMap((id) => {
         // A source gone since (removed, or deleted in Finder) is left out: the app drops its row.
-        try { return [sourceRow(lib, findItem(lib, id, { readOnly: true }))]; } catch (e) {
+        try { return [sourceRow(lib, listedItem(lib, id))]; } catch (e) {
           if (e instanceof Error && e.message.startsWith("no item matches")) return [];
           throw e;
         }
@@ -387,7 +387,7 @@ export const itemCommands: Record<string, Command> = {
     options: { annotations: { type: "boolean" } },
     async run([ref], f) {
       const lib = openLibrary();
-      const item = findItem(lib, need(ref, "<item>"), { readOnly: true });
+      const item = listedItem(lib, need(ref, "<item>"));
       const annotations = anchorAnnotations(item);
       const data = await shownJson(lib, item, annotations);
       const text = f.annotations
