@@ -1,28 +1,35 @@
 import { Database } from "bun:sqlite";
 import { readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import { annotationsPath, isQuestionOnly } from "./annotations.ts";
+import { annotationRevs, annotationsPath, isQuestionOnly, readAnnotations } from "./annotations.ts";
 import { openDb } from "./db.ts";
-import { errorLine, logFiles } from "./fsutil.ts";
+import { errorLine, latestRevs, logFiles } from "./fsutil.ts";
 import { ulid } from "./ids.ts";
 import { courseCoverFile, thumbnailFile } from "./ingest/thumbnail.ts";
 import { itemFolders, oncePerId, parseItemMeta, readItemDir, sourceFile, sourceWaiting, wordCount, type Item } from "./items.ts";
 import { paths, type Library } from "./library.ts";
 import { readNotes } from "./notes.ts";
+import { linkLines } from "./links.ts";
 import { originalViewFile } from "./original-view.ts";
+import { triesIn } from "./tries.ts";
+import { questionsIn } from "./questions.ts";
 
 // Display data only. No body, review state or write goes through this table. A new version
 // invalidates just the catalog, leaving search and the review queue alone.
-const VERSION = "1/";
+const VERSION = "4/";
 export function sourceRow(lib: Library, item: Item) {
   const { dir, meta } = item;
   const original_view = originalViewFile(item);
+  const latest = latestRevs(annotationRevs(dir));
+  const marks = readAnnotations(item, latest);
+  const note = readNotes(item);
   return {
-    dir, meta, hidden: isQuestionOnly(item),
+    dir, meta, hidden: isQuestionOnly(item, latest),
+    questions: questionsIn(item, marks), tries: triesIn(item, marks), links: linkLines(note),
     details: {
       path: relative(lib.root, item.docPath), source_file: sourceFile(item),
       thumbnail: thumbnailFile(item), course_cover: meta.course ? courseCoverFile(item) : undefined,
-      words: wordCount(item.body), has_notes: readNotes(item).trim() !== "",
+      words: wordCount(item.body), has_notes: note.trim() !== "",
       ...(original_view && { original_view }),
     },
   };
@@ -36,6 +43,7 @@ function decode(lib: Library, stored: Stored): SourceRow | undefined {
     const row: SourceRow = JSON.parse(stored.data);
     if (row.dir !== stored.dir || resolve(row.dir) !== row.dir || dirname(dirname(row.dir)) !== paths.items(lib)) return;
     if (row.details.path !== relative(lib.root, join(row.dir, "doc.md"))) return;
+    if (!Array.isArray(row.questions) || !Array.isArray(row.tries) || !Array.isArray(row.links)) return;
     for (const file of [row.details.source_file, row.details.thumbnail, row.details.course_cover, row.details.original_view])
       if (file !== undefined && (resolve(file) !== file || dirname(file) !== row.dir)) return;
     row.meta = parseItemMeta(row.meta);

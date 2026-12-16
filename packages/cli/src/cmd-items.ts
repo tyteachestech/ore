@@ -424,7 +424,7 @@ export const itemCommands: Record<string, Command> = {
     async run(_, f) {
       const lib = openLibrary();
       if (f.skill && !loadSkills(lib).skills.some((s) => s.id === f.skill)) throw new Error(`unknown skill "${f.skill}"`);
-      const data = listQuestions(lib, { skill: str(f.skill), item: str(f.item) });
+      const data = listQuestions(lib, { skill: str(f.skill), item: str(f.item) }, sourceCatalog(lib).filter((row) => !row.meta.preview && !row.unavailable));
       const text = data.length
         ? data
             .map((q) =>
@@ -461,7 +461,8 @@ export const itemCommands: Record<string, Command> = {
       const lib = openLibrary();
       if (f.skill && !loadSkills(lib).skills.some((s) => s.id === f.skill)) throw new Error(`unknown skill "${f.skill}"`);
       if (f.now && f.skill) throw new Error("give --skill or --now, not both");
-      const data = f.now ? tryingNow(lib) : listTries(lib, { skill: str(f.skill) });
+      const rows = sourceCatalog(lib).filter((row) => !row.meta.preview && !row.unavailable && !row.meta.archived_at);
+      const data = f.now ? tryingNow(lib, rows) : listTries(lib, { skill: str(f.skill) }, rows);
       const text = data.length
         ? data
             .map((t) =>
@@ -608,7 +609,7 @@ export const itemCommands: Record<string, Command> = {
       const lib = openLibrary();
       const skill = str(f.skill);
       const target = skill ? { kind: "skill" as const, id: skill } : { kind: "item" as const, id: findItem(lib, need(ref, "<item> or --skill")).meta.id };
-      const links = backlinks(lib, target);
+      const links = backlinks(lib, target, sourceCatalog(lib).filter((row) => !row.unavailable));
       const text = links.length ? links.map((l) => `${l.from.title}${l.heading ? ` › ${l.heading}` : ""}\n    ${l.line}`).join("\n") : "No links here yet.";
       return { data: links, text };
     },
