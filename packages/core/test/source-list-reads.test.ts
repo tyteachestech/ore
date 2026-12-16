@@ -142,6 +142,25 @@ test("one unavailable source retains its last title and retry information withou
   expect(listing(lib, { all: true }).result.items[1].unavailable).toBeUndefined();
 });
 
+for (const warm of [true, false]) test(`a waiting note retains its source and known backlinks on a ${warm ? "warm" : "cold"} read (F-new-catalog-notes)`, async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "markdown", title: "Context", body: "Some context.", skills: ["learning"] });
+  const path = join(item.dir, "notes.md"), waiting = join(item.dir, ".notes.md.icloud");
+  writeFileSync(path, "[Learn](ore:skill/learning)");
+  if (warm) expect(skillList(lib, "backlinks").result).toHaveLength(1);
+  renameSync(path, waiting);
+  const result = listing(lib, { all: true }).result;
+  expect(result.items).toMatchObject([{ id: item.meta.id, has_notes: true, unavailable: expect.stringMatching(/iCloud/) }]);
+  expect(skillList(lib, "backlinks").result).toHaveLength(warm ? 1 : 0);
+  expect(listing(lib, { all: true, cached: true }).result).toEqual(result);
+  renameSync(waiting, path);
+  expect(listing(lib, { all: true }).result.items[0].unavailable).toBeUndefined();
+  expect(skillList(lib, "backlinks").result).toHaveLength(1);
+  writeFileSync(path, "");
+  expect(skillList(lib, "backlinks").result).toEqual([]);
+  expect(listing(lib, { all: true }).result.items[0].has_notes).toBe(false);
+});
+
 test("a copied index cannot show another library's sources, and direct edits and moves are picked up", async () => {
   const lib = await tempLibrary();
   const other = await tempLibrary();

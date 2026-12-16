@@ -284,6 +284,24 @@ describe("Later: a post he wants to read when he has the time (D385)", () => {
     expect(feed(true).result.posts).toEqual([]);
   });
 
+  test("a cold Feed excludes an archived source with its highlight log still downloading (F-new-feed-partial-source)", async () => {
+    const { sourceCatalog, cachedCatalog } = await import("../src/catalog.ts");
+    const lib = await followed();
+    const item = await createItem(lib, { type: "article", title: "Saved post", body: "Keep this.", url: POST });
+    await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, archived_at: iso(0) }));
+    const waiting = join(item.dir, ".annotations.mac.jsonl.icloud");
+    writeFileSync(waiting, "");
+    rmSync(paths.index(lib), { force: true });
+    expect(feedView(lib)).toMatchObject({ kept: 1, posts: [] });
+    expect(cachedCatalog(lib)).toMatchObject([{ meta: { id: item.meta.id, url: POST }, unavailable: expect.stringMatching(/iCloud/) }]);
+    await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, title: "Renamed while waiting", archived_at: undefined }));
+    expect(sourceCatalog(lib)[0]?.meta).toMatchObject({ title: "Renamed while waiting" });
+    expect(cachedCatalog(lib)?.[0]?.meta.archived_at).toBeUndefined();
+    renameSync(waiting, join(item.dir, "annotations.mac.jsonl"));
+    expect(sourceCatalog(lib)[0]?.unavailable).toBeUndefined();
+    expect(feedView(lib).posts).toEqual([]);
+  });
+
   test("a post is put on Later and taken off; a link that is no post is refused", async () => {
     const lib = await followed();
     expect(later(lib)).toEqual([]);

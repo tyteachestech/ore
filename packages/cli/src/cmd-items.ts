@@ -640,7 +640,8 @@ export const itemCommands: Record<string, Command> = {
       const lib = openLibrary();
       const skill = str(f.skill);
       const target = skill ? { kind: "skill" as const, id: skill } : { kind: "item" as const, id: findItem(lib, need(ref, "<item> or --skill")).meta.id };
-      const links = backlinks(lib, target, sourceCatalog(lib).filter((row) => !row.unavailable));
+      // A note still downloading keeps its last known links until it can be read again.
+      const links = backlinks(lib, target, sourceCatalog(lib));
       const text = links.length ? links.map((l) => `${l.from.title}${l.heading ? ` › ${l.heading}` : ""}\n    ${l.line}`).join("\n") : "No links here yet.";
       return { data: links, text };
     },

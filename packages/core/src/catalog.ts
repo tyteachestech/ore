@@ -17,8 +17,11 @@ import { questionsIn } from "./questions.ts";
 // Display data only. No body, review state or write goes through this table. A new version
 // invalidates just the catalog, leaving search and the review queue alone.
 const VERSION = "5/";
+const waitingForNote = (name: string) => name.toLowerCase() === ".notes.md.icloud";
+export const waitingForDetails = (name: string) => waitingForNote(name) || waitingForHighlights(name);
+
 export function sourceRow(lib: Library, item: Item) {
-  if (readdirSync(item.dir).some(waitingForHighlights)) throw new Error(sourceWaiting(item.dir));
+  if (readdirSync(item.dir).some(waitingForDetails)) throw new Error(sourceWaiting(item.dir));
   return rowFor(lib, item);
 }
 
@@ -128,21 +131,41 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
     const changed: Stored[] = [];
     for (const dir of itemFolders(lib)) {
       const known = before?.rows.get(dir);
+      let item: Item | undefined;
+      let names: string[] = [];
       const waiting = (reason: string) => {
         const last = known && decode(lib, known);
-        if (last) {
+        if (item) {
+          // The document still tells us the URL, skills and archive status. A
+          // partial row keeps Feed accurate but never validates a later read.
+          const prior = last?.meta.id === item.meta.id ? last : undefined;
+          const row: SourceRow = {
+            dir, meta: item.meta, hidden: prior?.hidden ?? false, unavailable: reason,
+            questions: [], tries: [], links: prior?.links ?? [],
+            details: {
+              source_file: undefined, thumbnail: undefined, course_cover: undefined, ...prior?.details,
+              path: relative(lib.root, item.docPath), words: wordCount(item.body),
+              has_notes: prior?.details.has_notes ?? (names.includes("notes.md") || names.some(waitingForNote)),
+            },
+          };
+          before?.rows.delete(dir);
+          rows.push(row);
+          const data = JSON.stringify(row);
+          if (before && known?.data !== data) changed.push({ dir, stamp: "", data });
+        } else if (last) {
           before?.rows.delete(dir);
           rows.push({ ...last, unavailable: reason });
         } else unavailable.push(reason);
       };
       try {
-        const names = readdirSync(dir);
+        names = readdirSync(dir);
         if (!names.includes("doc.md")) {
           if (names.includes(".doc.md.icloud")) waiting(sourceWaiting(dir));
           continue;
         }
         // A placeholder can be new even when every local file still has its old stamp.
-        if (names.some(waitingForHighlights)) {
+        if (names.some(waitingForDetails)) {
+          item = readItemDir(dir);
           waiting(sourceWaiting(dir));
           continue;
         }
@@ -153,7 +176,8 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
           rows.push(cached);
           continue;
         }
-        const row = rowFor(lib, readItemDir(dir));
+        item = readItemDir(dir);
+        const row = rowFor(lib, item);
         rows.push(row);
         if (before) changed.push({ dir, stamp: sig, data: JSON.stringify(row) });
       } catch (e) {

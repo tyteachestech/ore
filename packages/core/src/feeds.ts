@@ -1,8 +1,8 @@
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { sourceCatalog, type SourceRow } from "./catalog.ts";
-import { readAnnotations, waitingForHighlights } from "./annotations.ts";
+import { sourceCatalog, waitingForDetails, type SourceRow } from "./catalog.ts";
+import { readAnnotations } from "./annotations.ts";
 import { loadYaml, parseYaml } from "./frontmatter.ts";
 import { appendJsonl, deviceLog, readLog, writeAtomic } from "./fsutil.ts";
 import { nowIso } from "./ids.ts";
@@ -738,7 +738,7 @@ export async function openPost(lib: Library, url: string): Promise<Item> {
 
 /** A preview with anything of his in it: a highlight or a line in its source note. */
 function hasHisWork(item: Item) {
-  const waiting = readdirSync(item.dir).some((name) => name.toLowerCase() === ".notes.md.icloud" || waitingForHighlights(name));
+  const waiting = readdirSync(item.dir).some(waitingForDetails);
   if (waiting) throw new Error("This post’s notes or highlights are in iCloud. Download them and try again.");
   return readAnnotations(item).some((a) => a.status !== "deleted") || readNotes(item).trim() !== "";
 }
