@@ -1022,6 +1022,9 @@ journey("All sources: an unavailable document keeps its name, the rest open duri
     await row.click();
     const alert = page.locator(".reader [role=alert]");
     await alert.filter({ hasText: "in iCloud" }).waitFor();
+    const extra = await alert.evaluate((el) =>
+      el.getBoundingClientRect().bottom - el.querySelector(".empty-out")!.getBoundingClientRect().bottom);
+    if (extra > 30) throw new Error(`The focused download alert includes ${Math.round(extra)}px of empty space below the controls`);
     renameSync(placeholder, path);
     await alert.getByRole("button", { name: "Try again" }).click();
     await page.locator(".doc-head").filter({ hasText: TESTING }).waitFor();

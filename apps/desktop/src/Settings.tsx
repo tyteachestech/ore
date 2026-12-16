@@ -818,6 +818,8 @@ function SyncRows({ notify, busy, job }: { notify?: Notify; busy: boolean; job: 
   const on = enabled ?? job?.on ?? null;
   const folder = libraryFolder ?? job?.folder;
   const moving = job?.step === "move";
+  const feedback = useRef<HTMLParagraphElement>(null);
+  const requestedCopy = useRef(false);
   const [asking, setAsking] = useState(false);
   const action = useRef<HTMLButtonElement>(null);
   const refocus = useRef(false);
@@ -825,6 +827,13 @@ function SyncRows({ notify, busy, job }: { notify?: Notify; busy: boolean; job: 
   const [typed, setTyped] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  // He can reach the switch before the next line fits. Reveal just the response to
+  // his request, without taking focus or scrolling down on a fresh visit to General.
+  useLayoutEffect(() => {
+    if (!requestedCopy.current) return;
+    feedback.current?.scrollIntoView({ block: "nearest" });
+    if (!moving) requestedCopy.current = false;
+  }, [moving, error]);
   useEffect(() => () => {
     // Outside Settings the progress toast takes over from the inline status.
     if (syncing?.step === "move") notify?.("Copying and checking your library…", "progress", undefined, undefined, undefined, false, COPY_SLOT);
@@ -857,6 +866,7 @@ function SyncRows({ notify, busy, job }: { notify?: Notify; busy: boolean; job: 
   const restart = () => location.reload();
   const mac = async (step: SyncJob["step"]) => {
     if (busy || syncing || on === null) return;
+    requestedCopy.current = step === "move";
     setSyncJob({ step, on, folder });
     setError(null);
     let switched = false;
@@ -912,10 +922,10 @@ function SyncRows({ notify, busy, job }: { notify?: Notify; busy: boolean; job: 
     </DropdownMenu.Root>
   );
   const copyHere = "Ore checks a copy on this Mac before switching. The original stays in iCloud Drive.";
-  const problem = error && <p className="err cloud-error" role="alert">{error}</p>;
+  const problem = error && <p className="err cloud-error" role="alert" ref={feedback}>{error}</p>;
   const switchRow = move && <>
     {on ? <Row title="Local library" text={copyHere}>{move}</Row> : <Row title="Ore Sync" text={`Keep this Mac and your iPhone in step. ${copyHere}`}>{move}</Row>}
-    {moving && <p className="cloud-error"><Working label="Copying and checking…" long="Keep Ore open and wait to edit until the copy finishes." /></p>}
+    {moving && <p className="cloud-error" ref={feedback}><Working label="Copying and checking…" /> Keep Ore open and wait to edit until the copy finishes.</p>}
     {problem}
   </>;
   return (
