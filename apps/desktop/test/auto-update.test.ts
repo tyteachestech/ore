@@ -37,7 +37,7 @@ test("a failed Nightly build on master cannot retry the everyday install", () =>
   const repo = join(home, "repo");
   const scripts = join(repo, "apps/desktop/scripts");
   mkdirSync(join(scripts, "mock"), { recursive: true });
-  for (const f of ["nightly.ts", "nightly-walk.ts", "mock/sync-env.ts", "mac-load.ts"])
+  for (const f of ["nightly.ts", "nightly-walk.ts", "mock/sync-env.ts", "mac-load.ts", "build-mac.sh"])
     copyFileSync(resolve(import.meta.dir, "../scripts", f), join(scripts, f));
   for (const dir of ["node_modules", "packages"]) symlinkSync(resolve(import.meta.dir, "../../..", dir), join(repo, dir), "dir");
   mkdirSync(join(repo, ".githooks"));

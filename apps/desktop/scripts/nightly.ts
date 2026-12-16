@@ -80,7 +80,7 @@ async function buildNightly(): Promise<string> {
   process.on("SIGINT", stop).on("SIGTERM", stop);
   try {
     log("building Ore Nightly");
-    const c = (child = spawn("bun", ["run", "tauri", "build", "--features", "webdriver", "--config", "src-tauri/tauri.release.json", "--config", "src-tauri/tauri.nightly.json", "--bundles", "app"], {
+    const c = (child = spawn("/bin/sh", ["scripts/build-mac.sh", "--nightly"], {
       cwd: desktop, env: { ...process.env, CARGO_TARGET_DIR: target }, stdio: ["ignore", "pipe", "pipe"], detached: true,
     }));
     let said = "";

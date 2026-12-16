@@ -107,6 +107,8 @@ The repeatable `bun run bench:ux --phone --rounds 5` check uses the folder just 
 
 Repeating that check at `44afe4f8` after correcting the phone file scans gave 1,370 ms on first launch. The slowest of five offline rounds took 1,102 ms to start, 167 ms for Learning, 15 ms for Feed, 203 ms for the article, 40 ms for the picker, 412 ms for the first exercise and 38 ms for the next exercise.
 
+With a checked index at `1c13418e`, the seeded phone build took 1,391 ms on first launch. Its five offline reopens took 1,105, 712, 711, 711 and 697 ms. The slowest skill, Feed, article, picker, first exercise and next exercise took 184, 23, 204, 42, 414 and 36 ms. The separate APFS copy still took **2,307 ms** to open for the first time, then 1,058, 691, 603, 624 and 642 ms.
+
 ## Offline update in Simulator
 
 On a disposable iPhone 14 running iOS 27.2 the test publication was stopped after the first post arrived. The saved Feed row remained visible on relaunch. Its unsaved link gave a connection error. A downloaded article, its highlights and its note opened. An edit appeared in the local Markdown and rating Again added one iPhone review. Replacing the app built from `0f8ae05c` with `36477081` changed both app and data paths. Nine checksums covering the document, note, highlights, reviews and sessions matched before and after launch. Feed still showed the saved post offline. The Simulator uses the project's test group folder. No signed-in account, physical phone or personal library was used.
@@ -141,6 +143,8 @@ Five process launches of Ore Nightly at `ef21fb92` on the same size workload gav
 | Review picker visible | 34 | 34 | 36 | 40 | 36 |
 | Confirm to first exercise | 430 | 415 | 388 | 373 | 417 |
 | Rating to next exercise | 89 | 74 | 87 | 89 | 88 |
+
+The Nightly build had only the signature supplied by the linker. Six fresh builds timed from process creation to entry into Rust main gave 898, 922 and 952 ms in that setup and 745, 746 and 754 ms with the local release signature. These builds stopped at main. Nightly now follows the same local signing and verification steps in its own build directory [F-new-nightly-signature]. This removes a difference from the candidate, without omitting the first launch.
 
 ## Release rehearsal
 

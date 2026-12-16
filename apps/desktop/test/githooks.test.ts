@@ -54,8 +54,8 @@ test("the local builder signs and verifies the Mac bundle without installing it 
   const entry = JSON.parse(readFileSync(join(desktop, "package.json"), "utf8")).scripts["app:build"];
   expect(entry).toBe("sh scripts/build-mac.sh");
   const script = join(desktop, "scripts/build-mac.sh");
-  const run = (verify: number, identity = "") => {
-    const r = Bun.spawnSync(["/bin/sh", script], {
+  const run = (verify: number, identity = "", ...args: string[]) => {
+    const r = Bun.spawnSync(["/bin/sh", script, ...args], {
       env: { PATH: tools, CARGO_TARGET_DIR: target, HOME: tmp, APPLE_SIGNING_IDENTITY: identity, VERIFY_STATUS: String(verify) },
     });
     return { exit: r.exitCode, calls: r.stdout.toString().trim().split("\n") };
@@ -75,6 +75,17 @@ test("the local builder signs and verifies the Mac bundle without installing it 
   expect(run(1)).toEqual({ exit: 1, calls: local });
   expect(run(0, "Other identity")).toEqual({ exit: 0, calls: [`${build} identity=Other identity`, check] });
   expect(run(1, "Other identity")).toEqual({ exit: 1, calls: [`${build} identity=Other identity`, check] });
+  // A launch measurement must include the same local signing as the release build,
+  // without using an Apple identity or ever targeting the everyday app.
+  const nightly = join(target, "release/bundle/macos/Ore Nightly.app");
+  const probe = [
+    "bun run tauri build --features webdriver --config src-tauri/tauri.release.json --config src-tauri/tauri.nightly.json --bundles app --no-sign identity=-",
+    `${sign} --entitlements ${plist} ${nightly}/Contents/MacOS/ore-cli`,
+    `${sign} ${nightly}`,
+    `codesign --verify --deep --strict ${nightly}`,
+  ];
+  expect(run(0, "Other identity", "--nightly")).toEqual({ exit: 0, calls: probe });
+  expect(run(1, "", "--nightly")).toEqual({ exit: 1, calls: probe });
   const contents = readFileSync(join(desktop, plist), "utf8");
   expect(contents.match(/<dict>([\s\S]*)<\/dict>/)?.[1]?.replace(/\s/g, "")).toBe("<key>com.apple.security.cs.allow-jit</key><true/>");
 });
