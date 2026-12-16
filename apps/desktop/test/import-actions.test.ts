@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { tempLibrary } from "../../../packages/core/test/helpers";
 import { writeCardMeta, writeNewCard } from "../../../packages/core/src/cards";
 import { importQueued, queueLink, queuedLinks } from "../../../packages/core/src/inbox";
@@ -298,6 +298,28 @@ test("Redo never adopts a Finder edit made after Feed Undo", async () => {
   await ore("feed", "close", id);
   await clearPreviews(lib, Date.now() + 2 * 86_400_000);
   expect(findItem(lib, id).body).toContain("My correction.");
+});
+
+for (const action of ["close", "cleanup"]) test(`a synced post edited after Feed Undo survives ${action} without a local receipt (F-new-feed-undo-synced-body)`, async () => {
+  const { lib, ore, id } = await openFeedPost();
+  const kept = await ore<KeptPost>("feed", "keep", id);
+  await keptPostHistory(id, kept.previewVersion!, ore)(false);
+  const path = findItem(lib, id).docPath;
+  const released = readFileSync(path, "utf8").replaceAll("\n", "\r\n");
+  // Only the post travels with sync. The other device has no local Undo history.
+  for (const edited of [false, true]) {
+    const other = await library();
+    const copy = join(other.lib.root, relative(lib.root, path));
+    await Bun.write(copy, edited ? released + "\r\nMy correction." : released);
+    if (action === "close") await other.ore("feed", "close", id);
+    else await clearPreviews(other.lib, Date.now() + 2 * 86_400_000);
+    if (!edited) expect(() => findItem(other.lib, id)).toThrow(/no item matches/);
+    else {
+      const saved = findItem(other.lib, id);
+      expect(saved.body).toContain("My correction.");
+      expect(saved.meta.preview).toBeUndefined();
+    }
+  }
 });
 
 test("leaving an ordinary Feed preview still discards it immediately", async () => {

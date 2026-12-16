@@ -5,7 +5,7 @@ import { sourceCatalog, waitingForDetails, type SourceRow } from "./catalog.ts";
 import { readAnnotations } from "./annotations.ts";
 import { loadYaml, parseYaml, stringifyFrontmatter } from "./frontmatter.ts";
 import { forgetPreview, redoVersion, releaseForRedo, sameKeptPost } from "./feed-undo.ts";
-import { appendJsonl, deviceLog, readLog, writeAtomic } from "./fsutil.ts";
+import { appendJsonl, deviceLog, readLog, sha256, writeAtomic } from "./fsutil.ts";
 import { nowIso } from "./ids.ts";
 import { unreachable } from "./ingest/check.ts";
 import { addSource, linkKey, type Turn } from "./ingest/index.ts";
@@ -737,11 +737,12 @@ export async function openPost(lib: Library, url: string): Promise<Item> {
   return item;
 }
 
-/** A preview with anything of his in it: a highlight or a line in its source note. */
+/** The Undo receipt stays on one device. The captured text digest travels
+ *  with the post, so a Finder edit still counts as his work on another. */
 function hasHisWork(item: Item) {
   const waiting = readdirSync(item.dir).some(waitingForDetails);
   if (waiting) throw new Error("This post’s notes or highlights are in iCloud. Download them and try again.");
-  return readAnnotations(item).some((a) => a.status !== "deleted") || readNotes(item).trim() !== "";
+  return sha256(item.body) !== item.meta.text_sha256 || readAnnotations(item).some((a) => a.status !== "deleted") || readNotes(item).trim() !== "";
 }
 
 /** Leaving a previewed post keeps his work and drops an untouched preview.
