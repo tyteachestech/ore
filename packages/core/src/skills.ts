@@ -546,7 +546,7 @@ export const ImportFilingSchema = z.object({
   move: z.object({ course: z.string(), from: z.number().int().positive(), to: z.number().int().positive() }).strict().optional(),
 }).strict();
 export type ImportFiling = z.infer<typeof ImportFilingSchema>;
-type Filing = ImportFiling & { undo?: boolean; restore?: boolean; coursePart?: number };
+type Filing = ImportFiling & { undo?: boolean; restore?: boolean; coursePart?: number; keepPreview?: boolean };
 
 /** The filing and its Undo snapshot share one exercise collection under the same lock. */
 export async function fileItemSkills(lib: Library, ref: string, to: string[] | Filing, cards?: Record<string, string[]>) {
@@ -563,16 +563,23 @@ export async function fileItemSkills(lib: Library, ref: string, to: string[] | F
     const added = next.filter((id) => !item.meta.skills.includes(id));
     const removed = item.meta.skills.filter((id) => !next.includes(id));
     const restored = !!(delta?.restore && item.meta.archived_at);
+    // Exactly one concurrent add owns the preview, and only after the filing succeeds.
+    const fromFeed = !!(delta?.keepPreview && item.meta.preview);
     // A reordered playlist and its filing are one save for this lesson.
     const course = item.meta.course;
     const prior = delta?.move;
     const part = prior && course?.id === prior.course && course.part === (delta?.undo ? prior.to : prior.from)
       ? (delta?.undo ? prior.from : prior.to) : delta?.coursePart;
     const move = course && part !== undefined && course.part !== part ? { course: course.id, from: course.part, to: part } : undefined;
-    const meta = parseItemMeta({ ...item.meta, skills: next, ...(restored && { archived_at: undefined }), ...(move && { course: { ...course, part } }) });
+    const meta = parseItemMeta({
+      ...item.meta, skills: next,
+      ...(fromFeed && { preview: undefined }),
+      ...(restored && { archived_at: undefined }),
+      ...(move && { course: { ...course, part } }),
+    });
     if (delta && !added.length && !removed.length && !Object.keys(delta.topicSkills ?? {}).length) {
-      if (restored || move) writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
-      return { meta, cards_before: {}, filed: [], preserved: undefined, move, restored, revived: [] };
+      if (restored || move || fromFeed) writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
+      return { meta, cards_before: {}, filed: [], preserved: undefined, move, fromFeed, restored, revived: [] };
     }
     const exercises = listCards(lib, item.meta.id);
     const before = Object.fromEntries(exercises.map((c) => [c.meta.id, c.meta.skills]));
@@ -612,7 +619,7 @@ export async function fileItemSkills(lib: Library, ref: string, to: string[] | F
       if (revived.length) rollback.push([yaml, prior]);
       writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
       return {
-        meta, cards_before: before, filed: added, move, restored, revived,
+        meta, cards_before: before, filed: added, move, fromFeed, restored, revived,
         preserved: Object.keys(preserved).length ? preserved : undefined,
         topicSkills: Object.keys(topicSkills).length ? topicSkills : undefined,
       };

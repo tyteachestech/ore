@@ -9,6 +9,7 @@ import { addSource, linkKey } from "../src/ingest/index.ts";
 import { allItems, createItem, findItem, keepPreview, listItems, updateItemMeta } from "../src/items.ts";
 import { readNotes, setNotes } from "../src/notes.ts";
 import { paths } from "../src/library.ts";
+import { archiveSkill } from "../src/skills.ts";
 import { withLock } from "../src/lock.ts";
 import { tempLibrary } from "./helpers.ts";
 
@@ -388,6 +389,38 @@ describe("Later: a post he wants to read when he has the time (D385)", () => {
     expect(await keepPreview(lib, item.meta.id)).toBe(true); // what his first highlight does, with the post still open
     rmSync(findItem(lib, item.meta.id).dir, { recursive: true, force: true });
     expect(feedView(lib).posts.map((p) => [p.url, p.later])).toEqual([[POST, undefined]]);
+  });
+
+  test("a refused filing leaves an open post on Later and retry owns the preview change", async () => {
+    const lib = await followed();
+    markLater(lib, [POST]);
+    const item = await openPost(lib, POST);
+    await archiveSkill(lib, "learning", true);
+    const blocked = join(lib.root, ".skills.yaml.icloud");
+    writeFileSync(blocked, "unavailable");
+    await expect(addSource(lib, POST, { skills: ["learning"] })).rejects.toThrow(/iCloud/);
+    expect(findItem(lib, item.meta.id).meta.preview).toBe(item.meta.preview);
+    expect(later(lib)).toEqual([POST]);
+    rmSync(blocked);
+    const result = await addSource(lib, POST, { skills: ["learning"] });
+    expect(result).toMatchObject({ fromFeed: true, filed: ["learning"] });
+    expect(await unkeepPost(lib, item.meta.id)).toBe(true);
+    expect(later(lib)).toEqual([]);
+  });
+
+  test("only the add that saves a Feed preview can undo it", async () => {
+    const lib = await followed();
+    await openPost(lib, POST);
+    const adds = await withLock(paths.lock(lib), () => [addSource(lib, POST), addSource(lib, POST)]);
+    const receipts = await Promise.all(adds);
+    expect(receipts.map((r) => r.fromFeed).sort()).toEqual([false, true]);
+  });
+
+  test("Keep as source and an overlapping add share one preview change", async () => {
+    const lib = await followed();
+    const { meta } = await openPost(lib, POST);
+    const saves = await withLock(paths.lock(lib), () => [addSource(lib, POST).then((r) => r.fromFeed), keepPreview(lib, meta.id)]);
+    expect((await Promise.all(saves)).sort()).toEqual([false, true]);
   });
 
   test("an opened Later post that he leaves without keeping anything stays on Later", async () => {

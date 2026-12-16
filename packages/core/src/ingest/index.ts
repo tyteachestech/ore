@@ -10,7 +10,7 @@ import { parseFrontmatter, stringifyFrontmatter } from "../frontmatter.ts";
 import { deviceName, latestRevs, realNow, sha256, subdirs, writeAtomic } from "../fsutil.ts";
 import { isUlid, nowIso, ulid } from "../ids.ts";
 import { THEIRS_FIRST_MS, importQueued } from "../inbox.ts";
-import { allItems, createItem, findItem, keepPreview, ItemMetaSchema, readItemDir, sourceFile, updateItemMeta, writeSource, type Asset, type Item, type ItemMeta, type ItemType, type NewItem } from "../items.ts";
+import { allItems, clearLaterAfterKeep, createItem, findItem, ItemMetaSchema, readItemDir, sourceFile, updateItemMeta, writeSource, type Asset, type Item, type ItemMeta, type ItemType, type NewItem } from "../items.ts";
 import { audiobookWords, type BookAudio } from "../audiobook.ts";
 import { paths, type Library } from "../library.ts";
 import { proseLines } from "../links.ts";
@@ -859,8 +859,8 @@ async function keep(lib: Library, had: Item, opts: AddOptions, draft?: NewItem):
     if (draft.originalView && original && bytes && Buffer.from(bytes).equals(readFileSync(original))) keepOriginalView(current.dir, draft.originalView);
   });
   // A post he was previewing from the Feed, added on purpose: it is a source now.
-  const fromFeed = await keepPreview(lib, had.meta.id);
-  const { filed, preserved, topicSkills, restored, revived } = await fileItemSkills(lib, had.meta.id, { filed: opts.skills ?? [], restore: true });
+  const { filed, preserved, topicSkills, restored, revived, fromFeed } = await fileItemSkills(lib, had.meta.id, { filed: opts.skills ?? [], restore: true, keepPreview: true });
+  if (fromFeed) await clearLaterAfterKeep(lib);
   return { ...findItem(lib, had.meta.id), kept: true, filed, preserved, topicSkills, restored, revived, fromFeed };
 }
 

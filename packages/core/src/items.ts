@@ -439,12 +439,22 @@ export async function markOpened(lib: Library, id: string, now = new Date()): Pr
 // folders) and its cards keep reviewing. `false` brings it back.
 /** A previewed Feed post kept as a source: he highlighted or wrote in it. */
 export async function keepPreview(lib: Library, id: string): Promise<boolean> {
-  if (!findItem(lib, id).meta.preview) return false;
-  await updateItemMeta(lib, id, (m) => ({ ...m, preview: undefined }));
+  const kept = await withLock(paths.lock(lib), () => {
+    const item = findItem(lib, id);
+    if (!item.meta.preview) return false;
+    const meta = parseItemMeta({ ...item.meta, preview: undefined });
+    writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
+    return true;
+  });
+  if (kept) await clearLaterAfterKeep(lib);
+  return kept;
+}
+
+export async function clearLaterAfterKeep(lib: Library) {
   // Kept, a post he had put on Later is done with Later at once (D385), not only when he leaves it or
   // the feeds are next checked: deleted before then, it would come back marked. Loaded here, as feeds.ts reads items.
-  (await import("./feeds.ts")).clearKeptLater(lib);
-  return true;
+  try { (await import("./feeds.ts")).clearKeptLater(lib); }
+  catch { /* Refresh retries cleanup. The save has landed and must still return its Undo. */ }
 }
 
 export async function setItemArchived(lib: Library, id: string, archived: boolean): Promise<ItemMeta> {
