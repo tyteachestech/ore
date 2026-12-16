@@ -477,6 +477,39 @@ for (const whole of [false, true]) test(`a cold iPhone cannot use incomplete rat
   });
 });
 
+test("the phone waits for an article’s own highlights across batches, while another article opens", async () => {
+  const out = await phone(`
+    const { openingSource, statSync } = await import("./src/phone/fs.ts");
+    const a = "A".repeat(26), b = "B".repeat(26);
+    const dir = "items/2026/a-" + a + "/", log = dir + "annotations.mac.jsonl";
+    const names = ["skills.yaml", dir + "doc.md", "items/2026/b-" + b + "/doc.md"];
+    while (names.length < 400) names.push("other/" + names.length + ".md");
+    names.push(log);
+    while (names.length < 800) names.push("other/" + names.length + ".md");
+    names.push("last.md");
+    const highlights = Promise.withResolvers(), last = Promise.withResolvers();
+    const shell = async (cmd, args) => {
+      if (cmd === "library_scan") return { files: names.map(p => [p, 1, "1"]), waiting: [] };
+      if (cmd !== "library_read") return invoke(cmd, args);
+      if (args.paths.includes(log)) await highlights.promise;
+      if (args.paths.includes("last.md")) await last.promise;
+      return args.paths.map(p => p === log ? "my highlight" : "");
+    };
+    const mount = mountDisk("/lib", "/folder", shell);
+    let answered = false;
+    const opening = openingSource(a).then(ok => (answered = ok));
+    const other = await openingSource(b);
+    const before = answered;
+    highlights.resolve();
+    const ready = await opening;
+    const text = readFileSync("/lib/" + log, "utf8");
+    last.resolve();
+    await mount;
+    console.log(JSON.stringify({ before, ready, other, text, mtime: statSync("/lib/" + log).mtimeMs }));
+  `);
+  expect(out).toEqual({ before: false, ready: true, other: true, text: "my highlight", mtime: 1 });
+});
+
 for (const elapsed of [1100, -1000]) test(`the first command rechecks a listing that aged while reading files (${elapsed} ms, F-new-phone-mount-age)`, async () => {
   const out = await phone(String.raw`
     const { phoneOpening } = await import("./src/phone/opening.ts");

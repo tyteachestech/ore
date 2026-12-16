@@ -13,7 +13,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { deliverPendingShares, libraryDir, setLibraryRoot } from "./tauri-core";
 import { syncProblem } from "../sync-said";
 import { forgetPush, registerPush, syncNow } from "./sync";
-import { existsSync, folderKey, fresh, load, mkdirSync, mount, mountDisk, readdirSync, readFileSync, rescan, rmSync, saved, syncState, writeFileSync } from "./fs";
+import { existsSync, folderKey, fresh, load, mkdirSync, mount, mountDisk, openingSource, readdirSync, readFileSync, rescan, rmSync, saved, syncState, writeFileSync } from "./fs";
 import { paths } from "../../../../packages/core/src/library";
 import { openStore, stored } from "./device-store";
 import { ready, restoreIndex, snapshotIndex } from "./sqlite";
@@ -176,12 +176,12 @@ function boot() {
       const { root, local } = folder;
       syncing = folder.syncing;
       if (!root) throw new Error(local ? "Ore couldn’t open its folder on this iPhone. Unlock it and restart Ore." : "Turn on iCloud Drive for Ore: Settings › your name › iCloud › Drive.");
+      // Images in an article opened during launch already need the real folder.
+      setLibraryRoot(ROOT, root);
       const [commands] = await Promise.all([prepareIndex(folder).commands, mountDisk(ROOT, root, invoke, folder, folder.firstScan())]);
       if (syncing && !existsSync(`${ROOT}/skills.yaml`)) arriving = syncNow(ROOT, exclusive).finally(() => (arriving = null));
       if (syncing) keepSyncing();
       else void forgetPush();
-      // A source's own files (its images) load from the folder itself: /lib/... is the folder on disk.
-      setLibraryRoot(ROOT, root);
       // Podcasts and audio are heard here when this iPhone can (D227): the shell runs Apple's on-device speech.
       if (await invoke<boolean>("can_transcribe").catch(() => false)) await commands.setTranscriber(hear);
       const { listen } = await import("@tauri-apps/api/event");
@@ -264,7 +264,11 @@ export async function fill(landed: () => void): Promise<void> {
 
 /** Try again. Check the local files even when a sync request is still out. */
 export const rereadLocal = async () => {
-  if (booted && isTauri()) await exclusive(() => rescan({ retryFailed: true }));
+  if (!booted || !isTauri()) return;
+  // A second scan would contend with the mount for the same files and
+  // hold every ready article behind its turn. The first sync can still be out.
+  await booted;
+  await exclusive(() => rescan({ retryFailed: true }));
 };
 
 /** Reads in what changed on the Mac (through Ore Sync, or iCloud) since; true if anything did. */
@@ -321,7 +325,7 @@ export async function run<T>(args: string[], input: string | null): Promise<T> {
   const w = globalThis as { __ORE_PENDING?: number };
   w.__ORE_PENDING = (w.__ORE_PENDING ?? 0) + 1;
   try {
-    // Only this read-only command can run before the files arrive. Never open an
+    // Only the preview can run before any files arrive. Never open an
     // empty database here, which would prevent a late saved index from landing.
     if (args.length === 3 && args[0] === "ls" && args.includes("--cached") && args.includes("--all")) {
       const folder = isTauri() && await libraryDir();
@@ -332,7 +336,15 @@ export async function run<T>(args: string[], input: string | null): Promise<T> {
       const out = await commands.ls!.run([], { all: true, cached: true, json: true });
       return answer<T>(out.data);
     }
-    const lib = await boot();
+    const opened = boot();
+    // Only the Reader's exact, read-only lookup can use a completed part of
+    // the first scan. Even stamping it as opened waits for the whole library.
+    const table = prepared?.commands;
+    if (table && args.length === 3 && args[0] === "show" && args[2] === "--annotations" && await openingSource(args[1]!)) {
+      const lib = await table;
+      return await exclusive(() => command<T>(lib, args, input));
+    }
+    const lib = await opened;
     if (arriving) await arriving;
     if (args[0] === "feed") await saved();
     const importing = args[0] === "inbox" && args.includes("--import");
