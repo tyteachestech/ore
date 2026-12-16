@@ -191,7 +191,7 @@ mod tests {
     }
 
     #[test]
-    // F-new-phone-share-partial
+    // F1658
     fn a_file_stays_with_share_until_the_extension_publishes_its_entry() {
         let app = tempfile::tempdir().unwrap();
         let from = app.path().join("group/inbox");
@@ -240,7 +240,7 @@ mod tests {
     }
 
     #[test]
-    // F-new-phone-share-case
+    // F1670
     fn a_shared_link_accepts_the_same_web_schemes_as_the_extension() {
         let app = tempfile::tempdir().unwrap();
         let from = app.path().join("group/inbox");
@@ -255,7 +255,7 @@ mod tests {
     }
 
     #[test]
-    // F-new-phone-share-duplicate
+    // F1659
     fn duplicate_links_are_acknowledged_once_without_replacing_another_entry() {
         let app = tempfile::tempdir().unwrap();
         let from = app.path().join("group/inbox");
@@ -326,7 +326,7 @@ mod tests {
     }
 
     #[test]
-    // F-new-phone-off-folder
+    // F1655
     fn offline_restart_keeps_the_local_library_when_sync_is_turned_off() {
         let app = tempfile::tempdir().unwrap();
         let group = app.path();
@@ -352,7 +352,7 @@ mod tests {
     }
 
     #[test]
-    // F-new-phone-share-old-root
+    // F1754
     fn shares_wait_for_the_correct_mount_after_join() {
         let app = tempfile::tempdir().unwrap();
         let group = app.path().join("group");

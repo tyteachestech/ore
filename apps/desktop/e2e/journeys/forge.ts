@@ -639,7 +639,7 @@ journey("forge: rehearse from memory, pick a different cue, then undo the plan w
   }
 });
 
-// F-new-reflection-late-save, F-new-reflection-late-focus, F-new-reflection-space-focus
+// F1966, F1967, F1986
 journey("forge: a late save leaves the newer reflection in its field and records one use", async (page) => {
   const id = await newTry(page, "Creativity", "Draw an outline");
   try {
@@ -668,7 +668,7 @@ journey("forge: a late save leaves the newer reflection in its field and records
   }
 });
 
-// F-new-plan-late-save
+// F1968
 journey("forge: a late plan save keeps my newer draft until a different device edits the same line", async (page) => {
   const id = await newTry(page, "Creativity", "Sketch the next example");
   try {
@@ -695,7 +695,7 @@ journey("forge: a late plan save keeps my newer draft until a different device e
   }
 });
 
-// F-new-plan-reopen-pending, F-new-plan-removed-focus
+// F1984, F2138
 journey("forge: reopening before a save replies keeps the next plan draft", async (page) => {
   const id = await newTry(page, "Creativity", "Original");
   try {
@@ -722,7 +722,7 @@ journey("forge: reopening before a save replies keeps the next plan draft", asyn
   await until("the Forge takes focus when the edited plan is gone", () => page.locator(".skill-page.sub").evaluate(el => el.contains(document.activeElement)));
 });
 
-// F-new-plan-restore-pending
+// F1985
 journey("forge: saving the original plan again during an earlier save takes its own turn in Undo", async (page) => {
   const id = await newTry(page, "Creativity", "Original");
   try {
@@ -744,7 +744,7 @@ journey("forge: saving the original plan again during an earlier save takes its 
   }
 });
 
-// F-new-stale-plan-undo
+// F1987
 journey("forge: a choice changed on another device leaves the preceding Undo reachable", async (page) => {
   const first = await ore("try", "--skill=creativity", "--plan", "Read the introduction") as { id: string };
   await ore("try", first.id, "--pick");
@@ -770,7 +770,7 @@ journey("forge: a choice changed on another device leaves the preceding Undo rea
   }
 });
 
-// F-new-plan-remount-write
+// F1990
 journey("forge: a plan reopened while its write waits shows the save and keeps the next draft", async (page) => {
   const id = await newTry(page, "Creativity", "Outline the essay");
   try {

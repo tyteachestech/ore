@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { listItems, readAnnotations } from "../../../packages/core/src/index.ts";
 import { TITLES } from "../scripts/mock/intl-text";
 
-// F-new-seed-startup. A second Bun process can trap before its first line.
+// F2086. A second Bun process can trap before its first line.
 // The international seed also creates the entire ordinary library.
 test("the journeys can prepare their recordings, image and highlights without starting Bun again", () => {
   const tmp = mkdtempSync(join(tmpdir(), "ore-seed-check-"));

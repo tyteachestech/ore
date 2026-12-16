@@ -228,7 +228,7 @@ const TITLE_OK: Record<string, string> = {
   "Reader.tsx": "a transcript's timestamps: one per paragraph, thousands in a long recording, too many to give a Hint each",
 };
 
-// F-new-source-hint
+// F1671
 test("no control explains itself with a native title=", () => {
   const dir = join(import.meta.dir, "../src");
   const files = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(d, e.name)) : /\.tsx$/.test(e.name) ? [join(d, e.name)] : []));

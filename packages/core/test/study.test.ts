@@ -481,7 +481,7 @@ describe("review loop", () => {
     expect(second.length).toBeGreaterThan(0);
   });
 
-  // F-new-index-copy
+  // F1825
   test("a batch of replaced files refreshes search without a full scan per file", async () => {
     const { lib, item } = await setup();
     const cards = Array.from({ length: 40 }, (_, i) => writeNewCard(lib, {

@@ -1,7 +1,7 @@
 import { expect } from "bun:test";
 import type { Library } from "../../src/library.ts";
 
-// F-new-bun-startup-trap. Bun 1.4.4 sometimes stops in JavaScriptCore
+// F1747. Bun 1.4.4 sometimes stops in JavaScriptCore
 // initialization on Apple Silicon. These isolated JS probes count file
 // calls or simulate a phone. Keep the real CLI, bun:ffi and timings on JIT.
 export const probeInterpreter = process.platform === "darwin" && process.arch === "arm64" ? { BUN_JSC_useJIT: "0" } : {};

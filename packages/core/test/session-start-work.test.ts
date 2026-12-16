@@ -44,7 +44,7 @@ test("Home and Review see the newest rating while a different process owns the i
   }
 }, 20000);
 
-// F-new-receipt-index-lock
+// F2140
 test("ending a rated session keeps its receipt when the fallback index read meets a brief exclusive lock", async () => {
   const lib = await tempLibrary();
   const item = await addText(lib, "# Map\n\nDraw a route from memory.");
@@ -70,7 +70,7 @@ test("ending a rated session keeps its receipt when the fallback index read meet
   expect(readSessions(lib).filter(r => r.type === "end" && r.id === session.id)).toHaveLength(1);
 });
 
-// F-new-temporary-priority
+// F1907
 test("a busy index keeps a downloading source’s importance and refuses missing review history", async () => {
   const lib = await tempLibrary();
   const item = await addText(lib, "# Numbers\n\nEstimate before calculating.");
@@ -100,7 +100,7 @@ test("a busy index keeps a downloading source’s importance and refuses missing
   }
 });
 
-// F-new-temporary-linux, F-new-readonly-sidecars
+// F1909, F1910
 for (const state of ["an old index", "a checkpoint without sidecars", "a damaged index", "no index", "no folder"]) test(`a read-only index directory still shows current progress with ${state}`, async () => {
   const lib = await tempLibrary();
   const item = await addText(lib, "# Cooking\n\nTaste as you go.");
@@ -118,7 +118,7 @@ for (const state of ["an old index", "a checkpoint without sidecars", "a damaged
   }
   if (!present) rmSync(file);
   await recordReview(lib, card.meta.id, { confidence: 2, rating: 3, now });
-  if (state === "a damaged index") writeFileSync(file, "incomplete download"); // F-new-readonly-corrupt
+  if (state === "a damaged index") writeFileSync(file, "incomplete download"); // F1911
   else if (present) renameSync(item.docPath, join(item.dir, ".doc.md.icloud"));
   if (state === "no folder") rmSync(dirname(file), { recursive: true });
   const folder = state === "no folder" ? lib.root : dirname(file);
@@ -151,7 +151,7 @@ test("opening review does not read every exercise to prepare background remixes"
   expect(probe.reads).not.toContain(card.path);
 });
 
-// F-new-review-day-reads
+// F1856
 test("opening Review gets Today and the ordered exercises from one check of the current library", async () => {
   const lib = await tempLibrary();
   const item = await addText(lib, "# Sketching\n\nSketch before outlining.");
@@ -171,7 +171,7 @@ test("opening Review gets Today and the ordered exercises from one check of the 
   });
   expect(probe.result.queue.map((e: { id: string }) => e.id)).toEqual([card.meta.id]);
   expect(probe.reads.filter((f) => f.includes("/reviews/") && f.endsWith(".jsonl"))).toHaveLength(1);
-  // F-new-review-first-command
+  // F2075
   const opening = readProbe(lib, `
     const { studyCommands } = await import(core + "../../cli/src/cmd-study.ts");
     active = true;
@@ -194,7 +194,7 @@ test("opening Review gets Today and the ordered exercises from one check of the 
   expect(weights(probe.checks)).toEqual(weights(plain.checks));
 });
 
-// F-new-review-unrelated-search
+// F2074
 for (const warmed of [false, true]) test(`a busy note cannot stop Home or Review opening (${warmed ? "indexed" : "new"})`, async () => {
   const lib = await tempLibrary();
   const item = await addText(lib, "# Map\n\nDraw a route from memory.");
@@ -236,7 +236,7 @@ for (const warmed of [false, true]) test(`a busy note cannot stop Home or Review
   });
 });
 
-// F-new-review-unrelated-search
+// F2074
 test("Review keeps search results current across a skill rename and a book removed in Finder", async () => {
   const lib = await tempLibrary();
   const book = await addText(lib, "# Dunes\n\nSand.");
@@ -255,7 +255,7 @@ test("Review keeps search results current across a skill rename and a book remov
   expect(hits()).toEqual(["Notes: Geography"]);
 });
 
-// F-new-review-first-moved
+// F2076
 test("the opening command omits an exercise replaced after it chose the queue", async () => {
   const lib = await tempLibrary();
   const item = await addText(lib, "# London\n\nA city on the Thames.");

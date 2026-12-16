@@ -3,10 +3,10 @@ import { join } from "node:path";
 
 // Load the phone build in isolation. Other tests import Menu for the Mac.
 for (const [mode, name] of [
-  // F-new-feed-retry-local
+  // F1779
   ["feed", "Feed’s Try again reopens a phone file after automatic reads stop"],
-  ["questions", "Questions retry reopens a stalled highlight log on the phone (F-new-questions-retry-local)"],
-  // F-new-questions-phone-fixture
+  ["questions", "Questions retry reopens a stalled highlight log on the phone (F1803)"],
+  // F1971
   ["questions-note", "Questions retry reopens a stalled source note without replacing another skill"],
   ["pull", "Search cancels on a second finger or backgrounding, then accepts the next pull"],
   ["deferred", "a source row keeps its swipe after its long-press menu mounts"],

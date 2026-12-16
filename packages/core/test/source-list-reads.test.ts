@@ -13,7 +13,7 @@ import type { Library } from "../src/library";
 import { tempLibrary } from "./helpers";
 import { readProbe } from "./helpers/read-probe";
 
-// F-new-feed-damaged-stamp
+// F1962
 test("Feed checks the document again when a saved file stamp is damaged", () => {
   expect(documentDiskStamp('[["doc.md"],"21.5:32:12:14:27"]')).toBe("12:14:27");
   for (const stamp of ["", "not json", "null", '{"1":"21:32:foo"}', '[[],"bad:stamp:foo"]', '[[],"21:32:"]']) {
@@ -138,7 +138,7 @@ async function listedCopy(archived = false) {
   return { lib, item, id, copy, earlier: join(lib.root, "Earlier"), offload: () => renameSync(copy, join(dirname(copy), "." + basename(copy) + ".icloud")) };
 }
 
-// F-new-catalog-recent-edit, F-new-catalog-choice-neighbor
+// F2111, F2117
 for (const archived of [true, false]) test(`the list keeps the new title and archive status during a copy download (${archived ? "archive" : "restore"})`, async () => {
   const { lib, item, id, offload } = await listedCopy(!archived);
   await renameItem(lib, id, "Updated");
@@ -167,7 +167,7 @@ async function latestArchivedCopy() {
   return setup;
 }
 
-// F-new-catalog-failed-choice, F-new-catalog-failed-batch
+// F2115, F2121
 for (const batch of [false, true]) test(`an interrupted direct read cannot select an older copy for the next list (${batch ? "batch" : "single"})`, async () => {
   const { lib, item, id, copy, offload } = await latestArchivedCopy();
   const blocked = batch ? await createItem(lib, { type: "article", title: "Second", body: "Read later." }) : item;
@@ -184,7 +184,7 @@ for (const batch of [false, true]) test(`an interrupted direct read cannot selec
     expect(sourceCatalog(lib)[0]).toMatchObject({ dir: copy, meta: { title: "Latest", archived_at: expect.any(String) }, unavailable: expect.stringMatching(/copy.*Finder/) });
 });
 
-// F-new-catalog-late-choice
+// F2123
 for (const next of ["renamed", "unchanged", "targeted"]) test(`a delayed targeted read cannot undo a newer selection (${next})`, async () => {
   const { lib, item, id, earlier, copy, offload } = await latestArchivedCopy();
   const note = join(item.dir, "notes.md"), doc = join(copy, "doc.md");
@@ -220,7 +220,7 @@ for (const next of ["renamed", "unchanged", "targeted"]) test(`a delayed targete
     expect(sourceCatalog(lib)[0]).toMatchObject({ dir: copy, meta: { title, archived_at: expect.any(String) }, unavailable: expect.stringMatching(/copy.*Finder/) });
 });
 
-// F-new-catalog-parallel-choices
+// F2130
 for (const overlap of [false, true]) test(`only overlapping targeted reads supersede an entire selection (${overlap ? "shared source" : "independent"})`, async () => {
   const { lib, item, id, copy, offload } = await listedCopy();
   const neighbor = await createItem(lib, { type: "article", title: "Neighbor", body: "Read next." });
@@ -252,7 +252,7 @@ for (const overlap of [false, true]) test(`only overlapping targeted reads super
   }
 });
 
-// F-new-catalog-single-choice
+// F2122
 for (const removed of [false, true]) test(`a targeted refresh retires an old selection when the second copy is gone (${removed ? "removed" : "restored"})`, async () => {
   const { lib, item, id, earlier, copy, offload } = await listedCopy();
   await renameItem(lib, id, "Earlier selection");
@@ -280,7 +280,7 @@ for (const removed of [false, true]) test(`a targeted refresh retires an old sel
   }
 });
 
-// F-new-catalog-expired-choice
+// F2114
 for (const updated of [false, true]) test(`a complete list supersedes a direct read when an old path returns (${updated ? "renamed" : "unchanged"})`, async () => {
   const { lib, item, id, copy, earlier, offload } = await listedCopy();
   await renameItem(lib, id, "Earlier selection");
@@ -301,7 +301,7 @@ for (const updated of [false, true]) test(`a complete list supersedes a direct r
   }
 });
 
-// F-new-catalog-readable-log
+// F2119
 for (const [intent, edit] of [["question", { ts: "not-a-date" }], ["apply", { id: "truncated" }]] as const)
   test(`a readable device record allows the saved list and Feed to reopen (${intent})`, async () => {
     const lib = await tempLibrary();
@@ -324,7 +324,7 @@ for (const [intent, edit] of [["question", { ts: "not-a-date" }], ["apply", { id
     }
   });
 
-// F-new-catalog-neighbor-reads
+// F2106
 test("a waiting book leaves unchanged questions and plans on disk", async () => {
   const lib = await tempLibrary();
   for (const intent of ["question", "apply"] as const) {
@@ -342,7 +342,7 @@ test("a waiting book leaves unchanged questions and plans on disk", async () => 
   expect(probe.reads.filter(p => p.startsWith(paths.items(lib)) && p.endsWith(".jsonl"))).toEqual([]);
 });
 
-// F-new-catalog-interrupted-history
+// F2112
 test("study excludes cached questions and plans while their source is unavailable", async () => {
   const lib = await tempLibrary();
   const source = async (title: string) => {
@@ -363,7 +363,7 @@ test("study excludes cached questions and plans while their source is unavailabl
   }
 });
 
-// F-new-catalog-busy-history
+// F2107
 test("a busy question log during a copy check leaves the rest of the list usable", async () => {
   const lib = await tempLibrary();
   const book = await createItem(lib, { type: "article", title: "Book", body: "Recall improves memory." });
@@ -386,7 +386,7 @@ test("a busy question log during a copy check leaves the rest of the list usable
   expect(sourceCatalog(lib).find(row => row.dir === book.dir)).toMatchObject({ questions: [{ id: mark.id }] });
 });
 
-// F-new-catalog-wait
+// F1619
 test("one unavailable source retains its last title and retry information without hiding its neighbors", async () => {
   const lib = await tempLibrary();
   const a = await createItem(lib, { type: "markdown", title: "Available", body: "My text." });
@@ -412,7 +412,7 @@ test("one unavailable source retains its last title and retry information withou
   expect(listing(lib, { all: true }).result.items[1].unavailable).toBeUndefined();
 });
 
-for (const warm of [true, false]) test(`a waiting note retains its source and known backlinks on a ${warm ? "warm" : "cold"} read (F-new-catalog-notes)`, async () => {
+for (const warm of [true, false]) test(`a waiting note retains its source and known backlinks on a ${warm ? "warm" : "cold"} read (F1726)`, async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "markdown", title: "Context", body: "Some context.", skills: ["learning"] });
   const path = join(item.dir, "notes.md"), waiting = join(item.dir, ".notes.md.icloud");
@@ -431,7 +431,7 @@ for (const warm of [true, false]) test(`a waiting note retains its source and kn
   expect(listing(lib, { all: true }).result.items[0].has_notes).toBe(false);
 });
 
-// F-new-duplicate-note-only
+// F2079
 for (const warm of [false, true]) test(`a copy’s pending note leaves the original question and unrelated title current (${warm ? "listed" : "cold"})`, async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "markdown", title: "Map", body: "Read the key.", skills: ["learning"] });
@@ -488,7 +488,7 @@ test("F294: targeted listing reads a changed archived row without reading unrela
   expect(probe.reads.filter((p) => p === a.docPath)).toHaveLength(1);
 });
 
-// F-new-stamp
+// F1677
 test("a same-size direct edit with the old timestamp updates the list and search in a long-running app", async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "markdown", title: "Before", body: "alpha" });
@@ -508,7 +508,7 @@ test("a same-size direct edit with the old timestamp updates the list and search
   expect(snapshot()).toEqual(["Edited", "Edited"]);
 });
 
-// F-new-index-transient
+// F1676
 test("a transiently offloaded source returns to search after recovery without another file edit", async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "markdown", title: "Survivor", body: "text" });
@@ -538,7 +538,7 @@ test("a transiently offloaded source returns to search after recovery without an
 });
 
 for (const file of ["doc.md", "annotations.phone.jsonl"]) {
-  // F-new-question-offloaded, F-new-trying-unavailable
+  // F1707, F1928
   for (const warm of [false, true]) test(`skill questions report an unavailable ${file} on a ${warm ? "warm" : "cold"} read and recover`, async () => {
     const lib = await tempLibrary();
     const item = await createItem(lib, { type: "markdown", title: "Study", body: "How long?", skills: ["learning"] });
@@ -562,7 +562,7 @@ for (const file of ["doc.md", "annotations.phone.jsonl"]) {
   });
 }
 
-// F-new-question-offloaded-write
+// F1708
 test("answering a question waits for an offloaded device revision instead of editing stale highlights", async () => {
   const lib = await tempLibrary();
   const { item, annotation } = await addSnippet(lib, { text: "Why practice?", intent: "question", skills: ["learning"] });
@@ -575,7 +575,7 @@ test("answering a question waits for an offloaded device revision instead of edi
   expect(question.answers?.map((a) => a.text)).toEqual(["First", "Second"]);
 });
 
-// F-new-racing-index
+// F1824
 test("an older scan cannot remove a source a second command just indexed", async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "markdown", title: "Earlier", body: "Remember this text." });

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { type Locator, type Page } from "playwright";
 import { AGENTS, BRIDGE, FIXTURES, journey, LIB, openSource, ore, reveal, select, settled, startReview, TESTING, unchip, until } from "../harness";
 
-// Quiz me starts Review for exactly the requested skills, independent of other flags (F-new-tutor-quiz-wait).
+// Quiz me starts Review for exactly the requested skills, independent of other flags (F1838).
 function quizRequest(page: Page, ...skills: string[]) {
   return page.waitForRequest((r) => {
     if (r.method() !== "POST" || !r.url().endsWith("/ore")) return false;

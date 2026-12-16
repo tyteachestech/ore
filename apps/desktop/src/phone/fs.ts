@@ -458,7 +458,7 @@ function listUnavailable(r: string) {
 
 function setUnavailable({ waiting, blocked: missing = [], blockedDirs = [], agentLink: alias }: Scan) {
   // On first launch even a name we have never seen must be listed, so a reader
-  // can't merge only the device logs that happened to arrive (F-new-phone-blocked-logs).
+  // can't merge only the device logs that happened to arrive (F1721).
   blocked = missing;
   agentLink = alias === true;
   for (const r of blocked) {

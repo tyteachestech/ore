@@ -1,4 +1,4 @@
-// The release shell stays paired with its bundled CLI (D30, F-new-release-cli).
+// The release shell stays paired with its bundled CLI (D30, F1612).
 // Run on the Rust job in release.yml. No Tauri build, real install, login shell or library.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
@@ -8,7 +8,7 @@ import { join, resolve } from "node:path";
 const dir = realpathSync(mkdtempSync(join(tmpdir(), "ore-cli-path-")));
 try {
   const cli = resolve(import.meta.dir, "../src-tauri/src/cli.rs");
-  // F-new-shell-wait
+  // F1679
   writeFileSync(join(dir, "probe.rs"), `
     #[path = ${JSON.stringify(cli)}]
     mod cli;

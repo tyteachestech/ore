@@ -607,7 +607,7 @@ journey("review: the screen reader's summary counts the key points as he has mar
   await page.locator(".review").waitFor({ state: "detached" });
 });
 
-// F-new-review-gem-fixture. A cut gem last seen 38 days ago.
+// F2084. A cut gem last seen 38 days ago.
 async function cutGem(page: Page, good: number, easy: number) {
   await withReviewExercise(page, ({ history }) => {
     history.reviews = [{ ts: new Date(Date.now() - 38 * 86_400_000).toISOString(), rating: 3 }];
@@ -886,7 +886,7 @@ journey("review: rate a card, the session moves on, and Undo brings the card bac
   const session = page.locator(".review");
   const done = async () => Number(await session.getAttribute("data-done"));
   const before = await done();
-  // F-new-worker-retry: keep the real rating receipt. Only preparing a new version failed.
+  // F1904: keep the real rating receipt. Only preparing a new version failed.
   const { calls, rated } = oreCalls(page);
   await page.evaluate(() => {
     let first = true;

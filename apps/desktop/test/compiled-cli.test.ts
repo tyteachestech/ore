@@ -50,7 +50,7 @@ test("the compiled CLI reads a Korean PDF whose font names its encoding", async 
 
 // The Mac can replace a helper lost in runtime startup only until it gives the go-ahead.
 // The helper must leave the rest of stdin intact, even when a whole paste follows in one write.
-// F-new-helper-file
+// F1864
 test("the bundled command waits for the Mac before it touches the library", async () => {
   const dir = mkdtempSync(join(root, "case-"));
   const env = { ...process.env, ORE_LIBRARY: join(dir, "library"), ORE_NO_ENRICH: "1" };
@@ -122,7 +122,7 @@ test("the bundled command waits for the Mac before it touches the library", asyn
   expect(refused.stderr.toString()).toContain("did not signal readiness");
 }, 60_000);
 
-// F-new-package-stage, F-new-shell-install-check. The successful check above
+// F1922, F1921. The successful check above
 // uses the compiled helper. Force each failure independently through the very
 // same checker so a helper startup failure cannot stand in for a broken app.
 for (const stage of ["helper", "app"]) test(`the package check reports the failing executable and stops at that stage (${stage})`, () => {

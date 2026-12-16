@@ -12,7 +12,7 @@ import { readProbe } from "./helpers/read-probe.ts";
 
 afterEach(() => void delete process.env.ORE_SEARCH_LATER);
 
-// F-new-search-current-lock
+// F2090
 for (const open of [true, false]) for (const later of [false, true])
 test(`a current search after Today needs no write lock (${open ? "already open" : "fresh"}, ${later ? "deferred" : "full"})`, async () => {
   if (later) process.env.ORE_SEARCH_LATER = "1";
@@ -36,7 +36,7 @@ test(`a current search after Today needs no write lock (${open ? "already open" 
   }
 });
 
-// F-new-search-retry-lock
+// F2091
 for (const later of [false, true]) test(`an open search can retry a blocked note update after a separate source moves (${later ? "deferred" : "full"})`, async () => {
   if (later) process.env.ORE_SEARCH_LATER = "1";
   const lib = await tempLibrary();
@@ -67,7 +67,7 @@ for (const later of [false, true]) test(`an open search can retry a blocked note
   }
 });
 
-// F-new-search-during-review
+// F2082
 for (const review of [false, true]) test(`a filtered search uses the files current when its source IDs arrive (${review ? "with Today" : "without Today"})`, async () => {
   const lib = await tempLibrary();
   const book = await createItem(lib, { type: "article", title: "Map", body: "A route." });
@@ -90,7 +90,7 @@ for (const review of [false, true]) test(`a filtered search uses the files curre
   expect(result).toMatchObject([{ item: book.meta.id, title: "My notes: Atlas" }]);
 });
 
-// F-new-search-during-review
+// F2082
 for (const later of [false, true]) for (const move of [false, true])
 test(`open searches keep the current notes and highlights after Today sees a rename (${later ? "deferred" : "full"}, ${move ? "moved" : "in place"})`, async () => {
   if (later) process.env.ORE_SEARCH_LATER = "1";
@@ -135,7 +135,7 @@ test(`open searches keep the current notes and highlights after Today sees a ren
   }
 });
 
-for (const later of [false, true]) test(`an unsaved Feed post stays out of search and library retrieval until kept (${later ? "deferred" : "full"}, F-new-preview-retrieval)`, async () => {
+for (const later of [false, true]) test(`an unsaved Feed post stays out of search and library retrieval until kept (${later ? "deferred" : "full"}, F1819)`, async () => {
   if (later) process.env.ORE_SEARCH_LATER = "1";
   const lib = await tempLibrary();
   const post = await createItem(lib, { type: "article", title: "Spaced practice", body: "Garnet", preview: true });

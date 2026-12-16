@@ -4044,7 +4044,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .phone .phone-skill .skill-page { display: block; overflow: visible; }
 .phone .phone-skill .skill-hero { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 12px; padding: 4px 0 20px; }
 /* The rocks in the order they grow (D272). Give them the full row and let the dotted lines shrink
-   before a four-digit count pushes the level past the edge (F-new-skill-level-width). */
+   before a four-digit count pushes the level past the edge (F1855). */
 .phone .phone-skill .skill-hero .hero-strength { grid-column: 1 / -1; margin: -14px -12px -10px -12px; min-height: 44px; }
 .phone .phone-skill .hero-strength > :is(.gem-ring, .strength-side) { display: none; }
 .phone .phone-skill .strength-line { container: strength / inline-size; flex: 1; min-width: 0; display: flex; align-items: center; color: var(--muted); font-family: var(--mono); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }

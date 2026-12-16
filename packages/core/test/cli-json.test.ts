@@ -98,7 +98,7 @@ test("annotate --note-was: a note changed since the writer read it is kept above
   expect(r.data.merged).toBe(true);
 });
 
-// F-new-highlight-escaped-id
+// F2087
 test("a highlight edit keeps a newer device note with a JSON-escaped ID", async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "article", title: "Learning", body: "Recall improves memory." });
@@ -112,7 +112,7 @@ test("a highlight edit keeps a newer device note with a JSON-escaped ID", async 
   expect(findAnnotation(lib, a.id).annotation).toMatchObject({ rev: 3, note: "From the phone\n\nFrom the Mac" });
 });
 
-// F-new-highlight-offloaded-copy
+// F1970
 for (const scope of ["file", "folder", "year"]) test(`a highlight edit waits for its original beside a Finder copy (${scope})`, async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { title: "Learning", type: "article", body: "Explain it." });
@@ -135,7 +135,7 @@ for (const scope of ["file", "folder", "year"]) test(`a highlight edit waits for
   expect(findAnnotation(lib, highlight.id).annotation.note).toBe("Keep my note.");
 });
 
-test("a highlight edit names a damaged document and how to repair it (F-new-highlight-frontmatter)", async () => {
+test("a highlight edit names a damaged document and how to repair it (F1972)", async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { title: "Learning", type: "article", body: "Explain it." });
   const mark = addHighlight(item, { exact: item.body, intent: "keep" });
@@ -148,8 +148,8 @@ test("a highlight edit names a damaged document and how to repair it (F-new-high
   expect(saved(lib)).toEqual(before);
 });
 
-// F-new-highlight-reselect-owner
-test("a highlight edit uses the source in its own folder, even after a misleading rename (F-new-highlight-folder)", async () => {
+// F1959
+test("a highlight edit uses the source in its own folder, even after a misleading rename (F1953)", async () => {
   const lib = await tempLibrary();
   const one = await createItem(lib, { title: "Learning", type: "article", body: "Explain the idea." });
   const two = await createItem(lib, { title: "Teaching", type: "article", body: "Explain the idea." });
@@ -173,7 +173,7 @@ test("a highlight edit uses the source in its own folder, even after a misleadin
   expect(saved(lib)).toEqual(before);
 });
 
-for (const present of [true, false]) test(`Import Undo checks the document ID before changing a matching folder (${present ? "two folders" : "one folder"}, F-new-import-suffix)`, async () => {
+for (const present of [true, false]) test(`Import Undo checks the document ID before changing a matching folder (${present ? "two folders" : "one folder"}, F1930)`, async () => {
   const lib = await tempLibrary();
   const target = await createItem(lib, { title: "Learning", type: "article", body: "Space your practice.", skills: ["learning", "teaching"] });
   const other = await createItem(lib, { title: "Teaching", type: "article", body: "Explain the method.", skills: ["teaching"] });
@@ -192,7 +192,7 @@ for (const present of [true, false]) test(`Import Undo checks the document ID be
   if (present) expect(findItem(lib, target.meta.id).meta.skills).toEqual(["learning"]);
 });
 
-test("Reader never substitutes a stale copy for a listed source whose frontmatter broke (F-new-reader-cached-original)", async () => {
+test("Reader never substitutes a stale copy for a listed source whose frontmatter broke (F1956)", async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { title: "Learning", type: "article", body: "Original." });
   const copy = join(dirname(item.dir), "zzz-" + item.meta.id);
@@ -213,7 +213,7 @@ test("Reader never substitutes a stale copy for a listed source whose frontmatte
   expect(listed.data).toMatchObject([{ dir: item.dir }]);
 });
 
-// F-new-source-index-race
+// F1996
 for (const state of ["missing", "invalid", "busy"]) test(`a broken original stays unavailable during simultaneous reads with a ${state} index`, async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { title: "Learning", type: "article", body: "Original." });
@@ -237,9 +237,9 @@ for (const state of ["missing", "invalid", "busy"]) test(`a broken original stay
 });
 
 for (const warm of [true, false]) for (const scope of ["year", "document", "folder", "frontmatter"]) {
-  // F-new-reader-year-copy, F-new-undo-year-copy, F-new-highlight-year-copy
-  // F-new-reader-renamed-copy, F-new-reader-renamed-damage, F-new-undo-renamed-copy
-  // F-new-highlight-renamed-copy
+  // F1973, F1974, F1975
+  // F1976, F1977, F1978
+  // F1979
   test(`Reader, highlight edits and import Undo wait for the same original (${scope}, ${warm ? "listed" : "cold"})`, async () => {
     const lib = await tempLibrary();
     const item = await createItem(lib, { title: "Learning", type: "article", body: "Original.", skills: ["learning", "teaching"] });
@@ -277,7 +277,7 @@ for (const warm of [true, false]) for (const scope of ["year", "document", "fold
   });
 }
 
-for (const name of ["aaa", "zzz"]) test(`Reader opens the listed article beside a damaged duplicate (${name}, F-new-reader-duplicate)`, async () => {
+for (const name of ["aaa", "zzz"]) test(`Reader opens the listed article beside a damaged duplicate (${name}, F1931)`, async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { title: "Learning", type: "article", body: "Space your practice." });
   const copy = join(dirname(item.dir), name + "-" + item.meta.id);
@@ -291,7 +291,7 @@ for (const name of ["aaa", "zzz"]) test(`Reader opens the listed article beside 
   expect(selected.data).toMatchObject([{ id: item.meta.id, dir: item.dir }]);
 });
 
-for (const scope of ["file", "folder"]) test(`Reader uses a local original before an unavailable copy and never the reverse (${scope}, F-new-reader-copy-away)`, async () => {
+for (const scope of ["file", "folder"]) test(`Reader uses a local original before an unavailable copy and never the reverse (${scope}, F1932)`, async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { title: "Learning", type: "article", body: "Space your practice." });
   const copy = join(dirname(item.dir), "zzz-" + item.meta.id);
@@ -333,7 +333,7 @@ async function refusedWhileAway(lib: Library, folder: "cards" | "reviews", args:
   renameSync(holder, dir);
 }
 
-for (const folder of ["cards", "reviews"] as const) test(`a course edit waits for all lessons before renaming or filing any (${folder}, F-new-course-edit-folder)`, async () => {
+for (const folder of ["cards", "reviews"] as const) test(`a course edit waits for all lessons before renaming or filing any (${folder}, F1847)`, async () => {
   const lib = await tempLibrary();
   const lessons = [];
   for (const part of [1, 2]) {
@@ -350,7 +350,7 @@ for (const folder of ["cards", "reviews"] as const) test(`a course edit waits fo
   expect(findCard(lib, card.meta.id).meta.skills).toEqual(["teaching"]);
 });
 
-for (const action of ["file", "rename", "archive"]) test(`a course change waits for an offloaded lesson before editing the others (${action}, F-new-course-hidden-lesson)`, async () => {
+for (const action of ["file", "rename", "archive"]) test(`a course change waits for an offloaded lesson before editing the others (${action}, F1875)`, async () => {
   const lib = await tempLibrary();
   const lesson = (part: number) => createItem(lib, { type: "markdown", title: "Lesson " + part, body: "Recall helps.",
     course: { id: "course-test", title: "Original", part }, skills: ["learning"] });
@@ -374,7 +374,7 @@ for (const action of ["file", "rename", "archive"]) test(`a course change waits 
   }
 });
 
-for (const folder of ["cards", "reviews"] as const) test(`a combined source edit waits for the filing before changing metadata (${folder}, F-new-edit-filing-folder)`, async () => {
+for (const folder of ["cards", "reviews"] as const) test(`a combined source edit waits for the filing before changing metadata (${folder}, F1846)`, async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "markdown", title: "Learning", body: "Recall helps.", skills: ["learning"] });
   const card = writeNewCard(lib, { kind: "card", item: item.meta.id, skills: ["learning"], topics: [], content_type: "fact", question: "What helps?", answer: "Recall", rubric: [] });
@@ -402,7 +402,7 @@ function addVariant(lib: Library, card: string) {
   return v.id;
 }
 
-for (const variant of [false, true]) test(`an exercise edit waits for its review history before saving (${variant ? "variant" : "original"}, F-new-exercise-edit-history)`, async () => {
+for (const variant of [false, true]) test(`an exercise edit waits for its review history before saving (${variant ? "variant" : "original"}, F1848)`, async () => {
   const lib = await tempLibrary();
   const id = await reviewedExercise(lib);
   const v = variant && addVariant(lib, id);
@@ -417,7 +417,7 @@ for (const variant of [false, true]) test(`an exercise edit waits for its review
   } else expect(findCard(lib, id).question).toBe("Changed?");
 });
 
-// F-new-exercise-edit-identity
+// F2077
 for (const original of [true, false]) for (const variant of [true, false]) for (const short of [true, false])
 test(`an exercise edit refuses a different ID in its file (${original ? "other file present" : "only this file"}, ${variant ? "variant" : "original"}, ${short ? "short" : "full"})`, async () => {
   const lib = await tempLibrary();
@@ -442,7 +442,7 @@ test(`an exercise edit refuses a different ID in its file (${original ? "other f
   expect((await ore(lib, edit)).data).toMatchObject({ id, question: "Different?" });
 });
 
-for (const action of ["retire", "restore"]) test(`changing exercise state waits for review history before saving (${action}, F-new-exercise-state-history)`, async () => {
+for (const action of ["retire", "restore"]) test(`changing exercise state waits for review history before saving (${action}, F1849)`, async () => {
   const lib = await tempLibrary();
   const id = await reviewedExercise(lib);
   if (action === "restore") expect((await ore(lib, ["card", "retire", id])).code).toBe(0);
@@ -455,7 +455,7 @@ for (const action of ["retire", "restore"]) test(`changing exercise state waits 
   expect(findCard(lib, id).meta.state).toBe(action === "restore" ? "draft" : "retired");
 });
 
-test("a new figure exercise reports its own draft state while history downloads (F-new-figure-history)", async () => {
+test("a new figure exercise reports its own draft state while history downloads (F1851)", async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "markdown", title: "Cells", body: "![Cell](cell.png)" });
   renameSync(paths.reviews(lib), join(lib.root, ".reviews.icloud"));
@@ -466,7 +466,7 @@ test("a new figure exercise reports its own draft state while history downloads 
   expect(result.data).toMatchObject({ id: exercises[0]!.meta.id, state: "draft", answer: "Nucleus", figure_file: join(item.dir, "cell.png") });
 });
 
-for (const folder of ["cards", "reviews"]) test(`a saved goal does not depend on finding exercises to remix (${folder}, F-new-goal-remix-folder)`, async () => {
+for (const folder of ["cards", "reviews"]) test(`a saved goal does not depend on finding exercises to remix (${folder}, F1852)`, async () => {
   const lib = await tempLibrary();
   await reviewedExercise(lib);
   renameSync(join(lib.root, folder), join(lib.root, `.${folder}.icloud`));
@@ -477,7 +477,7 @@ for (const folder of ["cards", "reviews"]) test(`a saved goal does not depend on
   expect(result.data.background_failures).toEqual([{ job: "remix", message: expect.stringMatching(/exercise versions.*iCloud/i) }]);
 });
 
-test("a saved rating keeps Undo when the next variant cannot be read (F-new-remix-receipt)", async () => {
+test("a saved rating keeps Undo when the next variant cannot be read (F1866)", async () => {
   const lib = await tempLibrary();
   const id = await reviewedExercise(lib);
   const before = readReviews(lib);
@@ -494,7 +494,7 @@ test("a saved rating keeps Undo when the next variant cannot be read (F-new-remi
   expect(readReviews(lib)).toEqual(before);
 });
 
-test("a failed catch-up launch leaves the next attempt due (F-new-catch-up-due)", async () => {
+test("a failed catch-up launch leaves the next attempt due (F1903)", async () => {
   const lib = await tempLibrary();
   writeFileSync(paths.logs(lib), "unavailable");
   const response = await ore(lib, ["today"], { background: true });
@@ -507,7 +507,7 @@ test("a failed catch-up launch leaves the next attempt due (F-new-catch-up-due)"
   expect(catchUpDue(lib)).toBe(true);
 });
 
-test("a failed worker launch keeps the saved goal, rejection and session receipts (F-new-study-worker)", async () => {
+test("a failed worker launch keeps the saved goal, rejection and session receipts (F1867)", async () => {
   const lib = await tempLibrary();
   const id = await reviewedExercise(lib);
   await recordReview(lib, id, { rating: 3, confidence: 2 });
@@ -540,7 +540,7 @@ test("a failed worker launch keeps the saved goal, rejection and session receipt
   expect((await ore(lib, ["session", "end", session.data.id])).code).toBe(0);
 });
 
-test("changing minutes or rejecting an ineligible variant starts no remix worker (F-new-remix-unused)", async () => {
+test("changing minutes or rejecting an ineligible variant starts no remix worker (F1868)", async () => {
   const lib = await tempLibrary();
   const id = await reviewedExercise(lib); // one Good, needs two
   const v = addVariant(lib, id);
@@ -552,7 +552,7 @@ test("changing minutes or rejecting an ineligible variant starts no remix worker
   expect([afterGoal, existsSync(log)]).toEqual([false, false]);
 });
 
-test("Bad version keeps its receipt when history is unavailable for a replacement (F-new-bad-version-history)", async () => {
+test("Bad version keeps its receipt when history is unavailable for a replacement (F1853)", async () => {
   const lib = await tempLibrary();
   const id = await reviewedExercise(lib);
   const v = addVariant(lib, id);
@@ -619,7 +619,7 @@ test("cards --item resolves the same source references as show (JSON-08)", async
   expect((await ore(lib, ["cards", "--item", item.meta.id])).data.map((c: { id: string }) => c.id)).toEqual([card.meta.id]);
 });
 
-// F-new-questions-renamed-year, F-new-questions-broken-copy
+// F1980, F1981
 for (const scope of ["other year", "damaged copy"]) test(`a readable article keeps its questions beside a failure (${scope})`, async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { title: "Practice", type: "article", body: "What helps?", skills: ["learning"] });
@@ -658,7 +658,7 @@ test("available questions survive an unrelated download on the skill and the sou
   expect(await check("--skill=teaching")).toEqual({ questions: [], warning: null });
 });
 
-// F-new-techniques-partial
+// F1935
 test("available techniques survive an unrelated download and distinguish an incomplete list from an empty one", async () => {
   const lib = await tempLibrary();
   const local = await createItem(lib, { title: "Practice", type: "article", body: "Space your practice.", skills: ["learning"] });
@@ -761,7 +761,7 @@ test("reselecting a passage waits for the annotation writer and preserves its ch
   }
 });
 
-// F-new-source-reselected-question
+// F2050
 for (const listed of [false, true]) for (const named of [false, true]) {
   test(`a range edit cannot revise the stale copy of a recovered question (${listed ? "listed" : "cold"}, ${named ? "ID" : "renamed"})`, async () => {
     const { lib, id, mark, copy } = await copiedQuestion(listed ? "both listed" : "cold", named ? "capture" : "Earlier");
@@ -781,7 +781,7 @@ for (const listed of [false, true]) for (const named of [false, true]) {
   });
 }
 
-// F-new-pending-feed-preview, F-new-pending-preview-suffix
+// F2088, F2092
 for (const listed of [false, true]) for (const name of ["Finder", "same ID"])
 test(`a pending Feed preview leaves the saved source readable (${listed ? "listed" : "cold"}, ${name})`, async () => {
   const lib = await tempLibrary();
@@ -803,7 +803,7 @@ test(`a pending Feed preview leaves the saved source readable (${listed ? "liste
   expect(sourceCatalog(lib).filter(row => !row.unavailable)).toEqual([]);
 });
 
-// F-new-source-pending-duplicate
+// F2080
 for (const listing of ["cold", "listed", "both listed"] as const) for (const name of ["My book", "other ID"] as const)
 test(`a pending document cannot win over another copy discovered by its contents (${listing}, ${name})`, async () => {
   const { lib, id, copy, original } = await copiedQuestion(listing, "capture", name);
@@ -822,7 +822,7 @@ test(`a pending document cannot win over another copy discovered by its contents
   expect(cachedCatalog(lib)?.filter(row => !row.unavailable)).toMatchObject([{ dir: copy }]);
 });
 
-// F-new-source-pending-original
+// F2063
 test("a pending original prevents both a passage edit and an edit by question ID", async () => {
   const { lib, id, mark, original } = await copiedQuestion("cold", "same ID", "My book");
   offloadQuestion(original);
@@ -835,7 +835,7 @@ test("a pending original prevents both a passage edit and an edit by question ID
   }
 });
 
-// F-new-review-multiple-checks
+// F2058
 test("Review checks the selected skills in one read, even when No skill and a shared plan are picked", async () => {
   const lib = await tempLibrary();
   const shared = await createItem(lib, { type: "markdown", title: "Method", body: "Draw a map.", skills: ["ai", "teaching"] });

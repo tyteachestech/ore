@@ -42,7 +42,7 @@ test("a list's observer goes once its rows are gone", () => {
   expect(live.size).toBe(0);
 });
 
-// F-new-stress-arrows
+// F1685
 test("a long scroll prepares nearby menus in batches in both directions, leaving distant rows light", () => {
   const list = document.createElement("div");
   list.style.overflowY = "auto";

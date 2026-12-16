@@ -19,7 +19,7 @@ journey("Home: a slow first read shows progress until today is ready (F1320)", a
   if (await status.isVisible()) throw new Error("Home still says it is opening after today arrived");
 });
 
-// F-new-picker-skills-failed
+// F1934
 journey("Home: a failed Skills read keeps Today's choices for Start review and ⌘R", async (page) => {
   await page.addInitScript(`
     localStorage.removeItem("ore.skills.last");

@@ -32,7 +32,7 @@ beforeAll(async () => {
 
 const search = (q: string) => index.search(q);
 
-// F-new-phone-fts-schema
+// F1826
 test("iPhone search excludes the contents of unsaved previews and archived sources", () => {
   for (const [id, archived, preview] of [["open", 0, 0], ["saved", 1, 0], ["preview", 0, 1]] as const) {
     index.db.run("insert into items (id, archived, preview) values (?, ?, ?)", [id, archived, preview]);
@@ -74,7 +74,7 @@ test("the phone preserves literal quote and star characters in an exact title", 
   expect(index.search(title, 1).map((h) => h.ref)).toEqual(["literal"]);
 });
 
-// F-new-phone-column-names
+// F1994
 test("reading exercises on the phone asks SQLite for column names once and keeps the reviewed state", () => {
   const db = new Database("phone-exercise-rows");
   db.exec(statement(/create table cards\([^;]*;/));
@@ -96,7 +96,7 @@ test("reading exercises on the phone asks SQLite for column names once and keeps
   }
 });
 
-// F-new-phone-index-batch
+// F1717
 test("a phone index rebuild prepares each batch write once and releases it even if the batch fails", () => {
   const db = new Database("phone-index-batch");
   db.exec("create table sources (id text primary key, title text, done int)");

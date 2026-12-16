@@ -19,7 +19,7 @@ for (const damage of ["junk", "truncated"]) test(`search rebuilds a ${damage} in
   expect(readFileSync(item.docPath, "utf8")).toBe(source);
 });
 
-// F-new-index-alias
+// F1718
 test("a linked library and its real folder share an index and see each other's edits", async () => {
   const lib = await tempLibrary();
   const item = await addText(lib, "# Index\n\nUniquequartz is preserved.");

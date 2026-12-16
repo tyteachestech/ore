@@ -286,7 +286,7 @@ describe("Later: a post he wants to read when he has the time (D385)", () => {
     expect(feed(true).result.posts).toEqual([]);
   });
 
-  // F-new-lastknown-feed
+  // F2102
   for (const scope of ["folder", "document"]) test(`offline Feed keeps a saved Finder copy ahead of its preview during a download (${scope})`, async () => {
     const lib = await followed();
     serve(new Set(["simonwillison.net"]));
@@ -316,7 +316,7 @@ describe("Later: a post he wants to read when he has the time (D385)", () => {
     expect(sourceCatalog(lib)[0]?.unavailable).toBeUndefined();
   });
 
-  // F-new-pending-copy-catalog
+  // F2089
   test("a pending duplicate keeps its warning while cached Feed and other titles update", async () => {
     const lib = await followed();
     const preview = await openPost(lib, POST);
@@ -352,7 +352,7 @@ describe("Later: a post he wants to read when he has the time (D385)", () => {
     expect(cached().result.byId[map.meta.id].unavailable).toBeUndefined();
   });
 
-  test("a cold Feed excludes an archived source with its highlight log still downloading (F-new-feed-partial-source)", async () => {
+  test("a cold Feed excludes an archived source with its highlight log still downloading (F1725)", async () => {
     const lib = await followed();
     const item = await createItem(lib, { type: "article", title: "Saved post", body: "Keep this.", url: POST });
     await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, archived_at: iso(0) }));
@@ -457,7 +457,7 @@ describe("Later: a post he wants to read when he has the time (D385)", () => {
     expect(feedView(lib).posts.map((p) => [p.url, p.later])).toEqual([[POST, undefined]]);
   });
 
-  // F-new-preview-failed-filing
+  // F1748
   test("a refused filing leaves an open post on Later and retry owns the preview change", async () => {
     const lib = await followed();
     markLater(lib, [POST]);
@@ -475,7 +475,7 @@ describe("Later: a post he wants to read when he has the time (D385)", () => {
     expect(later(lib)).toEqual([]);
   });
 
-  // F-new-preview-overlapping-add
+  // F1749
   test("only the add that saves a Feed preview can undo it", async () => {
     const lib = await followed();
     await openPost(lib, POST);
@@ -928,7 +928,7 @@ test("a feed just followed lists its five newest posts whatever their age, for t
   expect(feedView(lib).posts).toEqual([]);
 });
 
-// F-new-feed-damaged
+// F1686
 test("Feed survives a damaged cache and still shows intact subscriptions offline", async () => {
   serve();
   const lib = await tempLibrary();
@@ -950,7 +950,7 @@ test("Feed survives a damaged cache and still shows intact subscriptions offline
 });
 
 for (const file of [".notes.md.icloud", ".annotations.jsonl.icloud", ".annotations.another-device.jsonl.icloud", ".annotations 2.jsonl.icloud"]) {
-  // F-new-feed-cleanup
+  // F1687
   test(`Feed cleanup leaves a preview alone until its ${file} arrives`, async () => {
     serve();
     const lib = await tempLibrary();
@@ -972,7 +972,7 @@ for (const file of [".notes.md.icloud", ".annotations.jsonl.icloud", ".annotatio
   });
 }
 
-// F-new-feed-recheck
+// F1688
 test("refresh cleanup verifies only expired previews and saved Later candidates, never every article", async () => {
   serve();
   const lib = await tempLibrary();

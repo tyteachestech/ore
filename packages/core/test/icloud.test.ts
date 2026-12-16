@@ -32,7 +32,7 @@ async function library() {
   return { lib, item, card };
 }
 
-// F-new-source-waiting
+// F1614
 test("opening one undownloaded source explains how to get it back while another opens normally", async () => {
   const { lib, item } = await library();
   const { item: other } = await addSnippet(lib, { text: "Local learning." });
@@ -49,7 +49,7 @@ const evict = (f: string) => {
   renameSync(f, holder);
   return holder;
 };
-// F-new-source-renamed-warning
+// F2032
 test("a renamed source with a downloading document is unavailable until the document returns", async () => {
   const { lib, item } = await library();
   const { item: other } = await addSnippet(lib, { text: "Local learning." });
@@ -68,7 +68,7 @@ test("a renamed source with a downloading document is unavailable until the docu
 
 const messages = async (lib: { root: string }) => (await doctor(lib)).issues.map((i) => `${i.path}: ${i.message}`);
 
-for (const scope of ["document", "renamed", "folder", "year"]) test(`Review keeps a source’s own importance while it is offloaded on Mac (${scope}, F-new-mac-offloaded-priority)`, async () => {
+for (const scope of ["document", "renamed", "folder", "year"]) test(`Review keeps a source’s own importance while it is offloaded on Mac (${scope}, F1814)`, async () => {
   const { lib, item } = await library();
   await setItemPriority(lib, item.meta.id, "P3");
   const dir = scope === "renamed" ? join(dirname(item.dir), "My reading") : item.dir;
@@ -93,7 +93,7 @@ for (const scope of ["document", "renamed", "folder", "year"]) test(`Review keep
   expect(sourceCatalog(lib)).toEqual([]);
 });
 
-for (const scope of ["regular", "renamed", "stat"]) test(`a failed Mac document read keeps the last importance until the changed file is readable (${scope}, F-new-mac-unreadable-priority)`, async () => {
+for (const scope of ["regular", "renamed", "stat"]) test(`a failed Mac document read keeps the last importance until the changed file is readable (${scope}, F1815)`, async () => {
   const { lib, item } = await library();
   await setItemPriority(lib, item.meta.id, "P3");
   const dir = scope === "renamed" ? join(dirname(item.dir), "My reading") : item.dir;
@@ -118,7 +118,7 @@ for (const scope of ["regular", "renamed", "stat"]) test(`a failed Mac document 
   expect(result).toEqual({ during: 0.8, after: 0.88 });
 });
 
-test("a rating during a source download agrees with the queue and the replay after recovery (F-new-mac-rating-download)", async () => {
+test("a rating during a source download agrees with the queue and the replay after recovery (F1816)", async () => {
   const { lib, item, card } = await library();
   await setItemPriority(lib, item.meta.id, "P3");
   const now = new Date(Date.now() + 864e5);
@@ -132,7 +132,7 @@ test("a rating during a source download agrees with the queue and the replay aft
   expect(readReviews(lib)).toHaveLength(1);
 });
 
-// F-new-temporary-rating
+// F1908
 test("a rating during both a source download and an index write matches the recovered schedule", async () => {
   const { lib, item, card } = await library();
   await setItemPriority(lib, item.meta.id, "P3");
@@ -170,7 +170,7 @@ for (const change of ["removed", "malformed", "replaced"]) test(`a ${change} sou
   expect(saved.due_next).toBe(expected);
 });
 
-test("ending Review checks the library once while several exercises share an offloaded source (F-new-session-offloaded-reads)", async () => {
+test("ending Review checks the library once while several exercises share an offloaded source (F1821)", async () => {
   const { lib, item, card } = await library();
   await setItemPriority(lib, item.meta.id, "P3");
   const other = writeNewCard(lib, { kind: "card", item: item.meta.id, skills: ["learning"], topics: [], content_type: "fact", question: "When?", answer: "Later", rubric: [] });
@@ -277,7 +277,7 @@ describe("iCloud: logs arriving late or out of order", () => {
   });
 });
 
-// F-new-review-offload, F-new-mac-review-folder
+// F1672, F1831
 for (const scope of ["file", "folder"]) test(`an offloaded review log cannot make a second rating start from an empty history (${scope})`, async () => {
   const { lib, card, item } = await library();
   await recordReview(lib, card.meta.id, { rating: 3, confidence: 2 });
@@ -293,7 +293,7 @@ for (const scope of ["file", "folder"]) test(`an offloaded review log cannot mak
   expect(readReviews(lib)[1]!.state_before.reps).toBe(1);
 });
 
-test("an offloaded session log cannot hide a retry owed past midnight (F-new-offloaded-session-log)", async () => {
+test("an offloaded session log cannot hide a retry owed past midnight (F1877)", async () => {
   const { lib, card } = await library();
   const started = new Date(2026, 5, 1, 23, 58);
   const main = await startSession(lib, started);
@@ -323,7 +323,7 @@ test("a quick quiz checks the session underneath it before appending its own sta
   expect(readSessions(lib)).toEqual([first, next]);
 });
 
-test("an offloaded sessions folder protects past receipts and the open session on Mac (F-new-mac-session-folder)", async () => {
+test("an offloaded sessions folder protects past receipts and the open session on Mac (F1841)", async () => {
   const { lib, item } = await library();
   const first = await startSession(lib);
   const dir = paths.sessions(lib);
@@ -338,7 +338,7 @@ test("an offloaded sessions folder protects past receipts and the open session o
   expect(readSessions(lib)).toEqual([first, next]);
 });
 
-// F-new-mac-exercise-folder
+// F1829
 test("an offloaded exercises folder cannot empty Today or the review queue on Mac", async () => {
   const { lib, card, item } = await library();
   const tomorrow = new Date(Date.now() + 864e5);
@@ -352,7 +352,7 @@ test("an offloaded exercises folder cannot empty Today or the review queue on Ma
   expect(dueQueue(lib, tomorrow).map((c) => c.id)).toEqual([card.meta.id]);
 });
 
-// F-new-mac-exercise-folder-write
+// F1830
 test("creating an exercise cannot replace a downloading exercise folder on Mac", async () => {
   const { lib, card } = await library();
   const dir = paths.cards(lib);
@@ -377,7 +377,7 @@ async function refusesFiling({ lib, item, card }: Awaited<ReturnType<typeof libr
   renameSync(holder, dir);
 }
 
-test("accepting a suggested skill waits for the exercises before consuming the suggestion (F-new-suggestion-folder)", async () => {
+test("accepting a suggested skill waits for the exercises before consuming the suggestion (F1842)", async () => {
   const data = await library();
   const { lib, item, card } = data;
   await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, suggested_skill: { name: "Spacing" } }));
@@ -391,7 +391,7 @@ test("accepting a suggested skill waits for the exercises before consuming the s
   expect(listCards(lib)[0]!.meta.skills).toContain(skill.id);
 });
 
-test("Undo of a suggested skill waits for the exercises it filed (F-new-undo-suggestion-folder)", async () => {
+test("Undo of a suggested skill waits for the exercises it filed (F1843)", async () => {
   const data = await library();
   const { lib, item, card } = data;
   const suggestion = { name: "Spacing" };
@@ -407,7 +407,7 @@ test("Undo of a suggested skill waits for the exercises it filed (F-new-undo-sug
   expect(listCards(lib)[0]!.meta.skills).toEqual(card.meta.skills);
 });
 
-for (const action of ["Accept", "Delete"]) test(`skill Undo waits for an individual exercise before restoring anything (${action}, F-new-skill-undo-exercise)`, async () => {
+for (const action of ["Accept", "Delete"]) test(`skill Undo waits for an individual exercise before restoring anything (${action}, F1873)`, async () => {
   const { lib, item, card } = await library();
   let undo: () => Promise<unknown>;
   if (action === "Accept") {
@@ -432,7 +432,7 @@ for (const action of ["Accept", "Delete"]) test(`skill Undo waits for an individ
 });
 
 for (const action of ["Delete", "import"]) for (const renamed of [false, true]) {
-  const reason = renamed ? "a renamed exercise (F-new-undo-renamed-exercise)" : "the original exercise when Finder made a copy (F-new-undo-exercise-copy)";
+  const reason = renamed ? "a renamed exercise (F1894)" : "the original exercise when Finder made a copy (F1893)";
   test(`Undo waits for ${reason}, ${action}`, async () => {
     const { lib, item, card } = await library();
     const original = renamed ? join(paths.cards(lib), "Recall.md") : card.path;
@@ -459,7 +459,7 @@ for (const action of ["Delete", "import"]) for (const renamed of [false, true]) 
   });
 }
 
-// F-new-delete-skill-offload, F-new-undo-receipt-check
+// F1879, F1884
 for (const scope of ["source", "topic"]) test(`deleting a skill waits for every file it may have to untag (${scope})`, async () => {
   const { lib, item, card } = await library();
   await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, skills: ["learning"] }));
@@ -476,7 +476,7 @@ for (const scope of ["source", "topic"]) test(`deleting a skill waits for every 
   expect(removed.topics[0]).toMatchObject({ id: topic.slug });
 });
 
-// F-new-undo-accept-later-use
+// F1880
 for (const scope of ["exercise", "topic"]) test(`Undo Accept keeps a new skill that another file started using (${scope})`, async () => {
   const { lib, item, card } = await library();
   await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, suggested_skill: { name: "Spacing" } }));
@@ -496,7 +496,7 @@ for (const scope of ["exercise", "topic"]) test(`Undo Accept keeps a new skill t
   expect(findItem(lib, item.meta.id).meta.skills).not.toContain(skill.id);
 });
 
-// F-new-undo-accept-skill-list
+// F1882
 test("Undo Accept checks the skill list before changing the source or exercises", async () => {
   const { lib, item, card } = await library();
   await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, suggested_skill: { name: "Spacing" } }));
@@ -512,7 +512,7 @@ test("Undo Accept checks the skill list before changing the source or exercises"
   expect(loadSkills(lib).skills).not.toContainEqual(skill);
 });
 
-for (const undo of [true, false]) test(`an import waits for its own topic before changing an exercise or source (${undo ? "Undo" : "Redo"}, F-new-import-topic-away)`, async () => {
+for (const undo of [true, false]) test(`an import waits for its own topic before changing an exercise or source (${undo ? "Undo" : "Redo"}, F1897)`, async () => {
   const { lib, item, card } = await library();
   const { topic } = ensureTopic(lib, { slug: "testing", name: "Testing", status: "active" });
   const id = item.meta.id;
@@ -537,7 +537,7 @@ for (const undo of [true, false]) test(`an import waits for its own topic before
   expect(findItem(lib, id).meta.skills).toEqual(undo ? [] : ["teaching"]);
 });
 
-// F-new-undo-delete-topic
+// F1881
 test("Undo Delete waits for the topics named in its receipt", async () => {
   const { lib } = await library();
   const { topic } = ensureTopic(lib, { slug: "spacing", name: "Spacing", status: "active", skills: ["learning"] });
@@ -551,7 +551,7 @@ test("Undo Delete waits for the topics named in its receipt", async () => {
   expect(readTopic(lib, topic.slug)?.meta.skills).toEqual(["learning"]);
 });
 
-for (const scope of ["file", "folder", "second folder ending in the id"]) test(`Undo Delete waits for the original source even with a readable Finder copy (${scope}, F-new-undo-source-copy)`, async () => {
+for (const scope of ["file", "folder", "second folder ending in the id"]) test(`Undo Delete waits for the original source even with a readable Finder copy (${scope}, F1891)`, async () => {
   const { lib, item } = await library();
   await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, skills: ["learning"] }));
   const { removed } = await removeSkill(lib, "learning", { archive: true });
@@ -571,7 +571,7 @@ for (const scope of ["file", "folder", "second folder ending in the id"]) test(`
   expect(readFileSync(doc, "utf8")).toBe(before[1]!);
 });
 
-for (const sameSuffix of [false, true]) test(`Undo of an import cannot unfile a copy while the original source is away (${sameSuffix ? "F-new-import-same-id" : "F-new-import-source-copy"})`, async () => {
+for (const sameSuffix of [false, true]) test(`Undo of an import cannot unfile a copy while the original source is away (${sameSuffix ? "F1914" : "F1892"})`, async () => {
   const { lib, item } = await library();
   const id = item.meta.id;
   const { filed, preserved } = await fileItemSkills(lib, id, { filed: ["teaching"] });
@@ -617,7 +617,7 @@ test("Undo of a deleted skill skips actual deletions and waits for a single sour
   expect(existsSync(gone.dir)).toBe(false);
 });
 
-test("restoring a deleted skill waits for its previously filed exercises (F-new-restore-skill-folder)", async () => {
+test("restoring a deleted skill waits for its previously filed exercises (F1845)", async () => {
   const data = await library();
   const { lib, item, card } = data;
   await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, skills: ["learning"] }));
@@ -636,7 +636,7 @@ test("restoring a deleted skill waits for its previously filed exercises (F-new-
   expect(listCards(lib)[0]!.meta.skills).toEqual(card.meta.skills);
 });
 
-test("an offloaded exercise cannot count as caught up on Mac (F-new-offloaded-exercise)", async () => {
+test("an offloaded exercise cannot count as caught up on Mac (F1795)", async () => {
   const { lib, card } = await library();
   const tomorrow = new Date(Date.now() + 864e5);
   expect(today(lib, tomorrow).due).toBe(1);
@@ -646,7 +646,7 @@ test("an offloaded exercise cannot count as caught up on Mac (F-new-offloaded-ex
   expect(today(lib, tomorrow).due).toBe(1);
 });
 
-for (const code of ["EACCES", "EIO", "EDEADLK"]) test(`a failed exercise read on Mac leaves Today incomplete (${code}, F-new-unreadable-exercise)`, async () => {
+for (const code of ["EACCES", "EIO", "EDEADLK"]) test(`a failed exercise read on Mac leaves Today incomplete (${code}, F1796)`, async () => {
   const { lib, card } = await library();
   const { result } = readProbe(lib, `
     mock.module("node:fs", () => ({ ...fs,
@@ -666,7 +666,7 @@ for (const code of ["EACCES", "EIO", "EDEADLK"]) test(`a failed exercise read on
   expect(result).toEqual({ during: code, after: 1 });
 });
 
-for (const whole of [false, true]) test(`a skill note waits for its folder before reading or saving (${whole ? "all skills" : "one skill"}, F-new-skill-note-folder)`, async () => {
+for (const whole of [false, true]) test(`a skill note waits for its folder before reading or saving (${whole ? "all skills" : "one skill"}, F1870)`, async () => {
   const lib = await tempLibrary();
   const ref = { skill: "learning" };
   const { dir } = await setNotes(lib, ref, "Prior note");
@@ -686,7 +686,7 @@ for (const whole of [false, true]) test(`a skill note waits for its folder befor
   expect(saved.text).toContain("New text");
 });
 
-test("a renamed note can occupy another listed skill’s folder (F-new-skill-sibling)", async () => {
+test("a renamed note can occupy another listed skill’s folder (F1913)", async () => {
   const lib = await tempLibrary();
   const ref = { skill: "learning" };
   const { dir } = await setNotes(lib, ref, "Original");
@@ -713,7 +713,7 @@ test("a renamed note can occupy another listed skill’s folder (F-new-skill-sib
   expect(existsSync(dir)).toBe(false);
 });
 
-for (const scope of ["renamed folder", "nested folder", "group", "marker"]) test(`a moved skill note never starts again in its old folder (${scope}, F-new-note-moved-away)`, async () => {
+for (const scope of ["renamed folder", "nested folder", "group", "marker"]) test(`a moved skill note never starts again in its old folder (${scope}, F1898)`, async () => {
   const lib = await tempLibrary();
   const ref = { skill: "learning" };
   const { dir } = await setNotes(lib, ref, "Original");
@@ -738,7 +738,7 @@ for (const scope of ["renamed folder", "nested folder", "group", "marker"]) test
   expect(existsSync(dir)).toBe(false);
 });
 
-// F-new-note-offload
+// F1673
 test("an offloaded note stays protected even while its source text is downloaded", async () => {
   const { lib, item } = await library();
   const path = join(item.dir, "notes.md");
@@ -751,7 +751,7 @@ test("an offloaded note stays protected even while its source text is downloaded
   expect(getNotes(lib, item.meta.id).text).toBe("first draft\n");
 });
 
-// F-new-highlight-offload
+// F1674
 test("an offloaded highlight log cannot be replaced by a new first highlight", async () => {
   const { item } = await library();
   const mark = addHighlight(item, { exact: "Spacing beats massing.", intent: "keep", start: 0 });
@@ -764,7 +764,7 @@ test("an offloaded highlight log cannot be replaced by a new first highlight", a
 });
 
 // Exercise the actual Darwin process policy during a CLI read. Never create, evict or download a real iCloud file.
-// F-new-dataless
+// F1675
 if (process.platform === "darwin") test("a list command leaves ordinary dataless filenames in iCloud", async () => {
   const { lib, item } = await library();
   const cli = new URL("../../cli/src/ore.ts", import.meta.url).pathname;

@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { type Page } from "playwright";
 import { AGENTS, answered, awayAndBack, BRIDGE, duringReply, failNext, hold, isHeld, journey, openSource, ore, oreCalls, release, type Rigged, settled, TESTING, unhold, until } from "../harness";
 
-// F-new-repeat-question, F-new-question-reread, F-new-trying-double
-journey("All sources and a skill: a slow first read shows which lists are still loading (F-new-library-wait)", async (page) => {
+// F1621, F1734, F1927
+journey("All sources and a skill: a slow first read shows which lists are still loading (F1615)", async (page) => {
   await page.addInitScript('window.__ORE_HOLD = { ls: Array(8).fill("manual"), questions: Array(8).fill("manual"), "tries --skill=learning": Array(8).fill("manual") }');
   const sources = page.locator(".list").getByRole("status");
   const side = page.locator(".skill-col.side");
@@ -17,7 +17,7 @@ journey("All sources and a skill: a slow first read shows which lists are still 
     await page.getByRole("button", { name: /^Learning/ }).first().click();
     await side.locator(".list").getByRole("status").waitFor();
     await questions.waitFor();
-    // F-new-trying-empty: an unread skill cannot say the learner has no plans.
+    // F1926: an unread skill cannot say the learner has no plans.
     const count = await page.evaluate(() => (window as unknown as { __ORE_HELD: string[] }).__ORE_HELD.filter(k => k === "tries --skill=learning").length);
     if (count !== 1) throw new Error(`One skill started ${count} reads of the same techniques`);
     const empty = page.getByText(/Mark a technique with Try it|Nothing in the works/);
@@ -78,7 +78,7 @@ journey("All sources and a skill: a slow first read shows which lists are still 
   await side.getByText("No questions match “zzzz”.").waitFor();
 });
 
-journey("All sources: a slow first read after Try again keeps the wait visible through search (F-new-library-retry)", async (page) => {
+journey("All sources: a slow first read after Try again keeps the wait visible through search (F1617)", async (page) => {
   await page.addInitScript('window.__ORE_FAIL = { ls: "Library unavailable" }');
   await page.reload();
   await page.getByRole("button", { name: /^All sources/ }).click();
@@ -1041,7 +1041,7 @@ journey("a skill's menu in the sidebar has Review this skill, which starts a rev
   await page.keyboard.press("Escape");
 });
 
-// F-new-source-row, F-new-reader-unavailable-frame
+// F1632, F1739
 journey("All sources: an unavailable document keeps its name, the rest open during refresh and a download can be retried", async (page) => {
   const { items } = await ore("ls", "--all") as { items: { id: string; title: string }[] };
   const { dir } = await ore("show", items.find((i) => i.title === TESTING)!.id) as { dir: string };
@@ -1119,7 +1119,7 @@ async function withPickedPlan(run: (first: string, picked: string, path: string,
   }
 }
 
-// F-new-reflection-switch
+// F1950
 journey("Trying now keeps a reflection with its plan when another choice arrives", async (page) => {
   await withPickedPlan(async (first, picked, path, placeholder) => {
     renameSync(path, placeholder);
@@ -1149,7 +1149,7 @@ journey("Trying now keeps a reflection with its plan when another choice arrives
   });
 });
 
-// F-new-plan-disappeared, F-new-plan-refresh-focus, F-new-plan-refresh-return
+// F1951, F2010, F2011
 journey("Forge keeps an unsubmitted plan through a partial refresh", async (page) => {
   await withPickedPlan(async (first, picked, path, placeholder) => {
     await page.getByRole("button", { name: /^Learning/ }).first().click();
@@ -1200,7 +1200,7 @@ journey("Forge keeps an unsubmitted plan through a partial refresh", async (page
   });
 });
 
-// F-new-plan-window-return
+// F2024
 journey("Forge keeps another window’s edit when a plan returns during typing", async (page) => {
   await withPickedPlan(async (_, picked, path, placeholder) => {
     await page.getByRole("button", { name: /^Learning/ }).first().click();
@@ -1226,7 +1226,7 @@ journey("Forge keeps another window’s edit when a plan returns during typing",
   });
 });
 
-// F-new-pick-partial-undo
+// F1952
 journey("Forge Undo restores a choice that was still downloading when another plan was picked", async (page) => {
   await withPickedPlan(async (first, picked, path, placeholder) => {
     const plan = "Try the outline on paper";
@@ -1262,7 +1262,7 @@ journey("Forge Undo restores a choice that was still downloading when another pl
   });
 });
 
-// F-new-questions-partial, F-new-questions-collected, F-new-questions-collected-gap
+// F1958, F1963, F1965
 journey("Questions stay readable on the skill and in Collected beside a download warning", async (page) => {
   const text = "When should I check recall?";
   const q = await ore("snippet", "--no-enrich", "--text", text, "--intent=question", "--skill=learning") as { id: string; annotation: { id: string } };
@@ -1309,9 +1309,9 @@ journey("Questions stay readable on the skill and in Collected beside a download
 
 // Try again has already read the old list when a local edit lands.
 for (const [skill, name] of [
-  // F-new-questions-retry-status
+  // F1988
   [true, "Questions: a delayed retry keeps the answered status on the skill"],
-  // F-new-questions-retry-answer
+  // F1989
   [false, "Questions: a delayed retry keeps the saved answer in Collected"],
 ] as const) journey(name, async (page) => {
   const title = "Does this hold for kids?";

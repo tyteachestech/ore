@@ -121,7 +121,7 @@ test("Undo restores mixed saved read states after a failed predecessor (feeds-04
   expect([...disk.values()]).toEqual([false, false]);
 });
 
-// F-new-feed-answer
+// F1823
 test("Read later on a pick puts on Later only the posts not there yet, in one write; Undo takes those off again (D385)", async () => {
   let posts = [{ url: "a", read: false, later: true as boolean | undefined }, { url: "b", read: false, later: undefined }, { url: "c", read: true, later: undefined }];
   const calls: string[][] = [];
@@ -319,7 +319,7 @@ test("Unfollow takes the feed and its posts off the screen, and Undo puts both b
   expect(f.calls[1]!.slice(0, 2)).toEqual(["feed", "restore"]);
 });
 
-// F-new-feed-order-after-cache
+// F1757
 for (const held of ["library", "refresh"]) test(`a late Feed read keeps the order saved from cached posts (${held})`, async () => {
   const { notify, h } = steps();
   const reads = feedReads();
@@ -457,7 +457,7 @@ test("a late Feed read or failure cannot replace the newer check or a newer loca
   }
 });
 
-// F-new-feed-wait
+// F1623
 test("a new mark while waiting for the previous Feed write must reach disk before a read starts", async () => {
   const reads = feedReads();
   const a = pendingFeed<void>(), b = pendingFeed<void>();
@@ -472,7 +472,7 @@ test("a new mark while waiting for the previous Feed write must reach disk befor
   expect(await pending).toBe(true);
 });
 
-// F-new-feed-kept-during-check. A library change can keep a post on either device while the sites are being checked.
+// F1767. A library change can keep a post on either device while the sites are being checked.
 test("a delayed Feed check cannot bring back a post kept during the check", async () => {
   const reads = feedReads();
   const downloaded = pendingFeed<FeedData>();

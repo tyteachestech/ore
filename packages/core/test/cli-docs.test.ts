@@ -64,7 +64,7 @@ describe("agent guides send every write through ore", () => {
     });
 });
 
-// F-new-import-filing-docs. An entire lesson entry includes id, which --filing rejects.
+// F1775. An entire lesson entry includes id, which --filing rejects.
 test("the CLI guide gives valid filing examples for existing topics and reordered lessons", async () => {
   const { ImportFilingSchema } = await import("../src/skills.ts");
   const spec = readFileSync(join(root, "docs/SPEC.md"), "utf8");

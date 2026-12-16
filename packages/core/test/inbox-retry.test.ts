@@ -57,7 +57,7 @@ test("a link removed on the iPhone while it was importing is not an error", asyn
   expect(r).toMatchObject({ added: [], failed: [], errors: [] });
 });
 
-// F-new-share-playlist-retry
+// F1704
 test("a partial shared playlist keeps its failure and retries only the missing lesson", async () => {
   const { writeFileSync } = await import("node:fs");
   const { join } = await import("node:path");

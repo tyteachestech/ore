@@ -85,7 +85,7 @@ journey("phone: a quote in a long recording lands above the player and Collected
   });
 }, "phone");
 
-// F-new-phone-sheet-row
+// F1682
 journey("phone: Source actions puts study first, keeps the file tools and opens Review", async (page) => {
   await phoneSource(page, TESTING);
   await tap(page, page.getByRole("button", { name: "Source actions" }));
@@ -248,7 +248,7 @@ journey("phone: reopening on a source that left the library lands on Today, not 
   if (await page.locator(".phone-reader").count() || await page.getByText(/no item matches/).count()) throw new Error("the missing source's error is on screen");
 }, "phone");
 
-// F-new-phone-skill-wait
+// F1731
 journey("phone: reopening on a source while the library can't be listed still opens it", async (page) => {
   // Code review of #395 (F128): the saved source's reader waited for the first list, so a list that
   // failed left it shut for good, and a tap on that source did nothing.
@@ -958,7 +958,7 @@ journey("phone: a new question in Collected is typed in place, with no line over
   await page.keyboard.press("Escape");
 }, "phone");
 
-// F-new-skill-scrolled-add
+// F2012
 journey("phone: a correction to a saved answer shows when its question folds and opens, and one left typing is saved by the fold (Codex UX sweep 2)", async (page) => {
   const q = `Bus question ${Date.now() % 100000}`;
   await phoneTab(page, "Skills");
@@ -1167,7 +1167,7 @@ async function searchWithoutTitles(page: Page, query: string) {
 
 const recoverSearch = (page: Page) => page.evaluate(() => { Object.assign(window, { __ORE_FAIL: {}, __ORE_SLOW: { inbox: 60000 } }); });
 
-// F-new-palette-return
+// F1937
 journey("phone: Return on the focused Search retry checks titles instead of opening a result", async (page) => {
   const { search, input, retry } = await searchWithoutTitles(page, "B");
   await recoverSearch(page);
@@ -1178,7 +1178,7 @@ journey("phone: Return on the focused Search retry checks titles instead of open
   await page.reload();
 }, "phone");
 
-// F-new-search-passages-retry
+// F1938
 journey("phone: Search retries a failed passage and titles together while the inbox is still loading", async (page) => {
   const { search, input, retry } = await searchWithoutTitles(page, "plausible"); // In a passage only.
   await keyboardUp(page, 320);
@@ -1192,7 +1192,7 @@ journey("phone: Search retries a failed passage and titles together while the in
   await page.reload();
 }, "phone");
 
-// F-new-phone-skill-source-status, F-new-picker-list-wait
+// F1817, F1920
 journey("phone: a delayed skills list and a failed source list each keep their own status and retry", async (page) => {
   // These reads land independently. Keep one pending until navigation discards its page.
   await page.addInitScript(`
@@ -1258,7 +1258,7 @@ journey("phone: a delayed skills list and a failed source list each keep their o
   await tap(page, page.locator(".phone-full:has(.phone-skill) .phone-back"));
   await skill.waitFor({ state: "detached" });
   await phoneTab(page, "Sources");
-  // F-new-phone-search-retry: one letter checks titles without a text search.
+  // F1918: one letter checks titles without a text search.
   await page.evaluate(() => sessionStorage.setItem("failedSources", "1"));
   await page.reload();
   await page.getByText("Sources are downloading.").first().waitFor();

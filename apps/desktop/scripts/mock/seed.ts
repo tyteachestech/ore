@@ -12,7 +12,7 @@ await initLibrary(root);
 const lib = { root };
 process.env.ORE_LIBRARY = root;
 
-// F-new-seed-startup. Use the same import as ore add --no-enrich without
+// F2086. Use the same import as ore add --no-enrich without
 // starting another runtime for each sample. Limit the fake tool to this file.
 export async function seedMedia(file: string, skill: string, tool: "transcribe" | "ocr") {
   const key = tool === "ocr" ? "ORE_OCR" : "ORE_TRANSCRIBE";

@@ -16,7 +16,7 @@ test("the cloud image carries every file bun install needs (patches)", () => {
   for (const p of needed) expect(copied).toContain(p);
 });
 
-// F-new-ci-cloud-image-pull. Run the build step with a stand-in for Docker so
+// F2098. Run the build step with a stand-in for Docker so
 // neither the machine's registry credentials nor a running daemon are needed.
 test("the cloud image build leaves the runner’s Docker login out of its public pull", () => {
   const workflow = Bun.YAML.parse(read(".github/workflows/cloud.yml")) as { jobs: { image: { steps: { run?: string }[] } } };

@@ -377,7 +377,7 @@ test("a command reads the Mac's newer copy before it writes, so the phone never 
   expect(await rescan()).toBe(false);
 });
 
-// F-new-phone-share-batch
+// F1724
 test("a command never waits on the phone's own upload to read the folder: the scan waits for the next one", async () => {
   let release!: () => void;
   applyHook = () => new Promise<void>((r) => (release = r));
@@ -414,7 +414,7 @@ test("Ore Sync reads a thumbnail as the bytes on disk, not the data URL the fold
   expect(sent.at(-1)).toEqual(["items/pic-09/course-cover.png", Buffer.from(plain).toString("base64"), true]);
 });
 
-// F-new-phone-local-scan
+// F1656
 test("a local phone uses its own disk even with sync disabled and never requests an iCloud download", async () => {
   const scans: unknown[] = [];
   await mountDisk(P, "/phone", async (cmd, args, options) => {
@@ -426,7 +426,7 @@ test("a local phone uses its own disk even with sync disabled and never requests
   expect(syncState().icloud).toBe(false);
 });
 
-// F-new-phone-failed-delete
+// F1664
 test("a phone never syncs a failed read as a deletion or as an older in-memory copy", async () => {
   const path = "items/still-here/doc.md";
   const library = syncFiles(P, (f) => f());
@@ -445,7 +445,7 @@ test("a phone never syncs a failed read as a deletion or as an older in-memory c
   expect(await library.read(path)).toEqual(new TextEncoder().encode("newer"));
 });
 
-// F-new-phone-one-scan
+// F1689
 test("a waiting article never holds the rest of the phone library at launch", async () => {
   mac("skills.yaml", "skills: []\n");
   mac("items/ready/doc.md", "Already on this iPhone.");
@@ -474,7 +474,7 @@ test("a waiting article never holds the rest of the phone library at launch", as
   expect(fs.readFileSync(P + "/" + month, "utf8")).toBe("real history");
 });
 
-// F-new-phone-incomplete-delete
+// F1690
 test("a waiting note or failed log prevents deleting its whole folder and only its folder", async () => {
   const prefix = "items/preview-wait";
   const note = prefix + "/notes.md";
@@ -502,7 +502,7 @@ test("a waiting note or failed log prevents deleting its whole folder and only i
   expect(fs.readFileSync(P + "/" + log, "utf8")).toBe("My highlight");
 });
 
-// F-new-phone-incomplete-reviews
+// F1691
 test("a review log that went away cannot look current or disappear until the next scan", async () => {
   const r = "reviews/2026-04.mac.jsonl", path = P + "/" + r;
   mac(r, "my ratings");
@@ -527,7 +527,7 @@ test("a review log that went away cannot look current or disappear until the nex
   expect(fs.existsSync(path)).toBe(false);
 });
 
-// F-new-phone-lost-batch
+// F1696
 test("a lost native read can't turn a waiting month or a changed note into an empty edit or sync", async () => {
   const month = "reviews/lost-batch.iphone.jsonl", note = "items/changed-batch/notes.md";
   mac(note, "before");
@@ -560,7 +560,7 @@ test("a lost native read can't turn a waiting month or a changed note into an em
   }
 });
 
-// F-new-phone-scan-interrupted
+// F1741
 test("a failed folder scan cannot authorize a stale note write or sync and the next command checks again", async () => {
   const r = "items/scan-error/notes.md", article = "items/scan-error/doc.md";
   mac(r, "old");
@@ -592,7 +592,7 @@ test("a failed folder scan cannot authorize a stale note write or sync and the n
   }
 });
 
-// F-new-phone-explicit-retry
+// F1697
 test("Try again retries a now-readable file with the same size and date after automatic reads stop", async () => {
   const r = "items/retry-file/notes.md";
   mac(r, "still saved");

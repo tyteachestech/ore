@@ -629,7 +629,7 @@ journey("review: a rating undone and given again leaves no Redo to press", async
 
 journey("review: a card's passage reads as the page shows it, without its Markdown", async (page) => {
   // A highlight keeps the source's Markdown (bold, a link, emphasis); the passage under the answer shows the words.
-  // F-new-review-passage-fixture. The first question gets this highlight even on the opening reply.
+  // F2085. The first question gets this highlight even on the opening reply.
   await withReviewExercise(page, exercise => Object.assign(exercise, { annotation: "md-passage", evidence: [] }));
   const exact = "Retrieval prompts should produce **consistent** answers, as [Matuschak](https://example.test/prompts) puts it,\nlighting the *same bulbs* each time.";
   await page.route(/\/ore$/, async (route) => {

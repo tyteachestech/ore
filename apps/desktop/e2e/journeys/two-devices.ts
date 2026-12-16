@@ -73,7 +73,7 @@ journey("two devices: a rename and an archive made on the Mac aren't undone by t
   }
 });
 
-// F-new-phone-upgrade-local
+// F1667
 journey("two devices: an upgrade with an uncertain library waits for a choice before importing shares", async () => {
   const phone = await phoneOnMacLibrary(`
     const shell = window.__TAURI_INTERNALS__, native = shell.invoke;
@@ -100,8 +100,8 @@ journey("two devices: an upgrade with an uncertain library waits for a choice be
   }
 });
 
-// F-new-phone-share-held, F-new-phone-local-settings, F-new-phone-share-offline
-// F-new-phone-sync-join
+// F1661, F1662, F1666
+// F1733
 journey("two devices: a shared file opens on the iPhone before a stalled sync returns and survives turning sync off", async () => {
   // The phone's native tests cover the App Group move and durable choice. Here the shell hands over
   // a real inbox item and a local folder. A sync that can't reach Ore Cloud never answers.
@@ -201,9 +201,9 @@ journey("two devices: a shared file opens on the iPhone before a stalled sync re
   }
 });
 
-// F-new-phone-retry-list, F-new-phone-wait-place, F-new-phone-reader-esc
-// F-new-phone-note-retry, F-new-phone-reader-target, F-new-review-retry-scan
-// F-new-review-retry-target
+// F1693, F1727, F1728
+// F1729, F1730, F1788
+// F1789
 journey("two devices: an iCloud download holds only its article, and Try again reads it locally", async () => {
   const source = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === TESTING)!;
   const phone = await phoneOnMacLibrary(`
@@ -251,7 +251,7 @@ journey("two devices: an iCloud download holds only its article, and Try again r
     await tap(phone, retry);
     const listCheck = phone.getByRole("button", { name: "Checking…" });
     await listCheck.waitFor();
-    // F-new-list-reread-status: Sources announces the held local read.
+    // F1799: Sources announces the held local read.
     const listStatus = await listCheck.locator('[role="status"]').isVisible();
     await phone.evaluate(() => {
       sessionStorage.removeItem("holdScan");
@@ -303,7 +303,7 @@ journey("two devices: an iCloud download holds only its article, and Try again r
     await tap(phone, reviewRetry);
     const checking = phone.locator(".review").getByRole("button", { name: "Checking…" });
     await checking.waitFor();
-    // F-new-review-reread-status: Review announces the held local read.
+    // F1802: Review announces the held local read.
     const reviewStatus = await checking.locator('[role="status"]').isVisible();
     if (await checking.isEnabled()) throw new Error("Another retry could interrupt the local read");
     await phone.evaluate(() => dispatchEvent(new Event("release-scan")));
@@ -331,7 +331,7 @@ journey("two devices: an iCloud download holds only its article, and Try again r
     const why = await today.getByRole("alert").innerText();
     const problems: string[] = [];
     if (area.width < 44 || area.height < 44) problems.push(`Today Try again measures ${area.width} × ${area.height} pt`);
-    // F-new-today-unread
+    // F1800
     if (!/review history/i.test(why)) problems.push(`Today didn't name the unavailable review history: ${why}`);
     await phone.evaluate(() => {
       sessionStorage.removeItem("missingReviews");
@@ -340,7 +340,7 @@ journey("two devices: an iCloud download holds only its article, and Try again r
     await tap(phone, againToday);
     const retrying = today.getByRole("button", { name: "Trying again…" });
     await retrying.waitFor();
-    // F-new-today-retry
+    // F1801
     if (await retrying.isEnabled() || !await retrying.getByRole("status").isVisible()) problems.push("Today needs a single, announced retry");
     await phone.evaluate(() => {
       sessionStorage.removeItem("holdScan");
@@ -353,7 +353,7 @@ journey("two devices: an iCloud download holds only its article, and Try again r
   }
 });
 
-// F-new-phone-source-preview, F-new-phone-open-retry, F-new-phone-launch-kept
+// F1888, F1919, F1940
 journey("two devices: the phone shows the last Sources list during a slow read, then shows the Mac edit", async () => {
   const { createItem, findItem, updateItemMeta } = await import("../../../../packages/core/src/items");
   const lib = { root: LIB };
@@ -409,7 +409,7 @@ journey("two devices: the phone shows the last Sources list during a slow read, 
     const saved = await createItem(lib, { type: "article", title: "Archived planting", url: "https://example.org/field/autumn", body: "Fall planting tips." });
     await ore("archive", saved.meta.id);
     await ore("feed", "read", "https://example.org/field/winter");
-    // F-new-late-phone-sources: reopen Today first, then ask for a list.
+    // F1924: reopen Today first, then ask for a list.
     await phoneTab(phone, "Today");
     await phone.evaluate(() => { sessionStorage.hold = "1"; sessionStorage.offline = "1"; });
     await phone.reload();
@@ -418,21 +418,21 @@ journey("two devices: the phone shows the last Sources list during a slow read, 
     await phoneTab(phone, "Sources");
     await row(AGENTS).waitFor({ timeout: 3500 });
     if (await row(edited).count()) throw new Error("the phone applied an edit through a held read");
-    // F-new-phone-open-while-loading: read the other article, including the highlights on disk.
+    // F1902: read the other article, including the highlights on disk.
     const answered: string[] = [];
     const pending = Promise.all([["skills"], ["today"], ["show", id, "--annotations"], ["feed"]].map((args) =>
       phoneOre(phone, ...args).catch(String).finally(() => answered.push(args[0]!))));
     // A request to try a failed read again must not take the write queue
     // while the first scan is still waiting on that same file.
     await phone.evaluate(async (core) => { void (await import(core)).rereadLocal(); }, "/src/phone/core.ts");
-    // F-new-phone-feed-held: use downloaded posts and today's read marks even while offline.
+    // F1923: use downloaded posts and today's read marks even while offline.
     await phoneTab(phone, "Feed");
     const posts = phone.locator(".phone-feed .phone-post");
     await posts.filter({ hasText: "Spring planting" }).waitFor({ timeout: 3500 });
     if (await posts.filter({ hasText: "Winter planting" }).count()) throw new Error("the phone ignored what the Mac read");
     const returned = await posts.filter({ hasText: /Autumn planting|Summer planting/ }).allInnerTexts();
     if (returned.length) throw new Error("Saved posts returned while the library was opening: " + returned.join(", "));
-    // F-new-phone-skill-held: a skill only needs its own label and known sources to open.
+    // F1925: a skill only needs its own label and known sources to open.
     await phoneTab(phone, "Skills");
     const learning = phone.locator(".phone-skills button").filter({ hasText: "Learning" });
     await learning.waitFor({ timeout: 3500 });
@@ -452,7 +452,7 @@ journey("two devices: the phone shows the last Sources list during a slow read, 
       || JSON.stringify(opened.skills) !== JSON.stringify(expected.skills)) throw new Error("the phone opened an incomplete article");
     if (await phone.evaluate(() => (window as Window & { wroteEarly?: boolean }).wroteEarly)) throw new Error("the phone wrote to a partial library");
     await tap(phone, phone.locator(".phone-source > .phone-bar .phone-back"));
-    // F-new-phone-preview-search: a single letter checks the titles alone.
+    // F1901: a single letter checks the titles alone.
     await tap(phone, phone.getByRole("button", { name: "Search", exact: true }));
     const search = phone.getByRole("dialog", { name: "Search" });
     await search.locator("input").fill("Ω");
@@ -474,7 +474,7 @@ journey("two devices: the phone shows the last Sources list during a slow read, 
   }
 });
 
-// F-new-preview-skills-moves, F-new-move-while-menu-closes
+// F1933, F1993
 journey("two devices: moving two skills during launch keeps both moves when the library arrives", async () => {
   const id = await idOf(AGENTS);
   const skills = async () => await ore("skills") as { id: string; collection?: string }[];

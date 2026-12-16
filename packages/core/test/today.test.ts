@@ -170,7 +170,7 @@ describe("new-card limit and skill filter (D58, D60)", () => {
     }
   });
 
-  for (const view of ["Home", "Review"]) test(`${view} counts a Good that arrives after the index opens without queuing it again (F-new-review-arrives-late)`, async () => {
+  for (const view of ["Home", "Review"]) test(`${view} counts a Good that arrives after the index opens without queuing it again (F1878)`, async () => {
     const { lib, cards } = await library(1);
     const now = T();
     const card = cards[0]!.meta.id;
@@ -1027,7 +1027,7 @@ test("Then and now never puts earlier words under a rewritten question", async (
   expect((await endSession(lib, now)).then_now).toBeUndefined();
 });
 
-// F-new-home-file-checks
+// F1742
 test("Home checks each indexed exercise once and still sees a file removed between launches", async () => {
   const { lib, cards } = await library(3);
   expect(today(lib).exercises).toBe(3);
@@ -1044,7 +1044,7 @@ test("Home checks each indexed exercise once and still sees a file removed betwe
   expect(read().result.exercises).toBe(2);
 });
 
-// F-new-skill-stat-reads
+// F1716
 test("one skill command reads its exercises once for stats, strength and growth, and the next sees a new rating", async () => {
   const { lib, cards: [c] } = await library(2);
   const read = () => readProbe(lib, `

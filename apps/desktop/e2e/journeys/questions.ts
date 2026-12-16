@@ -532,7 +532,7 @@ journey("skill page: an answer still names and opens its archived source (F906)"
   }
 });
 
-journey("adding a research result again can be undone and retried from the question (F-new-research-add)", async (page) => {
+journey("adding a research result again can be undone and retried from the question (F1637)", async (page) => {
   // Stand in for the research service with a local article. The add and its question
   // link go through the real CLI in the disposable library.
   const path = `${FIXTURES}/obsidian-note.md`;

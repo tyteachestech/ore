@@ -891,7 +891,7 @@ test("one busy note cannot evict another note’s only conflict from Note histor
   expect(phone!.text()[quiet]).toBe("Phone 0");
 });
 
-// F-new-share-retry-duplicate
+// F1703
 test("one failed share retried separately on the Mac and iPhone converges on one filed source", async () => {
   const { commands } = await import("../../cli/src/commands.ts");
   const { queueLink, queuedLinks } = await import("../src/inbox.ts");

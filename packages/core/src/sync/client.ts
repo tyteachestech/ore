@@ -210,7 +210,7 @@ export async function sync(device: Device): Promise<Result> {
   for (let round = 0; round < ROUNDS; round++) {
     await pull(device, result);
     // The next upload can replace the server's only current pointer to the other note. Keep it locally
-    // before that PUT: after a lost reply, a fresh pull would see only our own edit (F-new-sync-conflict-reply).
+    // before that PUT: after a lost reply, a fresh pull would see only our own edit (F1640).
     if (result.conflicts.some(notePath)) await device.checkpoint?.();
     const again = await push(device, result);
     if (!again) break;

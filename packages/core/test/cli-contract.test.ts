@@ -37,7 +37,7 @@ describe("the CLI as an agent drives it", () => {
     expect(() => readFileSync(join(lib.root, "skills.yaml"))).toThrow();
   });
 
-  // F-new-review-queue-payload
+  // F1836
   test("starting Review keeps the ordered queue without sending every question to the screen", async () => {
     const lib = await tempLibrary();
     const item = await addText(lib, "# Spacing\n\nSpaced practice beats massed practice.");
@@ -63,7 +63,7 @@ describe("the CLI as an agent drives it", () => {
     const start = JSON.parse(opening.out) as import("../../cli/src/answers").ReviewOpening;
     expect(start.queue).toEqual(keep);
     expect(start.today?.due).toBe(1);
-    // F-new-review-first-command
+    // F2075
     expect(start).not.toHaveProperty("first");
     const openingFirst = await ore(lib.root, [...args, "--review", "--with-today", "--with-first"]);
     expect(openingFirst.err).toBe("");
@@ -143,7 +143,7 @@ describe("the CLI as an agent drives it", () => {
     }
   });
 
-  test("card edit checks history before opening the editor (F-new-external-edit-history)", async () => {
+  test("card edit checks history before opening the editor (F1850)", async () => {
     const lib = await tempLibrary();
     const item = await addText(lib, "# Spacing\n\nSpaced practice beats massed practice.");
     const card = writeNewCard(lib, { kind: "card", item: item.meta.id, skills: [], topics: [], content_type: "fact", question: "Q?", answer: "A", rubric: [] });
@@ -167,7 +167,7 @@ describe("the CLI as an agent drives it", () => {
     expect(JSON.parse(again.out)).toMatchObject({ answer: "A\nEdited\nAgain", state: "live" });
   });
 
-  test("card edit reports a first rating saved while the editor was open (F-new-edit-overlap)", async () => {
+  test("card edit reports a first rating saved while the editor was open (F1869)", async () => {
     const lib = await tempLibrary();
     const item = await addText(lib, "# Spacing\n\nSpaced practice beats massed practice.");
     const card = writeNewCard(lib, { kind: "card", item: item.meta.id, skills: [], topics: [], content_type: "fact", question: "Q?", answer: "A", rubric: [] });

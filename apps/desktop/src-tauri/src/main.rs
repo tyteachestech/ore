@@ -133,7 +133,7 @@ async fn ore(app: AppHandle, args: Vec<String>, stdin: Option<String>, job: Opti
         let scope = (args == ["sync", "local", "--confirm"]).then(|| app.asset_protocol_scope());
         let result = run(args, stdin, Some(app), job)?;
         if let Some(scope) = scope {
-            // The two paths come only from the successful CLI, never from the webview (F-new-sync-asset-scope).
+            // The two paths come only from the successful CLI, never from the webview (F1649).
             let retry = "The library moved. Check the ~/Ore link and reopen Ore to see images and media.";
             let original = Path::new(result["original"].as_str().ok_or(retry)?);
             let local = Path::new(result["local"].as_str().ok_or(retry)?);

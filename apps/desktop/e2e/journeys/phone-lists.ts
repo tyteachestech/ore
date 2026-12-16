@@ -733,7 +733,7 @@ journey("phone: a half-typed Explain answer and a Finish recall survive a relaun
   await until("the recall comes back after a relaunch", async () => (await recall.inputValue().catch(() => "")) === "Testing beats rereading after a delay");
 }, "phone");
 
-// F-new-archive-wait
+// F1631
 journey("phone: one tap reaches each bottom destination and Back returns from Archive to Sources", async (page) => {
   await page.locator(".home").waitFor();
   const nav = page.getByRole("navigation", { name: "Library" });

@@ -177,7 +177,7 @@ function savedState(root: string): State {
 export const syncNow = (lib: Library, go: typeof fetch = fetch) => exclusive(() => transfer(lib, go));
 async function transfer(lib: Library, go: typeof fetch): Promise<Result> {
   const { code, session, state } = context(lib);
-  // A stale process must never follow a replacement link into someone else's library (F-new-sync-stale-folder).
+  // A stale process must never follow a replacement link into someone else's library (F1644).
   // Pin all file work to the physical folder and check our authority again at each round trip and checkpoint.
   const root = realpathSync(lib.root);
   const current = () => {

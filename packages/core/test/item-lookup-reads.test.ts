@@ -55,7 +55,7 @@ test("filtered lookup keeps copy selection, prefix ambiguity, empty folders and 
   expect(findItemDir(lib, b.meta.id)).toBe(renamed);
 });
 
-// F-new-partial-source-unavailable
+// F2014
 for (const scope of ["folder", "document", "damage"]) test(`a partial ID stays ambiguous when one matching source is unavailable (${scope})`, async () => {
   const lib = await tempLibrary();
   const a = await createItem(lib, { type: "article", title: "First", body: "First article." });
@@ -70,7 +70,7 @@ for (const scope of ["folder", "document", "damage"]) test(`a partial ID stays a
   expect(listedItem(lib, b.meta.id).body).toBe(b.body);
 });
 
-// F-new-cold-year-copy
+// F1982
 test("a cold list, review folder and filing receipt cannot use a copy in place of a blocked year", async () => {
   const lib = await tempLibrary();
   const a = await createItem(lib, { type: "article", title: "First", body: "A thought." });
@@ -85,7 +85,7 @@ test("a cold list, review folder and filing receipt cannot use a copy in place o
   expect(() => itemsForChange(lib, new Set([id]))).toThrow(/iCloud.*Finder/);
 });
 
-// F-new-renamed-neighbor
+// F1983
 test("a renamed article stays usable beside unrelated damage and an unavailable year", async () => {
   const lib = await tempLibrary();
   const a = await createItem(lib, { type: "article", title: "First", body: "A thought." });
@@ -101,7 +101,7 @@ test("a renamed article stays usable beside unrelated damage and an unavailable 
   expect(sourceCatalog(lib).filter(row => !row.unavailable).map(row => row.dir)).toEqual([renamed]);
 });
 
-// F-new-numbered-source-neighbor, F-new-source-ownership-siblings
+// F1991, F2001
 for (const state of ["listed", "cold", "folder"]) test(`the name Chapter 2 does not make it a copy of another source (${state})`, async () => {
   const lib = await tempLibrary();
   const a = await createItem(lib, { type: "article", title: "One", body: "One thought." });
@@ -119,7 +119,7 @@ for (const state of ["listed", "cold", "folder"]) test(`the name Chapter 2 does 
   expect(sourceCatalog(lib).filter(row => !row.unavailable)).toMatchObject([{ dir: second, questions: [{ id: mark.id }] }]);
 });
 
-// F-new-cold-year-document-damage
+// F1992
 test("a damaged original cannot be replaced by the same folder name in another year on a cold start", async () => {
   const lib = await tempLibrary();
   const a = await createItem(lib, { type: "article", title: "One", body: "One thought." });
@@ -130,7 +130,7 @@ test("a damaged original cannot be replaced by the same folder name in another y
   expect(sourceCatalog(lib).filter(row => !row.unavailable)).toEqual([]);
 });
 
-// F-new-source-log-folders, F-new-source-diverged-log, F-new-source-question-recovered
+// F2033, F2038, F2041
 for (const state of ["listed", "both listed", "cold"] as const) for (const problem of ["damage", "document"]) {
   test(`a copied question cannot take an edit while its newer log sits under a different ID (${state}, ${problem})`, async () => {
     const { lib, id, mark, original, copy } = await copiedQuestion(state);
@@ -151,7 +151,7 @@ for (const state of ["listed", "both listed", "cold"] as const) for (const probl
     if (problem === "damage") writeFileSync(doc, saved);
     else renameSync(join(original, ".doc.md.icloud"), doc);
     expect(() => findAnnotation(lib, mark.id)).toThrow(/copy.*Finder/);
-    // F-new-source-recovered-filing
+    // F2056
     expect(() => findItem(lib, id)).toThrow(/copy.*Finder/);
     expect(() => itemsForChange(lib, new Set([id]))).toThrow(/copy.*Finder/);
     await expect(setNotes(lib, id, "Wrong copy")).rejects.toThrow(/copy.*Finder/);
@@ -170,8 +170,8 @@ function expectSourceWaiting(lib: Library, id: string, warning: string | RegExp)
   expect(() => itemsForChange(lib, new Set([id]))).toThrow(warning);
 }
 
-// F-new-warning-copy-ownership, F-new-warning-copy-neighbor, F-new-warning-copy-refresh
-// F-new-warning-copy-neighbor-edit
+// F2093, F2094, F2096
+// F2097
 for (const scope of ["folder", "document", "refresh"]) test(`a cached warning cannot make an older copy the original (${scope})`, async () => {
   const { lib, id, mark, original, copy } = await copiedQuestion("listed", "capture", "My book");
   const other = await createItem(lib, { type: "article", title: "Independent", body: "Another thought." });
@@ -203,7 +203,7 @@ for (const scope of ["folder", "document", "refresh"]) test(`a cached warning ca
   }
 });
 
-// F-new-warning-copy-ownership
+// F2093
 for (const pending of ["copy", "original"]) test(`a warning confirms neither folder when there is no highlight log (${pending})`, async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "article", title: "Learn", body: "The earlier text." });
@@ -220,7 +220,7 @@ for (const pending of ["copy", "original"]) test(`a warning confirms neither fol
   expect(() => findItem(lib, item.meta.id)).toThrow(`Download “${basename(original)}”`);
 });
 
-// F-new-lastknown-revision, F-new-lastknown-copy
+// F2099, F2100
 for (const [intent, damage, folder] of [
   ["question", "missing", "reused"], ["question", "damaged", "reused"],
   ["apply", "missing", "reused"], ["apply", "damaged", "reused"],
@@ -272,7 +272,7 @@ function damageCachedMark(lib: Library, dir: string, field: string, replace?: st
   finally { db.close(); }
 }
 
-// F-new-catalog-earlier-list
+// F2127
 test("an earlier saved list stays available while the device logs are offline", async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "article", title: "Learn", body: "Try recall." });
@@ -299,7 +299,7 @@ function finishNoteDownload(lib: Library, item: Item, damage?: "missing rev" | "
   renameSync(note, join(item.dir, "notes.md"));
 }
 
-// F-new-catalog-note-recovery
+// F2131
 for (const state of ["empty", "new question", "earlier question"]) test(`a finished note download leaves the article usable beside a waiting book (${state})`, async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "article", title: "Learn", body: "Try recall." });
@@ -321,7 +321,7 @@ for (const state of ["empty", "new question", "earlier question"]) test(`a finis
   }
 });
 
-// F-new-catalog-note-recovery, F-new-catalog-question-owner
+// F2131, F2132
 for (const [waiting, damage] of [
   ["copy", "missing rev"], ["book", "missing rev"], ["book", "missing item"], ["book", "wrong item"],
 ] as const) test(`a finished note download cannot clear a missing phone answer (${waiting}, ${damage})`, async () => {
@@ -352,7 +352,7 @@ for (const [waiting, damage] of [
   expect(question.answers?.map(a => a.text)).toEqual(["From phone", "From Mac"]);
 });
 
-// F-new-catalog-missing-answer, F-new-catalog-missing-details, F-new-catalog-legacy-answer
+// F2118, F2125, F2128
 for (const [earlier, fields] of [
   [false, ["ts", "rev", "id", "item", "answers", "$.questions", "$.revisions[0]", "$.details.path", "$.meta.title", "$.meta.id"]],
   [true, ["exact", "answers[0].text", "intent", "prefix", "suffix", "ts", "rev", "id", "item"]],
@@ -382,7 +382,7 @@ for (const [earlier, fields] of [
   });
 }
 
-// F-new-catalog-legacy-answer
+// F2128
 test("an earlier list can retain the only evidence of a missing phone answer on the Finder copy", async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "article", title: "Learn", body: "Try recall." });
@@ -401,7 +401,7 @@ test("an earlier list can retain the only evidence of a missing phone answer on 
   expect(question.answers?.map(a => a.text)).toEqual(["From phone", "From Mac"]);
 });
 
-// F-new-catalog-copy-highlight
+// F2129
 for (const part of ["document", "folder"]) test(`a damaged first highlight hint on a downloading copy leaves the original available (${part})`, async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "article", title: "Learn", body: "Try recall." });
@@ -419,7 +419,7 @@ for (const part of ["document", "folder"]) test(`a damaged first highlight hint 
   }
 });
 
-// F-new-catalog-retitled-mark
+// F2120
 for (const [intent, command] of [["question", "questions"], ["apply", "tries"]] as const)
   test(`a retitled article keeps its marks when another book is downloading (${intent})`, async () => {
     const lib = await tempLibrary();
@@ -441,7 +441,7 @@ for (const [intent, command] of [["question", "questions"], ["apply", "tries"]] 
     expect(findAnnotation(lib, mark.id).item.dir).toBe(item.dir);
   });
 
-// F-new-catalog-revision-fields, F-new-catalog-missing-mark, F-new-catalog-mismatched-revision
+// F2109, F2124, F2126
 for (const [intent, field, value] of [
   ["question", "rev"], ["apply", "ts"], ["question", "whole mark"], ["apply", "whole mark"],
   ["question", "rev", 99], ["apply", "ts", "not-a-date"], ["question", "$.revisions[0].id", "truncated"],
@@ -482,7 +482,7 @@ function checkMissingRevision(lib: Library, item: Item, markId: string) {
   expect(findAnnotation(lib, markId).annotation).toMatchObject({ rev: 3, note: "Edited again" });
 }
 
-// F-new-catalog-current-history
+// F2113
 test("a waiting source note keeps the complete plan just read from the device logs", async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "article", title: "Learn", body: "Recall improves memory." });
@@ -497,7 +497,7 @@ test("a waiting source note keeps the complete plan just read from the device lo
   checkMissingRevision(lib, item, mark.id);
 });
 
-// F-new-catalog-interrupted-history
+// F2112
 for (const pending of ["notes.md", "annotations.phone.jsonl"]) test(`a download warning keeps the last complete question history (${pending})`, async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "article", title: "Learn", body: "Recall improves memory." });
@@ -513,7 +513,7 @@ for (const pending of ["notes.md", "annotations.phone.jsonl"]) test(`a download 
   checkMissingRevision(lib, item, mark.id);
 });
 
-// F-new-catalog-sibling-history, F-new-catalog-interrupted-sibling
+// F2110, F2116
 for (const scope of ["another source", "same source", "interrupted"]) test(`one damaged plan in the index cannot hide a missing question revision (${scope})`, async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "article", title: "Learn", body: "Recall first. Then compare." });
@@ -534,7 +534,7 @@ for (const scope of ["another source", "same source", "interrupted"]) test(`one 
   checkMissingRevision(lib, item, mark.id);
 });
 
-// F-new-copy-invalid-revision
+// F2108
 for (const waiting of [false, true]) test(`an extra damaged line in identical question histories leaves the source usable (${waiting ? "waiting" : "local"})`, async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "article", title: "Learn", body: "Recall improves memory." });
@@ -550,7 +550,7 @@ for (const waiting of [false, true]) test(`an extra damaged line in identical qu
   expect(sourceCatalog(lib).filter(row => !row.unavailable)).toMatchObject([{ dir: item.dir, questions: [{ rev: 1 }] }]);
 });
 
-// F-new-lastknown-damaged-owner
+// F2105
 test("a damaged device record can flag a missing original without proving a revision", async () => {
   const { lib, id, mark, original } = await copiedQuestion("cold", "capture", "My book");
   const log = readdirSync(original).find(name => name.endsWith(".jsonl"))!;
@@ -562,7 +562,7 @@ test("a damaged device record can flag a missing original without proving a revi
   expect(sourceCatalog(lib)[0]?.unavailable).toMatch(warning);
 });
 
-// F-new-lastknown-partial
+// F2103
 for (const scope of ["document", "year"]) test(`a duplicate must account for the unavailable folder’s listed question (${scope})`, async () => {
   const { lib, id, mark, original, copy } = await copiedQuestion("cold", "capture", "My book");
   const year = join(dirname(dirname(original)), String(Number(basename(dirname(original))) + 1));
@@ -586,7 +586,7 @@ for (const scope of ["document", "year"]) test(`a duplicate must account for the
   }
 });
 
-// F-new-lastknown-finder, F-new-lastknown-title
+// F2101, F2104
 for (const scope of ["folder", "document"]) test(`a waiting note cannot turn the selected Finder folder into a duplicate (${scope})`, async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "article", title: "Learn", body: "The older text." });
@@ -614,7 +614,7 @@ for (const scope of ["folder", "document"]) test(`a waiting note cannot turn the
   }
 });
 
-// F-new-warning-folder-reused
+// F2095
 test("a reused folder cannot clear a replacement copy for editing", async () => {
   const lib = await tempLibrary();
   const first = await createItem(lib, { type: "article", title: "First", body: "A thought." });
@@ -634,7 +634,7 @@ test("a reused folder cannot clear a replacement copy for editing", async () => 
   expect(sourceCatalog(lib).filter(row => !row.unavailable)).toEqual([]);
 });
 
-// F-new-source-pending-original
+// F2063
 for (const listing of ["cold", "both listed"] as const) for (const name of ["capture", "same ID"] as const) {
   test(`an older question waits for the renamed original’s document and log (${listing}, ${name})`, async () => {
     const { lib, id, mark, original, copy } = await copiedQuestion(listing, name, "My book");
@@ -664,16 +664,16 @@ type CopyCase = {
 };
 
 const copies: CopyCase[] = [
-  // F-new-source-numbered-log
+  // F2034
   { original: "Chapter 7", copy: "Chapter", problem: "document", question: "both" },
   { original: "Chapter 7", copy: "Chapter", problem: "damage", question: "both" },
   { original: "Chapter 7", copy: "Chapter", problem: "document", question: "after" },
   { original: "Chapter 7", copy: "Chapter", problem: "document", question: "both", listed: "original" },
-  // F-new-source-cold-capture-year, F-new-source-unconfirmed-capture
+  // F2035, F2042
   { copy: "next year", problem: "document" },
   { copy: "zzz-id", problem: "document", listed: "copy" },
   { copy: "next year", problem: "document", listed: "copy" },
-  // F-new-source-cold-capture-notes, F-new-source-damaged-notes
+  // F2036, F2043
   { copy: "zzz-id", problem: "damage", notes: true },
   { copy: "next year", problem: "damage", notes: true },
   { copy: "zzz-id", problem: "document", notes: true },
@@ -694,9 +694,9 @@ const copies: CopyCase[] = [
   { copy: "next year", problem: "document", question: "before", listed: "original" },
   { copy: "next year", problem: "folder", question: "before", listed: "original" },
 ];
-// F-new-source-ownership-stale-list, F-new-source-ownership-cold-folder, F-new-source-ownership-log
-// F-new-source-ownership-renamed, F-new-source-copy-first, F-new-source-offline-capture
-// F-new-source-unmarked-copy
+// F1997, F1998, F1999
+// F2000, F2002, F2004
+// F2015
 for (const scenario of copies) test(`a copy cannot replace an unresolved original ${JSON.stringify(scenario)}`, async () => {
   const { original: name = "My book", copy: copyName, problem, question, listed, notes } = scenario;
   const lib = await tempLibrary();
@@ -746,7 +746,7 @@ for (const scenario of copies) test(`a copy cannot replace an unresolved origina
   }
 });
 
-// F-new-source-capture-shares, F-new-source-independent-notes, F-new-source-share-neighbor
+// F2039, F2055, F2064
 const neighbors = [
   { offline: "document", listed: true },
   { offline: "folder", listed: true },
@@ -761,7 +761,7 @@ const neighbors = [
   { offline: "placeholder", file: "Reading material.md", notes: true, listed: true },
   { offline: "placeholder", file: "Long reading assignment ".repeat(4) + "notes.md", notes: true },
 ];
-// F-new-source-unrelated-copy, F-new-source-unrelated-file, F-new-source-cold-neighbor
+// F2016, F2017, F2028
 for (const scenario of neighbors) test(`an unrelated download leaves the article, its question and filing receipt usable ${JSON.stringify(scenario)}`, async () => {
   const { file, url, offline, listed, retitled, notes } = scenario;
   const lib = await tempLibrary();
@@ -799,7 +799,7 @@ for (const scenario of neighbors) test(`an unrelated download leaves the article
   expect(undo.meta.skills).toEqual([]);
 });
 
-// F-new-source-own-download, F-new-source-copy-download
+// F2037, F2040
 const downloads = [
   { capture: true },
   { listed: true },
@@ -829,7 +829,7 @@ for (const scenario of downloads) test(`Reader names the requested download when
   }
 });
 
-// F-new-source-renamed-read
+// F2003
 test("a targeted lookup never opens the body of an unrelated renamed book", async () => {
   const lib = await tempLibrary();
   const a = await createItem(lib, { type: "article", title: "One", body: "One thought." });
@@ -845,7 +845,7 @@ test("a targeted lookup never opens the body of an unrelated renamed book", asyn
   expect(probe.reads.filter(p => p.endsWith("/doc.md"))).toEqual([a.docPath]);
 });
 
-// F-new-source-noted-reads
+// F2066
 for (const shared of [false, true]) test(`ls --ids skips a renamed book with notes before the first listing (${shared ? "shared file" : "article"})`, async () => {
   const lib = await tempLibrary();
   const target = await createItem(lib, {
@@ -865,7 +865,7 @@ for (const shared of [false, true]) test(`ls --ids skips a renamed book with not
   expect(probe.reads.filter(path => path.includes("/items/"))).toEqual([target.docPath]);
 });
 
-// F-new-source-unrelated-logs, F-new-source-renamed-reads
+// F2022, F2030
 for (const renamed of [false, true]) test(`ls --ids skips unchanged highlight logs on unrelated renamed books (${renamed ? "renamed" : "normal"})`, async () => {
   const lib = await tempLibrary();
   const target = await createItem(lib, { type: "article", title: "One", body: "One thought." });
@@ -900,10 +900,10 @@ for (const [scope, variant, name] of [
   ["folder", "question before", "cold Finder"],
   ["damage", "question before", "cold Finder"],
 ] as const) test(name === "cold Finder"
-  // F-new-source-cold-finder
+  // F2027
   ? `a local article stays readable before its first listing when a Finder copy fails (${scope})`
-  // F-new-source-offline-duplicate, F-new-source-copy-logs, F-new-source-copy-title
-  // F-new-source-copy-writes, F-new-source-highlight-duplicate
+  // F2005, F2018, F2019
+  // F2020, F2021
   : `a previously listed local article stays readable while its duplicate downloads (${scope}, ${variant}, ${name})`, async () => {
   const lib = await tempLibrary();
   const url = "https://example.test/read";
@@ -932,7 +932,7 @@ for (const [scope, variant, name] of [
   }
 });
 
-// F-new-source-duplicate-io
+// F2031
 for (const code of ["EBUSY", "EDEADLK", "EACCES"]) test(`a file error in a listed duplicate leaves only the original usable (${code})`, async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "article", title: "One", body: "One thought." });
@@ -956,7 +956,7 @@ for (const code of ["EBUSY", "EDEADLK", "EACCES"]) test(`a file error in a liste
   expect(result).toEqual([[item.dir, item.dir, item.dir], ["blocked", "blocked", "blocked"]]);
 });
 
-// F-new-source-offline-replaced, F-new-source-reused-suffix
+// F2006, F2029
 for (const name of ["Chapter", "ID"]) test(`a new log under an old folder name cannot hide the article that moved (${name})`, async () => {
   const lib = await tempLibrary();
   const a = await createItem(lib, { type: "article", title: "One", body: "One thought." });
@@ -979,7 +979,7 @@ for (const name of ["Chapter", "ID"]) test(`a new log under an old folder name c
   expect(warnings.join(" ")).toContain("iCloud");
 });
 
-// F-new-source-year-reappeared
+// F2044
 for (const listed of [false, true]) test(`a prior list of a year cannot rule out the original returning there (${listed ? "listed" : "cold"})`, async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "article", title: "Learn", body: "A thought.", skills: ["teaching"] });
@@ -1007,7 +1007,7 @@ for (const listed of [false, true]) test(`a prior list of a year cannot rule out
   }
 });
 
-// F-new-source-folder-reused
+// F2045
 for (const listed of [false, true]) for (const named of [false, true]) test(`a folder's previous owner cannot turn a download into a deletion (${listed ? "listed" : "cold"}, ${named ? "ID" : "renamed"})`, async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "article", title: "Learn", body: "My article." });
@@ -1034,7 +1034,7 @@ for (const listed of [false, true]) for (const named of [false, true]) test(`a f
   expect(itemsForChange(lib, new Set([id]))).toEqual([]);
 });
 
-// F-new-source-cached-copy
+// F2046
 for (const listing of ["cold", "copy", "reused folder", "both"]) test(`an unchanged listed copy cannot replace a renamed article that is downloading (${listing})`, async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "article", title: "Learn", body: "Earlier text.", skills: ["teaching"] });
@@ -1063,7 +1063,7 @@ for (const listing of ["cold", "copy", "reused folder", "both"]) test(`an unchan
   }
 });
 
-// F-new-source-preview-undo
+// F2047
 for (const listed of [true, false]) for (const renamed of [false, true]) test(`Undo of a skill deletion finds the kept article beside its Feed preview (${listed ? "listed" : "cold"}, ${renamed ? "new suffix" : "Finder"})`, async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "article", title: "Learn", body: "A thought.", skills: ["teaching"] });
@@ -1086,7 +1086,7 @@ for (const listed of [true, false]) for (const renamed of [false, true]) test(`U
   expect(sourceCatalog(lib).map(row => row.dir)).toEqual([kept]);
 });
 
-// F-new-source-log-property-order
+// F2048
 for (const offline of [false, true]) test(`a copied question keeps its identity when only JSON key order changes (${offline ? "offline" : "local"})`, async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "article", title: "Learn", body: "A thought." });
@@ -1106,7 +1106,7 @@ for (const offline of [false, true]) test(`a copied question keeps its identity 
   expect(() => findAnnotation(lib, mark.id)).toThrow(offline ? /Download.*Finder/ : /copy.*Finder/);
 });
 
-// F-new-source-nonfile-log
+// F2049
 test("a folder named like a highlight log leaves a different question editable", async () => {
   const lib = await tempLibrary();
   const local = await createItem(lib, { type: "article", title: "Learn", body: "A thought." });
@@ -1121,7 +1121,7 @@ test("a folder named like a highlight log leaves a different question editable",
   expect(() => findAnnotation(lib, own.id)).toThrow(/Download.*other-.*Finder/);
 });
 
-// F-new-source-retitle-scan
+// F2051
 for (const listing of ["cold", "before", "after"]) test(`retitling an article leaves targeted refresh on its own document (${listing})`, async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "article", title: "Learn", body: "A thought." });
@@ -1142,7 +1142,7 @@ for (const listing of ["cold", "before", "after"]) test(`retitling an article le
   expect(probe.checks.filter(path => path.endsWith("/doc.md") && path !== item.docPath)).toEqual([]);
 });
 
-// F-new-source-long-share, F-new-source-retitled-question
+// F2052, F2053
 for (const shared of [true, false]) for (const listed of [false, true]) {
   test(`a ${shared ? "long shared filename" : "retitled article"} keeps a question editable during another download (${listed ? "listed" : "cold"})`, async () => {
     const lib = await tempLibrary();
@@ -1175,7 +1175,7 @@ for (const shared of [true, false]) for (const listed of [false, true]) {
   });
 }
 
-// F-new-source-retitled-marks, F-new-source-retitled-second-log
+// F2065, F2081
 for (const intent of ["keep", "card", "question", "apply"] as const) for (const second of intent === "question" || intent === "apply" ? [true, false] : [false]) {
   test(`listing a retitled source keeps its local highlights usable during another download (${intent}, ${second ? "second device" : "one device"})`, async () => {
     const lib = await tempLibrary();
@@ -1209,7 +1209,7 @@ for (const intent of ["keep", "card", "question", "apply"] as const) for (const 
   });
 }
 
-// F-new-source-preview-reads
+// F2054
 for (const listed of [false, true]) test(`opening a Feed preview checks no other ordinary source (${listed ? "listed" : "cold"})`, async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "article", title: "Preview", body: "A thought.", preview: true });
@@ -1226,7 +1226,7 @@ for (const listed of [false, true]) test(`opening a Feed preview checks no other
   expect(probe.checks.filter(path => path === other.docPath)).toEqual([]);
 });
 
-// F-new-source-selected-history
+// F2070
 test("an empty second copy cannot prove the selected source’s history is complete", async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "article", title: "Learn", body: "A thought." });
@@ -1238,7 +1238,7 @@ test("an empty second copy cannot prove the selected source’s history is compl
   expect(() => listedItem(lib, item.meta.id)).toThrow(reason);
 });
 
-// F-new-source-offline-copy-history, F-new-source-reader-pending-history
+// F2057, F2069
 for (const listed of [false, true]) test(`a pending device history in a copy cannot be treated as empty (${listed ? "listed" : "cold"})`, async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "article", title: "Learn", body: "Recall improves memory." });

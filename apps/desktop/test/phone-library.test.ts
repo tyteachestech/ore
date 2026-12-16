@@ -55,7 +55,7 @@ async function phone(scenario: string) {
   return JSON.parse(out);
 }
 
-// F-new-bun-startup-trap. Run through the real subprocess boundary. Disabling
+// F1747. Run through the real subprocess boundary. Disabling
 // JIT in the parent would also affect Bun's Mac file-policy and timing checks.
 test("a phone probe opts out of the Apple Silicon startup trap without changing the test runner", async () => {
   const parent = process.env.BUN_JSC_useJIT;
@@ -64,7 +64,7 @@ test("a phone probe opts out of the Apple Silicon startup trap without changing 
   expect(process.env.BUN_JSC_useJIT).toBe(parent);
 });
 
-// F-new-phone-off-failed
+// F1653
 test("turning Ore Sync off never forgets sync history or restarts if the phone refused the change", async () => {
   const out = await phone(`
     accepts = false;
@@ -73,7 +73,7 @@ test("turning Ore Sync off never forgets sync history or restarts if the phone r
   expect(out).toEqual({ stopped: false, state: "keep me" });
 });
 
-// F-new-phone-off-pending
+// F1654
 test("a local edit must reach disk before turning off Ore Sync can restart the phone app", async () => {
   const out = await phone(`
     full = true;
@@ -85,7 +85,7 @@ test("a local edit must reach disk before turning off Ore Sync can restart the p
   expect(out).toEqual({ stopped: false, held: "keep me", retried: true, calls: ["My offline edit", "off"] });
 });
 
-// F-new-phone-sync-overlap
+// F1732
 test("a held push removal keeps the switch exclusive and a late edit must reach disk before restart", async () => {
   const out = await phone(`
     store.set("ore.sync-push", JSON.stringify({ device: "phone" }));
@@ -108,7 +108,7 @@ test("a held push removal keeps the switch exclusive and a late edit must reach 
   expect(out).toEqual({ method: "DELETE", joined: false, restarted: false, retried: true, calls: ["off", "Still writing"] });
 });
 
-// F-new-phone-sync-finish-retry
+// F1755
 test("retry after Join saves late edits once without syncing the old iCloud folder", async () => {
   const out = await phone(`
     store.clear();
@@ -132,7 +132,7 @@ test("retry after Join saves late edits once without syncing the old iCloud fold
   expect(out).toEqual({ first: false, second: false, saved: true, requests: 0, calls: ["on", "Last line"] });
 });
 
-// F-new-phone-pull-unsaved
+// F1663
 test("a phone cannot record a completed sync if the pulled file never reached disk", async () => {
   const out = await phone(`
     store.clear();
@@ -151,7 +151,7 @@ test("a phone cannot record a completed sync if the pulled file never reached di
   expect(out).toEqual({ first: null, held: null, calls: ["Shared offline"], saved: 1 });
 });
 
-// F-new-phone-late-sync
+// F1665
 test("a sync response that arrives after turning sync off cannot restore old history or write a file", async () => {
   const out = await phone(`
     store.clear();
@@ -199,7 +199,7 @@ const paired = String.raw`
     };
 `;
 
-// F-new-phone-sync-progress
+// F1753
 for (const ending of ["saved", "refused", "disk full", "stopped"]) test(`a long phone pull announces success only after a completed save (${ending})`, async () => {
   const out = await phone(String.raw`
     const ending = ${JSON.stringify(ending)};
@@ -229,7 +229,7 @@ for (const ending of ["saved", "refused", "disk full", "stopped"]) test(`a long 
   expect(out).toEqual(ending === "saved" ? ["progress", "done"] : ending === "stopped" ? ["progress", "clear"] : ["progress", "error", "clear"]);
 });
 
-test("an emptied iPhone library cannot erase the Mac after a sync or a change to settings (F-new-phone-lost-library)", async () => {
+test("an emptied iPhone library cannot erase the Mac after a sync or a change to settings (F1720)", async () => {
   const out = await phone(String.raw`
     const { rescan } = await import("./src/phone/fs.ts");
     const { syncProblem } = await import("./src/sync-said.ts");
@@ -281,7 +281,7 @@ test("an emptied iPhone library cannot erase the Mac after a sync or a change to
   });
 });
 
-// F-new-phone-rejoin-base
+// F1698
 test("rejoining on this iPhone keeps the common version for edits, deletions, restored ratings and conflicting notes", async () => {
   const out = await phone(String.raw`
     const changed = "items/a/notes.md", gone = "items/b/doc.md", log = "reviews/2026-12.mac.jsonl", both = "skills/one/notes.md";
@@ -331,7 +331,7 @@ test("an upgrade keeps paused history only for the same key and folder, even aft
   expect(out).toEqual({ differentKey: null, same: 123, differentFolder: null });
 });
 
-// F-new-phone-update-state
+// F1743
 test("an iOS update can move the private folder without losing the common sync version", async () => {
   const out = await phone(`
     const mount = (container, relative) => mountDisk("/lib", container + "/" + relative, invoke, { local: true, syncing: true, relative });
@@ -348,7 +348,7 @@ test("an iOS update can move the private folder without losing the common sync v
   expect(out).toEqual({ afterUpdate: 321, separate: null });
 });
 
-// F-new-phone-invalid-history
+// F1699
 test("damaged phone history pauses sync without replacing the cursor or sending a request", async () => {
   const out = await phone(`
     let requests = 0;
@@ -365,7 +365,7 @@ test("damaged phone history pauses sync without replacing the cursor or sending 
   expect(out).toEqual({ results: [[true, true], [true, true], [true, true]], requests: 0 });
 });
 
-test("the generated agent link lets a phone sync without claiming a missing file was deleted (F-new-phone-agent-link)", async () => {
+test("the generated agent link lets a phone sync without claiming a missing file was deleted (F1792)", async () => {
   const out = await phone(`
     store.clear();
     const { mkdtempSync, symlinkSync, unlinkSync, rmSync, writeFileSync: put } = await import("node:fs");
@@ -407,7 +407,7 @@ test("the generated agent link lets a phone sync without claiming a missing file
   expect(out).toEqual({ first: { complete: true, uploaded: 2, readLink: false }, afterFile: 3, protected: true, removes: 0 });
 });
 
-// F-new-phone-scan-partial
+// F1701
 test("an incomplete native scan cannot sync a deletion and available articles stay readable", async () => {
   const out = await phone(`
     store.clear();
@@ -451,7 +451,7 @@ test("an incomplete native scan cannot sync a deletion and available articles st
   expect(out).toEqual({ before: 0, readable: "read this", refused: [true, true], deletedOnce: true });
 });
 
-for (const whole of [false, true]) test(`a cold iPhone cannot use incomplete ratings or highlights (${whole ? "folder" : "file"}, F-new-phone-blocked-logs)`, async () => {
+for (const whole of [false, true]) test(`a cold iPhone cannot use incomplete ratings or highlights (${whole ? "folder" : "file"}, F1721)`, async () => {
   const out = await phone(String.raw`
     const fs = await import("./src/phone/fs.ts");
     import * as native from "node:fs";
@@ -533,7 +533,7 @@ test("the phone waits for an article’s own highlights across batches, while an
   expect(out).toEqual({ before: false, ready: true, other: true, text: "my highlight", mtime: 1 });
 });
 
-for (const elapsed of [1100, -1000]) test(`the first command rechecks a listing that aged while reading files (${elapsed} ms, F-new-phone-mount-age)`, async () => {
+for (const elapsed of [1100, -1000]) test(`the first command rechecks a listing that aged while reading files (${elapsed} ms, F1900)`, async () => {
   const out = await phone(String.raw`
     const { phoneOpening } = await import("./src/phone/opening.ts");
     const { fresh } = await import("./src/phone/fs.ts");
@@ -576,7 +576,7 @@ for (const elapsed of [1100, -1000]) test(`the first command rechecks a listing 
   expect(out).toEqual({ scans: 2, review: '{"rating":3}' });
 });
 
-for (const folder of ["skills", "skills/learning", "skills/habits", "skills/Study", "skills/Work", "skills/Work/My course", "skills/Work/My course/.skill"]) test(`the phone waits for the skill note's folder before opening an empty editor (${folder}, F-new-phone-note-parent)`, async () => {
+for (const folder of ["skills", "skills/learning", "skills/habits", "skills/Study", "skills/Work", "skills/Work/My course", "skills/Work/My course/.skill"]) test(`the phone waits for the skill note's folder before opening an empty editor (${folder}, F1872)`, async () => {
   const out = await phone(String.raw`
     const fs = await import("./src/phone/fs.ts");
     import * as native from "node:fs";
@@ -617,7 +617,7 @@ for (const folder of ["skills", "skills/learning", "skills/habits", "skills/Stud
 });
 
 for (const action of ["Accept", "Delete"]) for (const scope of ["year", "source"]) {
-  test(`a cold phone checks the sources needed by skill Undo before any write (${action}, ${scope}, F-new-skill-undo-source)`, async () => {
+  test(`a cold phone checks the sources needed by skill Undo before any write (${action}, ${scope}, F1874)`, async () => {
     const out = await phone(String.raw`
       const fs = await import("./src/phone/fs.ts");
       import * as native from "node:fs";
@@ -660,7 +660,7 @@ for (const action of ["Accept", "Delete"]) for (const scope of ["year", "source"
   });
 }
 
-// F-new-phone-blocked-source-place, F-new-lookup-blocked-renamed-doc
+// F1756, F1833
 for (const scope of ["source", "year", "items", "renamed", "document", "unrelated"]) test(`a cold iPhone keeps a saved place when a source folder cannot be listed (${scope})`, async () => {
   const out = await phone(String.raw`
     const fs = await import("./src/phone/fs.ts");
@@ -705,7 +705,7 @@ for (const scope of ["source", "year", "items", "renamed", "document", "unrelate
   });
 });
 
-test("a shared source reaches the phone folder whole, before the inbox is cleared (F-new-share-interrupted)", async () => {
+test("a shared source reaches the phone folder whole, before the inbox is cleared (F1723)", async () => {
   const out = await phone(String.raw`
     import { command } from "./scripts/mock/phone-shell.ts";
     import { mkdtempSync, existsSync as onDisk, readFileSync as read, rmSync } from "node:fs";
@@ -741,7 +741,7 @@ test("a shared source reaches the phone folder whole, before the inbox is cleare
     doc: "complete", source: [1,0,255], image: [9,0,1] });
 });
 
-// F-new-phone-publish-deletion
+// F1752
 test("an unpublished phone import cannot delete the Mac’s last inbox copy", async () => {
   const out = await phone(String.raw`
     import { command } from "./scripts/mock/phone-shell.ts";
@@ -781,7 +781,7 @@ test("an unpublished phone import cannot delete the Mac’s last inbox copy", as
   expect(out).toEqual({ first: "waiting", held: ["waiting", null, true], after: [null, "published", false] });
 });
 
-// F-new-phone-scan-other
+// F1702
 test("hidden files outside device folders sync and a real deletion reaches the phone disk", async () => {
   const out = await phone(`
     const { syncFiles, flush } = await import("./src/phone/fs.ts");
@@ -803,7 +803,7 @@ test("hidden files outside device folders sync and a real deletion reaches the p
   expect(out).toEqual({ paths: [".gitignore", "skills/.index/notes.md"], calls: [[".gitignore", null, false]] });
 });
 
-// F-new-phone-skill-mark
+// F1762
 test("a renamed skill opens its note before the first sync and keeps its marker on iPhone", async () => {
   const out = await phone(String.raw`
     import { command } from "./scripts/mock/phone-shell.ts";
@@ -830,7 +830,7 @@ test("a renamed skill opens its note before the first sync and keeps its marker 
   expect(out).toEqual({ text: "Saved before the rename", paths: [".hidden/file.txt", "skills.yaml", "skills/Work/My course/.skill", "skills/Work/My course/notes.md"] });
 });
 
-// F-new-phone-marker-ack. The phone and the shell must agree about which paths a scan follows.
+// F1768. The phone and the shell must agree about which paths a scan follows.
 test("a phone scan reads only changed files after acknowledging a skill marker, text and covers", async () => {
   const out = await phone(String.raw`
     import { command } from "./scripts/mock/phone-shell.ts";
@@ -861,7 +861,7 @@ test("a phone scan reads only changed files after acknowledging a skill marker, 
   });
 });
 
-// F-new-phone-mid-push. A command can import a share during the network wait between two files.
+// F1769. A command can import a share during the network wait between two files.
 test("an inbox entry removed during a push stays on the Mac until a fresh phone listing", async () => {
   const out = await phone(String.raw`
     import { command } from "./scripts/mock/phone-shell.ts";
@@ -917,7 +917,7 @@ test("an inbox entry removed during a push stays on the Mac until a fresh phone 
   expect(out).toEqual({ held: ["changed", "waiting", null, true, true], after: [null, "published", false, false] });
 });
 
-// F-new-phone-note-before-source. A second flush can queue behind a failed folder save.
+// F1770. A second flush can queue behind a failed folder save.
 for (const queued of [true, false]) test(`a note written during a failed phone share waits for its source folder (queued: ${queued})`, async () => {
   const out = await phone(String.raw`
     import { command } from "./scripts/mock/phone-shell.ts";
@@ -946,7 +946,7 @@ for (const queued of [true, false]) test(`a note written during a failed phone s
       fs.renameSync(stage, "/lib/" + dest);
       const saving = fs.flush();
       await reached.promise;
-      // F-new-phone-pull-before-source. A pull can meet the share after
+      // F1771. A pull can meet the share after
       // checking the path and before the shell publishes it.
       const { Away, Changed } = await import("../../packages/core/src/sync/client.ts");
       const files = fs.syncFiles("/lib", f => f());

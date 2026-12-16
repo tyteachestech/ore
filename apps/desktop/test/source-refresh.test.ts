@@ -64,7 +64,7 @@ function screen(phone: boolean) {
 
 for (const phone of [false, true]) {
   const device = phone ? "iPhone" : "Mac";
-  // F-new-source-error-lost, F-new-source-refresh-deps
+  // F1706, F1759
   test(`${device}: refreshing one source keeps the other source’s read error until a full read succeeds`, async () => {
     const s = screen(phone);
     s.control.unavailable = ["B needs downloading"];
@@ -145,7 +145,7 @@ for (const phone of [false, true]) test(`an indexed library opens during a slow 
 
 for (const phone of [false, true]) {
   const device = phone ? "iPhone" : "Mac";
-  // F-new-preview-double-read
+  // F1889
   test(`${device}: a second launch read keeps the preview until a current list arrives`, async () => {
     const s = screen(phone);
     s.control.hold = true;
@@ -186,7 +186,7 @@ for (const phone of [false, true]) {
     expect(s.state().items.map((i) => i.title)).toEqual(["A", "B"]);
   });
 
-  // F-new-preview-pin-order
+  // F2133
   test(`${device}: pinning from the saved list and moving up before the pin saves keeps the move and its Undo`, async () => {
     const s = screen(phone);
     const first = "2025-01-01T00:00:00.000Z";
@@ -232,7 +232,7 @@ for (const phone of [false, true]) {
     expect(s.state().items[0]!.skills).toEqual(["outside"]);
   });
 
-  // F-new-preview-pin-filing
+  // F2134
   test(`${device}: a pin does not authorize a queued filing over a new outside edit`, async () => {
     const s = screen(phone);
     s.control.cache = [s.a];
@@ -255,7 +255,7 @@ for (const phone of [false, true]) {
     expect(s.state().items[0]!.skills).toEqual(["outside"]);
   });
 
-  // F-new-catalog-edit
+  // F1620
   test(`${device}: filing from a saved list cannot overwrite a change made while Ore was closed`, async () => {
     const s = screen(phone);
     s.control.cache = [s.a];
@@ -297,7 +297,7 @@ test("a late tab request reads the preview once and cannot replace a newer list"
   expect(shown).toEqual(["Current"]);
 });
 
-// F-new-phone-inbox-list
+// F1692
 test("iPhone lists ready sources before a slow inbox answers and after it fails", async () => {
   const s = screen(true);
   s.disk[1]!.title = "Already available";
@@ -314,7 +314,7 @@ test("iPhone lists ready sources before a slow inbox answers and after it fails"
   expect(s.state().items[1]?.title).toBe("New after the scan");
 });
 
-// F-new-phone-inbox-retry
+// F1828
 test("iPhone keeps checking a retried inbox after showing the new sources", async () => {
   const s = screen(true);
   s.control.inbox = "fail";
@@ -335,7 +335,7 @@ test("iPhone keeps checking a retried inbox after showing the new sources", asyn
   expect(s.state().error).toBeNull();
 });
 
-// F-new-titles-retry-inbox
+// F1936
 test("iPhone Search clears its failed title read as soon as titles recover during an inbox retry", async () => {
   const s = screen(true);
   s.control.listFailure = true;
@@ -353,7 +353,7 @@ test("iPhone Search clears its failed title read as soon as titles recover durin
   await retry;
 });
 
-// F-new-phone-inbox-retry-failure
+// F1834
 test("iPhone reports a failed source read while it finishes checking the inbox", async () => {
   const s = screen(true);
   s.control.inbox = "fail";
@@ -373,7 +373,7 @@ test("iPhone reports a failed source read while it finishes checking the inbox",
   expect(s.state().error).toBe("Cannot read sources");
 });
 
-// F-new-phone-inbox-retry-overlap
+// F1835
 test("an iPhone inbox retry follows the latest refresh without holding navigation", async () => {
   const s = screen(true);
   s.control.inbox = "fail";

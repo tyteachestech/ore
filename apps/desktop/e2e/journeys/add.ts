@@ -10,7 +10,7 @@ journey("add pasted text: it opens in the reader", async (page) => {
   await page.locator(".doc").getByText("Mixing problem types forces you").waitFor();
 });
 
-journey("Undo closes the source Add brought back and keeps later skills (F-new-restored-reader)", async (page) => {
+journey("Undo closes the source Add brought back and keeps later skills (F1630)", async (page) => {
   const words = "# Recovered notes\n\nRecall yesterday’s reading.";
   const made = await fetch(`http://localhost:${BRIDGE}/ore`, {
     method: "POST", body: JSON.stringify({ args: ["add", "--stdin", "--no-enrich"], stdin: words }),
@@ -67,7 +67,7 @@ journey("add: File keeps what he typed in the box; cancelling the picker keeps i
   await page.keyboard.press("Escape");
 });
 
-// F-new-partial-reader
+// F1678
 journey("add a list where one fails: ⌘Z still takes back the ones that went in", async (page) => {
   await page.getByRole("button", { name: /^All sources/ }).click();
   const rows = page.locator(".row");
@@ -441,7 +441,7 @@ journey("add: a link says what it will come in as before ↵, its title, author 
   }
 });
 
-journey("a file shared from the phone offers Undo when the Mac brings it in (F-new-inbox-filing)", async (page) => {
+journey("a file shared from the phone offers Undo when the Mac brings it in (F1636)", async (page) => {
   const path = `${FIXTURES}/readme-badges.md`;
   const source = await ore("add", path, "--no-enrich", "--skill=ai") as { id: string; title: string };
   await ore("archive", source.id);

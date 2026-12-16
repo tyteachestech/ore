@@ -427,7 +427,7 @@ journey("All sources' Filter by keys alone: Enter picks the field, Enter picks i
   await page.getByRole("button", { name: "Kind: Text" }).waitFor();
 });
 
-// F-new-mac-passage-retry, F-new-palette-webkit-tab
+// F1939, F1946
 journey("search: when searching the text fails, ⌘K and the sources filter say so instead of “no matches”", async (page) => {
   await page.evaluate(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = { search: "The index is busy." }));
   await page.keyboard.press("Meta+k");
@@ -443,7 +443,7 @@ journey("search: when searching the text fails, ⌘K and the sources filter say 
   if (!await dialog.locator("input").evaluate(el => el === document.activeElement)) throw new Error("After Try again, keyboard focus left the field");
   if (await dialog.locator(".err").count() || await dialog.locator("input").inputValue() !== "plausible") throw new Error("Return did not recover the current search");
   await page.evaluate(() => { Object.assign(window, { __ORE_FAIL: { search: "The index is busy." } }); });
-  // F-new-palette-source-warning: a source still owns Tab, and the warning still has a keyboard route.
+  // F1949: a source still owns Tab, and the warning still has a keyboard route.
   const input = dialog.locator("input");
   const titled = async () => {
     await input.fill("The Testing");
@@ -461,7 +461,7 @@ journey("search: when searching the text fails, ⌘K and the sources filter say 
   await page.keyboard.press("Shift+Tab");
   if (!await retry.evaluate(el => el === document.activeElement)) throw new Error("Shift+Tab did not reach Try again beside a title");
   await page.evaluate(() => { Object.assign(window, { __ORE_FAIL: {} }); });
-  // F-new-palette-quiet-retry: a title keeps the empty-list status out of view.
+  // F1957: a title keeps the empty-list status out of view.
   await hold(page, "search");
   const checking = dialog.getByRole("status").filter({ hasText: "Checking" });
   try {
@@ -1008,7 +1008,7 @@ journey("list: an archive whose save hangs never freezes the list; a read starte
   }
 });
 
-// F-new-course-title-after-cache
+// F1758
 journey("course: a rename from its menu goes on the history; ⌘Z puts the old name back, ⇧⌘Z renames it again", async (page) => {
   // A course needs a course site to add. Stand in three lessons, including an archived one.
   if (!LIB) throw new Error("this journey edits the library: set ORE_LIBRARY to the running mock's");

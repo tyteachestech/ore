@@ -5,7 +5,7 @@ import { answered, duringReply, settled, typeFact, awayAndBack, hold, isHeld, jo
 
 for (const ratedBefore of [false, true]) journey(`review: a Tutor card with no passage still offers Open in source after the answer, and it opens that source; ${ratedBefore ? "earned end screen" : "no ratings"} (F107)`, async (page) => {
   const log = oreCalls(page);
-  // The full list identifies the exercise. The queue sent to Review omits questions (F-new-review-edit-queue).
+  // The full list identifies the exercise. The queue sent to Review omits questions (F1844).
   const due = await ore("due") as { id: string; kind: string; question: string }[];
   const question = "Which word links the Story Spine's middle beats?";
   const tutor = due.find(x => x.question === question);
@@ -190,7 +190,7 @@ journey("review: retiring a card keeps ⌘Z for the ratings before it, and so do
   await page.locator(".review").waitFor({ state: "detached" });
 });
 
-// F-new-review-blank-check
+// F2059
 journey("review: a slow check-in can be skipped or closed before its answer returns", async (page) => {
   await page.evaluate(() => localStorage.setItem("e2e.check-in", "1"));
   await page.clock.setFixedTime(new Date(Date.now() + 26 * 3600e3));
@@ -213,12 +213,12 @@ journey("review: a slow check-in can be skipped or closed before its answer retu
       await waiting.getByRole("status").filter({ hasText: "Checking your plans…" }).waitFor({ timeout: 3000 });
       if (!await waiting.evaluate(el => el.contains(document.activeElement))) throw new Error("focus stayed behind Review");
       if (close) {
-        // F-new-review-tooltip-escape. WebKit reaches buttons with ⌥Tab.
+        // F2072. WebKit reaches buttons with ⌥Tab.
         const webkit = page.context().browser()?.browserType().name() === "webkit";
         await page.keyboard.press(webkit ? "Alt+Tab" : "Tab");
         const hint = page.getByRole("tooltip").filter({ hasText: "Leave review" });
         await hint.waitFor({ timeout: 3000 });
-        // F-new-review-waiting-hint
+        // F2073
         if (!(await hint.textContent())?.includes("Esc")) throw new Error("Leave review was missing its Escape shortcut");
         await page.keyboard.press("Escape");
         await page.locator(".review").waitFor({ state: "detached", timeout: 3000 });
@@ -239,7 +239,7 @@ journey("review: a slow check-in can be skipped or closed before its answer retu
       await page.keyboard.press("Escape");
     }
   }
-  // F-new-review-leave-check. Start fresh so a previous exercise session's
+  // F2060. Start fresh so a previous exercise session's
   // exit callback cannot accidentally close the new check-in.
   await page.locator(".review").waitFor({ state: "detached" });
   await page.reload();
@@ -280,13 +280,13 @@ journey("review: a day after he last touched what he is trying, a session starts
     const ask = page.locator(".checkin");
     await ask.filter({ hasText: "Shoes by the door" }).waitFor();
     await ask.getByText("when I lock up at night").waitFor();
-    // F-new-review-waiting-hint. Now Escape means Not yet.
+    // F2073. Now Escape means Not yet.
     const leave = page.getByRole("button", { name: "Leave review" });
     await leave.hover();
     const hint = page.getByRole("tooltip").filter({ hasText: "Leave review" });
     await hint.waitFor();
     if ((await hint.textContent())?.includes("Esc")) throw new Error("Leave review still claimed Escape on the question");
-    // F-new-review-question-focus. The loaded question took focus from
+    // F2071. The loaded question took focus from
     // the waiting dialog, which must still remember the way back to Home.
     await leave.click();
     await page.locator(".review").waitFor({ state: "detached" });
@@ -363,7 +363,7 @@ journey("the end of a review closes the session: no try line even with a try ope
   await calls.undoAll(); // the rating, for the journeys after this one
 });
 
-// F-new-opening-journey
+// F1858
 journey("review: a first day with no exercises yet says how to get one, not that he is caught up (Codex sweep 4)", async (page) => {
   await page.reload();
   await page.locator(".home-goal h1").waitFor();
@@ -459,7 +459,7 @@ journey("review that can't start because ore failed offers Try again, focused, w
 journey("review: a card that fails to load offers Try again, focused, which loads it without losing the rating before it; Undo clears the error", async (page) => {
   const q = page.locator(".review-q");
   const session = page.locator(".review");
-  // F-new-review-retry-fixture. The first exercise may come with the queue.
+  // F2083. The first exercise may come with the queue.
   // Fail every read of the next one, including the one made while he answers.
   let firstId: string | undefined;
   const failNext = async () => {

@@ -14,7 +14,7 @@ state: draft
 created: 2026-12-16T07:06:36.738Z
 `;
 
-// F-new-phone-header-compatibility
+// F1886
 test("the iPhone reads plain exercise headers and hand edits with the same values as its original reader", () => {
   for (const extra of [
     "", "other: True", "number: 4E9309", "number: 49e403029", "number: 49393.e390",

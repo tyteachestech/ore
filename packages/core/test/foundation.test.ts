@@ -272,7 +272,7 @@ describe("a file that won't parse", () => {
     expect(r.issues.map((i) => i.path)).toEqual(expect.arrayContaining([expect.stringContaining(bad.meta.id), expect.stringContaining(other.meta.id)]));
   });
 
-  // F-new-doctor-frontmatter-detail
+  // F1995
   test("doctor names the field a schema check failed on, not the first line of its JSON", async () => {
     const lib = await tempLibrary();
     const item = await createItem(lib, { type: "markdown", title: "Odd", body: "Text.\n" });

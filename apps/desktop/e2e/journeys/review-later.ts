@@ -289,7 +289,7 @@ journey("review: ⌘Z from the end screen after a Later doesn't count the time s
   }
 });
 
-// F-new-later-progress
+// F1883
 journey("review: a Later on the one more exercise served after a miss closed the goal passes that turn on, so the mole's goal note still doesn't follow a miss (D177, D192, D246)", async (page) => {
   const calls = oreCalls(page);
   // The first rating closes a one-millisecond goal. Review gets it with the

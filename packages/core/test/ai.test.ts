@@ -360,7 +360,7 @@ describe("AI adapter", () => {
 
   const spaced = { prequestions: ["Why space?", "Why not mass?"], skills: [], suggested_skill: { name: "Learning", hook: "" }, topics: [{ slug: "spacing", name: "Spacing", summary: "s" }], drafts: [] };
 
-  // F-new-feed-undo-enrich
+  // F1807
   test("generated questions, topics and skills allow Feed Undo only on an untouched post", async () => {
     const lib = await tempLibrary();
     const feed = "https://example.com/feed", url = "https://example.com/spacing", title = "Spacing";

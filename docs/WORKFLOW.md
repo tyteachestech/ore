@@ -1,6 +1,6 @@
 # Merging changes and updating Ore
 
-A merge updates the source checkout. The everyday Mac app changes only on deliberate promotion or rollback. Physical iPhone installs are paused while Ore stabilizes (D-new-stable).
+A merge updates the source checkout. The everyday Mac app changes only on deliberate promotion or rollback. Physical iPhone installs are paused while Ore stabilizes (D433).
 
 ## Merge as you go
 - Tyler has standing approval for a thread to merge its own PR once CI is green (typecheck, tests, build, e2e), without waiting for his review. Flag anything risky first, such as a change to the library's file format.

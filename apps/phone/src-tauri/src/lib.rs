@@ -98,7 +98,7 @@ async fn library_read(root: String, paths: Vec<String>) -> Result<Vec<Option<Str
 // on the same executor thread, as when the other threads are already busy.
 #[cfg(all(test, target_os = "macos"))]
 #[test]
-// F-new-phone-native-worker
+// F2013
 fn another_article_can_open_while_a_file_read_waits() {
     use std::future::{poll_fn, Future};
     use std::task::Poll;

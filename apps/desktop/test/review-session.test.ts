@@ -102,7 +102,7 @@ test("it starts a session, reads today and what is due, and names the session in
   expect(t.steps.map((x) => x.name)).toEqual(["Rating"]);
 });
 
-// F-new-review-first-command
+// F2075
 test("a session uses only the first exercise returned for this queue, once", async () => {
   for (const quick of [false, true]) {
     const first = { ...card("a"), question: "A variant", variant: "v" };
@@ -121,7 +121,7 @@ test("a session uses only the first exercise returned for this queue, once", asy
   expect((await fallback.s.load("a")).id).toBe("a");
 });
 
-// F-new-review-first-moved
+// F2076
 test("a replaced exercise cannot be shown under the ID in the queue", async () => {
   const t = await open();
   t.route(async () => card("b"));
@@ -1209,7 +1209,7 @@ test("Later given again (⇧⌘Z) keeps the exercise as the step held it while a
 // the same 30-second hang guard, including a failed property and its shrinking.
 const orders = Number(process.env.ORE_ORDERS ?? 300);
 if (!Number.isSafeInteger(orders) || orders < 1) throw new Error("ORE_ORDERS must be a positive whole number");
-// F-new-review-deep
+// F1737
 for (let from = 0; from < orders; from += 300) test("in any order of presses and saves, the session and the log agree once all is still" + (orders > 300 ? ` (batch ${1 + from / 300})` : ""), async () => {
   const press = fc.oneof(
     fc.record({ do: fc.constant("rate" as const), rating: fc.integer({ min: 1, max: 4 }) }),

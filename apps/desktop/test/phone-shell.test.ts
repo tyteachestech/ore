@@ -27,7 +27,7 @@ test("a phone scan notices a replacement with the same size and date", () => {
   }
 });
 
-// F-new-phone-test-link
+// F1764
 test("a link in the library leaves the other phone files available without following it", () => {
   const root = mkdtempSync(join(tmpdir(), "ore-phone-scan-"));
   try {

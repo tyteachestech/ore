@@ -5,7 +5,7 @@ import { Window } from "happy-dom";
 const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 // The native shell owns asset URLs. sync_assets.rs exercises the actual symlink and permission change.
-// F-new-sync-asset-scope
+// F1649
 test("only a successful confirmed Mac switch refreshes the active library's asset permissions", () => {
   const rust = source("../src-tauri/src/main.rs");
   const command = rust.slice(rust.indexOf("async fn ore("), rust.indexOf("fn ore_cancel("));

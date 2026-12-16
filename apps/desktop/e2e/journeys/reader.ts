@@ -1553,7 +1553,7 @@ journey("reader: an open source whose doc.md is broken outside Ore says so, keep
   }
 });
 
-// F-new-mac-preview-writing
+// F1705
 journey("the app reopens in the source whose note he was writing, and on Home once he has left it (real-use round 19)", async (page) => {
   // A relaunch mid-note opened Home: his words were saved, but he had to find the source again to go on (D58 amended, Tyler 2026-12-01).
   const id = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === AGENTS)!.id;
@@ -1661,7 +1661,7 @@ journey("coming back after a week: the source asks where he stopped, ↵ shows t
   if (await page.getByRole("dialog", { name: "Where you stopped" }).count()) throw new Error("it asked again the same day");
 });
 
-// F-new-reader-wake, F-new-reader-error-keys
+// F1633, F1681
 journey("Reader: a source that became available while away opens when the library answers again", async (page) => {
   await page.getByRole("button", { name: /^All sources/ }).click();
   await page.evaluate(() => ((window as unknown as { __ORE_FAIL: object }).__ORE_FAIL = { show: "The library is busy." }));

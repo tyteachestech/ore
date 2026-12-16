@@ -60,7 +60,7 @@ describe("course links", () => {
 });
 
 describe("adding a course", () => {
-  test("a new course waits for its archived skill before publishing any lessons (F-new-archived-skill-course)", async () => {
+  test("a new course waits for its archived skill before publishing any lessons (F1773)", async () => {
     const lib = await tempLibrary();
     serve(new Set());
     await archiveSkill(lib, "learning", true);
@@ -103,7 +103,7 @@ describe("adding a course", () => {
     expect((await addCourse(lib, plan)).added).toEqual([]);
   });
 
-  // F-new-import-revived-course
+  // F1712
   test("a retry records its new, restored and differently filed lessons separately", async () => {
     const lib = await tempLibrary();
     serve(new Set(["delegation"]));
@@ -203,7 +203,7 @@ test("Undo of Archive course brings back only the lessons it archived, not one a
   expect(findItem(lib, kept!.meta.id).meta.archived_at).toBeUndefined();
 });
 
-test("Undo Archive Course can restore its lessons during an unrelated download (F-new-course-undo-unrelated)", async () => {
+test("Undo Archive Course can restore its lessons during an unrelated download (F1890)", async () => {
   const lib = await tempLibrary();
   const course = { id: "practice", title: "Practice", part: 1 };
   const lesson = await createItem(lib, { type: "markdown", title: "Lesson", course, body: "Recall." });
@@ -272,7 +272,7 @@ test("a saved video lesson is the plan's by its video, however its link is writt
   expect(listItems(lib).map((i) => i.meta.id)).toEqual([saved.meta.id]);
 });
 
-// F-new-import-race
+// F1628
 test("overlapping adds claim one restoration and only their own filings", async () => {
   const lib = await tempLibrary();
   const url = "https://example.com/previously-archived";
@@ -284,7 +284,7 @@ test("overlapping adds claim one restoration and only their own filings", async 
   expect(findItem(lib, item.meta.id).meta.skills.toSorted()).toEqual(["learning", "teaching"]);
 });
 
-// F-new-partial-course
+// F1629
 test("when missing lessons fail a course add still reports the lessons restored and filed", async () => {
   const { commands } = await import("../../cli/src/commands.ts");
   const lib = await tempLibrary();
@@ -309,7 +309,7 @@ test("when missing lessons fail a course add still reports the lessons restored 
   }
 });
 
-// F-new-existing-course-filing, F-new-source-readable-pending
+// F1710, F2062
 for (const reordered of [false, true]) test(`a failed existing lesson preserves Undo for the others and retries only its changes (${reordered ? "new order" : "same order"})`, async () => {
   const lib = await tempLibrary();
   serve(new Set());

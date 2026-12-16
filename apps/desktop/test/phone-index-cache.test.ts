@@ -27,7 +27,7 @@ function inspect(version: string, text: string) {
   `);
 }
 
-// F-new-phone-disk-version
+// F1766
 test("a phone index recognises the same file on reopen but notices an equal-size replacement with the same date", () => {
   const first = inspect("123:3:4:5:101", "old");
   expect(inspect("123:3:4:5:101", "old")).toBe(first);
@@ -75,7 +75,7 @@ test("a large index or one containing searchable article bodies stays in memory"
   expect(!!await snapshotIndex("large", "app:Library")).toBe(false);
 });
 
-// F-new-phone-index-launch
+// F1777
 test("Today reconciles a review written after the phone saved its index, even across a container move", () => {
   const result = launch(`
     import { mock } from "bun:test";
@@ -154,7 +154,7 @@ function phoneLibrary(script: string) {
   `);
 }
 
-// F-new-source-phone-pending-original
+// F2068
 for (const document of [true, false]) test(`a phone waits for the renamed article’s missing history (${document ? "document here" : "both downloading"})`, () => {
   const result = phoneLibrary(String.raw`
     const { findItem, itemsForChange } = await import("../../packages/core/src/items.ts");
@@ -175,7 +175,7 @@ for (const document of [true, false]) test(`a phone waits for the renamed articl
   expect(JSON.parse(result)).toEqual({ read: "EBUSY", write: "EBUSY", filing: "EBUSY", available: [] });
 });
 
-// F-new-duplicate-note-only
+// F2079
 for (const log of [false, true]) test(`a phone keeps the original question unless a copied device log is missing (${log ? "note and log" : "note only"})`, () => {
   const result = phoneLibrary(String.raw`
     const { dir } = localQuestion();
@@ -189,7 +189,7 @@ for (const log of [false, true]) test(`a phone keeps the original question unles
   expect(Number(result)).toBe(log ? 0 : 1);
 });
 
-// F-new-source-independent-log
+// F2067
 for (const other of [true, false]) test(`a passage edit waits only for a device log that can belong to its source (${other ? "different source" : "same source"})`, () => {
   const result = phoneLibrary(String.raw`
     process.env.ORE_LIBRARY = lib.root;
@@ -211,7 +211,7 @@ for (const other of [true, false]) test(`a passage edit waits only for a device 
   expect(JSON.parse(result)).toEqual({ revision, found: revision, saved: other });
 });
 
-// F-new-highlight-mixed-logs
+// F2078
 for (const pending of ["aaa", "zzz"]) for (const edit of ["annotate", "highlight"])
 test(`a busy log cannot hide a newer question in another device’s file (${pending}, ${edit})`, () => {
   const result = phoneLibrary(String.raw`
@@ -236,7 +236,7 @@ test(`a busy log cannot hide a newer question in another device’s file (${pend
   expect(message).toMatch(/copy.*Finder/);
 });
 
-test("a ready article and its highlights can open and retry beside a slow file in the same read (F-new-phone-same-batch)", () => {
+test("a ready article and its highlights can open and retry beside a slow file in the same read (F1917)", () => {
   const result = phoneLibrary(String.raw`
     const { findItem } = await import("../../packages/core/src/items.ts");
     const dir = "items/2025/ready-" + good + "/";
@@ -308,7 +308,7 @@ test("a Feed preview waits for every device’s marks even while another file ho
   expect(JSON.parse(result)).toEqual([false, false, false, "Read last night"]);
 });
 
-// F-new-phone-preview-slow-url, F-new-feed-stalled-pair, F-new-feed-preview-repeat
+// F1941, F1954, F1960
 for (const stalled of [1, 2, 6]) test(`Feed checks only changed URLs and keeps opening beside a stalled document (${stalled} reads held)`, () => {
   const result = phoneLibrary(String.raw`
     const { previewFeed } = await import("./src/phone/feed-preview.ts");
@@ -372,7 +372,7 @@ for (const stalled of [1, 2, 6]) test(`Feed checks only changed URLs and keeps o
   expect(JSON.parse(result)).toEqual({ scans: 1, opening: true, views: Array(3).fill(["then", "open"]), onlyChanges: true });
 });
 
-// F-new-feed-ready-batch
+// F1961
 test("Feed uses a finished launch batch beyond a stalled batch without rereading or exposing partial articles", () => {
   const result = phoneLibrary(String.raw`
     const stalled = Promise.withResolvers(), arrived = Promise.withResolvers();
@@ -410,7 +410,7 @@ test("Feed uses a finished launch batch beyond a stalled batch without rereading
   expect(resultOfLaunch.requests).toBeLessThanOrEqual(20);
 });
 
-test("a phone launch retry drops the previous listing’s deleted sources and exercises (F-new-phone-retry-deleted)", () => {
+test("a phone launch retry drops the previous listing’s deleted sources and exercises (F1915)", () => {
   const result = phoneLibrary(String.raw`
     // One library spanning multiple native reads. Opening the first article
     // succeeds before an interruption while loading the last one.
@@ -434,7 +434,7 @@ test("a phone launch retry drops the previous listing’s deleted sources and ex
   expect(JSON.parse(result)).toEqual({ opened: true, error: "interrupted", due: 0, queue: 0, sources: 0 });
 });
 
-// F-new-phone-retry-late
+// F1916
 for (const delayed of ["library_scan", "library_read"]) test(`a superseded phone ${delayed} cannot bring back deleted sources or exercises`, () => {
   const result = phoneLibrary(String.raw`
     const held = Promise.withResolvers(), release = Promise.withResolvers();
@@ -456,7 +456,7 @@ for (const delayed of ["library_scan", "library_read"]) test(`a superseded phone
   expect(JSON.parse(result)).toEqual({ due: 0, queue: 0, sources: 0 });
 });
 
-// F-new-search-during-review
+// F2082
 for (const warm of [true, false]) test(`an open phone search follows Today’s new source and skill titles (${warm ? "already searched" : "first search"})`, () => {
   const result = phoneLibrary(String.raw`
     const { openIndex } = await import("../../packages/core/src/db.ts");
@@ -475,9 +475,9 @@ for (const warm of [true, false]) test(`an open phone search follows Today’s n
   expect(JSON.parse(result)).toEqual({ found: ["My notes: Atlas", "Notes: Geography"], marks: ["question: Atlas"] });
 });
 
-// A topics download can delay an edit, never a local review (F-new-phone-review-topics).
+// A topics download can delay an edit, never a local review (F1912).
 for (const scope of ["document", "source", "year", "skill note", "drawings", "topics", "reviews"]) {
-  // F-new-phone-blocked-review
+  // F1778
   test(`Today on a cold iPhone can start another source’s review unless history is blocked (${scope})`, () => {
     const result = phoneLibrary(String.raw`
       const scope = "${scope}";
@@ -512,7 +512,7 @@ for (const scope of ["document", "source", "year", "skill note", "drawings", "to
 }
 
 for (const scope of ["year", "source", "document"]) {
-  test(`a blocked ${scope} keeps the archived post out of Feed and its exercise at Focus (F-new-blocked-feed-focus)`, () => {
+  test(`a blocked ${scope} keeps the archived post out of Feed and its exercise at Focus (F1793)`, () => {
     const result = phoneLibrary(String.raw`
       const { feedView } = await import("../../packages/core/src/feeds.ts");
       const { withIndex } = await import("../../packages/core/src/db.ts");
@@ -550,7 +550,7 @@ for (const scope of ["year", "source", "document"]) {
 }
 
 for (const scope of ["file", "folder"]) for (const warm of [true, false]) {
-  test(`an unreadable exercise cannot declare Today caught up (${scope}, ${warm ? "warm" : "cold"}, F-new-blocked-exercise)`, () => {
+  test(`an unreadable exercise cannot declare Today caught up (${scope}, ${warm ? "warm" : "cold"}, F1794)`, () => {
     const result = phoneLibrary(String.raw`
       const { isCaughtUp } = await import("../../packages/core/src/study.ts");
       const card = "cards/" + good + ".md";
@@ -580,7 +580,7 @@ for (const scope of ["file", "folder"]) for (const warm of [true, false]) {
 }
 
 for (const independent of [true, false]) {
-  test(`an exercise unavailable during an import keeps its own filing through Undo and Redo (${independent}, F-new-import-hidden-exercise)`, () => {
+  test(`an exercise unavailable during an import keeps its own filing through Undo and Redo (${independent}, F1797)`, () => {
     const result = phoneLibrary(String.raw`
       const { fileItemSkills, itemCardSkills } = await import("../../packages/core/src/skills.ts");
       const { findItem } = await import("../../packages/core/src/items.ts");
@@ -604,7 +604,7 @@ for (const independent of [true, false]) {
   });
 }
 
-for (const undo of [true, false]) for (const renamed of [false, true]) test(`a blocked exercise changed by an import waits for a complete ${undo ? "Undo" : "Redo"} (${renamed ? "F-new-undo-renamed-exercise" : "F-new-import-blocked-inverse"})`, () => {
+for (const undo of [true, false]) for (const renamed of [false, true]) test(`a blocked exercise changed by an import waits for a complete ${undo ? "Undo" : "Redo"} (${renamed ? "F1894" : "F1798"})`, () => {
   const result = phoneLibrary(String.raw`
     const { fileItemSkills, itemCardSkills } = await import("../../packages/core/src/skills.ts");
     const { findItem } = await import("../../packages/core/src/items.ts");
@@ -632,7 +632,7 @@ for (const undo of [true, false]) for (const renamed of [false, true]) test(`a b
   expect(JSON.parse(result)).toEqual({ refused: true, during: undo ? filed : empty, after: undo ? empty : filed });
 });
 
-// F-new-filing-hidden-original
+// F1955
 for (const scope of ["document", "year", "year with same name"]) test(`a phone import waits for the original document even when a second folder ends in its ID (${scope})`, () => {
   const result = phoneLibrary(String.raw`
     const { fileItemSkills } = await import("../../packages/core/src/skills.ts");
@@ -655,7 +655,7 @@ for (const scope of ["document", "year", "year with same name"]) test(`a phone i
   expect(JSON.parse(result)).toEqual({ refused: true, copyUntouched: true, changed: true });
 });
 
-test("Undo Delete on a cold phone waits for the whole topics folder (F-new-undo-topics-folder)", () => {
+test("Undo Delete on a cold phone waits for the whole topics folder (F1895)", () => {
   const result = phoneLibrary(String.raw`
     const { restoreSkill, loadSkills } = await import("../../packages/core/src/skills.ts");
     const { readTopic } = await import("../../packages/core/src/topics.ts");

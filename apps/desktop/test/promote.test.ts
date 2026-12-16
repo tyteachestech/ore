@@ -157,7 +157,7 @@ test("a green PR, old run, missing shard or unfinished stress job cannot qualify
   expect(read()).toBe("old");
 });
 
-// F-new-bundle-check
+// F1860
 test("a signed helper must work in the staged app before it can replace the current one", async () => {
   for (const [failure, reason] of [
     ["staged start", "helper failed"],
@@ -184,7 +184,7 @@ test("a WebKit smoke failure or a missed native timing leaves the working app al
   expect(read()).toBe("old");
 });
 
-// F-new-promotion-ci
+// F1719
 test("check-only runs both local checks without installing, and movement during a build invalidates the result", async () => {
   const { sha, local, go, read } = fixture();
   await go("promote", sha, "--check");
@@ -207,7 +207,7 @@ test("promotion and offline rollback exchange the entire app and CLI together", 
   expect(read()).toBe("old");
 });
 
-// F-new-app-replacement
+// F1611
 test("a failed copy, open app or failed exchange leaves the app and rollback intact and permits another deliberate attempt", async () => {
   const { sha, go, local, read } = fixture();
   local.fail = "copy";

@@ -922,7 +922,7 @@ function SyncRows({ notify, busy, job }: { notify?: Notify; busy: boolean; job: 
   const copy = (c: string) => void navigator.clipboard.writeText(c).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1500)), (e) => setError(errorText(e, "copy the code")));
 
   if (on === null) return error && <p className="err cloud-error" role="alert">{error}</p>;
-  // Keep the trigger focusable while copying, so the closing menu can return focus to it (F-new-sync-copy-focus).
+  // Keep the trigger focusable while copying, so the closing menu can return focus to it (F1648).
   const move = !PHONE && (folder === "icloud" || moving) && (
     <DropdownMenu.Root open={asking} onOpenChange={(next) => (!next || !busy) && setAsking(next)}>
       <DropdownMenu.Trigger ref={action} className="settings-btn" aria-disabled={busy}>{on ? "Use local copy…" : "Turn on…"}</DropdownMenu.Trigger>

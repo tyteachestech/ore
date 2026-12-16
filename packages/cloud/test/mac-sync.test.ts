@@ -101,7 +101,7 @@ async function interrupt(device: Awaited<ReturnType<typeof mac>>, match: (req: R
   expect(child.signalCode).toBe("SIGKILL");
 }
 
-// F-new-sync-mac-overlap
+// F1639
 test("a live transfer keeps the original until it finishes, and a dead owner cannot strand the move", async () => {
   const a = await mac();
   await a.ore("sync", "on");
@@ -116,7 +116,7 @@ test("a live transfer keeps the original until it finishes, and a dead owner can
   expect((await a.ore("sync")).conflicts).toEqual([]);
 }, 30_000);
 
-// F-new-sync-stale-folder
+// F1644
 test("a stale transfer never writes through a replaced ~/Ore link or saves that folder’s cursor", async () => {
   const a = await mac();
   const b = await mac();
@@ -205,7 +205,7 @@ test("a file iCloud took off the Mac's disk is still listed, and reading it wait
   await expect(files.read("items/n.md")).rejects.toBeInstanceOf(Away);
 });
 
-// F-new-sync-link-child
+// F1645
 test("a linked folder cannot redirect a pulled write or hide a synced child as deleted", async () => {
   const a = await mac();
   const b = await mac();
@@ -227,7 +227,7 @@ test("Turn off then Turn on on the Mac keeps the same code, so the iPhone and th
   expect((await a.ore("sync", "on")).code).toBe(code);
 });
 
-// F-new-sync-version-dash
+// F2137
 test("Mac note history opens a saved version whose name starts with a dash", async () => {
   const a = await mac();
   await a.ore("sync", "on");
@@ -260,7 +260,7 @@ test("Mac note history opens a saved version whose name starts with a dash", asy
   }
 }, 30_000);
 
-test("rejoining the same Mac library keeps newer phone edits and note history (F-new-mac-rejoin-base)", async () => {
+test("rejoining the same Mac library keeps newer phone edits and note history (F1722)", async () => {
   const a = await mac(), phone = await mac("iphone");
   const { code } = await a.ore("sync", "on");
   const note = ["notes", "--skill", "ai"];
@@ -328,7 +328,7 @@ test("a key from before libraries were named belongs to the default library (~/O
   await expect(a.ore("sync")).rejects.toThrow(/only for the library at/);
 });
 
-test("Show code only reads this library’s active key, even if Settings is stale (F-new-sync-code-binding)", async () => {
+test("Show code only reads this library’s active key, even if Settings is stale (F1638)", async () => {
   const a = await mac();
   const { code } = await a.ore("sync", "on");
   expect((await a.ore("sync", "code")).code === code).toBe(true);
@@ -365,7 +365,7 @@ test("ore sync with no way to Ore Cloud says so in plain words", async () => {
 
 // Two fresh CLI processes and sync homes. Stop one midway through a pull, then kill it after a same-line
 // conflict's PUT has committed but before it can see the reply. No test-only shortcuts in the sync protocol.
-// F-new-sync-conflict-reply
+// F1640
 test("two offline libraries keep every rating, highlight, exercise and both edits after interrupted pull and upload", async () => {
   const a = await mac("desktop");
   const b = await mac("phone");
@@ -461,7 +461,7 @@ test("a previously synced note missing without a placeholder cannot turn a parti
   expect(readFileSync(a.file(path), "utf8")).toBe("restored");
 });
 
-// F-new-sync-offloaded-folder, F-new-sync-new-note-fixture
+// F1643, F1942
 test("offloaded folders preserve every previously synced child and don’t hold back an available note", async () => {
   const a = await mac();
   const b = await mac("phone");

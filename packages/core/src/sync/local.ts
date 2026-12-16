@@ -139,7 +139,7 @@ export async function copyLocal(root: string, known: string[], receipt: string) 
     const link = join(copies(), ".ore-link-" + crypto.randomUUID());
     symlinkSync(local, link);
     try {
-      // Until the rename is recorded as complete, only these two exact links count (F-new-sync-staging-link).
+      // Until the rename is recorded as complete, only these two exact links count (F1652).
       const pending = identity(link);
       writeAtomic(receipt, JSON.stringify({ before: previous, pending, local, directory }));
       if (inventory(local, "scan").stamp !== copied.stamp || inventory(lib.root, "scan").stamp !== source.stamp) throw changed();

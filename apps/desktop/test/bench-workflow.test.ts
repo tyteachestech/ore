@@ -9,7 +9,7 @@ const workflow = parse(readFileSync(join(import.meta.dir, "../../../.github/work
 
 // Run the actual step with no browser or network. Distinguish a failed build or
 // broken interaction from a complete measurement that exceeded its budget.
-for (const job of ["bench", "stress"]) test(`the ${job} job stops on a broken build or interaction (F-new-speed-unbuilt)`, () => {
+for (const job of ["bench", "stress"]) test(`the ${job} job stops on a broken build or interaction (F1943)`, () => {
   const measure = workflow.jobs[job].steps.find((step: { run?: string }) => step.run?.includes("bun run bench")).run;
   function run(first: number, second = 0) {
     const result = Bun.spawnSync(["bash", "-e", "-c", `
@@ -34,7 +34,7 @@ for (const job of ["bench", "stress"]) test(`the ${job} job stops on a broken bu
   expect(run(75, 75)).toEqual([75, 2]);
 });
 
-test("a speed check needs a readable comparison with at least one timed step (F-new-bench-baseline-absent, F-new-bench-empty-limits)", () => {
+test("a speed check needs a readable comparison with at least one timed step (F1944, F1945)", () => {
   const dir = mkdtempSync(join(tmpdir(), "ore-limits-"));
   const file = join(dir, "limits.json");
   try {

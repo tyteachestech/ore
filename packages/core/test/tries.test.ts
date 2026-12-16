@@ -239,7 +239,7 @@ describe("the rest of the apply loop: each use keeps its moment, and what he is 
   });
 });
 
-// F-new-plan-write-race
+// F2023
 test("a plan edit compares only the lines it changes after taking the write lock", async () => {
   const lib = await tempLibrary();
   const { tried, item } = await addTry(lib, { skill: "learning", plan: "Outline", when: "Tuesday" });

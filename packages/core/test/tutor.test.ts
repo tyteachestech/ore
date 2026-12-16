@@ -95,7 +95,7 @@ describe("tutor: what it sees", () => {
     expect(new Set(ps.map((p) => `${p.item}:${p.start}`)).size).toBe(ps.length); // no passage twice
   });
 
-  // F-new-tutor-local-path
+  // F1694
   test("files he attached reach the agent: this message's and the recent turns', by path, with the Read tool; a path outside chats/files is refused (D189)", async () => {
     const { lib: disk } = await library();
     // ~/Ore can point to either iCloud or a verified local copy. The file list, message and read

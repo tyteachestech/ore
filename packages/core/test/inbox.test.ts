@@ -276,7 +276,7 @@ test("an image in a queued document never holds a phone write turn", async () =>
   } finally { globalThis.fetch = before; }
 });
 
-test("retrying a share interrupted after its original was written imports it exactly once (F-new-share-interrupted)", async () => {
+test("retrying a share interrupted after its original was written imports it exactly once (F1723)", async () => {
   const { importOnPhone } = await import("../src/ingest/index.ts");
   const { listItems } = await import("../src/items.ts");
   const { folderFiles } = await import("../src/sync/folder.ts");
@@ -321,7 +321,7 @@ test("a repeated share ID cannot overwrite an unrelated file or consume the new 
   expect(readFileSync(join(paths.inbox(lib), queuedLinks(lib)[0]!.file!), "utf8")).toContain("A different file was shared.");
 });
 
-// F-new-archived-skill-import. The file and its request are one retry even when skills.yaml is still readable.
+// F1772. The file and its request are one retry even when skills.yaml is still readable.
 for (const shared of [true, false]) test(`an unavailable archived skill leaves a new ${shared ? "share" : "direct add"} intact for retry`, async () => {
   const { addSource, importOnPhone } = await import("../src/ingest/index.ts");
   const { archiveSkill, loadSkills } = await import("../src/skills.ts");
@@ -352,7 +352,7 @@ for (const shared of [true, false]) test(`an unavailable archived skill leaves a
   expect(loadSkills(lib).skills.find(s => s.id === "learning")!.archived).toBeUndefined();
 });
 
-test("a repeated share under its existing archived skill still revives it and keeps the attachment on failure (F-new-archived-skill-repeat)", async () => {
+test("a repeated share under its existing archived skill still revives it and keeps the attachment on failure (F1774)", async () => {
   const { addSource, importOnPhone } = await import("../src/ingest/index.ts");
   const { archiveSkill, loadSkills } = await import("../src/skills.ts");
   const lib = await tempLibrary();

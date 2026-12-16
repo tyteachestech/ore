@@ -5,7 +5,7 @@ import { AGENTS, fits44, itemFile, journey, keyboardUp, macChanges, NOTED, NOTED
 
 // The iPhone's notes, links, Add and skill pages; split from phone-reader.ts (2026-12-07), which set CI's pace at 365 s.
 // iPhone sizes, not the Mac's (Tyler 2026-11-13, option A): list titles 17 pt, every tap 44 pt, the bar's buttons round.
-// F-new-phone-questions-retry-size
+// F1827
 journey("phone: every tap on a skill page is at least 44 pt (F89)", async (page) => {
   await phoneTab(page, "Skills");
   await page.evaluate(() => { Object.assign(window, { __ORE_FAIL: { questions: "Questions are downloading." } }); });
@@ -160,7 +160,7 @@ journey("phone: text added, undone and added again says it is back from Archived
   await page.keyboard.press("Meta+z");
   await page.locator(".phone-reader").waitFor({ state: "detached" });
 
-  // F-new-restore-file: the same add from a skill both restores the source and files it.
+  // F1626: the same add from a skill both restores the source and files it.
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
   await slid(page);
