@@ -1082,7 +1082,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                 {" "}
                 <Hint text={<>Try again <kbd>↵</kbd></>}>
                   <button className={PHONE ? "pill-btn" : "link"} autoFocus disabled={rechecking} onClick={() => void retryLoad()}>
-                    {rechecking ? "Checking…" : "Try again"}
+                    {rechecking ? <Working stage="read" label="Checking…" /> : "Try again"}
                   </button>
                 </Hint>
               </>
