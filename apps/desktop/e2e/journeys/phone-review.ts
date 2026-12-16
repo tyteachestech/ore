@@ -99,25 +99,31 @@ journey("phone: a skill's header is one line of its rocks in the order they grow
     // Earlier reviews can leave a stage at zero and take it off the line.
     const steps = copy.querySelectorAll(".strength-step");
     for (let n = steps.length; n < 3; n++) copy.prepend(steps[0]!.cloneNode(true));
-    const counts = ["19", "24", "1868", "79"];
-    copy.querySelectorAll(".strength-step, .strength-end").forEach((node, i) => node.lastChild!.textContent = counts[i]!);
     const level = copy.querySelector(".strength-lv")!;
-    level.textContent = "Lv 4";
     el.replaceWith(copy);
     try {
-      const range = document.createRange();
-      range.selectNodeContents(level);
-      for (const size of [1, 28 / 17]) {
-        copy.style.setProperty("--type", String(size));
-        const right = Math.min(innerWidth, copy.getBoundingClientRect().right);
-        const edge = range.getBoundingClientRect().right;
-        if (range.getClientRects().length !== 1 || edge > right + 1) return { size, edge, right };
+      // A second busy skill has large counts at every stage (F-new-phone-large-counts).
+      for (const counts of [["19", "24", "1868", "79", "Lv 4"], ["1900", "240", "1868", "790", "Lv 12"], ["3000", "2000", "1800", "2400", "Lv 21"]]) {
+        copy.querySelectorAll(".strength-step, .strength-end").forEach((node, i) => node.lastChild!.textContent = counts[i]!);
+        level.textContent = counts[4]!;
+        const range = document.createRange();
+        range.selectNodeContents(level);
+        for (const size of [1, 19 / 17, 21 / 17, 23 / 17, 28 / 17]) {
+          copy.style.setProperty("--type", String(size));
+          const right = Math.min(innerWidth, copy.getBoundingClientRect().right);
+          const edge = range.getBoundingClientRect().right;
+          if (range.getClientRects().length !== 1 || edge > right + 1) return { counts, size, edge, right };
+        }
       }
     } finally {
       copy.replaceWith(el);
     }
   });
   if (clipped) throw new Error(`The level wraps or runs outside a busy skill: ${JSON.stringify(clipped)}`);
+  const button = page.locator(".phone-skill .hero-strength");
+  if ((await button.boundingBox())!.height < 44) throw new Error("The breakdown tap is under 44 pt");
+  await tap(page, button);
+  await page.locator(".strength-pop").waitFor();
 }, "phone");
 
 journey("phone: Review's confidence labels stay in their buttons at the largest text, and Open in source is a 44 pt tap (F100, F101)", async (page) => {
