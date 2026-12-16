@@ -211,7 +211,7 @@ type Stamped = [rel: string, mtime: number, stamp: string];
 type Scan = { files: Stamped[]; waiting: string[]; other?: string[]; blocked?: string[] };
 type LibraryMode = { local: boolean; syncing: boolean };
 let disk: { root: string; prefix: string; invoke: Invoke } & LibraryMode | null = null;
-/** Each file's stamp (mtime and size) as last read or written, to tell what the Mac changed since. */
+/** Each file's native stamp as last read or written, to tell what the Mac changed since. */
 const known = new Map<string, string>();
 /** Files still awaiting a successful read, by stamp and number of null replies. A failed read may pass on the next
  *  scan (iCloud still writing it), but one that never reads (not UTF-8) is asked again only once it changes or he taps Try again. */

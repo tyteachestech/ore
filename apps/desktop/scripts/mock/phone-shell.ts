@@ -6,6 +6,7 @@
 // its place in x-path). `phoneShell(port)` is the page's side: an init script that routes the commands here.
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
+import { fileStamp } from "../../../../packages/core/src/fsutil";
 
 const PICTURE = /^(thumbnail|course-cover)\.(jpe?g|png|webp|gif)$/i;
 const wanted = (name: string) => /\.(md|ya?ml|json|jsonl|excalidraw|vtt)$/i.test(name) || PICTURE.test(name);
@@ -16,8 +17,7 @@ function inside(root: string, rel: string): string {
 }
 const stamp = (p: string): [number, string] => {
   const s = statSync(p);
-  const ms = Math.floor(s.mtimeMs);
-  return [ms, `${ms}:${s.size}`];
+  return [Math.floor(s.mtimeMs), fileStamp(s)];
 };
 function walk(root: string, rel: string, out: { files: [string, number, string][]; waiting: string[]; other: string[] }) {
   for (const e of readdirSync(join(root, rel), { withFileTypes: true })) {
