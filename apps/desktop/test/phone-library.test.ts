@@ -341,6 +341,42 @@ for (const whole of [false, true]) test(`a cold iPhone cannot use incomplete rat
   });
 });
 
+test("a shared source reaches the phone folder whole, before the inbox is cleared (F-new-share-interrupted)", async () => {
+  const out = await phone(String.raw`
+    import { command } from "./scripts/mock/phone-shell.ts";
+    import { mkdtempSync, existsSync as onDisk, readFileSync as read, rmSync } from "node:fs";
+    import { tmpdir } from "node:os";
+    const fs = await import("./src/phone/fs.ts");
+    const disk = mkdtempSync(tmpdir() + "/ore-phone-share-");
+    const dest = "items/2026/lesson-01M9X000000000000000000000";
+    const stage = fs.mkdtempSync("/lib/.ore/share-");
+    full = true;
+    const shell = async (cmd, args, options) => {
+      if (cmd === "library_apply" && full && args.ops.some(([p]) => p.endsWith("/doc.md"))) throw new Error("full");
+      return command(disk, cmd, args, args, decodeURIComponent(options?.headers["x-path"] ?? ""));
+    };
+    try {
+      command(disk, "library_apply", { ops: [["inbox/lesson.file.json", "waiting", false]] });
+      await mountDisk("/lib", disk, shell, { local: true, syncing: true });
+      writeFileSync(stage + "/source.bin", new Uint8Array([1,0,255]));
+      writeFileSync(stage + "/assets/a.jpg", new Uint8Array([9,0,1]));
+      writeFileSync(stage + "/doc.md", "complete");
+      fs.renameSync(stage, "/lib/" + dest);
+      fs.unlinkSync("/lib/inbox/lesson.file.json");
+      await fs.flush();
+      const before = [onDisk(disk + "/" + dest), onDisk(disk + "/inbox/lesson.file.json")];
+      full = false;
+      await fs.flush();
+      const file = name => read(disk + "/" + dest + "/" + name);
+      console.log(JSON.stringify({ before, cleared: !onDisk(disk + "/inbox/lesson.file.json"),
+        paths: (await fs.syncFiles("/lib", f => f()).list()).sort().map(p => p.slice(dest.length)),
+        doc: file("doc.md").toString(), source: [...file("source.bin")], image: [...file("assets/a.jpg")] }));
+    } finally { rmSync(disk, { recursive: true, force: true }); }
+  `);
+  expect(out).toEqual({ before: [false, true], cleared: true, paths: ["/assets/a.jpg", "/doc.md", "/source.bin"],
+    doc: "complete", source: [1,0,255], image: [9,0,1] });
+});
+
 test("hidden files outside device folders sync and a real deletion reaches the phone disk", async () => {
   const out = await phone(`
     const { syncFiles, flush } = await import("./src/phone/fs.ts");

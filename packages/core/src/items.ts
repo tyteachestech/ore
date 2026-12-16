@@ -1,5 +1,5 @@
-import { constants, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync } from "node:fs";
-import { basename, join } from "node:path";
+import { constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { z } from "zod";
 import { parseFrontmatter, stringifyFrontmatter } from "./frontmatter.ts";
 import { errorLine, fileStamp, sha256, subdirs, writeAtomic } from "./fsutil.ts";
@@ -229,13 +229,30 @@ export async function createItem(lib: Library, input: NewItem, already?: () => I
     if (shared && itemFolders(lib).some((d) => d.endsWith("-" + id))) {
       throw new Error("Another source is using this share’s ID. Check the inbox and try again.");
     }
+    // A share retries with this exact id. A partial source would block it forever.
+    // Assemble it outside sync, then publish the entire folder in one rename.
+    const write = (to: string) => {
+      if (input.source) writeSource(to, input.source);
+      if (input.transcript) writeAtomic(join(to, "transcript.vtt"), input.transcript);
+      if (input.page) writeAtomic(join(to, "page.html"), input.page);
+      if (input.originalView) keepOriginalView(to, input.originalView);
+      for (const a of input.assets ?? []) writeAtomic(join(to, "assets", a.name), a.data);
+      writeAtomic(join(to, "doc.md"), stringifyFrontmatter(meta, body));
+    };
+    if (!shared) {
+      madeThisRun(dir);
+      return write(dir);
+    }
+    const stage = mkdtempSync(join(lib.root, ".ore", "share-"));
+    try {
+      write(stage);
+      mkdirSync(dirname(dir), { recursive: true });
+      renameSync(stage, dir);
+    } catch (e) {
+      rmSync(stage, { recursive: true, force: true });
+      throw e;
+    }
     madeThisRun(dir);
-    if (input.source) writeSource(dir, input.source);
-    if (input.transcript) writeAtomic(join(dir, "transcript.vtt"), input.transcript);
-    if (input.page) writeAtomic(join(dir, "page.html"), input.page);
-    if (input.originalView) keepOriginalView(dir, input.originalView);
-    for (const a of input.assets ?? []) writeAtomic(join(dir, "assets", a.name), a.data);
-    writeAtomic(docPath, stringifyFrontmatter(meta, body));
   });
   return had ? { ...had, already: true } : { meta, body, dir, docPath };
 }

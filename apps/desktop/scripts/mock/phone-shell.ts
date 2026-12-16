@@ -59,6 +59,14 @@ export function command(root: string, cmd: string, args: any, body?: Uint8Array,
       land(p, body!);
       return [path, ...stamp(p)];
     }
+    case "library_publish": {
+      const source = inside(root, args.stage), dest = inside(root, args.target);
+      if (!/^\.ore\/share-[a-z0-9]+$/i.test(args.stage) || !/^items\/\d{4}\/[\w-]+$/.test(args.target) ||
+        existsSync(dest) || !existsSync(join(source, "doc.md"))) throw new Error("Cannot publish this share.");
+      mkdirSync(dirname(dest), { recursive: true });
+      renameSync(source, dest);
+      return null;
+    }
     case "library_apply": {
       const stamps: [string, number, string][] = [];
       for (const [rel, text, b64] of args.ops as [string, string | null, boolean][]) {

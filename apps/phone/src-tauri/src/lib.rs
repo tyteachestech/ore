@@ -123,6 +123,17 @@ async fn library_write(request: tauri::ipc::Request<'_>) -> Result<(String, f64,
     Ok((rel, ms, s))
 }
 
+/// Only publish into this launch's selected library.
+#[tauri::command]
+async fn library_publish(app: tauri::AppHandle, root: String, stage: String, target: String) -> Result<(), String> {
+    let active = app.state::<ActiveLibrary>();
+    let library = active.lock().map_err(|_| "Restart Ore to open this library.")?;
+    if library.as_deref() != Some(Path::new(&root)) {
+        return Err("The library changed. Restart Ore and try again.".into());
+    }
+    scan::publish(&root, &stage, &target)
+}
+
 /// Writes (text, or base64 for a picture) and deletes (None; a folder goes whole) in order; returns
 /// each written file's new stamp. A write lands whole: written beside the app, then moved in.
 #[tauri::command]
@@ -810,7 +821,7 @@ pub fn run() {
             app.handle().plugin(tauri_plugin_haptics::init())?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![library_dir, library_scan, library_read, library_bytes, library_apply, library_write, pick_sources, picked_bytes, http_fetch, can_transcribe, transcribe, undo_state, system_dark, light_bars, bold_text, share_inbox, share_skills, share_open, player_port, cloud_signed_in, cloud_sign_in, cloud_sign_out, cloud_delete_account, sync_key, sync_set_key, sync_call, push_token])
+        .invoke_handler(tauri::generate_handler![library_dir, library_scan, library_read, library_bytes, library_apply, library_write, library_publish, pick_sources, picked_bytes, http_fetch, can_transcribe, transcribe, undo_state, system_dark, light_bars, bold_text, share_inbox, share_skills, share_open, player_port, cloud_signed_in, cloud_sign_in, cloud_sign_out, cloud_delete_account, sync_key, sync_set_key, sync_call, push_token])
         .run(tauri::generate_context!())
         .expect("error while running Ore");
 }

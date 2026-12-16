@@ -276,6 +276,35 @@ test("an image in a queued document never holds a phone write turn", async () =>
   } finally { globalThis.fetch = before; }
 });
 
+test("retrying a share interrupted after its original was written imports it exactly once (F-new-share-interrupted)", async () => {
+  const { importOnPhone } = await import("../src/ingest/index.ts");
+  const { listItems } = await import("../src/items.ts");
+  const { folderFiles } = await import("../src/sync/folder.ts");
+  const lib = await tempLibrary();
+  const path = join(import.meta.dir, "fixtures/intake/files/math-note.md");
+  const q = queueFile(lib, path);
+  // Stop the process at a real write boundary. No catch or cleanup can run.
+  const child = Bun.spawnSync([process.execPath, "-e", `
+    import { mock } from "bun:test";
+    import * as fs from "node:fs";
+    const rename = fs.renameSync;
+    mock.module("node:fs", () => ({ ...fs,
+      renameSync(a, b) { rename(a,b); if (b.endsWith("/source.md")) process.exit(42); }
+    }));
+    const { importOnPhone } = await import(${JSON.stringify(join(import.meta.dir, "../src/ingest/index.ts"))});
+    await importOnPhone(${JSON.stringify(lib)}, f => f());
+  `], { env: { ...process.env, ORE_LIBRARY: lib.root, ORE_NO_ENRICH: "1" } });
+  expect(child.exitCode).toBe(42);
+  expect(readFileSync(join(paths.inbox(lib), q.file!))).toEqual(readFileSync(path));
+  const visible = (await folderFiles(lib).list()).filter((p) => p.includes("source.md"));
+  const next = await importOnPhone(lib, (f) => f());
+  expect({ visible, errors: next.errors }).toEqual({ visible: [], errors: [] });
+  expect(listItems(lib).map(i => i.meta.id)).toEqual([q.id]);
+  expect(readFileSync(join(listItems(lib)[0]!.dir, "source.md"))).toEqual(readFileSync(path));
+  expect(queuedLinks(lib)).toEqual([]);
+  expect((await importOnPhone(lib, (f) => f())).added).toEqual([]);
+});
+
 test("a repeated share ID cannot overwrite an unrelated file or consume the new capture", async () => {
   const { importOnPhone } = await import("../src/ingest/index.ts");
   const { createItem, listItems } = await import("../src/items.ts");

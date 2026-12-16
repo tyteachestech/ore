@@ -220,7 +220,8 @@ const TRIES = 3;
 /** Writes and deletes (null) not sent yet, by library path. The last one for a path wins, so an atomic
  *  write's temp file never reaches iCloud. A picture, audio or other binary goes as its raw bytes, one
  *  call each (lib.rs `library_write`): as base64 text an hour's audio cost several times its size. */
-type Op = { text: string } | { bytes: Uint8Array } | null;
+type Write = { text: string } | { bytes: Uint8Array };
+type Op = Write | { publish: string; entries: [string, Write][] } | null;
 const unsent = new Map<string, Op>();
 /** Paths listed without a stamp or already sent since launch: a delete still goes to the folder
  *  even before the folder's stamp for it comes back (or a folder, which has no stamp). */
@@ -277,6 +278,7 @@ export function flush(): Promise<void> {
   for (const [r] of ops) sent.add(r), sentBy.set(r, n);
   const { root, invoke } = disk;
   sending = sending.then(async () => {
+    const published = new Set<string>();
     try {
       const stamps: Stamped[] = [];
       const enc = encodeURIComponent;
@@ -286,14 +288,37 @@ export function flush(): Promise<void> {
         if (batch.length) stamps.push(...(await invoke<Stamped[]>("library_apply", { root, ops: batch })));
         batch = [];
       };
+      const writeBytes = async (r: string, bytes: Uint8Array) => {
+        await send();
+        stamps.push(await invoke<Stamped>("library_write", bytes, { headers: { "x-root": enc(root), "x-path": enc(r) } }));
+      };
+      const written: [string, Write][] = [];
       for (const [r, op] of ops) {
-        if (!op || "text" in op) batch.push([r, op?.text ?? null, false]);
-        else (await send(), stamps.push(await invoke<Stamped>("library_write", op.bytes, { headers: { "x-root": enc(root), "x-path": enc(r) } })));
+        if (op && "publish" in op) {
+          // Stage even the binary writes on disk. Do not remove the inbox
+          // original until the shell has published the complete folder.
+          await send();
+          const start = stamps.length;
+          for (const [suffix, entry] of op.entries) {
+            if ("text" in entry) batch.push([r + suffix, entry.text, false]);
+            else await writeBytes(r + suffix, entry.bytes);
+            written.push([op.publish + suffix, entry]);
+          }
+          await send();
+          await invoke("library_publish", { root, stage: r, target: op.publish });
+          published.add(r);
+          for (const stamp of stamps.slice(start)) stamp[0] = op.publish + stamp[0].slice(r.length);
+        } else {
+          if (!op || "text" in op) batch.push([r, op?.text ?? null, false]);
+          else await writeBytes(r, op.bytes);
+          if (op) written.push([r, op]);
+        }
       }
       await send();
       // Audio and video on disk leave memory: nothing reads them back here (they play from the folder), and an
       // hour's episode is 60 MB or more. Listed like any file the phone doesn't load.
-      for (const [r, op] of ops) {
+      for (const [r, op] of written) {
+        sent.add(r);
         const p = `${disk!.prefix}/${r}`;
         if (op && "bytes" in op && HEAVY.test(r) && files.get(p)?.bytes === op.bytes) setFile(p, { text: "", mtime: Date.now(), unread: true });
       }
@@ -307,7 +332,7 @@ export function flush(): Promise<void> {
       for (const [r, op] of ops) if (op === null) for (const k of [...known.keys()]) if (k === r || k.startsWith(r + "/")) known.delete(k);
     } catch (e) {
       // Kept for the next try, unless a newer write replaced it (still unsent, or sent since).
-      for (const [r, op] of ops) if (!unsent.has(r) && sentBy.get(r) === n) unsent.set(r, op);
+      for (const [r, op] of ops) if (!published.has(r) && !unsent.has(r) && sentBy.get(r) === n) unsent.set(r, op);
       lastError = String(e);
       dispatchEvent(new CustomEvent("ore:save-failed", { detail: String(e) }));
     } finally {
@@ -585,7 +610,7 @@ export function rmSync(p: string, _o?: unknown) {
     if (file === p || file.startsWith(p + "/")) requireAvailable(file);
   }
   // A folder goes whole on disk, with what the phone never loaded (a source's original PDF).
-  if (disk && dirs.has(p) && p.startsWith(disk.prefix + "/")) {
+  if (disk && dirs.has(p) && p.startsWith(disk.prefix + "/") && !scratch(p)) {
     sent.add(rel(p));
     queue(p, null);
   }
@@ -594,6 +619,23 @@ export function rmSync(p: string, _o?: unknown) {
 }
 export function renameSync(a: string, b: string) {
   requireAvailable(a);
+  if (dirs.has(a) && /\/\.ore\/share-[a-z0-9]+$/i.test(a)) {
+    requireAvailable(b);
+    if (existsSync(b)) throw err("EEXIST", b);
+    const staged = [...files].filter(([p]) => p.startsWith(a + "/"));
+    if (!files.has(a + "/doc.md")) throw err("ENOENT", a);
+    const entries: [string, Write][] = [];
+    for (const [p, e] of staged) {
+      const suffix = p.slice(a.length), to = b + suffix;
+      setFile(to, e);
+      addDirs(to);
+      if (disk) entries.push([suffix, e.bytes ? { bytes: e.bytes } : { text: e.text }]);
+      else persist(to, e);
+    }
+    if (disk) queue(a, { publish: rel(b), entries });
+    rmSync(a);
+    return;
+  }
   copyFileSync(a, b);
   drop(a);
 }

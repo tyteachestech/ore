@@ -138,6 +138,28 @@ fn walk(dir: &Path, rel: &str, out: &mut Scan, local: bool, download: fn(&Path))
     }
 }
 
+/// One directory move publishes the attachment, assets and document together.
+pub fn publish(root: &str, stage: &str, target: &str) -> Result<(), String> {
+    let refused = "Ore couldn’t save this share. Check the inbox and try again.";
+    let parts = target.split('/').collect::<Vec<_>>();
+    let ["items", year, name] = parts.as_slice() else { return Err(refused.into()) };
+    let valid = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric());
+    if !stage.strip_prefix(".ore/share-").is_some_and(valid)
+        || year.len() != 4 || !year.bytes().all(|b| b.is_ascii_digit())
+        || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        || !name.rsplit_once('-').is_some_and(|(_, id)| id.len() == 26)
+    {
+        return Err(refused.into());
+    }
+    let from = inside(root, stage)?;
+    let to = inside(root, target)?;
+    if to.try_exists().map_err(|_| refused)? || !inside(root, &format!("{stage}/doc.md"))?.is_file() {
+        return Err(refused.into());
+    }
+    fs::create_dir_all(to.parent().ok_or(refused)?).map_err(|_| refused)?;
+    fs::rename(from, to).map_err(|_| refused.into())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -145,6 +167,32 @@ mod tests {
 
     fn offline(_: &Path) {
         panic!("local library asked for an iCloud download");
+    }
+
+    #[test]
+    fn a_share_publishes_whole_without_replacing_another_folder() {
+        let folder = tempfile::tempdir().unwrap();
+        let dir = folder.path();
+        let root = dir.to_str().unwrap();
+        let stage = ".ore/share-ab12cd";
+        let dest = "items/2026/lesson-01M9X000000000000000000000";
+        fs::create_dir_all(dir.join(stage)).unwrap();
+        fs::write(dir.join(stage).join("source.md"), "original").unwrap();
+        assert!(publish(root, stage, dest).is_err());
+        assert!(!dir.join(dest).exists());
+        fs::write(dir.join(stage).join("doc.md"), "lesson").unwrap();
+        assert!(publish(root, stage, "notes/2026/name").is_err());
+        assert!(publish(root, "inbox", dest).is_err());
+        symlink(dir.join("outside"), dir.join("items")).unwrap();
+        assert!(publish(root, stage, dest).is_err());
+        fs::remove_file(dir.join("items")).unwrap();
+        publish(root, stage, dest).unwrap();
+        assert!(!dir.join(stage).exists());
+        fs::create_dir_all(dir.join(stage)).unwrap();
+        fs::write(dir.join(stage).join("doc.md"), "another").unwrap();
+        assert!(publish(root, stage, dest).is_err());
+        assert_eq!(fs::read_to_string(dir.join(dest).join("source.md")).unwrap(), "original");
+        assert_eq!(fs::read_to_string(dir.join(dest).join("doc.md")).unwrap(), "lesson");
     }
 
     #[test]
