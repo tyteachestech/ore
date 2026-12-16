@@ -451,9 +451,9 @@ function indexFile(db: Database, lib: Library, f: Pick<FileStat, "path" | "kind"
 }
 
 /** Search rows built at the first search instead of with the index (`ORE_SEARCH_LATER`, set by the iPhone app,
- *  apps/desktop/src/phone/core.ts). The phone keeps its index in memory, so every launch builds it whole, and the
- *  search rows were most of that wait: 2.5 s of a 5 s launch at 1,900 sources, before Home could draw (F931). A
- *  first build with it set writes only the rows the lists and the queue read and marks the index (`meta.fts`);
+ *  apps/desktop/src/phone/core.ts). The phone reuses a checked index when it can. When it has to rebuild,
+ *  search rows once cost 2.5 s of a 5 s launch at 1,900 sources before Home could draw (F931). With this set
+ *  the first build writes only the rows the lists and the queue read and marks the index (`meta.fts`);
  *  the first search fills the search rows from the files the index knows. Reopen if the first search's own wait
  *  is felt on a real library: build them in slices after the first screen instead. */
 const SEARCH_LATER = "later";

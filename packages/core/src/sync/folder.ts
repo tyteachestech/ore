@@ -70,6 +70,11 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
     }
     return false;
   };
+  const unchanged = (p: string, before: Uint8Array | null) => {
+    const full = at(p);
+    if (onDisk(p, () => unavailable(p) || !same(now(full), before))) throw new Changed(p);
+    return full;
+  };
   const walk = (dir: string, out: string[]) => {
     for (const e of readdirSync(dir, { withFileTypes: true })) {
       const full = join(dir, e.name);
@@ -113,14 +118,12 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
     },
     write: (p, bytes, before) =>
       withLock(paths.lock(lib), () => {
-        const full = at(p);
-        if (onDisk(p, () => unavailable(p) || !same(now(full), before))) throw new Changed(p);
+        const full = unchanged(p, before);
         onDisk(p, () => writeAtomic(full, bytes));
       }),
     remove: (p, before) =>
       withLock(paths.lock(lib), () => {
-        const full = at(p);
-        if (onDisk(p, () => unavailable(p) || !same(now(full), before))) throw new Changed(p);
+        const full = unchanged(p, before);
         if (existsSync(full)) onDisk(p, () => unlinkSync(full));
         // Folders the delete left empty go too, as on the device it came from.
         for (let d = dirname(full); d !== lib.root && d.startsWith(lib.root) && existsSync(d) && !readdirSync(d).length; d = dirname(d)) rmdirSync(d);
