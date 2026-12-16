@@ -1223,11 +1223,14 @@ journey("Questions stay readable on the skill and in Collected beside a download
     await warning.waitFor({ state: "detached" });
 
     renameSync(path, placeholder);
+    await page.setViewportSize({ width: 1280, height: 600 });
     await openSource(page, TESTING);
     await page.getByRole("tab", { name: "Collected" }).click();
     const row = page.locator(".qp-row").filter({ hasText: "Does this hold for kids?" });
     await row.waitFor();
     await warning.waitFor({ timeout: 2000 });
+    const gap = await warning.evaluate(el => el.getBoundingClientRect().top - el.closest(".qp")!.getBoundingClientRect().top);
+    if (gap > 32) throw new Error(`${Math.ceil(gap)} px of empty space above the warning pushed down the readable questions`);
     renameSync(placeholder, path);
     await hold(page, "questions");
     try {
