@@ -597,6 +597,11 @@ export function Palette({ actions, recent, items, loading, sourceError, skills, 
         shouldFilter={false}
         value={selected}
         onValueChange={setSelected}
+        onKeyDownCapture={(e) => {
+          // A button owns Return. Otherwise cmdk activates the selected
+          // result before the browser can click Try again, Clear or Cancel.
+          if (e.key === "Enter" && (e.target as HTMLElement).closest("button")) e.stopPropagation();
+        }}
         onKeyDown={(e) => {
           if (e.key === "Meta") setNumbers(true);
           if (PHONE && ["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) setArrowing(true);

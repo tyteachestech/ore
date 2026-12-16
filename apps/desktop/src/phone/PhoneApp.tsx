@@ -588,7 +588,10 @@ function LibraryApp() {
   const skillNow = useRef(skill);
   skillNow.current = skill;
   const [skillNote, setSkillNote] = useState(!!start.skillNote);
-  const [error, setError] = useState<{ message: string; alongside?: boolean } | null>(null);
+  const [sourceError, setSourceError] = useState<string | null>(null);
+  const [skillError, setSkillError] = useState<string | null>(null);
+  const [inboxError, setInboxError] = useState<string | null>(null);
+  const error = sourceError ?? skillError ?? inboxError;
   const [openId, setOpenId] = useState<string | null>(start.openId);
   // Back may blur before its tap in WebKit. On closing a source or skill (Back, Archive, Undo),
   // return focus to the screen revealed, including a note a link took him away from (F399, F1195).
@@ -717,19 +720,25 @@ function LibraryApp() {
     ore, items: setItems, archived: setArchived,
     // Only the lists need a preview at launch. Today checks the current ratings first.
     cached: start.tab === "sources" || start.tab === "archive",
-    error: (reason, alongside) => {
-      setError(reason ? { message: reason, alongside } : null);
+    error: (reason) => {
+      setSourceError(reason);
       // A failed read cannot tell us the saved source is gone. Let the Reader explain (F128).
       if (reason) setStartKnown(true);
       else setConfirmed(true);
     },
     alongside: () => [
-      ore<Skill[]>("skills").then((skills) => () => {
-        setSkills(skills);
-        setSkillsKnown(true);
-        void shareSkills(skills.filter((k) => !k.archived));
-      }),
-      ore<Waiting[]>("inbox").then((inbox) => () => setWaiting(inbox.filter((l) => !removing.current.has(l.id)))),
+      {
+        error: setSkillError,
+        read: ore<Skill[]>("skills").then((skills) => () => {
+          setSkills(skills);
+          setSkillsKnown(true);
+          void shareSkills(skills.filter((k) => !k.archived));
+        }),
+      },
+      {
+        error: setInboxError,
+        read: ore<Waiting[]>("inbox").then((inbox) => () => setWaiting(inbox.filter((l) => !removing.current.has(l.id)))),
+      },
     ],
   }));
   const listChange = (c: Change) => changeList(notify, c);
@@ -1324,7 +1333,7 @@ function LibraryApp() {
       await rereadLocal();
       await refresh(undefined, { retry: true });
     } catch (e) {
-      setError({ message: errorText(e) });
+      setSourceError(errorText(e));
     } finally {
       setChecking(false);
     }
@@ -1332,7 +1341,7 @@ function LibraryApp() {
   const waitingForSkills = !skillsKnown && (rootTab === "skills" || rootTab === "today");
   const readError = error && (
     <div className="phone-error">
-      <p role="alert">{error.message}</p>
+      <p role="alert">{error}</p>
       <button className="pill-btn" disabled={checking} aria-label={checking ? "Checking…" : undefined} onClick={tryAgain}>
         {checking ? <Working stage="read" label="Checking…" /> : "Try again"}
       </button>
@@ -1645,8 +1654,8 @@ function LibraryApp() {
           ]}
           recent={[...(items ?? [])].sort((a, b) => touched(b).localeCompare(touched(a))).slice(0, 8)}
           items={items ?? []}
-          loading={!confirmed && !error}
-          sourceError={!error?.alongside && readError}
+          loading={!confirmed && !sourceError}
+          sourceError={sourceError && readError}
           skills={skills}
           skill={null}
           onSkill={(id) => setSkill(id)}

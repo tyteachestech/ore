@@ -21,14 +21,13 @@ type Lists = {
   ore: typeof ore;
   items: SetRows;
   archived: SetRows;
-  /** An inbox or skills failure alone needn't interrupt a title search. */
-  error: (message: string | null, alongside?: boolean) => void;
+  error: (message: string | null) => void;
   /** Offer prior rows while checking the current files. */
   cached?: boolean;
   /** A preview can show rows, but only a full read can confirm an absence. */
   confirmed?: () => void;
-  /** The phone also refreshes its skills and capture queue while reading the list. */
-  alongside?: () => Promise<() => void>[];
+  /** A phone refreshes its skills and capture queue independently of the titles. */
+  alongside?: () => { read: Promise<() => void>; error: (message: string | null) => void }[];
 };
 
 /** One reader on both devices. A change settling across a full read owes a full
@@ -87,30 +86,26 @@ export function sourceLists(io: Lists) {
     const ids = sources?.length && !missed ? sources : undefined;
     const read = guard.begin();
     missed = true;
-    let current = false;
     if (opening === "first") {
       opening = "waiting";
       if (!ids) previewRead = read;
       if (requested) preview();
     }
-    let problem: string | null = null;
-    const report = () => io.error(unavailable ?? problem, !unavailable && !!problem);
     let alongside: Promise<void>[] = [];
     try {
       const list = ids ? io.ore<Item[]>("ls", "--ids", ids.join(",")).then((items) => ({ items, unavailable: [] })) : io.ore<SourceList>("ls", "--all");
       // Each part can appear as soon as it is read. A stalled inbox must not stall the sources or skills.
-      alongside = (io.alongside?.() ?? []).map((part) =>
+      alongside = (io.alongside?.() ?? []).map(({ read: part, error }) =>
         part.then((apply) => {
-          if (read.lands()) apply();
-        }).catch((e) => {
           if (!read.lands()) return;
-          problem ??= errorText(e);
-          if (current) report();
+          apply();
+          error(null);
+        }).catch((e) => {
+          if (read.lands()) error(errorText(e));
         }));
       const rows = await list;
       if (!read.newest()) return;
       if ((missed = !read.lands())) return;
-      current = true;
       opening = "current";
       previewRead = undefined;
       show(rows.items, ids);
@@ -119,13 +114,12 @@ export function sourceLists(io: Lists) {
         unavailable = rows.unavailable[0] ?? null;
         io.confirmed?.();
       }
+      io.error(unavailable);
     } catch (e) {
-      current = false;
       if (read.newest()) io.error(errorText(e));
     } finally {
       const finish = () => {
         if (!read.newest()) return;
-        if (current && read.lands()) report();
         for (const done of retries.splice(0)) done();
       };
       if (retries.length) void Promise.all(alongside).then(finish);
