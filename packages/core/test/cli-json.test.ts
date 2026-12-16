@@ -403,6 +403,31 @@ for (const variant of [false, true]) test(`an exercise edit waits for its review
   } else expect(findCard(lib, id).question).toBe("Changed?");
 });
 
+// F-new-exercise-edit-identity
+for (const original of [true, false]) for (const variant of [true, false]) for (const short of [true, false])
+test(`an exercise edit refuses a different ID in its file (${original ? "other file present" : "only this file"}, ${variant ? "variant" : "original"}, ${short ? "short" : "full"})`, async () => {
+  const lib = await tempLibrary();
+  const id = await reviewedExercise(lib);
+  // Same suffix, so even a short reference must verify the complete ID on disk.
+  const other = (id[0] === "0" ? "1" : "0") + id.slice(1);
+  const path = paths.card(lib, id), text = readFileSync(path, "utf8");
+  writeFileSync(path, text.replace(id, other));
+  if (original) writeFileSync(paths.card(lib, other), text.replace(id, other));
+  if (variant) {
+    addVariant(lib, id);
+    addVariant(lib, other);
+  }
+  const ref = short ? (original ? id.slice(0, 15) : id.slice(-15)).toLowerCase() : id;
+  const edit = ["card", "set", ref, "--question", "Different?", ...(variant ? ["--variant", "V1"] : [])];
+  const before = saved(lib);
+  const result = await ore(lib, edit);
+  expect(result.code).toBe(1);
+  expect(result.data.error).toMatch(/different exercise/);
+  expect(saved(lib)).toEqual(before);
+  writeFileSync(path, text);
+  expect((await ore(lib, edit)).data).toMatchObject({ id, question: "Different?" });
+});
+
 for (const action of ["retire", "restore"]) test(`changing exercise state waits for review history before saving (${action}, F-new-exercise-state-history)`, async () => {
   const lib = await tempLibrary();
   const id = await reviewedExercise(lib);

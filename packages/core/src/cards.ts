@@ -196,14 +196,17 @@ function sourceCards(lib: Library, item: string): Card[] {
 export function findCard(lib: Library, ref: string): Card {
   const key = ref.toUpperCase();
   const exact = paths.card(lib, key);
-  if (existsSync(exact)) return readCardFile(exact);
-  const hits = cardFiles(lib).filter((p) => {
+  const hits = existsSync(exact) ? [exact] : cardFiles(lib).filter((p) => {
     const id = p.slice(-29, -3);
     return id.startsWith(key) || id.endsWith(key);
   });
   if (hits.length === 0) throw new Error(`no card matches "${ref}"`);
   if (hits.length > 1) throw new Error(`"${ref}" matches ${hits.length} cards; use more of the id`);
-  return readCardFile(hits[0]!);
+  // A short reference identifies the file. Its full ID must still match the
+  // exercise inside before a caller can change it or any of its variants.
+  const card = readCardFile(hits[0]!);
+  if (!preferredCardFile(card)) throw new Error(`The file for "${ref}" contains a different exercise. Check the ID in ${basename(card.path)}.`);
+  return card;
 }
 
 export interface NewCard extends CardContent {
