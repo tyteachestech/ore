@@ -1,5 +1,6 @@
 import { Away, Changed, type Files } from "../../../../packages/core/src/sync/client";
 import { isUlid } from "../../../../packages/core/src/ids";
+import { listed, PICTURE } from "./scan-files";
 
 // node:fs for the core on iPhone. The core reads and writes files synchronously, and a web view has no
 // synchronous file API, so the library's text files live in memory. On the phone they come from Ore's
@@ -259,13 +260,6 @@ function queue(p: string, op: Op) {
   timer ??= setTimeout(flush, 0);
 }
 
-/** The files the folder's listing reports (apps/phone/src-tauri/src/lib.rs `wanted`); only these are
- *  watched for the Mac's changes. */
-const LISTED = /(\.(md|ya?ml|jsonl?|excalidraw|vtt)|\/(thumbnail|course-cover)\.(jpe?g|png|webp|gif))$/i;
-
-/** A picture the folder reads as a data URL (lib.rs `picture`). */
-const PICTURE = /\/(thumbnail|course-cover)\.(jpe?g|png|webp|gif)$/i;
-
 const HEAVY = /\.(mp3|m4a|wav|aac|aiff|flac|mp4|mov|m4v)$/i;
 
 /** Sends the writes made so far to the folder; resolves once they are on disk. */
@@ -325,7 +319,7 @@ export function flush(): Promise<void> {
         if (op && "bytes" in op && HEAVY.test(r) && files.get(p)?.bytes === op.bytes) setFile(p, { text: "", mtime: Date.now(), unread: true });
       }
       for (const [r, ms, stamp] of stamps) {
-        if (LISTED.test("/" + r)) known.set(r, stamp);
+        if (listed(r)) known.set(r, stamp);
         const e = files.get(`${disk!.prefix}/${r}`);
         // A folder acknowledgment must not wind a newer local write's clock back.
         if (e) e.mtime = Math.max(e.mtime, ms);

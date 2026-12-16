@@ -598,3 +598,34 @@ test("a renamed skill opens its note before the first sync and keeps its marker 
   `);
   expect(out).toEqual({ text: "Saved before the rename", paths: [".hidden/file.txt", "skills.yaml", "skills/Work/My course/.skill", "skills/Work/My course/notes.md"] });
 });
+
+// F-new-phone-marker-ack. The phone and the shell must agree about which paths a scan follows.
+test("a phone scan reads only changed files after acknowledging a skill marker, text and covers", async () => {
+  const out = await phone(String.raw`
+    import { command } from "./scripts/mock/phone-shell.ts";
+    import { mkdtempSync, rmSync } from "node:fs";
+    import { tmpdir } from "node:os";
+    const fs = await import("./src/phone/fs.ts");
+    const disk = mkdtempSync(tmpdir() + "/ore-marker-");
+    const marker = "skills/Work/.skill", read = [];
+    const shell = async (cmd, args, options) => {
+      if (cmd === "library_read") read.push(...args.paths);
+      return command(disk, cmd, args, args, decodeURIComponent(options?.headers["x-path"] ?? ""));
+    };
+    try {
+      await mountDisk("/lib", disk, shell, { local: true, syncing: true });
+      for (const name of [marker, "notes.MD", "tags.yml", "edits.JSONL", "other.skill", ".SKILL"]) writeFileSync("/lib/" + name, "saved");
+      for (const name of ["thumbnail.jpg", "course-cover.PNG", "other.gif"]) writeFileSync("/lib/" + name, new Uint8Array([0,1,255]));
+      await fs.saveToDisk();
+      const listed = command(disk, "library_scan", {}).files.map(([name]) => name).sort();
+      const unchanged = await fs.rescan();
+      command(disk, "library_apply", { ops: [[marker, "learning", false]] });
+      const changed = await fs.rescan();
+      console.log(JSON.stringify({ listed, unchanged, changed, read, current: readFileSync("/lib/" + marker, "utf8") }));
+    } finally { rmSync(disk, { recursive: true, force: true }); }
+  `);
+  expect(out).toEqual({
+    listed: ["course-cover.PNG", "edits.JSONL", "notes.MD", "skills/Work/.skill", "tags.yml", "thumbnail.jpg"],
+    unchanged: false, changed: true, read: ["skills/Work/.skill"], current: "learning",
+  });
+});
