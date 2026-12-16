@@ -297,6 +297,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
    *  after the palette opened, so the ⌘ still held from ⌘K does not flash the numbers. */
   const [numbers, setNumbers] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const retryRef = useRef<HTMLButtonElement>(null);
   useFocusWhileMounted(inputRef, giveBack);
   const sheet = useRef<HTMLDivElement>(null);
   useSwipeDown(sheet, onClose, PHONE);
@@ -367,7 +368,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
     }
   };
   const retryButton = (
-    <button className="pill-btn" disabled={retrying} aria-label={retrying ? "Checking…" : undefined} onClick={retry}>
+    <button ref={retryRef} className="pill-btn" disabled={retrying} aria-label={retrying ? "Checking…" : undefined} onClick={retry}>
       {retrying ? <Working stage="read" label="Checking…" /> : "Try again"}
     </button>
   );
@@ -641,6 +642,12 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
             e.stopPropagation();
             setNumbers(false);
             pick(n);
+          } else if (!PHONE && e.key === "Tab" && !e.shiftKey && !e.altKey && e.target === inputRef.current && retryRef.current) {
+            // The Mac palette uses Tab for the next action. WebKit skips
+            // buttons on plain Tab, so take it to the retry explicitly.
+            e.preventDefault();
+            e.stopPropagation(); // Radix would see the last control and loop back to the field.
+            retryRef.current.focus();
           } else if (e.key === "Tab" && !searchError) {
             e.preventDefault(); // one input; arrows move through the list
             // Tab on a source steps into what can be done with it (Raycast's ⌘K on a result, Linear's Tab).

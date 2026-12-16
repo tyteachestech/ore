@@ -439,6 +439,7 @@ journey("search: when searching the text fails, ⌘K and the sources filter say 
   await page.evaluate(() => { Object.assign(window, { __ORE_FAIL: {} }); });
   await page.keyboard.press("Enter");
   await dialog.locator("[cmdk-item]").filter({ hasText: TESTING }).first().waitFor();
+  if (!await dialog.locator("input").evaluate(el => el === document.activeElement)) throw new Error("After Try again, keyboard focus left the field");
   if (await dialog.locator(".err").count() || await dialog.locator("input").inputValue() !== "plausible") throw new Error("Return did not recover the current search");
   await page.evaluate(() => { Object.assign(window, { __ORE_FAIL: { search: "The index is busy." } }); });
   await page.keyboard.press("Escape");
