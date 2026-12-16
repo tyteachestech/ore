@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import { Database } from "bun:sqlite";
+import { sourceCatalog } from "../src/catalog.ts";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { addHighlight, findAnnotation } from "../src/annotations.ts";
@@ -174,6 +176,28 @@ test("Reader never substitutes a stale copy for a listed source whose frontmatte
   const [shown, listed] = await lookup();
   expect(shown.data).toMatchObject({ dir: item.dir, body: item.body });
   expect(listed.data).toMatchObject([{ dir: item.dir }]);
+});
+
+for (const state of ["missing", "invalid", "busy"]) test(`a broken original stays unavailable during simultaneous reads with a ${state} index`, async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { title: "Learning", type: "article", body: "Original." });
+  const id = item.meta.id, copy = join(dirname(item.dir), "zzz-" + id);
+  cpSync(item.dir, copy, { recursive: true });
+  expect(sourceCatalog(lib).map(row => row.dir)).toEqual([item.dir]);
+  writeFileSync(item.docPath, "---\ntitle: [\n---\n");
+  const index = paths.index(lib);
+  const lock = state === "busy" ? new Database(index) : undefined;
+  if (state === "missing") rmSync(index);
+  if (state === "invalid") writeFileSync(index, "not an index");
+  try {
+    // Exclude readers as well as writers. Each command must fall back to the files.
+    lock?.exec("pragma journal_mode = delete; begin exclusive");
+    const results = await Promise.all([ore(lib, ["show", id]), ore(lib, ["ls", "--ids", id]), ore(lib, ["ls", "--all"])]);
+    expect(results.map(result => result.code)).toEqual([1, 1, 0]);
+    expect(results[2]!.data.items.filter((row: { unavailable?: string }) => !row.unavailable)).toEqual([]);
+    for (const result of results.slice(0, 2)) expect(result.data.error).toContain(basename(item.dir));
+    expect(() => findItem(lib, id)).toThrow(/doc.md/);
+  } finally { lock?.close(); }
 });
 
 for (const warm of [true, false]) for (const scope of ["year", "document", "folder", "frontmatter"]) {

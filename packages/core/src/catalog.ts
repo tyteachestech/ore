@@ -7,7 +7,7 @@ import { openDb } from "./db.ts";
 import { diskStampOf, errorLine, fileStamp, latestRevs, logFiles } from "./fsutil.ts";
 import { ulid } from "./ids.ts";
 import { courseCoverFile, thumbnailFile } from "./ingest/thumbnail.ts";
-import { findItem, itemFolders, oncePerId, readItemDir, sourceFile, sourceWaiting, unavailableOriginal, wordCount, type Item } from "./items.ts";
+import { findItem, itemFolders, oncePerId, readItemDir, sourceFile, sourceWaiting, unavailableOriginals, wordCount, type Item } from "./items.ts";
 import type { Library } from "./library.ts";
 import { readNotes } from "./notes.ts";
 import { linkLines } from "./links.ts";
@@ -98,7 +98,8 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
       db = openDb(lib, 30);
       before = previous(db);
     } catch { /* no usable cache */ }
-    const rows: SourceRow[] = [];
+    const remaining = new Set(before?.rows.keys());
+    let rows: SourceRow[] = [];
     const blocked = new Map<string, string>();
     const changed: Stored[] = [];
     let complete = true;
@@ -133,12 +134,13 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
               has_notes: prior?.details.has_notes ?? (names.includes("notes.md") || names.some(waitingForNote)),
             },
           };
-          before?.rows.delete(dir);
+          remaining.delete(dir);
           rows.push(row);
           const data = JSON.stringify(row);
           if (before && known?.data !== data) changed.push({ dir, stamp: "", data });
         } else if (last) {
-          before?.rows.delete(dir);
+          blocked.set(dir, reason);
+          remaining.delete(dir);
           rows.push({ ...last, unavailable: reason });
         } else {
           unavailable.push(reason);
@@ -158,7 +160,7 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
           continue;
         }
         const sig = stamp(dir, names);
-        before?.rows.delete(dir);
+        remaining.delete(dir);
         const cached = known?.stamp === sig && decode(lib, known);
         if (cached) {
           rows.push(cached);
@@ -172,18 +174,32 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
         waiting((e as { code?: string } | null)?.code === "EBUSY" ? errorLine(e) : `Couldn’t read ${relative(lib.root, dir)}/doc.md or its notes. ${errorLine(e)}`);
       }
     }
-    const listed = oncePerId(rows);
-    if (blocked.size) for (const row of listed) {
-      if (row.unavailable) continue;
-      const reason = unavailableOriginal(lib, row, blocked);
-      if (reason) {
-        row.unavailable = reason;
-        complete = false;
+    if (blocked.size) {
+      // The folder walk reports missing folders first. Restore list order
+      // before choosing the winner among duplicates, including prior ones.
+      rows.sort((a, b) => a.dir < b.dir ? -1 : a.dir > b.dir ? 1 : 0);
+      const prior = oncePerId(rows.filter(row => before?.rows.has(row.dir)));
+      const problemFor = unavailableOriginals(lib, blocked, prior);
+      const local = new Set<string>();
+      for (const row of rows) {
+        if (row.unavailable) continue;
+        const reason = problemFor(row);
+        if (reason) {
+          row.unavailable = reason;
+          complete = false;
+        } else local.add(row.meta.id);
       }
+      // An old row from a missing folder can only stand in when the
+      // document is unavailable. Its log may now identify another source.
+      rows = rows.filter(row => {
+        if (!blocked.has(row.dir) || !local.has(row.meta.id)) return true;
+        if (row.unavailable && !unavailable.includes(row.unavailable)) unavailable.push(row.unavailable);
+        return false;
+      });
     }
-    if (complete && db && before && (changed.length || before.rows.size || !before.rev?.startsWith(VERSION))) {
-      try { save(db, before.rev, changed, [...before.rows.keys()]); } catch { /* a later read can cache it */ }
+    if (complete && db && before && (changed.length || remaining.size || !before.rev?.startsWith(VERSION))) {
+      try { save(db, before.rev, changed, [...remaining]); } catch { /* a later read can cache it */ }
     }
-    return listed;
+    return oncePerId(rows);
   } finally { db?.close(); }
 }

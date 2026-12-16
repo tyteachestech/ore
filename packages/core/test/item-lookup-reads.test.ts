@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import { cpSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { addHighlight } from "../src/annotations.ts";
-import { sourceCatalog } from "../src/catalog.ts";
-import { createItem, findItem, findItemDir, itemsForChange, listItems } from "../src/items.ts";
+import { addHighlight, findAnnotation } from "../src/annotations.ts";
+import { listedItem, sourceCatalog } from "../src/catalog.ts";
+import { createItem, findItem, findItemDir, itemsForChange, listItems, readItemDir } from "../src/items.ts";
 import { tempLibrary } from "./helpers.ts";
 import { readProbe } from "./helpers/read-probe.ts";
 
@@ -75,19 +75,21 @@ test("a renamed article stays usable beside unrelated damage and an unavailable 
   expect(sourceCatalog(lib).filter(row => !row.unavailable).map(row => row.dir)).toEqual([renamed]);
 });
 
-for (const warm of [true, false]) test(`the name Chapter 2 does not make it a copy of another source (${warm ? "listed" : "cold"})`, async () => {
+for (const state of ["listed", "cold", "folder"]) test(`the name Chapter 2 does not make it a copy of another source (${state})`, async () => {
   const lib = await tempLibrary();
   const a = await createItem(lib, { type: "article", title: "One", body: "One thought." });
   const b = await createItem(lib, { type: "article", title: "Two", body: "Another thought." });
   const first = join(dirname(a.dir), "Chapter"), second = first + " 2";
-  if (!warm) addHighlight(a, { exact: a.body, intent: "keep" });
+  if (state === "cold") addHighlight(a, { exact: a.body, intent: "keep" });
+  const mark = addHighlight(b, { exact: b.body, intent: "question" });
   renameSync(a.dir, first);
   renameSync(b.dir, second);
-  if (warm) expect(sourceCatalog(lib)).toHaveLength(2);
-  renameSync(join(first, "doc.md"), join(first, ".doc.md.icloud"));
+  if (state !== "cold") expect(sourceCatalog(lib)).toHaveLength(2);
+  if (state === "folder") renameSync(first, join(dirname(first), ".Chapter.icloud"));
+  else renameSync(join(first, "doc.md"), join(first, ".doc.md.icloud"));
   expect(findItem(lib, b.meta.id).dir).toBe(second);
   expect(itemsForChange(lib, new Set([b.meta.id]))[0]?.dir).toBe(second);
-  expect(sourceCatalog(lib).filter(row => !row.unavailable).map(row => row.dir)).toEqual([second]);
+  expect(sourceCatalog(lib).filter(row => !row.unavailable)).toMatchObject([{ dir: second, questions: [{ id: mark.id }] }]);
 });
 
 test("a damaged original cannot be replaced by the same folder name in another year on a cold start", async () => {
@@ -98,4 +100,104 @@ test("a damaged original cannot be replaced by the same folder name in another y
   writeFileSync(a.docPath, "---\ntitle: [\n---\n");
   expect(() => findItem(lib, a.meta.id, { readOnly: true })).toThrow(/doc.md/);
   expect(sourceCatalog(lib).filter(row => !row.unavailable)).toEqual([]);
+});
+
+for (const [state, copyName, problem] of [
+  ["copy listed", "My book copy", "document"],
+  ["copy listed", "Earlier", "damage"],
+  ["cold", "Yesterday", "folder"],
+  ["cold", "Earlier", "folder"],
+  ["cold", "zzz-id", "damage"],
+  ["cold", "aaa-id", "document"],
+  ["cold", "zzz-id", "folder"],
+  ["cold", "capture", "folder"],
+  ["standard", "aaa-id", "document"],
+  ["standard", "aaa-id", "damage"],
+  ["original listed", "capture in another year", "document"],
+  ["original listed", "capture in another year", "folder"],
+] as const) test(`a copy cannot replace an unresolved original (${state}, ${copyName}, ${problem})`, async () => {
+  const lib = await tempLibrary();
+  const a = await createItem(lib, { type: "article", title: "Learn", body: "A thought." });
+  addHighlight(a, { exact: a.body, intent: "question" });
+  const id = a.meta.id, year = dirname(a.dir);
+  const original = state === "standard" ? a.dir : join(year, "My book");
+  const copy = copyName === "capture in another year"
+    ? join(dirname(year), String(Number(basename(year)) + 1), basename(a.dir))
+    : copyName === "capture" ? a.dir : join(year, copyName.replace("-id", "-" + id));
+  if (state !== "standard") renameSync(a.dir, state === "copy listed" ? copy : original);
+  if (state.endsWith("listed")) expect(sourceCatalog(lib).map(row => row.dir)).toEqual([state === "copy listed" ? copy : original]);
+  if (state === "copy listed") cpSync(copy, original, { recursive: true });
+  else cpSync(original, copy, { recursive: true });
+  const mark = addHighlight(readItemDir(copy), { exact: "thought", intent: "keep" });
+  const doc = join(original, "doc.md");
+  if (problem === "damage") writeFileSync(doc, "---\ntitle: [\n---\n");
+  else if (problem === "folder") renameSync(original, join(year, ".My book.icloud"));
+  else renameSync(doc, join(original, ".doc.md.icloud"));
+
+  const reason = problem === "damage" ? /doc.md/ : /iCloud.*Finder/;
+  const lookups = [
+    () => listedItem(lib, id),
+    () => findItemDir(lib, id),
+    () => findItem(lib, id),
+    () => itemsForChange(lib, new Set([id])),
+    () => findAnnotation(lib, mark.id),
+  ];
+  for (let run = 0; run < 2; run++) {
+    const errors = lookups.map(lookup => {
+      try { lookup(); return "accepted the copy"; }
+      catch (e) { return (e as Error).message; }
+    });
+    const available = sourceCatalog(lib).filter(row => !row.unavailable);
+    expect({ errors, available: available.map(row => row.dir) }).toEqual({
+      errors: lookups.map(() => expect.stringMatching(reason)), available: [],
+    });
+  }
+});
+
+test("a targeted lookup never opens the body of an unrelated renamed book", async () => {
+  const lib = await tempLibrary();
+  const a = await createItem(lib, { type: "article", title: "One", body: "One thought." });
+  const b = await createItem(lib, { type: "article", title: "Other", body: "A long read." });
+  const renamed = join(dirname(b.dir), "The book");
+  renameSync(b.dir, renamed);
+  const probe = readProbe(lib, `
+    const { findItem } = await import(core + "items.ts");
+    active = true;
+    const result = findItem(lib, ${JSON.stringify(a.meta.id)}).body;
+  `);
+  expect(probe.result).toBe(a.body);
+  expect(probe.reads.filter(p => p.endsWith("/doc.md"))).toEqual([a.docPath]);
+});
+
+for (const scope of ["document", "folder"]) test(`a previously listed local article stays readable while its duplicate downloads (${scope})`, async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "article", title: "One", body: "One thought." });
+  const copy = join(dirname(item.dir), "zzz-" + item.meta.id);
+  cpSync(item.dir, copy, { recursive: true });
+  const mark = addHighlight(item, { exact: item.body, intent: "question" });
+  const local = () => sourceCatalog(lib).filter(row => !row.unavailable).map(row => [row.dir, row.questions[0]?.id]);
+  expect(local()).toEqual([[item.dir, mark.id]]);
+  const path = scope === "document" ? join(copy, "doc.md") : copy;
+  renameSync(path, join(dirname(path), "." + basename(path) + ".icloud"));
+  expect(listedItem(lib, item.meta.id).dir).toBe(item.dir);
+  expect(local()).toEqual([[item.dir, mark.id]]);
+});
+
+test("a new log under an old folder name cannot hide the article that moved", async () => {
+  const lib = await tempLibrary();
+  const a = await createItem(lib, { type: "article", title: "One", body: "One thought." });
+  const question = addHighlight(a, { exact: a.body, intent: "question" });
+  const first = join(dirname(a.dir), "Chapter"), moved = first + " 2";
+  renameSync(a.dir, first);
+  expect(sourceCatalog(lib).map(row => row.dir)).toEqual([first]);
+  renameSync(first, moved);
+  const b = await createItem(lib, { type: "article", title: "Two", body: "Another thought." });
+  addHighlight(b, { exact: b.body, intent: "keep" });
+  renameSync(b.dir, first);
+  renameSync(join(first, "doc.md"), join(first, ".doc.md.icloud"));
+  expect(findItem(lib, a.meta.id).dir).toBe(moved);
+  expect(itemsForChange(lib, new Set([a.meta.id]))[0]?.dir).toBe(moved);
+  const warnings: string[] = [];
+  expect(sourceCatalog(lib, warnings).filter(row => !row.unavailable)).toMatchObject([{ dir: moved, questions: [{ id: question.id }] }]);
+  expect(warnings.join(" ")).toContain("iCloud");
 });
