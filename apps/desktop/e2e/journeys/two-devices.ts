@@ -493,7 +493,9 @@ journey("two devices: moving two skills during launch keeps both moves when the 
       await press(phone, row);
       await tap(phone, phone.getByRole("menuitem", { name: "Move to", exact: true }));
       await tap(phone, phone.getByRole("menuitem", { name: "Life", exact: true }));
-      await phone.locator(".action-sheet").waitFor({ state: "detached" });
+      // A long press opens a context menu. Its action runs after focus returns,
+      // so prove the row moved while the file read is still on hold.
+      await section.locator("button").filter({ hasText: name }).waitFor({ timeout: 3500 });
     }
     const moved = async () => (await section.locator("button").allInnerTexts()).slice(-2);
     const during = await moved();
