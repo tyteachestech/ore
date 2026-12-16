@@ -355,8 +355,8 @@ export function itemDirs(lib: Library): string[] {
 
 // A duplicate may be readable while the original is unavailable. Verify
 // every candidate before choosing the same winner as the source list.
-function localItem(dir: string): Item | undefined {
-  if (localStat(join(dir, "doc.md"))) return readItemDir(dir);
+function localItem(dir: string, readOnly = false): Item | undefined {
+  if (localStat(join(dir, "doc.md"), readOnly)) return readItemDir(dir);
 }
 
 function pendingHistory(dir: string) {
@@ -547,11 +547,15 @@ function selectedItems(lib: Library, ids: ReadonlySet<string>, opts: Lookup, par
     blocked.set(dir, error);
   });
   const found: Item[] = [];
-  for (const dir of folders) {
-    if (!named(dir)) continue;
+  const candidates = folders.filter(named);
+  // Finder may have supplied the document before it clears the placeholder.
+  // Only an exact read of a single candidate may use it. Keep changes and
+  // duplicate selection on fully available files.
+  const singleRead = opts.readOnly && partial === undefined && candidates.length === 1 && ![...blocked.keys()].some(named);
+  for (const dir of candidates) {
     // A folder suffix is a hint. Verify the ID in its document.
     try {
-      const item = localItem(dir);
+      const item = localItem(dir, singleRead);
       if (item && wanted(item)) found.push(item);
     } catch (e) {
       blocked.set(dir, sourceReadError(dir, e));
