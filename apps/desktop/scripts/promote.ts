@@ -47,7 +47,7 @@ function build(sha: string, scratch: string, machine: Machine) {
   checkout(sha, { ...machine, repo: cwd });
   // Only carry the toolchain, browser location and app sounds across the boundary.
   const env = {
-    PATH: process.env.PATH, HOME: home, TMPDIR: home, CI: "1", CARGO_TARGET_DIR: target,
+    PATH: process.env.PATH, HOME: home, TMPDIR: home, CI: "true", CARGO_TARGET_DIR: target,
     CARGO_HOME: process.env.CARGO_HOME ?? join(homedir(), ".cargo"),
     RUSTUP_HOME: process.env.RUSTUP_HOME ?? join(homedir(), ".rustup"),
     PLAYWRIGHT_BROWSERS_PATH: process.env.PLAYWRIGHT_BROWSERS_PATH ?? join(homedir(), "Library/Caches/ms-playwright"),
