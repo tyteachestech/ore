@@ -19,7 +19,7 @@ import { keydownFor } from "./menubar";
 import { ownsUndo } from "./history";
 import { change } from "./change";
 import { nothingDue, ReviewSession, variantOpt, type End } from "./review-session";
-import { cardQuotes, ore, opt, PHONE, rescuedWorthSaying, type Annotation, type CardFull, type CardGem, type Grade, type Skill, type Today, type Try } from "./ore";
+import { cardQuotes, ore, opt, PHONE, rereadLocal, rescuedWorthSaying, type Annotation, type CardFull, type CardGem, type Grade, type Skill, type Today, type Try } from "./ore";
 import { tick } from "./phone/haptics";
 import { askMole, Did, Stone, tryLabel, writeUse, usesOf } from "./Forge";
 import { endMood, endSays, endTiles, endVoice, levelUps, recallLine, weeksAgo, type Tile } from "./end-says";
@@ -205,7 +205,28 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   const [loadTry, setLoadTry] = useState(0);
   /** Bumped by Try again after the session failed to start (`ore` down): starts it again. */
   const [startTry, setStartTry] = useState(0);
-  const retryLoad = () => (queue ? setLoadTry : setStartTry)((n) => n + 1);
+  const [rechecking, setRechecking] = useState(false);
+  const retryLoad = async () => {
+    if (rechecking) return;
+    if (PHONE) {
+      // A known source can reopen directly in Review while its file is still away.
+      // An explicit retry must check the disk even within the normal scan interval.
+      const turn = s.turn;
+      const current = () => s.turn === turn && s.source === source && s.pick === pick;
+      setRechecking(true);
+      try {
+        await rereadLocal();
+        if (!current()) return;
+        setError(null);
+      } catch (e) {
+        if (current()) setError(errorText(e));
+        return;
+      } finally {
+        setRechecking(false);
+      }
+    }
+    (queue ? setLoadTry : setStartTry)((n) => n + 1);
+  };
   /** When the answer showed: the same key again right after it is the confidence key pressed twice, not a rating.
    *  Another key is his rating, however fast (F1005: ⌘⌫ then 1 lost the 1). */
   const shownAnswerAt = useRef(0);
@@ -826,7 +847,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       }
       if (e.key === "Enter" && onSurface && error && (entry || !queue)) {
         e.preventDefault();
-        retryLoad();
+        void retryLoad();
       }
       return;
     }
@@ -1054,14 +1075,14 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       </div>
       <div className="review-body">
         {error && (
-          <p className="err">
+          <p className="err" role="alert">
             {error}
             {(!queue || (entry && !card)) && (
               <>
                 {" "}
                 <Hint text={<>Try again <kbd>↵</kbd></>}>
-                  <button className="link" autoFocus onClick={retryLoad}>
-                    Try again
+                  <button className={PHONE ? "pill-btn" : "link"} autoFocus disabled={rechecking} onClick={() => void retryLoad()}>
+                    {rechecking ? "Checking…" : "Try again"}
                   </button>
                 </Hint>
               </>
