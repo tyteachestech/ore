@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { notesPath, skillNotesPath } from "../src/notes.ts";
@@ -96,14 +96,18 @@ describe("tutor: what it sees", () => {
   });
 
   test("files he attached reach the agent: this message's and the recent turns', by path, with the Read tool; a path outside chats/files is refused (D189)", async () => {
-    const { lib } = await library();
+    const { lib: disk } = await library();
+    // ~/Ore can point to either iCloud or a verified local copy. The file list, message and read
+    // permission must identify exactly the same files in that library.
+    const lib = { root: join(binDir, "Ore") };
+    symlinkSync(disk.root, lib.root, "dir");
     const png = await attachToChat(lib, { name: "chart.png", data: new Uint8Array([137, 80, 78, 71]) });
     const txt = await attachToChat(lib, { name: "notes.txt", data: new TextEncoder().encode("spacing") });
     const out = { ...OK, reply: "Chart.png shows a forgetting curve.", title: "A chart" };
     fakeClaude([out]);
     await tutor(lib, "what does this show?", { files: [png], earlier: [{ message: "see my notes", reply: "Read them.", files: [txt] }] });
     const m = JSON.parse(readFileSync(join(binDir, "msgs.jsonl"), "utf8").trim()) as string;
-    const abs = (f: { path: string }) => join(lib.root, f.path);
+    const abs = (f: { path: string }) => realpathSync(join(lib.root, f.path));
     expect(m).toContain(`Files to read:\n- ${abs(txt)}\n- ${abs(png)}`);
     const input = sent()[0] as unknown as { attached: unknown; earlier: { attached?: unknown }[] };
     expect(input.attached).toEqual([{ name: "chart.png", file: abs(png) }]);
@@ -112,8 +116,7 @@ describe("tutor: what it sees", () => {
     // F263: with a file attached the run could read any file on the Mac, and fetch web addresses too.
     // It reads the attached files and nothing else (D292): no search-the-disk tools, and it starts in chats/files.
     expect(argv[argv.indexOf("--tools") + 1]).toBe("Read,WebSearch,WebFetch");
-    const real = (f: { path: string }) => realpathSync(abs(f));
-    expect(argv.slice(argv.indexOf("--allowedTools") + 1, argv.indexOf("--permission-mode"))).toEqual([`Read(/${real(txt)})`, `Read(/${real(png)})`, "WebSearch", "WebFetch"]);
+    expect(argv.slice(argv.indexOf("--allowedTools") + 1, argv.indexOf("--permission-mode"))).toEqual([`Read(/${abs(txt)})`, `Read(/${abs(png)})`, "WebSearch", "WebFetch"]);
     expect(readFileSync(join(binDir, "cwd"), "utf8")).toBe(realpathSync(join(lib.root, "chats/files")));
     await expect(tutor(lib, "and this?", { files: [{ name: "x", path: "../secrets.txt" }] })).rejects.toThrow('no attached file "../secrets.txt"');
     // An earlier turn's file that is gone is left out, and the follow-up still goes.
