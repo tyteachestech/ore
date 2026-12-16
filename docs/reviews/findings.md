@@ -1,5 +1,7 @@
 # Findings
 
+[Everyday reliability](reliability.md) tracks confirmed regressions separately from design observations, unresolved reports and tooling failures.
+
 Every bug or UX miss anyone finds lands here as one row: a Codex or ChatGPT sweep, a stress test, a code review, a failing test, a thing Tyler jots down. A sweep reads this file before it starts, instead of a hand-written "already covered" list, so nothing is checked or argued twice. `apps/desktop/test/findings.test.ts` checks the table.
 
 ## Rules
