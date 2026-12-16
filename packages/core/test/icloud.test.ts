@@ -15,7 +15,7 @@ import { readReviews, reviewLogFiles } from "../src/reviews.ts";
 import { endSession, readSessions, startSession } from "../src/sessions.ts";
 import { acceptSuggestedSkill, loadSkills, removeSkill, restoreSkill, undoSuggestedSkill } from "../src/skills.ts";
 import { cardHistory, dueQueue, recordReview } from "../src/study.ts";
-import { today } from "../src/today.ts";
+import { reviewOpening, today } from "../src/today.ts";
 import { tempLibrary } from "./helpers.ts";
 import { readProbe } from "./helpers/read-probe.ts";
 
@@ -261,6 +261,36 @@ for (const scope of ["file", "folder"]) test(`an offloaded review log cannot mak
   expect(readReviews(lib)).toHaveLength(1);
   await recordReview(lib, card.meta.id, { rating: 2, confidence: 2 });
   expect(readReviews(lib)[1]!.state_before.reps).toBe(1);
+});
+
+test("an offloaded session log cannot hide a retry owed past midnight (F-new-offloaded-session-log)", async () => {
+  const { lib, card } = await library();
+  const started = new Date(2026, 5, 1, 23, 58);
+  const main = await startSession(lib, started);
+  await recordReview(lib, card.meta.id, { rating: 1, confidence: 1, session: main.id, now: new Date(2026, 5, 1, 23, 59) });
+  const now = new Date(2026, 5, 2, 0, 1);
+  const file = deviceLog(paths.sessionLog(lib, started));
+  const holder = evict(file);
+  expect(() => reviewOpening(lib, now, { start: true })).toThrow(/session.*iCloud.*Finder/i);
+  expect(() => today(lib, now)).toThrow(/session.*iCloud.*Finder/i);
+  renameSync(holder, file);
+  expect(reviewOpening(lib, now, { start: true }).queue[0]).toMatchObject({ id: card.meta.id, relearn: true });
+  expect(today(lib, now).caught_up).toBe(false);
+});
+
+test("a quick quiz checks the session underneath it before appending its own start", async () => {
+  const { lib } = await library();
+  const started = new Date(2026, 5, 1, 12);
+  const first = await startSession(lib, started);
+  const file = deviceLog(paths.sessionLog(lib, started));
+  const holder = evict(file);
+  const now = new Date(2026, 6, 1, 12);
+  await expect(startSession(lib, now, { stack: true })).rejects.toThrow(/session.*iCloud.*Finder/i);
+  expect(existsSync(deviceLog(paths.sessionLog(lib, now)))).toBe(false);
+  expect(readFileSync(paths.openSession(lib), "utf8")).toBe(first.id);
+  renameSync(holder, file);
+  const next = await startSession(lib, now, { stack: true });
+  expect(readSessions(lib)).toEqual([first, next]);
 });
 
 test("an offloaded sessions folder protects past receipts and the open session on Mac (F-new-mac-session-folder)", async () => {

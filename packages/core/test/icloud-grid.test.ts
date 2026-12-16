@@ -26,7 +26,7 @@ const LATE = "a phone's log that arrives after the Mac's later reviews replays i
 
 const GRID: Record<string, Row> = {
   "review log (reviews/<month>.<device>.jsonl)": { evicted: PHONE_WAITS, copy: LOG_COPY, half: "an append after a last line that lost its newline keeps both records", late: LATE, order: LATE },
-  "session log (sessions/)": { evicted: PHONE_WAITS, copy: LOG_COPY, half: "a cut-off session or variants log line is reported", late: "gap: a session's end arriving before its start from another device", order: "gap: receipts out of time order" },
+  "session log (sessions/)": { evicted: "an offloaded session log cannot hide a retry owed past midnight", copy: LOG_COPY, half: "a cut-off session or variants log line is reported", late: "gap: a session's end arriving before its start from another device", order: "gap: receipts out of time order" },
   "highlights (annotations.<device>.jsonl)": { evicted: PHONE_WAITS, copy: "gap: a conflicted copy of a highlights log read once", half: "gap: a cut-off highlights line", late: "gap: a highlight edited on two devices offline", order: "gap: a highlight's edits out of order across devices" },
   "source text (doc.md)": { evicted: "a source whose doc.md iCloud hasn't downloaded is waiting, never an add to delete", copy: COPIES, half: "gap: a doc.md cut short re-anchors its highlights", late: ONE, order: ONE },
   "source folder": { evicted: "an add killed before its doc.md was written leaves a folder doctor names", copy: "a copied source folder or card file lists once", half: "gap: a folder with doc.md but not its original yet", late: ONE, order: ONE },
