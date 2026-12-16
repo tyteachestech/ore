@@ -12,7 +12,9 @@ import { getNotes, setNotes } from "../src/notes.ts";
 import { readReviews, reviewLogFiles } from "../src/reviews.ts";
 import { endSession, readSessions, startSession } from "../src/sessions.ts";
 import { cardHistory, recordReview } from "../src/study.ts";
+import { today } from "../src/today.ts";
 import { tempLibrary } from "./helpers.ts";
+import { readProbe } from "./helpers/read-probe.ts";
 
 // The library as iCloud leaves it (icloud-grid.test.ts names what each test here covers): a file evicted to a
 // ".<name>.icloud" placeholder, a copy it made when two devices wrote one file ("notes 2.md"), a file it brought
@@ -141,6 +143,36 @@ test("an offloaded review log cannot make a second rating start from an empty hi
   expect(readReviews(lib)).toHaveLength(1);
   await recordReview(lib, card.meta.id, { rating: 2, confidence: 2 });
   expect(readReviews(lib)[1]!.state_before.reps).toBe(1);
+});
+
+test("an offloaded exercise cannot count as caught up on Mac (F-new-offloaded-exercise)", async () => {
+  const { lib, card } = await library();
+  const tomorrow = new Date(Date.now() + 864e5);
+  expect(today(lib, tomorrow).due).toBe(1);
+  const holder = evict(card.path);
+  expect(() => today(lib, tomorrow)).toThrow(/iCloud.*Finder/);
+  renameSync(holder, card.path);
+  expect(today(lib, tomorrow).due).toBe(1);
+});
+
+for (const code of ["EACCES", "EIO", "EDEADLK"]) test(`a failed exercise read on Mac leaves Today incomplete (${code}, F-new-unreadable-exercise)`, async () => {
+  const { lib, card } = await library();
+  const { result } = readProbe(lib, `
+    mock.module("node:fs", () => ({ ...fs,
+      readFileSync(p, ...args) {
+        if (active && p === ${JSON.stringify(card.path)}) throw Object.assign(new Error("Cannot read exercise"), { code: "${code}", path: p });
+        return read(p,...args);
+      }
+    }));
+    const { today } = await import(core + "today.ts");
+    const tomorrow = new Date(Date.now() + 864e5);
+    active = true;
+    let during;
+    try { during = today(lib, tomorrow).caught_up; } catch (e) { during = e.code; }
+    active = false;
+    const result = { during, after: today(lib, tomorrow).due };
+  `);
+  expect(result).toEqual({ during: code, after: 1 });
 });
 
 test("an offloaded note stays protected even while its source text is downloaded", async () => {

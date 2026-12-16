@@ -31,7 +31,7 @@ const GRID: Record<string, Row> = {
   "source text (doc.md)": { evicted: "a source whose doc.md iCloud hasn't downloaded is waiting, never an add to delete", copy: COPIES, half: "gap: a doc.md cut short re-anchors its highlights", late: ONE, order: ONE },
   "source folder": { evicted: "an add killed before its doc.md was written leaves a folder doctor names", copy: "a copied source folder or card file lists once", half: "gap: a folder with doc.md but not its original yet", late: ONE, order: ONE },
   "source note (notes.md)": { evicted: PHONE_WAITS, copy: "a synced copy of a source's note holding lines the note doesn't is named by doctor", half: "gap: a note cut short", late: ONE, order: ONE },
-  "exercise (cards/<id>.md)": { evicted: PHONE_WAITS, copy: COPIES, half: "a card cut before its frontmatter ends leaves review and is named", late: ONE, order: ONE },
+  "exercise (cards/<id>.md)": { evicted: "an offloaded exercise cannot count as caught up on Mac", copy: COPIES, half: "a card cut before its frontmatter ends leaves review and is named", late: ONE, order: ONE },
   "skills.yaml": { evicted: "a library missing only skills.yaml is not a missing library", copy: COPIES, half: "skills.yaml that can't be read says which skill and what to do", late: ONE, order: ONE },
   "fsrs-params.json": { evicted: "gap: weights not downloaded yet fall back to the default", copy: "gap: a copy of the weights", half: "a damaged fsrs-params.json falls back to the default weights", late: ONE, order: ONE },
   "skill note (skills/)": { evicted: PHONE_WAITS, copy: "a copy of a skill's folder kept in a folder of his own is not taken for the skill's", half: "gap: a skill note cut short", late: ONE, order: ONE },

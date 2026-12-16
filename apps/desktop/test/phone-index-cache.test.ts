@@ -213,19 +213,20 @@ for (const scope of ["year", "source", "document"]) {
   });
 }
 
-for (const warm of [true, false]) {
-  test(`an unreadable exercise cannot declare Today caught up (${warm ? "warm" : "cold"}, F-new-blocked-exercise)`, () => {
+for (const scope of ["file", "folder"]) for (const warm of [true, false]) {
+  test(`an unreadable exercise cannot declare Today caught up (${scope}, ${warm ? "warm" : "cold"}, F-new-blocked-exercise)`, () => {
     const result = phoneLibrary(String.raw`
       const { isCaughtUp } = await import("../../packages/core/src/study.ts");
       const card = "cards/" + good + ".md";
       const check = f => { try { return f(); } catch (e) { if (e.code !== "EBUSY") throw e; return "incomplete"; } };
       const read = () => [check(() => today(lib).due), check(() => isCaughtUp(lib, new Date())), check(() => dueQueue(lib).length)];
-      if (!${warm}) blocked = [card];
+      const path = "${scope}" === "folder" ? "cards" : card;
+      if (!${warm}) blocked = [path];
       await fs.mountDisk(lib.root, "/folder", shell, { local: true, syncing: false });
       if (${warm}) {
         const before = read();
         if (before[0] !== 1 || before[1] !== false) throw Error("expected one due exercise");
-        blocked = [card];
+        blocked = [path];
         await fs.rescan();
       }
       const during = read();
