@@ -1,22 +1,20 @@
-import { Database } from "bun:sqlite";
+import type { Database } from "bun:sqlite";
 import { readdirSync, statSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { join, relative } from "node:path";
 import { annotationRevs, annotationsPath, isQuestionOnly, readAnnotations, waitingForHighlights } from "./annotations.ts";
+import { decode, previous, revision, VERSION, type Stored } from "./catalog-cache.ts";
 import { openDb } from "./db.ts";
 import { diskStampOf, errorLine, fileStamp, latestRevs, logFiles } from "./fsutil.ts";
 import { ulid } from "./ids.ts";
 import { courseCoverFile, thumbnailFile } from "./ingest/thumbnail.ts";
-import { findItem, itemFolders, oncePerId, parseItemMeta, readItemDir, sourceFile, sourceWaiting, wordCount, type Item } from "./items.ts";
-import { paths, type Library } from "./library.ts";
+import { findItem, itemFolders, oncePerId, readItemDir, sourceFile, sourceWaiting, unavailableOriginal, wordCount, type Item } from "./items.ts";
+import type { Library } from "./library.ts";
 import { readNotes } from "./notes.ts";
 import { linkLines } from "./links.ts";
 import { originalViewFile } from "./original-view.ts";
 import { triesIn } from "./tries.ts";
 import { questionsIn } from "./questions.ts";
 
-// Display data only. No body, review state or write goes through this table. A new version
-// invalidates just the catalog, leaving search and the review queue alone.
-const VERSION = "5/";
 const waitingForNote = (name: string) => name.toLowerCase() === ".notes.md.icloud";
 export const waitingForDetails = (name: string) => waitingForNote(name) || waitingForHighlights(name);
 
@@ -44,21 +42,6 @@ function rowFor(lib: Library, item: Item) {
 }
 
 export type SourceRow = ReturnType<typeof sourceRow> & { unavailable?: string };
-type Stored = { dir: string; stamp: string; data: string };
-
-function decode(lib: Library, stored: Stored): SourceRow | undefined {
-  try {
-    const row: SourceRow = JSON.parse(stored.data);
-    if (row.dir !== stored.dir || resolve(row.dir) !== row.dir || dirname(dirname(row.dir)) !== paths.items(lib)) return;
-    if (row.details.path !== relative(lib.root, join(row.dir, "doc.md"))) return;
-    if (!Array.isArray(row.questions) || !Array.isArray(row.tries) || !Array.isArray(row.links)) return;
-    for (const file of [row.details.source_file, row.details.thumbnail, row.details.course_cover, row.details.original_view])
-      if (file !== undefined && (resolve(file) !== file || dirname(file) !== row.dir)) return;
-    row.meta = parseItemMeta(row.meta);
-    return row;
-  } catch { return; }
-}
-
 // Include the names themselves: a second device can supply a new highlight log whose
 // time is older than the first one's. An atomic save can preserve size and mtime.
 function stamp(dir: string, names: string[]): string {
@@ -72,46 +55,12 @@ function stamp(dir: string, names: string[]): string {
   })]);
 }
 
-const revision = (db: Database) => db.query<{ value: string }, []>("select value from meta where key = 'catalog'").get()?.value;
-
-function previous(db: Database) {
-  return db.transaction(() => {
-    const rev = revision(db);
-    const rows = rev?.startsWith(VERSION) ? db.query<Stored, []>("select * from catalog order by dir").all() : [];
-    return { rev, rows: new Map(rows.map((r) => [r.dir, r])) };
-  })();
-}
-
-/** Last complete list at launch. Do not open or upgrade the main index, wait on a
- *  writer, scan folders, or infer an empty library from a cache miss. */
-export function cachedCatalog(lib: Library): SourceRow[] | null {
-  const documents = cachedDocuments(lib);
-  return documents && oncePerId(documents.map(({ row }) => row));
-}
+export { cachedCatalog, cachedDocuments } from "./catalog-cache.ts";
 
 /** The Reader and a single-row refresh use the same source. Consult the last list
  *  only on damage, and only to rule out a substitute. The document still supplies every word. */
 export function listedItem(lib: Library, ref: string) {
-  return findItem(lib, ref, { readOnly: true, listedId: dir => cachedCatalog(lib)?.find(row => row.dir === dir)?.meta.id });
-}
-
-/** Keep all folders, including copies, until the first scan has accounted for moves and deletions. */
-export function cachedDocuments(lib: Library) {
-  let db: Database | undefined;
-  try {
-    db = new Database(paths.index(lib), { readonly: true });
-    db.exec("pragma busy_timeout = 0");
-    const { rev, rows } = previous(db);
-    if (!rev?.startsWith(VERSION)) return null;
-    const out: { row: SourceRow; stamp: string }[] = [];
-    for (const stored of rows.values()) {
-      const row = decode(lib, stored);
-      if (!row) return null;
-      out.push({ row, stamp: stored.stamp });
-    }
-    return out;
-  } catch { return null; }
-  finally { db?.close(); }
+  return findItem(lib, ref, { readOnly: true });
 }
 
 /** Native part of doc.md's fileStamp, the first file in stamp(). A partial row has no stamp. */
@@ -150,12 +99,14 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
       before = previous(db);
     } catch { /* no usable cache */ }
     const rows: SourceRow[] = [];
+    const blocked = new Map<string, string>();
     const changed: Stored[] = [];
     let complete = true;
     for (const dir of itemFolders(lib, (error, folder) => {
       complete = false;
       const reason = errorLine(error);
       unavailable.push(reason);
+      blocked.set(folder, reason);
       // No children were listed. Keep just this folder’s last known rows so
       // Feed can still recognise saved posts, including archived ones.
       if (before) for (const stored of before.rows.values()) {
@@ -189,7 +140,10 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
         } else if (last) {
           before?.rows.delete(dir);
           rows.push({ ...last, unavailable: reason });
-        } else unavailable.push(reason);
+        } else {
+          unavailable.push(reason);
+          blocked.set(dir, reason);
+        }
       };
       try {
         names = readdirSync(dir);
@@ -218,9 +172,18 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
         waiting((e as { code?: string } | null)?.code === "EBUSY" ? errorLine(e) : `Couldn’t read ${relative(lib.root, dir)}/doc.md or its notes. ${errorLine(e)}`);
       }
     }
+    const listed = oncePerId(rows);
+    if (blocked.size) for (const row of listed) {
+      if (row.unavailable) continue;
+      const reason = unavailableOriginal(lib, row, blocked);
+      if (reason) {
+        row.unavailable = reason;
+        complete = false;
+      }
+    }
     if (complete && db && before && (changed.length || before.rows.size || !before.rev?.startsWith(VERSION))) {
       try { save(db, before.rev, changed, [...before.rows.keys()]); } catch { /* a later read can cache it */ }
     }
-    return oncePerId(rows);
+    return listed;
   } finally { db?.close(); }
 }

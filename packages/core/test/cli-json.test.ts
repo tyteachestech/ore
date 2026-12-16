@@ -99,6 +99,19 @@ for (const scope of ["file", "folder", "year"]) test(`a highlight edit waits for
   expect(findAnnotation(lib, highlight.id).annotation.note).toBe("Keep my note.");
 });
 
+test("a highlight edit names a damaged document and how to repair it (F-new-highlight-frontmatter)", async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { title: "Learning", type: "article", body: "Explain it." });
+  const mark = addHighlight(item, { exact: item.body, intent: "keep" });
+  writeFileSync(item.docPath, "---\ntitle: [\n---\n");
+  const before = saved(lib);
+  const result = await ore(lib, ["annotate", mark.id, "--note", "Keep my note."]);
+  expect(result.code).toBe(1);
+  expect(result.data.error).toContain(basename(item.dir) + "/doc.md");
+  expect(result.data.error).toContain("Fix the lines between the --- lines");
+  expect(saved(lib)).toEqual(before);
+});
+
 test("a highlight edit uses the source in its own folder, even after a misleading rename (F-new-highlight-folder)", async () => {
   const lib = await tempLibrary();
   const one = await createItem(lib, { title: "Learning", type: "article", body: "Explain the idea." });
@@ -162,6 +175,44 @@ test("Reader never substitutes a stale copy for a listed source whose frontmatte
   expect(shown.data).toMatchObject({ dir: item.dir, body: item.body });
   expect(listed.data).toMatchObject([{ dir: item.dir }]);
 });
+
+for (const warm of [true, false]) for (const scope of ["year", "document", "folder", "frontmatter"]) {
+  test(`Reader, highlight edits and import Undo wait for the same original (${scope}, ${warm ? "listed" : "cold"})`, async () => {
+    const lib = await tempLibrary();
+    const item = await createItem(lib, { title: "Learning", type: "article", body: "Original.", skills: ["learning", "teaching"] });
+    const mark = addHighlight(item, { exact: item.body, intent: "keep" });
+    const id = item.meta.id, year = dirname(item.dir);
+    const dir = scope === "year" ? item.dir : join(year, "My book");
+    if (dir !== item.dir) renameSync(item.dir, dir);
+    const copy = scope === "year" ? join(paths.items(lib), String(Number(basename(year)) + 1), basename(dir))
+      : warm ? join(year, "Yesterday") : dir + " copy";
+    cpSync(dir, copy, { recursive: true });
+    const doc = join(dir, "doc.md"), original = readFileSync(doc, "utf8");
+    writeFileSync(join(copy, "doc.md"), original.replace("Original.", "Outdated."));
+    const list = async () => (await ore(lib, ["ls", "--all"])).data.items;
+    if (warm) expect(await list()).toMatchObject([{ id, dir }]);
+    const path = scope === "year" ? year : scope === "folder" ? dir : doc;
+    const placeholder = join(dirname(path), "." + basename(path) + ".icloud");
+    if (scope === "frontmatter") writeFileSync(doc, "---\ntitle: [\n---\n");
+    else renameSync(path, placeholder);
+    if (warm) expect(await list()).toMatchObject([{ dir, unavailable: expect.any(String) }]);
+    const before = saved(lib);
+    const show = () => ore(lib, ["show", id, "--annotations"]);
+    const undo = () => ore(lib, ["edit", id, "--filing", JSON.stringify({ filed: ["teaching"] }), "--undo"]);
+    const edit = () => ore(lib, ["annotate", mark.id, "--note", "Keep this."]);
+    const results = [await show(), await ore(lib, ["ls", "--ids", id]), await undo(), await edit()];
+    expect(results.map(r => r.code)).toEqual([1, 1, 1, 1]);
+    expect(results[0]!.data.error).toMatch(scope === "frontmatter" ? /My book\/doc.md/ : /iCloud.*Finder/);
+    expect(saved(lib)).toEqual(before);
+    if (scope === "frontmatter") writeFileSync(doc, original);
+    else renameSync(placeholder, path);
+    expect((await show()).data).toMatchObject({ dir, body: item.body, skills: ["learning", "teaching"] });
+    rmSync(copy, { recursive: true });
+    expect((await undo()).code).toBe(0);
+    expect((await edit()).code).toBe(0);
+    expect(findAnnotation(lib, mark.id)).toMatchObject({ item: { dir, meta: { skills: ["learning"] } }, annotation: { rev: 2, note: "Keep this." } });
+  });
+}
 
 for (const name of ["aaa", "zzz"]) test(`Reader opens the listed article beside a damaged duplicate (${name}, F-new-reader-duplicate)`, async () => {
   const lib = await tempLibrary();
@@ -478,6 +529,24 @@ test("cards --item resolves the same source references as show (JSON-08)", async
   // A source whose folder is gone: doctor says to find its exercises and retire them, so its full id still lists them.
   rmSync(item.dir, { recursive: true, force: true });
   expect((await ore(lib, ["cards", "--item", item.meta.id])).data.map((c: { id: string }) => c.id)).toEqual([card.meta.id]);
+});
+
+for (const scope of ["other year", "damaged copy"]) test(`a readable article keeps its questions beside a failure (${scope})`, async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { title: "Practice", type: "article", body: "What helps?", skills: ["learning"] });
+  const q = addHighlight(item, { exact: item.body, intent: "question" });
+  const id = item.meta.id;
+  if (scope === "other year") {
+    renameSync(item.dir, join(dirname(item.dir), "My reading"));
+    mkdirSync(join(paths.items(lib), ".2002.icloud"));
+  } else {
+    const duplicate = join(dirname(item.dir), "zzz-" + id);
+    mkdirSync(duplicate);
+    writeFileSync(join(duplicate, "doc.md"), "---\ntitle: [\n---\n");
+  }
+  expect((await ore(lib, ["show", id])).data.body).toBe(item.body);
+  const result = await ore(lib, ["questions", "--item", id, "--with-status"]);
+  expect(result.data).toMatchObject({ questions: [{ id: q.id, here: "from" }], warning: expect.stringContaining("questions") });
 });
 
 test("available questions survive an unrelated download on the skill and the source", async () => {
