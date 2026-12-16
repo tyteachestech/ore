@@ -73,6 +73,27 @@ test("the phone preserves literal quote and star characters in an exact title", 
   expect(index.search(title, 1).map((h) => h.ref)).toEqual(["literal"]);
 });
 
+test("reading exercises on the phone asks SQLite for column names once and keeps the reviewed state", () => {
+  const db = new Database("phone-exercise-rows");
+  db.exec(statement(/create table cards\([^;]*;/));
+  db.exec(statement(/create table card_state\([^;]*;/));
+  db.exec("insert into cards(id, state, skills, topics) values ('a', 'draft', '[]', '[]'), ('b', 'draft', '[\"learning\"]', '[]')");
+  db.exec("insert into card_state(id, reps, retention) values ('b', 1, 0.85)");
+  const lib = new LibraryIndex(db as unknown as LibraryIndex["db"], { root: "phone-exercise-rows" });
+  const probe = db["db"].prepare("select 1");
+  const names = spyOn(Object.getPrototypeOf(probe) as typeof probe, "getColumnNames");
+  probe.free();
+  try {
+    const rows = lib.cards();
+    expect(rows).toHaveLength(2);
+    expect(rows.find(row => row.id === "a")).toMatchObject({ state: "draft", retention: 0.9, fsrs: null });
+    expect(rows.find(row => row.id === "b")).toMatchObject({ state: "live", retention: 0.85, skills: ["learning"] });
+    expect(names).toHaveBeenCalledTimes(1);
+  } finally {
+    names.mockRestore();
+  }
+});
+
 test("a phone index rebuild prepares each batch write once and releases it even if the batch fails", () => {
   const db = new Database("phone-index-batch");
   db.exec("create table sources (id text primary key, title text, done int)");
