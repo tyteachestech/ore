@@ -570,6 +570,7 @@ function LibraryApp() {
   /** Live sources filed under no skill, as the Mac's No skill row counts them. */
   const loose = useMemo(() => items?.filter((i) => !i.archived_at && !i.preview && !i.skills.length) ?? null, [items]);
   const [skills, setSkills] = useState<Skill[]>([]);
+  const [skillsKnown, setSkillsKnown] = useState(false);
   const [skill, setSkill] = useState<string | null>(start.skill);
   const skillNow = useRef(skill);
   skillNow.current = skill;
@@ -695,16 +696,20 @@ function LibraryApp() {
   };
   // Whether the library has answered for the source the saved place opens on (below, F120).
   const [startKnown, setStartKnown] = useState(!start.openId);
+  // A partial list can open a source, but only the first complete one can dismiss a saved place.
+  const [confirmed, setConfirmed] = useState(false);
   const [{ refresh, listChange: changeList }] = useState(() => sourceLists({
     ore, items: setItems, archived: setArchived,
     error: (reason) => {
       setError(reason);
       // A failed read cannot tell us the saved source is gone. Let the Reader explain (F128).
       if (reason) setStartKnown(true);
+      else setConfirmed(true);
     },
     alongside: () => [
       ore<Skill[]>("skills").then((skills) => () => {
         setSkills(skills);
+        setSkillsKnown(true);
         void shareSkills(skills.filter((k) => !k.archived));
       }),
       ore<Waiting[]>("inbox").then((inbox) => () => setWaiting(inbox.filter((l) => !removing.current.has(l.id)))),
@@ -716,13 +721,13 @@ function LibraryApp() {
   const loaded = items !== null;
   // The same for a Review this source he left open: it goes back to Today, not to an error.
   useEffect(() => {
-    if (loaded && reviewing?.source && !items!.some((i) => i.id === reviewing.source)) setReviewing(null);
-  }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (confirmed && reviewing?.source && !items!.some((i) => i.id === reviewing.source)) setReviewing(null);
+  }, [confirmed]); // eslint-disable-line react-hooks/exhaustive-deps
   // Until the library has said the saved source is still there, its reader stays shut over Today: opened at
   // once, it showed `no item matches "01M4…"` for as long as the two lists took to load (F120).
   useEffect(() => {
     const id = start.openId;
-    if (!loaded || !id) return;
+    if (!confirmed || !id) return;
     if (items!.some((i) => i.id === id)) return setStartKnown(true);
     // A Feed post he was reading is in no list: it is still there unless it was cleared meanwhile (a day on).
     void (start.preview ? ore("show", id).then(() => [{ id }], () => []) : Promise.resolve(archived ?? []))
@@ -740,7 +745,7 @@ function LibraryApp() {
       .finally(() => setStartKnown(true));
     // Once, on the first list: later a missing source is one he just archived from inside it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded]);
+  }, [confirmed]);
   // Links waiting in the inbox (added with +, or shared from another app) are imported here, by the Mac's
   // own importer (D235). One this phone can't read keeps its reason, and the Mac tries it.
   const [reading, setReading] = useState(false);
@@ -1170,7 +1175,7 @@ function LibraryApp() {
   };
 
   // A full screen opens over the tabs, which stay underneath for the swipe back to reveal.
-  const over = reviewing && (!reviewing.source || loaded) ? (
+  const over = reviewing && (!reviewing.source || confirmed || items?.some((i) => i.id === reviewing.source && !i.unavailable)) ? (
       <Screen className="phone-full" onBack={endReview}>
         <Boundary onBack={endReview}>
           <Review
@@ -1229,7 +1234,7 @@ function LibraryApp() {
             targets={targets}
             onOpenLink={openLink}
             onBack={backFromSource}
-            onChanged={() => void refresh(openId ? [openId] : undefined)}
+            onChanged={() => void refresh(openId && !error ? [openId] : undefined)}
             onSkillsChanged={() => void refresh()}
             onDone={() => {
               // Only the source he finished closes: one he opened during the moment's second stays, and so does a
@@ -1251,7 +1256,7 @@ function LibraryApp() {
   const skillName = skillOf?.name;
   const courseOf = course ? lessonsOf(items ?? [], course) : [];
   // A skill gone from the library (deleted on the Mac) closes its page and note, as a gone source does.
-  const skillGone = loaded && !!skill && !skillOf;
+  const skillGone = skillsKnown && !!skill && !skillOf;
   useEffect(() => void (skillGone && (setSkill(null), setSkillNote(false))), [skillGone]);
   // However a source was left (Back, archived or deleted from its menu, an error's way out): no note waits behind
   // the next one he opens.
@@ -1259,7 +1264,7 @@ function LibraryApp() {
     if (!openId) (backTo.current = []), (backToSkillNote.current = null);
   }, [openId]);
   // A course archived or gone (on the Mac) closes its screen.
-  const courseGone = loaded && !!course && !courseOf.length;
+  const courseGone = loaded && !error && !!course && !courseOf.length;
   useEffect(() => void (courseGone && setCourse(null)), [courseGone]);
   const removeWaiting = (l: Waiting) => {
     // Keep the descriptor and attachment in core; Undo restores the same entry, including shared files.

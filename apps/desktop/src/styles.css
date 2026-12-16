@@ -953,6 +953,7 @@ img.doc-thumb { cursor: zoom-in; }
 :root[data-page="light"] .reader-pane,
 :root[data-page="light"] .settings-sample,
 :root[data-page="light"].phone .phone-source:not(:has(.reader.noting)) > .phone-bar,
+:root[data-page="light"].phone .phone-source .reader > .empty-state.err,
 :root[data-page="light"].phone .looks-sheet {
   color-scheme: light;
   --bg: #fbfbfa;
@@ -3856,6 +3857,8 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 /* Sticky offsets count from inside the scroller's padding, which already clears the top bar. */
 .phone-source .player-pin { top: 0; }
 .phone .phone-source :is(.mynotes-text, .side-tabs-root, .reader > .empty-state, .reader-loading) { padding-top: 48px; }
+.phone .phone-source .empty-state.err { color: var(--text); padding-inline: 16px; font-size: calc(17px * var(--type, 1)); }
+.phone .phone-source .empty-state.err .pill-btn { min-height: 44px; height: auto; font-size: inherit; }
 .phone-source:has(.reader.bars-hidden:not(.noting)) > .phone-bar { transform: translateY(-100%); }
 .phone .reader.bars-hidden:not(.noting) .reader-tools { transform: translateY(-44px); opacity: 0; pointer-events: none; }
 /* Progress and actions share the same edge. Let the longer labels claim a little more of the row.

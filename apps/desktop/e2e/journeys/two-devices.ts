@@ -190,6 +190,35 @@ journey("two devices: an iCloud download holds only its article, and Try again r
     await row(TESTING).waitFor({ timeout: 3500 });
     await retry.waitFor({ state: "detached" });
     await phoneSource(phone, TESTING);
+    await tap(phone, phone.locator(".phone-tools button").filter({ hasText: "Note" }));
+    const note = phone.locator(".phone-reader [contenteditable=true]").first();
+    await note.waitFor();
+    await phone.evaluate(() => sessionStorage.removeItem("arrived"));
+    await phone.reload();
+    const alert = phone.locator(".phone-reader [role=alert]");
+    await alert.waitFor({ timeout: 3500 });
+    if (/back to sources|Finder/i.test(await alert.innerText())) throw new Error("The phone reader showed Mac instructions");
+    await phone.evaluate(() => sessionStorage.setItem("arrived", "yes"));
+    const again = alert.getByRole("button", { name: "Try again" });
+    const target = (await again.boundingBox())!;
+    if (target.height < 44 || target.width < 44) throw new Error(`Reader Try again measures ${target.width} × ${target.height} pt`);
+    const text = await alert.locator("p").evaluate((p) => getComputedStyle(p).color);
+    const ink = await phone.locator(".phone-source > .phone-bar").evaluate((bar) => getComputedStyle(bar).color);
+    if (text !== ink) throw new Error(`The reader's message uses ${text} on a page with ${ink} text`);
+    await tap(phone, again);
+    await note.waitFor();
+    await phone.locator(".phone-error").waitFor({ state: "detached" });
+
+    // A saved Review this source needs the same confirmation before it's discarded.
+    await phone.evaluate((id) => {
+      sessionStorage.removeItem("arrived");
+      localStorage.setItem("ore-phone-place", JSON.stringify({ tab: "sources", review: { pick: null, source: id } }));
+    }, source.id);
+    await phone.reload();
+    await retry.waitFor();
+    await phone.evaluate(() => sessionStorage.setItem("arrived", "yes"));
+    await tap(phone, retry);
+    await phone.locator(".phone-full .review #review-check").waitFor({ timeout: 3500 });
   } finally {
     await phone.close();
   }

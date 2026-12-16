@@ -1386,7 +1386,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const [comeback, setComeback] = useState<{ to: number } | null>(null);
   const [tries, setTries] = useState(0);
   const [readingSource] = useState(() => readerSource({
-    recheck: rereadLocal, run: ore, show: setDoc, error: setError, highlights: hl, drafts: unsavedNotes,
+    // The note was requested alongside the source, so retry it after the same local scan.
+    recheck: async () => { await rereadLocal(); notes.retry(); },
+    run: ore, show: setDoc, error: setError, highlights: hl, drafts: unsavedNotes,
     giveUp: () => setGaveUp(true),
     first: (d) => {
       // Read the last visit before opening stamps it. A remount after a text change keeps the question.
@@ -4081,7 +4083,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
               Try again
             </button>
           )}
-          <p className="empty-out"><kbd>Esc</kbd> back to sources</p>
+          {!PHONE && <p className="empty-out"><kbd>Esc</kbd> back to sources</p>}
         </div>
       </div>
     );

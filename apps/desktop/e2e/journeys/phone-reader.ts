@@ -259,6 +259,17 @@ journey("phone: reopening on a source while the library can't be listed still op
   } finally {
     await page.evaluate(() => (sessionStorage.removeItem("ore-e2e-fail-ls"), ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = {})));
   }
+  await tap(page, page.locator(".phone-back").first());
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
+  const skill = page.locator(".phone-skill h1").filter({ hasText: "Learning" });
+  await skill.waitFor();
+  await page.addInitScript('window.__ORE_FAIL = { skills: "Skills are downloading." }');
+  await page.reload();
+  await page.getByText("Skills are downloading.").first().waitFor();
+  await page.evaluate(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = {}));
+  await tap(page, page.getByRole("button", { name: "Try again", exact: true }));
+  await skill.waitFor({ timeout: 3000 });
 }, "phone");
 
 journey("phone: Add goes straight to Files or Photos and keeps its draft on cancel", async (page) => {
