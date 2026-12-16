@@ -695,7 +695,7 @@ journey("forge: a late plan save keeps my newer draft until a different device e
   }
 });
 
-// F-new-plan-reopen-pending
+// F-new-plan-reopen-pending, F-new-plan-removed-focus
 journey("forge: reopening before a save replies keeps the next plan draft", async (page) => {
   const id = await newTry(page, "Creativity", "Original");
   try {
@@ -710,9 +710,16 @@ journey("forge: reopening before a save replies keeps the next plan draft", asyn
     });
     await field.press("Enter");
     await page.locator(".try-title", { hasText: "Second" }).waitFor();
+    await settled(page);
+    if ((await tryById(id) as { note?: string })?.note !== "Second") throw new Error("The second draft did not reach the file");
   } finally {
     await ore("annotate", id, "--status=deleted");
   }
+  // A complete refresh can remove the plan under the caret, as a deletion
+  // from another device does. The Forge that replaces it must take the keys.
+  await awayAndBack(page);
+  await page.locator(".try-page").waitFor({ state: "detached" });
+  await until("the Forge takes focus when the edited plan is gone", () => page.locator(".skill-page.sub").evaluate(el => el.contains(document.activeElement)));
 });
 
 // F-new-plan-restore-pending

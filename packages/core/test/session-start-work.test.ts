@@ -8,6 +8,7 @@ import { withIndex } from "../src/db.ts";
 import { renameItem, setItemPriority } from "../src/items.ts";
 import { paths } from "../src/library.ts";
 import { setNotes } from "../src/notes.ts";
+import { readSessions, startSession } from "../src/sessions.ts";
 import { setSkillLook } from "../src/skills.ts";
 import { addText } from "../src/ingest/index.ts";
 import { dueQueue, recordReview } from "../src/study.ts";
@@ -42,6 +43,32 @@ test("Home and Review see the newest rating while a different process owns the i
     rebuilt.close();
   }
 }, 20000);
+
+// F-new-receipt-index-lock
+test("ending a rated session keeps its receipt when the fallback index read meets a brief exclusive lock", async () => {
+  const lib = await tempLibrary();
+  const item = await addText(lib, "# Map\n\nDraw a route from memory.");
+  const card = writeNewCard(lib, { kind: "card", item: item.meta.id, skills: ["learning"], topics: [], content_type: "fact", question: "What to draw?", answer: "A route.", rubric: [] });
+  const session = await startSession(lib);
+  await recordReview(lib, card.meta.id, { confidence: 2, rating: 3, session: session.id });
+  today(lib);
+  const writer = new Database(paths.index(lib));
+  // Unlike a regular WAL writer, an exclusive lock also blocks attaching
+  // the committed rows for the temporary read after the first 200 ms.
+  writer.exec("pragma locking_mode = exclusive; begin exclusive");
+  const child = Bun.spawn([process.execPath, join(import.meta.dir, "../../cli/src/ore.ts"), "session", "end", session.id, "--json"], {
+    env: { ...process.env, ORE_LIBRARY: lib.root }, stdout: "pipe", stderr: "pipe",
+  });
+  try {
+    await Bun.sleep(600);
+  } finally {
+    writer.exec("rollback");
+    writer.close();
+  }
+  expect([await child.exited, await new Response(child.stderr).text()]).toEqual([0, ""]);
+  expect(await new Response(child.stdout).json()).toMatchObject({ id: session.id, reviews: 1, kept: 1 });
+  expect(readSessions(lib).filter(r => r.type === "end" && r.id === session.id)).toHaveLength(1);
+});
 
 // F-new-temporary-priority
 test("a busy index keeps a downloading source’s importance and refuses missing review history", async () => {

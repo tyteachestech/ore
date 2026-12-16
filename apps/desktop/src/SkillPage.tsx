@@ -150,12 +150,13 @@ export function SkillPage({ skill, view, search, targets, blocked, onOpen, onQue
   const split = useSplit("ore.skill-rail", 0.34);
   const stats = useStats(skill.id);
   const pageRef = useRef<HTMLDivElement>(null);
-  // A Forge or try he reopens the app on takes the keys: the list that held them is not on this page.
+  // A Forge or try he reopens the app on takes the keys. The same wrapper
+  // stays mounted when another device removes the plan under the caret.
   const subRef = useRef<HTMLDivElement>(null);
   const onSubPage = !!sub && (sub === "forge" || !!tries.ts);
   useEffect(() => {
     if (onSubPage && document.activeElement === document.body) subRef.current?.focus({ preventScroll: true });
-  }, [onSubPage]);
+  }, [onSubPage, tries.open?.id]);
   /** `note`: opened by ⌘K on a match in the skill note, so it searches only there. */
   const [find, setFind] = useState({ open: false, query: "", focus: 0, note: false });
   useEffect(() => {

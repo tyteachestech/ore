@@ -33,6 +33,16 @@ async function main(argv: string[]): Promise<number> {
     console.log(`ore ${name} ${cmd.usage}`);
     return 0;
   }
+  // The server gives note versions a 22-character base64url name. Even a
+  // leading "-" or "--" is data. Keep --json before the option terminator.
+  if (name === "sync") {
+    const operands = rest.filter(arg => arg !== "--json");
+    const version = operands[1];
+    if (operands.length === 2 && operands[0] === "history" && version && /^-[\w-]{21}$/.test(version)) {
+      rest.splice(rest.indexOf(version), 1);
+      rest.push("--", version);
+    }
+  }
   const options: Options = { json: { type: "boolean" }, ...cmd.options };
   const { values, positionals } = (() => {
     try {

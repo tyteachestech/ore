@@ -227,6 +227,39 @@ test("Turn off then Turn on on the Mac keeps the same code, so the iPhone and th
   expect((await a.ore("sync", "on")).code).toBe(code);
 });
 
+// F-new-sync-version-dash
+test("Mac note history opens a saved version whose name starts with a dash", async () => {
+  const a = await mac();
+  await a.ore("sync", "on");
+  const note = ["notes", "--skill", "ai"];
+  await a.ore(...note, "--set", "first version");
+  await a.ore("sync");
+  await a.ore(...note, "--set", "keep this");
+  await a.ore("sync");
+  const state = join(a.home, "sync-state.json");
+  const saved = JSON.parse(readFileSync(state, "utf8"));
+  const earlier = saved.state.notes[0];
+  // Give the real saved bytes two possible server names without waiting for
+  // a random ID to start with "-" or "--".
+  const remote = a.env.ORE_CLOUD_URL + "/sync/blobs/" + earlier.blob;
+  const alias = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch(req) {
+    if (new URL(req.url).pathname !== "/sync/blobs/" + earlier.blob) return new Response(null, { status: 404 });
+    return fetch(remote, { headers: req.headers });
+  } });
+  try {
+    a.env.ORE_CLOUD_URL = "http://127.0.0.1:" + alias.port;
+    for (const prefix of ["-r", "--"]) {
+      earlier.blob = prefix + "a".repeat(19) + "A";
+      writeFileSync(state, JSON.stringify(saved));
+      expect(await a.ore("sync", "history", earlier.blob)).toBe("first version");
+      expect((await a.ore(...note)).text).toBe("keep this");
+    }
+    await expect(a.ore("sync", "history", "--typo")).rejects.toThrow(/unknown option/);
+  } finally {
+    alias.stop(true);
+  }
+}, 30_000);
+
 test("rejoining the same Mac library keeps newer phone edits and note history (F-new-mac-rejoin-base)", async () => {
   const a = await mac(), phone = await mac("iphone");
   const { code } = await a.ore("sync", "on");

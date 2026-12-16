@@ -809,6 +809,10 @@ function openForReview(lib: Library): LibraryIndex {
 }
 
 function copyReviewRows(db: Database, path: string) {
+  // The in-memory connection has no busy handler of its own. A normal WAL
+  // writer allows this read immediately. Give a brief exclusive lock up to
+  // one second to clear rather than losing the end of a rated session.
+  db.exec("pragma busy_timeout = 1000");
   const attach = (suffix = "") => db.run("attach database ? as previous", [Bun.pathToFileURL(path).href + "?mode=ro" + suffix]);
   // SQLite still wants to create WAL sidecars in a read-only folder.
   // Only a closed, unchanged file can be read without them. Never bypass a WAL.
