@@ -408,6 +408,9 @@ export function findItem(lib: Library, ref: string, opts: { readOnly?: boolean }
   // A copy in Finder carries the same id. Its document cannot stand in for the original.
   const waiting = candidates.find((dir) => existsSync(join(dir, ".doc.md.icloud")));
   if (waiting) throw new Error(sourceWaiting(waiting));
+  // A blocked year may hide the original behind this readable Finder copy.
+  // As in itemsForChange, a renamed fallback is for reading until we can verify it.
+  if (blocked && !opts.readOnly) throw blocked;
   // Only doc.md knows the id after a Finder rename. Until we can check it,
   // an exact lookup can open a match elsewhere but cannot confirm a deletion.
   const renamed: Item[] = [];

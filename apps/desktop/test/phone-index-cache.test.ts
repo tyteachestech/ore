@@ -470,14 +470,15 @@ for (const undo of [true, false]) for (const renamed of [false, true]) test(`a b
   expect(JSON.parse(result)).toEqual({ refused: true, during: undo ? filed : empty, after: undo ? empty : filed });
 });
 
-test("a phone import waits for the original document even when a second folder ends in its ID", () => {
+for (const year of [false, true]) test(`a phone import waits for the original document even when a second folder ends in its ID (${year ? "year blocked, Finder copy" : "document blocked"})`, () => {
   const result = phoneLibrary(String.raw`
     const { fileItemSkills } = await import("../../packages/core/src/skills.ts");
-    const original = "items/2025/ready-" + good + "/doc.md", copy = "items/2025/zzz-" + good + "/doc.md";
+    const original = "items/2025/ready-" + good + "/doc.md";
+    const copy = ${year} ? "items/2026/ready-" + good + " copy/doc.md" : "items/2025/zzz-" + good + "/doc.md";
     files[original] = files[original].replace("status: inbox", "status: inbox\nskills: [ai]");
     files[copy] = files[original];
     const before = files[copy];
-    blocked = [original];
+    blocked = [${year} ? "items/2025" : original];
     await fs.mountDisk(lib.root, "/folder", shell);
     const undo = () => fileItemSkills(lib, good, { filed: ["ai"], preserved: {}, undo: true });
     const refused = await undo().then(() => false, e => e.code === "EBUSY");
