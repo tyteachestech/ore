@@ -45,6 +45,22 @@ const evict = (f: string) => {
   renameSync(f, holder);
   return holder;
 };
+test("a renamed source with a downloading document is unavailable until the document returns", async () => {
+  const { lib, item } = await library();
+  const { item: other } = await addSnippet(lib, { text: "Local learning." });
+  const dir = join(dirname(item.dir), "My Essays");
+  renameSync(item.dir, dir);
+  renameSync(other.dir, join(dirname(other.dir), "Reading"));
+  const path = join(dir, "doc.md");
+  const holder = evict(path);
+  expect(findItem(lib, other.meta.id).body).toContain("Local learning.");
+  expect(() => findItem(lib, item.meta.id)).toThrow(/iCloud.*My Essays.*Finder/);
+  renameSync(holder, path);
+  expect(findItem(lib, item.meta.id).body).toContain("Spacing beats massing.");
+  rmSync(path);
+  expect(() => findItem(lib, item.meta.id)).toThrow(/no item matches/);
+});
+
 const messages = async (lib: { root: string }) => (await doctor(lib)).issues.map((i) => `${i.path}: ${i.message}`);
 
 for (const scope of ["document", "renamed", "folder", "year"]) test(`Review keeps a source’s own importance while it is offloaded on Mac (${scope}, F-new-mac-offloaded-priority)`, async () => {

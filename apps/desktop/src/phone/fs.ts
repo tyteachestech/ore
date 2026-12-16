@@ -205,7 +205,7 @@ function drop(p: string) {
 
 type Invoke = <T>(cmd: string, args: Record<string, unknown> | Uint8Array, options?: { headers: Record<string, string> }) => Promise<T>;
 type Stamped = [rel: string, mtime: number, stamp: string];
-type Scan = { files: Stamped[]; waiting: string[]; other?: string[]; blocked?: string[]; agentLink?: boolean };
+type Scan = { files: Stamped[]; waiting: string[]; other?: string[]; blocked?: string[]; blockedDirs?: string[]; agentLink?: boolean };
 export type LibraryMode = { local: boolean; syncing: boolean; relative?: string | null };
 let disk: { root: string; key: string; prefix: string; invoke: Invoke } & LibraryMode | null = null;
 /** Each file's native stamp as last read or written, to tell what the Mac changed since. */
@@ -421,7 +421,7 @@ function listUnavailable(r: string) {
   known.set(r, "unavailable");
 }
 
-function setUnavailable({ waiting, blocked: missing = [], agentLink: alias }: Scan) {
+function setUnavailable({ waiting, blocked: missing = [], blockedDirs = [], agentLink: alias }: Scan) {
   // On first launch even a name we have never seen must be listed, so a reader
   // can't merge only the device logs that happened to arrive (F-new-phone-blocked-logs).
   blocked = missing;
@@ -434,7 +434,7 @@ function setUnavailable({ waiting, blocked: missing = [], agentLink: alias }: Sc
     if (/^items\/\d{4}$/.test(r)) {
       mkdirSync(p);
       known.set(r, "unavailable");
-    } else if (/^items\/\d{4}\/[^/]+$/.test(r) && r.at(-27) === "-" && isUlid(r.slice(-26))) {
+    } else if (/^items\/\d{4}\/[^/]+$/.test(r) && (blockedDirs.includes(r) || (r.at(-27) === "-" && isUlid(r.slice(-26))))) {
       listUnavailable(r + "/doc.md");
     } else listUnavailable(r);
   }
