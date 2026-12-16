@@ -74,6 +74,7 @@ journey("phone: a skill's header is one line of its rocks in the order they grow
   await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
   const line = page.locator(".phone-skill .strength-line");
   await line.waitFor();
+  await slid(page);
   const got = await line.evaluate((el) => {
     const x = (q: string) => [...el.querySelectorAll(q)].map((e) => Math.round(e.getBoundingClientRect().left));
     const kinds = [...el.querySelectorAll(".strength-step svg.gem")].map((g) => (g as HTMLElement).dataset.kind);
@@ -90,6 +91,33 @@ journey("phone: a skill's header is one line of its rocks in the order they grow
   const note = (await page.locator(".phone-skill .phone-note-row").boundingBox())!.y;
   // 200 pt since the name and goal line became 44 pt rows of their own (Tyler 2026-11-29, F941); it was under 190.
   if (note > 204) throw new Error(`Your note starts at ${Math.round(note)} pt: the header takes too much room`);
+  // The 10,000-exercise library on the Simulator wrapped "Lv 4" off the edge
+  // without widening the document. Put its counts into the same layout (F-new-skill-level-width).
+  const clipped = await line.evaluate(async (el) => {
+    await document.fonts.ready;
+    const copy = el.cloneNode(true) as HTMLElement;
+    // Earlier reviews can leave a stage at zero and take it off the line.
+    const steps = copy.querySelectorAll(".strength-step");
+    for (let n = steps.length; n < 3; n++) copy.prepend(steps[0]!.cloneNode(true));
+    const counts = ["19", "24", "1868", "79"];
+    copy.querySelectorAll(".strength-step, .strength-end").forEach((node, i) => node.lastChild!.textContent = counts[i]!);
+    const level = copy.querySelector(".strength-lv")!;
+    level.textContent = "Lv 4";
+    el.replaceWith(copy);
+    try {
+      const range = document.createRange();
+      range.selectNodeContents(level);
+      for (const size of [1, 28 / 17]) {
+        copy.style.setProperty("--type", String(size));
+        const right = Math.min(innerWidth, copy.getBoundingClientRect().right);
+        const edge = range.getBoundingClientRect().right;
+        if (range.getClientRects().length !== 1 || edge > right + 1) return { size, edge, right };
+      }
+    } finally {
+      copy.replaceWith(el);
+    }
+  });
+  if (clipped) throw new Error(`The level wraps or runs outside a busy skill: ${JSON.stringify(clipped)}`);
 }, "phone");
 
 journey("phone: Review's confidence labels stay in their buttons at the largest text, and Open in source is a 44 pt tap (F100, F101)", async (page) => {
