@@ -1,4 +1,5 @@
 import { lastKey } from "./input-mode";
+import { useLate, Working } from "./Working";
 import { isDrafting } from "./drafting";
 import { mergeSourceRows } from "./source-rows";
 import { ranked } from "./match";
@@ -197,6 +198,7 @@ export function App() {
   useReminderAgent();
   const [items, setItems] = useState<Item[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
+  const sourcesReady = items !== null;
   // The skills as last seen stand in until this launch's answer comes (D299): the sidebar opens
   // whole, where it used to open as three bare words and jump when the icons arrived (F300).
   const [skills, setSkills] = useState<Skill[]>(lastSkills);
@@ -1316,7 +1318,7 @@ export function App() {
   const wanted = useRef(new Set<string>());
   const flushWanted = useRef(0);
   useEffect(() => {
-    if (!q) return;
+    if (!q || !sourcesReady) return;
     let live = true;
     const t = setTimeout(() => {
       oreWith<SearchHit[]>(rest, "search", opt("query", q), "--sources", "--within").then(
@@ -1335,7 +1337,7 @@ export function App() {
       live = false;
       clearTimeout(t);
     };
-  }, [q, rest]);
+  }, [q, rest, sourcesReady]);
   const wantSnippet = useCallback(
     (id: string) => {
       if (asked.current.has(id)) return;
@@ -2168,6 +2170,8 @@ export function App() {
       </WithMenu>
     );
   };
+  const waitingForList = !listError && (!sourcesReady || (!!q && hits.q !== q && !rows.length));
+  const listLate = useLate(waitingForList, 300);
   const line = (l: Line) => (l.kind === "course" ? courseRow(l) : row(l.item, l.lesson));
   const list = (
     // Right-click between or below the rows offers the list's create action (Finder's New Folder).
@@ -2192,11 +2196,12 @@ export function App() {
       onKeyDown={onListKey}
       onPointerMove={() => keyed && setKeyed(false)}
     >
+      {waitingForList && listLate && <div className="empty-state"><Working stage={sourcesReady ? "search" : "read"} label={sourcesReady ? "Searching sources…" : "Loading sources…"} /></div>}
       {listError && (
         <div className="empty-state err" role="alert">
           <p>{listError}</p>
           {/* After he fixes it in Terminal, the list comes back without a relaunch. */}
-          <button className="pill-btn" onClick={reload}>
+          <button className="pill-btn" onClick={() => { setListError(null); reload(); }}>
             Try again
           </button>
         </div>
@@ -2207,7 +2212,7 @@ export function App() {
         </div>
       ) : <div className="empty-state">{empty(status, keys)}</div>)}
       {q && hits.q === q && hits.error && <div className="empty-state err" role="alert">Couldn’t search the text: {hits.error} Titles still filter.</div>}
-      {q && hits.q === q && !hits.error && rows.length === 0 && (
+      {items && q && hits.q === q && !hits.error && rows.length === 0 && (
         <div className="empty-state">
           Nothing in {TABS.find((s) => s.id === status)?.label ?? "Archived"} matches “{q}”.{" "}
           {elsewhere.map((t) => <Fragment key={t.id}><button className="link" onClick={() => go(t.id)}>{t.n} in {t.label}</button>{" "}</Fragment>)}

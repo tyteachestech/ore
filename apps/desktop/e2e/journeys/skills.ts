@@ -1,5 +1,64 @@
 import { type Page } from "playwright";
-import { AGENTS, answered, awayAndBack, BRIDGE, failNext, hold, isHeld, journey, openSource, ore, oreCalls, release, type Rigged, settled, TESTING, until } from "../harness";
+import { AGENTS, answered, awayAndBack, BRIDGE, failNext, hold, isHeld, journey, openSource, ore, oreCalls, release, type Rigged, settled, TESTING, unhold, until } from "../harness";
+
+journey("All sources and a skill: a slow first read shows which lists are still loading (F-new-library-wait)", async (page) => {
+  await page.addInitScript('window.__ORE_HOLD = { ls: Array(8).fill("manual"), questions: Array(8).fill("manual") }');
+  const sources = page.locator(".list").getByRole("status");
+  const side = page.locator(".skill-col.side");
+  const questions = side.getByRole("status").filter({ hasText: "questions" });
+  try {
+    await page.reload();
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await sources.waitFor();
+
+    await page.getByRole("button", { name: /^Learning/ }).first().click();
+    await side.locator(".list").getByRole("status").waitFor();
+    await questions.waitFor();
+    await page.getByRole("button", { name: "Search questions" }).click();
+    await page.getByLabel("Search questions").fill("zzzz");
+    if (await side.getByText(/No questions match/).isVisible()) throw new Error("Reported a missing question before reading it");
+    await unhold(page, "ls");
+    await side.locator(".list .row").first().waitFor();
+    if (await sources.isVisible() || !(await questions.isVisible())) throw new Error("Only Questions should still be loading");
+  } finally {
+    await unhold(page, "ls");
+    await unhold(page, "questions");
+  }
+  await questions.waitFor({ state: "detached" });
+  await side.getByText("No questions match “zzzz”.").waitFor();
+
+  await page.getByRole("button", { name: /^All sources/ }).click();
+  await failNext(page, "questions", "Could not read the questions.");
+  await page.getByRole("button", { name: /^Learning/ }).first().click();
+  const retry = side.getByRole("button", { name: "Try again" });
+  await retry.waitFor();
+  await failNext(page, "questions", null);
+  await retry.click();
+  await side.locator(".question-quote").first().or(side.getByText(/No questions yet/)).waitFor();
+});
+
+journey("All sources: a slow first read after Try again keeps the wait visible through search (F-new-library-retry)", async (page) => {
+  await page.addInitScript('window.__ORE_FAIL = { ls: "Library unavailable" }');
+  await page.reload();
+  await page.getByRole("button", { name: /^All sources/ }).click();
+  const list = page.locator(".list");
+  const sources = list.getByRole("status");
+  await list.getByRole("alert").waitFor();
+  await hold(page, "ls", 8);
+  await failNext(page, "ls", null);
+  await hold(page, "search");
+  try {
+    await list.getByRole("button", { name: "Try again" }).click();
+    await sources.waitFor();
+    await page.getByRole("textbox", { name: "Search sources" }).fill("zzzz");
+    await unhold(page, "ls");
+    await sources.filter({ hasText: "Searching" }).waitFor();
+  } finally {
+    await unhold(page, "ls");
+    await unhold(page, "search");
+  }
+  await list.getByText(/Nothing in To read matches/).waitFor();
+});
 
 journey("skill page: To read's and Questions' heads line up, caret over caret and icon over icon", async (page) => {
   await page.getByRole("button", { name: /^Learning/ }).first().click();
