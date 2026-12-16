@@ -435,6 +435,21 @@ for (const scope of ["exercise", "topic"]) test(`Undo Accept keeps a new skill t
   expect(findItem(lib, item.meta.id).meta.skills).not.toContain(skill.id);
 });
 
+test("Undo Accept checks the skill list before changing the source or exercises", async () => {
+  const { lib, item, card } = await library();
+  await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, suggested_skill: { name: "Spacing" } }));
+  const { skill, undo } = await acceptSuggestedSkill(lib, item.meta.id);
+  const holder = evict(paths.skills(lib));
+  const restore = () => undoSuggestedSkill(lib, item.meta.id, undo);
+  const bytes = () => [item.docPath, card.path].map((p) => readFileSync(p, "utf8"));
+  const before = bytes();
+  await expect(restore()).rejects.toThrow(/skills\.yaml.*iCloud.*Finder/);
+  expect(bytes()).toEqual(before);
+  renameSync(holder, paths.skills(lib));
+  await restore();
+  expect(loadSkills(lib).skills).not.toContainEqual(skill);
+});
+
 test("Undo Delete waits for the topics named in its receipt", async () => {
   const { lib } = await library();
   const { topic } = ensureTopic(lib, { slug: "spacing", name: "Spacing", status: "active", skills: ["learning"] });

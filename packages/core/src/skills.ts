@@ -523,35 +523,36 @@ export async function undoSuggestedSkill(lib: Library, ref: string, input: Sugge
     const item = findItem(lib, ref);
     const id = r.skill;
     const cards = new Set(r.cards);
-    const removing = id && r.created;
-    const exercises = removing ? cardsForChange(lib) : id && cards.size ? undoExercises(lib, cards) : [];
-    const sources = removing ? itemsForChange(lib) : [];
-    const topics = id ? topicsForChange(lib, removing ? undefined : r.topics) : [];
+    const created = id && r.created;
+    const exercises = created ? cardsForChange(lib) : id && cards.size ? undoExercises(lib, cards) : [];
+    const sources = created ? itemsForChange(lib) : [];
+    const topics = id ? topicsForChange(lib, created ? undefined : r.topics) : [];
     const off = (skills: string[]) => skills.filter((x) => x !== id);
     const meta = parseItemMeta({ ...item.meta, skills: id && r.filed ? off(item.meta.skills) : item.meta.skills, suggested_skill: r.suggestion });
+    // Check what will still use this skill after Undo and prepare the YAML before any writes.
+    const remove = id && created
+      && !sources.some((i) => (i.meta.id === item.meta.id ? meta : i.meta).skills.includes(id))
+      && !exercises.some((c) => !cards.has(c.meta.id) && c.meta.skills.includes(id))
+      && !topics.some((t) => !r.topics.includes(t.slug) && t.meta.skills.includes(id));
+    let yaml: string | undefined;
+    if (id && (remove || r.archived)) {
+      requireLocal(paths.skills(lib));
+      const doc = loadYaml().parseDocument(readFileSync(paths.skills(lib), "utf8"));
+      if (remove) {
+        const list = doc.get("skills") as YAMLLib.YAMLSeq<YAMLLib.YAMLMap>;
+        const i = list.items.findIndex((m) => m.get("id") === id);
+        if (i >= 0) {
+          list.items.splice(i, 1);
+          yaml = doc.toString({ lineWidth: 0 });
+        }
+      } else if (setArchived(doc, id, true)) yaml = doc.toString({ lineWidth: 0 });
+    }
     writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
     if (!id) return meta;
     for (const c of exercises) if (cards.has(c.meta.id) && c.meta.skills.includes(id)) writeCardMeta(c, { ...c.meta, skills: off(c.meta.skills) });
     for (const t of topics)
       if (r.topics.includes(t.slug) && t.meta.skills.includes(id)) writeTopic({ ...t, meta: { ...t.meta, skills: off(t.meta.skills) } });
-    if (r.archived) {
-      const doc = loadYaml().parseDocument(readFileSync(paths.skills(lib), "utf8"));
-      if (setArchived(doc, id, true)) writeAtomic(paths.skills(lib), doc.toString({ lineWidth: 0 }));
-    }
-    if (!r.created) return meta;
-    // The receipt’s exercises and topics just lost this skill. Check for later additions.
-    const used = sources.some((i) => (i.meta.id === item.meta.id ? meta : i.meta).skills.includes(id))
-      || exercises.some((c) => !cards.has(c.meta.id) && c.meta.skills.includes(id))
-      || topics.some((t) => !r.topics.includes(t.slug) && t.meta.skills.includes(id));
-    if (!used) {
-      const doc = loadYaml().parseDocument(readFileSync(paths.skills(lib), "utf8"));
-      const list = doc.get("skills") as YAMLLib.YAMLSeq<YAMLLib.YAMLMap>;
-      const i = list.items.findIndex((m) => m.get("id") === id);
-      if (i >= 0) {
-        list.items.splice(i, 1);
-        writeAtomic(paths.skills(lib), doc.toString({ lineWidth: 0 }));
-      }
-    }
+    if (yaml !== undefined) writeAtomic(paths.skills(lib), yaml);
     return meta;
   });
 }
