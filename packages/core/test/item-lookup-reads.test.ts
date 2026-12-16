@@ -213,6 +213,119 @@ for (const pending of ["copy", "original"]) test(`a warning confirms neither fol
   expect(() => findItem(lib, item.meta.id)).toThrow(`Download “${basename(original)}”`);
 });
 
+// F-new-lastknown-revision, F-new-lastknown-copy
+for (const [intent, damage, folder] of [
+  ["question", "missing", "reused"], ["question", "damaged", "reused"],
+  ["apply", "missing", "reused"], ["apply", "damaged", "reused"],
+  ["question", "missing", "known copy"], ["apply", "damaged", "Finder copy"],
+] as const) {
+  test(`a matching document cannot replace a listed revision (${intent}, ${damage}, ${folder})`, async () => {
+    const lib = await tempLibrary();
+    const other = await createItem(lib, { type: "article", title: "Independent", body: "Another thought." });
+    const item = await createItem(lib, { type: "article", title: "Learn", body: "Try recall." });
+    const id = item.meta.id, mark = addHighlight(item, { exact: item.body, intent });
+    const book = folder === "Finder copy" ? item.dir + " copy" : join(dirname(item.dir), "My book");
+    if (folder === "reused") {
+      const first = await createItem(lib, { type: "article", title: "First", body: "A thought." });
+      renameSync(first.dir, book);
+    } else if (folder === "known copy") cpSync(item.dir, book, { recursive: true });
+    const phone = join(item.dir, "annotations.second-device.jsonl");
+    const latest = { ...mark, rev: 2, note: "A later edit." };
+    writeFileSync(phone, JSON.stringify(latest) + "\n");
+    const field = intent === "question" ? "questions" : "tries";
+    expect(sourceCatalog(lib).find(row => row.meta.id === id)?.[field]).toMatchObject([{ rev: 2 }]);
+    // The unavailable folder now holds the only complete copy of Learn.
+    if (folder === "reused") renameSync(book, join(lib.root, "First"));
+    cpSync(item.dir, book, { recursive: true });
+    renameSync(book, join(dirname(book), "." + basename(book) + ".icloud"));
+    if (damage === "missing") rmSync(phone);
+    else writeFileSync(phone, JSON.stringify({ id: mark.id, item: id, rev: 2, ts: latest.ts }) + "\n");
+    const warning = `Download “${basename(book)}” in Finder`;
+    for (let run = 0; run < 2; run++) {
+      expect(() => listedItem(lib, id)).toThrow(warning);
+      expect(() => findItemDir(lib, id)).toThrow(warning);
+      expect(() => findItem(lib, id)).toThrow(warning);
+      expect(() => itemsForChange(lib, new Set([id]))).toThrow(warning);
+      expect(() => findAnnotation(lib, mark.id)).toThrow(warning);
+      expect(findItem(lib, other.meta.id).dir).toBe(other.dir);
+      const rows = sourceCatalog(lib);
+      expect(rows.find(row => row.meta.id === id)?.unavailable).toContain(warning);
+      expect(rows.filter(row => !row.unavailable).map(row => row.dir)).toEqual([other.dir]);
+      expect(cachedCatalog(lib)?.find(row => row.meta.id === id)?.[field]).toMatchObject([{ rev: 2 }]);
+    }
+    writeFileSync(phone, JSON.stringify(latest) + "\n");
+    expect(findAnnotation(lib, mark.id).annotation.rev).toBe(2);
+    expect(sourceCatalog(lib).find(row => row.meta.id === id)?.unavailable).toBeUndefined();
+  });
+}
+
+// F-new-lastknown-damaged-owner
+test("a damaged device record can flag a missing original without proving a revision", async () => {
+  const { lib, id, mark, original } = await copiedQuestion("cold", "capture", "My book");
+  const log = readdirSync(original).find(name => name.endsWith(".jsonl"))!;
+  writeFileSync(join(original, log), JSON.stringify({ id: mark.id, item: id, rev: 2, ts: mark.ts }) + "\n");
+  renameSync(join(original, "doc.md"), join(original, ".doc.md.icloud"));
+  const warning = /Download .*My book.*Finder/;
+  expect(() => listedItem(lib, id)).toThrow(warning);
+  expect(() => findAnnotation(lib, mark.id)).toThrow(warning);
+  expect(sourceCatalog(lib)[0]?.unavailable).toMatch(warning);
+});
+
+// F-new-lastknown-partial
+for (const scope of ["document", "year"]) test(`a duplicate must account for the unavailable folder’s listed question (${scope})`, async () => {
+  const { lib, id, mark, original, copy } = await copiedQuestion("cold", "capture", "My book");
+  const year = join(dirname(dirname(original)), String(Number(basename(dirname(original))) + 1));
+  if (scope === "year") {
+    mkdirSync(year);
+    renameSync(original, join(year, "My book"));
+  }
+  expect(sourceCatalog(lib)[0]?.dir).toBe(copy);
+  if (scope === "year") renameSync(year, join(dirname(year), "." + basename(year) + ".icloud"));
+  else {
+    // The document and latest revision disappear while an older line remains.
+    const log = readdirSync(original).find(name => name.endsWith(".jsonl"))!;
+    writeFileSync(join(original, log), readFileSync(join(copy, log)));
+    renameSync(join(original, "doc.md"), join(original, ".doc.md.icloud"));
+  }
+  const warning = `Download “${basename(scope === "year" ? year : original)}” in Finder`;
+  for (let run = 0; run < 2; run++) {
+    expect(() => listedItem(lib, id)).toThrow(warning);
+    expect(() => findAnnotation(lib, mark.id)).toThrow(warning);
+    expect(sourceCatalog(lib)[0]?.unavailable).toContain(warning);
+  }
+});
+
+// F-new-lastknown-finder, F-new-lastknown-title
+for (const scope of ["folder", "document"]) test(`a waiting note cannot turn the selected Finder folder into a duplicate (${scope})`, async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "article", title: "Learn", body: "The older text." });
+  const id = item.meta.id, selected = item.dir + " copy", earlier = join(lib.root, "earlier");
+  renameSync(item.dir, earlier);
+  cpSync(earlier, selected, { recursive: true });
+  const doc = join(selected, "doc.md");
+  writeFileSync(doc, readFileSync(doc, "utf8").replace("older", "latest").replace("Learn", "Current lesson"));
+  expect(sourceCatalog(lib)[0]?.dir).toBe(selected);
+  const note = join(selected, ".notes.md.icloud");
+  writeFileSync(note, "My source note");
+  const warning = `Download “${basename(selected)}” in Finder`;
+  expect(sourceCatalog(lib)[0]?.unavailable).toContain(warning);
+  expect(cachedCatalog(lib)?.[0]?.unavailable).toContain(warning);
+  renameSync(note, join(selected, "notes.md"));
+  const path = scope === "folder" ? selected : doc;
+  renameSync(path, join(dirname(path), "." + basename(path) + ".icloud"));
+  renameSync(earlier, item.dir);
+  for (let run = 0; run < 2; run++) {
+    expect(() => listedItem(lib, id)).toThrow(warning);
+    expect(() => findItemDir(lib, id)).toThrow(warning);
+    expect(() => findItem(lib, id)).toThrow(warning);
+    expect(() => itemsForChange(lib, new Set([id]))).toThrow(warning);
+    const row = sourceCatalog(lib)[0];
+    expect(row?.unavailable).toContain(warning);
+    expect(row).toMatchObject({ dir: selected, meta: { title: "Current lesson" } });
+    expect(cachedCatalog(lib)?.[0]?.dir).toBe(selected);
+  }
+});
+
 // F-new-warning-folder-reused
 test("a reused folder cannot clear a replacement copy for editing", async () => {
   const lib = await tempLibrary();
