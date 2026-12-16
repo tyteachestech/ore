@@ -209,12 +209,16 @@ test("Undo of Keep as source survives opening the post and a later enrichment st
 test("Redo of Keep as source survives leaving the Reader after Undo", async () => {
   const { lib, ore, show, id, url } = await openFeedPost();
   const kept = await ore<KeptPost>("feed", "keep", id);
+  const search = () => ore<{ item: string }[]>("search", "practice");
+  expect(await search()).toMatchObject([{ item: id }]);
   const replay = keptPostHistory(id, kept.previewVersion!, ore);
   await replay(false);
   await ore("feed", "close", id);
   expect(feedView(lib).posts.map((p) => p.url)).toEqual([url]);
+  expect(await search(), "a Feed preview kept for Redo stays out of Search").toEqual([]);
   await replay(true);
   expect((await show(id)).preview).toBeUndefined();
+  expect(await search()).toMatchObject([{ item: id }]);
   await replay(false);
   await ore("feed", "close", id);
   await clearPreviews(lib, Date.now() + 2 * 86_400_000);
