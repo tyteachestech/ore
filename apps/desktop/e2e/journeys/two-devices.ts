@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { $ } from "bun";
 import { phoneFeedSite } from "../../scripts/mock/phone-shell";
 import { testSyncEnv } from "../../scripts/mock/sync-env";
-import { AGENTS, TESTING, FIXTURES, journey, LIB, ore, openSource, phoneOnMacLibrary, phoneReaderReady, phoneSource, phoneTab, tap, until } from "../harness";
+import { AGENTS, TESTING, FIXTURES, journey, LIB, ore, openSource, phoneOnMacLibrary, phoneReaderReady, phoneSource, phoneTab, press, tap, until } from "../harness";
 
 const STORY = "The Story Spine";
 const idOf = async (title: string) => ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === title)!.id;
@@ -453,5 +453,50 @@ journey("two devices: the phone shows the last Sources list during a slow read, 
   } finally {
     await phone.close();
     await ore("edit", id, "--title", AGENTS);
+  }
+});
+
+journey("two devices: moving two skills during launch keeps both moves when the library arrives", async () => {
+  const id = await idOf(AGENTS);
+  const skills = async () => await ore("skills") as { id: string; collection?: string }[];
+  const before = await skills();
+  const layout = [...new Set(before.map(s => s.collection ?? ""))].map(collection => ({
+    collection, skills: before.filter(s => (s.collection ?? "") === collection).map(s => s.id),
+  }));
+  const phone = await phoneOnMacLibrary(`
+    const shell = window.__TAURI_INTERNALS__, native = shell.invoke;
+    const held = new Promise(resolve => window.releaseRead = resolve);
+    shell.invoke = async (cmd, args, opts) => {
+      if (sessionStorage.hold && cmd === "library_read" && args.paths.some(p => p.endsWith("-${id}/doc.md"))) await held;
+      return native(cmd, args, opts);
+    };
+  `);
+  try {
+    await phoneTab(phone, "Skills");
+    await phone.locator(".phone-skills section button").first().waitFor();
+    await phone.evaluate(() => { sessionStorage.hold = "1"; });
+    await phone.reload();
+    const section = phone.locator(".phone-skills section").filter({ has: phone.locator("h2", { hasText: "Life" }) });
+    const moves = ["Learning", "Teaching"];
+    for (const name of moves) {
+      const row = phone.locator(".phone-skills section button").filter({ hasText: name });
+      await row.waitFor();
+      await press(phone, row);
+      await tap(phone, phone.getByRole("menuitem", { name: "Move to", exact: true }));
+      await tap(phone, phone.getByRole("menuitem", { name: "Life", exact: true }));
+      await phone.locator(".action-sheet").waitFor({ state: "detached" });
+    }
+    const moved = async () => (await section.locator("button").allInnerTexts()).slice(-2);
+    const during = await moved();
+    await phone.evaluate(() => (window as Window & { releaseRead?: () => void }).releaseRead!());
+    await until("the second move reached the Mac", async () => (await skills()).some(s => s.id === "teaching" && s.collection === "Life"));
+    const saved = (await skills()).filter(s => s.collection === "Life").map(s => s.id).slice(-2);
+    if (during.join() !== moves.join() || saved.join() !== "learning,teaching") {
+      throw new Error(`Expected both moves to Life. During launch: ${during}. Saved: ${saved}.`);
+    }
+    await until("the confirmed list still shows both moves", async () => (await moved()).join() === moves.join());
+  } finally {
+    await phone.close();
+    await ore("skills", "arrange", JSON.stringify(layout));
   }
 });

@@ -578,10 +578,12 @@ function LibraryApp() {
   const [archived, setArchived] = useState<Item[] | null>(null);
   /** Live sources filed under no skill, as the Mac's No skill row counts them. */
   const loose = useMemo(() => items?.filter((i) => !i.archived_at && !i.preview && !i.skills.length) ?? null, [items]);
-  const [currentSkills, setSkills] = useState<Skill[]>([]);
-  const [firstSkills, setFirstSkills] = useState<Skill[]>([]);
+  // The preview includes the entire layout. Edits start from the rows on
+  // screen, even if their writes must wait for the library to finish reading.
+  const [skillRows, setSkills] = useState<Skill[] | null>(null);
+  const skills = skillRows ?? [];
+  const editSkills = (change: (all: Skill[]) => Skill[]) => setSkills(all => change(all ?? []));
   const [skillsKnown, setSkillsKnown] = useState(false);
-  const skills = skillsKnown || currentSkills.length ? currentSkills : firstSkills;
   const [skill, setSkill] = useState<string | null>(start.skill);
   const skillNow = useRef(skill);
   skillNow.current = skill;
@@ -738,12 +740,12 @@ function LibraryApp() {
   useEffect(() => {
     if (!needsList) return;
     preview();
-    if (skillsKnown || firstSkills.length || !isTauri()) return;
-    // A current answer always wins, including a skill list that became empty.
+    if (skillRows !== null || !isTauri()) return;
+    // A current answer (even an empty list) or an edit beats a late preview.
     void previewSkills().then(early => {
-      if (early?.length) setFirstSkills(early);
+      if (early) setSkills(shown => shown ?? early);
     }).catch(() => { /* The full skills request reports a failure. */ });
-  }, [needsList, preview, skillsKnown, firstSkills.length]);
+  }, [needsList, preview, skillRows]);
   // The same for a Review this source he left open: it goes back to Today, not to an error.
   useEffect(() => {
     if (confirmed && reviewing?.source && !items!.some((i) => i.id === reviewing.source)) setReviewing(null);
@@ -1075,7 +1077,7 @@ function LibraryApp() {
     skills,
     items: (f) => setItems((all) => all && f(all)),
     archived: (f) => setArchived((all) => all && f(all)),
-    setSkills,
+    setSkills: editSkills,
     change: listChange,
     skillChange: listChange,
     // The lists' one read brings the skills too.
@@ -1456,7 +1458,7 @@ function LibraryApp() {
                       if (here) setNaming(false);
                       setAttempt((current) => current === attempt ? {} : current);
                       if (!made) return;
-                      setSkills((all) => all.some((s) => s.id === made.id) ? all : [...all, made]);
+                      editSkills((all) => all.some((s) => s.id === made.id) ? all : [...all, made]);
                       if (here) setSkill(made.id);
                     });
                     if (!made) return newSkillRef.current?.focus({ preventScroll: true });
