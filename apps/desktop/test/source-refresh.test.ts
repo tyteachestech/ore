@@ -16,7 +16,7 @@ function screen(phone: boolean) {
   let items = [a, b], archived: Item[] = [];
   const disk = [a, b].map((i) => ({ ...i }));
   const calls: string[][] = [], held: (() => void)[] = [];
-  let ready = false, error: string | null = null;
+  let ready = false, skillsKnown = false, error: string | null = null;
   const control = { unavailable: [] as string[], hold: false, fail: false, inbox: "ready", waitForCache: false, cache: null as Item[] | null };
   let undo!: () => Promise<unknown>;
   const deps = {
@@ -44,11 +44,12 @@ function screen(phone: boolean) {
     setItems: (v: Item[] | ((all: Item[]) => Item[])) => { items = typeof v === "function" ? v(items) : v; },
     setArchived: (v: Item[] | ((all: Item[]) => Item[])) => { archived = typeof v === "function" ? v(archived) : v; },
     setListError: (s: string | null) => { error = s; }, setSourcesReady: (v: boolean) => { ready = v; }, errorText: String,
+    setConfirmed: (v: boolean) => { ready = v; }, setSkillsKnown: (v: boolean) => { skillsKnown = v; },
     tabNow: { current: "archive" }, removing: { current: new Set() }, setWaiting() {}, setSkills() {}, shareSkills() {}, setError: (s: string | null) => { error = s; }, setStartKnown() {},
   };
   const { listChange, refresh } = new Function(...Object.keys(deps), code + "\nreturn { listChange, refresh };")(...Object.values(deps));
   const actions = sourceActions({ ...deps, ore: deps.ore as never, change: listChange, skillChange: listChange, items: deps.setItems, archived: deps.setArchived, skills: [], reloadSkills() {} });
-  return { a, disk, actions, refresh, control, calls, held, state: () => ({ items, archived, ready, error }), undo: () => undo() };
+  return { a, disk, actions, refresh, control, calls, held, state: () => ({ items, archived, ready, skillsKnown, error }), undo: () => undo() };
 }
 
 for (const phone of [false, true]) {
@@ -63,6 +64,10 @@ for (const phone of [false, true]) {
     expect(s.state().error).toBe("B needs downloading");
     await s.refresh();
     expect(s.state().error).toBeNull();
+    if (phone) {
+      expect(s.state().ready).toBe(true);
+      expect(s.state().skillsKnown).toBe(true);
+    }
   });
 
   test(`F294 ${device}: one archive reads one changed row; Undo and filing do the same`, async () => {
