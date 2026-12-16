@@ -642,7 +642,9 @@ function Growth({ points }: { points: SkillStats["growth"] }) {
 function Questions({ skill, onMatches, onQuestion, onOpenSource, onAdded, notify }: { skill: Skill; onMatches: Props["onMatches"]; onQuestion: (q: Question) => void; onOpenSource: (id: string) => void; onAdded: () => void; notify: Notify }) {
   const [qs, setQs] = useState<Question[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const opening = useLate(qs === null && !loadError, 300);
+  const [retrying, setRetrying] = useState(false);
+  const loading = !loadError && (qs === null || retrying);
+  const opening = useLate(loading, 300);
   const [showAnswered, setShowAnswered] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -669,8 +671,13 @@ function Questions({ skill, onMatches, onQuestion, onOpenSource, onAdded, notify
     queueMicrotask(() => {
       if (!live) return;
       ore<Question[]>("questions", opt("skill", skill.id)).then(
-        (r) => live && (writes.current === at ? setQs(r) : writes.current % 2 ? (owed.current = true) : reload()),
-        (e) => live && setLoadError(errorText(e)),
+        (r) => {
+          if (!live) return;
+          if (writes.current !== at) return writes.current % 2 ? (owed.current = true) : reload();
+          setQs(r);
+          setRetrying(false);
+        },
+        (e) => live && (setRetrying(false), setLoadError(errorText(e))),
       );
     });
     return () => {
@@ -741,13 +748,13 @@ function Questions({ skill, onMatches, onQuestion, onOpenSource, onAdded, notify
           }}
         />
       )}
-      {!qs && !loadError && opening && <p className="quiet"><Working stage="read" label="Loading questions…" /></p>}
+      {loading && opening && <p className="quiet"><Working stage="read" label="Loading questions…" /></p>}
       {loadError && <div className="empty-state err" role="alert">
         <p>{loadError}</p>
-        <button className="pill-btn" onClick={reload}>Try again</button>
+        <button className="pill-btn" onClick={() => (setRetrying(true), reload())}>Try again</button>
       </div>}
-      {!loadError && qs && !qs.length && !asking && !find && <p className="quiet">No questions yet. Add one with +, or highlight a passage as a question while you read.</p>}
-      {!loadError && qs && find && !found.length && <p className="quiet">No questions match “{find}”.</p>}
+      {!retrying && !loadError && qs && !qs.length && !asking && !find && <p className="quiet">No questions yet. Add one with +, or highlight a passage as a question while you read.</p>}
+      {!retrying && !loadError && qs && find && !found.length && <p className="quiet">No questions match “{find}”.</p>}
       {/* Open and Answered are the header's tabs (D226); a search looks through both. */}
       {!(byStatus && showAnswered) && (showAll || find ? open : open.slice(0, QUESTION_CAP)).map((q) => (
         <QuestionRow key={q.id} q={q} skill={skill} onQuestion={onQuestion} onOpenSource={onOpenSource} onAdded={onAdded} onStatus={setStatus} onRemove={remove} onChanged={reload} onWriting={writing} notify={notify} />

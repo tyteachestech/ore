@@ -38,7 +38,25 @@ journey("All sources and a skill: a slow first read shows which lists are still 
   await retry.waitFor();
   await failNext(page, "questions", null);
   await retry.click();
-  await side.locator(".question-quote").first().or(side.getByText(/No questions yet/)).waitFor();
+  const question = side.locator(".question-quote").first();
+  await question.waitFor();
+  await failNext(page, "questions", "Could not refresh the questions.");
+  await awayAndBack(page);
+  await retry.waitFor();
+  await failNext(page, "questions", null);
+  await hold(page, "questions");
+  try {
+    await retry.click();
+    await questions.waitFor({ timeout: 1800 });
+    if (!(await question.isVisible())) throw new Error("Retry hid the questions already read");
+    await page.getByRole("button", { name: "Search questions" }).click();
+    await page.getByLabel("Search questions").fill("zzzz");
+    if (await side.getByText(/No questions match/).isVisible()) throw new Error("Retry showed a stale empty search");
+  } finally {
+    await unhold(page, "questions");
+  }
+  await questions.waitFor({ state: "detached" });
+  await side.getByText("No questions match “zzzz”.").waitFor();
 });
 
 journey("All sources: a slow first read after Try again keeps the wait visible through search (F-new-library-retry)", async (page) => {
