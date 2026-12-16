@@ -302,3 +302,36 @@ journey("phone Feed: a stalled check leaves Later and local library reads usable
   await view(page, "Later");
   await row.waitFor();
 }, "phone");
+
+journey("phone Feed: a slow first read and a retry both show progress until the local answer arrives", async (page) => {
+  type W = { __ORE_SLOW?: object; __ORE_FAIL?: object };
+  await page.evaluate(() => {
+    (window as unknown as W).__ORE_SLOW = { feed: 1400 };
+    (window as unknown as W).__ORE_FAIL = { feed: "Library temporarily unavailable" };
+  });
+  const feed = page.locator(".phone-feed");
+  const opening = feed.getByRole("status").filter({ hasText: "Opening your feeds…" });
+  const alert = feed.getByRole("alert").filter({ hasText: "Library temporarily unavailable" });
+  const issues: string[] = [];
+  try {
+    await openFeed(page);
+    await opening.or(alert).first().waitFor();
+    if (!(await opening.isVisible())) issues.push("a slow first read left Feed blank");
+    if (await feed.locator(".phone-feed-empty").count()) throw new Error("Feed said it was empty before it was read");
+    await alert.waitFor();
+    await page.evaluate(() => delete (window as unknown as W).__ORE_FAIL);
+    await tap(page, alert.getByRole("button", { name: "Try again" }));
+    const retrying = alert.getByRole("status").filter({ hasText: "Trying again…" });
+    const empty = feed.locator(".phone-feed-empty");
+    await retrying.or(empty).first().waitFor();
+    if (!(await retrying.isVisible())) issues.push("Try again gave no feedback while the retry ran");
+    await empty.waitFor();
+    if (issues.length) throw new Error(issues.join(". "));
+    if (await feed.getByRole("alert").count() || await feed.getByRole("status").count()) throw new Error("a successful retry kept an error or wait");
+  } finally {
+    await page.evaluate(() => {
+      delete (window as unknown as W).__ORE_SLOW;
+      delete (window as unknown as W).__ORE_FAIL;
+    });
+  }
+}, "phone");

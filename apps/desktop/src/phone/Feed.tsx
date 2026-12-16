@@ -7,13 +7,13 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { citeSources, copyCited } from "../cite";
 import { PostThumb } from "../Feed";
-import { EMPTY_RECENT, emptyRecent, FEED_VIEWS, feedReads, screenFeedsIo, feedGroups, feedIsStale, markFeedLater, markFeedRead, moveFeed, muteFeedWord, postDay, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost, type FeedShow, type FeedViewId } from "../feed-actions";
+import { EMPTY_RECENT, emptyRecent, FEED_VIEWS, feedReads, screenFeedsIo, feedGroups, useFeedRead, markFeedLater, markFeedRead, moveFeed, muteFeedWord, postDay, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost, type FeedShow, type FeedViewId } from "../feed-actions";
 import { Plus } from "../icons";
 import { askFirst, MoreButton, WithMenu, type MenuAction } from "../Menu";
 import { ore } from "../ore";
 import { Trap } from "../Trap";
-import { errorText, load, save, singleFlight, useFocusWhileMounted, useLibraryChanges, type Notify } from "../util";
-import { Working } from "../Working";
+import { errorText, load, save, singleFlight, useFocusWhileMounted, type Notify } from "../util";
+import { useLate, Working } from "../Working";
 import { useRowSwipe } from "./row-swipe";
 import { letDown, sheetLayer, useSwipeDown } from "./sheet";
 
@@ -151,16 +151,9 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
   // The fetched posts are this iPhone's own (the library's index is kept per device): they are checked when the
   // Feed opens, at most every half hour, as on the Mac. What he marked, kept for later or muted comes from the
   // library's files, so the Mac's changes show on the next read.
-  const changes = useLibraryChanges();
-  useEffect(() => {
-    let here = true;
-    queueMicrotask(() => {
-      if (here) void read().then((d) => {
-        if (here && d && feedIsStale(d)) void check();
-      });
-    });
-    return () => { here = false; };
-  }, [read, check, tick, changes]);
+  const { trying, retryRead } = useFeedRead(tick, read, check);
+  const slowOpen = useLate(!data && !loadError, 300);
+  const slowRetry = useLate(trying, 300);
 
   const feeds = data?.feeds ?? [];
   // The first feed followed takes the empty Feed's Follow button away with focus on it: the view's button takes
@@ -263,11 +256,12 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
       {loadError && (
         <p className="phone-error" role="alert">
           {loadError}{" "}
-          <button className="phone-back" onClick={() => void read()}>
-            Try again
+          <button className="phone-back" aria-busy={trying} onClick={() => void retryRead()}>
+            {trying && slowRetry ? <Working stage="read" label="Trying again…" /> : "Try again"}
           </button>
         </p>
       )}
+      {!data && !loadError && !checking && slowOpen && <p className="phone-empty"><Working stage="read" label="Opening your feeds…" /></p>}
       {!data ? null : !feeds.length && (view !== "later" || !laterKept) ? (
         <div className="phone-empty phone-feed-empty">
           <p>Follow a blog, a newsletter or a YouTube channel. Its posts land here, and only one you highlight or write a note on is saved.</p>

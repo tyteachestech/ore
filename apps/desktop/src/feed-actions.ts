@@ -1,5 +1,6 @@
+import { useEffect, useMemo, useState } from "react";
 import { allOrNone, change } from "./change";
-import { count, errorText, type Notify } from "./util";
+import { count, errorText, singleFlight, useLibraryChanges, type Notify } from "./util";
 
 type Io<T> = {
   notify: Notify;
@@ -166,6 +167,27 @@ export const PER_GROUP = 5;
 /** Feeds are checked when the Feed opens, at most this often (and every few hours from the Mac's App). */
 export const FEED_STALE_MS = 30 * 60_000;
 export const feedIsStale = (d: FeedData, now = Date.now()) => d.feeds.some((f) => !f.checked_at || now - Date.parse(f.checked_at) > FEED_STALE_MS);
+
+/** Read this device’s posts on open or wake. Only a screen still here can
+ *  start a check of the sites. Repeated taps share one retry and its feedback. */
+export function useFeedRead(tick: number, read: () => Promise<FeedData | null>, check: () => Promise<void>) {
+  const changes = useLibraryChanges();
+  useEffect(() => {
+    let here = true;
+    queueMicrotask(() => {
+      if (here) void read().then((d) => {
+        if (here && d && feedIsStale(d)) void check();
+      });
+    });
+    return () => { here = false; };
+  }, [read, check, tick, changes]);
+  const [trying, setTrying] = useState(false);
+  const retryRead = useMemo(() => singleFlight(async () => {
+    setTrying(true);
+    try { await read(); } finally { setTrying(false); }
+  }), [read]);
+  return { trying, retryRead };
+}
 
 /** A post's day, as its row says it: calendar days where he is, so last night's post is Yesterday this morning (F988). */
 export const postDay = (iso?: string, now = Date.now()) => {

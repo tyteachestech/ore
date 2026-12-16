@@ -17,10 +17,10 @@ import { entries } from "./paste";
 import { inTextField, is, keepKeysIn, label, useKeymap } from "./keys";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { change } from "./change";
-import { arrangeFeeds, emptyRecent, EMPTY_RECENT, feedReads, screenFeedsIo, feedGroups, feedIsStale, FEED_VIEWS as VIEWS, markFeedLater, markFeedRead, moveFeed, postDay as when, muteFeedWord, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost, type FeedShow as Show, type FeedViewId as View } from "./feed-actions";
+import { arrangeFeeds, emptyRecent, EMPTY_RECENT, feedReads, screenFeedsIo, feedGroups, useFeedRead, FEED_VIEWS as VIEWS, markFeedLater, markFeedRead, moveFeed, postDay as when, muteFeedWord, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost, type FeedShow as Show, type FeedViewId as View } from "./feed-actions";
 import { ore, opt, type Skill } from "./ore";
 import { SkillChips, SkillPicker, unfile } from "./Skills";
-import { errorText, load, save, singleFlight, typedLast, useLibraryChanges, type Notify } from "./util";
+import { errorText, load, save, singleFlight, typedLast, type Notify } from "./util";
 import { useLate, Working } from "./Working";
 import { citeSources, copyCited } from "./cite";
 import { focusQuietly } from "./focus-near";
@@ -176,8 +176,6 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
   const listRef = useRef<HTMLDivElement>(null);
 
   const awaitLinesNow = useRef(() => {});
-  /** Try again was pressed and its read is out: the button says so (the old error stayed, as if nothing was pressed). */
-  const [trying, setTrying] = useState(false);
   const reads = useRef(feedReads()).current;
   const read = useCallback(async () => {
     try {
@@ -227,16 +225,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
       }
     }),
   ).current;
-  const changes = useLibraryChanges();
-  useEffect(() => {
-    let here = true;
-    queueMicrotask(() => {
-      if (here) void read().then((d) => {
-        if (here && d && feedIsStale(d)) void check();
-      });
-    });
-    return () => { here = false; };
-  }, [read, check, tick, changes]);
+  const { trying, retryRead } = useFeedRead(tick, read, check);
   // Not when it mounts beside a post already open (back with ⌘[): the post keeps the keys.
   useEffect(() => void (!reading && listRef.current?.focus({ preventScroll: true })), []);
 
@@ -541,7 +530,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
   const retry = loadError && (
       <div className={data ? "feed-error err" : "empty-state err"} role="alert">
         <p>{loadError}</p>
-        <button className="pill-btn" aria-busy={trying} onClick={() => (setTrying(true), void read().finally(() => setTrying(false)))}>
+        <button className="pill-btn" aria-busy={trying} onClick={() => void retryRead()}>
           {trying ? "Trying again…" : "Try again"}
         </button>
       </div>
