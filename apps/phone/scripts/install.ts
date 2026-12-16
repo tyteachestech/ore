@@ -1,15 +1,12 @@
 #!/usr/bin/env bun
-// Puts this checkout's Ore on Tyler's iPhone over Wi-Fi: `bun run phone:install` (from the repo root, on the Mac).
-// `bun run phone:install --status` only says which build the phone runs and how far behind this checkout it is.
-// It rewrites the Xcode project (src-tauri/gen/apple) whenever what shapes it changed since it was written, since a
-// project from Nov 11 lacked later Swift files and broke the Nov 15 build (retro 2026-11-15). The build number is the
-// checkout's commit count, so the installed build names its commit; `0.1.0` alone never told anyone.
+// The old installer is paused. Keep the paired device status and the local build separate.
+// A build number can match another branch's commit count. It cannot prove what's safe to restore.
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { freePercent, refusal } from "../../desktop/scripts/mac-load";
+import { check } from "../../desktop/scripts/mac-load";
 
 const phone = resolve(import.meta.dir, "..");
 const gen = join(phone, "src-tauri/gen/apple");
@@ -38,7 +35,7 @@ export function describe(installed: string | undefined, here: number): string {
   const m = installed.match(/^\d+\.\d+\.\d+\.(\d+)$/);
   const n = Number(m?.[1]);
   if (!m) return `The phone runs build ${installed}, from before builds were numbered by commit: assume it's old.`;
-  return n === here ? `The phone runs build ${n}, this checkout's.` : n < here ? `The phone runs build ${n}, ${here - n} commits behind this checkout (${here}).` : `The phone runs build ${n}, ahead of this checkout (${here}).`;
+  return n === here ? `The phone runs build ${n}, the same number as this checkout. This does not verify the commit.` : n < here ? `The phone runs build ${n}, ${here - n} commits behind this checkout (${here}).` : `The phone runs build ${n}, ahead of this checkout (${here}).`;
 }
 
 function sh(cmd: string[], cwd = phone, live = false) {
@@ -58,21 +55,23 @@ function installedVersion(udid: string): string | undefined {
   return r.result.apps[0]?.bundleVersion;
 }
 
-async function main() {
-  const iphone = pickIphone(devicectl(["list", "devices"]));
-  if (!iphone) throw new Error("No paired iPhone: pair it once in Xcode › Devices and Simulators.");
-  const build = Number(sh(["git", "rev-list", "--count", "HEAD"]));
-  console.log(describe(installedVersion(iphone.udid), build));
-  if (process.argv.includes("--status")) return;
-
-  // The Mac app's reinstall after a pull holds this lock (.githooks/post-commit); two Rust builds at once load the Mac.
-  while (existsSync(join(homedir(), "Library/Caches/ore/app-install.lock"))) {
-    console.log("waiting for the Mac app's reinstall to finish…");
-    await Bun.sleep(15_000);
+function main() {
+  const args = process.argv.slice(2);
+  if (args.length === 1 && args[0] === "--status") {
+    const iphone = pickIphone(devicectl(["list", "devices"]));
+    if (!iphone) throw new Error("No paired iPhone: pair it once in Xcode › Devices and Simulators.");
+    console.log(describe(installedVersion(iphone.udid), Number(sh(["git", "rev-list", "--count", "HEAD"]))));
+    return;
   }
-  const why = refusal(freePercent(spawnSync("memory_pressure", ["-Q"], { encoding: "utf8" }).stdout), 0);
-  if (why) throw new Error(why);
+  if (args.length !== 1 || args[0] !== "--build-only") {
+    throw new Error("iPhone installs are paused. Use --status to read the build or --build-only to build locally.");
+  }
 
+  const why = check(true);
+  if (why) throw new Error(why);
+  const build = Number(sh(["git", "rev-list", "--count", "HEAD"]));
+  // A development fixture must never be baked into a signed archive.
+  delete process.env.ORE_PHONE_LIBRARY;
   const stamp = inputsStamp((f) => readFileSync(join(phone, f), "utf8"), (d) => readdirSync(join(phone, d)));
   const stampFile = join(gen, ".ore-inputs");
   if (!existsSync(stampFile) || readFileSync(stampFile, "utf8") !== stamp) {
@@ -85,8 +84,10 @@ async function main() {
     writeFileSync(stampFile, stamp);
   }
   sh(["bun", "run", "tauri", "ios", "build", "--debug", "--build-number", String(build)], phone, true);
-  sh(["xcrun", "devicectl", "device", "install", "app", "--device", iphone.udid, join(gen, "build/arm64/Ore.ipa")], phone, true);
-  console.log(`Installed build ${build} on ${iphone.name}. ${describe(installedVersion(iphone.udid), build)}`);
+  console.log(`Built ${build} locally. The iPhone has not changed.`);
 }
 
-if (import.meta.main) await main().catch((e) => (console.error(e.message), process.exit(1)));
+if (import.meta.main) {
+  try { main(); }
+  catch (e) { console.error((e as Error).message); process.exitCode = 1; }
+}
