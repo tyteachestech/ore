@@ -6,11 +6,66 @@ import { createItem, keepPreview, renameItem, wordCount } from "../src/items.ts"
 import { setNotes } from "../src/notes.ts";
 import { setSkillLook } from "../src/skills.ts";
 import { today } from "../src/today.ts";
-import { openIndex, rebuildIndex, withIndex } from "../src/db.ts";
+import { openDb, openIndex, rebuildIndex, withIndex } from "../src/db.ts";
 import { tempLibrary } from "./helpers.ts";
 import { readProbe } from "./helpers/read-probe.ts";
 
 afterEach(() => void delete process.env.ORE_SEARCH_LATER);
+
+// F-new-search-current-lock
+for (const open of [true, false]) for (const later of [false, true])
+test(`a current search after Today needs no write lock (${open ? "already open" : "fresh"}, ${later ? "deferred" : "full"})`, async () => {
+  if (later) process.env.ORE_SEARCH_LATER = "1";
+  const lib = await tempLibrary();
+  const book = await createItem(lib, { type: "article", title: "Map", body: "A route." });
+  const first = openIndex(lib, 2), writer = openDb(lib);
+  try {
+    expect(first.search("route")).toMatchObject([{ title: "Map" }]);
+    await renameItem(lib, book.meta.id, "Atlas");
+    today(lib);
+    writer.exec("begin immediate");
+    try {
+      withIndex(lib, open ? first : undefined, index => {
+        expect(index.search("route")).toMatchObject([{ title: "Atlas" }]);
+        expect(index.sourcesMatching(["Atlas"], 1)).toEqual([book.meta.id]);
+      }, lib => openIndex(lib, 2));
+    } finally { writer.exec("rollback"); }
+  } finally {
+    writer.close();
+    first.close();
+  }
+});
+
+// F-new-search-retry-lock
+for (const later of [false, true]) test(`an open search can retry a blocked note update after a separate source moves (${later ? "deferred" : "full"})`, async () => {
+  if (later) process.env.ORE_SEARCH_LATER = "1";
+  const lib = await tempLibrary();
+  const book = await createItem(lib, { type: "article", title: "Map", body: "A route." });
+  const other = await createItem(lib, { type: "article", title: "Stones", body: "A sample." });
+  const note = join(other.dir, "notes.md");
+  writeFileSync(note, "Obsidian");
+  const index = openIndex(lib, 2), writer = openDb(lib);
+  try {
+    // The first request needed a scan but no writes. Today then sees a
+    // second change while the other article's document stays untouched.
+    await renameItem(lib, book.meta.id, "Atlas");
+    today(lib);
+    expect(index.search("Obsidian")).toMatchObject([{ title: "My notes: Stones" }]);
+    const moved = join(dirname(book.dir), "Moved");
+    renameSync(book.dir, moved);
+    writeFileSync(join(moved, "notes.md"), "Quartz");
+    writeFileSync(note, "Quartz and mica");
+    today(lib);
+    writer.exec("begin immediate");
+    try { expect(() => index.search("Quartz")).toThrow(/locked/); }
+    finally { writer.exec("rollback"); }
+    expect(index.search("Quartz").map(hit => hit.title).sort()).toEqual(["My notes: Atlas", "My notes: Stones"]);
+    expect(index.search("Obsidian")).toEqual([]);
+  } finally {
+    writer.close();
+    index.close();
+  }
+});
 
 // F-new-search-during-review
 for (const review of [false, true]) test(`a filtered search uses the files current when its source IDs arrive (${review ? "with Today" : "without Today"})`, async () => {

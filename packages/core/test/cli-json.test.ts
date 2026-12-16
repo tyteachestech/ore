@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
-import { sourceCatalog } from "../src/catalog.ts";
+import { cachedCatalog, sourceCatalog } from "../src/catalog.ts";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { addHighlight, findAnnotation, reviseAnnotation } from "../src/annotations.ts";
@@ -96,6 +96,20 @@ test("annotate --note-was: a note changed since the writer read it is kept above
   r = await ore(lib, ["annotate", a.id, "--note", "", "--note-was", "First thought."]);
   expect(note()).toBe("Second thought.\n\nMy half thought");
   expect(r.data.merged).toBe(true);
+});
+
+// F-new-highlight-escaped-id
+test("a highlight edit keeps a newer device note with a JSON-escaped ID", async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "article", title: "Learning", body: "Recall improves memory." });
+  const a = addHighlight(item, { exact: item.body, intent: "keep", note: "Original" });
+  // The source and highlight can share the same time prefix. Escape both in this device's file.
+  const phone = JSON.stringify({ ...a, rev: 2, note: "From the phone" }).replaceAll(a.id.slice(0, 8),
+    prefix => prefix.slice(0, 3) + "\\u00" + prefix.charCodeAt(3).toString(16) + prefix.slice(4));
+  writeFileSync(join(item.dir, "annotations.other-device.jsonl"), phone + "\n");
+  const edit = await ore(lib, ["annotate", a.id, "--note", "From the Mac", "--note-was", "Original"]);
+  expect(edit.data).toMatchObject({ rev: 3, merged: true, note: "From the phone\n\nFrom the Mac" });
+  expect(findAnnotation(lib, a.id).annotation).toMatchObject({ rev: 3, note: "From the phone\n\nFrom the Mac" });
 });
 
 // F-new-highlight-offloaded-copy
@@ -767,6 +781,28 @@ for (const listed of [false, true]) for (const named of [false, true]) {
   });
 }
 
+// F-new-pending-feed-preview, F-new-pending-preview-suffix
+for (const listed of [false, true]) for (const name of ["Finder", "same ID"])
+test(`a pending Feed preview leaves the saved source readable (${listed ? "listed" : "cold"}, ${name})`, async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "article", title: "Learn", body: "A thought." });
+  const id = item.meta.id, kept = name === "Finder" ? item.dir + " copy" : join(dirname(item.dir), "zzz-" + id);
+  cpSync(item.dir, kept, { recursive: true });
+  await updateItemMeta(lib, id, m => ({ ...m, preview: m.captured_at }));
+  if (listed) sourceCatalog(lib);
+  writeFileSync(join(item.dir, ".doc.md.icloud"), "");
+  const before = saved(lib);
+  expect((await ore(lib, ["show", id])).data).toMatchObject({ dir: kept, body: item.body });
+  expect((await ore(lib, ["ls", "--ids", id])).data).toMatchObject([{ dir: kept }]);
+  expect(sourceCatalog(lib).filter(row => !row.unavailable).map(row => row.dir)).toEqual([kept]);
+  expect(() => findItem(lib, id)).toThrow(/Download.*Finder/);
+  expect(saved(lib)).toEqual(before);
+  // Its document is a preview, but the missing log could hold a newer edit.
+  writeFileSync(join(item.dir, ".annotations.phone.jsonl.icloud"), "");
+  expect((await ore(lib, ["show", id])).data.error).toMatch(/Download.*Finder/);
+  expect(sourceCatalog(lib).filter(row => !row.unavailable)).toEqual([]);
+});
+
 // F-new-source-pending-duplicate
 for (const listing of ["cold", "listed", "both listed"] as const) for (const name of ["My book", "other ID"] as const)
 test(`a pending document cannot win over another copy discovered by its contents (${listing}, ${name})`, async () => {
@@ -778,10 +814,12 @@ test(`a pending document cannot win over another copy discovered by its contents
   expect(result.code).toBe(1);
   expect(result.data.error).toMatch(/Download.*learn-.*Finder/);
   expect(sourceCatalog(lib).filter(row => !row.unavailable)).toEqual([]);
+  expect(cachedCatalog(lib)?.[0]?.unavailable).toMatch(/Download.*learn-.*Finder/);
   expect(saved(lib)).toEqual(before);
   rmSync(original, { recursive: true });
   expect((await show()).data).toMatchObject({ dir: copy, annotations: [{ rev: 1 }] });
   expect(sourceCatalog(lib).filter(row => !row.unavailable)).toMatchObject([{ dir: copy }]);
+  expect(cachedCatalog(lib)?.filter(row => !row.unavailable)).toMatchObject([{ dir: copy }]);
 });
 
 // F-new-source-pending-original
