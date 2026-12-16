@@ -190,6 +190,33 @@ test("a ready article and its highlights can open and retry beside a slow file i
   expect(JSON.parse(result)).toEqual({ before: ["EBUSY", expected], after: expected, attempts: 2, due: 1 });
 });
 
+test("a Feed preview waits for every device’s marks even while another file holds the launch", () => {
+  const result = phoneLibrary(String.raw`
+    const log = "feeds/read.mac.jsonl";
+    files[log] = "Read last night";
+    files["feeds.yaml"] = "feeds: []";
+    const states = [];
+    for (blocked of [[log], ["feeds"], ["feeds.yaml"], []]) {
+      const reading = Promise.withResolvers(), release = Promise.withResolvers();
+      const mount = fs.mountDisk(lib.root, "/folder", async (cmd, args) => {
+        if (cmd === "library_read" && args.paths.includes("skills.yaml")) {
+          reading.resolve();
+          await release.promise;
+        }
+        return shell(cmd, args);
+      });
+      await reading.promise;
+      const preview = fs.openingFeed().then(ok => ok && fs.readFileSync(lib.root + "/" + log, "utf8"));
+      await new Promise(resolve => setImmediate(resolve));
+      release.resolve();
+      await mount;
+      states.push(await preview);
+    }
+    console.log(JSON.stringify(states));
+  `);
+  expect(JSON.parse(result)).toEqual([false, false, false, "Read last night"]);
+});
+
 test("a phone launch retry drops the previous listing’s deleted sources and exercises (F-new-phone-retry-deleted)", () => {
   const result = phoneLibrary(String.raw`
     // One library spanning multiple native reads. Opening the first article

@@ -4,7 +4,7 @@ import { $ } from "bun";
 import { join } from "node:path";
 import { devices, webkit, type Locator } from "playwright";
 import { newMutedPage } from "../e2e/test-page";
-import { phoneShell, serveShell } from "./mock/phone-shell";
+import { phoneFeedSite, phoneShell, serveShell } from "./mock/phone-shell";
 import type { Round } from "./bench-ux";
 
 type Sample = { url: string; publication: string; post: string; title: string; visibility: string };
@@ -33,19 +33,7 @@ export async function timePhone(dir: string, root: string, sample: Sample, round
       ${phoneShell(shell.port!)}
       ${sample.visibility}
       localStorage.removeItem("ore-phone-place");
-      const invoke = window.__TAURI_INTERNALS__.invoke;
-      window.__TAURI_INTERNALS__.invoke = async (cmd, args, options) => {
-        if (cmd !== "http_fetch") return invoke(cmd, args, options);
-        if (sessionStorage.offline || args.url !== ${JSON.stringify(sample.url)}) throw new Error("Offline");
-        const encode = (s) => new TextEncoder().encode(s);
-        const header = encode(JSON.stringify({ status: 200, url: args.url, headers: [["Content-Type","application/rss+xml"]] }));
-        const body = encode(${JSON.stringify(sample.publication)});
-        const reply = new Uint8Array(4 + header.length + body.length);
-        new DataView(reply.buffer).setUint32(0, header.length);
-        reply.set(header, 4);
-        reply.set(body, 4 + header.length);
-        return reply.buffer;
-      };
+      ${phoneFeedSite(sample)}
       const question = () => shown(".review-q")?.closest(".review-card")?.dataset.id;
       function measure(start, ready) {
         return new Promise((resolve) => {

@@ -468,24 +468,30 @@ function setUnavailable({ waiting, blocked: missing = [], blockedDirs = [], agen
   }
 }
 
-/** The Reader can open one complete folder from the first scan. Never guess from
- *  the preview, a short id, a renamed folder or one of several copies. Its own
- *  files (including every device's highlights) still have to arrive. */
-export async function openingSource(id: string) {
+/** A read-only request during launch can use a complete part of the first scan.
+ *  The Reader needs every file of one article, the Feed every device's marks. */
+export const openingSource = (id: string) => readOpening({ id });
+export const openingFeed = () => readOpening("feeds");
+
+async function readOpening(target: { id: string } | "feeds") {
   const opening = mounting;
-  if (!opening || !isUlid(id)) return false;
+  if (!opening || (target !== "feeds" && !isUlid(target.id))) return false;
   const active = await opening;
   if (!active || opening !== mounting) return false;
   const { scan, ready, selected } = active;
-  // show only checks that skills.yaml exists. The article's actual skill ids
-  // come from its doc.md. Reading the list of skills still waits for the file.
+  // Both reads only check that skills.yaml exists. Reading the list of skills
+  // still waits for the file.
   if (blockedPath("skills.yaml") || !scan.files.some(([r]) => r === "skills.yaml")) return false;
-  const docs = scan.files.filter(([r]) => r.endsWith(`-${id}/doc.md`) && /^items\/[^/]+\/[^/]+\/doc\.md$/.test(r));
-  if (docs.length !== 1) return false;
-  const dir = parent(docs[0]![0]);
-  const needed = (r: string) => r.startsWith(dir + "/");
+  let dir = "feeds";
+  if (target !== "feeds") {
+    // Never guess from a preview, a short id, a renamed folder or one of several copies.
+    const docs = scan.files.filter(([r]) => r.endsWith(`-${target.id}/doc.md`) && /^items\/[^/]+\/[^/]+\/doc\.md$/.test(r));
+    if (docs.length !== 1) return false;
+    dir = parent(docs[0]![0]);
+  }
+  const needed = (r: string) => r.startsWith(dir + "/") || (target === "feeds" && r === "feeds.yaml");
   if (blockedPath(dir) || blocked.some(needed) || scan.waiting.some(needed)) return false;
-  // A slow file may share the native read. Ask for just this article once
+  // A slow file may share the native read. Ask for just these files once
   // across concurrent opens. Either read can finish it first.
   const pending = scan.files.filter(([r]) => needed(r) && failed.has(r));
   if (pending.length) {

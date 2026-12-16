@@ -3,6 +3,7 @@
 import { type Page } from "playwright";
 import { join } from "node:path";
 import { $ } from "bun";
+import { phoneFeedSite } from "../../scripts/mock/phone-shell";
 import { testSyncEnv } from "../../scripts/mock/sync-env";
 import { AGENTS, TESTING, FIXTURES, journey, LIB, ore, openSource, phoneOnMacLibrary, phoneReaderReady, phoneSource, phoneTab, tap, until } from "../harness";
 
@@ -348,7 +349,13 @@ journey("two devices: the phone shows the last Sources list during a slow read, 
   const id = await idOf(AGENTS);
   const edited = "Ω Renamed on the Mac while Ore was closed";
   const ready = await idOf(TESTING);
+  const url = "https://example.org/field/rss.xml";
+  const publication = `<rss version="2.0"><channel><title>Field Notes</title><link>https://example.org/field/</link>
+    <item><title>Spring planting</title><link>https://example.org/field/spring</link></item>
+    <item><title>Winter planting</title><link>https://example.org/field/winter</link></item>
+  </channel></rss>`;
   const phone = await phoneOnMacLibrary(`
+    ${phoneFeedSite({ url, publication })}
     const shell = window.__TAURI_INTERNALS__, native = shell.invoke;
     const held = new Promise(resolve => window.releaseRead = resolve);
     const delayed = path => path.endsWith("-${id}/doc.md");
@@ -381,19 +388,29 @@ journey("two devices: the phone shows the last Sources list during a slow read, 
       const db = await openStore("ore-phone-index");
       try { return !!(await stored(db, "last")); } finally { db.close(); }
     }, "/src/phone/device-store.ts"));
+    await phoneOre(phone, "feed", "follow", url);
+    await phoneSaved(phone);
+    await phone.evaluate(async (fs) => (await import(fs)).saved(), "/src/phone/fs.ts");
     await ore("edit", id, "--title", edited);
-    await phone.evaluate(() => sessionStorage.setItem("hold", "1"));
+    await ore("feed", "read", "https://example.org/field/winter");
+    await phone.evaluate(() => { sessionStorage.hold = "1"; sessionStorage.offline = "1"; });
     await phone.reload();
     await phone.waitForFunction(() => (window as Window & { readingFiles?: boolean }).readingFiles);
     await row(AGENTS).waitFor();
     if (await row(edited).count()) throw new Error("the phone applied an edit through a held read");
     // F-new-phone-open-while-loading: read the other article, including the highlights on disk.
     const answered: string[] = [];
-    const pending = Promise.all([["skills"], ["today"], ["show", id, "--annotations"]].map((args) =>
+    const pending = Promise.all([["skills"], ["today"], ["show", id, "--annotations"], ["feed"]].map((args) =>
       phoneOre(phone, ...args).catch(String).finally(() => answered.push(args[0]!))));
     // A request to try a failed read again must not take the write queue
     // while the first scan is still waiting on that same file.
     await phone.evaluate(async (core) => { void (await import(core)).rereadLocal(); }, "/src/phone/core.ts");
+    // F-new-phone-feed-held: use downloaded posts and today's read marks even while offline.
+    await phoneTab(phone, "Feed");
+    const posts = phone.locator(".phone-feed .phone-post");
+    await posts.filter({ hasText: "Spring planting" }).waitFor({ timeout: 3500 });
+    if (await posts.filter({ hasText: "Winter planting" }).count()) throw new Error("the phone ignored what the Mac read");
+    await phoneTab(phone, "Sources");
     await tap(phone, row(TESTING));
     const retry = phone.locator(".phone-reader").getByRole("alert").getByRole("button", { name: "Try again" });
     await retry.waitFor();

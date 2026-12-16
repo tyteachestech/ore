@@ -13,7 +13,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { deliverPendingShares, libraryDir, setLibraryRoot } from "./tauri-core";
 import { syncProblem } from "../sync-said";
 import { forgetPush, registerPush, syncNow } from "./sync";
-import { existsSync, folderKey, fresh, load, mkdirSync, mount, mountDisk, mountingDisk, openingSource, readdirSync, readFileSync, rescan, rmSync, saved, syncState, writeFileSync } from "./fs";
+import { existsSync, folderKey, fresh, load, mkdirSync, mount, mountDisk, mountingDisk, openingFeed, openingSource, readdirSync, readFileSync, rescan, rmSync, saved, syncState, writeFileSync } from "./fs";
 import { paths } from "../../../../packages/core/src/library";
 import { openStore, stored } from "./device-store";
 import { ready, restoreIndex, snapshotIndex } from "./sqlite";
@@ -337,8 +337,15 @@ export async function run<T>(args: string[], input: string | null): Promise<T> {
       return answer<T>(out.data);
     }
     const opened = boot();
-    // Only the Reader's exact, read-only lookup can use a completed part of
-    // the first scan. Even stamping it as opened waits for the whole library.
+    // A Feed preview needs the verified catalog, the downloaded posts and the
+    // marks. A refresh or change to a post still waits for the whole library.
+    if (args.length === 2 && args[0] === "feed" && args[1] === "--cached"
+      && prepared && await prepared.restored && await openingFeed()) {
+      await saved();
+      const lib = await prepared.commands;
+      return await exclusive(() => command<T>(lib, args, input));
+    }
+    // Even stamping a source as opened waits for the whole library.
     const table = prepared?.commands;
     if (table && args.length === 3 && args[0] === "show" && args[2] === "--annotations" && await openingSource(args[1]!)) {
       const lib = await table;

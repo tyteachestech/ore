@@ -123,6 +123,24 @@ export const phoneShell = (port: number) => `
     },
   };`;
 
+/** One feed reachable through the phone's native fetch until it goes offline. */
+export const phoneFeedSite = (sample: { url: string; publication: string }) => `
+  (() => {
+    const invoke = window.__TAURI_INTERNALS__.invoke;
+    window.__TAURI_INTERNALS__.invoke = async (cmd, args, options) => {
+      if (cmd !== "http_fetch") return invoke(cmd, args, options);
+      if (sessionStorage.offline || args.url !== ${JSON.stringify(sample.url)}) throw new Error("Offline");
+      const encode = (s) => new TextEncoder().encode(s);
+      const header = encode(JSON.stringify({ status: 200, url: args.url, headers: [["Content-Type","application/rss+xml"]] }));
+      const body = encode(${JSON.stringify(sample.publication)});
+      const reply = new Uint8Array(4 + header.length + body.length);
+      new DataView(reply.buffer).setUint32(0, header.length);
+      reply.set(header, 4);
+      reply.set(body, 4 + header.length);
+      return reply.buffer;
+    };
+  })();`;
+
 /** Serves the commands for the folder `root()` names now (a journey's library changes from file to file); port 0 picks one. */
 export function serveShell(root: () => string, port = 0) {
   const H = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
