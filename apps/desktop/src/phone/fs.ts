@@ -364,12 +364,14 @@ let mounting: Promise<{ scan: FirstScan; batches: Batch[] }> | undefined;
 export async function mountDisk(prefix: string, root: string, invoke: Invoke, mode: LibraryMode = { local: false, syncing: false }, listing?: Promise<FirstScan>) {
   const { local, syncing } = mode;
   const key = folderKey(root, mode);
-  disk = { root, key, prefix, invoke, local, syncing };
+  const here = disk = { root, key, prefix, invoke, local, syncing };
   // Restore downloaded posts alongside the scan. Only a Feed command needs to wait for this.
   // Each native folder has its own key. A missing device store is a cold cache.
   chain = openStore("ore-phone-feeds").then(async (store) => {
+    if (disk !== here) return;
     db = store;
     const entry = await stored<Entry>(store, key);
+    if (disk !== here) return;
     const p = prefix + FEED;
     if (typeof entry?.text === "string" && !files.has(p)) {
       setFile(p, entry);
@@ -381,16 +383,19 @@ export async function mountDisk(prefix: string, root: string, invoke: Invoke, mo
   const startedAt = Date.now();
   const opening = mounting = (async () => {
     const scan = listing ? await listing : { ...await invoke<Scan>("library_scan", { root, local }), startedAt };
-    setUnavailable(scan);
+    // Another launch attempt may already be using a newer listing.
+    if (disk !== here) return { scan, batches: [] };
+    reconcileListing(scan);
     listOthers(scan.other);
     return { scan, batches: requestFiles(scan.files) };
   })();
   try {
     const { scan, batches } = await opening;
-    await receive(batches);
+    await receive(batches, opening);
+    if (opening !== mounting) return;
     scannedAt = scan.startedAt;
   } finally {
-    mounting = undefined;
+    if (mounting === opening) mounting = undefined;
   }
   lastSync = Date.now();
   // iOS may suspend the app soon after it leaves the screen: what it wrote goes now.
@@ -563,22 +568,29 @@ async function scan(retryFailed = false): Promise<boolean> {
     scannedAt = 0;
     throw e;
   }
-  setUnavailable(scan);
-  const seen = new Set([...scan.files.map(([rel]) => rel), ...scan.waiting]);
+  const removed = reconcileListing(scan);
   const given = (r: string, stamp: string) => !retryFailed && failed.get(r)?.stamp === stamp && failed.get(r)!.tries >= TRIES;
   const changed = scan.files.filter(([r, , stamp]) => (known.get(r) !== stamp || failed.has(r)) && !unsent.has(r) && !given(r, stamp));
-  const gone = [...known.keys()].filter((r) => !seen.has(r) && !unsent.has(r) && !blockedPath(r));
-  for (const r of gone) {
-    known.delete(r);
-    deleteFile(`${disk.prefix}/${r}`);
-  }
-  if (gone.length) pruneDirs();
-  for (const r of failed.keys()) if (!seen.has(r) && !blockedPath(r)) failed.delete(r);
   const landed = await receive(requestFiles(changed));
   listOthers(scan.other);
   lastSync = Date.now();
   // Only what came in counts: a file that still can't be read is asked again, but changes nothing.
-  return landed + gone.length > 0;
+  return landed + removed > 0;
+}
+
+/** A retry can follow a partial first mount. Retire its files and failures by
+ *  the same rules as any refresh, preserving blocked files and pending edits. */
+function reconcileListing(scan: Scan) {
+  setUnavailable(scan);
+  const seen = new Set([...scan.files.map(([rel]) => rel), ...scan.waiting]);
+  const gone = [...known.keys()].filter((r) => !seen.has(r) && !unsent.has(r) && !blockedPath(r));
+  for (const r of gone) {
+    known.delete(r);
+    deleteFile(`${disk!.prefix}/${r}`);
+  }
+  if (gone.length) pruneDirs();
+  for (const r of failed.keys()) if (!seen.has(r) && !blockedPath(r)) failed.delete(r);
+  return gone.length;
 }
 
 /** Folders left with nothing in them (a source the Mac deleted) go, as they do on disk. */

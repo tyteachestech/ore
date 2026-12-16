@@ -145,6 +145,51 @@ function phoneLibrary(script: string) {
   `);
 }
 
+test("a phone launch retry drops the previous listing’s deleted sources and exercises (F-new-phone-retry-deleted)", () => {
+  const result = phoneLibrary(String.raw`
+    // One library spanning multiple native reads. Opening the first article
+    // succeeds before an interruption while loading the last one.
+    for (let n = 100; n <= 500; n++) {
+      const key = id.slice(0, -3) + n;
+      files["items/2026/article-" + key + "/doc.md"] = doc(key, "Reading " + n);
+    }
+    const stop = Promise.withResolvers();
+    const late = "article-" + id.slice(0, -3) + "500/doc.md";
+    const first = fs.mountDisk(lib.root, "/folder", async (cmd, args) => {
+      if (cmd === "library_read" && args.paths.some(p => p.endsWith(late))) return stop.promise;
+      return shell(cmd, args);
+    }).then(() => "completed", e => e.message);
+    const opened = await fs.openingSource(good);
+    stop.reject(new Error("interrupted"));
+    const error = await first;
+    for (const path in files) if (path !== "skills.yaml") delete files[path];
+    await fs.mountDisk(lib.root, "/folder", shell);
+    console.log(JSON.stringify({ opened, error, due: today(lib).due, queue: dueQueue(lib).length, sources: sourceCatalog(lib).length }));
+  `);
+  expect(JSON.parse(result)).toEqual({ opened: true, error: "interrupted", due: 0, queue: 0, sources: 0 });
+});
+
+for (const delayed of ["library_scan", "library_read"]) test(`a superseded phone ${delayed} cannot bring back deleted sources or exercises`, () => {
+  const result = phoneLibrary(String.raw`
+    const held = Promise.withResolvers(), release = Promise.withResolvers();
+    const old = fs.mountDisk(lib.root, "/folder", async (cmd, args) => {
+      const answer = await shell(cmd, args);
+      if (cmd === "${delayed}") {
+        held.resolve();
+        await release.promise;
+      }
+      return answer;
+    });
+    await held.promise;
+    for (const path in files) if (path !== "skills.yaml") delete files[path];
+    await fs.mountDisk(lib.root, "/folder", shell);
+    release.resolve();
+    await old;
+    console.log(JSON.stringify({ due: today(lib).due, queue: dueQueue(lib).length, sources: sourceCatalog(lib).length }));
+  `);
+  expect(JSON.parse(result)).toEqual({ due: 0, queue: 0, sources: 0 });
+});
+
 // A topics download can delay an edit, never a local review (F-new-phone-review-topics).
 for (const scope of ["document", "source", "year", "skill note", "drawings", "topics", "reviews"]) {
   test(`Today on a cold iPhone can start another source’s review unless history is blocked (${scope})`, () => {
