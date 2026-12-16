@@ -1,8 +1,18 @@
-import { expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { compileCli } from "../scripts/compile-cli.ts";
+
+// All three checks can use one executable. Libraries and background logs stay separate.
+const root = mkdtempSync(join(tmpdir(), "ore-compiled-"));
+const app = join(root, "Ore.app");
+const bin = join(app, "Contents/MacOS/ore-cli");
+beforeAll(async () => {
+  mkdirSync(join(app, "Contents/MacOS"), { recursive: true });
+  await compileCli(bin);
+}, 60_000);
+afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 // The installed app runs a compiled `ore` (D30), and that file starts its own background work: the day's
 // catch-up, a new source's enrich, card remixes, a PDF's tables. Compiled with --bytecode it no longer
@@ -10,9 +20,7 @@ import { compileCli } from "../scripts/compile-cli.ts";
 // with "unknown command" in a log nobody reads (Tyler's library, 2026-11-09). Every other test runs the
 // CLI from source, so this one runs the file the app ships.
 test("the compiled CLI starts its background work", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "ore-compiled-"));
-  const bin = join(dir, "ore-cli");
-  await compileCli(bin);
+  const dir = mkdtempSync(join(root, "case-"));
   const env = { ...process.env, ORE_LIBRARY: join(dir, "library"), ORE_NO_ENRICH: "" };
   const run = async (...args: string[]) => expect(await Bun.spawn([bin, ...args], { env, stdout: "ignore", stderr: "inherit" }).exited).toBe(0);
   await run("init");
@@ -31,9 +39,7 @@ test("the compiled CLI starts its background work", async () => {
 // The CMaps a Korean, Japanese or Chinese PDF's font can name (packages/core/src/ingest/pdf-cmaps.ts) are
 // carried in the compiled file, so the app reads that text as `bun test` does (Codex sweep 4).
 test("the compiled CLI reads a Korean PDF whose font names its encoding", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "ore-compiled-"));
-  const bin = join(dir, "ore-cli");
-  await compileCli(bin);
+  const dir = mkdtempSync(join(root, "case-"));
   const env = { ...process.env, ORE_LIBRARY: join(dir, "library"), ORE_NO_ENRICH: "1" };
   expect(await Bun.spawn([bin, "init"], { env, cwd: dir, stdout: "ignore" }).exited).toBe(0);
   const pdf = join(import.meta.dir, "../../../packages/core/test/fixtures/intake/files/korean.pdf");
@@ -45,11 +51,7 @@ test("the compiled CLI reads a Korean PDF whose font names its encoding", async 
 // The Mac can replace a helper lost in runtime startup only until it gives the go-ahead.
 // The helper must leave the rest of stdin intact, even when a whole paste follows in one write.
 test("the bundled command waits for the Mac before it touches the library", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "ore-compiled-"));
-  const mac = join(dir, "Contents/MacOS");
-  mkdirSync(mac, { recursive: true });
-  const bin = join(mac, "ore-cli");
-  await compileCli(bin);
+  const dir = mkdtempSync(join(root, "case-"));
   const env = { ...process.env, ORE_LIBRARY: join(dir, "library"), ORE_NO_ENRICH: "1" };
   async function send(args: string[], input: string) {
     const child = Bun.spawn([bin, "--from-app", ...args, "--json"], { env, cwd: dir, stdin: "pipe", stdout: "pipe", stderr: "pipe" });
@@ -86,16 +88,16 @@ test("the bundled command waits for the Mac before it touches the library", asyn
 
   // Run the same check as CI with a hostile parent environment. Only private scratch files may change.
   const check = join(import.meta.dir, "../scripts/check-bundle.ts");
-  const verify = () => Bun.spawnSync([process.execPath, check, dir], { env: { ...env, ORE_BIN: "/no-such-file", ORE_LIBRARY: join(dir, "untouched") } });
-  const healthy = verify();
+  const verify = (bundle: string) => Bun.spawnSync([process.execPath, check, bundle], { env: { ...env, ORE_BIN: "/no-such-file", ORE_LIBRARY: join(dir, "untouched") } });
+  const healthy = verify(app);
   expect(healthy.stderr.toString()).toBe("");
   expect(healthy.exitCode).toBe(0);
   expect(healthy.stdout.toString()).toContain("Checked bundled helper");
   expect(existsSync(join(dir, "untouched"))).toBe(false);
-  rmSync(bin);
-  writeFileSync(bin, "#!/bin/sh\necho '{}'\n", { mode: 0o755 });
-  const refused = verify();
+  const broken = join(dir, "Contents/MacOS");
+  mkdirSync(broken, { recursive: true });
+  writeFileSync(join(broken, "ore-cli"), "#!/bin/sh\necho '{}'\n", { mode: 0o755 });
+  const refused = verify(dir);
   expect(refused.exitCode).not.toBe(0);
   expect(refused.stderr.toString()).toContain("did not signal readiness");
-  rmSync(dir, { recursive: true, force: true });
 }, 60_000);

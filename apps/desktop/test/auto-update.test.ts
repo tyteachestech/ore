@@ -49,11 +49,18 @@ test("a failed Nightly build on master cannot retry the everyday install", () =>
     git: 'case "$*" in *--abbrev-ref*) echo master ;; *) echo new ;; esac',
     bun: 'case "$*" in *"tauri build"*) echo "$CARGO_TARGET_DIR $*" > "$HOME/nightly-build"; exit 1 ;; esac',
   })) writeFileSync(join(tools, name), `#!/bin/sh\n${action}\n`, { mode: 0o755 });
-  const pass = Bun.spawnSync([process.execPath, join(scripts, "nightly.ts"), "--mac"], {
+  const nightly = () => Bun.spawnSync([process.execPath, join(scripts, "nightly.ts"), "--mac"], {
     cwd: repo, env: { HOME: home, PATH: tools, ORE_LIBRARY: join(home, "lib"), ORE_SYNC_HOME: join(home, "sync"), ORE_CLOUD_URL: "http://127.0.0.1:9" },
   });
-  expect(pass.exitCode).toBe(0);
+  expect(nightly().exitCode).toBe(0);
   expect(readFileSync(join(home, "nightly-build"), "utf8")).toContain("target-nightly run tauri build --features webdriver");
+  expect(existsSync(join(home, "retry"))).toBe(false);
+
+  // The build checks its signed helper before any app process. Keep that time in the
+  // report even though this test deliberately supplies no actual Mac app to launch.
+  writeFileSync(join(tools, "codesign"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+  writeFileSync(join(tools, "bun"), '#!/bin/sh\nif [ "$1" = scripts/check-bundle.ts ]; then echo "Checked bundled helper in 1247 ms."; fi\n');
+  expect(nightly().stdout.toString()).toContain("Checked bundled helper in 1247 ms.");
   expect(existsSync(join(home, "retry"))).toBe(false);
 });
 

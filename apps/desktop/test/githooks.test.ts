@@ -75,8 +75,15 @@ test("the local builder signs and verifies the Mac bundle without installing it 
   expect(run(0)).toEqual({ exit: 0, calls: [...local, smoke(bundle, "")] });
   expect(run(0, "-").calls).toEqual([`${local[0]}-`, ...local.slice(1), smoke(bundle, "-")]);
   expect(run(1)).toEqual({ exit: 1, calls: local });
-  expect(run(0, "Other identity")).toEqual({ exit: 0, calls: [`${build} identity=Other identity`, check, smoke(bundle, "Other identity")] });
-  expect(run(1, "Other identity")).toEqual({ exit: 1, calls: [`${build} identity=Other identity`, check] });
+  // CI's release identity needs the same helper permission as a local build, plus a secure timestamp.
+  const signed = [
+    `${build} --no-sign identity=Other identity`,
+    `codesign --force --sign Other identity --options runtime --timestamp --entitlements ${plist} ${bundle}/Contents/MacOS/ore-cli`,
+    `codesign --force --sign Other identity --options runtime --timestamp ${bundle}`,
+    check,
+  ];
+  expect(run(0, "Other identity")).toEqual({ exit: 0, calls: [...signed, smoke(bundle, "Other identity")] });
+  expect(run(1, "Other identity")).toEqual({ exit: 1, calls: signed });
   // A launch measurement must include the same local signing as the release build,
   // without using an Apple identity or ever targeting the everyday app.
   const nightly = join(target, "release/bundle/macos/Ore Nightly.app");
@@ -97,6 +104,45 @@ test("the local builder signs and verifies the Mac bundle without installing it 
 
 test("the Mac packaging job checks the helper inside the finished app", () => {
   const action = readFileSync(join(import.meta.dir, "../../../.github/workflows/release.yml"), "utf8");
-  expect(action).toContain("bun apps/desktop/scripts/check-bundle.ts target/release/bundle/macos/Ore.app");
+  expect(action).toContain("run: sh scripts/build-mac.sh");
+  expect(action).not.toContain("bun run tauri build");
+  expect(action).toContain("sh apps/desktop/scripts/check-dmg.sh");
   expect(action).not.toContain("ls apps/desktop/src-tauri/binaries/");
+  const create = action.indexOf("hdiutil create");
+  const verify = action.indexOf("sh apps/desktop/scripts/check-dmg.sh");
+  expect(create).toBeGreaterThan(action.indexOf("sh scripts/build-mac.sh"));
+  expect(action.slice(create, verify)).toMatch(/-size "\$\(\(size \+ \d+\)\)k"/);
+  expect(verify).toBeGreaterThan(create);
+  expect(verify).toBeLessThan(action.indexOf("actions/upload-artifact@"));
+});
+
+test("Mac release settings keep Apple credentials away from PRs and refuse partial signing", () => {
+  const action = readFileSync(join(import.meta.dir, "../../../.github/workflows/release.yml"), "utf8");
+  const workflow = Bun.YAML.parse(action) as { jobs: { mac: { steps: { id?: string; uses?: string; run?: string; if?: string }[] } } };
+  const { steps } = workflow.jobs.mac;
+  const signing = steps.find(s => s.id === "signing")!;
+  expect(signing.if).toBe("github.event_name != 'pull_request'");
+  const certificate = steps.find(s => s.uses?.startsWith("apple-actions/import-codesign-certs@"))!;
+  const notarize = steps.find(s => s.run?.includes("notarytool submit"))!;
+  expect(certificate.uses).toMatch(/@[a-f0-9]{40}$/);
+  expect(certificate.if).toBe("steps.signing.outputs.developer == 'true'");
+  expect(notarize.if).toBe(certificate.if);
+  const settings = {
+    APPLE_CERTIFICATE: "fixture", APPLE_CERTIFICATE_PASSWORD: "fixture", APPLE_SIGNING_IDENTITY: "test developer",
+    APPLE_ID: "fixture", APPLE_PASSWORD: "fixture", APPLE_TEAM_ID: "fixture",
+  };
+  function check(values: Record<string, string>) {
+    const output = join(tmp, "result");
+    const shared = join(tmp, "job");
+    for (const path of [output, shared]) writeFileSync(path, "");
+    const run = Bun.spawnSync(["/bin/bash", "-eo", "pipefail", "-c", signing.run!], {
+      env: { ...values, HOME: tmp, PATH: "/bin:/usr/bin", GITHUB_OUTPUT: output, GITHUB_ENV: shared },
+    });
+    expect(readFileSync(shared, "utf8")).toBe("");
+    return { exit: run.exitCode, output: readFileSync(output, "utf8").trim() };
+  }
+  expect(check({})).toEqual({ exit: 0, output: "" });
+  expect(check(settings)).toEqual({ exit: 0, output: "developer=true" });
+  for (const name of Object.keys(settings)) expect(check({ ...settings, [name]: "" }).exit).not.toBe(0);
+  expect(check({ ...settings, APPLE_SIGNING_IDENTITY: "-" }).exit).not.toBe(0);
 });

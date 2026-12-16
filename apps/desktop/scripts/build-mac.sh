@@ -13,15 +13,14 @@ else
   set -- --config src-tauri/tauri.release.json
 fi
 
-if [ "${APPLE_SIGNING_IDENTITY:--}" = "-" ]; then
-  # Tauri shares one entitlements file across the app and its helpers. Only Bun needs JIT.
-  # Sign the local copy from the inside out, keeping the hardened runtime on both executables.
-  bun run tauri build "$@" --bundles app --no-sign
-  codesign --force --sign - --options runtime --entitlements src-tauri/ore-cli.entitlements.plist "$bundle/Contents/MacOS/ore-cli"
-  codesign --force --sign - --options runtime "$bundle"
-else
-  bun run tauri build "$@" --bundles app
-fi
+# Tauri applies a single entitlements file to every executable. Only the Bun
+# helper needs JIT. Keep the hardened runtime on both and sign from inside out.
+bun run tauri build "$@" --bundles app --no-sign
+identity="${APPLE_SIGNING_IDENTITY:--}"
+set -- --force --sign "$identity" --options runtime
+if [ "$identity" != "-" ]; then set -- "$@" --timestamp; fi
+codesign "$@" --entitlements src-tauri/ore-cli.entitlements.plist "$bundle/Contents/MacOS/ore-cli"
+codesign "$@" "$bundle"
 codesign --verify --deep --strict "$bundle"
 # Verify the installed layout and runtime permissions, including the CLI's Mac file policy.
 bun scripts/check-bundle.ts "$bundle"

@@ -212,6 +212,14 @@ The local build, Nightly and CI now exercise the helper **inside** the app. They
 
 The exchange rehearsal used those bundles and a temporary Applications folder. It supplied test responses for GitHub, the build and whether Ore was running. It used real signature checks, copies, receipts and the Swift file exchange. With Ore reported running, neither app changed. Interrupting right after the exchange left the original and the receipt in place. Changing the receipt made rollback refuse. Restoring it allowed a rollback. A second promotion and rollback restored both original executable hashes and removed the receipt. This tests recovery independently of permission to ship. Nothing was installed or deployed.
 
+### Checking the final Mac image
+
+A local replay of the previous GitHub signing command succeeded at strict verification but failed to list a source. Bun reported `bun:ffi requires the JIT` [F-new-dmg-signed-helper]. The [Tauri signing loop](https://github.com/tauri-apps/tauri/blob/dev/crates/tauri-bundler/src/bundle/macos/sign.rs) passes one entitlements file to every target. Both the app and helper now use the hardened runtime. Only the helper requests Apple's [JIT entitlement](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.cs.allow-jit). The signed helper passed the new check in 1,247 ms and the release WebKit walk passed.
+
+The initial image ran out of space inside its temporary volume [F-new-dmg-size]. After including filesystem space, the 69 MB read-only image mounted, its two executable files matched the build byte for byte and its helper passed all six operations in 1,256 ms. The app on disk stayed closed. A second isolated installer rehearsal checked the staged helper in 1,007–1,102 ms, rejected a changed receipt and recovered both originals after interruption and another exchange.
+
+Release signing keeps the existing six Apple settings. A partial configuration fails the job [F-new-partial-signing]. The release workflow uses a [temporary signing keychain](https://github.com/Apple-Actions/import-codesign-certs/tree/288b8ec97b82c66b6f2a6baaf7acc8dfbcbe331c) for a configured developer release and follows Apple's [distribution instructions](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution) for signing and notarizing the final image. Only local signing and simulated settings were tested here. No certificate, remote notary, tag or public release was used.
+
 ## Checking the smaller screens
 
 Reader now delegates document reads and wake recovery to `reader-source.ts`. Review delegates first attempts, checks in flight and rating suggestions to `review-checks.ts`. These modules do not write ratings. The session and the scheduler still take the learner’s choice. [Import Undo and Redo](2026-12-15-import-undo.md) cover the shared import paths.

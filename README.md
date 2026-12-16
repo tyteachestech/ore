@@ -66,7 +66,9 @@ Pick the AI vendor with `ai: claude` or `ai: codex` in the library's `skills.yam
 
 Push a version tag and GitHub builds the app and attaches `Ore-<version>.dmg` to a release (`.github/workflows/release.yml`): set `version` in `apps/desktop/src-tauri/tauri.conf.json`, then `git tag v0.1.0 && git push origin v0.1.0`. **Actions › release › Run workflow** builds one to try without releasing. The release app carries its own `ore` (a compiled single file, `apps/desktop/scripts/bundle-cli.ts`), so it needs no Bun or checkout. The everyday app requires its own compiled CLI. `tauri dev` can use the linked checkout.
 
-Without Apple secrets the build is signed ad hoc, and each friend clicks Open Anyway once (step 2 above). To sign and notarize it so it opens with no warning, add these repository secrets (Settings › Secrets and variables › Actions); the next tag uses them:
+The workflow signs the app and its helper separately, then mounts the disk image read-only and runs the packaged helper against a temporary library. Pull requests use local signatures. Without Apple secrets, a download needs the extra confirmation in step 2.
+
+For Developer ID signing and notarization, configure all six repository secrets in Settings › Secrets and variables › Actions. A partial configuration blocks the release. A version tag or a manual release build with these settings sends the signed disk image to Apple for notarization.
 
 | Secret | What it is |
 | --- | --- |
