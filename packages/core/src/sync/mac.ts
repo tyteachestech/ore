@@ -117,9 +117,13 @@ function enable(root: string): string {
 /** Joins a library another device turned on, from its recovery code. */
 export const joinLibrary = (code: string, root = libraryRoot()) => exclusive(() => connect(code, root));
 function connect(code: string, root: string): string {
-  if (read(KEY) || read(KEY_OFF)) checkLibrary(root);
+  const kept = read(KEY) || read(KEY_OFF);
+  if (kept) checkLibrary(root);
   requireLocal(root);
   const clean = recoveryCode(fromRecoveryCode(code));
+  // Joining this same library again is a resume. Losing the common version
+  // would turn every unchanged local file into a competing offline edit.
+  if (kept && recoveryCode(fromRecoveryCode(kept)) === clean) return enable(root);
   secret(LIBRARY, resolve(root));
   secret(KEY, clean);
   rmSync(join(home(), KEY_OFF), { force: true });

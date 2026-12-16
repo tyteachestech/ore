@@ -224,6 +224,33 @@ test("Turn off then Turn on on the Mac keeps the same code, so the iPhone and th
   expect((await a.ore("sync", "on")).code).toBe(code);
 });
 
+test("rejoining the same Mac library keeps newer phone edits and note history (F-new-mac-rejoin-base)", async () => {
+  const a = await mac(), phone = await mac("iphone");
+  const { code } = await a.ore("sync", "on");
+  const note = ["notes", "--skill", "ai"];
+  await a.ore(...note, "--set", "original");
+  await a.ore("sync");
+  await a.ore(...note, "--set", "common version");
+  await a.ore("sync");
+  const history = await a.ore("sync", "history");
+  expect(history.notes.length).toBeGreaterThan(0);
+  await phone.ore("sync", "join", code);
+  await phone.ore("sync");
+  await a.ore("sync", "off");
+  await phone.ore(...note, "--set", "newer phone edit");
+  await phone.ore("sync");
+  await a.ore("sync", "join", code.toLowerCase());
+  const afterPause = await a.ore("sync", "history");
+  await a.ore("sync", "join", code);
+  const active = await a.ore("sync", "history");
+  const { conflicts } = await a.ore("sync");
+  await phone.ore("sync");
+  expect({ conflicts, mac: (await a.ore(...note)).text, phone: (await phone.ore(...note)).text })
+    .toEqual({ conflicts: [], mac: "newer phone edit", phone: "newer phone edit" });
+  expect(afterPause).toEqual(history);
+  expect(active).toEqual(history);
+}, 30_000);
+
 test("Ore Sync syncs only the library it was turned on for: a scratch library (a test, a journey) never touches the synced one", async () => {
   const a = await mac();
   await a.ore("sync", "on");
