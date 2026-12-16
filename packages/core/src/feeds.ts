@@ -4,7 +4,7 @@ import { z } from "zod";
 import { sourceCatalog, waitingForDetails, type SourceRow } from "./catalog.ts";
 import { readAnnotations } from "./annotations.ts";
 import { loadYaml, parseYaml, stringifyFrontmatter } from "./frontmatter.ts";
-import { appendJsonl, deviceLog, readLog, writeAtomic } from "./fsutil.ts";
+import { appendJsonl, deviceLog, readLog, sha256, writeAtomic } from "./fsutil.ts";
 import { nowIso } from "./ids.ts";
 import { unreachable } from "./ingest/check.ts";
 import { addSource, linkKey, type Turn } from "./ingest/index.ts";
@@ -767,15 +767,16 @@ async function closePreview(lib: Library, id: string, expiredBefore?: number) {
 /** Return an open post to a preview when he cancels its only highlight (D15)
  *  or undoes an import. Only while the feed or Later still lists it, before
  *  he finishes it and with none of his work left in it (D107). */
-export async function unkeepPost(lib: Library, id: string, expectedSkills?: string[]): Promise<boolean> {
-  const posts = new Set([...Object.values(readCache(lib).feeds).flatMap((c) => c.posts).map((p) => linkKey(p.url)), ...laterMarks(lib).keys()]);
+export async function unkeepPost(lib: Library, id: string, expectedVersion?: string): Promise<boolean> {
   return withLock(paths.lock(lib), () => {
     const item = findItem(lib, id);
     const m = item.meta;
-    if (m.preview || m.status === "done" || !m.url || !posts.has(linkKey(m.url))) return false;
-    // Undo of Add must not make a subsequently filed source disposable.
-    // Compare under the same lock as the write, including the primary skill.
-    if (expectedSkills && (expectedSkills.length !== m.skills.length || expectedSkills.some((s, i) => s !== m.skills[i]))) return false;
+    if (m.preview || m.status === "done" || !m.url) return false;
+    // Ask what Feed would list without the saved source. An old cache or a cleared Later mark offers no way back.
+    const key = linkKey(m.url);
+    if (!feedView(lib, new Date(), false, []).posts.some((p) => linkKey(p.url) === key)) return false;
+    // The receipt covers the entire document, including hand edits to its body.
+    if (expectedVersion !== undefined && sha256(readFileSync(item.docPath, "utf8")) !== expectedVersion) return false;
     if (hasHisWork(item)) return false;
     writeAtomic(item.docPath, stringifyFrontmatter({ ...m, preview: nowIso() }, item.body));
     return true;

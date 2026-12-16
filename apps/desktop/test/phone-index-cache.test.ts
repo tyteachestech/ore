@@ -104,3 +104,63 @@ test("Today reconciles a review written after the phone saved its index, even ac
   `);
   expect(JSON.parse(result)).toEqual({ before: 1, restored: true, after: 0, elapsed: 60000 });
 });
+
+for (const scope of ["document", "source", "year", "skill note", "drawings", "reviews"]) {
+  test(`Today on a cold iPhone can start another source’s review unless history is blocked (${scope})`, () => {
+    const result = launch(String.raw`
+      import { mock } from "bun:test";
+      import * as native from "node:fs";
+      import * as sqlite from "bun:sqlite";
+      import * as fs from "./src/phone/fs.ts";
+      import { Database, ready } from "./src/phone/sqlite";
+      await ready(Bun.resolveSync("sql.js/dist/sql-wasm.wasm", process.cwd()));
+      mock.module("bun:sqlite", () => ({ ...sqlite, Database }));
+      mock.module("node:fs", () => ({ ...native, ...fs }));
+      process.env.ORE_SEARCH_LATER = "1";
+      const { today } = await import("../../packages/core/src/today.ts");
+      const { dueQueue } = await import("../../packages/core/src/study.ts");
+      const { sourceCatalog } = await import("../../packages/core/src/catalog.ts");
+      const { getNotes } = await import("../../packages/core/src/notes.ts");
+      const scope = "${scope}", lib = { root: "/lib" };
+      const id = "01M9X000000000000000000000", good = "01M9X000000000000000000001";
+      const folder = "items/2026/saved-" + id, note = "skills/ai/notes.md";
+      const doc = (id, title) => "---\nid: " + id + "\ntype: markdown\ntitle: " + title + "\ncaptured_at: '2026'\ntext_sha256: hash\nstatus: inbox\n---\nText";
+      const files = {
+        "skills.yaml": "skills: [{id: ai, name: AI, priority: P1}]",
+        ["items/2025/ready-" + good + "/doc.md"]: doc(good, "Ready"),
+        ["cards/" + good + ".md"]: "---\nid: " + good + "\nkind: card\nitem: " + good + "\ncontent_type: fact\nstate: live\ncreated: '2025-01-01'\n---\nWhat?\n---\nExample",
+      };
+      const path = { document: folder + "/doc.md", source: folder, year: "items/2026", "skill note": note, drawings: "skills/ai/diagrams", reviews: "reviews" }[scope];
+      let blocked = [path];
+      if (scope !== "skill note") files[note] = "Remember this";
+      const shell = async (cmd, args) => {
+        if (cmd === "library_scan") return { files: Object.keys(files).map(p => [p,1,"1"]), waiting: [], blocked };
+        if (cmd === "library_read") return args.paths.map(p => files[p]);
+        throw Error(cmd);
+      };
+      await fs.mountDisk(lib.root, "/folder", shell, { local: true, syncing: false });
+      const read = () => {
+        const unavailable = [];
+        const sources = sourceCatalog(lib, unavailable).map(r => r.meta.title).sort();
+        const due = today(lib).due;
+        return { sources, incomplete: unavailable.length > 0, due, queue: dueQueue(lib).map(e => e.question) };
+      };
+      const check = f => { try { return f(); } catch (e) { if (e.code !== "EBUSY") throw e; return "unavailable"; } };
+      const before = scope === "reviews" ? check(read) : read();
+      const words = () => getNotes(lib, { skill: "ai" }).text;
+      const first = check(words);
+      blocked = [];
+      files[folder + "/doc.md"] = doc(id, "Saved");
+      files[note] = "Remember this";
+      await fs.rescan();
+      console.log(JSON.stringify({ before, first, after: read(), recovered: words() }));
+    `);
+    const ready = { sources: ["Ready"], due: 1, queue: ["What?"] };
+    expect(JSON.parse(result)).toEqual({
+      before: scope === "reviews" ? "unavailable" : { ...ready, incomplete: ["document", "source", "year"].includes(scope) },
+      first: scope === "skill note" ? "unavailable" : "Remember this",
+      after: { ...ready, sources: ["Ready", "Saved"], incomplete: false },
+      recovered: "Remember this",
+    });
+  });
+}

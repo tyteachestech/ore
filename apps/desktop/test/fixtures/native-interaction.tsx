@@ -1,3 +1,4 @@
+import { mock } from "bun:test";
 import { strict as assert } from "node:assert";
 import { Window } from "happy-dom";
 import { act, useRef } from "react";
@@ -191,6 +192,41 @@ async function rowSwipe() {
   assert.deepEqual(ticks, ["plugin:haptics|impact_feedback:light", "plugin:haptics|impact_feedback:light"]);
 }
 
+async function feedRetry() {
+  const fs = await import("../../src/phone/fs");
+  let reads = 0, interrupted = false;
+  await fs.mountDisk("/lib", "/folder", async <T,>(cmd: string) => {
+    if (cmd === "library_scan") {
+      if (interrupted) throw new Error("Unlock your iPhone.");
+      return { files: [["feeds.yaml", 1, "same"]], waiting: [] } as T;
+    }
+    if (cmd === "library_read") return [++reads <= 3 ? null : "Available again"] as T;
+    throw new Error(cmd);
+  }, { local: true, syncing: false });
+  for (let n = 0; n < 3; n++) await fs.rescan();
+  assert.equal(reads, 3);
+  mock.module("../../src/phone/core", () => ({
+    rereadLocal: () => fs.rescan({ retryFailed: true }),
+    run: async (args: string[]) => {
+      assert.deepEqual(args, args.includes("--cached") ? ["feed", "--cached"] : ["feed"]);
+      const title = fs.readFileSync("/lib/feeds.yaml", "utf8");
+      return { feeds: [{ url: "example", title: "News", skills: [] }], posts: [{ title, url: "post", feed: "example", feed_title: "News", read: false }] };
+    },
+  }));
+  const { PhoneFeed } = await import("../../src/phone/Feed");
+  await act(async () => root.render(<PhoneFeed tick={0} notify={() => assert.fail()} onOpen={async () => {}} onFollow={() => assert.fail()} refresh={{ current: null }} />));
+  const again = () => host.querySelector<HTMLButtonElement>('[role="alert"] button')!;
+  assert.equal(again().textContent, "Try again");
+  interrupted = true;
+  await act(async () => again().click());
+  assert.match(host.textContent!, /Unlock your iPhone/);
+  interrupted = false;
+  await act(async () => { again().click(); again().click(); });
+  assert.match(host.textContent!, /Available again/);
+  assert.equal(again(), null);
+  assert.equal(reads, 4);
+}
+
 async function tab() {
   const { Trap } = await import("../../src/Trap");
   await act(async () => root.render(
@@ -217,7 +253,8 @@ async function tab() {
 }
 
 try {
-  if (process.argv[2] === "pull") await pullSearch();
+  if (process.argv[2] === "feed") await feedRetry();
+  else if (process.argv[2] === "pull") await pullSearch();
   else if (process.argv[2] === "deferred") await deferredSwipe();
   else if (process.argv[2] === "tab") await tab();
   else if (process.argv[2] === "sections") await sections();

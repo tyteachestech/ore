@@ -325,13 +325,13 @@ export function sourceFile(item: Item): string | undefined {
 /** Candidate folders only: a lookup filters their names before probing doc.md.
  *  A list or an exact lookup can report a blocked year and still read its neighbors.
  *  A partial id or a write needing every item must wait for the whole list. */
-export function itemFolders(lib: Library, blocked?: (error: unknown) => void): string[] {
+export function itemFolders(lib: Library, blocked?: (error: unknown, dir: string) => void): string[] {
   const root = paths.items(lib);
   const folders = (dir: string) => {
     try { return subdirs(dir); }
     catch (e) {
       if (!blocked || (e as { code?: string } | null)?.code !== "EBUSY") throw e;
-      blocked(e);
+      blocked(e, dir);
       return [];
     }
   };
@@ -451,19 +451,23 @@ export async function markOpened(lib: Library, id: string, now = new Date()): Pr
   return updateItemMeta(lib, id, (x) => ({ ...x, status: x.status === "inbox" ? "reading" : x.status, opened_at: nowIso(now) }));
 }
 
-// Archive hides a source from lists and search; nothing is deleted (SPEC: core never deletes item
-// folders) and its cards keep reviewing. `false` brings it back.
 /** A previewed Feed post kept as a source: he highlighted or wrote in it. */
 export async function keepPreview(lib: Library, id: string): Promise<boolean> {
-  const kept = await withLock(paths.lock(lib), () => {
+  return !!(await keepPreviewVersion(lib, id));
+}
+
+/** Keep as source also needs the exact document it saved, for Undo. */
+export async function keepPreviewVersion(lib: Library, id: string) {
+  const version = await withLock(paths.lock(lib), () => {
     const item = findItem(lib, id);
-    if (!item.meta.preview) return false;
+    if (!item.meta.preview) return;
     const meta = parseItemMeta({ ...item.meta, preview: undefined });
-    writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
-    return true;
+    const saved = stringifyFrontmatter(meta, item.body);
+    writeAtomic(item.docPath, saved);
+    return sha256(saved);
   });
-  if (kept) await clearLaterAfterKeep(lib);
-  return kept;
+  if (version) await clearLaterAfterKeep(lib);
+  return version;
 }
 
 export async function clearLaterAfterKeep(lib: Library) {
@@ -473,8 +477,16 @@ export async function clearLaterAfterKeep(lib: Library) {
   catch { /* Refresh retries cleanup. The save has landed and must still return its Undo. */ }
 }
 
-export async function setItemArchived(lib: Library, id: string, archived: boolean): Promise<ItemMeta> {
-  return updateItemMeta(lib, id, (m) => ({ ...m, archived_at: archived ? (m.archived_at ?? nowIso()) : undefined }));
+/** Archive hides a source but keeps its files and exercises. The history can only
+ *  reverse a change this call made, so check and set the flag under one lock. */
+export async function setItemArchived(lib: Library, id: string, archived: boolean) {
+  return withLock(paths.lock(lib), () => {
+    const item = findItem(lib, id);
+    if (!!item.meta.archived_at === archived) return { ...item.meta, changed: false };
+    const meta = { ...item.meta, archived_at: archived ? nowIso() : undefined };
+    writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
+    return { ...meta, changed: true };
+  });
 }
 
 /** Pins a source to the top of every list it is in (Raycast's Pinned); `false` unpins it. Pinned

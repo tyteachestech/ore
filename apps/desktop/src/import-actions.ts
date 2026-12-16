@@ -1,9 +1,21 @@
 import { allOrNone } from "./change";
-import type { AddedCourse, AddedSource, AppliedFiling, InboxImports, KeptPost, PhoneImports, ReleasedPost, Skill, ore } from "./ore";
+import type { AddedCourse, AddedSource, AppliedFiling, ArchiveChange, InboxImports, KeptPost, PhoneImports, ReleasedPost, Skill, ore } from "./ore";
 import { inOrder } from "./util";
 
-type Source = Pick<AddedSource | PhoneImports["added"][number], "id" | "kept" | "fromFeed" | "skills" | "restored" | "revived" | "filed" | "preserved" | "topicSkills">;
+type Source = Pick<AddedSource | PhoneImports["added"][number], "id" | "kept" | "fromFeed" | "previewVersion" | "restored" | "revived" | "filed" | "preserved" | "topicSkills">;
 type Course = Pick<AddedCourse, "lessons" | "restored" | "revived" | "filings"> & Pick<InboxImports["added"][number], "retryCapture">;
+
+/** Keep as source and Add can both turn a preview into a source. Undo
+ *  leaves later work alone, and Redo only reverses our own release. */
+export function keptPostHistory(id: string, version: string, run: typeof ore) {
+  let mine = true;
+  return async (redo: boolean) => {
+    if (!mine) return false;
+    mine = redo ? (await run<KeptPost>("feed", "keep", id)).kept
+      : (await run<ReleasedPost>("feed", "unkeep", id, "--if-doc", version)).preview;
+    return mine;
+  };
+}
 
 /** An add joins history once the import has landed. Restoration and filing are independent
  *  changes, even when they came from one paste. Keep them together on failure and retry. */
@@ -11,19 +23,21 @@ export function importHistory(results: (Source | Course)[], run: typeof ore, ref
   const steps: ((redo: boolean) => Promise<unknown>)[] = [];
   const retries: typeof steps = [];
   const archive = new Set<string>();
-  const previews = new Map<string, string[]>();
+  const previews = new Map<string, string>();
   const filed = new Set<string>();
   const revived = new Set(results.flatMap((r) => r.revived ?? []));
   const file = (r: Source | Course["filings"][number]) => {
-    let move = "move" in r ? r.move : undefined;
-    if (!r.filed?.length && !move) return;
+    const filing = { filed: r.filed ?? [], preserved: r.preserved, topicSkills: r.topicSkills ?? {}, move: "move" in r ? r.move : undefined };
+    if (!filing.filed.length && !filing.move) return;
     filed.add(r.id);
     steps.push(async (redo) => {
-      if (!r.filed?.length && !move) return;
-      const filing = JSON.stringify({ filed: r.filed, preserved: r.preserved, topicSkills: r.topicSkills ?? {}, move });
-      const result = await run<AppliedFiling>("edit", r.id, "--filing", filing, ...(redo ? [] : ["--undo"]));
-      // If someone else has moved it, Redo no longer owns this lesson's position.
-      if (move && !result.moved) move = undefined;
+      if (!filing.filed.length && !filing.move) return;
+      const result = await run<AppliedFiling>("edit", r.id, "--filing", JSON.stringify(filing), ...(redo ? [] : ["--undo"]));
+      // Only invert what the locked write actually changed, including on a batch rollback.
+      filing.filed = result.filed;
+      filing.preserved = result.preserved;
+      filing.topicSkills = result.topicSkills;
+      if (!result.moved) filing.move = undefined;
     });
   };
   for (const r of results) {
@@ -43,27 +57,27 @@ export function importHistory(results: (Source | Course)[], run: typeof ore, ref
         });
       }
     } else {
-      // The filing step below undoes our own additions before unkeep. Skills
-      // the post inherited from its feed belong to the original preview.
-      if (r.fromFeed) previews.set(r.id, (r.skills ?? []).filter((id) => !r.filed?.includes(id)));
-      else if (!r.kept || r.restored) archive.add(r.id);
+      // Undo our filing first. Without the original version, keep the post safe.
+      if (r.fromFeed) {
+        if (r.previewVersion) previews.set(r.id, r.previewVersion);
+      } else if (!r.kept || r.restored) archive.add(r.id);
       file(r);
     }
   }
-  for (const [id, skills] of previews) {
-    // Undo leaves later notes, highlights and filings alone. Redo only our own conversion.
+  for (const [id, version] of previews) steps.push(keptPostHistory(id, version, run));
+  const archiveStep = (id: string, skill = false) => {
     let mine = true;
-    steps.push(async (redo) => {
+    return async (redo: boolean) => {
       if (!mine) return;
-      mine = redo ? (await run<KeptPost>("feed", "keep", id)).kept
-        : (await run<ReleasedPost>("feed", "unkeep", id, "--if-skills", JSON.stringify(skills))).preview;
-    });
-  }
-  for (const id of archive) steps.push((redo) => run("archive", id, ...(redo ? ["--undo"] : [])));
+      const result = await run<ArchiveChange>(...(skill ? ["skills"] : []), "archive", id, ...(redo ? ["--undo"] : []));
+      mine = result.changed;
+      if (!mine && !skill) archive.delete(id);
+    };
+  };
+  for (const id of archive) steps.push(archiveStep(id));
   if (!steps.length && !revived.size) return {};
-  // Redo brings the skill back before filing because filing can itself revive
-  // it. If a later step fails, the last inverse must archive the skill again.
-  const skills = [...revived].map((id) => (redo: boolean) => run("skills", "archive", id, ...(redo ? ["--undo"] : [])));
+  // Restore skills before filing, so a failed batch also restores their archive state.
+  const skills = [...revived].map((id) => archiveStep(id, true));
   const keys = [...archive, ...previews.keys(), ...filed, ...[...revived].map((id) => `skill ${id}`)];
   // Pause before undoing lessons. Resume last, after Redo has restored them.
   if (retries.length) keys.push("inbox");

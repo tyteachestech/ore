@@ -59,7 +59,8 @@ import { awayOf, onHisScroll, pull, third } from "./follow";
 import { draftKey, FIELDS, highlights, type Field } from "./highlights";
 import { hasMark, marksOf, markText, withMarks, withMarkText } from "../../../packages/core/src/marks";
 import { headingFor } from "./heading-link";
-import { INTENTS, ore, opt, PHONE, rereadLocal, visible, whileOut, type Annotation, type CardFull, type ChapterFeedback, type Doc, type Intent, type Item, type Priority, type Skill } from "./ore";
+import { keptPostHistory } from "./import-actions";
+import { INTENTS, ore, opt, PHONE, rereadLocal, visible, whileOut, type Annotation, type CardFull, type ChapterFeedback, type Doc, type Intent, type Item, type KeptPost, type Priority, type Skill } from "./ore";
 import { SkillChip, skillMade, SkillPicker } from "./Skills";
 import { sourceImportanceActions } from "./importance";
 import { chunks, passagesIn, pageChunks, pageOf, footnotes, noteRuns, rehypeNotes, shownLength, hitTest, holderOf as holding, indexText, rangeFor, skeletonOffset, sourceHint, sourceQuote, sourceSkeleton, wholeMath, type TextIndex } from "./text";
@@ -1012,12 +1013,18 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** Keep as source on a Feed post (D107 as amended): saved without a highlight or a note, for one he wants whole.
    *  Undo lets it go unsaved again, which the library allows only while nothing of his is in it. */
   const keepPost = () => {
-    const unkeep = async () => {
-      const r = await ore<{ preview: boolean }>("feed", "unkeep", p.id);
-      if (r.preview) (setDoc((cur) => cur && { ...cur, preview: new Date().toISOString() }), p.onChanged());
-    };
-    const keep = () => ore("feed", "keep", p.id).then(markKept);
-    void keep().then(() => p.notify(`Kept “${doc?.title ?? "this post"}” as a source`, "made", unkeep, keep), (e) => p.notify(errorText(e), "error"));
+    void whileOut(ore<KeptPost>("feed", "keep", p.id)).then(({ previewVersion }) => {
+      markKept();
+      if (!previewVersion) return; // Already kept on another device.
+      const replay = keptPostHistory(p.id, previewVersion, ore);
+      const undo = async () => {
+        if (!(await replay(false))) return;
+        setDoc((cur) => cur && { ...cur, preview: new Date().toISOString() });
+        p.onChanged();
+      };
+      const redo = async () => { if (await replay(true)) markKept(); };
+      p.notify(`Kept “${doc?.title ?? "this post"}” as a source`, "made", undo, redo);
+    }, (e) => p.notify(errorText(e), "error"));
   };
   // D34.4: the finish step hides the text, highlights, notes and the source note.
   const closedBook = p.finishing;

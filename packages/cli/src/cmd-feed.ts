@@ -1,21 +1,21 @@
 import { cachedCatalog } from "@ore/core/catalog";
 import { readFileSync } from "node:fs";
-import { arrangeFeeds, closePost, unkeepPost, feedView, findFeed, followFeed, FeedSchema, importOpml, keepPreview, markLater, markRead, openLibrary, openPost, refreshFeeds, restoreFeed, setFeed, teachRunning, unfollowFeed, writeTeachLines } from "@ore/core";
+import { arrangeFeeds, closePost, unkeepPost, feedView, findFeed, followFeed, FeedSchema, importOpml, keepPreviewVersion, markLater, markRead, openLibrary, openPost, refreshFeeds, restoreFeed, setFeed, teachRunning, unfollowFeed, writeTeachLines } from "@ore/core";
 import { startEnrich, startTeach } from "./background.ts";
 import type { Command } from "./types.ts";
 import { int, need, str, strs, table } from "./util.ts";
 
 const SUBS = ["find", "follow", "import", "unfollow", "restore", "arrange", "set", "read", "unread", "later", "open", "close", "keep", "unkeep", "teach"] as const;
 
-const keptPost = (kept: boolean) => ({ kept });
+const keptPost = (previewVersion?: string) => ({ kept: !!previewVersion, previewVersion });
 const releasedPost = (preview: boolean) => ({ preview });
 export type KeptPost = ReturnType<typeof keptPost>;
 export type ReleasedPost = ReturnType<typeof releasedPost>;
 
 export const feedCommands: Record<string, Command> = {
   feed: {
-    usage: `[--refresh | --cached] | find <url> | follow <url> [--skill s] | import <file.opml> [--skill s] | unfollow <feed> | restore '<feed json>' --at N | arrange '["<feed url>",…]' | set <feed> [--name n] [--skill s] [--mute word] | read|unread <post url>… | later [--undo] <post url>… | open <post url> | close <item> | keep <item> | unkeep <item> [--if-skills '["<skill>",…]'] | teach   the Feed: posts of the last 14 days from the feeds he follows (--refresh fetches them first). A post opened is a preview, kept as a source once he highlights or writes in it, or by keep; close drops it otherwise. import follows every feed another reader's OPML export lists, under the names it gives them (RSSHub routes are read from the site's own feed, or skipped with why). later keeps a post in the Feed past the 14 days until he keeps it or takes it off (--undo). set --mute (repeat it; "" clears) leaves out that feed's posts whose title holds the word or phrase. teach asks the AI, in one call, for a line on what each unread post would teach him (a refresh on the Mac starts it in the background)`,
-    options: { "if-skills": { type: "string" }, cached: { type: "boolean" }, refresh: { type: "boolean" }, skill: { type: "string", multiple: true }, name: { type: "string" }, at: { type: "string" }, undo: { type: "boolean" }, mute: { type: "string", multiple: true }, run: { type: "string" } },
+    usage: `[--refresh | --cached] | find <url> | follow <url> [--skill s] | import <file.opml> [--skill s] | unfollow <feed> | restore '<feed json>' --at N | arrange '["<feed url>",…]' | set <feed> [--name n] [--skill s] [--mute word] | read|unread <post url>… | later [--undo] <post url>… | open <post url> | close <item> | keep <item> | unkeep <item> [--if-doc <previewVersion>] | teach   the Feed: posts of the last 14 days from the feeds he follows (--refresh fetches them first). A post opened is a preview, kept as a source once he highlights or writes in it, or by keep; close drops it otherwise. import follows every feed another reader's OPML export lists, under the names it gives them (RSSHub routes are read from the site's own feed, or skipped with why). later keeps a post in the Feed past the 14 days until he keeps it or takes it off (--undo). set --mute (repeat it; "" clears) leaves out that feed's posts whose title holds the word or phrase. teach asks the AI, in one call, for a line on what each unread post would teach him (a refresh on the Mac starts it in the background)`,
+    options: { "if-doc": { type: "string" }, cached: { type: "boolean" }, refresh: { type: "boolean" }, skill: { type: "string", multiple: true }, name: { type: "string" }, at: { type: "string" }, undo: { type: "boolean" }, mute: { type: "string", multiple: true }, run: { type: "string" } },
     async run([sub, ...args], f) {
       const lib = openLibrary();
       if (f.cached && (sub || f.refresh)) throw new Error("use --cached by itself to read the saved Feed");
@@ -73,14 +73,13 @@ export const feedCommands: Record<string, Command> = {
       }
       if (sub === "keep") {
         // Keep as source on a post he is reading (D107 as amended): what a highlight or a note line does, asked for.
-        const kept = await keepPreview(lib, need(args[0], "<item>"));
+        const kept = await keepPreviewVersion(lib, need(args[0], "<item>"));
         if (kept) startEnrich(lib, args[0]!);
         return { data: keptPost(kept), text: kept ? "Kept as a source" : "Already a source" };
       }
       if (sub === "unkeep") {
-        // Cancelling a highlight or undoing an import. The import knows the preview's original skills.
-        const raw = str(f["if-skills"]);
-        const expected = raw === undefined ? undefined : FeedSchema.shape.skills.parse(JSON.parse(raw));
+        const expected = str(f["if-doc"]);
+        if (expected !== undefined && !/^[0-9a-f]{64}$/.test(expected)) throw new Error("--if-doc needs the previewVersion from the save.");
         const r = await unkeepPost(lib, need(args[0], "<item>"), expected);
         return { data: releasedPost(r), text: r ? "Not saved again: nothing of yours is in it" : "Left as it is" };
       }

@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 // Load the phone build in isolation. Other tests import Menu for the Mac.
 for (const [mode, name] of [
+  ["feed", "Feed’s Try again reopens a phone file after automatic reads stop"],
   ["pull", "Search cancels on a second finger or backgrounding, then accepts the next pull"],
   ["deferred", "a source row keeps its swipe after its long-press menu mounts"],
   ["sheet", "an iPhone action sheet keeps focus through steps and survives an interrupted pull"],

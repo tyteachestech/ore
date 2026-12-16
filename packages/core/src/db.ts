@@ -5,10 +5,10 @@ import { Database } from "bun:sqlite";
 import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import { annotationsPath, readAnnotations } from "./annotations.ts";
-import { errorLine, fileStamp, logFiles, subdirs, visible } from "./fsutil.ts";
+import { errorLine, fileStamp, logFiles, visible } from "./fsutil.ts";
 import { readCardFile } from "./cards.ts";
 import { parseFrontmatter } from "./frontmatter.ts";
-import { ID_END, readItemDir } from "./items.ts";
+import { ID_END, itemFolders, readItemDir } from "./items.ts";
 import { paths, type Library } from "./library.ts";
 import { diagramPath, parseScene, sceneOutline } from "./diagrams.ts";
 import { readReviews, type FsrsState, type Review } from "./reviews.ts";
@@ -37,15 +37,12 @@ interface FileStat { path: string; kind: FileKind; stamp: string }
  *  no longer ends in its id, is read for the id its doc.md names, and counts unless a folder ending in that
  *  id is there (then it is a Finder or iCloud copy, "… 2", which would show every hit twice). `ore doctor`
  *  names both. */
-function sourceDirs(lib: Library): Map<string, string> {
+function sourceDirs(lib: Library, blocked: (error: unknown, dir: string) => void): Map<string, string> {
   const dirs = new Map<string, string>();
   const renamed: string[] = [];
-  for (const y of subdirs(paths.items(lib))) {
-    for (const d of subdirs(join(paths.items(lib), y))) {
-      const dir = join(paths.items(lib), y, d);
-      if (ID_END.test(d)) dirs.set(dir, d.slice(-26));
-      else if (existsSync(join(dir, "doc.md"))) renamed.push(dir);
-    }
+  for (const dir of itemFolders(lib, blocked)) {
+    if (ID_END.test(dir)) dirs.set(dir, dir.slice(-26));
+    else if (existsSync(join(dir, "doc.md"))) renamed.push(dir);
   }
   const named = new Set(dirs.values());
   for (const dir of renamed.sort()) {
@@ -74,7 +71,19 @@ function noteBody(path: string): string {
   return [text, ...drawn.filter(Boolean)].join("\n");
 }
 
-function scan(lib: Library, dirs: Map<string, string>): FileStat[] {
+function scan(lib: Library, errors: SyncReport["errors"]): { dirs: Map<string, string>; files: FileStat[] } {
+  // A busy source or drawing folder can wait for the next scan. Never apply
+  // this to reviews or exercises: the queue needs their complete history.
+  const blocked = (error: unknown, dir: string) => errors.push({ path: relative(lib.root, dir), error: errorLine(error) });
+  const dirs = sourceDirs(lib, blocked);
+  const searchFiles = (dir: string) => {
+    try { return visible(dir); }
+    catch (e) {
+      if ((e as { code?: string } | null)?.code !== "EBUSY") throw e;
+      blocked(e, dir);
+      return [];
+    }
+  };
   const out: FileStat[] = [];
   const add = (path: string, kind: FileKind) => {
     // Files can disappear after listing, including any of thousands of exercises.
@@ -88,13 +97,13 @@ function scan(lib: Library, dirs: Map<string, string>): FileStat[] {
   /** A note with its drawings: one entry, which changes when a drawing does (as a highlight log's device files). */
   const addNote = (path: string, kind: FileKind) => {
     if (!existsSync(path)) return;
-    const files = [path, ...ls(join(dirname(path), "diagrams")).filter((f) => f.endsWith(".excalidraw")).map((f) => join(dirname(path), "diagrams", f))];
+    const files = [path, ...searchFiles(join(dirname(path), "diagrams")).filter((f) => f.endsWith(".excalidraw")).map((f) => join(dirname(path), "diagrams", f))];
     out.push({ path, kind, stamp: together(files) });
   };
   for (const dir of dirs.keys()) {
     add(join(dir, "doc.md"), "doc");
     // One entry for a source's highlight log however many device files it spans (they are indexed together).
-    const logs = logFiles(annotationsPath(dir));
+    const logs = logFiles(annotationsPath(dir), searchFiles(dir));
     if (logs.length) out.push({ path: annotationsPath(dir), kind: "ann", stamp: together(logs) });
     addNote(join(dir, "notes.md"), "notes");
   }
@@ -106,7 +115,7 @@ function scan(lib: Library, dirs: Map<string, string>): FileStat[] {
   for (const f of ls(paths.reviews(lib))) if (f.endsWith(".jsonl")) add(join(paths.reviews(lib), f), "review");
   add(paths.skills(lib), "config");
   add(paths.fsrsParams(lib), "config");
-  return out;
+  return { dirs, files: out };
 }
 
 export interface CardRow {
@@ -442,9 +451,9 @@ function indexFile(db: Database, lib: Library, f: Pick<FileStat, "path" | "kind"
 }
 
 /** Search rows built at the first search instead of with the index (`ORE_SEARCH_LATER`, set by the iPhone app,
- *  apps/desktop/src/phone/core.ts). The phone keeps its index in memory, so every launch builds it whole, and the
- *  search rows were most of that wait: 2.5 s of a 5 s launch at 1,900 sources, before Home could draw (F931). A
- *  first build with it set writes only the rows the lists and the queue read and marks the index (`meta.fts`);
+ *  apps/desktop/src/phone/core.ts). The phone reuses a checked index when it can. When it has to rebuild,
+ *  search rows once cost 2.5 s of a 5 s launch at 1,900 sources before Home could draw (F931). With this set
+ *  the first build writes only the rows the lists and the queue read and marks the index (`meta.fts`);
  *  the first search fills the search rows from the files the index knows. Reopen if the first search's own wait
  *  is felt on a real library: build them in slices after the first screen instead. */
 const SEARCH_LATER = "later";
@@ -522,11 +531,11 @@ function syncIndexOnce(lib: Library): { index: LibraryIndex; report: SyncReport 
     const known = new Map(
       db.query<FileStat, []>("select * from files").all().map((r) => [join(lib.root, r.path), r]),
     );
-    const dirs = sourceDirs(lib);
+    const errors: SyncReport["errors"] = [];
+    const { dirs, files: current } = scan(lib, errors);
     // A folder gone or renamed away is known by the id it was indexed under.
     const was = new Map(db.query<{ id: string; path: string }, []>("select id, path from items").all().map((r) => [dirname(join(lib.root, r.path)), r.id]));
     const idOf = (dir: string) => dirs.get(dir) ?? was.get(dir) ?? dir.slice(-26);
-    const current = scan(lib, dirs);
     const own = current.filter((f) => {
       const k = known.get(f.path);
       return !k || k.stamp !== f.stamp;
@@ -539,7 +548,7 @@ function syncIndexOnce(lib: Library): { index: LibraryIndex; report: SyncReport 
     const changed = current.filter((f) => mine.has(f) || ((f.kind === "ann" || f.kind === "notes") && docs.has(dirname(f.path))) || (f.kind === "skill-notes" && skillsChanged));
     const currentPaths = new Set(current.map((f) => f.path));
     const removed = [...known].filter(([path]) => !currentPaths.has(path)).map(([, file]) => file);
-    const report: SyncReport = { changed: changed.length, removed: removed.length, errors: [] };
+    const report: SyncReport = { changed: changed.length, removed: removed.length, errors };
     if (changed.length || removed.length) {
       db.transaction(() => {
         // A write comes first so this process holds the lock before it looks: a read that another process

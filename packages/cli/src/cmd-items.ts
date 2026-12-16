@@ -102,8 +102,8 @@ function addedSource(item: Awaited<ReturnType<typeof addSource>>, path: string, 
 }
 export type AddedSource = ReturnType<typeof addedSource>;
 
-function appliedFiling({ meta, move }: Awaited<ReturnType<typeof fileItemSkills>>) {
-  return { ...meta, moved: !!move };
+function appliedFiling({ meta, filed, preserved, topicSkills, move }: Awaited<ReturnType<typeof fileItemSkills>>) {
+  return { ...meta, filed, preserved, topicSkills: topicSkills ?? {}, moved: !!move };
 }
 export type AppliedFiling = ReturnType<typeof appliedFiling>;
 
