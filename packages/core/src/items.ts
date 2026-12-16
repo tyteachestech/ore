@@ -392,21 +392,16 @@ function includesHistory(item: Pick<Item, "dir" | "meta">, other: ReturnType<typ
   return other.every(a => a.item !== item.meta.id || own.has(revisionKey(a)));
 }
 
-function resolvedCopies(items: Item[], readOnly = false): Item[] {
-  const chosen = oncePerId(items);
-  if (chosen.length === items.length) return chosen;
-  const byId = new Map(chosen.map(item => [item.meta.id, item]));
-  for (const copy of items) {
-    const item = byId.get(copy.meta.id)!;
-    if (item === copy) continue;
+function resolvedCopies(items: Item[], readOnly = false, pendingRead?: Item): Item[] {
+  return oncePerId(items, (item, copy) => {
+    if (item === pendingRead) throw new Error(sourceWaiting(item.dir));
     // A pending log on either side can still change the choice. Once
     // both are readable, only writes need to prove a shared history.
     const log = completeLog(copy.dir);
     if (readOnly) completeLog(item.dir);
     else if (!includesHistory(item, log))
       throw new Error("A copy of this source has different highlights. Check the two folders in Finder.");
-  }
-  return chosen;
+  });
 }
 
 // Finder appends a suffix to the original folder name, including its source ID.
@@ -636,12 +631,9 @@ function selectedItems(lib: Library, ids: ReadonlySet<string>, opts: Lookup, par
   }
   // A partial ID is unique only after every possible match has been checked.
   if (partial !== undefined && blocked.size) throw blocked.values().next().value;
-  if (pendingRead) {
-    if (found.length) throw new Error(sourceWaiting(pendingRead.dir));
-    found.push(pendingRead);
-  }
+  if (pendingRead) found.push(pendingRead);
   found.sort((a, b) => a.dir < b.dir ? -1 : a.dir > b.dir ? 1 : 0);
-  const hits = resolvedCopies(found, opts.readOnly);
+  const hits = resolvedCopies(found, opts.readOnly, pendingRead);
   if (blocked.size) {
     const { forItem, forId } = unavailableOriginals(lib, blocked, previous);
     for (const item of hits) {
@@ -693,13 +685,18 @@ export function missingDocument(dir: string): boolean {
 }
 
 /** Prefer a kept source over a preview, then the folder ending in its ID.
- *  Finder and iCloud copies list once. `ore doctor` names the copy. */
-export const oncePerId = <T extends Pick<Item, "meta" | "dir">>(items: T[]): T[] => {
+ *  Only after that choice can Reader and the list check whether the
+ *  selected document is still downloading beside another copy. */
+export const oncePerId = <T extends Pick<Item, "meta" | "dir">>(items: T[], checkCopy?: (selected: T, copy: T) => void): T[] => {
   const best = new Map<string, T>();
   for (const i of items) {
     const had = best.get(i.meta.id);
     if (!had || (had.meta.preview && !i.meta.preview) ||
       (!!had.meta.preview === !!i.meta.preview && !had.dir.endsWith(i.meta.id) && i.dir.endsWith(i.meta.id))) best.set(i.meta.id, i);
+  }
+  if (checkCopy && best.size !== items.length) for (const copy of items) {
+    const selected = best.get(copy.meta.id)!;
+    if (selected !== copy) checkCopy(selected, copy);
   }
   return items.filter((i) => best.get(i.meta.id) === i);
 };

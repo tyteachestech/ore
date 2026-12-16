@@ -781,6 +781,23 @@ for (const listed of [false, true]) for (const named of [false, true]) {
   });
 }
 
+// F-new-pending-feed-preview
+for (const listed of [false, true]) test(`a pending Feed preview leaves the saved source readable (${listed ? "listed" : "cold"})`, async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "article", title: "Learn", body: "A thought." });
+  const id = item.meta.id, kept = item.dir + " copy";
+  cpSync(item.dir, kept, { recursive: true });
+  await updateItemMeta(lib, id, m => ({ ...m, preview: m.captured_at }));
+  if (listed) sourceCatalog(lib);
+  writeFileSync(join(item.dir, ".doc.md.icloud"), "");
+  const before = saved(lib);
+  expect((await ore(lib, ["show", id])).data).toMatchObject({ dir: kept, body: item.body });
+  expect((await ore(lib, ["ls", "--ids", id])).data).toMatchObject([{ dir: kept }]);
+  expect(sourceCatalog(lib).filter(row => !row.unavailable).map(row => row.dir)).toEqual([kept]);
+  expect(() => findItem(lib, id)).toThrow(/Download.*Finder/);
+  expect(saved(lib)).toEqual(before);
+});
+
 // F-new-source-pending-duplicate
 for (const listing of ["cold", "listed", "both listed"] as const) for (const name of ["My book", "other ID"] as const)
 test(`a pending document cannot win over another copy discovered by its contents (${listing}, ${name})`, async () => {
