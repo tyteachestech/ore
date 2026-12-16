@@ -7,9 +7,10 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
 import { fileStamp } from "../../../../packages/core/src/fsutil";
+import { synced } from "../../../../packages/core/src/sync/client";
 
 const PICTURE = /^(thumbnail|course-cover)\.(jpe?g|png|webp|gif)$/i;
-const wanted = (name: string) => /\.(md|ya?ml|json|jsonl|excalidraw|vtt)$/i.test(name) || PICTURE.test(name);
+const wanted = (name: string) => name === ".skill" || /\.(md|ya?ml|json|jsonl|excalidraw|vtt)$/i.test(name) || PICTURE.test(name);
 
 function inside(root: string, rel: string): string {
   if (!rel || rel.split("/").some((c) => !c || c === "." || c === "..") || normalize(rel) !== rel) throw new Error(`not a library path: ${rel}`);
@@ -21,9 +22,10 @@ const stamp = (p: string): [number, string] => {
 };
 function walk(root: string, rel: string, out: { files: [string, number, string][]; waiting: string[]; other: string[] }) {
   for (const e of readdirSync(join(root, rel), { withFileTypes: true })) {
-    if (e.name.startsWith(".")) continue;
     const r = rel ? `${rel}/${e.name}` : e.name;
+    if (!synced(r) || /^\..*\.tmp$/.test(e.name)) continue;
     if (e.isDirectory()) walk(root, r, out);
+    else if (!e.isFile()) throw new Error(`Could not scan library entry: ${r}`);
     else if (wanted(e.name)) out.files.push([r, ...stamp(join(root, r))]);
     else out.other.push(r);
   }

@@ -7,7 +7,8 @@ use std::time::UNIX_EPOCH;
 /// What the phone loads: the text files, and a source's small picture as a data URL (as the snapshot did).
 fn wanted(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
-    [".md", ".yaml", ".yml", ".json", ".jsonl", ".excalidraw", ".vtt"]
+    // Core needs the folder's identity for the first note lookup, before any sync.
+    name == ".skill" || [".md", ".yaml", ".yml", ".json", ".jsonl", ".excalidraw", ".vtt"]
         .iter()
         .any(|e| lower.ends_with(e))
         || picture(&lower).is_some()
@@ -216,6 +217,19 @@ mod tests {
         assert_ne!(original.1, current.1);
         assert_eq!(scan(root, true, offline).files[0].2, current.1);
         assert_eq!(stamp(&path).unwrap(), current);
+    }
+
+    #[test]
+    fn the_marker_of_a_renamed_skill_is_read_with_its_notes_before_sync() {
+        let folder = tempfile::tempdir().unwrap();
+        let dir = folder.path().join("skills/Work/My course");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join(".skill"), "learning\n").unwrap();
+        fs::write(dir.join("notes.md"), "Saved before the rename").unwrap();
+        let list = scan(folder.path(), true, offline);
+        let mut paths: Vec<_> = list.files.iter().map(|f| f.0.as_str()).collect();
+        paths.sort_unstable();
+        assert_eq!(paths, ["skills/Work/My course/.skill", "skills/Work/My course/notes.md"]);
     }
 
     #[test]

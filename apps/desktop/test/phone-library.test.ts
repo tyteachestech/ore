@@ -572,3 +572,29 @@ test("hidden files outside device folders sync and a real deletion reaches the p
   `);
   expect(out).toEqual({ paths: [".gitignore", "skills/.index/notes.md"], calls: [[".gitignore", null, false]] });
 });
+
+test("a renamed skill opens its note before the first sync and keeps its marker on iPhone", async () => {
+  const out = await phone(String.raw`
+    import { command } from "./scripts/mock/phone-shell.ts";
+    import * as native from "node:fs";
+    import { tmpdir } from "node:os";
+    const fs = await import("./src/phone/fs.ts");
+    const disk = native.mkdtempSync(tmpdir() + "/ore-phone-skill-");
+    const root = tmpdir() + "/ore-phone-" + crypto.randomUUID();
+    const dir = "skills/Work/My course/";
+    try {
+      command(disk, "library_apply", { ops: [
+        ["skills.yaml", "skills: [{id: learning, name: Learning, priority: P1}]", false],
+        [dir + ".skill", "learning\n", false], [dir + "notes.md", "Saved before the rename", false],
+        [".hidden/file.txt", "spare", false], [".index/temp.md", "index", false], [".ore/session", "private", false],
+      ] });
+      await mountDisk(root, disk, (cmd, args) => command(disk, cmd, args), { local: true, syncing: true });
+    } finally { native.rmSync(disk, { recursive: true, force: true }); }
+    mock.module("node:fs", () => ({ ...native, ...fs }));
+    const { getNotes } = await import("../../packages/core/src/notes.ts");
+    const text = getNotes({root}, { skill: "learning" }).text;
+    const paths = (await fs.syncFiles(root, f => f()).list()).sort();
+    console.log(JSON.stringify({ text, paths }));
+  `);
+  expect(out).toEqual({ text: "Saved before the rename", paths: [".hidden/file.txt", "skills.yaml", "skills/Work/My course/.skill", "skills/Work/My course/notes.md"] });
+});
