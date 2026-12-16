@@ -2,12 +2,13 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CS
 import { CaretRight, Plus, Target } from "./icons";
 import { Rehearsal, hasRehearsal } from "./Rehearsal";
 import { Grow } from "./Grow";
+import { Stale } from "./history";
 import { Hint } from "./Hint";
 import { SkillIcon } from "./IconPicker";
 import { keepKeysIn } from "./keys";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { Mole } from "./Mole";
-import { change } from "./change";
+import { change, valueChange, type Change } from "./change";
 import { ore, opt, removeEntry, rereadLocal, PHONE, type CardFull, type SavedTry, type Skill, type Try, type TryList } from "./ore";
 import { useLate, Working } from "./Working";
 import { passageText } from "./text";
@@ -157,20 +158,26 @@ export function useTries(skill: string, notify: Notify) {
     };
   }, [reload, changes]);
 
-  const step = async (msg: string, run: () => Promise<unknown>, undo: () => Promise<unknown>, kind: "quiet" | "info" = "quiet") => {
+  const save = async (edit: Change) => {
     let read: Promise<unknown> | undefined;
     // The write stands even if the re-read fails: he can undo it, and a second Enter must not write it twice.
-    const ok = await change(notify, { message: msg, kind, write: (on) => (on ? run() : undo()), settled: () => void (read = reload()) });
+    const ok = await change(notify, { ...edit, settled: () => void (read = reload()) });
     await read;
     return ok;
   };
+  const step = (message: string, run: () => Promise<unknown>, undo: () => Promise<unknown>, kind: "quiet" | "info" = "quiet") =>
+    save({ message, kind, write: (on) => (on ? run() : undo()) });
   return {
     ts, error, retrying, retry: () => reload(true),
     pick: (t: Try) => {
       let undo = "";
       return step("Trying this now", async () => {
         undo = (await ore<SavedTry>("try", t.id, "--pick")).undoPick ?? "";
-      }, () => ore("try", t.id, opt("undo-pick", undo)));
+      }, () => ore("try", t.id, opt("undo-pick", undo)).catch(e => {
+        // A later pick cannot be undone by this step. A failed read or save can be retried.
+        const message = errorText(e);
+        throw message.includes("This choice changed.") ? new Stale(message) : e;
+      }));
     },
     /** He used it: how it went, and whether it is his now or stays in the works. */
     did: async (t: Try, text: string, mine: boolean) => {
@@ -183,13 +190,17 @@ export function useTries(skill: string, notify: Notify) {
       // Guard the first save against a change between rendering and acquiring the write lock.
       // Redo follows our own inverse, which has a new revision.
       let guard = rehearsal;
-      const run = () => {
+      const write = (patch: typeof p) => {
         const version = guard ? [opt("if-version", `${t.rev}/${t.ts}`)] : [];
         guard = false;
-        return ore("try", t.id, ...flags(p), ...version);
+        return ore("try", t.id, ...flags(patch), ...version);
       };
       const before = { ...(p.plan !== undefined ? { plan: t.note ?? "" } : {}), ...(p.when !== undefined ? { when: t.when ?? "" } : {}), ...(p.obstacle !== undefined ? { obstacle: t.obstacle ?? "" } : {}) };
-      const ok = await step("Plan saved", run, () => ore("try", t.id, ...flags(before)));
+      const key = `plan ${t.id}`;
+      const ok = await save(valueChange({
+        message: "Plan saved", kind: "quiet", key, field: `${key} ${Object.keys(p).join(" ")}`,
+        before, after: p, write,
+      }));
       if (!ok && rehearsal) await reload();
       return ok;
     },
@@ -235,7 +246,7 @@ const drafts = kept<string>("ore.try-use-drafts", 30 * 24 * 3600_000);
 
 /** "How did it go?" after a use (Linear's inline edit): Enter keeps it in the works, and from the third use
  *  "It's mine" makes it a tool. Esc closes and keeps the draft. */
-export function Did({ t, onSave, onClose, skip }: { t: Try; onSave: (text: string, mine: boolean) => Promise<boolean>; onClose: () => void; /** The check-in: a way on without answering, with its words ("Not yet"); the use is saved with Save. */ skip?: string }) {
+export function Did({ t, onSave, onClose, onAgain, skip }: { t: Try; onSave: (text: string, mine: boolean) => Promise<boolean>; onClose: () => void; onAgain?: () => void; /** The check-in: a way on without answering, with its words ("Not yet"); the use is saved with Save. */ skip?: string }) {
   const [v, setV] = useState(() => drafts.get(t.id) ?? "");
   const field = useRef<HTMLTextAreaElement>(null);
   const home = useRef<HTMLElement | null>(null);
@@ -252,7 +263,9 @@ export function Did({ t, onSave, onClose, skip }: { t: Try; onSave: (text: strin
       saving.current = false;
       if (!ok || (drafts.get(t.id) ?? "") !== v) return;
       drafts.delete(t.id);
+      if (!field.current) return;
       onClose();
+      if (!mine) onAgain?.();
     });
   };
   const canMine = usesOf(t) >= MINE_FROM;
@@ -504,27 +517,42 @@ function AddTry({ skill, onAdd, onClose }: { skill: string; onAdd: (plan: string
 /** One line of the plan, edited in place: Enter or a click away saves, Esc puts back what was there (D211). */
 /** Keep each line as he types. A partial refresh can close the page without a blur,
  *  just as a failed save followed by Back or a restart used to lose his words. */
-const planDrafts = kept<{ from: string; to: string }>("ore.try-plan-unsaved");
+const planDrafts = kept<{ from: string; to: string; pending?: string[] }>("ore.try-plan-unsaved");
+// Keep the possible saved values with the draft across a restart. Only this
+// window's in-flight writes count when deciding whether Enter has work to do.
+const savingPlans = new Map<string, string[]>();
 
 function PlanField({ label, hint, value, draftKey, onSave }: { label: string; hint: string; value: string; draftKey: string; onSave: (v: string) => Promise<boolean> }) {
   const [v, setV] = useState(() => planDrafts.get(draftKey)?.to ?? value);
-  const saving = useRef<string | null>(null);
   // A change from elsewhere (the phone, ⌘Z) wins. Our own save can arrive
   // while he is already typing the next draft of this line.
   useEffect(() => {
     const d = planDrafts.get(draftKey);
-    if (d && (d.from === value || saving.current === value)) return setV(d.to);
+    if (d && (d.from === value || d.pending?.includes(value))) {
+      if (d.pending && !savingPlans.has(draftKey)) {
+        if (d.to.trim() === value) planDrafts.delete(draftKey);
+        else planDrafts.set(draftKey, { from: value, to: d.to });
+      }
+      return setV(d.to);
+    }
     planDrafts.delete(draftKey);
     setV(value);
   }, [value, draftKey]);
   const save = () => {
     const to = v.trim();
-    if (to === value) return planDrafts.delete(draftKey);
-    saving.current = to;
+    const prior = savingPlans.get(draftKey);
+    if (to === (prior?.at(-1) ?? value)) {
+      if (!prior) planDrafts.delete(draftKey);
+      return;
+    }
+    const pending = [...(prior ?? []), to];
+    savingPlans.set(draftKey, pending);
+    planDrafts.set(draftKey, { from: value, to: v, pending });
     void onSave(to).then((ok) => {
-      if (saving.current === to) saving.current = null;
+      if (savingPlans.get(draftKey) !== pending) return;
+      savingPlans.delete(draftKey);
       const draft = planDrafts.get(draftKey);
-      if (!ok || draft?.from !== value) return;
+      if (!ok || !draft?.pending?.includes(to)) return;
       if (draft.to === v) planDrafts.delete(draftKey);
       else planDrafts.set(draftKey, { from: to, to: draft.to });
     });
@@ -539,8 +567,9 @@ function PlanField({ label, hint, value, draftKey, onSave }: { label: string; hi
         onChange={(e) => {
           const to = e.target.value;
           setV(to);
-          if (to === value && saving.current === null) planDrafts.delete(draftKey);
-          else planDrafts.set(draftKey, { from: value, to });
+          const pending = savingPlans.get(draftKey);
+          if (to === value && !pending) planDrafts.delete(draftKey);
+          else planDrafts.set(draftKey, { from: value, to, pending });
         }}
         onBlur={() => document.hasFocus() && save()}
         onKeyDown={(e) => {
@@ -551,7 +580,7 @@ function PlanField({ label, hint, value, draftKey, onSave }: { label: string; hi
           } else if (e.key === "Escape") {
             e.preventDefault();
             planDrafts.delete(draftKey);
-            setV(value);
+            setV(savingPlans.get(draftKey)?.at(-1) ?? value);
           }
         }}
       />
@@ -588,19 +617,12 @@ export function TryPage({ skill, t, tries, onSub, onPassage, onReview }: { skill
   // After a use he keeps going with, the keys land in When with its words selected: the next use somewhere new
   // makes it stick wider (varied practice), and typing nothing keeps the cue as it was.
   const main = useRef<HTMLDivElement>(null);
-  const used = useRef(rounds.length);
-  const lastReflection = rounds.at(-1)?.reflection ?? "";
-  useEffect(() => {
-    const added = rounds.length > used.current;
-    used.current = rounds.length;
-    if (!added || mine || PHONE) return;
-    // A newer draft is still being typed. Its next key belongs in that field.
-    const draft = drafts.get(t.id);
-    if (draft !== undefined && draft.trim() !== lastReflection) return;
+  const focusWhen = () => {
+    if (PHONE) return;
     const when = main.current?.querySelector<HTMLTextAreaElement>(".plan-line textarea");
     when?.focus();
     when?.select();
-  }, [rounds.length, lastReflection, mine, t.id]);
+  };
   // The exercise may already exist from a Key point or an answer before his first use.
   const [card, setCard] = useState<CardFull | null>(null);
   useEffect(() => {
@@ -677,7 +699,7 @@ export function TryPage({ skill, t, tries, onSub, onPassage, onReview }: { skill
           )}
           {!mine &&
             (did ? (
-              <Did t={t} onClose={() => setDid(false)} onSave={(text, isMine) => tries.did(t, text, isMine)} />
+              <Did t={t} onClose={() => setDid(false)} onAgain={focusWhen} onSave={(text, isMine) => tries.did(t, text, isMine)} />
             ) : t.active ? (
               <button className="pill-btn small try-go" onClick={() => setDid(true)}>I did it</button>
             ) : (

@@ -661,16 +661,18 @@ journey("forge: a late save leaves the newer reflection in its field and records
     await did.click();
     const field = page.getByLabel("How did it go?");
     const first = "The outline worked.";
-    const later = "Next time add my examples.";
+    // The first keystroke of the next sentence alone must keep the caret.
+    const later = first + " ";
     await field.fill(first);
     await duringReply(page, "tried", () => field.press("Enter"), () => field.fill(later));
     await page.locator(".try-use", { hasText: first }).waitFor();
     await settled(page);
     if (!await field.isVisible() || (await field.inputValue()) !== later) throw new Error("A late save closed or erased the newer reflection");
     if (!await field.evaluate(el => document.activeElement === el)) throw new Error("A late save moved the caret away from the newer reflection");
+    await page.keyboard.type("Next time");
     await field.press("Escape");
     await did.click();
-    if ((await field.inputValue()) !== later) throw new Error("Reopening the plan lost the newer reflection");
+    if ((await field.inputValue()) !== later + "Next time") throw new Error("Reopening the plan lost the newer reflection");
     if ((await tryById(id))?.uses?.length !== 1) throw new Error("The same use was recorded twice");
     await field.press("Escape");
   } finally {
@@ -701,5 +703,70 @@ journey("forge: a late plan save keeps my newer draft until a different device e
     await until("an independent edit replaces the draft", async () => (await field.inputValue()) === remote);
   } finally {
     await ore("annotate", id, "--status=deleted");
+  }
+});
+
+journey("forge: reopening before a save replies keeps the next plan draft", async (page) => {
+  const id = await newTry(page, "Creativity", "Original");
+  try {
+    const field = page.locator(".plan-line", { hasText: "I’ll" }).locator("textarea");
+    await field.fill("First");
+    await duringReply(page, "try", () => field.press("Enter"), async () => {
+      await field.fill("Second");
+      await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+      await page.reload();
+      await page.locator(".try-title", { hasText: "First" }).waitFor();
+      if ((await field.inputValue()) !== "Second") throw new Error("Reopening before the reply lost the newer draft");
+    });
+    await field.press("Enter");
+    await page.locator(".try-title", { hasText: "Second" }).waitFor();
+  } finally {
+    await ore("annotate", id, "--status=deleted");
+  }
+});
+
+journey("forge: saving the original plan again during an earlier save takes its own turn in Undo", async (page) => {
+  const id = await newTry(page, "Creativity", "Original");
+  try {
+    const field = page.locator(".plan-line", { hasText: "I’ll" }).locator("textarea");
+    await field.fill("First");
+    await duringReply(page, "try", () => field.press("Enter"), async () => {
+      await field.fill("Original");
+      await field.press("Enter");
+    });
+    await settled(page);
+    const saved = async () => (await tryById(id) as { note?: string })?.note;
+    if (await saved() !== "Original") throw new Error("Enter did not save the original again");
+    await page.keyboard.press("Meta+z");
+    await until("Undo restores the preceding save", async () => await saved() === "First");
+    await page.keyboard.press("Meta+Shift+z");
+    await until("Redo restores the second save", async () => await saved() === "Original");
+  } finally {
+    await ore("annotate", id, "--status=deleted");
+  }
+});
+
+journey("forge: a choice changed on another device leaves the preceding Undo reachable", async (page) => {
+  const first = await ore("try", "--skill=creativity", "--plan", "Read the introduction") as { id: string };
+  await ore("try", first.id, "--pick");
+  const id = await newTry(page, "Creativity", "Sketch a diagram");
+  try {
+    const when = page.locator(".plan-line").filter({ hasText: /^When/ }).locator("textarea");
+    await when.fill("Before recording");
+    await when.press("Enter");
+    await until("the cue saves", async () => (await tryById(id))?.when === "Before recording");
+    await page.getByRole("button", { name: "Try this now" }).click();
+    await page.getByRole("button", { name: "I did it" }).waitFor();
+    const remote = await ore("try", id, "--pick") as { picked: string };
+    await page.keyboard.press("Meta+z");
+    await page.getByRole("alert").filter({ hasText: "This choice changed" }).waitFor();
+    await settled(page);
+    await page.keyboard.press("Meta+z");
+    await settled(page);
+    const plan = await tryById(id) as TryRec & { picked: string };
+    if (plan.when || plan.picked !== remote.picked) throw new Error("The stale choice blocked Undo of the cue or replaced the newer pick");
+  } finally {
+    await ore("annotate", id, "--status=deleted");
+    await ore("annotate", first.id, "--status=deleted");
   }
 });
