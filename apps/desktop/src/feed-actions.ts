@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { allOrNone, change, type Change } from "./change";
-import { ore } from "./ore";
+import { ore, rereadLocal } from "./ore";
 import { count, errorText, singleFlight, useLibraryChanges, type Notify } from "./util";
 
 type Io<T> = {
@@ -97,9 +97,9 @@ export function muteFeedWord(feed: { url: string; title: string }, word: string,
  *  change() reports every write as soon as it shows, even Undo and a move still waiting its turn.
  *  A read waits for those writes and asks again if another came meanwhile. */
 export function feedReads() {
-  let stamp = 0;
+  let writeVersion = 0;
   let writes: Promise<unknown> = Promise.resolve();
-  let local = 0;
+  let readVersion = 0;
   let haveCurrent = false;
   /** A mark can join the queue while a previous one is still being saved. Check the tail after waiting, too. */
   async function read<T>(fetch: (again: boolean) => Promise<T>, accept?: (value: T) => void, checking = false): Promise<T> {
@@ -109,11 +109,11 @@ export function feedReads() {
         tail = writes;
         await tail;
       } while (tail !== writes);
-      const at = stamp, library = local;
+      const writesAtStart = writeVersion, readsAtStart = readVersion;
       const d = await fetch(again);
       // A library change can keep a post while a site check is out. Read the
       // downloaded posts against that library once more without checking the sites again.
-      if (stamp === at && (!checking || library === local)) {
+      if (writeVersion === writesAtStart && (!checking || readsAtStart === readVersion)) {
         accept?.(d);
         return d;
       }
@@ -121,7 +121,7 @@ export function feedReads() {
   }
   return {
     writing: (write: Promise<unknown>) => {
-      stamp++;
+      writeVersion++;
       writes = Promise.allSettled([writes, write]);
     },
     read,
@@ -129,25 +129,25 @@ export function feedReads() {
      *  A missing or damaged catalog can wait for the real answer. A successful check of the sites
      *  also supersedes any local read started before those new posts were saved. */
     async load(run: (...args: string[]) => Promise<FeedData | null>, show: (d: FeedData) => void, check?: () => Promise<FeedData>) {
-      const id = check ? local : ++local;
-      if (!check && id === 1 && !stamp) {
+      const id = check ? readVersion : ++readVersion;
+      if (!check && id === 1 && !writeVersion) {
         void run("feed", "--cached").then((d) => {
-          if (!haveCurrent && !stamp && id === local && d?.posts.length) show(d);
+          if (!haveCurrent && !writeVersion && id === readVersion && d?.posts.length) show(d);
         }).catch(() => {});
       }
       let shown: FeedData | undefined;
       try {
         await read((again) => check && !again ? check() : run("feed"), (d) => {
-          if (!check && id !== local) return;
+          if (!check && id !== readVersion) return;
           if (!d) throw new Error("Couldn’t read the Feed.");
-          if (check) local++;
+          if (check) readVersion++;
           haveCurrent = true;
           show(d);
           shown = d;
         }, !!check);
         return shown;
       } catch (e) {
-        if (check || id === local) throw e;
+        if (check || id === readVersion) throw e;
         return undefined;
       }
     },
@@ -224,7 +224,15 @@ export function useFeedRead(tick: number, notify: Notify, mac?: { teaching: () =
   const [trying, setTrying] = useState(false);
   const retryRead = useMemo(() => singleFlight(async () => {
     setTrying(true);
-    try { await read(); } finally { setTrying(false); }
+    try {
+      // The phone stops automatically retrying files with an unchanged stamp.
+      await rereadLocal();
+      await read();
+    } catch (e) {
+      setLoadError((error) => error && errorText(e));
+    } finally {
+      setTrying(false);
+    }
   }), [read]);
   // Every optimistic edit belongs to the same read guard, including its Undo.
   const io = screenFeedsIo(now, setData, { notify, run: ore, out: reads.writing, read: () => void read() });
