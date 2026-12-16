@@ -102,16 +102,18 @@ export function feedReads() {
   let local = 0;
   let haveCurrent = false;
   /** A mark can join the queue while a previous one is still being saved. Check the tail after waiting, too. */
-  async function read<T>(fetch: (again: boolean) => Promise<T>, accept?: (value: T) => void): Promise<T> {
+  async function read<T>(fetch: (again: boolean) => Promise<T>, accept?: (value: T) => void, checking = false): Promise<T> {
     for (let again = false; ; again = true) {
       let tail;
       do {
         tail = writes;
         await tail;
       } while (tail !== writes);
-      const at = stamp;
+      const at = stamp, library = local;
       const d = await fetch(again);
-      if (stamp === at) {
+      // A library change can keep a post while a site check is out. Read the
+      // downloaded posts against that library once more without checking the sites again.
+      if (stamp === at && (!checking || library === local)) {
         accept?.(d);
         return d;
       }
@@ -142,7 +144,7 @@ export function feedReads() {
           haveCurrent = true;
           show(d);
           shown = d;
-        });
+        }, !!check);
         return shown;
       } catch (e) {
         if (check || id === local) throw e;

@@ -386,6 +386,12 @@ async function push(d: Device, result: Result): Promise<boolean> {
       result.pending = true;
       continue;
     }
+    // A listed file can disappear during an earlier upload. The same edit can
+    // also create a source this list misses. Only a fresh listing confirms a deletion.
+    if (path && bytes === null) {
+      result.pending = true;
+      continue;
+    }
     // A picture here as text (one an iPhone sent so): healed in place, then sent as its bytes.
     const clean = bytes && path ? pictureBytes(path, bytes) : bytes;
     if (clean !== bytes) {

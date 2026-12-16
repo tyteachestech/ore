@@ -468,3 +468,27 @@ test("a new mark while waiting for the previous Feed write must reach disk befor
   b.resolve();
   expect(await pending).toBe(true);
 });
+
+// F-new-feed-kept-during-check. A library change can keep a post on either device while the sites are being checked.
+test("a delayed Feed check cannot bring back a post kept during the check", async () => {
+  const reads = feedReads();
+  const downloaded = pendingFeed<FeedData>();
+  const shown: string[][] = [];
+  const draw = (d: FeedData) => shown.push(d.posts.map((p) => p.title));
+  const kept = { feeds: [], posts: [], kept: 1 };
+  let checks = 0, rereads = 0;
+  const checking = reads.load(async () => {
+    rereads++;
+    return { ...kept, posts: [post("new")] };
+  }, draw, () => {
+    checks++;
+    return downloaded.promise;
+  });
+  await tick();
+  await reads.load(async () => kept, draw);
+  expect(shown).toEqual([[]]);
+  downloaded.resolve(issue("kept"));
+  await checking;
+  expect(shown).toEqual([[], ["new"]]);
+  expect([checks, rereads]).toEqual([1, 1]);
+});

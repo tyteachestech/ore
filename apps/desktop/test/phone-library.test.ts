@@ -598,3 +598,151 @@ test("a renamed skill opens its note before the first sync and keeps its marker 
   `);
   expect(out).toEqual({ text: "Saved before the rename", paths: [".hidden/file.txt", "skills.yaml", "skills/Work/My course/.skill", "skills/Work/My course/notes.md"] });
 });
+
+// F-new-phone-marker-ack. The phone and the shell must agree about which paths a scan follows.
+test("a phone scan reads only changed files after acknowledging a skill marker, text and covers", async () => {
+  const out = await phone(String.raw`
+    import { command } from "./scripts/mock/phone-shell.ts";
+    import { mkdtempSync, rmSync } from "node:fs";
+    import { tmpdir } from "node:os";
+    const fs = await import("./src/phone/fs.ts");
+    const disk = mkdtempSync(tmpdir() + "/ore-marker-");
+    const marker = "skills/Work/.skill", read = [];
+    const shell = async (cmd, args, options) => {
+      if (cmd === "library_read") read.push(...args.paths);
+      return command(disk, cmd, args, args, decodeURIComponent(options?.headers["x-path"] ?? ""));
+    };
+    try {
+      await mountDisk("/lib", disk, shell, { local: true, syncing: true });
+      for (const name of [marker, "notes.MD", "tags.yml", "edits.JSONL", "other.skill", ".SKILL"]) writeFileSync("/lib/" + name, "saved");
+      for (const name of ["thumbnail.jpg", "course-cover.PNG", "other.gif"]) writeFileSync("/lib/" + name, new Uint8Array([0,1,255]));
+      await fs.saveToDisk();
+      const listed = command(disk, "library_scan", {}).files.map(([name]) => name).sort();
+      const unchanged = await fs.rescan();
+      command(disk, "library_apply", { ops: [[marker, "learning", false]] });
+      const changed = await fs.rescan();
+      console.log(JSON.stringify({ listed, unchanged, changed, read, current: readFileSync("/lib/" + marker, "utf8") }));
+    } finally { rmSync(disk, { recursive: true, force: true }); }
+  `);
+  expect(out).toEqual({
+    listed: ["course-cover.PNG", "edits.JSONL", "notes.MD", "skills/Work/.skill", "tags.yml", "thumbnail.jpg"],
+    unchanged: false, changed: true, read: ["skills/Work/.skill"], current: "learning",
+  });
+});
+
+// F-new-phone-mid-push. A command can import a share during the network wait between two files.
+test("an inbox entry removed during a push stays on the Mac until a fresh phone listing", async () => {
+  const out = await phone(String.raw`
+    import { command } from "./scripts/mock/phone-shell.ts";
+    import { mkdtempSync, existsSync as onDisk, rmSync } from "node:fs";
+    import { tmpdir } from "node:os";
+    const fs = await import("./src/phone/fs.ts");
+    const disk = mkdtempSync(tmpdir() + "/ore-mid-push-");
+    const inbox = "inbox/lesson.link.json";
+    const dest = "items/2026/lesson-01M9X000000000000000000000";
+    const mac = {};
+    ${paired}
+    const reached = Promise.withResolvers(), release = Promise.withResolvers();
+    const shell = async (cmd, args, options) => {
+      if (cmd === "library_publish" && full) {
+        reached.resolve();
+        await release.promise;
+        throw new Error("full");
+      }
+      return command(disk, cmd, args, args, decodeURIComponent(options?.headers["x-path"] ?? ""));
+    };
+    try {
+      await mountDisk("/lib", disk, shell, { local: true, syncing: true });
+      writeFileSync("/lib/skills.yaml", "settings");
+      writeFileSync("/lib/" + inbox, "waiting");
+      const phone = { ...other, files: fs.syncFiles("/lib", f => f()), state: emptyState() };
+      await sync(phone);
+      await sync(other);
+      writeFileSync("/lib/skills.yaml", "changed");
+      let saving;
+      const remote = { ...other.remote, put: async (...args) => {
+        if (!saving) {
+          full = true;
+          const stage = fs.mkdtempSync("/lib/.ore/share-");
+          writeFileSync(stage + "/doc.md", "published");
+          fs.renameSync(stage, "/lib/" + dest);
+          fs.unlinkSync("/lib/" + inbox);
+          saving = fs.flush();
+          await reached.promise;
+        }
+        return other.remote.put(...args);
+      }};
+      const pushed = await sync({ ...phone, remote });
+      release.resolve();
+      await saving;
+      await sync(other);
+      const held = [mac["skills.yaml"], mac[inbox], mac[dest + "/doc.md"], onDisk(disk + "/" + inbox), pushed.pending];
+      full = false;
+      const retried = await sync(phone);
+      await sync(other);
+      console.log(JSON.stringify({ held, after: [mac[inbox], mac[dest + "/doc.md"], onDisk(disk + "/" + inbox), !!retried.pending] }));
+    } finally { rmSync(disk, { recursive: true, force: true }); }
+  `);
+  expect(out).toEqual({ held: ["changed", "waiting", null, true, true], after: [null, "published", false, false] });
+});
+
+// F-new-phone-note-before-source. A second flush can queue behind a failed folder save.
+for (const queued of [true, false]) test(`a note written during a failed phone share waits for its source folder (queued: ${queued})`, async () => {
+  const out = await phone(String.raw`
+    import { command } from "./scripts/mock/phone-shell.ts";
+    import * as native from "node:fs";
+    import { tmpdir } from "node:os";
+    const fs = await import("./src/phone/fs.ts");
+    const disk = native.mkdtempSync(tmpdir() + "/ore-share-note-");
+    const dest = "items/2026/lesson-01M9X000000000000000000000";
+    const inbox = "inbox/lesson.link.json";
+    const reached = Promise.withResolvers(), release = Promise.withResolvers();
+    const shell = async (cmd, args, options) => {
+      if (cmd === "library_publish" && full) {
+        reached.resolve();
+        await release.promise;
+        throw new Error("full");
+      }
+      return command(disk, cmd, args, args, decodeURIComponent(options?.headers["x-path"] ?? ""));
+    };
+    try {
+      command(disk, "library_apply", { ops: [[inbox, "waiting", false]] });
+      await mountDisk("/lib", disk, shell, { local: true, syncing: true });
+      full = true;
+      const stage = fs.mkdtempSync("/lib/.ore/share-");
+      writeFileSync(stage + "/source.bin", new Uint8Array([1,0,255]));
+      writeFileSync(stage + "/doc.md", "document");
+      fs.renameSync(stage, "/lib/" + dest);
+      const saving = fs.flush();
+      await reached.promise;
+      // F-new-phone-pull-before-source. A pull can meet the share after
+      // checking the path and before the shell publishes it.
+      const { Away, Changed } = await import("../../packages/core/src/sync/client.ts");
+      const files = fs.syncFiles("/lib", f => f());
+      const busy = await files.read(dest + "/doc.md").then(() => false, e => e instanceof Away);
+      const deferred = await files.write(dest + "/remote.md", new TextEncoder().encode("remote"), null)
+        .then(() => false, e => e instanceof Changed);
+      writeFileSync("/lib/" + dest + "/notes.md", "my note");
+      fs.unlinkSync("/lib/" + inbox);
+      const next = ${queued} ? fs.flush() : undefined;
+      release.resolve();
+      await saving;
+      await next;
+      const held = [native.existsSync(disk + "/" + dest), native.existsSync(disk + "/" + inbox)];
+      full = false;
+      await fs.flush();
+      const pending = fs.syncState().unsent;
+      // Mount at a fresh path to prove that the folder alone has the complete source.
+      await mountDisk("/restart", disk, shell, { local: true, syncing: true });
+      const path = "/restart/" + dest + "/";
+      await fs.load(path + "source.bin");
+      console.log(JSON.stringify({ held, busy, deferred, pending, inbox: existsSync("/restart/" + inbox),
+        doc: readFileSync(path + "doc.md", "utf8"), original: [...readFileSync(path + "source.bin")],
+        note: readFileSync(path + "notes.md", "utf8") }));
+    } finally { native.rmSync(disk, { recursive: true, force: true }); }
+  `);
+  expect(out).toEqual({
+    held: [false, true], busy: true, deferred: true, pending: 0, inbox: false,
+    doc: "document", original: [1,0,255], note: "my note",
+  });
+});

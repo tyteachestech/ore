@@ -8,9 +8,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync
 import { dirname, join, normalize } from "node:path";
 import { fileStamp } from "../../../../packages/core/src/fsutil";
 import { synced } from "../../../../packages/core/src/sync/client";
-
-const PICTURE = /^(thumbnail|course-cover)\.(jpe?g|png|webp|gif)$/i;
-const wanted = (name: string) => name === ".skill" || /\.(md|ya?ml|json|jsonl|excalidraw|vtt)$/i.test(name) || PICTURE.test(name);
+import { listed, PICTURE } from "../../src/phone/scan-files";
 
 function inside(root: string, rel: string): string {
   if (!rel || rel.split("/").some((c) => !c || c === "." || c === "..") || normalize(rel) !== rel) throw new Error(`not a library path: ${rel}`);
@@ -26,7 +24,7 @@ function walk(root: string, rel: string, out: { files: [string, number, string][
     if (!synced(r) || /^\..*\.tmp$/.test(e.name)) continue;
     if (e.isDirectory()) walk(root, r, out);
     else if (!e.isFile()) out.blocked.push(r);
-    else if (wanted(e.name)) out.files.push([r, ...stamp(join(root, r))]);
+    else if (listed(e.name)) out.files.push([r, ...stamp(join(root, r))]);
     else out.other.push(r);
   }
 }
@@ -50,7 +48,7 @@ export function command(root: string, cmd: string, args: any, body?: Uint8Array,
     case "library_read":
       return (args.paths as string[]).map((rel) => {
         try {
-          const p = inside(root, rel), m = PICTURE.exec(rel.split("/").pop()!);
+          const p = inside(root, rel), m = PICTURE.exec(rel);
           return m ? `data:image/${m[2]!.toLowerCase().replace("jpg", "jpeg")};base64,${readFileSync(p).toString("base64")}` : readFileSync(p, "utf8");
         } catch {
           return null;

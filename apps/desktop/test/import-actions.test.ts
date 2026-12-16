@@ -6,9 +6,10 @@ import { writeNewCard } from "../../../packages/core/src/cards";
 import { importQueued, queueLink, queuedLinks } from "../../../packages/core/src/inbox";
 import { importOnPhone } from "../../../packages/core/src/ingest";
 import { addCourse } from "../../../packages/core/src/ingest/course";
+import { clearPreviews } from "../../../packages/core/src/feeds";
 import { setNotes } from "../../../packages/core/src/notes";
 import { createItem, findItem, updateItemMeta } from "../../../packages/core/src/items";
-import { itemCardSkills, loadSkills } from "../../../packages/core/src/skills";
+import { fileItemSkills, itemCardSkills, loadSkills } from "../../../packages/core/src/skills";
 import { ensureTopic, readTopic, writeTopic } from "../../../packages/core/src/topics";
 import { addedAgain, importHistory } from "../src/import-actions";
 import { inOrder } from "../src/util";
@@ -180,15 +181,20 @@ test("Undo pauses automatic retrieval of a partial shared playlist until Redo", 
   expect(queuedLinks(lib)).toEqual([replacement]);
 });
 
-for (const path of ["Mac Add", "Mac share", "iPhone share"]) test(`adding an open Feed preview by ${path} can be undone until it has work of its own`, async () => {
+async function openFeedPost(skills: string[] = []) {
   const { lib, ore, show } = await library();
   const feed = "http://127.0.0.1:9/feed", url = "http://127.0.0.1:9/post", title = "Spacing";
   await Bun.write(join(lib.root, ".index", "feeds.json"), JSON.stringify({
     feeds: { [feed]: { checked_at: new Date().toISOString(), posts: [{ feed, url, title }] } },
   }));
-  const { meta: { id } } = await createItem(lib, { title, type: "article", url, body: "Space your practice sessions.", preview: true });
-  const receipt = path === "Mac Add" ? await ore<AddedSource>("add", url, "--no-enrich") : await (async () => {
-    queueLink(lib, url);
+  const { meta: { id } } = await createItem(lib, { title, type: "article", url, body: "Space your practice sessions.", preview: true, skills });
+  return { lib, ore, show, url, id };
+}
+
+for (const path of ["Mac Add", "Mac share", "iPhone share"]) test(`adding an open Feed preview by ${path} can be undone until it has work of its own`, async () => {
+  const { lib, ore, show, url, id } = await openFeedPost(["ai"]);
+  const receipt = path === "Mac Add" ? await ore<AddedSource>("add", url, "--skill=learning", "--no-enrich") : await (async () => {
+    queueLink(lib, url, ["learning"]);
     const result = path === "Mac share" ? await ore<InboxImports>("inbox", "--import") : await importOnPhone(lib, async (run) => run());
     return result.added[0]!;
   })();
@@ -199,13 +205,31 @@ for (const path of ["Mac Add", "Mac share", "iPhone share"]) test(`adding an ope
   expect(receipt.kept).toBeFalsy(); // report a new save, not “Already here”
   await step.undo!();
   expect((await show(id)).preview).toBeDefined();
+  expect((await show(id)).skills).toEqual(["ai"]); // inherited from the feed
   expect((await show(id)).archived_at).toBeUndefined();
   await step.redo!();
   expect((await show(id)).preview).toBeUndefined();
+  expect((await show(id)).skills).toEqual(["ai", "learning"]);
   await setNotes(lib, id, "A note worth keeping");
   await step.undo!();
   expect((await show(id)).preview).toBeUndefined();
   expect((await show(id)).archived_at).toBeUndefined();
+});
+
+test("Undo of a Feed import leaves a post filed later safe from close and cleanup", async () => {
+  const { lib, ore, show, url, id } = await openFeedPost();
+  const receipt = await ore<AddedSource>("add", url, "--no-enrich");
+  const step = importHistory([receipt], ore, async () => {});
+  // Another device files the saved post without first writing a note or highlighting it.
+  await fileItemSkills(lib, id, ["learning"]);
+  await step.undo!();
+  expect((await show(id)).preview).toBeUndefined();
+  expect(await ore("feed", "close", id)).toEqual({ result: "source" });
+  await clearPreviews(lib, Date.now() + 2 * 86_400_000);
+  await step.redo!();
+  await step.undo!();
+  expect((await show(id)).skills).toEqual(["learning"]);
+  expect((await show(id)).preview).toBeUndefined();
 });
 
 test("a kept source with nothing new has no Undo", async () => {
