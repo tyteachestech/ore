@@ -28,16 +28,26 @@ export function catalogStamp(dir: string, names: string[]): string {
 
 /** The document comes first, then the device logs. A source note, when
  *  present, is last and cannot confirm a document or highlight history. */
-export function decodeCatalogStamp(stamp: string): { document: string; logs: string[] } | undefined {
+export function decodeCatalogStamp(stamp: string): { names: string[]; document: string; logs: string[] } | undefined {
   if (!stamp) return;
   try {
     const parts: unknown = JSON.parse(stamp);
     if (!Array.isArray(parts)) return;
     const [names, document, ...logs] = parts;
-    if (!Array.isArray(names) || typeof document !== "string" || !logs.every(s => typeof s === "string")) return;
+    if (!Array.isArray(names) || !names.every(n => typeof n === "string")) return;
+    if (typeof document !== "string" || !logs.every(s => typeof s === "string")) return;
     if (names.includes("notes.md")) logs.pop();
-    return { document, logs };
+    return { names, document, logs };
   } catch { return; }
+}
+
+/** A damaged earlier list may identify the device files but not the
+ *  revision. Don't let an unrelated new log stand in for a missing one. */
+export function hasListedLogs(dir: string, stamp: string) {
+  const prior = decodeCatalogStamp(stamp);
+  if (!prior) return false;
+  const path = join(dir, "annotations.jsonl"), current = new Set(logFiles(path));
+  return logFiles(path, prior.names).every(file => current.has(file));
 }
 
 /** Either a rename or a highlight edit can change a file in a known
@@ -88,33 +98,41 @@ export function recoveredHistory(lib: Library, stored: Stored) {
   } catch { return; }
 }
 
+type ReadMode = "complete" | "partial" | "preview";
+
 /** Display needs a complete cache hit. A warning or a check for lost work
  *  can still use each intact identity when another one is damaged. */
-export function decode(lib: Library, stored: Stored, mode: "complete" | "partial" | "preview" = "complete"): SourceRow | undefined {
+export function decode(lib: Library, stored: Stored, mode: ReadMode = "complete"): SourceRow | undefined {
+  return readRow(lib, stored, mode)?.row;
+}
+
+function readRow(lib: Library, stored: Stored, mode: ReadMode) {
   try {
     const row: SavedRow = JSON.parse(stored.data);
     if (row.dir !== stored.dir || resolve(row.dir) !== row.dir || dirname(dirname(row.dir)) !== paths.items(lib)) return;
     if (row.details.path !== relative(lib.root, join(row.dir, "doc.md"))) return;
+    let checkLogs = false;
     for (const key of ["questions", "tries", "links"] as const) if (!Array.isArray(row[key])) {
       if (mode !== "partial") return;
+      if (key !== "links") checkLogs = true;
       row[key] = [];
     }
     if (row.firstHighlight !== undefined && typeof row.firstHighlight !== "string") {
       if (mode !== "partial") return;
       row.firstHighlight = undefined;
     }
-    if (!row.questions.every(validRevision) || !row.tries.every(validRevision)) {
-      if (mode !== "partial") return;
-      row.questions = row.questions.filter(validRevision);
-      row.tries = row.tries.filter(validRevision);
-    }
-    // Either copy of an identity can survive damage to the other. A
-    // warning can also remember earlier work that isn't on display now.
     if (mode === "partial") {
       const seen = checkedHistory(stored.dir, row);
       if (seen && seen.id !== row.meta.id) return;
-      row.revisions = seen?.revisions ?? revisionsOf(row.meta.id, [...row.questions, ...row.tries]);
+      // Earlier lists kept the only revision identity on the mark itself.
+      // Keep its warning even if the passage or answer can't be displayed.
+      const marks = [...row.questions, ...row.tries];
+      row.revisions = seen?.revisions ?? revisionsOf(row.meta.id, marks.filter(validIdentity));
+      checkLogs = !seen && (checkLogs || row.revisions.length !== marks.length);
+      row.questions = row.questions.filter(validRevision);
+      row.tries = row.tries.filter(validRevision);
     } else {
+      if (!row.questions.every(validRevision) || !row.tries.every(validRevision)) return;
       // Earlier lists have no separate evidence. Keep their offline
       // preview and refresh marked rows once the files are available.
       if (row.revisions === undefined && !row.history && (mode === "preview" || (!row.questions.length && !row.tries.length)))
@@ -129,7 +147,7 @@ export function decode(lib: Library, stored: Stored, mode: "complete" | "partial
     for (const file of [row.details.source_file, row.details.thumbnail, row.details.course_cover, row.details.original_view])
       if (file !== undefined && (resolve(file) !== file || dirname(file) !== row.dir)) return;
     row.meta = parseItemMeta(row.meta);
-    return row;
+    return { row, checkLogs };
   } catch { return; }
 }
 
@@ -155,6 +173,14 @@ function readCatalog<T>(lib: Library, read: (db: Database) => T): T | undefined 
  *  No lock is held while we wait on a source. */
 export const catalogRevision = (lib: Library) => readCatalog(lib, revision);
 
+// A complete listing starts a new generation. Within it, number successful
+// batches in commit order, including selections that were cleared. Older
+// generation IDs and choice hashes have no suffix and start at zero.
+function confirmation(value: string | undefined) {
+  const [key, order = "0"] = typeof value === "string" ? value.split(":") : [];
+  return { key, order: Number(order) };
+}
+
 export function rememberChoices(lib: Library, observed: string | undefined, choices: ReadonlyMap<string, string | undefined>) {
   if (!observed?.startsWith(VERSION) || !choices.size) return;
   let db: Database;
@@ -163,13 +189,24 @@ export function rememberChoices(lib: Library, observed: string | undefined, choi
   try {
     db.exec("pragma busy_timeout = 0");
     db.transaction(() => {
-      if (revision(db) !== observed) return;
+      const start = confirmation(observed), current = confirmation(revision(db));
+      const next = current.order + 1;
+      if (start.key !== current.key || start.order > current.order) return;
+      if (!Number.isSafeInteger(start.order) || !Number.isSafeInteger(next)) return;
+      if (current.order !== start.order) {
+        // Check the whole batch before writing. A newer confirmation of
+        // another article is independent, even if it finished mid-read.
+        const last = db.query<{ value: string }, [string]>("select value from meta where key = ?");
+        for (const id of choices.keys()) {
+          const saved = last.get(choicePrefix + id);
+          if (saved && confirmation(saved.value).order > start.order) return;
+        }
+      }
       for (const [id, value] of choices) {
-        if (value === undefined) db.run("delete from meta where key = ?", [choicePrefix + id]);
-        else db.run("insert or replace into meta values (?,?)", [choicePrefix + id, value]);
+        db.run("insert or replace into meta values (?,?)", [choicePrefix + id, `${value ?? ""}:${next}`]);
       }
       // A full refresh that began before this read cannot retire its choice.
-      db.run("update meta set value = ? where key = 'catalog'", [VERSION + ulid()]);
+      db.run("update meta set value = ? where key = 'catalog'", [`${current.key}:${next}`]);
     })();
   } catch { /* A read can succeed without the index. */ }
   finally { db.close(); }
@@ -185,7 +222,11 @@ export function previous(db: Database) {
     const rev = revision(db);
     const rows = rev?.startsWith(VERSION) ? db.query<Stored, []>("select * from catalog order by dir").all() : [];
     const pending = db.query<{ key: string; value: string }, [string]>("select key, value from meta where key glob ?").all(choicePrefix + "*");
-    const choices = new Map(pending.map(r => [r.key.slice(choicePrefix.length), r.value]));
+    const choices = new Map<string, string>();
+    for (const row of pending) {
+      const hash = confirmation(row.value).key;
+      if (hash) choices.set(row.key.slice(choicePrefix.length), hash);
+    }
     return { rev, choices, rows: new Map(rows.map((r) => [r.dir, r])) };
   })();
 }
@@ -201,6 +242,7 @@ export type ListedFolder = Pick<SourceRow, "firstHighlight" | "revisions"> & {
   id: string;
   title: string;
   stamp: string;
+  checkLogs?: boolean;
 };
 
 /** Keep the identity of every folder separate from the one shown per source. */
@@ -208,16 +250,17 @@ export function lastListing(lib: Library, rows = cachedRows(lib)) {
   const docs: SourceRow[] = [];
   const folders = new Map<string, ListedFolder>();
   if (rows) for (const stored of rows.values()) {
-    const row = decode(lib, stored, "partial");
-    if (!row) {
+    const decoded = readRow(lib, stored, "partial");
+    if (!decoded) {
       const saved = recoveredHistory(lib, stored);
       if (saved) folders.set(stored.dir, { ...saved, stamp: "", title: "", firstHighlight: undefined });
       continue;
     }
+    const { row, checkLogs } = decoded;
     docs.push(row);
     folders.set(row.dir, {
       id: row.meta.id, title: row.meta.title, stamp: stored.stamp, firstHighlight: row.firstHighlight,
-      revisions: row.revisions,
+      revisions: row.revisions, checkLogs,
     });
   }
   // A warning keeps the selected folder from being mistaken for a Finder

@@ -286,9 +286,12 @@ test("an earlier saved list stays available while the device logs are offline", 
   expect(sourceCatalog(lib)[0]?.unavailable).toContain("Finder");
 });
 
-// F-new-catalog-missing-answer, F-new-catalog-missing-details
-for (const field of ["ts", "rev", "id", "item", "answers", "$.questions", "$.revisions[0]", "$.details.path", "$.meta.title", "$.meta.id"]) {
-  test(`a damaged saved list cannot let an answer replace a missing phone revision (${field})`, async () => {
+// F-new-catalog-missing-answer, F-new-catalog-missing-details, F-new-catalog-legacy-answer
+for (const [earlier, fields] of [
+  [false, ["ts", "rev", "id", "item", "answers", "$.questions", "$.revisions[0]", "$.details.path", "$.meta.title", "$.meta.id"]],
+  [true, ["exact", "answers[0].text", "intent", "prefix", "suffix", "ts", "rev", "id", "item"]],
+] as const) for (const field of fields) {
+  test(`a damaged saved list cannot let an answer replace a missing phone revision (${earlier ? "earlier list, " : ""}${field})`, async () => {
     const lib = await tempLibrary();
     const item = await createItem(lib, { type: "article", title: "Learn", body: "Try recall." });
     const mark = addHighlight(item, { exact: item.body, intent: "question" });
@@ -296,16 +299,59 @@ for (const field of ["ts", "rev", "id", "item", "answers", "$.questions", "$.rev
     const latest = JSON.stringify({ ...mark, rev: 2, answers: [{ text: "From phone", ts: mark.ts }] }) + "\n";
     writeFileSync(phone, latest);
     expect(sourceCatalog(lib)[0]?.questions[0]?.rev).toBe(2);
+    if (earlier) {
+      damageCachedMark(lib, item.dir, "$.revisions");
+      damageCachedMark(lib, item.dir, "$.history");
+    }
     damageCachedMark(lib, item.dir, field.startsWith("$") ? field : `$.questions[0].${field}`, field === "$.meta.id" ? "truncated" : undefined);
     cpSync(item.dir, join(dirname(item.dir), "." + basename(item.dir) + " copy.icloud"), { recursive: true });
+    expect(findAnnotation(lib, mark.id).annotation.rev).toBe(2);
     rmSync(phone);
     await expect(answerQuestion(lib, mark.id, { text: "From Mac" })).rejects.toThrow(/copy.*Finder/);
     expect(sourceCatalog(lib)[0]?.unavailable).toMatch(/copy.*Finder/);
+    await expect(answerQuestion(lib, mark.id, { text: "From Mac" })).rejects.toThrow(/copy.*Finder/);
     writeFileSync(phone, latest);
     const { question } = await answerQuestion(lib, mark.id, { text: "From Mac" });
     expect(question.answers?.map(a => a.text)).toEqual(["From phone", "From Mac"]);
   });
 }
+
+// F-new-catalog-legacy-answer
+test("an earlier list can retain the only evidence of a missing phone answer on the Finder copy", async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "article", title: "Learn", body: "Try recall." });
+  const mark = addHighlight(item, { exact: item.body, intent: "question" });
+  const copy = item.dir + " copy";
+  cpSync(item.dir, copy, { recursive: true });
+  const latest = JSON.stringify({ ...mark, rev: 2, answers: [{ text: "From phone", ts: mark.ts }] }) + "\n";
+  writeFileSync(join(copy, "annotations.phone.jsonl"), latest);
+  expect(sourceCatalog(lib)[0]?.dir).toBe(item.dir);
+  for (const path of ["$.revisions", "$.history", "$.questions[0].rev"]) damageCachedMark(lib, copy, path);
+  renameSync(copy, join(dirname(copy), "." + basename(copy) + ".icloud"));
+  await expect(answerQuestion(lib, mark.id, { text: "From Mac" })).rejects.toThrow(/copy.*Finder/);
+  expect(sourceCatalog(lib)[0]?.unavailable).toMatch(/copy.*Finder/);
+  writeFileSync(join(item.dir, "annotations.phone.jsonl"), latest);
+  const { question } = await answerQuestion(lib, mark.id, { text: "From Mac" });
+  expect(question.answers?.map(a => a.text)).toEqual(["From phone", "From Mac"]);
+});
+
+// F-new-catalog-copy-highlight
+for (const part of ["document", "folder"]) test(`a damaged first highlight hint on a downloading copy leaves the original available (${part})`, async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "article", title: "Learn", body: "Try recall." });
+  const mark = addHighlight(item, { exact: item.body, intent: "question" });
+  const copy = item.dir + " copy", id = item.meta.id;
+  cpSync(item.dir, copy, { recursive: true });
+  expect(sourceCatalog(lib)[0]?.dir).toBe(item.dir);
+  damageCachedMark(lib, copy, "$.firstHighlight", "truncated");
+  const path = part === "folder" ? copy : join(copy, "doc.md");
+  renameSync(path, join(dirname(path), "." + basename(path) + ".icloud"));
+  for (let run = 0; run < 2; run++) {
+    expect(listedItem(lib, id).dir).toBe(item.dir);
+    expect(findAnnotation(lib, mark.id).item.dir).toBe(item.dir);
+    expect(sourceCatalog(lib).filter(row => !row.unavailable)).toMatchObject([{ dir: item.dir, questions: [{ id: mark.id }] }]);
+  }
+});
 
 // F-new-catalog-retitled-mark
 for (const [intent, command] of [["question", "questions"], ["apply", "tries"]] as const)

@@ -220,6 +220,38 @@ for (const next of ["renamed", "unchanged", "targeted"]) test(`a delayed targete
     expect(sourceCatalog(lib)[0]).toMatchObject({ dir: copy, meta: { title, archived_at: expect.any(String) }, unavailable: expect.stringMatching(/copy.*Finder/) });
 });
 
+// F-new-catalog-parallel-choices
+for (const overlap of [false, true]) test(`only overlapping targeted reads supersede an entire selection (${overlap ? "shared source" : "independent"})`, async () => {
+  const { lib, item, id, copy, offload } = await listedCopy();
+  const neighbor = await createItem(lib, { type: "article", title: "Neighbor", body: "Read next." });
+  await renameItem(lib, id, "Updated");
+  await setItemArchived(lib, id, true);
+  const note = join(item.dir, "notes.md");
+  writeFileSync(note, "A note.");
+  const refs = overlap ? [id, neighbor.meta.id] : [id];
+  const { result } = readProbe(lib, `
+    let newer;
+    mock.module("node:fs", () => ({ ...fs, readFileSync(p, ...args) {
+      const text = read(p, ...args);
+      if (p === ${JSON.stringify(note)}) newer = listedSourceRows(lib, ["${neighbor.meta.id}"])[0];
+      return text;
+    }}));
+    const { listedSourceRows } = await import(core + "catalog.ts");
+    const older = listedSourceRows(lib, ${JSON.stringify(refs)});
+    const result = { older, newer };
+  `);
+  expect(result.older.map((row: { meta: { id: string } }) => row.meta.id)).toEqual(refs);
+  expect(result.older[0]).toMatchObject({ dir: item.dir, meta: { title: "Updated", archived_at: expect.any(String) } });
+  expect(result.newer.dir).toBe(neighbor.dir);
+  offload();
+  for (let run = 0; run < 2; run++) {
+    const row = sourceCatalog(lib).find(row => row.meta.id === id);
+    expect(row).toMatchObject({ dir: overlap ? copy : item.dir, meta: { title: overlap ? "Original" : "Updated" }, unavailable: expect.stringMatching(/copy.*Finder/) });
+    expect(!!row?.meta.archived_at).toBe(!overlap);
+    expect(() => findItem(lib, id)).toThrow(/copy.*Finder/);
+  }
+});
+
 // F-new-catalog-single-choice
 for (const removed of [false, true]) test(`a targeted refresh retires an old selection when the second copy is gone (${removed ? "removed" : "restored"})`, async () => {
   const { lib, item, id, earlier, copy, offload } = await listedCopy();
