@@ -442,6 +442,7 @@ export async function acceptSuggestedSkill(lib: Library, ref: string): Promise<{
     const item = findItem(lib, ref);
     const s = item.meta.suggested_skill;
     if (!s) throw new Error(`${item.meta.id} has no suggested skill`);
+    const exercises = listCards(lib, item.meta.id);
     const skills = loadSkills(lib).skills;
     let skill = matchSkill(skills, s.name);
     const created = !skill;
@@ -459,7 +460,7 @@ export async function acceptSuggestedSkill(lib: Library, ref: string): Promise<{
     const undo = { suggestion: s, skill: id, created, archived, filed: !item.meta.skills.includes(id), cards, topics };
     const meta = parseItemMeta({ ...item.meta, skills: [...new Set([...item.meta.skills, id])], suggested_skill: undefined });
     writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
-    for (const c of listCards(lib, meta.id).filter((c) => !c.meta.skills.includes(id))) {
+    for (const c of exercises.filter((c) => !c.meta.skills.includes(id))) {
       writeCardMeta(c, { ...c.meta, skills: [...c.meta.skills, id] });
       cards.push(c.meta.id);
     }
@@ -493,20 +494,25 @@ export async function undoSuggestedSkill(lib: Library, ref: string, input: Sugge
   return withLock(paths.lock(lib), () => {
     const item = findItem(lib, ref);
     const id = r.skill;
+    const cards = new Set(r.cards);
+    const exercises = id && (r.created || cards.size) ? listCards(lib) : [];
     const off = (skills: string[]) => skills.filter((x) => x !== id);
     const meta = parseItemMeta({ ...item.meta, skills: id && r.filed ? off(item.meta.skills) : item.meta.skills, suggested_skill: r.suggestion });
     writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
     if (!id) return meta;
-    const cards = new Set(r.cards);
-    for (const c of listCards(lib).filter((c) => cards.has(c.meta.id) && c.meta.skills.includes(id))) writeCardMeta(c, { ...c.meta, skills: off(c.meta.skills) });
+    for (const c of exercises) if (cards.has(c.meta.id) && c.meta.skills.includes(id)) writeCardMeta(c, { ...c.meta, skills: off(c.meta.skills) });
     for (const t of r.topics.map((slug) => readTopic(lib, slug)))
       if (t?.meta.skills.includes(id)) writeTopic({ ...t, meta: { ...t.meta, skills: off(t.meta.skills) } });
     if (r.archived) {
       const doc = loadYaml().parseDocument(readFileSync(paths.skills(lib), "utf8"));
       if (setArchived(doc, id, true)) writeAtomic(paths.skills(lib), doc.toString({ lineWidth: 0 }));
     }
-    const used = allItems(lib).some((i) => i.meta.skills.includes(id)) || listCards(lib).some((c) => c.meta.skills.includes(id)) || listTopics(lib).some((t) => t.meta.skills.includes(id));
-    if (r.created && !used) {
+    if (!r.created) return meta;
+    // The receipt's exercises just lost this skill. Only another exercise can still need it.
+    const used = allItems(lib).some((i) => i.meta.skills.includes(id))
+      || exercises.some((c) => !cards.has(c.meta.id) && c.meta.skills.includes(id))
+      || listTopics(lib).some((t) => t.meta.skills.includes(id));
+    if (!used) {
       const doc = loadYaml().parseDocument(readFileSync(paths.skills(lib), "utf8"));
       const list = doc.get("skills") as YAMLLib.YAMLSeq<YAMLLib.YAMLMap>;
       const i = list.items.findIndex((m) => m.get("id") === id);
@@ -580,8 +586,14 @@ type Filing = ImportFiling & { undo?: boolean; restore?: boolean; coursePart?: n
 
 /** The filing and its Undo snapshot share one exercise collection under the same lock. */
 export async function fileItemSkills(lib: Library, ref: string, to: string[] | Filing, cards?: Record<string, string[]>) {
-  return withLock(paths.lock(lib), () => {
-    const item = findItem(lib, ref);
+  return withLock(paths.lock(lib), () => fileItemsUnderLock(lib, [findItem(lib, ref)], to, cards)[0]!);
+}
+
+/** The caller holds the lock. Read every lesson's exercises and preserve the affected
+ * skills' peaks before saving the first lesson. A later lesson may need history. */
+export function fileItemsUnderLock(lib: Library, items: Item[], to: string[] | Filing, cards?: Record<string, string[]>) {
+  const peaks = new Set<string>();
+  const changes = items.map((item) => {
     // A re-add and its inverses own only the skills they added. Compute the change against
     // the source under this lock, so another filing during the import cannot be lost.
     const delta = Array.isArray(to) ? undefined : to;
@@ -621,10 +633,10 @@ export async function fileItemSkills(lib: Library, ref: string, to: string[] | F
       else if (delta?.undo !== undefined && item.meta.preview) saveAutomaticUpdate(lib, item, saved);
       else writeAtomic(item.docPath, saved);
     });
-    if (delta && !filed.length) {
+    if (delta && !filed.length) return () => {
       const revived = save(restored || !!move || fromFeed);
-      return { meta, cards_before: {}, filed: [], preserved: undefined, move, fromFeed, previewVersion, restored, revived };
-    }
+      return { meta, cards_before: {}, filed: [], preserved: undefined, topicSkills: undefined, move, fromFeed, previewVersion, restored, revived };
+    };
     const exercises = listCards(lib, item.meta.id);
     const before = Object.fromEntries(exercises.map((c) => [c.meta.id, c.meta.skills]));
     // The list skips unreadable exercises. If this step changed one, surface
@@ -636,56 +648,62 @@ export async function fileItemSkills(lib: Library, ref: string, to: string[] | F
       if (existsSync(path)) readCardFile(path);
     }
     // Not on an Undo (`cards`): a filing taken back gave its skill nothing to keep (code review of #538).
-    if (!cards && !delta?.undo) keepSkillPeaks(lib, exercises.flatMap((c) => c.meta.skills.filter((s) => removed.includes(s))));
-    // If the last save fails, a retry must not mistake an exercise we just
-    // filed for one he had filed himself. Restore the bytes under the same lock.
-    const rollback: [string, string][] = [];
-    const preserved: Record<string, string[]> = Object.create(null);
-    const topicSkills: Record<string, string[]> = Object.create(null);
-    try {
-      for (const c of exercises) {
-        // Include every exercise considered, even with no skills to preserve.
-        // An exercise missing from that receipt was unavailable or added later.
-        if (delta?.preserved && !Object.hasOwn(delta.preserved, c.meta.id)) continue;
-        const keep = delta?.preserved?.[c.meta.id];
-        const skills = cards?.[c.meta.id] ?? [...new Set([
-          ...c.meta.skills.filter((s) => !removed.includes(s) || keep?.includes(s)),
-          ...added.filter((s) => !keep?.includes(s)),
-        ])];
-        const untouched = delta && filed.filter((id) => c.meta.skills.includes(id) === skills.includes(id));
-        if (untouched) preserved[c.meta.id] = untouched;
-        if (skills.join() !== c.meta.skills.join()) rollback.push([c.path, writeCardMeta(c, { ...c.meta, skills })]);
-      }
-      for (const t of meta.topics.map((slug) => readTopic(lib, slug))) {
-        if (!t) continue;
-        // Topics can belong to several sources. Replay only additions made to
-        // this very topic, even if the source has gained more topics since.
-        const receipt = delta?.topicSkills;
-        if (receipt && !Object.hasOwn(receipt, t.meta.id)) continue;
-        const take = receipt ? filed.filter((id) => receipt[t.meta.id]!.includes(id)) : added;
-        const changed = take.filter((id) => t.meta.skills.includes(id) === !!delta?.undo);
-        if (!changed.length) continue;
-        const skills = delta?.undo ? t.meta.skills.filter((id) => !changed.includes(id)) : [...t.meta.skills, ...changed];
-        topicSkills[t.meta.id] = changed;
-        const text = readFileSync(t.path, "utf8");
-        writeTopic({ ...t, meta: { ...t.meta, skills } });
-        rollback.push([t.path, text]);
-      }
-      const revived = save(true);
-      return {
-        meta, cards_before: before, filed, move, fromFeed, previewVersion, restored, revived,
-        preserved: delta ? preserved : undefined,
-        topicSkills: Object.keys(topicSkills).length ? topicSkills : undefined,
-      };
-    } catch (e) {
-      let failed: string | undefined;
-      for (const [path, text] of rollback.reverse()) {
-        try { writeAtomic(path, text); } catch (undo) { failed ??= errorLine(undo); }
-      }
-      if (failed) throw new Error(`${errorLine(e)} Couldn’t restore the previous filing. ${failed}`);
-      throw e;
+    if (!cards && !delta?.undo) {
+      for (const id of removed) if (exercises.some((c) => c.meta.skills.includes(id))) peaks.add(id);
     }
+    return () => {
+      // If the last save fails, a retry must not mistake an exercise we just
+      // filed for one he had filed himself. Restore the bytes under the same lock.
+      const rollback: [string, string][] = [];
+      const preserved: Record<string, string[]> = Object.create(null);
+      const topicSkills: Record<string, string[]> = Object.create(null);
+      try {
+        for (const c of exercises) {
+          // Include every exercise considered, even with no skills to preserve.
+          // An exercise missing from that receipt was unavailable or added later.
+          if (delta?.preserved && !Object.hasOwn(delta.preserved, c.meta.id)) continue;
+          const keep = delta?.preserved?.[c.meta.id];
+          const skills = cards?.[c.meta.id] ?? [...new Set([
+            ...c.meta.skills.filter((s) => !removed.includes(s) || keep?.includes(s)),
+            ...added.filter((s) => !keep?.includes(s)),
+          ])];
+          const untouched = delta && filed.filter((id) => c.meta.skills.includes(id) === skills.includes(id));
+          if (untouched) preserved[c.meta.id] = untouched;
+          if (skills.join() !== c.meta.skills.join()) rollback.push([c.path, writeCardMeta(c, { ...c.meta, skills })]);
+        }
+        for (const t of meta.topics.map((slug) => readTopic(lib, slug))) {
+          if (!t) continue;
+          // Topics can belong to several sources. Replay only additions made to
+          // this very topic, even if the source has gained more topics since.
+          const receipt = delta?.topicSkills;
+          if (receipt && !Object.hasOwn(receipt, t.meta.id)) continue;
+          const take = receipt ? filed.filter((id) => receipt[t.meta.id]!.includes(id)) : added;
+          const changed = take.filter((id) => t.meta.skills.includes(id) === !!delta?.undo);
+          if (!changed.length) continue;
+          const skills = delta?.undo ? t.meta.skills.filter((id) => !changed.includes(id)) : [...t.meta.skills, ...changed];
+          topicSkills[t.meta.id] = changed;
+          const text = readFileSync(t.path, "utf8");
+          writeTopic({ ...t, meta: { ...t.meta, skills } });
+          rollback.push([t.path, text]);
+        }
+        const revived = save(true);
+        return {
+          meta, cards_before: before, filed, move, fromFeed, previewVersion, restored, revived,
+          preserved: delta ? preserved : undefined,
+          topicSkills: Object.keys(topicSkills).length ? topicSkills : undefined,
+        };
+      } catch (e) {
+        let failed: string | undefined;
+        for (const [path, text] of rollback.reverse()) {
+          try { writeAtomic(path, text); } catch (undo) { failed ??= errorLine(undo); }
+        }
+        if (failed) throw new Error(`${errorLine(e)} Couldn’t restore the previous filing. ${failed}`);
+        throw e;
+      }
+    };
   });
+  keepSkillPeaks(lib, [...peaks]);
+  return changes.map((save) => save());
 }
 
 // Delete a skill: drop it from skills.yaml and untag its sources, cards and topics. Nothing else
@@ -752,6 +770,8 @@ export async function restoreSkill(lib: Library, input: RemovedSkill): Promise<S
     const doc = loadYaml().parseDocument(readFileSync(paths.skills(lib), "utf8"));
     const list = doc.get("skills") as YAMLLib.YAMLSeq<YAMLLib.YAMLMap>;
     if (list.items.some((m) => m.get("id") === id)) throw new Error(`a skill "${id}" already exists`);
+    const cards = new Map(r.cards.map((c) => [c.id, c.at]));
+    const exercises = cards.size ? listCards(lib) : [];
     const kept = r.yaml === undefined ? undefined : (loadYaml().parseDocument(r.yaml).contents as YAMLLib.YAMLSeq<YAMLLib.YAMLMap> | null)?.items?.[0];
     const node = kept && typeof kept.get === "function" && kept.get("id") === id ? kept : (doc.createNode(r.skill) as YAMLLib.YAMLMap);
     if (!list.items.length) list.flow = false; // a list the delete emptied was written `[]`; it goes back as lines
@@ -765,8 +785,7 @@ export async function restoreSkill(lib: Library, input: RemovedSkill): Promise<S
       const meta = parseItemMeta({ ...rest, skills: putBack(item.meta.skills, id, was.at), ...(was.archived ? {} : archived_at ? { archived_at } : {}) });
       writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
     }
-    const cards = new Map(r.cards.map((c) => [c.id, c.at]));
-    for (const c of listCards(lib).filter((c) => cards.has(c.meta.id) && !c.meta.skills.includes(id))) writeCardMeta(c, { ...c.meta, skills: putBack(c.meta.skills, id, cards.get(c.meta.id)) });
+    for (const c of exercises) if (cards.has(c.meta.id) && !c.meta.skills.includes(id)) writeCardMeta(c, { ...c.meta, skills: putBack(c.meta.skills, id, cards.get(c.meta.id)) });
     for (const { id: slug, at } of r.topics) {
       const t = readTopic(lib, slug);
       if (t && !t.meta.skills.includes(id)) writeTopic({ ...t, meta: { ...t.meta, skills: putBack(t.meta.skills, id, at) } });

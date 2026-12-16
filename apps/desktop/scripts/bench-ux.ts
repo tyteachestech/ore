@@ -195,7 +195,7 @@ async function native(lib: Library): Promise<Round> {
 }
 
 // Command timings alone isolate slow reads or writes. No pass/fail against a screen's target.
-async function diagnose(bin: string, article: string) {
+export async function diagnose(bin: string, article: string) {
   const ms: Record<string, number> = {};
   async function measure<T>(label: string, ...args: string[]) {
     const at = performance.now();
@@ -209,7 +209,7 @@ async function diagnose(bin: string, article: string) {
   const session = await measure<{ id: string }>("session start", "session", "start");
   const [id] = await Promise.all([
     (async () => {
-      const queue = await measure<{ id: string }[]>("due --start", "due", "--start");
+      const queue = await measure<{ id: string }[]>("due --review --start", "due", "--review", "--start");
       const first = queue[0]!.id;
       await measure("first exercise", "card", "show", first, "--review");
       ms["start through first exercise"] = Math.round(performance.now() - started);

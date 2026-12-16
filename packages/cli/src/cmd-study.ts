@@ -2,14 +2,14 @@ import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import {
   checkAiModel, prequestionEvidence,
-  AiStamp, CardState, cardStates, calibration, raterStats, loadParams, addCellCard, addFigureCard, figureFile, findItem, findItemDir, cardsToRemix, firstEndThisWeek, readReviews, doctor, findVariant, inHeadOk, cardHistory, loadSkills, rejectVariant, remixCard, restoreVariant, remixStats, reviewVersion, setVariant, dueQueue, endSession, sessionMissed, findCard, libraryStats, skillReport, listCards, openIndex, openLibrary, optimize, paths,
+  AiStamp, CardState, cardStates, calibration, raterStats, loadParams, addCellCard, addFigureCard, figureFile, findItem, findItemDir, cardsToRemix, firstEndThisWeek, readReviews, doctor, findVariant, inHeadOk, cardHistory, loadSkills, rejectVariant, remixCard, restoreVariant, remixStats, reviewVersion, writeVariantContent, dueQueue, endSession, sessionMissed, findCard, libraryStats, skillReport, listCards, openIndex, openLibrary, optimize, paths,
   mergedReviews, readCardFile, rebuildIndex, recordReview, reminderNote, reviewSettings, skillsFileProblems, setAiVendor, setAiModel, setJobAi, jobAi, AI_JOBS, savedModel, listModels, chooseVendor, setReviewSettings, snapshot, historyPaused, startSession, reopenSession, today, undoReview, withLock, writeCardContent, writeCardMeta, type AiJob, type Card, type Library, type QueueEntry, type EndReceipt, type Variant,
 } from "@ore/core";
 import { startCatchUp, startPendingRemix, startRemix } from "./background.ts";
 import type { Command } from "./types.ts";
 import { int, need, oneOf, readStdin, str, strs, table } from "./util.ts";
 
-const cardJson = (lib: Library, c: Card, state = cardStates(lib)(c)) => ({ ...c.meta, state, question: c.question, answer: c.answer, rubric: c.rubric, path: relative(lib.root, c.path) });
+const cardJson = (lib: Library, c: Card, state: CardState) => ({ ...c.meta, state, question: c.question, answer: c.answer, rubric: c.rubric, path: relative(lib.root, c.path) });
 /** With a figure card (D166), where its image is, so review can show it. */
 const figureJson = (lib: Library, c: Card) => {
   if (!c.meta.figure) return {};
@@ -21,17 +21,21 @@ const figureJson = (lib: Library, c: Card) => {
 };
 // A card as a variant shows it (D66): the variant's question, answer and key points, typed and
 // graded like an Explain card, with the original alongside.
-const variantJson = (lib: Library, c: Card, v: Variant) => ({
-  ...cardJson(lib, c), kind: "prompt" as const, question: v.question, answer: v.answer, rubric: v.rubric,
+const variantJson = (lib: Library, c: Card, v: Variant, state: CardState) => ({
+  ...cardJson(lib, c, state), kind: "prompt" as const, question: v.question, answer: v.answer, rubric: v.rubric,
   ai: v.ai, variant: v.id, original: { question: c.question, answer: c.answer, rubric: c.rubric },
+});
+// Text edits leave the schedule untouched. Read it before committing anything that needs it in the reply.
+const progress = (lib: Library, c: Card, variant: boolean) => ({
+  state: cardStates(lib)(c), history: cardHistory(lib, c.meta.id), in_head_ok: !variant && inHeadOk(lib, c),
 });
 /** A card, or one of its variants, as review shows it: every `card show` and `card set` answers in this one
  *  shape, so an edit or a bad version keeps what review draws. history: its reviews and where each rating puts
  *  the next (D149); in_head_ok: review may offer "In my head" on this Explain card (D68; never on a variant);
  *  source_dir (below). */
-const shownJson = (lib: Library, c: Card, v?: Variant | null) => ({
-  ...(v ? variantJson(lib, c, v) : { ...cardJson(lib, c), ...figureJson(lib, c), in_head_ok: inHeadOk(lib, c) }),
-  history: cardHistory(lib, c.meta.id),
+const shownJson = (lib: Library, c: Card, v?: Variant | null, { state, history, in_head_ok } = progress(lib, c, !!v)) => ({
+  ...(v ? variantJson(lib, c, v, state) : { ...cardJson(lib, c, state), ...figureJson(lib, c), in_head_ok }),
+  history,
   ...sourceDir(lib, c),
   ...passages(lib, c),
 });
@@ -116,11 +120,11 @@ export const studyCommands: Record<string, Command> = {
       if (sub === "figure") {
         const box = need(str(f.box), "--box x,y,w,h").split(",").map((n) => (n.trim() === "" ? NaN : Number(n)));
         const c = await addFigureCard(lib, id, { src: need(str(f.src), "--src <image>"), box, label: need(str(f.answer), "--answer <what’s under the box>") });
-        return { data: { ...cardJson(lib, c), ...figureJson(lib, c) }, text: `Made card ${c.meta.id}: ${c.answer}` };
+        return { data: { ...cardJson(lib, c, c.meta.state), ...figureJson(lib, c) }, text: `Made card ${c.meta.id}: ${c.answer}` };
       }
       if (sub === "cell") {
         const c = await addCellCard(lib, id, { row: need(str(f.row), "--row <the row’s name>"), column: need(str(f.column), "--column <the column’s heading>"), answer: need(str(f.answer), "--answer <what the cell says>") });
-        return { data: cardJson(lib, c), text: `Made card ${c.meta.id}: ${c.question}` };
+        return { data: cardJson(lib, c, c.meta.state), text: `Made card ${c.meta.id}: ${c.question}` };
       }
       if (sub === "show") {
         const c = findCard(lib, id);
@@ -130,33 +134,39 @@ export const studyCommands: Record<string, Command> = {
       }
       if (sub === "edit") {
         const c = findCard(lib, id);
+        const stateOf = cardStates(lib);
         const editor = process.env.VISUAL || process.env.EDITOR || "vi";
         // The editor talks to the terminal on stderr's side, so stdout keeps only Ore's answer (JSON with --json).
         const proc = Bun.spawn(["sh", "-c", `${editor} "$1" >&2`, "sh", c.path], { stdio: ["inherit", "inherit", "inherit"] });
         const code = await proc.exited;
         if (code !== 0) throw new Error(`the editor (${editor}) exited with ${code}, so nothing was saved`);
         const after = readCardFile(c.path);
-        return { data: cardJson(lib, after), text: `Saved ${after.meta.id}` };
+        return { data: cardJson(lib, after, stateOf(after)), text: `Saved ${after.meta.id}` };
       }
       if (sub === "set") {
         const question = str(f.question), answer = str(f.answer), rubric = f.point === undefined ? undefined : ([] as string[]).concat(f.point as string | string[]); // not strs: a point may hold a comma
         const ai = f.ai === undefined ? undefined : AiStamp.nullable().parse(JSON.parse(need(str(f.ai), "--ai <stamp JSON or null>")));
         if (!question?.trim() && !answer?.trim() && !rubric) throw new Error("give --question, --answer or --point");
-        if (f.variant) {
-          const v = await setVariant(lib, id, str(f.variant)!, { question, answer, rubric, ai });
-          return { data: shownJson(lib, findCard(lib, id), v), text: `Saved variant ${v.id}` };
-        }
-        const c = await withLock(paths.lock(lib), () => writeCardContent(findCard(lib, id), { question, answer, rubric, ai }));
-        return { data: shownJson(lib, c), text: `Saved ${c.meta.id}` };
+        return withLock(paths.lock(lib), () => {
+          const c = findCard(lib, id);
+          const before = progress(lib, c, !!f.variant);
+          const edit = { question, answer, rubric, ai };
+          if (f.variant) {
+            const v = writeVariantContent(lib, c.meta.id, str(f.variant)!, edit);
+            return { data: shownJson(lib, c, v, before), text: `Saved variant ${v.id}` };
+          }
+          return { data: shownJson(lib, writeCardContent(c, edit), null, before), text: `Saved ${c.meta.id}` };
+        });
       }
       if (sub === "retire" || sub === "restore") {
-        const state = sub === "retire" ? "retired" : need(oneOf(f.state, ["draft", "live"] as const, "state"), "--state draft|live");
-        const c = await withLock(paths.lock(lib), () => {
+        const state: CardState = sub === "retire" ? "retired" : need(oneOf(f.state, ["draft", "live"] as const, "state"), "--state draft|live");
+        return withLock(paths.lock(lib), () => {
           const c = findCard(lib, id);
-          writeCardMeta(c, { ...c.meta, state });
-          return findCard(lib, id);
+          const next = { ...c, meta: { ...c.meta, state } };
+          const data = { ...cardJson(lib, next, cardStates(lib)(next)), ...figureJson(lib, c) };
+          writeCardMeta(c, next.meta);
+          return { data, text: `${sub === "retire" ? "Retired" : "Restored"} ${c.meta.id}` };
         });
-        return { data: { ...cardJson(lib, c), ...figureJson(lib, c) }, text: `${sub === "retire" ? "Retired" : "Restored"} ${c.meta.id}` };
       }
       throw new Error("usage: ore card show|edit|set|retire|restore <id>");
     },
@@ -289,7 +299,7 @@ export const studyCommands: Record<string, Command> = {
         plan: str(f.plan),
         reminder: f.reminder === "off" ? "" : str(f.reminder),
       });
-      if (r.remix) startRemix(lib, cardsToRemix(lib, listCards(lib)));
+      if (r.remix) startPendingRemix(lib);
       return { data: r, text: `Goal ${r.goal_minutes} min a day${r.weekdays_only ? ", weekdays only" : ""}; up to ${r.new_per_day} new cards a day; remix ${r.remix ? "on" : "off"}${r.plan ? `\nAfter ${r.plan}, I review.` : ""}${r.reminder ? `\nReminder at ${r.reminder}` : ""}` };
     },
   },
@@ -389,7 +399,8 @@ export const studyCommands: Record<string, Command> = {
         return { data: v, text: `Restored variant ${v.id}` };
       }
       const v = await rejectVariant(lib, need(card, "<card>"), need(variant, "<variant>"), str(f.reason));
-      startRemix(lib, cardsToRemix(lib, [findCard(lib, v.card)]));
+      // The worker checks history and whether a replacement is needed. The rejection already succeeded.
+      if (reviewSettings(lib).remix) startRemix(lib, [v.card]);
       return { data: v, text: `Rejected variant ${v.id}` };
     },
   },

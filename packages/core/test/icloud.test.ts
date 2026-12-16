@@ -6,13 +6,14 @@ import { sourceCatalog } from "../src/catalog.ts";
 import { withIndex } from "../src/db.ts";
 import { doctor } from "../src/doctor.ts";
 import { addSnippet } from "../src/ingest/index.ts";
-import { findItem, setItemPriority } from "../src/items.ts";
+import { findItem, setItemPriority, updateItemMeta } from "../src/items.ts";
 import { addHighlight, annotationsPath, readAnnotations } from "../src/annotations.ts";
 import { deviceLog } from "../src/fsutil.ts";
 import { paths } from "../src/library.ts";
 import { getNotes, setNotes } from "../src/notes.ts";
 import { readReviews, reviewLogFiles } from "../src/reviews.ts";
 import { endSession, readSessions, startSession } from "../src/sessions.ts";
+import { acceptSuggestedSkill, loadSkills, removeSkill, restoreSkill, undoSuggestedSkill } from "../src/skills.ts";
 import { cardHistory, dueQueue, recordReview } from "../src/study.ts";
 import { today } from "../src/today.ts";
 import { tempLibrary } from "./helpers.ts";
@@ -262,6 +263,21 @@ for (const scope of ["file", "folder"]) test(`an offloaded review log cannot mak
   expect(readReviews(lib)[1]!.state_before.reps).toBe(1);
 });
 
+test("an offloaded sessions folder protects past receipts and the open session on Mac (F-new-mac-session-folder)", async () => {
+  const { lib, item } = await library();
+  const first = await startSession(lib);
+  const dir = paths.sessions(lib);
+  const holder = evict(dir);
+  expect(findItem(lib, item.meta.id).body).toContain("Spacing");
+  await expect(startSession(lib)).rejects.toThrow(/sessions.*iCloud.*Finder/);
+  expect(existsSync(dir)).toBe(false);
+  expect(readFileSync(paths.openSession(lib), "utf8")).toBe(first.id);
+  expect(() => today(lib)).toThrow(/sessions.*iCloud.*Finder/);
+  renameSync(holder, dir);
+  const next = await startSession(lib);
+  expect(readSessions(lib)).toEqual([first, next]);
+});
+
 test("an offloaded exercises folder cannot empty Today or the review queue on Mac", async () => {
   const { lib, card, item } = await library();
   const tomorrow = new Date(Date.now() + 864e5);
@@ -286,6 +302,66 @@ test("creating an exercise cannot replace a downloading exercise folder on Mac",
   renameSync(holder, dir);
   writeNewCard(lib, draft);
   expect(listCards(lib)).toHaveLength(2);
+});
+
+async function refusesFiling({ lib, item, card }: Awaited<ReturnType<typeof library>>, save: () => Promise<unknown>) {
+  const dir = paths.cards(lib);
+  const holder = evict(dir);
+  const bytes = () => [paths.skills(lib), item.docPath, join(holder, basename(card.path))].map((path) => readFileSync(path, "utf8"));
+  const before = bytes();
+  await expect(save()).rejects.toThrow(/cards.*iCloud.*Finder/);
+  expect(existsSync(dir)).toBe(false);
+  expect(bytes()).toEqual(before);
+  renameSync(holder, dir);
+}
+
+test("accepting a suggested skill waits for the exercises before consuming the suggestion (F-new-suggestion-folder)", async () => {
+  const data = await library();
+  const { lib, item, card } = data;
+  await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, suggested_skill: { name: "Spacing" } }));
+  const accept = () => acceptSuggestedSkill(lib, item.meta.id);
+  await refusesFiling(data, accept);
+  const { skill, created, undo } = await accept();
+  expect(created).toBe(true);
+  expect(loadSkills(lib).skills).toContainEqual(skill);
+  expect(findItem(lib, item.meta.id).meta.skills).toContain(skill.id);
+  expect(undo.cards).toEqual([card.meta.id]);
+  expect(listCards(lib)[0]!.meta.skills).toContain(skill.id);
+});
+
+test("Undo of a suggested skill waits for the exercises it filed (F-new-undo-suggestion-folder)", async () => {
+  const data = await library();
+  const { lib, item, card } = data;
+  const suggestion = { name: "Spacing" };
+  // Undo of a dismissal only restores the suggestion. It needs no exercises.
+  const holder = evict(paths.cards(lib));
+  await undoSuggestedSkill(lib, item.meta.id, { suggestion });
+  renameSync(holder, paths.cards(lib));
+  const { skill, undo } = await acceptSuggestedSkill(lib, item.meta.id);
+  const restore = () => undoSuggestedSkill(lib, item.meta.id, undo);
+  await refusesFiling(data, restore);
+  expect(await restore()).toMatchObject({ suggested_skill: suggestion, skills: item.meta.skills });
+  expect(loadSkills(lib).skills).not.toContainEqual(skill);
+  expect(listCards(lib)[0]!.meta.skills).toEqual(card.meta.skills);
+});
+
+test("restoring a deleted skill waits for its previously filed exercises (F-new-restore-skill-folder)", async () => {
+  const data = await library();
+  const { lib, item, card } = data;
+  await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, skills: ["learning"] }));
+  await refusesFiling(data, () => removeSkill(lib, "learning", { archive: true }));
+  const unused = await removeSkill(lib, "habits");
+  const { removed } = await removeSkill(lib, "learning", { archive: true });
+  const restore = () => restoreSkill(lib, removed);
+  await refusesFiling(data, restore);
+  const holder = evict(paths.cards(lib));
+  expect(await restoreSkill(lib, unused.removed)).toEqual(unused.skill);
+  renameSync(holder, paths.cards(lib));
+  expect(await restore()).toEqual(removed.skill);
+  const restored = findItem(lib, item.meta.id).meta;
+  expect(restored.archived_at).toBeUndefined();
+  expect(restored.skills).toEqual(["learning"]);
+  expect(listCards(lib)[0]!.meta.skills).toEqual(card.meta.skills);
 });
 
 test("an offloaded exercise cannot count as caught up on Mac (F-new-offloaded-exercise)", async () => {

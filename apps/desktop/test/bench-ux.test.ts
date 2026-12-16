@@ -1,12 +1,32 @@
 import { expect, test } from "bun:test";
 import { Window } from "happy-dom";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createItem, initLibrary, writeNewCard, dueQueue, listCards } from "../../../packages/core/src/index";
-import { fillBacklog, homeProbe, trackHomeLaunch, uxReport, walk } from "../scripts/bench-ux";
+import { diagnose, fillBacklog, homeProbe, trackHomeLaunch, uxReport, walk } from "../scripts/bench-ux";
 
 const quick = { launch: 1499, skill: 299, feed: 499, feedback: 99, article: 249, start: 499, next: 149 };
+
+test("CLI diagnostics time the compact queue that opens Review (F-new-bench-review-queue)", async () => {
+  const root = mkdtempSync(join(tmpdir(), "ore-bench-cli-"));
+  try {
+    const bin = join(root, "ore-cli");
+    writeFileSync(bin, `#!/bin/sh
+if [ "$1" = due ]; then
+  echo "$*" > "$0.args"
+  echo '[{"id":"first"}]'
+else
+  echo '{"id":"session"}'
+fi
+`, { mode: 0o700 });
+    const times = await diagnose(bin, "source");
+    expect(readFileSync(bin + ".args", "utf8").trim()).toBe("due --review --start --json");
+    expect(times["due --review --start"]).toBeNumber();
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 // The speed check measures the built app. Keep the launch order covered on runners without macOS too.
 test("Mac launch starts the login path lookup alongside the window after the reminder exit (F1329)", () => {
