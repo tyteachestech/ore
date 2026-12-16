@@ -15,7 +15,9 @@ permissions:
   contents: read
 jobs:
   mac:
-    runs-on: macos-15
+    # Use the phone build’s ARM runner. Two Mac builds sat unassigned for the
+    # entire queue window on macos-15. The app’s minimum version stays in Tauri.
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
