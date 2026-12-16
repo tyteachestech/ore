@@ -7,7 +7,7 @@ import { loadYaml, parseYaml } from "./frontmatter.ts";
 import { appendJsonl, deviceLog, readLog, writeAtomic } from "./fsutil.ts";
 import { nowIso } from "./ids.ts";
 import { unreachable } from "./ingest/check.ts";
-import { addSource, linkKey } from "./ingest/index.ts";
+import { addSource, linkKey, type Turn } from "./ingest/index.ts";
 import { allItems, findItem, keepPreview, listItems, updateItemMeta, type AiStamp, type Item } from "./items.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
@@ -539,17 +539,17 @@ export async function setFeed(lib: Library, ref: string, patch: { title?: string
 
 /** Fetches every feed (or the named ones) and caches their posts; a feed that fails keeps its last
  *  posts and says why. Also clears previews left behind. */
-export async function refreshFeeds(lib: Library, only?: string[]): Promise<{ checked: number; failed: { feed: string; error: string }[] }> {
+export async function refreshFeeds(lib: Library, only?: string[], turn: Turn = (f) => f()): Promise<{ checked: number; failed: { feed: string; error: string }[] }> {
   // Reserve an order on disk, shared by separate CLI processes. Never hold the
   // library lock over the network; later refreshes and Follow can still finish.
-  const { feeds, generation } = await withLock(paths.lock(lib), () => {
+  const { feeds, generation } = await turn(() => withLock(paths.lock(lib), () => {
     const feeds = listFeeds(lib).filter((f) => !only?.length || only.includes(f.url));
     const cache = readCache(lib);
     const generation = (cache.generation ?? 0) + 1;
     cache.generation = generation;
     writeAtomic(cachePath(lib), JSON.stringify(cache));
     return { feeds, generation };
-  });
+  }));
   const results = await Promise.all(
     feeds.map(async (f) => {
       try {
@@ -560,23 +560,25 @@ export async function refreshFeeds(lib: Library, only?: string[]): Promise<{ che
       }
     }),
   );
-  await withLock(paths.lock(lib), () => {
-    const all = listFeeds(lib);
-    const cache = readCache(lib);
-    const now = nowIso();
-    for (const r of results) {
-      if (!all.some((f) => f.url === r.f.url && f.followed_at === r.f.followed_at)) continue;
-      const prev = cache.feeds[r.f.url];
-      if ((prev?.generation ?? 0) > generation) continue;
-      cache.feeds[r.f.url] = "error" in r
-        ? { generation, checked_at: now, error: r.error, ...(prev && !prev.error ? { failing_since: now } : prev?.failing_since ? { failing_since: prev.failing_since } : {}), posts: prev?.posts ?? [] }
-        : { generation, checked_at: now, posts: r.posts };
-    }
-    for (const url of Object.keys(cache.feeds)) if (!all.some((f) => f.url === url)) delete cache.feeds[url];
-    writeAtomic(cachePath(lib), JSON.stringify(cache));
+  await turn(async () => {
+    await withLock(paths.lock(lib), () => {
+      const all = listFeeds(lib);
+      const cache = readCache(lib);
+      const now = nowIso();
+      for (const r of results) {
+        if (!all.some((f) => f.url === r.f.url && f.followed_at === r.f.followed_at)) continue;
+        const prev = cache.feeds[r.f.url];
+        if ((prev?.generation ?? 0) > generation) continue;
+        cache.feeds[r.f.url] = "error" in r
+          ? { generation, checked_at: now, error: r.error, ...(prev && !prev.error ? { failing_since: now } : prev?.failing_since ? { failing_since: prev.failing_since } : {}), posts: prev?.posts ?? [] }
+          : { generation, checked_at: now, posts: r.posts };
+      }
+      for (const url of Object.keys(cache.feeds)) if (!all.some((f) => f.url === url)) delete cache.feeds[url];
+      writeAtomic(cachePath(lib), JSON.stringify(cache));
+    });
+    await clearPreviews(lib);
+    clearKeptLater(lib);
   });
-  await clearPreviews(lib);
-  clearKeptLater(lib);
   return { checked: feeds.length, failed: results.flatMap((r) => ("error" in r ? [{ feed: r.f.url, error: r.error! }] : [])) };
 }
 

@@ -228,3 +228,77 @@ journey("phone Search: a feed's link offers Follow by the feed's name, not a sea
   await openFeed(page);
   await post(page, "Spacing in practice").waitFor();
 }, "phone");
+
+journey("phone Feed: downloaded posts survive a relaunch with no network", async (page) => {
+  await blog(page, ["Saved while online"]);
+  await follow(page);
+  await post(page, "Saved while online").waitFor();
+  await settled(page);
+  let attempted = 0;
+  await page.route("https://example.com/notes/feed.xml", (r) => (attempted++, r.abort("internetdisconnected")));
+  await page.reload();
+  await openFeed(page);
+  await post(page, "Saved while online").waitFor({ timeout: 4000 });
+  if (attempted) throw new Error("a newly checked feed was requested again on launch");
+
+  // Exercise the native folder adapter too. Only this WebKit store is real. Each import gets
+  // a new in-memory filesystem as if the app had quit. No network or native folder is used.
+  await page.evaluate(async () => {
+    const writes: string[] = [];
+    const folder = async (label: string, root: string) => {
+      const fs = (await import(/* @vite-ignore */ "/src/phone/fs.ts?feed=" + label)) as typeof import("../../src/phone/fs");
+      await fs.mountDisk("/test", root, async <T,>(cmd: string) => {
+        if (cmd !== "library_scan") writes.push(cmd);
+        return { files: [], waiting: [], other: [] } as T;
+      });
+      await fs.saved();
+      return fs;
+    };
+    const key = "/test/.index/feeds.json";
+    const first = await folder("first", "/one");
+    first.writeFileSync(key + ".tmp", "saved");
+    first.renameSync(key + ".tmp", key);
+    await first.saved();
+    await first.flush();
+    const next = await folder("next", "/one");
+    if (next.readFileSync(key, "utf8") !== "saved") throw new Error("native posts lost on restart");
+    const listed = await next.syncFiles("/test", (f) => f()).list();
+    if (writes.length || listed.some((p) => p.startsWith(".index/"))) throw new Error("cache escaped to a library");
+    if ((await folder("other", "/two")).existsSync(key)) throw new Error("cache leaked across libraries");
+  });
+}, "phone");
+
+journey("phone Feed: a stalled check leaves Later and local library reads usable", async (page) => {
+  await blog(page, ["Keep this offline"]);
+  await follow(page);
+  const row = post(page, "Keep this offline");
+  await row.waitFor();
+  await settled(page);
+  let resume!: () => void, asked = false;
+  const response = new Promise<void>((resolve) => { resume = resolve; });
+  await page.route("https://example.com/notes/feed.xml", async (r) => {
+    asked = true;
+    await response;
+    await r.abort("internetdisconnected");
+  });
+  try {
+    await swipe(page, [195, 260], [195, 420], 250, true);
+    await until("the pull started a check", () => Promise.resolve(asked));
+    await page.evaluate(async () => {
+      const core = (await import("/src/phone/core.ts" as string)) as { run: (args: string[], input: string | null) => Promise<unknown> };
+      await Promise.race([
+        (async () => {
+          await core.run(["feed", "later", "https://example.com/notes/keep-this-offline", "--json"], null);
+          const items = await core.run(["ls", "--json"], null);
+          if (!Array.isArray(items) || !items.length) throw new Error("no local sources");
+        })(),
+        new Promise((_, fail) => setTimeout(() => fail(new Error("the download held local edits")), 3000)),
+      ]);
+    });
+  } finally {
+    resume();
+  }
+  await settled(page);
+  await view(page, "Later");
+  await row.waitFor();
+}, "phone");

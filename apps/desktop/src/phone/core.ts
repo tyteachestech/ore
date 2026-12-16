@@ -274,16 +274,17 @@ export async function run<T>(args: string[], input: string | null): Promise<T> {
   try {
     const lib = await boot();
     if (arriving) await arriving;
+    if (args[0] === "feed") await saved();
     const importing = args[0] === "inbox" && args.includes("--import");
     if (importing) await loadShared();
     // The Mac's changes first: a command writes whole files, and one run on an older copy saved over them.
     // A peek (the add sheet's line) touches no file: it never waits on, or holds up, a write (a hung page held Add, F79).
-    const out = args[0] === "peek" || (importing && args.includes("--owe"))
+    const out = args[0] === "peek" || (importing && args.includes("--owe")) || feedCheck(args)
       ? await command<T>(lib, args, input)
       : await exclusive(async () => {
           // Excerpts read the same in-memory files as the list. Wait for any write in progress,
           // but leave the next scan due for a full search or write instead of scanning per preview.
-          if (args[0] !== "excerpt") await freshen();
+          if (args[0] !== "excerpt" && !(args[0] === "feed" && args[1] === "--cached")) await freshen();
           return command<T>(lib, args, input);
         });
     return out;
@@ -295,7 +296,9 @@ export async function run<T>(args: string[], input: string | null): Promise<T> {
   }
 }
 
-async function command<T>({ commands, errorLine, importOnPhone }: typeof import("ore-commands"), args: string[], input: string | null): Promise<T> {
+const feedCheck = (args: string[]) => args[0] === "feed" && args.includes("--refresh") && args.slice(1).every((a) => a === "--refresh" || a === "--json");
+
+async function command<T>({ commands, errorLine, importOnPhone, refreshOnPhone }: typeof import("ore-commands"), args: string[], input: string | null): Promise<T> {
   const [name, ...rest] = args;
   // The journeys' failure path, as on the Mac's mock (scripts/mock/tauri.js): `window.__ORE_FAIL = { notes: "why" }`.
   const fail = import.meta.env.DEV && (globalThis as { __ORE_FAIL?: Record<string, string> }).__ORE_FAIL?.[name ?? ""];
@@ -308,12 +311,12 @@ async function command<T>({ commands, errorLine, importOnPhone }: typeof import(
   // Said plainly up front instead of failing on a missing prompt file. Storing a recall or his own key-point marks needs no AI.
   if (callsAi(args)) throw new Error("AI runs on your Mac for now.");
   const { values, positionals } = parseArgs({ args: rest.filter((a) => a !== "--json"), options: { json: { type: "boolean" }, ...cmd.options }, allowPositionals: true, strict: true });
-  stdin = input ?? "";
+  // Downloads outside the queue can't replace a concurrent command's input.
+  const download = name === "inbox" && values.import && values.owe ? importOnPhone : feedCheck(args) ? refreshOnPhone : null;
+  if (!download && name !== "peek") stdin = input ?? "";
   try {
-    // Same checks, failure handling and serialized response as any command. The
-    // importer takes its own short turns so no download holds a reader edit.
-    const out = name === "inbox" && values.import && values.owe
-      ? { data: await importOnPhone((f) => exclusive(async () => (await freshen(), f()))) }
+    const out = download
+      ? { data: await download((f) => exclusive(async () => (await freshen(), f()))) }
       : await cmd.run(positionals, values);
     // JSON round trip, as the CLI's stdout would be: the screens expect plain data.
     // A picture (thumbnail.*, a course cover) ships as a data URL in the file itself (vite.config.ts): hand
