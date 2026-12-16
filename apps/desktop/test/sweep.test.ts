@@ -70,6 +70,23 @@ describe("mac load", () => {
     expect(refusal(80, 0, true)).toBeNull();
   });
 
+  test("clean leaves a status check from another worktree running when it only mentions the test folder (F-new-sweep-mention)", () => {
+    const dir = "/u/test run/ore";
+    const ps = [
+      proc(10, 1, `bun mac-load.ts clean ${dir}`, dir, 10),
+      proc(21, 1, `/bin/zsh -lc tail -3 /tmp/report; git -C '${dir}' status`, "/u/other"),
+      proc(22, 1, `git -C ${dir} log -1`, "/u/other"),
+      proc(23, 1, `bun /u/other/check.ts ${dir}/log`, "/u/other"),
+      proc(24, 1, `/opt/homebrew/bin/bun ${dir}/serve.ts`, "/u/other"),
+      proc(25, 1, `${dir}/app/ore-cli ls`, "/u/other"),
+      proc(26, 1, `bun ${dir}-next/serve.ts`, "/u/other"),
+      proc(27, 1, `bun ${dir}/../other/check.ts`, "/u/other"),
+      proc(28, 1, `bun -e 'console.log("${dir}")'`, "/u/other"),
+      proc(29, 1, `bun run ${dir}/test.ts`, "/u/other"),
+    ];
+    expect(toStop(ps, dir, 10)).toEqual([24, 25, 29]);
+  });
+
   test("clean stops what a worktree started, never itself, its shells, a Claude session or a sibling folder", () => {
     const dir = "/u/Developer/ore-wt/sweep4";
     const ps = [
