@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { sourceLists } from "../src/source-rows";
 import { readGuard } from "../src/reads";
+import { inOrder } from "../src/util";
 
 // SOAK-02: run the real App list/skill loaders and return-from-absence effect.
 // Like the saved focus-sidebar script, rename outside the page, flush the blur
@@ -18,13 +19,14 @@ async function app() {
   let skillsLoading = true;
   const saved = new Map<string, string>();
   const commands: string[] = [];
+  const notices: string[] = [];
   const events = new Map<string, () => void>();
   const timers = new Map<number, { fn: () => void; delay: number }>();
   const cleanups: (() => void)[] = [];
   let timerId = 0;
   const document = { activeElement: { tagName: "BODY" } };
   const deps = {
-    sourceLists, useState: <T>(init: () => T) => [init()],
+    sourceLists, inOrder, useState: <T>(init: () => T) => [init()],
     useRef: <T>(current: T) => ({ current }),
     useCallback: <T>(fn: T) => fn,
     useEffect(fn: () => void | (() => void)) { const cleanup = fn(); if (cleanup) cleanups.push(cleanup); },
@@ -45,7 +47,7 @@ async function app() {
     setSkillsLoading: (loading: boolean) => { skillsLoading = loading; },
     setSkill: (fn: (k: string | null) => string | null) => { selected = fn(selected); },
     save: (key: string, value: string) => saved.set(key, value), LAST_SKILLS: "ore.skills",
-    notify() {}, errorText: (e: Error) => e.message,
+    notify: (text: string) => { notices.push(text); }, errorText: (e: Error) => e.message,
     wakeScreens: () => { wakes++; },
   };
   new Function(...Object.keys(deps), code)(...Object.values(deps));
@@ -53,7 +55,7 @@ async function app() {
   await settle();
   commands.length = 0;
   return {
-    disk, commands,
+    disk, commands, notices,
     state: () => ({ skills, skillsLoading, items, selected, cached: JSON.parse(saved.get("ore.skills")!), wakes }),
     async back(after = 12_000, tagName = "BODY") {
       document.activeElement.tagName = tagName;
@@ -79,6 +81,7 @@ test("SOAK-02: returning after an outside rename refreshes sidebar skills, their
   expect(a.state().skills[0]!.name).toBe("Soak external skill");
   expect(a.state().cached).toEqual(a.disk.skills);
   expect(a.state().items).toEqual(a.disk.sources);
+  expect(a.notices).toEqual([]);
   expect(a.commands).toEqual(["ls", "skills", "inbox"]);
   expect(a.state().wakes).toBe(1);
   await a.focusAgain();
