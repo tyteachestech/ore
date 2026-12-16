@@ -1,4 +1,4 @@
-import { importHistory } from "../import-actions";
+import { addedAgain, importHistory } from "../import-actions";
 import { sourceLists } from "../source-rows";
 // The iPhone shell: the main destinations at the foot, with a source and Review pushed over them.
 // Archive and No skill open over Sources and Skills, keeping the list underneath for Back.
@@ -990,10 +990,9 @@ export function PhoneApp() {
   };
   const addedText = (t: AddedSource, show: boolean) => {
     const { undo, redo } = importHistory([t], ore, refresh, (at) => setOpenId((id) => id === at ? null : id));
-    const names = t.filed?.map((k) => skills.find((s) => s.id === k)?.name ?? k).join(", ");
+    const names = (ids: string[]) => ids.map((k) => skills.find((s) => s.id === k)?.name ?? k);
     if (!t.kept) notify(`Added “${t.title}”`, "made", undo, redo);
-    else if (names) notify(`Added “${t.title}” to ${names}${t.restored ? ", back from Archived" : ""}`, "made", undo, redo);
-    else if (t.restored) notify(`“${t.title}” is back from Archived`, "made", undo, redo);
+    else if (undo) notify(addedAgain(t.title, t.filed ?? [], !!t.restored, names), "made", undo, redo);
     else notify(`Already here: “${t.title}”`, "info");
     if (!show) return;
     setReviewing(null);

@@ -226,3 +226,27 @@ test("overlapping adds claim one restoration and only their own filings", async 
   expect(receipts.flatMap((r) => r.filed!).sort()).toEqual(["learning", "teaching"]);
   expect(findItem(lib, item.meta.id).meta.skills.toSorted()).toEqual(["learning", "teaching"]);
 });
+
+test("when missing lessons fail a course add still reports the lessons restored and filed", async () => {
+  const { commands } = await import("../../cli/src/commands.ts");
+  const lib = await tempLibrary();
+  const course = { id: "fluency", title: "AI Fluency", url: plan.url };
+  const saved = await createItem(lib, { type: "article", title: "Intro", body: "Practice.", url: plan.url + "/intro", course: { ...course, part: 1 }, skills: ["learning"] });
+  await setItemArchived(lib, saved.meta.id, true);
+  const before = process.env.ORE_LIBRARY;
+  globalThis.fetch = Object.assign(async (url: unknown) => String(url) === plan.url ? new Response(COURSE) : new Response("Offline", { status: 503 }), { preconnect: realFetch.preconnect });
+  try {
+    process.env.ORE_LIBRARY = lib.root;
+    const result = await commands.add!.run([plan.url], { course: true, skill: ["teaching"], "no-enrich": true, json: true });
+    expect(result.exitCode).toBe(0); // A nonzero exit hides the receipt from the Mac.
+    expect(result.data).toMatchObject({
+      lessons: [], failed: [expect.anything(), expect.anything(), expect.anything()],
+      restored: [saved.meta.id], filings: [{ id: saved.meta.id, filed: ["teaching"] }],
+    });
+    const nothing = await commands.add!.run([plan.url], { course: true, "no-enrich": true, json: true });
+    expect(nothing.exitCode).toBe(1);
+  } finally {
+    if (before === undefined) delete process.env.ORE_LIBRARY;
+    else process.env.ORE_LIBRARY = before;
+  }
+});

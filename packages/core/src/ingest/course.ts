@@ -4,10 +4,10 @@ import { reanchorItem } from "../annotations.ts";
 import { stringifyFrontmatter } from "../frontmatter.ts";
 import { writeAtomic } from "../fsutil.ts";
 import { ulid } from "../ids.ts";
-import { createItem, findItem, listItems, readItemDir, setItemArchived, sourceFile, updateItemMeta, type CourseRef, type Item, type NewItem } from "../items.ts";
+import { createItem, findItem, listItems, readItemDir, sourceFile, updateItemMeta, type CourseRef, type Item, type NewItem } from "../items.ts";
 import { paths, type Library } from "../library.ts";
 import { withLock } from "../lock.ts";
-import { setItemSkills, unarchiveFiled } from "../skills.ts";
+import { fileItemSkills, unarchiveFiled } from "../skills.ts";
 import { withImages } from "./assets.ts";
 import { unreachable } from "./check.ts";
 import { dropTitle, hasText, pageDraft, withTranscript } from "./page.ts";
@@ -165,6 +165,8 @@ export interface CourseAdded {
   failed: { part: number; title: string; error: string }[];
   /** Skills the course was filed under by this add that it didn't have. */
   filed: string[];
+  /** The individual lessons actually filed, including any with different skills before the add. */
+  filings: { id: string; filed: string[]; preserved?: Record<string, string[]> }[];
   /** The archived lessons this add brought back, by id: its Undo archives these, not every lesson. */
   restored: string[];
 }
@@ -201,10 +203,14 @@ export async function addCourse(lib: Library, plan: CoursePlan, opts: { skills?:
   const had = [...new Set(existing.flatMap((i) => i.meta.skills))];
   const filed = (opts.skills ?? []).filter((k) => !had.includes(k));
   const skills = [...had, ...filed];
-  for (const i of existing) if (skills.some((k) => !i.meta.skills.includes(k))) await setItemSkills(lib, i.meta.id, skills);
-  // Adding an archived course again brings it back: he wants it.
-  const archived = existing.filter((i) => i.meta.archived_at);
-  for (const i of archived) await setItemArchived(lib, i.meta.id, false);
+  const filings: CourseAdded["filings"] = [];
+  const restored: string[] = [];
+  for (const i of existing) {
+    if (!i.meta.archived_at && skills.every((k) => i.meta.skills.includes(k))) continue;
+    const change = await fileItemSkills(lib, i.meta.id, { filed: skills, restore: true });
+    if (change.filed.length) filings.push({ id: i.meta.id, filed: change.filed, preserved: change.preserved });
+    if (change.restored) restored.push(i.meta.id);
+  }
   const added: Item[] = [];
   const filled: Item[] = [];
   const failed: CourseAdded["failed"] = [];
@@ -222,6 +228,8 @@ export async function addCourse(lib: Library, plan: CoursePlan, opts: { skills?:
       const item = await createItem(lib, { ...draft, skills, course: { id, title, part, url: plan.url } });
       await makeThumbnail(item);
       added.push(item);
+      // An archived lesson still contributes its skills the next time the course is added.
+      if (filed.length) filings.push({ id: item.meta.id, filed });
     } catch (e) {
       failed.push({ part, title: l.title, error: (e as Error).message });
     }
@@ -230,5 +238,5 @@ export async function addCourse(lib: Library, plan: CoursePlan, opts: { skills?:
   const lessons = [...existing, ...added];
   if (lessons.length && !lessons.some(courseCoverFile)) await makeCourseCover(lessons[0]!, plan.url);
   if (skills.length && added.length) await withLock(paths.lock(lib), () => unarchiveFiled(lib, skills)); // D173
-  return { course: { id, title, url: plan.url }, added, kept: existing.length, filled, failed, filed, restored: archived.map((i) => i.meta.id) };
+  return { course: { id, title, url: plan.url }, added, kept: existing.length, filled, failed, filed, filings, restored };
 }

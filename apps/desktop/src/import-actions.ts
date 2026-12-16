@@ -1,23 +1,49 @@
 import { allOrNone } from "./change";
-import type { AddedSource, ore } from "./ore";
+import type { AddedCourse, AddedSource, ore } from "./ore";
 import { inOrder } from "./util";
+
+type Source = Pick<AddedSource, "id" | "kept" | "restored" | "filed" | "preserved">;
+type Course = Pick<AddedCourse, "lessons" | "restored" | "filings">;
 
 /** An add joins history once the import has landed. Restoration and filing are independent
  *  changes, even when they came from one paste. Keep them together on failure and retry. */
-export function importHistory(results: AddedSource[], run: typeof ore, refresh: () => Promise<void>, close?: (id: string) => void) {
+export function importHistory(results: (Source | Course)[], run: typeof ore, refresh: () => Promise<void>, close?: (id: string) => void) {
   const steps: ((redo: boolean) => Promise<unknown>)[] = [];
   const archive = new Set<string>();
+  const filed = new Set<string>();
+  const file = (r: Pick<Source, "id" | "filed" | "preserved">) => {
+    if (!r.filed?.length) return;
+    filed.add(r.id);
+    const filing = JSON.stringify({ filed: r.filed, preserved: r.preserved });
+    steps.push((redo) => run("edit", r.id, "--filing", filing, ...(redo ? [] : ["--undo"])));
+  };
   for (const r of results) {
-    if (!r.kept || r.restored) archive.add(r.id);
-    if (r.filed?.length) {
-      const filing = JSON.stringify({ filed: r.filed, preserved: r.preserved });
-      steps.push((redo) => run("edit", r.id, "--filing", filing, ...(redo ? [] : ["--undo"])));
+    if ("lessons" in r) {
+      // A retry can add some lessons, restore others and fail on the rest. Never
+      // address the whole course: a later retry may already have added more.
+      for (const lesson of r.lessons) archive.add(lesson.id);
+      for (const id of r.restored) archive.add(id);
+      r.filings.forEach(file);
+    } else {
+      if (!r.kept || r.restored) archive.add(r.id);
+      file(r);
     }
   }
   for (const id of archive) steps.push((redo) => run("archive", id, ...(redo ? ["--undo"] : [])));
   if (!steps.length) return {};
-  const write = (redo: boolean) => inOrder(results.map((r) => r.id), () => allOrNone(steps, redo))
+  const write = (redo: boolean) => inOrder([...archive, ...filed], () => allOrNone(steps, redo))
     .then(() => { if (!redo && close) archive.forEach(close); })
     .finally(refresh);
   return { undo: () => write(false), redo: () => write(true) };
+}
+
+/** The skills and archive changes are worth naming even if the source was already here. */
+export function addedAgain(
+  title: string, filed: string[], restored: boolean, names: (ids: string[]) => string[],
+  to: string[] = [], done = false,
+) {
+  const where = done ? ", under Done" : "";
+  if (filed.length) return `Added “${title}” to ${names(filed).join(", ")}${restored ? ", back from Archived" : where}`;
+  if (restored) return `“${title}” is back from Archived`;
+  return `“${title}” is already ${to.length ? `in ${names(to).join(", ")}` : "here"}${where}`;
 }

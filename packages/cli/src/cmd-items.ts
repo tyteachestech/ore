@@ -24,7 +24,7 @@ import {
   redoPageText,
   enrichLogs, markEnrichSkipped, type Item, type Library,
   acceptSuggestedSkill, keepPreview, addHighlight, addPoint, backfillSource, courseCoverFile, makeCourseCover, thumbnailFile, addSnippet, addSource, addTab, addText, anchorAnnotations, AnnotationStatus, dismissSuggestedSkill, findAnnotation, findItem, Intent, ItemStatus, ItemType, undoSuggestedSkill,
-  addCourse, courseLessons, isCourseUrl, peekLink, planCourse, renameCourse, setCourseArchived, setCourseSkills,
+  addCourse, type CourseAdded, courseLessons, isCourseUrl, peekLink, planCourse, renameCourse, setCourseArchived, setCourseSkills,
   appendNote, attachToNote, backlinks, getDiagram, getNotes, linkDiagram, movedDiagram, newDiagram, renameDiagram, setDiagram, listItems, answerQuestion, matchQuestion, questionFor, checkSkills, listQuestions, listTries, tryingNow, tryLine, markTried, planTry, addTry, useCount, loadSkills, openLibrary, setSkillLook, archiveSkill, addSkill, arrangeSkills, SkillLayoutSchema, removeSkill, restoreSkill, renameItem, setItemAuthor, setItemPriority, checkPriority, setItemArchived, setItemPinned, fileItemSkills, SkillColor, sourceFile, reviseAnnotation, highlightMove, setItemStatus, markOpened, transcriptOf, attachAudiobook, removeAudiobook, restoreAudiobook, setNotes, setPrequestionAttempt, stringifyFrontmatter, audioOf,
   type AnchoredAnnotation, type Annotation, type AnnotationPatch,
 } from "@ore/core";
@@ -76,6 +76,17 @@ function courseNow(lib: Library, id: string) {
   const first = lessons.find((l) => l.meta.status !== "done") ?? lessons[0];
   return { skills: first?.meta.skills ?? [], first: first && { id: first.meta.id, title: first.meta.title, status: first.meta.status } };
 }
+
+/** Include every completed change, even on a course whose remaining lessons failed. */
+function addedCourse(lib: Library, r: CourseAdded, enrich: string) {
+  const lessons = r.added.map((i) => ({ id: i.meta.id, title: i.meta.title, type: i.meta.type, part: i.meta.course!.part }));
+  const filled = r.filled.map((i) => ({ id: i.meta.id, title: i.meta.title, part: i.meta.course!.part }));
+  return {
+    course: r.course, lessons, kept: r.kept, filled, failed: r.failed, filed: r.filed, filings: r.filings,
+    restored: r.restored, enrich, ...courseNow(lib, r.course.id),
+  };
+}
+export type AddedCourse = ReturnType<typeof addedCourse>;
 
 /** His first highlight or note line in a Feed post keeps it as a source, and starts its enrich. */
 async function keptFromFeed(lib: Library, item: Item): Promise<boolean> {
@@ -140,14 +151,13 @@ export const itemCommands: Record<string, Command> = {
         // One background run enriches the lessons in course order, so the AI isn't asked 14 things at once.
         const enrich = f["no-enrich"] ? "skipped" : startEnrichMany(lib, r.added.map((i) => i.meta.id));
         if (f["no-enrich"]) for (const i of r.added) markEnrichSkipped(lib, i.meta.id);
-        const lessons = r.added.map((i) => ({ id: i.meta.id, title: i.meta.title, type: i.meta.type, part: i.meta.course!.part }));
-        const filled = r.filled.map((i) => ({ id: i.meta.id, title: i.meta.title, part: i.meta.course!.part }));
+        const data = addedCourse(lib, r, enrich);
+        const { lessons, filled } = data;
         const failed = r.failed.map((x) => `  lesson ${x.part} (${x.title}): ${x.error}`);
         return {
-          // The course as it stands (skills, first lesson), so the app can say what adding it again did.
-          data: { course: r.course, lessons, kept: r.kept, filled, failed: r.failed, filed: r.filed, restored: r.restored, enrich, ...courseNow(lib, r.course.id) },
+          data,
           text: [`Added ${lessons.length} lesson${lessons.length === 1 ? "" : "s"} of ${r.course.title} (${r.course.id})${r.kept ? `; ${r.kept} already here` : ""}${filled.length ? `; added the page text to ${filled.length}` : ""}`, ...(failed.length ? ["Failed (run the same command again to retry just these):", ...failed] : [])].join("\n"),
-          exitCode: r.failed.length && !lessons.length ? 1 : 0,
+          exitCode: r.failed.length && !lessons.length && !filled.length && !r.restored.length && !r.filings.length ? 1 : 0,
         };
       }
       // Transcribing audio takes minutes: it reports how far it has got (the app shows it on the add bar).

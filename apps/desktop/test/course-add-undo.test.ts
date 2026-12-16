@@ -1,54 +1,39 @@
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { importHistory } from "../src/import-actions";
+import type { AddedCourse } from "../src/ore";
 
-// Execute the complete Add handler with its IO boundary replaced, not a copy of its branches.
-const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
-const block = app.split("const addSources = useCallback(")[1]!.split("[notify, progress, refresh, skills, openSource, reloadSkills],")[0]!;
-const source = new Bun.Transpiler({ loader: "ts" }).transformSync(`return (${block.trim().replace(/,$/, "")});`);
-
-for (const branch of ["added", "filled", "kept"]) {
+// One add can supply lessons, fill an old lesson's text, or just find ones already
+// here. A retry or an independent edit can change other lessons before Undo.
+for (const branch of ["added", "filled", "kept", "partial"]) {
   test(`course re-add Undo and Redo include restored and filed lessons on the ${branch} branch`, async () => {
-    let undo: (() => Promise<unknown>) | undefined;
-    let redo: (() => Promise<unknown>) | undefined;
-    const archived = new Set<string>(); // The import has restored old; active was already here.
-    let filed = ["before", "new-skill"];
-    const calls: string[][] = [];
-    const receipt = {
-      course: { id: "course", title: "Course" },
-      lessons: branch === "added" ? [{ id: "new", title: "New" }] : [],
-      filled: branch === "filled" ? ["old"] : [],
-      failed: [], filed: ["new-skill"], restored: ["old"], skills: filed,
+    const added = branch === "added" || branch === "partial";
+    const receipt: AddedCourse = {
+      course: { id: "course", title: "Study", url: "https://example.com/course" },
+      lessons: added ? [{ id: "new", title: "New", part: 3, type: "article" }] : [],
+      filled: branch === "filled" ? [{ id: "old", title: "Old", part: 1 }] : [],
+      failed: branch === "partial" ? [{ part: 4, title: "Late", error: "Offline" }] : [],
+      kept: 2, restored: ["old"], skills: ["ai", "learning"], filed: ["learning"], enrich: "skipped",
       first: { id: "old", title: "Old", status: "inbox" },
+      filings: [{ id: "old", filed: ["learning"] }, { id: "active", filed: ["ai", "learning"] }],
     };
-    const env = {
-      PHONE: true, skills: [], viewRef: { current: { openId: null } },
-      progress() {}, refresh: async () => {}, reloadSkills() {},
-      addArgs: () => ({ args: ["add", "https://course.test", "--course"], stdin: null }),
-      listen: async () => () => {}, oreJob: async () => receipt,
-      ore: async (...args: string[]) => {
-        calls.push(args);
-        if (args[0] === "course" && args[1] === "set") {
-          filed = args.find((s) => s.startsWith("--skills="))!.slice(9).split(",");
-        } else {
-          const ids = args[0] === "archive" ? [args[1]!] : args.find((s) => s.startsWith("--lessons="))!.slice(10).split(",");
-          for (const id of ids) args.includes("--undo") ? archived.delete(id) : archived.add(id);
-        }
-      },
-      opt: (k: string, v: string) => `--${k}=${v}`, count: (n: number, t: string) => `${n} ${t}`,
-      notify: (_s: string, _k: string, u: typeof undo, r: typeof redo) => { undo = u; redo = r; },
-      setStatus() {}, setPlace() {}, setSkill() {}, setCursor() {}, setOpenId() {}, setFinishing() {}, clearToast() {}, openSource() {},
-      errorText: (e: Error) => e.message,
-      isFeedList: () => false, feedListRef: { current: async () => {} },
+    const archived = new Set(["unrelated"]);
+    const skills = new Map([["old", ["ai", "learning"]], ["active", ["ai", "learning", "teaching"]], ["late", ["habits"]]]);
+    const run = async <T,>(cmd: string, id: string, ...args: string[]): Promise<T> => {
+      if (cmd === "archive") args.includes("--undo") ? archived.delete(id) : archived.add(id);
+      else if (cmd === "edit" && args[0] === "--filing") {
+        const { filed } = JSON.parse(args[1]!) as { filed: string[] };
+        const had = skills.get(id)!;
+        skills.set(id, args.includes("--undo") ? had.filter((s) => !filed.includes(s)) : [...had, ...filed]);
+      } else throw new Error(`Unexpected ${cmd} ${id}`);
+      return undefined as T;
     };
-    const add = new Function(...Object.keys(env), source)(...Object.values(env));
-    expect((await add([{ kind: "url", url: "https://course.test" }], [])).failure).toBeNull();
-    expect(undo).toBeFunction();
-    await undo!();
-    expect([...archived].sort()).toEqual(branch === "added" ? ["new", "old"] : ["old"]);
-    expect(filed).toEqual(["before"]);
-    expect(calls.some((args) => args.includes("--lessons=old"))).toBe(true);
-    await redo!();
-    expect([...archived]).toEqual([]);
-    expect(filed).toEqual(["before", "new-skill"]);
+    const step = importHistory([receipt], run, async () => {});
+    await step.undo!();
+    expect([...archived].sort()).toEqual(added ? ["new", "old", "unrelated"] : ["old", "unrelated"]);
+    expect([...skills.values()]).toEqual([["ai"], ["teaching"], ["habits"]]);
+    archived.add("active");
+    await step.redo!();
+    expect([...archived]).toEqual(["unrelated", "active"]);
+    expect([...skills.values()]).toEqual([["ai", "learning"], ["teaching", "ai", "learning"], ["habits"]]);
   });
 }

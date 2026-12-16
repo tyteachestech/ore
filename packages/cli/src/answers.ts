@@ -6,7 +6,7 @@ import type {
   AnchoredAnnotation, askAboutCard, attachAudiobook, chapterRecallFeedback, cardHistory, DiagramResult, explainTerm, gradeAnswer, importOpml, itemCardSkills, NotesResult, QuestionView, readExerciseChat, recallFeedback, recapAt, research, sourceExcerpt, transcriptOf, TryView,
 } from "@ore/core";
 import type { Highlighted, ListedSource, ShownSource } from "./cmd-items.ts";
-export type { AddedSource, SourceList } from "./cmd-items.ts";
+export type { AddedCourse, AddedSource, SourceList } from "./cmd-items.ts";
 import type { DueRow, ShownCard, SkillStatsRow } from "./cmd-study.ts";
 
 /** `ore peek <url>`: what a link will come in as, or why it would be refused; null when there is nothing quick to read. */

@@ -1,13 +1,39 @@
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Locator } from "playwright";
-import { BRIDGE, FIXTURES, journey, LIB, openSource, ore, type Rigged, TESTING, until } from "../harness";
+import { BRIDGE, FIXTURES, journey, LIB, openSource, ore, type Rigged, settled, TESTING, until } from "../harness";
 
 journey("add pasted text: it opens in the reader", async (page) => {
   await page.getByRole("button", { name: "+ Add" }).click();
   await page.getByLabel("Link, file path or text").fill("# Interleaving in practice\n\nMixing problem types forces you to choose a strategy each time, which is what a test asks of you. Blocked practice feels smoother but teaches less.");
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("Mixing problem types forces you").waitFor();
+});
+
+journey("Undo closes the source Add brought back and keeps later skills (F-new-restored-reader)", async (page) => {
+  const words = "# Recovered notes\n\nRecall yesterday’s reading.";
+  const made = await fetch(`http://localhost:${BRIDGE}/ore`, {
+    method: "POST", body: JSON.stringify({ args: ["add", "--stdin", "--no-enrich"], stdin: words }),
+  }).then((r) => r.json()) as { id: string };
+  await ore("archive", made.id);
+  await page.getByRole("button", { name: "+ Add" }).click();
+  const box = page.getByRole("dialog", { name: "Add a source", exact: true });
+  await box.getByLabel("Link, file path or text").fill(words);
+  await box.locator(".add-skills button").first().click();
+  await page.getByRole("option", { name: /Learning/ }).first().click();
+  await page.keyboard.press("Escape");
+  await box.locator(".add-skills").filter({ hasText: "Learning" }).waitFor();
+  await box.getByLabel("Link, file path or text").press("Enter");
+  const text = page.locator(".doc").getByText("Recall yesterday’s reading.");
+  await text.waitFor();
+  await ore("edit", made.id, "--skills=learning,teaching");
+  const toast = page.locator(".toast", { hasText: "Added “Recovered notes” to Learning, back from Archived" });
+  await toast.getByRole("button", { name: "Undo" }).click();
+  await settled(page);
+  const saved = await ore("show", made.id) as { archived_at?: string; skills: string[] };
+  if (!saved.archived_at || saved.skills.join() !== "teaching" || await text.isVisible()) {
+    throw new Error(`After Undo: archived=${!!saved.archived_at}, skills=${saved.skills}, reader still open=${await text.isVisible()}`);
+  }
 });
 
 journey("add a pasted ChatGPT answer: its headings and table come in, which its plain text loses", async (page) => {
@@ -230,7 +256,7 @@ journey("course added again: the toast's Undo archives only the lessons the add 
   await page.route(/\/ore$/, async (route) => {
     if (!(route.request().postData() ?? "").includes('"--course"')) return route.fallback();
     await ore("archive", made[1]!.id, "--undo");
-    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ course: { id: "readd-course", title: "Re-add course", url: link }, lessons: [], kept: 2, filled: [], failed: [], filed: [], restored: [made[1]!.id], enrich: "skipped", skills: [], first: { id: made[0]!.id, title: "Re-add part A", status: "inbox" } }) });
+    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ course: { id: "readd-course", title: "Re-add course", url: link }, lessons: [], kept: 2, filled: [], failed: [], filed: [], filings: [], restored: [made[1]!.id], enrich: "skipped", skills: [], first: { id: made[0]!.id, title: "Re-add part A", status: "inbox" } }) });
   });
   try {
     await page.getByRole("button", { name: "+ Add" }).click();
