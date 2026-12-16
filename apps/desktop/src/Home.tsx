@@ -6,7 +6,7 @@ import { Hint } from "./Hint";
 import { inTextField, is, label, useKeymap } from "./keys";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { hasIcon, SkillIcon } from "./IconPicker";
-import { lessonsOf, levelProgress, nextLesson, opt, ore, PHONE, touched, type DueEntry, type Item, type Skill, type Today, type Try } from "./ore";
+import { lessonsOf, levelProgress, nextLesson, opt, ore, PHONE, rereadLocal, touched, type DueEntry, type Item, type Skill, type Today, type Try } from "./ore";
 import * as HoverCard from "@radix-ui/react-hover-card";
 import { flushSync } from "react-dom";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
@@ -159,9 +159,10 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
   /** Try again was pressed and its read is still out: the button says so, where the old error would sit
    *  unchanged for as long as the library takes (real-use round 5). */
   const [trying, setTrying] = useState(false);
-  const refresh = useCallback(() => {
+  const refresh = useCallback((retry = false) => {
     const read = todayReads.begin();
-    ore<Today>("today").then(
+    const load = () => ore<Today>("today");
+    (retry ? rereadLocal().then(load) : load()).then(
       (t) => {
         if (!read.newest()) return;
         rememberToday(t);
@@ -450,7 +451,7 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
           <div role="alert">
             <p className="err">{error}</p>
             {/* The first screen: once he fixes what it names (the `ore` command, Bun), it comes back without a relaunch. */}
-            <button className="pill-btn" aria-busy={trying} onClick={() => (setTrying(true), refresh(), onRetry?.())}>
+            <button className="pill-btn" aria-busy={trying} onClick={() => (setTrying(true), refresh(true), onRetry?.())}>
               {trying ? "Trying again…" : "Try again"}
             </button>
           </div>

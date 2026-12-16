@@ -7,6 +7,7 @@ import { errorText } from "./util";
 /** One open document on either device. A wake can cross a filing, a highlight edit, a download or
  *  leaving the page entirely. Only the latest read may touch the page or stamp it as opened. */
 export function readerSource(io: {
+  recheck: () => Promise<void>;
   run: <T>(...args: string[]) => Promise<T>;
   highlights: Pick<Highlights, "reading" | "read" | "setNote">;
   drafts: { get: (id: string) => { note: string; was: string } | null | undefined };
@@ -20,12 +21,23 @@ export function readerSource(io: {
   let opened: { id: string; body: string } | undefined;
   let generation = 0;
   let unread = "";
+  let checked = 0;
 
-  function open(id: string, page: { warn: (why: string) => void; reload: () => void; changed: () => void }) {
+  function open(id: string, page: { warn: (why: string) => void; reload: () => void; changed: () => void }, tries = 0) {
     const at = ++generation;
     // A mount discarded before the first paint needs no CLI process.
-    queueMicrotask(() => {
+    queueMicrotask(async () => {
       if (at !== generation) return;
+      // Try again must actually ask for previously unavailable files. An ordinary
+      // wake should still respect the phone’s limit on automatic retries.
+      if (tries !== checked) {
+        checked = tries;
+        try { await io.recheck(); } catch (e) {
+          if (at === generation) io.error(errorText(e));
+          return;
+        }
+        if (at !== generation) return;
+      }
       const filing = filings.begin();
       const since = hl.reading();
       io.run<Doc>("show", id, "--annotations").then(

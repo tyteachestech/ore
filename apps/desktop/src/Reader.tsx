@@ -59,7 +59,7 @@ import { awayOf, onHisScroll, pull, third } from "./follow";
 import { draftKey, FIELDS, highlights, type Field } from "./highlights";
 import { hasMark, marksOf, markText, withMarks, withMarkText } from "../../../packages/core/src/marks";
 import { headingFor } from "./heading-link";
-import { INTENTS, ore, opt, PHONE, visible, whileOut, type Annotation, type CardFull, type ChapterFeedback, type Doc, type Intent, type Item, type Priority, type Skill } from "./ore";
+import { INTENTS, ore, opt, PHONE, rereadLocal, visible, whileOut, type Annotation, type CardFull, type ChapterFeedback, type Doc, type Intent, type Item, type Priority, type Skill } from "./ore";
 import { SkillChip, skillMade, SkillPicker } from "./Skills";
 import { sourceImportanceActions } from "./importance";
 import { chunks, passagesIn, pageChunks, pageOf, footnotes, noteRuns, rehypeNotes, shownLength, hitTest, holderOf as holding, indexText, rangeFor, skeletonOffset, sourceHint, sourceQuote, sourceSkeleton, wholeMath, type TextIndex } from "./text";
@@ -1386,7 +1386,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const [comeback, setComeback] = useState<{ to: number } | null>(null);
   const [tries, setTries] = useState(0);
   const [readingSource] = useState(() => readerSource({
-    run: ore, show: setDoc, error: setError, highlights: hl, drafts: unsavedNotes,
+    recheck: rereadLocal, run: ore, show: setDoc, error: setError, highlights: hl, drafts: unsavedNotes,
     giveUp: () => setGaveUp(true),
     first: (d) => {
       // Read the last visit before opening stamps it. A remount after a text change keeps the question.
@@ -1399,7 +1399,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const { filings } = readingSource;
   useEffect(() => readingSource.open(p.id, {
     reload: p.reload, changed: p.onChanged, warn: (why) => p.notify(why, "error"),
-  }), [readingSource, p.id, changes, tries]);
+  }, tries), [readingSource, p.id, changes, tries]);
 
   // A Feed post being read is not enriched until he keeps it.
   const waiting = !!doc && !doc.preview && !doc.enriched_at && !doc.prequestions?.length && !gaveUp;

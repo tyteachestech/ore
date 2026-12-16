@@ -214,7 +214,7 @@ let disk: { root: string; prefix: string; invoke: Invoke } & LibraryMode | null 
 /** Each file's stamp (mtime and size) as last read or written, to tell what the Mac changed since. */
 const known = new Map<string, string>();
 /** Files still awaiting a successful read, by stamp and number of null replies. A failed read may pass on the next
- *  scan (iCloud still writing it), but one that never reads (not UTF-8) is asked again only once it changes. */
+ *  scan (iCloud still writing it), but one that never reads (not UTF-8) is asked again only once it changes or he taps Try again. */
 const failed = new Map<string, { stamp: string; tries: number }>();
 const TRIES = 3;
 /** Writes and deletes (null) not sent yet, by library path. The last one for a path wins, so an atomic
@@ -424,8 +424,8 @@ async function read(list: Stamped[]): Promise<number> {
 
 /** Reads in what changed in the folder since (the Mac's edits, through iCloud); true if anything did, here or
  *  in a `fresh` since the last rescan. A file this phone is still sending keeps the phone's version. */
-export async function rescan(): Promise<boolean> {
-  const came = await scan();
+export async function rescan({ retryFailed = false } = {}): Promise<boolean> {
+  const came = await scan(retryFailed);
   const before = unseen;
   unseen = false;
   return came || before;
@@ -447,14 +447,14 @@ export async function fresh(within = FRESH_MS): Promise<boolean> {
   return came;
 }
 
-async function scan(): Promise<boolean> {
+async function scan(retryFailed = false): Promise<boolean> {
   if (!disk) return false;
   scannedAt = Date.now();
   await flush();
   const scan = await disk.invoke<Scan>("library_scan", { root: disk.root, local: disk.local });
   setDownloading(scan.waiting);
   const seen = new Set([...scan.files.map(([rel]) => rel), ...scan.waiting]);
-  const given = (r: string, stamp: string) => failed.get(r)?.stamp === stamp && failed.get(r)!.tries >= TRIES;
+  const given = (r: string, stamp: string) => !retryFailed && failed.get(r)?.stamp === stamp && failed.get(r)!.tries >= TRIES;
   const changed = scan.files.filter(([r, , stamp]) => (known.get(r) !== stamp || failed.has(r)) && !unsent.has(r) && !given(r, stamp));
   const gone = [...known.keys()].filter((r) => !seen.has(r) && !unsent.has(r));
   for (const r of gone) {

@@ -8,7 +8,7 @@ const book = (over: Partial<Doc> = {}) => ({
 }) as Doc;
 const highlight = (id: string, note: string) => ({ id, note, status: "open", intent: "keep", anchor: null } as NonNullable<Doc["annotations"]>[number]);
 
-function screen() {
+function screen(recheck = async () => {}) {
   let doc: Doc | null = null;
   let error: string | null = null;
   let reloads = 0, changes = 0, landed = 0;
@@ -16,6 +16,7 @@ function screen() {
   const waits: { resolve: (d: unknown) => void; fail: (e: Error) => void }[] = [];
   const drafts = new Map<string, { was: string; note: string }>();
   const source = readerSource({
+    recheck,
     run: async <T,>(...args: string[]) => {
       calls.push(args);
       if (args[0] === "opened") return undefined as T;
@@ -32,11 +33,11 @@ function screen() {
     giveUp: () => messages.push("gave up"),
     first: () => messages.push("first"),
   });
-  const open = (id = "book") => source.open(id, {
+  const open = (id = "book", tries = 0) => source.open(id, {
     changed: () => changes++,
     reload: () => reloads++,
     warn: (why) => messages.push(why),
-  });
+  }, tries);
   return { source, open, calls, drafts, restored, merged, messages,
     land: () => landed++, doc: () => doc, error: () => error, reloads: () => reloads, changes: () => changes,
     answer: async (i: number, value: unknown) => {
@@ -140,4 +141,22 @@ test("check only the open source for prequestions and discard a check overtaken 
   await current;
   expect(s.doc()?.prequestions).toEqual([{ q: "Now?" }]);
   expect(s.doc()?.skills).toEqual(["fresh"]);
+});
+
+test("Try again checks the folder once before reopening, even when another wake follows", async () => {
+  let scanned = 0;
+  const s = screen(async () => { scanned++; });
+  s.open();
+  await tick();
+  expect(scanned).toBe(0);
+  await s.answer(0, new Error("still downloading"));
+  s.open("book", 1);
+  await tick();
+  expect(scanned).toBe(1);
+  await s.answer(1, book());
+  s.open("book", 1);
+  await tick();
+  await s.answer(2, book());
+  expect(scanned).toBe(1);
+  expect(s.doc()?.body).toBe("First chapter");
 });

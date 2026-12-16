@@ -552,3 +552,18 @@ test("a lost native read can't turn a waiting month or a changed note into an em
     await mountDisk(P, "/root", invoke);
   }
 });
+
+test("Try again retries a now-readable file with the same size and date after automatic reads stop", async () => {
+  const r = "items/retry-file/notes.md";
+  mac(r, "still saved");
+  broken.add(r);
+  try {
+    for (let n = 0; n < 4; n++) await rescan();
+    expect(asked.get(r)).toBe(3);
+  } finally {
+    broken.delete(r);
+  }
+  await rescan({ retryFailed: true });
+  expect(asked.get(r)).toBe(4);
+  expect(fs.readFileSync(P + "/" + r, "utf8")).toBe("still saved");
+});

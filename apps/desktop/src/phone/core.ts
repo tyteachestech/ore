@@ -223,9 +223,9 @@ export async function fill(landed: () => void): Promise<void> {
   }
 }
 
-/** Try again on Sources. Read this folder now, even when a sync request is still out. */
+/** Try again. Check the local files even when a sync request is still out. */
 export const rereadLocal = async () => {
-  if (booted && isTauri()) await exclusive(rescan);
+  if (booted && isTauri()) await exclusive(() => rescan({ retryFailed: true }));
 };
 
 /** Reads in what changed on the Mac (through Ore Sync, or iCloud) since; true if anything did. */
