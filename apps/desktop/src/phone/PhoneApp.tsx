@@ -655,7 +655,7 @@ function LibraryApp() {
   /** Add a link from a skill's page files it there. */
   const [adding, setAdding] = useState<{ skill?: string; fileError?: string } | null>(null);
   const [tick, setTick] = useState(0);
-  const { notify, progress, view: toast, history, undo, redo } = useToast();
+  const { notify, progress, clear: clearProgress, view: toast, history, undo, redo } = useToast();
   useNativeUndo(history, undo, redo);
   const actions = useRef([]);
   const [searching, setSearching] = useState(false);
@@ -837,11 +837,13 @@ function LibraryApp() {
       progress(`Bringing in your library: ${done.toLocaleString()} of ${of.toLocaleString()} files`, done / of, undefined, "You can close Ore. It carries on from here next time.", "sync");
     };
     const came = () => notify("Your library is up to date with your Mac.", "info", undefined, undefined, undefined, undefined, "sync");
+    const stopped = () => clearProgress("sync");
     addEventListener("ore:sync-progress", coming);
     addEventListener("ore:sync-done", came);
+    addEventListener("ore:sync-clear", stopped);
     // A command read the Mac's changes in before it ran (phone/core.ts `freshen`): the screens show them now.
     addEventListener("ore:folder-changed", back);
-    return () => (clearInterval(every), removeEventListener("visibilitychange", seen), removeEventListener("ore:save-failed", failed), removeEventListener("ore:sync-said", synced), removeEventListener("ore:sync-progress", coming), removeEventListener("ore:sync-done", came), removeEventListener("ore:folder-changed", back));
+    return () => (clearInterval(every), removeEventListener("visibilitychange", seen), removeEventListener("ore:save-failed", failed), removeEventListener("ore:sync-said", synced), removeEventListener("ore:sync-progress", coming), removeEventListener("ore:sync-done", came), removeEventListener("ore:sync-clear", stopped), removeEventListener("ore:folder-changed", back));
   }, [refresh, notify, bringIn]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The on-screen keyboard covers fixed screens (Review) instead of shrinking them: lift them by its

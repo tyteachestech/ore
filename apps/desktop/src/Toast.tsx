@@ -136,8 +136,8 @@ export function useToast() {
   /** A long step's toast. `slot`: a step of its own that runs beside an add (an audiobook heard for minutes), so
    *  neither takes the other's toast; `notify` with the same slot turns it into its result. */
   const progress: Progress = useCallback((message, done, cancel, detail, slot) => show({ message, detail, kind: "progress", done, cancel, slot }, (x) => x.kind === "progress" && x.slot === slot), [show]);
-  // An add's toast only: a slot's long step (an audiobook) runs on and ends itself.
-  const clear = useCallback(() => commit(list.current.filter((t) => t.kind !== "progress" || !!t.slot)), [commit]);
+  // Only the requested progress toast. A default clear ends an add, leaving other jobs alone.
+  const clear = useCallback((slot?: string) => commit(list.current.filter((t) => t.kind !== "progress" || t.slot !== slot)), [commit]);
   /** The toasts stay while the pointer or focus is on them, then give him a few seconds more. */
   const hold = () => {
     held.current = true;

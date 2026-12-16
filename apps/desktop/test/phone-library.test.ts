@@ -154,6 +154,35 @@ const paired = String.raw`
     };
 `;
 
+for (const ending of ["saved", "refused", "disk full", "stopped"]) test(`a long phone pull announces success only after a completed save (${ending})`, async () => {
+  const out = await phone(String.raw`
+    const ending = ${JSON.stringify(ending)};
+    const mac = Object.fromEntries(Array.from({ length: 20 }, (_, i) => ["items/" + i + "/doc.md", "Lesson " + i]));
+    ${paired}
+    await sync(other);
+    if (ending === "refused") {
+      writeFileSync("/lib/mine.md", "new");
+      const send = remote;
+      remote = (p, method, b) => method === "PUT" ? Response.json({ refused: "No room" }, { status: 507 }) : send(p, method, b);
+    }
+    if (ending === "disk full") localStorage.setItem = () => { throw new Error("Full"); };
+    const events = [];
+    let stopping;
+    globalThis.dispatchEvent = e => {
+      if (e.type === "ore:sync-progress") {
+        if (!events.length) events.push("progress");
+        if (ending === "stopped" && !stopping) stopping = stop();
+      } else if (e.type === "ore:sync-said") events.push(e.detail.kind);
+      else if (e.type.startsWith("ore:sync-")) events.push(e.type.slice(9));
+      return true;
+    };
+    await run();
+    await stopping;
+    console.log(JSON.stringify(events));
+  `);
+  expect(out).toEqual(ending === "saved" ? ["progress", "done"] : ending === "stopped" ? ["progress", "clear"] : ["progress", "error", "clear"]);
+});
+
 test("an emptied iPhone library cannot erase the Mac after a sync or a change to settings (F-new-phone-lost-library)", async () => {
   const out = await phone(String.raw`
     const { rescan } = await import("./src/phone/fs.ts");

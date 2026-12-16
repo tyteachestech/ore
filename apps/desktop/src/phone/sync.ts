@@ -20,7 +20,7 @@ let switching = false;
 async function setKey(code: string, failed: string) {
   if (switching) throw new Error("Ore Sync is changing. Try again in a moment.");
   switching = true;
-  latest++;
+  replaceRun();
   try {
     await saveToDisk();
     // Before this version, a record could only have belonged to the still-active key.
@@ -165,7 +165,7 @@ const CALL_LIMIT = 150_000;
 const STALE = 5 * 60_000;
 
 /** A pull this long shows how far it is (PhoneApp's toast, `ore:sync-progress` with `{ done, of }`, then
- *  `ore:sync-done`); a few files come and go without a word. */
+ *  `ore:sync-done` on success or `ore:sync-clear` otherwise); a few files come and go without a word. */
 const LONG = 20;
 /** Files taken between saves of the state (and the folder's writes before it), so a sync cut off (the app closed,
  *  iOS suspending it) carries on from there instead of starting over. */
@@ -184,12 +184,22 @@ export function syncNow(prefix: string, turn: <T>(f: () => Promise<T>) => Promis
 
 /** A late reply belongs to the run and library that requested it. Switching keys also ends that run. */
 let latest = 0;
+let showing = false;
+function endProgress(success: boolean) {
+  if (!showing) return;
+  showing = false;
+  dispatchEvent(new Event(success ? "ore:sync-done" : "ore:sync-clear"));
+}
+function replaceRun() {
+  endProgress(false);
+  return ++latest;
+}
 
 const flight = singleFlight(async (): Promise<Result | null> => {
   if (switching) return null;
   const { prefix, turn } = asked!;
   const root = syncFolder();
-  const me = ++latest;
+  const me = replaceRun();
   const active = () => me === latest && root === syncFolder();
   const settings = () => existsSync(`${prefix}/skills.yaml`);
   const startedWithSettings = settings();
@@ -234,9 +244,10 @@ const flight = singleFlight(async (): Promise<Result | null> => {
       current();
       localStorage.setItem(STATE, JSON.stringify({ ...state, owner }));
     };
-    let shown = false;
+    let complete = false;
     const progress = async (done: number, of: number) => {
-      if (of >= LONG) (shown = true), dispatchEvent(new CustomEvent("ore:sync-progress", { detail: { done, of } }));
+      current();
+      if (of >= LONG) (showing = true), dispatchEvent(new CustomEvent("ore:sync-progress", { detail: { done, of } }));
       if (done % SAVE_EVERY === 0) await save();
     };
     try {
@@ -250,13 +261,15 @@ const flight = singleFlight(async (): Promise<Result | null> => {
         throw e;
       }
       await save();
-      if (active()) tell(r);
+      if (!active()) return null;
+      tell(r);
+      complete = !r.pending && !r.refused && !r.conflicts.length;
       return r;
     } catch (e) {
       if (active()) tell(e instanceof Error ? e : new Error(String(e)));
       return null;
     } finally {
-      if (shown) dispatchEvent(new Event("ore:sync-done"));
+      if (me === latest) endProgress(complete && active());
     }
   }
 }, STALE);
