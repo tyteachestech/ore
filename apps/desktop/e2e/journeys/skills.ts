@@ -14,6 +14,8 @@ journey("All sources and a skill: a slow first read shows which lists are still 
     await page.getByRole("button", { name: /^Learning/ }).first().click();
     await side.locator(".list").getByRole("status").waitFor();
     await questions.waitFor();
+    const waiting = await page.evaluate(() => (window as unknown as { __ORE_HELD: string[] }).__ORE_HELD.filter((k) => k === "questions").length);
+    if (waiting !== 1) throw new Error(`One skill opened ${waiting} question reads for the list and its source hints`);
     await page.getByRole("button", { name: "Search questions" }).click();
     await page.getByLabel("Search questions").fill("zzzz");
     if (await side.getByText(/No questions match/).isVisible()) throw new Error("Reported a missing question before reading it");

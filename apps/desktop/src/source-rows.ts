@@ -1,4 +1,7 @@
-import type { Item } from "./ore";
+import { change, type Change } from "./change";
+import { readGuard } from "./reads";
+import type { Item, SourceList, ore } from "./ore";
+import { errorText, type Notify } from "./util";
 
 /** Replace just the requested rows, including moves between the live and Archive lists. */
 export function mergeSourceRows(before: Item[] | null, rows: Item[], ids: readonly string[], archived: boolean): Item[] {
@@ -12,3 +15,90 @@ export function mergeSourceRows(before: Item[] | null, rows: Item[], ids: readon
   });
   return [...result, ...incoming.values()];
 }
+
+type SetRows = (rows: Item[] | ((before: Item[] | null) => Item[])) => void;
+type Lists = {
+  ore: typeof ore;
+  items: SetRows;
+  archived: SetRows;
+  error: (message: string | null) => void;
+  /** Mac processes can read a snapshot in parallel. The phone builds its index in memory. */
+  cached?: boolean;
+  /** The phone also refreshes its skills and capture queue while reading the list. */
+  alongside?: () => Promise<() => void>;
+};
+
+/** One reader on both devices. A change settling across a full read owes a full
+ *  read, even if that change only wrote one row. A launch preview never pays it. */
+export function sourceLists(io: Lists) {
+  const guard = readGuard();
+  let missed = false;
+  let first = true;
+  const unconfirmed = new Map<string, Item>();
+  const show = (rows: Item[], ids?: readonly string[], preview = false) => {
+    if (ids) for (const id of ids) unconfirmed.delete(id);
+    else unconfirmed.clear();
+    for (const row of rows) if (preview || row.unavailable) unconfirmed.set(row.id, row);
+    if (ids) {
+      io.items((before) => mergeSourceRows(before, rows, ids, false));
+      io.archived((before) => mergeSourceRows(before, rows, ids, true));
+    } else {
+      io.items(rows.filter((i) => !i.archived_at));
+      io.archived(rows.filter((i) => i.archived_at));
+    }
+  };
+
+  const refresh = async (sources?: readonly string[]) => {
+    const ids = sources?.length && !missed ? sources : undefined;
+    const read = guard.begin();
+    missed = true;
+    let current = false;
+    if (first && io.cached && !ids) {
+      void io.ore<SourceList | null>("ls", "--cached", "--all").then((last) => {
+        // A late cache miss or an old empty list says nothing about what's there now.
+        if (last?.items.length && !current && read.lands() && read.unchanged()) show(last.items, undefined, true);
+      }, () => { /* only the fresh read can report a failure */ });
+    }
+    first = false;
+    try {
+      const [rows, extra] = await Promise.all([
+        ids ? io.ore<Item[]>("ls", "--ids", ids.join(",")).then((items) => ({ items, unavailable: [] })) : io.ore<SourceList>("ls", "--all"),
+        io.alongside?.(),
+      ]);
+      if (!read.newest()) return;
+      if ((missed = !read.lands())) return;
+      current = true;
+      show(rows.items, ids);
+      extra?.();
+      io.error(rows.unavailable[0] ?? null);
+    } catch (e) {
+      if (read.newest()) io.error(errorText(e));
+    }
+  };
+
+  const listChange = (notify: Notify, c: Change) => {
+    const pending = c.sources?.flatMap((id) => unconfirmed.get(id) ?? []) ?? [];
+    // A preview may predate a rename or filing on the other device. Verify only the
+    // affected rows, in write order, without waiting for the rest of the library.
+    let verified = !pending.length;
+    const write = async (on: boolean) => {
+      if (!verified) {
+        const now = await io.ore<Item[]>("ls", "--ids", pending.map((i) => i.id).join(","));
+        const index = new Map(now.map((i) => [i.id, i]));
+        for (const displayed of pending) {
+          const saved = index.get(displayed.id);
+          if (!saved || editable(saved) !== editable(displayed)) throw new Error("This source changed. Check the updated list and try again.");
+        }
+        verified = true;
+      }
+      return c.write(on);
+    };
+    return change(notify, { out: guard.writing, settled: () => void refresh(c.sources), ...c, write }).then((ok) => {
+      if (!ok && (missed || !verified)) void refresh();
+      return ok;
+    });
+  };
+  return { refresh, listChange };
+}
+
+const editable = (i: Item) => JSON.stringify([i.title, i.author, i.status, i.skills, i.priority, i.pinned_at, i.archived_at, i.course]);
