@@ -331,6 +331,7 @@ journey("phone Feed: a slow first read and a retry both show progress until the 
     const empty = feed.locator(".phone-feed-empty");
     await retrying.or(empty).first().waitFor();
     if (!(await retrying.isVisible())) issues.push("Try again gave no feedback while the retry ran");
+    if (!(await alert.getByRole("button", { name: "Trying again…" }).isVisible())) issues.push("Feed retry lost its button name while checking");
     await empty.waitFor();
     if (issues.length) throw new Error(issues.join(". "));
     if (await feed.getByRole("alert").count() || await feed.getByRole("status").count()) throw new Error("a successful retry kept an error or wait");
