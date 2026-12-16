@@ -1,11 +1,14 @@
 import { expect, test } from "bun:test";
-import { readFileSync, readdirSync, rmSync } from "node:fs";
+import { readFileSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { addHighlight, findAnnotation } from "../src/annotations.ts";
-import { writeNewCard } from "../src/cards.ts";
+import { findCard, listCards, writeNewCard } from "../src/cards.ts";
+import { appendJsonl } from "../src/fsutil.ts";
 import { createItem, findItem, updateItemMeta } from "../src/items.ts";
-import type { Library } from "../src/library.ts";
+import { paths, type Library } from "../src/library.ts";
+import { findVariant, type Variant } from "../src/remix.ts";
 import { loadSkills } from "../src/skills.ts";
+import { recordReview } from "../src/study.ts";
 import { tempLibrary } from "./helpers.ts";
 
 async function ore(lib: Library, args: string[]) {
@@ -82,6 +85,125 @@ test("course set refuses invalid filing before renaming any lesson (JSON-05)", a
   expect(result.data.error).toContain('unknown skill "missing"');
   expect(saved(lib)).toEqual(before);
   expect((await ore(lib, ["course", "set", "course-test", "--title", "Changed", "--skills", "learning"])).code).toBe(0);
+});
+
+async function refusedWhileAway(lib: Library, folder: "cards" | "reviews", args: string[]) {
+  const dir = join(lib.root, folder);
+  const holder = join(lib.root, `.${folder}.icloud`);
+  renameSync(dir, holder);
+  const before = saved(lib);
+  const result = await ore(lib, args);
+  expect(result.code).toBe(1);
+  expect(result.data.error).toMatch(/iCloud.*Finder/);
+  expect(saved(lib)).toEqual(before);
+  renameSync(holder, dir);
+}
+
+for (const folder of ["cards", "reviews"] as const) test(`a course edit waits for all lessons before renaming or filing any (${folder}, F-new-course-edit-folder)`, async () => {
+  const lib = await tempLibrary();
+  const lessons = [];
+  for (const part of [1, 2]) {
+    const item = await createItem(lib, { type: "markdown", title: `Lesson ${part}`, body: "Recall improves memory.", skills: ["learning"] });
+    lessons.push(item.meta.id);
+    await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, course: { id: "course-test", title: "Original course", part } }));
+  }
+  // Only the last lesson has an exercise. Only its filing needs the review history.
+  const card = writeNewCard(lib, { kind: "card", item: lessons[1]!, skills: ["learning"], topics: [], content_type: "fact", question: "What helps?", answer: "Recall", rubric: [] });
+  const edit = ["course", "set", "course-test", "--title", "Changed", "--skills", "teaching"];
+  await refusedWhileAway(lib, folder, edit);
+  expect((await ore(lib, edit)).code).toBe(0);
+  for (const id of lessons) expect(findItem(lib, id).meta).toMatchObject({ course: { title: "Changed" }, skills: ["teaching"] });
+  expect(findCard(lib, card.meta.id).meta.skills).toEqual(["teaching"]);
+});
+
+for (const folder of ["cards", "reviews"] as const) test(`a combined source edit waits for the filing before changing metadata (${folder}, F-new-edit-filing-folder)`, async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "markdown", title: "Learning", body: "Recall helps.", skills: ["learning"] });
+  const card = writeNewCard(lib, { kind: "card", item: item.meta.id, skills: ["learning"], topics: [], content_type: "fact", question: "What helps?", answer: "Recall", rubric: [] });
+  const edit = ["edit", item.meta.id, "--title", " Changed ", "--author", "Someone", "--priority", "p3", "--skills", "teaching"];
+  await refusedWhileAway(lib, folder, edit);
+  const result = await ore(lib, edit);
+  expect(result.code).toBe(0);
+  expect(result.data.cards_before).toEqual({ [card.meta.id]: ["learning"] });
+  expect(findItem(lib, item.meta.id).meta).toMatchObject({ title: "Changed", author: "Someone", priority: "P3", skills: ["teaching"] });
+  expect(findCard(lib, card.meta.id).meta.skills).toEqual(["teaching"]);
+});
+
+async function reviewedExercise(lib: Library) {
+  const item = await createItem(lib, { type: "markdown", title: "Learning", body: "Recall helps." });
+  const c = writeNewCard(lib, { kind: "prompt", item: item.meta.id, skills: [], topics: [], content_type: "concept",
+    question: "Why recall?", answer: "It helps.", rubric: ["Recall"] });
+  await recordReview(lib, c.meta.id, { rating: 3, confidence: 2 });
+  return c.meta.id;
+}
+
+function addVariant(lib: Library, card: string) {
+  const v: Variant = { id: "V1", card, rev: 1, type: "new-case", setting: "School", question: "At school?", answer: "Practise.",
+    status: "ready", rubric: ["Recall"], maps: [0], created: new Date().toISOString(), ai: { vendor: "claude", model: "fake", prompt_version: "variant@1" } };
+  appendJsonl(paths.variants(lib, card), v);
+  return v.id;
+}
+
+for (const variant of [false, true]) test(`an exercise edit waits for its review history before saving (${variant ? "variant" : "original"}, F-new-exercise-edit-history)`, async () => {
+  const lib = await tempLibrary();
+  const id = await reviewedExercise(lib);
+  const v = variant && addVariant(lib, id);
+  const edit = ["card", "set", id, "--question", "Changed?", ...(v ? ["--variant", v] : [])];
+  await refusedWhileAway(lib, "reviews", edit);
+  const result = await ore(lib, edit);
+  expect(result.code).toBe(0);
+  expect(result.data).toMatchObject({ state: "live", question: "Changed?", history: { reviews: [{ rating: 3 }] } });
+  if (v) {
+    expect(findVariant(lib, id, v)).toMatchObject({ question: "Changed?", rev: 2 });
+    expect(findCard(lib, id).question).toBe("Why recall?");
+  } else expect(findCard(lib, id).question).toBe("Changed?");
+});
+
+for (const action of ["retire", "restore"]) test(`changing exercise state waits for review history before saving (${action}, F-new-exercise-state-history)`, async () => {
+  const lib = await tempLibrary();
+  const id = await reviewedExercise(lib);
+  if (action === "restore") expect((await ore(lib, ["card", "retire", id])).code).toBe(0);
+  const edit = ["card", action, id, ...(action === "restore" ? ["--state", "draft"] : [])];
+  await refusedWhileAway(lib, "reviews", edit);
+  const result = await ore(lib, edit);
+  expect(result.code).toBe(0);
+  // A restored draft with an existing rating is live in Review.
+  expect(result.data.state).toBe(action === "restore" ? "live" : "retired");
+  expect(findCard(lib, id).meta.state).toBe(action === "restore" ? "draft" : "retired");
+});
+
+test("a new figure exercise reports its own draft state while history downloads (F-new-figure-history)", async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "markdown", title: "Cells", body: "![Cell](cell.png)" });
+  renameSync(paths.reviews(lib), join(lib.root, ".reviews.icloud"));
+  const result = await ore(lib, ["card", "figure", item.meta.id, "--src", "cell.png", "--box", ".2,.3,.2,.2", "--answer", "Nucleus"]);
+  const exercises = listCards(lib);
+  expect(exercises).toHaveLength(1);
+  expect(result.code).toBe(0);
+  expect(result.data).toMatchObject({ id: exercises[0]!.meta.id, state: "draft", answer: "Nucleus", figure_file: join(item.dir, "cell.png") });
+});
+
+for (const folder of ["cards", "reviews"]) test(`a saved goal does not depend on finding exercises to remix (${folder}, F-new-goal-remix-folder)`, async () => {
+  const lib = await tempLibrary();
+  await reviewedExercise(lib);
+  renameSync(join(lib.root, folder), join(lib.root, `.${folder}.icloud`));
+  const result = await ore(lib, ["goal", "--minutes", "23", "--remix", "true"]);
+  expect(loadSkills(lib).review).toMatchObject({ goal_minutes: 23, remix: true });
+  expect(result.code).toBe(0);
+  expect(result.data).toMatchObject({ goal_minutes: 23, remix: true });
+});
+
+test("Bad version keeps its receipt when history is unavailable for a replacement (F-new-bad-version-history)", async () => {
+  const lib = await tempLibrary();
+  const id = await reviewedExercise(lib);
+  const v = addVariant(lib, id);
+  renameSync(paths.reviews(lib), join(lib.root, ".reviews.icloud"));
+  const result = await ore(lib, ["variant", "reject", id, v]);
+  expect(findVariant(lib, id, v)).toMatchObject({ rev: 2, status: "rejected" });
+  expect(result.code).toBe(0);
+  expect(result.data).toMatchObject({ id: v, rev: 2, status: "rejected" });
+  expect((await ore(lib, ["variant", "restore", id, v])).code).toBe(0);
+  expect(findVariant(lib, id, v)).toMatchObject({ rev: 3, status: "ready" });
 });
 
 test("edit validates card map syntax, shape and skills before saving metadata (JSON-06)", async () => {

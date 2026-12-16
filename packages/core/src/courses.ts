@@ -1,6 +1,7 @@
 import { allItems, listItems, setItemArchived, updateItemMeta, type Item } from "./items.ts";
-import type { Library } from "./library.ts";
-import { setItemSkills } from "./skills.ts";
+import { paths, type Library } from "./library.ts";
+import { withLock } from "./lock.ts";
+import { fileItemsUnderLock } from "./skills.ts";
 
 // A course's lessons are sources that share `course.id` (D79); the course has no file of its own, so
 // each change below is made on every lesson.
@@ -23,9 +24,15 @@ export async function renameCourse(lib: Library, id: string, title: string): Pro
 }
 
 /** Files every lesson under exactly these skills (their cards follow, as for one source). */
-export async function setCourseSkills(lib: Library, id: string, skills: string[]): Promise<Item[]> {
-  for (const l of courseLessons(lib, id, { archived: true })) await setItemSkills(lib, l.meta.id, skills);
-  return courseLessons(lib, id, { archived: true });
+export async function setCourseSkills(lib: Library, id: string, skills: string[], title?: string): Promise<Item[]> {
+  const t = title?.trim();
+  if (t === "") throw new Error("a course needs a title");
+  return withLock(paths.lock(lib), () => {
+    const lessons = courseLessons(lib, id, { archived: true });
+    const edited = t ? lessons.map((l) => ({ ...l, meta: { ...l.meta, course: { ...l.meta.course!, title: t } } })) : lessons;
+    const saved = fileItemsUnderLock(lib, edited, skills);
+    return lessons.map((l, i) => ({ ...l, meta: saved[i]!.meta }));
+  });
 }
 
 /** Archives every lesson (files and cards kept), or brings them all back; `only` keeps it to these lessons, so

@@ -282,9 +282,9 @@ export const itemCommands: Record<string, Command> = {
       }
       if (sub === "set") {
         if (f.title === undefined && f.skills === undefined) throw new Error("nothing to change (--title or --skills)");
-        if (f.skills !== undefined) checkSkills(lib, strs(f.skills));
-        let lessons = f.title !== undefined ? await renameCourse(lib, id, str(f.title) ?? "") : courseLessons(lib, id, { archived: true });
-        if (f.skills !== undefined) lessons = await setCourseSkills(lib, id, strs(f.skills));
+        const lessons = f.skills !== undefined
+          ? await setCourseSkills(lib, id, strs(f.skills), str(f.title))
+          : await renameCourse(lib, id, str(f.title) ?? "");
         return { data: out(lessons), text: `${lessons[0]!.meta.course!.title}: ${lessons.length} lessons under ${lessons[0]!.meta.skills.join(", ") || "no skill"}` };
       }
       if (sub === "archive") {
@@ -749,11 +749,12 @@ export const itemCommands: Record<string, Command> = {
       checkItemSkills(lib, f.skills !== undefined ? strs(f.skills) : [], cards);
       if (f.title !== undefined && !str(f.title)?.trim()) throw new Error("a source needs a title");
       if (f.priority !== undefined) checkPriority(str(f.priority) ?? "");
-      let meta = f.title !== undefined ? await renameItem(lib, id, str(f.title) ?? "") : findItem(lib, id).meta;
+      // Filing reads the exercises and sometimes their history under the lock.
+      // A refusal there must leave even the source's title unchanged.
+      const filing = f.skills !== undefined ? await fileItemSkills(lib, id, strs(f.skills), cards) : undefined;
+      let meta = f.title !== undefined ? await renameItem(lib, id, str(f.title) ?? "") : filing?.meta ?? findItem(lib, id).meta;
       if (f.author !== undefined) meta = await setItemAuthor(lib, id, str(f.author) ?? "");
       if (f.priority !== undefined) meta = await setItemPriority(lib, id, str(f.priority) ?? "");
-      const filing = f.skills !== undefined ? await fileItemSkills(lib, id, strs(f.skills), cards) : undefined;
-      if (filing) meta = filing.meta;
       return { data: filing ? { ...meta, cards_before: filing.cards_before } : meta, text: `${meta.title}${meta.skills.length ? ` (${meta.skills.join(", ")})` : ""}` };
     },
   },

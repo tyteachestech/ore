@@ -2,7 +2,7 @@
 // and exits non-zero, `--json` stays JSON, and what doctor suggests clears what it found.
 import { describe, expect, test } from "bun:test";
 import { addHighlight, reviseAnnotation } from "../src/annotations.ts";
-import { appendFileSync, chmodSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { findCard, writeNewCard } from "../src/cards.ts";
 import { doctor } from "../src/doctor.ts";
@@ -98,6 +98,25 @@ describe("the CLI as an agent drives it", () => {
     } finally {
       server.stop(true);
     }
+  });
+
+  test("card edit checks history before opening the editor (F-new-external-edit-history)", async () => {
+    const lib = await tempLibrary();
+    const item = await addText(lib, "# Spacing\n\nSpaced practice beats massed practice.");
+    const card = writeNewCard(lib, { kind: "card", item: item.meta.id, skills: [], topics: [], content_type: "fact", question: "Q?", answer: "A", rubric: [] });
+    await recordReview(lib, card.meta.id, { rating: 3, confidence: 2 });
+    const editor = join(lib.root, "test-editor");
+    writeFileSync(editor, '#!/bin/sh\necho "Edited" >> "$1"\n', { mode: 0o700 });
+    const edit = () => ore(lib.root, ["card", "edit", card.meta.id, "--json"], { env: { VISUAL: editor, EDITOR: editor } });
+    const before = readFileSync(card.path);
+    const away = join(lib.root, ".reviews.icloud");
+    renameSync(paths.reviews(lib), away);
+    expect((await edit()).code).toBe(1);
+    expect(readFileSync(card.path)).toEqual(before);
+    renameSync(away, paths.reviews(lib));
+    const saved = await edit();
+    expect(saved.code).toBe(0);
+    expect(JSON.parse(saved.out)).toMatchObject({ answer: "A\nEdited", state: "live" });
   });
 
   test("card edit with an editor that fails exits non-zero, and --json stays JSON", async () => {
