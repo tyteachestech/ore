@@ -2,6 +2,7 @@ import { mock } from "bun:test";
 import { strict as assert } from "node:assert";
 import { Window } from "happy-dom";
 import { act, useRef } from "react";
+import type { QuestionList } from "../../src/ore";
 
 const w = new Window({ width: 390, height: 844 });
 w.document.write("<!doctype html><html><body></body></html>");
@@ -214,8 +215,16 @@ async function localRetry(mode: string) {
       if (mode !== "feed") {
         if (args[0] === "notes") return { text: "", dir: "/lib/skills/ai" };
         if (args[0] !== "questions") return [];
+        assert.ok(args.includes("--with-status"));
         const exact = args.includes("--skill=ai") ? fs.readFileSync("/lib/" + path, "utf8") : "Other skill";
-        return [{ id: "one", typed: true, exact, status: "open", answers: [], matches: [] }];
+        return {
+          questions: [{
+            id: "one", rev: 1, item: "source", item_title: "Source", ts: "2026-12-16T10:00:00Z",
+            typed: true, intent: "question", exact, prefix: "", suffix: "", start: 0, end: exact.length,
+            status: "open", answers: [], matches: [],
+          }],
+          warning: null,
+        } satisfies QuestionList;
       }
       assert.deepEqual(args, args.includes("--cached") ? ["feed", "--cached"] : ["feed"]);
       const title = fs.readFileSync("/lib/feeds.yaml", "utf8");
