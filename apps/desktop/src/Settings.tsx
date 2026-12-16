@@ -796,7 +796,7 @@ export function CloudAccount({ notify }: { notify?: Notify }) {
 
 /** Ore Sync (docs/design/ore-sync.md, D405): this Mac and the iPhone in step through Ore Cloud, sealed with a key only
  *  his devices hold. The Mac turns it on and gives the recovery code; the iPhone takes the code, then starts again on
- *  its own synced folder (turning it off goes back to iCloud Drive, which the Mac keeps up to date). */
+ *  its own folder. Turning it off keeps the files on this iPhone. */
 function SyncRows({ notify, busy, syncing }: { notify?: Notify; busy: boolean; syncing: (on: boolean) => void }) {
   const [on, setOn] = useState<boolean | null>(null);
   const [folder, setFolder] = useState<SyncStatus["folder"]>();
@@ -831,7 +831,7 @@ function SyncRows({ notify, busy, syncing }: { notify?: Notify; busy: boolean; s
       setError(errorText(e, what));
     }
   };
-  // The iPhone starts again on the other folder: its whole library comes from the other place.
+  // Restart with the new sync setting. The phone keeps the local folder after turning sync off.
   const restart = () => location.reload();
   const mac = async (step: "move" | "on" | "off" | "show") => {
     if (busy) return;

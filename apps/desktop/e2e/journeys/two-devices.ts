@@ -1,7 +1,10 @@
 // The Mac and the iPhone open at once on one library (D222): the journey's page is the Mac, `phoneOnMacLibrary()` the
 // phone, and both write the same folder, as both apps do on his iCloud library.
 import { type Page } from "playwright";
-import { AGENTS, journey, ore, openSource, phoneOnMacLibrary, phoneSource, tap, until } from "../harness";
+import { join } from "node:path";
+import { $ } from "bun";
+import { testSyncEnv } from "../../scripts/mock/sync-env";
+import { AGENTS, FIXTURES, journey, LIB, ore, openSource, phoneOnMacLibrary, phoneSource, phoneTab, tap, until } from "../harness";
 
 const STORY = "The Story Spine";
 const idOf = async (title: string) => ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === title)!.id;
@@ -65,6 +68,95 @@ journey("two devices: a rename and an archive made on the Mac aren't undone by t
     if (!shown.pinned_at) throw new Error("the phone's pin was lost");
   } finally {
     await ore("archive", id, "--undo").catch(() => {});
+    await phone.close();
+  }
+});
+
+journey("two devices: an upgrade with an uncertain library waits for a choice before importing shares", async () => {
+  const phone = await phoneOnMacLibrary(`
+    const shell = window.__TAURI_INTERNALS__, native = shell.invoke;
+    shell.invoke = async (cmd, args, opts) => {
+      if (cmd === "library_dir") {
+        if (args?.choice === false) throw new Error("No library in iCloud Drive. Check iCloud and try again.");
+        if (args?.choice === true) sessionStorage.setItem("local", "yes");
+        return sessionStorage.getItem("local") ? { ...await native(cmd), local: true } : null;
+      }
+      if (cmd === "share_inbox" && !sessionStorage.getItem("local")) sessionStorage.setItem("early", "yes");
+      return native(cmd, args, opts);
+    };
+  `);
+  try {
+    const choose = phone.getByRole("heading", { name: "Choose a library" });
+    await choose.waitFor();
+    await tap(phone, phone.getByRole("button", { name: "iCloud Drive" }));
+    await phone.getByRole("alert").filter({ hasText: "No library in iCloud Drive" }).waitFor();
+    await tap(phone, phone.getByRole("button", { name: "On this iPhone" }));
+    await phoneSource(phone, AGENTS);
+    if (await phone.evaluate(() => sessionStorage.getItem("early"))) throw new Error("Share went to a library before the choice");
+  } finally {
+    await phone.close();
+  }
+});
+
+journey("two devices: a shared file opens on the iPhone before a stalled sync returns and survives turning sync off", async () => {
+  // The phone's native tests cover the App Group move and durable choice. Here the shell hands over
+  // a real inbox item and a local folder. A sync that can't reach Ore Cloud never answers.
+  const phone = await phoneOnMacLibrary(`
+    const shell = window.__TAURI_INTERNALS__, native = shell.invoke;
+    const syncing = () => !sessionStorage.getItem("off");
+    shell.invoke = async (cmd, args, opts) => {
+      if (cmd === "library_dir") return { ...await native(cmd), local: true, syncing: syncing() };
+      if (cmd === "sync_key") return syncing() ? "0".repeat(52) : null;
+      if (cmd === "sync_set_key" && args.code === "") { sessionStorage.setItem("off", "yes"); return true; }
+      if (cmd === "sync_call") { document.body.dataset.stalled = "yes"; return new Promise(() => {}); }
+      if (cmd === "http_fetch") throw new Error("Offline");
+      if (cmd === "cloud_signed_in") return true;
+      if (cmd === "share_inbox") {
+        const ready = !!document.body.dataset.shared;
+        delete document.body.dataset.shared;
+        return Number(ready);
+      }
+      return native(cmd, args, opts);
+    };
+  `);
+  try {
+    await phone.locator('body[data-stalled="yes"]').waitFor();
+    const file = join(FIXTURES, "math-note.md");
+    await $`bun ${join(import.meta.dir, "../../../../packages/cli/src/ore.ts")} inbox --add-file ${file} --json`
+      .env({ ...process.env, ...testSyncEnv(LIB), ORE_LIBRARY: LIB, ORE_DEVICE: "iphone", ORE_NO_ENRICH: "1" }).quiet();
+    await phone.evaluate(() => {
+      document.body.dataset.shared = "yes";
+      document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+    });
+    await phoneSource(phone, "Memory models");
+    await phone.locator(".phone-reader .doc").getByText("This line ends the note.").waitFor();
+    await phoneSaved(phone);
+    await tap(phone, phone.locator(".phone-back").first());
+    await phoneTab(phone, "Today");
+    await tap(phone, phone.getByRole("button", { name: "Settings", exact: true }));
+    await tap(phone, phone.getByRole("button", { name: "Turn off", exact: true }));
+    await phone.getByRole("button", { name: "Turn on", exact: true }).waitFor();
+    await phone.getByRole("searchbox", { name: "Search settings" }).fill("icloud");
+    if (await phone.getByRole("listitem").filter({ hasText: "Library" }).count()) throw new Error("Settings search offers an iCloud row on a local phone");
+    await phone.getByRole("searchbox", { name: "Search settings" }).fill("");
+    if (await phone.locator(".phone-settings h2").filter({ hasText: "iCloud" }).count()) throw new Error("A local phone showed iCloud after turning sync off");
+    await tap(phone, phone.locator(".phone-back").first());
+    await phoneSource(phone, "Memory models");
+    const saved = (await phoneOre(phone, "ls")).filter((s: { title: string }) => s.title === "Memory models");
+    if (saved.length !== 1 || (await phoneOre(phone, "inbox")).length) throw new Error("A share replayed or is still in the inbox after restart");
+    await tap(phone, phone.locator(".phone-back").first());
+    await phoneTab(phone, "Today");
+    await phoneOre(phone, "inbox", "--add", "http://127.0.0.1:1/reading");
+    await phone.evaluate(() => {
+      document.body.dataset.shared = "yes";
+      document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+    });
+    const waiting = phone.locator(".phone-waiting").filter({ hasText: "127.0.0.1" });
+    await waiting.getByRole("button", { name: "Try again" }).waitFor();
+    if (/your Mac/i.test(await waiting.innerText())) throw new Error("A local share promised delivery to the Mac while sync was off");
+    await tap(phone, waiting.getByRole("button", { name: "Remove" }));
+    await waiting.waitFor({ state: "hidden" });
+  } finally {
     await phone.close();
   }
 });

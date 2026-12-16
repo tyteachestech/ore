@@ -79,9 +79,9 @@ public func oreKeychainGet(_ account: UnsafePointer<CChar>) -> UnsafeMutablePoin
 @_cdecl("ore_keychain_set")
 public func oreKeychainSet(_ account: UnsafePointer<CChar>, _ value: UnsafePointer<CChar>) -> Bool {
   let q = query(String(cString: account))
-  SecItemDelete(q as CFDictionary)
+  let removed = SecItemDelete(q as CFDictionary)
   let text = String(cString: value)
-  if text.isEmpty { return true }
+  if text.isEmpty { return removed == errSecSuccess || removed == errSecItemNotFound }
   var add = q
   add[kSecValueData as String] = Data(text.utf8)
   add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly

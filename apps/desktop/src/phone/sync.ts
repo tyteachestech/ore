@@ -1,5 +1,5 @@
 // Ore Sync on the iPhone (docs/design/ore-sync.md). With it on, the library lives in the app's own folder (lib.rs
-// `sync_dir`), not iCloud Drive, and syncs with Ore Cloud: when the app opens and comes back, a minute apart while it is
+// `library_dir`) and syncs with Ore Cloud when the app opens and comes back, a minute apart while it is
 // on screen, and as it leaves (iOS gives a few seconds). The library key is the Mac's recovery code, kept in the
 // Keychain; the session stays in the shell (`sync_call`), never in the page.
 import { invoke } from "@tauri-apps/api/core";
@@ -8,27 +8,36 @@ import { fromRecoveryCode, keysFrom, recoveryCode } from "../../../../packages/c
 import { httpRemote } from "../../../../packages/core/src/sync/http";
 import { syncAttempt, syncTeller } from "../sync-said";
 import { singleFlight, withTimeout } from "./single-flight";
-import { flush, syncFiles } from "./fs";
+import { flush, syncFiles, syncState } from "./fs";
 
 /** Where this phone's sync state is kept: the page's own storage, since the library's `.ore/` is rebuilt each launch. */
 const STATE = "ore.sync-state";
 
 export const syncKey = () => invoke<string | null>("sync_key").catch(() => null);
 
+/** A reload would discard an unsaved write. Recording it as synced could then send a deletion. */
+async function saveToDisk() {
+  await flush();
+  if (syncState().unsent) throw new Error("Ore hasn’t saved every change yet. Keep it open and try again.");
+}
+
 /** Ore Sync on with the Mac's recovery code: kept in the Keychain. Throws in words when it isn't one. The app
  *  then starts again on the synced folder. */
 export async function joinSync(code: string) {
   const clean = recoveryCode(fromRecoveryCode(code));
+  latest++;
+  await saveToDisk();
   if (!(await invoke<boolean>("sync_set_key", { code: clean }))) throw new Error("Couldn’t keep the code on this iPhone. Try again.");
   localStorage.removeItem(STATE);
 }
 
-/** Off: this iPhone forgets the key and goes back to the iCloud Drive folder, which the Mac kept up to date. It
- *  stops being woken for the library's changes too. */
+/** Off: keep this iPhone's files, forget the key and stop being woken for changes. */
 export async function leaveSync() {
-  await forgetPush();
-  await invoke<boolean>("sync_set_key", { code: "" });
+  latest++;
+  await saveToDisk();
+  if (!(await invoke<boolean>("sync_set_key", { code: "" }))) throw new Error("Couldn’t turn off Ore Sync on this iPhone. Try again.");
   localStorage.removeItem(STATE);
+  await withTimeout(forgetPush(), 3000, "").catch(() => {});
 }
 
 /** Takes this iPhone off Ore Sync's silent push. Kept to try again at the next launch with Ore Sync off (core.ts)
@@ -143,12 +152,23 @@ export function syncNow(prefix: string, turn: <T>(f: () => Promise<T>) => Promis
   return flight(fresh);
 }
 
-/** Which run is the latest: one let go as stale that wakes later never saves its older state over a newer one's. */
+/** A late reply belongs to the run and library that requested it. Switching keys also ends that run. */
 let latest = 0;
 
 const flight = singleFlight(async (): Promise<Result | null> => {
   const { prefix, turn } = asked!;
   const me = ++latest;
+  const current = () => {
+    if (me !== latest) throw new Error("Ore Sync stopped.");
+  };
+  const files = syncFiles(prefix, (f) => turn(() => {
+    current();
+    return f();
+  }));
+  const request = (async (url: RequestInfo | URL, init?: RequestInit) => {
+    current();
+    return viaShell(url, init);
+  }) as typeof fetch;
   const tell = syncAttempt(report);
   {
     const code = await syncKey();
@@ -164,7 +184,8 @@ const flight = singleFlight(async (): Promise<Result | null> => {
     }
     // The files on disk first, then the state that says they came: never a state ahead of the folder.
     const save = async () => {
-      await flush();
+      if (me !== latest) return;
+      await saveToDisk();
       if (me === latest) localStorage.setItem(STATE, JSON.stringify(state));
     };
     let shown = false;
@@ -175,7 +196,7 @@ const flight = singleFlight(async (): Promise<Result | null> => {
     try {
       let r: Result;
       try {
-        r = await sync({ keys, remote: httpRemote("https://sync", "", viaShell, pushDevice()?.device), files: syncFiles(prefix, turn), state, checkpoint: save, progress });
+        r = await sync({ keys, remote: httpRemote("https://sync", "", request, pushDevice()?.device), files, state, checkpoint: save, progress });
       } finally {
         await save();
       }
