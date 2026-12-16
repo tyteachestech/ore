@@ -982,6 +982,22 @@ test("Then and now never puts earlier words under a rewritten question", async (
   expect((await endSession(lib, now)).then_now).toBeUndefined();
 });
 
+test("Home checks each indexed exercise once and still sees a file removed between launches", async () => {
+  const { lib, cards } = await library(3);
+  expect(today(lib).exercises).toBe(3);
+  const pathsSeen = cards.map((c) => paths.card(lib, c.meta.id));
+  const read = () => readProbe(lib, `
+    const { today } = await import(core + "today.ts");
+    active = true;
+    const result = today(lib);
+  `);
+  const before = read();
+  expect(before.result.exercises).toBe(3);
+  expect(before.checks.filter((p) => pathsSeen.includes(p)).sort()).toEqual(pathsSeen.sort());
+  renameSync(pathsSeen[0]!, pathsSeen[0]! + ".removed");
+  expect(read().result.exercises).toBe(2);
+});
+
 test("one skill command reads its exercises once for stats, strength and growth, and the next sees a new rating", async () => {
   const { lib, cards: [c] } = await library(2);
   const read = () => readProbe(lib, `

@@ -8,9 +8,10 @@ export function readProbe(lib: Library, body: string): { reads: string[]; checks
     import { mock } from "bun:test";
     const reads = [], checks = [];
     let active = false;
-    const read = fs.readFileSync, exists = fs.existsSync;
+    const read = fs.readFileSync, exists = fs.existsSync, stat = fs.statSync;
     mock.module("node:fs", () => ({ ...fs,
       readFileSync(p, ...args) { if (active) reads.push(String(p)); return read(p, ...args); },
+      statSync(p, ...args) { if (active) checks.push(String(p)); return stat(p, ...args); },
       existsSync(p) { if (active) checks.push(String(p)); return exists(p); }
     }));
     const lib = ${JSON.stringify(lib)};

@@ -30,6 +30,8 @@ describe("phone fs stand-in", () => {
     expect(fs.statSync(`${ROOT}/items/01A/doc.md`).isFile()).toBe(true);
     expect(() => fs.readFileSync(`${ROOT}/nope`)).toThrow(/ENOENT/);
     expect(() => fs.statSync(`${ROOT}/nope`)).toThrow(/ENOENT/);
+    expect(fs.statSync(`${ROOT}/nope`, { throwIfNoEntry: false })).toBeUndefined();
+    expect(fs.statSync(`${ROOT}/items/01A/doc.md`, { throwIfNoEntry: false })?.isFile()).toBe(true);
     expect(() => fs.readdirSync(`${ROOT}/nope`)).toThrow(/ENOENT/);
   });
 

@@ -623,8 +623,13 @@ export function readdirSync(p: string, o?: { withFileTypes?: boolean }): any {
   const list = [...(children.get(p) ?? [])].sort(([a], [b]) => (a < b ? -1 : 1));
   return o?.withFileTypes ? list.map(([name, dir]): Dirent => ({ name, isDirectory: () => dir, isFile: () => !dir })) : list.map(([n]) => n);
 }
-export function statSync(p: string) {
-  if (!existsSync(p)) throw err("ENOENT", p);
+export function statSync(p: string): ReturnType<typeof info>;
+export function statSync(p: string, options: { throwIfNoEntry: false }): ReturnType<typeof info> | undefined;
+export function statSync(p: string, options?: { throwIfNoEntry?: boolean }) {
+  if (existsSync(p)) return info(p);
+  if (options?.throwIfNoEntry !== false) throw err("ENOENT", p);
+}
+function info(p: string) {
   const e = files.get(p);
   // Invalidate any cached log or annotation read when the new version could not be loaded.
   const away = disk && (downloading.has(rel(p)) || failed.has(rel(p)) || blockedPath(rel(p)));
