@@ -10,6 +10,7 @@ import * as Mdast from "mdast-util-from-markdown";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { libraryDir, setLibraryRoot } from "./tauri-core";
+import { syncProblem } from "../sync-said";
 import { forgetPush, registerPush, syncNow } from "./sync";
 import { existsSync, fresh, load, mkdirSync, mount, mountDisk, readdirSync, readFileSync, rescan, rmSync, saved, syncState, writeFileSync } from "./fs";
 import { ready } from "./sqlite";
@@ -318,7 +319,7 @@ async function command<T>({ commands, errorLine, importOnPhone, refreshOnPhone }
   if (fail) throw new Error(fail);
   // Before the library has come down, say so, never "run ore init" (the Mac's library is the one).
   if (isTauri() && !existsSync(`${ROOT}/skills.yaml`))
-    throw new Error(syncing ? "Your library hasn’t come from Ore Cloud yet. It comes the next time this iPhone is online, once your Mac has synced." : syncState().local ? "The library on this iPhone is incomplete. Turn on Ore Sync in Settings to finish bringing it in." : "Your library is on its way from iCloud. It shows here once your Mac has uploaded it.");
+    throw new Error(syncing ? syncProblem() || "Your library hasn’t come from Ore Cloud yet. It comes the next time this iPhone is online, once your Mac has synced." : syncState().local ? "The library on this iPhone is incomplete. Turn on Ore Sync in Settings to finish bringing it in." : "Your library is on its way from iCloud. It shows here once your Mac has uploaded it.");
   const cmd = commands[name ?? ""];
   if (!cmd) throw new Error(`unknown command "${name}"`);
   // Said plainly up front instead of failing on a missing prompt file. Storing a recall or his own key-point marks needs no AI.

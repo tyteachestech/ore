@@ -8,10 +8,11 @@ import { fileId, fromRecoveryCode, keysFrom, recoveryCode, type Keys } from "../
 import { httpRemote } from "../../../../packages/core/src/sync/http";
 import { syncAttempt, syncTeller } from "../sync-said";
 import { singleFlight, withTimeout } from "./single-flight";
-import { flush, syncFiles, syncFolder, syncState } from "./fs";
+import { existsSync, flush, syncFiles, syncFolder, syncState } from "./fs";
 
 /** Where this phone's sync state is kept: the page's own storage, since the library's `.ore/` is rebuilt each launch. */
 const STATE = "ore.sync-state";
+const MISSING_LIBRARY = "This iPhone’s local library is missing files. Sync is paused. Restore the local library and try again.";
 
 export const syncKey = () => invoke<string | null>("sync_key").catch(() => null);
 
@@ -194,8 +195,11 @@ const flight = singleFlight(async (): Promise<Result | null> => {
   const root = syncFolder();
   const me = ++latest;
   const active = () => me === latest && root === syncFolder();
+  const settings = () => existsSync(`${prefix}/skills.yaml`);
+  const startedWithSettings = settings();
   const current = () => {
     if (!active()) throw new Error("Ore Sync stopped.");
+    if (startedWithSettings && !settings()) throw new Error(MISSING_LIBRARY);
   };
   const files = syncFiles(prefix, (f) => turn(() => {
     current();
@@ -214,8 +218,15 @@ const flight = singleFlight(async (): Promise<Result | null> => {
     let saved: State | null;
     try {
       saved = historyFor(owner);
+      // A restored or recreated folder can have a valid cursor but none of its files.
+      // Check before pulling. Even one new remote edit could disguise the loss.
+      if (saved && !settings()) {
+        const known = Object.values(saved.files).filter((f) => f.hash !== null);
+        if (known.some((f) => f.path === "skills.yaml") || (known.length && !known.some((f) => existsSync(`${prefix}/${f.path}`))))
+          throw new Error(MISSING_LIBRARY);
+      }
     } catch (e) {
-      // Never checkpoint over an unreadable history.
+      // Never checkpoint over missing files or an unreadable history.
       if (active()) tell(e instanceof Error ? e : new Error(String(e)));
       return null;
     }
@@ -224,7 +235,8 @@ const flight = singleFlight(async (): Promise<Result | null> => {
     const save = async () => {
       if (!active()) return;
       await saveToDisk();
-      if (active()) localStorage.setItem(STATE, JSON.stringify({ ...state, owner }));
+      current();
+      localStorage.setItem(STATE, JSON.stringify({ ...state, owner }));
     };
     let shown = false;
     const progress = async (done: number, of: number) => {

@@ -109,10 +109,9 @@ test("a sync response that arrives after turning sync off cannot restore old his
   expect(out).toEqual({ stopped: true, calls: ["off"], state: null });
 });
 
-test("rejoining on this iPhone keeps the common version for edits, deletions, restored ratings and conflicting notes", async () => {
-  const out = await phone(String.raw`
+// A disposable Mac and phone, both using the server's in-memory routes.
+const paired = String.raw`
     store.clear();
-    // Both clients use the real encrypted protocol and the server's in-memory routes.
     const { library, syncRoute } = await import("../../packages/cloud/src/library.ts");
     const { sqlite } = await import("../../packages/cloud/src/sqlite.ts");
     const { httpRemote } = await import("../../packages/core/src/sync/http.ts");
@@ -122,8 +121,6 @@ test("rejoining on this iPhone keeps the common version for edits, deletions, re
     const go = (url, init) => syncRoute(lib, new Request(url, init), new URL(url));
     remote = (path, method, bytes) => go("https://sync" + path, method === "PUT"
       ? { method, body: bytes, headers: { "content-length": String(bytes.length) } } : { method });
-    const changed = "items/a/notes.md", gone = "items/b/doc.md", log = "reviews/2026-12.mac.jsonl", both = "skills/one/notes.md";
-    const mac = { [changed]: "before", [gone]: "removed", [log]: "1\n2\n", [both]: "original" };
     const other = {
       keys: await keysFrom(raw), remote: httpRemote("https://sync", "", go), state: emptyState(),
       files: {
@@ -133,6 +130,65 @@ test("rejoining on this iPhone keeps the common version for edits, deletions, re
         remove: async path => delete mac[path],
       },
     };
+`;
+
+test("an emptied iPhone library cannot erase the Mac after a sync or a change to settings (F-new-phone-lost-library)", async () => {
+  const out = await phone(String.raw`
+    const { rescan } = await import("./src/phone/fs.ts");
+    const { syncProblem } = await import("./src/sync-said.ts");
+    const doc = "items/a/doc.md", log = "reviews/2026-12.mac.jsonl";
+    const mac = { "skills.yaml": "before", [doc]: "keep", [log]: "rating" };
+    ${paired}
+    let disk = {};
+    const shell = (cmd, args) => {
+      if (cmd === "library_scan") return { files: Object.keys(disk).map(p => [p,1,"1"]), waiting: [] };
+      if (cmd === "library_read") return args.paths.map(p => disk[p]);
+      if (cmd === "library_apply") return args.ops.map(([p, text]) => { disk[p] = text; return [p,1,"1"]; });
+      throw new Error(cmd);
+    };
+    await mountDisk("/lib", "/folder", shell, { local: true, syncing: true });
+    await sync(other);
+    await run(); // A first join must still download the whole library.
+    const saved = state(), original = { ...disk };
+    const requests = [], send = remote;
+    remote = (p, method, b) => { requests.push(method); return send(p, method, b); };
+    disk = {};
+    await rescan();
+    await run();
+    const warning = syncProblem();
+    mac["skills.yaml"] = "after";
+    await sync(other);
+    await run();
+    const paused = { requests: [...requests], kept: state() === saved, warning };
+    await sync(other);
+    disk = { ...original };
+    await rescan();
+    await run();
+    const resumed = !syncProblem(), restored = { ...disk };
+    const waiting = Promise.withResolvers(), reply = Promise.withResolvers();
+    remote = async (p, method, b) => { waiting.resolve(); await reply.promise; return send(p, method, b); };
+    const running = run();
+    await waiting.promise;
+    disk = {};
+    await rescan(); // A loss while the next pull is in flight must not send deletions either.
+    reply.resolve();
+    await running;
+    await sync(other);
+    console.log(JSON.stringify({ paused, original, mac, disk: restored, resumed }));
+  `);
+  const original = { "skills.yaml": "before", "items/a/doc.md": "keep", "reviews/2026-12.mac.jsonl": "rating" };
+  const updated = { ...original, "skills.yaml": "after" };
+  expect(out).toEqual({
+    paused: { requests: [], kept: true, warning: expect.stringContaining("Sync is paused") },
+    original, mac: updated, disk: updated, resumed: true,
+  });
+});
+
+test("rejoining on this iPhone keeps the common version for edits, deletions, restored ratings and conflicting notes", async () => {
+  const out = await phone(String.raw`
+    const changed = "items/a/notes.md", gone = "items/b/doc.md", log = "reviews/2026-12.mac.jsonl", both = "skills/one/notes.md";
+    const mac = { [changed]: "before", [gone]: "removed", [log]: "1\n2\n", [both]: "original" };
+    ${paired}
     await sync(other);
     await run();
     await leaveSync();
