@@ -1,12 +1,13 @@
 import { existsSync, readFileSync } from "node:fs";
 import type * as YAMLLib from "yaml";
 import { z } from "zod";
-import { listCards, writeCardMeta } from "./cards.ts";
+import { listCards, readCardFile, writeCardMeta } from "./cards.ts";
 import { parseYaml, stringifyFrontmatter, loadYaml } from "./frontmatter.ts";
 import { isOther, tidyCollection } from "./collection-name.ts";
-import { errorLine, sha256, writeAtomic } from "./fsutil.ts";
+import { saveAutomaticUpdate, saveKeptPost } from "./feed-undo.ts";
+import { errorLine, requireLocal, writeAtomic } from "./fsutil.ts";
 import { allItems, createItem, findItem, parseItemMeta, SuggestedSkill, updateItemMeta, type Item, type ItemMeta, type NewItem } from "./items.ts";
-import { nowIso, slugify } from "./ids.ts";
+import { isUlid, nowIso, slugify } from "./ids.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
 import { listTopics, readTopic, writeTopic } from "./topics.ts";
@@ -591,9 +592,7 @@ export async function fileItemSkills(lib: Library, ref: string, to: string[] | F
     const restored = !!(delta?.restore && item.meta.archived_at);
     // Exactly one concurrent add owns the preview, and only after the filing succeeds.
     const fromFeed = !!(delta?.keepPreview && item.meta.preview);
-    // Undo first removes the skills this import added. Remember the whole
-    // document it should then find, before another device can change it.
-    const previewVersion = fromFeed ? sha256(stringifyFrontmatter({ ...item.meta, preview: undefined }, item.body)) : undefined;
+    let previewVersion: string | undefined;
     // A reordered playlist and its filing are one save for this lesson.
     const course = item.meta.course;
     const prior = delta?.move;
@@ -611,7 +610,12 @@ export async function fileItemSkills(lib: Library, ref: string, to: string[] | F
     // Replays handle the original skill restorations separately in importHistory.
     const revive = delta?.undo !== undefined ? [] : delta?.keepPreview ? delta.filed : added;
     const save = (write: boolean) => unarchiveFiled(lib, revive, () => {
-      if (write) writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
+      if (!write) return;
+      const saved = stringifyFrontmatter(meta, item.body);
+      if (fromFeed) previewVersion = saveKeptPost(lib, item, saved);
+      // The import's own filing runs while its post is an unsaved preview.
+      else if (delta?.undo !== undefined && item.meta.preview) saveAutomaticUpdate(lib, item, saved);
+      else writeAtomic(item.docPath, saved);
     });
     if (delta && !filed.length) {
       const revived = save(restored || !!move || fromFeed);
@@ -619,23 +623,33 @@ export async function fileItemSkills(lib: Library, ref: string, to: string[] | F
     }
     const exercises = listCards(lib, item.meta.id);
     const before = Object.fromEntries(exercises.map((c) => [c.meta.id, c.meta.skills]));
+    // The list skips unreadable exercises. If this step changed one, surface
+    // its read error before writing anything. A true removal needs no replay.
+    for (const [id, skip] of Object.entries(delta?.preserved ?? {})) {
+      if (Object.hasOwn(before, id) || !isUlid(id) || filed.every((s) => skip.includes(s))) continue;
+      const path = paths.card(lib, id);
+      requireLocal(path);
+      if (existsSync(path)) readCardFile(path);
+    }
     // Not on an Undo (`cards`): a filing taken back gave its skill nothing to keep (code review of #538).
     if (!cards && !delta?.undo) keepSkillPeaks(lib, exercises.flatMap((c) => c.meta.skills.filter((s) => removed.includes(s))));
     // If the last save fails, a retry must not mistake an exercise we just
     // filed for one he had filed himself. Restore the bytes under the same lock.
     const rollback: [string, string][] = [];
-    const preserved: Record<string, string[]> = {};
+    const preserved: Record<string, string[]> = Object.create(null);
     const topicSkills: Record<string, string[]> = Object.create(null);
     try {
       for (const c of exercises) {
-        // A replay keeps each exercise's independent filing in both directions.
+        // Include every exercise considered, even with no skills to preserve.
+        // An exercise missing from that receipt was unavailable or added later.
+        if (delta?.preserved && !Object.hasOwn(delta.preserved, c.meta.id)) continue;
         const keep = delta?.preserved?.[c.meta.id];
         const skills = cards?.[c.meta.id] ?? [...new Set([
           ...c.meta.skills.filter((s) => !removed.includes(s) || keep?.includes(s)),
           ...added.filter((s) => !keep?.includes(s)),
         ])];
         const untouched = delta && filed.filter((id) => c.meta.skills.includes(id) === skills.includes(id));
-        if (untouched?.length) preserved[c.meta.id] = untouched;
+        if (untouched) preserved[c.meta.id] = untouched;
         if (skills.join() !== c.meta.skills.join()) rollback.push([c.path, writeCardMeta(c, { ...c.meta, skills })]);
       }
       for (const t of meta.topics.map((slug) => readTopic(lib, slug))) {
@@ -656,7 +670,7 @@ export async function fileItemSkills(lib: Library, ref: string, to: string[] | F
       const revived = save(true);
       return {
         meta, cards_before: before, filed, move, fromFeed, previewVersion, restored, revived,
-        preserved: Object.keys(preserved).length ? preserved : undefined,
+        preserved: delta ? preserved : undefined,
         topicSkills: Object.keys(topicSkills).length ? topicSkills : undefined,
       };
     } catch (e) {

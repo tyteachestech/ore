@@ -204,6 +204,7 @@ journey("two devices: an iCloud download holds only its article, and Try again r
     const scanGate = new Promise(done => addEventListener("release-scan", done, { once: true }));
     bridge.invoke = async (cmd, ...args) => {
       const out = await invoke(cmd, ...args);
+      if (cmd === "library_scan" && sessionStorage.getItem("holdScan")) await scanGate;
       if (cmd === "library_scan" && sessionStorage.getItem("scanInterrupted")) {
         await scanGate;
         throw new Error("Local read interrupted");
@@ -236,8 +237,19 @@ journey("two devices: an iCloud download holds only its article, and Try again r
     const message = await phone.getByRole("alert").filter({ hasText: /iCloud/ }).innerText();
     if (message.includes(source.id) || /Finder/.test(message)) throw new Error("the phone showed a file path or Mac instructions");
     if (await row(TESTING).count()) throw new Error("an unavailable article was listed as ready");
-    await phone.evaluate(() => sessionStorage.setItem("arrived", "yes"));
+    await phone.evaluate(() => {
+      sessionStorage.setItem("arrived", "yes");
+      sessionStorage.setItem("holdScan", "yes");
+    });
     await tap(phone, retry);
+    const listCheck = phone.getByRole("button", { name: "Checking…" });
+    await listCheck.waitFor();
+    // F-new-list-reread-status: Sources announces the held local read.
+    const listStatus = await listCheck.locator('[role="status"]').isVisible();
+    await phone.evaluate(() => {
+      sessionStorage.removeItem("holdScan");
+      dispatchEvent(new Event("release-scan"));
+    });
     await row(TESTING).waitFor({ timeout: 3500 });
     await retry.waitFor({ state: "detached" });
     await phoneSource(phone, TESTING);
@@ -284,6 +296,8 @@ journey("two devices: an iCloud download holds only its article, and Try again r
     await tap(phone, reviewRetry);
     const checking = phone.locator(".review").getByRole("button", { name: "Checking…" });
     await checking.waitFor();
+    // F-new-review-reread-status: Review announces the held local read.
+    const reviewStatus = await checking.locator('[role="status"]').isVisible();
     if (await checking.isEnabled()) throw new Error("Another retry could interrupt the local read");
     await phone.evaluate(() => dispatchEvent(new Event("release-scan")));
     await phone.locator(".review .err").filter({ hasText: "Local read interrupted" }).waitFor({ timeout: 3500 });
@@ -295,6 +309,7 @@ journey("two devices: an iCloud download holds only its article, and Try again r
     });
     await tap(phone, reviewRetry);
     await phone.locator(".phone-full .review #review-check").waitFor({ timeout: 3500 });
+    if (!listStatus || !reviewStatus) throw new Error(`Local read status missing: Sources=${listStatus}, Review=${reviewStatus}`);
   } finally {
     await phone.close();
   }

@@ -199,7 +199,7 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
       {loadError && (
         <p className="phone-error" role="alert">
           {loadError}{" "}
-          <button className="phone-back" aria-busy={trying} onClick={() => void retryRead()}>
+          <button className="phone-back" aria-busy={trying} aria-label={trying && slowRetry ? "Trying again…" : undefined} onClick={() => void retryRead()}>
             {trying && slowRetry ? <Working stage="read" label="Trying again…" /> : "Try again"}
           </button>
         </p>

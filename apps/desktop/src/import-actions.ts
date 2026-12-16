@@ -1,19 +1,28 @@
 import { allOrNone } from "./change";
+import { Stale } from "./history";
 import type { AddedCourse, AddedSource, AppliedFiling, ArchiveChange, InboxImports, KeptPost, PhoneImports, ReleasedPost, Skill, ore } from "./ore";
-import { inOrder } from "./util";
+import { errorText, inOrder } from "./util";
 
 type Source = Pick<AddedSource | PhoneImports["added"][number], "id" | "kept" | "fromFeed" | "previewVersion" | "restored" | "revived" | "filed" | "preserved" | "topicSkills">;
 type Course = Pick<AddedCourse, "lessons" | "restored" | "revived" | "filings"> & Pick<InboxImports["added"][number], "retryCapture">;
+
+function missingPreview(id: string, error: unknown): never {
+  if (errorText(error).includes(`no item matches "${id}"`)) throw new Stale("The preview is gone. Open the post again from Feed.");
+  throw error;
+}
 
 /** Keep as source and Add can both turn a preview into a source. Undo
  *  leaves later work alone, and Redo only reverses our own release. */
 export function keptPostHistory(id: string, version: string, run: typeof ore) {
   let mine = true;
   return async (redo: boolean) => {
-    if (!mine) return false;
-    mine = redo ? (await run<KeptPost>("feed", "keep", id)).kept
-      : (await run<ReleasedPost>("feed", "unkeep", id, "--if-doc", version)).preview;
-    return mine;
+    if (mine && redo) {
+      const kept = await run<KeptPost>("feed", "keep", id, "--if-doc", version).catch((e) => missingPreview(id, e));
+      mine = !!kept.previewVersion;
+      if (kept.previewVersion) version = kept.previewVersion;
+    } else if (mine) mine = (await run<ReleasedPost>("feed", "unkeep", id, "--if-doc", version).catch((e) => missingPreview(id, e))).preview;
+    if (!mine) throw new Stale("The post changed or is no longer in Feed. It was left as it is.");
+    return true;
   };
 }
 
@@ -32,7 +41,10 @@ export function importHistory(results: (Source | Course)[], run: typeof ore, ref
     filed.add(r.id);
     steps.push(async (redo) => {
       if (!filing.filed.length && !filing.move) return;
-      const result = await run<AppliedFiling>("edit", r.id, "--filing", JSON.stringify(filing), ...(redo ? [] : ["--undo"]));
+      const result = await run<AppliedFiling>("edit", r.id, "--filing", JSON.stringify(filing), ...(redo ? [] : ["--undo"])).catch((e) => {
+        if (previews.has(r.id)) missingPreview(r.id, e);
+        throw e;
+      });
       // Only invert what the locked write actually changed, including on a batch rollback.
       filing.filed = result.filed;
       filing.preserved = result.preserved;
@@ -57,14 +69,16 @@ export function importHistory(results: (Source | Course)[], run: typeof ore, ref
         });
       }
     } else {
-      // Undo our filing first. Without the original version, keep the post safe.
+      // Without the original version, keep the post safe.
       if (r.fromFeed) {
         if (r.previewVersion) previews.set(r.id, r.previewVersion);
       } else if (!r.kept || r.restored) archive.add(r.id);
       file(r);
     }
   }
-  for (const [id, version] of previews) steps.push(keptPostHistory(id, version, run));
+  // Verify the complete saved document before removing our filing. Redo
+  // restores the filing first, so Keep records exactly what it saved again.
+  const posts = [...previews].map(([id, version]) => keptPostHistory(id, version, run));
   const archiveStep = (id: string, skill = false) => {
     let mine = true;
     return async (redo: boolean) => {
@@ -75,13 +89,13 @@ export function importHistory(results: (Source | Course)[], run: typeof ore, ref
     };
   };
   for (const id of archive) steps.push(archiveStep(id));
-  if (!steps.length && !revived.size) return {};
+  if (!steps.length && !posts.length && !revived.size) return {};
   // Restore skills before filing, so a failed batch also restores their archive state.
   const skills = [...revived].map((id) => archiveStep(id, true));
   const keys = [...archive, ...previews.keys(), ...filed, ...[...revived].map((id) => `skill ${id}`)];
   // Pause before undoing lessons. Resume last, after Redo has restored them.
   if (retries.length) keys.push("inbox");
-  const write = (redo: boolean) => inOrder(keys, () => allOrNone(redo ? [...skills, ...steps, ...retries] : [...retries, ...steps, ...skills], redo))
+  const write = (redo: boolean) => inOrder(keys, () => allOrNone(redo ? [...skills, ...steps, ...posts, ...retries] : [...retries, ...posts, ...steps, ...skills], redo))
     .then(() => { if (!redo && close) archive.forEach(close); })
     .finally(refresh);
   return { undo: () => write(false), redo: () => write(true) };

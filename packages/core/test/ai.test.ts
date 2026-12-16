@@ -24,7 +24,8 @@ import { setSkillLook } from "../src/skills.ts";
 import { findCard, listCards, writeNewCard } from "../src/cards.ts";
 import { addSnippet, addText } from "../src/ingest/index.ts";
 import { sha256 } from "../src/fsutil.ts";
-import { createItem, findItem, setItemStatus, setPrequestionAttempt, updateItemMeta, updatePrequestion } from "../src/items.ts";
+import { createItem, findItem, keepPreviewVersion, markOpened, setItemStatus, setPrequestionAttempt, updateItemMeta, updatePrequestion } from "../src/items.ts";
+import { restoreFeed, unkeepPost } from "../src/feeds.ts";
 import { appendNote, setChapterRecall, setNotes, setRecall } from "../src/notes.ts";
 import { acceptSuggestedSkill, addSkill, archiveSkill, dismissSuggestedSkill, loadSkills, setItemSkills, undoSuggestedSkill } from "../src/skills.ts";
 import { readTopic } from "../src/topics.ts";
@@ -358,6 +359,26 @@ describe("AI adapter", () => {
   });
 
   const spaced = { prequestions: ["Why space?", "Why not mass?"], skills: [], suggested_skill: { name: "Learning", hook: "" }, topics: [{ slug: "spacing", name: "Spacing", summary: "s" }], drafts: [] };
+
+  test("generated questions, topics and skills allow Feed Undo only on an untouched post", async () => {
+    const lib = await tempLibrary();
+    const feed = "https://example.com/feed", url = "https://example.com/spacing", title = "Spacing";
+    await restoreFeed(lib, { url: feed, title, followed_at: new Date().toISOString(), skills: [] }, 0);
+    await Bun.write(join(lib.root, ".index", "feeds.json"), JSON.stringify({
+      feeds: { [feed]: { checked_at: new Date().toISOString(), posts: [{ feed, url, title }] } },
+    }));
+    fakeClaude([spaced, spaced]);
+    for (const edited of [true, false]) {
+      const { meta: { id } } = await createItem(lib, { type: "article", title, url, body: "Spacing beats massing.", preview: true });
+      const version = await keepPreviewVersion(lib, id);
+      expect(version).toBeDefined();
+      if (edited) await updateItemMeta(lib, id, (m) => ({ ...m, title: "My title" }));
+      await enrichItem(lib, id);
+      await markOpened(lib, id);
+      expect(findItem(lib, id).meta).toMatchObject({ skills: ["learning"], topics: ["spacing"], prequestions: spaced.prequestions.map((q) => ({ q })) });
+      expect(await unkeepPost(lib, id, version)).toBe(!edited);
+    }
+  });
 
   test("a denied source read fails even with valid structured output", async () => {
     const lib = await tempLibrary();

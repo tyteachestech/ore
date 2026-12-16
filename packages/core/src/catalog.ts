@@ -67,6 +67,7 @@ function stamp(dir: string, names: string[]): string {
   return JSON.stringify([names.filter((n) => !n.startsWith(".")).sort(), ...files.map((file) => {
     const s = statSync(file);
     if (!s.isFile()) throw new Error("Expected a regular file.");
+    if (file === files[0] && "unavailable" in s && s.unavailable) throw s.unavailable;
     return fileStamp(s);
   })]);
 }
@@ -130,9 +131,17 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
     const rows: SourceRow[] = [];
     const changed: Stored[] = [];
     let complete = true;
-    for (const dir of itemFolders(lib, (error) => {
+    for (const dir of itemFolders(lib, (error, folder) => {
       complete = false;
-      unavailable.push(errorLine(error));
+      const reason = errorLine(error);
+      unavailable.push(reason);
+      // No children were listed. Keep just this folder’s last known rows so
+      // Feed can still recognise saved posts, including archived ones.
+      if (before) for (const stored of before.rows.values()) {
+        if (!stored.dir.startsWith(folder + "/")) continue;
+        const row = decode(lib, stored);
+        if (row) rows.push({ ...row, unavailable: reason });
+      }
     })) {
       const known = before?.rows.get(dir);
       let item: Item | undefined;

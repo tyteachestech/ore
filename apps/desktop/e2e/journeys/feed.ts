@@ -351,6 +351,12 @@ journey("feed: Keep as source saves a post with no highlight or note, Undo lets 
     await page.getByRole("button", { name: /^All sources/ }).click();
     await page.waitForTimeout(800);
     if (!(await listed())) throw new Error("leaving dropped a post he had kept");
+    // A pin from another device keeps the post. Undo must tell him it stayed.
+    const id = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === feed.title)!.id;
+    await ore("pin", id);
+    await page.keyboard.press("Meta+z");
+    await page.locator(".toast").filter({ hasText: /Couldn’t undo.*post changed/ }).waitFor();
+    if (!(await listed())) throw new Error("Undo dropped a post pinned after Keep");
   } finally {
     const id = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === feed.title)?.id;
     if (id) await ore("archive", id).catch(() => {});

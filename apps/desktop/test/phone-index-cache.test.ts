@@ -105,9 +105,8 @@ test("Today reconciles a review written after the phone saved its index, even ac
   expect(JSON.parse(result)).toEqual({ before: 1, restored: true, after: 0, elapsed: 60000 });
 });
 
-for (const scope of ["document", "source", "year", "skill note", "drawings", "reviews"]) {
-  test(`Today on a cold iPhone can start another source’s review unless history is blocked (${scope})`, () => {
-    const result = launch(String.raw`
+function phoneLibrary(script: string) {
+  return launch(String.raw`
       import { mock } from "bun:test";
       import * as native from "node:fs";
       import * as sqlite from "bun:sqlite";
@@ -121,7 +120,7 @@ for (const scope of ["document", "source", "year", "skill note", "drawings", "re
       const { dueQueue } = await import("../../packages/core/src/study.ts");
       const { sourceCatalog } = await import("../../packages/core/src/catalog.ts");
       const { getNotes } = await import("../../packages/core/src/notes.ts");
-      const scope = "${scope}", lib = { root: "/lib" };
+      const lib = { root: "/lib" };
       const id = "01M9X000000000000000000000", good = "01M9X000000000000000000001";
       const folder = "items/2026/saved-" + id, note = "skills/ai/notes.md";
       const doc = (id, title) => "---\nid: " + id + "\ntype: markdown\ntitle: " + title + "\ncaptured_at: '2026'\ntext_sha256: hash\nstatus: inbox\n---\nText";
@@ -130,14 +129,29 @@ for (const scope of ["document", "source", "year", "skill note", "drawings", "re
         ["items/2025/ready-" + good + "/doc.md"]: doc(good, "Ready"),
         ["cards/" + good + ".md"]: "---\nid: " + good + "\nkind: card\nitem: " + good + "\ncontent_type: fact\nstate: live\ncreated: '2025-01-01'\n---\nWhat?\n---\nExample",
       };
-      const path = { document: folder + "/doc.md", source: folder, year: "items/2026", "skill note": note, drawings: "skills/ai/diagrams", reviews: "reviews" }[scope];
-      let blocked = [path];
-      if (scope !== "skill note") files[note] = "Remember this";
+      let blocked = [];
       const shell = async (cmd, args) => {
-        if (cmd === "library_scan") return { files: Object.keys(files).map(p => [p,1,"1"]), waiting: [], blocked };
+        if (cmd === "library_scan") return { files: Object.keys(files)
+          .filter(p => !blocked.some(b => p === b || p.startsWith(b + "/")))
+          .map(p => [p,1,"1"]), waiting: [], blocked };
         if (cmd === "library_read") return args.paths.map(p => files[p]);
+        if (cmd === "library_apply") return args.ops.map(([p, text]) => {
+          if (text == null) delete files[p]; else files[p] = text;
+          return [p, 1, "1"];
+        });
         throw Error(cmd);
       };
+      ${script}
+  `);
+}
+
+for (const scope of ["document", "source", "year", "skill note", "drawings", "reviews"]) {
+  test(`Today on a cold iPhone can start another source’s review unless history is blocked (${scope})`, () => {
+    const result = phoneLibrary(String.raw`
+      const scope = "${scope}";
+      const path = { document: folder + "/doc.md", source: folder, year: "items/2026", "skill note": note, drawings: "skills/ai/diagrams", reviews: "reviews" }[scope];
+      blocked = [path];
+      if (scope !== "skill note") files[note] = "Remember this";
       await fs.mountDisk(lib.root, "/folder", shell, { local: true, syncing: false });
       const read = () => {
         const unavailable = [];
@@ -164,3 +178,119 @@ for (const scope of ["document", "source", "year", "skill note", "drawings", "re
     });
   });
 }
+
+for (const scope of ["year", "source", "document"]) {
+  test(`a blocked ${scope} keeps the archived post out of Feed and its exercise at Focus (F-new-blocked-feed-focus)`, () => {
+    const result = phoneLibrary(String.raw`
+      const { feedView } = await import("../../packages/core/src/feeds.ts");
+      const { withIndex } = await import("../../packages/core/src/db.ts");
+      const feed = "https://example.org/rss", url = "https://example.org/one";
+      const path = folder + "/doc.md", card = "cards/" + good + ".md";
+      files["feeds.yaml"] = JSON.stringify({ feeds: [{ url: feed, title: "News", followed_at: "2025" }] });
+      files[".index/feeds.json"] = JSON.stringify({ feeds: { [feed]: { checked_at: "2026", posts: [{ feed, url, title: "Saved" }] } } });
+      files[path] = doc(id, "Saved").replace("status: inbox", "status: inbox\nurl: " + url + "\narchived_at: '2026'\npriority: P1");
+      files["skills.yaml"] = files["skills.yaml"].replace("P1", "P3");
+      files[card] = files[card].replace("item: " + good, "item: " + id + "\nskills: [ai]");
+      await fs.mountDisk(lib.root, "/folder", shell, { local: true, syncing: false });
+      const read = () => ({
+        sources: sourceCatalog(lib).map(r => [r.meta.title, !!r.unavailable]).sort(),
+        posts: feedView(lib).posts.length,
+        priority: dueQueue(lib)[0]?.priority,
+        retention: withIndex(lib, undefined, i => i.cards()[0]?.retention)
+      });
+      const before = read();
+      blocked = [{ year: "items/2026", source: folder, document: path }["${scope}"]];
+      await fs.rescan();
+      const during = read();
+      blocked = [];
+      await fs.rescan();
+      const recovered = read();
+      delete files[path];
+      await fs.rescan();
+      console.log(JSON.stringify({ before, during, recovered, removed: read() }));
+    `);
+    const ready = { sources: [["Ready", false], ["Saved", false]], posts: 0, priority: "P1", retention: 0.92 };
+    expect(JSON.parse(result)).toEqual({
+      before: ready, during: { ...ready, sources: [["Ready", false], ["Saved", true]] }, recovered: ready,
+      removed: { sources: [["Ready", false]], posts: 1, priority: "P3", retention: 0.8 },
+    });
+  });
+}
+
+for (const scope of ["file", "folder"]) for (const warm of [true, false]) {
+  test(`an unreadable exercise cannot declare Today caught up (${scope}, ${warm ? "warm" : "cold"}, F-new-blocked-exercise)`, () => {
+    const result = phoneLibrary(String.raw`
+      const { isCaughtUp } = await import("../../packages/core/src/study.ts");
+      const card = "cards/" + good + ".md";
+      const check = f => { try { return f(); } catch (e) { if (e.code !== "EBUSY") throw e; return "incomplete"; } };
+      const read = () => [check(() => today(lib).due), check(() => isCaughtUp(lib, new Date())), check(() => dueQueue(lib).length)];
+      const path = "${scope}" === "folder" ? "cards" : card;
+      if (!${warm}) blocked = [path];
+      await fs.mountDisk(lib.root, "/folder", shell, { local: true, syncing: false });
+      if (${warm}) {
+        const before = read();
+        if (before[0] !== 1 || before[1] !== false) throw Error("expected one due exercise");
+        blocked = [path];
+        await fs.rescan();
+      }
+      const during = read();
+      blocked = [];
+      await fs.rescan();
+      const after = read();
+      delete files[card];
+      await fs.rescan();
+      console.log(JSON.stringify({ during, after, removed: read() }));
+    `);
+    expect(JSON.parse(result)).toEqual({
+      during: ["incomplete", "incomplete", "incomplete"], after: [1, false, 1], removed: [0, true, 0],
+    });
+  });
+}
+
+for (const independent of [true, false]) {
+  test(`an exercise unavailable during an import keeps its own filing through Undo and Redo (${independent}, F-new-import-hidden-exercise)`, () => {
+    const result = phoneLibrary(String.raw`
+      const { fileItemSkills, itemCardSkills } = await import("../../packages/core/src/skills.ts");
+      const { findItem } = await import("../../packages/core/src/items.ts");
+      const path = "cards/" + good + ".md";
+      if (${independent}) files[path] = files[path].replace("state: live", "state: live\nskills: [ai]");
+      blocked = [path];
+      await fs.mountDisk(lib.root, "/folder", shell, { local: true, syncing: false });
+      const added = await fileItemSkills(lib, good, { filed: ["ai"], restore: true, keepPreview: true });
+      blocked = [];
+      await fs.rescan();
+      const read = () => [findItem(lib, good).meta.skills, itemCardSkills(lib, good)[good]];
+      const before = read();
+      const undo = await fileItemSkills(lib, good, { filed: added.filed, preserved: added.preserved, undo: true });
+      const undone = read();
+      await fileItemSkills(lib, good, { filed: undo.filed, preserved: undo.preserved, undo: false });
+      console.log(JSON.stringify({ before, undone, redone: read() }));
+      await fs.flush();
+    `);
+    const mine = independent ? ["ai"] : [];
+    expect(JSON.parse(result)).toEqual({ before: [["ai"], mine], undone: [[], mine], redone: [["ai"], mine] });
+  });
+}
+
+for (const undo of [true, false]) test(`a blocked exercise changed by an import waits for a complete ${undo ? "Undo" : "Redo"} (F-new-import-blocked-inverse)`, () => {
+  const result = phoneLibrary(String.raw`
+    const { fileItemSkills, itemCardSkills } = await import("../../packages/core/src/skills.ts");
+    const { findItem } = await import("../../packages/core/src/items.ts");
+    await fs.mountDisk(lib.root, "/folder", shell, { local: true, syncing: false });
+    const added = await fileItemSkills(lib, good, { filed: ["ai"], restore: true, keepPreview: true });
+    const replay = (step, undo) => fileItemSkills(lib, good, { filed: step.filed, preserved: step.preserved, undo });
+    const step = ${undo} ? added : await replay(added, true);
+    blocked = ["cards/" + good + ".md"];
+    await fs.rescan();
+    const refused = await replay(step, ${undo}).then(() => false, e => e.code === "EBUSY");
+    blocked = [];
+    await fs.rescan();
+    const read = () => [findItem(lib, good).meta.skills, itemCardSkills(lib, good)[good]];
+    const during = read();
+    await replay(step, ${undo});
+    console.log(JSON.stringify({ refused, during, after: read() }));
+    await fs.flush();
+  `);
+  const filed = [["ai"], ["ai"]], empty = [[], []];
+  expect(JSON.parse(result)).toEqual({ refused: true, during: undo ? filed : empty, after: undo ? empty : filed });
+});

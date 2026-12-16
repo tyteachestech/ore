@@ -2,7 +2,7 @@ import { marksOf, visibleWords } from "./marks.ts";
 import { tryWithLock } from "./lock.ts";
 import { skillFolders, skillIdOf } from "./skill-path.ts";
 import { Database } from "bun:sqlite";
-import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import { annotationsPath, readAnnotations } from "./annotations.ts";
 import { errorLine, fileStamp, logFiles, visible } from "./fsutil.ts";
@@ -89,6 +89,10 @@ function scan(lib: Library, errors: SyncReport["errors"]): { dirs: Map<string, s
     // Files can disappear after listing, including any of thousands of exercises.
     // Ask once for both presence and the current stamp.
     const s = statSync(path, { throwIfNoEntry: false });
+    if (kind === "doc" && s && "unavailable" in s && s.unavailable) {
+      blocked(s.unavailable, path);
+      return;
+    }
     if (s) out.push({ path, kind, stamp: fileStamp(s) });
   };
   const ls = visible;
@@ -110,7 +114,12 @@ function scan(lib: Library, errors: SyncReport["errors"]): { dirs: Map<string, s
   // A removed skill's notes stay on disk for recovery, but out of search: they can't be opened.
   const skills = new Set(loadSkills(lib).skills.map((s) => s.id));
   for (const f of skillFolders(lib).filter((f) => skills.has(f.id))) addNote(join(f.dir, "notes.md"), "skill-notes");
-  for (const f of ls(paths.cards(lib))) if (/^[0-9A-HJKMNP-TV-Z]{26}\.md$/.test(f)) add(join(paths.cards(lib), f), "card");
+  const cards = paths.cards(lib);
+  if (existsSync(cards)) for (const f of readdirSync(cards).sort()) {
+    if (/^\.[0-9A-HJKMNP-TV-Z]{26}\.md\.icloud$/.test(f))
+      throw new Error(`An exercise is in iCloud. Download “${f.slice(1, -7)}” in Finder, then try again.`);
+    if (/^[0-9A-HJKMNP-TV-Z]{26}\.md$/.test(f)) add(join(cards, f), "card");
+  }
   for (const f of ls(paths.topics(lib))) if (f.endsWith(".md")) add(join(paths.topics(lib), f), "topic");
   for (const f of ls(paths.reviews(lib))) if (f.endsWith(".jsonl")) add(join(paths.reviews(lib), f), "review");
   add(paths.skills(lib), "config");
@@ -547,7 +556,11 @@ function syncIndexOnce(lib: Library): { index: LibraryIndex; report: SyncReport 
     const mine = new Set(own);
     const changed = current.filter((f) => mine.has(f) || ((f.kind === "ann" || f.kind === "notes") && docs.has(dirname(f.path))) || (f.kind === "skill-notes" && skillsChanged));
     const currentPaths = new Set(current.map((f) => f.path));
-    const removed = [...known].filter(([path]) => !currentPaths.has(path)).map(([, file]) => file);
+    // A folder the scan could not list still owns its rows. Losing a source
+    // here also silently resets the priority and retention of its exercises.
+    const blocked = errors.map(({ path }) => join(lib.root, path));
+    const removed = [...known].filter(([path]) => !currentPaths.has(path)
+      && !blocked.some((p) => path === p || path.startsWith(p + "/"))).map(([, file]) => file);
     const report: SyncReport = { changed: changed.length, removed: removed.length, errors };
     if (changed.length || removed.length) {
       db.transaction(() => {
@@ -581,8 +594,12 @@ function syncIndexOnce(lib: Library): { index: LibraryIndex; report: SyncReport 
             indexFile(db, lib, f, part);
           } catch (e) {
             if (corruptIndex(e)) throw e;
+            // An incomplete exercise set cannot tell Today or a session that
+            // nothing is due. Roll back this scan, keeping the last good index.
+            const code = (e as { code?: string } | null)?.code;
+            if (f.kind === "card" && code && ["EBUSY", "EACCES", "EPERM", "EIO", "EDEADLK", "EDEADLOCK"].includes(code)) throw e;
             // A temporary I/O failure may clear without a file edit. A syntax error waits for an edit.
-            if ((e as { code?: string } | null)?.code) stamp = "";
+            if (code) stamp = "";
             report.errors.push({ path: relative(lib.root, f.path), error: errorLine(e) });
           }
           db.run("insert or replace into files values (?,?,?)", [relative(lib.root, f.path), f.kind, stamp]);

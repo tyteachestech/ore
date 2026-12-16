@@ -167,9 +167,13 @@ const binary = (bytes: Uint8Array, mtime: number, unread?: true): Entry => ({
 let writtenAt = 0;
 const writeTime = (p: string) => (writtenAt = Math.max(Date.now(), writtenAt + 1, (files.get(p)?.mtime ?? 0) + 1));
 /** `text` is the file's, or ignored when `bytes` are given. Explicit times (utimes) stay exact. */
+function unavailable(p: string) {
+  if (disk && downloading.has(rel(p))) return Object.assign(new Error("This file is still downloading from iCloud: try again in a moment"), { code: "EBUSY" });
+  if (disk && (failed.has(rel(p)) || (!scratch(p) && blockedPath(rel(p))))) return Object.assign(new Error(`This file could not be read ${disk.local ? "on this iPhone" : "from iCloud"}: try again in a moment`), { code: "EBUSY" });
+}
 function requireAvailable(p: string) {
-  if (disk && downloading.has(rel(p))) throw Object.assign(new Error("This file is still downloading from iCloud: try again in a moment"), { code: "EBUSY" });
-  if (disk && (failed.has(rel(p)) || (!scratch(p) && blockedPath(rel(p))))) throw Object.assign(new Error(`This file could not be read ${disk.local ? "on this iPhone" : "from iCloud"}: try again in a moment`), { code: "EBUSY" });
+  const error = unavailable(p);
+  if (error) throw error;
 }
 function put(p: string, text: string, mtime = writeTime(p), bytes?: Uint8Array) {
   requireAvailable(p);
@@ -711,7 +715,10 @@ function info(p: string) {
   const away = name && (downloading.has(name) || failed.has(name) || blockedPath(name));
   const m = away ? -1 : e?.mtime ?? 1;
   const diskStamp = name && !away ? known.get(name) : undefined;
-  return { mtimeMs: m, mtime: new Date(m), size: e?.bytes?.length ?? e?.text.length ?? 0, diskStamp, isDirectory: () => !e, isFile: () => !!e };
+  // The Reader may still show a previously loaded article. A scan must know
+  // those bytes are only a fallback, not the current version on disk.
+  return { mtimeMs: m, mtime: new Date(m), size: e?.bytes?.length ?? e?.text.length ?? 0, diskStamp,
+    unavailable: away ? unavailable(p) : undefined, isDirectory: () => !e, isFile: () => !!e };
 }
 export const lstatSync = statSync;
 export const realpathSync = (p: string) => p;

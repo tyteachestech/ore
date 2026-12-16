@@ -1018,11 +1018,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       if (!previewVersion) return; // Already kept on another device.
       const replay = keptPostHistory(p.id, previewVersion, ore);
       const undo = async () => {
-        if (!(await replay(false))) return;
+        await replay(false);
         setDoc((cur) => cur && { ...cur, preview: new Date().toISOString() });
         p.onChanged();
       };
-      const redo = async () => { if (await replay(true)) markKept(); };
+      const redo = async () => { await replay(true); markKept(); };
       p.notify(`Kept “${doc?.title ?? "this post"}” as a source`, "made", undo, redo);
     }, (e) => p.notify(errorText(e), "error"));
   };

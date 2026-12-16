@@ -8,10 +8,11 @@ import { importOnPhone } from "../../../packages/core/src/ingest";
 import { addCourse } from "../../../packages/core/src/ingest/course";
 import { clearPreviews, feedView, markLater, restoreFeed, unfollowFeed } from "../../../packages/core/src/feeds";
 import { setNotes } from "../../../packages/core/src/notes";
-import { createItem, findItem, updateItemMeta } from "../../../packages/core/src/items";
+import { createItem, findItem, markOpened, updateItemMeta } from "../../../packages/core/src/items";
 import { fileItemSkills, itemCardSkills, loadSkills } from "../../../packages/core/src/skills";
 import { ensureTopic, readTopic, writeTopic } from "../../../packages/core/src/topics";
 import { addedAgain, importHistory, keptPostHistory } from "../src/import-actions";
+import { Stale } from "../src/history";
 import { inOrder } from "../src/util";
 import type { AddedSource, InboxImports, KeptPost } from "../src/ore";
 
@@ -192,6 +193,35 @@ async function openFeedPost(skills: string[] = []) {
   return { lib, ore, show, feed, url, id };
 }
 
+test("Undo of Keep as source survives opening the post and a later enrichment stamp", async () => {
+  const { lib, ore, show, id } = await openFeedPost();
+  const kept = await ore<KeptPost>("feed", "keep", id);
+  const replay = keptPostHistory(id, kept.previewVersion!, ore);
+  await markOpened(lib, id);
+  expect(await replay(false)).toBe(true);
+  expect((await show(id)).preview).toBeDefined();
+  expect(await replay(true)).toBe(true);
+  await updateItemMeta(lib, id, (m) => ({ ...m, enriched_at: new Date().toISOString() }));
+  expect(await replay(false)).toBe(true);
+  expect((await show(id)).preview).toBeDefined();
+});
+
+test("Redo of Keep as source survives leaving the Reader after Undo", async () => {
+  const { lib, ore, show, id, url } = await openFeedPost();
+  const kept = await ore<KeptPost>("feed", "keep", id);
+  const replay = keptPostHistory(id, kept.previewVersion!, ore);
+  await replay(false);
+  await ore("feed", "close", id);
+  expect(feedView(lib).posts.map((p) => p.url)).toEqual([url]);
+  await replay(true);
+  expect((await show(id)).preview).toBeUndefined();
+  await replay(false);
+  await ore("feed", "close", id);
+  await clearPreviews(lib, Date.now() + 2 * 86_400_000);
+  expect(() => findItem(lib, id)).toThrow(/no item matches/);
+  await expect(replay(true)).rejects.toBeInstanceOf(Stale);
+});
+
 for (const path of ["Mac Add", "Mac share", "iPhone share"]) test(`adding an open Feed preview by ${path} can be undone until it has work of its own`, async () => {
   const { lib, ore, show, url, id } = await openFeedPost(["ai"]);
   const receipt = path === "Mac Add" ? await ore<AddedSource>("add", url, "--skill=learning", "--no-enrich") : await (async () => {
@@ -204,17 +234,69 @@ for (const path of ["Mac Add", "Mac share", "iPhone share"]) test(`adding an ope
   expect(step.undo).toBeDefined();
   expect(receipt).toMatchObject({ id, fromFeed: true });
   expect(receipt.kept).toBeFalsy(); // report a new save, not “Already here”
+  await markOpened(lib, id);
+  await updateItemMeta(lib, id, (m) => ({ ...m, enriched_at: new Date().toISOString() }));
   await step.undo!();
-  expect((await show(id)).preview).toBeDefined();
+  expect((await show(id)).preview, "Undo returns an automatically opened import to Feed").toBeDefined();
   expect((await show(id)).skills).toEqual(["ai"]); // inherited from the feed
   expect((await show(id)).archived_at).toBeUndefined();
+  await ore("feed", "close", id);
   await step.redo!();
-  expect((await show(id)).preview).toBeUndefined();
+  expect((await show(id)).preview, "Redo keeps a Feed import after leaving the Reader").toBeUndefined();
   expect((await show(id)).skills).toEqual(["ai", "learning"]);
   await setNotes(lib, id, "A note worth keeping");
-  await step.undo!();
+  await expect(step.undo!()).rejects.toBeInstanceOf(Stale);
+  expect((await show(id)).skills).toEqual(["ai", "learning"]);
   expect((await show(id)).preview).toBeUndefined();
   expect((await show(id)).archived_at).toBeUndefined();
+});
+
+test("Redo of a Feed import with a filing leaves history when its preview has expired", async () => {
+  const { lib, ore, url, id } = await openFeedPost();
+  const receipt = await ore<AddedSource>("add", url, "--skill=learning", "--no-enrich");
+  const step = importHistory([receipt], ore, async () => {});
+  await step.undo!();
+  await clearPreviews(lib, Date.now() + 2 * 86_400_000);
+  expect(() => findItem(lib, id)).toThrow(/no item matches/);
+  await expect(step.redo!()).rejects.toBeInstanceOf(Stale);
+});
+
+test("Redo never adopts a Finder edit made after Feed Undo", async () => {
+  const { lib, ore, id } = await openFeedPost();
+  const kept = await ore<KeptPost>("feed", "keep", id);
+  const replay = keptPostHistory(id, kept.previewVersion!, ore);
+  await replay(false);
+  const path = findItem(lib, id).docPath;
+  writeFileSync(path, readFileSync(path, "utf8") + "\nMy correction.");
+  await expect(replay(true)).rejects.toBeInstanceOf(Stale);
+  await ore("feed", "close", id);
+  await clearPreviews(lib, Date.now() + 2 * 86_400_000);
+  expect(findItem(lib, id).body).toContain("My correction.");
+});
+
+test("leaving an ordinary Feed preview still discards it immediately", async () => {
+  const { lib, ore, id } = await openFeedPost();
+  expect(await ore("feed", "close", id)).toEqual({ result: "dropped" });
+  expect(() => findItem(lib, id)).toThrow(/no item matches/);
+});
+
+test("a note arriving after Undo outlives the Feed preview and its Redo", async () => {
+  const { lib, ore, show, id } = await openFeedPost();
+  const kept = await ore<KeptPost>("feed", "keep", id);
+  const replay = keptPostHistory(id, kept.previewVersion!, ore);
+  await replay(false);
+  await ore("feed", "close", id);
+  const dir = findItem(lib, id).dir;
+  const pending = join(dir, ".notes.md.icloud");
+  writeFileSync(pending, "waiting");
+  await clearPreviews(lib, Date.now() + 2 * 86_400_000);
+  expect(readFileSync(pending, "utf8")).toBe("waiting");
+  rmSync(pending);
+  writeFileSync(join(dir, "notes.md"), "A note from another device.");
+  await clearPreviews(lib, Date.now() + 2 * 86_400_000);
+  expect((await show(id)).preview).toBeUndefined();
+  await expect(replay(true)).rejects.toBeInstanceOf(Stale);
+  expect(readFileSync(join(dir, "notes.md"), "utf8")).toBe("A note from another device.");
 });
 
 test("Undo of a Feed import leaves a post filed later safe from close and cleanup", async () => {
@@ -223,12 +305,13 @@ test("Undo of a Feed import leaves a post filed later safe from close and cleanu
   const step = importHistory([receipt], ore, async () => {});
   // Another device files the saved post without first writing a note or highlighting it.
   await fileItemSkills(lib, id, ["learning"]);
-  await step.undo!();
+  await markOpened(lib, id);
+  await expect(step.undo!()).rejects.toBeInstanceOf(Stale);
   expect((await show(id)).preview).toBeUndefined();
   expect(await ore("feed", "close", id)).toEqual({ result: "source" });
   await clearPreviews(lib, Date.now() + 2 * 86_400_000);
-  await step.redo!();
-  await step.undo!();
+  await expect(step.redo!()).rejects.toBeInstanceOf(Stale);
+  await expect(step.undo!()).rejects.toBeInstanceOf(Stale);
   expect((await show(id)).skills).toEqual(["learning"]);
   expect((await show(id)).preview).toBeUndefined();
 });
@@ -431,19 +514,22 @@ test("replaying a filing does not revive a skill archived after the import", asy
   expect(loadSkills(lib).skills.find((s) => s.id === "learning")!.archived).toBe(true);
 });
 
-for (const edit of ["rename", "archive", "pin", "text"]) {
+for (const edit of ["rename", "archive", "pin", "text", "rename with an enrichment stamp"]) {
   test(`Undo of a Feed import keeps the other device’s ${edit} through close and cleanup`, async () => {
     const { lib, ore, url, id } = await openFeedPost();
     const receipt = await ore<AddedSource>("add", url, "--no-enrich");
     const step = importHistory([receipt], ore, async () => {});
     const path = findItem(lib, id).docPath;
+    await markOpened(lib, id);
     if (edit === "rename") await ore("edit", id, "--title=My version");
+    else if (edit === "rename with an enrichment stamp") await updateItemMeta(lib, id, (m) => ({ ...m, title: "My version", enriched_at: new Date().toISOString() }));
     else if (edit === "text") writeFileSync(path, readFileSync(path, "utf8") + "\nA correction in Finder.");
     else await ore(edit, id);
+    await markOpened(lib, id, new Date(Date.now() + 3600_000));
     const saved = readFileSync(path, "utf8");
-    await step.undo!();
-    await step.redo!();
-    await step.undo!();
+    await expect(step.undo!(), "An edited Feed import reports that Undo could not apply").rejects.toBeInstanceOf(Stale);
+    await expect(step.redo!()).rejects.toBeInstanceOf(Stale);
+    await expect(step.undo!()).rejects.toBeInstanceOf(Stale);
     expect(await ore("feed", "close", id)).toEqual({ result: "source" });
     await clearPreviews(lib, Date.now() + 2 * 86_400_000);
     expect(readFileSync(path, "utf8")).toBe(saved);
@@ -458,7 +544,7 @@ for (const cached of [false, true]) test(`Undo of a Later-only post keeps it rea
   expect(feedView(lib).posts).toMatchObject([{ url, later: true }]);
   const receipt = await ore<AddedSource>("add", url, "--no-enrich");
   const step = importHistory([receipt], ore, async () => {});
-  await step.undo!();
+  await expect(step.undo!()).rejects.toBeInstanceOf(Stale);
   expect(await ore("feed", "close", id)).toEqual({ result: "source" });
   await clearPreviews(lib, Date.now() + 2 * 86_400_000);
   expect((await show(id)).preview).toBeUndefined();
@@ -472,7 +558,7 @@ test("Undo of Keep as source protects a rename made on another device", async ()
   expect(await replay(false)).toBe(true);
   expect(await replay(true)).toBe(true);
   await ore("edit", id, "--title=Keep this title");
-  expect(await replay(false)).toBe(false);
+  await expect(replay(false)).rejects.toBeInstanceOf(Stale);
   expect(await ore("feed", "close", id)).toEqual({ result: "source" });
   await clearPreviews(lib, Date.now() + 2 * 86_400_000);
   expect((await show(id)).title).toBe("Keep this title");
