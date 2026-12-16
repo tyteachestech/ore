@@ -6,7 +6,7 @@ import { writeCardMeta, writeNewCard } from "../../../packages/core/src/cards";
 import { importQueued, queueLink, queuedLinks } from "../../../packages/core/src/inbox";
 import { importOnPhone } from "../../../packages/core/src/ingest";
 import { addCourse } from "../../../packages/core/src/ingest/course";
-import { clearPreviews } from "../../../packages/core/src/feeds";
+import { clearPreviews, feedView, markLater, restoreFeed, unfollowFeed } from "../../../packages/core/src/feeds";
 import { setNotes } from "../../../packages/core/src/notes";
 import { createItem, findItem, updateItemMeta } from "../../../packages/core/src/items";
 import { fileItemSkills, itemCardSkills, loadSkills } from "../../../packages/core/src/skills";
@@ -184,11 +184,12 @@ test("Undo pauses automatic retrieval of a partial shared playlist until Redo", 
 async function openFeedPost(skills: string[] = []) {
   const { lib, ore, show } = await library();
   const feed = "http://127.0.0.1:9/feed", url = "http://127.0.0.1:9/post", title = "Spacing";
+  await restoreFeed(lib, { url: feed, title: "Learning", followed_at: new Date().toISOString(), skills }, 0);
   await Bun.write(join(lib.root, ".index", "feeds.json"), JSON.stringify({
     feeds: { [feed]: { checked_at: new Date().toISOString(), posts: [{ feed, url, title }] } },
   }));
   const { meta: { id } } = await createItem(lib, { title, type: "article", url, body: "Space your practice sessions.", preview: true, skills });
-  return { lib, ore, show, url, id };
+  return { lib, ore, show, feed, url, id };
 }
 
 for (const path of ["Mac Add", "Mac share", "iPhone share"]) test(`adding an open Feed preview by ${path} can be undone until it has work of its own`, async () => {
@@ -448,3 +449,18 @@ for (const edit of ["rename", "archive", "pin", "text"]) {
     expect(readFileSync(path, "utf8")).toBe(saved);
   });
 }
+
+for (const cached of [false, true]) test(`Undo of a Later-only post keeps it reachable after unfollowing (cached: ${cached})`, async () => {
+  const { lib, ore, show, feed, url, id } = await openFeedPost();
+  markLater(lib, [url]);
+  await unfollowFeed(lib, feed);
+  if (!cached) rmSync(join(lib.root, ".index", "feeds.json"));
+  expect(feedView(lib).posts).toMatchObject([{ url, later: true }]);
+  const receipt = await ore<AddedSource>("add", url, "--no-enrich");
+  const step = importHistory([receipt], ore, async () => {});
+  await step.undo!();
+  expect(await ore("feed", "close", id)).toEqual({ result: "source" });
+  await clearPreviews(lib, Date.now() + 2 * 86_400_000);
+  expect((await show(id)).preview).toBeUndefined();
+  expect(feedView(lib).posts).toEqual([]);
+});
