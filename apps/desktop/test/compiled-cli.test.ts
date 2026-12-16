@@ -50,7 +50,7 @@ test("the compiled CLI reads a Korean PDF whose font names its encoding", async 
 
 // The Mac can replace a helper lost in runtime startup only until it gives the go-ahead.
 // The helper must leave the rest of stdin intact, even when a whole paste follows in one write.
-// F-new-helper-file, F-new-shell-install-check
+// F-new-helper-file
 test("the bundled command waits for the Mac before it touches the library", async () => {
   const dir = mkdtempSync(join(root, "case-"));
   const env = { ...process.env, ORE_LIBRARY: join(dir, "library"), ORE_NO_ENRICH: "1" };
@@ -106,13 +106,8 @@ test("the bundled command waits for the Mac before it touches the library", asyn
   // Run the same check as CI with a hostile parent environment. Only private scratch files may change.
   const check = join(import.meta.dir, "../scripts/check-bundle.ts");
   const verify = (bundle: string) => Bun.spawnSync([process.execPath, check, bundle], { env: { ...env, ORE_BIN: "/no-such-file", ORE_LIBRARY: join(dir, "untouched") } });
-  // The helper can be fine while the signed shell won't start or can't read it.
   const shell = join(app, "Contents/MacOS/ore");
-  writeFileSync(shell, "#!/bin/sh\nexit 42\n", { mode: 0o755 });
-  const failed = verify(app);
-  expect(failed.exitCode).not.toBe(0);
-  expect(failed.stderr.toString()).toContain("Bundled app");
-  writeFileSync(shell, "#!/bin/sh\n[ \"$1\" = --check-bundle ] && [ \"$ORE_LIBRARY\" = \"$HOME/library\" ] && [ -z \"$ORE_BIN\" ] || exit 1\nexec \"${0%/*}/ore-cli\" today --json\n");
+  writeFileSync(shell, "#!/bin/sh\n[ \"$1\" = --check-bundle ] && [ \"$ORE_LIBRARY\" = \"$HOME/library\" ] && [ -z \"$ORE_BIN\" ] || exit 1\nexec \"${0%/*}/ore-cli\" today --json\n", { mode: 0o755 });
   const healthy = verify(app);
   expect(healthy.stderr.toString()).toBe("");
   expect(healthy.exitCode).toBe(0);
@@ -126,3 +121,31 @@ test("the bundled command waits for the Mac before it touches the library", asyn
   expect(refused.exitCode).not.toBe(0);
   expect(refused.stderr.toString()).toContain("did not signal readiness");
 }, 60_000);
+
+// F-new-package-stage, F-new-shell-install-check. The successful check above
+// uses the compiled helper. Force each failure independently through the very
+// same checker so a helper startup failure cannot stand in for a broken app.
+for (const stage of ["helper", "app"]) test(`the package check reports the failing executable and stops at that stage (${stage})`, () => {
+  const bundle = mkdtempSync(join(root, "failure-"));
+  const folder = join(bundle, "Contents/MacOS");
+  mkdirSync(folder, { recursive: true });
+  const shell = join(folder, "ore"), helper = join(folder, "ore-cli");
+  const check = () => Bun.spawnSync([process.execPath, join(import.meta.dir, "../scripts/check-bundle.ts"), bundle]);
+  writeFileSync(shell, '#!/bin/sh\n: > "$0.ran"\nexit 42\n', { mode: 0o755 });
+  // Supply only the responses needed to reach the app when the helper is healthy.
+  writeFileSync(helper, stage === "helper" ? "#!/bin/sh\nexit 133\n" : `#!/bin/sh
+case "$2" in
+  init) echo 'R{}' ;;
+  skills) echo 'R{"id":"piano"}' ;;
+  add) echo 'R{"id":"note"}' ;;
+  ls) echo 'R[{"id":"note","title":"Notes on recall"}]' ;;
+  search) echo 'R[{"item":"note","title":"Notes on recall"}]' ;;
+  *) exit 1 ;;
+esac
+`, { mode: 0o755 });
+  const failed = check();
+  expect(failed.exitCode).not.toBe(0);
+  expect(existsSync(shell + ".ran")).toBe(stage === "app");
+  const message = stage === "helper" ? "Bundled init failed. exit 133" : "Bundled app failed to read Today. exit 42";
+  expect(failed.stderr.toString()).toContain(message);
+});

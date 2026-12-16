@@ -1,6 +1,6 @@
 // A valid signature alone doesn't tell us whether the packaged app can run its own helper
 // with the final permissions. Use the built copy only, with no user home, library or keys.
-import { spawnSync } from "node:child_process";
+import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,11 +18,16 @@ const env = {
   ORE_NO_ENRICH: "1", ...testSyncEnv(lib, {}),
 };
 
+function failure(r: SpawnSyncReturns<string>) {
+  const reason = r.error?.message || r.signal || `exit ${r.status}`;
+  return r.stderr?.trim() ? reason + "\n" + r.stderr.trim() : reason;
+}
+
 function command<T>(args: string[], body = ""): T {
   const r = spawnSync(bin, ["--from-app", ...args, "--json"], {
     cwd: home, env, input: "G" + body, encoding: "utf8", timeout: 30_000,
   });
-  if (r.status !== 0) throw new Error(`Bundled ${args[0]} failed. ${r.error?.message || r.signal || r.stderr}`);
+  if (r.status !== 0) throw new Error(`Bundled ${args[0]} failed. ${failure(r)}`);
   if (!r.stdout.startsWith("R")) throw new Error(`Bundled ${args[0]} did not signal readiness.`);
   return JSON.parse(r.stdout.slice(1));
 }
@@ -45,7 +50,7 @@ try {
   if (realpathSync(shell) !== shell) throw new Error("Expected the main executable inside the app.");
   const opening = performance.now();
   const r = spawnSync(shell, ["--check-bundle"], { cwd: home, env, encoding: "utf8", timeout: 30_000 });
-  if (r.status !== 0) throw new Error(`Bundled app failed to read Today. ${r.error?.message || r.signal || r.stderr}`);
+  if (r.status !== 0) throw new Error(`Bundled app failed to read Today. ${failure(r)}`);
   const today: Today = JSON.parse(r.stdout);
   if (today.exercises !== 0 || !today.skills.some(s => s.skill === skill.id))
     throw new Error("Bundled app did not find the test skill in Today.");
