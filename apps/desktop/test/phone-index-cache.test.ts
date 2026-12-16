@@ -145,6 +145,51 @@ function phoneLibrary(script: string) {
   `);
 }
 
+test("a ready article and its highlights can open and retry beside a slow file in the same read (F-new-phone-same-batch)", () => {
+  const result = phoneLibrary(String.raw`
+    const { findItem } = await import("../../packages/core/src/items.ts");
+    const dir = "items/2025/ready-" + good + "/";
+    const savedNote = dir + "notes.md", log = dir + "annotations.mac.jsonl";
+    files[savedNote] = "Original note";
+    files[log] = "Original highlight";
+    const slow = folder + "/doc.md";
+    files[slow] = doc(id, "Slow");
+    const reading = Promise.withResolvers(), release = Promise.withResolvers();
+    let attempts = 0;
+    const mount = fs.mountDisk(lib.root, "/folder", async (cmd, args) => {
+      if (cmd !== "library_read") return shell(cmd, args);
+      if (args.paths.includes(slow)) {
+        const old = await shell(cmd, args);
+        reading.resolve();
+        await release.promise;
+        return old;
+      }
+      if (!args.paths.every(p => p.startsWith(dir))) throw Error("Asked for unrelated files");
+      if (++attempts === 1) return args.paths.map(() => null);
+      return shell(cmd, args);
+    });
+    await reading.promise;
+    files[dir + "doc.md"] = doc(good, "New title");
+    files[savedNote] = "New note";
+    files[log] = "New highlight";
+    const read = () => [findItem(lib, good).meta.title, getNotes(lib, good).text, fs.readFileSync(lib.root + "/" + log, "utf8")];
+    const states = [];
+    const article = (async () => {
+      states.push(await fs.openingSource(good));
+      const retry = await Promise.all([fs.openingSource(good), fs.openingSource(good)]);
+      if (retry.every(Boolean)) states.push(read());
+    })();
+    // Every unheld native response is synchronous. Check before we release the slow one.
+    await new Promise(resolve => setImmediate(resolve));
+    const before = states.slice();
+    release.resolve();
+    await Promise.all([mount, article]);
+    console.log(JSON.stringify({ before, after: read(), attempts, due: today(lib).due }));
+  `);
+  const expected = ["New title", "New note", "New highlight"];
+  expect(JSON.parse(result)).toEqual({ before: [false, expected], after: expected, attempts: 2, due: 1 });
+});
+
 test("a phone launch retry drops the previous listing’s deleted sources and exercises (F-new-phone-retry-deleted)", () => {
   const result = phoneLibrary(String.raw`
     // One library spanning multiple native reads. Opening the first article

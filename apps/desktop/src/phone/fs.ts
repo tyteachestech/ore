@@ -357,8 +357,8 @@ export async function saveToDisk() {
 // An iOS update moves the private container. Other mounts keep their own full paths.
 export const folderKey = (root: string, { local, relative }: LibraryMode) => local && relative ? "app:" + relative : root;
 
-type Batch = { files: Stamped[]; texts: Promise<(string | null)[]>; applied?: boolean };
-let mounting: Promise<{ scan: FirstScan; batches: Batch[] }> | undefined;
+type Mount = { scan: FirstScan; ready: Promise<number>; selected: Map<string, Promise<number>> };
+let mounting: Promise<Mount | undefined> | undefined;
 
 /** Load the files already on this phone. The next scan brings in late downloads. */
 export async function mountDisk(prefix: string, root: string, invoke: Invoke, mode: LibraryMode = { local: false, syncing: false }, listing?: Promise<FirstScan>) {
@@ -384,16 +384,17 @@ export async function mountDisk(prefix: string, root: string, invoke: Invoke, mo
   const opening = mounting = (async () => {
     const scan = listing ? await listing : { ...await invoke<Scan>("library_scan", { root, local }), startedAt };
     // Another launch attempt may already be using a newer listing.
-    if (disk !== here) return { scan, batches: [] };
+    if (disk !== here) return;
     reconcileListing(scan);
     listOthers(scan.other);
-    return { scan, batches: requestFiles(scan.files) };
+    return { scan, ready: readFiles(scan.files), selected: new Map<string, Promise<number>>() };
   })();
   try {
-    const { scan, batches } = await opening;
-    await receive(batches, opening);
+    const active = await opening;
+    if (!active) return;
+    await active.ready;
     if (opening !== mounting) return;
-    scannedAt = scan.startedAt;
+    scannedAt = active.scan.startedAt;
   } finally {
     if (mounting === opening) mounting = undefined;
   }
@@ -468,11 +469,13 @@ function setUnavailable({ waiting, blocked: missing = [], blockedDirs = [], agen
 
 /** The Reader can open one complete folder from the first scan. Never guess from
  *  the preview, a short id, a renamed folder or one of several copies. Its own
- *  remaining batches (including every device's highlights) still have to arrive. */
+ *  files (including every device's highlights) still have to arrive. */
 export async function openingSource(id: string) {
   const opening = mounting;
   if (!opening || !isUlid(id)) return false;
-  const { scan, batches } = await opening;
+  const active = await opening;
+  if (!active || opening !== mounting) return false;
+  const { scan, ready, selected } = active;
   // show only checks that skills.yaml exists. The article's actual skill ids
   // come from its doc.md. Reading the list of skills still waits for the file.
   if (blockedPath("skills.yaml") || !scan.files.some(([r]) => r === "skills.yaml")) return false;
@@ -481,11 +484,22 @@ export async function openingSource(id: string) {
   const dir = parent(docs[0]![0]);
   const needed = (r: string) => r.startsWith(dir + "/");
   if (blockedPath(dir) || blocked.some(needed) || scan.waiting.some(needed)) return false;
-  await receive(batches.filter((batch) => batch.files.some(([r]) => needed(r))), opening);
-  return opening === mounting && scan.files.every(([r]) => !needed(r) || !failed.has(r));
+  // A slow file may share the native read. Ask for just this article once
+  // across concurrent opens. Either read can finish it first.
+  const pending = scan.files.filter(([r]) => needed(r) && failed.has(r));
+  if (pending.length) {
+    let reading = selected.get(dir);
+    if (!reading) {
+      reading = readFiles(pending, opening).finally(() => selected.delete(dir));
+      selected.set(dir, reading);
+    }
+    await Promise.race([ready, reading]);
+  }
+  return opening === mounting && pending.every(([r]) => !failed.has(r));
 }
 
-function requestFiles(list: Stamped[]): Batch[] {
+async function readFiles(list: Stamped[], opening?: typeof mounting): Promise<number> {
+  const here = disk!;
   // A scan can say a download finished just before the whole library_read call is
   // interrupted. Keep both placeholders and old copies guarded until we have the
   // actual text. An interrupted request spends none of the per-file retry budget.
@@ -497,25 +511,20 @@ function requestFiles(list: Stamped[]): Batch[] {
   const parts: Stamped[][] = [];
   for (let i = 0; i < list.length; i += 400) parts.push(list.slice(i, i + 400));
   // Asked for together: one after another, seven parts of a 950-source library held the launch about 260 ms.
-  return parts.map((files) => ({ files, texts: disk!.invoke<(string | null)[]>("library_read", { root: disk!.root, paths: files.map(([r]) => r) }) }));
-}
-
-/** The mount and the Reader share each response. A null counts as one try,
- *  an interrupted request counts as none and a later scan can ask again. */
-async function receive(batches: Batch[], opening?: typeof mounting): Promise<number> {
-  const got = await Promise.all(batches.map((part) => part.texts));
-  if (opening && opening !== mounting) return 0;
+  const got = await Promise.all(parts.map((files) =>
+    here.invoke<(string | null)[]>("library_read", { root: here.root, paths: files.map(([r]) => r) })));
+  if (disk !== here || (opening && opening !== mounting)) return 0;
   let landed = 0;
-  batches.forEach((batch, n) => {
-    if (batch.applied) return;
-    batch.applied = true;
+  parts.forEach((batch, n) => {
     const texts = got[n]!;
-    batch.files.forEach(([r, mtime, stamp], j) => {
-      if (unsent.has(r)) return;
+    batch.forEach(([r, mtime, stamp], j) => {
+      // A successful read consumes this request. The later response must
+      // never reapply older bytes, even after a local edit reached disk.
+      const request = failed.get(r);
+      if (unsent.has(r) || request?.stamp !== stamp) return;
       const text = texts[j];
       if (text == null) {
-        const f = failed.get(r);
-        if (f?.stamp === stamp) f.tries++;
+        request.tries++;
         return;
       }
       failed.delete(r);
@@ -571,7 +580,7 @@ async function scan(retryFailed = false): Promise<boolean> {
   const removed = reconcileListing(scan);
   const given = (r: string, stamp: string) => !retryFailed && failed.get(r)?.stamp === stamp && failed.get(r)!.tries >= TRIES;
   const changed = scan.files.filter(([r, , stamp]) => (known.get(r) !== stamp || failed.has(r)) && !unsent.has(r) && !given(r, stamp));
-  const landed = await receive(requestFiles(changed));
+  const landed = await readFiles(changed);
   listOthers(scan.other);
   lastSync = Date.now();
   // Only what came in counts: a file that still can't be read is asked again, but changes nothing.

@@ -353,23 +353,12 @@ journey("two devices: the phone shows the last Sources list during a slow read, 
     const delayed = path => path.endsWith("-${id}/doc.md");
     shell.invoke = async (cmd, args, opts) => {
       if (!sessionStorage.getItem("hold")) return native(cmd, args, opts);
-      if (cmd === "library_scan") {
-        const out = await native(cmd, args, opts);
-        // The edited article and the skills list share a slow batch, as in a large library.
-        const slow = out.files.filter(([path]) => delayed(path) || path === "skills.yaml");
-        out.files = out.files.filter(file => !slow.includes(file));
-        while (out.files.length % 400) out.files.push(["padding/" + out.files.length + ".md", 1, "1"]);
-        out.files.push(...slow);
-        return out;
-      }
-      if (cmd === "library_read") {
-        if (args.paths.some(delayed)) {
-          window.readingFiles = true;
-          await held;
-          window.readingFiles = false;
-        }
-        const out = await native(cmd, args, opts);
-        return out.map((text, i) => args.paths[i].startsWith("padding/") ? "" : text);
+      // Hold only reads that actually need the slow document. The other
+      // article is in the same native batch on this small library.
+      if (cmd === "library_read" && args.paths.some(delayed)) {
+        window.readingFiles = true;
+        await held;
+        window.readingFiles = false;
       }
       if (cmd === "library_apply" && window.readingFiles) window.wroteEarly = true;
       return native(cmd, args, opts);
