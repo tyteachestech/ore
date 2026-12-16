@@ -1098,3 +1098,50 @@ journey("Trying now and Forge keep a readable plan beside a download warning and
     await ore("annotate", id, "--status=deleted");
   }
 });
+
+/** Pick two techniques in order. While the second downloads the first is the best available choice. */
+async function withPickedPlan(run: (first: string, picked: string, path: string, placeholder: string) => Promise<void>) {
+  const add = async (plan: string) => await ore("try", "--skill=learning", "--plan", plan) as { id: string; item: string };
+  const a = await add("Sketch the outline");
+  const b = await add("Read the draft aloud");
+  const { dir } = await ore("show", b.item) as { dir: string };
+  const path = join(dir, "doc.md"), placeholder = join(dir, ".doc.md.icloud");
+  try {
+    await ore("try", a.id, "--pick");
+    await ore("try", b.id, "--pick");
+    await run(a.id, b.id, path, placeholder);
+  } finally {
+    if (existsSync(placeholder)) renameSync(placeholder, path);
+    await ore("annotate", a.id, "--status=deleted");
+    await ore("annotate", b.id, "--status=deleted");
+  }
+}
+
+journey("Trying now keeps a reflection with its plan when another choice arrives", async (page) => {
+  await withPickedPlan(async (first, picked, path, placeholder) => {
+    renameSync(path, placeholder);
+    await page.getByRole("button", { name: /^Learning/ }).first().click();
+    const warning = page.getByRole("alert").filter({ hasText: /techniques.*iCloud/ });
+    const now = (id: string) => page.locator(`.try-now[data-try="${id}"]`);
+    const field = page.getByLabel("How did it go?");
+    const words = "One sketch made the structure clearer.";
+    await now(first).getByRole("checkbox").click();
+    await field.fill(words);
+    renameSync(placeholder, path);
+    await warning.getByRole("button", { name: "Try again" }).click();
+    await now(picked).waitFor();
+    if (await field.isVisible()) throw new Error("The reflection stayed open under a different plan");
+    await now(picked).getByRole("checkbox").click();
+    if (await field.inputValue()) throw new Error("The other plan inherited the reflection");
+    await field.press("Escape");
+    await page.getByRole("button", { name: "Waiting: Sketch the outline" }).click();
+    await page.getByRole("button", { name: "Try this now" }).click();
+    if (!(await field.isVisible())) await page.getByRole("button", { name: "I did it" }).click();
+    if ((await field.inputValue()) !== words) throw new Error("The outline lost its reflection");
+    await field.press("Enter");
+    await page.locator(".try-use").filter({ hasText: words }).waitFor();
+    const plans = await ore("tries", "--skill=learning") as { id: string; uses?: { reflection?: string }[] }[];
+    if (plans.find(t => t.id === first)?.uses?.[0]?.reflection !== words || plans.find(t => t.id === picked)?.uses?.length)
+      throw new Error("The reflection was saved against the wrong plan");
+  });
+});

@@ -293,7 +293,8 @@ const usedHint = (t: Try) => (usesOf(t) ? `Used ${usesOf(t)} of ${MINE_FROM + 1}
 
 /** The skill page's own piece of it: the one try he is on, in one line, the waiting ones as stones, and the door to the Forge. */
 export function TryingNow({ tries, onSub, head }: { tries: Tries; onSub: (s: Sub) => void; head: (action: ReactNode, actions: MenuAction[], body: ReactNode) => ReactNode }) {
-  const [did, setDid] = useState(false);
+  // A download can change which plan is active while he writes about this one.
+  const [writing, setWriting] = useState<string | null>(null);
   const ts = tries.ts ?? [];
   const now = ts.find((t) => t.active);
   const waiting = ts.filter((t) => t.status === "open" && !t.active);
@@ -312,7 +313,7 @@ export function TryingNow({ tries, onSub, head }: { tries: Tries; onSub: (s: Sub
       {now ? (
         <div className="try-now" data-try={now.id}>
           <Hint text="I did it">
-            <button className="try-check" role="checkbox" aria-checked={false} aria-label="I did it" onClick={() => setDid(true)} />
+            <button className="try-check" role="checkbox" aria-checked={false} aria-label="I did it" onClick={() => setWriting(now.id)} />
           </Hint>
           <Hint text="Open its plan">
             <button className="try-line" data-find="" onClick={() => onSub(`try:${now.id}`)}>
@@ -323,7 +324,7 @@ export function TryingNow({ tries, onSub, head }: { tries: Tries; onSub: (s: Sub
           <Hint text={usedHint(now)}>
             <span className="try-stone" role="img" aria-label={usedHint(now)}><Stone uses={usesOf(now)} /></span>
           </Hint>
-          {did && <Did t={now} onClose={() => setDid(false)} onSave={(text, mine) => tries.did(now, text, mine)} />}
+          {writing === now.id && <Did key={now.id} t={now} onClose={() => setWriting(id => id === now.id ? null : id)} onSave={(text, mine) => tries.did(now, text, mine)} />}
         </div>
       ) : tries.ts && !tries.error && (
         <p className="quiet">{ts.length ? "Nothing in the works. Pick the next one in the Forge." : "Mark a technique with Try it while you read, or add one in the Forge."}</p>
