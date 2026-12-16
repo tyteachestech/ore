@@ -286,6 +286,66 @@ test("an earlier saved list stays available while the device logs are offline", 
   expect(sourceCatalog(lib)[0]?.unavailable).toContain("Finder");
 });
 
+function finishNoteDownload(lib: Library, item: Item, earlierQuestion: boolean) {
+  const note = join(item.dir, ".notes.md.icloud");
+  writeFileSync(note, "My note");
+  expect(sourceCatalog(lib).find(row => row.dir === item.dir)?.unavailable).toContain("Finder");
+  const lost = earlierQuestion ? ["$.history", "$.revisions", "$.questions[0].rev"] : ["$.questions"];
+  for (const field of lost) damageCachedMark(lib, item.dir, field);
+  renameSync(note, join(item.dir, "notes.md"));
+}
+
+// F-new-catalog-note-recovery
+for (const state of ["empty", "new question", "earlier question"]) test(`a finished note download leaves the article usable beside a waiting book (${state})`, async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "article", title: "Learn", body: "Try recall." });
+  const other = await createItem(lib, { type: "article", title: "Book", body: "A different source." });
+  const book = join(dirname(item.dir), "My book");
+  renameSync(other.dir, book);
+  const ask = () => addHighlight(item, { exact: item.body, intent: "question" });
+  const earlier = state === "earlier question" ? ask() : undefined;
+  finishNoteDownload(lib, item, !!earlier);
+  const mark = state === "new question" ? ask() : earlier;
+  renameSync(join(book, "doc.md"), join(book, ".doc.md.icloud"));
+  for (let run = 0; run < 2; run++) {
+    expect(listedItem(lib, item.meta.id).body).toBe(item.body);
+    expect(findItem(lib, item.meta.id).dir).toBe(item.dir);
+    if (mark) expect(findAnnotation(lib, mark.id).item.dir).toBe(item.dir);
+    const rows = sourceCatalog(lib);
+    expect(rows.filter(row => !row.unavailable)).toMatchObject([{ dir: item.dir, questions: mark ? [{ id: mark.id }] : [] }]);
+    expect(rows.find(row => row.dir === book)?.unavailable).toContain("My book");
+  }
+});
+
+// F-new-catalog-note-recovery
+for (const waiting of ["copy", "book"]) test(`a finished note download cannot clear a missing phone answer (${waiting})`, async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "article", title: "Learn", body: "Try recall." });
+  const mark = addHighlight(item, { exact: item.body, intent: "question" });
+  const phone = join(item.dir, "annotations.phone.jsonl");
+  const latest = JSON.stringify({ ...mark, rev: 2, answers: [{ text: "From phone", ts: mark.ts }] }) + "\n";
+  // Either the partial list saw the answer or only the missing copy has it.
+  if (waiting === "book") writeFileSync(phone, latest);
+  finishNoteDownload(lib, item, true);
+  const dir = join(dirname(item.dir), waiting === "copy" ? "." + basename(item.dir) + " copy.icloud" : "My book");
+  if (waiting === "copy") {
+    cpSync(item.dir, dir, { recursive: true });
+    writeFileSync(join(dir, "annotations.phone.jsonl"), latest);
+  } else {
+    mkdirSync(dir);
+    writeFileSync(join(dir, ".doc.md.icloud"), "");
+    rmSync(phone);
+  }
+  for (let run = 0; run < 2; run++) {
+    await expect(answerQuestion(lib, mark.id, { text: "From Mac" })).rejects.toThrow(/Finder/);
+    expect(sourceCatalog(lib)[0]?.unavailable).toContain("Finder");
+  }
+  writeFileSync(phone, latest);
+  rmSync(dir, { recursive: true });
+  const { question } = await answerQuestion(lib, mark.id, { text: "From Mac" });
+  expect(question.answers?.map(a => a.text)).toEqual(["From phone", "From Mac"]);
+});
+
 // F-new-catalog-missing-answer, F-new-catalog-missing-details, F-new-catalog-legacy-answer
 for (const [earlier, fields] of [
   [false, ["ts", "rev", "id", "item", "answers", "$.questions", "$.revisions[0]", "$.details.path", "$.meta.title", "$.meta.id"]],

@@ -111,10 +111,11 @@ function readRow(lib: Library, stored: Stored, mode: ReadMode) {
     const row: SavedRow = JSON.parse(stored.data);
     if (row.dir !== stored.dir || resolve(row.dir) !== row.dir || dirname(dirname(row.dir)) !== paths.items(lib)) return;
     if (row.details.path !== relative(lib.root, join(row.dir, "doc.md"))) return;
-    let checkLogs = false;
+    let missingMarks = false;
+    let checkLogs: ListedFolder["checkLogs"];
     for (const key of ["questions", "tries", "links"] as const) if (!Array.isArray(row[key])) {
       if (mode !== "partial") return;
-      if (key !== "links") checkLogs = true;
+      if (key !== "links") missingMarks = true;
       row[key] = [];
     }
     if (row.firstHighlight !== undefined && typeof row.firstHighlight !== "string") {
@@ -128,7 +129,14 @@ function readRow(lib: Library, stored: Stored, mode: ReadMode) {
       // Keep its warning even if the passage or answer can't be displayed.
       const marks = [...row.questions, ...row.tries];
       row.revisions = seen?.revisions ?? revisionsOf(row.meta.id, marks.filter(validIdentity));
-      checkLogs = !seen && (checkLogs || row.revisions.length !== marks.length);
+      if (!seen && (missingMarks || row.revisions.length !== marks.length)) {
+        // An interrupted list recorded no filenames. It cannot confirm
+        // a duplicate. Beside an unrelated download, still wait if the
+        // lost entry could hide an answer or a whole set of marks.
+        const uncertain = missingMarks ? !!row.firstHighlight || !!marks.length
+          : marks.some(a => !validIdentity(a) && (!a || a.item !== row.meta.id || a.rev !== undefined || a.answers?.length));
+        checkLogs = stored.stamp === "" && row.unavailable && !row.history && !uncertain ? "copy" : "always";
+      }
       row.questions = row.questions.filter(validRevision);
       row.tries = row.tries.filter(validRevision);
     } else {
@@ -242,7 +250,7 @@ export type ListedFolder = Pick<SourceRow, "firstHighlight" | "revisions"> & {
   id: string;
   title: string;
   stamp: string;
-  checkLogs?: boolean;
+  checkLogs?: "copy" | "always";
 };
 
 /** Keep the identity of every folder separate from the one shown per source. */
