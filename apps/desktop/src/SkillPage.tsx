@@ -19,7 +19,8 @@ import { askFirst, MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { DotRing } from "./Ring";
 import { Gem, GEM_WORD, gemHint, GemRing, levelRing, NearGoal, type GemKind } from "./Gem";
 import { change, valueChange } from "./change";
-import { depthText, levelProgress, ore, opt, PHONE, type Question, type Research, type Skill, type SkillStats } from "./ore";
+import { addedAgain, importHistory } from "./import-actions";
+import { depthText, levelProgress, ore, opt, PHONE, type AddedSource, type Question, type Research, type Skill, type SkillStats } from "./ore";
 import { AnswerBox, AskQuestion, announce, questionText, typedQuestion, useQuestionEdits } from "./Questions";
 import { SkillChip, SkillName } from "./Skills";
 import { Roll } from "./Roll";
@@ -201,7 +202,7 @@ export function SkillPage({ skill, view, search, targets, blocked, onOpen, onQue
       >
         {children}
       </Fold>
-      <Questions skill={skill.id} onMatches={onMatches} onQuestion={onQuestion} onOpenSource={onOpenSource} onAdded={onAdded} notify={notify} />
+      <Questions skill={skill} onMatches={onMatches} onQuestion={onQuestion} onOpenSource={onOpenSource} onAdded={onAdded} notify={notify} />
     </div>
   );
   const shown = typeof sub === "string" && sub.startsWith("try:") ? tries.ts?.find((t) => t.id === sub.slice(4)) : undefined;
@@ -638,7 +639,7 @@ function Growth({ points }: { points: SkillStats["growth"] }) {
 /** Questions (D47, D75): his questions under this skill. Answer writes toward the answer in place;
  *  Begin research runs D17 research, and a source added from it is linked to the question. Nothing
  *  counts or badges them (D23). */
-function Questions({ skill, onMatches, onQuestion, onOpenSource, onAdded, notify }: { skill: string; onMatches: Props["onMatches"]; onQuestion: (q: Question) => void; onOpenSource: (id: string) => void; onAdded: () => void; notify: Notify }) {
+function Questions({ skill, onMatches, onQuestion, onOpenSource, onAdded, notify }: { skill: Skill; onMatches: Props["onMatches"]; onQuestion: (q: Question) => void; onOpenSource: (id: string) => void; onAdded: () => void; notify: Notify }) {
   const [qs, setQs] = useState<Question[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const opening = useLate(qs === null && !loadError, 300);
@@ -667,7 +668,7 @@ function Questions({ skill, onMatches, onQuestion, onOpenSource, onAdded, notify
     setLoadError(null);
     queueMicrotask(() => {
       if (!live) return;
-      ore<Question[]>("questions", opt("skill", skill)).then(
+      ore<Question[]>("questions", opt("skill", skill.id)).then(
         (r) => live && (writes.current === at ? setQs(r) : writes.current % 2 ? (owed.current = true) : reload()),
         (e) => live && setLoadError(errorText(e)),
       );
@@ -675,7 +676,7 @@ function Questions({ skill, onMatches, onQuestion, onOpenSource, onAdded, notify
     return () => {
       live = false;
     };
-  }, [skill, version, changes]);
+  }, [skill.id, version, changes]);
 
   useLayoutEffect(() => {
     if (!onMatches) return;
@@ -729,7 +730,7 @@ function Questions({ skill, onMatches, onQuestion, onOpenSource, onAdded, notify
     >
       {asking && (
         <AskQuestion
-          skills={[skill]}
+          skills={[skill.id]}
           notify={notify}
           onDone={(added) => {
             setAsking(false);
@@ -781,7 +782,7 @@ function moveRow(e: ReactKeyboardEvent<HTMLButtonElement>) {
 
 function QuestionRow({ q, skill, onQuestion, onOpenSource, onAdded, onStatus, onRemove, onChanged, onWriting, notify }: {
   q: Question;
-  skill: string;
+  skill: Skill;
   onQuestion: (q: Question) => void;
   onOpenSource: (id: string) => void;
   onAdded: () => void;
@@ -821,17 +822,15 @@ function QuestionRow({ q, skill, onQuestion, onOpenSource, onAdded, onStatus, on
     if (adding.includes(url)) return;
     setAdding((a) => [...a, url]);
     try {
-      const r = await ore<{ id: string; title: string; kept?: boolean }>("add", url, opt("skill", skill), opt("for", q.id));
-      setAdded((a) => [...a, url]);
-      // As adding from the bar: Undo archives what was just added, ⇧⌘Z brings it back.
-      const keep = (on: boolean) =>
-        ore("archive", r.id, ...(on ? ["--undo"] : [])).then(() => (setAdded((a) => (on ? [...a, url] : a.filter((u) => u !== url))), onAdded(), onChanged()));
-      // One already in the library stays: only what this added can be taken back.
-      if (r.kept) notify(`“${r.title}” is already in your library`);
-      // An import can take a minute: ⌘Z meanwhile acts on the steps already made, and this one goes on once it lands.
-      else notify(`Added “${r.title}”`, "info", () => keep(false), () => keep(true));
-      onAdded();
-      onChanged();
+      const r = await ore<AddedSource>("add", url, opt("skill", skill.id), opt("for", q.id));
+      const show = (on: boolean) => setAdded((a) => on ? [...a, url] : a.filter((u) => u !== url));
+      const refresh = async () => { onAdded(); onChanged(); };
+      const { undo, redo } = importHistory([r], ore, refresh);
+      show(true);
+      // Keep the question linked. Only change the Add button once Undo or Redo has succeeded.
+      const message = r.kept ? addedAgain(r.title, r.filed ?? [], !!r.restored, [skill], [skill.id]) : `Added “${r.title}”`;
+      notify(message, "info", undo && (() => undo().then(() => show(false))), redo && (() => redo().then(() => show(true))));
+      await refresh();
     } catch (e) {
       notify(errorText(e), "error");
     }

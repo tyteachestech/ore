@@ -5,7 +5,7 @@ import { markSkillFolders, originalViewFile, paths, sourceExcerpt, withLock } fr
 import {
   digAnswer, digAsk, digReady, digState, dropDig, endDig, startDig, type Dig,
   reimportSource,
-  checkItemSkills,
+  checkItemSkills, ImportFilingSchema,
   tryView,
   undoReimport,
   readTables,
@@ -24,7 +24,7 @@ import {
   redoPageText,
   enrichLogs, markEnrichSkipped, type Item, type Library,
   acceptSuggestedSkill, keepPreview, addHighlight, addPoint, backfillSource, courseCoverFile, makeCourseCover, thumbnailFile, addSnippet, addSource, addTab, addText, anchorAnnotations, AnnotationStatus, dismissSuggestedSkill, findAnnotation, findItem, Intent, ItemStatus, ItemType, undoSuggestedSkill,
-  addCourse, courseLessons, isCourseUrl, peekLink, planCourse, renameCourse, setCourseArchived, setCourseSkills,
+  addCourse, type CourseAdded, courseLessons, isCourseUrl, peekLink, planCourse, renameCourse, setCourseArchived, setCourseSkills,
   appendNote, attachToNote, backlinks, getDiagram, getNotes, linkDiagram, movedDiagram, newDiagram, renameDiagram, setDiagram, listItems, answerQuestion, matchQuestion, questionFor, checkSkills, listQuestions, listTries, tryingNow, tryLine, markTried, planTry, addTry, useCount, loadSkills, openLibrary, setSkillLook, archiveSkill, addSkill, arrangeSkills, SkillLayoutSchema, removeSkill, restoreSkill, renameItem, setItemAuthor, setItemPriority, checkPriority, setItemArchived, setItemPinned, fileItemSkills, SkillColor, sourceFile, reviseAnnotation, highlightMove, setItemStatus, markOpened, transcriptOf, attachAudiobook, removeAudiobook, restoreAudiobook, setNotes, setPrequestionAttempt, stringifyFrontmatter, audioOf,
   type AnchoredAnnotation, type Annotation, type AnnotationPatch,
 } from "@ore/core";
@@ -41,7 +41,7 @@ function afterAdd(lib: Library, item: Awaited<ReturnType<typeof addSource>>, noE
 }
 import { fromBase64, int, need, oneOf, progress, readStdin, str, strs, table } from "./util.ts";
 import { startEnrich, startEnrichMany, startTables } from "./background.ts";
-import { canFill, fillOwed, importQueued, queueFile, queueLink, queuedLinks, removeQueuedLink, restoreQueuedLink } from "@ore/core";
+import { canFill, fillOwed, importedSource, importQueued, queueFile, queueLink, queuedLinks, removeQueuedLink, restoreQueuedLink } from "@ore/core";
 
 const INTENTS = Intent.options;
 
@@ -77,12 +77,55 @@ function courseNow(lib: Library, id: string) {
   return { skills: first?.meta.skills ?? [], first: first && { id: first.meta.id, title: first.meta.title, status: first.meta.status } };
 }
 
+/** Include every completed change, even on a course whose remaining lessons failed. */
+function addedCourse(lib: Library, r: CourseAdded, enrich: string) {
+  const lessons = r.added.map((i) => ({ id: i.meta.id, title: i.meta.title, type: i.meta.type, part: i.meta.course!.part }));
+  const filled = r.filled.map((i) => ({ id: i.meta.id, title: i.meta.title, part: i.meta.course!.part }));
+  return {
+    course: r.course, lessons, kept: r.kept, filled, failed: r.failed, filed: r.filed, filings: r.filings,
+    restored: r.restored, enrich, ...courseNow(lib, r.course.id),
+  };
+}
+export type AddedCourse = ReturnType<typeof addedCourse>;
+
 /** His first highlight or note line in a Feed post keeps it as a source, and starts its enrich. */
 async function keptFromFeed(lib: Library, item: Item): Promise<boolean> {
   if (!item.meta.preview || !(await keepPreview(lib, item.meta.id))) return false;
   startEnrich(lib, item.meta.id);
   return true;
 }
+
+/** The source returned by `ore add`. A duplicate can be both restored and newly filed. */
+function addedSource(item: Awaited<ReturnType<typeof addSource>>, path: string, enrich: string) {
+  const { kept, ...source } = importedSource(item);
+  return { ...source, ...(kept && { kept }), type: item.meta.type, path, enrich };
+}
+export type AddedSource = ReturnType<typeof addedSource>;
+
+async function importedInbox(lib: Library, owe: boolean) {
+  const r = await importQueued(lib, async (url, skills) => {
+    // A playlist or a course the phone queued comes in here as a course, a lesson per video (D79): its own
+    // add refuses one, which the phone says the Mac does (Codex UX sweep 8). The phone (--owe) can't.
+    // A playlist only: an Academy lesson's own link stays one source, as the phone adds it.
+    if (!owe && isCourseUrl(url) && /youtube\.com\/playlist\?/i.test(url)) {
+      const c = await addCourse(lib, await planCourse(url), { skills });
+      // Nothing came in and nothing was here: the link waits with the reason, for a retry.
+      if (!c.added.length && c.failed.length && !c.kept) throw new Error(c.failed[0]!.error);
+      const enrich = startEnrichMany(lib, c.added.map((i) => i.meta.id));
+      const first = c.added[0] ?? courseLessons(lib, c.course.id)[0];
+      return { ...addedCourse(lib, c, enrich), id: first?.meta.id ?? c.course.id, title: c.course.title, kept: !c.added.length };
+    }
+    const item = await addSource(lib, url, { skills, owe });
+    afterAdd(lib, item, false);
+    return importedSource(item);
+  });
+  // What a phone added with a part owed (a video's transcript) is filled here, then enriched.
+  // --owe (the iPhone): an episode is in at once, and the app fills it after, showing how far it is.
+  const filled = owe ? [] : (await fillOwed(lib)).map((i) => ({ id: i.meta.id, title: i.meta.title }));
+  for (const i of filled) startEnrich(lib, i.id);
+  return { ...r, filled };
+}
+export type InboxImports = Awaited<ReturnType<typeof importedInbox>>;
 
 /** `ore ls`: one source as a list row. */
 const listedJson = (logs: ReturnType<typeof enrichLogs>, row: SourceRow) => ({
@@ -133,14 +176,13 @@ export const itemCommands: Record<string, Command> = {
         // One background run enriches the lessons in course order, so the AI isn't asked 14 things at once.
         const enrich = f["no-enrich"] ? "skipped" : startEnrichMany(lib, r.added.map((i) => i.meta.id));
         if (f["no-enrich"]) for (const i of r.added) markEnrichSkipped(lib, i.meta.id);
-        const lessons = r.added.map((i) => ({ id: i.meta.id, title: i.meta.title, type: i.meta.type, part: i.meta.course!.part }));
-        const filled = r.filled.map((i) => ({ id: i.meta.id, title: i.meta.title, part: i.meta.course!.part }));
+        const data = addedCourse(lib, r, enrich);
+        const { lessons, filled } = data;
         const failed = r.failed.map((x) => `  lesson ${x.part} (${x.title}): ${x.error}`);
         return {
-          // The course as it stands (skills, first lesson), so the app can say what adding it again did.
-          data: { course: r.course, lessons, kept: r.kept, filled, failed: r.failed, filed: r.filed, restored: r.restored, enrich, ...courseNow(lib, r.course.id) },
+          data,
           text: [`Added ${lessons.length} lesson${lessons.length === 1 ? "" : "s"} of ${r.course.title} (${r.course.id})${r.kept ? `; ${r.kept} already here` : ""}${filled.length ? `; added the page text to ${filled.length}` : ""}`, ...(failed.length ? ["Failed (run the same command again to retry just these):", ...failed] : [])].join("\n"),
-          exitCode: r.failed.length && !lessons.length ? 1 : 0,
+          exitCode: r.failed.length && !lessons.length && !filled.length && !r.restored.length && !r.filings.length ? 1 : 0,
         };
       }
       // Transcribing audio takes minutes: it reports how far it has got (the app shows it on the add bar).
@@ -159,7 +201,7 @@ export const itemCommands: Record<string, Command> = {
       const enrich = afterAdd(lib, item, !!f["no-enrich"]);
       const path = relative(lib.root, item.docPath);
       return {
-        data: { id: item.meta.id, title: item.meta.title, type: item.meta.type, path, enrich, ...(kept ? { kept, filed: item.filed, restored: item.restored, status: item.meta.status, skills: item.meta.skills } : {}) },
+        data: addedSource(item, path, enrich),
         text: kept ? `Already here: ${item.meta.title} (${item.meta.id})\n  skills ${item.meta.skills.join(", ") || "none"}` : `Added: ${item.meta.title} (${item.meta.id})\n  ${item.meta.type} → ${path}\n  enrichment ${enrich}`,
       };
     },
@@ -189,30 +231,12 @@ export const itemCommands: Record<string, Command> = {
         return { data: queuedLinks(lib), text: "Restored" };
       }
       if (f.import) {
-        const r = await importQueued(lib, async (url, skills) => {
-          // A playlist or a course the phone queued comes in here as a course, a lesson per video (D79): its own
-          // add refuses one, which the phone says the Mac does (Codex UX sweep 8). The phone (--owe) can't.
-          // A playlist only: an Academy lesson's own link stays one source, as the phone adds it.
-          if (!f.owe && isCourseUrl(url) && /youtube\.com\/playlist\?/i.test(url)) {
-            const c = await addCourse(lib, await planCourse(url), { skills });
-            // Nothing came in and nothing was here: the link waits with the reason, for a retry.
-            if (!c.added.length && c.failed.length && !c.kept) throw new Error(c.failed[0]!.error);
-            startEnrichMany(lib, c.added.map((i) => i.meta.id));
-            const first = c.added[0] ?? courseLessons(lib, c.course.id)[0];
-            return { id: first?.meta.id ?? c.course.id, title: c.course.title, kept: !c.added.length };
-          }
-          const item = await addSource(lib, url, { skills, owe: !!f.owe });
-          afterAdd(lib, item, false);
-          return { id: item.meta.id, title: item.meta.title, kept: !!item.kept };
-        });
-        // What a phone added with a part owed (a video's transcript) is filled here, then enriched.
-        // --owe (the iPhone): an episode is in at once, and the app fills it after, showing how far it is.
-        const filled = f.owe ? [] : (await fillOwed(lib)).map((i) => ({ id: i.meta.id, title: i.meta.title }));
-        for (const i of filled) startEnrich(lib, i.id);
+        const r = await importedInbox(lib, !!f.owe);
+        const { filled } = r;
         // Every link failing for a new reason is a failure (the links stay for a retry); some failing is reported, not
         // fatal. A retry failing for the same reason exits 0, or the Mac, which imports each time it comes to the front,
         // would say the same failure again each time; `errors` lists every link that failed this time, for an agent.
-        return { data: { ...r, filled }, text: [`Added ${r.added.length} from the iPhone`, ...r.errors.map((l) => `  ${l.url}: ${l.error}`), ...filled.map((i) => `  filled in: ${i.title}`)].join("\n"), exitCode: r.failed.length && !r.added.length && !filled.length ? 1 : 0 };
+        return { data: r, text: [`Added ${r.added.length} from the iPhone`, ...r.errors.map((l) => `  ${l.url}: ${l.error}`), ...filled.map((i) => `  filled in: ${i.title}`)].join("\n"), exitCode: r.failed.length && !r.added.length && !filled.length ? 1 : 0 };
       }
       const all = queuedLinks(lib);
       return { data: all, text: all.length ? table(all.map((l) => [l.id, l.url, l.error ?? "waiting"])) : "Nothing waiting" };
@@ -682,11 +706,20 @@ export const itemCommands: Record<string, Command> = {
   },
 
   edit: {
-    usage: '<item> [--title "<t>"] [--author "<a>"] [--priority P1|P2|P3|""] [--skills a,b [--cards <json>]]   rename a source, set its author ("" clears it), set how much it matters over its skills\' importance (P1 Focus, P2 Normal, P3 Light; "" follows its skills again), or file it under exactly these skills ("" for none; its cards follow; the output\'s cards_before, passed back as --cards, puts each card\'s own skills back for Undo)',
-    options: { title: { type: "string" }, author: { type: "string" }, priority: { type: "string" }, skills: { type: "string" }, cards: { type: "string" } },
+    usage: '<item> [--title "<t>"] [--author "<a>"] [--priority P1|P2|P3|""] [--skills a,b [--cards <json>]] | <item> --filing <JSON from add> [--undo]   replay or undo an import filing, rename a source, set its author ("" clears it), set how much it matters over its skills\' importance (P1 Focus, P2 Normal, P3 Light; "" follows its skills again), or file it under exactly these skills ("" for none; its cards follow; the output\'s cards_before, passed back as --cards, puts each card\'s own skills back for Undo)',
+    options: { title: { type: "string" }, author: { type: "string" }, priority: { type: "string" }, skills: { type: "string" }, cards: { type: "string" }, filing: { type: "string" }, undo: { type: "boolean" } },
     async run([ref], f) {
       const lib = openLibrary();
       const id = findItem(lib, need(ref, "<item>")).meta.id;
+      if (f.filing !== undefined) {
+        if ([f.title, f.author, f.priority, f.skills, f.cards].some((flag) => flag !== undefined)) throw new Error("--filing must be a separate edit");
+        let filing;
+        try { filing = ImportFilingSchema.parse(JSON.parse(str(f.filing)!)); }
+        catch { throw new Error("--filing needs the filed skills and optional preserved exercise skills from an import"); }
+        const { meta } = await fileItemSkills(lib, id, { ...filing, undo: !!f.undo });
+        return { data: meta, text: meta.title };
+      }
+      if (f.undo) throw new Error("--undo needs --filing");
       if (f.title === undefined && f.author === undefined && f.priority === undefined && f.skills === undefined) throw new Error("nothing to change (--title, --author, --priority or --skills)");
       // Every field is checked before the first is written, so a refused edit changes nothing.
       let cards: Record<string, string[]> | undefined;

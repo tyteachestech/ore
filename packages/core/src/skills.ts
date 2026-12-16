@@ -538,22 +538,46 @@ export async function setItemSkills(lib: Library, ref: string, ids: string[], ca
   return (await fileItemSkills(lib, ref, ids, cards)).meta;
 }
 
+/** The skill changes on one existing source or lesson. */
+export const ImportFilingSchema = z.object({
+  filed: z.array(SkillId),
+  preserved: z.record(z.string(), z.array(SkillId)).optional(),
+}).strict();
+type ImportFiling = z.infer<typeof ImportFilingSchema> & { undo?: boolean; restore?: boolean };
+
 /** The filing and its Undo snapshot share one exercise collection under the same lock. */
-export async function fileItemSkills(lib: Library, ref: string, ids: string[], cards?: Record<string, string[]>): Promise<{ meta: ItemMeta; cards_before: Record<string, string[]> }> {
+export async function fileItemSkills(lib: Library, ref: string, to: string[] | ImportFiling, cards?: Record<string, string[]>) {
   return withLock(paths.lock(lib), () => {
-    checkItemSkills(lib, ids, cards);
     const item = findItem(lib, ref);
+    // A re-add and its inverses own only the skills they added. Compute the change against
+    // the source under this lock, so another filing during the import cannot be lost.
+    const delta = Array.isArray(to) ? undefined : to;
+    const ids = Array.isArray(to) ? to : to.undo
+      ? item.meta.skills.filter((id) => !to.filed.includes(id))
+      : [...item.meta.skills, ...to.filed];
+    checkItemSkills(lib, ids, cards);
     const next = [...new Set(ids)];
     const added = next.filter((id) => !item.meta.skills.includes(id));
     const removed = item.meta.skills.filter((id) => !next.includes(id));
+    const restored = !!(delta?.restore && item.meta.archived_at);
+    const meta = parseItemMeta({ ...item.meta, skills: next, ...(restored && { archived_at: undefined }) });
+    if (delta && !added.length && !removed.length) {
+      if (restored) writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
+      return { meta, cards_before: {}, filed: [], preserved: undefined, restored };
+    }
     const exercises = listCards(lib, item.meta.id);
     const before = Object.fromEntries(exercises.map((c) => [c.meta.id, c.meta.skills]));
     // Not on an Undo (`cards`): a filing taken back gave its skill nothing to keep (code review of #538).
-    if (!cards) keepSkillPeaks(lib, exercises.flatMap((c) => c.meta.skills.filter((s) => removed.includes(s))));
-    const meta = parseItemMeta({ ...item.meta, skills: next });
+    if (!cards && !delta?.undo) keepSkillPeaks(lib, exercises.flatMap((c) => c.meta.skills.filter((s) => removed.includes(s))));
     unarchiveFiled(lib, added);
+    // An exercise may have had this skill even when its source didn't. Keep just
+    // those exceptions for Undo, never a snapshot over later exercise edits.
+    const preserved: Record<string, string[]> = {};
     for (const c of exercises) {
-      const skills = cards?.[c.meta.id] ?? [...new Set([...c.meta.skills.filter((s) => !removed.includes(s)), ...added])];
+      const had = delta && c.meta.skills.filter((id) => added.includes(id));
+      if (had?.length) preserved[c.meta.id] = had;
+      const keep = delta?.preserved?.[c.meta.id];
+      const skills = cards?.[c.meta.id] ?? [...new Set([...c.meta.skills.filter((s) => !removed.includes(s) || keep?.includes(s)), ...added])];
       if (skills.join() !== c.meta.skills.join()) writeCardMeta(c, { ...c.meta, skills });
     }
     for (const t of meta.topics.map((slug) => readTopic(lib, slug)))
@@ -561,7 +585,7 @@ export async function fileItemSkills(lib: Library, ref: string, ids: string[], c
     // Commit the source last. Until then its old skills retain the delta needed
     // by a retry; exercise/topic updates above are idempotent, including Undo.
     writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
-    return { meta, cards_before: before };
+    return { meta, cards_before: before, filed: added, restored, preserved: Object.keys(preserved).length ? preserved : undefined };
   });
 }
 

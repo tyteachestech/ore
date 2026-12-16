@@ -3,6 +3,7 @@ import { courseLessons, renameCourse, setCourseArchived, setCourseSkills } from 
 import { academyLessons, addCourse, isCourseUrl, type CoursePlan } from "../src/ingest/course.ts";
 import { addSource, courseCoverFile } from "../src/ingest/index.ts";
 import { createItem, findItem, listItems, setItemArchived, setItemStatus } from "../src/items.ts";
+import { setItemSkills } from "../src/skills.ts";
 import { tempLibrary } from "./helpers.ts";
 
 const COURSE = `<html><head><title>AI Fluency: Framework and foundations · Claude Academy</title></head><body>
@@ -79,6 +80,25 @@ describe("adding a course", () => {
     expect(again.added.map((i) => i.meta.course!.part)).toEqual([2]);
     expect(courseLessons(lib, id).map((l) => l.meta.title)).toEqual(["intro", "delegation", "description"]);
     expect((await addCourse(lib, plan)).added).toEqual([]);
+  });
+
+  test("a retry records its new, restored and differently filed lessons separately", async () => {
+    const lib = await tempLibrary();
+    serve(new Set(["delegation"]));
+    const { added } = await addCourse(lib, plan, { skills: ["ai"] });
+    const archived = added[0]!.meta.id;
+    const active = added[1]!.meta.id;
+    await setItemSkills(lib, active, ["teaching"]);
+    await setItemArchived(lib, archived, true);
+    serve(new Set());
+    const retry = await addCourse(lib, plan, { skills: ["learning"] });
+    expect(retry.restored).toEqual([archived]);
+    expect(retry.added).toHaveLength(1);
+    expect(Object.fromEntries(retry.filings.map((f) => [f.id, f.filed]))).toEqual({
+      [archived]: ["teaching", "learning"],
+      [active]: ["ai", "learning"],
+      [retry.added[0]!.meta.id]: ["learning"],
+    });
   });
 
   test("skills belong to the whole course: a retried lesson joins them, skills picked on a re-add file every lesson", async () => {
@@ -214,4 +234,39 @@ test("a saved video lesson is the plan's by its video, however its link is writt
   const again = await addCourse(lib, { title: "List", url, lessons: [{ title: "One", url: "https://www.youtube.com/watch?v=abcdefghijk" }] });
   expect([again.added, again.failed, again.kept]).toEqual([[], [], 1]);
   expect(listItems(lib).map((i) => i.meta.id)).toEqual([saved.meta.id]);
+});
+
+test("overlapping adds claim one restoration and only their own filings", async () => {
+  const lib = await tempLibrary();
+  const url = "https://example.com/previously-archived";
+  const item = await createItem(lib, { type: "article", title: "Practice", body: "Compare outcomes.", url });
+  await setItemArchived(lib, item.meta.id, true);
+  const receipts = await Promise.all(["learning", "teaching", "learning"].map((id) => addSource(lib, url, { skills: [id] })));
+  expect(receipts.filter((r) => r.restored)).toHaveLength(1);
+  expect(receipts.flatMap((r) => r.filed!).sort()).toEqual(["learning", "teaching"]);
+  expect(findItem(lib, item.meta.id).meta.skills.toSorted()).toEqual(["learning", "teaching"]);
+});
+
+test("when missing lessons fail a course add still reports the lessons restored and filed", async () => {
+  const { commands } = await import("../../cli/src/commands.ts");
+  const lib = await tempLibrary();
+  const course = { id: "fluency", title: "AI Fluency", url: plan.url };
+  const saved = await createItem(lib, { type: "article", title: "Intro", body: "Practice.", url: plan.url + "/intro", course: { ...course, part: 1 }, skills: ["learning"] });
+  await setItemArchived(lib, saved.meta.id, true);
+  const before = process.env.ORE_LIBRARY;
+  globalThis.fetch = Object.assign(async (url: unknown) => String(url) === plan.url ? new Response(COURSE) : new Response("Offline", { status: 503 }), { preconnect: realFetch.preconnect });
+  try {
+    process.env.ORE_LIBRARY = lib.root;
+    const result = await commands.add!.run([plan.url], { course: true, skill: ["teaching"], "no-enrich": true, json: true });
+    expect(result.exitCode).toBe(0); // A nonzero exit hides the receipt from the Mac.
+    expect(result.data).toMatchObject({
+      lessons: [], failed: [expect.anything(), expect.anything(), expect.anything()],
+      restored: [saved.meta.id], filings: [{ id: saved.meta.id, filed: ["teaching"] }],
+    });
+    const nothing = await commands.add!.run([plan.url], { course: true, "no-enrich": true, json: true });
+    expect(nothing.exitCode).toBe(1);
+  } finally {
+    if (before === undefined) delete process.env.ORE_LIBRARY;
+    else process.env.ORE_LIBRARY = before;
+  }
 });

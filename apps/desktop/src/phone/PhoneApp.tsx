@@ -1,3 +1,4 @@
+import { addedAgain, importHistory } from "../import-actions";
 import { sourceLists } from "../source-rows";
 // The iPhone shell: the main destinations at the foot, with a source and Review pushed over them.
 // Archive and No skill open over Sources and Skills, keeping the list underneath for Back.
@@ -9,7 +10,7 @@ import { flushSync } from "react-dom";
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Boundary } from "../Boundary";
 import { FillingLine, useFilling } from "../Filling";
-import { AddLink, WaitingLinks, macOnly, retryMessage, type AddedText, type Followed, type Waiting } from "./AddLink";
+import { AddLink, WaitingLinks, macOnly, retryMessage, type Followed, type Waiting } from "./AddLink";
 import { PhoneFeed } from "./Feed";
 import { closeFeedPost, feedProof, type FeedPost } from "../feed-actions";
 import { useHorizontalDrag, useRowSwipe } from "./row-swipe";
@@ -39,7 +40,7 @@ import { TitleField } from "../TitleField";
 import { skillMenu } from "./skill-menu";
 import { Exercises } from "../Exercises";
 import { manyImportanceActions, sourceImportanceActions } from "../importance";
-import { courseThumb, fillOwed, lessonsOf, opt, ore, pullFromMac, searchFieldsOf, shareOpen, shareSkills, type Item, type Skill, touched, whileOut } from "../ore";
+import { courseThumb, fillOwed, lessonsOf, opt, ore, pullFromMac, searchFieldsOf, shareOpen, shareSkills, type AddedSource, type PhoneImports, type Item, type Skill, touched, whileOut } from "../ore";
 import { Reader } from "../Reader";
 import { Review } from "../Review";
 import { Thumb } from "../Thumb";
@@ -764,6 +765,15 @@ function LibraryApp() {
   // Asked for while one is running (a share that arrived after it listed the inbox): it runs once more after.
   const readAgain = useRef(false);
   const bringInRef = useRef<() => Promise<void>>(async () => {});
+  // Skills load after launch. Reading their names must not start another pass over the inbox.
+  const importSkills = useRef(skills);
+  importSkills.current = skills;
+  const reportAdded = useCallback((t: AddedSource | PhoneImports["added"][number]) => {
+    const { undo, redo } = importHistory([t], ore, refresh, (at) => setOpenId((id) => id === at ? null : id));
+    if (!t.kept) notify(`Added “${t.title}”`, "made", undo, redo);
+    else if (undo) notify(addedAgain(t.title, t.filed ?? [], !!t.restored, importSkills.current), "made", undo, redo);
+    else notify(`Already here: “${t.title}”`, "info");
+  }, [refresh, notify]);
   const bringIn = useCallback(async () => {
     if (readingNow.current) return void (readAgain.current = true);
     readingNow.current = true;
@@ -774,13 +784,10 @@ function LibraryApp() {
       if (!(await ore<Waiting[]>("inbox")).length) return;
       tried = true;
       setReading(true);
-      const r = await ore<{ added: { id: string; inbox: string; title: string; kept: boolean }[]; failed: { url: string; error: string }[] }>("inbox", "--import", "--owe");
-      for (const a of r.added) came.current.set(a.inbox, a.id);
-      // A new one is a step, as on the Mac: Undo archives it (F160).
-      const archive = (id: string, on: boolean) => () => ore("archive", id, ...(on ? [] : ["--undo"])).finally(() => void refresh());
+      const r = await ore<PhoneImports>("inbox", "--import", "--owe");
       for (const a of r.added) {
-        if (a.kept) notify(`Already here: “${a.title}”`, "info");
-        else notify(`Added “${a.title}”`, "made", archive(a.id, true), archive(a.id, false));
+        came.current.set(a.inbox, a.id);
+        reportAdded(a);
       }
       for (const f of r.failed) {
         const mac = macOnly(f.error);
@@ -798,7 +805,7 @@ function LibraryApp() {
         void bringInRef.current();
       });
     }
-  }, [refresh, notify, fill]);
+  }, [refresh, notify, fill, reportAdded]);
   bringInRef.current = bringIn;
   jumping.current = () => refresh().then(bringIn);
   useEffect(() => void (jump(), refresh().then(bringIn), planReminders()), [jump, refresh, bringIn]);
@@ -1020,29 +1027,16 @@ function LibraryApp() {
   }, [wanted, items, reading]);
   /** Text pasted into Add is a source at once: it opens when its sheet was still up, as on the Mac (D109), and the
    *  toast says what happened, each with Undo: new (archived again), filed under a skill too, or back from Archived. */
-  const added = (text: AddedText | undefined, show: boolean) => {
+  const added = (text: AddedSource | undefined, show: boolean) => {
     if (!text) return refresh().then(bringIn);
     const here = destination.current;
     // The refresh can finish after he leaves. Keep the new source and its Undo in either case.
-    void whileOut(refresh().then(() => addedText(text, show && destination.current === here)));
-  };
-  const addedText = (t: AddedText, show: boolean) => {
-    const archived = (on: boolean) => () => {
-      // Undo takes back the page the add opened too, as the Mac's does.
-      if (on) setOpenId((id) => (id === t.id ? null : id));
-      return ore("archive", t.id, ...(on ? [] : ["--undo"])).finally(() => void refresh());
-    };
-    const skillsTo = (ids: string[]) => () => ore("edit", t.id, "--skills", ids.join(",")).finally(() => void refresh());
-    const filed = t.filed ?? [];
-    const now = t.skills ?? [];
-    const names = filed.map((k) => skills.find((s) => s.id === k)?.name ?? k).join(", ");
-    if (!t.kept) notify(`Added “${t.title}”`, "made", archived(true), archived(false));
-    else if (t.restored) notify(`“${t.title}” is back from Archived`, "made", archived(true), archived(false));
-    else if (filed.length) notify(`Added “${t.title}” to ${names}`, "made", skillsTo(now.filter((k) => !filed.includes(k))), skillsTo(now));
-    else notify(`Already here: “${t.title}”`, "info");
-    if (!show) return;
-    setReviewing(null);
-    open(t.id);
+    void whileOut(refresh().then(() => {
+      reportAdded(text);
+      if (!show || destination.current !== here) return;
+      setReviewing(null);
+      open(text.id);
+    }));
   };
   // What the lists do is written once for the Mac and the iPhone (list-actions.ts); here, how he asks for it.
   const lists: Lists = {

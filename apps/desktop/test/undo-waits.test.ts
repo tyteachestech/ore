@@ -8,11 +8,8 @@ import { join } from "node:path";
 // the write with `whileOut` (ore.ts), which ⌘Z waits for, or put the step on at once with `.hold(write)`. This finds
 // a new hand-written one: a notify with an Undo that comes after an `await` in the lines before it, with neither.
 const ALLOWED = [
-  // A source added in the background by the phone's inbox, not a change he just asked for.
-  "phone/PhoneApp.tsx: else notify(`Added “${a.title}”`",
-  // Imports and fetches that can take a minute (a source added for a question, a feed followed, a page's text):
+  // Imports and fetches that can take a minute (a feed followed, a page's text):
   // ⌘Z meanwhile acts on the steps already made, and theirs goes on once they land. Counted, they held ⌘Z for all.
-  "SkillPage.tsx: else notify(`Added “${r.title}”`",
   "App.tsx: else notify(`Following ${r.feed.title}",
   "App.tsx: notify(`Following ${count(urls.length, \"feed\")}${skipped}`",
   "Reader.tsx: p.notify(`Added the page’s text",

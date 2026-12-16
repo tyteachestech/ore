@@ -1,6 +1,7 @@
 import { lastKey } from "./input-mode";
 import { useLate, Working } from "./Working";
 import { isDrafting } from "./drafting";
+import { addedAgain, importHistory } from "./import-actions";
 import { sourceLists } from "./source-rows";
 import { ranked } from "./match";
 import { Archive, ArrowLeft, ArrowRight, CaretDown, CaretRight, Check, Folder, GraduationCap, Tick, MagnifyingGlass, QuestionMark, SidebarSimple, X } from "./icons";
@@ -21,7 +22,7 @@ import { flushSync } from "react-dom";
 import { inTextField, is, isNotes, label, useKeymap, type KeyId } from "./keys";
 import { AddBox, DropOverlay, type Dropping } from "./Add";
 import { copiedFiles, pastesFiles, watchCopies } from "./copied";
-import { cancelOre, courseThumb, landing, lessonsOf, loadSkills, ore, oreWith, searchFieldsOf, oreJob, opt, PHONE, type FeedImport, type Item, type Priority, type SearchHit, type Skill, type Tab, type Today, inTab, touched } from "./ore";
+import { cancelOre, courseThumb, landing, lessonsOf, loadSkills, ore, oreWith, searchFieldsOf, oreJob, opt, PHONE, type AddedCourse, type AddedSource, type InboxImports, type FeedImport, type Item, type Priority, type SearchHit, type Skill, type Tab, type Today, inTab, touched } from "./ore";
 import { openOriginal, pathOf, revealInFinder } from "./original";
 import { Palette, snippet, type Action } from "./Palette";
 import { Tutor, TutorBubble, useTutorChat, useUnheard } from "./Tutor";
@@ -94,21 +95,6 @@ const TABS: { id: Tab; label: string; key: KeyId }[] = [
 
 /** Sources a skill page lists before "Show all". */
 const SKILL_CAP = 8;
-
-/** `ore add <course link> --course` (D79). */
-type CourseAdd = {
-  course: { id: string; title: string };
-  lessons: { id: string; title: string; part: number }[];
-  filled?: { id: string }[];
-  failed: { part: number; title: string; error: string }[];
-  /** Adding it again: skills it was newly filed under, archived lessons brought back, its skills now, its first lesson. */
-  filed: string[];
-  restored: string[];
-  skills: string[];
-  first?: { id: string; title: string; status: Item["status"] };
-};
-/** A source that was in the library already: what adding it again did. */
-type Kept = { kept: true; filed: string[]; restored: boolean };
 
 const lessonFirst = (l: Extract<Line, { kind: "course" }>) => l.next ?? l.lessons[0]!;
 
@@ -201,6 +187,8 @@ export function App() {
   // The skills as last seen stand in until this launch's answer comes (D299): the sidebar opens
   // whole, where it used to open as three bare words and jump when the icons arrived (F300).
   const [skills, setSkills] = useState<Skill[]>(lastSkills);
+  const importSkills = useRef(skills);
+  importSkills.current = skills;
   const [skillsLoading, setSkillsLoading] = useState(true);
   const [status, setStatus] = useState<Tab>(() => lastView().status);
   /** Archived sources, for the Archived tab. */
@@ -408,10 +396,18 @@ export function App() {
       if (busy) return;
       busy = true;
       try {
-        const r = await ore<{ added: { title: string; kept: boolean }[]; failed: { url: string; error: string }[]; filled?: unknown[] }>("inbox", "--import");
+        const r = await ore<InboxImports>("inbox", "--import");
         const fresh = r.added.filter((a) => !a.kept);
-        if (fresh.length) notify(fresh.length === 1 ? `Added “${fresh[0]!.title}” from your iPhone` : `Added ${fresh.length} sources from your iPhone`, "info");
-        for (const a of r.added.filter((a) => a.kept)) notify(`Already here: “${a.title}”, from your iPhone`, "info");
+        if (fresh.length) {
+          const { undo, redo } = importHistory(fresh, ore, refresh);
+          notify(fresh.length === 1 ? `Added “${fresh[0]!.title}” from your iPhone` : `Added ${fresh.length} sources from your iPhone`, "info", undo, redo);
+        }
+        for (const a of r.added.filter((a) => a.kept)) {
+          const { undo, redo } = importHistory([a], ore, refresh);
+          const restored = "lessons" in a ? a.restored.length > 0 : !!a.restored;
+          const message = undo ? addedAgain(a.title, a.filed ?? [], restored, importSkills.current) : `Already here: “${a.title}”`;
+          notify(`${message} (from your iPhone)`, "info", undo, redo);
+        }
         for (const f of r.failed) notify(`Couldn’t add ${f.url} from your iPhone: ${f.error}`, "error");
         if (r.added.length || r.filled?.length) reload();
       } catch (e) {
@@ -436,7 +432,7 @@ export function App() {
     addEventListener("blur", away);
     addEventListener("focus", back);
     return () => (clearTimeout(first), removeEventListener("blur", away), removeEventListener("focus", back));
-  }, [notify, reload]);
+  }, [notify, reload, refresh]);
 
   useEffect(() => save("ore.view", JSON.stringify({ status, skill, sub })), [status, skill, sub]);
   // Ore Sync, when he turned it on (Settings › Ore Cloud): what it brought from the iPhone is read in at once.
@@ -481,7 +477,7 @@ export function App() {
       }
       const list = all.filter((e) => !isFeedList(e));
       if (!list.length) return { failure: listFailure, failed: listFailed, first: null, cancelled: false };
-      let last: Item | null = null;
+      let last: Pick<AddedSource, "id" | "title" | "status"> | null = null;
       // Cancel on the toast stops the entry being added (`ore` takes out what it wrote) and skips the
       // rest; the entries already in stay, as Finder keeps the files a cancelled copy finished.
       const job = `add-${Date.now()}-${Math.random()}`;
@@ -493,32 +489,9 @@ export function App() {
       const from = viewRef.current;
       let failure: string | null = null;
       const failed: Entry[] = [];
-      const fresh: string[] = [];
+      const results: (AddedSource | AddedCourse)[] = [];
       let added = "";
-      /** Entries of a list that were in the library already (the same file dropped twice, a link added before). */
       let here = 0;
-      /** Steps that take back what adding something already here did (a skill filed, a restore). */
-      const revert: (() => Promise<unknown>)[] = [];
-      const redo: (() => Promise<unknown>)[] = [];
-      const names = (ids: string[]) => ids.map((k) => skills.find((s) => s.id === k)?.name ?? k).join(", ");
-      /** Says what adding something already here did, and how to take it back. */
-      const again = (title: string, done: boolean, filed: string[], restored: boolean, setSkills: (ids: string[]) => Promise<unknown>, setArchived: (on: boolean) => Promise<unknown>, now: string[]) => {
-        if (filed.length) {
-          revert.push(() => setSkills(now.filter((k) => !filed.includes(k))));
-          redo.push(() => setSkills(now));
-        }
-        if (restored) {
-          revert.push(() => setArchived(true));
-          redo.push(() => setArchived(false));
-        }
-        // A finished source sits under Done, not To read: say so, or he looks for it in the wrong list.
-        const where = done ? ", under Done" : "";
-        return filed.length
-          ? `Added “${title}” to ${names(filed)}${restored ? ", back from Archived" : where}`
-          : restored
-            ? `“${title}” is back from Archived`
-            : `“${title}” is already ${to.length ? `in ${names(to)}` : "here"}${where}`;
-      };
       for (const [i, e] of list.entries()) {
         if (cancelled) {
           stopped.push(e);
@@ -534,37 +507,31 @@ export function App() {
           cancelled || typeof p.done !== "number" || p.label === AUDIOBOOK_LABEL || progress(course ? `Adding “${p.label}”` : `${p.label}…`, p.done / p.of, cancel, course ? `Lesson ${p.done + 1} of ${p.of}` : undefined),
         ).catch(() => () => {});
         try {
-          const r = await oreJob<Item | CourseAdd>(job, stdin, ...args, ...to.map((k) => opt("skill", k)), ...(forQuestion ? [opt("for", forQuestion)] : [])).finally(stop);
-          if ("course" in r && "lessons" in r) {
+          const r = await oreJob<AddedSource | AddedCourse>(job, stdin, ...args, ...to.map((k) => opt("skill", k)), ...(forQuestion ? [opt("for", forQuestion)] : [])).finally(stop);
+          results.push(r);
+          if ("lessons" in r) {
             // A course (D79): every lesson it could add, in order; a lesson that failed says why, and adding
             // the link again adds only the lessons still missing.
-            const lesson = r.lessons[0];
-            if (lesson) last = { id: lesson.id, title: lesson.title } as Item;
-            fresh.push(...r.lessons.map((l) => l.id));
+            last = r.lessons[0] ?? r.first ?? last;
             // Lessons added before D92 as bare videos get their page's text when the link is added again.
             const filled = r.filled?.length ? `added the page text to ${r.filled.length} lesson${r.filled.length > 1 ? "s" : ""}` : "";
-            const id = r.course.id;
-            // Record every effect of re-adding, even when the receipt also has new or filled lessons.
-            const already = again(r.course.title, r.first?.status === "done", r.filed, r.restored.length > 0, (ids) => ore("course", "set", id, opt("skills", ids.join(","))), (on) => ore("course", "archive", id, ...(on ? [] : ["--undo"]), opt("lessons", r.restored.join(","))), r.skills);
             added = r.lessons.length
               ? `Added ${count(r.lessons.length, "lesson")} of “${r.course.title}”${filled ? `; ${filled}` : ""}`
               : filled
                 ? `“${r.course.title}”: ${filled}`
-                : already;
+                : addedAgain(r.course.title, r.filed, r.restored.length > 0, skills, to, r.first?.status === "done");
             if (!r.lessons.length && !filled) here++;
-            if (!r.lessons.length && r.first) last = { ...r.first } as Item;
             if (r.failed.length) {
               failure ??= `${added}. Lesson ${r.failed[0]!.part}${r.failed.length > 1 ? ` and ${r.failed.length - 1} more` : ""} failed: ${r.failed[0]!.error} Add the link again to retry just those.`;
               failed.push(e);
-            } else if (!r.lessons.length && !r.first) last = null;
+            }
           } else {
             last = r;
             first ??= r.id;
-            // Here already (core keeps one copy): say what adding it again did.
-            const k = r as Item & Partial<Kept>;
-            if (k.kept) here++;
-            if (k.kept) added = again(r.title, r.status === "done", k.filed ?? [], !!k.restored, (ids) => ore("edit", r.id, "--skills", ids.join(",")), (on) => ore("archive", r.id, ...(on ? [] : ["--undo"])), r.skills);
-            else fresh.push(r.id);
+            if (r.kept) {
+              here++;
+              added = addedAgain(r.title, r.filed ?? [], !!r.restored, skills, to, r.status === "done");
+            }
           }
         } catch (err) {
           if (cancelled) {
@@ -580,7 +547,7 @@ export function App() {
       if (to.some((id) => skills.some((s) => s.id === id && s.archived))) reloadSkills();
       const at = last?.id;
       // Show opens the tab it is in: a source he finished is under Done.
-      const done = (last as Item | null)?.status === "done";
+      const done = last?.status === "done";
       const show = () => {
         if (!at) return;
         setStatus(done ? "done" : "toread");
@@ -591,28 +558,18 @@ export function App() {
         setFinishing(false);
       };
       // One source added by hand, while not reading and still where he was: it opens (D109).
-      const opens = !!at && !failure && !forQuestion && list.length === 1 && !!first && first === at && !from.openId && viewRef.current === from;
+      const stillHere = !from.openId && viewRef.current === from;
+      const opens = !!at && !failure && !forQuestion && list.length === 1 && !!first && first === at && stillHere;
       if (opens) openSource(at);
-      else if (at && failure) show();
-      // Undo archives only what this add made (files and cards kept), never a source that was here already.
-      // Run only from the history, which puts a failed step back and says why.
-      const archive = (on: boolean) => Promise.all(fresh.map((id) => ore("archive", id, ...(on ? [] : ["--undo"])))).finally(refresh);
-      const message = added && list.length === 1 ? added : last ? (list.length > 1 ? manyAdded(list.length - stopped.length - failed.length, here) : `Added “${last.title}”`) : "";
-      const run = (steps: (() => Promise<unknown>)[]) => Promise.all(steps.map((f) => f())).finally(refresh);
-      // A list can hold both new sources and ones here already: Undo takes back both.
-      const undo = fresh.length || revert.length
-        ? () => {
-            if (opens && fresh.length) setOpenId((id) => (id === at ? null : id));
-            return Promise.all([fresh.length && archive(true), revert.length && run(revert)]);
-          }
-        : undefined;
-      const redoAll = fresh.length || redo.length ? () => Promise.all([fresh.length && archive(false), redo.length && run(redo)]) : undefined;
+      else if (at && failure && stillHere) show();
+      const message = list.length > 1 ? manyAdded(results.length, here) : added || (last ? `Added “${last.title}”` : "");
+      const { undo, redo } = importHistory(results, ore, refresh, opens ? (source) => setOpenId((id) => id === source ? null : id) : undefined);
       if (failure) {
         if (toastError) notify(failure, "error");
         else clearToast();
         // What did go in before one failed is still his to take back with ⌘Z.
-        if (message && undo) notify(message, "quiet", undo, redoAll);
-      } else if (message) notify(message, "info", undo, redoAll, opens ? undefined : show);
+        if (message && undo) notify(message, "quiet", undo, redo);
+      } else if (message) notify(message, "info", undo, redo, opens ? undefined : show);
       return { failure, failed: [...failed, ...stopped], first, cancelled };
     },
     [notify, progress, refresh, skills, openSource, reloadSkills],

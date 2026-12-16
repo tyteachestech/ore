@@ -1,5 +1,5 @@
 import { matchQuestion, openLibrary } from "../../../../packages/core/src/index";
-import { BRIDGE, failNext, hold, isHeld, journey, LIB, openSource, ore, select, settled, TESTING, unhold, until } from "../harness";
+import { BRIDGE, failNext, FIXTURES, hold, isHeld, journey, LIB, openSource, ore, select, settled, TESTING, unhold, until } from "../harness";
 
 journey("skill page Questions: each row is one Tab stop then its ⋯, and ↑ ↓ move between rows", async (page) => {
   await page.getByRole("button", { name: /^Learning/ }).first().click();
@@ -529,5 +529,41 @@ journey("skill page: an answer still names and opens its archived source (F906)"
     await page.locator(".doc").getByText(passage, { exact: true }).waitFor();
   } finally {
     await ore("annotate", q.annotation.id, "--status", "deleted");
+  }
+});
+
+journey("adding a research result again can be undone and retried from the question (F-new-research-add)", async (page) => {
+  // Stand in for the research service with a local article. The add and its question
+  // link go through the real CLI in the disposable library.
+  const path = `${FIXTURES}/obsidian-note.md`;
+  const made = await ore("add", path, "--no-enrich", "--skill=ai") as { id: string; title: string };
+  await ore("archive", made.id);
+  await page.route(/\/ore$/, async (route) => {
+    if (route.request().postDataJSON().args[0] !== "research") return route.fallback();
+    await route.fulfill({ json: { sources: [{ title: made.title, url: path, site: "Notes", type: "article", why: "An example" }] } });
+  });
+  try {
+    await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+    const question = page.locator(".skill-col .question-quote").first();
+    await question.hover();
+    await page.getByRole("button", { name: "Begin research", exact: true }).first().click();
+    const result = page.locator(".found");
+    await result.getByRole("button", { name: "Add", exact: true }).click();
+    await result.getByRole("button", { name: "Added", exact: true }).waitFor();
+    const saved = () => ore("show", made.id) as Promise<{ skills: string[]; archived_at?: string; question_matches?: unknown[] }>;
+    if (!(await saved()).question_matches?.length) throw new Error("adding a result did not link the question");
+    const toast = page.locator(".toast").filter({ hasText: made.title });
+    if (!await toast.getByRole("button", { name: "Undo" }).count()) throw new Error("restoring and filing a research result offered no Undo");
+    await toast.getByRole("button", { name: "Undo" }).click();
+    await result.getByRole("button", { name: "Add", exact: true }).waitFor();
+    const after = await saved();
+    if (!after.archived_at || after.skills.join() !== "ai" || !after.question_matches?.length) throw new Error("Undo changed the wrong parts of the researched source");
+    await page.keyboard.press("Meta+Shift+z");
+    await result.getByRole("button", { name: "Added", exact: true }).waitFor();
+    const redone = await saved();
+    if (redone.archived_at || redone.skills.join() !== "ai,learning" || !redone.question_matches?.length) throw new Error("Redo did not restore the filing and link");
+  } finally {
+    await page.unroute(/\/ore$/);
+    await ore("archive", made.id);
   }
 });

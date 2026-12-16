@@ -164,11 +164,11 @@ export function mine(l: QueuedLink, now = Date.now(), device = deviceName()): bo
 export async function importQueued<T extends { id: string; title: string }>(lib: Library, add: (input: string, skills: string[]) => Promise<T>, now = Date.now(), phone?: {
   turn: <R>(f: () => Promise<R>) => Promise<R>;
   prepare: (input: string, skills: string[], file: boolean) => Promise<() => Promise<T>>;
-}): Promise<{ added: (T & { url: string; inbox: string })[]; failed: QueuedLink[]; errors: QueuedLink[] }> {
+}) {
   // `inbox` is the waiting item's own id: the share card asks the app to open what that item became.
   const added: (T & { url: string; inbox: string })[] = [];
-  const failed: QueuedLink[] = [];
-  const errors: QueuedLink[] = [];
+  const failed: (QueuedLink & { error: string })[] = [];
+  const errors: typeof failed = [];
   const turn = phone?.turn ?? (async <R>(f: () => Promise<R>) => f());
   const waiting = await turn(async () => queuedLinks(lib));
   for (const l of waiting) {

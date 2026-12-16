@@ -3,10 +3,10 @@
 // Types only. The app (apps/desktop/src/ore.ts) imports these and nothing else from here; before this file it
 // kept its own copies, and one had drifted (a search hit's `item` and `snippet`).
 import type {
-  AnchoredAnnotation, askAboutCard, attachAudiobook, chapterRecallFeedback, cardHistory, DiagramResult, explainTerm, gradeAnswer, importOpml, itemCardSkills, NotesResult, QuestionView, readExerciseChat, recallFeedback, recapAt, research, sourceExcerpt, transcriptOf, TryView,
+  AnchoredAnnotation, askAboutCard, attachAudiobook, chapterRecallFeedback, cardHistory, DiagramResult, explainTerm, gradeAnswer, importOnPhone, importOpml, itemCardSkills, NotesResult, QuestionView, readExerciseChat, recallFeedback, recapAt, research, sourceExcerpt, transcriptOf, TryView,
 } from "@ore/core";
 import type { Highlighted, ListedSource, ShownSource } from "./cmd-items.ts";
-export type { SourceList } from "./cmd-items.ts";
+export type { AddedCourse, AddedSource, InboxImports, SourceList } from "./cmd-items.ts";
 import type { DueRow, ShownCard, SkillStatsRow } from "./cmd-study.ts";
 
 /** `ore peek <url>`: what a link will come in as, or why it would be refused; null when there is nothing quick to read. */
@@ -19,6 +19,7 @@ export type { SessionEnd } from "./cmd-study.ts";
 export type FeedImport = Awaited<ReturnType<typeof importOpml>>;
 /** An entry returned by `ore inbox`, whether a link or a shared file. */
 export type { QueuedLink as Waiting } from "@ore/core";
+export type PhoneImports = Awaited<ReturnType<typeof importOnPhone>>;
 
 /** One shape for an answer built in more than one way: what every way holds, and what only some do as it may be there. */
 type Any<U> = Pick<U, keyof U> & { [K in U extends unknown ? keyof U : never]?: U extends unknown ? (K extends keyof U ? U[K] : never) : never };
