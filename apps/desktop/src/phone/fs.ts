@@ -336,8 +336,7 @@ export async function mountDisk(prefix: string, root: string, invoke: Invoke, { 
     }
   }).catch(() => {});
   const scan = await invoke<Scan>("library_scan", { root, local });
-  blocked = scan.blocked ?? [];
-  setDownloading(scan.waiting);
+  setUnavailable(scan);
   await read(scan.files);
   listOthers(scan.other);
   lastSync = scannedAt = Date.now();
@@ -385,7 +384,11 @@ function listUnavailable(r: string) {
   known.set(r, "unavailable");
 }
 
-function setDownloading(waiting: string[]) {
+function setUnavailable({ waiting, blocked: missing = [] }: Scan) {
+  // On first launch even a name we have never seen must be listed, so a reader
+  // can't merge only the device logs that happened to arrive (F-new-phone-blocked-logs).
+  blocked = missing;
+  for (const r of blocked) if (r && !dirs.has(`${disk!.prefix}/${r}`)) listUnavailable(r);
   downloading.clear();
   for (const r of waiting) {
     downloading.add(r);
@@ -460,8 +463,7 @@ async function scan(retryFailed = false): Promise<boolean> {
   scannedAt = Date.now();
   await flush();
   const scan = await disk.invoke<Scan>("library_scan", { root: disk.root, local: disk.local });
-  blocked = scan.blocked ?? [];
-  setDownloading(scan.waiting);
+  setUnavailable(scan);
   const seen = new Set([...scan.files.map(([rel]) => rel), ...scan.waiting]);
   const given = (r: string, stamp: string) => !retryFailed && failed.get(r)?.stamp === stamp && failed.get(r)!.tries >= TRIES;
   const changed = scan.files.filter(([r, , stamp]) => (known.get(r) !== stamp || failed.has(r)) && !unsent.has(r) && !given(r, stamp));
@@ -610,6 +612,7 @@ export const mkdtempSync = (prefix: string) => {
 
 type Dirent = { name: string; isDirectory: () => boolean; isFile: () => boolean };
 export function readdirSync(p: string, o?: { withFileTypes?: boolean }): any {
+  if (disk && p.startsWith(disk.prefix + "/")) requireAvailable(p);
   if (!dirs.has(p)) throw err("ENOENT", p);
   const list = [...(children.get(p) ?? [])].sort(([a], [b]) => (a < b ? -1 : 1));
   return o?.withFileTypes ? list.map(([name, dir]): Dirent => ({ name, isDirectory: () => dir, isFile: () => !dir })) : list.map(([n]) => n);

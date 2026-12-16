@@ -292,6 +292,55 @@ test("an incomplete native scan cannot sync a deletion and available articles st
   expect(out).toEqual({ before: 0, readable: "read this", refused: [true, true], deletedOnce: true });
 });
 
+for (const whole of [false, true]) test(`a cold iPhone cannot use incomplete ratings or highlights (${whole ? "folder" : "file"}, F-new-phone-blocked-logs)`, async () => {
+  const out = await phone(String.raw`
+    const fs = await import("./src/phone/fs.ts");
+    import * as native from "node:fs";
+    mock.module("node:fs", () => ({ ...native, ...fs }));
+    if ((await import("node:fs")).mkdirSync !== fs.mkdirSync) throw new Error("Phone fs not mounted");
+    const { readReviews } = await import("../../packages/core/src/reviews.ts");
+    const { recordReview } = await import("../../packages/core/src/study.ts");
+    const { addHighlight, readAnnotations } = await import("../../packages/core/src/annotations.ts");
+    const whole = ${whole}, root = (await import("node:os")).tmpdir() + "/ore-phone-" + crypto.randomUUID();
+    const item = { dir: root + "/items/a", body: "first second third", meta: { id: "A" } };
+    const month = "reviews/2026-11.mac.jsonl", log = "items/a/annotations.mac.jsonl";
+    const rating = day => JSON.stringify({ ts: day, card: "A", rating: 2, state_before: {}, state_after: {} });
+    const mark = (id, start) => JSON.stringify({ id, rev: 1, item: "A", ts: "2026", intent: "keep", status: "open",
+      exact: id, prefix: "", suffix: "", start, end: start + id.length });
+    const disk = { "skills.yaml": "skills: []", "items/a/doc.md": item.body, "items/b/doc.md": "ready",
+      "items/a/annotations.ipad.jsonl": mark("first", 0),
+      "cards/B.md": "---\nid: B\nkind: card\nitem: B\ncontent_type: fact\nstate: live\ncreated: '2026'\n---\nQ\n---\nA" };
+    if (!whole) disk["reviews/2026-10.ipad.jsonl"] = rating("2026-10-02");
+    let blocked = [whole ? "reviews" : month, log];
+    const shell = (cmd, args) => {
+      if (cmd === "library_scan") return { files: Object.keys(disk).map(p => [p,1,"1"]), waiting: [], blocked };
+      if (cmd === "library_read") return args.paths.map(p => disk[p]);
+      return invoke(cmd, args);
+    };
+    await mountDisk(root, "/folder", shell, { local: true, syncing: true });
+    const rate = () => recordReview({root}, "B", { rating: 3, confidence: 2 });
+    const highlight = () => addHighlight(item, { exact: "third", intent: "keep" });
+    const refused = [];
+    for (const action of [() => readReviews({root}), rate, () => readAnnotations(item), highlight]) {
+      try { await action(); refused.push(false); }
+      catch (e) { if (e.code !== "EBUSY") throw e; refused.push(true); }
+    }
+    await fs.flush();
+    const before = { refused, writes: calls.length, ready: readFileSync(root + "/items/b/doc.md", "utf8") };
+    blocked = [];
+    disk[month] = rating("2026-11-01");
+    disk[log] = mark("second", 6);
+    const came = await fs.rescan();
+    await rate();
+    highlight();
+    console.log(JSON.stringify({ before, came, reviews: readReviews({root}).length, marks: readAnnotations(item).map(a => a.exact) }));
+  `);
+  expect(out).toEqual({
+    before: { refused: [true, true, true, true], writes: 0, ready: "ready" },
+    came: true, reviews: whole ? 2 : 3, marks: ["first", "second", "third"],
+  });
+});
+
 test("hidden files outside device folders sync and a real deletion reaches the phone disk", async () => {
   const out = await phone(`
     const { syncFiles, flush } = await import("./src/phone/fs.ts");
