@@ -4,7 +4,7 @@ import { MARKS, hasMark, marksOf, markText, withMarks, withMarkText, type MarkFi
 import { z } from "zod";
 import { appendJsonl, deviceLog, latestRevs, logFiles, readLog, sha256 } from "./fsutil.ts";
 import { nowIso, ulid } from "./ids.ts";
-import { AiStamp, findItem, itemDirs, sourceWaiting, updateItemMeta, type Item } from "./items.ts";
+import { AiStamp, itemDirs, readItemDir, sourceWaiting, updateItemMeta, type Item } from "./items.ts";
 import type { Library } from "./library.ts";
 import { anchor, locate, quoteSelector, type Anchor } from "./anchoring.ts";
 
@@ -102,7 +102,12 @@ export function annotationRevs(dir: string): Annotation[] {
   return rows;
 }
 
+function checkOwner(item: Item, a: Annotation) {
+  if (item.meta.id !== a.item) throw new Error("This highlight belongs to a different source. Check the document and its highlight files in Finder.");
+}
+
 function append(item: Item, a: Annotation) {
+  checkOwner(item, a);
   // Read-only uses like statistics can still use local logs. Never write a
   // revision against a partial history, even to a different device's file.
   if (readdirSync(item.dir).some(waitingForHighlights)) throw new Error(sourceWaiting(item.dir));
@@ -203,7 +208,10 @@ export function findAnnotation(lib: Library, ref: string): { item: Item; annotat
   if (hits.length === 0) throw new Error(`no annotation matches "${ref}"`);
   if (hits.length > 1) throw new Error(`"${ref}" matches ${hits.length} annotations; use more of the id`);
   const hit = hits[0]!;
-  return { item: findItem(lib, hit.dir.slice(-26)), annotation: hit.annotation };
+  // Finder can leave a different source's ID on the folder. Only this log's own document can own it.
+  const item = readItemDir(hit.dir);
+  checkOwner(item, hit.annotation);
+  return { item, annotation: hit.annotation };
 }
 
 export function onlyQuestion(a: Annotation): boolean {

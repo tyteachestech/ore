@@ -77,6 +77,30 @@ test("annotate --note-was: a note changed since the writer read it is kept above
   expect(r.data.merged).toBe(true);
 });
 
+test("a highlight edit uses the source in its own folder, even after a misleading rename (F-new-highlight-folder)", async () => {
+  const lib = await tempLibrary();
+  const one = await createItem(lib, { title: "Learning", type: "article", body: "Explain the idea." });
+  const two = await createItem(lib, { title: "Teaching", type: "article", body: "Explain the idea." });
+  const highlight = addHighlight(two, { exact: two.body, intent: "keep" });
+  const dir = join(dirname(one.dir), "aaa-" + one.meta.id);
+  renameSync(two.dir, dir);
+  const edited = await ore(lib, ["annotate", highlight.id, "--note", "Use an example."]);
+  expect(edited.code).toBe(0);
+  expect(findAnnotation(lib, highlight.id)).toMatchObject({ item: { dir }, annotation: { note: "Use an example.", rev: 2 } });
+
+  // If a copy or a hand edit replaces the document under this log, neither source may change.
+  writeFileSync(join(dir, "doc.md"), readFileSync(one.docPath));
+  const before = saved(lib);
+  const wrong = await ore(lib, ["annotate", highlight.id, "--note", "Wrong source"]);
+  expect(wrong.code).toBe(1);
+  expect(wrong.data.error).toContain("different source");
+  // Selecting the identical passage can revise an existing mark without a lookup by highlight ID.
+  const repeated = await ore(lib, ["highlight", one.meta.id, "--exact", one.body, "--intent", "question"]);
+  expect(repeated.code).toBe(1);
+  expect(repeated.data.error).toContain("different source");
+  expect(saved(lib)).toEqual(before);
+});
+
 for (const present of [true, false]) test(`Import Undo checks the document ID before changing a matching folder (${present ? "two folders" : "one folder"}, F-new-import-suffix)`, async () => {
   const lib = await tempLibrary();
   const target = await createItem(lib, { title: "Learning", type: "article", body: "Space your practice.", skills: ["learning", "teaching"] });
