@@ -15,7 +15,7 @@ import { escTaken, Hint } from "./Hint";
 import { onBackdrop, Trap } from "./Trap";
 import { comboOf, inTextField, is, label, rebind, useKeymap } from "./keys";
 import { change, valueChange } from "./change";
-import { ore, opt, PHONE, type SyncHistory } from "./ore";
+import { ore, opt, PHONE, type SyncHistory, type SyncStatus } from "./ore";
 import { cloud } from "./cloud";
 import { MoreButton } from "./Menu";
 import { setSounds, setVoice, useSounds, useVoice } from "./sfx";
@@ -519,7 +519,7 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
                   </Switch.Root>
                 </Row>
               </Group>
-              <CloudAccount />
+              <CloudAccount notify={notify} />
             </Tabs.Content>
 
             <Tabs.Content value="review" tabIndex={-1}>
@@ -707,9 +707,9 @@ const AppleLogo = () => (
 /** His Ore Cloud account, the same on the Mac and the iPhone (cloud.ts): Apple's own Sign in with Apple button
  *  (white, for a dark page: HIG), or that he is signed in, with Sign out and Delete account. Deleting can't be
  *  taken back, so it asks first on both: a step with the one red row that does it (D398; a sheet on the iPhone). */
-export function CloudAccount() {
+export function CloudAccount({ notify }: { notify?: Notify }) {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
-  const [busy, setBusy] = useState<"in" | "out" | "delete" | null>(null);
+  const [busy, setBusy] = useState<"in" | "out" | "delete" | "sync" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   /** He pressed something here: focus follows to the button that took its place. */
@@ -755,7 +755,7 @@ export function CloudAccount() {
                 {busy === "out" ? "Signing out…" : "Sign out"}
               </button>
             </Row>
-            <SyncRows />
+            <SyncRows notify={notify} busy={!!busy} syncing={(on) => setBusy(on ? "sync" : null)} />
             <Row title="Delete account" text={`Deletes everything Ore Cloud keeps about you, your synced library too. Your library on this ${here} stays.`}>
               {busy === "delete" ? (
                 <button className="settings-btn" disabled>Deleting…</button>
@@ -797,18 +797,32 @@ export function CloudAccount() {
 /** Ore Sync (docs/design/ore-sync.md, D405): this Mac and the iPhone in step through Ore Cloud, sealed with a key only
  *  his devices hold. The Mac turns it on and gives the recovery code; the iPhone takes the code, then starts again on
  *  its own synced folder (turning it off goes back to iCloud Drive, which the Mac keeps up to date). */
-function SyncRows() {
+function SyncRows({ notify, busy, syncing }: { notify?: Notify; busy: boolean; syncing: (on: boolean) => void }) {
   const [on, setOn] = useState<boolean | null>(null);
+  const [folder, setFolder] = useState<SyncStatus["folder"]>();
+  const [moving, setMoving] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const action = useRef<HTMLButtonElement>(null);
+  const refocus = useRef(false);
   const [code, setCode] = useState<string | null>(null);
   const [typed, setTyped] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     let live = true;
-    const ask = PHONE ? import("./phone/sync").then((m) => m.syncKey()).then(Boolean) : import("./sync").then((m) => m.syncSettings.status()).then((s) => s.on);
-    ask.then((v) => live && setOn(v), () => live && setOn(false));
+    const ask = PHONE ? import("./phone/sync").then((m) => m.syncKey()).then(Boolean) : import("./sync").then((m) => m.syncSettings.status()).then((s) => {
+      if (live) setFolder(s.folder);
+      return s.on;
+    });
+    ask.then((v) => live && setOn(v), (e) => live && (PHONE ? setOn(false) : setError(errorText(e, "check Ore Sync"))));
     return () => { live = false; };
   }, []);
+  useEffect(() => {
+    if (refocus.current && !busy) {
+      refocus.current = false;
+      action.current?.focus({ preventScroll: true });
+    }
+  }, [busy]);
   const act = async (what: string, f: () => Promise<void>) => {
     setError(null);
     try {
@@ -819,17 +833,71 @@ function SyncRows() {
   };
   // The iPhone starts again on the other folder: its whole library comes from the other place.
   const restart = () => location.reload();
-  const macOn = () => act("turn on Ore Sync", async () => {
-    setCode(await (await import("./sync")).syncSettings.turnOn());
-    setOn(true);
-  });
-  const macShow = () => act("show the code", async () => setCode(await (await import("./sync")).syncSettings.turnOn()));
-  const macOff = () => act("turn off Ore Sync", async () => ((await (await import("./sync")).syncSettings.turnOff()), setOn(false), setCode(null)));
+  const mac = async (step: "move" | "on" | "off" | "show") => {
+    if (busy) return;
+    syncing(true);
+    setError(null);
+    setMoving(step === "move");
+    let switched = false;
+    let changed = false;
+    try {
+      const { syncSettings } = await import("./sync");
+      if (step === "show") {
+        setCode(await syncSettings.showCode());
+      } else if (step === "off") {
+        await syncSettings.turnOff();
+        changed = true;
+        setOn(false);
+        setCode(null);
+      } else {
+        if (step === "move") {
+          await syncSettings.useLocal();
+          switched = true;
+          setFolder("local");
+        }
+        if (!on) {
+          setCode(await syncSettings.turnOn());
+          changed = true;
+          setOn(true);
+        }
+        if (switched) notify?.("Using the verified copy on this Mac.");
+      }
+    } catch (e) {
+      const message = errorText(e, switched ? "turn on Ore Sync" : "update Ore Sync");
+      const text = switched ? "Your library is on this Mac. " + message : message;
+      setError(text);
+      if (!action.current) notify?.(text, "error");
+    } finally {
+      refocus.current = true;
+      setMoving(false);
+      syncing(false);
+      if (changed || switched) window.dispatchEvent(new Event("ore:sync-folder"));
+    }
+  };
   const phoneJoin = (c: string) => act("turn on Ore Sync", async () => ((await (await import("./phone/sync")).joinSync(c)), restart()));
   const phoneOff = () => act("turn off Ore Sync", async () => ((await (await import("./phone/sync")).leaveSync()), restart()));
   const copy = (c: string) => void navigator.clipboard.writeText(c).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1500)), (e) => setError(errorText(e, "copy the code")));
 
-  if (on === null) return null;
+  if (on === null) return error && <p className="err cloud-error" role="alert">{error}</p>;
+  // Keep the trigger focusable while copying, so the closing menu can return focus to it (F-new-sync-copy-focus).
+  const move = !PHONE && folder === "icloud" && (
+    <DropdownMenu.Root open={asking} onOpenChange={(next) => (!next || !busy) && setAsking(next)}>
+      <DropdownMenu.Trigger ref={action} className="settings-btn" aria-disabled={busy}>{on ? "Use local copy…" : "Turn on…"}</DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content className="popover menu-list" align="end" sideOffset={4} collisionPadding={8}>
+          <DropdownMenu.Item className="menu-item" onSelect={() => void mac("move")}>{on ? "Copy and switch" : "Copy, switch and turn on"}</DropdownMenu.Item>
+          <DropdownMenu.Item className="menu-item">Cancel</DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+  const copyHere = "Ore checks a copy on this Mac before switching. The original stays in iCloud Drive.";
+  const problem = error && <p className="err cloud-error" role="alert">{error}</p>;
+  const switchRow = move && <>
+    {on ? <Row title="Local library" text={copyHere}>{move}</Row> : <Row title="Ore Sync" text={`Keep this Mac and your iPhone in step. ${copyHere}`}>{move}</Row>}
+    {moving && <p className="cloud-error"><Working label="Copying and checking…" long="Keep Ore open and wait to edit until the copy finishes." /></p>}
+    {problem}
+  </>;
   return (
     <>
       {PHONE ? (
@@ -858,11 +926,12 @@ function SyncRows() {
             <button className="settings-btn" disabled={!typed.trim()} onClick={() => void phoneJoin(typed)}>Join</button>
           </Row>
         )
-      ) : on || code ? (
+      ) : on ? (
         <>
-          <Row title="Ore Sync" text={code ? "On. On your iPhone: Settings › Ore Cloud › Ore Sync › Turn on, and paste this code. Keep a copy somewhere safe: without it and a device, nobody can open your synced library." : "On. This Mac and your iPhone stay in step through Ore Cloud."}>
-            <button className="settings-btn" onClick={() => void macOff()}>Turn off</button>
+          <Row title="Ore Sync" text={code ? "On. Paste this code on your iPhone in Settings › Ore Cloud › Ore Sync › Turn on. Keep a copy safe. If you lose the code and your devices, nobody can open your synced library." : "On. This Mac and your iPhone stay in step through Ore Cloud."}>
+            <button ref={move ? undefined : action} className="settings-btn" disabled={busy} onClick={() => void mac("off")}>Turn off</button>
           </Row>
+          {switchRow}
           <Row title="Recovery code">
             {code ? (
               <>
@@ -870,17 +939,17 @@ function SyncRows() {
                 <button className="settings-btn" onClick={() => copy(code)}>{copied ? "Copied" : "Copy"}</button>
               </>
             ) : (
-              <button className="settings-btn" onClick={() => void macShow()}>Show</button>
+              <button className="settings-btn" disabled={busy} onClick={() => void mac("show")}>Show</button>
             )}
           </Row>
         </>
-      ) : (
-        <Row title="Ore Sync" text="Keeps this Mac and your iPhone in step, sealed so only your devices can read it. Free up to 1 GB.">
-          <button className="settings-btn" onClick={() => void macOn()}>Turn on</button>
+      ) : switchRow || (
+        <Row title="Ore Sync" text={folder === "local" ? "Off. Your library stays on this Mac." : "Keeps this Mac and your iPhone in step, sealed so only your devices can read it. Free up to 1 GB."}>
+          <button ref={action} className="settings-btn" disabled={busy} onClick={() => void mac("on")}>Turn on</button>
         </Row>
       )}
-      {on && <SyncActivity />}
-      {error && <p className="err cloud-error" role="alert">{error}</p>}
+      {on && !moving && <SyncActivity />}
+      {!move && problem}
     </>
   );
 }

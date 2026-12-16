@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, rmdirSync, unlinkSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, rmdirSync, unlinkSync } from "node:fs";
 import { basename, dirname, join, relative, sep } from "node:path";
 import { writeAtomic } from "../fsutil.ts";
 import { paths, type Library } from "../library.ts";
@@ -13,6 +13,16 @@ const same = (a: Uint8Array | null, b: Uint8Array | null) => (a === null || b ==
 const now = (path: string): Uint8Array | null => (existsSync(path) ? new Uint8Array(readFileSync(path)) : null);
 /** Where iCloud Drive leaves a stand-in for a file it took off the disk to save room: `.name.icloud`. */
 const standIn = (full: string) => join(dirname(full), `.${basename(full)}.icloud`);
+
+// Newer macOS keeps the name and size of an evicted file. Bun's Stats doesn't expose st_flags.
+// Check the tree with the system find, pruning offloaded directories before reading inside.
+export function dataless(root: string): Set<string> {
+  if (process.platform !== "darwin") return new Set();
+  const real = realpathSync(root);
+  const check = Bun.spawnSync(["/usr/bin/find", "-P", real, "-flags", "+dataless", "-print0", "-prune"]);
+  if (check.exitCode !== 0) throw new Error("Ore couldn’t check your iCloud downloads. Check the folder in Finder and try again.");
+  return new Set(check.stdout.toString().split("\0").filter(Boolean).map((p) => relative(real, p)));
+}
 
 // Classify only the file operation, never a lock, connection or library-wide failure.
 function onDisk<T>(path: string, operation: () => T): T {
@@ -28,7 +38,15 @@ function onDisk<T>(path: string, operation: () => T): T {
   }
 }
 
-export function folderFiles(lib: Library): Files {
+export function folderFiles(lib: Library, known: string[] = []): Files {
+  if (lstatSync(join(lib.root, ".ore"), { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error("Check the .ore folder in your library. Ore Sync can’t use a link for its lock.");
+  const offloaded = dataless(lib.root);
+  if (offloaded.has("")) throw new Error("Download your library folder in Finder, then try syncing again.");
+  const away = (path: string) => {
+    if (!offloaded.size) return false;
+    for (let p = path; dirname(p) !== p; p = dirname(p)) if (offloaded.has(p)) return true;
+    return false;
+  };
   const at = (p: string) => {
     const full = join(lib.root, p);
     // Judged as the disk will read it (`a/../.git` is `.git`), not as it was spelled.
@@ -36,15 +54,43 @@ export function folderFiles(lib: Library): Files {
     if (!rel || rel === ".." || rel.startsWith("../") || !synced(rel)) throw new Error(`Ore Sync won't write outside the library: ${p}`);
     return full;
   };
+  // A pull may precede the walk, and a path can change after we read it. Stop at the first link or placeholder.
+  const unavailable = (path: string, ask = false) => {
+    if (away(path)) return true;
+    let full = lib.root;
+    for (const part of path.split("/")) {
+      full = join(full, part);
+      const entry = lstatSync(full, { throwIfNoEntry: false });
+      if (entry?.isSymbolicLink()) return true;
+      if (!entry) {
+        if (!existsSync(standIn(full))) return false;
+        if (ask && process.platform === "darwin") spawn("brctl", ["download", full], { stdio: "ignore", detached: true }).on("error", () => {}).unref();
+        return true;
+      }
+    }
+    return false;
+  };
   const walk = (dir: string, out: string[]) => {
     for (const e of readdirSync(dir, { withFileTypes: true })) {
       const full = join(dir, e.name);
       const rel = relative(lib.root, full).split(sep).join("/");
-      if (!synced(rel) || e.isSymbolicLink()) continue;
+      if (!synced(rel)) continue;
+      if (e.isSymbolicLink()) {
+        offloaded.add(rel);
+        continue;
+      }
+      if (offloaded.has(rel)) {
+        out.push(rel);
+        continue;
+      }
       // A file iCloud took off the disk is still his: listed under its own name, so it is never sent as a delete.
-      const away = /^\.(.+)\.icloud$/.exec(e.name);
-      if (away) {
-        if (!existsSync(join(dir, away[1]!))) out.push(rel.slice(0, rel.length - e.name.length) + away[1]);
+      const placeholder = /^\.(.+)\.icloud$/.exec(e.name);
+      if (placeholder) {
+        if (!existsSync(join(dir, placeholder[1]!))) {
+          const path = rel.slice(0, rel.length - e.name.length) + placeholder[1];
+          offloaded.add(path);
+          out.push(path);
+        }
         continue;
       }
       // A write cut off midway isn't a file of the library.
@@ -57,27 +103,24 @@ export function folderFiles(lib: Library): Files {
     async list() {
       const out: string[] = [];
       walk(lib.root, out);
-      return out;
+      // An offloaded directory hides its children. They did not disappear from the other device.
+      return offloaded.size ? [...new Set([...out, ...known.filter(away)])] : out;
     },
     read: async (p) => {
       const full = at(p);
-      if (!existsSync(full) && existsSync(standIn(full))) {
-        // Asks iCloud to bring it back, for the next sync; until then it is left as it is.
-        if (process.platform === "darwin") spawn("brctl", ["download", full], { stdio: "ignore", detached: true }).on("error", () => {}).unref();
-        throw new Away(p);
-      }
+      if (onDisk(p, () => unavailable(p, true))) throw new Away(p);
       return onDisk(p, () => now(full));
     },
     write: (p, bytes, before) =>
       withLock(paths.lock(lib), () => {
         const full = at(p);
-        if (!same(onDisk(p, () => now(full)), before)) throw new Changed(p);
+        if (onDisk(p, () => unavailable(p) || !same(now(full), before))) throw new Changed(p);
         onDisk(p, () => writeAtomic(full, bytes));
       }),
     remove: (p, before) =>
       withLock(paths.lock(lib), () => {
         const full = at(p);
-        if (!same(onDisk(p, () => now(full)), before)) throw new Changed(p);
+        if (onDisk(p, () => unavailable(p) || !same(now(full), before))) throw new Changed(p);
         if (existsSync(full)) onDisk(p, () => unlinkSync(full));
         // Folders the delete left empty go too, as on the device it came from.
         for (let d = dirname(full); d !== lib.root && d.startsWith(lib.root) && existsSync(d) && !readdirSync(d).length; d = dirname(d)) rmdirSync(d);

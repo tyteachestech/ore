@@ -720,6 +720,82 @@ journey("Settings: the Ore Cloud account signs in with Apple, says nothing on a 
   }
 });
 
+// The Mac already on Ore Sync must be able to move without signing up again. See mac-sync.test.ts for
+// the files and the real commands. Here we check what he sees, cancels, retries, and presses in order.
+journey("Settings: moving the iCloud library asks first, keeps the recovery code and leaves a local library when off", async (page) => {
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  const account = settings.locator(".cloud-account");
+  const button = (name: string) => account.getByRole("button", { name, exact: true });
+  const move = button("Use local copy…");
+  const confirm = page.getByRole("menuitem", { name: "Copy and switch", exact: true });
+  const calls: string[] = [];
+  const example = "0000-1111-2222-3333-4444-5555-6666-7777-8888-9999-AAAA-BBBB-CCCC";
+  let on = true, folder = "icloud", fail = true;
+  await page.evaluate(() => { Object.assign(window, { __ORE_CLOUD: { signedIn: true } }); });
+  await page.route("**/ore", async (route) => {
+    const args = route.request().postDataJSON()?.args as string[] | undefined;
+    if (args?.[0] !== "sync") return route.fallback();
+    if (args[1] === "status") return route.fulfill({ json: { on, folder, signedIn: false } });
+    if (args[1] === "history") return route.fulfill({ json: { notes: [] } });
+    calls.push(args.slice(1).join(" "));
+    if (args[1] === "local") {
+      if (fail) return route.fulfill({ status: 500, json: "Download your files in Finder, then try again." });
+      folder = "local";
+      return route.fulfill({ json: { local: "/copy", original: "/original" } });
+    }
+    if (args[1] === "off" || args[1] === "on") on = args[1] === "on";
+    return route.fulfill({ json: { on, code: example } });
+  });
+  const open = async () => {
+    await page.keyboard.press("Meta+Comma");
+    await settings.getByRole("tab", { name: "General" }).click();
+    await account.getByText(/original stays in iCloud Drive/).waitFor();
+  };
+  try {
+    await open();
+    await button("Show").click();
+    await account.getByText(example).waitFor();
+    await move.click();
+    await confirm.waitFor();
+    await page.keyboard.press("Escape");
+    await until("Esc leaves focus on the move button", () => move.evaluate((b) => b === document.activeElement));
+    if (calls.join() !== "code") throw new Error("Show or Cancel changed the library: " + calls);
+    await move.click();
+    await confirm.click();
+    await account.getByRole("alert").filter({ hasText: "Download your files in Finder" }).waitFor();
+    fail = false;
+    await hold(page, "sync local");
+    await move.click();
+    await confirm.click();
+    await until("the copy waits", () => isHeld(page, "sync local"));
+    await account.getByRole("status").filter({ hasText: "Copying and checking" }).waitFor();
+    await until("the move keeps focus while a long copy runs", () => move.evaluate((b) => b === document.activeElement));
+    await page.keyboard.press("Enter");
+    if (await confirm.count()) throw new Error("a second press during the copy could start another move");
+    if (await button("Turn off").isEnabled() || await button("Sign out").isEnabled()) throw new Error("a transfer can be interrupted from its own screen");
+    await release(page, "sync local");
+    await until("the copy is active", async () => !(await move.count()) && await button("Turn off").isEnabled());
+    await button("Turn off").click();
+    await account.getByText(/library stays on this Mac/).waitFor();
+    if (calls.join() !== "code,local --confirm,local --confirm,off") throw new Error("moving an active library replaced its code: " + calls);
+    await page.keyboard.press("Escape");
+    await settings.waitFor({ state: "hidden" });
+    // A new user gets both steps in one confirmation, in this order.
+    folder = "icloud";
+    await open();
+    await button("Turn on…").click();
+    await page.getByRole("menuitem", { name: "Copy, switch and turn on" }).click();
+    await account.getByText(example).waitFor();
+    if (calls.slice(-2).join() !== "local --confirm,on") throw new Error("the library must be verified before turning on: " + calls);
+  } finally {
+    await release(page, "sync local");
+    await page.evaluate(() => { Object.assign(window, { __ORE_CLOUD: { signedIn: false } }); });
+    if (await settings.count()) await page.keyboard.press("Escape");
+    await settled(page);
+    await page.unroute("**/ore");
+  }
+});
+
 journey("Settings search: ⌘F finds a setting in another section, Enter jumps there with the row's control focused; Esc clears before it closes (T3 Code)", async (page) => {
   await page.evaluate(() => localStorage.removeItem("ore.settings"));
   // The reminder's row waits on the saved settings: held past the jump's own patience, it must still land (CI read them in 2.4 s).

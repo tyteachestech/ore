@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 // The Mac's sync loop with the folder watch (src/sync.ts): with Ore Sync on, the watch starts once; a change the watch
 // hears while a sync runs gets one more sync after it, never a second at once; turned off, the watch is stopped.
 // Run in its own process, so the mocks never reach another test.
-test("a change heard mid-sync syncs again after; the watch starts once and stops when sync goes off", async () => {
+test("a change heard mid-sync syncs again after; switching libraries restarts the watch and off stops it", async () => {
   const script = `
     import { mock } from "bun:test";
     const calls = [];
@@ -32,11 +32,15 @@ test("a change heard mid-sync syncs again after; the watch starts once and stops
     release(); await tick();
     const after = [...calls];
     release(); await tick();
+    dispatchEvent(new Event("ore:sync-folder"));
+    await tick();
+    const switched = [...calls];
+    release(); await tick();
     on = false;
     dispatchEvent(new Event("focus"));
     await tick();
     stop();
-    console.log(JSON.stringify({ during, after, end: calls }));
+    console.log(JSON.stringify({ during, after, switched, end: calls }));
     process.exit(0);
   `;
   const p = Bun.spawn([process.execPath, "-e", script], { cwd: `${import.meta.dir}/..`, stdout: "pipe", stderr: "pipe" });
@@ -46,7 +50,8 @@ test("a change heard mid-sync syncs again after; the watch starts once and stops
   const r = JSON.parse(out);
   expect(r.during).toEqual(["sync-watch-1:sync watch", "sync"]);
   expect(r.after).toEqual(["sync-watch-1:sync watch", "sync", "sync"]);
-  expect(r.end).toEqual(["sync-watch-1:sync watch", "sync", "sync", "cancel:sync-watch-1"]);
+  expect(r.switched).toEqual([...r.after, "cancel:sync-watch-1", "sync-watch-2:sync watch", "sync"]);
+  expect(r.end).toEqual([...r.switched, "cancel:sync-watch-2"]);
 });
 
 test("a watch that fails at once isn't started again at every sync", async () => {

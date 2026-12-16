@@ -32,6 +32,7 @@ const WAITS: Record<string, string> = {
   "Add.tsx feed find": "background: only offers Follow once a feed is found",
   "Palette.tsx feed find": "background: Follow is named by its site until the feed answers",
   "Settings.tsx models": "background: the saved model shows until the list arrives",
+  "sync.ts sync local": "Settings.tsx: Copying and checking…",
   // The page reader reads a PDF's headings, tables and formulas (D125); its download (oreJob) shows "Downloading the PDF page reader".
   "Tables.tsx tables": "Reading the ",
   // A wait of minutes, wherever he goes meanwhile: the toast at the foot of the window (`progress`), not a line on one screen.
@@ -62,6 +63,7 @@ for (const path of files(src)) {
     const [, cmd, sub, rest] = m as unknown as [string, string, string | undefined, string];
     let key: string | null = null;
     if (cmd === "feed") key = sub && SLOW_FEED.has(sub) ? `feed ${sub}` : !sub && rest.includes('"--refresh"') ? "feed --refresh" : null;
+    else if (cmd === "sync" && sub === "local") key = "sync local";
     else if (cmd === "recall") key = `${sub ?? ""}${rest}`.includes("--feedback") ? "recall --feedback" : null;
     else if (cmd === "check") key = rest.includes('"covered"') ? null : "check"; // --covered stores his own marks
     else if (SLOW.has(cmd)) key = cmd;
