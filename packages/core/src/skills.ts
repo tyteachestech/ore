@@ -4,7 +4,7 @@ import { z } from "zod";
 import { listCards, writeCardMeta } from "./cards.ts";
 import { parseYaml, stringifyFrontmatter, loadYaml } from "./frontmatter.ts";
 import { isOther, tidyCollection } from "./collection-name.ts";
-import { errorLine, writeAtomic } from "./fsutil.ts";
+import { errorLine, sha256, writeAtomic } from "./fsutil.ts";
 import { allItems, createItem, findItem, parseItemMeta, SuggestedSkill, updateItemMeta, type Item, type ItemMeta, type NewItem } from "./items.ts";
 import { nowIso, slugify } from "./ids.ts";
 import { paths, type Library } from "./library.ts";
@@ -591,6 +591,9 @@ export async function fileItemSkills(lib: Library, ref: string, to: string[] | F
     const restored = !!(delta?.restore && item.meta.archived_at);
     // Exactly one concurrent add owns the preview, and only after the filing succeeds.
     const fromFeed = !!(delta?.keepPreview && item.meta.preview);
+    // Undo first removes the skills this import added. Remember the whole
+    // document it should then find, before another device can change it.
+    const previewVersion = fromFeed ? sha256(stringifyFrontmatter({ ...item.meta, preview: undefined }, item.body)) : undefined;
     // A reordered playlist and its filing are one save for this lesson.
     const course = item.meta.course;
     const prior = delta?.move;
@@ -612,7 +615,7 @@ export async function fileItemSkills(lib: Library, ref: string, to: string[] | F
     });
     if (delta && !filed.length) {
       const revived = save(restored || !!move || fromFeed);
-      return { meta, cards_before: {}, filed: [], preserved: undefined, move, fromFeed, restored, revived };
+      return { meta, cards_before: {}, filed: [], preserved: undefined, move, fromFeed, previewVersion, restored, revived };
     }
     const exercises = listCards(lib, item.meta.id);
     const before = Object.fromEntries(exercises.map((c) => [c.meta.id, c.meta.skills]));
@@ -652,7 +655,7 @@ export async function fileItemSkills(lib: Library, ref: string, to: string[] | F
       }
       const revived = save(true);
       return {
-        meta, cards_before: before, filed, move, fromFeed, restored, revived,
+        meta, cards_before: before, filed, move, fromFeed, previewVersion, restored, revived,
         preserved: Object.keys(preserved).length ? preserved : undefined,
         topicSkills: Object.keys(topicSkills).length ? topicSkills : undefined,
       };

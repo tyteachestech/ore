@@ -429,3 +429,22 @@ test("replaying a filing does not revive a skill archived after the import", asy
   await step.redo!();
   expect(loadSkills(lib).skills.find((s) => s.id === "learning")!.archived).toBe(true);
 });
+
+for (const edit of ["rename", "archive", "pin", "text"]) {
+  test(`Undo of a Feed import keeps the other device’s ${edit} through close and cleanup`, async () => {
+    const { lib, ore, url, id } = await openFeedPost();
+    const receipt = await ore<AddedSource>("add", url, "--no-enrich");
+    const step = importHistory([receipt], ore, async () => {});
+    const path = findItem(lib, id).docPath;
+    if (edit === "rename") await ore("edit", id, "--title=My version");
+    else if (edit === "text") writeFileSync(path, readFileSync(path, "utf8") + "\nA correction in Finder.");
+    else await ore(edit, id);
+    const saved = readFileSync(path, "utf8");
+    await step.undo!();
+    await step.redo!();
+    await step.undo!();
+    expect(await ore("feed", "close", id)).toEqual({ result: "source" });
+    await clearPreviews(lib, Date.now() + 2 * 86_400_000);
+    expect(readFileSync(path, "utf8")).toBe(saved);
+  });
+}

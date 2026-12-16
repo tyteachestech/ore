@@ -2,7 +2,7 @@ import { allOrNone } from "./change";
 import type { AddedCourse, AddedSource, AppliedFiling, ArchiveChange, InboxImports, KeptPost, PhoneImports, ReleasedPost, Skill, ore } from "./ore";
 import { inOrder } from "./util";
 
-type Source = Pick<AddedSource | PhoneImports["added"][number], "id" | "kept" | "fromFeed" | "skills" | "restored" | "revived" | "filed" | "preserved" | "topicSkills">;
+type Source = Pick<AddedSource | PhoneImports["added"][number], "id" | "kept" | "fromFeed" | "previewVersion" | "restored" | "revived" | "filed" | "preserved" | "topicSkills">;
 type Course = Pick<AddedCourse, "lessons" | "restored" | "revived" | "filings"> & Pick<InboxImports["added"][number], "retryCapture">;
 
 /** An add joins history once the import has landed. Restoration and filing are independent
@@ -11,7 +11,7 @@ export function importHistory(results: (Source | Course)[], run: typeof ore, ref
   const steps: ((redo: boolean) => Promise<unknown>)[] = [];
   const retries: typeof steps = [];
   const archive = new Set<string>();
-  const previews = new Map<string, string[]>();
+  const previews = new Map<string, string>();
   const filed = new Set<string>();
   const revived = new Set(results.flatMap((r) => r.revived ?? []));
   const file = (r: Source | Course["filings"][number]) => {
@@ -45,20 +45,21 @@ export function importHistory(results: (Source | Course)[], run: typeof ore, ref
         });
       }
     } else {
-      // The filing step below undoes our own additions before unkeep. Skills
-      // the post inherited from its feed belong to the original preview.
-      if (r.fromFeed) previews.set(r.id, (r.skills ?? []).filter((id) => !r.filed?.includes(id)));
+      // Undo our filing first. Without the original version, keep the post safe.
+      if (r.fromFeed) {
+        if (r.previewVersion) previews.set(r.id, r.previewVersion);
+      }
       else if (!r.kept || r.restored) archive.add(r.id);
       file(r);
     }
   }
-  for (const [id, skills] of previews) {
+  for (const [id, version] of previews) {
     // Undo leaves later notes, highlights and filings alone. Redo only our own conversion.
     let mine = true;
     steps.push(async (redo) => {
       if (!mine) return;
       mine = redo ? (await run<KeptPost>("feed", "keep", id)).kept
-        : (await run<ReleasedPost>("feed", "unkeep", id, "--if-skills", JSON.stringify(skills))).preview;
+        : (await run<ReleasedPost>("feed", "unkeep", id, "--if-doc", version)).preview;
     });
   }
   const archiveStep = (id: string, skill = false) => {

@@ -691,7 +691,7 @@ export function importedSource(item: Item & Partial<Kept>) {
   return {
     // An open Feed preview reused its file, but this is the first time it was saved.
     id: item.meta.id, title: item.meta.title, kept: !!item.kept && !item.fromFeed,
-    ...(item.fromFeed && { fromFeed: true }),
+    ...(item.fromFeed && { fromFeed: true, previewVersion: item.previewVersion }),
     ...(item.revived?.length && { revived: item.revived }),
     ...(item.kept && { filed: item.filed, preserved: item.preserved, topicSkills: item.topicSkills, restored: item.restored, status: item.meta.status, skills: item.meta.skills }),
   };
@@ -827,7 +827,7 @@ function sameText(lib: Library, body: string): Item | undefined {
 }
 
 /** Kept sources: what adding one again did, so the app can say it ("Added to AI", "back from Archived"). */
-export type Kept = ImportFiling & { kept: true; revived?: string[]; restored: boolean; fromFeed: boolean };
+export type Kept = ImportFiling & { kept: true; revived?: string[]; restored: boolean; fromFeed: boolean; previewVersion?: string };
 
 /** A source already in the library, added again: filed under the new skills too, and back from the
  *  archive if it was there, since adding it again means he wants it. */
@@ -847,11 +847,11 @@ async function keep(lib: Library, had: Item, opts: AddOptions, draft?: NewItem):
     if (draft.originalView && original && bytes && Buffer.from(bytes).equals(readFileSync(original))) keepOriginalView(current.dir, draft.originalView);
   });
   // A post he was previewing from the Feed, added on purpose: it is a source now.
-  const { meta, filed, preserved, topicSkills, restored, revived, fromFeed } = await fileItemSkills(lib, had.meta.id, { filed: opts.skills ?? [], restore: true, keepPreview: true });
+  const { meta, filed, preserved, topicSkills, restored, revived, fromFeed, previewVersion } = await fileItemSkills(lib, had.meta.id, { filed: opts.skills ?? [], restore: true, keepPreview: true });
   if (fromFeed) await clearLaterAfterKeep(lib);
   // The receipt needs the skills at the time we held the filing lock. A
   // second filing may already have landed while clearing Later.
-  return { ...findItem(lib, had.meta.id), meta, kept: true, filed, preserved, topicSkills, restored, revived, fromFeed };
+  return { ...findItem(lib, had.meta.id), meta, kept: true, filed, preserved, topicSkills, restored, revived, fromFeed, previewVersion };
 }
 
 /** Whether a link reads best by fetching it (a video's transcript, a GitHub file, a PDF), not from the
