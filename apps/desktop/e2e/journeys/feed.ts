@@ -959,3 +959,35 @@ journey("feed: ⌘K finds the view menu's Check for new posts, and it checks the
   await page.keyboard.press("Enter");
   await until("Check for new posts from ⌘K checks the feeds", async () => checks() === before + 1);
 });
+
+journey("Feed: a saved post stays readable while the library is checked and after a failed check", async (page) => {
+  const site = Bun.serve({ port: 0, fetch: () => new Response(`<rss version="2.0"><channel><title>Offline</title><link>http://localhost/</link><item><title>Read this offline</title><link>http://localhost/held-feed</link><pubDate>${new Date().toUTCString()}</pubDate></item></channel></rss>`, { headers: { "content-type": "application/rss+xml" } }) });
+  const url = `http://localhost:${site.port}/feed.xml`;
+  type W = { __ORE_HOLD?: Record<string, string[]>; __ORE_FAIL?: Record<string, string> };
+  try {
+    await ore("feed", "follow", url);
+    await ore("ls", "--all");
+    await page.keyboard.press("Meta+1");
+    await page.evaluate(() => void ((window as unknown as W).__ORE_HOLD = { feed: Array(8).fill("manual"), "feed --cached": [] }));
+    await page.keyboard.press("Meta+3");
+    await until("checking which posts are already sources", () => isHeld(page, "feed"));
+    const row = page.locator(".row.post", { hasText: "Read this offline" });
+    await row.waitFor({ timeout: 3500 });
+    await page.evaluate(() => void delete (window as unknown as W).__ORE_HOLD);
+    await release(page, "feed");
+    await page.keyboard.press("Meta+1");
+    await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = { feed: "Library read failed.", "feed --cached": "" }));
+    await page.keyboard.press("Meta+3");
+    await page.getByRole("alert").filter({ hasText: "Library read failed." }).waitFor();
+    await row.waitFor({ timeout: 3500 });
+    await page.evaluate(() => void delete (window as unknown as W).__ORE_FAIL);
+    await page.getByRole("button", { name: "Try again" }).click();
+    await page.getByRole("alert").filter({ hasText: "Library read failed." }).waitFor({ state: "detached" });
+    await row.waitFor();
+  } finally {
+    await page.evaluate(() => { delete (window as unknown as W).__ORE_HOLD; delete (window as unknown as W).__ORE_FAIL; });
+    await release(page, "feed");
+    await ore("feed", "unfollow", url).catch(() => {});
+    site.stop(true);
+  }
+});

@@ -181,8 +181,8 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
   const reads = useRef(feedReads()).current;
   const read = useCallback(async () => {
     try {
-      const d = await reads.read(() => ore<FeedData>("feed"));
-      setData(d);
+      const d = await reads.load(ore, setData);
+      if (!d) return null;
       setLoadError(null);
       // A run started by a follow, an import or the app's own check every few hours is writing the lines.
       if (d.teaching) awaitLinesNow.current();
@@ -216,10 +216,10 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
     singleFlight(async () => {
       setChecking(true);
       try {
-        const d = await reads.read((again) => ore<FeedData>("feed", ...(again ? [] : ["--refresh"])));
-        setData(d);
+        const d = await reads.load(ore, setData, true);
         setCheckError(null);
-        if (d.teaching) awaitLines();
+        setLoadError(null);
+        if (d?.teaching) awaitLines();
       } catch (e) {
         setCheckError(errorText(e));
       } finally {
@@ -229,9 +229,13 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
   ).current;
   const changes = useLibraryChanges();
   useEffect(() => {
-    void read().then((d) => {
-      if (d && feedIsStale(d)) void check();
+    let here = true;
+    queueMicrotask(() => {
+      if (here) void read().then((d) => {
+        if (here && d && feedIsStale(d)) void check();
+      });
     });
+    return () => { here = false; };
   }, [read, check, tick, changes]);
   // Not when it mounts beside a post already open (back with ⌘[): the post keeps the keys.
   useEffect(() => void (!reading && listRef.current?.focus({ preventScroll: true })), []);
@@ -534,10 +538,8 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
       {rows}
     </div>
   );
-  let body: ReactNode;
-  if (loadError)
-    body = (
-      <div className="empty-state err" role="alert">
+  const retry = loadError && (
+      <div className={data ? "feed-error err" : "empty-state err"} role="alert">
         <p>{loadError}</p>
         <button className="pill-btn" aria-busy={trying} onClick={() => (setTrying(true), void read().finally(() => setTrying(false)))}>
           {trying ? "Trying again…" : "Try again"}
@@ -545,7 +547,8 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
       </div>
     );
   // The first read, when it takes a moment: an empty screen looked as if the Feed had not opened.
-  else if (!data) body = slowOpen ? <div className="empty-state"><Working stage="read" label="Opening your feeds…" /></div> : null;
+  let body: ReactNode;
+  if (!data) body = !loadError && slowOpen ? <div className="empty-state"><Working stage="read" label="Opening your feeds…" /></div> : null;
   // Later outlives every feed (D385): with none followed, Later still lists what he kept; once it holds nothing, the way to follow one comes back (F982).
   else if (!feeds.length && (view !== "later" || !data.posts.some((p) => p.later)))
     body = <FirstFeed follow={follow} />;
@@ -631,6 +634,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
           onPointerDown={(e) => (pressedBlank.current = !(e.target as Element).closest(".row, button, [role=menu]"))}
           onClick={(e) => picked.length && pressedBlank.current && !(e.target as Element).closest(".row, button, [role=menu]") && setPicked([])}
         >
+          {retry}
           {body}
         </div>
       </WithMenu>
