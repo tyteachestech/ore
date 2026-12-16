@@ -362,6 +362,7 @@ function localItem(dir: string): Item | undefined {
  *  folder's own highlight log can still identify a missing original. */
 export function unavailableOriginal<T>(lib: Library, item: Pick<Item, "dir" | "meta">, blocked: ReadonlyMap<string, T>, known?: string): T | undefined {
   if (!blocked.size) return;
+  if (known === item.dir) return;
   if (known) {
     const problem = blocked.get(known) ?? blocked.get(dirname(known));
     if (problem) return problem;
@@ -373,14 +374,19 @@ export function unavailableOriginal<T>(lib: Library, item: Pick<Item, "dir" | "m
       // The capture uses its UTC year. With an incomplete date, a folder
       // earlier in list order can still own this ID.
       if (year ? year === basename(dir) : dir < dirname(item.dir)) return error;
-    } else if (!item.dir.endsWith(item.meta.id)) {
-      if (copyOf === basename(dir)) return error;
-      // A renamed document can be gone while its annotation log is still local.
-      let same = false;
-      try { same = readLog<{ item: string }>(join(dir, "annotations.jsonl")).some(a => a.item === item.meta.id); }
-      catch { /* A different source may be unavailable too. */ }
-      if (same && dir < item.dir) return error;
+      continue;
     }
+    if (dir >= item.dir) continue; // A later duplicate does not displace the listed original.
+    if (item.dir.endsWith(item.meta.id)) {
+      if (basename(item.dir) === basename(dir)) return error;
+      continue;
+    }
+    // The log can still identify a renamed document. Its ID distinguishes
+    // two real chapters named Chapter and Chapter 2 from a Finder copy.
+    let ids: string[] = [];
+    try { ids = readLog<{ item: string }>(join(dir, "annotations.jsonl")).map(a => a.item).filter(isUlid); }
+    catch { /* The folder or log may be unavailable too. */ }
+    if (ids.length ? ids.includes(item.meta.id) : copyOf === basename(dir)) return error;
   }
 }
 
@@ -423,6 +429,7 @@ export function findItem(lib: Library, ref: string, opts: {
       if (["EDEADLK", "EDEADLOCK"].includes((e as { code?: string } | null)?.code ?? "")) throw new Error(sourceWaiting(dir));
       if (["EACCES", "EPERM"].includes((e as { code?: string } | null)?.code ?? "")) throw new Error(errorLine(e));
       damaged ??= e;
+      blocked.set(dir, e);
       if (!opts.readOnly || listed().some(row => row.dir === dir && matchesId(row.meta.id))) throw e;
     }
   }

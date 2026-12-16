@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { cpSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { addHighlight } from "../src/annotations.ts";
 import { sourceCatalog } from "../src/catalog.ts";
 import { createItem, findItem, findItemDir, itemsForChange, listItems } from "../src/items.ts";
 import { tempLibrary } from "./helpers.ts";
@@ -72,4 +73,29 @@ test("a renamed article stays usable beside unrelated damage and an unavailable 
   expect(findItem(lib, a.meta.id).dir).toBe(renamed);
   expect(itemsForChange(lib, new Set([a.meta.id]))[0]!.dir).toBe(renamed);
   expect(sourceCatalog(lib).filter(row => !row.unavailable).map(row => row.dir)).toEqual([renamed]);
+});
+
+for (const warm of [true, false]) test(`the name Chapter 2 does not make it a copy of another source (${warm ? "listed" : "cold"})`, async () => {
+  const lib = await tempLibrary();
+  const a = await createItem(lib, { type: "article", title: "One", body: "One thought." });
+  const b = await createItem(lib, { type: "article", title: "Two", body: "Another thought." });
+  const first = join(dirname(a.dir), "Chapter"), second = first + " 2";
+  if (!warm) addHighlight(a, { exact: a.body, intent: "keep" });
+  renameSync(a.dir, first);
+  renameSync(b.dir, second);
+  if (warm) expect(sourceCatalog(lib)).toHaveLength(2);
+  renameSync(join(first, "doc.md"), join(first, ".doc.md.icloud"));
+  expect(findItem(lib, b.meta.id).dir).toBe(second);
+  expect(itemsForChange(lib, new Set([b.meta.id]))[0]?.dir).toBe(second);
+  expect(sourceCatalog(lib).filter(row => !row.unavailable).map(row => row.dir)).toEqual([second]);
+});
+
+test("a damaged original cannot be replaced by the same folder name in another year on a cold start", async () => {
+  const lib = await tempLibrary();
+  const a = await createItem(lib, { type: "article", title: "One", body: "One thought." });
+  const year = dirname(a.dir);
+  cpSync(a.dir, join(dirname(year), String(Number(basename(year)) + 1), basename(a.dir)), { recursive: true });
+  writeFileSync(a.docPath, "---\ntitle: [\n---\n");
+  expect(() => findItem(lib, a.meta.id, { readOnly: true })).toThrow(/doc.md/);
+  expect(sourceCatalog(lib).filter(row => !row.unavailable)).toEqual([]);
 });
