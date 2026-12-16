@@ -20,12 +20,12 @@ const stamp = (p: string): [number, string] => {
   const s = statSync(p);
   return [Math.floor(s.mtimeMs), fileStamp(s)];
 };
-function walk(root: string, rel: string, out: { files: [string, number, string][]; waiting: string[]; other: string[] }) {
+function walk(root: string, rel: string, out: { files: [string, number, string][]; waiting: string[]; other: string[]; blocked: string[] }) {
   for (const e of readdirSync(join(root, rel), { withFileTypes: true })) {
     const r = rel ? `${rel}/${e.name}` : e.name;
     if (!synced(r) || /^\..*\.tmp$/.test(e.name)) continue;
     if (e.isDirectory()) walk(root, r, out);
-    else if (!e.isFile()) throw new Error(`Could not scan library entry: ${r}`);
+    else if (!e.isFile()) out.blocked.push(r);
     else if (wanted(e.name)) out.files.push([r, ...stamp(join(root, r))]);
     else out.other.push(r);
   }
@@ -43,7 +43,7 @@ export function command(root: string, cmd: string, args: any, body?: Uint8Array,
     case "library_dir":
       return { root, local: false, syncing: false };
     case "library_scan": {
-      const out = { files: [] as [string, number, string][], waiting: [] as string[], other: [] as string[] };
+      const out = { files: [] as [string, number, string][], waiting: [] as string[], other: [] as string[], blocked: [] as string[] };
       walk(root, "", out);
       return out;
     }
