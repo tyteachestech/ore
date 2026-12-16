@@ -3,6 +3,7 @@ import { courseLessons, renameCourse, setCourseArchived, setCourseSkills } from 
 import { academyLessons, addCourse, isCourseUrl, type CoursePlan } from "../src/ingest/course.ts";
 import { addSource, courseCoverFile } from "../src/ingest/index.ts";
 import { createItem, findItem, listItems, setItemArchived, setItemStatus } from "../src/items.ts";
+import { setItemSkills } from "../src/skills.ts";
 import { tempLibrary } from "./helpers.ts";
 
 const COURSE = `<html><head><title>AI Fluency: Framework and foundations · Claude Academy</title></head><body>
@@ -79,6 +80,25 @@ describe("adding a course", () => {
     expect(again.added.map((i) => i.meta.course!.part)).toEqual([2]);
     expect(courseLessons(lib, id).map((l) => l.meta.title)).toEqual(["intro", "delegation", "description"]);
     expect((await addCourse(lib, plan)).added).toEqual([]);
+  });
+
+  test("a retry records its new, restored and differently filed lessons separately", async () => {
+    const lib = await tempLibrary();
+    serve(new Set(["delegation"]));
+    const { added } = await addCourse(lib, plan, { skills: ["ai"] });
+    const archived = added[0]!.meta.id;
+    const active = added[1]!.meta.id;
+    await setItemSkills(lib, active, ["teaching"]);
+    await setItemArchived(lib, archived, true);
+    serve(new Set());
+    const retry = await addCourse(lib, plan, { skills: ["learning"] });
+    expect(retry.restored).toEqual([archived]);
+    expect(retry.added).toHaveLength(1);
+    expect(Object.fromEntries(retry.filings.map((f) => [f.id, f.filed]))).toEqual({
+      [archived]: ["teaching", "learning"],
+      [active]: ["ai", "learning"],
+      [retry.added[0]!.meta.id]: ["learning"],
+    });
   });
 
   test("skills belong to the whole course: a retried lesson joins them, skills picked on a re-add file every lesson", async () => {

@@ -439,3 +439,19 @@ journey("add: a link says what it will come in as before ↵, its title, author 
     site.stop(true);
   }
 });
+
+journey("a file shared from the phone offers Undo when the Mac brings it in (F-new-inbox-filing)", async (page) => {
+  const path = `${FIXTURES}/readme-badges.md`;
+  const source = await ore("add", path, "--no-enrich", "--skill=ai") as { id: string; title: string };
+  await ore("archive", source.id);
+  // Launch asks for the phone's inbox after drawing Home. The saved copy goes through
+  // the same importer as a real share, without touching a device.
+  const launch = page.reload();
+  await ore("inbox", "--add-file", path, "--skill=learning");
+  await launch;
+  const toast = page.locator(".toast").filter({ hasText: `Added “${source.title}” to Learning, back from Archived (from your iPhone)` });
+  await toast.getByRole("button", { name: "Undo" }).click();
+  await settled(page);
+  const after = await ore("show", source.id) as { archived_at?: string; skills: string[] };
+  if (!after.archived_at || after.skills.join() !== "ai") throw new Error("Undo did not restore the shared source's archive and filing");
+});

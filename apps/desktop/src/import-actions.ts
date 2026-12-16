@@ -1,8 +1,8 @@
 import { allOrNone } from "./change";
-import type { AddedCourse, AddedSource, Skill, ore } from "./ore";
+import type { AddedCourse, AddedSource, PhoneImports, Skill, ore } from "./ore";
 import { inOrder } from "./util";
 
-type Source = Pick<AddedSource, "id" | "restored" | "filed" | "preserved"> & { kept?: boolean };
+type Source = Pick<AddedSource | PhoneImports["added"][number], "id" | "kept" | "restored" | "filed" | "preserved">;
 type Course = Pick<AddedCourse, "lessons" | "restored" | "filings">;
 
 /** An add joins history once the import has landed. Restoration and filing are independent

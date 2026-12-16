@@ -406,7 +406,7 @@ export function App() {
           const { undo, redo } = importHistory([a], ore, refresh);
           const restored = "lessons" in a ? a.restored.length > 0 : !!a.restored;
           const message = undo ? addedAgain(a.title, a.filed ?? [], restored, importSkills.current) : `Already here: “${a.title}”`;
-          notify(`${message}, from your iPhone`, "info", undo, redo);
+          notify(`${message} (from your iPhone)`, "info", undo, redo);
         }
         for (const f of r.failed) notify(`Couldn’t add ${f.url} from your iPhone: ${f.error}`, "error");
         if (r.added.length || r.filled?.length) reload();
