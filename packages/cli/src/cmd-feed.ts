@@ -1,13 +1,13 @@
 import { cachedCatalog } from "@ore/core/catalog";
 import { readFileSync } from "node:fs";
-import { arrangeFeeds, closePost, unkeepPost, feedView, findFeed, followFeed, FeedSchema, importOpml, keepPreview, markLater, markRead, openLibrary, openPost, refreshFeeds, restoreFeed, setFeed, teachRunning, unfollowFeed, writeTeachLines } from "@ore/core";
+import { arrangeFeeds, closePost, unkeepPost, feedView, findFeed, followFeed, FeedSchema, importOpml, keepPreviewVersion, markLater, markRead, openLibrary, openPost, refreshFeeds, restoreFeed, setFeed, teachRunning, unfollowFeed, writeTeachLines } from "@ore/core";
 import { startEnrich, startTeach } from "./background.ts";
 import type { Command } from "./types.ts";
 import { int, need, str, strs, table } from "./util.ts";
 
 const SUBS = ["find", "follow", "import", "unfollow", "restore", "arrange", "set", "read", "unread", "later", "open", "close", "keep", "unkeep", "teach"] as const;
 
-const keptPost = (kept: boolean) => ({ kept });
+const keptPost = (previewVersion?: string) => ({ kept: !!previewVersion, previewVersion });
 const releasedPost = (preview: boolean) => ({ preview });
 export type KeptPost = ReturnType<typeof keptPost>;
 export type ReleasedPost = ReturnType<typeof releasedPost>;
@@ -73,7 +73,7 @@ export const feedCommands: Record<string, Command> = {
       }
       if (sub === "keep") {
         // Keep as source on a post he is reading (D107 as amended): what a highlight or a note line does, asked for.
-        const kept = await keepPreview(lib, need(args[0], "<item>"));
+        const kept = await keepPreviewVersion(lib, need(args[0], "<item>"));
         if (kept) startEnrich(lib, args[0]!);
         return { data: keptPost(kept), text: kept ? "Kept as a source" : "Already a source" };
       }

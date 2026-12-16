@@ -453,15 +453,21 @@ export async function markOpened(lib: Library, id: string, now = new Date()): Pr
 
 /** A previewed Feed post kept as a source: he highlighted or wrote in it. */
 export async function keepPreview(lib: Library, id: string): Promise<boolean> {
-  const kept = await withLock(paths.lock(lib), () => {
+  return !!(await keepPreviewVersion(lib, id));
+}
+
+/** Keep as source also needs the exact document it saved, for Undo. */
+export async function keepPreviewVersion(lib: Library, id: string) {
+  const version = await withLock(paths.lock(lib), () => {
     const item = findItem(lib, id);
-    if (!item.meta.preview) return false;
+    if (!item.meta.preview) return;
     const meta = parseItemMeta({ ...item.meta, preview: undefined });
-    writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
-    return true;
+    const saved = stringifyFrontmatter(meta, item.body);
+    writeAtomic(item.docPath, saved);
+    return sha256(saved);
   });
-  if (kept) await clearLaterAfterKeep(lib);
-  return kept;
+  if (version) await clearLaterAfterKeep(lib);
+  return version;
 }
 
 export async function clearLaterAfterKeep(lib: Library) {

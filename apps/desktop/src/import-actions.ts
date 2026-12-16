@@ -5,6 +5,18 @@ import { inOrder } from "./util";
 type Source = Pick<AddedSource | PhoneImports["added"][number], "id" | "kept" | "fromFeed" | "previewVersion" | "restored" | "revived" | "filed" | "preserved" | "topicSkills">;
 type Course = Pick<AddedCourse, "lessons" | "restored" | "revived" | "filings"> & Pick<InboxImports["added"][number], "retryCapture">;
 
+/** Keep as source and Add can both turn a preview into a source. Undo
+ *  leaves later work alone, and Redo only reverses our own release. */
+export function keptPostHistory(id: string, version: string, run: typeof ore) {
+  let mine = true;
+  return async (redo: boolean) => {
+    if (!mine) return false;
+    mine = redo ? (await run<KeptPost>("feed", "keep", id)).kept
+      : (await run<ReleasedPost>("feed", "unkeep", id, "--if-doc", version)).preview;
+    return mine;
+  };
+}
+
 /** An add joins history once the import has landed. Restoration and filing are independent
  *  changes, even when they came from one paste. Keep them together on failure and retry. */
 export function importHistory(results: (Source | Course)[], run: typeof ore, refresh: () => Promise<void>, close?: (id: string) => void) {
@@ -48,20 +60,11 @@ export function importHistory(results: (Source | Course)[], run: typeof ore, ref
       // Undo our filing first. Without the original version, keep the post safe.
       if (r.fromFeed) {
         if (r.previewVersion) previews.set(r.id, r.previewVersion);
-      }
-      else if (!r.kept || r.restored) archive.add(r.id);
+      } else if (!r.kept || r.restored) archive.add(r.id);
       file(r);
     }
   }
-  for (const [id, version] of previews) {
-    // Undo leaves later notes, highlights and filings alone. Redo only our own conversion.
-    let mine = true;
-    steps.push(async (redo) => {
-      if (!mine) return;
-      mine = redo ? (await run<KeptPost>("feed", "keep", id)).kept
-        : (await run<ReleasedPost>("feed", "unkeep", id, "--if-doc", version)).preview;
-    });
-  }
+  for (const [id, version] of previews) steps.push(keptPostHistory(id, version, run));
   const archiveStep = (id: string, skill = false) => {
     let mine = true;
     return async (redo: boolean) => {

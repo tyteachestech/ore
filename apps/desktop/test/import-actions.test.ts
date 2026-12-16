@@ -11,9 +11,9 @@ import { setNotes } from "../../../packages/core/src/notes";
 import { createItem, findItem, updateItemMeta } from "../../../packages/core/src/items";
 import { fileItemSkills, itemCardSkills, loadSkills } from "../../../packages/core/src/skills";
 import { ensureTopic, readTopic, writeTopic } from "../../../packages/core/src/topics";
-import { addedAgain, importHistory } from "../src/import-actions";
+import { addedAgain, importHistory, keptPostHistory } from "../src/import-actions";
 import { inOrder } from "../src/util";
-import type { AddedSource, InboxImports } from "../src/ore";
+import type { AddedSource, InboxImports, KeptPost } from "../src/ore";
 
 const scratch: string[] = [];
 afterEach(() => {
@@ -463,4 +463,17 @@ for (const cached of [false, true]) test(`Undo of a Later-only post keeps it rea
   await clearPreviews(lib, Date.now() + 2 * 86_400_000);
   expect((await show(id)).preview).toBeUndefined();
   expect(feedView(lib).posts).toEqual([]);
+});
+
+test("Undo of Keep as source protects a rename made on another device", async () => {
+  const { lib, ore, show, id } = await openFeedPost();
+  const kept = await ore<KeptPost>("feed", "keep", id);
+  const replay = keptPostHistory(id, kept.previewVersion!, ore);
+  expect(await replay(false)).toBe(true);
+  expect(await replay(true)).toBe(true);
+  await ore("edit", id, "--title=Keep this title");
+  expect(await replay(false)).toBe(false);
+  expect(await ore("feed", "close", id)).toEqual({ result: "source" });
+  await clearPreviews(lib, Date.now() + 2 * 86_400_000);
+  expect((await show(id)).title).toBe("Keep this title");
 });
