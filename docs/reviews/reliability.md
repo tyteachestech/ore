@@ -60,6 +60,84 @@ The first launch missed its target before the driver answered. This timing alone
 
 Counting reads separately with a CLI file probe, the active list and archive each read all 953 documents. On Learning, questions ran twice, each reading 953 documents and 533 highlight logs. Tries read 953 documents and 91 logs. Backlinks read 177 documents and notes. Trying now read 953 documents and 533 logs. Even an empty Feed read 953 documents. Today read one document and 13 review logs. File counts and elapsed times were collected in separate runs.
 
+## Repeating the browser benchmark
+
+Three compiled rounds at `44afe4f8` on the 953-source fixture gave the following medians. These include waiting for each screen to settle in Chromium. Use the separate Mac and phone tests below for time to the first usable content.
+
+| Step in ms | Baseline | After |
+| --- | ---: | ---: |
+| Home | 416 | 224 |
+| Learning | 258 | 168 |
+| Open short source | 202 | 160 |
+| Start review | 885 | 393 |
+
+## What a second visit reads
+
+The same generated library of 953 sources was used before the work and at `f22e5e72`. A Bun preload counted calls to synchronous file reads under that library, with the CLI run separately for each command. These counts describe which files were opened. The timed builds ran without the probe.
+
+| Command | Original reads | With the index current |
+| --- | --- | --- |
+| Active and archived sources | 953 documents per list, 1,906 in total | One combined list, no document reads |
+| Learning questions | 953 documents and 533 annotation logs | No documents or annotation logs |
+| Learning attempts | 953 documents and 91 annotation logs | No documents or annotation logs |
+| Current attempts | 953 documents and 533 annotation logs | No documents or annotation logs |
+| Learning backlinks | 177 documents and 177 notes | No documents or notes |
+| Feed | 953 documents | No documents, including the saved-only read |
+| Home | 13 review logs | All 13 review logs, so the next rating counts |
+
+The saved list checked one path and the saved Feed checked four. Neither read any source metadata from disk. Full reconciliation still checks directory entries and file stamps. With the old index discarded the first catalog build and the first combined queue and search build each read the 953 documents. This is a real cost on an initial import, after a schema change or after deleting the index. Files remain authoritative. Repeating the commands with that index in place gave the results above.
+
+## Phone in WebKit
+
+The comparison used the same APFS copy operation on a generated library with 10,000 exercises, 9,530 due. A fresh WebKit page at 390 × 844 points used the phone build with touch and the stress test’s file service. It opened Feed online once, cut off publication requests, then reopened five times. The table reports the median and the slowest of those five rounds. A reload retained the phone cache.
+
+| Experience in ms | Before at 40f8ddbb | After at f22e5e72 |
+| --- | ---: | ---: |
+| First visit to the copied folder | **2,381** | **2,370** |
+| Reopen to usable Start review | 1,182 / 1,265 | 1,140 / 1,144 |
+| Learning sources and questions | 255 / **307** | 159 / 212 |
+| Cached post while offline | No post within 2,200 in five attempts | 15 / 23 |
+| Downloaded article | 219 / 231 | 171 / 184 |
+| Start review to picker | 49 / 55 | 45 / 48 |
+| Confirm to first exercise | 397 / 413 | 378 / 400 |
+
+The freshly copied folder missed the launch target [F-new-phone-cold-files]. The trace spent about 1.4 seconds between listing the files and finishing the initial phone read, against about 250 ms on a later visit. The host’s file cache matters here. These are WebKit measurements on the Mac. They do not establish speed on a physical iPhone.
+
+The repeatable `bun run bench:ux --phone --rounds 5` check uses the folder just created and indexed by its seed commands. The first launch took 1,406 ms at `f22e5e72`. Its slowest offline round for each operation took 1,142 ms to start, 172 ms for the skill, 16 ms for Feed, 200 ms for the article, 43 ms for the picker, 467 ms for the first exercise and 37 ms for the next one. Before reducing work in the list behind the Reader, the same check failed on an article taking 304 ms.
+
+Repeating that check at `44afe4f8` after correcting the phone file scans gave 1,370 ms on first launch. The slowest of five offline rounds took 1,102 ms to start, 167 ms for Learning, 15 ms for Feed, 203 ms for the article, 40 ms for the picker, 412 ms for the first exercise and 38 ms for the next exercise.
+
+## Offline update in Simulator
+
+On a disposable iPhone 14 running iOS 27.2 the test publication was stopped after the first post arrived. The saved Feed row remained visible on relaunch. Its unsaved link gave a connection error. A downloaded article, its highlights and its note opened. An edit appeared in the local Markdown and rating Again added one iPhone review. Replacing the app built from `0f8ae05c` with `36477081` changed both app and data paths. Nine checksums covering the document, note, highlights, reviews and sessions matched before and after launch. Feed still showed the saved post offline. The Simulator uses the project's test group folder. No signed-in account, physical phone or personal library was used.
+
+With the app stopped, the Simulator’s Share sheet sent a link to the offline publication and a text file to Learning. Updating again to `e8e61796` kept the two queued requests, the original attachment and the nine earlier checksums. On launch the text was readable, with the same 157 bytes as the original. The offline link stayed available to retry. Restoring the publication and tapping Try again made exactly one request. After stopping it and restarting Ore, both documents opened from the library with their original files, final paragraphs and Learning assignment. Neither had a duplicate.
+
+A separate transfer check used a copy of that Simulator folder, the phone’s `syncNow` code with the browser file bridge, a loopback Ore Cloud server, and a disposable Mac running the real CLI. The bridge initially skipped hidden files. Checking the resulting gap uncovered a native phone bug too. The scanner listed the skill identity file but left it unread, so a note could look empty after its folder moved [F-new-phone-skill-mark]. The native scanner and the bridge now read it with the note.
+
+After that fix the test stopped the Mac process at the third blob response. On restart 42 files under items, skills, topics, exercises, reviews and sessions matched the original byte for byte on both devices. All 13 ratings matched. A new Mac note on the shared text came back to the phone copy. Another sync produced no conflicts. The phone’s native network transport and Keychain were outside this check.
+
+## Mac after the catalog change
+
+Five process launches of Ore Nightly at `ef21fb92` on the same size workload gave the following times. The first launch still exceeds the limit [F1334]. The driver answered after 1,556 ms, already over the whole 1,500 ms allowance. A disposable build instrumented from Rust entry through the first command also found that referring to the same Mac folder through two paths forced an unnecessary index rebuild [F-new-index-alias]. Storing paths relative to the library fixed that second problem. A database discarded on purpose still has to be rebuilt.
+
+| Time in ms | First | 2 | 3 | 4 | 5 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Driver responds | 1,556 | 508 | 399 | 411 | 401 |
+| Start review usable | **2,349** | 1,373 | 1,097 | 1,109 | 1,132 |
+| Learning sources visible | 141 | 122 | 128 | 126 | 121 |
+| Cached Feed post visible | 62 | 49 | 64 | 58 | 60 |
+| Saved article visible | 79 | 76 | 74 | 79 | 76 |
+| Review picker visible | 34 | 34 | 36 | 40 | 36 |
+| Confirm to first exercise | 430 | 415 | 388 | 373 | 417 |
+| Rating to next exercise | 89 | 74 | 87 | 89 | 88 |
+
+## Release rehearsal
+
+Two local Mac bundles from separate source archives at `dd7df754` and `e8e61796` passed strict signature and identifier checks. The second build ran the release WebKit smoke test with its own compiled CLI. The gate still requires current checks and local timings before a real installation.
+
+The exchange rehearsal used those bundles and a temporary Applications folder. It supplied test responses for GitHub, the build and whether Ore was running. It used real signature checks, copies, receipts and the Swift file exchange. With Ore reported running, neither app changed. Interrupting right after the exchange left the original and the receipt in place. Changing the receipt made rollback refuse. Restoring it allowed a rollback. A second promotion and rollback restored both original executable hashes and removed the receipt. This tests recovery independently of permission to ship. Nothing was installed or deployed.
+
 ## Checking the smaller screens
 
 Reader now delegates document reads and wake recovery to `reader-source.ts`. Review delegates first attempts, checks in flight and rating suggestions to `review-checks.ts`. These modules do not write ratings. The session and the scheduler still take the learner’s choice. [Import Undo and Redo](2026-12-15-import-undo.md) cover the shared import paths.
