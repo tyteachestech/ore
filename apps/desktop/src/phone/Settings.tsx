@@ -69,7 +69,7 @@ function PhoneSwitch({ id, checked, onCheckedChange }: { id: string; checked: bo
 }
 
 /** `reload`: the Mac's changes came in, read again; `onPulled`: Check now brought some. */
-export function PhoneSettings({ reload, onPulled, notify }: { reload: number; onPulled: () => void; notify: Notify }) {
+export function PhoneSettings({ reload, onPulled, notify, switching }: { switching: boolean; reload: number; onPulled: () => void; notify: Notify }) {
   const [review, setReview] = useState<Review | null>(null);
   const [error, setError] = useState<string | null>(null);
   const sounds = useSounds(), voice = useVoice();
@@ -135,7 +135,7 @@ export function PhoneSettings({ reload, onPulled, notify }: { reload: number; on
       <h1>Settings</h1>
       <label className="phone-settings-search">
         <MagnifyingGlass size={15} aria-hidden="true" />
-        <input type="search" value={query} placeholder="Search" aria-label="Search settings" spellCheck={false} autoCorrect="off" autoCapitalize="off" enterKeyHint="search" onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && found[0] && go(found[0])} />
+        <input type="search" disabled={switching} value={query} placeholder="Search" aria-label="Search settings" spellCheck={false} autoCorrect="off" autoCapitalize="off" enterKeyHint="search" onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && found[0] && go(found[0])} />
         {query && (
           <button aria-label="Clear search" onClick={() => setQuery("")}>
             <X size={13} aria-hidden="true" />
@@ -154,7 +154,7 @@ export function PhoneSettings({ reload, onPulled, notify }: { reload: number; on
       ) : (
         <p className="settings-none" role="status">No settings found</p>
       ))}
-      <div hidden={searching}>
+      <div hidden={searching} inert={switching}>
       {error && <p className="phone-error">{error}</p>}
       {review && (
         <>
@@ -193,8 +193,8 @@ export function PhoneSettings({ reload, onPulled, notify }: { reload: number; on
         <Row title="Take a change back" text="Shake the iPhone, or swipe left with three fingers. Swipe right to do it again." />
       </Group>
       {iCloud && <Sync onPulled={onPulled} />}
-      <CloudAccount />
       </div>
+      <div hidden={searching}><CloudAccount /></div>
     </div>
   );
 }

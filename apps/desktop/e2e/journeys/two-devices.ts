@@ -107,7 +107,13 @@ journey("two devices: a shared file opens on the iPhone before a stalled sync re
     shell.invoke = async (cmd, args, opts) => {
       if (cmd === "library_dir") return { ...await native(cmd), local: true, syncing: syncing() };
       if (cmd === "sync_key") return syncing() ? "0".repeat(52) : null;
-      if (cmd === "sync_set_key" && args.code === "") { sessionStorage.setItem("off", "yes"); return true; }
+      if (cmd === "sync_set_key") {
+        document.body.dataset.changing = "yes";
+        await new Promise(resolve => addEventListener("finish-switch", resolve, { once: true }));
+        if (args.code) sessionStorage.removeItem("off");
+        else sessionStorage.setItem("off", "yes");
+        return true;
+      }
       if (cmd === "sync_call") { document.body.dataset.stalled = "yes"; return new Promise(() => {}); }
       if (cmd === "http_fetch") throw new Error("Offline");
       if (cmd === "cloud_signed_in") return true;
@@ -134,7 +140,17 @@ journey("two devices: a shared file opens on the iPhone before a stalled sync re
     await tap(phone, phone.locator(".phone-back").first());
     await phoneTab(phone, "Today");
     await tap(phone, phone.getByRole("button", { name: "Settings", exact: true }));
-    await tap(phone, phone.getByRole("button", { name: "Turn off", exact: true }));
+    const change = async (name: "Turn off" | "Join") => {
+      const button = phone.getByRole("button", { name, exact: true });
+      await tap(phone, button);
+      await phone.locator('body[data-changing="yes"]').waitFor();
+      const disabled = [button, phone.locator(".phone-back").first(), phone.getByRole("button", { name: "Sign out" })];
+      if (name === "Join") disabled.push(phone.locator("#sync-code"));
+      for (const control of disabled) if (!(await control.isDisabled())) throw new Error(`${name} left ${await control.innerText()} enabled`);
+      await phone.getByRole("status").filter({ hasText: name === "Join" ? "Turning on" : "Turning off" }).waitFor({ timeout: 1800 });
+      await phone.evaluate(() => window.dispatchEvent(new Event("finish-switch")));
+    };
+    await change("Turn off");
     await phone.getByRole("button", { name: "Turn on", exact: true }).waitFor();
     await phone.getByRole("searchbox", { name: "Search settings" }).fill("icloud");
     if (await phone.getByRole("listitem").filter({ hasText: "Library" }).count()) throw new Error("Settings search offers an iCloud row on a local phone");
@@ -156,6 +172,11 @@ journey("two devices: a shared file opens on the iPhone before a stalled sync re
     if (/your Mac/i.test(await waiting.innerText())) throw new Error("A local share promised delivery to the Mac while sync was off");
     await tap(phone, waiting.getByRole("button", { name: "Remove" }));
     await waiting.waitFor({ state: "hidden" });
+    await tap(phone, phone.getByRole("button", { name: "Settings", exact: true }));
+    await tap(phone, phone.getByRole("button", { name: "Turn on", exact: true }));
+    await phone.locator("#sync-code").fill("0".repeat(52));
+    await change("Join");
+    await phone.getByRole("button", { name: "Turn off", exact: true }).waitFor();
   } finally {
     await phone.close();
   }

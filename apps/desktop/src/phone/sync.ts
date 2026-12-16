@@ -45,6 +45,9 @@ async function setKey(code: string, failed: string) {
       }
     }
     if (!(await invoke<boolean>("sync_set_key", { code }))) throw new Error(failed);
+    if (!code) await withTimeout(forgetPush(), 3000, "").catch(() => {});
+    // The Keychain and push service can take time. A write during either still belongs on disk.
+    await saveToDisk();
   } finally {
     switching = false;
   }
@@ -58,7 +61,6 @@ export async function joinSync(code: string) {
 /** Off: keep this iPhone's files and their common version, forget the key and stop push. */
 export async function leaveSync() {
   await setKey("", "Couldn’t turn off Ore Sync on this iPhone. Try again.");
-  await withTimeout(forgetPush(), 3000, "").catch(() => {});
 }
 
 /** Takes this iPhone off Ore Sync's silent push. Kept to try again at the next launch with Ore Sync off (core.ts)

@@ -22,6 +22,7 @@ import type { Sub } from "../Forge";
 import { ranked } from "../match";
 import { SkillPage } from "../SkillPage";
 import { PhoneSettings } from "./Settings";
+import { useSyncJob } from "../Settings";
 import { isTauri, libraryDir } from "./tauri-core";
 import { planReminders } from "./reminder";
 import { followAppearance } from "./appearance";
@@ -74,7 +75,7 @@ const Pop = createContext<(done: () => void) => void>((done) => done());
  *  the way (or with a flick) and it slides off and goes back, otherwise it springs back. A screen
  *  with a second page (a source and its note, `.reader`) pages instead: from the right edge to the
  *  note, and from the left edge back to the source, each keeping its scroll. */
-function Screen({ onBack, onForward, stay, className, children, covered }: { covered?: boolean; onBack: () => void; onForward?: (open: boolean) => void; /** Back is a step inside this screen (a skill's Forge back to the skill): the screen stays. */ stay?: boolean; className: string; children: ReactNode }) {
+function Screen({ onBack, onForward, stay, className, children, covered, locked }: { covered?: boolean; locked?: boolean; onBack: () => void; onForward?: (open: boolean) => void; /** Back is a step inside this screen (a skill's Forge back to the skill): the screen stays. */ stay?: boolean; className: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const edge = useRef<"left" | "right">("left");
   const strip = useRef<HTMLElement | null>(null);
@@ -116,6 +117,7 @@ function Screen({ onBack, onForward, stay, className, children, covered }: { cov
   }, []);
   useHorizontalDrag(ref, {
     accept: (t) => {
+      if (locked) return false;
       const pages = onForward ? ref.current?.querySelector<HTMLElement>(".reader") : null;
       const noting = !!pages?.classList.contains("noting");
       if (t.clientX <= 24) edge.current = "left";
@@ -141,7 +143,7 @@ function Screen({ onBack, onForward, stay, className, children, covered }: { cov
     end: (raw, flick, cancelled) => {
       const el = ref.current!;
       const dx = clamp(raw);
-      const go = !cancelled && (Math.abs(dx) > el.clientWidth / 3 || Math.abs(flick) > 0.5);
+      const go = !locked && !cancelled && (Math.abs(dx) > el.clientWidth / 3 || Math.abs(flick) > 0.5);
       if (strip.current) {
         // Set the page at once so it slides on from where the finger let go; React agrees after.
         if (go) strip.current.classList.toggle("noting", edge.current === "right");
@@ -492,7 +494,7 @@ function NewSkill({ skills, refused, notify, onEdit, onDone, onFailed }: {
 
 /** Back slides its screen away, then closes it. `stay`: this Back is a step inside the screen (the note back to its source).
  *  `title`: the screen's name, shown small in the bar once its big title has scrolled up under it (iOS's large title). */
-function Back({ label, onClick, stay, title, children }: { children?: ReactNode; label: string; onClick: () => void; stay?: boolean; title?: string }) {
+function Back({ label, onClick, stay, title, children, disabled }: { children?: ReactNode; disabled?: boolean; label: string; onClick: () => void; stay?: boolean; title?: string }) {
   const pop = useContext(Pop);
   const bar = useRef<HTMLElement>(null);
   const [small, setSmall] = useState(false);
@@ -506,7 +508,7 @@ function Back({ label, onClick, stay, title, children }: { children?: ReactNode;
   }, [title]);
   return (
     <header className="phone-bar" ref={bar}>
-      <button className="phone-back" onClick={() => (stay ? onClick() : pop(onClick))}>
+      <button className="phone-back" disabled={disabled} onClick={() => (stay ? onClick() : pop(onClick))}>
         <CaretLeft size={16} aria-hidden="true" /> {label}
       </button>
       {title && (
@@ -641,6 +643,8 @@ function LibraryApp() {
   const [skillAll, setSkillAll] = useState(false);
   useEffect(() => (setSkillTab("toread"), setSkillQuery(""), setSkillAll(false)), [skill]);
   const [settings, setSettings] = useState(!!start.settings);
+  // Join and Off restart the app. Don't open another editor while the last writes drain.
+  const switching = !!useSyncJob();
   /** The New skill field at the end of the Skills list. */
   const [naming, setNaming] = useState(false);
   // A refusal belongs to the attempt that made it. A newer name, or Esc, retires that attempt
@@ -1590,9 +1594,9 @@ function LibraryApp() {
         </Screen>
       )}
       {settings && (
-        <Screen className="phone-full" onBack={() => setSettings(false)}>
-          <Back label={TAB_NAMES[tab]} title="Settings" onClick={() => setSettings(false)} />
-          <PhoneSettings reload={tick} onPulled={pulled} notify={notify} />
+        <Screen className="phone-full" locked={switching} onBack={() => setSettings(false)}>
+          <Back label={TAB_NAMES[tab]} title="Settings" disabled={switching} onClick={() => setSettings(false)} />
+          <PhoneSettings switching={switching} reload={tick} onPulled={pulled} notify={notify} />
         </Screen>
       )}
       {over}

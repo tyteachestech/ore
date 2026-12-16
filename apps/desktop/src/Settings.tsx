@@ -1,5 +1,5 @@
 import { UNREADABLE_HISTORY } from "../../../packages/core/src/sync/client";
-import { Working } from "./Working";
+import { useLate, Working } from "./Working";
 import { signedInToSync, syncProblem, SYNC_UPDATED } from "./sync-said";
 import { popUpShift } from "./pop-up";
 import { BookOpen, CaretUpDown, GearSix, Tick, Keyboard, MagnifyingGlass, Minus, Plus, Sparkle, Target, X } from "./icons";
@@ -684,7 +684,7 @@ export function Group({ title, children }: { title?: string; children: ReactNode
 }
 
 /** `text`: one line the title can't say, or none. */
-export function Row({ title, text, htmlFor, children }: { title: string; text?: string; htmlFor?: string; children?: ReactNode }) {
+export function Row({ title, text, htmlFor, children }: { title: string; text?: ReactNode; htmlFor?: string; children?: ReactNode }) {
   return (
     <div className="settings-row" data-setting={settingId(title)}>
       <div className="settings-row-text">
@@ -711,6 +711,7 @@ type SyncJob = { step: "move" | "on" | "off" | "show"; on: boolean; folder?: Syn
 let syncing: SyncJob | null = null;
 const syncListeners = new Set<() => void>();
 const watchSync = (update: () => void) => (syncListeners.add(update), () => void syncListeners.delete(update));
+export const useSyncJob = () => useSyncExternalStore(watchSync, () => syncing);
 function setSyncJob(job: SyncJob | null) {
   syncing = job;
   for (const update of syncListeners) update();
@@ -723,7 +724,7 @@ const COPY_SLOT = "sync-copy";
 export function CloudAccount({ notify }: { notify?: Notify }) {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [accountJob, setBusy] = useState<"in" | "out" | "delete" | null>(null);
-  const job = useSyncExternalStore(watchSync, () => syncing);
+  const job = useSyncJob();
   const busy = accountJob ?? job?.step;
   const [error, setError] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -774,6 +775,8 @@ export function CloudAccount({ notify }: { notify?: Notify }) {
             <Row title="Delete account" text={`Deletes everything Ore Cloud keeps about you, your synced library too. Your library on this ${here} stays.`}>
               {busy === "delete" ? (
                 <button className="settings-btn" disabled>Deleting…</button>
+              ) : PHONE && busy ? (
+                <button className="settings-btn danger" aria-label="Delete account" disabled>Delete…</button>
               ) : PHONE ? (
                 <MoreButton label="Delete account" className="settings-btn danger" icon="Delete…" actions={[{ id: "delete", label: SURE, danger: true, run: remove }]} />
               ) : (
@@ -845,16 +848,24 @@ function SyncRows({ notify, busy, job }: { notify?: Notify; busy: boolean; job: 
       action.current?.focus({ preventScroll: true });
     }
   }, [busy]);
-  const act = async (what: string, f: () => Promise<void>) => {
+  const phone = async (code?: string) => {
+    if (busy || syncing || on === null) return;
+    setSyncJob({ step: code ? "on" : "off", on });
     setError(null);
     try {
-      await f();
+      const sync = await import("./phone/sync");
+      if (code) await sync.joinSync(code);
+      else await sync.leaveSync();
+      // Keep the controls disabled until the new page takes over.
+      location.reload();
     } catch (e) {
-      setError(errorText(e, what));
+      setError(errorText(e, code ? "turn on Ore Sync" : "turn off Ore Sync"));
+      refocus.current = true;
+      setSyncJob(null);
     }
   };
-  // Restart with the new sync setting. The phone keeps the local folder after turning sync off.
-  const restart = () => location.reload();
+  const waiting = useLate(PHONE && !!job, 250);
+  const progress = waiting && job && <Working stage="write" label={job.step === "on" ? "Turning on Ore Sync…" : "Turning off Ore Sync…"} />;
   const mac = async (step: SyncJob["step"]) => {
     if (busy || syncing || on === null) return;
     setSyncJob({ step, on, folder });
@@ -894,8 +905,6 @@ function SyncRows({ notify, busy, job }: { notify?: Notify; busy: boolean; job: 
       if (changed || switched) window.dispatchEvent(new Event("ore:sync-folder"));
     }
   };
-  const phoneJoin = (c: string) => act("turn on Ore Sync", async () => ((await (await import("./phone/sync")).joinSync(c)), restart()));
-  const phoneOff = () => act("turn off Ore Sync", async () => ((await (await import("./phone/sync")).leaveSync()), restart()));
   const copy = (c: string) => void navigator.clipboard.writeText(c).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1500)), (e) => setError(errorText(e, "copy the code")));
 
   if (on === null) return error && <p className="err cloud-error" role="alert">{error}</p>;
@@ -922,15 +931,15 @@ function SyncRows({ notify, busy, job }: { notify?: Notify; busy: boolean; job: 
     <>
       {PHONE ? (
         on ? (
-          <Row title="Ore Sync" text="On. This iPhone and your Mac stay in step through Ore Cloud.">
-            <button className="settings-btn" onClick={() => void phoneOff()}>Turn off</button>
+          <Row title="Ore Sync" text={progress || "On. This iPhone and your Mac stay in step through Ore Cloud."}>
+            <button ref={action} className="settings-btn" disabled={busy} onClick={() => void phone()}>Turn off</button>
           </Row>
         ) : typed === null ? (
           <Row title="Ore Sync" text="Keeps this iPhone and your Mac in step, free up to 1 GB. Turn it on on your Mac first, then copy its code.">
-            <button className="settings-btn" onClick={() => setTyped("")}>Turn on</button>
+            <button className="settings-btn" disabled={busy} onClick={() => setTyped("")}>Turn on</button>
           </Row>
         ) : (
-          <Row title="Recovery code" htmlFor="sync-code" text="Paste the code your Mac showed.">
+          <Row title="Recovery code" htmlFor="sync-code" text={progress || "Paste the code your Mac showed."}>
             <input
               id="sync-code"
               className="field sync-code"
@@ -939,11 +948,12 @@ function SyncRows({ notify, busy, job }: { notify?: Notify; busy: boolean; job: 
               autoCorrect="off"
               spellCheck={false}
               placeholder="XXXX-XXXX-…"
+              disabled={busy}
               value={typed}
               onChange={(e) => setTyped(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && typed.trim() && void phoneJoin(typed)}
+              onKeyDown={(e) => e.key === "Enter" && typed.trim() && void phone(typed)}
             />
-            <button className="settings-btn" disabled={!typed.trim()} onClick={() => void phoneJoin(typed)}>Join</button>
+            <button ref={action} className="settings-btn" disabled={busy || !typed.trim()} onClick={() => void phone(typed)}>Join</button>
           </Row>
         )
       ) : on ? (

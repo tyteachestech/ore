@@ -67,6 +67,28 @@ test("a local edit must reach disk before turning off Ore Sync can restart the p
   expect(out).toEqual({ stopped: false, held: "keep me", retried: true, calls: ["My offline edit", "off"] });
 });
 
+test("a held push removal keeps the switch exclusive and a late edit must reach disk before restart", async () => {
+  const out = await phone(`
+    store.set("ore.sync-push", JSON.stringify({ device: "phone" }));
+    const reached = Promise.withResolvers(), release = Promise.withResolvers();
+    remote = async (path, method) => {
+      reached.resolve(method);
+      await release.promise;
+      return [];
+    };
+    const switching = stop();
+    const method = await reached.promise;
+    const joined = await joinSync(recoveryCode(raw)).then(() => true, () => false);
+    full = true;
+    writeFileSync("/lib/skills/one/notes.md", "Still writing");
+    release.resolve();
+    const restarted = await switching;
+    full = false;
+    console.log(JSON.stringify({ method, joined, restarted, retried: await stop(), calls }));
+  `);
+  expect(out).toEqual({ method: "DELETE", joined: false, restarted: false, retried: true, calls: ["off", "Still writing", "off"] });
+});
+
 test("a phone cannot record a completed sync if the pulled file never reached disk", async () => {
   const out = await phone(`
     store.clear();
