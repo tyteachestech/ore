@@ -55,11 +55,16 @@ const sourceDir = (lib: Library, c: Card) => {
     return {}; // its source is gone: the text stands alone
   }
 };
+/** The session opens each question separately. Don't send a whole library's text to the web view first. */
+const reviewRow = (e: QueueEntry) => ({
+  id: e.id, state: e.state, skills: e.skills, due: e.due,
+  retrievability: Number(e.retrievability.toFixed(4)), relearn: e.relearn,
+});
+export type ReviewRow = ReturnType<typeof reviewRow>;
 /** `ore due`: one exercise in queue order. */
 const dueJson = (e: QueueEntry) => ({
-  id: e.id, kind: e.kind, state: e.state, content_type: e.content_type, item: e.item, skills: e.skills, topics: e.topics,
-  priority: e.priority, question: e.question, due: e.due, retrievability: Number(e.retrievability.toFixed(4)),
-  relearn: e.relearn,
+  ...reviewRow(e), kind: e.kind, content_type: e.content_type, item: e.item, topics: e.topics,
+  priority: e.priority, question: e.question,
 });
 export type DueRow = ReturnType<typeof dueJson>;
 /** `ore stats --skill`: a skill's row with its strength and its solid memories at each of the last 12 week ends. */
@@ -158,8 +163,8 @@ export const studyCommands: Record<string, Command> = {
   },
 
   due: {
-    usage: "[--limit N] [--skill s]... [--source id] [--early] [--all] [--start]   ordered review queue: due cards (never more than two likely misses in a row, D360), then up to the day's new drafts (review.new_per_day); --skill keeps cards of those skills (- for the ones filed under no skill); --source keeps one source's cards, every unseen draft of it included (Review this source); --early (with --source or --skill): only the future reviews from that source or those skills, soonest due first; --all: every unseen draft, past the day's new-card limits; --start: a session's first fetch, opening on the likeliest recall of the first ten (D176)",
-    options: { limit: { type: "string" }, skill: { type: "string", multiple: true }, source: { type: "string" }, early: { type: "boolean" }, all: { type: "boolean" }, start: { type: "boolean" } },
+    usage: "[--limit N] [--skill s]... [--source id] [--early] [--all] [--start] [--review]   ordered review queue: due cards (never more than two likely misses in a row, D360), then up to the day's new drafts (review.new_per_day); --skill keeps cards of those skills (- for the ones filed under no skill); --source keeps one source's cards, every unseen draft of it included (Review this source); --early (with --source or --skill): only the future reviews from that source or those skills, soonest due first; --all: every unseen draft, past the day's new-card limits; --start: a session's first fetch, opening on the likeliest recall of the first ten (D176); --review: with --json send only the queue fields needed in a session",
+    options: { limit: { type: "string" }, skill: { type: "string", multiple: true }, source: { type: "string" }, early: { type: "boolean" }, all: { type: "boolean" }, start: { type: "boolean" }, review: { type: "boolean" } },
     async run(_, f) {
       const lib = openLibrary();
       const picked = strs(f.skill);
@@ -170,7 +175,7 @@ export const studyCommands: Record<string, Command> = {
       const limit = int(f.limit, "limit");
       if (limit !== undefined && limit < 0) throw new Error("--limit must be 0 or more"); // slice(0, -1) would drop the last
       const q = limit === undefined ? all : all.slice(0, limit);
-      const data = q.map(dueJson);
+      const data = f.review ? q.map(reviewRow) : q.map(dueJson);
       if (f.json) return { data }; // The app never reads the terminal listing of the entire backlog.
       const text = q.length
         ? q.map((e, i) => `${String(i + 1).padStart(2)}. ${e.id}  ${e.kind}${e.state === "draft" ? " (draft)" : ""}${e.relearn ? " (relearn)" : ""}  ${e.skills.join(",") || "-"} · ${e.topics.join(",") || "-"}\n    ${oneLine(e.question)}`).join("\n") +

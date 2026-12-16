@@ -1,7 +1,7 @@
 import { History } from "../src/history";
 import { expect, setSystemTime, test } from "bun:test";
 import fc from "fast-check";
-import type { CardFull, DueEntry, SessionEnd, Today } from "../src/ore";
+import type { CardFull, ReviewEntry, SessionEnd, Today } from "../src/ore";
 import type { Forget } from "../src/util";
 
 // A review session (review-session.ts) through what the screen calls, with no screen: when one rating becomes the
@@ -14,7 +14,7 @@ const { ReviewSession } = await import("../src/review-session");
 const { setPlayer } = await import("../src/sfx");
 setPlayer(() => {});
 
-const due = (id: string, over: Partial<DueEntry> = {}): DueEntry => ({ id, kind: "card", state: "live", item: "I", skills: [], question: "q", relearn: false, due: "2026-10-01T00:00:00Z", retrievability: 0.8, ...over }) as DueEntry;
+const due = (id: string, over: Partial<ReviewEntry> = {}): ReviewEntry => ({ id, state: "live", skills: [], relearn: false, due: "2026-10-01T00:00:00Z", retrievability: 0.8, ...over });
 const card = (id: string): CardFull => ({ id, kind: "card", state: "live", item: "I", question: "q", answer: "a", rubric: [] }) as unknown as CardFull;
 const today = (over: Partial<Today> = {}): Today => ({ goal_minutes: 10, goal_ms: 600_000, active_ms: 0, counts: true, met: false, due: 3, exercises: 3, new_waiting: 0, skills: [], ...over }) as Today;
 const receipt = { id: "S1", reviews: 1, kept: 1, rescued: 0 } as SessionEnd;
@@ -24,7 +24,7 @@ const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 type Route = (args: string[], canned: () => unknown) => Promise<unknown>;
 type Call = { args: string[]; land: (v?: unknown) => void; fail: (why: string) => void };
 /** A session on a fake library and a fake history. Commands in `slow` wait until the test lands or fails them. */
-async function open(o: { queue?: DueEntry[]; quick?: boolean; slow?: string[]; today?: Today; begin?: boolean; failReopen?: boolean; retired?: string[]; deleted?: string[]; dueNext?: string; shown?: unknown; enrich?: () => unknown; failEnd?: number } = {}) {
+async function open(o: { queue?: ReviewEntry[]; quick?: boolean; slow?: string[]; today?: Today; begin?: boolean; failReopen?: boolean; retired?: string[]; deleted?: string[]; dueNext?: string; shown?: unknown; enrich?: () => unknown; failEnd?: number } = {}) {
   const calls: string[] = [];
   const waiting: Call[] = [];
   const slow = new Set(o.slow ?? []);
@@ -91,7 +91,7 @@ async function open(o: { queue?: DueEntry[]; quick?: boolean; slow?: string[]; t
 
 test("it starts a session, reads today and what is due, and names the session in every rating", async () => {
   const t = await open();
-  expect(t.calls).toEqual(["session start", "today", "due --start"]);
+  expect(t.calls).toEqual(["session start", "today", "due --review --start"]);
   expect(t.ids()).toEqual(["a", "b", "c"]);
   await t.rate("a");
   expect(t.wrote("review a")[0]).toContain("--session=S1");
@@ -126,7 +126,7 @@ test("one skill with nothing due offers Practise anyway, as a source does; a pic
     t.waiting[1]?.land([due("a")]);
     await tick();
     expect(t.s.canPractise).toBe(offered);
-    if (offered) expect(t.calls.at(-1)).toBe("due --skill=s --early");
+    if (offered) expect(t.calls.at(-1)).toBe("due --review --skill=s --early");
     stop();
   }
 });
@@ -147,7 +147,7 @@ test("practice reads the same source and skill filters before and after it start
   await tick();
   t.waiting[3]!.land([due("a")]);
   expect(await available).toEqual(new Set(["a"]));
-  expect(t.calls.filter((c) => c.endsWith("--early"))).toEqual(Array(2).fill("due --skill=s --source=I --early"));
+  expect(t.calls.filter((c) => c.endsWith("--early"))).toEqual(Array(2).fill("due --review --skill=s --source=I --early"));
   stop();
 });
 

@@ -6,7 +6,7 @@ import { siteOf } from "./details";
 import { wakeOpenScreens } from "./util";
 // What each `ore` command answers is described once, where it is built (packages/cli/src/answers.ts): a field
 // renamed there is a type error here, never a value that silently reads as empty.
-import type { Annotation, CardFull, DueEntry, Intent, Item, SearchHit, Skill, SkillColor, Status, Strength } from "../../../packages/cli/src/answers";
+import type { Annotation, CardFull, ReviewEntry, Intent, Item, SearchHit, Skill, SkillColor, Status, Strength } from "../../../packages/cli/src/answers";
 export type * from "../../../packages/cli/src/answers";
 
 /** The iPhone build (`ORE_PHONE=1 vite build`, apps/phone). */
@@ -260,7 +260,7 @@ const LAST_WIN_AT = 0.6;
  *  last raise quitting (Kang 2022). One more card first: the likeliest recall of the next ten, moved to the
  *  front. Null when none is likely enough, and the session ends as it did. Never the card just missed or a
  *  new one. Order only: every card keeps its own schedule (D22). */
-export function lastWin(queue: DueEntry[]): DueEntry[] | null {
+export function lastWin(queue: ReviewEntry[]): ReviewEntry[] | null {
   let best = -1;
   queue.slice(0, LAST_WIN_WINDOW).forEach((e, i) => {
     if (!e.relearn && e.due && (e.retrievability ?? 0) >= LAST_WIN_AT && (best < 0 || e.retrievability! > queue[best]!.retrievability!)) best = i;
@@ -272,7 +272,7 @@ export function lastWin(queue: DueEntry[]): DueEntry[] | null {
 export const AGAIN_GAP = 3;
 /** The queue once its first card is answered. A miss comes back once (D59), a few cards later; a second
  *  miss waits for its next FSRS date. Answered, a new card is live: it comes back as one he has seen. */
-export function afterAnswer(q: DueEntry[], again: boolean, retryDue?: string): DueEntry[] {
+export function afterAnswer(q: ReviewEntry[], again: boolean, retryDue?: string): ReviewEntry[] {
   if (!q.length) return q;
   const [head, ...rest] = q;
   if (!again || head!.relearn) return rest;
@@ -291,7 +291,7 @@ export function cardQuotes(c: Pick<CardFull, "annotation" | "also">, annotations
 /** Later (D192, Anki's Bury for one session): the exercise on screen goes to the end of the session, nothing
  *  recorded. `off` is what he has put off this session before. Null when every exercise left, this one too,
  *  has been put off: the session ends and they stay due, so Laters in a row can never go round forever. */
-export function putOff(queue: DueEntry[], off: ReadonlySet<string>): DueEntry[] | null {
+export function putOff(queue: ReviewEntry[], off: ReadonlySet<string>): ReviewEntry[] | null {
   const [head, ...rest] = queue;
   if (!head || rest.every((e) => off.has(e.id))) return null;
   return [...rest, head];

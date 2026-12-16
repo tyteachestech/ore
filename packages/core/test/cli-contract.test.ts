@@ -23,6 +23,27 @@ async function ore(root: string, args: string[], opts: { stdin?: string; env?: R
 }
 
 describe("the CLI as an agent drives it", () => {
+  test("starting Review keeps the ordered queue without sending every question to the screen", async () => {
+    const lib = await tempLibrary();
+    const item = await addText(lib, "# Spacing\n\nSpaced practice beats massed practice.");
+    const exercise = (question: string) => writeNewCard(lib, { kind: "card", item: item.meta.id, skills: ["learning"], topics: [],
+      content_type: "fact", question, answer: "A", rubric: [] });
+    const live = exercise("Which practice?");
+    exercise("When to practise?");
+    await recordReview(lib, live.meta.id, { confidence: 2, rating: 3, now: new Date(Date.now() - 30.5 * 86400_000) });
+    const args = ["due", "--start", "--source", item.meta.id, "--json"];
+    const full = await ore(lib.root, args);
+    expect(full.err).toBe("");
+    const rows = JSON.parse(full.out) as import("../../cli/src/answers").DueEntry[];
+    expect(rows.map((e) => e.question)).toEqual(["Which practice?", "When to practise?"]);
+    const review = await ore(lib.root, [...args, "--review"]);
+    expect(review.err).toBe("");
+    const keep = rows.map(({ id, state, skills, due, retrievability, relearn }) => ({ id, state, skills, due, retrievability, relearn }));
+    expect(JSON.parse(review.out)).toEqual(keep);
+    const terminal = await ore(lib.root, ["due", "--start", "--source", item.meta.id, "--review"]);
+    expect(terminal.out).toContain("Which practice?");
+  });
+
   test("excerpt returns only the opening words from a listed path, without refreshing or indexing the library", async () => {
     const lib = await tempLibrary();
     const item = await addText(lib, "# Spacing\n\n## How to learn\n\nSpace **practice** over [days](https://example.org/).\n\nAnother paragraph.");

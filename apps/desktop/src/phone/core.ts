@@ -355,7 +355,7 @@ async function command<T>({ commands, errorLine, importOnPhone, refreshOnPhone }
   try {
     const out = download
       ? { data: await download((f) => exclusive(async () => (await freshen(), f()))) }
-      : await cmd.run(positionals, values);
+      : await cmd.run(positionals, { ...values, json: true }); // Like the Mac bridge, this never uses terminal text.
     // JSON round trip, as the CLI's stdout would be: the screens expect plain data.
     // A picture (thumbnail.*, a course cover) ships as a data URL in the file itself (vite.config.ts): hand
     // the screens the picture, not a path no web view can open.

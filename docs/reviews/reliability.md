@@ -158,6 +158,12 @@ Five process launches of Ore Nightly at `ef21fb92` on the same size workload gav
 
 The Nightly build had only the signature supplied by the linker. Six fresh builds timed from process creation to entry into Rust main gave 898, 922 and 952 ms in that setup and 745, 746 and 754 ms with the local release signature. These builds stopped at main. Nightly now follows the same local signing and verification steps in its own build directory [F-new-nightly-signature]. This removes a difference from the candidate, without omitting the first launch.
 
+### Starting Review with a long queue
+
+At `9e8eac18`, the five Mac launches took 2,249, 983, 992, 988 and 911 ms. The first driver response alone took 1,538 ms. Learning, Feed and a saved article stayed within their limits (slowest 200, 99 and 109 ms). The first exercise after confirming the picker took 554, 449, 375, 406 and 390 ms. The first round missed the 500 ms limit [F-new-review-queue-payload].
+
+Each exercise opens with its own read, yet the first queue response included every question. In a separate generated library with 9,542 due, `ore due --review --start --json` reduced the data sent from 3,859,468 to 1,961,639 bytes. The ordinary `due` response still includes each question. The queue changes with time, so the comparison used the same clock for both builds at 11:19:40 and again at 11:22:10 UTC on December 16. Both times, all 9,542 IDs, positions, states, skills, due dates, recall estimates and retry flags agreed. This checks the data crossing the bridge. The screen timing must be measured separately.
+
 ### Opening a copy and competing commands
 
 This separate Mac check ran the core on APFS copies of a generated Simulator folder with 954 sources and 10,000 exercises. Each copy changed the identities of 11,726 files. “Together” starts two commands against the same empty index and records the slower one. These are elapsed times for reconciling the index, before drawing any screen.
