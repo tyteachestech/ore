@@ -16,7 +16,7 @@ for (const name of ["notes.docx", "paper.pdf", "deck.pptx"]) test(`doctor report
   for (const fix of [false, true]) {
     const report = await doctor(lib, { fix });
     expect(report.issues).toContainEqual({
-      level: "warn", path: relative(lib.root, item.dir),
+      level: "warn", code: "incomplete", path: relative(lib.root, item.dir),
       message: "no kept original; add the file again to restore it, or reimport from its link if it has one",
     });
     expect(report.fixed).toEqual([]);

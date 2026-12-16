@@ -4,6 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpat
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { initLibrary } from "../src/init.ts";
+import { createItem } from "../src/items.ts";
+import { setNotes } from "../src/notes.ts";
 
 const homes: string[] = [];
 afterEach(() => { for (const h of homes.splice(0)) rmSync(h, { recursive: true, force: true }); });
@@ -100,6 +102,17 @@ test("an offloaded file anywhere in the tree or an incomplete source refuses the
   writeFileSync(join(item, "doc.md"), "---\nid: cut");
   expect(() => ore("local", "--confirm")).toThrow(/doc.md/);
   expect(realpathSync(root)).toBe(cloud);
+});
+
+test("a local move refuses missing originals regardless of the words in an advisory", async () => {
+  const { cloud, root, ore } = await mac();
+  const lib = { root: cloud };
+  const item = await createItem(lib, { type: "article", title: "Practice", body: "Recall what happened." });
+  await setNotes(lib, item.meta.id, "[The last exercise was cut off](ore:skill/old)");
+  expect(() => ore("local", "--confirm")).toThrow(/no kept original/);
+  expect(realpathSync(root)).toBe(cloud);
+  writeFileSync(join(item.dir, "source.html"), "<p>Recall what happened.</p>");
+  expect(ore("local", "--confirm").local).toBe(realpathSync(root));
 });
 
 test("a missing disposable index can be rebuilt, and a sync home inside the library is refused", async () => {

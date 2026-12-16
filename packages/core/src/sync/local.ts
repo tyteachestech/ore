@@ -129,7 +129,7 @@ export async function copyLocal(root: string, known: string[], receipt: string) 
     const before = inventory(lib.root, { copyTo: local });
     const { doctor } = await import("../doctor.ts");
     const report = await doctor(openLibrary(local));
-    const problem = report.issues.find((i) => i.level === "error" || /no kept original|is missing|cannot be read|cut off/.test(i.message));
+    const problem = report.issues.find((i) => i.level === "error" || i.code === "incomplete");
     if (problem) throw new Error(`Check ${problem.path} with ore doctor before switching. ${problem.message}`);
     downloaded(lib.root);
     const copied = inventory(local, "hash");
