@@ -168,8 +168,13 @@ let writtenAt = 0;
 const writeTime = (p: string) => (writtenAt = Math.max(Date.now(), writtenAt + 1, (files.get(p)?.mtime ?? 0) + 1));
 /** `text` is the file's, or ignored when `bytes` are given. Explicit times (utimes) stay exact. */
 function unavailable(p: string) {
-  if (disk && downloading.has(rel(p))) return Object.assign(new Error("This file is still downloading from iCloud: try again in a moment"), { code: "EBUSY" });
-  if (disk && (failed.has(rel(p)) || (!scratch(p) && blockedPath(rel(p))))) return Object.assign(new Error(`This file could not be read ${disk.local ? "on this iPhone" : "from iCloud"}: try again in a moment`), { code: "EBUSY" });
+  if (!disk) return;
+  const path = rel(p);
+  const waiting = downloading.has(path);
+  if (!waiting && !failed.has(path) && (scratch(p) || !blockedPath(path))) return;
+  const what = path === "reviews" || path.startsWith("reviews/") ? "Your review history" : "This file";
+  const why = waiting ? "is still downloading from iCloud" : `could not be read ${disk.local ? "on this iPhone" : "from iCloud"}`;
+  return Object.assign(new Error(`${what} ${why}. Try again in a moment.`), { code: "EBUSY" });
 }
 function requireAvailable(p: string) {
   const error = unavailable(p);

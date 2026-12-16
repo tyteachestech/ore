@@ -451,8 +451,8 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
           <div role="alert">
             <p className="err">{error}</p>
             {/* The first screen: once he fixes what it names (the `ore` command, Bun), it comes back without a relaunch. */}
-            <button className="pill-btn" aria-busy={trying} onClick={() => (setTrying(true), refresh(true), onRetry?.())}>
-              {trying ? "Trying again…" : "Try again"}
+            <button className="pill-btn" disabled={trying} aria-busy={trying} aria-label={trying ? "Trying again…" : undefined} onClick={() => (setTrying(true), refresh(true), onRetry?.())}>
+              {trying ? <Working stage="read" label="Trying again…" /> : "Try again"}
             </button>
           </div>
         )}

@@ -3477,6 +3477,7 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
    rows, so a screen shows the day's work and every skill. No line under a label or a row (D329):
    each row's picture or icon marks it, rows sit close and sections far, as Spotify and Books lay out picture lists. */
 .phone .home-today { border: 0; padding: 12px 0 0; }
+.phone .home-today > [role="alert"] .pill-btn { min-height: 44px; height: auto; font-size: inherit; }
 /* Let the button take the rest of the row, or a full line if the text needs it. */
 .phone .home-routine { display: block; width: 100%; }
 .phone .home-goal-text > .home-go { flex: 1 0 auto; justify-content: center; padding-inline: 12px; }
