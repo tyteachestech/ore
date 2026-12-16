@@ -1,3 +1,4 @@
+import { importHistory } from "../import-actions";
 import { sourceLists } from "../source-rows";
 // The iPhone shell: the main destinations at the foot, with a source and Review pushed over them.
 // Archive and No skill open over Sources and Skills, keeping the list underneath for Back.
@@ -9,7 +10,7 @@ import { flushSync } from "react-dom";
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Boundary } from "../Boundary";
 import { FillingLine, useFilling } from "../Filling";
-import { AddLink, WaitingLinks, macOnly, type AddedText, type Followed, type Waiting } from "./AddLink";
+import { AddLink, WaitingLinks, macOnly, type Followed, type Waiting } from "./AddLink";
 import { PhoneFeed } from "./Feed";
 import { closeFeedPost, feedProof, type FeedPost } from "../feed-actions";
 import { useHorizontalDrag, useRowSwipe } from "./row-swipe";
@@ -38,7 +39,7 @@ import { TitleField } from "../TitleField";
 import { skillMenu } from "./skill-menu";
 import { Exercises } from "../Exercises";
 import { manyImportanceActions, sourceImportanceActions } from "../importance";
-import { courseThumb, fillOwed, lessonsOf, opt, ore, pullFromMac, searchFieldsOf, shareOpen, shareSkills, type Item, type Skill, touched, whileOut } from "../ore";
+import { courseThumb, fillOwed, lessonsOf, opt, ore, pullFromMac, searchFieldsOf, shareOpen, shareSkills, type AddedSource, type Item, type Skill, touched, whileOut } from "../ore";
 import { Reader } from "../Reader";
 import { Review } from "../Review";
 import { Thumb } from "../Thumb";
@@ -981,25 +982,18 @@ export function PhoneApp() {
   }, [wanted, items, reading]);
   /** Text pasted into Add is a source at once: it opens when its sheet was still up, as on the Mac (D109), and the
    *  toast says what happened, each with Undo: new (archived again), filed under a skill too, or back from Archived. */
-  const added = (text: AddedText | undefined, show: boolean) => {
+  const added = (text: AddedSource | undefined, show: boolean) => {
     if (!text) return refresh().then(bringIn);
     const here = destination.current;
     // The refresh can finish after he leaves. Keep the new source and its Undo in either case.
     void whileOut(refresh().then(() => addedText(text, show && destination.current === here)));
   };
-  const addedText = (t: AddedText, show: boolean) => {
-    const archived = (on: boolean) => () => {
-      // Undo takes back the page the add opened too, as the Mac's does.
-      if (on) setOpenId((id) => (id === t.id ? null : id));
-      return ore("archive", t.id, ...(on ? [] : ["--undo"])).finally(() => void refresh());
-    };
-    const skillsTo = (ids: string[]) => () => ore("edit", t.id, "--skills", ids.join(",")).finally(() => void refresh());
-    const filed = t.filed ?? [];
-    const now = t.skills ?? [];
-    const names = filed.map((k) => skills.find((s) => s.id === k)?.name ?? k).join(", ");
-    if (!t.kept) notify(`Added “${t.title}”`, "made", archived(true), archived(false));
-    else if (t.restored) notify(`“${t.title}” is back from Archived`, "made", archived(true), archived(false));
-    else if (filed.length) notify(`Added “${t.title}” to ${names}`, "made", skillsTo(now.filter((k) => !filed.includes(k))), skillsTo(now));
+  const addedText = (t: AddedSource, show: boolean) => {
+    const { undo, redo } = importHistory([t], ore, refresh, (at) => setOpenId((id) => id === at ? null : id));
+    const names = t.filed?.map((k) => skills.find((s) => s.id === k)?.name ?? k).join(", ");
+    if (!t.kept) notify(`Added “${t.title}”`, "made", undo, redo);
+    else if (names) notify(`Added “${t.title}” to ${names}${t.restored ? ", back from Archived" : ""}`, "made", undo, redo);
+    else if (t.restored) notify(`“${t.title}” is back from Archived`, "made", undo, redo);
     else notify(`Already here: “${t.title}”`, "info");
     if (!show) return;
     setReviewing(null);

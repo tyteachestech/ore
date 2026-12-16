@@ -84,6 +84,13 @@ async function keptFromFeed(lib: Library, item: Item): Promise<boolean> {
   return true;
 }
 
+/** The source returned by `ore add`. A duplicate can be both restored and newly filed. */
+const addedSource = (item: Awaited<ReturnType<typeof addSource>>, path: string, enrich: string) => ({
+  id: item.meta.id, title: item.meta.title, type: item.meta.type, path, enrich,
+  ...(item.kept ? { kept: item.kept, filed: item.filed, restored: item.restored, status: item.meta.status, skills: item.meta.skills } : {}),
+});
+export type AddedSource = ReturnType<typeof addedSource>;
+
 /** `ore ls`: one source as a list row. */
 const listedJson = (logs: ReturnType<typeof enrichLogs>, row: SourceRow) => ({
   ...row.meta, ...row.details, dir: row.dir, ...enrichFailure(logs, row),
@@ -159,7 +166,7 @@ export const itemCommands: Record<string, Command> = {
       const enrich = afterAdd(lib, item, !!f["no-enrich"]);
       const path = relative(lib.root, item.docPath);
       return {
-        data: { id: item.meta.id, title: item.meta.title, type: item.meta.type, path, enrich, ...(kept ? { kept, filed: item.filed, restored: item.restored, status: item.meta.status, skills: item.meta.skills } : {}) },
+        data: addedSource(item, path, enrich),
         text: kept ? `Already here: ${item.meta.title} (${item.meta.id})\n  skills ${item.meta.skills.join(", ") || "none"}` : `Added: ${item.meta.title} (${item.meta.id})\n  ${item.meta.type} → ${path}\n  enrichment ${enrich}`,
       };
     },
