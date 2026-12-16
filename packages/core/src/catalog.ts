@@ -91,7 +91,9 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
     let rows: SourceRow[] = [];
     const blocked = new Map<string, string>();
     const incomplete = new Map<string, string>();
-    const changed: Stored[] = [];
+    // Resolve copies before serializing. A warning can affect a row that
+    // otherwise matched its stamp, or one we just read for the first time.
+    const changed = new Map<SourceRow, string>();
     let complete = true;
     for (const dir of itemFolders(lib, (error, folder) => {
       complete = false;
@@ -130,8 +132,7 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
           };
           remaining.delete(dir);
           rows.push(row);
-          const data = JSON.stringify(row);
-          if (before && known?.data !== data) changed.push({ dir, stamp: "", data });
+          changed.set(row, "");
         } else if (last) {
           blocked.set(dir, reason);
           remaining.delete(dir);
@@ -168,7 +169,7 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
         }
         const row = rowFor(lib, item, latest);
         rows.push(row);
-        if (before) changed.push({ dir, stamp: sig, data: JSON.stringify(row) });
+        changed.set(row, sig);
       } catch (e) {
         waiting((e as { code?: string } | null)?.code === "EBUSY" ? errorLine(e) : `Couldn’t read ${relative(lib.root, dir)}/doc.md or its notes. ${errorLine(e)}`);
       }
@@ -205,11 +206,20 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
     const selected = oncePerId(rows, row => {
       if (!row.unavailable && existsSync(join(row.dir, ".doc.md.icloud"))) {
         row.unavailable = sourceWaiting(row.dir);
-        complete = false;
+        // Both folders were listed. Save the warning with the other rows,
+        // but check this source again even if the document hasn't changed.
+        changed.set(row, "");
       }
     });
-    if (complete && db && before && (changed.length || remaining.size || !before.rev?.startsWith(VERSION))) {
-      try { save(db, before.rev, changed, [...remaining]); } catch { /* a later read can cache it */ }
+    if (complete && db && before) {
+      const writes: Stored[] = [];
+      for (const [row, stamp] of changed) {
+        const known = before.rows.get(row.dir), data = JSON.stringify(row);
+        if (known?.stamp !== stamp || known.data !== data) writes.push({ dir: row.dir, stamp, data });
+      }
+      if (writes.length || remaining.size || !before.rev?.startsWith(VERSION)) {
+        try { save(db, before.rev, writes, [...remaining]); } catch { /* a later read can cache it */ }
+      }
     }
     return selected;
   } finally { db?.close(); }

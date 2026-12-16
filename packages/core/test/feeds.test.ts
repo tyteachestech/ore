@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { appendFileSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { readProbe } from "./helpers/read-probe.ts";
 import { join } from "node:path";
 import { addHighlight, reviseAnnotation } from "../src/annotations.ts";
@@ -283,6 +283,42 @@ describe("Later: a post he wants to read when he has the time (D385)", () => {
     renameSync(preview.docPath, join(preview.dir, ".doc.md.icloud"));
     expect(feed().result.kept).toBe(1);
     expect(feed(true).result.posts).toEqual([]);
+  });
+
+  // F-new-pending-copy-catalog
+  test("a pending duplicate keeps its warning while cached Feed and other titles update", async () => {
+    const lib = await followed();
+    const preview = await openPost(lib, POST);
+    const map = await createItem(lib, { type: "article", title: "Map", body: "Read the key." });
+    const roads = await createItem(lib, { type: "article", title: "Roads", body: "A journey." });
+    cpSync(map.dir, map.dir + " copy", { recursive: true });
+    expect(feedView(lib).posts).toMatchObject([{ preview: preview.meta.id }]);
+    const pending = join(map.dir, ".doc.md.icloud");
+    writeFileSync(pending, "");
+    await keepPreview(lib, preview.meta.id);
+    await updateItemMeta(lib, roads.meta.id, m => ({ ...m, title: "Lanes" }));
+    const cached = () => readProbe(lib, `
+      const { feedCommands } = await import(core + "../../cli/src/cmd-feed.ts");
+      const { itemCommands } = await import(core + "../../cli/src/cmd-items.ts");
+      active = true;
+      const { data: feed } = await feedCommands.feed.run([], { cached: true });
+      const { data: list } = await itemCommands.ls.run([], { all: true, cached: true });
+      const result = { feed, byId: Object.fromEntries(list.items.map(i => [i.id, i])) };
+    `);
+    for (const archived of [false, true]) {
+      if (archived) await updateItemMeta(lib, preview.meta.id, m => ({ ...m, archived_at: iso(0), title: "Saved" }));
+      expect(feedView(lib)).toMatchObject({ kept: 1, posts: [] });
+      const { result, reads, checks } = cached();
+      expect(result.feed).toMatchObject({ kept: 1, posts: [] });
+      expect(result.byId[map.meta.id].unavailable).toMatch(/Download.*map-.*Finder/);
+      expect(result.byId[roads.meta.id].title).toBe("Lanes");
+      expect(result.byId[preview.meta.id].title).toBe(archived ? "Saved" : preview.meta.title);
+      expect(!!result.byId[preview.meta.id].archived_at).toBe(archived);
+      expect([...reads, ...checks].filter(p => p.startsWith(paths.items(lib)))).toEqual([]);
+    }
+    rmSync(pending);
+    expect(feedView(lib).posts).toEqual([]);
+    expect(cached().result.byId[map.meta.id].unavailable).toBeUndefined();
   });
 
   test("a cold Feed excludes an archived source with its highlight log still downloading (F-new-feed-partial-source)", async () => {
