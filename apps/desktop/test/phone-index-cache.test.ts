@@ -217,6 +217,58 @@ test("a Feed preview waits for every device’s marks even while another file ho
   expect(JSON.parse(result)).toEqual([false, false, false, "Read last night"]);
 });
 
+test("Feed checks only changed URLs and keeps opening beside a stalled document", () => {
+  const result = phoneLibrary(String.raw`
+    const { previewFeed } = await import("./src/phone/feed-preview.ts");
+    const feed = "https://example.org/rss", url = name => "https://example.org/" + name;
+    const article = (id, slug) => doc(id, slug).replace("status: inbox", "status: inbox\nurl: " + url(slug) + "\narchived_at: '2026'");
+    const slow = folder + "/doc.md", changed = "items/2026/changed/doc.md", added = "items/2026/added/doc.md";
+    files[slow] = article(id, "slow");
+    files[changed] = article(id.slice(0, -1) + "2", "then");
+    files["feeds.yaml"] = JSON.stringify({ feeds: [{ url: feed, title: "News", followed_at: "2025" }] });
+    await fs.mountDisk(lib.root, "/folder", shell);
+    // The phone keeps downloaded posts on this device, outside the native folder being read.
+    fs.writeFileSync(lib.root + "/.index/feeds.json", JSON.stringify({ feeds: { [feed]: { checked_at: "2026",
+      posts: ["slow", "then", "here", "more", "open"].map(title => ({ feed, url: url(title), title })) } } }));
+    sourceCatalog(lib);
+    files[changed] = article(id.slice(0, -1) + "2", "here");
+    files[added] = article(id.slice(0, -1) + "3", "more");
+    const held = Promise.withResolvers(), invoked = [], started = Promise.withResolvers();
+    let scans = 0;
+    const mount = fs.mountDisk(lib.root, "/folder", async (cmd, args) => {
+      if (cmd === "library_scan") {
+        scans++;
+        const scan = await shell(cmd, args);
+        for (const entry of scan.files) if (entry[0] === changed || entry[0] === slow) entry[2] = "2";
+        return scan;
+      }
+      if (cmd === "library_read" && args.paths.includes(slow)) {
+        started.resolve();
+        await held.promise;
+      }
+      if (cmd === "library_bytes") {
+        invoked.push(args.path);
+        if (args.path === slow) await held.promise;
+        return Buffer.from(files[args.path]).toString("base64");
+      }
+      if (cmd === "library_apply") throw new Error("Preview wrote to the library");
+      return shell(cmd, args);
+    });
+    await started.promise;
+    const marks = await fs.openingFeed();
+    // A preview that waits the full 500 ms opening budget has already missed it.
+    const limit = setTimeout(() => held.resolve(), 500);
+    const view = marks && await previewFeed(lib);
+    clearTimeout(limit);
+    const opening = fs.mountingDisk();
+    held.resolve();
+    await mount;
+    console.log(JSON.stringify({ scans, opening, posts: view?.posts.map(p => p.title), onlyChanges:
+      JSON.stringify(invoked.sort()) === JSON.stringify([added, changed, slow].sort()) }));
+  `);
+  expect(JSON.parse(result)).toEqual({ scans: 1, opening: true, posts: ["then", "open"], onlyChanges: true });
+});
+
 test("a phone launch retry drops the previous listing’s deleted sources and exercises (F-new-phone-retry-deleted)", () => {
   const result = phoneLibrary(String.raw`
     // One library spanning multiple native reads. Opening the first article

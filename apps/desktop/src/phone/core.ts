@@ -351,8 +351,8 @@ export async function run<T>(args: string[], input: string | null): Promise<T> {
     if (args.length === 2 && args[0] === "feed" && args[1] === "--cached"
       && prepared && await prepared.restored && await openingFeed()) {
       await saved();
-      const lib = await prepared.commands;
-      return await exclusive(() => command<T>(lib, args, input));
+      const { previewFeed } = await import("./feed-preview");
+      return answer<T>(await previewFeed({ root: ROOT }));
     }
     // Even stamping a source as opened waits for the whole library.
     const table = prepared?.commands;

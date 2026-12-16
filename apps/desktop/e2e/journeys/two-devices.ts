@@ -346,13 +346,18 @@ journey("two devices: an iCloud download holds only its article, and Try again r
 });
 
 journey("two devices: the phone shows the last Sources list during a slow read, then shows the Mac edit", async () => {
+  const { createItem, findItem, updateItemMeta } = await import("../../../../packages/core/src/items");
+  const lib = { root: LIB };
   const id = await idOf(AGENTS);
+  const original = findItem(lib, id).meta;
   const edited = "Ω Renamed on the Mac while Ore was closed";
   const ready = await idOf(TESTING);
   const url = "https://example.org/field/rss.xml";
   const publication = `<rss version="2.0"><channel><title>Field Notes</title><link>https://example.org/field/</link>
     <item><title>Spring planting</title><link>https://example.org/field/spring</link></item>
     <item><title>Winter planting</title><link>https://example.org/field/winter</link></item>
+    <item><title>Autumn planting</title><link>https://example.org/field/autumn</link></item>
+    <item><title>Summer planting</title><link>https://example.org/field/summer</link></item>
   </channel></rss>`;
   const phone = await phoneOnMacLibrary(`
     ${phoneFeedSite({ url, publication })}
@@ -391,7 +396,9 @@ journey("two devices: the phone shows the last Sources list during a slow read, 
     await phoneOre(phone, "feed", "follow", url);
     await phoneSaved(phone);
     await phone.evaluate(async (fs) => (await import(fs)).saved(), "/src/phone/fs.ts");
-    await ore("edit", id, "--title", edited);
+    await updateItemMeta(lib, id, m => ({ ...m, title: edited, url: "https://example.org/field/summer" }));
+    const saved = await createItem(lib, { type: "article", title: "Archived planting", url: "https://example.org/field/autumn", body: "Fall planting tips." });
+    await ore("archive", saved.meta.id);
     await ore("feed", "read", "https://example.org/field/winter");
     // F-new-late-phone-sources: reopen Today first, then ask for a list.
     await phoneTab(phone, "Today");
@@ -414,6 +421,8 @@ journey("two devices: the phone shows the last Sources list during a slow read, 
     const posts = phone.locator(".phone-feed .phone-post");
     await posts.filter({ hasText: "Spring planting" }).waitFor({ timeout: 3500 });
     if (await posts.filter({ hasText: "Winter planting" }).count()) throw new Error("the phone ignored what the Mac read");
+    const returned = await posts.filter({ hasText: /Autumn planting|Summer planting/ }).allInnerTexts();
+    if (returned.length) throw new Error("Saved posts returned while the library was opening: " + returned.join(", "));
     // F-new-phone-skill-held: a skill only needs its own label and known sources to open.
     await phoneTab(phone, "Skills");
     const learning = phone.locator(".phone-skills button").filter({ hasText: "Learning" });
@@ -452,7 +461,7 @@ journey("two devices: the phone shows the last Sources list during a slow read, 
     await row(AGENTS).waitFor({ state: "detached" });
   } finally {
     await phone.close();
-    await ore("edit", id, "--title", AGENTS);
+    await updateItemMeta(lib, id, m => ({ ...m, title: original.title, url: original.url }));
   }
 });
 

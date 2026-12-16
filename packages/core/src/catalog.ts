@@ -85,21 +85,34 @@ function previous(db: Database) {
 /** Last complete list at launch. Do not open or upgrade the main index, wait on a
  *  writer, scan folders, or infer an empty library from a cache miss. */
 export function cachedCatalog(lib: Library): SourceRow[] | null {
+  const documents = cachedDocuments(lib);
+  return documents && oncePerId(documents.map(({ row }) => row));
+}
+
+/** Keep all folders, including copies, until the first scan has accounted for moves and deletions. */
+export function cachedDocuments(lib: Library) {
   let db: Database | undefined;
   try {
     db = new Database(paths.index(lib), { readonly: true });
     db.exec("pragma busy_timeout = 0");
     const { rev, rows } = previous(db);
     if (!rev?.startsWith(VERSION)) return null;
-    const out: SourceRow[] = [];
+    const out: { row: SourceRow; stamp: string }[] = [];
     for (const stored of rows.values()) {
       const row = decode(lib, stored);
       if (!row) return null;
-      out.push(row);
+      out.push({ row, stamp: stored.stamp });
     }
-    return oncePerId(out);
+    return out;
   } catch { return null; }
   finally { db?.close(); }
+}
+
+/** Native part of doc.md's fileStamp, the first file in stamp(). A partial row has no stamp. */
+export function documentDiskStamp(stamp: string): string | undefined {
+  if (!stamp) return;
+  const doc = JSON.parse(stamp)[1];
+  return typeof doc === "string" ? doc.split(":").slice(2).join(":") : undefined;
 }
 
 function save(db: Database, rev: string | undefined, changed: Stored[], removed: string[]) {

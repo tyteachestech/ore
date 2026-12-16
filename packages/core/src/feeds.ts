@@ -672,7 +672,7 @@ export type FeedPost = Post & { read: boolean; feed_title: string; preview?: str
 export type FeedView = { feeds: (Feed & { checked_at?: string; error?: string })[]; posts: FeedPost[]; kept: number };
 
 /** The Feed: posts from the last two weeks and the ones he put on Later (`later`), newest first, without the ones he kept as sources. */
-export function feedView(lib: Library, now = new Date(), withSummary = false, catalog?: SourceRow[]): FeedView {
+export function feedView(lib: Library, now = new Date(), withSummary = false, catalog?: Pick<SourceRow, "meta">[]): FeedView {
   const feeds = listFeeds(lib);
   const cache = readCache(lib);
   const read = readSet(lib);

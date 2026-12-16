@@ -428,10 +428,15 @@ export async function load(p: string): Promise<boolean> {
   if (!e) return false;
   if (!e.unread || e.bytes) return true;
   if (!disk) return false;
-  const b64 = await disk.invoke<string | null>("library_bytes", { root: disk.root, path: rel(p) });
-  if (b64 == null) return false;
-  setFile(p, binary(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), e.mtime, true));
+  const bytes = await readBytes(disk, rel(p));
+  if (!bytes) return false;
+  setFile(p, binary(bytes, e.mtime, true));
   return true;
+}
+
+async function readBytes(here: NonNullable<typeof disk>, path: string) {
+  const data = await here.invoke<string | null>("library_bytes", { root: here.root, path });
+  return data == null ? null : Uint8Array.from(atob(data), c => c.charCodeAt(0));
 }
 
 // Keep the name in its directory. Otherwise a missing month looks like no reviews and a preview
@@ -473,6 +478,50 @@ function setUnavailable({ waiting, blocked: missing = [], blockedDirs = [], agen
 export const openingSource = (id: string) => readOpening({ id });
 export const openingFeed = () => readOpening("feeds");
 export const openingSkills = () => readOpening("skills.yaml");
+
+/** Compare the restored catalog with the same scan used for launch. Only documents that changed
+ *  need text. An independent read must never make a partial article available to another command. */
+export async function openingDocuments(stamps: ReadonlyMap<string, string | undefined>, changed: (path: string, text: string | null) => void) {
+  const here = disk, opening = mounting, active = await opening;
+  if (!here || !active || opening !== mounting) return false;
+  const removed = new Set(stamps.keys());
+  const pending: string[] = [];
+  for (const [path, , stamp] of active.scan.files) {
+    if (!/^items\/[^/.][^/]*\/[^/.][^/]*\/doc\.md$/.test(path)) continue;
+    removed.delete(path);
+    if (stamps.get(path) === stamp) continue;
+    if (!failed.has(path)) changed(path, readFileSync(here.prefix + "/" + path, "utf8"));
+    else pending.push(path);
+  }
+  // An offloaded file or a blocked folder keeps its last known URL.
+  for (const path of removed) if (!downloading.has(path) && !blockedPath(path)) changed(path, null);
+  if (!pending.length) return true;
+  // Keep the other reads moving past one stuck file, with at most two extra
+  // reads in flight. Leave most of Feed's 500 ms budget for opening and drawing
+  // the posts. Anything still missing keeps its last known URL for this preview.
+  let next = 0, done = false;
+  const read = async () => {
+    while (!done && opening === mounting && next < pending.length) {
+      const path = pending[next++]!;
+      try {
+        if (!failed.has(path)) changed(path, readFileSync(here.prefix + "/" + path, "utf8"));
+        else {
+          const bytes = await readBytes(here, path);
+          if (!done && bytes && opening === mounting) changed(path, fatal.decode(bytes));
+        }
+      } catch { /* Keep the last URL. The full read reports an unavailable source. */ }
+    }
+  };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const budget = new Promise<void>(resolve => { timer = setTimeout(resolve, 150); });
+    await Promise.race([active.ready, Promise.all([read(), read()]), budget]);
+    return opening === mounting;
+  } finally {
+    done = true;
+    clearTimeout(timer);
+  }
+}
 
 async function readOpening(target: { id: string } | "feeds" | "skills.yaml") {
   const opening = mounting;
