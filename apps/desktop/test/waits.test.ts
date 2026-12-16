@@ -6,7 +6,7 @@ import { join, relative } from "node:path";
 // it is working at once, through <Working label=…> (or the Matrix it draws), never a blank or a
 // still line. Each slow `ore` call is listed here as the label its screen shows while it runs, or as
 // "background: <why>" when nothing waits on it ("Other.tsx: <label>" when another file draws it). A new slow call fails this test until it is listed.
-const WAITS: Record<string, string> = {
+const WAITS: Record<string, string | string[]> = {
   "Review.tsx grade": "Checking your answer…",
   "Finish.tsx key-points": "Finding the key points…",
   "Finish.tsx check": "Checking your answer…",
@@ -25,8 +25,7 @@ const WAITS: Record<string, string> = {
   "App.tsx feed follow": "Add.tsx: Adding…",
   "App.tsx feed open": "Feed.tsx: Opening…",
   "App.tsx feed --refresh": "background: the timer's refresh; nothing waits on it",
-  "Feed.tsx feed --refresh": "Checking your feeds…",
-  "phone/Feed.tsx feed --refresh": "Checking…",
+  "feed-actions.ts feed --refresh": ["Feed.tsx: Checking your feeds…", "phone/Feed.tsx: Checking…"],
   "phone/PhoneApp.tsx feed open": "phone/Feed.tsx: Opening…",
   "phone/AddLink.tsx feed follow": "Finding its feed…",
   "Add.tsx feed find": "background: only offers Follow once a feed is found",
@@ -81,7 +80,8 @@ describe("waits show they are working", () => {
   });
 
   test("each listed label is drawn with the working spinner on its screen", () => {
-    const bad = Object.entries(WAITS).filter(([k, label]: [string, string]) => {
+    const labels = Object.entries(WAITS).flatMap(([k, v]) => [v].flat().map((label) => [k, label] as const));
+    const bad = labels.filter(([k, label]) => {
       if (label.startsWith("background: ")) return false;
       // A toast's wait: the label goes to `progress(…)` or `notify(…, "progress")`, whose toast draws the spinner.
       if (label.startsWith("toast: ")) {

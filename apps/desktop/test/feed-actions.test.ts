@@ -285,7 +285,7 @@ test("Move up twice before the screen draws again moves the feed two places (F97
   const drawn = { current: { feeds: ["A", "B", "C"].map(feed), posts: [] } as FeedData | null };
   const pending: ((d: FeedData | null) => FeedData | null)[] = [];
   const writes: string[] = [];
-  const io = screenFeedsIo(drawn, (u) => void pending.push(u), { notify, run: async (...a: string[]) => void writes.push(a.at(-1)!), read: () => {} });
+  const io = screenFeedsIo(drawn, (u) => void pending.push(u), { notify, out: feedReads().writing, run: async (...a: string[]) => void writes.push(a.at(-1)!), read: () => {} });
   const c = drawn.current!.feeds[2]!;
   await moveFeed(c, -1, io);
   await moveFeed(c, -1, io);
@@ -316,6 +316,39 @@ test("Unfollow takes the feed and its posts off the screen, and Undo puts both b
   expect(f.data().feeds.map((x) => x.url)).toEqual(["f1", "f2"]);
   expect(f.data().posts.map((p) => p.url).sort()).toEqual(["a", "b", "c"]);
   expect(f.calls[1]!.slice(0, 2)).toEqual(["feed", "restore"]);
+});
+
+for (const held of ["library", "refresh"]) test(`a late Feed read keeps the order saved from cached posts (${held})`, async () => {
+  const { notify, h } = steps();
+  const reads = feedReads();
+  const initial = { feeds: [info("a"), info("b"), info("c")], posts: [post("one", { feed: "a" })] };
+  const now = { current: null as FeedData | null };
+  const old = pendingFeed<FeedData>();
+  const writes: string[][] = [];
+  let disk = initial;
+  const draw = (data: FeedData) => void (now.current = data);
+  const io = screenFeedsIo(now, () => {}, {
+    notify, out: reads.writing, read: () => {},
+    run: async (...args) => {
+      const urls: string[] = JSON.parse(args[2]!);
+      writes.push(urls);
+      disk = { ...disk, feeds: urls.map((url) => info(url)) };
+    },
+  });
+  let fresh = false;
+  const run = async (...args: string[]) => args.includes("--cached") ? initial : fresh ? disk : old.promise;
+  if (held === "refresh") draw(initial);
+  const pending = reads.load(run, draw, held === "refresh" ? () => old.promise : undefined);
+  await tick();
+  await moveFeed(initial.feeds[1]!, -1, io);
+  fresh = true;
+  old.resolve(initial);
+  await pending;
+  expect(now.current?.feeds.map((f) => f.url)).toEqual(["b", "a", "c"]);
+  await moveFeed(initial.feeds[2]!, -1, io);
+  expect(writes).toEqual([["b", "a", "c"], ["b", "c", "a"]]);
+  h.undo(); await tick();
+  expect(writes[2]).toEqual(["b", "a", "c"]);
 });
 
 test("a feed moved up is saved as the feeds' whole order, with Undo", async () => {
@@ -354,8 +387,8 @@ test("a read of the Feed that left before a mark never draws over it: it is aske
   const reading = g.read(fetch);
   await tick();
   // He takes it off Later while that read is out: shown at once, the write still on its way.
-  g.marked();
-  const write = g.run(() => new Promise<void>((r) => (land = () => ((disk.later = false), r()))))();
+  const write = new Promise<void>((r) => (land = () => ((disk.later = false), r())));
+  g.writing(write);
   fetches[0]!();
   await tick();
   expect(fetches).toHaveLength(1);
@@ -393,7 +426,7 @@ test("a delayed saved Feed never replaces current posts or a mark and an empty c
     const pending = reads.load((...args: string[]) => args.includes("--cached") ? stored.promise : disk.promise,
       (d: FeedData) => shown.push(d.posts[0]?.title ?? "empty"));
     await tick();
-    if (when === "marked") reads.marked();
+    if (when === "marked") reads.writing(Promise.resolve());
     if (when === "last") disk.resolve(issue("current"));
     await tick();
     if (when === "broken") stored.reject(new Error("unreadable"));
@@ -425,11 +458,10 @@ test("a late Feed read or failure cannot replace the newer check or a newer loca
 test("a new mark while waiting for the previous Feed write must reach disk before a read starts", async () => {
   const reads = feedReads();
   const a = pendingFeed<void>(), b = pendingFeed<void>();
-  const write = reads.run((p: Promise<void>) => p);
-  void write(a.promise);
+  reads.writing(a.promise);
   let onDisk = false;
   const pending = reads.read(async () => onDisk);
-  void write(b.promise);
+  reads.writing(b.promise);
   a.resolve();
   await tick();
   onDisk = true;
