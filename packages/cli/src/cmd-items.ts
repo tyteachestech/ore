@@ -119,6 +119,9 @@ function markedSources(lib: Library, skill: string | undefined) {
 const tryList = (tries: ReturnType<typeof listTries>, warning: string | null) => ({ tries, warning });
 export type TryList = ReturnType<typeof tryList>;
 
+const savedTry = ({ tried, item, undoPick }: Awaited<ReturnType<typeof planTry>>) => ({ ...tryView(item, tried), undoPick });
+export type SavedTry = ReturnType<typeof savedTry>;
+
 async function importedInbox(lib: Library, owe: boolean) {
   const r = await importQueued(lib, async (url, skills, capture) => {
     // A playlist or a course the phone queued comes in here as a course, a lesson per video (D79): its own
@@ -541,18 +544,20 @@ export const itemCommands: Record<string, Command> = {
   },
 
   try: {
-    usage: '<try> [--plan "<I\'ll…>"] [--when "<When…>"] [--if "<what might get in the way, and then>"] [--pick] | --skill s --plan "<I\'ll…>" [--when "<When…>"]   write a try\'s plan, or --pick it as the one he is trying now in its skill; with --skill, a new try with no passage behind it (D322)',
-    options: { "if-version": { type: "string" }, plan: { type: "string" }, when: { type: "string" }, if: { type: "string" }, pick: { type: "boolean" }, skill: { type: "string" } },
+    usage: '<try> [--plan "<I\'ll…>"] [--when "<When…>"] [--if "<what might get in the way, and then>"] [--pick | --undo-pick <undoPick>] | --skill s --plan "<I\'ll…>" [--when "<When…>"]   write a try\'s plan, or --pick it as the one he is trying now in its skill; with --skill, a new try with no passage behind it (D322)',
+    options: { "if-version": { type: "string" }, "undo-pick": { type: "string" }, plan: { type: "string" }, when: { type: "string" }, if: { type: "string" }, pick: { type: "boolean" }, skill: { type: "string" } },
     async run([ref], f) {
       const lib = openLibrary();
       if (f.skill !== undefined) {
+        if (f["undo-pick"] !== undefined) throw new Error("--undo-pick goes alone");
         if (ref) throw new Error("--skill adds a new try; leave out the try's id");
         if (!loadSkills(lib).skills.some((s) => s.id === f.skill)) throw new Error(`unknown skill "${f.skill}"`);
         const { tried, item } = await addTry(lib, { skill: f.skill as string, plan: need(str(f.plan), "--plan"), when: str(f.when) });
         return { data: tryView(item, tried), text: `Try ${tried.id}: to try` };
       }
-      const { tried, item } = await planTry(lib, need(ref, "<try>"), { ifVersion: str(f["if-version"]), plan: f.plan as string | undefined, when: f.when as string | undefined, obstacle: f.if as string | undefined, pick: !!f.pick });
-      return { data: tryView(item, tried), text: `Try ${tried.id}: ${f.pick ? "trying now" : "plan saved"} · used ${useCount(tried)}×` };
+      const saved = await planTry(lib, need(ref, "<try>"), { ifVersion: str(f["if-version"]), plan: str(f.plan), when: str(f.when), obstacle: str(f.if), pick: !!f.pick, undoPick: str(f["undo-pick"]) });
+      const { tried } = saved;
+      return { data: savedTry(saved), text: `Try ${tried.id}: ${f.pick ? "trying now" : f["undo-pick"] ? "choice undone" : "plan saved"} · used ${useCount(tried)}×` };
     },
   },
 

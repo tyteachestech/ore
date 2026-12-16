@@ -8,7 +8,7 @@ import { keepKeysIn } from "./keys";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { Mole } from "./Mole";
 import { change } from "./change";
-import { ore, opt, removeEntry, rereadLocal, PHONE, type CardFull, type Skill, type Try, type TryList } from "./ore";
+import { ore, opt, removeEntry, rereadLocal, PHONE, type CardFull, type SavedTry, type Skill, type Try, type TryList } from "./ore";
 import { useLate, Working } from "./Working";
 import { passageText } from "./text";
 import { errorText, kept, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
@@ -164,10 +164,14 @@ export function useTries(skill: string, notify: Notify) {
     await read;
     return ok;
   };
-  const active = ts?.find((t) => t.active);
   return {
     ts, error, retrying, retry: () => reload(true),
-    pick: (t: Try) => step("Trying this now", () => ore("try", t.id, "--pick"), () => (active && active.id !== t.id ? ore("try", active.id, "--pick") : Promise.resolve())),
+    pick: (t: Try) => {
+      let undo = "";
+      return step("Trying this now", async () => {
+        undo = (await ore<SavedTry>("try", t.id, "--pick")).undoPick ?? "";
+      }, () => ore("try", t.id, opt("undo-pick", undo)));
+    },
     /** He used it: how it went, and whether it is his now or stays in the works. */
     did: async (t: Try, text: string, mine: boolean) => {
       const use = writeUse(t, text, mine);

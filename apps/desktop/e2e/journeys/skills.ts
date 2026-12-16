@@ -1168,3 +1168,38 @@ journey("Forge keeps an unsubmitted plan through a partial refresh", async (page
     if ((await plan(first)) !== "Sketch the outline") throw new Error("The draft changed the wrong plan");
   });
 });
+
+journey("Forge Undo restores a choice that was still downloading when another plan was picked", async (page) => {
+  await withPickedPlan(async (first, picked, path, placeholder) => {
+    const plan = "Try the outline on paper";
+    const { id } = await ore("try", "--skill=learning", "--plan", plan) as { id: string };
+    try {
+      renameSync(path, placeholder);
+      await page.getByRole("button", { name: /^Learning/ }).first().click();
+      await page.locator(".forge-door").click();
+      const warning = page.getByRole("alert").filter({ hasText: /techniques.*iCloud/ });
+      await warning.waitFor();
+      const current = page.locator('.forge-row[data-state="now"]');
+      await current.filter({ hasText: "Sketch the outline" }).waitFor();
+      const row = page.locator(".forge-row").filter({ hasText: plan });
+      await row.hover();
+      await row.getByRole("button", { name: "Try this now" }).click();
+      await current.filter({ hasText: plan }).waitFor();
+      await page.keyboard.press("Meta+z");
+      await current.filter({ hasText: "Sketch the outline" }).waitFor();
+      renameSync(placeholder, path);
+      await warning.getByRole("button", { name: "Try again" }).click();
+      await warning.waitFor({ state: "detached" });
+      const plans = await ore("tries", "--skill=learning") as { id: string; active?: boolean; picked?: string }[];
+      if (plans.find(t => t.active)?.id !== picked || plans.find(t => t.id === id)?.picked)
+        throw new Error(`Undo left the ${plans.find(t => t.active)?.id === first ? "temporary" : "wrong"} plan picked`);
+      await current.filter({ hasText: "Read the draft aloud" }).waitFor();
+      await page.keyboard.press("Meta+Shift+z");
+      await current.filter({ hasText: plan }).waitFor();
+      await page.keyboard.press("Meta+z");
+      await current.filter({ hasText: "Read the draft aloud" }).waitFor();
+    } finally {
+      await ore("annotate", id, "--status=deleted");
+    }
+  });
+});
