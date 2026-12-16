@@ -310,10 +310,11 @@ export function itemDirs(lib: Library): string[] {
 export function findItem(lib: Library, ref: string): Item {
   const key = ref.toUpperCase();
   const folders = itemFolders(lib);
-  const hits = folders.filter((d) => {
+  const candidates = folders.filter((d) => {
     const id = d.slice(-26);
     return id === key || id.startsWith(key) || id.endsWith(key);
-  }).filter((d) => existsSync(join(d, "doc.md")));
+  });
+  const hits = candidates.filter((d) => existsSync(join(d, "doc.md")));
   // Folders all ending in one id are a copy (Finder, iCloud): open the one the lists show (F176).
   if (hits.length > 1 && new Set(hits.map((d) => d.slice(-26))).size === 1) {
     const one = oncePerId(readable(hits, readItemDir))[0];
@@ -337,8 +338,12 @@ export function findItem(lib: Library, ref: string): Item {
   // A renamed folder he then copied: one source, the one the lists show (real-use round 16, as F176).
   if (renamed.length > 1 && new Set(renamed.map((i) => i.meta.id)).size === 1) return oncePerId(renamed)[0]!;
   if (renamed.length > 1) throw new Error(`"${ref}" matches ${renamed.length} items; use more of the id`);
+  const waiting = candidates.find((dir) => existsSync(join(dir, ".doc.md.icloud")));
+  if (waiting) throw new Error(sourceWaiting(waiting));
   throw new Error(`no item matches "${ref}"`);
 }
+
+export const sourceWaiting = (dir: string) => `This source is in iCloud. Download “${basename(dir)}” in Finder, then try again.`;
 
 /** An item's folder, found by its full id without reading its doc.md (a book's runs to megabytes); a copy or a
  *  folder renamed in Finder is looked up as `findItem` does. */

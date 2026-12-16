@@ -4,6 +4,7 @@ import { basename, dirname, join } from "node:path";
 import { listCards, writeNewCard } from "../src/cards.ts";
 import { doctor } from "../src/doctor.ts";
 import { addSnippet } from "../src/ingest/index.ts";
+import { findItem } from "../src/items.ts";
 import { paths } from "../src/library.ts";
 import { getNotes, setNotes } from "../src/notes.ts";
 import { readReviews, reviewLogFiles } from "../src/reviews.ts";
@@ -21,6 +22,18 @@ async function library() {
   const card = writeNewCard(lib, { kind: "card", item: item.meta.id, skills: ["learning"], topics: [], content_type: "fact", question: "Q?", answer: "A", rubric: [] });
   return { lib, item, card };
 }
+
+test("opening one undownloaded source explains how to get it back while another opens normally", async () => {
+  const { lib, item } = await library();
+  const { item: other } = await addSnippet(lib, { text: "Local learning." });
+  const waiting = join(item.dir, ".doc.md.icloud");
+  renameSync(item.docPath, waiting);
+  expect(findItem(lib, other.meta.id).body).toContain("Local learning.");
+  expect(() => findItem(lib, item.meta.id)).toThrow(/iCloud.*download.*Finder/i);
+  expect(() => findItem(lib, "ABSENT")).toThrow(/no item matches/);
+  renameSync(waiting, item.docPath);
+  expect(findItem(lib, item.meta.id).body).toContain("Spacing beats massing.");
+});
 const evict = (f: string) => renameSync(f, join(dirname(f), `.${basename(f)}.icloud`));
 const messages = async (lib: { root: string }) => (await doctor(lib)).issues.map((i) => `${i.path}: ${i.message}`);
 
