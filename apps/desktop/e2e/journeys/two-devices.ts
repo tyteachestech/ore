@@ -346,7 +346,7 @@ journey("two devices: an iCloud download holds only its article, and Try again r
 
 journey("two devices: the phone shows the last Sources list during a slow read, then shows the Mac edit", async () => {
   const id = await idOf(AGENTS);
-  const edited = "Renamed on the Mac while Ore was closed";
+  const edited = "Ω Renamed on the Mac while Ore was closed";
   const phone = await phoneOnMacLibrary(`
     const shell = window.__TAURI_INTERNALS__, native = shell.invoke;
     const held = new Promise(resolve => window.releaseRead = resolve);
@@ -374,7 +374,17 @@ journey("two devices: the phone shows the last Sources list during a slow read, 
     await phone.waitForFunction(() => (window as Window & { readingFiles?: boolean }).readingFiles);
     await row(AGENTS).waitFor();
     if (await row(edited).count()) throw new Error("the phone applied an edit through a held read");
+    // F-new-phone-preview-search: a single letter checks the titles alone.
+    await tap(phone, phone.getByRole("button", { name: "Search", exact: true }));
+    const search = phone.getByRole("dialog", { name: "Search" });
+    await search.locator("input").fill("Ω");
+    const empty = search.locator("[cmdk-empty]");
+    if (await empty.innerText() !== "Loading sources…") throw new Error("Search said “" + await empty.innerText() + "” against saved titles");
     await phone.evaluate(() => (window as Window & { releaseRead?: () => void }).releaseRead!());
+    await search.locator("[cmdk-item]").filter({ hasText: edited }).waitFor();
+    await search.locator("input").fill("Ж");
+    await empty.filter({ hasText: "No matches" }).waitFor();
+    await tap(phone, search.locator(".palette-close"));
     await row(edited).waitFor();
     await row(AGENTS).waitFor({ state: "detached" });
   } finally {
