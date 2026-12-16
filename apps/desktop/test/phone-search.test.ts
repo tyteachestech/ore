@@ -20,7 +20,8 @@ beforeAll(async () => {
   index = new LibraryIndex(db as unknown as LibraryIndex["db"], { root: "phone-search-test" });
   db.exec(statement(/create table meta[^;]*;/));
   db.exec(statement(/create virtual table fts using fts5\([^)]*\);/));
-  db.exec("create table items (id text, archived int); create table cards (id text, annotation text);");
+  db.exec(statement(/create table items\([^;]*;/));
+  db.exec(statement(/create table cards\([^;]*;/));
   const add = "insert into fts (kind, ref, item, title, body) values (?, ?, ?, ?, ?)";
   db.run(add, ["item", "d", "d", "Study tips", "Spaced repetition helps."]);
   db.run(add, ["item", "a", "a", "Spaced repetition", "Reviewing at growing intervals beats cramming."]);
@@ -30,6 +31,14 @@ beforeAll(async () => {
 });
 
 const search = (q: string) => index.search(q);
+
+test("iPhone search excludes the contents of unsaved previews and archived sources", () => {
+  for (const [id, archived, preview] of [["open", 0, 0], ["saved", 1, 0], ["preview", 0, 1]] as const) {
+    index.db.run("insert into items (id, archived, preview) values (?, ?, ?)", [id, archived, preview]);
+    index.db.run("insert into fts (kind, ref, item, title, body) values ('notes', ?, ?, 'Notes', 'Metacognition')", [id, id]);
+  }
+  expect(search("Metacognition").map((hit) => hit.item)).toEqual(["open"]);
+});
 
 test("an exact title comes before an earlier body match on the phone", () => {
   expect(index.search("spaced repetition", 1).map((h) => h.ref)).toEqual(["a"]);
