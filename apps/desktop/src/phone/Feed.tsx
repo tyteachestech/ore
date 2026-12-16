@@ -119,8 +119,8 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
   const reads = useRef(feedReads()).current;
   const read = useCallback(async () => {
     try {
-      const d = await reads.read(() => ore<FeedData>("feed"));
-      setData(d);
+      const d = await reads.load(ore, setData);
+      if (!d) return null;
       setLoadError(null);
       return d;
     } catch (e) {
@@ -135,7 +135,7 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
     singleFlight(async () => {
       setChecking(true);
       try {
-        setData(await reads.read((again) => ore<FeedData>("feed", ...(again ? [] : ["--refresh"]))));
+        await reads.load(ore, setData, true);
         setLoadError(null);
       } catch (e) {
         notifyNow.current(errorText(e), "error");
@@ -153,7 +153,13 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
   // library's files, so the Mac's changes show on the next read.
   const changes = useLibraryChanges();
   useEffect(() => {
-    void read().then((d) => d && feedIsStale(d) && void check());
+    let here = true;
+    queueMicrotask(() => {
+      if (here) void read().then((d) => {
+        if (here && d && feedIsStale(d)) void check();
+      });
+    });
+    return () => { here = false; };
   }, [read, check, tick, changes]);
 
   const feeds = data?.feeds ?? [];
@@ -254,14 +260,15 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
         {/* In Later it stays, even with nothing left there: the way back to the other views, and where focus is. */}
         {(!!feeds.length || laterKept || view === "later") && <MoreButton label={`Feed view: ${viewName}`} className="phone-head-tool" icon={viewName} actions={viewMenu} />}
       </div>
-      {loadError ? (
+      {loadError && (
         <p className="phone-error" role="alert">
           {loadError}{" "}
           <button className="phone-back" onClick={() => void read()}>
             Try again
           </button>
         </p>
-      ) : !data ? null : !feeds.length && (view !== "later" || !laterKept) ? (
+      )}
+      {!data ? null : !feeds.length && (view !== "later" || !laterKept) ? (
         <div className="phone-empty phone-feed-empty">
           <p>Follow a blog, a newsletter or a YouTube channel. Its posts land here, and only one you highlight or write a note on is saved.</p>
           <button className="pill-btn" onClick={onFollow}>
