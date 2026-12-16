@@ -1655,7 +1655,8 @@ function LibraryApp() {
           recent={[...(items ?? [])].sort((a, b) => touched(b).localeCompare(touched(a))).slice(0, 8)}
           items={items ?? []}
           loading={!confirmed && !sourceError}
-          sourceError={sourceError && readError}
+          sourceError={sourceError}
+          retrySources={refresh}
           skills={skills}
           skill={null}
           onSkill={(id) => setSkill(id)}

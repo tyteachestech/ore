@@ -2573,6 +2573,8 @@ export function App() {
           recent={recent.flatMap((id) => (id === openId ? [] : (items ?? []).filter((i) => i.id === id)))}
           items={items ?? []}
           loading={!sourcesReady && !listError}
+          sourceError={listError}
+          retrySources={refresh}
           skills={skills}
           skill={skill}
           onSkill={openSkill}
