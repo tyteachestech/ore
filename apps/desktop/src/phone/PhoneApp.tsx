@@ -1316,7 +1316,7 @@ function LibraryApp() {
   const readStatus = error ? (
     <div className="phone-error">
       <p role="alert">{error}</p>
-      <button className="pill-btn" disabled={checking} onClick={tryAgain}>
+      <button className="pill-btn" disabled={checking} aria-label={checking ? "Checking…" : undefined} onClick={tryAgain}>
         {checking ? <Working stage="read" label="Checking…" /> : "Try again"}
       </button>
     </div>
