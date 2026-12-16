@@ -1,7 +1,7 @@
 import { allOrNone, keepNewer, valueChange, type Change } from "./change";
 import { LEVELS } from "./importance";
 import { SavedPin } from "./source-rows";
-import { opt, pinBetween, type CardSkills, type Doc, type Item, type Priority, type Skill } from "./ore";
+import { opt, pinBetween, type CardSkills, type Doc, type Item, type PinChange, type Priority, type Skill } from "./ore";
 import { layoutOf, skillGroups, unfile, type SkillLayout } from "./Skills";
 import { isOther, tidyCollection } from "../../../packages/core/src/collection-name";
 import { count } from "./util";
@@ -91,7 +91,7 @@ export function sourceActions(env: SourceLists) {
     });
 
   const savePin = async (id: string, ...flags: string[]) => {
-    const saved = await ore<Pick<Item, "id" | "pinned_at">>("pin", id, ...flags);
+    const saved = await ore<PinChange>("pin", id, ...flags);
     return saved && new SavedPin(saved.id, saved.pinned_at);
   };
   /** Pins a source to the top of its lists, or unpins it. Undoing an unpin puts it back where it was among the pinned. */
