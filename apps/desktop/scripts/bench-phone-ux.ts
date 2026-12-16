@@ -2,12 +2,21 @@
 // same shell as the stress test. It is a screen timing, not a measurement of an iPhone's storage.
 import { $ } from "bun";
 import { join } from "node:path";
-import { devices, webkit, type Locator } from "playwright";
+import { devices, webkit, type Locator, type Page } from "playwright";
 import { newMutedPage } from "../e2e/test-page";
 import { phoneFeedSite, phoneShell, serveShell } from "./mock/phone-shell";
 import type { Round } from "./bench-ux";
 
 type Sample = { url: string; publication: string; post: string; title: string; visibility: string };
+
+export async function openPhoneHome(page: Page, url: string) {
+  await page.goto(url);
+  // The opening message is absent before React mounts, too. Charge the whole
+  // wait for an actionable Start review to launch, leaving both taps for Review.
+  await page.locator(".phone-app").waitFor();
+  await page.locator(".phone-opening").waitFor({ state: "detached" });
+  await page.locator(".home .home-go").tap({ trial: true });
+}
 
 export async function timePhone(dir: string, root: string, sample: Sample, rounds: number) {
   const results: Round[] = [];

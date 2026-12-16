@@ -6,6 +6,8 @@ Both CI jobs run a second pass only when the first returned complete timings abo
 
 `bun run bench --stress`: the same steps and more on the stress library, the Mac build and the iPhone build in WebKit, each against a budget in `apps/desktop/scripts/bench-stress-budgets.json` (CI's `stress` job in `bench.yml`). What it holds and why: `docs/guides/test-libraries.md`.
 
+In the phone stress test, launch includes waiting until Home's Start review button can receive a tap. The test returns from the book to that same point before timing Review. The two taps, the skill picker and the first question all count toward Review. An absent loading message alone could mean the page had yet to appear [F-new-stress-early-clock].
+
 ## Time to usable content on a Mac
 
 Run `bun run bench:ux --rounds 5` from a clean commit on an idle Mac with an unlocked display. It launches [Ore Nightly](nightly.md), the Tauri test build with the compiled CLI and the Mac's WebKit, in a fresh process per round. The nightly build cache uses the commit ID, so commit the change before comparing revisions. Keep the window visible and leave the controls alone. The default is three rounds.
