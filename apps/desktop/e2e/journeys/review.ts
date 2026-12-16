@@ -901,10 +901,34 @@ journey("review: rate a card, the session moves on, and Undo brings the card bac
   const session = page.locator(".review");
   const done = async () => Number(await session.getAttribute("data-done"));
   const before = await done();
-  // A card asks how sure he is, then shows the answer; a question asks for his answer first.
+  // F-new-worker-retry: keep the real rating receipt. Only preparing a new version failed.
+  const { calls, rated } = oreCalls(page);
+  await page.evaluate(() => {
+    let first = true;
+    (window as unknown as { __ORE_EDIT: object }).__ORE_EDIT = {
+      review(r: { card: string }) {
+        if (!first) return r;
+        first = false;
+        return { ...r, background_failures: [{ job: "remix", card: r.card, message: "Couldn’t prepare new exercise versions. Check the logs folder." }] };
+      },
+      remix: () => ({ started: true }),
+    };
+  });
   await reveal(page);
   await page.getByRole("button", { name: "Good", exact: true }).click();
   await until("the session counts the rating", async () => (await done()) === before + 1);
+  const retry = (why: string) => page.locator(".toast[role=alert]", { hasText: why }).getByRole("button", { name: "Try again" });
+  await failNext(page, "remix", "The folder is still read-only.");
+  await retry("Check the logs folder").click();
+  await failNext(page, "remix", null);
+  await hold(page, "remix");
+  await retry("The folder is still read-only").click();
+  await page.locator('.toast[data-kind="progress"]', { hasText: "Preparing new exercise versions" }).waitFor();
+  await unhold(page, "remix");
+  await page.locator(".toast", { hasText: "Started preparing new exercise versions" }).waitFor();
+  const retried = calls.filter(([cmd]) => cmd === "remix");
+  if (rated.length !== 1 || retried.length !== 1 || retried[0]!.join(" ") !== `remix ${rated[0]!.card} --background`)
+    throw new Error("Try again should prepare a version of just that exercise, once, without repeating its rating");
   await page.getByRole("button", { name: "Undo last rating" }).click();
   await until("Undo puts the first card back", async () => (await done()) === before && (await q.innerText()) === first);
   // The button is the same step as ⌘Z: ⇧⌘Z gives the rating again, and ⌘Z takes it back once more.

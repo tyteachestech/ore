@@ -6,7 +6,7 @@ import { siteOf } from "./details";
 import { wakeOpenScreens } from "./util";
 // What each `ore` command answers is described once, where it is built (packages/cli/src/answers.ts): a field
 // renamed there is a type error here, never a value that silently reads as empty.
-import type { Annotation, CardFull, ReviewEntry, Intent, Item, SearchHit, Skill, SkillColor, Status, Strength } from "../../../packages/cli/src/answers";
+import type { Annotation, BackgroundFailure, CardFull, ReviewEntry, Intent, Item, SearchHit, Skill, SkillColor, Status, Strength } from "../../../packages/cli/src/answers";
 export type * from "../../../packages/cli/src/answers";
 
 /** The iPhone build (`ORE_PHONE=1 vite build`, apps/phone). */
@@ -67,9 +67,18 @@ export function wakesScreens(args: string[]): boolean {
  *  read on null throwing where no catch sees it, inside a React state updater (Codex sweep 6). */
 export const mustAnswer = answersWithAi;
 
+/** A separate warning must never turn a saved rating or a session into a failed write. */
+export const backgroundFailed = new Set<(failure: BackgroundFailure) => void>();
+const studyCommands = new Set(["today", "remind", "session", "goal", "review", "variant"]);
+
 /** A run's result, or a TypeError (so errorText says "got an unexpected reply") when a command that must answer didn't. */
 export function answered<T>(args: string[], r: T): T {
   if (r == null && mustAnswer(args)) throw new TypeError(`ore ${args[0]} gave no answer`);
+  if (studyCommands.has(args[0]!) && r && typeof r === "object" && "background_failures" in r && Array.isArray(r.background_failures)) {
+    const { background_failures, ...receipt } = r;
+    for (const failure of background_failures) backgroundFailed.forEach((show) => show(failure));
+    return receipt as T;
+  }
   return r;
 }
 

@@ -19,6 +19,8 @@ export type { Backlink, CardGem, Evidence, Intent, Prequestion, Priority, Review
 /** One opening passage from `ore excerpt`. */
 export type SourceExcerpt = NonNullable<ReturnType<typeof sourceExcerpt>>;
 export type { SessionEnd } from "./cmd-study.ts";
+export type { BackgroundFailure } from "./background.ts";
+export type BackgroundRetry = ReturnType<typeof import("./background.ts").retryResult>["data"];
 /** `ore feed import`: the feeds an OPML file listed, followed, already followed, or skipped with why. */
 export type FeedImport = Awaited<ReturnType<typeof importOpml>>;
 /** An entry returned by `ore inbox`, whether a link or a shared file. */

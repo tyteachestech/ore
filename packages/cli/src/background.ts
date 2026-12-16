@@ -1,6 +1,6 @@
 import { closeSync, mkdirSync, openSync } from "node:fs";
 import { join } from "node:path";
-import { cardsToRemix, catchUpDue, claimTeach, findCard, listCards, markCatchUp, markTablesReading, paths, reviewSettings, type Library } from "@ore/core";
+import { cardsToRemix, catchUpDue, claimTeach, errorLine, findCard, listCards, markCatchUp, markTablesReading, paths, reviewSettings, tryWithLock, type Library } from "@ore/core";
 
 // Run `ore enrich <id>` detached so `ore add` returns immediately.
 // Output goes to .ore/logs/enrich-<id>.log.
@@ -14,19 +14,47 @@ export function startEnrichMany(lib: Library, itemIds: string[]): "started" | "s
   return startBackground(lib, ["enrich", ...itemIds], `enrich-${itemIds[0]}`);
 }
 
-// A rating, rejection, goal or session is already saved. Keep its Undo receipt even if
-// checking settings, preparing a log or spawning the optional worker fails (D66).
-export function startRemix(lib: Library, after: "session" | "enabled" | { card: string }): void {
-  if (process.env.ORE_NO_ENRICH) return;
+export type BackgroundFailure = { job: "remix" | "catch-up"; message: string; card?: string };
+type Launch = "started" | "skipped" | BackgroundFailure;
+
+function failed(job: BackgroundFailure["job"], e: unknown, card?: string): BackgroundFailure {
+  const task = job === "remix" ? "prepare new exercise versions" : "start the daily catch-up";
+  const { code, path } = (e ?? {}) as NodeJS.ErrnoException;
+  const why = code === "EEXIST" && path?.endsWith("/.ore/logs")
+    ? "A file is blocking Ore’s logs folder. Check .ore/logs in Finder."
+    : errorLine(e);
+  return { job, message: `Couldn’t ${task}. ${why}`, ...(card && { card }) };
+}
+
+// The study action already succeeded. Report each failed launch beside its receipt
+// and offer a command that checks what is still needed without repeating the action.
+export function studyResult(data: object, text: string, ...jobs: Launch[]) {
+  const failures = jobs.filter((result) => typeof result === "object");
+  if (!failures.length) return { data, text };
+  const warnings = failures.map((failure) => {
+    const command = failure.job === "catch-up" ? "catch-up" : "remix " + (failure.card ?? "--pending");
+    return `${failure.message} Retry with ore ${command} --background`;
+  });
+  return { data: { ...data, background_failures: failures }, text: [text, ...warnings].join("\n") };
+}
+
+export function retryResult(result: Launch) {
+  if (typeof result === "object") throw new Error(result.message);
+  return { data: { started: result === "started" }, text: result === "started" ? "Started in the background" : "No work to start" };
+}
+
+export function startRemix(lib: Library, after: "session" | "enabled" | { card: string }): Launch {
+  if (process.env.ORE_NO_ENRICH) return "skipped";
   try {
     if (after === "session") {
       // Let the worker scan the library so opening Review never waits for it.
-      if (reviewSettings(lib).remix) startBackground(lib, ["remix", "--pending"], "remix");
-      return;
+      return reviewSettings(lib).remix ? startBackground(lib, ["remix", "--pending"], "remix") : "skipped";
     }
     const ids = cardsToRemix(lib, after === "enabled" ? listCards(lib) : [findCard(lib, after.card)]);
-    if (ids.length) startBackground(lib, ["remix", ...ids], "remix");
-  } catch { /* A later session can fill missing variants. */ }
+    return ids.length ? startBackground(lib, ["remix", ...ids], "remix") : "skipped";
+  } catch (e) {
+    return failed("remix", e, typeof after === "object" ? after.card : undefined);
+  }
 }
 
 // A PDF's tables and formulas (D125): `ore tables <id>` detached, since the page reader takes seconds to minutes.
@@ -37,12 +65,20 @@ export function startTables(lib: Library, itemId: string): "started" | "skipped"
 
 // The day's catch-up (D8, D10): `ore catch-up` detached, at most once in 20 hours. Started from Home,
 // a review session and the reminder agent, so it runs whether or not the app is open.
-export function startCatchUp(lib: Library): "started" | "skipped" {
+export function startCatchUp(lib: Library): Launch {
   try {
     if (process.env.ORE_NO_ENRICH || !catchUpDue(lib)) return "skipped";
-    markCatchUp(lib);
-    return startBackground(lib, ["catch-up"], "catch-up");
-  } catch { return "skipped"; }
+    // Home, Review and the reminder can open together. Keep the check and
+    // launch together, and only spend the day's attempt once the worker starts.
+    return tryWithLock(join(lib.root, ".ore", "catch-up.lock"), () => {
+      if (!catchUpDue(lib)) return "skipped";
+      const result = startBackground(lib, ["catch-up"], "catch-up");
+      if (result === "started") markCatchUp(lib);
+      return result;
+    }) ?? "skipped";
+  } catch (e) {
+    return failed("catch-up", e);
+  }
 }
 
 // The Feed's line per post on what it would teach him (D384): `ore feed teach` detached after a

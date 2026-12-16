@@ -5,7 +5,7 @@ import {
   AiStamp, CardState, cardStates, calibration, raterStats, loadParams, addCellCard, addFigureCard, figureFile, findItem, findItemDir, cardsToRemix, firstEndThisWeek, readReviews, doctor, findVariant, inHeadOk, cardHistory, loadSkills, rejectVariant, remixCard, restoreVariant, remixStats, reviewVersion, writeVariantContent, dueQueue, reviewOpening, endSession, sessionMissed, findCard, libraryStats, skillReport, listCards, openIndex, openLibrary, optimize, paths,
   mergedReviews, readCardFile, rebuildIndex, recordReview, reminderNote, reviewSettings, skillsFileProblems, setAiVendor, setAiModel, setJobAi, jobAi, AI_JOBS, savedModel, listModels, chooseVendor, setReviewSettings, snapshot, historyPaused, startSession, reopenSession, today, undoReview, withLock, writeCardContent, writeCardMeta, type AiJob, type Card, type Library, type QueueEntry, type EndReceipt, type Variant,
 } from "@ore/core";
-import { startCatchUp, startRemix } from "./background.ts";
+import { retryResult, startCatchUp, startRemix, studyResult } from "./background.ts";
 import type { Command } from "./types.ts";
 import { int, need, oneOf, readStdin, str, strs, table } from "./util.ts";
 
@@ -238,9 +238,8 @@ export const studyCommands: Record<string, Command> = {
         elapsed_ms: int(f["elapsed-ms"], "elapsed-ms"), finishing: Boolean(f.finishing), session: str(f.session), variant: str(f.variant), in_head: Boolean(f["in-head"]), cued: int(f.cued, "cued"), retried: Boolean(f.retried),
       });
       // A card that just became remixable, or used up its variants, gets new ones written ahead.
-      startRemix(lib, { card: r.card });
       const days = Math.round((Date.parse(r.due_next) - Date.now()) / 86_400_000);
-      return { data: r, text: `Logged ${r.card}: rating ${r.rating}${r.finishing ? " (finished draft → live)" : ""}. Next due ${r.due_next.slice(0, 10)} (${days}d).` };
+      return studyResult(r, `Logged ${r.card}: rating ${r.rating}${r.finishing ? " (finished draft → live)" : ""}. Next due ${r.due_next.slice(0, 10)} (${days}d).`, startRemix(lib, { card: r.card }));
     },
   },
 
@@ -282,7 +281,7 @@ export const studyCommands: Record<string, Command> = {
     usage: "                             Home's Today (D58, D60): the daily goal, active minutes, what is due, this week, and each skill's due cards and strength",
     async run() {
       const lib = openLibrary();
-      startCatchUp(lib); // Home opening is the day's usual first command (D8)
+      const catchUp = startCatchUp(lib); // Home opening is the day's usual first command (D8)
       const t = today(lib);
       const min = (ms: number) => `${Math.round(ms / 60_000)} min`;
       const text = [
@@ -290,7 +289,7 @@ export const studyCommands: Record<string, Command> = {
         `${t.due} to review (~${min(t.estimate_ms)})${t.caught_up ? " · all caught up" : ""}${t.new_waiting ? ` · ${t.new_waiting} new waiting (${t.new_per_day ? `up to ${t.new_per_day} a day` : "new cards are off"})` : ""}`,
         `This week: ${t.week.map((d) => (d.status === "met" ? "●" : d.status === "short" ? "◐" : d.status === "off" ? "–" : "○")).join(" ")} · ${t.days_met} days met`,
       ].join("\n");
-      return { data: t, text };
+      return studyResult(t, text, catchUp);
     },
   },
 
@@ -311,8 +310,8 @@ export const studyCommands: Record<string, Command> = {
         plan: str(f.plan),
         reminder: f.reminder === "off" ? "" : str(f.reminder),
       });
-      if (f.remix === "true") startRemix(lib, "enabled");
-      return { data: r, text: `Goal ${r.goal_minutes} min a day${r.weekdays_only ? ", weekdays only" : ""}; up to ${r.new_per_day} new cards a day; remix ${r.remix ? "on" : "off"}${r.plan ? `\nAfter ${r.plan}, I review.` : ""}${r.reminder ? `\nReminder at ${r.reminder}` : ""}` };
+      const remix = f.remix === "true" ? startRemix(lib, "enabled") : "skipped";
+      return studyResult(r, `Goal ${r.goal_minutes} min a day${r.weekdays_only ? ", weekdays only" : ""}; up to ${r.new_per_day} new cards a day; remix ${r.remix ? "on" : "off"}${r.plan ? `\nAfter ${r.plan}, I review.` : ""}${r.reminder ? `\nReminder at ${r.reminder}` : ""}`, remix);
     },
   },
 
@@ -320,9 +319,9 @@ export const studyCommands: Record<string, Command> = {
     usage: "                             the day's one reminder (D67): notify only when a reminder is set, today counts, the goal is unmet and cards wait → {notify, title, body}",
     async run() {
       const lib = openLibrary();
-      startCatchUp(lib); // the reminder agent runs with the app closed (D8)
+      const catchUp = startCatchUp(lib); // the reminder agent runs with the app closed (D8)
       const r = reminderNote(lib);
-      return { data: r, text: r.notify ? `${r.title}\n${r.body}` : "No reminder now." };
+      return studyResult(r, r.notify ? `${r.title}\n${r.body}` : "No reminder now.", catchUp);
     },
   },
 
@@ -368,9 +367,7 @@ export const studyCommands: Record<string, Command> = {
       if (sub === "start") {
         const r = await startSession(lib, new Date(), { stack: Boolean(f.stack) });
         // Catch up on variants missed while the Mac slept (D8); this session shows the originals.
-        startRemix(lib, "session");
-        startCatchUp(lib);
-        return { data: { id: r.id, ts: r.ts }, text: `Session ${r.id} started` };
+        return studyResult({ id: r.id, ts: r.ts }, `Session ${r.id} started`, startRemix(lib, "session"), startCatchUp(lib));
       }
       if (sub === "end") {
         const r = await endSession(lib, new Date(), "check", id);
@@ -386,10 +383,15 @@ export const studyCommands: Record<string, Command> = {
   },
 
   remix: {
-    usage: "[<card>...] [--pending]       write variants ahead for these cards, or every card that needs them (D66); runs in the background after a review",
-    options: { pending: { type: "boolean" } },
+    usage: "[<card>...] [--pending] [--background]   write exercise versions ahead (D66). --background retries one exercise or --pending after checking what is still needed.",
+    options: { pending: { type: "boolean" }, background: { type: "boolean" } },
     async run(refs, f) {
       const lib = openLibrary();
+      if (f.background) {
+        if (refs.length === 1 && !f.pending) return retryResult(startRemix(lib, { card: refs[0]! }));
+        if (!refs.length && f.pending) return retryResult(startRemix(lib, "enabled"));
+        throw new Error("Give one exercise id or --pending with --background.");
+      }
       const ids = refs.length ? refs : f.pending ? cardsToRemix(lib, listCards(lib)) : [];
       if (!ids.length && f.pending) return { data: [], text: "No pending remixes" };
       if (!ids.length) throw new Error("give card ids or --pending");
@@ -411,8 +413,7 @@ export const studyCommands: Record<string, Command> = {
         return { data: v, text: `Restored variant ${v.id}` };
       }
       const v = await rejectVariant(lib, need(card, "<card>"), need(variant, "<variant>"), str(f.reason));
-      startRemix(lib, { card: v.card });
-      return { data: v, text: `Rejected variant ${v.id}` };
+      return studyResult(v, `Rejected variant ${v.id}`, startRemix(lib, { card: v.card }));
     },
   },
 
