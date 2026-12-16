@@ -5,3 +5,7 @@ export const listed = (path: string) =>
 
 /** An early listing and a normal command allow the same age for the last scan. */
 export const FRESH_MS = 1000;
+export function recentScan(startedAt: number, within = FRESH_MS) {
+  const age = Date.now() - startedAt;
+  return age >= 0 && age < within;
+}

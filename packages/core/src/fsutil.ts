@@ -35,14 +35,31 @@ export function requireLocal(path: string): void {
     throw new Error(`“${basename(path)}” is in iCloud. Download it in Finder, then try again.`);
 }
 
-/** A whole-skill change must see all exercises and topics that name the skill. */
-export function localMarkdownNames(dir: string): string[] {
-  requireLocal(dir);
-  if (!existsSync(dir)) return [];
+/** Check the Mac placeholder and the phone's blocked path before treating a file or
+ *  folder as absent. The phone may keep an old document readable during a download. */
+export function localStat(path: string) {
+  requireLocal(path);
+  const info = statSync(path, { throwIfNoEntry: false });
+  if (info && "unavailable" in info && info.unavailable) throw info.unavailable;
+  return info;
+}
+
+/** Check File Provider's hidden names against the same selection as the real files. */
+function localNames(dir: string, include: (name: string) => boolean, history?: string): string[] {
+  if (!localStat(dir)) return [];
   const names = readdirSync(dir);
-  const pending = names.find((n) => /^\.[^.].*\.md\.icloud$/i.test(n));
-  if (pending) throw new Error(`“${pending.slice(1, -7)}” is in iCloud. Download it in Finder, then try again.`);
-  return names.filter((n) => !n.startsWith(".") && n.endsWith(".md")).sort();
+  const pending = names.find((n) => n.startsWith(".") && /\.icloud$/i.test(n) && include(n.slice(1, -7).toLowerCase()));
+  if (pending) {
+    const name = pending.slice(1, -7);
+    if (history) throw new Error(`Part of your ${history} history is in iCloud. Download “${name}” in Finder, then try again.`);
+    throw new Error(`“${name}” is in iCloud. Download it in Finder, then try again.`);
+  }
+  return names.filter(include).sort();
+}
+
+/** A whole-skill change must see all exercises and topics that name the skill. */
+export function localMarkdownNames(dir: string, include?: (name: string) => boolean): string[] {
+  return localNames(dir, (n) => !n.startsWith(".") && n.endsWith(".md") && (!include || include(n)));
 }
 
 export const REVIEW_LOG = /^\d{4}-\d{2}\b.*\.jsonl$/;
@@ -50,13 +67,8 @@ export const REVIEW_LOG = /^\d{4}-\d{2}\b.*\.jsonl$/;
 /** The month's logs can include separate devices and conflicted copies. A hidden
  *  placeholder means the history would be incomplete, even with other logs present. */
 export function historyFiles(dir: string, kind: "review" | "session"): string[] {
-  requireLocal(dir);
-  if (!existsSync(dir)) return [];
-  const files = readdirSync(dir);
   const log = kind === "review" ? REVIEW_LOG : /^[^.].*\.jsonl$/;
-  const pending = files.find((f) => f.startsWith(".") && /\.icloud$/i.test(f) && log.test(f.slice(1, -7).toLowerCase()));
-  if (pending) throw new Error(`Part of your ${kind} history is in iCloud. Download “${pending.slice(1, -7)}” in Finder, then try again.`);
-  return files.filter((f) => log.test(f)).sort().map((f) => join(dir, f));
+  return localNames(dir, (f) => log.test(f), kind).map((f) => join(dir, f));
 }
 
 // Atomic write: temp file in the same directory, then rename.

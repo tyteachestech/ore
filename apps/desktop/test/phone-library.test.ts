@@ -477,7 +477,83 @@ for (const whole of [false, true]) test(`a cold iPhone cannot use incomplete rat
   });
 });
 
-for (const folder of ["skills", "skills/learning"]) test(`the phone waits for the skill note's folder before opening an empty editor (${folder}, F-new-phone-note-parent)`, async () => {
+test("the phone waits for an article’s own highlights across batches, while another article opens", async () => {
+  const out = await phone(`
+    const { openingSource, statSync } = await import("./src/phone/fs.ts");
+    const a = "A".repeat(26), b = "B".repeat(26);
+    const dir = "items/2026/a-" + a + "/", log = dir + "annotations.mac.jsonl";
+    const names = ["skills.yaml", dir + "doc.md", "items/2026/b-" + b + "/doc.md"];
+    while (names.length < 400) names.push("other/" + names.length + ".md");
+    names.push(log);
+    while (names.length < 800) names.push("other/" + names.length + ".md");
+    names.push("last.md");
+    const highlights = Promise.withResolvers(), last = Promise.withResolvers();
+    const shell = async (cmd, args) => {
+      if (cmd === "library_scan") return { files: names.map(p => [p, 1, "1"]), waiting: [] };
+      if (cmd !== "library_read") return invoke(cmd, args);
+      if (args.paths.includes(log)) await highlights.promise;
+      if (args.paths.includes("last.md")) await last.promise;
+      return args.paths.map(p => p === log ? "my highlight" : "");
+    };
+    const mount = mountDisk("/lib", "/folder", shell);
+    let answered = false;
+    const opening = openingSource(a).then(ok => (answered = ok));
+    const other = await openingSource(b);
+    const before = answered;
+    highlights.resolve();
+    const ready = await opening;
+    const text = readFileSync("/lib/" + log, "utf8");
+    last.resolve();
+    await mount;
+    console.log(JSON.stringify({ before, ready, other, text, mtime: statSync("/lib/" + log).mtimeMs }));
+  `);
+  expect(out).toEqual({ before: false, ready: true, other: true, text: "my highlight", mtime: 1 });
+});
+
+for (const elapsed of [1100, -1000]) test(`the first command rechecks a listing that aged while reading files (${elapsed} ms, F-new-phone-mount-age)`, async () => {
+  const out = await phone(String.raw`
+    const { phoneOpening } = await import("./src/phone/opening.ts");
+    const { fresh } = await import("./src/phone/fs.ts");
+    const started = Date.now();
+    let now = started, scans = 0;
+    Date.now = () => now;
+    const listed = Promise.withResolvers(), reading = Promise.withResolvers(), release = Promise.withResolvers();
+    const disk = { "skills.yaml": "skills: []" };
+    const shell = async (cmd, args) => {
+      if (cmd === "library_dir") return { root: "/folder", local: true, syncing: false };
+      if (cmd === "share_inbox") return 0;
+      if (cmd === "library_scan") {
+        scans++;
+        listed.resolve();
+        return { files: Object.keys(disk).map(p => [p,1,"1"]), waiting: [] };
+      }
+      if (cmd === "library_read") {
+        reading.resolve();
+        await release.promise;
+        return args.paths.map(p => disk[p]);
+      }
+      return invoke(cmd, args);
+    };
+    const opening = phoneOpening(shell);
+    await opening.prepare();
+    await listed.promise;
+    now += 700;
+    const folder = await opening.directory();
+    const mounting = mountDisk("/lib", folder.root, shell, folder, folder.firstScan());
+    await reading.promise;
+    const review = "reviews/2026-12.mac.jsonl";
+    disk[review] = '{"rating":3}';
+    now = started + ${elapsed};
+    release.resolve();
+    await mounting;
+    await fresh();
+    const path = "/lib/" + review;
+    console.log(JSON.stringify({ scans, review: existsSync(path) && readFileSync(path, "utf8") }));
+  `);
+  expect(out).toEqual({ scans: 2, review: '{"rating":3}' });
+});
+
+for (const folder of ["skills", "skills/learning", "skills/Study", "skills/Work", "skills/Work/My course", "skills/Work/My course/.skill"]) test(`the phone waits for the skill note's folder before opening an empty editor (${folder}, F-new-phone-note-parent)`, async () => {
   const out = await phone(String.raw`
     const fs = await import("./src/phone/fs.ts");
     import * as native from "node:fs";
@@ -487,7 +563,9 @@ for (const folder of ["skills", "skills/learning"]) test(`the phone waits for th
     const root = (await import("node:os")).tmpdir() + "/ore-phone-" + crypto.randomUUID();
     const ref = { skill: "learning" };
     let blocked = ["${folder}"];
+    const dir = blocked[0].startsWith("skills/Work") ? "skills/Work/My course" : blocked[0] === "skills" ? "skills/learning" : blocked[0];
     const disk = { "skills.yaml": defaultSkillsYaml() };
+    if (blocked[0].endsWith(".skill")) disk[dir + "/notes.md"] = "Prior note";
     if (blocked[0] !== "skills") disk["skills/teaching/notes.md"] = "Ready";
     const shell = (cmd, args) => {
       if (cmd === "library_scan") return { files: Object.keys(disk).map(p => [p,1,"1"]), waiting: [], blocked, blockedDirs: blocked };
@@ -504,7 +582,8 @@ for (const folder of ["skills", "skills/learning"]) test(`the phone waits for th
     const before = { refused, writes: calls.length };
     if (blocked[0] !== "skills") before.other = getNotes({root}, {skill: "teaching"}).text;
     blocked = [];
-    disk["skills/learning/notes.md"] = "Prior note";
+    disk[dir + "/notes.md"] = "Prior note";
+    disk[dir + "/.skill"] = "learning";
     await fs.rescan();
     console.log(JSON.stringify({ before, text: getNotes({root}, ref).text }));
   `);

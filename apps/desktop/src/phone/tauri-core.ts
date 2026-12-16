@@ -10,4 +10,4 @@ export function setLibraryRoot(prefix: string, root: string) {
 }
 export const convertFileSrc = (p: string, protocol?: string) => core.convertFileSrc(map(p), protocol);
 
-export const { prepare: prepareLibrary, directory: libraryDir, shared } = phoneOpening(invoke);
+export const { prepare: prepareLibrary, directory: libraryDir, deliverPendingShares } = phoneOpening(invoke);

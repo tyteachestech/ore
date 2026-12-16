@@ -1,7 +1,7 @@
 import { Away, Changed, type Files, type State } from "../../../../packages/core/src/sync/client";
 import { openStore, stored } from "./device-store";
 import { isUlid } from "../../../../packages/core/src/ids";
-import { FRESH_MS, listed, PICTURE } from "./scan-files";
+import { FRESH_MS, listed, PICTURE, recentScan } from "./scan-files";
 
 // node:fs for the core on iPhone. The core reads and writes files synchronously, and a web view has no
 // synchronous file API, so the library's text files live in memory. On the phone they come from Ore's
@@ -206,6 +206,7 @@ function drop(p: string) {
 type Invoke = <T>(cmd: string, args: Record<string, unknown> | Uint8Array, options?: { headers: Record<string, string> }) => Promise<T>;
 type Stamped = [rel: string, mtime: number, stamp: string];
 export type Scan = { files: Stamped[]; waiting: string[]; other?: string[]; blocked?: string[]; blockedDirs?: string[]; agentLink?: boolean };
+export type FirstScan = Scan & { startedAt: number };
 export type LibraryMode = { local: boolean; syncing: boolean; relative?: string | null };
 let disk: { root: string; key: string; prefix: string; invoke: Invoke } & LibraryMode | null = null;
 /** Each file's native stamp as last read or written, to tell what the Mac changed since. */
@@ -356,8 +357,11 @@ export async function saveToDisk() {
 // An iOS update moves the private container. Other mounts keep their own full paths.
 export const folderKey = (root: string, { local, relative }: LibraryMode) => local && relative ? "app:" + relative : root;
 
+type Batch = { files: Stamped[]; texts: Promise<(string | null)[]>; applied?: boolean };
+let mounting: Promise<{ scan: FirstScan; batches: Batch[] }> | undefined;
+
 /** Load the files already on this phone. The next scan brings in late downloads. */
-export async function mountDisk(prefix: string, root: string, invoke: Invoke, mode: LibraryMode = { local: false, syncing: false }, listing?: Promise<Scan>) {
+export async function mountDisk(prefix: string, root: string, invoke: Invoke, mode: LibraryMode = { local: false, syncing: false }, listing?: Promise<FirstScan>) {
   const { local, syncing } = mode;
   const key = folderKey(root, mode);
   disk = { root, key, prefix, invoke, local, syncing };
@@ -372,11 +376,23 @@ export async function mountDisk(prefix: string, root: string, invoke: Invoke, mo
       addDirs(p);
     }
   }).catch(() => {});
-  const scan = await (listing ?? invoke<Scan>("library_scan", { root, local }));
-  setUnavailable(scan);
-  await read(scan.files);
-  listOthers(scan.other);
-  lastSync = scannedAt = Date.now();
+  // A long read or suspension can outlive the first listing. The first command
+  // ages it from the scan request, even when React started after that request.
+  const startedAt = Date.now();
+  const opening = mounting = (async () => {
+    const scan = listing ? await listing : { ...await invoke<Scan>("library_scan", { root, local }), startedAt };
+    setUnavailable(scan);
+    listOthers(scan.other);
+    return { scan, batches: requestFiles(scan.files) };
+  })();
+  try {
+    const { scan, batches } = await opening;
+    await receive(batches);
+    scannedAt = scan.startedAt;
+  } finally {
+    mounting = undefined;
+  }
+  lastSync = Date.now();
   // iOS may suspend the app soon after it leaves the screen: what it wrote goes now.
   addEventListener("visibilitychange", () => document.hidden && void flush());
 }
@@ -445,10 +461,26 @@ function setUnavailable({ waiting, blocked: missing = [], blockedDirs = [], agen
   }
 }
 
-/** Reads in `list`; how many came in. One that can't be read (gone, a failed read, not UTF-8: lib.rs answers
- *  null for each) isn't marked as seen, so the next rescans ask again (TRIES in all) rather than keep stale text. */
-async function read(list: Stamped[]): Promise<number> {
-  let landed = 0;
+/** The Reader can open one complete folder from the first scan. Never guess from
+ *  the preview, a short id, a renamed folder or one of several copies. Its own
+ *  remaining batches (including every device's highlights) still have to arrive. */
+export async function openingSource(id: string) {
+  const opening = mounting;
+  if (!opening || !isUlid(id)) return false;
+  const { scan, batches } = await opening;
+  // show only checks that skills.yaml exists. The article's actual skill ids
+  // come from its doc.md. Reading the list of skills still waits for the file.
+  if (blockedPath("skills.yaml") || !scan.files.some(([r]) => r === "skills.yaml")) return false;
+  const docs = scan.files.filter(([r]) => r.endsWith(`-${id}/doc.md`) && /^items\/[^/]+\/[^/]+\/doc\.md$/.test(r));
+  if (docs.length !== 1) return false;
+  const dir = parent(docs[0]![0]);
+  const needed = (r: string) => r.startsWith(dir + "/");
+  if (blockedPath(dir) || blocked.some(needed) || scan.waiting.some(needed)) return false;
+  await receive(batches.filter((batch) => batch.files.some(([r]) => needed(r))), opening);
+  return opening === mounting && scan.files.every(([r]) => !needed(r) || !failed.has(r));
+}
+
+function requestFiles(list: Stamped[]): Batch[] {
   // A scan can say a download finished just before the whole library_read call is
   // interrupted. Keep both placeholders and old copies guarded until we have the
   // actual text. An interrupted request spends none of the per-file retry budget.
@@ -460,10 +492,20 @@ async function read(list: Stamped[]): Promise<number> {
   const parts: Stamped[][] = [];
   for (let i = 0; i < list.length; i += 400) parts.push(list.slice(i, i + 400));
   // Asked for together: one after another, seven parts of a 950-source library held the launch about 260 ms.
-  const got = await Promise.all(parts.map((part) => disk!.invoke<(string | null)[]>("library_read", { root: disk!.root, paths: part.map(([r]) => r) })));
-  parts.forEach((part, n) => {
+  return parts.map((files) => ({ files, texts: disk!.invoke<(string | null)[]>("library_read", { root: disk!.root, paths: files.map(([r]) => r) }) }));
+}
+
+/** The mount and the Reader share each response. A null counts as one try,
+ *  an interrupted request counts as none and a later scan can ask again. */
+async function receive(batches: Batch[], opening?: typeof mounting): Promise<number> {
+  const got = await Promise.all(batches.map((part) => part.texts));
+  if (opening && opening !== mounting) return 0;
+  let landed = 0;
+  batches.forEach((batch, n) => {
+    if (batch.applied) return;
+    batch.applied = true;
     const texts = got[n]!;
-    part.forEach(([r, mtime, stamp], j) => {
+    batch.files.forEach(([r, mtime, stamp], j) => {
       if (unsent.has(r)) return;
       const text = texts[j];
       if (text == null) {
@@ -501,7 +543,7 @@ export { FRESH_MS };
 /** True when it read something in. It waits for no write: while this phone's own are still going out (an hour's
  *  audio can take a while) it leaves the folder for the next scan, so a command never waits on an upload. */
 export async function fresh(within = FRESH_MS): Promise<boolean> {
-  if (!disk || Date.now() - scannedAt < within || inFlight || unsent.size) return false;
+  if (!disk || recentScan(scannedAt, within) || inFlight || unsent.size) return false;
   const came = await scan();
   if (came) unseen = true;
   return came;
@@ -532,7 +574,7 @@ async function scan(retryFailed = false): Promise<boolean> {
   }
   if (gone.length) pruneDirs();
   for (const r of failed.keys()) if (!seen.has(r) && !blockedPath(r)) failed.delete(r);
-  const landed = await read(changed);
+  const landed = await receive(requestFiles(changed));
   listOthers(scan.other);
   lastSync = Date.now();
   // Only what came in counts: a file that still can't be read is asked again, but changes nothing.

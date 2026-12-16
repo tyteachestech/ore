@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { addHighlight, findAnnotation } from "../src/annotations.ts";
 import { findCard, listCards, writeNewCard } from "../src/cards.ts";
 import { appendJsonl } from "../src/fsutil.ts";
+import { catchUpDue } from "../src/catchup.ts";
 import { createItem, findItem, updateItemMeta } from "../src/items.ts";
 import { paths, type Library } from "../src/library.ts";
 import { findVariant, type Variant } from "../src/remix.ts";
@@ -218,6 +219,7 @@ for (const folder of ["cards", "reviews"]) test(`a saved goal does not depend on
   expect(loadSkills(lib).review).toMatchObject({ goal_minutes: 23, remix: true });
   expect(result.code).toBe(0);
   expect(result.data).toMatchObject({ goal_minutes: 23, remix: true });
+  expect(result.data.background_failures).toEqual([{ job: "remix", message: expect.stringMatching(/exercise versions.*iCloud/i) }]);
 });
 
 test("a saved rating keeps Undo when the next variant cannot be read (F-new-remix-receipt)", async () => {
@@ -229,8 +231,25 @@ test("a saved rating keeps Undo when the next variant cannot be read (F-new-remi
   expect(readReviews(lib)).toHaveLength(2);
   expect(result.code).toBe(0);
   expect(result.data).toMatchObject({ card: id, rating: 3 });
+  expect(result.data.background_failures).toEqual([{ job: "remix", card: id, message: expect.stringMatching(/exercise versions/i) }]);
   expect((await ore(lib, ["review", id, "--undo", result.data.ts])).code).toBe(0);
+  // A retry after Undo rechecks the exercise. The one remaining rating isn't enough for a new version.
+  const retry = await ore(lib, ["remix", id, "--background"], { background: true });
+  expect(retry.data).toEqual({ started: false });
   expect(readReviews(lib)).toEqual(before);
+});
+
+test("a failed catch-up launch leaves the next attempt due (F-new-catch-up-due)", async () => {
+  const lib = await tempLibrary();
+  writeFileSync(paths.logs(lib), "unavailable");
+  const response = await ore(lib, ["today"], { background: true });
+  expect(response.code).toBe(0);
+  expect(response.data.due).toBe(0);
+  expect(response.data.background_failures).toEqual([{ job: "catch-up", message: expect.stringMatching(/catch-up.*logs/i) }]);
+  const reminder = await ore(lib, ["remind"], { background: true });
+  expect(reminder.code).toBe(0);
+  expect(reminder.data.background_failures).toEqual(response.data.background_failures);
+  expect(catchUpDue(lib)).toBe(true);
 });
 
 test("a failed worker launch keeps the saved goal, rejection and session receipts (F-new-study-worker)", async () => {
@@ -249,6 +268,18 @@ test("a failed worker launch keeps the saved goal, rejection and session receipt
   expect([goal.code, rejection.code, session.code]).toEqual([0, 0, 0]);
   expect(goal.data).toMatchObject({ goal_minutes: 23, remix: true });
   expect(rejection.data).toMatchObject({ id: v, status: "rejected" });
+  const remix = { job: "remix", message: expect.stringMatching(/exercise versions.*logs/i) };
+  const catchUp = { job: "catch-up", message: expect.stringMatching(/catch-up.*logs/i) };
+  expect(goal.data.background_failures).toEqual([remix]);
+  expect(rejection.data.background_failures).toEqual([{ ...remix, card: id }]);
+  expect(session.data.background_failures).toEqual([remix, catchUp]);
+  const before = saved(lib);
+  for (const args of [["remix", "--pending"], ["remix", id], ["catch-up"]]) {
+    const again = await run([...args, "--background"]);
+    expect(again.code).toBe(1);
+    expect(again.data.error).toMatch(/logs/);
+    expect(saved(lib)).toEqual(before);
+  }
   expect((await ore(lib, ["variant", "restore", id, rejection.data.id])).code).toBe(0);
   expect(findVariant(lib, id, v).status).toBe("ready");
   expect((await ore(lib, ["session", "end", session.data.id])).code).toBe(0);

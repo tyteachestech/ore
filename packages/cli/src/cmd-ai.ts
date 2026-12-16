@@ -1,6 +1,7 @@
 import {
   catchUpItems, markCatchUp, optimize, optimizeDue, chapterRecallFeedback, checkPrequestion, enrichItem, setCovered, scopeFinish, writeKeyPoints, gradeAnswer, askAboutCard, askLibrary, type AskProgress, type AskTurn, tutor, withSteps, addTutorCard, type TutorTurn, type TutorProgress, explainTerm, recapAt, openLibrary, usageSummary, listChats, readChat, readExerciseChat, saveChat, deleteChat, attachToChat, pendingItems, recallFeedback, research, setChapterRecall, clearChapterRecall, setRecall, type EnrichResult,
 } from "@ore/core";
+import { retryResult, startCatchUp } from "./background.ts";
 import type { Command } from "./types.ts";
 import { fromBase64, int, need, readStdin, str, strs } from "./util.ts";
 
@@ -70,9 +71,11 @@ export const aiCommands: Record<string, Command> = {
   },
 
   "catch-up": {
-    usage: "                             the daily catch-up (D8, D10): enrich what is pending (not sources added in the last hour), which plans cards from the highlights of sources still being read once they are six hours old (D180), then refit FSRS when a month old; started in the background once a day",
-    async run() {
+    usage: "[--background]               the daily catch-up (D8, D10): enrich what is pending (not sources added in the last hour), which plans cards from the highlights of sources still being read once they are six hours old (D180), then refit FSRS when a month old; started in the background once a day",
+    options: { background: { type: "boolean" } },
+    async run(_, f) {
       const lib = openLibrary();
+      if (f.background) return retryResult(startCatchUp(lib));
       markCatchUp(lib);
       const ids = catchUpItems(lib).map((i) => i.meta.id);
       let failed = 0;

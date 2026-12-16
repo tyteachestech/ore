@@ -272,15 +272,20 @@ for (const independent of [true, false]) {
   });
 }
 
-for (const undo of [true, false]) test(`a blocked exercise changed by an import waits for a complete ${undo ? "Undo" : "Redo"} (F-new-import-blocked-inverse)`, () => {
+for (const undo of [true, false]) for (const renamed of [false, true]) test(`a blocked exercise changed by an import waits for a complete ${undo ? "Undo" : "Redo"} (${renamed ? "F-new-undo-renamed-exercise" : "F-new-import-blocked-inverse"})`, () => {
   const result = phoneLibrary(String.raw`
     const { fileItemSkills, itemCardSkills } = await import("../../packages/core/src/skills.ts");
     const { findItem } = await import("../../packages/core/src/items.ts");
+    const original = "cards/" + good + ".md", path = ${renamed} ? "cards/Recall.md" : original;
+    if (path !== original) {
+      files[path] = files[original];
+      delete files[original];
+    }
     await fs.mountDisk(lib.root, "/folder", shell, { local: true, syncing: false });
     const added = await fileItemSkills(lib, good, { filed: ["ai"], restore: true, keepPreview: true });
     const replay = (step, undo) => fileItemSkills(lib, good, { filed: step.filed, preserved: step.preserved, undo });
     const step = ${undo} ? added : await replay(added, true);
-    blocked = ["cards/" + good + ".md"];
+    blocked = [path];
     await fs.rescan();
     const refused = await replay(step, ${undo}).then(() => false, e => e.code === "EBUSY");
     blocked = [];
@@ -293,6 +298,26 @@ for (const undo of [true, false]) test(`a blocked exercise changed by an import 
   `);
   const filed = [["ai"], ["ai"]], empty = [[], []];
   expect(JSON.parse(result)).toEqual({ refused: true, during: undo ? filed : empty, after: undo ? empty : filed });
+});
+
+test("Undo Delete on a cold phone waits for the whole topics folder (F-new-undo-topics-folder)", () => {
+  const result = phoneLibrary(String.raw`
+    const { restoreSkill, loadSkills } = await import("../../packages/core/src/skills.ts");
+    const { readTopic } = await import("../../packages/core/src/topics.ts");
+    const skill = { id: "learning", name: "Learning", priority: "P3" };
+    const undo = () => restoreSkill(lib, { skill, at: 1, items: [], cards: [], topics: [{ id: "spacing", at: 0 }] });
+    files["topics/spacing.md"] = "---\nid: topic-id\nname: Spacing\nstatus: active\nskills: []\n---\nText";
+    blocked = ["topics"];
+    await fs.mountDisk(lib.root, "/folder", shell);
+    const refused = await undo().then(() => false, e => e.code === "EBUSY");
+    const during = loadSkills(lib).skills.map(s => s.id);
+    blocked = [];
+    await fs.rescan();
+    if (refused) await undo();
+    console.log(JSON.stringify({ refused, during, after: readTopic(lib, "spacing").meta.skills }));
+    await fs.flush();
+  `);
+  expect(JSON.parse(result)).toEqual({ refused: true, during: ["ai"], after: ["learning"] });
 });
 
 test("iPhone search reflects a batch of edited notes once and preserves the other hits", () => {

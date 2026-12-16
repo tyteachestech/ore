@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { rmSync, writeFileSync } from "node:fs";
+import { renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { courseLessons, renameCourse, setCourseArchived, setCourseSkills } from "../src/courses.ts";
 import { academyLessons, addCourse, isCourseUrl, type CoursePlan } from "../src/ingest/course.ts";
@@ -200,6 +200,18 @@ test("Undo of Archive course brings back only the lessons it archived, not one a
   await setCourseArchived(lib, course.id, false, changed);
   expect(archivedOf()).toEqual([false, true, false]);
   expect(findItem(lib, kept!.meta.id).meta.archived_at).toBeUndefined();
+});
+
+test("Undo Archive Course can restore its lessons during an unrelated download (F-new-course-undo-unrelated)", async () => {
+  const lib = await tempLibrary();
+  const course = { id: "practice", title: "Practice", part: 1 };
+  const lesson = await createItem(lib, { type: "markdown", title: "Lesson", course, body: "Recall." });
+  const other = await createItem(lib, { type: "markdown", title: "Article", body: "Another subject." });
+  const changed = await setCourseArchived(lib, course.id, true);
+  renameSync(other.docPath, join(other.dir, ".doc.md.icloud"));
+  expect(await setCourseArchived(lib, course.id, false, changed)).toEqual([lesson.meta.id]);
+  expect(findItem(lib, lesson.meta.id).meta.archived_at).toBeUndefined();
+  expect(await setCourseArchived(lib, course.id, true, changed)).toEqual(changed);
 });
 
 describe("adding a link again", () => {

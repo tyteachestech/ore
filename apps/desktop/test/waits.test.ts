@@ -8,6 +8,8 @@ import { join, relative } from "node:path";
 // "background: <why>" when nothing waits on it ("Other.tsx: <label>" when another file draws it). A new slow call fails this test until it is listed.
 const WAITS: Record<string, string | string[]> = {
   "Review.tsx grade": "Checking your answer…",
+  "Toast.tsx catch-up": "toast: Starting the daily catch-up…",
+  "Toast.tsx remix": "toast: Preparing new exercise versions…",
   "Finish.tsx key-points": "Finding the key points…",
   "Finish.tsx check": "Checking your answer…",
   "Finish.tsx scope": "Leaving that out…",
@@ -46,7 +48,7 @@ const WAITS: Record<string, string | string[]> = {
 // audiobook heard, a source imported again). Audited 2026-12-05 for the status rule (apps/desktop/CLAUDE.md, "Every
 // slow action shows its status"): `chat`, `snippet`, `match`, `variant`, `prequestion`, `tutor-card` and `diagram`
 // are local reads and writes that answer at once, so they are not listed.
-const SLOW = new Set(["enrich", "catch-up", "ask", "ask-library", "tutor", "grade", "key-points", "check", "research", "explain", "recap", "scope", "add", "models", "tables", "audiobook", "reimport", "page-text", "dig"]);
+const SLOW = new Set(["enrich", "catch-up", "remix", "ask", "ask-library", "tutor", "grade", "key-points", "check", "research", "explain", "recap", "scope", "add", "models", "tables", "audiobook", "reimport", "page-text", "dig"]);
 const SLOW_FEED = new Set(["follow", "open", "find", "--refresh"]);
 
 const src = join(import.meta.dir, "../src");

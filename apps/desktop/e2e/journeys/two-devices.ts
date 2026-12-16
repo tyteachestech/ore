@@ -346,15 +346,32 @@ journey("two devices: an iCloud download holds only its article, and Try again r
 
 journey("two devices: the phone shows the last Sources list during a slow read, then shows the Mac edit", async () => {
   const id = await idOf(AGENTS);
-  const edited = "Renamed on the Mac while Ore was closed";
+  const edited = "Ω Renamed on the Mac while Ore was closed";
   const phone = await phoneOnMacLibrary(`
     const shell = window.__TAURI_INTERNALS__, native = shell.invoke;
     const held = new Promise(resolve => window.releaseRead = resolve);
+    const delayed = path => path.endsWith("-${id}/doc.md");
     shell.invoke = async (cmd, args, opts) => {
-      if (cmd === "library_read" && sessionStorage.getItem("hold")) {
-        window.readingFiles = true;
-        await held;
+      if (!sessionStorage.getItem("hold")) return native(cmd, args, opts);
+      if (cmd === "library_scan") {
+        const out = await native(cmd, args, opts);
+        // The edited article and the skills list share a slow batch, as in a large library.
+        const slow = out.files.filter(([path]) => delayed(path) || path === "skills.yaml");
+        out.files = out.files.filter(file => !slow.includes(file));
+        while (out.files.length % 400) out.files.push(["padding/" + out.files.length + ".md", 1, "1"]);
+        out.files.push(...slow);
+        return out;
       }
+      if (cmd === "library_read") {
+        if (args.paths.some(delayed)) {
+          window.readingFiles = true;
+          await held;
+          window.readingFiles = false;
+        }
+        const out = await native(cmd, args, opts);
+        return out.map((text, i) => args.paths[i].startsWith("padding/") ? "" : text);
+      }
+      if (cmd === "library_apply" && window.readingFiles) window.wroteEarly = true;
       return native(cmd, args, opts);
     };
   `);
@@ -374,7 +391,35 @@ journey("two devices: the phone shows the last Sources list during a slow read, 
     await phone.waitForFunction(() => (window as Window & { readingFiles?: boolean }).readingFiles);
     await row(AGENTS).waitFor();
     if (await row(edited).count()) throw new Error("the phone applied an edit through a held read");
+    // F-new-phone-open-while-loading: read the other article, including the highlights on disk.
+    const answered: string[] = [];
+    const pending = Promise.all([["skills"], ["today"], ["show", id, "--annotations"]].map((args) =>
+      phoneOre(phone, ...args).catch(String).finally(() => answered.push(args[0]!))));
+    // A request to try a failed read again must not take the write queue
+    // while the first scan is still waiting on that same file.
+    await phone.evaluate(async (core) => { void (await import(core)).rereadLocal(); }, "/src/phone/core.ts");
+    await phoneSource(phone, TESTING);
+    const show = ["show", await idOf(TESTING), "--annotations"];
+    const expected = await ore(...show) as { body: string; annotations: unknown[]; skills: string[] };
+    const opened = await phoneOre(phone, ...show);
+    if (opened.body !== expected.body || !expected.annotations.length || JSON.stringify(opened.annotations) !== JSON.stringify(expected.annotations)
+      || JSON.stringify(opened.skills) !== JSON.stringify(expected.skills)) throw new Error("the phone opened an incomplete article");
+    if (await phone.evaluate(() => (window as Window & { wroteEarly?: boolean }).wroteEarly)) throw new Error("the phone wrote to a partial library");
+    await tap(phone, phone.locator(".phone-source > .phone-bar .phone-back"));
+    // F-new-phone-preview-search: a single letter checks the titles alone.
+    await tap(phone, phone.getByRole("button", { name: "Search", exact: true }));
+    const search = phone.getByRole("dialog", { name: "Search" });
+    await search.locator("input").fill("Ω");
+    const empty = search.locator("[cmdk-empty]");
+    if (await empty.innerText() !== "Loading sources…") throw new Error("Search said “" + await empty.innerText() + "” against saved titles");
+    if (answered.length) throw new Error("answered from a partial library: " + answered);
     await phone.evaluate(() => (window as Window & { releaseRead?: () => void }).releaseRead!());
+    const [skills, today, other] = await pending;
+    if (!Array.isArray(skills) || !skills.length || typeof today.due !== "number" || other.title !== edited) throw new Error("the full library failed to arrive");
+    await search.locator("[cmdk-item]").filter({ hasText: edited }).waitFor();
+    await search.locator("input").fill("Ж");
+    await empty.filter({ hasText: "No matches" }).waitFor();
+    await tap(phone, search.locator(".palette-close"));
     await row(edited).waitFor();
     await row(AGENTS).waitFor({ state: "detached" });
   } finally {

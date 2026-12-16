@@ -19,8 +19,12 @@ fn wanted(name: &str) -> bool {
 fn library_folder(parent: &str, name: &str) -> bool {
     let year = |s: &str| s.len() == 4 && s.bytes().all(|b| b.is_ascii_digit());
     match parent {
-        "" => matches!(name, "cards" | "reviews" | "sessions" | "items" | "skills"),
-        "skills" => !name.starts_with('.') && !wanted(name),
+        "" => matches!(name, "cards" | "reviews" | "sessions" | "items" | "skills" | "topics"),
+        // skill-path.ts also follows a Finder rename inside up to three grouping folders.
+        dir if dir == "skills" || dir.starts_with("skills/") => {
+            dir.split('/').count() <= 4 && !name.starts_with('.') && !wanted(name)
+                && !matches!(dir.rsplit('/').next(), Some("images" | "diagrams"))
+        }
         "items" => year(name),
         _ => parent.strip_prefix("items/").is_some_and(year)
             && !name.starts_with('.') && Path::new(name).extension().is_none(),
@@ -364,7 +368,7 @@ mod tests {
         static REQUESTS: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
         let folder = tempfile::tempdir().unwrap();
         let root = folder.path();
-        let dirs = ["cards", "items/2025", "items/2026/My Essays", "reviews", "sessions"];
+        let dirs = ["cards", "items/2025", "items/2026/My Essays", "reviews", "sessions", "topics"];
         fs::create_dir_all(root.join("items/2026")).unwrap();
         let marker = |rel: &str| {
             let path = root.join(rel);
@@ -392,7 +396,7 @@ mod tests {
         requested.sort();
         let expected = std::iter::once(root.to_owned()).chain(dirs.map(|dir| root.join(dir))).collect::<Vec<_>>();
         assert_eq!(requested, expected);
-        for (dir, name) in dirs.into_iter().zip(["one.md", "saved/doc.md", "doc.md", "2026-01.mac.jsonl", "2026-01.mac.jsonl"]) {
+        for (dir, name) in dirs.into_iter().zip(["one.md", "saved/doc.md", "doc.md", "2026-01.mac.jsonl", "2026-01.mac.jsonl", "spacing.md"]) {
             fs::remove_file(marker(dir)).unwrap();
             land(&root.join(dir).join(name), b"saved").unwrap();
         }
@@ -406,7 +410,7 @@ mod tests {
     #[test]
     fn a_skill_note_folder_in_icloud_is_requested_and_blocked_until_readable() {
         static REQUESTS: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
-        for dir in ["skills", "skills/learning"] {
+        for dir in ["skills", "skills/learning", "skills/Work/My course", "skills/Work/Language/Spring/My course"] {
             let folder = tempfile::tempdir().unwrap();
             let root = folder.path();
             let path = root.join(dir);
@@ -417,10 +421,11 @@ mod tests {
             assert_eq!(list.blocked_dirs, [dir]);
             assert_eq!(std::mem::take(&mut *REQUESTS.lock().unwrap()), [root.to_owned(), path]);
             fs::remove_file(marker).unwrap();
-            land(&root.join("skills/learning/notes.md"), b"Prior note").unwrap();
+            let note = if dir == "skills" { "skills/learning/notes.md".to_owned() } else { format!("{dir}/notes.md") };
+            land(&root.join(&note), b"Prior note").unwrap();
             let next = scan(root, false, |_| {});
             assert!(next.blocked.is_empty());
-            assert_eq!(next.files[0].0, "skills/learning/notes.md");
+            assert_eq!(next.files[0].0, note);
         }
     }
 

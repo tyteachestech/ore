@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { callsOut, callsSettled, PHONE } from "./ore";
+import { backgroundFailed, callsOut, callsSettled, ore, PHONE, type BackgroundFailure, type BackgroundRetry } from "./ore";
 import { History, ownsUndo, type Step } from "./history";
 import { CHECK, CROSS, Matrix, Sprite } from "./Working";
 import { Hint } from "./Hint";
@@ -136,6 +136,29 @@ export function useToast() {
   /** A long step's toast. `slot`: a step of its own that runs beside an add (an audiobook heard for minutes), so
    *  neither takes the other's toast; `notify` with the same slot turns it into its result. */
   const progress: Progress = useCallback((message, done, cancel, detail, slot) => show({ message, detail, kind: "progress", done, cancel, slot }, (x) => x.kind === "progress" && x.slot === slot), [show]);
+  // Retry only the work that follows a saved change. Its toast is independent
+  // of the receipt and never takes a step on the Undo history.
+  useEffect(() => {
+    const report = ({ job, card, message }: BackgroundFailure) => {
+      const daily = job === "catch-up";
+      const slot = card ? `remix-${card}` : job;
+      const warn = (why: string) => notify(why, "error", undefined, undefined, retry, true, slot);
+      async function retry() {
+        progress(daily ? "Starting the daily catch-up…" : "Preparing new exercise versions…", undefined, undefined, undefined, slot);
+        try {
+          const result = daily
+            ? await ore<BackgroundRetry>("catch-up", "--background")
+            : await ore<BackgroundRetry>("remix", card ?? "--pending", "--background");
+          const started = daily ? "Started the daily catch-up" : "Started preparing new exercise versions";
+          const skipped = daily ? "No catch-up due" : "No new exercise versions needed";
+          notify(result.started ? started : skipped, "info", undefined, undefined, undefined, false, slot);
+        } catch (e) { warn(errorText(e)); }
+      }
+      warn(message);
+    };
+    backgroundFailed.add(report);
+    return () => { backgroundFailed.delete(report); };
+  }, [notify, progress]);
   // Only the requested progress toast. A default clear ends an add, leaving other jobs alone.
   const clear = useCallback((slot?: string) => commit(list.current.filter((t) => t.kind !== "progress" || t.slot !== slot)), [commit]);
   /** The toasts stay while the pointer or focus is on them, then give him a few seconds more. */
