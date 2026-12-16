@@ -310,6 +310,35 @@ journey("two devices: an iCloud download holds only its article, and Try again r
     await tap(phone, reviewRetry);
     await phone.locator(".phone-full .review #review-check").waitFor({ timeout: 3500 });
     if (!listStatus || !reviewStatus) throw new Error(`Local read status missing: Sources=${listStatus}, Review=${reviewStatus}`);
+
+    // Today needs the same recovery before the learner starts a review.
+    await phone.evaluate(() => {
+      sessionStorage.setItem("missingReviews", "yes");
+      localStorage.removeItem("ore-phone-place");
+    });
+    await phone.reload();
+    const today = phone.locator(".home-today");
+    const againToday = today.getByRole("button", { name: "Try again", exact: true });
+    await againToday.waitFor();
+    const area = (await againToday.boundingBox())!;
+    const why = await today.getByRole("alert").innerText();
+    const problems: string[] = [];
+    if (area.width < 44 || area.height < 44) problems.push(`Today Try again measures ${area.width} × ${area.height} pt`);
+    if (!/review history/i.test(why)) problems.push(`Today didn't name the unavailable review history: ${why}`);
+    await phone.evaluate(() => {
+      sessionStorage.removeItem("missingReviews");
+      sessionStorage.setItem("holdScan", "yes");
+    });
+    await tap(phone, againToday);
+    const retrying = today.getByRole("button", { name: "Trying again…" });
+    await retrying.waitFor();
+    if (await retrying.isEnabled() || !await retrying.getByRole("status").isVisible()) problems.push("Today needs a single, announced retry");
+    await phone.evaluate(() => {
+      sessionStorage.removeItem("holdScan");
+      dispatchEvent(new Event("release-scan"));
+    });
+    await today.getByRole("button", { name: "Start review" }).waitFor({ timeout: 3500 });
+    if (problems.length) throw new Error(problems.join(", "));
   } finally {
     await phone.close();
   }

@@ -129,6 +129,18 @@ On the 10,000-exercise folder in the debug Simulator build, opening again previo
 
 The first build without a saved image still took **2,101 ms**. From the host request to launch, including the debug shell and simulator startup, those four visits took **7,380**, **2,889**, **2,891** and **2,943** ms. The screen probe is an instrumented test build. These timings leave a cold-start risk and give no physical-device result.
 
+The optimized Simulator build at `43858fba` took **1,910 ms** from web navigation with a fresh index and 1,079 ms reopening it. Including launch from the host, the same runs took **5,088** and **3,246** ms. A separate first launch with more timing points took **1,586 ms** from navigation and **4,496 ms** from the host. The folder listing took 302 ms, reading files 296 ms, parsing and indexing changes 329 ms, rebuilding the review states 119 ms and listing sources 116 ms. The test only counted Start review once the button was enabled and the touch point hit it.
+
+A separate run of the native scanner on a disposable Mac disk read 11,726 files totaling 14.7 MB. Two first reads took 1,315 and 1,342 ms for file contents alone. Reading the same folders again took 222 and 223 ms. These are sequential file reads on the Mac. The phone requests multiple groups of files together. A warm disk and a saved index each matter, and a fast repeat run does not establish a fast first launch.
+
+That scanner check also revealed that the standard Mac link from `CLAUDE.md` to `AGENTS.md` blocked every upload [F-new-phone-agent-link]. The phone recognizes only that exact link at the library root, never opens it and never sends it. If it replaces a previously synced file, the other device keeps its copy. Repeating the interrupted transfer test with the link present again matched all 42 content files and 13 ratings.
+
+### Recovering review history on the phone
+
+On the 10,000-exercise Simulator library, the test withheld a generated file containing one minute of study. Today stopped offering Start review, kept Continue reading available and reopened an article with its highlight. The first build reported an unnamed file and had a 33 pt retry button. At `072a9fa9` it named the missing review history and the accessibility tree measured the retry at 89 × 45 pt. A tap near the bottom edge after restoring the file brought back Start review and the minute, without relaunching.
+
+Rating Again moved on to the next question. Undo returned to the first one. Replaying the copied logs found 13,392 active ratings and one reversal naming exactly that new rating. The restored file matched its original SHA-256. The queue had 9,540 due at 09:43 UTC and 9,541 at 10:52 UTC because a different exercise came due at 09:58:53. At the times immediately before the rating and after its Undo the counts matched.
+
 ## Mac after the catalog change
 
 Five process launches of Ore Nightly at `ef21fb92` on the same size workload gave the following times. The first launch still exceeds the limit [F1334]. The driver answered after 1,556 ms, already over the whole 1,500 ms allowance. A disposable build instrumented from Rust entry through the first command also found that referring to the same Mac folder through two paths forced an unnecessary index rebuild [F-new-index-alias]. Storing paths relative to the library fixed that second problem. A database discarded on purpose still has to be rebuilt.
