@@ -23,8 +23,22 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      - name: Release and development CLI selection
-        run: bun apps/desktop/test/cli-resolution.ts
+      - name: Release CLI selection and atomic bundle exchange on a temporary destination
+        run: |
+          bun apps/desktop/test/cli-resolution.ts
+          dir=$(mktemp -d "$RUNNER_TEMP/ore-swap.XXXXXX")
+          swiftc apps/desktop/scripts/swap.swift -o "$dir/swap"
+          cd "$dir"
+          mkdir active staged
+          touch active/old staged/new
+          ./swap active staged
+          test -e active/new
+          test -e staged/old
+          if ./swap active missing; then exit 1; fi
+          test -e active/new
+          ./swap active staged
+          test -e active/old
+          test -e staged/new
       # A PR's build is signed ad hoc: the Apple secrets reach only tags and "Run workflow".
       - name: Ad hoc signing for a PR
         if: github.event_name == 'pull_request'
