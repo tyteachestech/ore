@@ -1,11 +1,12 @@
 import { afterEach, expect, test } from "bun:test";
-import { rmSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempLibrary } from "../../../packages/core/test/helpers";
 import { writeNewCard } from "../../../packages/core/src/cards";
 import { importOnPhone } from "../../../packages/core/src/ingest";
-import { findItem } from "../../../packages/core/src/items";
-import { itemCardSkills } from "../../../packages/core/src/skills";
+import { findItem, updateItemMeta } from "../../../packages/core/src/items";
+import { itemCardSkills, loadSkills } from "../../../packages/core/src/skills";
+import { ensureTopic } from "../../../packages/core/src/topics";
 import { importHistory } from "../src/import-actions";
 import { inOrder } from "../src/util";
 import type { AddedSource, InboxImports } from "../src/ore";
@@ -145,4 +146,27 @@ test("overlapping filing and import Undo settle in the order asked", async () =>
   expect((await next).skills).toEqual(["ai", "teaching"]);
   await step.redo!();
   expect((await show(id)).skills).toEqual(["ai", "teaching", "learning"]);
+});
+
+test("a refused source save rolls back exercise, topic and archived skill edits before import retry", async () => {
+  const { lib, ore, add, show } = await library();
+  const { id } = await add("Group practice", "ai");
+  const topic = ensureTopic(lib, { slug: "group", name: "Group", status: "active", skills: ["ai"] }).topic;
+  await updateItemMeta(lib, id, (meta) => ({ ...meta, topics: [topic.slug] }));
+  const exercises = [["ai"], ["learning"]].map((skills) =>
+    writeNewCard(lib, { kind: "card", item: id, skills, topics: [], content_type: "fact", question: "When?", answer: "Tomorrow", rubric: [] }));
+  await ore("skills", "archive", "learning");
+  const before = [topic.path, ...exercises.map((c) => c.path)].map((path) => [path, readFileSync(path, "utf8")] as const);
+  // Finder may already have supplied the text but still refuse its replacement.
+  const blocked = join(findItem(lib, id).dir, ".doc.md.icloud");
+  writeFileSync(blocked, "unavailable");
+  await expect(add("Group practice", "learning")).rejects.toThrow(/iCloud/);
+  expect((await show(id)).skills).toEqual(["ai"]);
+  expect(itemCardSkills(lib, id)[exercises[0]!.meta.id]).toEqual(["ai"]);
+  for (const [path, text] of before) expect(readFileSync(path, "utf8")).toBe(text);
+  expect(loadSkills(lib).skills.find((s) => s.id === "learning")!.archived).toBe(true);
+  rmSync(blocked);
+  const retry = await add("Group practice", "learning");
+  await importHistory([retry], ore, async () => {}).undo!();
+  expect(itemCardSkills(lib, id)).toEqual(Object.fromEntries(exercises.map((c) => [c.meta.id, c.meta.skills])));
 });

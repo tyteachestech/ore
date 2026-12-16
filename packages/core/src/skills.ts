@@ -4,7 +4,7 @@ import { z } from "zod";
 import { listCards, writeCardMeta } from "./cards.ts";
 import { parseYaml, stringifyFrontmatter, loadYaml } from "./frontmatter.ts";
 import { isOther, tidyCollection } from "./collection-name.ts";
-import { writeAtomic } from "./fsutil.ts";
+import { errorLine, writeAtomic } from "./fsutil.ts";
 import { allItems, findItem, parseItemMeta, SuggestedSkill, updateItemMeta, type ItemMeta } from "./items.ts";
 import { nowIso, slugify } from "./ids.ts";
 import { paths, type Library } from "./library.ts";
@@ -569,23 +569,38 @@ export async function fileItemSkills(lib: Library, ref: string, to: string[] | I
     const before = Object.fromEntries(exercises.map((c) => [c.meta.id, c.meta.skills]));
     // Not on an Undo (`cards`): a filing taken back gave its skill nothing to keep (code review of #538).
     if (!cards && !delta?.undo) keepSkillPeaks(lib, exercises.flatMap((c) => c.meta.skills.filter((s) => removed.includes(s))));
-    unarchiveFiled(lib, added);
-    // An exercise may have had this skill even when its source didn't. Keep just
-    // those exceptions for Undo, never a snapshot over later exercise edits.
+    // If the last save fails, a retry must not mistake an exercise we just
+    // filed for one he had filed himself. Restore the bytes under the same lock.
+    const rollback: [string, string][] = [];
     const preserved: Record<string, string[]> = {};
-    for (const c of exercises) {
-      const had = delta && c.meta.skills.filter((id) => added.includes(id));
-      if (had?.length) preserved[c.meta.id] = had;
-      const keep = delta?.preserved?.[c.meta.id];
-      const skills = cards?.[c.meta.id] ?? [...new Set([...c.meta.skills.filter((s) => !removed.includes(s) || keep?.includes(s)), ...added])];
-      if (skills.join() !== c.meta.skills.join()) writeCardMeta(c, { ...c.meta, skills });
+    try {
+      for (const c of exercises) {
+        const had = delta && c.meta.skills.filter((id) => added.includes(id));
+        if (had?.length) preserved[c.meta.id] = had;
+        const keep = delta?.preserved?.[c.meta.id];
+        const skills = cards?.[c.meta.id] ?? [...new Set([...c.meta.skills.filter((s) => !removed.includes(s) || keep?.includes(s)), ...added])];
+        if (skills.join() !== c.meta.skills.join()) rollback.push([c.path, writeCardMeta(c, { ...c.meta, skills })]);
+      }
+      for (const t of meta.topics.map((slug) => readTopic(lib, slug))) {
+        if (!t || added.every((id) => t.meta.skills.includes(id))) continue;
+        const text = readFileSync(t.path, "utf8");
+        writeTopic({ ...t, meta: { ...t.meta, skills: [...new Set([...t.meta.skills, ...added])] } });
+        rollback.push([t.path, text]);
+      }
+      const yaml = paths.skills(lib);
+      const prior = added.length ? readFileSync(yaml, "utf8") : "";
+      const revived = added.length ? unarchiveFiled(lib, added) : [];
+      if (revived.length) rollback.push([yaml, prior]);
+      writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
+      return { meta, cards_before: before, filed: added, restored, preserved: Object.keys(preserved).length ? preserved : undefined };
+    } catch (e) {
+      let failed: string | undefined;
+      for (const [path, text] of rollback.reverse()) {
+        try { writeAtomic(path, text); } catch (undo) { failed ??= errorLine(undo); }
+      }
+      if (failed) throw new Error(`${errorLine(e)} Couldn’t restore the previous filing. ${failed}`);
+      throw e;
     }
-    for (const t of meta.topics.map((slug) => readTopic(lib, slug)))
-      if (t && added.some((id) => !t.meta.skills.includes(id))) writeTopic({ ...t, meta: { ...t.meta, skills: [...new Set([...t.meta.skills, ...added])] } });
-    // Commit the source last. Until then its old skills retain the delta needed
-    // by a retry; exercise/topic updates above are idempotent, including Undo.
-    writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
-    return { meta, cards_before: before, filed: added, restored, preserved: Object.keys(preserved).length ? preserved : undefined };
   });
 }
 

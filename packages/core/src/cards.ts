@@ -223,10 +223,12 @@ export function writeNewCard(lib: Library, c: NewCard): Card {
   return { meta, path, ...content };
 }
 
-// Rewrites only the frontmatter; the body is kept byte-exact.
-export function writeCardMeta(card: Card, meta: CardMeta): void {
-  const { body } = parseFrontmatter(readFileSync(card.path, "utf8"));
+// Rewrites only the frontmatter. Return the original bytes for a filing that may need to roll back.
+export function writeCardMeta(card: Card, meta: CardMeta): string {
+  const text = readFileSync(card.path, "utf8");
+  const { body } = parseFrontmatter(text);
   writeAtomic(card.path, stringifyFrontmatter(CardMetaSchema.parse(meta), body));
+  return text;
 }
 
 /** Why these key points can't be an Explain card's rubric (D59: the grader marks one per point), or null.
