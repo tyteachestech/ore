@@ -8,7 +8,7 @@ import { importOnPhone } from "../../../packages/core/src/ingest";
 import { setNotes } from "../../../packages/core/src/notes";
 import { createItem, findItem, updateItemMeta } from "../../../packages/core/src/items";
 import { itemCardSkills, loadSkills } from "../../../packages/core/src/skills";
-import { ensureTopic } from "../../../packages/core/src/topics";
+import { ensureTopic, readTopic, writeTopic } from "../../../packages/core/src/topics";
 import { importHistory } from "../src/import-actions";
 import { inOrder } from "../src/util";
 import type { AddedSource, InboxImports } from "../src/ore";
@@ -68,6 +68,30 @@ test("a malformed import filing refuses the entire change", async () => {
 });
 
 for (const device of ["Mac", "iPhone"]) {
+  test(`import Undo and Redo touch only the topic skills added by sharing on ${device}`, async () => {
+    const { lib, ore, add } = await library();
+    const { id } = await add("Shared topic", "ai");
+    const topic = (slug: string, skills: string[]) => ensureTopic(lib, { slug, name: slug, status: "active", skills }).topic;
+    const a = topic("practice", ["ai"]), b = topic("timing", ["learning"]);
+    await updateItemMeta(lib, id, (meta) => ({ ...meta, topics: [a.slug, b.slug] }));
+    await ore("inbox", "--add-file", join(lib.root, "Shared topic.md"), "--skill=learning");
+    const result = device === "Mac"
+      ? await ore<InboxImports>("inbox", "--import")
+      : await importOnPhone(lib, async (run) => run());
+    const step = importHistory(result.added, ore, async () => {});
+    const filed = readTopic(lib, a.slug)!;
+    expect(filed.meta.skills).toEqual(["ai", "learning"]);
+    writeTopic({ ...filed, body: "Later notes.\n", meta: { ...filed.meta, skills: [...filed.meta.skills, "teaching"] } });
+    const later = topic("later", ["ai"]);
+    await updateItemMeta(lib, id, (meta) => ({ ...meta, topics: [...meta.topics, later.slug] }));
+    await step.undo!();
+    expect(readTopic(lib, a.slug)).toMatchObject({ body: "Later notes.\n", meta: { skills: ["ai", "teaching"] } });
+    expect(readTopic(lib, b.slug)!.meta.skills).toEqual(["learning"]);
+    await step.redo!();
+    expect(readTopic(lib, a.slug)!.meta.skills).toEqual(["ai", "teaching", "learning"]);
+    expect(readTopic(lib, later.slug)!.meta.skills).toEqual(["ai"]);
+  });
+
   test(`a shared file carries both changes back to ${device} Undo`, async () => {
     const { lib, ore, add, show } = await library();
     const { id } = await add("Shared", "ai");
@@ -235,6 +259,7 @@ test("a refused source save rolls back exercise, topic and archived skill edits 
   rmSync(blocked);
   const retry = await add("Group practice", "learning");
   await importHistory([retry], ore, async () => {}).undo!();
+  expect(readTopic(lib, topic.slug)!.meta.skills).toEqual(["ai"]);
   expect(itemCardSkills(lib, id)).toEqual(Object.fromEntries(exercises.map((c) => [c.meta.id, c.meta.skills])));
 });
 

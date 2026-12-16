@@ -7,7 +7,7 @@ import { ulid } from "../ids.ts";
 import { createItem, findItem, listItems, readItemDir, sourceFile, type CourseRef, type Item, type NewItem } from "../items.ts";
 import { paths, type Library } from "../library.ts";
 import { withLock } from "../lock.ts";
-import { fileItemSkills, unarchiveFiled } from "../skills.ts";
+import { fileItemSkills, unarchiveFiled, type ImportFiling } from "../skills.ts";
 import { withImages } from "./assets.ts";
 import { unreachable } from "./check.ts";
 import { dropTitle, hasText, pageDraft, withTranscript } from "./page.ts";
@@ -166,7 +166,7 @@ export interface CourseAdded {
   /** Skills the course was filed under by this add that it didn't have. */
   filed: string[];
   /** The individual lessons actually filed, including any with different skills before the add. */
-  filings: { id: string; filed: string[]; preserved?: Record<string, string[]> }[];
+  filings: (ImportFiling & { id: string })[];
   /** The archived lessons this add brought back, by id: its Undo archives these, not every lesson. */
   restored: string[];
   /** Skills brought back by a successful lesson, counted once per course. */
@@ -211,7 +211,7 @@ export async function addCourse(lib: Library, plan: CoursePlan, opts: { skills?:
     if (item.meta.course!.part === part && !item.meta.archived_at && skills.every((k) => item.meta.skills.includes(k))) continue;
     try {
       const change = await fileItemSkills(lib, item.meta.id, { filed: skills, restore: true, coursePart: part });
-      if (change.filed.length) filings.push({ id: item.meta.id, filed: change.filed, preserved: change.preserved });
+      if (change.filed.length) filings.push({ id: item.meta.id, filed: change.filed, preserved: change.preserved, topicSkills: change.topicSkills });
       if (change.restored) restored.push(item.meta.id);
       for (const id of change.revived) revived.add(id);
     } catch (e) {

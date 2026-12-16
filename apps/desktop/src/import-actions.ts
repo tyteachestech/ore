@@ -2,7 +2,7 @@ import { allOrNone } from "./change";
 import type { AddedCourse, AddedSource, InboxImports, PhoneImports, Skill, ore } from "./ore";
 import { inOrder } from "./util";
 
-type Source = Pick<AddedSource | PhoneImports["added"][number], "id" | "kept" | "fromFeed" | "restored" | "revived" | "filed" | "preserved">;
+type Source = Pick<AddedSource | PhoneImports["added"][number], "id" | "kept" | "fromFeed" | "restored" | "revived" | "filed" | "preserved" | "topicSkills">;
 type Course = Pick<AddedCourse, "lessons" | "restored" | "revived" | "filings"> & Pick<InboxImports["added"][number], "retryCapture">;
 
 /** An add joins history once the import has landed. Restoration and filing are independent
@@ -14,10 +14,10 @@ export function importHistory(results: (Source | Course)[], run: typeof ore, ref
   const previews = new Set<string>();
   const filed = new Set<string>();
   const revived = new Set(results.flatMap((r) => r.revived ?? []));
-  const file = (r: Pick<Source, "id" | "filed" | "preserved">) => {
+  const file = (r: Pick<Source, "id" | "filed" | "preserved" | "topicSkills">) => {
     if (!r.filed?.length) return;
     filed.add(r.id);
-    const filing = JSON.stringify({ filed: r.filed, preserved: r.preserved });
+    const filing = JSON.stringify({ filed: r.filed, preserved: r.preserved, topicSkills: r.topicSkills ?? {} });
     steps.push((redo) => run("edit", r.id, "--filing", filing, ...(redo ? [] : ["--undo"])));
   };
   for (const r of results) {

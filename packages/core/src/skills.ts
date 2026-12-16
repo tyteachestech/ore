@@ -542,11 +542,13 @@ export async function setItemSkills(lib: Library, ref: string, ids: string[], ca
 export const ImportFilingSchema = z.object({
   filed: z.array(SkillId),
   preserved: z.record(z.string(), z.array(SkillId)).optional(),
+  topicSkills: z.record(z.string(), z.array(SkillId)).optional(),
 }).strict();
-type ImportFiling = z.infer<typeof ImportFilingSchema> & { undo?: boolean; restore?: boolean; coursePart?: number };
+export type ImportFiling = z.infer<typeof ImportFilingSchema>;
+type Filing = ImportFiling & { undo?: boolean; restore?: boolean; coursePart?: number };
 
 /** The filing and its Undo snapshot share one exercise collection under the same lock. */
-export async function fileItemSkills(lib: Library, ref: string, to: string[] | ImportFiling, cards?: Record<string, string[]>) {
+export async function fileItemSkills(lib: Library, ref: string, to: string[] | Filing, cards?: Record<string, string[]>) {
   return withLock(paths.lock(lib), () => {
     const item = findItem(lib, ref);
     // A re-add and its inverses own only the skills they added. Compute the change against
@@ -564,7 +566,7 @@ export async function fileItemSkills(lib: Library, ref: string, to: string[] | I
     const part = delta?.coursePart;
     const moved = part !== undefined && item.meta.course && item.meta.course.part !== part;
     const meta = parseItemMeta({ ...item.meta, skills: next, ...(restored && { archived_at: undefined }), ...(moved && { course: { ...item.meta.course, part } }) });
-    if (delta && !added.length && !removed.length) {
+    if (delta && !added.length && !removed.length && !Object.keys(delta.topicSkills ?? {}).length) {
       if (restored || moved) writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
       return { meta, cards_before: {}, filed: [], preserved: undefined, restored, revived: [] };
     }
@@ -576,6 +578,7 @@ export async function fileItemSkills(lib: Library, ref: string, to: string[] | I
     // filed for one he had filed himself. Restore the bytes under the same lock.
     const rollback: [string, string][] = [];
     const preserved: Record<string, string[]> = {};
+    const topicSkills: Record<string, string[]> = Object.create(null);
     try {
       for (const c of exercises) {
         const had = delta && c.meta.skills.filter((id) => added.includes(id));
@@ -585,9 +588,18 @@ export async function fileItemSkills(lib: Library, ref: string, to: string[] | I
         if (skills.join() !== c.meta.skills.join()) rollback.push([c.path, writeCardMeta(c, { ...c.meta, skills })]);
       }
       for (const t of meta.topics.map((slug) => readTopic(lib, slug))) {
-        if (!t || added.every((id) => t.meta.skills.includes(id))) continue;
+        if (!t) continue;
+        // Topics can belong to several sources. Replay only additions made to
+        // this very topic, even if the source has gained more topics since.
+        const receipt = delta?.topicSkills;
+        if (receipt && !Object.hasOwn(receipt, t.meta.id)) continue;
+        const take = receipt ? delta.filed.filter((id) => receipt[t.meta.id]!.includes(id)) : added;
+        const missing = take.filter((id) => !t.meta.skills.includes(id));
+        const skills = delta?.undo ? t.meta.skills.filter((id) => !take.includes(id)) : [...t.meta.skills, ...missing];
+        if (skills.length === t.meta.skills.length) continue;
+        if (missing.length) topicSkills[t.meta.id] = missing;
         const text = readFileSync(t.path, "utf8");
-        writeTopic({ ...t, meta: { ...t.meta, skills: [...new Set([...t.meta.skills, ...added])] } });
+        writeTopic({ ...t, meta: { ...t.meta, skills } });
         rollback.push([t.path, text]);
       }
       const yaml = paths.skills(lib);
@@ -595,7 +607,11 @@ export async function fileItemSkills(lib: Library, ref: string, to: string[] | I
       const revived = added.length ? unarchiveFiled(lib, added) : [];
       if (revived.length) rollback.push([yaml, prior]);
       writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
-      return { meta, cards_before: before, filed: added, restored, revived, preserved: Object.keys(preserved).length ? preserved : undefined };
+      return {
+        meta, cards_before: before, filed: added, restored, revived,
+        preserved: Object.keys(preserved).length ? preserved : undefined,
+        topicSkills: Object.keys(topicSkills).length ? topicSkills : undefined,
+      };
     } catch (e) {
       let failed: string | undefined;
       for (const [path, text] of rollback.reverse()) {
