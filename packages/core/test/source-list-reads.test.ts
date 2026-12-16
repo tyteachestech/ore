@@ -276,3 +276,33 @@ test("answering a question waits for an offloaded device revision instead of edi
   const { question } = await answerQuestion(lib, annotation.id, { text: "Second" });
   expect(question.answers?.map((a) => a.text)).toEqual(["First", "Second"]);
 });
+
+test("an older scan cannot remove a source a second command just indexed", async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "markdown", title: "Earlier", body: "Remember this text." });
+  syncIndex(lib).index.close();
+  const current = readFileSync(item.docPath, "utf8").replace("Earlier", "Returned");
+  rmSync(item.docPath);
+  // A briefly missing file comes back after one command checks it. A second
+  // connection already has the new title by the time the first wants to write.
+  const { result } = readProbe(lib, `
+    const doc = ${JSON.stringify(item.docPath)};
+    let restored = false;
+    mock.module("node:fs", () => ({ ...fs,
+      statSync(p, ...args) {
+        const s = stat(p, ...args);
+        if (!restored && p === doc && !s) {
+          restored = true;
+          fs.writeFileSync(p, ${JSON.stringify(current)});
+          syncIndex(lib).index.close();
+        }
+        return s;
+      }
+    }));
+    const { syncIndex } = await import(core + "db.ts");
+    const { index } = syncIndex(lib);
+    const result = { restored, titles: index.items().map(i => i.title), hits: index.search("Returned").map(h => h.ref) };
+    index.close();
+  `);
+  expect(result).toEqual({ restored: true, titles: ["Returned"], hits: [item.meta.id] });
+});

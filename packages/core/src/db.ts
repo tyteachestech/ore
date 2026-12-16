@@ -541,41 +541,54 @@ export interface SyncReport {
   errors: { path: string; error: string }[];
 }
 
+const revision = (db: Database) => db.query<{ data_version: number }, []>("pragma data_version").get()!.data_version;
+
+function indexChanges(db: Database, lib: Library) {
+  const version = revision(db);
+  // Keep one key even when the app opens ~/Ore and the CLI opens its symlink target.
+  // Compare absolute paths in this process only. A second spelling used to drop every search row.
+  const known = new Map(
+    db.query<FileStat, []>("select * from files").all().map((r) => [join(lib.root, r.path), r]),
+  );
+  const errors: SyncReport["errors"] = [];
+  const { dirs, files: current } = scan(lib, errors);
+  // A folder gone or renamed away is known by the id it was indexed under.
+  const was = new Map(db.query<{ id: string; path: string }, []>("select id, path from items").all().map((r) => [dirname(join(lib.root, r.path)), r.id]));
+  const idOf = (dir: string) => dirs.get(dir) ?? was.get(dir) ?? dir.slice(-26);
+  const own = current.filter((f) => {
+    const k = known.get(f.path);
+    return !k || k.stamp !== f.stamp;
+  });
+  // Search rows that carry their owner's name go again when it changes: a source's highlights and notes
+  // with its doc.md (its title), the skills' notes with skills.yaml (their names), so the index is a rebuild's.
+  const docs = new Set(own.filter((f) => f.kind === "doc").map((f) => dirname(f.path)));
+  const skillsChanged = own.some((f) => f.path === paths.skills(lib));
+  const mine = new Set(own);
+  const changed = current.filter((f) => mine.has(f) || ((f.kind === "ann" || f.kind === "notes") && docs.has(dirname(f.path))) || (f.kind === "skill-notes" && skillsChanged));
+  const currentPaths = new Set(current.map((f) => f.path));
+  // A folder the scan could not list still owns its rows. Losing a source
+  // here also silently resets the priority and retention of its exercises.
+  const blocked = errors.map(({ path }) => join(lib.root, path));
+  const removed = [...known].filter(([path]) => !currentPaths.has(path)
+    && !blocked.some((p) => path === p || path.startsWith(p + "/"))).map(([, file]) => file);
+  const report: SyncReport = { changed: changed.length, removed: removed.length, errors };
+  return { version, report, idOf, current, changed, removed };
+}
+
 function syncIndexOnce(lib: Library): { index: LibraryIndex; report: SyncReport } {
   const db = openDb(lib);
   try {
-    // Keep one key even when the app opens ~/Ore and the CLI opens its symlink target.
-    // Compare absolute paths in this process only. A second spelling used to drop every search row.
-    const known = new Map(
-      db.query<FileStat, []>("select * from files").all().map((r) => [join(lib.root, r.path), r]),
-    );
-    const errors: SyncReport["errors"] = [];
-    const { dirs, files: current } = scan(lib, errors);
-    // A folder gone or renamed away is known by the id it was indexed under.
-    const was = new Map(db.query<{ id: string; path: string }, []>("select id, path from items").all().map((r) => [dirname(join(lib.root, r.path)), r.id]));
-    const idOf = (dir: string) => dirs.get(dir) ?? was.get(dir) ?? dir.slice(-26);
-    const own = current.filter((f) => {
-      const k = known.get(f.path);
-      return !k || k.stamp !== f.stamp;
-    });
-    // Search rows that carry their owner's name go again when it changes: a source's highlights and notes
-    // with its doc.md (its title), the skills' notes with skills.yaml (their names), so the index is a rebuild's.
-    const docs = new Set(own.filter((f) => f.kind === "doc").map((f) => dirname(f.path)));
-    const skillsChanged = own.some((f) => f.path === paths.skills(lib));
-    const mine = new Set(own);
-    const changed = current.filter((f) => mine.has(f) || ((f.kind === "ann" || f.kind === "notes") && docs.has(dirname(f.path))) || (f.kind === "skill-notes" && skillsChanged));
-    const currentPaths = new Set(current.map((f) => f.path));
-    // A folder the scan could not list still owns its rows. Losing a source
-    // here also silently resets the priority and retention of its exercises.
-    const blocked = errors.map(({ path }) => join(lib.root, path));
-    const removed = [...known].filter(([path]) => !currentPaths.has(path)
-      && !blocked.some((p) => path === p || path.startsWith(p + "/"))).map(([, file]) => file);
-    const report: SyncReport = { changed: changed.length, removed: removed.length, errors };
-    if (changed.length || removed.length) {
+    let changes = indexChanges(db, lib);
+    if (changes.changed.length || changes.removed.length) {
       db.transaction(() => {
         // A write comes first so this process holds the lock before it looks: a read that another process
         // then wrote past would fail the transaction instead of waiting its turn.
         db.run("delete from files where path = ''");
+        // A second command can finish a refresh between our scan and this lock.
+        // Never apply the older removals or repeat a rebuild it already completed.
+        if (revision(db) !== changes.version) changes = indexChanges(db, lib);
+        const { changed, removed, current, idOf, report } = changes;
+        if (!changed.length && !removed.length) return;
         // The sources he set an importance on: a change there moves their cards' retention, as a skill's does.
         const set = () => db.query<{ p: string }, []>("select coalesce(group_concat(id || priority), '') as p from (select id, priority from items where priority is not null order by id)").get()!.p;
         const before = set();
@@ -620,7 +633,7 @@ function syncIndexOnce(lib: Library): { index: LibraryIndex; report: SyncReport 
         if ([...changed, ...removed].some((f) => f.kind === "card" || f.kind === "review" || f.kind === "config") || set() !== before) recomputeStates(db, lib);
       })();
     }
-    return { index: new LibraryIndex(db, lib), report };
+    return { index: new LibraryIndex(db, lib), report: changes.report };
   } catch (e) { db.close(); throw e; }
 }
 
