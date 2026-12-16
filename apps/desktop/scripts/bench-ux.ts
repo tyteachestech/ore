@@ -3,7 +3,7 @@ import { parseArgs } from "node:util";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createItem, listCards, recordReview, updateItemMeta, writeNewCard, type Library } from "../../../packages/core/src/index.ts";
+import { createItem, followFeed, listCards, recordReview, refreshFeeds, updateItemMeta, writeNewCard, type Library } from "../../../packages/core/src/index.ts";
 import { compileCli } from "./compile-cli";
 import { LIMITS } from "./mock/stress-limits";
 import { testSyncEnv } from "./mock/sync-env";
@@ -11,7 +11,7 @@ import { withNightlyMac } from "./nightly";
 import { stepBody } from "./nightly-walk";
 
 // Absolute waits in the built Mac app. CI's bench.ts separately guards time to settle on shared runners.
-const limits = { launch: 1500, feedback: 100, article: 250, start: 500, next: 150 };
+const limits = { launch: 1500, skill: 300, feed: 500, feedback: 100, article: 250, start: 500, next: 150 };
 type Goal = keyof typeof limits;
 type Round = Record<Goal, number>;
 
@@ -49,6 +49,24 @@ export async function fillBacklog(lib: Library, count: number) {
 
 const count = 10_000;
 const title = "Retrieval versus restudy";
+const post = "Practising retrieval offline";
+// Follow through core, then shut down the publication before timing. A network read cannot supply this row.
+async function cacheFeed(lib: Library) {
+  const server = Bun.serve({
+    hostname: "127.0.0.1", port: 0,
+    fetch: () => new Response(`<?xml version="1.0"?><rss version="2.0"><channel>
+      <title>Learning weekly</title><link>https://example.org/</link>
+      <item><title>${post}</title><link>https://example.org/retrieval</link></item>
+    </channel></rss>`, { headers: { "content-type": "application/rss+xml" } }),
+  });
+  try {
+    await followFeed(lib, `http://127.0.0.1:${server.port}/feed.xml`);
+    const { failed } = await refreshFeeds(lib);
+    if (failed.length) throw new Error(failed[0]!.error);
+  } finally {
+    server.stop(true);
+  }
+}
 async function seed(lib: Library) {
   await $`bun ${join(import.meta.dir, "mock/seed-big.ts")} ${lib.root}`.env({ ...process.env, ORE_SEED_SCALE: "4" });
   await fillBacklog(lib, count);
@@ -101,6 +119,10 @@ const time = async (button, what, ready) => {
     requestAnimationFrame(frame);
   }).finally(() => document.removeEventListener("visibilitychange", onHide));
 };
+const skill = await time(await until("Learning", () => shown(".sidebar .side-main", /^Learning/)),
+  "the skill's sources and questions", () => shown(".skill-col.side .row") && seen(".question-quote"));
+const feed = await time(await until("Feed", () => shown(".sidebar .side-main", /^Feed/)),
+  "the cached post", () => shown(".row.post", /${post}/));
 await click(".sidebar .side-main", /^All sources/);
 const tab = await until("To read", () => seen('.head-tabs [role=tab]', /^To read/));
 if (tab.getAttribute("aria-selected") !== "true") tab.focus();
@@ -119,10 +141,11 @@ if (seen('.review-pick [aria-checked="false"]')) {
 const question = () => shown(".review-q")?.closest(".review-card")?.dataset.id;
 const start = await time(await until("confirm", () => shown(".review-pick .home-go")), "first exercise", question);
 const id = question();
-await click(".review button", /^No idea$/);
+// The Mac button includes its configurable shortcut in a trailing, aria-hidden kbd.
+await click(".review button", /^No idea/);
 const hard = await until("Hard", () => shown(".review button.rate-2"));
 const next = await time(hard, "a different exercise", () => question() && question() !== id);
-return { article, feedback, start, next };
+return { skill, feed, article, feedback, start, next };
 `);
 
 // The first document can reload. Keep the first observation of usable Home in the surviving
@@ -139,12 +162,18 @@ export function trackHomeLaunch() {
 
 async function native(lib: Library): Promise<Round> {
   return withNightlyMac(lib.root, async ({ started, read, useStepTimeout }) => {
+    const driver = Math.round(performance.now() - started);
     const observe = trackHomeLaunch();
     let launch: number | undefined;
     while (performance.now() - started < 30_000) {
       const page = await read(homeProbe);
       launch = observe(page, performance.now() - started);
-      if (launch !== undefined) break;
+      if (launch !== undefined) {
+        // The driver and the page can start together. These are offsets from process start, not durations to sum.
+        const document = Math.round(performance.now() - started - (Date.now() - Number(page)));
+        console.log(`Launch offsets in ms, driver ready ${driver}, surviving document ${document}, Home usable ${Math.round(launch)}`);
+        break;
+      }
       await Bun.sleep(16);
     }
     if (launch === undefined) throw new Error("Home never became ready");
@@ -201,6 +230,7 @@ if (import.meta.main) {
   Object.assign(process.env, testSyncEnv(lib.root, {}), { ORE_LIBRARY: lib.root, ORE_NO_ENRICH: "1" });
   try {
     const article = await seed(lib);
+    if (!values.cli) await cacheFeed(lib);
     const bin = join(dir, "ore-cli");
     await compileCli(bin);
     await $`${bin} reindex`.quiet();
@@ -210,7 +240,11 @@ if (import.meta.main) {
     const results: Round[] = [];
     for (let i = 0; i < rounds; i++) {
       if (values.cli) console.log(await diagnose(bin, article));
-      else results.push(await native(lib));
+      else {
+        const result = await native(lib);
+        console.log(`Round ${i + 1}: ${JSON.stringify(result)}`);
+        results.push(result);
+      }
     }
     if (!values.cli) {
       const report = uxReport(results);

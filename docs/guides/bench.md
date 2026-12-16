@@ -13,12 +13,16 @@ Each run builds a disposable library using the same 953 sources as the regular b
 | Goal | From | Until | Under |
 | --- | --- | --- | ---: |
 | launch | Starting a new app process | Home's Start review is available in the surviving window after any startup reload | 1,500 ms |
+| skill | Clicking Learning in the sidebar | A source can be opened and the skill’s questions have arrived | 300 ms |
+| feed | Clicking Feed | A previously fetched post can be opened while the test publication is offline | 500 ms |
 | feedback | Clicking Start review on Home | The first skill in What to review is visible | 100 ms |
 | article | Clicking the pinned article in All sources | The first paragraph is on screen | 250 ms |
 | start | Confirming Start review with all skills selected | The first question is visible | 500 ms |
 | next | Rating Hard after No idea | A question with a different exercise ID is visible | 150 ms |
 
 The report lists every sample, median and worst time in milliseconds. Any sample at or above a limit, a missing result or a failed step makes the run fail. Keep the main window visible during each click. Covering it can pause drawing, so the check stops and reports the interruption. These absolute targets have no runner adjustment. The existing browser and stress checks in CI still measure settling and use their own budgets.
+
+Each launch prints when the driver was ready, when the surviving document began, and when Home became usable, all from the start of the process. The first two overlap. Keep the first launch after a build in the results and show it separately from subsequent launches. The skill and Feed targets come from the reliability proposal. The Feed fixture serves a local publication over loopback during setup and shuts it down before opening Ore. The check measures access to its cached listing. It makes no claim about downloading articles offline.
 
 Launch includes WebDriver startup and polling, and the OS file cache may be warm. For clicks, the webview times a scripted click through the first frame with the requested visible content and the task immediately after it. The centre of the visible area must receive a pointer hit on the target or one of its children. A covered or inert control keeps the clock running. These approximate display times exclude hardware input and screen scanout. Feedback samples one common click. A physical check of other controls needs separate observations.
 

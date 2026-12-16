@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { createItem, initLibrary, writeNewCard, dueQueue, listCards } from "../../../packages/core/src/index";
 import { fillBacklog, homeProbe, trackHomeLaunch, uxReport, walk } from "../scripts/bench-ux";
 
-const quick = { launch: 1499, feedback: 99, article: 249, start: 499, next: 149 };
+const quick = { launch: 1499, skill: 299, feed: 499, feedback: 99, article: 249, start: 499, next: 149 };
 
 // The speed check measures the built app. Keep the launch order covered on runners without macOS too.
 test("Mac launch starts the login path lookup alongside the window after the reminder exit (F1329)", () => {
@@ -29,8 +29,8 @@ test("a lost reply neither clears nor confirms the first usable Home in the surv
 
 test("the speed report shows every missed goal, including equality and an isolated slow transition", () => {
   expect(uxReport([quick]).missed).toEqual([]);
-  const result = uxReport([quick, { launch: 1500, feedback: 100, article: 250, start: 500, next: 150 }, quick]);
-  expect(result.missed).toEqual(["launch", "feedback", "article", "start", "next"]);
+  const result = uxReport([quick, { launch: 1500, skill: 300, feed: 500, feedback: 100, article: 250, start: 500, next: 150 }, quick]);
+  expect(result.missed).toEqual(["launch", "skill", "feed", "feedback", "article", "start", "next"]);
   expect(result.rows.next).toEqual({ limit: 150, median: 149, worst: 150, samples: [149, 150, 149] });
 });
 
@@ -85,7 +85,7 @@ async function timeScreens(hide?: "before" | "rating") {
       Object.assign(el, { getClientRects: () => [rect], getBoundingClientRect: () => rect, checkVisibility: () => true });
     }
   }
-  show('<div class="sidebar"><button class="side-main">All sources</button><button class="side-main">Home</button></div>' +
+  show('<div class="sidebar"><button class="side-main">All sources</button><button class="side-main">Home</button><button class="side-main">Learning</button><button class="side-main">Feed</button></div>' +
     '<div class="head-tabs"><button role="tab" aria-selected="true">To read</button></div>' +
     '<main><button class="row"><span>Retrieval versus restudy</span></button></main><div class="home"><button class="home-go">Start review</button></div>');
   const home = new Function("document", "performance", "innerWidth", "innerHeight", homeProbe);
@@ -104,6 +104,14 @@ async function timeScreens(hide?: "before" | "rating") {
 
   doc.addEventListener("click", (event) => {
     const label = (event.target as { textContent?: string }).textContent;
+    if (label === "Learning") {
+      show('<div class="skill-hero">Learning</div><div class="skill-col side"><div class="row">A source</div></div>');
+      ready.set(now + 40, () => show('<button class="question-quote">Why?</button>'));
+    }
+    if (label === "Feed") {
+      show('<div class="feed-list">Opening your feeds…</div>');
+      ready.set(now + 20, () => show('<div class="row post">Practising retrieval offline</div>'));
+    }
     if (label === "Retrieval versus restudy") {
       show('<div class="doc-head">Retrieval versus restudy</div>');
       ready.set(now + 30, () => show('<article class="doc" inert><p>In lesson 1, …</p></article>'));
@@ -113,9 +121,9 @@ async function timeScreens(hide?: "before" | "rating") {
       show('<div class="review-pick"><button class="pick-row">AI</button><button class="home-go">Confirm</button></div><div class="cover"></div>');
       ready.set(now + 30, () => doc.querySelector(".cover")!.remove());
     }
-    if (label === "Confirm") show('<div class="review"><div class="review-card" data-id="a"><h1 class="review-q"><p>Why?</p></h1><button>No idea</button></div></div>');
+    if (label === "Confirm") show('<div class="review"><div class="review-card" data-id="a"><h1 class="review-q"><p>Why?</p></h1><button>No idea<kbd aria-hidden="true">⌘⌫</kbd></button></div></div>');
     // A previous Hard adds a dot with the button's colour class to the timeline (F1332).
-    if (label === "No idea") show('<div class="review"><i class="rate-2"></i><button class="rate-2">Hard</button></div>');
+    if (label === "No idea⌘⌫") show('<div class="review"><i class="rate-2"></i><button class="rate-2">Hard</button></div>');
     if (label === "Hard") {
       if (hide === "rating") ready.set(now + 10, hideWindow);
       ready.set(now + 40, () => doc.querySelector(".review-card")!.setAttribute("data-id", "b"));
@@ -128,7 +136,7 @@ async function timeScreens(hide?: "before" | "rating") {
 }
 
 test("timings wait for unobscured, interactive content and a new exercise even when the words repeat", async () => {
-  expect(await timeScreens()).toEqual({ article: 50, feedback: 30, start: 10, next: 40 });
+  expect(await timeScreens()).toEqual({ skill: 40, feed: 20, article: 50, feedback: 30, start: 10, next: 40 });
 });
 
 test("the speed check rejects a hidden window before or during a measurement (F1328)", async () => {
