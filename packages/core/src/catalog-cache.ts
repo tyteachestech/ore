@@ -134,7 +134,7 @@ function readRow(lib: Library, stored: Stored, mode: ReadMode) {
         // a duplicate. Beside an unrelated download, still wait if the
         // lost entry could hide an answer or a whole set of marks.
         const uncertain = missingMarks ? !!row.firstHighlight || !!marks.length
-          : marks.some(a => !validIdentity(a) && (!a || a.item !== row.meta.id || a.rev !== undefined || a.answers?.length));
+          : marks.some(a => !a || a.item !== row.meta.id || (!validIdentity(a) && (a.rev !== undefined || a.answers?.length)));
         checkLogs = stored.stamp === "" && row.unavailable && !row.history && !uncertain ? "copy" : "always";
       }
       row.questions = row.questions.filter(validRevision);
