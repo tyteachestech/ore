@@ -11,7 +11,7 @@ import * as HoverCard from "@radix-ui/react-hover-card";
 import { flushSync } from "react-dom";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { DotBar, ThumbLine, minutes, minutesText, Ring } from "./Ring";
-import { dueSkills, knowsDue, lastToday, rememberToday, ReviewPick } from "./ReviewPick";
+import { dueSkills, knowsDue, lastToday, pickerSkills, rememberToday, ReviewPick } from "./ReviewPick";
 import { archivedOnly, SkillChips, skillGroups, SkillPicker } from "./Skills";
 import { useSplit } from "./split";
 import { Thumb, thumbSrc } from "./Thumb";
@@ -187,10 +187,11 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
   }, [refresh, reload, changes, day]);
 
   const [picking, setPicking] = useState(false);
-  /** Start review shows once the skill list has loaded too: a click before it would start every skill unasked. */
-  const canStart = !!today && today.due > 0 && knowsDue(today, skills);
+  /** Never start every skill unasked if any due skill still lacks its name. */
+  const choices = pickerSkills(today, skills, skillsLoading);
+  const canStart = !!today && today.due > 0 && knowsDue(today, choices);
   /** Start review asks what to review (D80) when there is a choice; with one skill due, it just starts. */
-  const ask = useCallback(() => (today && dueSkills(today, skills).length > 1 ? setPicking(true) : onReview(null)), [today, skills, onReview]);
+  const ask = useCallback(() => (today && dueSkills(today, choices).length > 1 ? setPicking(true) : onReview(null)), [today, choices, onReview]);
 
   // ↵ starts review (D58, D80) unless focus is on something that takes Enter itself.
   useEffect(() => {
@@ -516,7 +517,7 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
         {picking && today && (
           <ReviewPick
             today={today}
-            skills={skills}
+            skills={choices}
             onClose={() => setPicking(false)}
             onStart={(pick) => {
               setPicking(false);

@@ -32,6 +32,20 @@ async function library(n: number, skills = ["learning"]) {
   return { lib, item, cards };
 }
 
+test("Today carries the current picker labels only for skills with exercises due", async () => {
+  const { lib } = await library(1, ["learning", "teaching"]);
+  await setSkillLook(lib, "learning", { hook: "Don't send this to the picker.", color: "red" });
+  const names = loadSkills(lib).skills.filter((k) => ["learning", "teaching"].includes(k.id));
+  expect(names).toHaveLength(2);
+  const now = T();
+  const choices = () => today(lib, now).review_skills;
+  expect(choices()).toEqual(names.map(({ id, name, icon, color, priority }) => ({ id, name, icon, color, priority })));
+  await archiveSkill(lib, "teaching", true);
+  expect(choices()?.map((s) => s.id)).toEqual(["learning"]);
+  await setReviewSettings(lib, { new_per_day: 0 });
+  expect(choices()).toEqual([]);
+});
+
 /** A second device: a copy of the library that hasn't seen the first's reviews since. Its logs come back with `merge`. */
 function offline(lib: { root: string }) {
   const phone = { root: `${lib.root}-phone` };

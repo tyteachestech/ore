@@ -47,7 +47,7 @@ import { comingBackHome, Home } from "./Home";
 import { Feed, feedProof, useFirstFollow, type FeedPost, type FoundFeed } from "./Feed";
 import { closeFeedPost } from "./feed-actions";
 import { Exercises } from "./Exercises";
-import { dueSkills, lastToday, rememberToday, ReviewPick } from "./ReviewPick";
+import { dueSkills, lastToday, pickerSkills, rememberToday, ReviewPick } from "./ReviewPick";
 import { Review } from "./Review";
 import { useAskChats } from "./Ask";
 import { useToast } from "./Toast";
@@ -882,7 +882,7 @@ export function App() {
   /** ⌘R: ask what to review when more than one skill has cards due, else start. Home's last numbers
    *  open the picker at once; fresh ones replace them when they land. */
   const askReview = useCallback(() => {
-    const show = (t: Today) => (dueSkills(t, skills).length > 1 ? setAsking(t) : startReview(null));
+    const show = (t: Today) => (dueSkills(t, pickerSkills(t, skills, skillsLoading)).length > 1 ? setAsking(t) : startReview(null));
     const seen = lastToday();
     if (seen) show(seen);
     ore<Today>("today").then(
@@ -893,7 +893,7 @@ export function App() {
       },
       () => !seen && startReview(null),
     );
-  }, [skills, startReview]);
+  }, [skills, skillsLoading, startReview]);
 
   const endReview = useCallback(
     (again?: boolean) => {
@@ -2555,7 +2555,7 @@ export function App() {
       {asking && (
         <ReviewPick
           today={asking}
-          skills={skills}
+          skills={pickerSkills(asking, skills, skillsLoading)}
           onClose={() => setAsking(null)}
           onStart={(pick) => {
             setAsking(null);
