@@ -77,9 +77,10 @@ function noteBody(path: string): string {
 function scan(lib: Library, dirs: Map<string, string>): FileStat[] {
   const out: FileStat[] = [];
   const add = (path: string, kind: FileKind) => {
-    if (!existsSync(path)) return;
-    const s = statSync(path);
-    out.push({ path, kind, stamp: fileStamp(s) });
+    // Files can disappear after listing, including any of thousands of exercises.
+    // Ask once for both presence and the current stamp.
+    const s = statSync(path, { throwIfNoEntry: false });
+    if (s) out.push({ path, kind, stamp: fileStamp(s) });
   };
   const ls = visible;
   const together = (files: string[]) => files.length === 1 ? fileStamp(statSync(files[0]!))

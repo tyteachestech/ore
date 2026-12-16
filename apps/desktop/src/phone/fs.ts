@@ -68,7 +68,7 @@ function persist(p: string, e: Entry | "tombstone" | null) {
   if (disk) {
     // Only downloaded posts are kept here. All other files go to the library's own folder.
     if (p !== disk.prefix + FEED) return p.startsWith(disk.prefix + "/") ? queue(p, e && e !== "tombstone" ? { text: e.text } : null) : undefined;
-    p = disk.root;
+    p = disk.key;
   }
   if (!db) return;
   const connection = db;
@@ -209,9 +209,9 @@ function drop(p: string) {
 type Invoke = <T>(cmd: string, args: Record<string, unknown> | Uint8Array, options?: { headers: Record<string, string> }) => Promise<T>;
 type Stamped = [rel: string, mtime: number, stamp: string];
 type Scan = { files: Stamped[]; waiting: string[]; other?: string[]; blocked?: string[] };
-type LibraryMode = { local: boolean; syncing: boolean };
-let disk: { root: string; prefix: string; invoke: Invoke } & LibraryMode | null = null;
-/** Each file's stamp (mtime and size) as last read or written, to tell what the Mac changed since. */
+export type LibraryMode = { local: boolean; syncing: boolean; relative?: string | null };
+let disk: { root: string; key: string; prefix: string; invoke: Invoke } & LibraryMode | null = null;
+/** Each file's native stamp as last read or written, to tell what the Mac changed since. */
 const known = new Map<string, string>();
 /** Files still awaiting a successful read, by stamp and number of null replies. A failed read may pass on the next
  *  scan (iCloud still writing it), but one that never reads (not UTF-8) is asked again only once it changes or he taps Try again. */
@@ -246,8 +246,9 @@ let scannedAt = 0;
 let lastSync = 0;
 let lastError: string | null = null;
 export const syncState = () => ({ icloud: !!disk && !disk.local, local: !!disk?.local, at: lastSync, scanned: scannedAt, unsent: unsent.size + inFlight, downloading: downloading.size, error: lastError });
-/** A sync cursor belongs to the mounted native folder, not the web view’s shared /lib alias. */
+/** Check the exact live mount for work in flight. Use its stable key for data saved across launches. */
 export const syncFolder = () => disk?.root;
+export const libraryKey = () => disk?.key;
 export const localOnly = () => !!disk?.local && !disk.syncing;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -343,14 +344,16 @@ export function flush(): Promise<void> {
 }
 
 /** Load the files already on this phone. The next scan brings in late downloads. */
-export async function mountDisk(prefix: string, root: string, invoke: Invoke, { local, syncing }: LibraryMode = { local: false, syncing: false }) {
-  disk = { root, prefix, invoke, local, syncing };
+export async function mountDisk(prefix: string, root: string, invoke: Invoke, { local, syncing, relative }: LibraryMode = { local: false, syncing: false }) {
+  // An iOS update moves the private container. Other mounts keep their own full paths.
+  const key = local && relative ? "app:" + relative : root;
+  disk = { root, key, prefix, invoke, local, syncing };
   // Restore downloaded posts alongside the scan. Only a Feed command needs to wait for this.
   // Each native folder has its own key. A missing device store is a cold cache.
   chain = openStore("ore-phone-feeds").then(async (store) => {
     db = store;
     const entry = await new Promise<Entry | undefined>((resolve) => {
-      const r = store.transaction("files").objectStore("files").get(root);
+      const r = store.transaction("files").objectStore("files").get(key);
       r.onsuccess = () => resolve(r.result);
       r.onerror = () => resolve(undefined);
     });
@@ -487,7 +490,16 @@ async function scan(retryFailed = false): Promise<boolean> {
   if (!disk) return false;
   scannedAt = Date.now();
   await flush();
-  const scan = await disk.invoke<Scan>("library_scan", { root: disk.root, local: disk.local });
+  let scan: Scan;
+  try {
+    scan = await disk.invoke<Scan>("library_scan", { root: disk.root, local: disk.local });
+  } catch (e) {
+    // No reply is the same as an unreadable root. Keep the open document and
+    // guard edits and sync until the next command has checked the folder.
+    blocked = [""];
+    scannedAt = 0;
+    throw e;
+  }
   setUnavailable(scan);
   const seen = new Set([...scan.files.map(([rel]) => rel), ...scan.waiting]);
   const given = (r: string, stamp: string) => !retryFailed && failed.get(r)?.stamp === stamp && failed.get(r)!.tries >= TRIES;
@@ -659,8 +671,13 @@ export function readdirSync(p: string, o?: { withFileTypes?: boolean }): any {
   const list = [...(children.get(p) ?? [])].sort(([a], [b]) => (a < b ? -1 : 1));
   return o?.withFileTypes ? list.map(([name, dir]): Dirent => ({ name, isDirectory: () => dir, isFile: () => !dir })) : list.map(([n]) => n);
 }
-export function statSync(p: string) {
-  if (!existsSync(p)) throw err("ENOENT", p);
+export function statSync(p: string): ReturnType<typeof info>;
+export function statSync(p: string, options: { throwIfNoEntry: false }): ReturnType<typeof info> | undefined;
+export function statSync(p: string, options?: { throwIfNoEntry?: boolean }) {
+  if (existsSync(p)) return info(p);
+  if (options?.throwIfNoEntry !== false) throw err("ENOENT", p);
+}
+function info(p: string) {
   const e = files.get(p);
   // Invalidate any cached log or annotation read when the new version could not be loaded.
   const away = disk && (downloading.has(rel(p)) || failed.has(rel(p)) || blockedPath(rel(p)));

@@ -245,12 +245,12 @@ journey("phone Feed: downloaded posts survive a relaunch with no network", async
   // a new in-memory filesystem as if the app had quit. No network or native folder is used.
   await page.evaluate(async () => {
     const writes: string[] = [];
-    const folder = async (label: string, root: string) => {
+    const folder = async (label: string, root: string, relative?: string) => {
       const fs = (await import(/* @vite-ignore */ "/src/phone/fs.ts?feed=" + label)) as typeof import("../../src/phone/fs");
       await fs.mountDisk("/test", root, async <T,>(cmd: string) => {
         if (cmd !== "library_scan") writes.push(cmd);
         return { files: [], waiting: [], other: [] } as T;
-      });
+      }, { local: !!relative, syncing: false, relative });
       await fs.saved();
       return fs;
     };
@@ -265,6 +265,12 @@ journey("phone Feed: downloaded posts survive a relaunch with no network", async
     const listed = await next.syncFiles("/test", (f) => f()).list();
     if (writes.length || listed.some((p) => p.startsWith(".index/"))) throw new Error("cache escaped to a library");
     if ((await folder("other", "/two")).existsSync(key)) throw new Error("cache leaked across libraries");
+    const local = await folder("local", "/before/library", "library");
+    local.writeFileSync(key, "local posts");
+    await local.saved();
+    const updated = await folder("updated", "/after/library", "library");
+    if (!updated.existsSync(key) || updated.readFileSync(key, "utf8") !== "local posts") throw new Error("iOS update lost the cached Feed");
+    if ((await folder("different", "/after/second", "second")).existsSync(key)) throw new Error("cache leaked across local libraries");
   });
 }, "phone");
 

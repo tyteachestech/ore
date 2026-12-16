@@ -553,6 +553,37 @@ test("a lost native read can't turn a waiting month or a changed note into an em
   }
 });
 
+test("a failed folder scan cannot authorize a stale note write or sync and the next command checks again", async () => {
+  const r = "items/scan-error/notes.md", article = "items/scan-error/doc.md";
+  mac(r, "old");
+  mac(article, "keep reading");
+  let refused = false;
+  try {
+    await mountDisk(P, "/root", async (cmd, args, options) => {
+      if (refused && cmd === "library_scan") throw new Error("scan interrupted");
+      return invoke(cmd, args, options);
+    });
+    mac(r, "new from Mac");
+    refused = true;
+    await expect(fresh(0)).rejects.toThrow("scan interrupted");
+    expect(fs.readFileSync(P + "/" + article, "utf8")).toBe("keep reading");
+    expect(() => fs.appendFileSync(P + "/" + r, "typed on phone")).toThrow(/could not be read/);
+    const sync = syncFiles(P, (f) => f());
+    await expect(sync.read(r)).rejects.toBeInstanceOf(Away);
+    await expect(sync.list()).rejects.toThrow(/check every file/);
+    refused = false;
+    expect(await fresh()).toBe(true);
+    expect(fs.readFileSync(P + "/" + r, "utf8")).toBe("new from Mac");
+    fs.appendFileSync(P + "/" + r, " and phone");
+    await flush();
+    expect(folder.get(r)?.text).toBe("new from Mac and phone");
+  } finally {
+    refused = false;
+    await flush();
+    await mountDisk(P, "/root", invoke);
+  }
+});
+
 test("Try again retries a now-readable file with the same size and date after automatic reads stop", async () => {
   const r = "items/retry-file/notes.md";
   mac(r, "still saved");

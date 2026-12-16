@@ -728,6 +728,17 @@ journey("Settings: moving the iCloud library asks first, keeps the recovery code
   const button = (name: string) => account.getByRole("button", { name, exact: true });
   const move = button("Use local copy…");
   const confirm = page.getByRole("menuitem", { name: "Copy and switch", exact: true });
+  const feedback = async (text: string) => {
+    // A rendered line can still be underneath the bottom edge of the Settings sheet.
+    const line = account.locator(".cloud-error").filter({ hasText: text });
+    const seen = await line.evaluate((el) => {
+      const panel = el.closest(".settings-main")!.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      return r.top >= panel.top && r.bottom <= panel.bottom + 1;
+    });
+    if (!seen) issues.push(text + " is outside the Settings window");
+    return line.innerText();
+  };
   const calls: string[] = [];
   const example = "0000-1111-2222-3333-4444-5555-6666-7777-8888-9999-AAAA-BBBB-CCCC";
   let on = true, folder = "icloud", fail = true, switched = true;
@@ -761,15 +772,22 @@ journey("Settings: moving the iCloud library asks first, keeps the recovery code
     await page.keyboard.press("Escape");
     await until("Esc leaves focus on the move button", () => move.evaluate((b) => b === document.activeElement));
     if (calls.join() !== "code") throw new Error("Show or Cancel changed the library: " + calls);
+    // Stop scrolling as soon as the switch is reachable, as in a short window.
+    await move.evaluate((b) => {
+      b.scrollIntoView({ block: "end" });
+      b.closest(".settings-main")!.scrollTop += 6;
+    });
     await move.click();
     await confirm.click();
     await account.getByRole("alert").filter({ hasText: "Download your files in Finder" }).waitFor();
+    await feedback("Download your files in Finder");
     fail = false;
     await hold(page, "sync local");
     await move.click();
     await confirm.click();
     await until("the copy waits", () => isHeld(page, "sync local"));
     await account.getByRole("status").filter({ hasText: "Copying and checking" }).waitFor();
+    if (!(await feedback("Copying and checking")).includes("Keep Ore open")) issues.push("the copy never says when it's safe to edit");
     await until("the move keeps focus while a long copy runs", () => move.evaluate((b) => b === document.activeElement));
     await page.keyboard.press("Enter");
     if (await confirm.count()) throw new Error("a second press during the copy could start another move");

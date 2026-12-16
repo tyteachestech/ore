@@ -1,5 +1,6 @@
 use serde::Serialize;
 use std::fs;
+use std::os::unix::fs::MetadataExt;
 use std::path::{Component, Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
@@ -45,7 +46,7 @@ pub fn inside(root: &str, rel: &str) -> Result<PathBuf, String> {
     Ok(path)
 }
 
-/// "mtime:size", which tells the web view a file changed on the Mac since it last read it.
+/// The date for display and a separate identity for changes since the phone read the file.
 pub fn stamp(p: &Path) -> Option<(f64, String)> {
     modified(&fs::symlink_metadata(p).ok()?)
 }
@@ -54,8 +55,11 @@ fn modified(m: &fs::Metadata) -> Option<(f64, String)> {
     if !m.is_file() {
         return None;
     }
-    let ms = m.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_millis() as f64;
-    Some((ms, format!("{ms}:{}", m.len())))
+    // Sync and editors can preserve both size and mtime. The inode distinguishes a
+    // replacement and the change time also catches edits to the original file.
+    let time = m.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
+    let id = format!("{}:{}:{}:{}:{}", time.as_nanos(), m.len(), m.ctime(), m.ctime_nsec(), m.ino());
+    Some((time.as_millis() as f64, id))
 }
 
 #[derive(Default, Serialize)]
@@ -193,6 +197,25 @@ mod tests {
         assert!(publish(root, stage, dest).is_err());
         assert_eq!(fs::read_to_string(dir.join(dest).join("source.md")).unwrap(), "original");
         assert_eq!(fs::read_to_string(dir.join(dest).join("doc.md")).unwrap(), "lesson");
+    }
+
+    #[test]
+    fn a_replacement_with_the_same_size_and_date_changes_the_stamp() {
+        let folder = tempfile::tempdir().unwrap();
+        let root = folder.path();
+        let path = root.join("notes.md");
+        fs::write(&path, "one").unwrap();
+        let when = fs::metadata(&path).unwrap().modified().unwrap();
+        let original = stamp(&path).unwrap();
+        let replacement = root.join(".note.tmp");
+        fs::write(&replacement, "two").unwrap();
+        fs::File::open(&replacement).unwrap().set_modified(when).unwrap();
+        fs::rename(replacement, &path).unwrap();
+        let current = stamp(&path).unwrap();
+        assert_eq!(original.0, current.0);
+        assert_ne!(original.1, current.1);
+        assert_eq!(scan(root, true, offline).files[0].2, current.1);
+        assert_eq!(stamp(&path).unwrap(), current);
     }
 
     #[test]

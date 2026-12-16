@@ -255,6 +255,22 @@ test("an upgrade keeps paused history only for the same key and folder, even aft
   expect(out).toEqual({ differentKey: null, same: 123, differentFolder: null });
 });
 
+test("an iOS update can move the private folder without losing the common sync version", async () => {
+  const out = await phone(`
+    const mount = (container, relative) => mountDisk("/lib", container + "/" + relative, invoke, { local: true, syncing: true, relative });
+    const history = async () => (await noteHistory()).lastComplete ?? null;
+    await mount("/before", "library");
+    store.set("ore.sync-state", JSON.stringify({ seq: 11, files: {}, lastComplete: 321 }));
+    await leaveSync();
+    await mount("/after", "library");
+    await joinSync(recoveryCode(raw));
+    const afterUpdate = await history();
+    await mount("/after", "separate");
+    console.log(JSON.stringify({ afterUpdate, separate: await history() }));
+  `);
+  expect(out).toEqual({ afterUpdate: 321, separate: null });
+});
+
 test("damaged phone history pauses sync without replacing the cursor or sending a request", async () => {
   const out = await phone(`
     let requests = 0;

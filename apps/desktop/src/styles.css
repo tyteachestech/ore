@@ -400,6 +400,7 @@ img.thumb { filter: brightness(0.86); }
 .empty-state b { color: var(--text); font-weight: 600; }
 .empty-state .empty-out { color: var(--muted); }
 .empty-state.err .pill-btn { margin: 8px 0; }
+.reader > .empty-state.err { align-self: flex-start; max-height: calc(100% - 18vh - 8px); overflow: auto; }
 
 /* Overlays: palette, add panel */
 .overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); z-index: 20; display: flex; justify-content: center; align-items: flex-start; padding-top: 14vh; padding-bottom: 16px; }
@@ -3273,7 +3274,7 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .apple-btn:active:not(:disabled) { background: #d4d4d6; }
 .apple-btn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus); }
 .apple-btn:disabled { opacity: 0.5; }
-.cloud-error { margin: 0; font-size: 12px; line-height: 1.4; }
+.cloud-error { margin: 0; font-size: 12px; line-height: 1.4; scroll-margin-block: 12px; }
 .sync-code { font-family: var(--mono); font-size: 12px; user-select: text; -webkit-user-select: text; letter-spacing: 0.02em; }
 input.sync-code { min-width: 0; flex: 1; }
 .cloud-wait { color: var(--muted); }
