@@ -248,7 +248,12 @@ export function Did({ t, onSave, onClose, skip }: { t: Try; onSave: (text: strin
   const save = (mine: boolean) => {
     if (saving.current) return;
     saving.current = true;
-    void onSave(v.trim(), mine).then((ok) => (ok ? (drafts.delete(t.id), onClose()) : (saving.current = false)));
+    void onSave(v.trim(), mine).then((ok) => {
+      saving.current = false;
+      if (!ok || (drafts.get(t.id) ?? "") !== v) return;
+      drafts.delete(t.id);
+      onClose();
+    });
   };
   const canMine = usesOf(t) >= MINE_FROM;
   return (
@@ -577,12 +582,18 @@ export function TryPage({ skill, t, tries, onSub, onPassage, onReview }: { skill
   // makes it stick wider (varied practice), and typing nothing keeps the cue as it was.
   const main = useRef<HTMLDivElement>(null);
   const used = useRef(rounds.length);
+  const lastReflection = rounds.at(-1)?.reflection ?? "";
   useEffect(() => {
-    const when = rounds.length > used.current && !mine && !PHONE ? main.current?.querySelector<HTMLTextAreaElement>(".plan-line textarea") : null;
+    const added = rounds.length > used.current;
+    used.current = rounds.length;
+    if (!added || mine || PHONE) return;
+    // A newer draft is still being typed. Its next key belongs in that field.
+    const draft = drafts.get(t.id);
+    if (draft !== undefined && draft.trim() !== lastReflection) return;
+    const when = main.current?.querySelector<HTMLTextAreaElement>(".plan-line textarea");
     when?.focus();
     when?.select();
-    used.current = rounds.length;
-  }, [rounds.length, mine]);
+  }, [rounds.length, lastReflection, mine, t.id]);
   // The exercise may already exist from a Key point or an answer before his first use.
   const [card, setCard] = useState<CardFull | null>(null);
   useEffect(() => {
