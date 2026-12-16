@@ -1,7 +1,7 @@
 import { constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { z } from "zod";
-import type { Annotation } from "./annotations.ts";
+import { AnnotationSchema, type Annotation } from "./annotations.ts";
 import { catalogStamp, keepsListedFile, lastListing, type ListedFolder } from "./catalog-cache.ts";
 import { parseFrontmatter, stringifyFrontmatter } from "./frontmatter.ts";
 import { redoVersion, saveAutomaticUpdate, saveKeptPost } from "./feed-undo.ts";
@@ -385,24 +385,36 @@ function completeLog(dir: string) {
   return log;
 }
 
+// A damaged record can still point us to a missing original. Only a
+// revision the highlight reader accepts can prove that work is here.
+const validRevision = (row: Annotation) => AnnotationSchema.safeParse(row).success;
+const validLog = (dir: string) => completeLog(dir).filter(validRevision);
+
+// A document or one device's file can remain unchanged while another
+// device's latest question or plan disappears. Check append-only history
+// so a later edit or deletion can still account for the listed revision.
+function includesListedRevisions(log: Annotation[], listed: ListedFolder) {
+  const version = (a: Annotation) => `${a.id}/${a.rev}/${a.ts}`;
+  const versions = new Set(log.filter(a => a.item === listed.id).map(version));
+  for (const mark of [...listed.questions, ...listed.tries])
+    if (mark?.item === listed.id && !versions.has(version(mark))) return false;
+  return true;
+}
+
 // A matching source ID can occur in multiple folders. Before changing
 // anything, the selected folder must contain each copy's work, including
 // edits to other marks that a cut or a reimport would re-anchor.
-function includesHistory(item: Pick<Item, "dir" | "meta">, other: ReturnType<typeof completeLog>, missing?: ListedFolder) {
-  const log = completeLog(item.dir);
-  // A whole folder can disappear between listings. Its last known work
-  // can rule out a stale copy even while its log is out of reach.
-  if (missing?.id === item.meta.id) {
-    const here = log.filter(a => a.item === item.meta.id);
-    if (missing.firstHighlight && !here.some(a => a.id === missing.firstHighlight)) return false;
-    const version = (a: Annotation) => `${a.id}/${a.rev}/${a.ts}`;
-    const versions = new Set(here.map(version));
-    for (const mark of [...missing.questions, ...missing.tries])
-      if (mark?.item === item.meta.id && !versions.has(version(mark))) return false;
+function includesHistory(id: string, log: Annotation[], other: Annotation[], missing: ListedFolder[] = []) {
+  // One device's log or a whole year can disappear between listings.
+  // Check each affected folder even when some older lines still exist.
+  for (const folder of missing) {
+    if (folder.id !== id) continue;
+    if (folder.firstHighlight && !log.some(a => a.item === id && a.id === folder.firstHighlight)) return false;
+    if (!includesListedRevisions(log, folder)) return false;
   }
   if (!other.length) return true;
   const own = new Set(log.map(revisionKey));
-  return other.every(a => a.item !== item.meta.id || own.has(revisionKey(a)));
+  return other.every(a => a.item !== id || own.has(revisionKey(a)));
 }
 
 function resolvedCopies(items: Item[], readOnly = false, pending?: Item[]): Item[] {
@@ -412,7 +424,7 @@ function resolvedCopies(items: Item[], readOnly = false, pending?: Item[]): Item
     // both are readable, only writes need to prove a shared history.
     const log = completeLog(copy.dir);
     if (readOnly) completeLog(item.dir);
-    else if (!includesHistory(item, log))
+    else if (!includesHistory(item.meta.id, validLog(item.dir), log))
       throw new Error("A copy of this source has different highlights. Check the two folders in Finder.");
   });
 }
@@ -445,26 +457,28 @@ function atCapturePath(lib: Library, { dir, meta }: Pick<Item, "dir" | "meta">, 
   // highlight's log disappears. Both the earlier and current IDs must match.
   const known = new Set([prior?.firstHighlight]);
   if (prior) for (const mark of [...prior.questions, ...prior.tries]) if (mark?.item === meta.id) known.add(mark.id);
-  if (sourceHistory(dir).log.some(a => a.item === meta.id && isUlid(a.id) && (!prior || known.has(a.id)))) return "retained";
+  if (sourceHistory(dir).log.some(a => a.item === meta.id && isUlid(a.id) && (!prior || known.has(a.id)) && validRevision(a))) return "retained";
   return false;
 }
 
 /** Account for the same unavailable originals in the list, Reader and edits.
  *  An unavailable folder's own log takes precedence over the last listing. A
  *  cached path for the readable candidate alone cannot rule out a duplicate. */
-export function unavailableOriginals<T>(lib: Library, blocked: ReadonlyMap<string, T>, { folders, listed } = lastListing(lib)) {
+export function unavailableOriginals<T>(lib: Library, blocked: ReadonlyMap<string, T>, { folders, selected } = lastListing(lib)) {
   const root = paths.items(lib);
   const missing = [...blocked].map(([dir, reason]) => {
     const isYearFolder = dirname(dir) === root;
     const history = isYearFolder ? undefined : sourceHistory(dir);
     const log = history?.log ?? [];
     const ids = new Set(log.map(a => a.item));
+    const prior: ListedFolder[] = [];
     if (isYearFolder) {
-      for (const [folder, { id }] of folders) if (dirname(folder) === dir) ids.add(id);
+      for (const [folder, row] of folders) if (dirname(folder) === dir) prior.push(row);
     } else {
-      const last = folders.get(dir)?.id;
-      if (!ids.size && last) ids.add(last);
+      const last = folders.get(dir);
+      if (last) prior.push(last);
     }
+    if (!ids.size) for (const row of prior) ids.add(row.id);
     let offline = false;
     if (!isYearFolder && !log.length) {
       try { offline = !localStat(join(dir, "doc.md")); } catch { offline = true; }
@@ -472,7 +486,7 @@ export function unavailableOriginals<T>(lib: Library, blocked: ReadonlyMap<strin
     const notes = !isYearFolder && !log.length && existsSync(join(dir, "notes.md"));
     const folderMissing = offline && !existsSync(dir);
     const pending = !folderMissing && !!history?.pending;
-    return { dir, reason, isYearFolder, ids, log, notes, offline, folderMissing, pending, base: withoutCopySuffix(dir) };
+    return { dir, reason, isYearFolder, ids, log, prior, notes, offline, folderMissing, pending, base: withoutCopySuffix(dir) };
   });
   // The walk reports a missing folder before a missing document. Prefer
   // the source we can identify, then an ID in its name, then an unknown.
@@ -480,7 +494,7 @@ export function unavailableOriginals<T>(lib: Library, blocked: ReadonlyMap<strin
   const owners = new Map<string, Problem[]>();
   for (const problem of missing) for (const id of problem.ids) {
     const known = owners.get(id) ?? [];
-    const prior = listed.get(id);
+    const prior = selected.get(id)?.dir;
     if (prior === problem.dir || (prior && dirname(prior) === problem.dir)) known.unshift(problem);
     else known.push(problem);
     owners.set(id, known);
@@ -493,14 +507,22 @@ export function unavailableOriginals<T>(lib: Library, blocked: ReadonlyMap<strin
   }
   function forItem(item: Pick<Item, "dir" | "meta">, writing = false): T | undefined {
     const { id } = item.meta;
-    const listedHere = listed.get(id) === item.dir;
+    const winner = selected.get(id);
+    const listedHere = winner?.dir === item.dir && winner.available;
     const captureYear = captureYearOf(item.meta);
-    const prior = listedHere ? folders.get(item.dir) : undefined;
+    const known = folders.get(item.dir);
+    const prior = listedHere ? known : undefined;
+    let log: Annotation[] | undefined, checked: boolean | undefined;
+    const local = () => log ??= validLog(item.dir);
+    // The folder's own listed revisions matter even when a second folder
+    // was selected. A later edit only adds to this history.
+    const current = () => checked ??= known?.id !== id || (!known.questions.length && !known.tries.length)
+      || includesListedRevisions(local(), known);
     let confirmed: ReturnType<typeof atCapturePath> | undefined;
-    const atCapture = () => confirmed ??= atCapturePath(lib, item, prior);
+    const atCapture = () => confirmed ??= current() && atCapturePath(lib, item, prior);
     // A chapter number alone does not establish a copy. Finder may
     // append a number to an ID, or the word “copy” to any name.
-    const finderCopy = (p: Problem) => p.base === item.dir && listed.get(id) !== p.dir
+    const finderCopy = (p: Problem) => p.base === item.dir && winner?.dir !== p.dir
       && (ID_END.test(item.dir) || / copy(?: \d+)?$/i.test(p.dir));
     for (const problem of owners.get(id) ?? []) {
       // A copied log identifies the source but not which folder to use.
@@ -508,8 +530,7 @@ export function unavailableOriginals<T>(lib: Library, blocked: ReadonlyMap<strin
       // readable side no longer has the complete history.
       const listedCopy = listedHere && atCapture() && (problem.isYearFolder || folders.get(problem.dir)?.id === id);
       if (!listedCopy && !finderCopy(problem)) return problem.reason;
-      const lastFolder = problem.folderMissing ? folders.get(problem.dir) : undefined;
-      if (problem.pending || !includesHistory(item, problem.log, lastFolder)) return problem.reason;
+      if (problem.pending || !current() || !includesHistory(id, local(), problem.log, problem.prior)) return problem.reason;
     }
     const base = withoutCopySuffix(item.dir);
     let fallback: T | undefined;
@@ -521,13 +542,13 @@ export function unavailableOriginals<T>(lib: Library, blocked: ReadonlyMap<strin
       }
       if (problem.ids.has(id)) continue;
       if (finderCopy(problem)) {
-        if (problem.pending) return reason;
+        if (problem.pending || !current()) return reason;
         continue;
       }
       // Distinct chapters can differ by just a number. A listed pair
       // needs the local chapter's own current log to corroborate it.
       if (base === dir && / \d+$/.test(item.dir) && listedHere && problem.ids.size && !problem.notes && !problem.pending
-        && sourceHistory(item.dir).log.some(a => a.item === id)) continue;
+        && current() && local().some(a => a.item === id)) continue;
       if (base === dir) return reason;
       // A second matching ID without a readable document is ambiguous
       // for writes. Reader can still show the article at its capture path.

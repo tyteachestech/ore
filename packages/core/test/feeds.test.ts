@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { appendFileSync, cpSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { readProbe } from "./helpers/read-probe.ts";
-import { join } from "node:path";
-import { addHighlight, reviseAnnotation } from "../src/annotations.ts";
+import { basename, dirname, join } from "node:path";
+import { addHighlight, findAnnotation, reviseAnnotation } from "../src/annotations.ts";
+import { cachedCatalog, listedItem, sourceCatalog } from "../src/catalog.ts";
 import { cleanDate } from "../src/ingest/check.ts";
 import { arrangeFeeds, clearPreviews, closePost, unkeepPost, feedView, findFeed, followFeed, importOpml, listFeeds, markLater, markRead, openPost, parseFeed, refreshFeeds, restoreFeed, setFeed, unfollowFeed } from "../src/feeds.ts";
 import { addSource, linkKey } from "../src/ingest/index.ts";
@@ -285,6 +286,36 @@ describe("Later: a post he wants to read when he has the time (D385)", () => {
     expect(feed(true).result.posts).toEqual([]);
   });
 
+  // F-new-lastknown-feed
+  for (const scope of ["folder", "document"]) test(`offline Feed keeps a saved Finder copy ahead of its preview during a download (${scope})`, async () => {
+    const lib = await followed();
+    serve(new Set(["simonwillison.net"]));
+    const item = await createItem(lib, { type: "article", title: "Learn", body: "A thought.", url: POST });
+    const mark = addHighlight(item, { exact: item.body, intent: "question" });
+    const id = item.meta.id, saved = item.dir + " copy";
+    cpSync(item.dir, saved, { recursive: true });
+    await updateItemMeta(lib, id, m => ({ ...m, preview: m.captured_at }));
+    const marker = join(saved, ".doc.md.icloud");
+    writeFileSync(marker, "");
+    const warning = `Download “${basename(saved)}” in Finder`;
+    expect(sourceCatalog(lib)[0]?.unavailable).toContain(warning);
+    expect(cachedCatalog(lib)?.[0]?.unavailable).toContain(warning);
+    rmSync(marker);
+    const path = scope === "folder" ? saved : join(saved, "doc.md");
+    const offline = join(dirname(path), "." + basename(path) + ".icloud");
+    renameSync(path, offline);
+    for (let run = 0; run < 2; run++) {
+      expect(feedView(lib)).toMatchObject({ kept: 1, posts: [] });
+      expect(feedView(lib, new Date(), false, cachedCatalog(lib)!)).toMatchObject({ kept: 1, posts: [] });
+      expect(() => listedItem(lib, id)).toThrow(warning);
+      expect(() => findItem(lib, id)).toThrow(warning);
+      expect(() => findAnnotation(lib, mark.id)).toThrow(warning);
+    }
+    renameSync(offline, path);
+    expect(findAnnotation(lib, mark.id).item.dir).toBe(saved);
+    expect(sourceCatalog(lib)[0]?.unavailable).toBeUndefined();
+  });
+
   // F-new-pending-copy-catalog
   test("a pending duplicate keeps its warning while cached Feed and other titles update", async () => {
     const lib = await followed();
@@ -322,7 +353,6 @@ describe("Later: a post he wants to read when he has the time (D385)", () => {
   });
 
   test("a cold Feed excludes an archived source with its highlight log still downloading (F-new-feed-partial-source)", async () => {
-    const { sourceCatalog, cachedCatalog } = await import("../src/catalog.ts");
     const lib = await followed();
     const item = await createItem(lib, { type: "article", title: "Saved post", body: "Keep this.", url: POST });
     await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, archived_at: iso(0) }));

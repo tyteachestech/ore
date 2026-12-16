@@ -1,8 +1,8 @@
 import type { Database } from "bun:sqlite";
 import { existsSync, readdirSync } from "node:fs";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { annotationRevs, isQuestionOnly, readAnnotations, waitingForHighlights } from "./annotations.ts";
-import { catalogStamp, decode, lastListing, previous, revision, VERSION, type Stored } from "./catalog-cache.ts";
+import { catalogStamp, decode, decodeCatalogStamp, lastListing, previous, revision, VERSION, type Stored } from "./catalog-cache.ts";
 import { openDb } from "./db.ts";
 import { diskStampOf, errorLine, latestRevs } from "./fsutil.ts";
 import { ulid } from "./ids.ts";
@@ -52,13 +52,9 @@ export function listedItem(lib: Library, ref: string) {
   return findItem(lib, ref, { readOnly: true });
 }
 
-/** Native part of doc.md's fileStamp, the first file in catalogStamp(). A partial row has no stamp. */
+/** Native part of doc.md's fileStamp. A partial row has no stamp. */
 export function documentDiskStamp(stamp: string): string | undefined {
-  if (!stamp) return;
-  try {
-    const parts = JSON.parse(stamp);
-    if (Array.isArray(parts) && Array.isArray(parts[0])) return diskStampOf(parts[1]);
-  } catch { /* The launch preview can check the document instead. */ }
+  return diskStampOf(decodeCatalogStamp(stamp)?.document);
 }
 
 function save(db: Database, rev: string | undefined, changed: Stored[], removed: string[]) {
@@ -185,10 +181,16 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
       // The folder walk reports missing folders first. Restore list order
       // before choosing the winner among duplicates, including prior ones.
       rows.sort((a, b) => a.dir < b.dir ? -1 : a.dir > b.dir ? 1 : 0);
-      const { forItem } = unavailableOriginals(lib, blocked, lastListing(lib, before?.rows ?? new Map()));
+      const listing = lastListing(lib, before?.rows ?? new Map());
+      const { forItem } = unavailableOriginals(lib, blocked, listing);
       const local = new Set<string>();
+      const waiting = new Map<string, SourceRow>();
       for (const row of rows) {
-        if (row.unavailable) continue;
+        if (row.unavailable) {
+          if (!row.meta.preview && listing.selected.get(row.meta.id)?.dir === row.dir
+            && (blocked.has(row.dir) || blocked.has(dirname(row.dir)))) waiting.set(row.meta.id, row);
+          continue;
+        }
         const reason = forItem(row);
         if (reason) {
           row.unavailable = reason;
@@ -198,7 +200,10 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
       // An old row from a missing folder can only stand in when the
       // document is unavailable. Its log may now identify another source.
       rows = rows.filter(row => {
-        if (!blocked.has(row.dir) || !local.has(row.meta.id)) return true;
+        // If no copy is safe, keep the selected article's title and URL
+        // with its warning. A preview must never hide a saved source.
+        if (!local.has(row.meta.id)) return !waiting.has(row.meta.id) || waiting.get(row.meta.id) === row;
+        if (!blocked.has(row.dir)) return true;
         if (row.unavailable && !unavailable.includes(row.unavailable)) unavailable.push(row.unavailable);
         return false;
       });

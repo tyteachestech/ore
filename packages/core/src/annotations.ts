@@ -20,8 +20,9 @@ export type AnnotationStatus = z.infer<typeof AnnotationStatus>;
 export const Contribution = z.object({ ts: z.string(), text: z.string().min(1), item: z.string().optional(), quote: z.string().optional() });
 export type Contribution = z.infer<typeof Contribution>;
 
-/** The mole's one line on how a use of a try went (AI, with its stamp). */
-export const TryLine = z.object({ text: z.string(), ai: AiStamp });
+/** The mole's one line on how a use of a try went. Source lookup also validates
+ *  these records, so resolve the AI stamp after both modules have loaded. */
+export const TryLine = z.object({ text: z.string(), ai: z.lazy(() => AiStamp) });
 export type TryLine = z.infer<typeof TryLine>;
 
 export const AnnotationSchema = z.object({
