@@ -16,10 +16,15 @@ const standIn = (full: string) => join(dirname(full), `.${basename(full)}.icloud
 
 // Newer macOS keeps the name and size of an evicted file. Bun's Stats doesn't expose st_flags.
 // Check the tree with the system find, pruning offloaded directories before reading inside.
-export function dataless(root: string): Set<string> {
+export function dataless(root: string, scope: "copy" | "sync" = "copy"): Set<string> {
   if (process.platform !== "darwin") return new Set();
   const real = realpathSync(root);
-  const check = Bun.spawnSync(["/usr/bin/find", "-P", real, "-flags", "+dataless", "-print0", "-prune"]);
+  // Git can repack a snapshot while sync runs. A disappearing object directory isn't a missing
+  // download. Prune only the local roots excluded by synced(). A Mac move copies those too.
+  const local = scope === "sync"
+    ? ["-depth", "1", "(", "-iname", ".git", "-o", "-iname", ".index", "-o", "-iname", ".ore", ")", "-prune", "-o"]
+    : [];
+  const check = Bun.spawnSync(["/usr/bin/find", "-P", real, ...local, "-flags", "+dataless", "-print0", "-prune"]);
   if (check.exitCode !== 0) throw new Error("Ore couldn’t check your iCloud downloads. Check the folder in Finder and try again.");
   return new Set(check.stdout.toString().split("\0").filter(Boolean).map((p) => relative(real, p)));
 }
@@ -40,7 +45,7 @@ function onDisk<T>(path: string, operation: () => T): T {
 
 export function folderFiles(lib: Library, known: string[] = []): Files {
   if (lstatSync(join(lib.root, ".ore"), { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error("Check the .ore folder in your library. Ore Sync can’t use a link for its lock.");
-  const offloaded = dataless(lib.root);
+  const offloaded = dataless(lib.root, "sync");
   if (offloaded.has("")) throw new Error("Download your library folder in Finder, then try syncing again.");
   const away = (path: string) => {
     if (!offloaded.size) return false;
