@@ -653,6 +653,8 @@ for (const whole of [false, true]) test(`a skill note waits for its folder befor
   const lib = await tempLibrary();
   const ref = { skill: "learning" };
   const { dir } = await setNotes(lib, ref, "Prior note");
+  // Only the marker proves that Teaching already has its own folder.
+  if (!whole) await setNotes(lib, { skill: "teaching" }, "Ready");
   const folder = whole ? dirname(dir) : dir;
   const holder = evict(folder);
   expect(() => getNotes(lib, ref)).toThrow(/iCloud.*Finder/);
@@ -665,6 +667,33 @@ for (const whole of [false, true]) test(`a skill note waits for its folder befor
   expect(saved.merged).toBe(true);
   expect(saved.text).toContain("Prior note");
   expect(saved.text).toContain("New text");
+});
+
+test("a renamed note can occupy another listed skill’s folder (F-new-skill-sibling)", async () => {
+  const lib = await tempLibrary();
+  const ref = { skill: "learning" };
+  const { dir } = await setNotes(lib, ref, "Original");
+  const moved = join(dirname(dir), "teaching");
+  renameSync(dir, moved);
+  expect(getNotes(lib, ref).text).toBe("Original");
+  const other = { skill: "habits" };
+  const ready = await setNotes(lib, other, "Ready");
+  renameSync(ready.dir, join(dirname(dir), "My habits"));
+  const holder = evict(moved);
+  expect(() => getNotes(lib, ref)).toThrow(/iCloud.*Finder/);
+  await expect(setNotes(lib, ref, "New draft", "")).rejects.toThrow(/iCloud.*Finder/);
+  expect(existsSync(dir)).toBe(false);
+  // Its own marker is readable, so the other renamed note can still be edited.
+  expect(getNotes(lib, other).text).toBe("Ready");
+  expect((await setNotes(lib, other, "Updated", "Ready")).merged).toBe(false);
+  renameSync(holder, moved);
+  const edit = await setNotes(lib, ref, "New draft", "");
+  expect(edit.merged).toBe(true);
+  expect(edit.dir).toBe(moved);
+  expect(edit.text).toContain("Original");
+  expect(edit.text).toContain("New draft");
+  expect(getNotes(lib, other).text).toBe("Updated");
+  expect(existsSync(dir)).toBe(false);
 });
 
 for (const scope of ["renamed folder", "nested folder", "group", "marker"]) test(`a moved skill note never starts again in its old folder (${scope}, F-new-note-moved-away)`, async () => {
