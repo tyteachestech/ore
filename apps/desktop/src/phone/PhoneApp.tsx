@@ -7,7 +7,7 @@ import { settleOpenNotes } from "../open-notes";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { Archive, ArrowClockwise, BookOpen, CaretLeft, CaretRight, Check, FileText, GearSix, GraduationCap, House, MagnifyingGlass, Plus, Rss, XSmall } from "../icons";
 import { flushSync } from "react-dom";
-import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, memo, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Boundary } from "../Boundary";
 import { FillingLine, useFilling } from "../Filling";
 import { AddLink, WaitingLinks, macOnly, retryMessage, type Followed, type Waiting } from "./AddLink";
@@ -57,14 +57,19 @@ followAppearance();
 
 /** How far left the screen underneath sits while another covers it, as a share of its width (iOS's push). */
 const UNDER = -30;
-/** He has touched the screen since launch: a screen that opens after that slides in; the one a relaunch puts back is just there. */
-let inHand = false;
-addEventListener("pointerdown", () => (inHand = true), { capture: true, once: true });
-const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+/** Start animating pushes after the first touch. A screen restored at launch appears in place. */
+let touchSlide: KeyframeAnimationOptions | undefined;
+function slideOptions() {
+  const style = getComputedStyle(document.documentElement);
+  return { duration: parseFloat(style.getPropertyValue("--t-4")) || 300, easing: style.getPropertyValue("--ease-out").trim() || "ease-out" };
+}
+// Read the fixed tokens before a push changes the list to inert. A style read during the push
+// makes WebKit lay out the whole list before the Reader can ask for its text.
+addEventListener("pointerdown", () => (touchSlide = slideOptions()), { capture: true, once: true });
 /** One slide on the motion tokens (DESIGN.md "Motion": what slides in). Nothing under Reduce Motion. */
 function slide(el: Element | null | undefined, from: string, to: string) {
   if (!el?.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
-  return el.animate([{ transform: from }, { transform: to }], { duration: parseFloat(token("--t-4")) || 300, easing: token("--ease-out") || "ease-out" });
+  return el.animate([{ transform: from }, { transform: to }], touchSlide ?? slideOptions());
 }
 /** Slides a pushed screen away, then runs what closes it: Back does (and Review's Done), as the edge swipe does. */
 const Pop = createContext<(done: () => void) => void>((done) => done());
@@ -87,9 +92,9 @@ function Screen({ onBack, onForward, stay, className, children, covered, locked 
     return el as HTMLElement | null | undefined;
   };
   /** Where the screen under sits when this one has come `dx` px back off it. */
-  const underAt = (dx: number) => `translateX(${UNDER * (1 - dx / (ref.current?.clientWidth || 1))}%)`;
+  const underAt = (dx: number) => `translateX(${dx ? UNDER * (1 - dx / (ref.current?.clientWidth || 1)) : UNDER}%)`;
   useLayoutEffect(() => {
-    if (!inHand) return;
+    if (!touchSlide) return;
     slide(ref.current, "translateX(100%)", "none");
     slide(under(), "none", underAt(0));
   }, []);
@@ -219,6 +224,7 @@ function loadPlace(): Place {
 
 /** What a source row does, shared by its swipes and its long-press menu. `retitle` is false when the write failed. */
 type RowActions = {
+  behindReader: boolean;
   archive: (item: Item) => void;
   toggle: (item: Item) => void;
   menu: (item: Item) => MenuAction[];
@@ -325,8 +331,9 @@ function CourseRow({ id, line, onCourse, menu }: { id: string; line: Extract<Lin
   );
 }
 
-/** The rows of one list: sources with their swipes, courses as one row each. */
-function Rows({ lines, row, onOpen }: { lines: Line[]; row: RowActions; onOpen: (id: string) => void }) {
+/** The list stays mounted behind the Reader for its Back swipe. Avoid rebuilding hundreds
+ *  of inert rows while reading. Back always renders with current data and handlers. */
+const Rows = memo(function Rows({ lines, row, onOpen }: { lines: Line[]; row: RowActions; onOpen: (id: string) => void }) {
   // Keep every title, selection and button available to VoiceOver and scroll restoration.
   // As on the Mac, only build the heavy context menus as their rows approach the screen.
   const list = useId();
@@ -343,7 +350,7 @@ function Rows({ lines, row, onOpen }: { lines: Line[]; row: RowActions; onOpen: 
       })}
     </ul>
   );
-}
+}, (_prev, next) => next.row.behindReader);
 
 /** Sources by To read and Done, as one list; `flat`: as given, no sections or courses (Archive, a course's lessons). */
 function SourceList({ title, items, onOpen, row, head, tools, flat, filters = [], empty = "Nothing here yet. Add one with +." }: { title?: string; items: Item[] | null; onOpen: (id: string) => void; row: RowActions; head?: ReactNode; /** At the title's right: Filter and Select. */ tools?: ReactNode; flat?: boolean; filters?: Filter[]; empty?: ReactNode }) {
@@ -1137,7 +1144,9 @@ function LibraryApp() {
   const select = (list: Item[] | null) => !picking && !!list?.length && (
     <button className="phone-head-tool" onClick={() => setPicking([])}>Select</button>
   );
+  const readerOpen = !!openId && (startKnown || openId !== start.openId);
   const row: RowActions = {
+    behindReader: readerOpen,
     skills,
     picked: picking,
     pick: (id) => setPicking((p) => (!p ? [id] : p.includes(id) ? p.filter((x) => x !== id) : [...p, id])),
@@ -1202,7 +1211,7 @@ function LibraryApp() {
           />
         </Boundary>
       </Screen>
-    ) : openId && (startKnown || openId !== start.openId) ? (
+    ) : readerOpen ? (
       <Screen className="phone-full phone-reader phone-source" onBack={backFromSource} onForward={setNoting} stay={backTo.current.length > 0}>
         {/* From the note, Back returns to the source, as the left-edge swipe does. */}
         <Back label={noting ? "Source" : "Back"} title={noting && side === "questions" ? "Collected" : undefined} stay={noting || backTo.current.length > 0} onClick={() => (noting ? setNoting(false) : backFromSource())} />

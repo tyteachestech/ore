@@ -13,13 +13,14 @@ import { stepBody } from "./nightly-walk";
 // Absolute waits in the built Mac app. CI's bench.ts separately guards time to settle on shared runners.
 const limits = { launch: 1500, skill: 300, feed: 500, feedback: 100, article: 250, start: 500, next: 150 };
 type Goal = keyof typeof limits;
-type Round = Record<Goal, number>;
+export type Round = Record<Goal, number>;
 
-export function uxReport(rounds: Round[]) {
+export function uxReport(rounds: Round[], firstLaunch?: number) {
   const rows = {} as Record<Goal, { limit: number; median: number; worst: number; samples: number[] }>;
   const missed: Goal[] = [];
   for (const goal of Object.keys(limits) as Goal[]) {
     const samples = rounds.map((r) => r[goal]);
+    if (goal === "launch" && firstLaunch !== undefined) samples.unshift(firstLaunch);
     if (!samples.length || samples.some((ms) => !Number.isFinite(ms) || ms <= 0)) throw new Error(`Missing or invalid timing for ${goal}`);
     const sorted = [...samples].sort((a, b) => a - b);
     const limit = limits[goal], worst = sorted.at(-1)!;
@@ -50,19 +51,22 @@ export async function fillBacklog(lib: Library, count: number) {
 const count = 10_000;
 const title = "Retrieval versus restudy";
 const post = "Practising retrieval offline";
+const publication = `<?xml version="1.0"?><rss version="2.0"><channel>
+  <title>Learning weekly</title><link>https://example.org/</link>
+  <item><title>${post}</title><link>https://example.org/retrieval</link></item>
+</channel></rss>`;
 // Follow through core, then shut down the publication before timing. A network read cannot supply this row.
 async function cacheFeed(lib: Library) {
   const server = Bun.serve({
     hostname: "127.0.0.1", port: 0,
-    fetch: () => new Response(`<?xml version="1.0"?><rss version="2.0"><channel>
-      <title>Learning weekly</title><link>https://example.org/</link>
-      <item><title>${post}</title><link>https://example.org/retrieval</link></item>
-    </channel></rss>`, { headers: { "content-type": "application/rss+xml" } }),
+    fetch: () => new Response(publication, { headers: { "content-type": "application/rss+xml" } }),
   });
   try {
-    await followFeed(lib, `http://127.0.0.1:${server.port}/feed.xml`);
+    const url = `http://127.0.0.1:${server.port}/feed.xml`;
+    await followFeed(lib, url);
     const { failed } = await refreshFeeds(lib);
     if (failed.length) throw new Error(failed[0]!.error);
+    return url;
   } finally {
     server.stop(true);
   }
@@ -220,34 +224,40 @@ async function diagnose(bin: string, article: string) {
 
 if (import.meta.main) {
   const { values } = parseArgs({
-    args: Bun.argv.slice(2), options: { cli: { type: "boolean" }, rounds: { type: "string", default: "3" } },
+    args: Bun.argv.slice(2), options: { cli: { type: "boolean" }, phone: { type: "boolean" }, rounds: { type: "string", default: "3" } },
   });
   const rounds = Number(values.rounds);
   if (!Number.isSafeInteger(rounds) || rounds < 1) throw new Error("--rounds needs a positive integer");
-  if (!values.cli && process.platform !== "darwin") throw new Error("Native timing requires macOS. Use --cli for command timings.");
+  if (values.cli && values.phone) throw new Error("Choose one of --phone and --cli");
+  if (!values.cli && !values.phone && process.platform !== "darwin") throw new Error("Native timing requires macOS. Use --cli for command timings.");
   const dir = mkdtempSync(join(tmpdir(), "ore-speed-"));
   const lib = { root: join(dir, "library") };
   Object.assign(process.env, testSyncEnv(lib.root, {}), { ORE_LIBRARY: lib.root, ORE_NO_ENRICH: "1" });
   try {
     const article = await seed(lib);
-    if (!values.cli) await cacheFeed(lib);
+    const url = values.cli ? undefined : await cacheFeed(lib);
     const bin = join(dir, "ore-cli");
     await compileCli(bin);
     await $`${bin} reindex`.quiet();
     const { exercises, due } = await $`${bin} today --json`.quiet().json();
     if (exercises !== count || !Number.isInteger(due) || due < LIMITS.backlog) throw new Error(`Invalid fixture: ${exercises} exercises, ${due} due`);
-    console.log(`${exercises} exercises, ${due} due. ${values.cli ? "Compiled CLI only, no UI timings" : "Ore Nightly (Tauri + WebKit)"}, ms`);
-    const results: Round[] = [];
-    for (let i = 0; i < rounds; i++) {
-      if (values.cli) console.log(await diagnose(bin, article));
-      else {
+    console.log(`${exercises} exercises, ${due} due. ${values.cli ? "Compiled CLI only, no UI timings" : values.phone ? "iPhone build (WebKit, simulated file access)" : "Ore Nightly (Tauri + WebKit)"}, ms`);
+    let results: Round[] = [];
+    let firstLaunch: number | undefined;
+    if (values.phone) {
+      const { timePhone } = await import("./bench-phone-ux");
+      ({ firstLaunch, results } = await timePhone(dir, lib.root, { url: url!, publication, post, title, visibility: stepBody(visibility) }, rounds));
+    } else if (values.cli) {
+      for (let i = 0; i < rounds; i++) console.log(await diagnose(bin, article));
+    } else {
+      for (let i = 0; i < rounds; i++) {
         const result = await native(lib);
         console.log(`Round ${i + 1}: ${JSON.stringify(result)}`);
         results.push(result);
       }
     }
     if (!values.cli) {
-      const report = uxReport(results);
+      const report = uxReport(results, firstLaunch);
       console.log(JSON.stringify(report, null, 2));
       if (report.missed.length) process.exitCode = 1;
     }

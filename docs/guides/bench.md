@@ -26,6 +26,12 @@ Each launch prints when the driver was ready, when the surviving document began,
 
 Launch includes WebDriver startup and polling, and the OS file cache may be warm. For clicks, the webview times a scripted click through the first frame with the requested visible content and the task immediately after it. The centre of the visible area must receive a pointer hit on the target or one of its children. A covered or inert control keeps the clock running. These approximate display times exclude hardware input and screen scanout. Feedback samples one common click. A physical check of other controls needs separate observations.
 
+### Check the phone offline
+
+Run `bun run bench:ux --phone --rounds 5` on an idle machine with Playwright WebKit installed. This builds the phone app from the checkout, mounts a generated library through the stress test’s file service and taps the screens at 390 × 844 points. Keep the first launch in the results. The benchmark opens Feed once with the test publication available, then cuts off all feed requests and reloads the page for each timed round. Only the device’s saved copy can supply the post.
+
+The same limits apply to both screens. A round must show the skill’s sources and questions, the saved Feed row, the first paragraph, the review picker, an exercise and a different exercise after a rating. Each timing starts at the tap’s click event, except for launch, which starts at navigation. The test includes WebKit layout and file reads on the host. Physical phone hardware, iCloud and the native share sheet need separate checks.
+
 ### Locate slow commands
 
 `bun run bench:ux --cli --rounds 5` runs the compiled commands on the same size fixture without opening a window. It reports command times including launching the process and parsing its JSON. The combined start time runs through the first exercise payload, with Today running alongside the queue as it does in Review. Background AI work is disabled. These timings help isolate a wait, and cannot establish that a screen met its target.

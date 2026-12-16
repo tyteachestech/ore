@@ -34,6 +34,15 @@ test("the speed report shows every missed goal, including equality and an isolat
   expect(result.rows.next).toEqual({ limit: 150, median: 149, worst: 150, samples: [149, 150, 149] });
 });
 
+test("the phone speed report includes first launch even when every offline reopen passes", () => {
+  const report = uxReport([quick, quick], 1600);
+  expect(report.rows.launch.samples).toEqual([1600, quick.launch, quick.launch]);
+  expect(report.rows.article.samples).toEqual([quick.article, quick.article]);
+  expect(report.missed).toEqual(["launch"]);
+  expect(() => uxReport([quick], 0)).toThrow();
+  expect(uxReport([{ ...quick, article: 270 }], 1300).missed).toEqual(["article"]);
+});
+
 test("no result, a missing endpoint or a broken clock can never count as fast", () => {
   expect(() => uxReport([])).toThrow();
   for (const article of [NaN, -3, 0, Infinity, undefined as unknown as number]) {
