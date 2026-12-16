@@ -2,9 +2,9 @@ import { renameSync } from "node:fs";
 import { join } from "node:path";
 import { reanchorItem } from "../annotations.ts";
 import { stringifyFrontmatter } from "../frontmatter.ts";
-import { writeAtomic } from "../fsutil.ts";
+import { errorLine, writeAtomic } from "../fsutil.ts";
 import { ulid } from "../ids.ts";
-import { createItem, findItem, listItems, readItemDir, sourceFile, updateItemMeta, type CourseRef, type Item, type NewItem } from "../items.ts";
+import { createItem, findItem, listItems, readItemDir, sourceFile, type CourseRef, type Item, type NewItem } from "../items.ts";
 import { paths, type Library } from "../library.ts";
 import { withLock } from "../lock.ts";
 import { fileItemSkills, unarchiveFiled } from "../skills.ts";
@@ -195,9 +195,6 @@ export async function addCourse(lib: Library, plan: CoursePlan, opts: { skills?:
     ...planned.filter((x) => x.had).map((x) => ({ item: x.had!, part: x.part })),
     ...[...unmatched].sort((a, b) => a.meta.course!.part - b.meta.course!.part).map((item, i) => ({ item, part: plan.lessons.length + i + 1 })),
   ];
-  for (const { item, part } of positions) if (item.meta.course!.part !== part) {
-    await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, course: { ...m.course!, part } }));
-  }
   // Skills belong to the course as a whole: new lessons join the ones it has, and skills picked when the
   // link is added again file every lesson already here too.
   const had = [...new Set(existing.flatMap((i) => i.meta.skills))];
@@ -205,17 +202,23 @@ export async function addCourse(lib: Library, plan: CoursePlan, opts: { skills?:
   const skills = [...had, ...filed];
   const filings: CourseAdded["filings"] = [];
   const restored: string[] = [];
-  for (const i of existing) {
-    if (!i.meta.archived_at && skills.every((k) => i.meta.skills.includes(k))) continue;
-    const change = await fileItemSkills(lib, i.meta.id, { filed: skills, restore: true });
-    if (change.filed.length) filings.push({ id: i.meta.id, filed: change.filed, preserved: change.preserved });
-    if (change.restored) restored.push(i.meta.id);
+  const failed: CourseAdded["failed"] = [];
+  const blocked = new Set<Item>();
+  for (const { item, part } of positions) {
+    if (item.meta.course!.part === part && !item.meta.archived_at && skills.every((k) => item.meta.skills.includes(k))) continue;
+    try {
+      const change = await fileItemSkills(lib, item.meta.id, { filed: skills, restore: true, coursePart: part });
+      if (change.filed.length) filings.push({ id: item.meta.id, filed: change.filed, preserved: change.preserved });
+      if (change.restored) restored.push(item.meta.id);
+    } catch (e) {
+      failed.push({ part, title: item.meta.title, error: errorLine(e) });
+      blocked.add(item);
+    }
   }
   const added: Item[] = [];
   const filled: Item[] = [];
-  const failed: CourseAdded["failed"] = [];
   // Lessons it lacks, and lessons added before D92 that lack their page's text.
-  const todo = planned.filter(({ l, had }) => !had || lacksPage(had, l));
+  const todo = planned.filter(({ l, had }) => !had || (!blocked.has(had) && lacksPage(had, l)));
   for (const [done, { l, part, had }] of todo.entries()) {
     opts.onLesson?.(done, todo.length, l.title);
     try {

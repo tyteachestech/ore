@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { courseLessons, renameCourse, setCourseArchived, setCourseSkills } from "../src/courses.ts";
 import { academyLessons, addCourse, isCourseUrl, type CoursePlan } from "../src/ingest/course.ts";
 import { addSource, courseCoverFile } from "../src/ingest/index.ts";
@@ -269,4 +271,27 @@ test("when missing lessons fail a course add still reports the lessons restored 
     if (before === undefined) delete process.env.ORE_LIBRARY;
     else process.env.ORE_LIBRARY = before;
   }
+});
+
+for (const reordered of [false, true]) test(`a failed existing lesson preserves Undo for the others and retries only its changes (${reordered ? "new order" : "same order"})`, async () => {
+  const lib = await tempLibrary();
+  serve(new Set());
+  const { added } = await addCourse(lib, plan, { skills: ["ai"] });
+  const [first, second, last] = added;
+  await setItemArchived(lib, first!.meta.id, true);
+  await setItemArchived(lib, second!.meta.id, true);
+  const blocked = join(second!.dir, ".doc.md.icloud");
+  writeFileSync(blocked, "unavailable");
+  const next = reordered ? { ...plan, lessons: [plan.lessons[0]!, plan.lessons[2]!, plan.lessons[1]!] } : plan;
+  const partial = await addCourse(lib, next, { skills: ["learning"] });
+  expect(partial.failed).toMatchObject([{ part: reordered ? 3 : 2, error: expect.stringMatching(/iCloud/) }]);
+  expect(partial.restored).toEqual([first!.meta.id]);
+  expect(partial.filings.map((f) => f.id).sort()).toEqual([first!.meta.id, last!.meta.id].sort());
+  expect(findItem(lib, second!.meta.id).meta).toMatchObject({ skills: ["ai"], archived_at: expect.any(String) });
+  rmSync(blocked);
+  const retry = await addCourse(lib, next, { skills: ["learning"] });
+  expect(retry.failed).toEqual([]);
+  expect(retry.restored).toEqual([second!.meta.id]);
+  expect(retry.filings).toMatchObject([{ id: second!.meta.id, filed: ["learning"] }]);
+  expect(findItem(lib, second!.meta.id).meta.course?.part).toBe(reordered ? 3 : 2);
 });

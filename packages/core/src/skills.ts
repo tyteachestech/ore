@@ -543,7 +543,7 @@ export const ImportFilingSchema = z.object({
   filed: z.array(SkillId),
   preserved: z.record(z.string(), z.array(SkillId)).optional(),
 }).strict();
-type ImportFiling = z.infer<typeof ImportFilingSchema> & { undo?: boolean; restore?: boolean };
+type ImportFiling = z.infer<typeof ImportFilingSchema> & { undo?: boolean; restore?: boolean; coursePart?: number };
 
 /** The filing and its Undo snapshot share one exercise collection under the same lock. */
 export async function fileItemSkills(lib: Library, ref: string, to: string[] | ImportFiling, cards?: Record<string, string[]>) {
@@ -560,9 +560,12 @@ export async function fileItemSkills(lib: Library, ref: string, to: string[] | I
     const added = next.filter((id) => !item.meta.skills.includes(id));
     const removed = item.meta.skills.filter((id) => !next.includes(id));
     const restored = !!(delta?.restore && item.meta.archived_at);
-    const meta = parseItemMeta({ ...item.meta, skills: next, ...(restored && { archived_at: undefined }) });
+    // A reordered playlist and its filing are one save for this lesson.
+    const part = delta?.coursePart;
+    const moved = part !== undefined && item.meta.course && item.meta.course.part !== part;
+    const meta = parseItemMeta({ ...item.meta, skills: next, ...(restored && { archived_at: undefined }), ...(moved && { course: { ...item.meta.course, part } }) });
     if (delta && !added.length && !removed.length) {
-      if (restored) writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
+      if (restored || moved) writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
       return { meta, cards_before: {}, filed: [], preserved: undefined, restored };
     }
     const exercises = listCards(lib, item.meta.id);
