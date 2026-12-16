@@ -3,12 +3,12 @@
 // on screen, and as it leaves (iOS gives a few seconds). The library key is the Mac's recovery code, kept in the
 // Keychain; the session stays in the shell (`sync_call`), never in the page.
 import { invoke } from "@tauri-apps/api/core";
-import { UNREADABLE_HISTORY, emptyState, recoverNote, sync, type Result, type State } from "../../../../packages/core/src/sync/client";
-import { fromRecoveryCode, keysFrom, recoveryCode } from "../../../../packages/core/src/sync/crypto";
+import { UNREADABLE_HISTORY, checkedState, emptyState, recoverNote, sync, type Result, type State } from "../../../../packages/core/src/sync/client";
+import { fileId, fromRecoveryCode, keysFrom, recoveryCode, type Keys } from "../../../../packages/core/src/sync/crypto";
 import { httpRemote } from "../../../../packages/core/src/sync/http";
 import { syncAttempt, syncTeller } from "../sync-said";
 import { singleFlight, withTimeout } from "./single-flight";
-import { flush, syncFiles, syncState } from "./fs";
+import { flush, syncFiles, syncFolder, syncState } from "./fs";
 
 /** Where this phone's sync state is kept: the page's own storage, since the library's `.ore/` is rebuilt each launch. */
 const STATE = "ore.sync-state";
@@ -21,22 +21,42 @@ async function saveToDisk() {
   if (syncState().unsent) throw new Error("Ore hasn’t saved every change yet. Keep it open and try again.");
 }
 
-/** Ore Sync on with the Mac's recovery code: kept in the Keychain. Throws in words when it isn't one. The app
- *  then starts again on the synced folder. */
-export async function joinSync(code: string) {
-  const clean = recoveryCode(fromRecoveryCode(code));
+let switching = false;
+async function setKey(code: string, failed: string) {
+  if (switching) throw new Error("Ore Sync is changing. Try again in a moment.");
+  switching = true;
   latest++;
-  await saveToDisk();
-  if (!(await invoke<boolean>("sync_set_key", { code: clean }))) throw new Error("Couldn’t keep the code on this iPhone. Try again.");
-  localStorage.removeItem(STATE);
+  try {
+    await saveToDisk();
+    // Before this version, a record could only have belonged to the still-active key.
+    // Bind it before forgetting that key, even if the first action after upgrading is Off.
+    const previous = await syncKey();
+    if (previous && syncFolder()) {
+      let state: PhoneState | null;
+      try {
+        state = savedState();
+      } catch {
+        state = null; // Keep the unreadable record intact. Turning sync off still works.
+      }
+      if (state && !state.owner) {
+        const owner = await ownerOf(await keysFrom(fromRecoveryCode(previous)));
+        localStorage.setItem(STATE, JSON.stringify({ ...state, owner }));
+      }
+    }
+    if (!(await invoke<boolean>("sync_set_key", { code }))) throw new Error(failed);
+  } finally {
+    switching = false;
+  }
 }
 
-/** Off: keep this iPhone's files, forget the key and stop being woken for changes. */
+/** Ore Sync on with the Mac's recovery code. The app then restarts on the local folder. */
+export async function joinSync(code: string) {
+  await setKey(recoveryCode(fromRecoveryCode(code)), "Couldn’t keep the code on this iPhone. Try again.");
+}
+
+/** Off: keep this iPhone's files and their common version, forget the key and stop push. */
 export async function leaveSync() {
-  latest++;
-  await saveToDisk();
-  if (!(await invoke<boolean>("sync_set_key", { code: "" }))) throw new Error("Couldn’t turn off Ore Sync on this iPhone. Try again.");
-  localStorage.removeItem(STATE);
+  await setKey("", "Couldn’t turn off Ore Sync on this iPhone. Try again.");
   await withTimeout(forgetPush(), 3000, "").catch(() => {});
 }
 
@@ -111,22 +131,35 @@ const viaShell = (async (url: string | URL | Request, init?: RequestInit) => {
   return new Response(out.slice(2), { status: (out[0]! << 8) | out[1]!, headers: { "content-type": "application/json" } });
 }) as typeof fetch;
 
-function savedState(): State {
+// A phone keeps its files when sync pauses. Only this key on this folder can use their common
+// version again. Sign a name no library path can have. The code itself stays in the Keychain.
+const ownerOf = (keys: Keys) => fileId(keys, "\0ore.sync-state\0" + syncFolder());
+
+type PhoneState = State & { owner?: string };
+function savedState(): PhoneState | null {
   const saved = localStorage.getItem(STATE);
-  if (saved === null) return emptyState();
+  if (saved === null) return null;
   try {
-    return JSON.parse(saved) ?? emptyState();
+    const state: PhoneState = JSON.parse(saved);
+    if (state?.owner !== undefined && (typeof state.owner !== "string" || !state.owner)) throw new Error(UNREADABLE_HISTORY);
+    return checkedState(state);
   } catch {
     throw new Error(UNREADABLE_HISTORY);
   }
 }
 
+function historyFor(owner: string) {
+  const saved = savedState();
+  return saved?.owner && saved.owner !== owner ? null : saved ?? emptyState();
+}
+
 export async function noteHistory(blob?: string) {
   const code = await syncKey();
   if (!code) throw new Error("Ore Sync is off.");
-  const state = savedState();
+  const keys = await keysFrom(fromRecoveryCode(code));
+  const state = historyFor(await ownerOf(keys)) ?? emptyState();
   if (!blob) return { notes: state.notes ?? [], lastComplete: state.lastComplete };
-  return recoverNote({ state, keys: await keysFrom(fromRecoveryCode(code)), remote: httpRemote("https://sync", "", viaShell) }, blob);
+  return recoverNote({ state, keys, remote: httpRemote("https://sync", "", viaShell) }, blob);
 }
 
 /** Longer than the shell's own limit on one call (lib.rs `sync_call`, 140 s), so the shell's words win when it has some. */
@@ -156,10 +189,13 @@ export function syncNow(prefix: string, turn: <T>(f: () => Promise<T>) => Promis
 let latest = 0;
 
 const flight = singleFlight(async (): Promise<Result | null> => {
+  if (switching) return null;
   const { prefix, turn } = asked!;
+  const root = syncFolder();
   const me = ++latest;
+  const active = () => me === latest && root === syncFolder();
   const current = () => {
-    if (me !== latest) throw new Error("Ore Sync stopped.");
+    if (!active()) throw new Error("Ore Sync stopped.");
   };
   const files = syncFiles(prefix, (f) => turn(() => {
     current();
@@ -174,19 +210,21 @@ const flight = singleFlight(async (): Promise<Result | null> => {
     const code = await syncKey();
     if (!code) return null;
     const keys = await keysFrom(fromRecoveryCode(code));
-    let state: State;
+    const owner = await ownerOf(keys);
+    let saved: State | null;
     try {
-      state = savedState();
+      saved = historyFor(owner);
     } catch (e) {
       // Never checkpoint over an unreadable history.
-      if (me === latest) tell(e instanceof Error ? e : new Error(String(e)));
+      if (active()) tell(e instanceof Error ? e : new Error(String(e)));
       return null;
     }
+    const state = saved ?? emptyState();
     // The files on disk first, then the state that says they came: never a state ahead of the folder.
     const save = async () => {
-      if (me !== latest) return;
+      if (!active()) return;
       await saveToDisk();
-      if (me === latest) localStorage.setItem(STATE, JSON.stringify(state));
+      if (active()) localStorage.setItem(STATE, JSON.stringify({ ...state, owner }));
     };
     let shown = false;
     const progress = async (done: number, of: number) => {
@@ -197,13 +235,17 @@ const flight = singleFlight(async (): Promise<Result | null> => {
       let r: Result;
       try {
         r = await sync({ keys, remote: httpRemote("https://sync", "", request, pushDevice()?.device), files, state, checkpoint: save, progress });
-      } finally {
-        await save();
+      } catch (e) {
+        // A different code tried offline, or refused by the library, must not replace a
+        // paused device’s last good history with an untouched cursor.
+        if (saved || state.seq) await save();
+        throw e;
       }
-      if (me === latest) tell(r);
+      await save();
+      if (active()) tell(r);
       return r;
     } catch (e) {
-      if (me === latest) tell(e instanceof Error ? e : new Error(String(e)));
+      if (active()) tell(e instanceof Error ? e : new Error(String(e)));
       return null;
     } finally {
       if (shown) dispatchEvent(new Event("ore:sync-done"));

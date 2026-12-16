@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { writeAtomic } from "../fsutil.ts";
 import { libraryRoot, type Library } from "../library.ts";
 import { withLock } from "../lock.ts";
-import { UNREADABLE_HISTORY, emptyState, recoverNote, sync, type Result, type State } from "./client.ts";
+import { UNREADABLE_HISTORY, checkedState, emptyState, recoverNote, sync, type Result, type State } from "./client.ts";
 import { fromRecoveryCode, keysFrom, newLibraryKey, recoveryCode } from "./crypto.ts";
 import { folderFiles } from "./folder.ts";
 import { httpRemote } from "./http.ts";
@@ -167,11 +167,7 @@ function savedState(root: string): State {
   }
   if (!saved || typeof saved.library !== "string") throw new Error(UNREADABLE_HISTORY);
   if (saved.library !== root) throw new Error("This sync history belongs to another library. Check your library folder before syncing.");
-  const state = saved.state;
-  if (!state?.files || typeof state.files !== "object" || Array.isArray(state.files) || !Number.isSafeInteger(state.seq) || state.seq < 0
-    || Object.values(state.files).some((f) => !f || typeof f.path !== "string" || !Number.isSafeInteger(f.version)
-      || (f.hash !== null && typeof f.hash !== "string") || (f.blob !== null && typeof f.blob !== "string"))) throw new Error(UNREADABLE_HISTORY);
-  return state;
+  return checkedState(saved.state);
 }
 
 export const syncNow = (lib: Library, go: typeof fetch = fetch) => exclusive(() => transfer(lib, go));

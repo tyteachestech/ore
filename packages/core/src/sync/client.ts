@@ -155,6 +155,14 @@ const PICTURE = /\.(jpe?g|png|gif|webp|avif)$/i;
 
 export const UNREADABLE_HISTORY = "Couldn’t read sync history on this device. Sync is paused. Keep your local files and report this problem.";
 
+/** A present but damaged history must never start a new library on either device. */
+export function checkedState(state: State): State {
+  if (!state?.files || typeof state.files !== "object" || Array.isArray(state.files) || !Number.isSafeInteger(state.seq) || state.seq < 0
+    || Object.values(state.files).some((f) => !f || typeof f.path !== "string" || !Number.isSafeInteger(f.version)
+      || (f.hash !== null && typeof f.hash !== "string") || (f.blob !== null && typeof f.blob !== "string"))) throw new Error(UNREADABLE_HISTORY);
+  return state;
+}
+
 export const emptyState = (): State => ({ seq: 0, files: {} });
 
 /** What stays on each device and never syncs (D78.6): the index, the device's own settings and logs, git. */

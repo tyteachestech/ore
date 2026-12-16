@@ -241,6 +241,8 @@ let scannedAt = 0;
 let lastSync = 0;
 let lastError: string | null = null;
 export const syncState = () => ({ icloud: !!disk && !disk.local, local: !!disk?.local, at: lastSync, scanned: scannedAt, unsent: unsent.size + inFlight, downloading: downloading.size, error: lastError });
+/** A sync cursor belongs to the mounted native folder, not the web view’s shared /lib alias. */
+export const syncFolder = () => disk?.root;
 export const localOnly = () => !!disk?.local && !disk.syncing;
 let timer: ReturnType<typeof setTimeout> | undefined;
 

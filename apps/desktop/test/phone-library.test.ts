@@ -10,11 +10,12 @@ async function phone(scenario: string) {
     let accepts = true, full = false;
     const { recoveryCode, keysFrom, fileId, seal } = await import("../../packages/core/src/sync/crypto.ts");
     const raw = new Uint8Array(32);
-    let remote;
+    let remote, code = recoveryCode(raw);
     const invoke = async (cmd, args, opts) => {
-      if (cmd === "sync_key") return recoveryCode(raw);
+      if (cmd === "sync_key") return code;
       if (cmd === "sync_call") {
-        const body = await remote(decodeURIComponent(opts.headers["x-path"]));
+        const body = await remote(decodeURIComponent(opts.headers["x-path"]), opts.headers["x-method"], args);
+        if (body instanceof Response) return new Uint8Array([body.status >> 8, body.status & 255, ...new Uint8Array(await body.arrayBuffer())]).buffer;
         return new Uint8Array([0, 200, ...body]).buffer;
       }
       if (cmd === "library_scan") return { files: [], waiting: [] };
@@ -25,14 +26,15 @@ async function phone(scenario: string) {
       }
       if (cmd === "sync_set_key") {
         calls.push(args.code ? "on" : "off");
+        if (accepts) code = args.code || null;
         return accepts;
       }
       throw new Error("unexpected " + cmd);
     };
     mock.module("@tauri-apps/api/core", () => ({ invoke }));
-    const { mountDisk, writeFileSync } = await import("./src/phone/fs.ts");
+    const { mountDisk, writeFileSync, readFileSync, existsSync } = await import("./src/phone/fs.ts");
     await mountDisk("/lib", "/folder", invoke, { local: true, syncing: true });
-    const { leaveSync, joinSync, syncNow } = await import("./src/phone/sync.ts");
+    const { leaveSync, joinSync, syncNow, noteHistory } = await import("./src/phone/sync.ts");
     const run = () => syncNow("/lib", f => f());
     globalThis.dispatchEvent = () => true;
     const stop = () => leaveSync().then(() => true, () => false);
@@ -105,4 +107,88 @@ test("a sync response that arrives after turning sync off cannot restore old his
     console.log(JSON.stringify({ stopped, calls, state: state() ?? null }));
   `);
   expect(out).toEqual({ stopped: true, calls: ["off"], state: null });
+});
+
+test("rejoining on this iPhone keeps the common version for edits, deletions, restored ratings and conflicting notes", async () => {
+  const out = await phone(String.raw`
+    store.clear();
+    // Both clients use the real encrypted protocol and the server's in-memory routes.
+    const { library, syncRoute } = await import("../../packages/cloud/src/library.ts");
+    const { sqlite } = await import("../../packages/cloud/src/sqlite.ts");
+    const { httpRemote } = await import("../../packages/core/src/sync/http.ts");
+    const { sync, emptyState } = await import("../../packages/core/src/sync/client.ts");
+    const blobs = new Map();
+    const lib = library(sqlite(":memory:"), { put: async (n,b) => blobs.set(n,b), get: async n => blobs.get(n) ?? null });
+    const go = (url, init) => syncRoute(lib, new Request(url, init), new URL(url));
+    remote = (path, method, bytes) => go("https://sync" + path, method === "PUT"
+      ? { method, body: bytes, headers: { "content-length": String(bytes.length) } } : { method });
+    const changed = "items/a/notes.md", gone = "items/b/doc.md", log = "reviews/2026-12.mac.jsonl", both = "skills/one/notes.md";
+    const mac = { [changed]: "before", [gone]: "removed", [log]: "1\n2\n", [both]: "original" };
+    const other = {
+      keys: await keysFrom(raw), remote: httpRemote("https://sync", "", go), state: emptyState(),
+      files: {
+        list: async () => Object.keys(mac),
+        read: async path => path in mac ? new TextEncoder().encode(mac[path]) : null,
+        write: async (path, bytes) => mac[path] = new TextDecoder().decode(bytes),
+        remove: async path => delete mac[path],
+      },
+    };
+    await sync(other);
+    await run();
+    await leaveSync();
+    mac[changed] = "Mac edit";
+    delete mac[gone];
+    mac[log] = "1\n";
+    mac[both] = "Mac conflict";
+    writeFileSync("/lib/" + both, "iPhone edit");
+    await sync(other);
+    await joinSync(recoveryCode(raw));
+    const result = await run();
+    await sync(other);
+    const conflict = (await noteHistory()).notes.find(n => n.conflict && n.path === both);
+    console.log(JSON.stringify({
+      changed: readFileSync("/lib/" + changed, "utf8"), gone: !existsSync("/lib/" + gone), log: readFileSync("/lib/" + log, "utf8"),
+      local: readFileSync("/lib/" + both, "utf8"), recover: conflict && await noteHistory(conflict.blob),
+      conflicts: result?.conflicts, mac, exposed: [...store.values()].some(v => v.includes(recoveryCode(raw))),
+    }));
+  `);
+  expect(out).toEqual({
+    changed: "Mac edit", gone: true, log: "1\n", local: "iPhone edit", recover: "Mac conflict",
+    conflicts: ["skills/one/notes.md"], exposed: false,
+    mac: { "items/a/notes.md": "Mac edit", "reviews/2026-12.mac.jsonl": "1\n", "skills/one/notes.md": "iPhone edit" },
+  });
+});
+
+test("an upgrade keeps paused history only for the same key and folder, even after trying a different code offline", async () => {
+  const out = await phone(`
+    store.set("ore.sync-state", JSON.stringify({ seq: 11, files: {}, lastComplete: 123 }));
+    const last = async () => (await noteHistory()).lastComplete ?? null;
+    await leaveSync();
+    await joinSync(recoveryCode(new Uint8Array(32).fill(8)));
+    const differentKey = await last();
+    remote = () => { throw new Error("offline"); };
+    await run();
+    await leaveSync();
+    await joinSync(recoveryCode(raw));
+    const same = await last();
+    await mountDisk("/lib", "/other", invoke, { local: true, syncing: true });
+    console.log(JSON.stringify({ differentKey, same, differentFolder: await last() }));
+  `);
+  expect(out).toEqual({ differentKey: null, same: 123, differentFolder: null });
+});
+
+test("damaged phone history pauses sync without replacing the cursor or sending a request", async () => {
+  const out = await phone(`
+    let requests = 0;
+    remote = () => { requests++; throw new Error("unexpected transfer"); };
+    const results = [];
+    for (const bad of ["null", '{"seq":7,"files":[]}', '{"seq":1,"files":{"a":{}}}']) {
+      store.set("ore.sync-state", bad);
+      const warning = await noteHistory().then(() => "", e => e.message);
+      await run();
+      results.push([warning.includes("Couldn’t read sync history"), state() === bad]);
+    }
+    console.log(JSON.stringify({ results, requests }));
+  `);
+  expect(out).toEqual({ results: [[true, true], [true, true], [true, true]], requests: 0 });
 });
