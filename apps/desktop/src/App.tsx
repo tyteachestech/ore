@@ -415,7 +415,7 @@ export function App() {
             continue;
           }
           const restored = "lessons" in a ? a.restored.length > 0 : !!a.restored;
-          const message = undo ? addedAgain(a.title, a.filed ?? [], restored, importSkills.current) : `Already here: “${a.title}”`;
+          const message = undo ? addedAgain(a.title, a.filed ?? [], restored, importSkills.current, [], false, "lessons" in a ? a.filings : undefined) : `Already here: “${a.title}”`;
           notify(`${message} (from your iPhone)`, "info", undo, redo);
         }
         for (const f of r.failed) if (!r.added.some((a) => a.inbox === f.id)) notify(`Couldn’t add ${f.url} from your iPhone: ${f.error}`, "error");
@@ -529,7 +529,7 @@ export function App() {
               ? `Added ${count(r.lessons.length, "lesson")} of “${r.course.title}”${filled ? `; ${filled}` : ""}`
               : filled
                 ? `“${r.course.title}”: ${filled}`
-                : addedAgain(r.course.title, r.filed, r.restored.length > 0, skills, to, r.first?.status === "done");
+                : addedAgain(r.course.title, r.filed, r.restored.length > 0, skills, to, r.first?.status === "done", r.filings);
             if (!r.lessons.length && !filled) here++;
             if (r.failed.length) {
               failure ??= `${added}. Lesson ${r.failed[0]!.part}${r.failed.length > 1 ? ` and ${r.failed.length - 1} more` : ""} failed: ${r.failed[0]!.error} Add the link again to retry just those.`;

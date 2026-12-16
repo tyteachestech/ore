@@ -165,7 +165,7 @@ export interface CourseAdded {
   failed: { part: number; title: string; error: string }[];
   /** Skills the course was filed under by this add that it didn't have. */
   filed: string[];
-  /** The individual lessons actually filed, including any with different skills before the add. */
+  /** The individual lessons filed or moved, including any with different skills before the add. */
   filings: (ImportFiling & { id: string })[];
   /** The archived lessons this add brought back, by id: its Undo archives these, not every lesson. */
   restored: string[];
@@ -211,7 +211,8 @@ export async function addCourse(lib: Library, plan: CoursePlan, opts: { skills?:
     if (item.meta.course!.part === part && !item.meta.archived_at && skills.every((k) => item.meta.skills.includes(k))) continue;
     try {
       const change = await fileItemSkills(lib, item.meta.id, { filed: skills, restore: true, coursePart: part });
-      if (change.filed.length) filings.push({ id: item.meta.id, filed: change.filed, preserved: change.preserved, topicSkills: change.topicSkills });
+      const { filed, preserved, topicSkills, move } = change;
+      if (filed.length || move) filings.push({ id: item.meta.id, filed, preserved, topicSkills, move });
       if (change.restored) restored.push(item.meta.id);
       for (const id of change.revived) revived.add(id);
     } catch (e) {

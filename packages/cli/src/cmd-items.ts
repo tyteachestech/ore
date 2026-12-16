@@ -102,6 +102,11 @@ function addedSource(item: Awaited<ReturnType<typeof addSource>>, path: string, 
 }
 export type AddedSource = ReturnType<typeof addedSource>;
 
+function appliedFiling({ meta, move }: Awaited<ReturnType<typeof fileItemSkills>>) {
+  return { ...meta, moved: !!move };
+}
+export type AppliedFiling = ReturnType<typeof appliedFiling>;
+
 async function importedInbox(lib: Library, owe: boolean) {
   const r = await importQueued(lib, async (url, skills, capture) => {
     // A playlist or a course the phone queued comes in here as a course, a lesson per video (D79): its own
@@ -728,9 +733,9 @@ export const itemCommands: Record<string, Command> = {
         if ([f.title, f.author, f.priority, f.skills, f.cards].some((flag) => flag !== undefined)) throw new Error("--filing must be a separate edit");
         let filing;
         try { filing = ImportFilingSchema.parse(JSON.parse(str(f.filing)!)); }
-        catch { throw new Error("--filing needs the filed skills and optional preserved exercise skills from an import"); }
-        const { meta } = await fileItemSkills(lib, id, { ...filing, undo: !!f.undo });
-        return { data: meta, text: meta.title };
+        catch { throw new Error("--filing needs the filing from an import"); }
+        const data = appliedFiling(await fileItemSkills(lib, id, { ...filing, undo: !!f.undo }));
+        return { data, text: data.title };
       }
       if (f.undo) throw new Error("--undo needs --filing");
       if (f.title === undefined && f.author === undefined && f.priority === undefined && f.skills === undefined) throw new Error("nothing to change (--title, --author, --priority or --skills)");

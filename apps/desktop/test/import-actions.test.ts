@@ -5,11 +5,12 @@ import { tempLibrary } from "../../../packages/core/test/helpers";
 import { writeNewCard } from "../../../packages/core/src/cards";
 import { importQueued, queueLink, queuedLinks } from "../../../packages/core/src/inbox";
 import { importOnPhone } from "../../../packages/core/src/ingest";
+import { addCourse } from "../../../packages/core/src/ingest/course";
 import { setNotes } from "../../../packages/core/src/notes";
 import { createItem, findItem, updateItemMeta } from "../../../packages/core/src/items";
 import { itemCardSkills, loadSkills } from "../../../packages/core/src/skills";
 import { ensureTopic, readTopic, writeTopic } from "../../../packages/core/src/topics";
-import { importHistory } from "../src/import-actions";
+import { addedAgain, importHistory } from "../src/import-actions";
 import { inOrder } from "../src/util";
 import type { AddedSource, InboxImports } from "../src/ore";
 
@@ -110,6 +111,37 @@ for (const device of ["Mac", "iPhone"]) {
     expect(again.archived_at).toBeUndefined();
   });
 }
+
+for (const filed of [false, true]) test(`Undo and Redo restore the playlist order ${filed ? "with" : "without"} new skills`, async () => {
+  const { lib, ore } = await library();
+  const course = { id: "practice", title: "Practice", url: "http://127.0.0.1:9/playlist" };
+  const lessons = ["One", "Two"].map((title) => ({ title, url: course.url + "/" + title }));
+  const ids: string[] = [];
+  for (const [index, lesson] of lessons.entries()) {
+    const item = await createItem(lib, { ...lesson, type: "article", body: lesson.title, course: { ...course, part: index + 1 }, skills: ["ai"] });
+    ids.push(item.meta.id);
+  }
+  const read = () => ids.map((id) => findItem(lib, id).meta);
+  const order = () => read().map((m) => m.course!.part);
+  const result = await addCourse(lib, { ...course, lessons: lessons.reverse() }, { skills: filed ? ["learning"] : [] });
+  const step = importHistory([{ ...result, lessons: [] }], ore, async () => {});
+  expect(order()).toEqual([2, 1]);
+  expect(step.undo).toBeDefined();
+  if (!filed) expect(addedAgain(course.title, [], false, [], [], false, result.filings)).toBe("Updated the lesson order in “Practice”");
+  await ore("edit", ids[0]!, "--title=Edited");
+  await step.undo!();
+  expect(order()).toEqual([1, 2]);
+  expect(read()[0]).toMatchObject({ title: "Edited", skills: ["ai"] });
+  await step.redo!();
+  expect(order()).toEqual([2, 1]);
+  expect(read()[0]!.skills).toEqual(filed ? ["ai", "learning"] : ["ai"]);
+  // Another device has already put One back and moved Two elsewhere.
+  for (const [i, id] of ids.entries()) await updateItemMeta(lib, id, (m) => ({ ...m, course: { ...m.course!, part: i ? 5 : 1 } }));
+  await step.undo!();
+  expect(order()).toEqual([1, 5]);
+  await step.redo!();
+  expect(order()).toEqual([1, 5]);
+});
 
 test("Undo pauses automatic retrieval of a partial shared playlist until Redo", async () => {
   const { lib, ore, add, show } = await library();

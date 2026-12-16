@@ -1,5 +1,5 @@
 import { allOrNone } from "./change";
-import type { AddedCourse, AddedSource, InboxImports, PhoneImports, Skill, ore } from "./ore";
+import type { AddedCourse, AddedSource, AppliedFiling, InboxImports, KeptPost, PhoneImports, ReleasedPost, Skill, ore } from "./ore";
 import { inOrder } from "./util";
 
 type Source = Pick<AddedSource | PhoneImports["added"][number], "id" | "kept" | "fromFeed" | "restored" | "revived" | "filed" | "preserved" | "topicSkills">;
@@ -14,11 +14,17 @@ export function importHistory(results: (Source | Course)[], run: typeof ore, ref
   const previews = new Set<string>();
   const filed = new Set<string>();
   const revived = new Set(results.flatMap((r) => r.revived ?? []));
-  const file = (r: Pick<Source, "id" | "filed" | "preserved" | "topicSkills">) => {
-    if (!r.filed?.length) return;
+  const file = (r: Source | Course["filings"][number]) => {
+    let move = "move" in r ? r.move : undefined;
+    if (!r.filed?.length && !move) return;
     filed.add(r.id);
-    const filing = JSON.stringify({ filed: r.filed, preserved: r.preserved, topicSkills: r.topicSkills ?? {} });
-    steps.push((redo) => run("edit", r.id, "--filing", filing, ...(redo ? [] : ["--undo"])));
+    steps.push(async (redo) => {
+      if (!r.filed?.length && !move) return;
+      const filing = JSON.stringify({ filed: r.filed, preserved: r.preserved, topicSkills: r.topicSkills ?? {}, move });
+      const result = await run<AppliedFiling>("edit", r.id, "--filing", filing, ...(redo ? [] : ["--undo"]));
+      // If someone else has moved it, Redo no longer owns this lesson's position.
+      if (move && !result.moved) move = undefined;
+    });
   };
   for (const r of results) {
     if ("lessons" in r) {
@@ -47,8 +53,8 @@ export function importHistory(results: (Source | Course)[], run: typeof ore, ref
     let mine = true;
     steps.push(async (redo) => {
       if (!mine) return;
-      mine = redo ? (await run<{ kept: boolean }>("feed", "keep", id)).kept
-        : (await run<{ preview: boolean }>("feed", "unkeep", id)).preview;
+      mine = redo ? (await run<KeptPost>("feed", "keep", id)).kept
+        : (await run<ReleasedPost>("feed", "unkeep", id)).preview;
     });
   }
   for (const id of archive) steps.push((redo) => run("archive", id, ...(redo ? ["--undo"] : [])));
@@ -68,11 +74,12 @@ export function importHistory(results: (Source | Course)[], run: typeof ore, ref
 /** The skills and archive changes are worth naming even if the source was already here. */
 export function addedAgain(
   title: string, filed: string[], restored: boolean, skills: Skill[],
-  to: string[] = [], done = false,
+  to: string[] = [], done = false, lessons?: Course["filings"],
 ) {
   const names = (ids: string[]) => ids.map((k) => skills.find((s) => s.id === k)?.name ?? k);
   const where = done ? ", under Done" : "";
   if (filed.length) return `Added “${title}” to ${names(filed).join(", ")}${restored ? ", back from Archived" : where}`;
   if (restored) return `“${title}” is back from Archived`;
+  if (lessons?.some((l) => l.move)) return `Updated the lesson order in “${title}”`;
   return `“${title}” is already ${to.length ? `in ${names(to).join(", ")}` : "here"}${where}`;
 }
