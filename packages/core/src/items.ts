@@ -353,39 +353,58 @@ function localItem(dir: string): Item | undefined {
 }
 
 // Accepts a full id or a unique prefix/suffix of one.
-export function findItem(lib: Library, ref: string): Item {
+export function findItem(lib: Library, ref: string, opts: { readOnly?: boolean } = {}): Item {
   const key = ref.toUpperCase();
   let blocked: unknown;
   const exact = isUlid(key);
-  const matches = (dir: string) => {
-    const id = dir.slice(-26);
-    return id.startsWith(key) || id.endsWith(key);
-  };
+  const matchesId = (id: string) => exact ? id === key : id.startsWith(key) || id.endsWith(key);
+  const matches = (dir: string) => matchesId(dir.slice(-26));
+  const away = new Map<string, unknown>();
   const folders = itemFolders(lib, (error, dir) => {
-    if (matches(dir) || (!exact && !ID_END.test(dir))) throw error;
+    if (matches(dir)) {
+      away.set(dir, error);
+      return;
+    }
+    if (!exact && !ID_END.test(dir)) throw error;
     blocked = error;
   });
   const candidates = folders.filter(matches);
-  // Include folders whose doc.md has become a placeholder (F-new-import-same-id).
-  if (candidates.length > 1 && new Set(candidates.map((d) => d.slice(-26))).size === 1) {
-    const one = oncePerId(candidates.flatMap((dir) => localItem(dir) ?? []))[0];
-    if (one) return one;
+  if (away.size) {
+    candidates.push(...away.keys());
+    candidates.sort();
   }
-  const hits = candidates.filter((d) => existsSync(join(d, "doc.md")));
-  if (hits.length > 1) throw new Error(`"${ref}" matches ${hits.length} items; use more of the id`);
-  if (hits.length === 1) {
+  const found: Item[] = [];
+  let damaged: unknown;
+  for (const dir of candidates) {
+    // A folder suffix is a hint. Check the document ID even for a single
+    // match, and never substitute a copy for a downloading original.
+    if (away.has(dir)) throw away.get(dir);
+    const path = join(dir, "doc.md");
+    const present = candidates.length > 1 ? localStat(path) : existsSync(path);
+    if (!present) continue;
     try {
-      return readItemDir(hits[0]!);
+      const item = readItemDir(dir);
+      if (!matchesId(item.meta.id)) continue;
+      // An exact read now has the same first match as the sorted list.
+      // A write must still account for every candidate before it starts.
+      if (exact && opts.readOnly) return item;
+      found.push(item);
     } catch (e) {
       // A hand edit or a sync conflict broke its frontmatter: say which file and where, not the parser's words alone
       // (real-use round 8: "YAML Parse error: Unexpected character" on a note save named no file).
       // One he has no permission to read already says where and what to check.
       if ((e as { code?: string } | null)?.code === "EBUSY") throw e;
-      if (["EDEADLK", "EDEADLOCK"].includes((e as { code?: string } | null)?.code ?? "")) throw new Error(sourceWaiting(hits[0]!));
+      if (["EDEADLK", "EDEADLOCK"].includes((e as { code?: string } | null)?.code ?? "")) throw new Error(sourceWaiting(dir));
       if (["EACCES", "EPERM"].includes((e as { code?: string } | null)?.code ?? "")) throw new Error(errorLine(e));
-      throw new Error(`This source’s doc.md can’t be read (${errorLine(e)}). Fix the lines between the --- lines at the top of ${basename(hits[0]!)}/doc.md`);
+      damaged ??= new Error(`This source’s doc.md can’t be read (${errorLine(e)}). Fix the lines between the --- lines at the top of ${basename(dir)}/doc.md`);
+      // Only a read can skip a malformed duplicate as the source list does.
+      if (!opts.readOnly) throw damaged;
     }
   }
+  const hits = oncePerId(found);
+  if (hits.length > 1) throw new Error(`"${ref}" matches ${hits.length} items; use more of the id`);
+  if (hits.length === 1) return hits[0]!;
+  if (damaged) throw damaged;
   // A copy in Finder carries the same id. Its document cannot stand in for the original.
   const waiting = candidates.find((dir) => existsSync(join(dir, ".doc.md.icloud")));
   if (waiting) throw new Error(sourceWaiting(waiting));
@@ -396,7 +415,7 @@ export function findItem(lib: Library, ref: string): Item {
     if (ID_END.test(dir)) continue;
     try {
       const item = readItemDir(dir);
-      if (item.meta.id.startsWith(key) || item.meta.id.endsWith(key)) renamed.push(item);
+      if (matchesId(item.meta.id)) renamed.push(item);
     } catch (e) {
       if (!exact) continue;
       const code = (e as { code?: string } | null)?.code;

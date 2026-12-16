@@ -339,7 +339,7 @@ export const itemCommands: Record<string, Command> = {
       const unavailable: string[] = [];
       const selected: SourceRow[] | null = f.cached ? cachedCatalog(lib) : f.ids === undefined ? sourceCatalog(lib, unavailable) : [...new Set(strs(f.ids))].flatMap((id) => {
         // A source gone since (removed, or deleted in Finder) is left out: the app drops its row.
-        try { return [sourceRow(lib, findItem(lib, id))]; } catch (e) {
+        try { return [sourceRow(lib, findItem(lib, id, { readOnly: true }))]; } catch (e) {
           if (e instanceof Error && e.message.startsWith("no item matches")) return [];
           throw e;
         }
@@ -386,7 +386,7 @@ export const itemCommands: Record<string, Command> = {
     options: { annotations: { type: "boolean" } },
     async run([ref], f) {
       const lib = openLibrary();
-      const item = findItem(lib, need(ref, "<item>"));
+      const item = findItem(lib, need(ref, "<item>"), { readOnly: true });
       const annotations = anchorAnnotations(item);
       const data = await shownJson(lib, item, annotations);
       const text = f.annotations
