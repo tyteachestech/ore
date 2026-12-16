@@ -14,7 +14,7 @@ import { is, isNotes, label, useKeymap, keepKeysIn } from "./keys";
 import { clickBelow, LinkedFrom, NoteBody, useNotes } from "./Notes";
 import { FindBar, onceFound } from "./Find";
 import { escTaken, Hint } from "./Hint";
-import { Working } from "./Working";
+import { useLate, Working } from "./Working";
 import { askFirst, MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { DotRing } from "./Ring";
 import { Gem, GEM_WORD, gemHint, GemRing, levelRing, NearGoal, type GemKind } from "./Gem";
@@ -638,6 +638,8 @@ function Growth({ points }: { points: SkillStats["growth"] }) {
  *  counts or badges them (D23). */
 function Questions({ skill, onQuestion, onOpenSource, onAdded, notify }: { skill: string; onQuestion: (q: Question) => void; onOpenSource: (id: string) => void; onAdded: () => void; notify: Notify }) {
   const [qs, setQs] = useState<Question[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const opening = useLate(qs === null && !loadError, 300);
   const [showAnswered, setShowAnswered] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -660,14 +662,15 @@ function Questions({ skill, onQuestion, onOpenSource, onAdded, notify }: { skill
   useEffect(() => {
     let live = true;
     const at = writes.current;
+    setLoadError(null);
     ore<Question[]>("questions", opt("skill", skill)).then(
       (r) => live && (writes.current === at ? setQs(r) : writes.current % 2 ? (owed.current = true) : reload()),
-      (e) => live && notify(errorText(e), "error"),
+      (e) => live && setLoadError(errorText(e)),
     );
     return () => {
       live = false;
     };
-  }, [skill, notify, version, changes]);
+  }, [skill, version, changes]);
 
   const { setStatus, remove } = useQuestionEdits(setQs, notify);
 
@@ -723,8 +726,13 @@ function Questions({ skill, onQuestion, onOpenSource, onAdded, notify }: { skill
           }}
         />
       )}
-      {qs && !qs.length && !asking && <p className="quiet">No questions yet. Add one with +, or highlight a passage as a question while you read.</p>}
-      {find && !found.length && <p className="quiet">No questions match “{find}”.</p>}
+      {!qs && !loadError && opening && <p className="quiet"><Working stage="read" label="Loading questions…" /></p>}
+      {loadError && <div className="empty-state err" role="alert">
+        <p>{loadError}</p>
+        <button className="pill-btn" onClick={reload}>Try again</button>
+      </div>}
+      {!loadError && qs && !qs.length && !asking && !find && <p className="quiet">No questions yet. Add one with +, or highlight a passage as a question while you read.</p>}
+      {!loadError && qs && find && !found.length && <p className="quiet">No questions match “{find}”.</p>}
       {/* Open and Answered are the header's tabs (D226); a search looks through both. */}
       {!(byStatus && showAnswered) && (showAll || find ? open : open.slice(0, QUESTION_CAP)).map((q) => (
         <QuestionRow key={q.id} q={q} skill={skill} onQuestion={onQuestion} onOpenSource={onOpenSource} onAdded={onAdded} onStatus={setStatus} onRemove={remove} onChanged={reload} onWriting={writing} notify={notify} />
