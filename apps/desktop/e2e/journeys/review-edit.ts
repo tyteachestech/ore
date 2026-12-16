@@ -1,5 +1,6 @@
 // Review's exercise once answered: its passage, editing it, key points, retiring, failures to load, and the try check-in.
 import { type Page } from "playwright";
+import type { ReviewOpening } from "../../src/ore";
 import { answered, duringReply, settled, typeFact, awayAndBack, hold, isHeld, journey, openSource, ore, oreCalls, passageIn, release, reveal, startReview, TESTING, type TryRec, until } from "../harness";
 
 for (const ratedBefore of [false, true]) journey(`review: a Tutor card with no passage still offers Open in source after the answer, and it opens that source; ${ratedBefore ? "earned end screen" : "no ratings"} (F107)`, async (page) => {
@@ -458,13 +459,19 @@ journey("review that can't start because ore failed offers Try again, focused, w
 journey("review: a card that fails to load offers Try again, focused, which loads it without losing the rating before it; Undo clears the error", async (page) => {
   const q = page.locator(".review-q");
   const session = page.locator(".review");
-  // Every load of a card other than the first one shown fails: the next card loads while he answers
-  // this one, and again when it is due if that failed (and twice under React's dev StrictMode).
+  // F-new-review-retry-fixture. The first exercise may come with the queue.
+  // Fail every read of the next one, including the one made while he answers.
   let firstId: string | undefined;
   const failNext = async () => {
     await page.route(/\/ore$/, async (route) => {
       const { args } = JSON.parse(route.request().postData() ?? "{}") as { args?: string[] };
-      if (args?.[0] !== "card" || args[1] !== "show" || args[3] !== "--review" || (firstId ??= args[2]) === args[2]) return route.fallback();
+      if (args?.[0] === "due" && args.includes("--with-today")) {
+        const response = await route.fetch();
+        const { queue } = await response.json() as ReviewOpening;
+        firstId = queue[0]!.id;
+        return route.fulfill({ response });
+      }
+      if (args?.[0] !== "card" || args[1] !== "show" || !args.includes("--review") || firstId === args[2]) return route.fallback();
       await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify("Couldn’t read the card.") });
     });
   };
@@ -474,6 +481,7 @@ journey("review: a card that fails to load offers Try again, focused, which load
   // error goes with the card it was about.
   await failNext();
   await startReview(page, null);
+  if (!firstId || await page.locator(".review-card").getAttribute("data-id") !== firstId) throw new Error("expected to start on the queue's first exercise");
   const first = await q.innerText();
   await reveal(page);
   await page.getByRole("button", { name: "Good", exact: true }).click();

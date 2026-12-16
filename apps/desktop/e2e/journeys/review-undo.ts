@@ -1,7 +1,7 @@
 // Review's ratings, the end screen, and ⌘Z of a rating, also while it saves and from Home.
 import { join } from "node:path";
 import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { AGENTS, showAnswer, typeFact, hold, isHeld, journey, LIB, ore, oreCalls, release, reveal, startReview, until, openQuiz, emit } from "../harness";
+import { AGENTS, showAnswer, typeFact, hold, isHeld, journey, LIB, ore, oreCalls, release, reveal, startReview, until, openQuiz, emit, withReviewExercise } from "../harness";
 
 journey("review: ⌘Z on the end screen takes the last rating back and returns to that card; ⇧⌘Z gives it again", async (page) => {
   await page.getByRole("button", { name: "Start review" }).click();
@@ -629,16 +629,15 @@ journey("review: a rating undone and given again leaves no Redo to press", async
 
 journey("review: a card's passage reads as the page shows it, without its Markdown", async (page) => {
   // A highlight keeps the source's Markdown (bold, a link, emphasis); the passage under the answer shows the words.
-  // The first card is given such a highlight in what `ore` answers, so the journey leans on no other's state.
+  // F-new-review-passage-fixture. The first question gets this highlight even on the opening reply.
+  await withReviewExercise(page, exercise => Object.assign(exercise, { annotation: "md-passage", evidence: [] }));
   const exact = "Retrieval prompts should produce **consistent** answers, as [Matuschak](https://example.test/prompts) puts it,\nlighting the *same bulbs* each time.";
   await page.route(/\/ore$/, async (route) => {
     const body = route.request().postData() ?? "";
-    const card = body.includes('"args":["card","show",');
-    if (!card && !body.includes('"args":["show",')) return route.fallback();
+    if (!body.includes('"args":["show",')) return route.fallback();
     const res = await route.fetch();
     const json = await res.json();
-    if (card) Object.assign(json, { annotation: "md-passage", evidence: [] });
-    else json.annotations = [...(json.annotations ?? []), { id: "md-passage", exact, intent: "card", status: "open" }];
+    json.annotations = [...(json.annotations ?? []), { id: "md-passage", exact, intent: "card", status: "open" }];
     await route.fulfill({ response: res, json });
   });
   await startReview(page, null);
