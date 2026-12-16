@@ -704,12 +704,17 @@ for (const shared of [true, false]) for (const listed of [false, true]) {
   });
 }
 
-// F-new-source-retitled-marks
-for (const intent of ["keep", "card", "question", "apply"] as const) {
-  test(`listing a retitled source keeps its local highlights usable during another download (${intent})`, async () => {
+// F-new-source-retitled-marks, F-new-source-retitled-second-log
+for (const intent of ["keep", "card", "question", "apply"] as const) for (const second of intent === "question" || intent === "apply" ? [true, false] : [false]) {
+  test(`listing a retitled source keeps its local highlights usable during another download (${intent}, ${second ? "second device" : "one device"})`, async () => {
     const lib = await tempLibrary();
-    const item = await createItem(lib, { type: "article", title: "Learn", body: "Retrieval helps." });
-    const mark = addHighlight(item, { exact: item.body, intent });
+    const item = await createItem(lib, { type: "article", title: "Learn", body: "Spacing matters. Retrieval helps." });
+    const first = join(item.dir, "annotations 2.jsonl"); // sorts before every device name
+    if (second) {
+      addHighlight(item, { exact: "Spacing matters.", intent: "keep" });
+      renameSync(join(item.dir, readdirSync(item.dir).find(name => name.endsWith(".jsonl"))!), first);
+    }
+    const mark = addHighlight(item, { exact: "Retrieval helps.", intent });
     const id = item.meta.id;
     await renameItem(lib, id, "Learning");
     const other = join(dirname(item.dir), "Other");
@@ -724,6 +729,7 @@ for (const intent of ["keep", "card", "question", "apply"] as const) {
     };
     expect(current().annotation.rev).toBe(1);
     expect(sourceCatalog(lib).filter(row => !row.unavailable)).toMatchObject([{ dir: item.dir }]);
+    if (second) renameSync(first, join(lib.root, "moved-log"));
     const local = current();
     reviseAnnotation(local.item, local.annotation, { note: "Try it tomorrow." });
     expect(current().annotation.rev).toBe(2);

@@ -54,18 +54,17 @@ export function cachedCatalog(lib: Library): SourceRow[] | null {
   return documents && oncePerId(documents.map(({ row }) => row));
 }
 
-export type ListedFolder = {
+export type ListedFolder = Pick<SourceRow, "firstHighlight" | "questions" | "tries"> & {
   id: string;
   title: string;
   stamp: string;
-  firstHighlight?: string;
 };
 
 /** Keep the identity of every folder separate from the one shown per source. */
 export function lastListing(lib: Library, rows?: Map<string, Stored>) {
   const docs = (rows ? catalogDocuments(lib, rows) : cachedDocuments(lib)) ?? [];
   const folders = new Map<string, ListedFolder>(docs.map(({ row, stamp }) =>
-    [row.dir, { id: row.meta.id, title: row.meta.title, stamp, firstHighlight: row.firstHighlight }]));
+    [row.dir, { id: row.meta.id, title: row.meta.title, stamp, firstHighlight: row.firstHighlight, questions: row.questions, tries: row.tries }]));
   const listed = new Map(oncePerId(docs.map(({ row }) => row)).map(row => [row.meta.id, row.dir]));
   return { folders, listed };
 }

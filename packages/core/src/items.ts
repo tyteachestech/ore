@@ -433,8 +433,11 @@ function atCapturePath(lib: Library, { dir, meta }: Pick<Item, "dir" | "meta">, 
     return ext && (slug.endsWith("-" + ext) || named(slug + "." + ext)) ? "named" : "retained";
   }
   // After a retitle the local history can also tie the document to its folder.
-  // When there is an earlier list, verify continuity with a mark it saw here.
-  if (sourceHistory(dir).log.some(a => a.item === meta.id && isUlid(a.id) && (!prior || prior.firstHighlight === a.id))) return "retained";
+  // Another device can keep a known question or plan after the first
+  // highlight's log disappears. Both the earlier and current IDs must match.
+  const known = new Set([prior?.firstHighlight]);
+  if (prior) for (const mark of [...prior.questions, ...prior.tries]) if (mark?.item === meta.id) known.add(mark.id);
+  if (sourceHistory(dir).log.some(a => a.item === meta.id && isUlid(a.id) && (!prior || known.has(a.id)))) return "retained";
   return false;
 }
 
