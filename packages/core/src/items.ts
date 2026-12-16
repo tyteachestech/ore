@@ -392,10 +392,13 @@ const validLog = (dir: string) => completeLog(dir).filter(validRevision);
 // A document or one device's file can remain unchanged while another
 // device's latest question or plan disappears. Check append-only history
 // so a later edit or deletion can still account for the listed revision.
-function includesListedRevisions(dir: string, log: Annotation[], listed: ListedFolder) {
-  if (listed.checkLogs && !hasListedLogs(dir, listed.stamp)) return false;
+function includesListedRevisions(log: Annotation[], listed: ListedFolder) {
   const versions = new Set(log.filter(a => a.item === listed.id).map(versionOf));
   return listed.revisions.every(mark => versions.has(versionOf(mark)));
+}
+
+function includesListedWork(dir: string, log: Annotation[], listed: ListedFolder) {
+  return (!listed.checkLogs || hasListedLogs(dir, listed.stamp)) && includesListedRevisions(log, listed);
 }
 
 // A matching source ID can occur in multiple folders. Before changing
@@ -410,7 +413,7 @@ function includesHistory(item: Pick<Item, "dir" | "meta">, log: Annotation[], ot
     // The first ID is only a hint. A truncated hint cannot identify a
     // missing highlight. Still compare every listed question and plan.
     if (folder.firstHighlight && isUlid(folder.firstHighlight) && !log.some(a => a.item === id && a.id === folder.firstHighlight)) return false;
-    if (!includesListedRevisions(item.dir, log, folder)) return false;
+    if (!includesListedWork(item.dir, log, folder)) return false;
   }
   if (!other.length) return true;
   const own = new Set(log.map(revisionKey));
@@ -523,9 +526,10 @@ export function unavailableOriginals<T>(lib: Library, blocked: ReadonlyMap<strin
     // The folder's own listed revisions matter even when a second folder
     // was selected. A later edit only adds to this history.
     const current = () => checked ??= verified || known?.id !== id || (!known.checkLogs && !known.revisions.length)
-      || includesListedRevisions(item.dir, local(), known);
+      || includesListedWork(item.dir, local(), known);
     let confirmed: ReturnType<typeof atCapturePath> | undefined;
-    const atCapture = () => confirmed ??= current() && atCapturePath(lib, item, prior, verified);
+    const atCapture = () => confirmed ??= (current() || (known?.checkLogs === "copy" && includesListedRevisions(local(), known)))
+      && atCapturePath(lib, item, prior, verified);
     // A chapter number alone does not establish a copy. Finder may
     // append a number to an ID, or the word “copy” to any name.
     const finderCopy = (p: Problem) => p.base === item.dir && winner?.dir !== p.dir
