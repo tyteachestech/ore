@@ -135,7 +135,7 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
     singleFlight(async () => {
       setChecking(true);
       try {
-        await reads.load(ore, setData, true);
+        await reads.load(ore, setData, () => ore<FeedData>("feed", "--refresh"));
         setLoadError(null);
       } catch (e) {
         notifyNow.current(errorText(e), "error");

@@ -414,7 +414,7 @@ test("a late Feed read or failure cannot replace the newer check or a newer loca
     const draw = (d: FeedData) => shown.push(d.posts[0]!.title);
     const pending = reads.load((...args: string[]) => args.includes("--cached") ? Promise.resolve(null) : first.promise, draw);
     await tick();
-    await reads.load(async () => issue("current"), draw, check);
+    await reads.load(async () => issue("current"), draw, check ? async () => issue("current") : undefined);
     if (fail) first.reject(new Error("old failure"));
     else first.resolve(issue("old"));
     expect(await pending).toBeUndefined();

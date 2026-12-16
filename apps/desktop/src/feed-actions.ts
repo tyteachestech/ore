@@ -123,7 +123,7 @@ export function feedReads() {
     /** On opening, already downloaded posts can show before the check for newly kept sources.
      *  A missing or damaged catalog can wait for the real answer. A successful check of the sites
      *  also supersedes any local read started before those new posts were saved. */
-    async load(run: (...args: string[]) => Promise<FeedData | null>, show: (d: FeedData) => void, check = false) {
+    async load(run: (...args: string[]) => Promise<FeedData | null>, show: (d: FeedData) => void, check?: () => Promise<FeedData>) {
       const id = check ? local : ++local;
       if (!check && id === 1 && !stamp) {
         void run("feed", "--cached").then((d) => {
@@ -132,7 +132,7 @@ export function feedReads() {
       }
       let shown: FeedData | undefined;
       try {
-        await read((again) => run("feed", ...(check && !again ? ["--refresh"] : [])), (d) => {
+        await read((again) => check && !again ? check() : run("feed"), (d) => {
           if (!check && id !== local) return;
           if (!d) throw new Error("Couldn’t read the Feed.");
           if (check) local++;
