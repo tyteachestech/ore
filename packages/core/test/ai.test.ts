@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
@@ -35,7 +35,7 @@ import { paths } from "../src/library.ts";
 // A fake `claude` on PATH that replays canned structured outputs in order.
 let binDir = "";
 const savedPath = process.env.PATH;
-function fakeClaude(outputs: unknown[]) {
+function fakeClaude(outputs: unknown[], denied: string[] = []) {
   const queue = join(binDir, "queue.json");
   writeFileSync(queue, JSON.stringify(outputs));
   writeFileSync(join(binDir, "count"), "0");
@@ -47,7 +47,7 @@ fs.writeFileSync(dir + "/count", String(n + 1));
 fs.appendFileSync(dir + "/args.jsonl", JSON.stringify(process.argv.slice(2)) + "\\n");
 const out = JSON.parse(fs.readFileSync(dir + "/queue.json", "utf8"))[n];
 if (fs.existsSync(dir + "/while.js")) require(dir + "/while.js"); // what happens in the library while the AI runs
-console.log(JSON.stringify({ type: "result", is_error: false, structured_output: out, modelUsage: { "claude-fake-1": { outputTokens: 10 } } }));
+console.log(JSON.stringify({ type: "result", is_error: false, structured_output: out, permission_denials: ${JSON.stringify(denied.map((file_path) => ({ tool_name: "Read", tool_input: { file_path } })))}, modelUsage: { "claude-fake-1": { outputTokens: 10 } } }));
 `;
   writeFileSync(join(binDir, "claude"), script);
   chmodSync(join(binDir, "claude"), 0o755);
@@ -339,6 +339,59 @@ describe("AI adapter", () => {
     const r = await runAgent(lib, { prompt: "grade", cwd: lib.root, schema: Schema, input: {} });
     expect(r).toMatchObject({ data: { rating: 3 }, runs: 2 });
     expect(r.usage.input_tokens).toBeGreaterThanOrEqual(7);
+  });
+
+  test("Claude sees the permitted real file on both attempts through a library symlink", async () => {
+    const lib = await tempLibrary();
+    const alias = join(binDir, "My library");
+    symlinkSync(lib.root, alias);
+    const file = join(alias, "example.md");
+    writeFileSync(file, "An example.");
+    fakeClaude([{}, { rating: 3 }], [join(alias, "other.md")]);
+    await runAgent(lib, { prompt: "grade", cwd: lib.root, files: [file], schema: Schema, input: {} });
+    expect(calls()).toBe(2);
+    for (const line of readFileSync(join(binDir, "args.jsonl"), "utf8").trim().split("\n")) {
+      const args = JSON.parse(line);
+      expect(args[1]).toContain(realpathSync(file));
+      expect(args).toContain(`Read(/${realpathSync(lib.root)}/**)`);
+    }
+  });
+
+  const spaced = { prequestions: ["Why space?", "Why not mass?"], skills: [], suggested_skill: { name: "Learning", hook: "" }, topics: [{ slug: "spacing", name: "Spacing", summary: "s" }], drafts: [] };
+
+  test("a denied source read fails even with valid structured output", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "Spacing beats massing." });
+    fakeClaude([spaced], [item.docPath]);
+    await expect(enrichItem(lib, item.meta.id)).rejects.toThrow(/couldn’t read/);
+    expect(enrichError(lib, item.meta.id)).toMatch(/couldn’t read/);
+    expect(findItem(lib, item.meta.id).meta.enriched_at).toBeUndefined();
+    expect(calls()).toBe(1);
+  });
+
+  test("enrich replaces untouched inbox placeholders and refuses fresh ones", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "Spacing beats massing." });
+    const prequestions = ["[Placeholder: file permission denied]", "[Placeholder 2: allow read access]"];
+    await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, enriched_at: m.captured_at, prequestions: prequestions.map((q) => ({ q })) }));
+    expect(needsEnrich(findItem(lib, item.meta.id), [])).toBe(true);
+    fakeClaude([{ ...spaced, prequestions }, spaced]);
+    expect((await enrichItem(lib, item.meta.id)).prequestions).toEqual(spaced.prequestions);
+    expect(calls()).toBe(2);
+    expect(needsEnrich(findItem(lib, item.meta.id), [])).toBe(false);
+  });
+
+  test("opening a source still lets it repair placeholders until an answer or skip", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "Spacing beats massing." });
+    const id = item.meta.id;
+    await updateItemMeta(lib, id, (m) => ({ ...m, enriched_at: m.captured_at, prequestions: [{ q: "[Placeholder: file permission denied]" }, { q: "[Placeholder 2: allow read access]" }] }));
+    await setItemStatus(lib, id, "reading");
+    expect(needsEnrich(findItem(lib, id), [])).toBe(true);
+    await setPrequestionAttempt(lib, id, 1, { before: "no idea" });
+    expect(needsEnrich(findItem(lib, id), [])).toBe(false);
+    await updateItemMeta(lib, id, (m) => ({ ...m, prequestions: m.prequestions!.map(({ q }) => ({ q, skipped: "left_out" as const })) }));
+    expect(needsEnrich(findItem(lib, id), [])).toBe(false);
   });
 
   test("a failed enrich leaves its reason for the reader until one succeeds", async () => {
