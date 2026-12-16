@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { readFileSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { addHighlight, findAnnotation } from "../src/annotations.ts";
 import { findCard, listCards, writeNewCard } from "../src/cards.ts";
@@ -8,12 +8,15 @@ import { createItem, findItem, updateItemMeta } from "../src/items.ts";
 import { paths, type Library } from "../src/library.ts";
 import { findVariant, type Variant } from "../src/remix.ts";
 import { loadSkills } from "../src/skills.ts";
+import { readReviews } from "../src/reviews.ts";
 import { recordReview } from "../src/study.ts";
 import { tempLibrary } from "./helpers.ts";
 
-async function ore(lib: Library, args: string[]) {
-  const child = Bun.spawn(["bun", join(import.meta.dir, "../../cli/src/ore.ts"), ...args, "--json"], {
-    env: { ...process.env, ORE_LIBRARY: lib.root, ORE_NO_ENRICH: "1", ORE_AI: "", ORE_AI_MODEL: "" },
+async function ore(lib: Library, args: string[], options: { background?: boolean } = {}) {
+  // Exercise the real launch checks with no access to AI tools or login settings.
+  const env = options.background ? { PATH: lib.root, HOME: lib.root, ORE_NO_ENRICH: "" } : { ...process.env, ORE_NO_ENRICH: "1" };
+  const child = Bun.spawn([process.execPath, join(import.meta.dir, "../../cli/src/ore.ts"), ...args, "--json"], {
+    env: { ...env, ORE_LIBRARY: lib.root, ORE_AI: "", ORE_AI_MODEL: "" },
     stdin: "ignore", stdout: "pipe", stderr: "pipe",
   });
   const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
@@ -116,6 +119,30 @@ for (const folder of ["cards", "reviews"] as const) test(`a course edit waits fo
   expect(findCard(lib, card.meta.id).meta.skills).toEqual(["teaching"]);
 });
 
+for (const action of ["file", "rename", "archive"]) test(`a course change waits for an offloaded lesson before editing the others (${action}, F-new-course-hidden-lesson)`, async () => {
+  const lib = await tempLibrary();
+  const lesson = (part: number) => createItem(lib, { type: "markdown", title: "Lesson " + part, body: "Recall helps.",
+    course: { id: "course-test", title: "Original", part }, skills: ["learning"] });
+  const first = await lesson(1);
+  const last = await lesson(2);
+  const args = action === "archive" ? ["course", "archive", "course-test"] :
+    ["course", "set", "course-test", "--title", "Changed", ...(action === "file" ? ["--skills", "teaching"] : [])];
+  const pending = join(last.dir, ".doc.md.icloud");
+  renameSync(last.docPath, pending);
+  const before = saved(lib);
+  const result = await ore(lib, args);
+  expect(result.code).toBe(1);
+  expect(result.data.error).toMatch(/iCloud.*Finder/);
+  expect(saved(lib)).toEqual(before);
+  renameSync(pending, last.docPath);
+  expect((await ore(lib, args)).code).toBe(0);
+  for (const source of [first, last]) {
+    const { meta } = findItem(lib, source.meta.id);
+    if (action === "archive") expect(meta.archived_at).toBeTruthy();
+    else expect(meta).toMatchObject({ course: { title: "Changed" }, skills: [action === "file" ? "teaching" : "learning"] });
+  }
+});
+
 for (const folder of ["cards", "reviews"] as const) test(`a combined source edit waits for the filing before changing metadata (${folder}, F-new-edit-filing-folder)`, async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "markdown", title: "Learning", body: "Recall helps.", skills: ["learning"] });
@@ -187,10 +214,56 @@ for (const folder of ["cards", "reviews"]) test(`a saved goal does not depend on
   const lib = await tempLibrary();
   await reviewedExercise(lib);
   renameSync(join(lib.root, folder), join(lib.root, `.${folder}.icloud`));
-  const result = await ore(lib, ["goal", "--minutes", "23", "--remix", "true"]);
+  const result = await ore(lib, ["goal", "--minutes", "23", "--remix", "true"], { background: true });
   expect(loadSkills(lib).review).toMatchObject({ goal_minutes: 23, remix: true });
   expect(result.code).toBe(0);
   expect(result.data).toMatchObject({ goal_minutes: 23, remix: true });
+});
+
+test("a saved rating keeps Undo when the next variant cannot be read (F-new-remix-receipt)", async () => {
+  const lib = await tempLibrary();
+  const id = await reviewedExercise(lib);
+  const before = readReviews(lib);
+  mkdirSync(paths.variants(lib, id)); // the second Good qualifies for a remix, but its log is unreadable
+  const result = await ore(lib, ["review", id, "--rating", "3", "--confidence", "2"], { background: true });
+  expect(readReviews(lib)).toHaveLength(2);
+  expect(result.code).toBe(0);
+  expect(result.data).toMatchObject({ card: id, rating: 3 });
+  expect((await ore(lib, ["review", id, "--undo", result.data.ts])).code).toBe(0);
+  expect(readReviews(lib)).toEqual(before);
+});
+
+test("a failed worker launch keeps the saved goal, rejection and session receipts (F-new-study-worker)", async () => {
+  const lib = await tempLibrary();
+  const id = await reviewedExercise(lib);
+  await recordReview(lib, id, { rating: 3, confidence: 2 });
+  const v = addVariant(lib, id);
+  await ore(lib, ["goal", "--remix", "false"]);
+  writeFileSync(paths.logs(lib), "unavailable"); // no worker can open its log
+  const run = (args: string[]) => ore(lib, args, { background: true });
+  const goal = await run(["goal", "--minutes", "23", "--remix", "true"]);
+  const rejection = await run(["variant", "reject", id, v]);
+  const session = await run(["session", "start"]);
+  expect(loadSkills(lib).review).toMatchObject({ goal_minutes: 23, remix: true });
+  expect(findVariant(lib, id, v).status).toBe("rejected");
+  expect([goal.code, rejection.code, session.code]).toEqual([0, 0, 0]);
+  expect(goal.data).toMatchObject({ goal_minutes: 23, remix: true });
+  expect(rejection.data).toMatchObject({ id: v, status: "rejected" });
+  expect((await ore(lib, ["variant", "restore", id, rejection.data.id])).code).toBe(0);
+  expect(findVariant(lib, id, v).status).toBe("ready");
+  expect((await ore(lib, ["session", "end", session.data.id])).code).toBe(0);
+});
+
+test("changing minutes or rejecting an ineligible variant starts no remix worker (F-new-remix-unused)", async () => {
+  const lib = await tempLibrary();
+  const id = await reviewedExercise(lib); // one Good, needs two
+  const v = addVariant(lib, id);
+  const log = join(paths.logs(lib), "remix.log");
+  expect((await ore(lib, ["goal", "--minutes", "22"], { background: true })).code).toBe(0);
+  const afterGoal = existsSync(log);
+  rmSync(log, { force: true });
+  expect((await ore(lib, ["variant", "reject", id, v], { background: true })).code).toBe(0);
+  expect([afterGoal, existsSync(log)]).toEqual([false, false]);
 });
 
 test("Bad version keeps its receipt when history is unavailable for a replacement (F-new-bad-version-history)", async () => {
@@ -198,7 +271,7 @@ test("Bad version keeps its receipt when history is unavailable for a replacemen
   const id = await reviewedExercise(lib);
   const v = addVariant(lib, id);
   renameSync(paths.reviews(lib), join(lib.root, ".reviews.icloud"));
-  const result = await ore(lib, ["variant", "reject", id, v]);
+  const result = await ore(lib, ["variant", "reject", id, v], { background: true });
   expect(findVariant(lib, id, v)).toMatchObject({ rev: 2, status: "rejected" });
   expect(result.code).toBe(0);
   expect(result.data).toMatchObject({ id: v, rev: 2, status: "rejected" });

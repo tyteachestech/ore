@@ -477,6 +477,87 @@ for (const whole of [false, true]) test(`a cold iPhone cannot use incomplete rat
   });
 });
 
+for (const folder of ["skills", "skills/learning"]) test(`the phone waits for the skill note's folder before opening an empty editor (${folder}, F-new-phone-note-parent)`, async () => {
+  const out = await phone(String.raw`
+    const fs = await import("./src/phone/fs.ts");
+    import * as native from "node:fs";
+    mock.module("node:fs", () => ({ ...native, ...fs }));
+    const { getNotes, setNotes } = await import("../../packages/core/src/notes.ts");
+    const { defaultSkillsYaml } = await import("../../packages/core/src/skills.ts");
+    const root = (await import("node:os")).tmpdir() + "/ore-phone-" + crypto.randomUUID();
+    const ref = { skill: "learning" };
+    let blocked = ["${folder}"];
+    const disk = { "skills.yaml": defaultSkillsYaml() };
+    if (blocked[0] !== "skills") disk["skills/teaching/notes.md"] = "Ready";
+    const shell = (cmd, args) => {
+      if (cmd === "library_scan") return { files: Object.keys(disk).map(p => [p,1,"1"]), waiting: [], blocked, blockedDirs: blocked };
+      if (cmd === "library_read") return args.paths.map(p => disk[p]);
+      return invoke(cmd, args);
+    };
+    await mountDisk(root, "/folder", shell);
+    const refused = [];
+    for (const action of [() => getNotes({root}, ref), () => setNotes({root}, ref, "New text", "")]) {
+      try { await action(); refused.push(false); }
+      catch (e) { if (e.code !== "EBUSY") throw e; refused.push(true); }
+    }
+    await fs.flush();
+    const before = { refused, writes: calls.length };
+    if (blocked[0] !== "skills") before.other = getNotes({root}, {skill: "teaching"}).text;
+    blocked = [];
+    disk["skills/learning/notes.md"] = "Prior note";
+    await fs.rescan();
+    console.log(JSON.stringify({ before, text: getNotes({root}, ref).text }));
+  `);
+  expect(out).toEqual({
+    before: { refused: [true, true], writes: 0, ...(folder === "skills" ? {} : { other: "Ready" }) },
+    text: "Prior note",
+  });
+});
+
+for (const action of ["Accept", "Delete"]) for (const scope of ["year", "source"]) {
+  test(`a cold phone checks the sources needed by skill Undo before any write (${action}, ${scope}, F-new-skill-undo-source)`, async () => {
+    const out = await phone(String.raw`
+      const fs = await import("./src/phone/fs.ts");
+      import * as native from "node:fs";
+      mock.module("node:fs", () => ({ ...native, ...fs }));
+      const { loadSkills, restoreSkill, undoSuggestedSkill } = await import("../../packages/core/src/skills.ts");
+      const { findItem } = await import("../../packages/core/src/items.ts");
+      const root = (await import("node:os")).tmpdir() + "/ore-phone-" + crypto.randomUUID();
+      const lib = {root}, accepted = ${action === "Accept"};
+      const skill = { id: "learning", name: "Learning", priority: "P3" };
+      const id = "01M9X000000000000000000000", other = "01M9X000000000000000000001";
+      const folder = "items/2025/lesson-" + id;
+      const doc = id => "---\nid: " + id + "\ntype: markdown\ntitle: Saved\ncaptured_at: '2025'\ntext_sha256: hash\nstatus: inbox\nskills: " + (accepted ? "[learning]" : "[]") + "\n---\nText";
+      const disk = { "skills.yaml": JSON.stringify({ skills: accepted ? [skill] : [] }) };
+      if (accepted) disk["items/2026/other-" + other + "/doc.md"] = doc(other);
+      let blocked = ["${scope}" === "year" ? "items/2025" : folder];
+      const shell = (cmd, args) => {
+        if (cmd === "library_scan") return { files: Object.keys(disk).map(p => [p,1,"1"]), waiting: [], blocked, blockedDirs: blocked };
+        if (cmd === "library_read") return args.paths.map(p => disk[p]);
+        return invoke(cmd, args);
+      };
+      await mountDisk(root, "/folder", shell);
+      const undo = () => accepted
+        ? undoSuggestedSkill(lib, other, { suggestion: { name: "Learning" }, skill: "learning", created: true, filed: true })
+        : restoreSkill(lib, { skill, at: 0, items: [{ id, archived: false }], cards: [], topics: [] });
+      let error;
+      try { await undo(); } catch (e) { error = e.code; }
+      await fs.flush();
+      const before = { error, writes: calls.length, skills: loadSkills(lib).skills.length };
+      blocked = [];
+      disk[folder + "/doc.md"] = doc(id);
+      await fs.rescan();
+      if (before.writes === 0) await undo();
+      console.log(JSON.stringify({ before, skills: loadSkills(lib).skills, lesson: findItem(lib, id).meta.skills,
+        original: accepted ? findItem(lib, other).meta.skills : [] }));
+    `);
+    expect(out).toEqual({
+      before: { error: "EBUSY", writes: 0, skills: action === "Accept" ? 1 : 0 },
+      skills: [{ id: "learning", name: "Learning", priority: "P3" }], lesson: ["learning"], original: [],
+    });
+  });
+}
+
 for (const scope of ["source", "year", "items", "renamed", "document", "unrelated"]) test(`a cold iPhone keeps a saved place when a source folder cannot be listed (${scope})`, async () => {
   const out = await phone(String.raw`
     const fs = await import("./src/phone/fs.ts");

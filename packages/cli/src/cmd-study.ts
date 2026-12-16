@@ -5,7 +5,7 @@ import {
   AiStamp, CardState, cardStates, calibration, raterStats, loadParams, addCellCard, addFigureCard, figureFile, findItem, findItemDir, cardsToRemix, firstEndThisWeek, readReviews, doctor, findVariant, inHeadOk, cardHistory, loadSkills, rejectVariant, remixCard, restoreVariant, remixStats, reviewVersion, writeVariantContent, dueQueue, reviewOpening, endSession, sessionMissed, findCard, libraryStats, skillReport, listCards, openIndex, openLibrary, optimize, paths,
   mergedReviews, readCardFile, rebuildIndex, recordReview, reminderNote, reviewSettings, skillsFileProblems, setAiVendor, setAiModel, setJobAi, jobAi, AI_JOBS, savedModel, listModels, chooseVendor, setReviewSettings, snapshot, historyPaused, startSession, reopenSession, today, undoReview, withLock, writeCardContent, writeCardMeta, type AiJob, type Card, type Library, type QueueEntry, type EndReceipt, type Variant,
 } from "@ore/core";
-import { startCatchUp, startPendingRemix, startRemix } from "./background.ts";
+import { startCatchUp, startRemix } from "./background.ts";
 import type { Command } from "./types.ts";
 import { int, need, oneOf, readStdin, str, strs, table } from "./util.ts";
 
@@ -66,7 +66,7 @@ const reviewRow = (e: QueueEntry) => ({
 });
 export type ReviewRow = ReturnType<typeof reviewRow>;
 function openingJson({ today, queue }: ReturnType<typeof reviewOpening>, limit?: number) {
-  return { today, queue: (limit === undefined ? queue : queue.slice(0, limit)).map(reviewRow) };
+  return { today, queue: queue.slice(0, limit).map(reviewRow) };
 }
 export type ReviewOpening = ReturnType<typeof openingJson>;
 /** `ore due`: one exercise in queue order. */
@@ -138,13 +138,16 @@ export const studyCommands: Record<string, Command> = {
       }
       if (sub === "edit") {
         const c = findCard(lib, id);
-        const stateOf = cardStates(lib);
+        let stateOf = cardStates(lib);
         const editor = process.env.VISUAL || process.env.EDITOR || "vi";
         // The editor talks to the terminal on stderr's side, so stdout keeps only Ore's answer (JSON with --json).
         const proc = Bun.spawn(["sh", "-c", `${editor} "$1" >&2`, "sh", c.path], { stdio: ["inherit", "inherit", "inherit"] });
         const code = await proc.exited;
         if (code !== 0) throw new Error(`the editor (${editor}) exited with ${code}, so nothing was saved`);
         const after = readCardFile(c.path);
+        // Review can advance during an edit. If the history went away after the save, keep
+        // the preflight state instead of reporting a failed edit that cannot be undone.
+        try { stateOf = cardStates(lib); } catch { /* Last readable state. */ }
         return { data: cardJson(lib, after, stateOf(after)), text: `Saved ${after.meta.id}` };
       }
       if (sub === "set") {
@@ -193,7 +196,7 @@ export const studyCommands: Record<string, Command> = {
         return { data: openingJson(reviewOpening(lib, new Date(), opts), limit) };
       }
       const all = dueQueue(lib, new Date(), opts);
-      const q = limit === undefined ? all : all.slice(0, limit);
+      const q = all.slice(0, limit);
       const data = f.review ? q.map(reviewRow) : q.map(dueJson);
       if (f.json) return { data }; // The app never reads the terminal listing of the entire backlog.
       const text = q.length
@@ -235,7 +238,7 @@ export const studyCommands: Record<string, Command> = {
         elapsed_ms: int(f["elapsed-ms"], "elapsed-ms"), finishing: Boolean(f.finishing), session: str(f.session), variant: str(f.variant), in_head: Boolean(f["in-head"]), cued: int(f.cued, "cued"), retried: Boolean(f.retried),
       });
       // A card that just became remixable, or used up its variants, gets new ones written ahead.
-      startRemix(lib, cardsToRemix(lib, [findCard(lib, r.card)]));
+      startRemix(lib, { card: r.card });
       const days = Math.round((Date.parse(r.due_next) - Date.now()) / 86_400_000);
       return { data: r, text: `Logged ${r.card}: rating ${r.rating}${r.finishing ? " (finished draft → live)" : ""}. Next due ${r.due_next.slice(0, 10)} (${days}d).` };
     },
@@ -308,7 +311,7 @@ export const studyCommands: Record<string, Command> = {
         plan: str(f.plan),
         reminder: f.reminder === "off" ? "" : str(f.reminder),
       });
-      if (r.remix) startPendingRemix(lib);
+      if (f.remix === "true") startRemix(lib, "enabled");
       return { data: r, text: `Goal ${r.goal_minutes} min a day${r.weekdays_only ? ", weekdays only" : ""}; up to ${r.new_per_day} new cards a day; remix ${r.remix ? "on" : "off"}${r.plan ? `\nAfter ${r.plan}, I review.` : ""}${r.reminder ? `\nReminder at ${r.reminder}` : ""}` };
     },
   },
@@ -365,7 +368,7 @@ export const studyCommands: Record<string, Command> = {
       if (sub === "start") {
         const r = await startSession(lib, new Date(), { stack: Boolean(f.stack) });
         // Catch up on variants missed while the Mac slept (D8); this session shows the originals.
-        if (reviewSettings(lib).remix) startPendingRemix(lib);
+        startRemix(lib, "session");
         startCatchUp(lib);
         return { data: { id: r.id, ts: r.ts }, text: `Session ${r.id} started` };
       }
@@ -408,8 +411,7 @@ export const studyCommands: Record<string, Command> = {
         return { data: v, text: `Restored variant ${v.id}` };
       }
       const v = await rejectVariant(lib, need(card, "<card>"), need(variant, "<variant>"), str(f.reason));
-      // The worker checks history and whether a replacement is needed. The rejection already succeeded.
-      if (reviewSettings(lib).remix) startRemix(lib, [v.card]);
+      startRemix(lib, { card: v.card });
       return { data: v, text: `Rejected variant ${v.id}` };
     },
   },

@@ -19,7 +19,8 @@ fn wanted(name: &str) -> bool {
 fn library_folder(parent: &str, name: &str) -> bool {
     let year = |s: &str| s.len() == 4 && s.bytes().all(|b| b.is_ascii_digit());
     match parent {
-        "" => matches!(name, "cards" | "reviews" | "sessions" | "items"),
+        "" => matches!(name, "cards" | "reviews" | "sessions" | "items" | "skills"),
+        "skills" => !name.starts_with('.') && !wanted(name),
         "items" => year(name),
         _ => parent.strip_prefix("items/").is_some_and(year)
             && !name.starts_with('.') && Path::new(name).extension().is_none(),
@@ -399,6 +400,27 @@ mod tests {
             let list = scan(root, local, if local { offline } else { |_| {} });
             assert!(list.blocked_dirs.is_empty());
             assert_eq!(list.files.len(), dirs.len());
+        }
+    }
+
+    #[test]
+    fn a_skill_note_folder_in_icloud_is_requested_and_blocked_until_readable() {
+        static REQUESTS: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+        for dir in ["skills", "skills/learning"] {
+            let folder = tempfile::tempdir().unwrap();
+            let root = folder.path();
+            let path = root.join(dir);
+            let marker = path.with_file_name(format!(".{}.icloud", path.file_name().unwrap().to_str().unwrap()));
+            fs::create_dir_all(marker.parent().unwrap()).unwrap();
+            fs::write(&marker, "").unwrap();
+            let list = scan(root, false, |p| REQUESTS.lock().unwrap().push(p.to_owned()));
+            assert_eq!(list.blocked_dirs, [dir]);
+            assert_eq!(std::mem::take(&mut *REQUESTS.lock().unwrap()), [root.to_owned(), path]);
+            fs::remove_file(marker).unwrap();
+            land(&root.join("skills/learning/notes.md"), b"Prior note").unwrap();
+            let next = scan(root, false, |_| {});
+            assert!(next.blocked.is_empty());
+            assert_eq!(next.files[0].0, "skills/learning/notes.md");
         }
     }
 

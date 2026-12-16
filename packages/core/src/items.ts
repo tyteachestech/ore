@@ -3,7 +3,7 @@ import { basename, dirname, join } from "node:path";
 import { z } from "zod";
 import { parseFrontmatter, stringifyFrontmatter } from "./frontmatter.ts";
 import { redoVersion, saveAutomaticUpdate, saveKeptPost } from "./feed-undo.ts";
-import { errorLine, fileStamp, sha256, subdirs, writeAtomic } from "./fsutil.ts";
+import { errorLine, fileStamp, requireLocal, sha256, subdirs, writeAtomic } from "./fsutil.ts";
 import { isUlid, nowIso, slugify, ulid } from "./ids.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
@@ -430,6 +430,33 @@ export const oncePerId = <T extends Pick<Item, "meta" | "dir">>(items: T[]): T[]
  *  previewed are never listed, unless `preview` (then only those). */
 export function listItems(lib: Library, opts: { archived?: boolean; preview?: boolean } = {}): Item[] {
   return oncePerId(readable(itemDirs(lib), readItemDir)).filter((i) => !!i.meta.preview === !!opts.preview && (opts.preview || !!i.meta.archived_at === !!opts.archived));
+}
+
+/** A change that depends on every source cannot use a partial list. With a receipt,
+ *  only its sources matter. Skip real deletions, and allow an unrelated folder
+ *  to wait when all the named sources are accounted for. */
+export function itemsForChange(lib: Library, needed?: ReadonlySet<string>): Item[] {
+  if (needed?.size === 0) return [];
+  requireLocal(paths.items(lib));
+  let blocked: unknown;
+  const items: Item[] = [];
+  for (const dir of itemFolders(lib, (error) => { blocked ??= error; })) {
+    if (needed && ID_END.test(dir) && !needed.has(dir.slice(-26))) continue;
+    try {
+      const path = join(dir, "doc.md");
+      requireLocal(path);
+      const info = statSync(path, { throwIfNoEntry: false });
+      if (!info) continue;
+      // A previously opened document can still be shown while it downloads.
+      // Its old contents must never be used for a write.
+      if ("unavailable" in info && info.unavailable) throw info.unavailable;
+      const item = readItemDir(dir);
+      if (!item.meta.preview && (!needed || needed.has(item.meta.id))) items.push(item);
+    } catch (e) { blocked ??= e; }
+  }
+  const found = oncePerId(items);
+  if (blocked && (!needed || found.length !== needed.size)) throw blocked;
+  return found;
 }
 
 /** Live and archived sources in one read; with `preview`, the Feed's previews too. */

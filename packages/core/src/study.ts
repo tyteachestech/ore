@@ -2,7 +2,7 @@ import { visibleWords } from "./marks.ts";
 import { dirname, join } from "node:path";
 import { annotationRevs } from "./annotations.ts";
 import { findCard } from "./cards.ts";
-import { withIndex, type CardRow, type LibraryIndex } from "./db.ts";
+import { withIndex, withReviewIndex, type CardRow, type LibraryIndex } from "./db.ts";
 import { deviceLog, latestRevs, readJsonl } from "./fsutil.ts";
 import { itemDirs, type AiStamp } from "./items.ts";
 import { localDay, nowIso } from "./ids.ts";
@@ -248,8 +248,8 @@ export function selectDueFrom(inputs: ReturnType<typeof dueInputs>, opts: QueueO
 
 /** The session receipt also needs the source priorities this check just read. */
 export function sessionQueue(lib: Library, now: Date) {
-  return withIndex(lib, undefined, (index) => {
-    const { due, retries, drafts, items } = selectDue(index, now, readReviews(lib), readSessions(lib));
+  return withReviewIndex(lib, undefined, (index, { reviews }) => {
+    const { due, retries, drafts, items } = selectDue(index, now, reviews, readSessions(lib));
     return { caughtUp: !due.length && !retries.length && !drafts.length, items };
   });
 }
@@ -262,8 +262,7 @@ export function isCaughtUp(lib: Library, now: Date): boolean {
 // misses (D360) and putting today's retries near the front (placeRetries).
 export function dueQueue(lib: Library, now = new Date(), opts: QueueOptions = {}, open?: LibraryIndex): QueueEntry[] {
   if (opts.early && !opts.item && !opts.skills?.length) return [];
-  return withIndex(lib, open, (index) => {
-    const reviews = readReviews(lib);
+  return withReviewIndex(lib, open, (index, { reviews }) => {
     return orderedDue(selectDue(index, now, reviews, readSessions(lib), opts), reviews, opts, loadParams(lib));
   });
 }

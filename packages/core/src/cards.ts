@@ -2,7 +2,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { z } from "zod";
 import { parseFrontmatter, stringifyFrontmatter } from "./frontmatter.ts";
-import { requireLocal, visible, writeAtomic } from "./fsutil.ts";
+import { localMarkdownNames, requireLocal, visible, writeAtomic } from "./fsutil.ts";
 import { nowIso, ulid } from "./ids.ts";
 import { AiStamp, Evidence, readable } from "./items.ts";
 import { paths, type Library } from "./library.ts";
@@ -125,6 +125,12 @@ export function cardFiles(lib: Library): string[] {
 export function listCards(lib: Library, item?: string): Card[] {
   if (item !== undefined) return sourceCards(lib, item);
   return uniqueCards(readable(cardFiles(lib), readCardFile));
+}
+
+/** Unlike a list, deleting a skill must not skip even one unreadable exercise. */
+export function cardsForChange(lib: Library): Card[] {
+  const dir = paths.cards(lib);
+  return uniqueCards(localMarkdownNames(dir).map((name) => readCardFile(join(dir, name))));
 }
 
 function uniqueCards<T extends { path: string; meta: { id: string } }>(cards: T[]): T[] {

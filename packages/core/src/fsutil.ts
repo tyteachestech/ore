@@ -35,6 +35,30 @@ export function requireLocal(path: string): void {
     throw new Error(`“${basename(path)}” is in iCloud. Download it in Finder, then try again.`);
 }
 
+/** A whole-skill change must see all exercises and topics that name the skill. */
+export function localMarkdownNames(dir: string): string[] {
+  requireLocal(dir);
+  if (!existsSync(dir)) return [];
+  const names = readdirSync(dir);
+  const pending = names.find((n) => /^\.[^.].*\.md\.icloud$/i.test(n));
+  if (pending) throw new Error(`“${pending.slice(1, -7)}” is in iCloud. Download it in Finder, then try again.`);
+  return names.filter((n) => !n.startsWith(".") && n.endsWith(".md")).sort();
+}
+
+export const REVIEW_LOG = /^\d{4}-\d{2}\b.*\.jsonl$/;
+
+/** The month's logs can include separate devices and conflicted copies. A hidden
+ *  placeholder means the history would be incomplete, even with other logs present. */
+export function historyFiles(dir: string, kind: "review" | "session"): string[] {
+  requireLocal(dir);
+  if (!existsSync(dir)) return [];
+  const files = readdirSync(dir);
+  const log = kind === "review" ? REVIEW_LOG : /^[^.].*\.jsonl$/;
+  const pending = files.find((f) => f.startsWith(".") && /\.icloud$/i.test(f) && log.test(f.slice(1, -7).toLowerCase()));
+  if (pending) throw new Error(`Part of your ${kind} history is in iCloud. Download “${pending.slice(1, -7)}” in Finder, then try again.`);
+  return files.filter((f) => log.test(f)).sort().map((f) => join(dir, f));
+}
+
 // Atomic write: temp file in the same directory, then rename.
 /** The real time, for a file's age and the machine's boot: `ore` can run with a moved clock (ORE_CLOCK_OFFSET_MS,
  *  F739, whose Date carries its `offset`), and a file written a moment ago must not look days old to a lock or a prune.

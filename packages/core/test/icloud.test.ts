@@ -15,7 +15,8 @@ import { readReviews, reviewLogFiles } from "../src/reviews.ts";
 import { endSession, readSessions, startSession } from "../src/sessions.ts";
 import { acceptSuggestedSkill, loadSkills, removeSkill, restoreSkill, undoSuggestedSkill } from "../src/skills.ts";
 import { cardHistory, dueQueue, recordReview } from "../src/study.ts";
-import { today } from "../src/today.ts";
+import { reviewOpening, today } from "../src/today.ts";
+import { ensureTopic, readTopic } from "../src/topics.ts";
 import { tempLibrary } from "./helpers.ts";
 import { readProbe } from "./helpers/read-probe.ts";
 
@@ -263,6 +264,36 @@ for (const scope of ["file", "folder"]) test(`an offloaded review log cannot mak
   expect(readReviews(lib)[1]!.state_before.reps).toBe(1);
 });
 
+test("an offloaded session log cannot hide a retry owed past midnight (F-new-offloaded-session-log)", async () => {
+  const { lib, card } = await library();
+  const started = new Date(2026, 5, 1, 23, 58);
+  const main = await startSession(lib, started);
+  await recordReview(lib, card.meta.id, { rating: 1, confidence: 1, session: main.id, now: new Date(2026, 5, 1, 23, 59) });
+  const now = new Date(2026, 5, 2, 0, 1);
+  const file = deviceLog(paths.sessionLog(lib, started));
+  const holder = evict(file);
+  expect(() => reviewOpening(lib, now, { start: true })).toThrow(/session.*iCloud.*Finder/i);
+  expect(() => today(lib, now)).toThrow(/session.*iCloud.*Finder/i);
+  renameSync(holder, file);
+  expect(reviewOpening(lib, now, { start: true }).queue[0]).toMatchObject({ id: card.meta.id, relearn: true });
+  expect(today(lib, now).caught_up).toBe(false);
+});
+
+test("a quick quiz checks the session underneath it before appending its own start", async () => {
+  const { lib } = await library();
+  const started = new Date(2026, 5, 1, 12);
+  const first = await startSession(lib, started);
+  const file = deviceLog(paths.sessionLog(lib, started));
+  const holder = evict(file);
+  const now = new Date(2026, 6, 1, 12);
+  await expect(startSession(lib, now, { stack: true })).rejects.toThrow(/session.*iCloud.*Finder/i);
+  expect(existsSync(deviceLog(paths.sessionLog(lib, now)))).toBe(false);
+  expect(readFileSync(paths.openSession(lib), "utf8")).toBe(first.id);
+  renameSync(holder, file);
+  const next = await startSession(lib, now, { stack: true });
+  expect(readSessions(lib)).toEqual([first, next]);
+});
+
 test("an offloaded sessions folder protects past receipts and the open session on Mac (F-new-mac-session-folder)", async () => {
   const { lib, item } = await library();
   const first = await startSession(lib);
@@ -345,6 +376,111 @@ test("Undo of a suggested skill waits for the exercises it filed (F-new-undo-sug
   expect(listCards(lib)[0]!.meta.skills).toEqual(card.meta.skills);
 });
 
+for (const action of ["Accept", "Delete"]) test(`skill Undo waits for an individual exercise before restoring anything (${action}, F-new-skill-undo-exercise)`, async () => {
+  const { lib, item, card } = await library();
+  let undo: () => Promise<unknown>;
+  if (action === "Accept") {
+    await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, suggested_skill: { name: "Spacing" } }));
+    const accepted = await acceptSuggestedSkill(lib, item.meta.id);
+    undo = () => undoSuggestedSkill(lib, item.meta.id, accepted.undo);
+  } else {
+    await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, skills: ["learning"] }));
+    const { removed } = await removeSkill(lib, "learning", { archive: true });
+    undo = () => restoreSkill(lib, removed);
+  }
+  const holder = evict(card.path);
+  const bytes = () => [paths.skills(lib), item.docPath, holder].map((p) => readFileSync(p, "utf8"));
+  const before = bytes();
+  await expect(undo()).rejects.toThrow(/iCloud.*Finder/);
+  expect(bytes()).toEqual(before);
+  renameSync(holder, card.path);
+  await undo();
+  expect(listCards(lib)[0]!.meta.skills).toEqual(["learning"]);
+  expect(loadSkills(lib).skills.map((s) => s.id)).toContain("learning");
+  expect(findItem(lib, item.meta.id).meta.skills).toEqual(action === "Accept" ? item.meta.skills : ["learning"]);
+});
+
+for (const scope of ["source", "topic"]) test(`deleting a skill waits for every file it may have to untag (${scope})`, async () => {
+  const { lib, item, card } = await library();
+  await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, skills: ["learning"] }));
+  const { topic } = ensureTopic(lib, { slug: "spacing", name: "Spacing", status: "active", skills: ["learning"] });
+  const file = scope === "source" ? item.docPath : topic.path;
+  const holder = evict(file);
+  const bytes = () => [paths.skills(lib), card.path, scope === "source" ? topic.path : item.docPath].map((p) => readFileSync(p, "utf8"));
+  const before = bytes();
+  await expect(removeSkill(lib, "learning")).rejects.toThrow(/iCloud.*Finder/);
+  expect(bytes()).toEqual(before);
+  renameSync(holder, file);
+  const { removed } = await removeSkill(lib, "learning");
+  expect(removed.items[0]?.id).toBe(item.meta.id);
+  expect(removed.topics[0]?.id).toBe(topic.slug);
+});
+
+for (const scope of ["exercise", "topic"]) test(`Undo Accept keeps a new skill that another file started using (${scope})`, async () => {
+  const { lib, item, card } = await library();
+  await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, suggested_skill: { name: "Spacing" } }));
+  const { skill, undo } = await acceptSuggestedSkill(lib, item.meta.id);
+  const file = scope === "exercise"
+    ? writeNewCard(lib, { kind: "card", item: item.meta.id, skills: [skill.id], topics: [], content_type: "fact", question: "How long?", answer: "One day", rubric: [] }).path
+    : ensureTopic(lib, { slug: "spacing", name: "Spacing", status: "active", skills: [skill.id] }).topic.path;
+  const holder = evict(file);
+  const restore = () => undoSuggestedSkill(lib, item.meta.id, undo);
+  const bytes = () => [paths.skills(lib), item.docPath, card.path].map((p) => readFileSync(p, "utf8"));
+  const before = bytes();
+  await expect(restore()).rejects.toThrow(/iCloud.*Finder/);
+  expect(bytes()).toEqual(before);
+  renameSync(holder, file);
+  await restore();
+  expect(loadSkills(lib).skills).toContainEqual(skill);
+  expect(findItem(lib, item.meta.id).meta.skills).not.toContain(skill.id);
+});
+
+test("Undo Accept checks the skill list before changing the source or exercises", async () => {
+  const { lib, item, card } = await library();
+  await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, suggested_skill: { name: "Spacing" } }));
+  const { skill, undo } = await acceptSuggestedSkill(lib, item.meta.id);
+  const holder = evict(paths.skills(lib));
+  const restore = () => undoSuggestedSkill(lib, item.meta.id, undo);
+  const bytes = () => [item.docPath, card.path].map((p) => readFileSync(p, "utf8"));
+  const before = bytes();
+  await expect(restore()).rejects.toThrow(/skills\.yaml.*iCloud.*Finder/);
+  expect(bytes()).toEqual(before);
+  renameSync(holder, paths.skills(lib));
+  await restore();
+  expect(loadSkills(lib).skills).not.toContainEqual(skill);
+});
+
+test("Undo Delete waits for the topics named in its receipt", async () => {
+  const { lib } = await library();
+  const { topic } = ensureTopic(lib, { slug: "spacing", name: "Spacing", status: "active", skills: ["learning"] });
+  const { removed } = await removeSkill(lib, "learning");
+  const holder = evict(topic.path);
+  const before = readFileSync(paths.skills(lib), "utf8");
+  await expect(restoreSkill(lib, removed)).rejects.toThrow(/iCloud.*Finder/);
+  expect(readFileSync(paths.skills(lib), "utf8")).toBe(before);
+  renameSync(holder, topic.path);
+  await restoreSkill(lib, removed);
+  expect(readTopic(lib, topic.slug)?.meta.skills).toEqual(["learning"]);
+});
+
+test("Undo of a deleted skill skips actual deletions and waits for a single source in iCloud", async () => {
+  const { lib, item, card } = await library();
+  await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, skills: ["learning"] }));
+  const gone = (await addSnippet(lib, { text: "Removed later", skills: ["learning"] })).item;
+  const { removed } = await removeSkill(lib, "learning", { archive: true });
+  const holder = evict(item.docPath);
+  const before = readFileSync(paths.skills(lib), "utf8");
+  await expect(restoreSkill(lib, removed)).rejects.toThrow(/iCloud.*Finder/);
+  expect(readFileSync(paths.skills(lib), "utf8")).toBe(before);
+  renameSync(holder, item.docPath);
+  rmSync(gone.dir, { recursive: true });
+  rmSync(card.path);
+  await restoreSkill(lib, removed);
+  expect(findItem(lib, item.meta.id).meta.skills).toEqual(["learning"]);
+  expect(existsSync(card.path)).toBe(false);
+  expect(existsSync(gone.dir)).toBe(false);
+});
+
 test("restoring a deleted skill waits for its previously filed exercises (F-new-restore-skill-folder)", async () => {
   const data = await library();
   const { lib, item, card } = data;
@@ -392,6 +528,24 @@ for (const code of ["EACCES", "EIO", "EDEADLK"]) test(`a failed exercise read on
     const result = { during, after: today(lib, tomorrow).due };
   `);
   expect(result).toEqual({ during: code, after: 1 });
+});
+
+for (const whole of [false, true]) test(`a skill note waits for its folder before reading or saving (${whole ? "all skills" : "one skill"}, F-new-skill-note-folder)`, async () => {
+  const lib = await tempLibrary();
+  const ref = { skill: "learning" };
+  const { dir } = await setNotes(lib, ref, "Prior note");
+  const folder = whole ? dirname(dir) : dir;
+  const holder = evict(folder);
+  expect(() => getNotes(lib, ref)).toThrow(/iCloud.*Finder/);
+  await expect(setNotes(lib, ref, "New text", "")).rejects.toThrow(/iCloud.*Finder/);
+  expect(existsSync(folder)).toBe(false);
+  if (!whole) expect((await setNotes(lib, { skill: "teaching" }, "Other note")).text).toBe("Other note");
+  renameSync(holder, folder);
+  expect(getNotes(lib, ref).text).toBe("Prior note");
+  const saved = await setNotes(lib, ref, "New text", "");
+  expect(saved.merged).toBe(true);
+  expect(saved.text).toContain("Prior note");
+  expect(saved.text).toContain("New text");
 });
 
 test("an offloaded note stays protected even while its source text is downloaded", async () => {

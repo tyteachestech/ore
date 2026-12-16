@@ -1,8 +1,7 @@
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { statSync } from "node:fs";
 import { z } from "zod";
-import { appendJsonl, deviceLog, fileStamp, readJsonl, requireLocal } from "./fsutil.ts";
+import { appendJsonl, deviceLog, fileStamp, historyFiles, readJsonl } from "./fsutil.ts";
 import { AiStamp } from "./items.ts";
 import { paths, type Library } from "./library.ts";
 
@@ -67,13 +66,7 @@ const replayable = (l: Record<string, unknown>): l is Review =>
 /** The month logs: `2026-10.jsonl` from before, one per device (`2026-10.<device>.jsonl`), and any
  *  conflicted copy a synced folder made. */
 export function reviewLogFiles(lib: Library): string[] {
-  const dir = paths.reviews(lib);
-  requireLocal(dir);
-  if (!existsSync(dir)) return [];
-  const files = readdirSync(dir);
-  const pending = files.find((f) => /^\.\d{4}-\d{2}\b.*\.jsonl\.icloud$/i.test(f));
-  if (pending) throw new Error(`Part of your review history is in iCloud. Download “${pending.slice(1, -7)}” in Finder, then try again.`);
-  return files.filter((f) => /^\d{4}-\d{2}\b.*\.jsonl$/.test(f)).sort().map((f) => join(dir, f));
+  return historyFiles(paths.reviews(lib), "review");
 }
 
 // All reviews, oldest first, without the ones taken back. The log is the source of truth for

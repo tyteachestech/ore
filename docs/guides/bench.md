@@ -36,4 +36,4 @@ The same limits apply to both screens. A round must show the skill’s sources a
 
 ### Locate slow commands
 
-`bun run bench:ux --cli --rounds 5` runs the compiled commands on the same size fixture without opening a window. It reports command times including launching the process and parsing its JSON. The combined start time runs through the first exercise payload. As in Review, Today runs alongside the compact queue request (`due --review --start --json`). Background AI work is disabled. These timings help isolate a wait, and cannot establish that a screen met its target.
+`bun run bench:ux --cli --rounds 5` runs the compiled commands on the same size fixture without opening a window. It reports command times including launching the process and parsing its JSON. The combined start time includes `session start`, one request for the compact queue and the day’s starting progress (`due --review --start --with-today --json`), then the first exercise (`card show <id> --review --json`). Background AI work is disabled. These timings help isolate a wait, and cannot establish that a screen met its target.

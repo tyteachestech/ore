@@ -1,6 +1,5 @@
-import { existsSync, readFileSync, unlinkSync } from "node:fs";
-import { join } from "node:path";
-import { appendJsonl, deviceLog, readJsonl, requireLocal, visible, writeAtomic } from "./fsutil.ts";
+import { readFileSync, unlinkSync } from "node:fs";
+import { appendJsonl, deviceLog, historyFiles, readJsonl, requireLocal, writeAtomic } from "./fsutil.ts";
 import { localDay, nowIso, ulid } from "./ids.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
@@ -67,13 +66,8 @@ export const rescuedAt = (target: number) => Math.min(RESCUE_BELOW, target - 0.0
 type SessionEvent = SessionReceipt | { type: "reopen"; id: string; ts: string };
 
 function sessionEvents(lib: Library): SessionEvent[] {
-  const dir = paths.sessions(lib);
-  requireLocal(dir);
-  if (!existsSync(dir)) return [];
-  // Every device's month logs (`2026-10.<device>.jsonl`); a receipt read twice (a conflicted copy) counts once.
-  return visible(dir)
-    .filter((f) => f.endsWith(".jsonl"))
-    .flatMap((f) => readJsonl<SessionEvent>(join(dir, f)))
+  return historyFiles(paths.sessions(lib), "session")
+    .flatMap((f) => readJsonl<SessionEvent>(f))
     .filter((s) => typeof s.ts === "string" && typeof s.id === "string");
 }
 
@@ -143,9 +137,10 @@ export function openSessionId(lib: Library): string | null {
 export function startSession(lib: Library, now = new Date(), opts: { stack?: boolean } = {}): Promise<SessionReceipt> {
   return withLock(paths.lock(lib), () => {
     requireLocal(paths.sessions(lib));
+    const stack = opts.stack ? openSessionIds(lib) : [];
     const r: SessionReceipt = { type: "start", id: ulid(now.getTime()), ts: nowIso(now) };
     appendJsonl(deviceLog(paths.sessionLog(lib, now)), r);
-    writeAtomic(paths.openSession(lib), [...(opts.stack ? openSessionIds(lib) : []), r.id].join("\n"));
+    writeAtomic(paths.openSession(lib), [...stack, r.id].join("\n"));
     return r;
   });
 }

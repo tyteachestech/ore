@@ -4045,11 +4045,19 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
    before a four-digit count pushes the level past the edge (F-new-skill-level-width). */
 .phone .phone-skill .skill-hero .hero-strength { grid-column: 1 / -1; margin: -14px -12px -10px -12px; min-height: 44px; }
 .phone .phone-skill .hero-strength > :is(.gem-ring, .strength-side) { display: none; }
-.phone .phone-skill .strength-line { flex: 1; min-width: 0; display: flex; align-items: center; color: var(--muted); font-family: var(--mono); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.phone .phone-skill .strength-line { container: strength / inline-size; flex: 1; min-width: 0; display: flex; align-items: center; color: var(--muted); font-family: var(--mono); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .phone .phone-skill .strength-step { flex: 1 0 auto; display: flex; align-items: center; gap: 4px; }
 .phone .phone-skill .strength-step::after { content: ""; flex: 1; min-width: 8px; height: 2px; margin-right: 4px; background: radial-gradient(circle, var(--faint) 1px, transparent 1.2px) 0 0 / 7px 2px repeat-x; opacity: 0.7; }
 .phone .phone-skill .strength-end { display: flex; align-items: center; gap: 7px; color: var(--text); font-size: 17px; font-weight: 600; }
 .phone .phone-skill .strength-lv { margin-left: 8px; font-size: 11px; white-space: nowrap; }
+/* At larger text sizes, keep the whole progression visible and the 28 pt level ring intact. */
+@container strength (width < 24em) {
+  .phone .phone-skill .strength-line > span { letter-spacing: -0.03em; }
+  .phone .phone-skill .strength-step { gap: 2px; font-size: 11px; }
+  .phone .phone-skill .strength-step::after { min-width: 4px; margin-right: 2px; }
+  .phone .phone-skill .strength-end { gap: 4px; font-size: 14px; }
+  .phone .phone-skill .strength-lv { margin-left: 4px; }
+}
 .phone .phone-skill .skill-name-row .skill-importance { margin-left: auto; z-index: 1; /* its 44 pt of touch lies over the goal line's, which has the rest of its width */ }
 .phone .phone-skill .skill-goal span { white-space: normal; }
 .phone .phone-skill .skill-col { padding-inline: 0; margin-inline: 0; }

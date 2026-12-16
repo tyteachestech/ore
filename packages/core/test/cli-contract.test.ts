@@ -130,6 +130,27 @@ describe("the CLI as an agent drives it", () => {
     const saved = await edit();
     expect(saved.code).toBe(0);
     expect(JSON.parse(saved.out)).toMatchObject({ answer: "A\nEdited", state: "live" });
+    // Losing the history during the edit cannot turn an already saved edit into a failure.
+    writeFileSync(editor, '#!/bin/sh\necho "Again" >> "$1"\nmv "$ORE_LIBRARY/reviews" "$ORE_LIBRARY/.reviews.icloud"\n');
+    const again = await edit();
+    expect(again.code).toBe(0);
+    expect(JSON.parse(again.out)).toMatchObject({ answer: "A\nEdited\nAgain", state: "live" });
+  });
+
+  test("card edit reports a first rating saved while the editor was open (F-new-edit-overlap)", async () => {
+    const lib = await tempLibrary();
+    const item = await addText(lib, "# Spacing\n\nSpaced practice beats massed practice.");
+    const card = writeNewCard(lib, { kind: "card", item: item.meta.id, skills: [], topics: [], content_type: "fact", question: "Q?", answer: "A", rubric: [] });
+    const editor = join(lib.root, "test-editor");
+    writeFileSync(editor, `#!/bin/sh
+set -e
+bun "${CLI}" review ${card.meta.id} --rating 3 --confidence 2 >/dev/null
+echo "Edited" >> "$1"
+`, { mode: 0o700 });
+    const result = await ore(lib.root, ["card", "edit", card.meta.id, "--json"], { env: { VISUAL: editor } });
+    expect(result.code).toBe(0);
+    expect(readReviews(lib)).toHaveLength(1);
+    expect(JSON.parse(result.out)).toMatchObject({ answer: "A\nEdited", state: "live" });
   });
 
   test("card edit with an editor that fails exits non-zero, and --json stays JSON", async () => {
