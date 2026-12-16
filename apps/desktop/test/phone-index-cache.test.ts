@@ -301,6 +301,26 @@ for (const undo of [true, false]) for (const renamed of [false, true]) test(`a b
   expect(JSON.parse(result)).toEqual({ refused: true, during: undo ? filed : empty, after: undo ? empty : filed });
 });
 
+test("a phone import waits for the original document even when a second folder ends in its ID", () => {
+  const result = phoneLibrary(String.raw`
+    const { fileItemSkills } = await import("../../packages/core/src/skills.ts");
+    const original = "items/2025/ready-" + good + "/doc.md", copy = "items/2025/zzz-" + good + "/doc.md";
+    files[original] = files[original].replace("status: inbox", "status: inbox\nskills: [ai]");
+    files[copy] = files[original];
+    const before = files[copy];
+    blocked = [original];
+    await fs.mountDisk(lib.root, "/folder", shell);
+    const undo = () => fileItemSkills(lib, good, { filed: ["ai"], preserved: {}, undo: true });
+    const refused = await undo().then(() => false, e => e.code === "EBUSY");
+    blocked = [];
+    await fs.rescan();
+    await undo();
+    await fs.flush();
+    console.log(JSON.stringify({ refused, copyUntouched: files[copy] === before, changed: files[original] !== before }));
+  `);
+  expect(JSON.parse(result)).toEqual({ refused: true, copyUntouched: true, changed: true });
+});
+
 test("Undo Delete on a cold phone waits for the whole topics folder (F-new-undo-topics-folder)", () => {
   const result = phoneLibrary(String.raw`
     const { restoreSkill, loadSkills } = await import("../../packages/core/src/skills.ts");

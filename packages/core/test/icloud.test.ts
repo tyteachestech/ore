@@ -7,7 +7,7 @@ import { sourceCatalog } from "../src/catalog.ts";
 import { withIndex } from "../src/db.ts";
 import { doctor } from "../src/doctor.ts";
 import { addSnippet } from "../src/ingest/index.ts";
-import { findItem, setItemPriority, updateItemMeta } from "../src/items.ts";
+import { findItem, findItemDir, setItemPriority, updateItemMeta } from "../src/items.ts";
 import { addHighlight, annotationsPath, readAnnotations } from "../src/annotations.ts";
 import { deviceLog } from "../src/fsutil.ts";
 import { paths } from "../src/library.ts";
@@ -561,19 +561,26 @@ for (const scope of ["file", "folder", "second folder ending in the id"]) test(`
   expect(readFileSync(doc, "utf8")).toBe(before[1]!);
 });
 
-test("Undo of an import cannot unfile a copy while the original source is away (F-new-import-source-copy)", async () => {
+for (const sameSuffix of [false, true]) test(`Undo of an import cannot unfile a copy while the original source is away (${sameSuffix ? "F-new-import-same-id" : "F-new-import-source-copy"})`, async () => {
   const { lib, item } = await library();
   const id = item.meta.id;
   const { filed, preserved } = await fileItemSkills(lib, id, { filed: ["teaching"] });
-  const copy = item.dir + " copy";
+  const copy = sameSuffix ? join(dirname(item.dir), "zzz-" + id) : item.dir + " copy";
   mkdirSync(copy);
   const doc = join(copy, "doc.md");
   copyFileSync(item.docPath, doc);
   const before = readFileSync(doc, "utf8");
   const undo = () => fileItemSkills(lib, id, { filed, preserved, undo: true });
+  const card = listCards(lib)[0]!;
+  const exercise = readFileSync(card.path, "utf8");
   for (const original of [item.docPath, item.dir]) {
     const holder = evict(original);
     await expect(undo()).rejects.toThrow(/iCloud.*Finder/);
+    expect(() => findItemDir(lib, id)).toThrow(/iCloud.*Finder/);
+    await expect(setItemPriority(lib, id, "P3")).rejects.toThrow(/iCloud.*Finder/);
+    await expect(setNotes(lib, id, "My edits")).rejects.toThrow(/iCloud.*Finder/);
+    expect(existsSync(join(copy, "notes.md"))).toBe(false);
+    expect(readFileSync(card.path, "utf8")).toBe(exercise);
     expect(readFileSync(doc, "utf8")).toBe(before);
     renameSync(holder, original);
   }
