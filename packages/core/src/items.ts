@@ -392,9 +392,9 @@ function includesHistory(item: Pick<Item, "dir" | "meta">, other: ReturnType<typ
   return other.every(a => a.item !== item.meta.id || own.has(revisionKey(a)));
 }
 
-function resolvedCopies(items: Item[], readOnly = false, pendingRead?: Item): Item[] {
+function resolvedCopies(items: Item[], readOnly = false, pending?: Item[]): Item[] {
   return oncePerId(items, (item, copy) => {
-    if (item === pendingRead) throw new Error(sourceWaiting(item.dir));
+    if (pending?.includes(item)) throw new Error(sourceWaiting(item.dir));
     // A pending log on either side can still change the choice. Once
     // both are readable, only writes need to prove a shared history.
     const log = completeLog(copy.dir);
@@ -568,17 +568,18 @@ function selectedItems(lib: Library, ids: ReadonlySet<string>, opts: Lookup, par
   // Finder may have supplied the document before it clears the placeholder.
   // Only an exact read of a single candidate may use it. Keep changes and
   // duplicate selection on fully available files.
-  const singleRead = opts.readOnly && partial === undefined && candidates.length === 1 && ![...blocked.keys()].some(named);
-  let pendingRead: Item | undefined;
+  const exactRead = opts.readOnly && partial === undefined;
+  const singleRead = exactRead && candidates.length === 1 && ![...blocked.keys()].some(named);
+  const pending: Item[] = [];
   for (const dir of candidates) {
     // A folder suffix is a hint. Verify the ID in its document.
     try {
-      const item = localItem(dir, singleRead);
-      if (!item || !wanted(item)) continue;
+      const item = localItem(dir, exactRead);
+      if (!item) continue;
       // Leave the ID missing until the fallback has checked for a renamed
       // original, even one in a folder bearing a different source's ID.
-      if (singleRead && existsSync(join(dir, ".doc.md.icloud"))) pendingRead = item;
-      else found.push(item);
+      if (exactRead && existsSync(join(dir, ".doc.md.icloud"))) pending.push(item);
+      else if (wanted(item)) found.push(item);
     } catch (e) {
       blocked.set(dir, sourceReadError(dir, e));
     }
@@ -631,9 +632,15 @@ function selectedItems(lib: Library, ids: ReadonlySet<string>, opts: Lookup, par
   }
   // A partial ID is unique only after every possible match has been checked.
   if (partial !== undefined && blocked.size) throw blocked.values().next().value;
-  if (pendingRead) found.push(pendingRead);
+  for (const item of pending) {
+    // Two folders can both end in the ID. A readable preview cannot
+    // displace a saved source, but its device history still matters.
+    const saved = item.meta.preview && found.some(i => i.meta.id === item.meta.id && !i.meta.preview);
+    if (!singleRead && !saved) blocked.set(item.dir, new Error(sourceWaiting(item.dir)));
+    else if (wanted(item)) found.push(item);
+  }
   found.sort((a, b) => a.dir < b.dir ? -1 : a.dir > b.dir ? 1 : 0);
-  const hits = resolvedCopies(found, opts.readOnly, pendingRead);
+  const hits = resolvedCopies(found, opts.readOnly, pending);
   if (blocked.size) {
     const { forItem, forId } = unavailableOriginals(lib, blocked, previous);
     for (const item of hits) {

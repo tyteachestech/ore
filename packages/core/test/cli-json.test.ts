@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
-import { sourceCatalog } from "../src/catalog.ts";
+import { cachedCatalog, sourceCatalog } from "../src/catalog.ts";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { addHighlight, findAnnotation, reviseAnnotation } from "../src/annotations.ts";
@@ -781,11 +781,12 @@ for (const listed of [false, true]) for (const named of [false, true]) {
   });
 }
 
-// F-new-pending-feed-preview
-for (const listed of [false, true]) test(`a pending Feed preview leaves the saved source readable (${listed ? "listed" : "cold"})`, async () => {
+// F-new-pending-feed-preview, F-new-pending-preview-suffix
+for (const listed of [false, true]) for (const name of ["Finder", "same ID"])
+test(`a pending Feed preview leaves the saved source readable (${listed ? "listed" : "cold"}, ${name})`, async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "article", title: "Learn", body: "A thought." });
-  const id = item.meta.id, kept = item.dir + " copy";
+  const id = item.meta.id, kept = name === "Finder" ? item.dir + " copy" : join(dirname(item.dir), "zzz-" + id);
   cpSync(item.dir, kept, { recursive: true });
   await updateItemMeta(lib, id, m => ({ ...m, preview: m.captured_at }));
   if (listed) sourceCatalog(lib);
@@ -796,6 +797,10 @@ for (const listed of [false, true]) test(`a pending Feed preview leaves the save
   expect(sourceCatalog(lib).filter(row => !row.unavailable).map(row => row.dir)).toEqual([kept]);
   expect(() => findItem(lib, id)).toThrow(/Download.*Finder/);
   expect(saved(lib)).toEqual(before);
+  // Its document is a preview, but the missing log could hold a newer edit.
+  writeFileSync(join(item.dir, ".annotations.phone.jsonl.icloud"), "");
+  expect((await ore(lib, ["show", id])).data.error).toMatch(/Download.*Finder/);
+  expect(sourceCatalog(lib).filter(row => !row.unavailable)).toEqual([]);
 });
 
 // F-new-source-pending-duplicate
@@ -809,10 +814,12 @@ test(`a pending document cannot win over another copy discovered by its contents
   expect(result.code).toBe(1);
   expect(result.data.error).toMatch(/Download.*learn-.*Finder/);
   expect(sourceCatalog(lib).filter(row => !row.unavailable)).toEqual([]);
+  expect(cachedCatalog(lib)?.[0]?.unavailable).toMatch(/Download.*learn-.*Finder/);
   expect(saved(lib)).toEqual(before);
   rmSync(original, { recursive: true });
   expect((await show()).data).toMatchObject({ dir: copy, annotations: [{ rev: 1 }] });
   expect(sourceCatalog(lib).filter(row => !row.unavailable)).toMatchObject([{ dir: copy }]);
+  expect(cachedCatalog(lib)?.filter(row => !row.unavailable)).toMatchObject([{ dir: copy }]);
 });
 
 // F-new-source-pending-original
