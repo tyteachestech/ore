@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { addHighlight, findAnnotation } from "../src/annotations.ts";
 import { findCard, listCards, writeNewCard } from "../src/cards.ts";
 import { appendJsonl } from "../src/fsutil.ts";
@@ -8,7 +8,7 @@ import { catchUpDue } from "../src/catchup.ts";
 import { createItem, findItem, updateItemMeta } from "../src/items.ts";
 import { paths, type Library } from "../src/library.ts";
 import { findVariant, type Variant } from "../src/remix.ts";
-import { loadSkills } from "../src/skills.ts";
+import { fileItemSkills, loadSkills } from "../src/skills.ts";
 import { readReviews } from "../src/reviews.ts";
 import { recordReview } from "../src/study.ts";
 import { tempLibrary } from "./helpers.ts";
@@ -75,6 +75,55 @@ test("annotate --note-was: a note changed since the writer read it is kept above
   r = await ore(lib, ["annotate", a.id, "--note", "", "--note-was", "First thought."]);
   expect(note()).toBe("Second thought.\n\nMy half thought");
   expect(r.data.merged).toBe(true);
+});
+
+for (const present of [true, false]) test(`Import Undo checks the document ID before changing a matching folder (${present ? "two folders" : "one folder"}, F-new-import-suffix)`, async () => {
+  const lib = await tempLibrary();
+  const target = await createItem(lib, { title: "Learning", type: "article", body: "Space your practice.", skills: ["learning", "teaching"] });
+  const other = await createItem(lib, { title: "Teaching", type: "article", body: "Explain the method.", skills: ["teaching"] });
+  const dir = join(dirname(target.dir), "aaa-" + target.meta.id);
+  renameSync(other.dir, dir);
+  if (!present) rmSync(target.dir, { recursive: true });
+  const before = readFileSync(join(dir, "doc.md"), "utf8");
+  const filing = { filed: ["teaching"] };
+  // A command looks up the ID before locking. The import path can also
+  // supply the ID directly to the operation that runs under the lock.
+  const result = await ore(lib, ["edit", target.meta.id, "--filing", JSON.stringify(filing), "--undo"]);
+  const replay = await fileItemSkills(lib, target.meta.id, { ...filing, undo: true }).then(() => true, () => false);
+  expect(readFileSync(join(dir, "doc.md"), "utf8")).toBe(before);
+  expect(result.code).toBe(present ? 0 : 1);
+  expect(replay).toBe(present);
+  if (present) expect(findItem(lib, target.meta.id).meta.skills).toEqual(["learning"]);
+});
+
+for (const name of ["aaa", "zzz"]) test(`Reader opens the listed article beside a damaged duplicate (${name}, F-new-reader-duplicate)`, async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { title: "Learning", type: "article", body: "Space your practice." });
+  const copy = join(dirname(item.dir), name + "-" + item.meta.id);
+  mkdirSync(copy);
+  writeFileSync(join(copy, "doc.md"), name === "aaa" ? "---\ntitle: [\n---\n" : "Incomplete");
+  const listed = await ore(lib, ["ls", "--all"]);
+  expect(listed.data.items).toMatchObject([{ id: item.meta.id, dir: item.dir }]);
+  const shown = await ore(lib, ["show", item.meta.id, "--annotations"]);
+  expect(shown.data).toMatchObject({ id: item.meta.id, dir: item.dir, body: item.body });
+  const selected = await ore(lib, ["ls", "--ids", item.meta.id]);
+  expect(selected.data).toMatchObject([{ id: item.meta.id, dir: item.dir }]);
+});
+
+for (const scope of ["file", "folder"]) test(`Reader uses a local original before an unavailable copy and never the reverse (${scope}, F-new-reader-copy-away)`, async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { title: "Learning", type: "article", body: "Space your practice." });
+  const copy = join(dirname(item.dir), "zzz-" + item.meta.id);
+  mkdirSync(copy);
+  writeFileSync(join(copy, "doc.md"), readFileSync(item.docPath));
+  const target = (dir: string) => scope === "file" ? join(dir, "doc.md") : dir;
+  const away = (dir: string) => join(dirname(target(dir)), "." + basename(target(dir)) + ".icloud");
+  renameSync(target(copy), away(copy));
+  const show = () => ore(lib, ["show", item.meta.id, "--annotations"]);
+  expect((await show()).data.dir).toBe(item.dir);
+  renameSync(away(copy), target(copy));
+  renameSync(target(item.dir), away(item.dir));
+  expect((await show()).data.error).toMatch(/iCloud/);
 });
 
 test("course set refuses invalid filing before renaming any lesson (JSON-05)", async () => {
@@ -362,6 +411,26 @@ test("cards --item resolves the same source references as show (JSON-08)", async
   // A source whose folder is gone: doctor says to find its exercises and retire them, so its full id still lists them.
   rmSync(item.dir, { recursive: true, force: true });
   expect((await ore(lib, ["cards", "--item", item.meta.id])).data.map((c: { id: string }) => c.id)).toEqual([card.meta.id]);
+});
+
+test("available techniques survive an unrelated download and distinguish an incomplete list from an empty one", async () => {
+  const lib = await tempLibrary();
+  const local = await createItem(lib, { title: "Practice", type: "article", body: "Space your practice.", skills: ["learning"] });
+  const mark = addHighlight(local, { exact: local.body, intent: "apply", note: "Repeat on Friday" });
+  const other = await createItem(lib, { title: "Lessons", type: "article", body: "Check understanding.", skills: ["teaching"] });
+  const placeholder = join(other.dir, ".doc.md.icloud");
+  renameSync(other.docPath, placeholder);
+  const args = ["tries", "--skill=learning"];
+  const plain = (await ore(lib, args)).data;
+  expect(plain).toMatchObject([{ id: mark.id, note: "Repeat on Friday", active: true }]);
+  const check = async (skill: string) => (await ore(lib, ["tries", "--skill", skill, "--with-status"])).data;
+  const partial = await check("learning");
+  expect(partial.tries).toEqual(plain);
+  expect(partial.warning).toMatch(/techniques.*iCloud.*Finder/);
+  expect(await check("teaching")).toEqual({ tries: [], warning: partial.warning });
+  renameSync(placeholder, other.docPath);
+  expect(await check("learning")).toEqual({ tries: plain, warning: null });
+  expect(await check("teaching")).toEqual({ tries: [], warning: null });
 });
 
 test("try mutations return the same source title and section as tries (JSON-09)", async () => {

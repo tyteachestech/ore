@@ -16,7 +16,8 @@ function screen(phone: boolean) {
   let items = [a, b], archived: Item[] = [];
   const disk = [a, b].map((i) => ({ ...i }));
   const calls: string[][] = [], held: (() => void)[] = [];
-  let ready = false, skillsKnown = false, error: string | null = null, alongside = false;
+  let ready = false, skillsKnown = false, error: string | null = null;
+  let skillError: string | null = null, inboxError: string | null = null;
   const control = { unavailable: [] as string[], hold: false, fail: false, listFailure: false, inbox: "ready", waitForCache: false, cache: null as Item[] | null };
   let undo!: () => Promise<unknown>;
   const deps = {
@@ -47,14 +48,13 @@ function screen(phone: boolean) {
     setListError: (s: string | null) => { error = s; }, setSourcesReady: (v: boolean) => { ready = v; }, errorText: String,
     setConfirmed: (v: boolean) => { ready = v; }, setSkillsKnown: (v: boolean) => { skillsKnown = v; },
     start: { tab: "sources" }, tabNow: { current: "archive" }, removing: { current: new Set() }, setWaiting() {}, setSkills() {}, shareSkills() {}, setStartKnown() {},
-    setError: (failure: { message: string; alongside?: boolean } | null) => {
-      error = failure?.message ?? null;
-      alongside = !!failure?.alongside;
-    },
+    setSourceError: (reason: string | null) => { error = reason; },
+    setSkillError: (reason: string | null) => { skillError = reason; },
+    setInboxError: (reason: string | null) => { inboxError = reason; },
   };
   const { listChange, refresh } = new Function(...Object.keys(deps), code + "\nreturn { listChange, refresh };")(...Object.values(deps));
   const actions = sourceActions({ ...deps, ore: deps.ore as never, change: listChange, skillChange: listChange, items: deps.setItems, archived: deps.setArchived, skills: [], reloadSkills() {} });
-  return { a, disk, actions, refresh, control, calls, held, state: () => ({ items, archived, ready, skillsKnown, error, alongside }), undo: () => undo() };
+  return { a, disk, actions, refresh, control, calls, held, state: () => ({ items, archived, ready, skillsKnown, error: error ?? skillError ?? inboxError, sourceError: error, inboxError }), undo: () => undo() };
 }
 
 for (const phone of [false, true]) {
@@ -64,7 +64,7 @@ for (const phone of [false, true]) {
     s.control.unavailable = ["B needs downloading"];
     await s.refresh();
     expect(s.state().error).toBe("B needs downloading");
-    if (phone) expect(s.state().alongside).toBe(false);
+    if (phone) expect(s.state().sourceError).toBe("B needs downloading");
     s.control.unavailable = [];
     await s.refresh(["a"]);
     expect(s.state().error).toBe("B needs downloading");
@@ -242,7 +242,7 @@ test("iPhone keeps checking a retried inbox after showing the new sources", asyn
   await s.refresh();
   await settle();
   expect(s.state().error).toBe("Inbox unavailable");
-  expect(s.state().alongside).toBe(true);
+  expect(s.state().sourceError).toBeNull();
 
   s.control.inbox = "hold";
   s.disk[1]!.title = "Available during retry";
@@ -256,6 +256,23 @@ test("iPhone keeps checking a retried inbox after showing the new sources", asyn
   expect(s.state().error).toBeNull();
 });
 
+test("iPhone Search clears its failed title read as soon as titles recover during an inbox retry", async () => {
+  const s = screen(true);
+  s.control.listFailure = true;
+  await s.refresh();
+  expect(s.state().error).toBe("Cannot read sources");
+  s.control.listFailure = false;
+  s.control.inbox = "hold";
+  s.disk[1]!.title = "Available during retry";
+  const retry = s.refresh(undefined, { retry: true });
+  await settle();
+  expect(s.state().items[1]?.title).toBe("Available during retry");
+  expect(s.state().error).toBeNull();
+  expect(s.state().ready).toBe(true);
+  for (const release of s.held) release();
+  await retry;
+});
+
 test("iPhone reports a failed source read while it finishes checking the inbox", async () => {
   const s = screen(true);
   s.control.inbox = "fail";
@@ -267,7 +284,8 @@ test("iPhone reports a failed source read while it finishes checking the inbox",
   const retry = s.refresh(undefined, { retry: true }).then(() => { finished = true; });
   await settle();
   expect(s.state().error).toBe("Cannot read sources");
-  expect(s.state().alongside).toBe(false);
+  expect(s.state().sourceError).toBe("Cannot read sources");
+  expect(s.state().inboxError).toBe("Inbox unavailable");
   expect(finished).toBe(false);
   for (const release of s.held) release();
   await retry;

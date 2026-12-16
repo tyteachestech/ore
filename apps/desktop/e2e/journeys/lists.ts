@@ -432,6 +432,16 @@ journey("search: when searching the text fails, ⌘K and the sources filter say 
   await page.keyboard.press("Meta+k");
   await page.locator("[cmdk-input]").fill("plausible");
   await page.locator(".panel-foot .err").filter({ hasText: "Couldn’t search the text: The index is busy." }).waitFor();
+  const dialog = page.getByRole("dialog", { name: "Command palette" });
+  const retry = dialog.getByRole("button", { name: "Try again" });
+  await page.keyboard.press("Tab");
+  if (!(await retry.isVisible()) || !(await retry.evaluate(el => el === document.activeElement))) throw new Error("Tab did not reach Try again for the failed text search");
+  await page.evaluate(() => { Object.assign(window, { __ORE_FAIL: {} }); });
+  await page.keyboard.press("Enter");
+  await dialog.locator("[cmdk-item]").filter({ hasText: TESTING }).first().waitFor();
+  if (!await dialog.locator("input").evaluate(el => el === document.activeElement)) throw new Error("After Try again, keyboard focus left the field");
+  if (await dialog.locator(".err").count() || await dialog.locator("input").inputValue() !== "plausible") throw new Error("Return did not recover the current search");
+  await page.evaluate(() => { Object.assign(window, { __ORE_FAIL: { search: "The index is busy." } }); });
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: /^All sources/ }).click();

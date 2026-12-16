@@ -39,7 +39,7 @@ test("⌘K lists a source that matches only in its text, however many matches th
   document.body.append(at);
   const root = createRoot(at);
   const none = () => {};
-  await act(async () => root.render(<Palette actions={[]} recent={[]} items={items} skills={[]} skill={null} onSkill={none} onSkillNote={none} onOpen={none} onCreated={none} onClose={none} />));
+  await act(async () => root.render(<Palette actions={[]} recent={[]} items={items} retrySources={async () => {}} skills={[]} skill={null} onSkill={none} onSkillNote={none} onOpen={none} onCreated={none} onClose={none} />));
   try {
     const input = document.querySelector<HTMLInputElement>("[cmdk-input]")!;
     await act(async () => {
@@ -87,7 +87,7 @@ test("⌘K previews only the selected source and ignores a late answer for the p
   document.body.append(at);
   const root = createRoot(at);
   const none = () => {};
-  await act(async () => root.render(<Palette actions={[]} recent={[]} items={items} skills={[]} skill={null} onSkill={none} onSkillNote={none} onOpen={none} onCreated={none} onClose={none} sourceActions={() => []} />));
+  await act(async () => root.render(<Palette actions={[]} recent={[]} items={items} retrySources={async () => {}} skills={[]} skill={null} onSkill={none} onSkillNote={none} onOpen={none} onCreated={none} onClose={none} sourceActions={() => []} />));
   try {
     const input = at.querySelector<HTMLInputElement>("[cmdk-input]")!;
     const type = async (query: string) => {
