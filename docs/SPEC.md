@@ -205,7 +205,7 @@ ore edit <item> [--title t] [--author a] [--priority P1|P2|P3|""] [--skills a,b]
 ore edit <item> --filing <json> [--undo]   replay one filing from add, or take it back with --undo.
   Use the source result or one entry in the course’s filings array. Pass its id as <item>. Only these fields belong in the JSON.
   filed        Skill IDs added to the source. Required, even for a move alone ([]).
-  preserved    If returned, copy the map of exercise IDs to skills they already had.
+  preserved    Copy the whole map of exercises seen and the skills left untouched on each. Keep empty lists and {}. Undo and Redo leave exercises outside this map alone.
   topicSkills  Copy the map of topic IDs to skills added by this import. Pass {} if absent so Redo leaves topics added later alone.
   move         If returned, copy the course ID and the lesson’s original and new positions (from and to, starting at 1).
   For the next Undo or Redo, use the filed, preserved and topicSkills returned by the last edit. They name only the changes it made. Keep the original move only when moved is true.

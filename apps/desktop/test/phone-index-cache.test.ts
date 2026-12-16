@@ -135,6 +135,10 @@ function phoneLibrary(script: string) {
           .filter(p => !blocked.some(b => p === b || p.startsWith(b + "/")))
           .map(p => [p,1,"1"]), waiting: [], blocked };
         if (cmd === "library_read") return args.paths.map(p => files[p]);
+        if (cmd === "library_apply") return args.ops.map(([p, text]) => {
+          if (text == null) delete files[p]; else files[p] = text;
+          return [p, 1, "1"];
+        });
         throw Error(cmd);
       };
       ${script}
@@ -242,3 +246,51 @@ for (const scope of ["file", "folder"]) for (const warm of [true, false]) {
     });
   });
 }
+
+for (const independent of [true, false]) {
+  test(`an exercise unavailable during an import keeps its own filing through Undo and Redo (${independent}, F-new-import-hidden-exercise)`, () => {
+    const result = phoneLibrary(String.raw`
+      const { fileItemSkills, itemCardSkills } = await import("../../packages/core/src/skills.ts");
+      const { findItem } = await import("../../packages/core/src/items.ts");
+      const path = "cards/" + good + ".md";
+      if (${independent}) files[path] = files[path].replace("state: live", "state: live\nskills: [ai]");
+      blocked = [path];
+      await fs.mountDisk(lib.root, "/folder", shell, { local: true, syncing: false });
+      const added = await fileItemSkills(lib, good, { filed: ["ai"], restore: true, keepPreview: true });
+      blocked = [];
+      await fs.rescan();
+      const read = () => [findItem(lib, good).meta.skills, itemCardSkills(lib, good)[good]];
+      const before = read();
+      const undo = await fileItemSkills(lib, good, { filed: added.filed, preserved: added.preserved, undo: true });
+      const undone = read();
+      await fileItemSkills(lib, good, { filed: undo.filed, preserved: undo.preserved, undo: false });
+      console.log(JSON.stringify({ before, undone, redone: read() }));
+      await fs.flush();
+    `);
+    const mine = independent ? ["ai"] : [];
+    expect(JSON.parse(result)).toEqual({ before: [["ai"], mine], undone: [[], mine], redone: [["ai"], mine] });
+  });
+}
+
+for (const undo of [true, false]) test(`a blocked exercise changed by an import waits for a complete ${undo ? "Undo" : "Redo"} (F-new-import-blocked-inverse)`, () => {
+  const result = phoneLibrary(String.raw`
+    const { fileItemSkills, itemCardSkills } = await import("../../packages/core/src/skills.ts");
+    const { findItem } = await import("../../packages/core/src/items.ts");
+    await fs.mountDisk(lib.root, "/folder", shell, { local: true, syncing: false });
+    const added = await fileItemSkills(lib, good, { filed: ["ai"], restore: true, keepPreview: true });
+    const replay = (step, undo) => fileItemSkills(lib, good, { filed: step.filed, preserved: step.preserved, undo });
+    const step = ${undo} ? added : await replay(added, true);
+    blocked = ["cards/" + good + ".md"];
+    await fs.rescan();
+    const refused = await replay(step, ${undo}).then(() => false, e => e.code === "EBUSY");
+    blocked = [];
+    await fs.rescan();
+    const read = () => [findItem(lib, good).meta.skills, itemCardSkills(lib, good)[good]];
+    const during = read();
+    await replay(step, ${undo});
+    console.log(JSON.stringify({ refused, during, after: read() }));
+    await fs.flush();
+  `);
+  const filed = [["ai"], ["ai"]], empty = [[], []];
+  expect(JSON.parse(result)).toEqual({ refused: true, during: undo ? filed : empty, after: undo ? empty : filed });
+});
