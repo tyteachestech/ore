@@ -111,6 +111,14 @@ With a checked index at `1c13418e`, the seeded phone build took 1,391 ms on firs
 
 At `b61ed7b8` the same check opened a freshly generated library of 10,000 exercises, 9,531 due, in 1,165 ms. The five offline reopens took 900, 687, 732, 691 and 652 ms. The slowest results were 173 ms for Learning, 27 ms for Feed, 192 ms for an article, 50 ms for the picker, 258 ms for the first exercise and 36 ms for the next. All were under the targets. A separate two-device check held the file reads after a restart. Sources showed the previous title and replaced it with the Mac's edit once the read finished. The preview cannot confirm a deletion or authorize a write.
 
+### Names available while the skill list loads
+
+Holding the Skills response for a minute hid Start review even after Today finished. The queue already read those skills and could name all the choices. Today now includes the name, color, icon and priority of just the skills with exercises due. The picker uses those labels until Skills arrives. It still asks before starting and still drops a skill archived in the meantime [F-new-picker-list-wait]. The held-response test opens all four choices on iPhone. The corresponding Mac test also starts the selected review.
+
+At `61d75624`, the 390 pt WebKit phone benchmark opened with 9,531 due in 1,167 ms. Five offline reopens took 879, 691, 684, 653 and 655 ms. The slowest skill was 211 ms, Feed 22 ms, saved article 204 ms, picker 49 ms, first exercise 265 ms and following exercise 36 ms. Every timed action used the ordinary benchmark.
+
+The copied-folder result is sensitive to how the Mac test service reads files [F-new-phone-cold-files]. A separate experiment used the same app at `c146e43c` and the same file commands, each time on a fresh APFS copy. A single worker took 2,183 and 2,086 ms to an enabled button. Four workers took 1,117 and 1,109 ms. This measures how much the file service contributes. The original test, including its single-worker misses, remains unchanged. The real iOS shell dispatches requests together. The number of threads available depends on the device.
+
 ## Offline update in Simulator
 
 On a disposable iPhone 14 running iOS 27.2 the test publication was stopped after the first post arrived. The saved Feed row remained visible on relaunch. Its unsaved link gave a connection error. A downloaded article, its highlights and its note opened. An edit appeared in the local Markdown and rating Again added one iPhone review. Replacing the app built from `0f8ae05c` with `36477081` changed both app and data paths. Nine checksums covering the document, note, highlights, reviews and sessions matched before and after launch. Feed still showed the saved post offline. The Simulator uses the project's test group folder. No signed-in account, physical phone or personal library was used.
@@ -140,6 +148,10 @@ At `b61ed7b8` Ore asked for the selected folder while React loaded and used a fa
 A separate run of the native scanner on a disposable Mac disk read 11,726 files totaling 14.7 MB. Two first reads took 1,315 and 1,342 ms for file contents alone. Reading the same folders again took 222 and 223 ms. These are sequential file reads on the Mac. The phone requests multiple groups of files together. With 2, 4, 8 and 10 workers, separate first reads took 678, 374, 192 and 154 ms respectively, excluding listing and transfer to WebKit. A warm disk and a saved index each matter, and a fast repeat run does not establish a fast first launch.
 
 That scanner check also revealed that the standard Mac link from `CLAUDE.md` to `AGENTS.md` blocked every upload [F-new-phone-agent-link]. The phone recognizes only that exact link at the library root, never opens it and never sends it. If it replaces a previously synced file, the other device keeps its copy. Repeating the interrupted transfer test with the link present again matched all 42 content files and 13 ratings.
+
+At `c146e43c` the first Simulator run with a new index took 1,660 ms. Today completed at 1,390 ms. By then the listing was over a second old, so the next read checked it again. The first Skills answer arrived at 1,579 ms. Dating a scan from its completion instead would miss a file changed while the phone was asleep. That check stays in place.
+
+At `61d75624` with the picker labels and another new index, Today finished at 1,378 ms and Start review was usable at 1,400 ms, before the following scan completed. Five reopens took 827, 792, 797, 776 and 789 ms from navigation. From the Simulator launch command these were **6,352 ms** to the first visit and **2,714–2,821 ms** to reopen. Passing the web navigation target does not establish that the launch feels this fast on a physical phone.
 
 ### Recovering review history on the phone
 
