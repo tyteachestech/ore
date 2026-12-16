@@ -1,4 +1,4 @@
-import { hasMark, markStatus, markText, markView } from "./marks.ts";
+import { hasMark, markStatus, markText, markView, PICK_CHANGED } from "./marks.ts";
 import { findAnnotation, readAnnotations, reviseAnnotation, type Annotation, type AnnotationPatch } from "./annotations.ts";
 import { addSnippet } from "./ingest/index.ts";
 import { listItems, type Item } from "./items.ts";
@@ -118,7 +118,7 @@ export async function planTry(lib: Library, ref: string, input: PlanInput): Prom
         throw new Error("invalid Undo value for this pick");
       if (input.pick || input.plan !== undefined || input.when !== undefined || input.obstacle !== undefined)
         throw new Error("--undo-pick goes alone");
-      if (picked !== annotation.picked) throw new Error("This choice changed. Check the latest plan.");
+      if (picked !== annotation.picked) throw new Error(PICK_CHANGED);
       return { tried: reviseAnnotation(item, annotation, { picked: prior || undefined }), item };
     }
     const text = (v: string) => v.trim() || undefined;

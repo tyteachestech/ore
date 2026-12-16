@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { PICK_CHANGED } from "../../../packages/core/src/marks";
 import { CaretRight, Plus, Target } from "./icons";
 import { Rehearsal, hasRehearsal } from "./Rehearsal";
 import { Grow } from "./Grow";
@@ -125,12 +126,22 @@ export const writeUse = (t: Pick<Try, "id">, text: string, mine: boolean) => ({
 
 const flags = (p: { plan?: string; when?: string; obstacle?: string }) => [...(p.plan !== undefined ? [opt("plan", p.plan)] : []), ...(p.when !== undefined ? [opt("when", p.when)] : []), ...(p.obstacle !== undefined ? [opt("if", p.obstacle)] : [])];
 
+// The write returns the saved plan. Publish it to the page open now, even
+// if the one that started the save closed before its reply. A later edit
+// and its Undo need this value before the list refresh can finish.
+const planSaved = new Set<(saved: SavedTry) => void>();
+
 /** A skill's tries, read again when the library changes, and every change to one: written, read back, and on
  *  the history with its way back (⌘Z). */
-export function useTries(skill: string, notify: Notify) {
+export function useTries(skill: string, notify: Notify, openId?: string) {
   const [ts, setTs] = useState<Try[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
+  // A partial list cannot say that the open plan was removed. Keep just
+  // its editor mounted, including the caret, until a complete read decides.
+  const [last, setLast] = useState<Try>();
+  const open = ts?.find(t => t.id === openId) ?? (error && last?.id === openId ? last : undefined);
+  if (last !== open) setLast(open);
   const changes = useLibraryChanges();
   const version = useRef(0);
   const mounted = useRef(false);
@@ -153,28 +164,36 @@ export function useTries(skill: string, notify: Notify) {
   }, [skill]);
   useEffect(() => {
     mounted.current = true;
+    const update = (saved: SavedTry) => {
+      const apply = (t: Try) => t.id === saved.id && t.rev <= saved.rev
+        ? { ...saved, active: t.active, activeSkill: t.activeSkill } : t;
+      setTs(list => list && list.map(apply));
+      setLast(t => t && apply(t)); // A save can beat the plan's return to the list.
+    };
+    planSaved.add(update);
     const at = version.current;
     queueMicrotask(() => { if (at === version.current) void reload(); });
     return () => {
       mounted.current = false;
+      planSaved.delete(update);
       version.current++;
     };
   }, [reload, changes]);
 
-  const save = async (edit: Change) => {
+  const save = async (edit: Change, waitForList = true) => {
     let read: Promise<unknown> | undefined;
     // The write stands even if the re-read fails: he can undo it, and a second Enter must not write it twice.
     const ok = await change(notify, {
       ...edit, settled: () => void (read = reload()),
       out: write => wakeOnLanding()(write), // A plan reopened before this write ran has its own list.
     });
-    await read;
+    if (waitForList) await read;
     return ok;
   };
   const step = (message: string, run: () => Promise<unknown>, undo: () => Promise<unknown>, kind: "quiet" | "info" = "quiet") =>
     save({ message, kind, write: (on) => (on ? run() : undo()) });
   return {
-    ts, error, retrying, retry: () => reload(true),
+    ts, open, error, retrying, retry: () => reload(true),
     pick: (t: Try) => {
       let undo = "";
       return step("Trying this now", async () => {
@@ -182,7 +201,7 @@ export function useTries(skill: string, notify: Notify) {
       }, () => ore("try", t.id, opt("undo-pick", undo)).catch(e => {
         // A later pick cannot be undone by this step. A failed read or save can be retried.
         const message = errorText(e);
-        throw message.includes("This choice changed.") ? new Stale(message) : e;
+        throw message.includes(PICK_CHANGED) ? new Stale(message) : e;
       }));
     },
     /** He used it: how it went, and whether it is his now or stays in the works. */
@@ -196,17 +215,18 @@ export function useTries(skill: string, notify: Notify) {
       // Guard the first save against a change between rendering and acquiring the write lock.
       // Redo follows our own inverse, which has a new revision.
       let guard = rehearsal;
-      const write = (patch: typeof p) => {
+      const write = async (patch: typeof p) => {
         const version = guard ? [opt("if-version", `${t.rev}/${t.ts}`)] : [];
         guard = false;
-        return ore("try", t.id, ...flags(patch), ...version);
+        const saved = await ore<SavedTry>("try", t.id, ...flags(patch), ...version);
+        for (const update of planSaved) update(saved);
       };
       const before = { ...(p.plan !== undefined ? { plan: t.note ?? "" } : {}), ...(p.when !== undefined ? { when: t.when ?? "" } : {}), ...(p.obstacle !== undefined ? { obstacle: t.obstacle ?? "" } : {}) };
       const key = `plan ${t.id}`;
       const ok = await save(valueChange({
         message: "Plan saved", kind: "quiet", key, field: `${key} ${Object.keys(p).join(" ")}`,
         before, after: p, write,
-      }));
+      }), false);
       if (!ok && rehearsal) await reload();
       return ok;
     },
@@ -238,7 +258,11 @@ function TechniqueStatus({ tries }: { tries: Tries }) {
   if (tries.error) return (
     <div className="empty-state err" role="alert">
       <p>{tries.error}</p>
-      <button className="pill-btn" disabled={tries.retrying} onClick={tries.retry}>
+      <button className="pill-btn" disabled={tries.retrying} onClick={tries.retry}
+        onPointerDown={e => {
+          // Retry is part of recovering this edit. Don't blur and submit it.
+          if (document.activeElement?.closest(".try-page .plan-line")) e.preventDefault();
+        }}>
         {tries.retrying ? <Working stage="read" label="Checking…" /> : "Try again"}
       </button>
     </div>
