@@ -36,6 +36,7 @@ function fixture() {
     master: sha,
     test: result(["test", "test-tz", ...Array.from({ length: 16 }, (_, i) => `e2e (${i + 1}/16)`)]),
     bench: result(["bench", "stress"]),
+    cloud: result(["image"]),
     missing: "",
   };
   const local = { fail: "", moved: false, running: false, checks: [] as string[] };
@@ -52,10 +53,10 @@ function fixture() {
         const workflow = cmd[cmd.indexOf("--workflow") + 1];
         expect(cmd[cmd.indexOf("--commit") + 1]).toBe(sha);
         expect(cmd[cmd.indexOf("--branch") + 1]).toBe("master");
-        expect(["test.yml", "bench.yml"]).toContain(workflow!);
-        return JSON.stringify(workflow === ci.missing ? [] : [{ databaseId: workflow === "test.yml" ? 1 : 2 }]);
+        expect(["test.yml", "bench.yml", "cloud.yml"]).toContain(workflow!);
+        return JSON.stringify(workflow === ci.missing ? [] : [{ databaseId: workflow === "test.yml" ? 1 : workflow === "bench.yml" ? 2 : 3 }]);
       }
-      if (cmd[2] === "view") return JSON.stringify(cmd[3] === "1" ? ci.test : ci.bench);
+      if (cmd[2] === "view") return JSON.stringify(cmd[3] === "1" ? ci.test : cmd[3] === "2" ? ci.bench : ci.cloud);
     }
     if (cmd[0] === "lsappinfo") return local.running ? "open" : "";
     if (cmd[0] === "swiftc") return "";
@@ -112,7 +113,7 @@ function fixture() {
     }
     throw new Error(`unexpected ${cmd.join(" ")}`);
   };
-  return { sha, ci, local, state, app, repo, read: () => readFileSync(cli, "utf8"), go: (...args: string[]) => promote(args, { repo, applications, state, run }) };
+  return { sha, ci, run, local, state, app, repo, read: () => readFileSync(cli, "utf8"), go: (...args: string[]) => promote(args, { repo, applications, state, run }) };
 }
 
 test("promotion requires an explicit full SHA and refuses a stale commit before building", async () => {
@@ -263,4 +264,40 @@ test("an unchanged destination cannot be reported as a successful rollback or lo
   local.fail = "";
   await go("rollback", sha);
   expect(read()).toBe("old");
+});
+
+test("a merge cannot publish Ore Cloud and a manual run checks the selected master revision first", () => {
+  const source = readFileSync(join(import.meta.dir, "../../../.github/workflows/cloud-deploy.yml"), "utf8");
+  const workflow = Bun.YAML.parse(source) as {
+    on: Record<string, unknown>; jobs: { deploy: { if: string; steps: { run?: string; env?: Record<string, string> }[] } };
+  };
+  expect(Object.keys(workflow.on)).toEqual(["workflow_dispatch"]);
+  expect(workflow.jobs.deploy.if).toContain("github.ref == 'refs/heads/master'");
+  const steps = workflow.jobs.deploy.steps;
+  const check = steps.findIndex((s) => s.run?.includes("master-checks.ts"));
+  const deploy = steps.findIndex((s) => s.run?.includes("wrangler deploy"));
+  expect(check).toBeGreaterThan(-1);
+  expect(deploy).toBeGreaterThan(check);
+  expect(steps[check]?.env?.CANDIDATE).toContain("inputs.revision");
+  expect(steps[check]?.env?.CLOUDFLARE_API_TOKEN).toBeUndefined();
+});
+
+test("a cloud release needs the tested image, a current master and the full matching revision", async () => {
+  const { checkCloud } = await import("../scripts/master-checks");
+  const { sha, ci, run } = fixture();
+  expect(() => checkCloud(sha.slice(0, 8), sha, run)).toThrow("revision");
+  expect(() => checkCloud(sha, "a".repeat(40), run)).toThrow("revision");
+  ci.missing = "cloud.yml";
+  expect(() => checkCloud(sha, sha, run)).toThrow("cloud.yml");
+  ci.missing = "";
+  ci.cloud.jobs[0]!.conclusion = "skipped";
+  expect(() => checkCloud(sha, sha, run)).toThrow("image");
+  ci.cloud.jobs[0]!.conclusion = "success";
+  ci.bench.jobs[1]!.conclusion = "failure";
+  expect(() => checkCloud(sha, sha, run)).toThrow("stress");
+  ci.bench.jobs[1]!.conclusion = "success";
+  ci.master = "b".repeat(40);
+  expect(() => checkCloud(sha, sha, run)).toThrow("moved");
+  ci.master = sha;
+  checkCloud(sha, sha, run);
 });

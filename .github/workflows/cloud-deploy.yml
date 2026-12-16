@@ -1,41 +1,40 @@
-# Puts Ore Cloud online on Cloudflare (D402, #550) from master, once Tyler's account exists: the Worker, its
-# Durable Object and the import Container, built here (Docker) so his Mac needs none. Until the repo has the
-# CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets it says so and stops. Run it by hand from the Actions tab too.
+# Deploy a tested master commit only on request. Normal merges only build and test the image.
 name: cloud-deploy
 on:
-  push:
-    branches: [master]
-    paths: [packages/cloud/**, packages/core/**, packages/cli/package.json, apps/desktop/package.json, patches/**, package.json, bun.lock, .bun-version, .dockerignore, .github/workflows/cloud-deploy.yml]
   workflow_dispatch:
+    inputs:
+      revision:
+        description: Full SHA of the tested master revision
+        type: string
+        required: true
 concurrency:
   group: cloud-deploy
   cancel-in-progress: false
 permissions:
   contents: read
+  actions: read
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      # The token is given only to the steps that need it, never to bun install's scripts.
-      - id: ready
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "No Cloudflare secrets yet: nothing deployed."; echo "go=false" >> "$GITHUB_OUTPUT"; else echo "go=true" >> "$GITHUB_OUTPUT"; fi
-      - if: steps.ready.outputs.go == 'true'
+      - name: Check out the selected master revision
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # Only the files checked out are fetched: history holds 1.4 GB of old review pictures (CLAUDE.md, "Review pictures stay out of git").
           filter: blob:none
-      - if: steps.ready.outputs.go == 'true'
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
-      - if: steps.ready.outputs.go == 'true'
-        run: bun install --frozen-lockfile
-      - if: steps.ready.outputs.go == 'true'
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - name: Verify the integrated tests, stress benchmark and cloud image
+        env:
+          CANDIDATE: ${{ inputs.revision }}
+          GH_TOKEN: ${{ github.token }}
+        run: bun apps/desktop/scripts/master-checks.ts
+      - name: Publish Ore Cloud
         working-directory: packages/cloud
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -44,11 +43,12 @@ jobs:
         # Ore Sync's bucket (wrangler.jsonc `r2_buckets`): deploy refuses a binding to one that isn't there, so it is made
         # the first time. Fails with Cloudflare's words if R2 isn't turned on for the account yet (dashboard › R2).
         run: |
+          test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing Cloudflare settings" >&2; exit 1; }
           ./node_modules/.bin/wrangler r2 bucket info ore-sync >/dev/null 2>&1 || ./node_modules/.bin/wrangler r2 bucket create ore-sync
           ./node_modules/.bin/wrangler deploy
       # Up from outside, over HTTPS, at the address the app uses (routes in wrangler.jsonc). A new custom domain's
       # certificate can take a few minutes the first time, hence the long wait.
-      - if: steps.ready.outputs.go == 'true'
+      - name: Check the public service
         env:
           URL: ${{ vars.ORE_CLOUD_URL || 'https://api.getore.app' }}
         run: |

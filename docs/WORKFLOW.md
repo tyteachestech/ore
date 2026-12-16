@@ -15,6 +15,10 @@ A merge updates the source checkout. The everyday Mac app changes only on delibe
 - [Ore Nightly](guides/nightly.md) has its own bundle identifier, WebDriver, build folder and scratch library. Use it for development checks. Its success or failure leaves the everyday app alone.
 - Commits, pulls and merges leave both devices alone. The old Git hooks are inert. Existing launch agents calling `bun run auto-update run` do nothing. The `install` subcommand refuses to schedule an updater. `bun run auto-update uninstall` removes an old job and its plist if needed.
 
+## Publish Ore Cloud
+
+Merging does not change the live service. Use Actions → cloud-deploy → Run workflow on master only when publishing is intended. Enter the full master commit SHA. The deployment checks the latest test, benchmark including stress, and cloud image jobs on that revision. A missing run blocks publication. Run the benchmark or cloud image workflow on master first if the commit did not trigger it. Recheck that the clients already in use support the change. See the [cloud deployment guide](../packages/cloud/README.md#deploy).
+
 ## Promote the everyday Mac build
 
 Only promote a chosen, integrated revision. Run from a clean `~/Developer/ore` on master, on an idle Mac with the display unlocked. Use the pinned Bun, Xcode command line tools, Rust, GitHub CLI with read access to this repo, and Playwright WebKit. Quit Ore and keep the Nightly window visible while it measures the session. The command prints the full commit ID and the rollback command on success.

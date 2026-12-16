@@ -2,6 +2,7 @@
 # image sat unbuildable after the patched defuddle (F1214). Only when what the image is built from changes.
 name: cloud
 on:
+  workflow_dispatch:
   pull_request:
     paths: [packages/cloud/**, packages/core/**, patches/**, package.json, bun.lock, .bun-version, .dockerignore, .github/workflows/cloud.yml]
   push:

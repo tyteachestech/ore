@@ -1,0 +1,47 @@
+import { spawnSync } from "node:child_process";
+
+export type Run = (cmd: string[], opts?: { cwd?: string; env?: NodeJS.ProcessEnv; live?: boolean }) => string;
+
+export const execute: Run = (cmd, { cwd, env, live } = {}) => {
+  const r = spawnSync(cmd[0]!, cmd.slice(1), { cwd, env, encoding: "utf8", stdio: live ? "inherit" : "pipe" });
+  if (r.status !== 0) throw new Error(`${cmd.join(" ")} failed. ${r.error?.message ?? r.stderr ?? ""}`.trim());
+  return (r.stdout ?? "").trim();
+};
+
+// The PR and the last green run on a moving branch say nothing about this merge.
+// Request the latest attempt, including pending or cancelled ones. A successful
+// workflow can still contain skipped jobs, so require the jobs themselves.
+export function checkMaster(sha: string, run: Run, cloud = false) {
+  const repo = "tyteachestech/ore";
+  const gh = (...args: string[]) => JSON.parse(run(["gh", "run", ...args, "--repo", `github.com/${repo}`]));
+  const complete = (r?: { status: string; conclusion: string }) => r?.status === "completed" && r.conclusion === "success";
+  const checks = {
+    "test.yml": ["test", "test-tz", ...Array.from({ length: 16 }, (_, i) => `e2e (${i + 1}/16)`)],
+    "bench.yml": ["bench", "stress"],
+    ...(cloud ? { "cloud.yml": ["image"] } : {}),
+  };
+  for (const [workflow, names] of Object.entries(checks)) {
+    const runs = gh("list", "--workflow", workflow, "--branch", "master", "--commit", sha, "--limit", "1", "--json", "databaseId");
+    const id = runs?.[0]?.databaseId;
+    if (!Number.isSafeInteger(id) || id < 1) throw new Error(`Missing ${workflow} for ${sha}.`);
+    const result = gh("view", String(id), "--json", "headSha,headBranch,event,status,conclusion,jobs");
+    const events = workflow === "test.yml" ? ["push"] : ["push", "workflow_dispatch", "schedule"];
+    if (result?.headSha !== sha || result.headBranch !== "master" || !events.includes(result.event) || !complete(result) || !Array.isArray(result.jobs))
+      throw new Error(`${workflow} has not passed on master at ${sha}.`);
+    for (const name of names) {
+      const jobs = result.jobs.filter((job: { name: string }) => job?.name === name);
+      if (jobs.length !== 1 || !complete(jobs[0])) throw new Error(`${workflow} needs a successful ${name} at ${sha}.`);
+    }
+  }
+  if (run(["gh", "api", "--hostname", "github.com", `repos/${repo}/commits/master`, "--jq", ".sha"]) !== sha)
+    throw new Error("Master moved. Check the new candidate before promoting it.");
+}
+
+/** The workflow checks the selected SHA again against current master after the image and tests. */
+export function checkCloud(candidate: string, checkout: string, run: Run) {
+  if (!/^[0-9a-f]{40}$/.test(candidate) || candidate !== checkout)
+    throw new Error("Select the full master revision checked out by this workflow.");
+  checkMaster(candidate, run, true);
+}
+
+if (import.meta.main) checkCloud(process.env.CANDIDATE ?? "", execute(["git", "rev-parse", "HEAD"]), execute);

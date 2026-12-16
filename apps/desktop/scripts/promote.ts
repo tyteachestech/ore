@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 // Only the explicit command can replace Ore.app. No build, hook or updater invokes it.
-import { spawnSync } from "node:child_process";
+import { checkMaster, execute, type Run } from "./master-checks";
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { withLock } from "../../../packages/core/src/lock";
 import { testSyncEnv } from "./mock/sync-env";
 
-export type Run = (cmd: string[], opts?: { cwd?: string; env?: NodeJS.ProcessEnv; live?: boolean }) => string;
+export type { Run } from "./master-checks";
 type Machine = { repo: string; applications: string; state: string; run: Run };
 
 function checkout(sha: string, { repo, run }: Machine) {
@@ -18,33 +18,8 @@ function checkout(sha: string, { repo, run }: Machine) {
   if (git("status", "--porcelain")) throw new Error("The checkout must be clean.");
 }
 
-// The PR and the last green run on a moving branch say nothing about this merge.
-// Request the latest attempt, including pending or cancelled ones. A successful
-// workflow can still contain skipped jobs, so require the jobs themselves.
 function evidence(sha: string, machine: Machine) {
-  const { run } = machine;
-  const repo = "tyteachestech/ore";
-  const gh = (...args: string[]) => JSON.parse(run(["gh", "run", ...args, "--repo", `github.com/${repo}`]));
-  const complete = (r?: { status: string; conclusion: string }) => r?.status === "completed" && r.conclusion === "success";
-  const checks = {
-    "test.yml": ["test", "test-tz", ...Array.from({ length: 16 }, (_, i) => `e2e (${i + 1}/16)`)],
-    "bench.yml": ["bench", "stress"],
-  };
-  for (const [workflow, names] of Object.entries(checks)) {
-    const runs = gh("list", "--workflow", workflow, "--branch", "master", "--commit", sha, "--limit", "1", "--json", "databaseId");
-    const id = runs?.[0]?.databaseId;
-    if (!Number.isSafeInteger(id) || id < 1) throw new Error(`Missing ${workflow} for ${sha}.`);
-    const result = gh("view", String(id), "--json", "headSha,headBranch,event,status,conclusion,jobs");
-    const events = workflow === "test.yml" ? ["push"] : ["push", "schedule", "workflow_dispatch"];
-    if (result?.headSha !== sha || result.headBranch !== "master" || !events.includes(result.event) || !complete(result) || !Array.isArray(result.jobs))
-      throw new Error(`${workflow} has not passed on master at ${sha}.`);
-    for (const name of names) {
-      const jobs = result.jobs.filter((job: { name: string }) => job?.name === name);
-      if (jobs.length !== 1 || !complete(jobs[0])) throw new Error(`${workflow} needs a successful ${name} at ${sha}.`);
-    }
-  }
-  if (run(["gh", "api", "--hostname", "github.com", `repos/${repo}/commits/master`, "--jq", ".sha"]) !== sha)
-    throw new Error("Master moved. Check the new candidate before promoting it.");
+  checkMaster(sha, machine.run);
   checkout(sha, machine);
 }
 
@@ -164,12 +139,6 @@ export async function promote(args: string[], machine: Machine) {
     }
   }, 0);
 }
-
-const execute: Run = (cmd, { cwd, env, live } = {}) => {
-  const r = spawnSync(cmd[0]!, cmd.slice(1), { cwd, env, encoding: "utf8", stdio: live ? "inherit" : "pipe" });
-  if (r.status !== 0) throw new Error(`${cmd.join(" ")} failed. ${r.error?.message ?? r.stderr ?? ""}`.trim());
-  return (r.stdout ?? "").trim();
-};
 
 if (import.meta.main) {
   const args = process.argv.slice(2);
