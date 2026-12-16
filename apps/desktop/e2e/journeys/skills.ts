@@ -1153,19 +1153,46 @@ journey("Forge keeps an unsubmitted plan through a partial refresh", async (page
     const field = page.locator(".plan-line").filter({ hasText: "I’ll" }).locator("textarea");
     const words = "Read the first paragraph to a friend";
     await field.fill(words);
+    await field.evaluate(el => (el as HTMLTextAreaElement).setSelectionRange(4, 4));
     renameSync(path, placeholder);
     await awayAndBack(page);
     const warning = page.getByRole("alert").filter({ hasText: /techniques.*iCloud/ });
     await warning.waitFor();
+    if (!(await field.evaluate(el => document.activeElement === el))) throw new Error("The partial refresh dropped keyboard focus");
     renameSync(placeholder, path);
     await warning.getByRole("button", { name: "Try again" }).click();
     await warning.waitFor({ state: "detached" });
     if ((await field.inputValue()) !== words) throw new Error("The refresh discarded an unsubmitted plan");
     const plan = async (id: string) => (await ore("tries", "--skill=learning") as { id: string; note: string }[]).find(t => t.id === id)?.note;
     if ((await plan(picked)) !== "Read the draft aloud") throw new Error("The refresh submitted the draft");
-    await field.press("Enter");
-    await until("the restored plan saves under its original ID", async () => (await plan(picked)) === words);
+    // Typing at the old insertion point must still reach this field.
+    await page.keyboard.type(" back");
+    const edited = "Read back the first paragraph to a friend";
+    if ((await field.inputValue()) !== edited) throw new Error("Retry lost the plan’s caret");
+    await page.keyboard.press("Enter");
+    await until("the restored plan saves under its original ID", async () => (await plan(picked)) === edited);
     if ((await plan(first)) !== "Sketch the outline") throw new Error("The draft changed the wrong plan");
+    // Finder has finished downloading the file, but the partial list still
+    // omits this plan. Enter and the next keystroke can beat the refresh.
+    await settled(page);
+    renameSync(path, placeholder);
+    await awayAndBack(page);
+    await warning.waitFor();
+    renameSync(placeholder, path);
+    const read = "tries --skill=learning";
+    await hold(page, read);
+    try {
+      await field.fill("Read the last paragraph");
+      await field.press("Enter");
+      await until("the refreshed list is waiting", () => isHeld(page, read));
+      await field.fill("Read both paragraphs");
+    } finally {
+      await unhold(page, read);
+    }
+    await warning.waitFor({ state: "detached" });
+    if ((await field.inputValue()) !== "Read both paragraphs") throw new Error("The returning plan erased the next draft");
+    if ((await plan(picked)) !== "Read the last paragraph") throw new Error("The save while the plan was missing did not land");
+    await field.press("Escape");
   });
 });
 
