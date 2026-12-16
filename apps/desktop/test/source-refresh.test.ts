@@ -26,6 +26,11 @@ function screen(phone: boolean) {
     notify: (_: string, _kind: unknown, inverse?: () => Promise<unknown>) => { if (inverse) undo = inverse; return () => {}; },
     ore: async (...args: string[]) => {
       calls.push(args);
+      if (args[0] === "pin") {
+        const row = disk.find((i) => i.id === args[1])!;
+        row.pinned_at = args.includes("--undo") ? undefined : args[3] ?? new Date().toISOString();
+        return structuredClone(row);
+      }
       if (args[0] === "archive") {
         if (control.fail) throw new Error("Write failed");
         disk.find((i) => i.id === args[1])!.archived_at = args.includes("--undo") ? undefined : "2026-11-27";
@@ -179,6 +184,75 @@ for (const phone of [false, true]) {
     for (const land of s.held) land();
     await settle();
     expect(s.state().items.map((i) => i.title)).toEqual(["A", "B"]);
+  });
+
+  // F-new-preview-pin-order
+  test(`${device}: pinning from the saved list and moving up before the pin saves keeps the move and its Undo`, async () => {
+    const s = screen(phone);
+    const first = "2025-01-01T00:00:00.000Z";
+    s.disk[1]!.pinned_at = first;
+    s.control.cache = structuredClone(s.disk);
+    s.control.hold = true;
+    const launch = s.refresh();
+    await settle();
+    const pin = s.actions.pin(s.state().items[0]!);
+    const [a, b] = s.state().items;
+    s.actions.movePinned(a!, [b!, a!], 0);
+    await settle();
+    expect(s.calls.filter((c) => c[0] === "pin")).toHaveLength(0);
+    s.control.hold = false;
+    s.held[1]!(); // Just the check of A. The launch read is still out.
+    expect(await pin).toBe(true);
+    await settle();
+    s.held[0]!();
+    await launch;
+    await settle();
+    expect(s.disk[0]!.pinned_at! < first).toBe(true);
+    expect(s.state().items[0]!.pinned_at).toBe(s.disk[0]!.pinned_at);
+    await s.undo();
+    await settle();
+    expect(s.disk[0]!.pinned_at).toBe(a!.pinned_at);
+  });
+
+  test(`${device}: two queued edits of a stale preview both protect an outside filing`, async () => {
+    const s = screen(phone);
+    s.control.cache = [s.a];
+    s.disk[0]!.skills = ["outside"];
+    s.control.hold = true;
+    const launch = s.refresh();
+    await settle();
+    s.control.hold = false;
+    const pin = s.actions.pin(s.a);
+    const filing = s.actions.refile(s.a, ["learning"], [], { id: "learning", name: "Learning" } as never);
+    expect(await Promise.all([pin, filing])).toEqual([false, false]);
+    for (const land of s.held) land();
+    await launch;
+    await settle();
+    expect(s.calls.filter(([cmd]) => cmd === "pin" || cmd === "edit")).toEqual([]);
+    expect(s.state().items[0]!.skills).toEqual(["outside"]);
+  });
+
+  // F-new-preview-pin-filing
+  test(`${device}: a pin does not authorize a queued filing over a new outside edit`, async () => {
+    const s = screen(phone);
+    s.control.cache = [s.a];
+    s.control.hold = true;
+    const launch = s.refresh();
+    await settle();
+    const pin = s.actions.pin(s.a);
+    const filing = s.actions.refile(s.a, ["learning"], [], { id: "learning", name: "Learning" } as never);
+    await settle();
+    // Another device files A after its pre-pin check. The pin returns that new filing too.
+    s.disk[0]!.skills = ["outside"];
+    s.control.hold = false;
+    for (const land of s.held) land();
+    await launch;
+    expect(await pin).toBe(true);
+    expect(await filing).toBe(false);
+    await settle();
+    expect(s.calls.some(([cmd]) => cmd === "edit")).toBe(false);
+    expect(s.disk[0]!.skills).toEqual(["outside"]);
+    expect(s.state().items[0]!.skills).toEqual(["outside"]);
   });
 
   // F-new-catalog-edit

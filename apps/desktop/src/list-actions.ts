@@ -1,5 +1,6 @@
 import { allOrNone, keepNewer, valueChange, type Change } from "./change";
 import { LEVELS } from "./importance";
+import { SavedPin } from "./source-rows";
 import { opt, pinBetween, type CardSkills, type Doc, type Item, type Priority, type Skill } from "./ore";
 import { layoutOf, skillGroups, unfile, type SkillLayout } from "./Skills";
 import { isOther, tidyCollection } from "../../../packages/core/src/collection-name";
@@ -89,6 +90,10 @@ export function sourceActions(env: SourceLists) {
       write: (on) => ore("status", item.id, ...statusArgs(item, on ? to : item.status)),
     });
 
+  const savePin = async (id: string, ...flags: string[]) => {
+    const saved = await ore<Pick<Item, "id" | "pinned_at">>("pin", id, ...flags);
+    return saved && new SavedPin(saved.id, saved.pinned_at);
+  };
   /** Pins a source to the top of its lists, or unpins it. Undoing an unpin puts it back where it was among the pinned. */
   const pin = (item: Item) => {
     const was = item.pinned_at;
@@ -98,7 +103,7 @@ export function sourceActions(env: SourceLists) {
       kind: "quiet",
       key: item.id,
       show: (on) => patch(item.id, (i) => ({ ...i, pinned_at: on ? now : was })),
-      write: (on) => ore("pin", item.id, ...(on ? (now ? [] : ["--undo"]) : was ? ["--at", was] : ["--undo"])),
+      write: (on) => savePin(item.id, ...(on ? (now ? [] : ["--undo"]) : was ? ["--at", was] : ["--undo"])),
     });
   };
   /** A pinned source moved to `to` among `pinned`, the pinned of its list in their order. */
@@ -112,7 +117,7 @@ export function sourceActions(env: SourceLists) {
       kind: "quiet",
       key: item.id,
       show: (on) => patch(item.id, (i) => ({ ...i, pinned_at: on ? at : item.pinned_at })),
-      write: (on) => ore("pin", item.id, "--at", on ? at : item.pinned_at!),
+      write: (on) => savePin(item.id, "--at", on ? at : item.pinned_at!),
     });
   };
   /** Move up and Move down among the pinned: a menu's way to the drag. */

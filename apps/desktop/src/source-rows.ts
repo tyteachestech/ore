@@ -16,6 +16,12 @@ export function mergeSourceRows(before: Item[] | null, rows: Item[], ids: readon
   return [...result, ...incoming.values()];
 }
 
+/** Only the saved pin belongs to this edit. The rest of the command's answer
+ *  may include a concurrent change from another device. */
+export class SavedPin {
+  constructor(readonly id: string, readonly at: Item["pinned_at"]) {}
+}
+
 type SetRows = (rows: Item[] | ((before: Item[] | null) => Item[])) => void;
 type Lists = {
   ore: typeof ore;
@@ -43,7 +49,7 @@ export function sourceLists(io: Lists) {
   const show = (rows: Item[], ids?: readonly string[], preview = false) => {
     if (ids) for (const id of ids) unconfirmed.delete(id);
     else unconfirmed.clear();
-    for (const row of rows) if (preview || row.unavailable) unconfirmed.set(row.id, row);
+    for (const row of rows) if (preview || row.unavailable) unconfirmed.set(row.id, { ...row });
     if (ids) {
       io.items((before) => mergeSourceRows(before, rows, ids, false));
       io.archived((before) => mergeSourceRows(before, rows, ids, true));
@@ -142,7 +148,13 @@ export function sourceLists(io: Lists) {
         }
         verified = true;
       }
-      return c.write(on);
+      const result = await c.write(on);
+      // A second edit queued on this preview must recheck it against the
+      // actual saved pin. Never accept a changed filing or mutate a visible row.
+      if (result instanceof SavedPin) {
+        for (const row of pending) if (row.id === result.id) row.pinned_at = result.at;
+      }
+      return result;
     };
     return change(notify, { out: guard.writing, settled: () => void refresh(c.sources), ...c, write }).then((ok) => {
       if (!ok && (missed || !verified)) void refresh();
