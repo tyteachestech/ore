@@ -8,7 +8,8 @@ import { keepKeysIn } from "./keys";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { Mole } from "./Mole";
 import { change } from "./change";
-import { ore, opt, removeEntry, PHONE, type CardFull, type Skill, type Try } from "./ore";
+import { ore, opt, removeEntry, rereadLocal, PHONE, type CardFull, type Skill, type Try } from "./ore";
+import { useLate, Working } from "./Working";
 import { passageText } from "./text";
 import { errorText, kept, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
 
@@ -127,35 +128,51 @@ const flags = (p: { plan?: string; when?: string; obstacle?: string }) => [...(p
  *  the history with its way back (⌘Z). */
 export function useTries(skill: string, notify: Notify) {
   const [ts, setTs] = useState<Try[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState(false);
   const changes = useLibraryChanges();
-  const reload = useCallback(() => ore<Try[]>("tries", opt("skill", skill)).then(setTs), [skill]);
+  const version = useRef(0);
+  const reload = useCallback(async (retry = false) => {
+    const read = ++version.current;
+    if (retry) setRetrying(true);
+    try {
+      if (retry) await rereadLocal();
+      if (read !== version.current) return;
+      const rows = await ore<Try[]>("tries", opt("skill", skill));
+      if (read !== version.current) return;
+      setTs(rows);
+      setError(null);
+    } catch (e) {
+      if (read === version.current) setError(errorText(e));
+    } finally {
+      if (read === version.current) setRetrying(false);
+    }
+  }, [skill]);
   useEffect(() => {
     let live = true;
-    ore<Try[]>("tries", opt("skill", skill)).then(
-      (r) => live && setTs(r),
-      (e) => live && notify(errorText(e), "error"),
-    );
+    queueMicrotask(() => { if (live) void reload(); });
     return () => {
       live = false;
+      version.current++;
     };
-  }, [skill, notify, changes]);
+  }, [reload, changes]);
 
   const step = async (msg: string, run: () => Promise<unknown>, undo: () => Promise<unknown>, kind: "quiet" | "info" = "quiet") => {
     let read: Promise<unknown> | undefined;
     // The write stands even if the re-read fails: he can undo it, and a second Enter must not write it twice.
-    const ok = await change(notify, { message: msg, kind, write: (on) => (on ? run() : undo()), settled: () => void (read = reload().catch((e) => notify(errorText(e), "error"))) });
+    const ok = await change(notify, { message: msg, kind, write: (on) => (on ? run() : undo()), settled: () => void (read = reload()) });
     await read;
     return ok;
   };
   const active = ts?.find((t) => t.active);
   return {
-    ts,
+    ts, error, retrying, retry: () => reload(true),
     pick: (t: Try) => step("Trying this now", () => ore("try", t.id, "--pick"), () => (active && active.id !== t.id ? ore("try", active.id, "--pick") : Promise.resolve())),
     /** He used it: how it went, and whether it is his now or stays in the works. */
     did: async (t: Try, text: string, mine: boolean) => {
       const use = writeUse(t, text, mine);
       const ok = await step(use.msg, use.run, use.undo, mine ? "info" : "quiet");
-      if (ok && text) askMole(t.id, () => void reload().catch(() => {}));
+      if (ok && text) askMole(t.id, () => void reload());
       return ok;
     },
     plan: async (t: Try, p: { plan?: string; when?: string; obstacle?: string }, rehearsal = false) => {
@@ -169,7 +186,7 @@ export function useTries(skill: string, notify: Notify) {
       };
       const before = { ...(p.plan !== undefined ? { plan: t.note ?? "" } : {}), ...(p.when !== undefined ? { when: t.when ?? "" } : {}), ...(p.obstacle !== undefined ? { obstacle: t.obstacle ?? "" } : {}) };
       const ok = await step("Plan saved", run, () => ore("try", t.id, ...flags(before)));
-      if (!ok && rehearsal) await reload().catch((e) => notify(errorText(e), "error"));
+      if (!ok && rehearsal) await reload();
       return ok;
     },
     /** A tool goes back to being tried. */
@@ -192,6 +209,21 @@ export function useTries(skill: string, notify: Notify) {
   };
 }
 export type Tries = ReturnType<typeof useTries>;
+
+/** Let the learner check missing plans in place, keeping the last successful list. */
+function TechniqueStatus({ tries }: { tries: Tries }) {
+  const waiting = !tries.ts && !tries.error;
+  const late = useLate(waiting, 300);
+  if (tries.error) return (
+    <div className="empty-state err" role="alert">
+      <p>{tries.error}</p>
+      <button className="pill-btn" disabled={tries.retrying} onClick={tries.retry}>
+        {tries.retrying ? <Working stage="read" label="Checking…" /> : "Try again"}
+      </button>
+    </div>
+  );
+  return waiting && late ? <p className="quiet"><Working stage="read" label="Loading techniques…" /></p> : null;
+}
 
 /** Unsent "How did it go?" boxes, per try, kept when the box closes. */
 /** A write-up he was typing, by try: kept through a closed panel and an app opened again (real-use round 7). */
@@ -276,6 +308,7 @@ export function TryingNow({ tries, onSub, head }: { tries: Tries; onSub: (s: Sub
     door,
     [{ id: "forge", label: "Open the Forge", run: () => onSub("forge") }],
     <>
+      <TechniqueStatus tries={tries} />
       {now ? (
         <div className="try-now" data-try={now.id}>
           <Hint text="I did it">
@@ -292,7 +325,7 @@ export function TryingNow({ tries, onSub, head }: { tries: Tries; onSub: (s: Sub
           </Hint>
           {did && <Did t={now} onClose={() => setDid(false)} onSave={(text, mine) => tries.did(now, text, mine)} />}
         </div>
-      ) : (
+      ) : tries.ts && !tries.error && (
         <p className="quiet">{ts.length ? "Nothing in the works. Pick the next one in the Forge." : "Mark a technique with Try it while you read, or add one in the Forge."}</p>
       )}
       {waiting.length > 0 && (
@@ -404,7 +437,8 @@ export function Forge({ skill, tries, onSub }: { skill: Skill; tries: Tries; onS
           <span>{skill.goal}</span>
         </p>
       )}
-      {tries.ts && !ts.length && !adding && <p className="quiet">Nothing here yet. Mark a technique with Try it while you read, or add one with +.</p>}
+      <TechniqueStatus tries={tries} />
+      {tries.ts && !tries.error && !ts.length && !adding && <p className="quiet">Nothing here yet. Mark a technique with Try it while you read, or add one with +.</p>}
       {band("Trying now", now)}
       {band("Waiting", waiting, adding ? <AddTry skill={skill.id} onAdd={(plan, when) => tries.add(plan, when)} onClose={() => setAdding(false)} /> : undefined)}
       {band("Yours", mine)}
@@ -557,6 +591,7 @@ export function TryPage({ skill, t, tries, onSub, onPassage, onReview }: { skill
         <Crumbs skill={skill} here={mine ? "Yours" : t.active ? "Trying now" : "Waiting"} onSub={onSub} />
         {(!rehearsing || mine) && <MoreButton label="Try actions" actions={actions} />}
       </div>
+      <TechniqueStatus tries={tries} />
       {rehearsing && !mine ? (
         <Rehearsal key={t.id} skill={skill} t={t} onPlan={(patch) => tries.plan(t, patch, true)} onClose={() => setRehearsing(false)} />
       ) : (

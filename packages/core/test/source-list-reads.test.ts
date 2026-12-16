@@ -256,12 +256,15 @@ for (const file of ["doc.md", "annotations.phone.jsonl"]) {
     renameSync(join(item.dir, file), placeholder);
     const { result } = readProbe(lib, `
       const { itemCommands } = await import(core + "../../cli/src/cmd-items.ts");
-      const result = await itemCommands.questions.run([], {skill: "learning"}).then(r => r.data, e => e.message);
+      const readSkill = name => itemCommands[name].run([], {skill: "learning"}).then(r => r.data, e => e.message);
+      const result = { questions: await readSkill("questions"), techniques: await readSkill("tries") };
     `);
-    expect(result).toMatch(/iCloud.*Finder/);
+    expect(result.questions).toMatch(/iCloud.*Finder/);
+    expect(result.techniques).toMatch(/iCloud.*Finder/);
     if (warm) expect(listing(lib, { all: true }).result.items[0].unavailable).toMatch(/iCloud.*Finder/);
     renameSync(placeholder, join(item.dir, file));
     expect(skillList(lib, "questions").result).toMatchObject([{ id: question.id, status: "done" }]);
+    expect(skillList(lib, "tries").result).toEqual([]);
   });
 }
 

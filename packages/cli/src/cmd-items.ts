@@ -107,6 +107,17 @@ function appliedFiling({ meta, filed, preserved, topicSkills, move }: Awaited<Re
 }
 export type AppliedFiling = ReturnType<typeof appliedFiling>;
 
+/** Only a complete read of a skill can say it has no questions or techniques.
+ *  Home's optional reminder (--now) can still offer a technique it found. */
+function markedSources(lib: Library, skill: string | undefined, section?: "questions" | "techniques") {
+  const unavailable: string[] = [];
+  const rows = sourceCatalog(lib, unavailable).filter(row => !row.meta.preview);
+  // Without a cached row we cannot tell which skill this source belongs to.
+  const missing = unavailable[0] ?? rows.find(r => r.unavailable && !r.meta.archived_at && (!skill || r.meta.skills.includes(skill)))?.unavailable;
+  if (missing && section) throw new Error(`Couldn’t load all ${section}. ${missing}`);
+  return rows.filter(r => !r.unavailable);
+}
+
 async function importedInbox(lib: Library, owe: boolean) {
   const r = await importQueued(lib, async (url, skills, capture) => {
     // A playlist or a course the phone queued comes in here as a course, a lesson per video (D79): its own
@@ -460,13 +471,8 @@ export const itemCommands: Record<string, Command> = {
     async run(_, f) {
       const lib = openLibrary();
       if (f.skill && !loadSkills(lib).skills.some((s) => s.id === f.skill)) throw new Error(`unknown skill "${f.skill}"`);
-      const unavailable: string[] = [];
-      const rows = sourceCatalog(lib, unavailable).filter((row) => !row.meta.preview);
       const skill = str(f.skill);
-      // With no cached row we cannot tell which skill this source belongs to.
-      const missing = unavailable[0] ?? rows.find((r) => r.unavailable && !r.meta.archived_at && (!skill || r.meta.skills.includes(skill)))?.unavailable;
-      if (missing) throw new Error(`Couldn’t load all questions. ${missing}`);
-      const data = listQuestions(lib, { skill, item: str(f.item) }, rows.filter((r) => !r.unavailable));
+      const data = listQuestions(lib, { skill, item: str(f.item) }, markedSources(lib, skill, "questions"));
       const text = data.length
         ? data
             .map((q) =>
@@ -503,8 +509,9 @@ export const itemCommands: Record<string, Command> = {
       const lib = openLibrary();
       if (f.skill && !loadSkills(lib).skills.some((s) => s.id === f.skill)) throw new Error(`unknown skill "${f.skill}"`);
       if (f.now && f.skill) throw new Error("give --skill or --now, not both");
-      const rows = sourceCatalog(lib).filter((row) => !row.meta.preview && !row.unavailable && !row.meta.archived_at);
-      const data = f.now ? tryingNow(lib, rows) : listTries(lib, { skill: str(f.skill) }, rows);
+      const skill = str(f.skill);
+      const rows = markedSources(lib, skill, f.now ? undefined : "techniques").filter(row => !row.meta.archived_at);
+      const data = f.now ? tryingNow(lib, rows) : listTries(lib, { skill }, rows);
       const text = data.length
         ? data
             .map((t) =>

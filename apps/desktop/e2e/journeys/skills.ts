@@ -4,7 +4,7 @@ import { type Page } from "playwright";
 import { AGENTS, answered, awayAndBack, BRIDGE, failNext, hold, isHeld, journey, openSource, ore, oreCalls, release, type Rigged, settled, TESTING, unhold, until } from "../harness";
 
 journey("All sources and a skill: a slow first read shows which lists are still loading (F-new-library-wait)", async (page) => {
-  await page.addInitScript('window.__ORE_HOLD = { ls: Array(8).fill("manual"), questions: Array(8).fill("manual") }');
+  await page.addInitScript('window.__ORE_HOLD = { ls: Array(8).fill("manual"), questions: Array(8).fill("manual"), "tries --skill=learning": Array(8).fill("manual") }');
   const sources = page.locator(".list").getByRole("status");
   const side = page.locator(".skill-col.side");
   const questions = side.getByRole("status").filter({ hasText: "questions" });
@@ -16,6 +16,14 @@ journey("All sources and a skill: a slow first read shows which lists are still 
     await page.getByRole("button", { name: /^Learning/ }).first().click();
     await side.locator(".list").getByRole("status").waitFor();
     await questions.waitFor();
+    // F-new-trying-empty: an unread skill cannot say the learner has no plans.
+    const count = await page.evaluate(() => (window as unknown as { __ORE_HELD: string[] }).__ORE_HELD.filter(k => k === "tries --skill=learning").length);
+    if (count !== 1) throw new Error(`One skill started ${count} reads of the same techniques`);
+    const empty = page.getByText(/Mark a technique with Try it|Nothing in the works/);
+    if (await empty.isVisible()) throw new Error("Trying now claimed to be empty before the read finished");
+    await page.getByRole("status").filter({ hasText: "Loading techniques" }).waitFor({ timeout: 2000 });
+    await unhold(page, "tries --skill=learning");
+    await empty.waitFor();
     const waiting = await page.evaluate(() => (window as unknown as { __ORE_HELD: string[] }).__ORE_HELD.filter((k) => k === "questions").length);
     if (waiting !== 1) throw new Error(`One skill opened ${waiting} question reads for the list and its source hints`);
     await page.getByRole("button", { name: "Search questions" }).click();
@@ -25,6 +33,7 @@ journey("All sources and a skill: a slow first read shows which lists are still 
     await side.locator(".list .row").first().waitFor();
     if (await sources.isVisible() || !(await questions.isVisible())) throw new Error("Only Questions should still be loading");
   } finally {
+    await unhold(page, "tries --skill=learning");
     await unhold(page, "ls");
     await unhold(page, "questions");
   }
@@ -32,8 +41,17 @@ journey("All sources and a skill: a slow first read shows which lists are still 
   await side.getByText("No questions match “zzzz”.").waitFor();
 
   await page.getByRole("button", { name: /^All sources/ }).click();
-  await failNext(page, "questions", "Could not read the questions.");
+  await failNext(page, "tries --skill=learning", "The techniques are downloading.");
   await page.getByRole("button", { name: /^Learning/ }).first().click();
+  const issue = page.getByRole("alert").filter({ hasText: "The techniques are downloading." });
+  await issue.waitFor({ timeout: 3500 });
+  if (await page.getByText(/Mark a technique with Try it/).isVisible()) throw new Error("An error cleared Trying now");
+  await page.locator(".forge-door").click();
+  await failNext(page, "tries --skill=learning", null);
+  await page.locator(".forge").getByRole("button", { name: "Try again" }).click();
+  await page.locator(".forge").getByText("Nothing here yet.", { exact: false }).waitFor();
+  await failNext(page, "questions", "Could not read the questions.");
+  await page.locator(".forge").getByRole("button", { name: "Learning", exact: true }).click();
   const retry = side.getByRole("button", { name: "Try again" });
   await retry.waitFor();
   await failNext(page, "questions", null);

@@ -1200,6 +1200,16 @@ journey("phone: a delayed skills list and a failed source list each keep their o
 
   await tap(page, page.locator(".phone-full:has(.phone-skill) .phone-back"));
   await skill.waitFor({ state: "detached" });
+  await page.evaluate(() => { Object.assign(window, { __ORE_FAIL: { tries: "Your techniques are downloading." } }); });
+  await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
+  await skill.getByText("Your techniques are downloading.").waitFor();
+  await slid(page);
+  await fits44(page, ".phone-skill .empty-state.err button", "Retry reading this skill’s techniques");
+  await page.evaluate(() => { Object.assign(window, { __ORE_FAIL: {} }); });
+  await tap(page, retry);
+  await skill.getByText(/Mark a technique with Try it/).waitFor();
+  await tap(page, page.locator(".phone-full:has(.phone-skill) .phone-back"));
+  await skill.waitFor({ state: "detached" });
   await phoneTab(page, "Sources");
   // F-new-phone-search-retry: one letter checks titles without a text search.
   await page.evaluate(() => sessionStorage.setItem("failedSources", "1"));
