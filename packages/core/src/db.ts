@@ -5,7 +5,7 @@ import { Database } from "bun:sqlite";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import { annotationsPath, readAnnotations } from "./annotations.ts";
-import { errorLine, fileStamp, logFiles, visible } from "./fsutil.ts";
+import { errorLine, fileStamp, logFiles, requireLocal, visible } from "./fsutil.ts";
 import { readCardFile } from "./cards.ts";
 import { parseFrontmatter } from "./frontmatter.ts";
 import { ID_END, itemFolders, readItemDir, sourceWaiting } from "./items.ts";
@@ -122,6 +122,7 @@ function scan(lib: Library, errors: SyncReport["errors"]): { dirs: Map<string, s
   const skills = new Set(loadSkills(lib).skills.map((s) => s.id));
   for (const f of skillFolders(lib).filter((f) => skills.has(f.id))) addNote(join(f.dir, "notes.md"), "skill-notes");
   const cards = paths.cards(lib);
+  requireLocal(cards);
   if (existsSync(cards)) for (const f of readdirSync(cards).sort()) {
     if (/^\.[0-9A-HJKMNP-TV-Z]{26}\.md\.icloud$/.test(f))
       throw new Error(`An exercise is in iCloud. Download “${f.slice(1, -7)}” in Finder, then try again.`);

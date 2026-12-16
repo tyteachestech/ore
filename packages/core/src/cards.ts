@@ -2,7 +2,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { z } from "zod";
 import { parseFrontmatter, stringifyFrontmatter } from "./frontmatter.ts";
-import { visible, writeAtomic } from "./fsutil.ts";
+import { requireLocal, visible, writeAtomic } from "./fsutil.ts";
 import { nowIso, ulid } from "./ids.ts";
 import { AiStamp, Evidence, readable } from "./items.ts";
 import { paths, type Library } from "./library.ts";
@@ -114,6 +114,7 @@ export function readCardFile(path: string): Card {
 
 export function cardFiles(lib: Library): string[] {
   const dir = paths.cards(lib);
+  requireLocal(dir);
   if (!existsSync(dir)) return [];
   return visible(dir).filter((f) => f.endsWith(".md")).sort().map((f) => join(dir, f));
 }
@@ -199,6 +200,7 @@ export interface NewCard extends CardContent {
 
 // Caller holds the library lock when writing several files together.
 export function writeNewCard(lib: Library, c: NewCard): Card {
+  requireLocal(paths.cards(lib));
   const meta: CardMeta = {
     id: ulid(),
     kind: c.kind,
