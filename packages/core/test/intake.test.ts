@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
@@ -10,7 +10,7 @@ import { courseLessons } from "../src/courses.ts";
 import { setChapterRecall } from "../src/notes.ts";
 import { addHighlight, readAnnotations } from "../src/annotations.ts";
 import { cutText } from "../src/cut.ts";
-import { findItem, listItems } from "../src/items.ts";
+import { createItem, findItem, listItems, setItemArchived } from "../src/items.ts";
 import { originalViewFile } from "../src/original-view.ts";
 import { doctor } from "../src/doctor.ts";
 import { frontTab } from "../src/ingest/tab.ts";
@@ -1322,6 +1322,34 @@ describe("import coverage: awkward files", () => {
     await expect(addSource(lib, "/nope/missing.pdf")).rejects.toThrow("There’s no file at /nope/missing.pdf. Check the path");
     await expect(addSource(lib, "example.com/post")).rejects.toThrow("add its full link: https://example.com/post");
     await expect(addSource(lib, "notes.md")).rejects.toThrow("Check the path");
+  });
+
+  test("the same EPUB after extraction changes keeps its active copy and highlights", async () => {
+    const lib = await tempLibrary();
+    const book = file("book.epub");
+    const data = readFileSync(book);
+    const other = Buffer.from(data);
+    other[10] = other[10]! ^ 1;
+    await createItem(lib, { type: "epub", title: "Other edition", body: "Different text.", source: { ext: "epub", data: other } });
+    const original = await createItem(lib, { type: "epub", title: "My copy", body: "An older extraction.", source: { ext: "epub", data } });
+    addHighlight(original, { exact: "older extraction", intent: "keep" });
+    const again = await addSource(lib, book);
+    expect(again.meta.id).toBe(original.meta.id);
+    expect(again.meta.title).toBe("My copy");
+    expect(readAnnotations(again)).toHaveLength(1);
+    const otherLib = await tempLibrary();
+    const latest = await addSource(otherLib, book);
+    const archived = await createItem(lib, { type: "epub", title: "Archived copy", body: latest.body, source: { ext: "epub", data } });
+    await setItemArchived(lib, archived.meta.id, true);
+    expect((await addSource(lib, book)).meta.id).toBe(original.meta.id);
+    expect(listItems(lib)).toHaveLength(2);
+  });
+
+  test("a broken original elsewhere cannot block adding a book", async () => {
+    const lib = await tempLibrary();
+    const bad = await createItem(lib, { type: "epub", title: "Broken original", body: "An unrelated book." });
+    symlinkSync("source.epub", join(bad.dir, "source.epub"));
+    expect((await addSource(lib, file("book.epub"))).meta.id).not.toBe(bad.meta.id);
   });
 
   test("the same file added twice is the source already here, filed under the new skill too", async () => {
