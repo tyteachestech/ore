@@ -459,7 +459,16 @@ async function scan(retryFailed = false): Promise<boolean> {
   if (!disk) return false;
   scannedAt = Date.now();
   await flush();
-  const scan = await disk.invoke<Scan>("library_scan", { root: disk.root, local: disk.local });
+  let scan: Scan;
+  try {
+    scan = await disk.invoke<Scan>("library_scan", { root: disk.root, local: disk.local });
+  } catch (e) {
+    // No reply is the same as an unreadable root. Keep the open document and
+    // guard edits and sync until the next command has checked the folder.
+    blocked = [""];
+    scannedAt = 0;
+    throw e;
+  }
   blocked = scan.blocked ?? [];
   setDownloading(scan.waiting);
   const seen = new Set([...scan.files.map(([rel]) => rel), ...scan.waiting]);
