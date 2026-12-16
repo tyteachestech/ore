@@ -1,7 +1,8 @@
 import { constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { z } from "zod";
-import { catalogStamp, lastListing, type ListedFolder } from "./catalog-cache.ts";
+import type { Annotation } from "./annotations.ts";
+import { catalogStamp, keepsListedFile, lastListing, type ListedFolder } from "./catalog-cache.ts";
 import { parseFrontmatter, stringifyFrontmatter } from "./frontmatter.ts";
 import { redoVersion, saveAutomaticUpdate, saveKeptPost } from "./feed-undo.ts";
 import { errorLine, fileStamp, localStat, logFiles, readJsonl, requireLocal, revisionKey, sha256, subdirs, waitingForHighlights, writeAtomic } from "./fsutil.ts";
@@ -362,14 +363,14 @@ function localItem(dir: string, readOnly = false): Item | undefined {
 // A placeholder on the Mac and an unreadable device file on the phone
 // both mean the readable revisions are only part of the history.
 function sourceHistory(dir: string) {
-  const log: { id: string; item: string }[] = [];
+  const log: Annotation[] = [];
   let pending: unknown;
   try {
     const names = readdirSync(dir, { withFileTypes: true }).filter(e => e.isFile()).map(e => e.name);
     if (names.some(waitingForHighlights)) pending = new Error(sourceWaiting(dir));
     for (const file of logFiles(join(dir, "annotations.jsonl"), names)) {
       try {
-        for (const row of readJsonl<{ id: string; item: string }>(file)) {
+        for (const row of readJsonl<Annotation>(file)) {
           if (typeof row.item === "string" && isUlid(row.item)) log.push(row);
         }
       } catch (error) { pending ??= error; }
@@ -387,8 +388,20 @@ function completeLog(dir: string) {
 // A matching source ID can occur in multiple folders. Before changing
 // anything, the selected folder must contain each copy's work, including
 // edits to other marks that a cut or a reimport would re-anchor.
-function includesHistory(item: Pick<Item, "dir" | "meta">, other: ReturnType<typeof completeLog>) {
-  const own = new Set(completeLog(item.dir).map(revisionKey));
+function includesHistory(item: Pick<Item, "dir" | "meta">, other: ReturnType<typeof completeLog>, missing?: ListedFolder) {
+  const log = completeLog(item.dir);
+  // A whole folder can disappear between listings. Its last known work
+  // can rule out a stale copy even while its log is out of reach.
+  if (missing?.id === item.meta.id) {
+    const here = log.filter(a => a.item === item.meta.id);
+    if (missing.firstHighlight && !here.some(a => a.id === missing.firstHighlight)) return false;
+    const version = (a: Annotation) => `${a.id}/${a.rev}/${a.ts}`;
+    const versions = new Set(here.map(version));
+    for (const mark of [...missing.questions, ...missing.tries])
+      if (mark?.item === item.meta.id && !versions.has(version(mark))) return false;
+  }
+  if (!other.length) return true;
+  const own = new Set(log.map(revisionKey));
   return other.every(a => a.item !== item.meta.id || own.has(revisionKey(a)));
 }
 
@@ -495,7 +508,8 @@ export function unavailableOriginals<T>(lib: Library, blocked: ReadonlyMap<strin
       // readable side no longer has the complete history.
       const listedCopy = listedHere && atCapture() && (problem.isYearFolder || folders.get(problem.dir)?.id === id);
       if (!listedCopy && !finderCopy(problem)) return problem.reason;
-      if (problem.pending || !includesHistory(item, problem.log)) return problem.reason;
+      const lastFolder = problem.folderMissing ? folders.get(problem.dir) : undefined;
+      if (problem.pending || !includesHistory(item, problem.log, lastFolder)) return problem.reason;
     }
     const base = withoutCopySuffix(item.dir);
     let fallback: T | undefined;
@@ -520,6 +534,9 @@ export function unavailableOriginals<T>(lib: Library, blocked: ReadonlyMap<strin
       if (ID_END.test(problem.base)) {
         if (problem.base.endsWith("-" + id) && (problem.pending || writing || atCapture() !== "named")) return reason;
       } else if (captureYear ? captureYear === basename(dirname(dir)) : dirname(dir) <= dirname(item.dir)) {
+        // A previously separate folder need not block a known capture.
+        // Check local files too, since either path can be reused.
+        if (problem.folderMissing && problem.ids.size && prior?.stamp && atCapture() && keepsListedFile(item.dir, prior.stamp)) continue;
         // A copied document and log can reproduce every part of a capture.
         // A pending log, like a missing folder, may hide a later revision.
         if (problem.folderMissing || problem.pending || (problem.notes ? atCapture() !== "named" : problem.offline && !atCapture())) fallback ??= reason;
@@ -635,7 +652,7 @@ function selectedItems(lib: Library, ids: ReadonlySet<string>, opts: Lookup, par
   for (const item of pending) {
     // Two folders can both end in the ID. A readable preview cannot
     // displace a saved source, but its device history still matters.
-    const saved = item.meta.preview && found.some(i => i.meta.id === item.meta.id && !i.meta.preview);
+    const saved = found.some(i => keptOverPreview(i.meta, item.meta));
     if (!singleRead && !saved) blocked.set(item.dir, new Error(sourceWaiting(item.dir)));
     else if (wanted(item)) found.push(item);
   }
@@ -691,6 +708,10 @@ export function missingDocument(dir: string): boolean {
   return readdirSync(dir, { withFileTypes: true }).some((e) => !e.isFile() || e.name !== ".DS_Store");
 }
 
+function keptOverPreview(candidate: ItemMeta, current: ItemMeta) {
+  return candidate.id === current.id && !candidate.preview && !!current.preview;
+}
+
 /** Prefer a kept source over a preview, then the folder ending in its ID.
  *  Only after that choice can Reader and the list check whether the
  *  selected document is still downloading beside another copy. */
@@ -698,7 +719,7 @@ export const oncePerId = <T extends Pick<Item, "meta" | "dir">>(items: T[], chec
   const best = new Map<string, T>();
   for (const i of items) {
     const had = best.get(i.meta.id);
-    if (!had || (had.meta.preview && !i.meta.preview) ||
+    if (!had || keptOverPreview(i.meta, had.meta) ||
       (!!had.meta.preview === !!i.meta.preview && !had.dir.endsWith(i.meta.id) && i.dir.endsWith(i.meta.id))) best.set(i.meta.id, i);
   }
   if (checkCopy && best.size !== items.length) for (const copy of items) {

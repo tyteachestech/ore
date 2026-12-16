@@ -24,6 +24,19 @@ export function catalogStamp(dir: string, names: string[]): string {
   })]);
 }
 
+/** Either a rename or a highlight edit can change a file in a known
+ *  capture. A replacement folder at the old path keeps neither file. */
+export function keepsListedFile(dir: string, stamp: string): boolean {
+  try {
+    const prior = JSON.parse(stamp);
+    if (!Array.isArray(prior) || !Array.isArray(prior[0])) return false;
+    const [names, doc, ...logs] = prior;
+    if (fileStamp(statSync(join(dir, "doc.md"))) === doc) return true;
+    if (names.includes("notes.md")) logs.pop();
+    return logFiles(join(dir, "annotations.jsonl")).some(file => logs.includes(fileStamp(statSync(file))));
+  } catch { return false; }
+}
+
 export function decode(lib: Library, stored: Stored): SourceRow | undefined {
   try {
     const row: SourceRow = JSON.parse(stored.data);
@@ -65,7 +78,10 @@ export function lastListing(lib: Library, rows?: Map<string, Stored>) {
   const docs = (rows ? catalogDocuments(lib, rows) : cachedDocuments(lib)) ?? [];
   const folders = new Map<string, ListedFolder>(docs.map(({ row, stamp }) =>
     [row.dir, { id: row.meta.id, title: row.meta.title, stamp, firstHighlight: row.firstHighlight, questions: row.questions, tries: row.tries }]));
-  const listed = new Map(oncePerId(docs.map(({ row }) => row)).map(row => [row.meta.id, row.dir]));
+  // A download warning identifies the source but cannot establish which
+  // copy owns it. Choose first so the runner-up cannot inherit that role.
+  const selected = oncePerId(docs.map(({ row }) => row));
+  const listed = new Map(selected.filter(row => !row.unavailable).map(row => [row.meta.id, row.dir]));
   return { folders, listed };
 }
 
