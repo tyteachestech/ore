@@ -2,7 +2,7 @@ import { type Page } from "playwright";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { openLibrary, writeNewCard } from "../../../../packages/core/src/index";
-import { answered, awayAndBack, hold, isHeld, journey, LIB, loaded, openSource, ore, oreCalls, release, reveal, searchPick, select, settled, startReview, TESTING, type TryRec, until } from "../harness";
+import { answered, awayAndBack, duringReply, hold, isHeld, journey, LIB, loaded, openSource, ore, oreCalls, release, reveal, searchPick, select, settled, startReview, TESTING, type TryRec, until } from "../harness";
 
 journey("try it: 4 marks a technique, the Forge makes it the one he is trying, each use is kept (through a failed save and a reload), and the third makes it his", async (page) => {
   await openSource(page, TESTING);
@@ -639,19 +639,6 @@ journey("forge: rehearse from memory, pick a different cue, then undo the plan w
   }
 });
 
-// An answer held after the write landed lets him keep typing in the same field.
-async function duringReply(page: Page, command: "tried" | "try", save: () => Promise<void>, type: () => Promise<void>) {
-  await page.evaluate(cmd => { Object.assign(window, { __ORE_SLOW: { [cmd]: 60000 } }); }, command);
-  try {
-    await save();
-    await until("the write is saved and its reply held", () => isHeld(page, command));
-    await type();
-  } finally {
-    await page.evaluate(() => { Object.assign(window, { __ORE_SLOW: {} }); });
-    await release(page, command);
-  }
-}
-
 journey("forge: a late save leaves the newer reflection in its field and records one use", async (page) => {
   const id = await newTry(page, "Creativity", "Draw an outline");
   try {
@@ -661,16 +648,18 @@ journey("forge: a late save leaves the newer reflection in its field and records
     await did.click();
     const field = page.getByLabel("How did it go?");
     const first = "The outline worked.";
-    const later = "Next time add my examples.";
+    // The first keystroke of the next sentence alone must keep the caret.
+    const later = first + " ";
     await field.fill(first);
     await duringReply(page, "tried", () => field.press("Enter"), () => field.fill(later));
     await page.locator(".try-use", { hasText: first }).waitFor();
     await settled(page);
     if (!await field.isVisible() || (await field.inputValue()) !== later) throw new Error("A late save closed or erased the newer reflection");
     if (!await field.evaluate(el => document.activeElement === el)) throw new Error("A late save moved the caret away from the newer reflection");
+    await page.keyboard.type("Next time");
     await field.press("Escape");
     await did.click();
-    if ((await field.inputValue()) !== later) throw new Error("Reopening the plan lost the newer reflection");
+    if ((await field.inputValue()) !== later + "Next time") throw new Error("Reopening the plan lost the newer reflection");
     if ((await tryById(id))?.uses?.length !== 1) throw new Error("The same use was recorded twice");
     await field.press("Escape");
   } finally {
@@ -700,6 +689,94 @@ journey("forge: a late plan save keeps my newer draft until a different device e
     await title.filter({ hasText: remote }).waitFor();
     await until("an independent edit replaces the draft", async () => (await field.inputValue()) === remote);
   } finally {
+    await ore("annotate", id, "--status=deleted");
+  }
+});
+
+journey("forge: reopening before a save replies keeps the next plan draft", async (page) => {
+  const id = await newTry(page, "Creativity", "Original");
+  try {
+    const field = page.locator(".plan-line", { hasText: "I’ll" }).locator("textarea");
+    await field.fill("First");
+    await duringReply(page, "try", () => field.press("Enter"), async () => {
+      await field.fill("Second");
+      await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+      await page.reload();
+      await page.locator(".try-title", { hasText: "First" }).waitFor();
+      if ((await field.inputValue()) !== "Second") throw new Error("Reopening before the reply lost the newer draft");
+    });
+    await field.press("Enter");
+    await page.locator(".try-title", { hasText: "Second" }).waitFor();
+  } finally {
+    await ore("annotate", id, "--status=deleted");
+  }
+});
+
+journey("forge: saving the original plan again during an earlier save takes its own turn in Undo", async (page) => {
+  const id = await newTry(page, "Creativity", "Original");
+  try {
+    const field = page.locator(".plan-line", { hasText: "I’ll" }).locator("textarea");
+    await field.fill("First");
+    await duringReply(page, "try", () => field.press("Enter"), async () => {
+      await field.fill("Original");
+      await field.press("Enter");
+    });
+    await settled(page);
+    const saved = async () => (await tryById(id) as { note?: string })?.note;
+    if (await saved() !== "Original") throw new Error("Enter did not save the original again");
+    await page.keyboard.press("Meta+z");
+    await until("Undo restores the preceding save", async () => await saved() === "First");
+    await page.keyboard.press("Meta+Shift+z");
+    await until("Redo restores the second save", async () => await saved() === "Original");
+  } finally {
+    await ore("annotate", id, "--status=deleted");
+  }
+});
+
+journey("forge: a choice changed on another device leaves the preceding Undo reachable", async (page) => {
+  const first = await ore("try", "--skill=creativity", "--plan", "Read the introduction") as { id: string };
+  await ore("try", first.id, "--pick");
+  const id = await newTry(page, "Creativity", "Sketch a diagram");
+  try {
+    const when = page.locator(".plan-line").filter({ hasText: /^When/ }).locator("textarea");
+    await when.fill("Before recording");
+    await when.press("Enter");
+    await until("the cue saves", async () => (await tryById(id))?.when === "Before recording");
+    await page.getByRole("button", { name: "Try this now" }).click();
+    await page.getByRole("button", { name: "I did it" }).waitFor();
+    const remote = await ore("try", id, "--pick") as { picked: string };
+    await page.keyboard.press("Meta+z");
+    await page.getByRole("alert").filter({ hasText: "This choice changed" }).waitFor();
+    await settled(page);
+    await page.keyboard.press("Meta+z");
+    await settled(page);
+    const plan = await tryById(id) as TryRec & { picked: string };
+    if (plan.when || plan.picked !== remote.picked) throw new Error("The stale choice blocked Undo of the cue or replaced the newer pick");
+  } finally {
+    await ore("annotate", id, "--status=deleted");
+    await ore("annotate", first.id, "--status=deleted");
+  }
+});
+
+journey("forge: a plan reopened while its write waits shows the save and keeps the next draft", async (page) => {
+  const id = await newTry(page, "Creativity", "Outline the essay");
+  try {
+    const field = page.locator(".plan-line", { hasText: "I’ll" }).locator("textarea");
+    await hold(page, "try");
+    await field.fill("Write the introduction");
+    await field.press("Enter");
+    await until("the write is waiting", () => isHeld(page, "try"));
+    await page.locator(".sidebar .side-item", { hasText: /^Learning$/ }).first().click();
+    await page.locator(".skill-hero").waitFor();
+    await page.getByRole("button", { name: "Back", exact: true }).first().click();
+    await page.locator(".try-title", { hasText: "Outline the essay" }).waitFor();
+    await field.fill("Write one paragraph");
+    await release(page, "try");
+    await settled(page);
+    await page.locator(".try-title", { hasText: "Write the introduction" }).waitFor();
+    if ((await field.inputValue()) !== "Write one paragraph") throw new Error("The save erased the next draft");
+  } finally {
+    await release(page, "try");
     await ore("annotate", id, "--status=deleted");
   }
 });

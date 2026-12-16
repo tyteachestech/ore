@@ -805,6 +805,19 @@ export const release = (page: Page, key: string) => page.evaluate((k) => (window
 /** Whether an `ore <key>` is waiting on its hold right now. */
 export const isHeld = (page: Page, key: string) => page.evaluate((k) => (window as unknown as { __ORE_HELD: string[] }).__ORE_HELD.includes(k), key);
 
+/** Hold an answer after the command has run, so another edit can happen before the reply. */
+export async function duringReply(page: Page, command: string, start: () => Promise<void>, edit: () => Promise<void>) {
+  await page.evaluate(cmd => { Object.assign(window, { __ORE_SLOW: { [cmd]: 60000 } }); }, command);
+  try {
+    await start();
+    await until("the command ran and its reply is held", () => isHeld(page, command));
+    await edit();
+  } finally {
+    await page.evaluate(() => { Object.assign(window, { __ORE_SLOW: {} }); });
+    await release(page, command);
+  }
+}
+
 /** Resolves once the page's next `ore <cmd>` has answered. */
 export const answered = (page: Page, cmd: string) => page.waitForResponse((r) => r.url().endsWith("/ore") && (JSON.parse(r.request().postData() ?? "{}") as { args?: string[] }).args?.[0] === cmd);
 

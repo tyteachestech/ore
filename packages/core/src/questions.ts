@@ -42,7 +42,7 @@ export function listQuestions(lib: Library, opts: { skill?: string; item?: strin
       list.push({ item: i.meta.id, title: i.meta.title, quote: m.quote, start: m.start });
       matchedBy.set(m.question, list);
     }
-  const source = opts.item ? findItem(lib, opts.item) : null;
+  const source = opts.item ? findItem(lib, opts.item, { readOnly: true }) : null;
   const all = items.flatMap((i) =>
     i.questions
       .map((a): QuestionView & { skills: string[] } => ({

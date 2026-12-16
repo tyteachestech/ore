@@ -1,9 +1,10 @@
 import { constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { z } from "zod";
+import { cachedCatalog } from "./catalog-cache.ts";
 import { parseFrontmatter, stringifyFrontmatter } from "./frontmatter.ts";
 import { redoVersion, saveAutomaticUpdate, saveKeptPost } from "./feed-undo.ts";
-import { errorLine, fileStamp, localStat, requireLocal, sha256, subdirs, writeAtomic } from "./fsutil.ts";
+import { errorLine, fileStamp, localStat, readLog, requireLocal, sha256, subdirs, writeAtomic } from "./fsutil.ts";
 import { isUlid, nowIso, slugify, ulid } from "./ids.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
@@ -298,9 +299,13 @@ export function readItemDir(dir: string): Item {
   const settled = Math.abs(Date.now() - s.mtimeMs) >= TICK_MS;
   const text = hit?.stamp === stamp && hit.text === undefined ? undefined : readFileSync(docPath, "utf8");
   if (text !== undefined && text !== hit?.text) {
-    const { data, body } = parseFrontmatter(text);
-    const meta = parseItemMeta(data);
-    hit = { stamp, meta: process.env.NODE_ENV === "test" ? frozen(meta) : meta, body, text: settled ? undefined : text };
+    try {
+      const { data, body } = parseFrontmatter(text);
+      const meta = parseItemMeta(data);
+      hit = { stamp, meta: process.env.NODE_ENV === "test" ? frozen(meta) : meta, body, text: settled ? undefined : text };
+    } catch (e) {
+      throw new Error(`This source’s doc.md can’t be read (${errorLine(e)}). Fix the lines between the --- lines at the top of ${basename(dir)}/doc.md`);
+    }
     parsed.set(docPath, hit);
   } else if (hit) Object.assign(hit, { stamp, text: settled ? undefined : hit.text });
   return { meta: hit!.meta, body: hit!.body, dir, docPath };
@@ -352,93 +357,111 @@ function localItem(dir: string): Item | undefined {
   if (localStat(join(dir, "doc.md"))) return readItemDir(dir);
 }
 
+/** A last-known folder can rule out a substitute, never supply the document.
+ *  Without the index, a capture's year, a Finder copy name and the original
+ *  folder's own highlight log can still identify a missing original. */
+export function unavailableOriginal<T>(lib: Library, item: Pick<Item, "dir" | "meta">, blocked: ReadonlyMap<string, T>, known?: string): T | undefined {
+  if (!blocked.size) return;
+  if (known === item.dir) return;
+  if (known) {
+    const problem = blocked.get(known) ?? blocked.get(dirname(known));
+    if (problem) return problem;
+  }
+  const year = /^(\d{4})-/.exec(item.meta.captured_at)?.[1];
+  const copyOf = basename(item.dir).replace(/ (?:copy(?: \d+)?|\d+)$/i, "");
+  for (const [dir, error] of blocked) {
+    if (dirname(dir) === paths.items(lib)) {
+      // The capture uses its UTC year. With an incomplete date, a folder
+      // earlier in list order can still own this ID.
+      if (year ? year === basename(dir) : dir < dirname(item.dir)) return error;
+      continue;
+    }
+    if (dir >= item.dir) continue; // A later duplicate does not displace the listed original.
+    if (item.dir.endsWith(item.meta.id)) {
+      if (basename(item.dir) === basename(dir)) return error;
+      continue;
+    }
+    // The log can still identify a renamed document. Its ID distinguishes
+    // two real chapters named Chapter and Chapter 2 from a Finder copy.
+    let ids: string[] = [];
+    try { ids = readLog<{ item: string }>(join(dir, "annotations.jsonl")).map(a => a.item).filter(isUlid); }
+    catch { /* The folder or log may be unavailable too. */ }
+    if (ids.length ? ids.includes(item.meta.id) : copyOf === basename(dir)) return error;
+  }
+}
+
 // Accepts a full id or a unique prefix/suffix of one.
 export function findItem(lib: Library, ref: string, opts: {
   readOnly?: boolean;
-  listedId?: (dir: string) => string | undefined;
   /** A highlight log also identifies a candidate even if Finder put another ID on its folder. */
   logDir?: string;
 } = {}): Item {
   const key = ref.toUpperCase();
-  let blocked: unknown;
   const exact = isUlid(key);
   const matchesId = (id: string) => exact ? id === key : id.startsWith(key) || id.endsWith(key);
   const matches = (dir: string) => matchesId(dir.slice(-26));
-  const away = new Map<string, unknown>();
+  const blocked = new Map<string, unknown>();
   const folders = itemFolders(lib, (error, dir) => {
-    if (matches(dir)) {
-      away.set(dir, error);
-      return;
-    }
     if (!exact && !ID_END.test(dir)) throw error;
-    blocked = error;
+    blocked.set(dir, error);
   });
-  const candidates = folders.filter(matches);
-  if (away.size) {
-    candidates.push(...away.keys());
-    candidates.sort();
-  }
+  let catalog: ReturnType<typeof cachedCatalog> | undefined;
+  const listed = () => (catalog ??= cachedCatalog(lib) ?? []);
+  const candidates = [...folders, ...blocked.keys()].filter(matches).sort();
   const found: Item[] = [];
   let damaged: unknown;
   for (const dir of candidates) {
     // A folder suffix is a hint. Check the document ID even for a single
     // match, and never substitute a copy for a downloading original.
-    if (away.has(dir)) throw away.get(dir);
+    if (blocked.has(dir)) throw blocked.get(dir);
     const path = join(dir, "doc.md");
     const present = candidates.length > 1 ? localStat(path) : existsSync(path);
     if (!present) continue;
     try {
       const item = readItemDir(dir);
       if (!matchesId(item.meta.id)) continue;
-      // An exact read now has the same first match as the sorted list.
-      // A write must still account for every candidate before it starts.
-      if (exact && opts.readOnly) return item;
       found.push(item);
+      // Writes must account for all candidates. Reader can use the first
+      // verified match even if a later duplicate is damaged.
+      if (exact && opts.readOnly) break;
     } catch (e) {
-      // A hand edit or a sync conflict broke its frontmatter: say which file and where, not the parser's words alone
-      // (real-use round 8: "YAML Parse error: Unexpected character" on a note save named no file).
-      // One he has no permission to read already says where and what to check.
       if ((e as { code?: string } | null)?.code === "EBUSY") throw e;
       if (["EDEADLK", "EDEADLOCK"].includes((e as { code?: string } | null)?.code ?? "")) throw new Error(sourceWaiting(dir));
       if (["EACCES", "EPERM"].includes((e as { code?: string } | null)?.code ?? "")) throw new Error(errorLine(e));
-      damaged ??= new Error(`This source’s doc.md can’t be read (${errorLine(e)}). Fix the lines between the --- lines at the top of ${basename(dir)}/doc.md`);
-      // The list can skip a malformed duplicate. A source it previously verified
-      // in this folder is unavailable instead, never replaced with an older copy.
-      const listed = opts.listedId?.(dir);
-      if (!opts.readOnly || (listed && matchesId(listed))) throw damaged;
+      damaged ??= e;
+      blocked.set(dir, e);
+      if (!opts.readOnly || listed().some(row => row.dir === dir && matchesId(row.meta.id))) throw e;
+    }
+  }
+  if (!found.length) {
+    const waiting = candidates.find((dir) => existsSync(join(dir, ".doc.md.icloud")));
+    if (waiting) throw new Error(sourceWaiting(waiting));
+    // A Finder rename leaves only the document to identify the source.
+    for (const dir of folders) {
+      if (ID_END.test(dir) && dir !== opts.logDir) continue;
+      try {
+        const item = readItemDir(dir);
+        if (matchesId(item.meta.id)) found.push(item);
+      } catch (e) {
+        const code = (e as { code?: string } | null)?.code;
+        if (code === "ENOENT") {
+          if (existsSync(join(dir, ".doc.md.icloud"))) blocked.set(dir, new Error(sourceWaiting(dir)));
+        } else blocked.set(dir, e);
+      }
     }
   }
   const hits = oncePerId(found);
   if (hits.length > 1) throw new Error(`"${ref}" matches ${hits.length} items; use more of the id`);
-  if (hits.length === 1) return hits[0]!;
-  if (damaged) throw damaged;
-  // A copy in Finder carries the same id. Its document cannot stand in for the original.
-  const waiting = candidates.find((dir) => existsSync(join(dir, ".doc.md.icloud")));
-  if (waiting) throw new Error(sourceWaiting(waiting));
-  // A blocked year may hide the original behind this readable Finder copy.
-  // As in itemsForChange, a renamed fallback is for reading until we can verify it.
-  if (blocked && !opts.readOnly) throw blocked;
-  // Only doc.md knows the id after a Finder rename. Until we can check it,
-  // an exact lookup can open a match elsewhere but cannot confirm a deletion.
-  const renamed: Item[] = [];
-  for (const dir of folders) {
-    if (ID_END.test(dir) && dir !== opts.logDir) continue;
-    try {
-      const item = readItemDir(dir);
-      if (matchesId(item.meta.id)) renamed.push(item);
-    } catch (e) {
-      if (!exact) continue;
-      const code = (e as { code?: string } | null)?.code;
-      if (code === "ENOENT") {
-        if (existsSync(join(dir, ".doc.md.icloud"))) blocked ??= new Error(sourceWaiting(dir));
-      } else blocked ??= code === "EBUSY" ? e : new Error(`Couldn’t read ${basename(dir)}/doc.md. ${errorLine(e)}`);
+  if (hits.length === 1) {
+    const item = hits[0]!;
+    if (blocked.size) {
+      const problem = unavailableOriginal(lib, item, blocked, listed().find(row => row.meta.id === item.meta.id)?.dir);
+      if (problem) throw problem;
     }
+    return item;
   }
-  if (renamed.length === 1) return renamed[0]!;
-  // A renamed folder he then copied: one source, the one the lists show (real-use round 16, as F176).
-  if (renamed.length > 1 && new Set(renamed.map((i) => i.meta.id)).size === 1) return oncePerId(renamed)[0]!;
-  if (renamed.length > 1) throw new Error(`"${ref}" matches ${renamed.length} items; use more of the id`);
-  if (blocked) throw blocked;
+  if (damaged) throw damaged;
+  if (blocked.size) throw blocked.values().next().value;
   throw new Error(`no item matches "${ref}"`);
 }
 
@@ -448,10 +471,12 @@ export const sourceWaiting = (dir: string) => `This source is in iCloud. Downloa
  *  folder renamed in Finder is looked up as `findItem` does. */
 export function findItemDir(lib: Library, id: string): string {
   const suffix = `-${id.toUpperCase()}`;
+  let blocked = false;
   const candidates = itemFolders(lib, (error, dir) => {
     if (dir.endsWith(suffix)) throw error;
+    if (!ID_END.test(dir)) blocked = true;
   }).filter((d) => d.endsWith(suffix));
-  if (candidates.length === 1 && existsSync(join(candidates[0]!, "doc.md"))) return candidates[0]!;
+  if (!blocked && candidates.length === 1 && existsSync(join(candidates[0]!, "doc.md"))) return candidates[0]!;
   return findItem(lib, id).dir;
 }
 
@@ -489,13 +514,13 @@ export function listItems(lib: Library, opts: { archived?: boolean; preview?: bo
 export function itemsForChange(lib: Library, needed?: ReadonlySet<string>): Item[] {
   if (needed?.size === 0) return [];
   requireLocal(paths.items(lib));
-  let blocked: unknown;
+  const blocked = new Map<string, unknown>();
   const items: Item[] = [];
   const unrelated = (dir: string) => needed && ID_END.test(dir) && !needed.has(dir.slice(-26));
   const unavailable = (error: unknown, path: string) => {
     if (unrelated(path)) return;
     if (ID_END.test(path)) throw error;
-    blocked ??= error;
+    blocked.set(path, error);
   };
   for (const dir of itemFolders(lib, unavailable)) {
     if (unrelated(dir)) continue;
@@ -506,7 +531,14 @@ export function itemsForChange(lib: Library, needed?: ReadonlySet<string>): Item
   }
   const found = oncePerId(items);
   // A Finder copy can carry the right id while the preferred folder is still away.
-  if (blocked && (!needed || found.length !== needed.size || found.some((i) => !i.dir.endsWith(i.meta.id)))) throw blocked;
+  if (blocked.size) {
+    if (!needed || found.length !== needed.size) throw blocked.values().next().value;
+    const known = new Map(cachedCatalog(lib)?.map(row => [row.meta.id, row.dir]));
+    for (const item of found) {
+      const problem = unavailableOriginal(lib, item, blocked, known.get(item.meta.id));
+      if (problem) throw problem;
+    }
+  }
   return found;
 }
 
