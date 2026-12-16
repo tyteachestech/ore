@@ -1,8 +1,8 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { MARKS, hasMark, marksOf, markText, withMarks, withMarkText, type MarkField } from "./marks.ts";
 import { z } from "zod";
-import { appendJsonl, deviceLog, latestRevs, localStat, logFiles, readLog, revisionKey, sha256, waitingForHighlights } from "./fsutil.ts";
+import { appendJsonl, deviceLog, latestRevs, localStat, logFiles, readJsonl, readLog, revisionKey, sha256, waitingForHighlights } from "./fsutil.ts";
 import { isUlid, nowIso, ulid } from "./ids.ts";
 import { AiStamp, findItem, itemFolders, readItemDir, sourceWaiting, updateItemMeta, type Item } from "./items.ts";
 import type { Library } from "./library.ts";
@@ -78,7 +78,11 @@ export { waitingForHighlights };
 
 /** Every revision of every highlight in the source folder `dir`, deleted ones included. */
 export function annotationRevs(dir: string): Annotation[] {
-  const rows = readLog<Annotation>(annotationsPath(dir))
+  return annotationRows(readLog<Annotation>(annotationsPath(dir)));
+}
+
+function annotationRows(records: Annotation[]) {
+  const rows = records
     // Every line was written through the schema; one that no longer fits (a hand edit) is skipped, not fatal.
     .filter((a) => AnnotationSchema.safeParse(a).success)
     .map((a) => ({ ...a, intent: fromResearch(a.intent) as Intent }));
@@ -209,17 +213,24 @@ export function findAnnotation(lib: Library, ref: string): { item: Item; annotat
   const hits: { dir: string; annotation: Annotation }[] = [];
   const waiting: { dir: string; error: unknown }[] = [];
   for (const dir of itemFolders(lib)) {
-    try {
-      const files = logFiles(annotationsPath(dir));
-      if (!files.some((f) => readFileSync(f, "utf8").includes(key.slice(0, 8)))) continue;
-      const anns = latestRevs(annotationRevs(dir));
-      for (const a of anns) if (a.id === key || a.id.startsWith(key) || a.id.endsWith(key)) hits.push({ dir, annotation: a });
-    } catch (error) {
+    const busy = (error: unknown) => {
       // A partial ID could match any missing highlight. For a full ID,
       // check which document owns the downloading log after finding a hit.
       if (!isUlid(key) || (error as { code?: string })?.code !== "EBUSY") throw error;
       waiting.push({ dir, error });
-    }
+    };
+    let files;
+    try { files = logFiles(annotationsPath(dir)); }
+    catch (error) { busy(error); continue; }
+    // Keep every readable device's revisions, even when another file
+    // in the same folder is waiting or the document has changed owners.
+    const records = files.flatMap(file => {
+      try { return readJsonl<Annotation>(file, key.slice(0, 8)); }
+      catch (error) { busy(error); return []; }
+    });
+    if (!records.length) continue;
+    for (const a of latestRevs(annotationRows(records)))
+      if (a.id === key || a.id.startsWith(key) || a.id.endsWith(key)) hits.push({ dir, annotation: a });
   }
   if (!hits.length && waiting.length) throw waiting[0]!.error;
   if (hits.length === 0) throw new Error(`no annotation matches "${ref}"`);
