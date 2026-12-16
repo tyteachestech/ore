@@ -145,6 +145,28 @@ for (const filed of [false, true]) test(`Undo and Redo restore the playlist orde
   expect(order()).toEqual([1, 5]);
 });
 
+test("Undo and Redo of a new lesson leave an exercise created after import alone (F-new-course-exercise-after-add)", async () => {
+  const { lib, ore, show } = await library();
+  const url = "https://example.org/course", title = "Practice";
+  const page = `<html><body><article><h1>${title}</h1>${"<p>Leave time between attempts so you learn how to recall what you read.</p>".repeat(6)}</article></body></html>`;
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (_url: string | URL | Request) => new Response(page, { headers: { "content-type": "text/html" } })) as typeof fetch;
+  const added = await addCourse(lib, { title, url, lessons: [{ title, url: url + "/first" }] }, { skills: ["learning"] })
+    .finally(() => { globalThis.fetch = real; });
+  expect(added.failed).toEqual([]);
+  const { id, type } = added.added[0]!.meta;
+  expect(added.filings).toEqual([{ id, filed: ["learning"], preserved: {} }]);
+  const step = importHistory([{ ...added, lessons: [{ id, type, title, part: 1 }] }], ore, async () => {});
+  const exercise = writeNewCard(lib, { kind: "card", item: id, skills: ["learning"], topics: [], content_type: "fact", question: "When?", answer: "Tomorrow", rubric: [] });
+  await step.undo!();
+  expect(await show(id)).toMatchObject({ skills: [], archived_at: expect.any(String) });
+  expect(itemCardSkills(lib, id)[exercise.meta.id]).toEqual(["learning"]);
+  writeCardMeta(exercise, { ...exercise.meta, skills: ["teaching"] });
+  await step.redo!();
+  expect((await show(id)).skills).toEqual(["learning"]);
+  expect(itemCardSkills(lib, id)[exercise.meta.id]).toEqual(["teaching"]);
+});
+
 test("Undo pauses automatic retrieval of a partial shared playlist until Redo", async () => {
   const { lib, ore, add, show } = await library();
   const { id, title, type } = await add("Spacing", "learning");
