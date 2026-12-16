@@ -1313,6 +1313,7 @@ function LibraryApp() {
       setChecking(false);
     }
   };
+  const waitingForSkills = !skillsKnown && (rootTab === "skills" || rootTab === "today");
   const readStatus = error ? (
     <div className="phone-error">
       <p role="alert">{error}</p>
@@ -1320,7 +1321,7 @@ function LibraryApp() {
         {checking ? <Working stage="read" label="Checking…" /> : "Try again"}
       </button>
     </div>
-  ) : (child ? childItems === null : !loaded) && (
+  ) : (child ? childItems === null : !loaded || waitingForSkills) && (
     <p className="phone-empty phone-opening">
       <Working label="Opening your library" stage="read" />
     </p>
@@ -1351,7 +1352,7 @@ function LibraryApp() {
             {add}
           </header>
           <LibraryPage tab={rootTab} onPull={rootTab === "feed" ? () => feedRefresh.current?.() : search}>
-            {!child && readStatus}
+            {!child && !skillOf && readStatus}
             {/* A share's Open lands here: what is still downloading or being heard shows where he is looking. */}
             {rootTab === "today" && waiting.length > 0 && (
               <div className="phone-sources phone-coming">
@@ -1365,7 +1366,7 @@ function LibraryApp() {
                 items={items ?? []}
                 empty={items?.length === 0 && !waiting.length}
                 skills={skills}
-                skillsLoading={!loaded}
+                skillsLoading={!skillsKnown}
                 recent={[]}
                 reload={tick}
                 onReview={(pick, short) => setReviewing({ pick, short, run: 0 })}
@@ -1574,8 +1575,9 @@ function LibraryApp() {
                 return (
                   <div className="phone-sources">
                     <WaitingLinks links={coming} reading={reading} onRemove={removeWaiting} onRetry={() => void bringIn()} />
+                    {readStatus}
                     {!lines.length ? (
-                      coming.length > 0 ? null : <p className="quiet">{q ? `No sources match “${q}”.` : skillTab === "done" ? "Nothing done yet." : "Nothing to read. Add one with +."}</p>
+                      readStatus || coming.length > 0 ? null : <p className="quiet">{q ? `No sources match “${q}”.` : skillTab === "done" ? "Nothing done yet." : "Nothing to read. Add one with +."}</p>
                     ) : (
                       <Rows lines={shown} row={row} onOpen={open} />
                     )}
