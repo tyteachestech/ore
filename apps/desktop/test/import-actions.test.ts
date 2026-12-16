@@ -8,7 +8,7 @@ import { importOnPhone } from "../../../packages/core/src/ingest";
 import { addCourse } from "../../../packages/core/src/ingest/course";
 import { clearPreviews, feedView, markLater, restoreFeed, unfollowFeed } from "../../../packages/core/src/feeds";
 import { setNotes } from "../../../packages/core/src/notes";
-import { createItem, findItem, updateItemMeta } from "../../../packages/core/src/items";
+import { createItem, findItem, markOpened, updateItemMeta } from "../../../packages/core/src/items";
 import { fileItemSkills, itemCardSkills, loadSkills } from "../../../packages/core/src/skills";
 import { ensureTopic, readTopic, writeTopic } from "../../../packages/core/src/topics";
 import { addedAgain, importHistory, keptPostHistory } from "../src/import-actions";
@@ -192,6 +192,19 @@ async function openFeedPost(skills: string[] = []) {
   return { lib, ore, show, feed, url, id };
 }
 
+test("Undo of Keep as source survives opening the post and a later enrichment stamp", async () => {
+  const { lib, ore, show, id } = await openFeedPost();
+  const kept = await ore<KeptPost>("feed", "keep", id);
+  const replay = keptPostHistory(id, kept.previewVersion!, ore);
+  await markOpened(lib, id);
+  expect(await replay(false)).toBe(true);
+  expect((await show(id)).preview).toBeDefined();
+  expect(await replay(true)).toBe(true);
+  await updateItemMeta(lib, id, (m) => ({ ...m, enriched_at: new Date().toISOString() }));
+  expect(await replay(false)).toBe(true);
+  expect((await show(id)).preview).toBeDefined();
+});
+
 for (const path of ["Mac Add", "Mac share", "iPhone share"]) test(`adding an open Feed preview by ${path} can be undone until it has work of its own`, async () => {
   const { lib, ore, show, url, id } = await openFeedPost(["ai"]);
   const receipt = path === "Mac Add" ? await ore<AddedSource>("add", url, "--skill=learning", "--no-enrich") : await (async () => {
@@ -204,6 +217,8 @@ for (const path of ["Mac Add", "Mac share", "iPhone share"]) test(`adding an ope
   expect(step.undo).toBeDefined();
   expect(receipt).toMatchObject({ id, fromFeed: true });
   expect(receipt.kept).toBeFalsy(); // report a new save, not “Already here”
+  await markOpened(lib, id);
+  await updateItemMeta(lib, id, (m) => ({ ...m, enriched_at: new Date().toISOString() }));
   await step.undo!();
   expect((await show(id)).preview).toBeDefined();
   expect((await show(id)).skills).toEqual(["ai"]); // inherited from the feed

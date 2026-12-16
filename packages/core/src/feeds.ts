@@ -4,7 +4,8 @@ import { z } from "zod";
 import { sourceCatalog, waitingForDetails, type SourceRow } from "./catalog.ts";
 import { readAnnotations } from "./annotations.ts";
 import { loadYaml, parseYaml, stringifyFrontmatter } from "./frontmatter.ts";
-import { appendJsonl, deviceLog, readLog, sha256, writeAtomic } from "./fsutil.ts";
+import { sameKeptPost } from "./feed-undo.ts";
+import { appendJsonl, deviceLog, readLog, writeAtomic } from "./fsutil.ts";
 import { nowIso } from "./ids.ts";
 import { unreachable } from "./ingest/check.ts";
 import { addSource, linkKey, type Turn } from "./ingest/index.ts";
@@ -776,7 +777,7 @@ export async function unkeepPost(lib: Library, id: string, expectedVersion?: str
     const key = linkKey(m.url);
     if (!feedView(lib, new Date(), false, []).posts.some((p) => linkKey(p.url) === key)) return false;
     // The receipt covers the entire document, including hand edits to its body.
-    if (expectedVersion !== undefined && sha256(readFileSync(item.docPath, "utf8")) !== expectedVersion) return false;
+    if (expectedVersion !== undefined && !sameKeptPost(lib, item, expectedVersion)) return false;
     if (hasHisWork(item)) return false;
     writeAtomic(item.docPath, stringifyFrontmatter({ ...m, preview: nowIso() }, item.body));
     return true;

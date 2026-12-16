@@ -4,7 +4,8 @@ import { z } from "zod";
 import { listCards, readCardFile, writeCardMeta } from "./cards.ts";
 import { parseYaml, stringifyFrontmatter, loadYaml } from "./frontmatter.ts";
 import { isOther, tidyCollection } from "./collection-name.ts";
-import { errorLine, requireLocal, sha256, writeAtomic } from "./fsutil.ts";
+import { saveKeptPost } from "./feed-undo.ts";
+import { errorLine, requireLocal, writeAtomic } from "./fsutil.ts";
 import { allItems, createItem, findItem, parseItemMeta, SuggestedSkill, updateItemMeta, type Item, type ItemMeta, type NewItem } from "./items.ts";
 import { isUlid, nowIso, slugify } from "./ids.ts";
 import { paths, type Library } from "./library.ts";
@@ -591,9 +592,7 @@ export async function fileItemSkills(lib: Library, ref: string, to: string[] | F
     const restored = !!(delta?.restore && item.meta.archived_at);
     // Exactly one concurrent add owns the preview, and only after the filing succeeds.
     const fromFeed = !!(delta?.keepPreview && item.meta.preview);
-    // Undo first removes the skills this import added. Remember the whole
-    // document it should then find, before another device can change it.
-    const previewVersion = fromFeed ? sha256(stringifyFrontmatter({ ...item.meta, preview: undefined }, item.body)) : undefined;
+    let previewVersion: string | undefined;
     // A reordered playlist and its filing are one save for this lesson.
     const course = item.meta.course;
     const prior = delta?.move;
@@ -611,7 +610,10 @@ export async function fileItemSkills(lib: Library, ref: string, to: string[] | F
     // Replays handle the original skill restorations separately in importHistory.
     const revive = delta?.undo !== undefined ? [] : delta?.keepPreview ? delta.filed : added;
     const save = (write: boolean) => unarchiveFiled(lib, revive, () => {
-      if (write) writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
+      if (!write) return;
+      const saved = stringifyFrontmatter(meta, item.body);
+      if (fromFeed) previewVersion = saveKeptPost(lib, item, saved);
+      else writeAtomic(item.docPath, saved);
     });
     if (delta && !filed.length) {
       const revived = save(restored || !!move || fromFeed);

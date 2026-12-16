@@ -8,7 +8,8 @@ import { locate } from "../anchoring.ts";
 import { listQuestions } from "../questions.ts";
 import { blankProblem, cardTextProblem, ContentType, CardKind, listCards, rubricProblem, writeCardMeta, writeNewCard, type Card } from "../cards.ts";
 import { stringifyFrontmatter } from "../frontmatter.ts";
-import { sha256, writeAtomic } from "../fsutil.ts";
+import { saveAutomaticUpdate } from "../feed-undo.ts";
+import { sha256 } from "../fsutil.ts";
 import { nowIso, slugify } from "../ids.ts";
 import { findItem, hasAttempts, listItems, parseItemMeta, type Item } from "../items.ts";
 import { paths, type Library } from "../library.ts";
@@ -329,7 +330,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
     if (plain.length) meta = { ...meta, planned: [...new Set([...(meta.planned ?? []), ...plain.filter((a) => liveHighlights.has(a.id)).map((a) => a.id)])] };
     if (meta !== fresh.meta) {
       meta = parseItemMeta(meta);
-      writeAtomic(fresh.docPath, stringifyFrontmatter(meta, fresh.body));
+      saveAutomaticUpdate(lib, fresh, stringifyFrontmatter(meta, fresh.body));
       // An exercise made before the source was classified (a table cell, while prequestions were still being
       // written) joins the skills its source just got, as one does when he files the source himself (skills.ts).
       const got = meta.skills.filter((id) => !fresh.meta.skills.includes(id));

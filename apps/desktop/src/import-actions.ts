@@ -11,8 +11,11 @@ export function keptPostHistory(id: string, version: string, run: typeof ore) {
   let mine = true;
   return async (redo: boolean) => {
     if (!mine) return false;
-    mine = redo ? (await run<KeptPost>("feed", "keep", id)).kept
-      : (await run<ReleasedPost>("feed", "unkeep", id, "--if-doc", version)).preview;
+    if (redo) {
+      const kept = await run<KeptPost>("feed", "keep", id);
+      mine = !!kept.previewVersion;
+      if (kept.previewVersion) version = kept.previewVersion;
+    } else mine = (await run<ReleasedPost>("feed", "unkeep", id, "--if-doc", version)).preview;
     return mine;
   };
 }
@@ -57,14 +60,16 @@ export function importHistory(results: (Source | Course)[], run: typeof ore, ref
         });
       }
     } else {
-      // Undo our filing first. Without the original version, keep the post safe.
+      // Without the original version, keep the post safe.
       if (r.fromFeed) {
         if (r.previewVersion) previews.set(r.id, r.previewVersion);
       } else if (!r.kept || r.restored) archive.add(r.id);
       file(r);
     }
   }
-  for (const [id, version] of previews) steps.push(keptPostHistory(id, version, run));
+  // Verify the complete saved document before removing our filing. Redo
+  // restores the filing first, so Keep records exactly what it saved again.
+  const posts = [...previews].map(([id, version]) => keptPostHistory(id, version, run));
   const archiveStep = (id: string, skill = false) => {
     let mine = true;
     return async (redo: boolean) => {
@@ -75,13 +80,13 @@ export function importHistory(results: (Source | Course)[], run: typeof ore, ref
     };
   };
   for (const id of archive) steps.push(archiveStep(id));
-  if (!steps.length && !revived.size) return {};
+  if (!steps.length && !posts.length && !revived.size) return {};
   // Restore skills before filing, so a failed batch also restores their archive state.
   const skills = [...revived].map((id) => archiveStep(id, true));
   const keys = [...archive, ...previews.keys(), ...filed, ...[...revived].map((id) => `skill ${id}`)];
   // Pause before undoing lessons. Resume last, after Redo has restored them.
   if (retries.length) keys.push("inbox");
-  const write = (redo: boolean) => inOrder(keys, () => allOrNone(redo ? [...skills, ...steps, ...retries] : [...retries, ...steps, ...skills], redo))
+  const write = (redo: boolean) => inOrder(keys, () => allOrNone(redo ? [...skills, ...steps, ...posts, ...retries] : [...retries, ...posts, ...steps, ...skills], redo))
     .then(() => { if (!redo && close) archive.forEach(close); })
     .finally(refresh);
   return { undo: () => write(false), redo: () => write(true) };

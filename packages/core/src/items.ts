@@ -2,6 +2,7 @@ import { constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSyn
 import { basename, dirname, join } from "node:path";
 import { z } from "zod";
 import { parseFrontmatter, stringifyFrontmatter } from "./frontmatter.ts";
+import { saveAutomaticUpdate, saveKeptPost } from "./feed-undo.ts";
 import { errorLine, fileStamp, sha256, subdirs, writeAtomic } from "./fsutil.ts";
 import { isUlid, nowIso, slugify, ulid } from "./ids.ts";
 import { paths, type Library } from "./library.ts";
@@ -422,11 +423,18 @@ export function allItems(lib: Library, opts: { preview?: boolean } = {}): Item[]
 
 // Read-modify-write of item frontmatter under the library lock. Body untouched.
 export async function updateItemMeta(lib: Library, id: string, patch: (m: ItemMeta) => ItemMeta): Promise<ItemMeta> {
+  return changeMeta(lib, id, patch, false);
+}
+
+function changeMeta(lib: Library, id: string, patch: (m: ItemMeta) => ItemMeta, opening: boolean): Promise<ItemMeta> {
   return withLock(paths.lock(lib), () => {
     const item = findItem(lib, id);
     // A copy: a patch may change what it is handed in place, and the meta read is shared (`readItemDir`).
     const next = parseItemMeta(patch(structuredClone(item.meta)));
-    writeAtomic(item.docPath, stringifyFrontmatter(next, item.body));
+    const saved = stringifyFrontmatter(next, item.body);
+    const stampOnly = next.enriched_at !== item.meta.enriched_at && JSON.stringify({ ...next, enriched_at: item.meta.enriched_at }) === JSON.stringify(item.meta);
+    if (opening || stampOnly) saveAutomaticUpdate(lib, item, saved);
+    else writeAtomic(item.docPath, saved);
     return next;
   });
 }
@@ -448,7 +456,7 @@ export const OPEN_STAMP_MS = 10 * 60 * 1000;
 export async function markOpened(lib: Library, id: string, now = new Date()): Promise<ItemMeta> {
   const m = findItem(lib, id).meta;
   if (m.status !== "inbox" && m.opened_at && now.getTime() - Date.parse(m.opened_at) < OPEN_STAMP_MS) return m;
-  return updateItemMeta(lib, id, (x) => ({ ...x, status: x.status === "inbox" ? "reading" : x.status, opened_at: nowIso(now) }));
+  return changeMeta(lib, id, (x) => ({ ...x, status: x.status === "inbox" ? "reading" : x.status, opened_at: nowIso(now) }), true);
 }
 
 /** A previewed Feed post kept as a source: he highlighted or wrote in it. */
@@ -463,8 +471,7 @@ export async function keepPreviewVersion(lib: Library, id: string) {
     if (!item.meta.preview) return;
     const meta = parseItemMeta({ ...item.meta, preview: undefined });
     const saved = stringifyFrontmatter(meta, item.body);
-    writeAtomic(item.docPath, saved);
-    return sha256(saved);
+    return saveKeptPost(lib, item, saved);
   });
   if (version) await clearLaterAfterKeep(lib);
   return version;
