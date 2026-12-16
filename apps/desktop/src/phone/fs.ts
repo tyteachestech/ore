@@ -1,4 +1,5 @@
 import { Away, Changed, type Files } from "../../../../packages/core/src/sync/client";
+import { openStore, stored } from "./device-store";
 import { isUlid } from "../../../../packages/core/src/ids";
 import { listed, PICTURE } from "./scan-files";
 
@@ -53,16 +54,6 @@ const err = (code: string, p: string) => Object.assign(new Error(`${code}: ${p}`
 
 // ---- persistence: writes and deletes go to IndexedDB in the background, in order.
 
-function openStore(name: string) {
-  return new Promise<IDBDatabase>((ok, fail) => {
-    const r = indexedDB.open(name, 1);
-    r.onupgradeneeded = () => r.result.createObjectStore("files");
-    r.onsuccess = () => ok(r.result);
-    r.onerror = () => fail(r.error);
-    r.onblocked = () => fail(new Error("The phone’s store is busy."));
-  });
-}
-
 let db: IDBDatabase | null = null;
 let chain: Promise<void> = Promise.resolve();
 /** `e`: the file to keep, "tombstone" for a deleted snapshot file, null to forget the path. */
@@ -111,12 +102,7 @@ export async function mount(listed: Record<string, string | null>, id: string) {
   await navigator.storage?.persist?.().catch(() => false);
   db = await openStore("ore-phone");
   const store = (mode: IDBTransactionMode) => db!.transaction("files", mode).objectStore("files");
-  const get = (key: string) =>
-    new Promise<unknown>((done) => {
-      const r = store("readonly").get(key);
-      r.onsuccess = () => done(r.result);
-      r.onerror = () => done(null);
-    });
+  const get = (key: string) => stored(db!, key);
   const fresh = Object.fromEntries(Object.entries(snapshot).map(([p, t]) => [p, hash(t)]));
   if ((await get(SNAPSHOT)) !== id) {
     const before = ((await get(HASHES)) ?? null) as Record<string, string> | null;
@@ -357,20 +343,19 @@ export async function saveToDisk() {
   if (syncState().unsent) throw new Error("Ore hasn’t saved every change yet. Keep it open and try again.");
 }
 
+// An iOS update moves the private container. Other mounts keep their own full paths.
+export const folderKey = (root: string, { local, relative }: LibraryMode) => local && relative ? "app:" + relative : root;
+
 /** Load the files already on this phone. The next scan brings in late downloads. */
-export async function mountDisk(prefix: string, root: string, invoke: Invoke, { local, syncing, relative }: LibraryMode = { local: false, syncing: false }) {
-  // An iOS update moves the private container. Other mounts keep their own full paths.
-  const key = local && relative ? "app:" + relative : root;
+export async function mountDisk(prefix: string, root: string, invoke: Invoke, mode: LibraryMode = { local: false, syncing: false }) {
+  const { local, syncing } = mode;
+  const key = folderKey(root, mode);
   disk = { root, key, prefix, invoke, local, syncing };
   // Restore downloaded posts alongside the scan. Only a Feed command needs to wait for this.
   // Each native folder has its own key. A missing device store is a cold cache.
   chain = openStore("ore-phone-feeds").then(async (store) => {
     db = store;
-    const entry = await new Promise<Entry | undefined>((resolve) => {
-      const r = store.transaction("files").objectStore("files").get(key);
-      r.onsuccess = () => resolve(r.result);
-      r.onerror = () => resolve(undefined);
-    });
+    const entry = await stored<Entry>(store, key);
     const p = prefix + FEED;
     if (typeof entry?.text === "string" && !files.has(p)) {
       setFile(p, entry);

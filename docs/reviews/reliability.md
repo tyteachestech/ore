@@ -117,6 +117,16 @@ A separate transfer check used a copy of that Simulator folder, the phone’s `s
 
 After that fix the test stopped the Mac process at the third blob response. On restart 42 files under items, skills, topics, exercises, reviews and sessions matched the original byte for byte on both devices. All 13 ratings matched. A new Mac note on the shared text came back to the phone copy. Another sync produced no conflicts. The phone’s native network transport and Keychain were outside this check.
 
+The same Simulator then opened a skill whose folder had moved to `Work/My course`. The previous build showed an empty Habits note. At `5783ef6c` it read all 1,224 bytes, saved the extra words “ Checked offline.” and opened the 1,241-byte version after a restart. Only the expected text changed.
+
+### iPhone index across launches
+
+The native phone build used to parse the whole exercise collection on every launch. It now offers one local SQLite image while the files load. It checks the folder, size limit of 16 MB and SHA-256 before use. A late read loses to the first command. A missing copy, failed save or full store costs another rebuild. The copy never travels with the library. Today still checks file versions and reads review history. A changed native file identifier invalidates an entry even if the date and size are unchanged [F-new-phone-disk-version].
+
+On the 10,000-exercise folder in the debug Simulator build, opening again previously took 1,749 and 1,573 ms from web navigation to an enabled Start review button under the touch point. With reuse it took 983 and 981 ms [F-new-phone-index-launch]. With the app closed, recording a one-minute review through the CLI took the current queue from 9,541 to 9,540. On restart the simulator used the prior index, showed the extra minute and enabled Start review in 1,080 ms. A separate replay test checks the actual count.
+
+The first build without a saved image still took **2,101 ms**. From the host request to launch, including the debug shell and simulator startup, those four visits took **7,380**, **2,889**, **2,891** and **2,943** ms. The screen probe is an instrumented test build. These timings leave a cold-start risk and give no physical-device result.
+
 ## Mac after the catalog change
 
 Five process launches of Ore Nightly at `ef21fb92` on the same size workload gave the following times. The first launch still exceeds the limit [F1334]. The driver answered after 1,556 ms, already over the whole 1,500 ms allowance. A disposable build instrumented from Rust entry through the first command also found that referring to the same Mac folder through two paths forced an unnecessary index rebuild [F-new-index-alias]. Storing paths relative to the library fixed that second problem. A database discarded on purpose still has to be rebuilt.

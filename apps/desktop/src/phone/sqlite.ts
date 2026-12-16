@@ -1,8 +1,9 @@
-// bun:sqlite for the core on iPhone (phase 0 feel test): the same calls over sql.js (SQLite in
-// WebAssembly). The index is a disposable cache (D5), so it lives in memory and is rebuilt at launch.
+// bun:sqlite for the core on iPhone over sql.js (SQLite in WebAssembly). The index is disposable
+// (D5). A checked local copy lets the same file scan as the Mac update just the rows that changed.
 // sql.js's stock build has FTS4, not FTS5: the search statements are rewritten for it, without bm25's
-// ranking (library order breaks ties after exact titles). Phase 1 uses the phone's own SQLite instead.
+// ranking (library order breaks ties after exact titles).
 import initSqlJs, { type Database as SqlJsDb, type SqlValue, type Statement } from "sql.js";
+import { hashOf } from "../../../../packages/core/src/sync/crypto";
 
 let SQL: Awaited<ReturnType<typeof initSqlJs>> | null = null;
 export async function ready(wasmUrl: string) {
@@ -10,6 +11,37 @@ export async function ready(wasmUrl: string) {
 }
 
 const open = new Map<string, SqlJsDb>();
+type Snapshot = { owner: string; bytes: Uint8Array; hash: string };
+// The 10,000-exercise library needs 9 MB. Bound the extra copy on a phone, before exporting.
+// Leave the search index in memory if search has already filled it with whole articles.
+const MAX_SNAPSHOT = 16 * 1024 * 1024;
+export async function snapshotIndex(path: string, owner: string): Promise<Snapshot | undefined> {
+  const db = open.get(path);
+  if (!db) return;
+  const pragma = (name: string) => Number(db.exec("pragma " + name)[0]?.values[0]?.[0]);
+  if (pragma("page_count") * pragma("page_size") > MAX_SNAPSHOT || db.exec("select 1 from fts limit 1").length) return;
+  const bytes = db.export();
+  return { owner, bytes, hash: await hashOf(bytes) };
+}
+
+/** Offer the image before the first open. Even a read that started on time can finish after
+ * a command has built a newer index. A miss always leaves that command free to start empty. */
+export async function restoreIndex(path: string, owner: string, value: unknown): Promise<boolean> {
+  const image = value as Partial<Snapshot> | null;
+  if (!SQL || open.has(path) || image?.owner !== owner || !(image.bytes instanceof Uint8Array)) return false;
+  if (image.bytes.length > MAX_SNAPSHOT || await hashOf(image.bytes) !== image.hash || open.has(path)) return false;
+  let db: SqlJsDb | undefined;
+  try {
+    db = new SQL.Database(image.bytes);
+    db.exec("select 1 from files limit 1");
+    open.set(path, db);
+    return true;
+  } catch {
+    db?.close();
+    return false;
+  }
+}
+
 /** FTS4 spells FTS5's `name unindexed` columns as a `notindexed=name` option. FTS4's default
  * tokenizer folds only ASCII case; FTS5's default is unicode61, which folds every letter's case and
  * removes accents, so it is named here to find "cafe" and "μνημη" as the Mac does. */

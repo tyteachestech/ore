@@ -1,8 +1,19 @@
-import { expect, test } from "bun:test";
+import { beforeAll, expect, test } from "bun:test";
+import { Database, ready, restoreIndex, snapshotIndex } from "../src/phone/sqlite";
 
-// Each process mounts the same file for the first time, with no prior in-memory mtime.
+beforeAll(() => ready(Bun.resolveSync("sql.js/dist/sql-wasm.wasm", import.meta.dir)));
+
+// A fresh process gives each launch an empty file map and isolates the SQLite adapter.
+function launch(script: string) {
+  const result = Bun.spawnSync([process.execPath, "-e", script], {
+    cwd: `${import.meta.dir}/..`, stdout: "pipe", stderr: "pipe",
+  });
+  expect(result.exitCode, result.stderr.toString()).toBe(0);
+  return result.stdout.toString().trim();
+}
+
 function inspect(version: string, text: string) {
-  const result = Bun.spawnSync([process.execPath, "-e", `
+  return launch(`
     import { fileStamp } from "../../packages/core/src/fsutil.ts";
     import { mountDisk, statSync } from "./src/phone/fs.ts";
     const path = "cards/01M9Z10SE0CYPN7FDF327YRJQP.md";
@@ -13,14 +24,83 @@ function inspect(version: string, text: string) {
     };
     await mountDisk("/lib", "/same-library", invoke, { local: true, syncing: false });
     console.log(fileStamp(statSync("/lib/" + path)));
-  `], { cwd: `${import.meta.dir}/..`, stdout: "pipe", stderr: "pipe" });
-  expect(result.stderr.toString()).toBe("");
-  expect(result.exitCode).toBe(0);
-  return result.stdout.toString().trim();
+  `);
 }
 
 test("a phone index recognises the same file on reopen but notices an equal-size replacement with the same date", () => {
   const first = inspect("123:3:4:5:101", "old");
   expect(inspect("123:3:4:5:101", "old")).toBe(first);
   expect(inspect("123:3:4:5:102", "new")).not.toBe(first);
+});
+
+function index(path: string) {
+  const db = new Database(path);
+  db.exec("create table files (stamp text); create virtual table fts using fts5(body)");
+  db.run("insert into files values (?)", ["previous"]);
+  return db;
+}
+
+test("the phone reuses its own index across launches, discarding another folder, a torn save and a late read", async () => {
+  const owner = "app:Library";
+  const first = index("first");
+  const image = await snapshotIndex("first", owner);
+  expect(image).toBeDefined();
+  first.run("update files set stamp = 'newer'");
+  const file = (db: Database) => db.query("select stamp from files").get()?.stamp;
+  expect(await restoreIndex("next", "app:Other", image)).toBe(false);
+  expect(await restoreIndex("next", owner, null)).toBe(false);
+  const damaged = image!.bytes.slice();
+  damaged[damaged.length - 1] = damaged.at(-1)! ^ 1;
+  expect(await restoreIndex("next", owner, { ...image, bytes: damaged })).toBe(false);
+  expect(await restoreIndex("next", owner, image)).toBe(true);
+  expect(file(new Database("next"))).toBe("previous");
+  expect(await restoreIndex("first", owner, image)).toBe(false);
+  expect(file(first)).toBe("newer");
+
+  // A verification finishing even one turn after the first open must not replace it.
+  const late = restoreIndex("late", owner, image);
+  new Database("late").exec("create table files (stamp text); insert into files values ('newest')");
+  expect(await late).toBe(false);
+  expect(file(new Database("late"))).toBe("newest");
+});
+
+test("a large index or one containing searchable article bodies stays in memory", async () => {
+  const path = "after-search";
+  const db = index(path);
+  db.run("insert into fts values (?)", ["Private article text"]);
+  expect(!!await snapshotIndex(path, "app:Library")).toBe(false);
+  const big = index("large");
+  big.exec("insert into files values (zeroblob(16777216))");
+  expect(!!await snapshotIndex("large", "app:Library")).toBe(false);
+});
+
+test("Today reconciles a review written after the phone saved its index, even across a container move", () => {
+  const result = launch(`
+    import { mock } from "bun:test";
+    import { Database, ready, restoreIndex, snapshotIndex } from "./src/phone/sqlite";
+    await ready(Bun.resolveSync("sql.js/dist/sql-wasm.wasm", process.cwd()));
+    import * as sqlite from "bun:sqlite";
+    mock.module("bun:sqlite", () => ({ ...sqlite, Database }));
+    if ((await import("bun:sqlite")).Database !== Database) throw Error("SQLite did not switch");
+    process.env.ORE_SEARCH_LATER = "1";
+    const { tempLibrary } = await import("../../packages/core/test/helpers.ts");
+    const { writeNewCard } = await import("../../packages/core/src/cards.ts");
+    const { today } = await import("../../packages/core/src/today.ts");
+    const { recordReview } = await import("../../packages/core/src/study.ts");
+    const { paths } = await import("../../packages/core/src/library.ts");
+    const { renameSync } = await import("node:fs");
+    const lib = await tempLibrary();
+    const next = { root: lib.root + "-reopen" };
+    const card = writeNewCard(lib, { kind: "card", item: "A", skills: [], topics: [], content_type: "fact", question: "What?", answer: "Example", rubric: [] });
+    const when = new Date(new Date(Date.now() + 864e5).setHours(12, 0, 0, 0));
+    const before = today(lib, when).due;
+    const owner = "app:Library";
+    const copy = await snapshotIndex(paths.index(lib), owner);
+    await recordReview(lib, card.meta.id, { rating: 4, confidence: 3, now: when, elapsed_ms: 60000 });
+    renameSync(lib.root, next.root);
+    const restored = await restoreIndex(paths.index(next), owner, copy);
+    const after = today(next, when);
+    console.log(JSON.stringify({ before, restored, after: after.due, elapsed: after.active_ms }));
+  `);
+  expect(JSON.parse(result)).toEqual({ before: 1, restored: true, after: 0, elapsed: 60000 });
 });

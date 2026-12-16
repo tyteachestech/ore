@@ -12,8 +12,10 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { libraryDir, setLibraryRoot } from "./tauri-core";
 import { syncProblem } from "../sync-said";
 import { forgetPush, registerPush, syncNow } from "./sync";
-import { existsSync, fresh, load, mkdirSync, mount, mountDisk, readdirSync, readFileSync, rescan, rmSync, saved, syncState, writeFileSync } from "./fs";
-import { ready } from "./sqlite";
+import { existsSync, folderKey, fresh, load, mkdirSync, mount, mountDisk, readdirSync, readFileSync, rescan, rmSync, saved, syncState, writeFileSync } from "./fs";
+import { paths } from "../../../../packages/core/src/library";
+import { openStore, stored } from "./device-store";
+import { ready, restoreIndex, snapshotIndex } from "./sqlite";
 import { iterableStreams } from "./streams";
 import { shareList } from "./share-skills";
 import { setFilling } from "../Filling";
@@ -129,6 +131,23 @@ let booted: Promise<typeof import("ore-commands")> | null = null;
 let syncing = false;
 /** The first sync into an empty folder: commands wait for it, rather than finding no library. */
 let arriving: Promise<unknown> | null = null;
+// Offer the last index while the native folder is loading. A blocked store, lost copy or
+// quota failure never holds up a command. Only the files decide the queue and its counts.
+let rememberIndex: (() => void) | undefined;
+function offerIndex(owner: string, sql: Promise<void>) {
+  const path = paths.index({ root: ROOT });
+  const store = openStore("ore-phone-index");
+  const image = store.then((db) => stored(db, "last"));
+  void Promise.all([sql, image]).then(([, copy]) => restoreIndex(path, owner, copy)).catch(() => {});
+  // sql.js exports synchronously. Do that once after Today has painted, between commands.
+  rememberIndex = () => setTimeout(() => {
+    void store.then(async (db) => {
+      const copy = await snapshotIndex(path, owner);
+      if (copy) db.transaction("files", "readwrite").objectStore("files").put(copy, "last");
+    }).catch(() => {});
+  }, 1000);
+}
+
 /** Loads this phone's chosen folder (a snapshot in a browser) and SQLite, then the command table. */
 function boot() {
   booted ??= (async () => {
@@ -138,8 +157,9 @@ function boot() {
       const { root, local } = folder;
       syncing = folder.syncing;
       if (!root) throw new Error(local ? "Ore couldn’t open its folder on this iPhone. Unlock it and restart Ore." : "Turn on iCloud Drive for Ore: Settings › your name › iCloud › Drive.");
-      await shared();
-      await mountDisk(ROOT, root, invoke, folder);
+      const sql = ready(wasmUrl);
+      offerIndex(folderKey(root, folder), sql);
+      await Promise.all([sql, shared().then(() => mountDisk(ROOT, root, invoke, folder))]);
       if (syncing && !existsSync(`${ROOT}/skills.yaml`)) arriving = syncNow(ROOT, exclusive).finally(() => (arriving = null));
       if (syncing) keepSyncing();
       else void forgetPush();
@@ -154,8 +174,8 @@ function boot() {
       const text = await (await fetch("/library.json")).text();
       const snap = JSON.parse(text) as Record<string, string | null>;
       await mount(Object.fromEntries(Object.entries(snap).map(([p, t]) => [`${ROOT}/${p}`, t])), bytesToHex(sha256(new TextEncoder().encode(text))));
+      await ready(wasmUrl);
     }
-    await ready(wasmUrl);
     return await import("ore-commands");
   })();
   // A failed start (iCloud Drive off) tries again on the next command, once he has turned it on.
@@ -301,6 +321,10 @@ export async function run<T>(args: string[], input: string | null): Promise<T> {
     // A pull might already have listed files. Follow it with the newly imported source (or
     // its still-waiting inbox item) while the app is open, without holding up the reader.
     if (importing && syncing) void sync(true).catch(() => {});
+    if (args[0] === "today" && rememberIndex) {
+      rememberIndex();
+      rememberIndex = undefined;
+    }
     return out;
   } finally {
     // Delay the answer, even a refusal, outside the exclusive write (a user can leave before it lands).
