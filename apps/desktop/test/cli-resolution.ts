@@ -13,8 +13,21 @@ try {
     mod cli;
     fn main() {
         let home = std::env::current_dir().unwrap();
-        match cli::resolve(&home, home.to_str().unwrap()) {
-            Ok(bin) => println!("{}", bin.display()),
+        // Simulate a shell that never finishes. Only a command that may use a third-party binary
+        // should ask for its login PATH when there is already a bundled CLI.
+        for local in ["ls", "today", "skills", "show", "due", "questions", "tries", "backlinks", "feed", "review", "session"] {
+            let _ = cli::for_command(&home, &[local.to_string()], || panic!("waited for PATH on {}", local));
+        }
+        for external in ["add", "enrich", "grade", "models", "audiobook"] {
+            if let Ok((_, path)) = cli::for_command(&home, &[external.to_string()], || "/tools") {
+                assert_eq!(path,"/tools");
+            }
+        }
+        match cli::for_command(&home, &["today".into()], || "/tools") {
+            Ok((bin, path)) => {
+                assert_eq!(path, "");
+                println!("{}", bin.display())
+            },
             Err(_) => std::process::exit(1)
         }
     }

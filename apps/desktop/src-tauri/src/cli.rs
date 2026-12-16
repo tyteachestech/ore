@@ -16,3 +16,24 @@ pub fn resolve(home: &Path, path: &str) -> Result<PathBuf, String> {
         .find(|p| p.is_file())
         .ok_or_else(|| "ore CLI not found. Run `bun link` in packages/cli.".to_string())
 }
+
+/// Bundled library commands need only the base PATH. Do not queue a local read behind
+/// the login shell: startup files can wait for a network volume or a prompt.
+pub fn for_command(home: &Path, args: &[String], login: impl FnOnce() -> &'static str) -> Result<(PathBuf, &'static str), String> {
+    let name = args.first().map(String::as_str).unwrap_or_default();
+    let sub = args.get(1).map(String::as_str);
+    let local = matches!(name, "ls" | "today" | "skills" | "show" | "due" | "stats" | "questions" | "tries" | "backlinks"
+        | "search" | "excerpt" | "review" | "session" | "opened" | "notes" | "cards")
+        || name == "card" && sub == Some("show")
+        || name == "feed" && matches!(sub, None | Some("--cached"))
+        || name == "sync" && sub == Some("status");
+    if local {
+        match resolve(home, "") {
+            Ok(bin) => return Ok((bin, "")),
+            Err(e) if !cfg!(any(debug_assertions, feature = "webdriver")) => return Err(e),
+            _ => {} // A development checkout may have its CLI only on the login PATH.
+        }
+    }
+    let path = login();
+    resolve(home, path).map(|bin| (bin, path))
+}

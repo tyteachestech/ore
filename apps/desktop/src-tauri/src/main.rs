@@ -66,10 +66,9 @@ fn login_path() -> &'static str {
 }
 
 /// The CLI and the PATH it needs for optional tools.
-fn resolve() -> Result<(PathBuf, String), String> {
-    let path = login_path();
+fn resolve(args: &[String]) -> Result<(PathBuf, String), String> {
     let home = home();
-    let bin = cli::resolve(&home, path)?;
+    let (bin, path) = cli::for_command(&home, args, login_path)?;
     // The CLI's folder goes first on the child's PATH, so an AI the CLI starts finds the same `ore`;
     // not the bundled one's, where `ore` is the app itself, so there `~/.bun/bin` gives the checkout's.
     let dir = match bin.file_name() {
@@ -138,7 +137,7 @@ fn jobs() -> &'static Mutex<HashMap<String, u32>> {
 }
 
 fn run(args: Vec<String>, stdin: Option<String>, app: Option<AppHandle>, job: Option<String>) -> Result<Value, String> {
-    let (bin, path) = resolve()?;
+    let (bin, path) = resolve(&args)?;
     let mut cmd = Command::new(&bin);
     cmd.args(&args)
         .arg("--json")
