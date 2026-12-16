@@ -46,19 +46,23 @@ export function tryView(item: Item, annotation: Annotation): TryView {
   return { ...markView(annotation, "apply"), item_title: item.meta.title, ...(annotation.point ? {} : { section: sectionAt(item.body, annotation.start) }) };
 }
 
-/** Tries filed under `skill` (the skills of the source they were highlighted in): to try first, then
- *  tried; newest first in each. With a skill, one open try is `active`. */
-export function listTries(lib: Library, opts: { skill?: string } = {}): TryView[] {
-  return activeTry(collectTries(listItems(lib).filter((i) => !opts.skill || i.meta.skills.includes(opts.skill))).map((t) => t.tried), opts.skill);
+export function triesIn(item: Item, marks = readAnnotations(item)): TryView[] {
+  return marks.filter((a) => hasMark(a, "apply")).map((a) => tryView(item, a));
 }
 
-function collectTries(items: Item[]): { tried: TryView; skills: string[] }[] {
+type TrySource = { meta: Item["meta"]; tries: TryView[] };
+
+/** Tries filed under `skill` (the skills of the source they were highlighted in): to try first, then
+ *  tried; newest first in each. With a skill, one open try is `active`. */
+export function listTries(lib: Library, opts: { skill?: string } = {}, catalog?: TrySource[]): TryView[] {
+  return activeTry(collectTries(lib, catalog, opts.skill).map((t) => t.tried), opts.skill);
+}
+
+function collectTries(lib: Library, catalog?: TrySource[], skill?: string): { tried: TryView; skills: string[] }[] {
+  const items = catalog ?? listItems(lib);
   return items
-    .flatMap((i) =>
-      readAnnotations(i)
-        .filter((a) => hasMark(a, "apply"))
-        .map((a) => ({ skills: i.meta.skills, tried: tryView(i, a) })),
-    )
+    .filter((i) => !skill || i.meta.skills.includes(skill))
+    .flatMap((i) => ("tries" in i ? i.tries : triesIn(i)).map((tried) => ({ skills: i.meta.skills, tried })))
     .sort(({ tried: a }, { tried: b }) => (a.status === b.status ? b.id.localeCompare(a.id) : a.status === "open" ? -1 : 1));
 }
 
@@ -71,11 +75,11 @@ function activeTry(all: TryView[], withSkill?: string): TryView[] {
 }
 
 /** The one try he is trying now in each skill (D322), each once however many skills its source is filed under. */
-export function tryingNow(lib: Library): TryView[] {
+export function tryingNow(lib: Library, catalog?: TrySource[]): TryView[] {
   // Prefer a visible route for Home, retaining archived-only tries for Review.
   const skills = loadSkills(lib).skills.slice().sort((a, b) => Number(!!a.archived) - Number(!!b.archived));
   if (!skills.length) return [];
-  const tries = collectTries(listItems(lib));
+  const tries = collectTries(lib, catalog);
   const seen = new Set<string>();
   return skills.flatMap((s) => activeTry(tries.filter((t) => t.skills.includes(s.id)).map((t) => t.tried), s.id)
     .filter((t) => t.active && !seen.has(t.id) && !!seen.add(t.id)));

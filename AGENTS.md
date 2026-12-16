@@ -8,7 +8,7 @@ Ore is a Mac-first, AI-first, local-files personal learning app: capture anythin
 - `docs/SPEC.md` — data model, CLI, scheduling, AI adapter, deliverables.
 - `docs/research/` — evidence and option briefs behind the decisions.
 - `docs/design/daily-session.md` — who Ore is for and the daily session: a 10 min to 1 hour habit over a due backlog that never empties. Check queue rules, Home and rewards against it.
-- `docs/WORKFLOW.md` — merging, reinstalling the app on Tyler's Mac, parallel threads.
+- `docs/WORKFLOW.md` — merging, promotion, rollback and parallel work.
 
 ## Rules are defaults (Tyler, 2026-11-13)
 Tyler makes many of these rules and decisions in the moment. When good evidence says one is wrong for the case at hand, raise the rule instead of designing around it: name the rule, the evidence and what you would do instead, and he decides whether it bends, changes or goes. A rule changes only with his yes. A new rule says why it exists and what would reopen it; a one-off fix is a test, not a rule (how decisions are written: the top of `docs/DECISIONS.md`, 2026-11-20).
@@ -38,7 +38,7 @@ Ore's core promise is that whatever someone learns from imports as fully and rob
 - Names (D43, D181): what review brings back is an **exercise** (kinds Fact and Explain) in everything the app shows and in new docs, never a card or flashcard; a highlight marked with the gem (D229) is a Key point. Files, the CLI, key ids and code keep `card`. `apps/desktop/test/names.test.ts` checks the app's strings.
 - Commit task-related work with clear messages; keep unrelated edits out.
 - Review pictures stay out of git (Tyler 2026-12-02: 5,261 of them made the repo 1.1 GB and every CI checkout slow): save a sweep's or review's screenshots to the project's shared files and link them; `.gitignore` refuses `docs/reviews/**/*.png`. The old ones left the tree on 2026-12-11 (every fresh clone pulled 1.1 GB); history keeps them, so `git log --all -- <path>` then `git show <commit>:<path>` brings one back. A picture a test reads lives beside its test.
-- Shipping (`docs/WORKFLOW.md`): once `/code-review` is clean, `bun run ship --reviewed` merges your PR when CI is green and pulls `~/Developer/ore` on the Mac, which reinstalls the app. `~/Developer/ore` stays on `master`; branches live in worktrees. Git housekeeping is yours, never Tyler's.
+- Follow `docs/WORKFLOW.md` for shipping. Once `/code-review` is clean, `bun run ship --reviewed` merges your PR when CI is green and pulls `~/Developer/ore` on the Mac. Both everyday builds stay unchanged. Use Nightly for testing. Mac promotion and rollback are separate, explicit operations. Physical iPhone installs are paused (D-new-stable). `~/Developer/ore` stays on `master`. Branches live in worktrees. Git housekeeping is yours, never Tyler's.
 
 ## Agent skills (Tyler, 2026-11-26, D355)
 Big builds (Ore Cloud first) run through Matt Pocock's planning skills in `.claude/skills/`: `/grill-with-docs` to settle the plan, `/to-spec`, `/to-tickets`, then `/implement` or `/implement-spec`, each slice test-first with `/tdd`; `/wayfinder` when the way is still foggy; `/ask-matt` names the next step. Logins, payments, secrets and anything taking outside input also run Addy Osmani's `/security-and-hardening`. Ore's own rules still win where they differ: `/code-review` and `bun run ship` to merge, `triage-report` and `findings.md` for bugs, `DECISIONS.md` for decisions. Where they live and why some were left out: `.claude/skills-licenses/README.md`.
@@ -89,8 +89,10 @@ bun run release:check       # the built app (`bun run --cwd apps/desktop build` 
 bun link                    # from packages/cli: puts `ore` on PATH (~/.bun/bin/ore), pointing at this checkout
 ore --help                  # CLI reference; every command accepts --json
 ORE_LIBRARY=/tmp/lib ore init   # scratch library for manual testing; never test against ~/Ore
-bun run app:install         # from ~/Developer/ore on master (the live checkout): builds the Tauri app with its own compiled `ore` (D30) and replaces /Applications/Ore.app; dev: `cd apps/desktop && ORE_LIBRARY=/tmp/lib bun run tauri dev` (Cargo target in ~/Library/Caches/ore)
-git config core.hooksPath .githooks   # once per clone: a commit or pull on master touching apps/desktop/ or packages/ (its compiled `ore`) reinstalls the app in the background (log: ~/Library/Caches/ore/app-install.log)
+bun run app:build           # local Mac build only. Use Nightly and a disposable library for tests.
+# For Tauri dev, use the scratch library and sync environment in README.md.
+bun run app:promote <sha>   # deliberate Mac upgrade from clean master after checks. Append --check for verification only.
+bun run app:rollback <sha>  # undo that promotion offline using the full SHA of the build being removed
 ```
 AI vendor for enrichment and grading: `ai:` in the library's `skills.yaml` (`claude` or `codex`), `ORE_AI` overrides; its model: `models:` there (Settings › AI › Model, D116), `ORE_AI_MODEL` overrides; one job's own AI and model: `jobs:` there (Settings › AI › By job, D356; a new prompt gets its job in `JOB_OF`, `packages/core/src/ai/models.ts`). Background enrich logs: `<library>/.ore/logs/`.
 

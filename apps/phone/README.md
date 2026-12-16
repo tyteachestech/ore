@@ -17,25 +17,19 @@ is unavailable, the App Group holds the share until the app can collect it.
 See `docs/design/ore-sync.md` for syncing. AI (grading, exercise drafts) runs on the Mac (D78.3), or
 on Ore Cloud for someone signed in to it (D355, `packages/cloud/README.md`).
 
-## Run it on an iPhone (Mac, Xcode, the paid Apple team)
+## Build locally on a Mac
+
+Physical installs are paused during stabilization. Use the [Simulator](../../docs/guides/nightly.md) for testing and a disposable library for development. The [release workflow](../../docs/WORKFLOW.md#iphone-during-stabilization) explains what recovery needs before device installs can resume.
 
 ```bash
-rustup target add aarch64-apple-ios aarch64-apple-ios-sim   # once
-bun run phone:install            # from the repo root: rewrites the Xcode project if what shapes it changed, builds, installs over Wi-Fi
-bun run phone:install --status   # which build the phone runs, and how many commits behind this checkout
+rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+bun run phone:install --build-only   # creates the local archive. The phone stays untouched.
+bun run phone:install --status       # reads the build number from a paired phone
 ```
-The build number is the checkout's commit count (`git rev-list --count HEAD`), so the installed build names its
-commit. By hand: `bun run ios:init` (writes `src-tauri/gen/apple` and its iCloud entitlements; after a bundle id
-change, D104, move gen/apple away first), `bun run tauri ios build --debug`, then
-`xcrun devicectl device install app --device <id> src-tauri/gen/apple/build/arm64/Ore.ipa`.
-The app icon: every build copies `src-tauri/icons/ios/` into the Xcode project's icon set, so a fresh worktree's
-build carries it too (`apps/desktop/scripts/app-icon.ts` draws those files). If the phone keeps showing an old
-icon after an install, restart it: iOS caches home screen icons.
 
-`tauri ios run` builds but didn't install on Xcode 27.1, hence `devicectl`. CocoaPods is needed (`brew install cocoapods`).
+The bare installer refuses. The local build updates the generated Xcode project when its inputs change. Its build number is the checkout’s commit count, which different branches can share. A number alone cannot identify a rollback copy. Local packaging needs Xcode, CocoaPods and the paid Apple team for iCloud signing (`bundle.iOS.developmentTeam` in `tauri.conf.json`).
 
-Signing needs the paid Apple team (`bundle.iOS.developmentTeam` in tauri.conf.json), since iCloud is a paid
-capability. On the phone, turn on Settings > Privacy & Security > Developer Mode, and iCloud Drive.
+After a bundle ID change, move the old generated `src-tauri/gen/apple` project aside before regenerating it (D104). Each build copies the icons from `src-tauri/icons/ios/` into the Xcode project. `apps/desktop/scripts/app-icon.ts` draws those files.
 
 ## Moving the Mac's library into iCloud (once)
 

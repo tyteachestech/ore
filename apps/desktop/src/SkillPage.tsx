@@ -4,7 +4,7 @@ import { HeadSearch } from "./HeadSearch";
 import { ImportanceIcon, levelOf } from "./importance";
 import { PixelBook, PixelNote, PixelQuestion, PixelTry } from "./PixelIcon";
 import { HeadTab, HeadTabs } from "./HeadTabs";
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { Grow } from "./Grow";
 import { useSplit } from "./split";
 import type { LinkTarget, NoteEditorHandle } from "./editor/NoteEditor";
@@ -14,7 +14,7 @@ import { is, isNotes, label, useKeymap, keepKeysIn } from "./keys";
 import { clickBelow, LinkedFrom, NoteBody, useNotes } from "./Notes";
 import { FindBar, onceFound } from "./Find";
 import { escTaken, Hint } from "./Hint";
-import { Working } from "./Working";
+import { useLate, Working } from "./Working";
 import { askFirst, MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { DotRing } from "./Ring";
 import { Gem, GEM_WORD, gemHint, GemRing, levelRing, NearGoal, type GemKind } from "./Gem";
@@ -39,6 +39,8 @@ type Props = {
   targets: LinkTarget[];
   blocked: boolean;
   onOpen: (t: Omit<LinkTarget, "title">) => void;
+  /** Hints on source rows come from the questions currently on this page. */
+  onMatches?: (matches: Map<string, string[]>) => void;
   /** Opens a question's source at its passage. */
   onQuestion: (q: Pick<Question, "item" | "id">) => void;
   /** Review this source: only its exercises. */
@@ -70,7 +72,7 @@ type Props = {
 
 /** A skill's page (D46): the D23 stats as chips in the header, then two equal columns that each
  *  scroll on their own, so a long note (D41) never buries his questions (D47) and sources. */
-export function SkillPage({ skill, view, search, targets, blocked, onOpen, onQuestion, onReview, onOpenSource, onAdded, onAddSource, onSkillChanged, importance, onBringBack, notify, findInNote, onFound, children, noteRow, sub, onSub }: Props) {
+export function SkillPage({ skill, view, search, targets, blocked, onOpen, onQuestion, onMatches, onReview, onOpenSource, onAdded, onAddSource, onSkillChanged, importance, onBringBack, notify, findInNote, onFound, children, noteRow, sub, onSub }: Props) {
   const tries = useTries(skill.id, notify);
   const ref = useMemo(() => ({ skill: skill.id }), [skill.id]);
   const notes = useNotes(ref, notify);
@@ -199,7 +201,7 @@ export function SkillPage({ skill, view, search, targets, blocked, onOpen, onQue
       >
         {children}
       </Fold>
-      <Questions skill={skill.id} onQuestion={onQuestion} onOpenSource={onOpenSource} onAdded={onAdded} notify={notify} />
+      <Questions skill={skill.id} onMatches={onMatches} onQuestion={onQuestion} onOpenSource={onOpenSource} onAdded={onAdded} notify={notify} />
     </div>
   );
   const shown = typeof sub === "string" && sub.startsWith("try:") ? tries.ts?.find((t) => t.id === sub.slice(4)) : undefined;
@@ -636,8 +638,10 @@ function Growth({ points }: { points: SkillStats["growth"] }) {
 /** Questions (D47, D75): his questions under this skill. Answer writes toward the answer in place;
  *  Begin research runs D17 research, and a source added from it is linked to the question. Nothing
  *  counts or badges them (D23). */
-function Questions({ skill, onQuestion, onOpenSource, onAdded, notify }: { skill: string; onQuestion: (q: Question) => void; onOpenSource: (id: string) => void; onAdded: () => void; notify: Notify }) {
+function Questions({ skill, onMatches, onQuestion, onOpenSource, onAdded, notify }: { skill: string; onMatches: Props["onMatches"]; onQuestion: (q: Question) => void; onOpenSource: (id: string) => void; onAdded: () => void; notify: Notify }) {
   const [qs, setQs] = useState<Question[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const opening = useLate(qs === null && !loadError, 300);
   const [showAnswered, setShowAnswered] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -660,14 +664,27 @@ function Questions({ skill, onQuestion, onOpenSource, onAdded, notify }: { skill
   useEffect(() => {
     let live = true;
     const at = writes.current;
-    ore<Question[]>("questions", opt("skill", skill)).then(
-      (r) => live && (writes.current === at ? setQs(r) : writes.current % 2 ? (owed.current = true) : reload()),
-      (e) => live && notify(errorText(e), "error"),
-    );
+    setLoadError(null);
+    queueMicrotask(() => {
+      if (!live) return;
+      ore<Question[]>("questions", opt("skill", skill)).then(
+        (r) => live && (writes.current === at ? setQs(r) : writes.current % 2 ? (owed.current = true) : reload()),
+        (e) => live && setLoadError(errorText(e)),
+      );
+    });
     return () => {
       live = false;
     };
-  }, [skill, notify, version, changes]);
+  }, [skill, version, changes]);
+
+  useLayoutEffect(() => {
+    if (!onMatches) return;
+    const matches = new Map<string, string[]>();
+    for (const q of qs ?? []) if (q.status === "open") for (const x of q.matches) {
+      matches.set(x.item, [...(matches.get(x.item) ?? []), questionText(q)]);
+    }
+    onMatches(matches);
+  }, [qs, onMatches]);
 
   const { setStatus, remove } = useQuestionEdits(setQs, notify);
 
@@ -723,8 +740,13 @@ function Questions({ skill, onQuestion, onOpenSource, onAdded, notify }: { skill
           }}
         />
       )}
-      {qs && !qs.length && !asking && <p className="quiet">No questions yet. Add one with +, or highlight a passage as a question while you read.</p>}
-      {find && !found.length && <p className="quiet">No questions match “{find}”.</p>}
+      {!qs && !loadError && opening && <p className="quiet"><Working stage="read" label="Loading questions…" /></p>}
+      {loadError && <div className="empty-state err" role="alert">
+        <p>{loadError}</p>
+        <button className="pill-btn" onClick={reload}>Try again</button>
+      </div>}
+      {!loadError && qs && !qs.length && !asking && !find && <p className="quiet">No questions yet. Add one with +, or highlight a passage as a question while you read.</p>}
+      {!loadError && qs && find && !found.length && <p className="quiet">No questions match “{find}”.</p>}
       {/* Open and Answered are the header's tabs (D226); a search looks through both. */}
       {!(byStatus && showAnswered) && (showAll || find ? open : open.slice(0, QUESTION_CAP)).map((q) => (
         <QuestionRow key={q.id} q={q} skill={skill} onQuestion={onQuestion} onOpenSource={onOpenSource} onAdded={onAdded} onStatus={setStatus} onRemove={remove} onChanged={reload} onWriting={writing} notify={notify} />

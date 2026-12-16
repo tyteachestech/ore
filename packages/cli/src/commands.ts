@@ -23,6 +23,14 @@ export async function importOnPhone(turn: import("@ore/core").Turn) {
   return core.importOnPhone(core.openLibrary(), turn);
 }
 
+/** Only reserving a check, committing the response and reading the current marks need the phone's file queue. */
+export async function refreshOnPhone(turn: import("@ore/core").Turn) {
+  const core = await import("@ore/core");
+  const lib = core.openLibrary();
+  await core.refreshFeeds(lib, undefined, turn);
+  return turn(async () => core.feedView(lib));
+}
+
 export const commands: Record<string, Command> = {
   init: {
     usage: "[path]                create library skeleton, AGENTS.md, skills.yaml, git init",

@@ -73,6 +73,11 @@ export function noteFiles(lib: Library): NoteFile[] {
     const item = readItemDir(dir);
     out.push({ from: { kind: "item", id: item.meta.id, title: item.meta.title }, path });
   }
+  return [...out, ...skillNotes(lib)];
+}
+
+function skillNotes(lib: Library): NoteFile[] {
+  const out: NoteFile[] = [];
   const names = new Map(loadSkills(lib).skills.map((s) => [s.id, s.name]));
   for (const { id, dir } of skillFolders(lib)) {
     const path = join(dir, "notes.md");
@@ -88,21 +93,38 @@ export interface Backlink {
   line: string; // the line holding the link, links shown as text
 }
 
+type LinkLine = { targets: LinkTarget[]; heading: string | null; line: string };
+
+/** A link may appear twice on a line. Keep the visible line once, with all its targets. */
+export function linkLines(text: string): LinkLine[] {
+  const at = new Map<number, LinkTarget[]>();
+  for (const { target, line } of renderedLinks(text)) {
+    if (!at.has(line)) at.set(line, []);
+    at.get(line)!.push(target);
+  }
+  if (!at.size) return [];
+  const out: LinkLine[] = [];
+  let heading: string | null = null;
+  for (const [n, line] of proseLines(text).entries()) {
+    const h = line.match(/^#{1,6}\s+(.*)$/);
+    if (h) heading = plainLine(h[1]!);
+    const targets = at.get(n);
+    if (targets) out.push({ targets, heading: h ? null : heading, line: plainLine(line.replace(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?|^\s*>\s?/, "")) });
+  }
+  return out;
+}
+
 // "Linked from" (D39): every line in another note that links to target, in note order.
-export function backlinks(lib: Library, target: LinkTarget): Backlink[] {
+export function backlinks(lib: Library, target: LinkTarget, catalog?: { meta: { id: string; title: string }; links: LinkLine[] }[]): Backlink[] {
   const out: Backlink[] = [];
-  for (const f of noteFiles(lib)) {
-    if (f.from.kind === target.kind && f.from.id === target.id) continue;
-    const text = readFileSync(f.path, "utf8");
-    const at = new Set(renderedLinks(text).filter((l) => l.target.kind === target.kind && l.target.id === target.id).map((l) => l.line));
-    if (!at.size) continue;
-    let heading: string | null = null;
-    for (const [n, line] of proseLines(text).entries()) {
-      const h = line.match(/^#{1,6}\s+(.*)$/);
-      if (h) heading = plainLine(h[1]!);
-      if (at.has(n))
-        out.push({ from: f.from, heading: h ? null : heading, line: plainLine(line.replace(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?|^\s*>\s?/, "")) });
-    }
+  const matches = (to: LinkTarget) => to.kind === target.kind && to.id === target.id;
+  const add = (from: Backlink["from"], lines: LinkLine[]) => {
+    if (matches(from)) return;
+    for (const { targets, heading, line } of lines) if (targets.some(matches)) out.push({ from, heading, line });
+  };
+  if (catalog) for (const { meta, links } of catalog) add({ kind: "item", id: meta.id, title: meta.title }, links);
+  for (const f of catalog ? skillNotes(lib) : noteFiles(lib)) {
+    if (!matches(f.from)) add(f.from, linkLines(readFileSync(f.path, "utf8")));
   }
   return out;
 }

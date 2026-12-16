@@ -102,8 +102,8 @@ export function annotationRevs(dir: string): Annotation[] {
 const append = (item: Item, a: Annotation) => appendJsonl(deviceLog(annotationsPath(item.dir)), AnnotationSchema.parse(a));
 
 // Latest rev of each live annotation (deleted ones omitted).
-export function readAnnotations(item: Item): Annotation[] {
-  return latestRevs(annotationRevs(item.dir)).filter((a) => a.status !== "deleted").sort((a, b) => a.start - b.start);
+export function readAnnotations(item: Item, latest = latestRevs(annotationRevs(item.dir))): Annotation[] {
+  return latest.filter((a) => a.status !== "deleted").sort((a, b) => a.start - b.start);
 }
 
 export interface HighlightInput {
@@ -205,9 +205,9 @@ export function onlyQuestion(a: Annotation): boolean {
 /** A snippet that only carries a question (typed on a skill page, or captured with Question intent) or
  *  a try he typed in the Forge (D322): nothing to read, so it lives under Questions or in the Forge
  *  and stays out of the source lists, also once it is deleted (else it would turn up under To read). */
-export function isQuestionOnly(item: Item): boolean {
+export function isQuestionOnly(item: Item, latest?: Annotation[]): boolean {
   if (item.meta.type !== "snippet") return false;
-  const all = latestRevs(annotationRevs(item.dir));
+  const all = latest ?? latestRevs(annotationRevs(item.dir));
   return all.length > 0 && all.every((a) => onlyQuestion(a) || (a.point && marksOf(a).length === 1 && hasMark(a, "apply") && !markText(a, "keep")));
 }
 

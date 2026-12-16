@@ -181,7 +181,7 @@ export function removeEntry(id: string, field: "question" | "apply") {
 
 /** The two source tabs (D28): To read holds inbox (not opened yet) and reading (started) sources. */
 export type Tab = "toread" | "done" | "archived";
-/** Archived sources come from `ore ls --archived`, never from the main list, so no status is in that tab. */
+/** The combined catalog is split by archived_at before filtering by status. */
 export const inTab = (s: Status, tab: Tab) => tab !== "archived" && (tab === "done") === (s === "done");
 export const INTENTS: Intent[] = ["keep", "card", "question", "apply"];
 

@@ -2,7 +2,7 @@
 // Merges this worktree's PR the one way docs/WORKFLOW.md asks: `bun run ship --reviewed`, after /code-review is clean.
 // It brings master in, pushes, waits for the PR's checks, refuses while master's last finished test or bench run is red (and again before merging),
 // starts again if master moved meanwhile, then numbers new decisions and findings (`bun run ids`), checks none is
-// left, pushes the numbers and squash-merges, then pulls ~/Developer/ore so the app reinstalls. (Retro 2026-11-15: #429 merged with an unnumbered
+// left, pushes the numbers and squash-merges, then pulls ~/Developer/ore without installing a build. (Retro 2026-11-15: #429 merged with an unnumbered
 // finding and turned master red until #430.)
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -108,7 +108,7 @@ export async function ship({ sh, log, reviewed, wait = Bun.sleep, tries = 3, liv
     log(`merged PR #${pr}`);
     if (existsSync(live) && sh(["git", "-C", live, "branch", "--show-current"]).out === "master") {
       const r = sh(["git", "-C", live, "pull", "-q", "--ff-only"]);
-      log(r.code === 0 ? "pulled ~/Developer/ore: the app reinstalls in the background (~/Library/Caches/ore/app-install.log)" : `couldn't pull ~/Developer/ore:\n${r.out}`);
+      log(r.code === 0 ? "pulled ~/Developer/ore. Everyday builds are unchanged." : `couldn't pull ~/Developer/ore:\n${r.out}`);
     }
     return pr;
   }

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { sourceLists } from "../src/source-rows";
 import { readGuard } from "../src/reads";
 
 // SOAK-02: run the real App list/skill loaders and return-from-absence effect.
@@ -7,7 +8,7 @@ import { readGuard } from "../src/reads";
 // callback, advance twelve seconds, then focus. No browser, native app or CLI.
 async function app() {
   const source = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
-  const start = source.indexOf("  const guard = useRef(readGuard()).current;");
+  const start = source.indexOf("  const [{ refresh, listChange: changeList }] = useState(");
   const end = source.indexOf('  useEffect(() => save("ore.view"', start);
   if (start < 0 || end < 0) throw new Error("App reload callbacks not found");
   const code = new Bun.Transpiler({ loader: "tsx" }).transformSync(source.slice(start, end));
@@ -23,6 +24,7 @@ async function app() {
   let timerId = 0;
   const document = { activeElement: { tagName: "BODY" } };
   const deps = {
+    sourceLists, useState: <T>(init: () => T) => [init()],
     useRef: <T>(current: T) => ({ current }),
     useCallback: <T>(fn: T) => fn,
     useEffect(fn: () => void | (() => void)) { const cleanup = fn(); if (cleanup) cleanups.push(cleanup); },
@@ -33,7 +35,7 @@ async function app() {
     clearTimeout: (id: number) => timers.delete(id),
     ore: async (cmd: string) => {
       commands.push(cmd);
-      if (cmd === "ls") return structuredClone(disk.sources);
+      if (cmd === "ls") return { items: structuredClone(disk.sources), unavailable: [] };
       if (cmd === "inbox") return { added: [], failed: [] };
       throw new Error(`Unexpected command: ${cmd}`);
     },
@@ -77,10 +79,10 @@ test("SOAK-02: returning after an outside rename refreshes sidebar skills, their
   expect(a.state().skills[0]!.name).toBe("Soak external skill");
   expect(a.state().cached).toEqual(a.disk.skills);
   expect(a.state().items).toEqual(a.disk.sources);
-  expect(a.commands).toEqual(["ls", "ls", "skills", "inbox"]);
+  expect(a.commands).toEqual(["ls", "skills", "inbox"]);
   expect(a.state().wakes).toBe(1);
   await a.focusAgain();
-  expect(a.commands).toHaveLength(4);
+  expect(a.commands).toHaveLength(3);
   a.unmount();
 });
 

@@ -1,28 +1,26 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { mergeSourceRows } from "../src/source-rows";
-import { change } from "../src/change";
+import { sourceLists } from "../src/source-rows";
 import { sourceActions } from "../src/list-actions";
-import { readGuard } from "../src/reads";
 import type { Item } from "../src/ore";
 
 const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
 // Run each screen's actual loader and the shared actions without mounting a browser.
 function screen(phone: boolean) {
   const source = readFileSync(new URL(phone ? "../src/phone/PhoneApp.tsx" : "../src/App.tsx", import.meta.url), "utf8");
-  const start = source.indexOf("  const guard = useRef(readGuard()).current;");
-  const end = source.indexOf(phone ? '  useEffect(() => void (tab === "archive"' : "  // Which reads of the skills", start);
+  const start = source.indexOf("  const [{ refresh, listChange: changeList }] = useState(");
+  const end = source.indexOf(phone ? "  // A place saved for a source" : "  // Which reads of the skills", start);
   const code = new Bun.Transpiler({ loader: "tsx" }).transformSync(source.slice(start, end));
   const a = { id: "a", title: "A", skills: [], status: "reading" } as unknown as Item;
   const b = { ...a, id: "b", title: "B" };
   let items = [a, b], archived: Item[] = [];
   const disk = [a, b].map((i) => ({ ...i }));
   const calls: string[][] = [], held: (() => void)[] = [];
-  const control = { hold: false, fail: false };
+  const control = { hold: false, fail: false, waitForCache: false, cache: null as Item[] | null };
   let undo!: () => Promise<unknown>;
   const deps = {
+    sourceLists, useState: <T>(init: () => T) => [init()],
     useRef: <T>(current: T) => ({ current }), useCallback: <T>(fn: T) => fn,
-    readGuard, change, mergeSourceRows,
     notify: (_: string, _kind: unknown, inverse?: () => Promise<unknown>) => { if (inverse) undo = inverse; return () => {}; },
     ore: async (...args: string[]) => {
       calls.push(args);
@@ -33,8 +31,10 @@ function screen(phone: boolean) {
       }
       if (args[0] === "edit") { disk.find((i) => i.id === args[1])!.skills = args[3]!.split(","); return; }
       if (args[0] !== "ls") return [];
-      const rows = structuredClone(disk.filter((i) => args.includes("--ids") ? args[2]!.split(",").includes(i.id) : !!i.archived_at === args.includes("--archived")));
-      return control.hold ? new Promise<Item[]>((resolve) => held.push(() => resolve(rows))) : rows;
+      const rows = structuredClone(disk.filter((i) => args.includes("--all") || (args.includes("--ids") ? args[2]!.split(",").includes(i.id) : !!i.archived_at === args.includes("--archived"))));
+      const cached = args.includes("--cached");
+      const result = cached ? control.cache && { items: control.cache, unavailable: [] } : args.includes("--all") ? { items: rows, unavailable: [] } : rows;
+      return (cached ? control.waitForCache : control.hold) ? new Promise((resolve) => held.push(() => resolve(result))) : result;
     },
     setItems: (v: Item[] | ((all: Item[]) => Item[])) => { items = typeof v === "function" ? v(items) : v; },
     setArchived: (v: Item[] | ((all: Item[]) => Item[])) => { archived = typeof v === "function" ? v(archived) : v; },
@@ -72,7 +72,7 @@ for (const phone of [false, true]) {
     s.disk[1]!.title = "Outside rename";
     s.control.hold = false;
     await s.actions.archive(s.a); await settle();
-    expect(s.calls.filter((c) => c[0] === "ls")).toEqual([["ls"], ["ls", "--archived"], ["ls"], ["ls", "--archived"]]);
+    expect(s.calls.filter((c) => c[0] === "ls" && !c.includes("--cached"))).toEqual([["ls", "--all"], ["ls", "--all"]]);
     for (const land of s.held) land();
     await old; await settle();
     expect(s.state().items.map((i) => i.title)).toEqual(["Outside rename"]);
@@ -91,3 +91,48 @@ for (const phone of [false, true]) {
     expect(s.calls.filter((c) => c[0] === "ls")).toEqual([]);
   });
 }
+
+test("an indexed library opens during a slow refresh, then both lists switch to current files", async () => {
+  const s = screen(false);
+  s.control.hold = true;
+  s.control.cache = [{ ...s.a, title: "Last time" }, { ...s.disk[1]!, archived_at: "2026-12-14" }];
+  const ready = s.refresh();
+  await settle();
+  expect(s.state().items.map((i) => i.title)).toEqual(["Last time"]);
+  expect(s.state().archived.map((i) => i.id)).toEqual(["b"]);
+  for (const land of s.held) land();
+  await ready;
+  expect(s.state().items.map((i) => i.title)).toEqual(["A", "B"]);
+  expect(s.state().archived).toEqual([]);
+  s.control.hold = false;
+  await s.refresh();
+  expect(s.calls.filter((c) => c.includes("--cached"))).toHaveLength(1);
+});
+
+test("a late saved list cannot replace current source rows", async () => {
+  const s = screen(false);
+  s.control.waitForCache = true;
+  s.control.cache = [{ ...s.a, title: "Last time" }];
+  await s.refresh();
+  expect(s.held).toHaveLength(1);
+  for (const land of s.held) land();
+  await settle();
+  expect(s.state().items.map((i) => i.title)).toEqual(["A", "B"]);
+});
+
+test("filing from a saved list cannot overwrite a change made while Ore was closed", async () => {
+  const s = screen(false);
+  s.control.cache = [s.a];
+  s.disk[0]!.skills = ["outside"];
+  s.control.hold = true;
+  const initial = s.refresh();
+  await settle();
+  s.control.hold = false;
+  expect(await s.actions.refile(s.a, ["learning"], [], { id: "learning", name: "Learning" } as never)).toBe(false);
+  await settle();
+  for (const land of s.held) land();
+  await initial;
+  expect(s.calls.some(([cmd]) => cmd === "edit")).toBe(false);
+  expect(s.disk[0]!.skills).toEqual(["outside"]);
+  expect(s.state().items.find((i) => i.id === "a")?.skills).toEqual(["outside"]);
+});
