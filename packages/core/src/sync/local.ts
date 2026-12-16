@@ -2,6 +2,7 @@ import { closeSync, constants, copyFileSync, existsSync, lstatSync, mkdirSync, m
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { openLibrary, paths } from "../library.ts";
+import { missingDocument } from "../items.ts";
 import { withLock } from "../lock.ts";
 import { writeAtomic } from "../fsutil.ts";
 import { dataless } from "./folder.ts";
@@ -66,7 +67,7 @@ function inventory(root: string, mode: "scan" | "hash" | { copyTo: string }) {
       // not copied while SQLite has it open. Keep Feed and all the other per-device data.
       if (stat.isFile() && (path === ".ore/lock" || path === ".ore/snapshot.lock" || /^\.index\/library\.sqlite(?:-wal|-shm|-journal)?$/.test(path))) continue;
       if (stat.isDirectory()) {
-        if (/^items\/[^./][^/]*\/[^./][^/]*$/.test(path) && !existsSync(join(source, "doc.md"))) {
+        if (/^items\/[^./][^/]*\/[^./][^/]*$/.test(path) && missingDocument(source)) {
           throw new Error(`${path}/doc.md is missing. Finish downloading your library or run ore doctor before trying again.`);
         }
         if (path !== ".index") names.push(path + "/"); // doctor creates the directory if it didn't exist

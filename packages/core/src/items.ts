@@ -415,6 +415,14 @@ export function findItemDir(lib: Library, id: string): string {
 /** A folder named as Ore names it: `<slug>-<26-letter id>`. */
 export const ID_END = /-[0-9A-HJKMNP-TV-Z]{26}$/;
 
+/** Finder also puts empty folders under a year. Only ignore those with no
+ *  source ID and no work, even hidden work from an interrupted import. */
+export function missingDocument(dir: string): boolean {
+  if (existsSync(join(dir, "doc.md"))) return false;
+  if (isUlid(basename(dir).slice(-26).toUpperCase())) return true;
+  return readdirSync(dir, { withFileTypes: true }).some((e) => !e.isFile() || e.name !== ".DS_Store");
+}
+
 /** One item per id: a copy Finder or iCloud made ("… 2", "… copy") lists once, as the folder ending in
  *  the id; `ore doctor` names the copy. */
 export const oncePerId = <T extends Pick<Item, "meta" | "dir">>(items: T[]): T[] => {

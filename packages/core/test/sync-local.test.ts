@@ -104,6 +104,30 @@ test("an offloaded file anywhere in the tree or an incomplete source refuses the
   expect(realpathSync(root)).toBe(cloud);
 });
 
+test("empty Finder folders survive the move while a missing source still blocks it", async () => {
+  const { cloud, root, ore } = await mac();
+  const year = "items/2026";
+  const empty = join(year, "untitled folder");
+  const finder = join(year, "Reading", ".DS_Store");
+  mkdirSync(join(cloud, empty), { recursive: true });
+  mkdirSync(join(cloud, year, "Reading"));
+  writeFileSync(join(cloud, finder), "Finder");
+  const source = join(cloud, year, "notes-01HZX4QK7M2N8P3R5T6V9W0YAB");
+  mkdirSync(source);
+  expect(() => ore("local", "--confirm")).toThrow(/notes-01HZX.*doc.md/);
+  expect(realpathSync(root)).toBe(cloud);
+  rmSync(source, { recursive: true });
+  writeFileSync(join(cloud, empty, "notes.md"), "The original was renamed");
+  expect(() => ore("local", "--confirm")).toThrow(/untitled folder.*doc.md/);
+  expect(realpathSync(root)).toBe(cloud);
+  rmSync(join(cloud, empty, "notes.md"));
+  const local = ore("local", "--confirm").local;
+  for (const copy of [cloud, local]) {
+    expect(existsSync(join(copy, empty))).toBe(true);
+    expect(readFileSync(join(copy, finder), "utf8")).toBe("Finder");
+  }
+});
+
 test("a local move refuses missing originals regardless of the words in an advisory", async () => {
   const { cloud, root, ore } = await mac();
   const lib = { root: cloud };
