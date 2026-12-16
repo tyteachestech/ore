@@ -589,6 +589,9 @@ function syncIndexOnce(lib: Library): { index: LibraryIndex; report: SyncReport 
             indexFile(db, lib, f, part);
           } catch (e) {
             if (corruptIndex(e)) throw e;
+            // An incomplete exercise set cannot tell Today or a session that
+            // nothing is due. Roll back this scan, keeping the last good index.
+            if (f.kind === "card" && (e as { code?: string } | null)?.code === "EBUSY") throw e;
             // A temporary I/O failure may clear without a file edit. A syntax error waits for an edit.
             if ((e as { code?: string } | null)?.code) stamp = "";
             report.errors.push({ path: relative(lib.root, f.path), error: errorLine(e) });
