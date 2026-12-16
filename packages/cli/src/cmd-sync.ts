@@ -2,6 +2,9 @@ import { openLibrary } from "@ore/core";
 import type { Command } from "./types.ts";
 import { need } from "./util.ts";
 
+const codeAnswer = (code: string) => ({ code });
+export type SyncCode = ReturnType<typeof codeAnswer>;
+
 export const syncCommands: Record<string, Command> = {
   sync: {
     usage: `[on | code | join <recovery code> | off | status | local --confirm | history [blob] | watch]   Ore Sync (docs/design/ore-sync.md). With no subcommand, sync once and return { changed, conflicts, refused?, pending? }. local --confirm copies and verifies the iCloud library on this Mac, then switches ~/Ore and keeps the original. on enables sync and prints the recovery code. code shows it without changing the key. join takes another device’s code. off pauses sync here and keeps the key and files. status shows { on, signedIn, folder? }. history opens earlier note versions. watch writes one \`{"watch":"changed"}\` line to stderr after a local or remote change until the parent quits, sync stops or the folder changes.`,
@@ -49,15 +52,15 @@ export const syncCommands: Record<string, Command> = {
       if (sub === "code") {
         const { showCode } = await import("@ore/core/sync/mac");
         const code = showCode();
-        return { data: { code }, text: `Recovery code (keep it safe):\n  ${code}` };
+        return { data: codeAnswer(code), text: `Recovery code (keep it safe):\n  ${code}` };
       }
       if (sub === "on") {
         const code = await turnOn();
-        return { data: { code }, text: `Ore Sync is on. Recovery code (enter it on your iPhone, and keep it safe):\n  ${code}` };
+        return { data: codeAnswer(code), text: `Ore Sync is on. Recovery code (enter it on your iPhone, and keep it safe):\n  ${code}` };
       }
       if (sub === "join") {
         const code = await joinLibrary(need(args.join(" ") || undefined, "<recovery code>"));
-        return { data: { code }, text: "Ore Sync is on, with the library's key." };
+        return { data: codeAnswer(code), text: "Ore Sync is on, with the library's key." };
       }
       if (sub === "off") {
         await turnOff();

@@ -730,7 +730,8 @@ journey("Settings: moving the iCloud library asks first, keeps the recovery code
   const confirm = page.getByRole("menuitem", { name: "Copy and switch", exact: true });
   const calls: string[] = [];
   const example = "0000-1111-2222-3333-4444-5555-6666-7777-8888-9999-AAAA-BBBB-CCCC";
-  let on = true, folder = "icloud", fail = true;
+  let on = true, folder = "icloud", fail = true, switched = true;
+  const issues: string[] = [];
   await page.evaluate(() => { Object.assign(window, { __ORE_CLOUD: { signedIn: true } }); });
   await page.route("**/ore", async (route) => {
     const args = route.request().postDataJSON()?.args as string[] | undefined;
@@ -740,7 +741,7 @@ journey("Settings: moving the iCloud library asks first, keeps the recovery code
     calls.push(args.slice(1).join(" "));
     if (args[1] === "local") {
       if (fail) return route.fulfill({ status: 500, json: "Download your files in Finder, then try again." });
-      folder = "local";
+      if (switched) folder = "local";
       return route.fulfill({ json: { local: "/copy", original: "/original" } });
     }
     if (args[1] === "off" || args[1] === "on") on = args[1] === "on";
@@ -773,7 +774,19 @@ journey("Settings: moving the iCloud library asks first, keeps the recovery code
     await page.keyboard.press("Enter");
     if (await confirm.count()) throw new Error("a second press during the copy could start another move");
     if (await button("Turn off").isEnabled() || await button("Sign out").isEnabled()) throw new Error("a transfer can be interrupted from its own screen");
+    // Close the dialog while the command is still held. A new Settings
+    // must join the same job and cannot start a second one.
+    await page.keyboard.press("Escape");
+    await settings.waitFor({ state: "hidden" });
+    const progress = page.locator(".toast[data-kind=progress]").filter({ hasText: "Copying and checking" });
+    if (!(await progress.isVisible())) issues.push("closing Settings hid the running copy");
+    await open();
+    if (!(await account.getByRole("status").filter({ hasText: "Copying and checking" }).isVisible())) issues.push("Settings forgot the copy");
+    if (await button("Sign out").isEnabled() || await button("Turn off").isEnabled() || await move.getAttribute("aria-disabled") !== "true")
+      issues.push("another move or a competing action is available after reopening Settings");
     await release(page, "sync local");
+    await progress.waitFor({ state: "detached" });
+    if (issues.length) throw new Error(issues.join(". "));
     await until("the copy is active", async () => !(await move.count()) && await button("Turn off").isEnabled());
     await button("Turn off").click();
     await account.getByText(/library stays on this Mac/).waitFor();
@@ -782,7 +795,14 @@ journey("Settings: moving the iCloud library asks first, keeps the recovery code
     await settings.waitFor({ state: "hidden" });
     // A new user gets both steps in one confirmation, in this order.
     folder = "icloud";
+    switched = false;
     await open();
+    await button("Turn on…").click();
+    await page.getByRole("menuitem", { name: "Copy, switch and turn on" }).click();
+    const lost = account.getByRole("alert").filter({ hasText: "verified local library" });
+    await lost.or(account.getByText(example)).first().waitFor();
+    if (on || !(await lost.isVisible())) throw new Error("a stale success turned sync on without a verified local library");
+    switched = true;
     await button("Turn on…").click();
     await page.getByRole("menuitem", { name: "Copy, switch and turn on" }).click();
     await account.getByText(example).waitFor();

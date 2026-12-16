@@ -72,6 +72,8 @@ export type Grade = Awaited<ReturnType<typeof gradeAnswer>>;
 export type SyncResult = import("@ore/core/sync/client").Result;
 /** `ore sync history`: earlier versions of synced notes. */
 export type SyncHistory = Awaited<ReturnType<typeof import("@ore/core/sync/mac").noteHistory>>;
+/** `ore sync on`, `ore sync code` and `ore sync join`. */
+export type { SyncCode } from "./cmd-sync.ts";
 /** `ore sync status`. */
 export type SyncStatus = import("@ore/core/sync/mac").SyncStatus;
 /** `ore sync local --confirm`. */

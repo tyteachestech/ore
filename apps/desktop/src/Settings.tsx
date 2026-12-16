@@ -10,7 +10,7 @@ import * as Tabs from "@radix-ui/react-tabs";
 import { toOpenTab } from "./HeadTabs";
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import { openPath } from "@tauri-apps/plugin-opener";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { escTaken, Hint } from "./Hint";
 import { onBackdrop, Trap } from "./Trap";
 import { comboOf, inTextField, is, label, rebind, useKeymap } from "./keys";
@@ -704,12 +704,27 @@ const AppleLogo = () => (
   </svg>
 );
 
+// The Mac command outlives Settings. A reopened dialog uses the same
+// disabled controls until the command finishes and the status is read again.
+// Never hold the recovery code outside the dialog that asked for it.
+type SyncJob = { step: "move" | "on" | "off" | "show"; on: boolean; folder?: SyncStatus["folder"] };
+let syncing: SyncJob | null = null;
+const syncListeners = new Set<() => void>();
+const watchSync = (update: () => void) => (syncListeners.add(update), () => void syncListeners.delete(update));
+function setSyncJob(job: SyncJob | null) {
+  syncing = job;
+  for (const update of syncListeners) update();
+}
+const COPY_SLOT = "sync-copy";
+
 /** His Ore Cloud account, the same on the Mac and the iPhone (cloud.ts): Apple's own Sign in with Apple button
  *  (white, for a dark page: HIG), or that he is signed in, with Sign out and Delete account. Deleting can't be
  *  taken back, so it asks first on both: a step with the one red row that does it (D398; a sheet on the iPhone). */
 export function CloudAccount({ notify }: { notify?: Notify }) {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
-  const [busy, setBusy] = useState<"in" | "out" | "delete" | "sync" | null>(null);
+  const [accountJob, setBusy] = useState<"in" | "out" | "delete" | null>(null);
+  const job = useSyncExternalStore(watchSync, () => syncing);
+  const busy = accountJob ?? job?.step;
   const [error, setError] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   /** He pressed something here: focus follows to the button that took its place. */
@@ -755,7 +770,7 @@ export function CloudAccount({ notify }: { notify?: Notify }) {
                 {busy === "out" ? "Signing out…" : "Sign out"}
               </button>
             </Row>
-            <SyncRows notify={notify} busy={!!busy} syncing={(on) => setBusy(on ? "sync" : null)} />
+            <SyncRows notify={notify} busy={!!busy} job={job} />
             <Row title="Delete account" text={`Deletes everything Ore Cloud keeps about you, your synced library too. Your library on this ${here} stays.`}>
               {busy === "delete" ? (
                 <button className="settings-btn" disabled>Deleting…</button>
@@ -797,10 +812,12 @@ export function CloudAccount({ notify }: { notify?: Notify }) {
 /** Ore Sync (docs/design/ore-sync.md, D405): this Mac and the iPhone in step through Ore Cloud, sealed with a key only
  *  his devices hold. The Mac turns it on and gives the recovery code; the iPhone takes the code, then starts again on
  *  its own folder. Turning it off keeps the files on this iPhone. */
-function SyncRows({ notify, busy, syncing }: { notify?: Notify; busy: boolean; syncing: (on: boolean) => void }) {
-  const [on, setOn] = useState<boolean | null>(null);
-  const [folder, setFolder] = useState<SyncStatus["folder"]>();
-  const [moving, setMoving] = useState(false);
+function SyncRows({ notify, busy, job }: { notify?: Notify; busy: boolean; job: SyncJob | null }) {
+  const [enabled, setOn] = useState<boolean | null>(null);
+  const [libraryFolder, setFolder] = useState<SyncStatus["folder"]>();
+  const on = enabled ?? job?.on ?? null;
+  const folder = libraryFolder ?? job?.folder;
+  const moving = job?.step === "move";
   const [asking, setAsking] = useState(false);
   const action = useRef<HTMLButtonElement>(null);
   const refocus = useRef(false);
@@ -808,7 +825,12 @@ function SyncRows({ notify, busy, syncing }: { notify?: Notify; busy: boolean; s
   const [typed, setTyped] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  useEffect(() => () => {
+    // Outside Settings the progress toast takes over from the inline status.
+    if (syncing?.step === "move") notify?.("Copying and checking your library…", "progress", undefined, undefined, undefined, false, COPY_SLOT);
+  }, [notify]);
   useEffect(() => {
+    if (job) return;
     let live = true;
     const ask = PHONE ? import("./phone/sync").then((m) => m.syncKey()).then(Boolean) : import("./sync").then((m) => m.syncSettings.status()).then((s) => {
       if (live) setFolder(s.folder);
@@ -816,7 +838,7 @@ function SyncRows({ notify, busy, syncing }: { notify?: Notify; busy: boolean; s
     });
     ask.then((v) => live && setOn(v), (e) => live && (PHONE ? setOn(false) : setError(errorText(e, "check Ore Sync"))));
     return () => { live = false; };
-  }, []);
+  }, [job]);
   useEffect(() => {
     if (refocus.current && !busy) {
       refocus.current = false;
@@ -833,11 +855,10 @@ function SyncRows({ notify, busy, syncing }: { notify?: Notify; busy: boolean; s
   };
   // Restart with the new sync setting. The phone keeps the local folder after turning sync off.
   const restart = () => location.reload();
-  const mac = async (step: "move" | "on" | "off" | "show") => {
-    if (busy) return;
-    syncing(true);
+  const mac = async (step: SyncJob["step"]) => {
+    if (busy || syncing || on === null) return;
+    setSyncJob({ step, on, folder });
     setError(null);
-    setMoving(step === "move");
     let switched = false;
     let changed = false;
     try {
@@ -860,17 +881,16 @@ function SyncRows({ notify, busy, syncing }: { notify?: Notify; busy: boolean; s
           changed = true;
           setOn(true);
         }
-        if (switched) notify?.("Using the verified copy on this Mac.");
+        if (switched) notify?.("Using the verified copy on this Mac.", "info", undefined, undefined, undefined, false, COPY_SLOT);
       }
     } catch (e) {
       const message = errorText(e, switched ? "turn on Ore Sync" : "update Ore Sync");
       const text = switched ? "Your library is on this Mac. " + message : message;
       setError(text);
-      if (!action.current) notify?.(text, "error");
+      if (!action.current) notify?.(text, "error", undefined, undefined, undefined, false, step === "move" ? COPY_SLOT : undefined);
     } finally {
       refocus.current = true;
-      setMoving(false);
-      syncing(false);
+      setSyncJob(null);
       if (changed || switched) window.dispatchEvent(new Event("ore:sync-folder"));
     }
   };
@@ -880,7 +900,7 @@ function SyncRows({ notify, busy, syncing }: { notify?: Notify; busy: boolean; s
 
   if (on === null) return error && <p className="err cloud-error" role="alert">{error}</p>;
   // Keep the trigger focusable while copying, so the closing menu can return focus to it (F-new-sync-copy-focus).
-  const move = !PHONE && folder === "icloud" && (
+  const move = !PHONE && (folder === "icloud" || moving) && (
     <DropdownMenu.Root open={asking} onOpenChange={(next) => (!next || !busy) && setAsking(next)}>
       <DropdownMenu.Trigger ref={action} className="settings-btn" aria-disabled={busy}>{on ? "Use local copy…" : "Turn on…"}</DropdownMenu.Trigger>
       <DropdownMenu.Portal>
