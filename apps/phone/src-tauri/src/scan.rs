@@ -143,6 +143,19 @@ fn walk(dir: &Path, rel: &str, out: &mut Scan, local: bool, download: fn(&Path))
     }
 }
 
+/// Stage beside the destination, on the same volume. If replacement fails, let the
+/// phone retry the pending write. Opening the previous copy for writing can truncate it.
+pub fn land(p: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+
+    let dir = p.parent().ok_or(std::io::ErrorKind::InvalidInput)?;
+    fs::create_dir_all(dir)?;
+    let mut staged = tempfile::Builder::new().prefix(".ore-").suffix(".tmp").tempfile_in(dir)?;
+    staged.write_all(bytes)?;
+    staged.persist(p)?;
+    Ok(())
+}
+
 /// One directory move publishes the attachment, assets and document together.
 pub fn publish(root: &str, stage: &str, target: &str) -> Result<(), String> {
     let refused = "Ore couldn’t save this share. Check the inbox and try again.";
@@ -172,6 +185,24 @@ mod tests {
 
     fn offline(_: &Path) {
         panic!("local library asked for an iCloud download");
+    }
+
+    #[test]
+    fn a_failed_replacement_keeps_the_saved_note_for_retry() {
+        use std::os::unix::fs::PermissionsExt;
+        let folder = tempfile::tempdir().unwrap();
+        let dir = folder.path().join("skills/learning");
+        let note = dir.join("notes.md");
+        land(&note, b"first line").unwrap();
+        // The file itself remains writable, but the folder cannot accept a replacement.
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o555)).unwrap();
+        let attempt = land(&note, b"changed");
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(fs::read(&note).unwrap(), b"first line");
+        assert!(attempt.is_err());
+        land(&note, b"changed").unwrap();
+        assert_eq!(fs::read(&note).unwrap(), b"changed");
+        assert_eq!(fs::read_dir(dir).unwrap().count(), 1);
     }
 
     #[test]

@@ -2,7 +2,7 @@
 // gives it this phone's local library, or the original iCloud Drive folder on an iCloud-only phone.
 mod handoff;
 mod scan;
-use scan::{inside, picture, stamp, Scan};
+use scan::{inside, land, picture, stamp, Scan};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -88,18 +88,6 @@ async fn library_read(root: String, paths: Vec<String>) -> Vec<Option<String>> {
         .collect()
 }
 
-/// A write lands whole: written beside the app, then moved in (straight in when the move can't be made).
-fn land(p: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    if let Some(d) = p.parent() {
-        fs::create_dir_all(d)?;
-    }
-    let tmp = std::env::temp_dir().join(format!("ore-{}", std::process::id()));
-    if fs::write(&tmp, bytes).and_then(|_| fs::rename(&tmp, p)).is_err() {
-        fs::write(p, bytes)?;
-    }
-    Ok(())
-}
-
 /// A header's value as the web view percent-encoded it (a header holds ASCII only; a path need not be).
 fn unpercent(s: &str) -> Option<String> {
     let b = s.as_bytes();
@@ -143,7 +131,7 @@ async fn library_publish(app: tauri::AppHandle, root: String, stage: String, tar
 }
 
 /// Writes (text, or base64 for a picture) and deletes (None; a folder goes whole) in order; returns
-/// each written file's new stamp. A write lands whole: written beside the app, then moved in.
+/// each written file's new stamp. Each file replaces the old one only after its complete write.
 #[tauri::command]
 async fn library_apply(root: String, ops: Vec<(String, Option<String>, bool)>) -> Result<Vec<(String, f64, String)>, String> {
     let mut stamps = vec![];
