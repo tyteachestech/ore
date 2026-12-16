@@ -413,7 +413,7 @@ for (const scope of ["source", "topic"]) test(`deleting a skill waits for every 
   renameSync(holder, file);
   const { removed } = await removeSkill(lib, "learning");
   expect(removed.items[0]?.id).toBe(item.meta.id);
-  expect(removed.topics[0]?.id).toBe(topic.slug);
+  expect(removed.topics[0]).toMatchObject({ id: topic.slug });
 });
 
 for (const scope of ["exercise", "topic"]) test(`Undo Accept keeps a new skill that another file started using (${scope})`, async () => {

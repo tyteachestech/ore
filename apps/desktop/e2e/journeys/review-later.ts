@@ -291,13 +291,15 @@ journey("review: ⌘Z from the end screen after a Later doesn't count the time s
 
 journey("review: a Later on the one more exercise served after a miss closed the goal passes that turn on, so the mole's goal note still doesn't follow a miss (D177, D192, D246)", async (page) => {
   const calls = oreCalls(page);
-  // A one-millisecond goal, so the first rating closes it.
-  await page.route(/\/ore$/, async (route) => {
-    const args = ((JSON.parse(route.request().postData() ?? "{}") as { args?: string[] }).args ?? []);
-    if (args[0] !== "today") return route.fallback();
-    // One still on its way as the journey unroutes is already handled: nothing to do.
-    const r = await route.fetch().catch(() => null);
-    if (r) await route.fulfill({ response: r, json: { ...(await r.json()), counts: true, met: false, goal_ms: 1 } }).catch(() => {});
+  // The first rating closes a one-millisecond goal. Review gets it with the
+  // opening queue, and can read it again from Today if the day turns.
+  await page.evaluate(() => {
+    const w = window as unknown as { __ORE_EDIT: Record<string, (answer: object) => object> };
+    const goal = (today: object) => ({ ...today, counts: true, met: false, goal_ms: 1 });
+    w.__ORE_EDIT = {
+      today: goal,
+      due: (answer) => Array.isArray(answer) ? answer : { ...answer, today: goal((answer as { today: object }).today) },
+    };
   });
   const q = page.locator(".review-q");
   const again = page.getByRole("button", { name: "Again", exact: true });
@@ -336,7 +338,7 @@ journey("review: a Later on the one more exercise served after a miss closed the
     await page.keyboard.press("Enter");
     await page.locator(".review").waitFor({ state: "detached" });
   } finally {
-    await page.unroute(/\/ore$/);
+    await page.evaluate(() => { (window as unknown as { __ORE_EDIT: object }).__ORE_EDIT = {}; });
     await calls.undoAll();
   }
 });
