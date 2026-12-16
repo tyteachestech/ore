@@ -286,12 +286,16 @@ test("an earlier saved list stays available while the device logs are offline", 
   expect(sourceCatalog(lib)[0]?.unavailable).toContain("Finder");
 });
 
-function finishNoteDownload(lib: Library, item: Item, earlierQuestion: boolean) {
+function finishNoteDownload(lib: Library, item: Item, damage?: "missing rev" | "missing item" | "wrong item") {
   const note = join(item.dir, ".notes.md.icloud");
   writeFileSync(note, "My note");
   expect(sourceCatalog(lib).find(row => row.dir === item.dir)?.unavailable).toContain("Finder");
-  const lost = earlierQuestion ? ["$.history", "$.revisions", "$.questions[0].rev"] : ["$.questions"];
-  for (const field of lost) damageCachedMark(lib, item.dir, field);
+  if (damage) {
+    damageCachedMark(lib, item.dir, "$.history");
+    damageCachedMark(lib, item.dir, "$.revisions");
+    const field = damage === "missing rev" ? "$.questions[0].rev" : "$.questions[0].item";
+    damageCachedMark(lib, item.dir, field, damage === "wrong item" ? ulid() : undefined);
+  } else damageCachedMark(lib, item.dir, "$.questions");
   renameSync(note, join(item.dir, "notes.md"));
 }
 
@@ -304,7 +308,7 @@ for (const state of ["empty", "new question", "earlier question"]) test(`a finis
   renameSync(other.dir, book);
   const ask = () => addHighlight(item, { exact: item.body, intent: "question" });
   const earlier = state === "earlier question" ? ask() : undefined;
-  finishNoteDownload(lib, item, !!earlier);
+  finishNoteDownload(lib, item, earlier ? "missing rev" : undefined);
   const mark = state === "new question" ? ask() : earlier;
   renameSync(join(book, "doc.md"), join(book, ".doc.md.icloud"));
   for (let run = 0; run < 2; run++) {
@@ -317,8 +321,10 @@ for (const state of ["empty", "new question", "earlier question"]) test(`a finis
   }
 });
 
-// F-new-catalog-note-recovery
-for (const waiting of ["copy", "book"]) test(`a finished note download cannot clear a missing phone answer (${waiting})`, async () => {
+// F-new-catalog-note-recovery, F-new-catalog-question-owner
+for (const [waiting, damage] of [
+  ["copy", "missing rev"], ["book", "missing rev"], ["book", "missing item"], ["book", "wrong item"],
+] as const) test(`a finished note download cannot clear a missing phone answer (${waiting}, ${damage})`, async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "article", title: "Learn", body: "Try recall." });
   const mark = addHighlight(item, { exact: item.body, intent: "question" });
@@ -326,7 +332,7 @@ for (const waiting of ["copy", "book"]) test(`a finished note download cannot cl
   const latest = JSON.stringify({ ...mark, rev: 2, answers: [{ text: "From phone", ts: mark.ts }] }) + "\n";
   // Either the partial list saw the answer or only the missing copy has it.
   if (waiting === "book") writeFileSync(phone, latest);
-  finishNoteDownload(lib, item, true);
+  finishNoteDownload(lib, item, damage);
   const dir = join(dirname(item.dir), waiting === "copy" ? "." + basename(item.dir) + " copy.icloud" : "My book");
   if (waiting === "copy") {
     cpSync(item.dir, dir, { recursive: true });
