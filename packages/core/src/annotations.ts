@@ -4,7 +4,7 @@ import { MARKS, hasMark, marksOf, markText, withMarks, withMarkText, type MarkFi
 import { z } from "zod";
 import { appendJsonl, deviceLog, latestRevs, logFiles, readLog, sha256 } from "./fsutil.ts";
 import { nowIso, ulid } from "./ids.ts";
-import { AiStamp, itemDirs, readItemDir, sourceWaiting, updateItemMeta, type Item } from "./items.ts";
+import { AiStamp, findItem, itemDirs, readItemDir, sourceWaiting, updateItemMeta, type Item } from "./items.ts";
 import type { Library } from "./library.ts";
 import { anchor, locate, quoteSelector, type Anchor } from "./anchoring.ts";
 
@@ -211,6 +211,10 @@ export function findAnnotation(lib: Library, ref: string): { item: Item; annotat
   // Finder can leave a different source's ID on the folder. Only this log's own document can own it.
   const item = readItemDir(hit.dir);
   checkOwner(item, hit.annotation);
+  // A matching log and document can both belong to a Finder copy. Account for
+  // any unavailable original before accepting this folder as the write target.
+  if (findItem(lib, item.meta.id, { logDir: hit.dir }).dir !== hit.dir)
+    throw new Error("This highlight is in a copy of the source. Check the two folders in Finder.");
   return { item, annotation: hit.annotation };
 }
 

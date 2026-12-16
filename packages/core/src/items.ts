@@ -353,7 +353,12 @@ function localItem(dir: string): Item | undefined {
 }
 
 // Accepts a full id or a unique prefix/suffix of one.
-export function findItem(lib: Library, ref: string, opts: { readOnly?: boolean; listedId?: (dir: string) => string | undefined } = {}): Item {
+export function findItem(lib: Library, ref: string, opts: {
+  readOnly?: boolean;
+  listedId?: (dir: string) => string | undefined;
+  /** A highlight log also identifies a candidate even if Finder put another ID on its folder. */
+  logDir?: string;
+} = {}): Item {
   const key = ref.toUpperCase();
   let blocked: unknown;
   const exact = isUlid(key);
@@ -417,7 +422,7 @@ export function findItem(lib: Library, ref: string, opts: { readOnly?: boolean; 
   // an exact lookup can open a match elsewhere but cannot confirm a deletion.
   const renamed: Item[] = [];
   for (const dir of folders) {
-    if (ID_END.test(dir)) continue;
+    if (ID_END.test(dir) && dir !== opts.logDir) continue;
     try {
       const item = readItemDir(dir);
       if (matchesId(item.meta.id)) renamed.push(item);

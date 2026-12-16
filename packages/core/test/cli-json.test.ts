@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { addHighlight, findAnnotation } from "../src/annotations.ts";
 import { findCard, listCards, writeNewCard } from "../src/cards.ts";
@@ -75,6 +75,28 @@ test("annotate --note-was: a note changed since the writer read it is kept above
   r = await ore(lib, ["annotate", a.id, "--note", "", "--note-was", "First thought."]);
   expect(note()).toBe("Second thought.\n\nMy half thought");
   expect(r.data.merged).toBe(true);
+});
+
+for (const scope of ["file", "folder", "year"]) test(`a highlight edit waits for its original beside a Finder copy (${scope})`, async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { title: "Learning", type: "article", body: "Explain it." });
+  const highlight = addHighlight(item, { exact: item.body, intent: "keep" });
+  const nextYear = String(Number(basename(dirname(item.dir))) + 1);
+  const copy = join(paths.items(lib), nextYear, basename(item.dir) + " copy");
+  cpSync(item.dir, copy, { recursive: true });
+  const path = scope === "file" ? item.docPath : scope === "folder" ? item.dir : dirname(item.dir);
+  const placeholder = join(dirname(path), "." + basename(path) + ".icloud");
+  renameSync(path, placeholder);
+  const before = saved(lib);
+  const edit = () => ore(lib, ["annotate", highlight.id, "--note", "Keep my note."]);
+  const result = await edit();
+  expect(result.code).toBe(1);
+  expect(result.data.error).toContain("iCloud");
+  expect(saved(lib)).toEqual(before);
+  renameSync(placeholder, path);
+  rmSync(copy, { recursive: true });
+  expect((await edit()).code).toBe(0);
+  expect(findAnnotation(lib, highlight.id).annotation.note).toBe("Keep my note.");
 });
 
 test("a highlight edit uses the source in its own folder, even after a misleading rename (F-new-highlight-folder)", async () => {
