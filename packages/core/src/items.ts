@@ -2,7 +2,7 @@ import { constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSyn
 import { basename, dirname, join } from "node:path";
 import { z } from "zod";
 import { parseFrontmatter, stringifyFrontmatter } from "./frontmatter.ts";
-import { saveAutomaticUpdate, saveKeptPost } from "./feed-undo.ts";
+import { redoVersion, saveAutomaticUpdate, saveKeptPost } from "./feed-undo.ts";
 import { errorLine, fileStamp, sha256, subdirs, writeAtomic } from "./fsutil.ts";
 import { isUlid, nowIso, slugify, ulid } from "./ids.ts";
 import { paths, type Library } from "./library.ts";
@@ -97,8 +97,8 @@ export const ItemMetaSchema = z.object({
   archived_at: z.string().optional(), // archived: hidden from lists and search, files and cards kept
   pinned_at: z.string().optional(), // pinned: listed first, under Pinned, wherever the source is listed
   opened_at: z.string().optional(), // last opened in the reader: To read lists the last touched first (D110)
-  // A post opened from the Feed and not kept yet: hidden from every list, deleted on close unless he
-  // highlighted or wrote in it, which keeps it as a source (`keepPreview`).
+  // A post opened from Feed, hidden from the library. Closing drops an untouched
+  // preview unless a recent Undo still needs it for Redo (closePost).
   preview: z.string().optional(),
   course: CourseRef.optional(),
   skills: z.array(z.string()).default([]),
@@ -465,10 +465,11 @@ export async function keepPreview(lib: Library, id: string): Promise<boolean> {
 }
 
 /** Keep as source also needs the exact document it saved, for Undo. */
-export async function keepPreviewVersion(lib: Library, id: string) {
+export async function keepPreviewVersion(lib: Library, id: string, released?: string) {
   const version = await withLock(paths.lock(lib), () => {
     const item = findItem(lib, id);
     if (!item.meta.preview) return;
+    if (released !== undefined && redoVersion(lib, item) !== released) return;
     const meta = parseItemMeta({ ...item.meta, preview: undefined });
     const saved = stringifyFrontmatter(meta, item.body);
     return saveKeptPost(lib, item, saved);

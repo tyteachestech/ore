@@ -4,7 +4,7 @@ import { z } from "zod";
 import { sourceCatalog, waitingForDetails, type SourceRow } from "./catalog.ts";
 import { readAnnotations } from "./annotations.ts";
 import { loadYaml, parseYaml, stringifyFrontmatter } from "./frontmatter.ts";
-import { sameKeptPost } from "./feed-undo.ts";
+import { forgetPreview, redoVersion, releaseForRedo, sameKeptPost } from "./feed-undo.ts";
 import { appendJsonl, deviceLog, readLog, writeAtomic } from "./fsutil.ts";
 import { nowIso } from "./ids.ts";
 import { unreachable } from "./ingest/check.ts";
@@ -744,9 +744,10 @@ function hasHisWork(item: Item) {
   return readAnnotations(item).some((a) => a.status !== "deleted") || readNotes(item).trim() !== "";
 }
 
-/** Leaving a previewed post: kept if he highlighted or wrote in it, else deleted. Decided under the
- *  lock from the source as it is then, so a note or highlight saved while this waited keeps it. */
-export async function closePost(lib: Library, id: string): Promise<"kept" | "dropped" | "source"> {
+/** Leaving a previewed post keeps his work and drops an untouched preview.
+ *  A guarded Undo leaves the preview available for Redo until normal cleanup.
+ *  Decide under the lock so a note or highlight saved while this waited keeps it. */
+export async function closePost(lib: Library, id: string): Promise<"kept" | "dropped" | "source" | "preview"> {
   return (await closePreview(lib, id))!;
 }
 
@@ -757,11 +758,15 @@ async function closePreview(lib: Library, id: string, expiredBefore?: number) {
     // Even a damaged catalog cannot authorize deletion. Check age and contents under the lock.
     if (expiredBefore !== undefined && !(Date.parse(item.meta.preview) <= expiredBefore)) return;
     if (hasHisWork(item)) return "kept";
+    const redo = redoVersion(lib, item);
+    if (redo === "changed") return "kept";
+    if (redo && expiredBefore === undefined) return "preview";
     rmSync(item.dir, { recursive: true, force: true });
+    if (redo) forgetPreview(lib, item);
     return "dropped";
   });
   if (r === "kept") await keepPreview(lib, id);
-  if (r && r !== "dropped") clearKeptLater(lib);
+  if (r === "kept" || r === "source") clearKeptLater(lib);
   return r;
 }
 
@@ -779,7 +784,9 @@ export async function unkeepPost(lib: Library, id: string, expectedVersion?: str
     // The receipt covers the entire document, including hand edits to its body.
     if (expectedVersion !== undefined && !sameKeptPost(lib, item, expectedVersion)) return false;
     if (hasHisWork(item)) return false;
-    writeAtomic(item.docPath, stringifyFrontmatter({ ...m, preview: nowIso() }, item.body));
+    const saved = stringifyFrontmatter({ ...m, preview: nowIso() }, item.body);
+    if (expectedVersion) releaseForRedo(lib, item, expectedVersion, saved);
+    else writeAtomic(item.docPath, saved);
     return true;
   });
 }

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { listCards, readCardFile, writeCardMeta } from "./cards.ts";
 import { parseYaml, stringifyFrontmatter, loadYaml } from "./frontmatter.ts";
 import { isOther, tidyCollection } from "./collection-name.ts";
-import { saveKeptPost } from "./feed-undo.ts";
+import { saveAutomaticUpdate, saveKeptPost } from "./feed-undo.ts";
 import { errorLine, requireLocal, writeAtomic } from "./fsutil.ts";
 import { allItems, createItem, findItem, parseItemMeta, SuggestedSkill, updateItemMeta, type Item, type ItemMeta, type NewItem } from "./items.ts";
 import { isUlid, nowIso, slugify } from "./ids.ts";
@@ -613,6 +613,8 @@ export async function fileItemSkills(lib: Library, ref: string, to: string[] | F
       if (!write) return;
       const saved = stringifyFrontmatter(meta, item.body);
       if (fromFeed) previewVersion = saveKeptPost(lib, item, saved);
+      // The import's own filing runs while its post is an unsaved preview.
+      else if (delta?.undo !== undefined && item.meta.preview) saveAutomaticUpdate(lib, item, saved);
       else writeAtomic(item.docPath, saved);
     });
     if (delta && !filed.length) {

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { sha256, writeAtomic } from "./fsutil.ts";
 import type { Item } from "./items.ts";
@@ -13,12 +13,14 @@ function remember(lib: Library, item: Item, original: string, current: string) {
   catch { /* The source is saved. Only its exact original bytes allow Undo without a receipt. */ }
 }
 
-function originalVersion(lib: Library, item: Item, current: string) {
+function recorded(lib: Library, item: Item) {
   try {
-    const [original, last] = readFileSync(receipt(lib, item), "utf8").split(" ");
-    if (last === current) return original;
+    const match = /^((?:redo:)?[0-9a-f]{64}) ([0-9a-f]{64})$/.exec(readFileSync(receipt(lib, item), "utf8"));
+    if (match) return { original: match[1]!, current: match[2]! };
   } catch { /* An absent or unreadable receipt cannot vouch for a change. */ }
 }
+
+const digest = (item: Item) => sha256(readFileSync(item.docPath, "utf8"));
 
 /** Called under the library lock, as are the automatic writes and Undo below. */
 export function saveKeptPost(lib: Library, item: Item, saved: string) {
@@ -30,12 +32,37 @@ export function saveKeptPost(lib: Library, item: Item, saved: string) {
 
 /** An intervening edit breaks the chain, even if the next write is automatic. */
 export function saveAutomaticUpdate(lib: Library, item: Item, saved: string) {
-  const original = existsSync(receipt(lib, item)) && originalVersion(lib, item, sha256(readFileSync(item.docPath, "utf8")));
+  const proof = existsSync(receipt(lib, item)) && recorded(lib, item);
+  const original = proof && proof.current === digest(item) && proof.original;
   writeAtomic(item.docPath, saved);
   if (original) remember(lib, item, original, sha256(saved));
 }
 
 export function sameKeptPost(lib: Library, item: Item, version: string) {
-  const current = sha256(readFileSync(item.docPath, "utf8"));
-  return current === version || originalVersion(lib, item, current) === version;
+  const current = digest(item);
+  if (current === version) return true;
+  const proof = recorded(lib, item);
+  return proof?.original === version && proof.current === current;
+}
+
+/** Only a preview released by a guarded Undo is still needed for Redo.
+ *  Record it before releasing it. A failed save must leave Undo retryable. */
+export function releaseForRedo(lib: Library, item: Item, version: string, saved: string) {
+  const previous = digest(item);
+  writeAtomic(receipt(lib, item), `redo:${version} ${sha256(saved)}`);
+  try { writeAtomic(item.docPath, saved); }
+  catch (e) {
+    remember(lib, item, version, previous);
+    throw e;
+  }
+}
+
+export function redoVersion(lib: Library, item: Item) {
+  const proof = recorded(lib, item);
+  if (!proof?.original.startsWith("redo:")) return;
+  return proof.current === digest(item) ? proof.original.slice(5) : "changed";
+}
+
+export function forgetPreview(lib: Library, item: Item) {
+  try { rmSync(receipt(lib, item), { force: true }); } catch { /* Cleanup is best effort. */ }
 }
