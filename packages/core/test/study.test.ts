@@ -446,29 +446,72 @@ describe("review loop", () => {
     }
   });
 
-  test("a first build of the index drops no rows; a changed file is still indexed once (F84)", async () => {
-    // Each drop scans the whole search table, so on a fresh index (every launch on the phone) 2,800 files
-    // spent 1.35 s of a 1.75 s first Today deleting rows that were not there.
-    const { lib, a } = await setup();
+  // Count full scans at the SQLite boundary. The same test must work on a
+  // busy machine, where timing a small library cannot detect a quadratic pass.
+  function searchDrops(runChanges: () => void) {
     const run = Database.prototype.run;
-    let drops = 0;
+    const drops: string[] = [];
     Database.prototype.run = function (this: Database, sql: string, ...rest: never[]) {
-      if (/^delete from fts where/.test(sql)) drops++;
+      if (/^delete from fts where/i.test(sql)) drops.push(sql);
       return (run as (...all: unknown[]) => unknown).call(this, sql, ...rest);
     } as typeof run;
     try {
-      rebuildIndex(lib);
-      openIndex(lib).close();
-      expect(drops).toBe(0);
-      writeFileSync(a.path, readFileSync(a.path, "utf8").replace("What beats restudy?", "Which practice beats rereading?"));
-      const idx = openIndex(lib);
-      expect(drops).toBeGreaterThan(0);
-      expect(idx.search("rereading").filter((h) => h.ref === a.meta.id)).toHaveLength(1);
-      expect(idx.search("restudy").filter((h) => h.ref === a.meta.id)).toHaveLength(0);
-      idx.close();
+      runChanges();
+      return drops;
     } finally {
       Database.prototype.run = run;
     }
+  }
+
+  test("a first build of the index drops no rows; a changed file is still indexed once (F84)", async () => {
+    const { lib, a } = await setup();
+    const first = searchDrops(() => {
+      rebuildIndex(lib);
+      openIndex(lib).close();
+    });
+    expect(first).toHaveLength(0);
+    writeFileSync(a.path, readFileSync(a.path, "utf8").replace("What beats restudy?", "Which practice beats rereading?"));
+    const second = searchDrops(() => {
+      const idx = openIndex(lib);
+      try {
+        expect(idx.search("rereading").filter((h) => h.ref === a.meta.id)).toHaveLength(1);
+        expect(idx.search("restudy").filter((h) => h.ref === a.meta.id)).toHaveLength(0);
+      } finally { idx.close(); }
+    });
+    expect(second.length).toBeGreaterThan(0);
+  });
+
+  test("a batch of replaced files refreshes search without a full scan per file", async () => {
+    const { lib, item } = await setup();
+    const cards = Array.from({ length: 40 }, (_, i) => writeNewCard(lib, {
+      kind: "card", item: item.meta.id, skills: ["learning"], topics: [], content_type: "fact",
+      question: `Sunrise ${i}?`, answer: "East", rubric: [],
+    }));
+    const note = join(item.dir, "notes.md");
+    writeFileSync(note, "Sunrise");
+    openIndex(lib).close();
+    rmSync(cards.pop()!.path);
+    for (const card of cards) writeFileSync(card.path, readFileSync(card.path, "utf8").replace("Sunrise", "Sunset"));
+    writeFileSync(note, "Sunset");
+    writeFileSync(item.docPath, readFileSync(item.docPath, "utf8") + "\nSunset\n");
+
+    const hits = () => {
+      const index = openIndex(lib);
+      try {
+        const ids = (text: string) => index.search(text, 100).map((r) => r.kind + "/" + r.ref).sort();
+        return { old: ids("sunrise"), changed: ids("sunset"), kept: ids("retrieval") };
+      } finally { index.close(); }
+    };
+    const drops = searchDrops(() => {
+      const found = hits();
+      expect(found.old).toHaveLength(0);
+      expect(found.changed).toHaveLength(cards.length + 2);
+      expect(found.kept.length).toBeGreaterThan(0);
+    });
+    const incremental = hits();
+    rebuildIndex(lib);
+    expect(hits()).toEqual(incremental);
+    expect(drops.filter((sql) => !/\browid\b/i.test(sql)).length).toBeLessThanOrEqual(1);
   });
 
   test("the index replays only changed cards and always matches a full rebuild", async () => {

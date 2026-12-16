@@ -294,3 +294,26 @@ for (const undo of [true, false]) test(`a blocked exercise changed by an import 
   const filed = [["ai"], ["ai"]], empty = [[], []];
   expect(JSON.parse(result)).toEqual({ refused: true, during: undo ? filed : empty, after: undo ? empty : filed });
 });
+
+test("iPhone search reflects a batch of edited notes once and preserves the other hits", () => {
+  const result = phoneLibrary(`
+    const { withIndex } = await import("../../packages/core/src/db.ts");
+    const notes = [];
+    for (let i = 10; i < 25; i++) {
+      const ref = id.slice(0, -2) + i;
+      const dir = "items/2026/lesson-" + ref;
+      files[dir + "/doc.md"] = doc(ref, "Practice " + i);
+      notes.push(dir + "/notes.md");
+      files[notes.at(-1)] = "Earlier";
+    }
+    await fs.mountDisk(lib.root, "/folder", shell, { local: true, syncing: false });
+    const counts = () => withIndex(lib, undefined, index =>
+      ["Earlier", "Revised", "Practice"].map(word => index.search(word, 40).length));
+    const before = counts();
+    for (const file of notes.slice(2)) fs.writeFileSync(lib.root + "/" + file, "Revised");
+    const after = counts();
+    await fs.saveToDisk();
+    console.log(JSON.stringify({ before, after, again: counts() }));
+  `);
+  expect(JSON.parse(result)).toEqual({ before: [15, 0, 30], after: [2, 13, 30], again: [2, 13, 30] });
+});

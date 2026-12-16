@@ -487,25 +487,50 @@ function buildSearch(db: Database, lib: Library): void {
   })();
 }
 
+type DropHits = (kind: SearchHit["kind"], key: string) => void;
+
+/** The search table indexes text, not its owner's id. For a single edit a
+ *  direct delete is cheaper. On a batch, look up the old row numbers once
+ *  under the write lock, before adding anything that could reuse a number. */
+function searchRemovals(db: Database, count: number): DropHits {
+  const byItem = (kind: string) => kind === "annotation" || kind === "notes";
+  if (count < 8) return (kind, key) => {
+    db.run(`delete from fts where kind = ? and ${byItem(kind) ? "item" : "ref"} = ?`, [kind, key]);
+  };
+  const previous = new Map<string, number[]>();
+  type Row = Pick<SearchHit, "kind" | "item" | "ref"> & { id: number };
+  for (const r of db.query<Row, []>("select rowid as id, kind, item, ref from fts").all()) {
+    const key = r.kind + "/" + (byItem(r.kind) ? r.item : r.ref);
+    const rows = previous.get(key);
+    if (rows) rows.push(r.id);
+    else previous.set(key, [r.id]);
+  }
+  return (kind, key) => {
+    const group = kind + "/" + key;
+    for (const row of previous.get(group) ?? []) db.run("delete from fts where rowid = ?", [row]);
+    previous.delete(group);
+  };
+}
+
 /** `idOf`: a source folder's id, from its name or, for a folder renamed in Finder, from its doc.md. */
-function dropFile(db: Database, lib: Library, path: string, kind: FileKind, idOf: (dir: string) => string): void {
+function dropFile(db: Database, dropHits: DropHits, path: string, kind: FileKind, idOf: (dir: string) => string): void {
   if (kind === "doc" || kind === "ann" || kind === "notes") {
     const id = idOf(dirname(path));
     if (kind === "doc") {
       db.run("delete from items where id = ?", [id]);
-      db.run("delete from fts where kind = 'item' and ref = ?", [id]);
-    } else if (kind === "notes") db.run("delete from fts where kind = 'notes' and item = ?", [id]);
-    else db.run("delete from fts where kind = 'annotation' and item = ?", [id]);
+      dropHits("item", id);
+    } else if (kind === "notes") dropHits("notes", id);
+    else dropHits("annotation", id);
   } else if (kind === "skill-notes") {
     // By the skill the folder is marked as, and by its name for a folder that is gone.
-    for (const ref of new Set([skillIdOf(dirname(path)), basename(dirname(path))])) db.run("delete from fts where kind = 'skill-notes' and ref = ?", [ref]);
+    for (const ref of new Set([skillIdOf(dirname(path)), basename(dirname(path))])) dropHits("skill-notes", ref);
   } else if (kind === "card") {
     const id = path.split("/").pop()!.replace(/\.md$/, "");
     db.run("delete from cards where id = ?", [id]);
     db.run("delete from card_state where id = ?", [id]);
-    db.run("delete from fts where kind = 'card' and ref = ?", [id]);
+    dropHits("card", id);
   } else if (kind === "topic") {
-    db.run("delete from fts where kind = 'topic' and ref = ?", [path.split("/").pop()!.replace(/\.md$/, "")]);
+    dropHits("topic", path.split("/").pop()!.replace(/\.md$/, ""));
   }
 }
 
@@ -592,15 +617,16 @@ function syncIndexOnce(lib: Library): { index: LibraryIndex; report: SyncReport 
         // The sources he set an importance on: a change there moves their cards' retention, as a skill's does.
         const set = () => db.query<{ p: string }, []>("select coalesce(group_concat(id || priority), '') as p from (select id, priority from items where priority is not null order by id)").get()!.p;
         const before = set();
+        const dropHits = searchRemovals(db, changed.length + removed.length);
         for (const k of removed) {
-          dropFile(db, lib, join(lib.root, k.path), k.kind, idOf);
+          dropFile(db, dropHits, join(lib.root, k.path), k.kind, idOf);
           db.run("delete from files where path = ?", [k.path]);
         }
         // A skill's folder renamed by hand and then removed: its row is under the skill's id, which the gone
         // folder no longer says. Rows of skills with no note file go.
         if (removed.some((k) => k.kind === "skill-notes")) {
           const have = new Set(current.filter((f) => f.kind === "skill-notes").map((f) => skillIdOf(dirname(f.path))));
-          for (const { ref } of db.query<{ ref: string }, []>("select distinct ref from fts where kind = 'skill-notes'").all()) if (!have.has(ref)) db.run("delete from fts where kind = 'skill-notes' and ref = ?", [ref]);
+          for (const { ref } of db.query<{ ref: string }, []>("select distinct ref from fts where kind = 'skill-notes'").all()) if (!have.has(ref)) dropHits("skill-notes", ref);
         }
         // An empty index has no rows to drop, and each drop scans the whole search table: on a first build they cost
         // most of its time (F84).
@@ -615,7 +641,7 @@ function syncIndexOnce(lib: Library): { index: LibraryIndex; report: SyncReport 
             // A Mac file can look present until the read itself (EDEADLK).
             // Read it before dropping its last known importance and search row.
             const doc = f.kind === "doc" ? readItemDir(dirname(f.path)) : undefined;
-            if (!fresh) dropFile(db, lib, f.path, f.kind, idOf);
+            if (!fresh) dropFile(db, dropHits, f.path, f.kind, idOf);
             indexFile(db, lib, f, part, doc);
           } catch (e) {
             if (corruptIndex(e)) throw e;
@@ -625,7 +651,7 @@ function syncIndexOnce(lib: Library): { index: LibraryIndex; report: SyncReport 
             if (f.kind === "card" && code && ["EBUSY", "EACCES", "EPERM", "EIO", "EDEADLK", "EDEADLOCK"].includes(code)) throw e;
             // A temporary I/O failure may clear without a file edit. A syntax error waits for an edit.
             if (code) stamp = "";
-            else if (!fresh && f.kind === "doc") dropFile(db, lib, f.path, f.kind, idOf);
+            else if (!fresh && f.kind === "doc") dropFile(db, dropHits, f.path, f.kind, idOf);
             report.errors.push({ path: relative(lib.root, f.path), error: errorLine(e) });
           }
           db.run("insert or replace into files values (?,?,?)", [relative(lib.root, f.path), f.kind, stamp]);
