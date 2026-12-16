@@ -1,5 +1,5 @@
 import { markSkillDir, skillDir } from "./skill-path.ts";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, relative } from "node:path";
 import { diff3Merge } from "node-diff3";
 import { requireLocal, sha256, writeAtomic } from "./fsutil.ts";
@@ -99,7 +99,14 @@ function noteFile(lib: Library, ref: NoteRef): { path: string; key: { item: stri
     return { path: notesPath(item), key: { item: item.meta.id } };
   }
   if (!loadSkills(lib).skills.some((s) => s.id === ref.skill)) throw new Error(`unknown skill "${ref.skill}"`);
-  return { path: skillNotesPath(lib, ref.skill), key: { skill: ref.skill } };
+  const path = skillNotesPath(lib, ref.skill);
+  // A cold phone can know the folder is unavailable before it has ever seen notes.md.
+  for (const folder of [paths.skillNotes(lib), dirname(path)]) {
+    requireLocal(folder);
+    const info = statSync(folder, { throwIfNoEntry: false });
+    if (info && "unavailable" in info && info.unavailable) throw info.unavailable;
+  }
+  return { path, key: { skill: ref.skill } };
 }
 
 /** A skill's folder says whose it is once Ore has written into it, so a rename in Finder is followed (F1080). */

@@ -394,6 +394,24 @@ for (const code of ["EACCES", "EIO", "EDEADLK"]) test(`a failed exercise read on
   expect(result).toEqual({ during: code, after: 1 });
 });
 
+for (const whole of [false, true]) test(`a skill note waits for its folder before reading or saving (${whole ? "all skills" : "one skill"}, F-new-skill-note-folder)`, async () => {
+  const lib = await tempLibrary();
+  const ref = { skill: "learning" };
+  const { dir } = await setNotes(lib, ref, "Prior note");
+  const folder = whole ? dirname(dir) : dir;
+  const holder = evict(folder);
+  expect(() => getNotes(lib, ref)).toThrow(/iCloud.*Finder/);
+  await expect(setNotes(lib, ref, "New text", "")).rejects.toThrow(/iCloud.*Finder/);
+  expect(existsSync(folder)).toBe(false);
+  if (!whole) expect((await setNotes(lib, { skill: "teaching" }, "Other note")).text).toBe("Other note");
+  renameSync(holder, folder);
+  expect(getNotes(lib, ref).text).toBe("Prior note");
+  const saved = await setNotes(lib, ref, "New text", "");
+  expect(saved.merged).toBe(true);
+  expect(saved.text).toContain("Prior note");
+  expect(saved.text).toContain("New text");
+});
+
 test("an offloaded note stays protected even while its source text is downloaded", async () => {
   const { lib, item } = await library();
   const path = join(item.dir, "notes.md");
