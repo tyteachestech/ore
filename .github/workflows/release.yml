@@ -23,6 +23,8 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
+      - name: Release and development CLI selection
+        run: bun apps/desktop/test/cli-resolution.ts
       # A PR's build is signed ad hoc: the Apple secrets reach only tags and "Run workflow".
       - name: Ad hoc signing for a PR
         if: github.event_name == 'pull_request'
