@@ -9,6 +9,9 @@ const SUBS = ["find", "follow", "import", "unfollow", "restore", "arrange", "set
 
 const keptPost = (previewVersion?: string) => ({ kept: !!previewVersion, previewVersion });
 const releasedPost = (preview: boolean) => ({ preview });
+const feedData = (view: ReturnType<typeof feedView>, refreshed: Awaited<ReturnType<typeof refreshFeeds>> | undefined, teaching: boolean) =>
+  ({ ...view, ...(refreshed ? { failed: refreshed.failed } : {}), ...(teaching ? { teaching: true } : {}) });
+export type FeedData = ReturnType<typeof feedData>;
 export type KeptPost = ReturnType<typeof keptPost>;
 export type ReleasedPost = ReturnType<typeof releasedPost>;
 
@@ -99,7 +102,7 @@ export const feedCommands: Record<string, Command> = {
         : view.posts.length
           ? table(view.posts.map((p) => [p.read ? " " : "•", p.later ? "later" : "", (p.published ?? "").slice(0, 10), p.feed_title, p.title]))
           : "No posts in the last 14 days.";
-      return { data: { ...view, ...(refreshed ? { failed: refreshed.failed } : {}), ...(teaching ? { teaching: true } : {}) }, text };
+      return { data: feedData(view, refreshed, teaching), text };
     },
   },
 };

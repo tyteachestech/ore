@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { allOrNone, change, type Change } from "./change";
-import { ore, rereadLocal } from "./ore";
+import { ore, rereadLocal, type FeedData } from "./ore";
 import { count, errorText, singleFlight, useLibraryChanges, type Notify } from "./util";
 
 type Io<T> = {
@@ -53,7 +53,7 @@ export const markFeedRead = <T extends { url: string; read: boolean }>(post: T |
 export const markFeedLater = <T extends { url: string; later?: boolean }>(post: T | T[], on: boolean, io: Io<T>): Promise<boolean> => mark(post, on, io, {
   name: "later",
   is: (p) => !!p.later,
-  set: (p, later) => ({ ...p, later }),
+  set: (p, later) => ({ ...p, later: later || undefined }),
   message: (later, what) => (later ? `Kept${what || " it"} for later` : `Took${what || " it"} off Later`),
   args: (later) => (later ? ["later"] : ["later", "--undo"]),
 });
@@ -157,9 +157,9 @@ export function feedReads() {
 // ---- The Feed's data and what it does, once for the Mac (`Feed.tsx`) and the iPhone (`phone/Feed.tsx`,
 // D387). A device keeps how he asks (keys, hover and right-click; swipes, long presses and sheets).
 
-export type FeedPost = { feed: string; url: string; title: string; author?: string; published?: string; image?: string; read: boolean; feed_title: string; preview?: string; later?: boolean; /** The AI's one line on what it would teach him (D384). */ teach?: string };
-export type FeedInfo = { url: string; title: string; site?: string; skills: string[]; mute?: string[]; followed_at: string; checked_at?: string; error?: string };
-export type FeedData = { feeds: FeedInfo[]; posts: FeedPost[]; /** Posts of the last two weeks he kept as sources. */ kept?: number; /** A refresh began writing the posts' lines in the background. */ teaching?: boolean };
+export type { FeedData };
+export type FeedPost = FeedData["posts"][number];
+export type FeedInfo = FeedData["feeds"][number];
 
 /** Later (Readwise Reader's Later): the posts he kept to read when he has the time. They leave Recent and By feed,
  *  and stay here past the two weeks until he keeps one as a source or takes it off (D385). */
