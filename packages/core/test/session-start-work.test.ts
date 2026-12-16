@@ -3,8 +3,12 @@ import { Database } from "bun:sqlite";
 import { chmodSync, existsSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { writeNewCard } from "../src/cards.ts";
-import { setItemPriority } from "../src/items.ts";
+import { addHighlight } from "../src/annotations.ts";
+import { withIndex } from "../src/db.ts";
+import { renameItem, setItemPriority } from "../src/items.ts";
 import { paths } from "../src/library.ts";
+import { setNotes } from "../src/notes.ts";
+import { setSkillLook } from "../src/skills.ts";
 import { addText } from "../src/ingest/index.ts";
 import { dueQueue, recordReview } from "../src/study.ts";
 import { reviewOpening, today } from "../src/today.ts";
@@ -140,8 +144,15 @@ test("opening Review gets Today and the ordered exercises from one check of the 
   });
   expect(probe.result.queue.map((e: { id: string }) => e.id)).toEqual([card.meta.id]);
   expect(probe.reads.filter((f) => f.includes("/reviews/") && f.endsWith(".jsonl"))).toHaveLength(1);
-  // The index has its own check of which skills’ notes to keep. Adding progress and
-  // filtering the queue must read settings no more often than an ordinary queue.
+  // F-new-review-first-command
+  const opening = readProbe(lib, `
+    const { studyCommands } = await import(core + "../../cli/src/cmd-study.ts");
+    active = true;
+    const { data: result } = await studyCommands.due.run([], { review: true, start: true, json: true, skill: ["learning"], "with-today": true, "with-first": true });
+  `);
+  expect(opening.result.first.id).toBe(card.meta.id);
+  expect(opening.reads.filter(f => f === card.path)).toHaveLength(1);
+  // Adding progress and filtering the queue must read settings no more often than an ordinary queue.
   const plain = readProbe(lib, `
     const { studyCommands } = await import(core + "../../cli/src/cmd-study.ts");
     active = true;
@@ -154,4 +165,90 @@ test("opening Review gets Today and the ordered exercises from one check of the 
   const weights = (checks: string[]) => checks.filter((f) => f.endsWith("/fsrs-params.json"));
   expect(weights(plain.checks).length).toBeGreaterThan(0);
   expect(weights(probe.checks)).toEqual(weights(plain.checks));
+});
+
+// F-new-review-unrelated-search
+for (const warmed of [false, true]) test(`a busy note cannot stop Home or Review opening (${warmed ? "indexed" : "new"})`, async () => {
+  const lib = await tempLibrary();
+  const item = await addText(lib, "# Map\n\nDraw a route from memory.");
+  const card = writeNewCard(lib, { kind: "card", item: item.meta.id, skills: ["learning"], topics: [], content_type: "fact", question: "What to draw?", answer: "A route.", rubric: [] });
+  const book = await addText(lib, "# Rivers\n\nA meandering channel.");
+  addHighlight(book, { exact: "meandering", intent: "keep", note: "tributary" });
+  const note = join(book.dir, "notes.md");
+  writeFileSync(note, "watershed");
+  if (warmed) {
+    expect(withIndex(lib, undefined, i => i.search("watershed"))[0]?.title).toContain("Rivers");
+    await renameItem(lib, book.meta.id, "Streams");
+  }
+  const { result } = readProbe(lib, `
+    const note = ${JSON.stringify(note)};
+    const seen = [];
+    mock.module("node:fs", () => ({ ...fs,
+      statSync(p, ...args) {
+        if (p === note) throw Object.assign(new Error("note busy"), {code:"EBUSY"});
+        if (String(p).includes("/annotations.")) seen.push(p);
+        return stat(p, ...args);
+      }
+    }));
+    const { today, reviewOpening } = await import(core + "today.ts");
+    const { dueQueue } = await import(core + "study.ts");
+    const now = new Date("2026-12-15T12:00:00");
+    const attempt = fn => { try { return fn(); } catch(e) { return e.message; } };
+    const result = [attempt(() => today(lib, now).due),
+      attempt(() => reviewOpening(lib, now, {start: true}).queue[0]?.id),
+      attempt(() => dueQueue(lib, now)[0]?.id), seen];
+  `);
+  expect(result).toEqual([1, card.meta.id, card.meta.id, []]);
+  // The next search still needs both the note and the highlight, with the current title.
+  withIndex(lib, undefined, i => {
+    for (const word of ["watershed", "tributary"]) {
+      const hits = i.search(word);
+      expect(hits).toHaveLength(1);
+      expect(hits[0]?.title).toContain(warmed ? "Streams" : "Rivers");
+    }
+  });
+});
+
+// F-new-review-unrelated-search
+test("Review keeps search results current across a skill rename and a book removed in Finder", async () => {
+  const lib = await tempLibrary();
+  const book = await addText(lib, "# Dunes\n\nSand.");
+  const dir = join(dirname(book.dir), "Desert");
+  renameSync(book.dir, dir);
+  writeFileSync(join(dir, "notes.md"), "windblown");
+  await setNotes(lib, { skill: "learning" }, "windblown");
+  const hits = () => withIndex(lib, undefined, i => i.search("windblown").map(h => h.title).sort());
+  const before = hits();
+  expect(before).toHaveLength(2);
+  reviewOpening(lib, new Date(), { start: true });
+  expect(hits()).toEqual(before);
+  await setSkillLook(lib, "learning", { name: "Geography" });
+  rmSync(dir, { recursive: true });
+  today(lib);
+  expect(hits()).toEqual(["Notes: Geography"]);
+});
+
+// F-new-review-first-moved
+test("the opening command omits an exercise replaced after it chose the queue", async () => {
+  const lib = await tempLibrary();
+  const item = await addText(lib, "# London\n\nA city on the Thames.");
+  const card = writeNewCard(lib, { kind: "card", item: item.meta.id, skills: ["learning"], topics: [], content_type: "fact", question: "Where?", answer: "London", rubric: [] });
+  const other = writeNewCard(lib, { kind: "card", item: item.meta.id, skills: ["learning"], topics: [], content_type: "fact", question: "Which river?", answer: "Thames", rubric: [] });
+  await recordReview(lib, card.meta.id, { confidence: 2, rating: 3, now: new Date(Date.now() - 30 * 86400_000) });
+  expect(today(lib).due).toBe(1);
+  const { result } = readProbe(lib, `
+    let readsOfExercise = 0;
+    mock.module("node:fs", () => ({ ...fs,
+      readFileSync(p, ...args) {
+        const content = read(p, ...args);
+        if (p !== ${JSON.stringify(card.path)}) return content;
+        readsOfExercise++;
+        return content.replace(${JSON.stringify(card.meta.id)}, ${JSON.stringify(other.meta.id)});
+      }
+    }));
+    const { studyCommands } = await import(core + "../../cli/src/cmd-study.ts");
+    const { data } = await studyCommands.due.run([], { json: true, review: true, start: true, "with-today": true, "with-first": true });
+    const result = { readsOfExercise, queued: data.queue[0]?.id, received: data.first?.id ?? null };
+  `);
+  expect(result).toEqual({ readsOfExercise: 1, queued: card.meta.id, received: null });
 });

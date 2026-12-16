@@ -164,8 +164,8 @@ export class ReviewSession<S> {
   private laterSteps = new Set<Forget>();
   /** An exercise ⌘Z brought back from Later: it shows again as he had it, not loaded afresh. */
   private restore: { id: string; shown: S; elapsed: number } | null = null;
-  /** The next card, loaded while he answers this one, so a rating moves on without waiting for it. Only
-   *  a rating or a Later arms it; anything else that moves the queue or changes a card (an undo, an edit,
+  /** The opening exercise arrives armed. After that, load the next one while he answers.
+   *  A rating or Later arms it. Anything else that moves the queue or changes a card (an undo, an edit,
    *  a retire, a version dropped, Try again) drops it, and that card loads afresh. */
   private ahead: { id: string; card: Promise<CardFull>; armed: boolean } | null = null;
   /** When the exercise on screen showed. */
@@ -260,7 +260,7 @@ export class ReviewSession<S> {
         // --start: a session opens on a likely recall (D176); the quick quiz asks the card that is next.
         // Ask for progress with the queue so the ring and first question see the same ratings.
         const args = pickArgs(this.pick, this.source);
-        const { today, queue: q } = await run<ReviewOpening>("due", "--review", ...(quick ? [] : ["--start"]), "--with-today", ...args);
+        const { today, queue: q, first } = await run<ReviewOpening>("due", "--review", ...(quick ? [] : ["--start"]), "--with-today", "--with-first", ...args);
         if (!live) return;
         if (today) {
           this.before = today;
@@ -280,7 +280,11 @@ export class ReviewSession<S> {
             this.none = !!this.source && future?.length === 0;
           }
         }
-        if (live && !this.closing) this.setQueue(q);
+        if (!live || this.closing) return;
+        // The first question can travel with the queue. Only its own head
+        // can consume it, once, just like the following questions.
+        this.ahead = first && first.id === q[0]?.id ? { id: first.id, card: Promise.resolve(first), armed: true } : null;
+        this.setQueue(q);
       } catch (e) {
         if (!live || this.closing) return;
         this.error = errorText(e);
@@ -426,7 +430,11 @@ export class ReviewSession<S> {
 
   // The exercise on screen: its card and its clock.
 
-  load = (id: string) => this.run<CardFull>("card", "show", id, "--review");
+  load = async (id: string) => {
+    const card = await this.run<CardFull>("card", "show", id, "--review");
+    if (card.id !== id) throw new Error("This exercise changed. Close Review and start again.");
+    return card;
+  };
   dropAhead = () => void (this.ahead = null);
   /** Once this card is on screen, the one after it loads. */
   loadAhead(id: string) {
@@ -435,7 +443,7 @@ export class ReviewSession<S> {
     slot.card.catch(() => this.ahead === slot && this.dropAhead());
     this.ahead = slot;
   }
-  /** The card loaded ahead, if a rating or Later just moved on to it. */
+  /** The first exercise, or the one a rating or Later just moved on to. */
   takeAhead(id: string): Promise<CardFull> | undefined {
     const early = this.ahead?.armed && this.ahead.id === id ? this.ahead.card : undefined;
     this.dropAhead();

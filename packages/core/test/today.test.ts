@@ -156,10 +156,12 @@ describe("new-card limit and skill filter (D58, D60)", () => {
     await recordReview(lib, card, { rating: 1, confidence: 1, now });
     const file = reviewLogFiles(lib)[0]!;
     renameSync(file, file + ".held");
-    const open = db.openIndex;
-    const opening = spyOn(db, "openIndex").mockImplementationOnce((lib) => {
+    // Both the full search index and the focused scheduling read open the
+    // database here. Make the file arrive before either can scan the logs.
+    const open = db.openDb;
+    const opening = spyOn(db, "openDb").mockImplementationOnce((lib, waitMs) => {
       renameSync(file + ".held", file);
-      return open(lib);
+      return open(lib, waitMs);
     });
     try {
       expect(today(lib, now)).toMatchObject({ due: 1, caught_up: false, new_today: 1 });

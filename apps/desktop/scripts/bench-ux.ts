@@ -208,9 +208,10 @@ export async function diagnose(bin: string, article: string) {
   await measure("show article", "show", article);
   const started = performance.now();
   const session = await measure<{ id: string }>("session start", "session", "start");
-  const { queue } = await measure<ReviewOpening>("due --review --start --with-today", "due", "--review", "--start", "--with-today");
+  const due = ["due", "--review", "--start", "--with-today", "--with-first"];
+  const { queue, first } = await measure<ReviewOpening>(due.join(" "), ...due);
   const id = queue[0]!.id;
-  await measure("first exercise", "card", "show", id, "--review");
+  if (first?.id !== id) await measure("first exercise", "card", "show", id, "--review");
   ms["start through first exercise"] = Math.round(performance.now() - started);
   await measure("rating", "review", id, "--rating", "2", "--confidence", "1", "--session", session.id);
   await measure("session end", "session", "end", session.id);

@@ -43,14 +43,15 @@ test("CLI diagnostics time the compact queue that opens Review (F-new-bench-revi
     writeFileSync(bin, `#!/bin/sh
 if [ "$1" = due ]; then
   echo "$*" > "$0.args"
-  echo '{"today":{"due":1},"queue":[{"id":"first"}]}'
+  echo '{"today":{"due":1},"queue":[{"id":"first"}],"first":{"id":"first"}}'
 else
   echo '{"id":"session"}'
 fi
 `, { mode: 0o700 });
     const times = await diagnose(bin, "source");
-    expect(readFileSync(bin + ".args", "utf8").trim()).toBe("due --review --start --with-today --json");
-    expect(times["due --review --start --with-today"]).toBeNumber();
+    expect(readFileSync(bin + ".args", "utf8").trim()).toBe("due --review --start --with-today --with-first --json");
+    expect(times["due --review --start --with-today --with-first"]).toBeNumber();
+    expect(times["first exercise"]).toBeUndefined();
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

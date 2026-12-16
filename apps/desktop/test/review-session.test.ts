@@ -24,13 +24,13 @@ const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 type Route = (args: string[], canned: () => unknown) => Promise<unknown>;
 type Call = { args: string[]; land: (v?: unknown) => void; fail: (why: string) => void };
 /** A session on a fake library and a fake history. Commands in `slow` wait until the test lands or fails them. */
-async function open(o: { queue?: ReviewEntry[]; quick?: boolean; slow?: string[]; today?: Today; begin?: boolean; failReopen?: boolean; retired?: string[]; deleted?: string[]; dueNext?: string; shown?: unknown; enrich?: () => unknown; failEnd?: number } = {}) {
+async function open(o: { queue?: ReviewEntry[]; first?: CardFull; quick?: boolean; slow?: string[]; today?: Today; begin?: boolean; failReopen?: boolean; retired?: string[]; deleted?: string[]; dueNext?: string; shown?: unknown; enrich?: () => unknown; failEnd?: number } = {}) {
   const calls: string[] = [];
   const waiting: Call[] = [];
   const slow = new Set(o.slow ?? []);
   let n = 0;
   const answer = (args: string[], override?: unknown): unknown => {
-    if (args.includes("--with-today")) return { queue: override ?? o.queue ?? [due("a"), due("b"), due("c")], today: o.today ?? today() };
+    if (args.includes("--with-today")) return { first: o.first, queue: override ?? o.queue ?? [due("a"), due("b"), due("c")], today: o.today ?? today() };
     if (override != null) return override;
     const [a, b] = args;
     if (a === "session" && b === "start") return { id: "S1" };
@@ -93,13 +93,40 @@ async function open(o: { queue?: ReviewEntry[]; quick?: boolean; slow?: string[]
 
 test("it starts a session, reads today and what is due, and names the session in every rating", async () => {
   const t = await open();
-  expect(t.calls).toEqual(["session start", "due --review --start --with-today"]);
+  expect(t.calls).toEqual(["session start", "due --review --start --with-today --with-first"]);
   expect(t.ids()).toEqual(["a", "b", "c"]);
   await t.rate("a");
   expect(t.wrote("review a")[0]).toContain("--session=S1");
   expect(t.ids()).toEqual(["b", "c"]);
   expect([t.s.done, t.s.reviewed, t.s.canUndo, t.s.busy]).toEqual([1, 1, true, false]);
   expect(t.steps.map((x) => x.name)).toEqual(["Rating"]);
+});
+
+// F-new-review-first-command
+test("a session uses only the first exercise returned for this queue, once", async () => {
+  for (const quick of [false, true]) {
+    const first = { ...card("a"), question: "A variant", variant: "v" };
+    const t = await open({ first, quick });
+    expect(t.calls[1]).toContain("--with-first");
+    expect(await t.s.takeAhead("a")).toEqual(first);
+    expect(t.s.takeAhead("a")).toBeUndefined();
+    expect(t.wrote("card show")).toEqual([]);
+  }
+  const changed = await open({ first: card("b") });
+  expect(changed.s.takeAhead("a")).toBeUndefined();
+  const empty = await open({ first: card("a"), queue: [] });
+  expect(empty.s.takeAhead("a")).toBeUndefined();
+  const fallback = await open();
+  expect(fallback.s.takeAhead("a")).toBeUndefined();
+  expect((await fallback.s.load("a")).id).toBe("a");
+});
+
+// F-new-review-first-moved
+test("a replaced exercise cannot be shown under the ID in the queue", async () => {
+  const t = await open();
+  t.route(async () => card("b"));
+  await expect(t.s.load("a")).rejects.toThrow(/exercise changed/i);
+  expect(t.wrote("review ")).toEqual([]);
 });
 
 test("a failed lookup for early reviews still says nothing from the source is due", async () => {

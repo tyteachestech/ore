@@ -77,7 +77,9 @@ function noteBody(path: string): string {
   return [text, ...drawn.filter(Boolean)].join("\n");
 }
 
-function scan(lib: Library, errors: SyncReport["errors"]): { dirs: Map<string, string>; files: FileStat[] } {
+type Scope = "all" | "review";
+
+function scan(lib: Library, errors: SyncReport["errors"], scope: Scope): { dirs: Map<string, string>; files: FileStat[] } {
   // Busy sources, drawings and topics can wait for the next scan. Never apply
   // this to reviews or exercises: the queue needs their complete history.
   const blocked = (error: unknown, dir: string) => errors.push({ path: relative(lib.root, dir), error: errorLine(error) });
@@ -116,14 +118,18 @@ function scan(lib: Library, errors: SyncReport["errors"]): { dirs: Map<string, s
       if (!(e as { code?: string } | null)?.code) throw e;
       blocked(e, doc);
     }
+    // Today and the queue need source priority, never the notes or passages indexed for search.
+    if (scope === "review") continue;
     // One entry for a source's highlight log however many device files it spans (they are indexed together).
     const logs = logFiles(annotationsPath(dir), searchFiles(dir));
     if (logs.length) out.push({ path: annotationsPath(dir), kind: "ann", stamp: together(logs) });
     addNote(join(dir, "notes.md"), "notes");
   }
-  // A removed skill's notes stay on disk for recovery, but out of search: they can't be opened.
-  const skills = new Set(loadSkills(lib).skills.map((s) => s.id));
-  for (const f of skillFolders(lib).filter((f) => skills.has(f.id))) addNote(join(f.dir, "notes.md"), "skill-notes");
+  if (scope === "all") {
+    // A removed skill's notes stay on disk for recovery, but out of search: they can't be opened.
+    const skills = new Set(loadSkills(lib).skills.map((s) => s.id));
+    for (const f of skillFolders(lib).filter((f) => skills.has(f.id))) addNote(join(f.dir, "notes.md"), "skill-notes");
+  }
   const cards = paths.cards(lib);
   requireLocal(cards);
   if (existsSync(cards)) for (const f of readdirSync(cards).sort()) {
@@ -131,7 +137,9 @@ function scan(lib: Library, errors: SyncReport["errors"]): { dirs: Map<string, s
       throw new Error(`An exercise is in iCloud. Download “${f.slice(1, -7)}” in Finder, then try again.`);
     if (/^[0-9A-HJKMNP-TV-Z]{26}\.md$/.test(f)) add(join(cards, f), "card");
   }
-  for (const f of searchFiles(paths.topics(lib))) if (f.endsWith(".md")) add(join(paths.topics(lib), f), "topic");
+  if (scope === "all") {
+    for (const f of searchFiles(paths.topics(lib))) if (f.endsWith(".md")) add(join(paths.topics(lib), f), "topic");
+  }
   for (const f of visible(paths.reviews(lib))) if (REVIEW_LOG.test(f)) add(join(paths.reviews(lib), f), "review");
   add(paths.skills(lib), "config");
   add(paths.fsrsParams(lib), "config");
@@ -573,7 +581,7 @@ export interface SyncReport {
 
 const revision = (db: Database) => db.query<{ data_version: number }, []>("pragma data_version").get()!.data_version;
 
-function indexChanges(db: Database, lib: Library) {
+function indexChanges(db: Database, lib: Library, scope: Scope) {
   const version = revision(db);
   // Keep one key even when the app opens ~/Ore and the CLI opens its symlink target.
   // Compare absolute paths in this process only. A second spelling used to drop every search row.
@@ -581,7 +589,7 @@ function indexChanges(db: Database, lib: Library) {
     db.query<FileStat, []>("select * from files").all().map((r) => [join(lib.root, r.path), r]),
   );
   const errors: SyncReport["errors"] = [];
-  const { dirs, files: current } = scan(lib, errors);
+  const { dirs, files: current } = scan(lib, errors, scope);
   // A folder gone or renamed away is known by the id it was indexed under.
   const was = new Map(db.query<{ id: string; path: string }, []>("select id, path from items").all().map((r) => [dirname(join(lib.root, r.path)), r.id]));
   const idOf = (dir: string) => dirs.get(dir) ?? was.get(dir) ?? dir.slice(-26);
@@ -599,15 +607,29 @@ function indexChanges(db: Database, lib: Library) {
   // A folder the scan could not list still owns its rows. Losing a source
   // here also silently resets the priority and retention of its exercises.
   const blocked = errors.map(({ path }) => join(lib.root, path));
-  const removed = [...known].filter(([path]) => !currentPaths.has(path)
-    && !blocked.some((p) => path === p || path.startsWith(p + "/"))).map(([, file]) => file);
+  const removed = [...known].filter(([path, { kind }]) => {
+    if (currentPaths.has(path) || blocked.some((p) => path === p || path.startsWith(p + "/"))) return false;
+    // An unchecked file is still present as far as Review knows. Invalidate
+    // only search rows whose owner changed or left. The next full scan
+    // reads those files again, even if just the owner's title changed.
+    if (scope === "review") {
+      if (kind === "topic") return false;
+      if (kind === "skill-notes") return skillsChanged;
+      if (kind === "notes" || kind === "ann") {
+        const dir = dirname(path);
+        const doc = join(dir, "doc.md");
+        return docs.has(dir) || (!currentPaths.has(doc) && !blocked.includes(doc));
+      }
+    }
+    return true;
+  }).map(([, file]) => file);
   const report: SyncReport = { changed: changed.length, removed: removed.length, errors };
   return { version, report, idOf, current, changed, removed };
 }
 
-function syncIndexOnce(lib: Library, db = openDb(lib), deferSearch = !!process.env.ORE_SEARCH_LATER): { index: LibraryIndex; report: SyncReport } {
+function syncIndexOnce(lib: Library, scope: Scope, db = openDb(lib), deferSearch = !!process.env.ORE_SEARCH_LATER): { index: LibraryIndex; report: SyncReport } {
   try {
-    let changes = indexChanges(db, lib);
+    let changes = indexChanges(db, lib, scope);
     if (changes.changed.length || changes.removed.length) {
       db.transaction(() => {
         // A write comes first so this process holds the lock before it looks: a read that another process
@@ -615,7 +637,7 @@ function syncIndexOnce(lib: Library, db = openDb(lib), deferSearch = !!process.e
         db.run("delete from files where path = ''");
         // A second command can finish a refresh between our scan and this lock.
         // Never apply the older removals or repeat a rebuild it already completed.
-        if (revision(db) !== changes.version) changes = indexChanges(db, lib);
+        if (revision(db) !== changes.version) changes = indexChanges(db, lib, scope);
         const { changed, removed, current, idOf, report } = changes;
         if (!changed.length && !removed.length) return;
         // The sources he set an importance on: a change there moves their cards' retention, as a skill's does.
@@ -674,23 +696,27 @@ function discardDamagedIndex(lib: Library): void {
   for (const f of [path, `${path}-wal`, `${path}-shm`]) if (existsSync(f)) unlinkSync(f);
 }
 
-export function syncIndex(lib: Library, waitMs?: number): { index: LibraryIndex; report: SyncReport } {
-  try { return syncIndexOnce(lib, openDb(lib, waitMs)); }
+function refreshIndex(lib: Library, scope: Scope, waitMs?: number) {
+  try { return syncIndexOnce(lib, scope, openDb(lib, waitMs)); }
   catch (e) {
     if (!corruptIndex(e)) throw e;
     // Recheck under an exclusive repair lock: another opener may have repaired it
     // since our failed read. Never delete a healthy replacement, or a busy index.
     const repaired = tryWithLock(paths.index(lib) + ".repair", () => {
-      try { return syncIndexOnce(lib); }
+      try { return syncIndexOnce(lib, scope); }
       catch (again) {
         if (!corruptIndex(again)) throw again;
         discardDamagedIndex(lib);
-        return syncIndexOnce(lib);
+        return syncIndexOnce(lib, scope);
       }
     });
     if (!repaired) throw new Error("The search index is being repaired. Retry in a moment, or run ore reindex.");
     return repaired;
   }
+}
+
+export function syncIndex(lib: Library, waitMs?: number) {
+  return refreshIndex(lib, "all", waitMs);
 }
 
 export function openIndex(lib: Library, waitMs?: number): LibraryIndex {
@@ -715,7 +741,7 @@ export function withIndex<T>(lib: Library, index: LibraryIndex | undefined, f: (
 function openForReview(lib: Library): LibraryIndex {
   const file = paths.index(lib);
   let damaged = false;
-  try { return openIndex(lib, 200); }
+  try { return refreshIndex(lib, "review", 200).index; }
   catch (e) {
     const { code = "", path } = e as { code?: string; path?: string };
     // A failed repair can name the lock's temporary file or the damaged
@@ -734,7 +760,7 @@ function openForReview(lib: Library): LibraryIndex {
     // content or an uncommitted change. Detach before applying file changes.
     if (!damaged && existsSync(file)) copyReviewRows(db, file);
   } catch (e) { db.close(); throw e; }
-  return syncIndexOnce(lib, db, true).index;
+  return syncIndexOnce(lib, "review", db, true).index;
 }
 
 function copyReviewRows(db: Database, path: string) {
