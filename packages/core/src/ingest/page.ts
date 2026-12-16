@@ -1,3 +1,4 @@
+import { pageNodes } from "./json-ld.ts";
 import type { NewItem } from "../items.ts";
 import { fetchYoutube, youtubeId } from "./youtube.ts";
 
@@ -15,10 +16,16 @@ export const TRANSCRIPT_HEADING = "## Video transcript";
  *  plays one video, and a page of many is a list, not a lesson). */
 export function embeddedVideo(html: string): string | undefined {
   const ids = new Set<string>();
-  for (const m of html.matchAll(/<iframe\b[^>]*\bsrc=["']([^"']+)["']/gi)) {
-    if (!/^(?:https?:)?\/\/(?:www\.)?youtube(?:-nocookie)?\.com\/embed\//.test(m[1]!)) continue;
-    const id = youtubeId(m[1]!);
+  function add(url: string) {
+    const id = youtubeId(url);
     if (id) ids.add(id);
+  }
+  for (const m of html.matchAll(/<iframe\b[^>]*\bsrc=["']([^"']+)["']/gi)) {
+    if (m[1]!.includes("/embed/")) add(m[1]!);
+  }
+  // Some players mount only after a click. Their page still declares the video before JavaScript runs.
+  for (const node of pageNodes(html)) {
+    if ([node["@type"]].flat().includes("VideoObject") && typeof node.embedUrl === "string") add(node.embedUrl);
   }
   return ids.size === 1 ? `https://www.youtube.com/watch?v=${[...ids][0]}` : undefined;
 }
@@ -52,9 +59,10 @@ export async function pageDraft(html: string, url: string, opts: { title?: strin
   });
   // A saved HTML file may be an editor's export (Notion's); a page on the web made its own links.
   if (w && url.startsWith("file:")) w.markdown = (await import("./markdown.ts")).unlinkFileNames(w.markdown);
-  const link = opts.video ?? embeddedVideo(html);
+  const required = opts.video ?? w?.lessonVideo;
+  const link = required ?? embeddedVideo(html);
   // A lesson's own video is heard when it has no captions; a video the page only embeds is not (D122).
-  const y = link ? await fetchYoutube(link, { listen: !!opts.video }).catch((e) => (opts.video ? Promise.reject(e) : null)) : null;
+  const y = link ? await fetchYoutube(link, { listen: !!required }).catch((e) => (required ? Promise.reject(e) : null)) : null;
   const title = opts.title ?? w?.title ?? url;
   if (y && (!w || !hasText(w.markdown))) return { type: "youtube", title, url: y.url, author: y.author, published: y.published, body: y.body, source: { ext: "vtt", data: y.vtt } };
   const article = { type: "article" as const, title, url, author: w!.author, published: w!.published, body: w!.markdown, source: { ext: "html", data: html }, ...(w!.chat ? { chat: w!.chat } : {}), ...(w!.assets ? { assets: w!.assets } : {}) };

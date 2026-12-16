@@ -1599,6 +1599,51 @@ describe("import coverage: video", () => {
     expect(item.body).toBe("[00:02] Good morning. Creativity is as important as literacy.\n");
   });
 
+  test("a lesson with a VideoObject keeps the transcript and the written exercise", async () => {
+    ytdlp({ title: "Why We Forget", webpage_url: "https://www.youtube.com/watch?v=oreGolden01", subtitles: { en: [{ ext: "vtt", url: "https://captions.test/en.vtt" }] } });
+    const url = "https://example.com/notebook";
+    serve({ [url]: { body: web("lesson-video.html"), type: HTML }, "https://captions.test/en.vtt": { body: VTT, type: "text/vtt" } });
+    const item = await addSource(await tempLibrary(), url);
+    expect(item.meta).toMatchObject({ type: "article", title: "A field notebook", author: "Maya Reed", published: "2026-11-28T09:00:00+00:00", video: "https://www.youtube.com/watch?v=oreGolden01" });
+    expect(item.body).toStartWith("## Video transcript\n\n[00:00] Welcome to the talk.");
+    expect(item.body).toContain("[01:00] Then we train the model.");
+    expect(item.body).toContain("Take a pencil");
+    expect(item.body).toContain("## Back at home");
+    expect(item.body).toContain("mark your corrections in blue.");
+  });
+
+  test("Open edX: read every tab in order, without the player controls or raw markup", async () => {
+    ytdlp({ title: "Reading the scale", webpage_url: "https://www.youtube.com/watch?v=oreGolden01", subtitles: { en: [{ ext: "vtt", url: "https://captions.test/en.vtt" }] } });
+    const url = "https://example.com/courseware/cup";
+    serve({ [url]: { body: web("sequence.html"), type: HTML }, "https://captions.test/en.vtt": { body: VTT, type: "text/vtt" } });
+    const item = await addSource(await tempLibrary(), url);
+    expect(item.meta).toMatchObject({ type: "article", title: "Reading a measuring cup", video: "https://www.youtube.com/watch?v=oreGolden01" });
+    expect(item.body).toContain("[00:00] Welcome to the talk.");
+    expect(item.body).toMatch(/## The first mark[\s\S]*Place the cup[\s\S]*## A second reading[\s\S]*empty the cup/);
+    expect(item.body).toContain(`[Exercise](${url})`);
+    expect(item.body).not.toContain("learner_id");
+    expect(item.body).toContain("## Share your learning");
+    expect(item.body).toContain("https://example.org/discuss");
+    expect(item.body).not.toMatch(/data-block|<div|Hide captions|seq_contents/);
+    expect(readFileSync(join(item.dir, "source.html"), "utf8")).toContain("seq_contents_1");
+  });
+
+  test("Open edX refuses an unreadable tab, missing video or failed player", async () => {
+    const url = "https://example.com/courseware/cup";
+    const lib = await tempLibrary();
+    const page = web("sequence.html");
+    const read = (body: string) => {
+      serve({ [url]: { body, type: HTML } });
+      return addSource(lib, url);
+    };
+    await expect(read(page.replace("vertical", "unknown"))).rejects.toThrow(/course tab/);
+    await expect(read(page.replace("oreGolden01", "missing"))).rejects.toThrow(/lesson video/);
+    writeFileSync(join(bin, "yt-dlp"), '#!/bin/sh\necho "video unavailable" >&2\nexit 1\n');
+    chmodSync(join(bin, "yt-dlp"), 0o755);
+    await expect(read(page)).rejects.toThrow(/video unavailable/i);
+    expect(listItems(lib)).toHaveLength(0);
+  });
+
   test("a Claude Academy lesson: its page's text and its video's transcript, the video named in the lesson's own script (Codex sweep 8)", async () => {
     ytdlp({ title: "Introduction to AI Fluency", channel: "Anthropic", upload_date: "20250801", webpage_url: "https://www.youtube.com/watch?v=oreGolden01", subtitles: { en: [{ ext: "vtt", url: "https://captions.test/en.vtt" }] } });
     const lesson = "https://academy.claude.com/courses/ai-fluency-framework-foundations/introduction-to-ai-fluency";
