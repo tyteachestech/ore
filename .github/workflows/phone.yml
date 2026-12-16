@@ -31,6 +31,11 @@ jobs:
         run: |
           xcrun swiftc ios/Stage.swift test/pick.swift -o "$RUNNER_TEMP/pick-test"
           "$RUNNER_TEMP/pick-test"
+      - name: Keep local shares out of iCloud
+        working-directory: apps/phone
+        run: |
+          xcrun swiftc share/ShareInbox.swift test/share.swift -o "$RUNNER_TEMP/share-test"
+          "$RUNNER_TEMP/share-test"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: apps/phone/src-tauri
@@ -44,3 +49,6 @@ jobs:
       # likely bugs, not style. After the build, which makes the dist-phone/ the crate embeds.
       - working-directory: apps/phone/src-tauri
         run: cargo clippy --target aarch64-apple-ios-sim --lib -- -D warnings
+      - name: Check handoff on disposable folders
+        working-directory: apps/phone/src-tauri
+        run: cargo test --locked --lib handoff

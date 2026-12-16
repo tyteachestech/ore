@@ -182,11 +182,11 @@ async function phoneApp(): Promise<string> {
  *  both apps do on his iCloud library. iCloud's own delay isn't stood in for: the phone reads the Mac's changes when
  *  it scans, as it does when it comes back and every 30 s. */
 let shell: ReturnType<typeof serveShell> | undefined;
-export const phoneOnMacLibrary = () => openPhone((shell ??= serveShell(() => LIB)).port!);
+export const phoneOnMacLibrary = (afterShell = "") => openPhone((shell ??= serveShell(() => LIB)).port!, afterShell);
 
 /** The phone app as he holds it: WebKit at 390×844 with touch, dark (D78). Journeys tap with `tap()`, a real touch.
  *  `shellPort`: a stand-in for the shell's library commands, so the phone mounts a folder instead of the snapshot. */
-async function openPhone(shellPort?: number): Promise<Page> {
+async function openPhone(shellPort?: number, afterShell = ""): Promise<Page> {
   const url = await phoneApp();
   const page = await newMutedPage(await safariBrowser(), { ...devices["iPhone 14"], viewport: { width: 390, height: 844 }, colorScheme: "dark" });
   page.setDefaultTimeout(8000);
@@ -197,7 +197,7 @@ async function openPhone(shellPort?: number): Promise<Page> {
   // What the app's Tauri shell gives the page and a browser lacks: an image saved with a source loads through it.
   // A source's own files come from the phone build's dev server (vite.config.ts `/library-file`), as the shell's
   // asset protocol serves them from the folder.
-  if (shellPort) await page.addInitScript(phoneShell(shellPort));
+  if (shellPort) await page.addInitScript(phoneShell(shellPort) + "\n" + afterShell);
   await page.addInitScript(`window.__TAURI_INTERNALS__ ??= { convertFileSrc: (p) => "/library-file" + p, transformCallback: () => 0, invoke: () => Promise.reject(new Error("no Tauri here")) }`);
   await page.addInitScript(HYGIENE);
   await page.addInitScript(controlsScript(true));

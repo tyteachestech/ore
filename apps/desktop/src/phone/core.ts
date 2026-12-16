@@ -9,9 +9,9 @@ import * as YAML from "yaml";
 import * as Mdast from "mdast-util-from-markdown";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { setLibraryRoot } from "./tauri-core";
-import { forgetPush, registerPush, syncKey, syncNow } from "./sync";
-import { existsSync, fresh, load, mkdirSync, mount, mountDisk, readdirSync, readFileSync, rescan, rmSync, saved, writeFileSync } from "./fs";
+import { libraryDir, setLibraryRoot } from "./tauri-core";
+import { forgetPush, registerPush, syncNow } from "./sync";
+import { existsSync, fresh, load, mkdirSync, mount, mountDisk, readdirSync, readFileSync, rescan, rmSync, saved, syncState, writeFileSync } from "./fs";
 import { ready } from "./sqlite";
 import { iterableStreams } from "./streams";
 import { shareList } from "./share-skills";
@@ -97,9 +97,8 @@ if (isTauri()) {
   }) as typeof fetch;
 }
 
-/** Links the Share Extension saved since (apps/phone/share) come into the library's inbox. */
-let libraryDir: string | null = null;
-const shared = () => (libraryDir ? invoke<number>("share_inbox", { root: libraryDir }).catch(() => 0) : Promise.resolve(0));
+/** The shell delivers to the folder chosen at launch. */
+const shared = () => (isTauri() ? invoke<number>("share_inbox").catch(() => 0) : Promise.resolve(0));
 
 /** The share card files a link under a skill with one tap: it shows these, in the sidebar's order. */
 export const shareSkills = (skills: { id: string; name: string; icon?: string; color?: string }[]) =>
@@ -129,17 +128,17 @@ let booted: Promise<typeof import("ore-commands")> | null = null;
 let syncing = false;
 /** The first sync into an empty folder: commands wait for it, rather than finding no library. */
 let arriving: Promise<unknown> | null = null;
-/** Loads the library (Ore's iCloud Drive folder on the phone, the snapshot in a browser) and SQLite, then the command table. */
+/** Loads this phone's chosen folder (a snapshot in a browser) and SQLite, then the command table. */
 function boot() {
   booted ??= (async () => {
     if (isTauri()) {
-      // Ore Sync on: the app's own folder, kept in step by Ore Sync (sync.ts); off: Ore's iCloud Drive folder.
-      syncing = !!(await syncKey());
-      const root = await invoke<string | null>(syncing ? "sync_dir" : "library_dir");
-      if (!root) throw new Error(syncing ? "Ore couldn’t make its folder on this iPhone. Restart Ore, or turn Ore Sync off in Settings › Ore Cloud." : "Turn on iCloud Drive for Ore: Settings › your name › iCloud › Drive.");
-      libraryDir = root;
+      const folder = await libraryDir();
+      if (!folder) throw new Error("Choose a library to open first.");
+      const { root, local } = folder;
+      syncing = folder.syncing;
+      if (!root) throw new Error(local ? "Ore couldn’t open its folder on this iPhone. Unlock it and restart Ore." : "Turn on iCloud Drive for Ore: Settings › your name › iCloud › Drive.");
       await shared();
-      await mountDisk(ROOT, root, invoke);
+      await mountDisk(ROOT, root, invoke, folder);
       if (syncing && !existsSync(`${ROOT}/skills.yaml`)) arriving = syncNow(ROOT, exclusive).finally(() => (arriving = null));
       if (syncing) keepSyncing();
       else void forgetPush();
@@ -230,16 +229,22 @@ export const pull = () =>
     ? booted
         .then(async () => {
           const came = await shared();
-          const synced = await syncNow(ROOT, exclusive);
-          return (await exclusive(rescan)) || came > 0 || !!synced?.changed;
+          // The app can import this file while offline. Waiting for a pull first can hold the
+          // share behind a suspended request for minutes. The import below asks for its own sync.
+          if (came > 0) {
+            await exclusive(rescan);
+            return true;
+          }
+          const synced = syncing ? await syncNow(ROOT, exclusive) : null;
+          return (await exclusive(rescan)) || !!synced?.changed;
         })
         .catch(() => false)
     : Promise.resolve(false);
 
 /** With Ore Sync on: once at launch (the screens read again when something came), and as the app leaves, so what he
  *  did here reaches the Mac. While it shows, PhoneApp's look every 30 s (`pull`) syncs too. */
+const sync = (manual = false) => syncNow(ROOT, exclusive, manual).then((r) => (r?.changed && dispatchEvent(new Event(FOLDER_CHANGED)), r));
 function keepSyncing() {
-  const sync = (manual = false) => syncNow(ROOT, exclusive, manual).then((r) => (r?.changed && dispatchEvent(new Event(FOLDER_CHANGED)), r));
   const run = () => void sync();
   addEventListener("ore:sync-request", () => void sync(true)
     .catch((e) => dispatchEvent(new CustomEvent("ore:sync-said", { detail: { text: e instanceof Error ? e.message : String(e), kind: "error" } })))
@@ -286,6 +291,9 @@ export async function run<T>(args: string[], input: string | null): Promise<T> {
           if (args[0] !== "excerpt") await freshen();
           return command<T>(lib, args, input);
         });
+    // A pull might already have listed files. Follow it with the newly imported source (or
+    // its still-waiting inbox item) while the app is open, without holding up the reader.
+    if (importing && syncing) void sync(true).catch(() => {});
     return out;
   } finally {
     // Delay the answer, even a refusal, outside the exclusive write (a user can leave before it lands).
@@ -302,7 +310,7 @@ async function command<T>({ commands, errorLine, importOnPhone }: typeof import(
   if (fail) throw new Error(fail);
   // Before the library has come down, say so, never "run ore init" (the Mac's library is the one).
   if (isTauri() && !existsSync(`${ROOT}/skills.yaml`))
-    throw new Error(syncing ? "Your library hasn’t come from Ore Cloud yet. It comes the next time this iPhone is online, once your Mac has synced." : "Your library is on its way from iCloud. It shows here once your Mac has uploaded it.");
+    throw new Error(syncing ? "Your library hasn’t come from Ore Cloud yet. It comes the next time this iPhone is online, once your Mac has synced." : syncState().local ? "The library on this iPhone is incomplete. Turn on Ore Sync in Settings to finish bringing it in." : "Your library is on its way from iCloud. It shows here once your Mac has uploaded it.");
   const cmd = commands[name ?? ""];
   if (!cmd) throw new Error(`unknown command "${name}"`);
   // Said plainly up front instead of failing on a missing prompt file. Storing a recall or his own key-point marks needs no AI.

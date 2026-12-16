@@ -2,6 +2,7 @@
 // Mac's edits (arriving through iCloud) reach the core. The folder here is a map standing in for the
 // phone shell's file commands (apps/phone/src-tauri/src/lib.rs).
 import { expect, test } from "bun:test";
+import { Away } from "../../../packages/core/src/sync/client";
 import fs, { fresh, flush, load, mountDisk, rescan, syncFiles, syncState } from "../src/phone/fs";
 
 const P = "/icloud";
@@ -410,4 +411,33 @@ test("Ore Sync reads a thumbnail as the bytes on disk, not the data URL the fold
   await synced.write("items/pic-09/course-cover.png", plain, null);
   await flush();
   expect(sent.at(-1)).toEqual(["items/pic-09/course-cover.png", Buffer.from(plain).toString("base64"), true]);
+});
+
+test("a local phone uses its own disk even with sync disabled and never requests an iCloud download", async () => {
+  const scans: unknown[] = [];
+  await mountDisk(P, "/phone", async (cmd, args, options) => {
+    if (cmd === "library_scan") scans.push(args);
+    return invoke(cmd, args, options);
+  }, { local: true, syncing: false });
+  await rescan();
+  expect(scans).toEqual([{ root: "/phone", local: true }, { root: "/phone", local: true }]);
+  expect(syncState().icloud).toBe(false);
+});
+
+test("a phone never syncs a failed read as a deletion or as an older in-memory copy", async () => {
+  const path = "items/still-here/doc.md";
+  const library = syncFiles(P, (f) => f());
+  mac(path, "on disk");
+  unreadable.add(path);
+  await rescan();
+  expect(await library.list()).toContain(path);
+  await expect(library.read(path)).rejects.toBeInstanceOf(Away);
+  await rescan();
+  expect(await library.read(path)).toEqual(new TextEncoder().encode("on disk"));
+  mac(path, "newer");
+  unreadable.add(path);
+  await rescan();
+  await expect(library.read(path)).rejects.toBeInstanceOf(Away);
+  await rescan();
+  expect(await library.read(path)).toEqual(new TextEncoder().encode("newer"));
 });

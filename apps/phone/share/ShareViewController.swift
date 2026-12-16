@@ -1,6 +1,6 @@
 // Ore's Share Extension: a link or page shared from Safari or any app becomes one inbox item,
-// `inbox/<ulid>.link.json` (packages/core/src/inbox.ts, D223, D227), in Ore's iCloud folder, or in the App
-// Group the app reads when it opens. A file (a PDF from Files, a photo) is copied to `inbox/<ulid>/<name>`
+// `inbox/<ulid>.link.json` (packages/core/src/inbox.ts, D223, D227), in the App Group the app reads when
+// it opens, or directly in a legacy iCloud library. A file (a PDF from Files, a photo) goes to `inbox/<ulid>/<name>`
 // with `inbox/<ulid>.file.json` written after it. It is saved the moment the card appears; the card then offers his skills to file it under,
 // one tap each, under a preview of what was shared (its picture in its own wide shape, then its title and site: the title Safari
 // hands over at once, the picture when Apple's LinkPresentation has fetched it). Everything sits at the foot of the sheet iOS gives it,
@@ -194,7 +194,7 @@ class ShareViewController: UIViewController {
     started = true
     Task { @MainActor in
       if let url = await link() {
-        guard save(url) else { return fail("Open Ore once first, then share again.") }
+        guard save(url) else { return fail("Couldn’t save that link. Open Ore and paste it there.") }
         show(link: url)
       } else if let p = fileProvider() {
         guard await save(file: p) else { return fail("Couldn’t save that file. Open Ore once first, then share again.") }
@@ -272,7 +272,8 @@ class ShareViewController: UIViewController {
   private func link() async -> String? {
     let providers = (extensionContext?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }
     for p in providers where p.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
-      if let u = try? await p.loadItem(forTypeIdentifier: UTType.url.identifier) as? URL, u.scheme?.hasPrefix("http") == true { return u.absoluteString }
+      if let u = try? await p.loadItem(forTypeIdentifier: UTType.url.identifier) as? URL,
+         let scheme = u.scheme?.lowercased(), ["https", "http"].contains(scheme), u.host != nil { return u.absoluteString }
     }
     for p in providers where p.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) {
       if let s = try? await p.loadItem(forTypeIdentifier: UTType.plainText.identifier) as? String,
@@ -287,13 +288,8 @@ class ShareViewController: UIViewController {
     return providers.first { $0.hasItemConformingToTypeIdentifier(UTType.data.identifier) }
   }
 
-  /// Ore's iCloud folder first, so the Mac sees it without the app opening; the App Group when iCloud
-  /// Drive is off or the folder isn't there yet (the app moves it in when it opens, lib.rs `share_inbox`).
   private func inboxes() -> [URL] {
-    var roots: [URL] = []
-    if let cloud = FileManager.default.url(forUbiquityContainerIdentifier: cloudId) { roots.append(cloud.appendingPathComponent("Documents", isDirectory: true)) }
-    if let g = groupDir() { roots.append(g) }
-    return roots.map { $0.appendingPathComponent("inbox", isDirectory: true) }
+    shareInboxes(group: groupDir()) { FileManager.default.url(forUbiquityContainerIdentifier: cloudId) }
   }
 
   private func stamp() -> String {
@@ -323,20 +319,7 @@ class ShareViewController: UIViewController {
       // The file Apple hands over is gone when this block returns, so the copy is made inside it.
       _ = p.loadFileRepresentation(forTypeIdentifier: UTType.data.identifier) { tmp, _ in
         guard let tmp else { return done.resume(returning: nil) }
-        var name = tmp.lastPathComponent.replacingOccurrences(of: #"[/\\:]"#, with: "-", options: .regularExpression)
-        while name.hasPrefix(".") { name.removeFirst() }
-        if name.isEmpty { name = "file" }
-        for dir in dirs {
-          let into = dir.appendingPathComponent(id, isDirectory: true)
-          do {
-            try FileManager.default.createDirectory(at: into, withIntermediateDirectories: true)
-            try FileManager.default.copyItem(at: tmp, to: into.appendingPathComponent(name))
-            return done.resume(returning: (dir, name))
-          } catch {
-            try? FileManager.default.removeItem(at: into)
-          }
-        }
-        done.resume(returning: nil)
+        done.resume(returning: stageShare(tmp, id: id, into: dirs))
       }
     }
     guard let saved else { return false }
@@ -348,9 +331,9 @@ class ShareViewController: UIViewController {
     return false
   }
 
-  private func write() -> Bool {
-    guard let file, let data = try? JSONSerialization.data(withJSONObject: item, options: [.prettyPrinted, .sortedKeys]) else { return false }
-    return (try? (data + Data("\n".utf8)).write(to: file, options: .atomic)) != nil
+  private func write(editing: Bool = false) -> Bool {
+    guard let file else { return false }
+    return writeShare(item, to: file, editing: editing)
   }
 
   /// His skills in the sidebar's order, as the app last wrote them (lib.rs `share_skills`).
@@ -420,10 +403,17 @@ class ShareViewController: UIViewController {
   @objc private func toggle(_ b: UIButton) {
     closing?.cancel()
     let id = shown[b.tag].id
+    let before = picked
     if let at = picked.firstIndex(of: id) { picked.remove(at: at) } else { picked.append(id) }
-    style(b, on: picked.contains(id))
     item["skills"] = picked
-    _ = write()
+    guard write(editing: true) else {
+      picked = before
+      item["skills"] = before
+      fail("Couldn’t file this under a skill. Open Ore to do that.")
+      return
+    }
+    titleLabel.text = "Added to Ore"
+    style(b, on: picked.contains(id))
     UISelectionFeedbackGenerator().selectionChanged()
   }
 
