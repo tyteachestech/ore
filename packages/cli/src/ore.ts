@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
 import "./clock.ts";
+import { readSync, writeSync } from "node:fs";
 import { parseArgs, type ParseArgsConfig } from "node:util";
 import { cancelRun, openLibrary, refreshAgents, snapshot } from "@ore/core";
 import { commands } from "./commands.ts";
@@ -13,6 +14,14 @@ function usage(): string {
 }
 
 async function main(argv: string[]): Promise<number> {
+  // The bundled helper says it has started before the Mac entrusts it with a command.
+  // Read just the go-ahead. The command may itself read a paste or an attachment from stdin.
+  if (argv[0] === "--from-app") {
+    argv.shift();
+    writeSync(1, "R");
+    const go = Buffer.alloc(1);
+    if (readSync(0, go, 0, 1, null) !== 1 || go.toString() !== "G") throw new Error("No command was sent. Reopen Ore and try again.");
+  }
   const [name, ...rest] = argv;
   if (!name || name === "--help" || name === "-h" || name === "help") {
     console.log(usage());

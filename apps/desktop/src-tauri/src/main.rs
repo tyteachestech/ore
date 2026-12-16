@@ -93,60 +93,51 @@ fn resolve(args: &[String]) -> Result<(PathBuf, String), String> {
 
 /// Runs `ore <args> --json`. A long step's `{"progress":…}` lines on stderr (`ore add --course`) go to
 /// the window as `ore-progress` events while it runs; the rest of stderr is kept for the error line.
-/// Runs that can be cancelled (an add), by the job name the window gave: the process group of each.
-fn jobs() -> &'static Mutex<HashMap<String, u32>> {
-    static JOBS: OnceLock<Mutex<HashMap<String, u32>>> = OnceLock::new();
+/// A cancellable job holds its process group. None keeps Cancel in force across a failed start.
+fn jobs() -> &'static Mutex<HashMap<String, Option<u32>>> {
+    static JOBS: OnceLock<Mutex<HashMap<String, Option<u32>>>> = OnceLock::new();
     JOBS.get_or_init(Default::default)
 }
 
 fn run(args: Vec<String>, stdin: Option<String>, app: Option<AppHandle>, job: Option<String>) -> Result<Value, String> {
     let (bin, path) = resolve(&args)?;
-    let mut cmd = Command::new(&bin);
-    cmd.args(&args)
-        .arg("--json")
-        .env("PATH", path)
-        .stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() })
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+    let (mut cmd, bundled) = cli::command(&bin, &args);
+    cmd.env("PATH", path);
     // Its own process group, so Cancel stops the tools it runs too (yt-dlp, the transcriber).
     if job.is_some() {
         cmd.process_group(0);
     }
-    let mut child = cmd.spawn().map_err(|e| format!("could not run {}: {e}", bin.display()))?;
-    if let Some(j) = &job {
-        jobs().lock().unwrap().insert(j.clone(), child.id());
-    }
-    // `ore diagram <item> <name> --set` reads the scene from stdin; dropping the pipe closes it.
-    if let (Some(text), Some(mut pipe)) = (stdin, child.stdin.take()) {
-        pipe.write_all(text.as_bytes()).map_err(|e| format!("could not write to ore: {e}"))?;
-    }
-    let stderr = child.stderr.take().map(|pipe| {
-        thread::spawn(move || {
-            let mut rest = String::new();
-            for line in BufReader::new(pipe).lines().map_while(Result::ok) {
-                let said = serde_json::from_str::<Value>(&line).ok();
-                // `ore sync watch`: a synced file changed and the folder is quiet again (src/sync.ts syncs then).
-                if said.as_ref().is_some_and(|v| v.get("watch").and_then(Value::as_str) == Some("changed")) {
-                    if let Some(app) = &app {
-                        let _ = app.emit("ore-sync-watch", ());
-                    }
-                    continue;
+    let register = |pid| {
+        if let Some(j) = &job {
+            let mut running = jobs().lock().unwrap();
+            if running.get(j) == Some(&None) { return false; }
+            running.insert(j.clone(), Some(pid));
+        }
+        true
+    };
+    let result = cli::execute(&mut cmd, bundled, stdin.as_deref(), register, |pipe| {
+        let mut rest = String::new();
+        for line in BufReader::new(pipe).lines().map_while(Result::ok) {
+            let said = serde_json::from_str::<Value>(&line).ok();
+            // `ore sync watch`: a synced file changed and the folder is quiet again (src/sync.ts syncs then).
+            if said.as_ref().is_some_and(|v| v.get("watch").and_then(Value::as_str) == Some("changed")) {
+                if let Some(app) = &app {
+                    let _ = app.emit("ore-sync-watch", ());
                 }
-                match (said.and_then(|v| v.get("progress").cloned()), &app) {
-                    (Some(p), Some(app)) => drop(app.emit("ore-progress", p)),
-                    (Some(_), None) => {}
-                    _ => rest.push_str(&(line + "\n")),
-                }
+                continue;
             }
-            rest
-        })
+            match (said.and_then(|v| v.get("progress").cloned()), &app) {
+                (Some(p), Some(app)) => drop(app.emit("ore-progress", p)),
+                (Some(_), None) => {}
+                _ => rest.push_str(&(line + "\n")),
+            }
+        }
+        rest
     });
-    let out = child.wait_with_output().map_err(|e| format!("could not run {}: {e}", bin.display()));
     if let Some(j) = &job {
         jobs().lock().unwrap().remove(j);
     }
-    let out = out?;
-    let err = stderr.and_then(|t| t.join().ok()).unwrap_or_default();
+    let (out, err) = result?;
     if !out.status.success() {
         return Err(cli::one_line_error(err.as_bytes(), out.status.code(), args.first().map_or("", String::as_str)));
     }
@@ -185,7 +176,7 @@ async fn ore(app: AppHandle, args: Vec<String>, stdin: Option<String>, job: Opti
 /// wrote before it exits. Nothing running under that name is not an error: it just finished.
 #[tauri::command]
 fn ore_cancel(job: String) {
-    if let Some(pid) = jobs().lock().unwrap().get(&job) {
+    if let Some(pid) = jobs().lock().unwrap().get_mut(&job).and_then(Option::take) {
         let _ = Command::new("kill").args(["-s", "TERM", "--", &format!("-{pid}")]).status();
     }
 }

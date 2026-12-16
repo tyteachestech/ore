@@ -282,18 +282,19 @@ journey("review: a first day with no exercises yet says how to get one, not that
   await page.reload();
   await page.locator(".home-goal h1").waitFor();
   await page.evaluate(() => {
-    const w = window as unknown as { __ORE_REPLY: Record<string, unknown>; __ORE_EDIT: Record<string, (j: unknown) => unknown> };
-    w.__ORE_REPLY = { due: [] };
-    w.__ORE_EDIT = { today: (t) => ({ ...(t as object), due: 0, new_waiting: 0, exercises: 0 }) };
+    const w = window as unknown as { __ORE_EDIT: Record<string, (j: unknown) => unknown> };
+    // Preserve the real opening response, including the minimum progress fields Review reads.
+    w.__ORE_EDIT = { due: (opening) => {
+      const { today } = opening as { today: object };
+      return { queue: [], today: { ...today, due: 0, new_waiting: 0, exercises: 0 } };
+    } };
   });
   await page.keyboard.press("Meta+KeyR");
   const pick = page.getByRole("dialog", { name: "What to review" });
   if (await pick.waitFor({ timeout: 3000 }).then(() => true, () => false)) await pick.getByRole("button", { name: "Start review" }).click();
   await page.locator(".toast").filter({ hasText: "No exercises yet" }).waitFor();
   await page.evaluate(() => {
-    const w = window as unknown as { __ORE_REPLY: Record<string, unknown>; __ORE_EDIT: Record<string, unknown> };
-    w.__ORE_REPLY = {};
-    w.__ORE_EDIT = {};
+    (window as unknown as { __ORE_EDIT: Record<string, unknown> }).__ORE_EDIT = {};
   });
 });
 

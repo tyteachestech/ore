@@ -41,3 +41,44 @@ test("the compiled CLI reads a Korean PDF whose font names its encoding", async 
   const out = await new Response(add.stdout).text();
   expect(out).toContain("기억을 오래 남기는 방법");
 }, 60_000);
+
+// The Mac can replace a helper lost in runtime startup only until it gives the go-ahead.
+// The helper must leave the rest of stdin intact, even when a whole paste follows in one write.
+test("the bundled command waits for the Mac before it touches the library", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "ore-compiled-"));
+  const bin = join(dir, "ore-cli");
+  await compileCli(bin);
+  const env = { ...process.env, ORE_LIBRARY: join(dir, "library"), ORE_NO_ENRICH: "1" };
+  async function send(args: string[], input: string) {
+    const child = Bun.spawn([bin, "--from-app", ...args, "--json"], { env, cwd: dir, stdin: "pipe", stdout: "pipe", stderr: "pipe" });
+    const reader = child.stdout.getReader();
+    try {
+      expect(new TextDecoder().decode((await reader.read()).value)).toBe("R");
+      if (args[0] === "init") expect(existsSync(env.ORE_LIBRARY)).toBe(false);
+      if (input) child.stdin.write(input);
+    } finally {
+      await child.stdin.end();
+    }
+    const chunks: Uint8Array[] = [];
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+    }
+    const out = Buffer.concat(chunks).toString();
+    return { code: await child.exited, out, error: await new Response(child.stderr).text() };
+  }
+  for (const stop of ["", "X"]) {
+    const result = await send(["init"], stop);
+    expect(result.code).toBe(1);
+    expect(result.error).toContain("No command was sent");
+    expect(existsSync(env.ORE_LIBRARY)).toBe(false);
+  }
+  expect((await send(["init"], "G")).code).toBe(0);
+  const paste = "# Écouter\n\n" + "音楽 ".repeat(30_000) + "last phrase";
+  const saved = await send(["add", "--stdin", "--no-enrich"], "G" + paste);
+  expect(saved.code).toBe(0);
+  const item = JSON.parse(saved.out);
+  expect(item.title).toBe("Écouter");
+  expect(readFileSync(join(env.ORE_LIBRARY, item.path), "utf8")).toContain("音楽 last phrase");
+}, 60_000);

@@ -26,6 +26,11 @@ try {
         match cli::for_command(&home, &["today".into()], || "/tools") {
             Ok((bin, path)) => {
                 assert_eq!(path, "");
+                let (command, handshake) = cli::command(&bin, &["today".into()]);
+                assert_eq!(handshake, bin == home.join("ore-cli") || (cfg!(feature="webdriver") && bin == home.join("Ore.app/Contents/MacOS/ore-cli")));
+                let args = command.get_args().collect::<Vec<_>>();
+                if handshake { assert_eq!(args, ["--from-app", "today", "--json"]); }
+                else { assert_eq!(args, ["today", "--json"]); }
                 println!("{}", bin.display())
             },
             Err(_) => std::process::exit(1)
@@ -33,8 +38,10 @@ try {
     }
   `);
   const linked = join(dir, ".bun/bin/ore"), bundled = join(dir, "ore-cli"), other = join(dir, "other");
+  const candidate = join(dir, "Ore.app/Contents/MacOS/ore-cli");
+  mkdirSync(join(dir, "Ore.app/Contents/MacOS"), { recursive: true });
   mkdirSync(join(dir, ".bun/bin"), { recursive: true });
-  for (const bin of [linked, bundled, other]) writeFileSync(bin, "");
+  for (const bin of [linked, bundled, other, candidate]) writeFileSync(bin, "");
   const resolveFrom = (mode: string, flags: string[]) => {
     const bin = join(dir, mode);
     const compile = Bun.spawnSync(["rustc", "--edition=2021", ...flags, "probe.rs", "-o", bin], { cwd: dir });
@@ -49,6 +56,8 @@ try {
   const dev = resolveFrom("dev", ["-Cdebug-assertions=yes"]);
   assert.equal(release(), bundled);
   assert.equal(nightly(), other);
+  assert.equal(nightly(candidate), candidate); // app:promote checks the actual bundled protocol
+  assert.equal(dev(candidate), candidate);
   assert.equal(dev(), other);
   assert.equal(nightly(""), bundled);
   unlinkSync(bundled);

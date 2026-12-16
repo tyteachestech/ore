@@ -1,4 +1,7 @@
 use std::env;
+use std::io::{Read, Write};
+use std::os::unix::process::ExitStatusExt;
+use std::process::{ChildStderr, Command, Output, Stdio};
 use std::path::{Path, PathBuf};
 
 /// A release must keep the same command code through a pull or a rollback (D30).
@@ -38,6 +41,96 @@ pub fn for_command(home: &Path, args: &[String], login: impl FnOnce() -> &'stati
     resolve(home, path).map(|bin| (bin, path))
 }
 
+/// Use the protocol for the helper in this bundle and for the signed candidate that
+/// app:promote hands to Nightly. Other overrides can be scripts or older checkouts.
+pub fn command(bin: &Path, args: &[String]) -> (Command, bool) {
+    let bundled = !cfg!(any(debug_assertions, feature = "webdriver"))
+        || env::current_exe().is_ok_and(|exe| exe.with_file_name("ore-cli") == bin)
+        || (cfg!(feature = "webdriver") && bin.ends_with("Ore.app/Contents/MacOS/ore-cli"));
+    let mut cmd = Command::new(bin);
+    if bundled { cmd.arg("--from-app"); }
+    cmd.args(args).arg("--json");
+    (cmd, bundled)
+}
+
+#[derive(PartialEq)]
+enum Start { Ready, Closed, Refused }
+
+fn readiness(mut stdout: impl Read) -> Start {
+    let mut first = [0; 1];
+    match stdout.read_exact(&mut first) {
+        Ok(()) if first == *b"R" => Start::Ready,
+        Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => Start::Closed,
+        _ => Start::Refused,
+    }
+}
+
+const SIGTRAP: i32 = 5; // Darwin signal.h
+const TRAP_EXIT: i32 = 128 + SIGTRAP;
+
+fn trapped(status: std::process::ExitStatus) -> bool {
+    status.signal() == Some(SIGTRAP) || status.code() == Some(TRAP_EXIT)
+}
+
+/// A Mac runtime can trap before any library code runs. The bundled helper says "R" when
+/// ready and cannot open a library until we send "G". Only a trap before that handshake
+/// can start one replacement. Even a failed write to the pipe might have delivered a save.
+pub fn execute(
+    cmd: &mut Command,
+    bundled: bool,
+    input: Option<&str>,
+    mut register: impl FnMut(u32) -> bool,
+    read_errors: impl Fn(ChildStderr) -> String + Sync,
+) -> Result<(Output, String), String> {
+    cmd.stdin(if bundled || input.is_some() { Stdio::piped() } else { Stdio::null() })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let mut replaced = false;
+    loop {
+        let mut child = cmd.spawn().map_err(|e| format!("could not run ore: {e}"))?;
+        let active = register(child.id());
+        let pipe = child.stderr.take().unwrap();
+        let (start, sent, output, errors) = std::thread::scope(|scope| {
+            let drain = scope.spawn(|| read_errors(pipe));
+            let start = if bundled { readiness(child.stdout.as_mut().unwrap()) } else { Start::Ready };
+            let stdin = child.stdin.take();
+            let send = active && start == Start::Ready;
+            let write = move || -> std::io::Result<()> {
+                if let Some(mut pipe) = stdin.filter(|_| send) {
+                    if bundled { pipe.write_all(b"G")?; }
+                    if let Some(text) = input { pipe.write_all(text.as_bytes())?; }
+                }
+                Ok(())
+            };
+            // Drain output while sending a large paste. A one-byte go-ahead cannot fill the pipe.
+            let (sent, out) = if input.is_some() {
+                let writer = scope.spawn(write);
+                let out = child.wait_with_output();
+                (writer.join().unwrap(), out)
+            } else {
+                (write(), child.wait_with_output())
+            };
+            (start, sent, out, drain.join().unwrap_or_default())
+        });
+        if !active { return Err("Cancelled.".into()); }
+        let out = output.map_err(|e| format!("could not wait for ore: {e}"))?;
+        if start != Start::Ready {
+            if start == Start::Closed && !replaced && trapped(out.status) {
+                eprintln!("Ore helper stopped before it was ready. Starting one replacement.");
+                replaced = true;
+                continue;
+            }
+            return Err("Ore couldn’t start its library helper. No command was sent. Reopen Ore and try again.".into());
+        }
+        // A command may have explicitly refused an invalid option before reading a large body.
+        // Let a failed command report its own error. A short write must never look successful.
+        if out.status.success() && sent.is_err() {
+            return Err("Ore stopped while receiving data. Check whether your change was saved before trying again.".into());
+        }
+        return Ok((out, errors));
+    }
+}
+
 /// Return the CLI error without its prefix. If the process stopped first, give the safest next step.
 pub fn one_line_error(stderr: &[u8], code: Option<i32>, command: &str) -> String {
     let text = String::from_utf8_lossy(stderr);
@@ -49,22 +142,123 @@ pub fn one_line_error(stderr: &[u8], code: Option<i32>, command: &str) -> String
         return "Ore can't run its `ore` command: Bun isn't installed or isn't on your PATH. Install Bun from bun.sh, then reopen Ore.".into();
     }
     // A runtime report cannot tell us how far the command got. Never suggest repeating a write.
-    if lines.iter().any(|line| line.starts_with("oh no: Bun has crashed.")) {
+    if code == Some(TRAP_EXIT) || lines.iter().any(|line| line.starts_with("oh no: Bun has crashed.")) {
         return "The library command stopped unexpectedly. If you were saving a change, check whether it was saved before trying again.".into();
     }
+    let Some(code) = code else {
+        return "ore was stopped before it finished. If you were saving a change, check whether it was saved before trying again.".into();
+    };
     let see = format!("Run `ore {command}` in Terminal to see the whole error.");
     // Bun's report of an uncaught error ("error: Cannot find module …") comes after the source lines it quotes.
     let line = lines.iter().find(|l| l.starts_with("error:")).or(lines.first()).map(|l| l.strip_prefix("error:").unwrap_or(l).trim());
-    match (line, code) {
-        (Some(line), _) => format!("ore crashed: {}. {see}", line.trim_end_matches('.')),
-        (None, Some(code)) => format!("ore stopped without saying why (exit code {code}). {see}"),
-        (None, None) => format!("ore was stopped before it finished. {see}"),
+    match line {
+        Some(line) => format!("ore crashed: {}. {see}", line.trim_end_matches('.')),
+        None => format!("ore stopped without saying why (exit code {code}). {see}"),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::one_line_error;
+    use std::io::Read;
+    use std::process::{Command, Output};
+
+    // Use a real child with the same pipes as the bundled CLI. The second start sees the
+    // first start's mark, and only a command that received the go-ahead records a save.
+    fn launches(script: &str, gated: bool, input: Option<&str>, cancel_second: bool) -> (usize, String, Result<(Output, String), String>) {
+        let dir = std::env::temp_dir().join(format!("ore-command-{}-{:?}", std::process::id(), std::thread::current().id()));
+        std::fs::create_dir(&dir).unwrap();
+        let mut cmd = Command::new("/bin/sh");
+        cmd.current_dir(&dir).arg("-c").arg(script);
+        let mut started = 0;
+        let result = super::execute(&mut cmd, gated, input, |_| {
+            started += 1;
+            !cancel_second || started == 1
+        }, |mut pipe| {
+            let mut errors = String::new();
+            pipe.read_to_string(&mut errors).unwrap();
+            errors
+        });
+        let saved = std::fs::read_to_string(dir.join("saved")).unwrap_or_default();
+        std::fs::remove_dir_all(dir).unwrap();
+        (started, saved, result)
+    }
+
+    const SAVE: &str = r#"printf R
+        test "$(dd bs=1 count=1 2>/dev/null)" = G || exit 2
+        printf saved >>saved
+        cat
+    "#;
+
+    #[test]
+    fn the_mac_crash_signal_is_a_trap_but_cancel_is_not() {
+        use std::os::unix::process::ExitStatusExt;
+        use std::process::ExitStatus;
+        assert!(super::trapped(ExitStatus::from_raw(5)));
+        assert!(super::trapped(ExitStatus::from_raw(133 << 8)));
+        assert!(!super::trapped(ExitStatus::from_raw(15)));
+        assert!(!super::trapped(ExitStatus::from_raw(143 << 8)));
+        assert!(!super::trapped(ExitStatus::from_raw(1 << 8)));
+    }
+
+    #[test]
+    fn replace_a_trapped_start_only_before_sending_the_command() {
+        let script = format!("if ! test -f tried; then touch tried; exit 133; fi\n{SAVE}");
+        let paste = "Écouter 音楽 ".repeat(20_000);
+        let (started, saved, result) = launches(&script, true, Some(&paste), false);
+        let (out, _) = result.unwrap();
+        assert_eq!(started, 2);
+        assert_eq!(saved, "saved");
+        assert!(out.status.success());
+        assert_eq!(out.stdout, paste.as_bytes());
+
+        let (started, saved, result) = launches(&format!("{SAVE}\nexit 133"), true, None, false);
+        assert_eq!(started, 1);
+        assert_eq!(saved, "saved");
+        let (out, err) = result.unwrap();
+        assert_eq!(out.status.code(), Some(133));
+        let message = one_line_error(err.as_bytes(), out.status.code(), "review");
+        assert!(message.contains("check whether it was saved"));
+        assert!(!message.contains("Run `ore"));
+        assert!(!one_line_error(b"", None, "review").contains("Run `ore"));
+    }
+
+    #[test]
+    fn a_second_failed_start_a_refusal_or_cancel_never_runs_the_change() {
+        for (script, starts) in [("exit 133", 2), ("exit 1", 1), ("exit 143", 1), ("printf X; cat >>saved; exit 133", 1)] {
+            let (started, saved, result) = launches(script, true, Some("do not send"), false);
+            assert_eq!(started, starts);
+            assert!(saved.is_empty());
+            assert!(result.unwrap_err().contains("No command was sent"));
+        }
+        let script = format!("if ! test -f tried; then touch tried; exit 133; fi\n{SAVE}");
+        let (_, saved, cancelled) = launches(&script, true, None, true);
+        assert!(saved.is_empty());
+        assert!(cancelled.is_err());
+    }
+
+    #[test]
+    fn a_refusal_while_sending_a_paste_preserves_the_command_error() {
+        let text = "x".repeat(2_000_000);
+        let script = "printf R; echo 'ore: unknown skill' >&2; exit 1";
+        let (starts, saved, result) = launches(script, true, Some(&text), false);
+        assert_eq!(starts, 1);
+        assert!(saved.is_empty());
+        let (out, err) = result.unwrap();
+        assert_eq!(one_line_error(err.as_bytes(), out.status.code(), "add"), "unknown skill");
+    }
+
+    #[test]
+    fn progress_can_fill_the_pipe_before_ready_and_unbundled_tools_get_plain_stdin() {
+        let script = format!("head -c 262144 /dev/zero >&2\n{SAVE}");
+        let (_, _, result) = launches(&script, true, Some("hello"), false);
+        let (out, err) = result.unwrap();
+        assert_eq!(err.len(), 262144);
+        assert_eq!(out.stdout, b"hello");
+        let (started, _, result) = launches("cat; exit 133", false, Some("Ready"), false);
+        assert_eq!(started, 1);
+        assert_eq!(result.unwrap().0.stdout, b"Ready");
+    }
 
     #[test]
     fn a_runtime_crash_does_not_ask_for_the_write_again() {
