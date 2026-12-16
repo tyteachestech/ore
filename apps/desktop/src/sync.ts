@@ -98,5 +98,6 @@ export function keepInSync(changed: () => void, say: SyncSay): () => void {
 export const syncSettings = {
   status: () => ore<SyncStatus>("sync", "status"),
   turnOn: () => ore<{ code: string }>("sync", "on").then((r) => r.code),
+  showCode: () => ore<{ code: string }>("sync", "code").then((r) => r.code),
   turnOff: () => ore<{ on: false }>("sync", "off").then(() => {}),
 };

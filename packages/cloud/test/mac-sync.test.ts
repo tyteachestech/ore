@@ -144,9 +144,15 @@ test("Ore Sync syncs only the library it was turned on for: a scratch library (a
   expect(await sync.exited).not.toBe(0);
   expect(await new Response(sync.stderr).text()).toMatch(/only for the library at/);
   expect(existsSync(join(other, "mine.md"))).toBe(false);
-  // Turning it on from there keeps the key's library.
-  expect(await run("sync", "on").exited).toBe(0);
+  // A stale Settings window on another library can neither print its code nor change its binding.
+  const otherCode = (await (await mac()).ore("sync", "on")).code;
+  for (const command of [["on"], ["off"], ["code"], ["join", otherCode]]) {
+    const wrong = run("sync", ...command);
+    expect(await wrong.exited).not.toBe(0);
+    expect(await new Response(wrong.stderr).text()).toMatch(/only for the library at/);
+  }
   expect(readFileSync(join(a.home, "sync-library"), "utf8")).toBe(a.root);
+  expect((await a.ore("sync", "status")).on).toBe(true);
 });
 
 test("a key from before libraries were named belongs to the default library (~/Ore) only", async () => {
@@ -154,6 +160,15 @@ test("a key from before libraries were named belongs to the default library (~/O
   await a.ore("sync", "on");
   rmSync(join(a.home, "sync-library"));
   await expect(a.ore("sync")).rejects.toThrow(/only for the library at/);
+});
+
+test("Show code only reads this library’s active key, even if Settings is stale (F-new-sync-code-binding)", async () => {
+  const a = await mac();
+  const { code } = await a.ore("sync", "on");
+  expect((await a.ore("sync", "code")).code === code).toBe(true);
+  await a.ore("sync", "off");
+  await expect(a.ore("sync", "code")).rejects.toThrow(/off on this Mac/);
+  expect((await a.ore("sync", "status")).on).toBe(false);
 });
 
 test("unreadable sync history on Mac stays intact and explains the pause (F1304)", async () => {

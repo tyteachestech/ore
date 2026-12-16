@@ -47,6 +47,17 @@ export interface SyncStatus {
 /** The library this key syncs: as turned on, or for a key from before that was kept, the default one (~/Ore). */
 const bound = () => read(LIBRARY) || resolve(join(homedir(), "Ore"));
 const mine = (root: string) => resolve(root) === bound();
+function checkLibrary(root: string) {
+  if (!mine(root)) throw new Error(`Ore Sync is only for the library at ${bound()}, not ${resolve(root)}.`);
+}
+
+/** A stale Show button must never make a key or turn sync back on. */
+export function showCode(root = libraryRoot()): string {
+  const code = read(KEY);
+  if (!code) throw new Error("Ore Sync is off on this Mac.");
+  checkLibrary(root);
+  return recoveryCode(fromRecoveryCode(code));
+}
 
 /** On only for the library it was turned on for (`root`, the library `ore` is pointed at). */
 export const syncStatus = (root = libraryRoot()): SyncStatus => ({ on: !!read(KEY) && mine(root), signedIn: !!read(SESSION) });
@@ -55,20 +66,22 @@ export const syncStatus = (root = libraryRoot()): SyncStatus => ({ on: !!read(KE
  *  the iPhone and to keep somewhere safe. */
 export function turnOn(root = libraryRoot()): string {
   const kept = read(KEY) || read(KEY_OFF);
-  // A key there is keeps its library: `on` from a scratch library (a test) never moves it there.
-  if (!kept || !read(LIBRARY)) secret(LIBRARY, resolve(kept ? bound() : root));
   if (kept) {
+    checkLibrary(root);
+    const code = recoveryCode(fromRecoveryCode(kept));
     if (!read(KEY)) secret(KEY, kept);
     rmSync(join(home(), KEY_OFF), { force: true });
-    return recoveryCode(fromRecoveryCode(kept));
+    return code;
   }
   const code = recoveryCode(newLibraryKey());
+  secret(LIBRARY, resolve(root));
   secret(KEY, code);
   return code;
 }
 
 /** Joins a library another device turned on, from its recovery code. */
 export function joinLibrary(code: string, root = libraryRoot()): string {
+  if (read(KEY) || read(KEY_OFF)) checkLibrary(root);
   const clean = recoveryCode(fromRecoveryCode(code));
   secret(LIBRARY, resolve(root));
   secret(KEY, clean);
@@ -79,9 +92,12 @@ export function joinLibrary(code: string, root = libraryRoot()): string {
 
 /** Off: this Mac stops syncing; the library's files stay as they are. The key is kept aside, so turning it on again
  *  opens the same synced library with the same code (a new key couldn't open what is already there). */
-export function turnOff() {
+export function turnOff(root = libraryRoot()) {
   const kept = read(KEY);
-  if (kept) secret(KEY_OFF, kept);
+  if (kept) {
+    checkLibrary(root);
+    secret(KEY_OFF, kept);
+  }
   rmSync(join(home(), KEY), { force: true });
 }
 
@@ -94,9 +110,7 @@ export async function noteHistory(lib: Library, blob?: string) {
 
 /** One sync of the library with Ore Sync. Throws when it's off or he isn't signed in, in words to show. */
 function context(lib: Library) {
-  const code = read(KEY);
-  if (!code) throw new Error("Ore Sync is off on this Mac.");
-  if (!mine(lib.root)) throw new Error(`Ore Sync is on only for the library at ${bound()}, not ${resolve(lib.root)}.`);
+  const code = showCode(lib.root);
   const session = read(SESSION);
   if (!session) throw new Error("Sign in to Ore Cloud to sync (Settings › Ore Cloud).");
   // The state is of one library: another library (ORE_LIBRARY, a move) starts with none.

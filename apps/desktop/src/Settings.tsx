@@ -823,7 +823,7 @@ function SyncRows() {
     setCode(await (await import("./sync")).syncSettings.turnOn());
     setOn(true);
   });
-  const macShow = () => act("show the code", async () => setCode(await (await import("./sync")).syncSettings.turnOn()));
+  const macShow = () => act("show the code", async () => setCode(await (await import("./sync")).syncSettings.showCode()));
   const macOff = () => act("turn off Ore Sync", async () => ((await (await import("./sync")).syncSettings.turnOff()), setOn(false), setCode(null)));
   const phoneJoin = (c: string) => act("turn on Ore Sync", async () => ((await (await import("./phone/sync")).joinSync(c)), restart()));
   const phoneOff = () => act("turn off Ore Sync", async () => ((await (await import("./phone/sync")).leaveSync()), restart()));
