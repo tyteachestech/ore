@@ -201,8 +201,17 @@ journey("two devices: an iCloud download holds only its article, and Try again r
   const source = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === TESTING)!;
   const phone = await phoneOnMacLibrary(`
     const bridge = window.__TAURI_INTERNALS__, invoke = bridge.invoke;
+    const scanGate = new Promise(done => addEventListener("release-scan", done, { once: true }));
     bridge.invoke = async (cmd, ...args) => {
       const out = await invoke(cmd, ...args);
+      if (cmd === "library_scan" && sessionStorage.getItem("scanInterrupted")) {
+        await scanGate;
+        throw new Error("Local read interrupted");
+      }
+      if (cmd === "library_scan" && sessionStorage.getItem("missingReviews")) {
+        out.files = out.files.filter(([p]) => !p.startsWith("reviews/"));
+        out.blocked = ["reviews"];
+      }
       if (cmd === "library_scan" && !sessionStorage.getItem("arrived")) {
         const file = out.files.find(([p]) => p.endsWith("-${source.id}/doc.md"));
         if (!file) throw new Error("missing fixture");
@@ -263,6 +272,28 @@ journey("two devices: an iCloud download holds only its article, and Try again r
     await retry.waitFor();
     await phone.evaluate(() => sessionStorage.setItem("arrived", "yes"));
     await tap(phone, retry);
+    await phone.locator(".phone-full .review #review-check").waitFor({ timeout: 3500 });
+
+    // With a saved source row, it is Review itself that offers Try again. Reach that
+    // control even on a fast reload where the disposable index didn't finish saving.
+    await phone.evaluate(() => sessionStorage.setItem("missingReviews", "yes"));
+    await phone.reload();
+    const reviewRetry = phone.locator(".review").getByRole("button", { name: "Try again" });
+    await reviewRetry.waitFor();
+    await phone.evaluate(() => sessionStorage.setItem("scanInterrupted", "yes"));
+    await tap(phone, reviewRetry);
+    const checking = phone.locator(".review").getByRole("button", { name: "Checking…" });
+    await checking.waitFor();
+    if (await checking.isEnabled()) throw new Error("Another retry could interrupt the local read");
+    await phone.evaluate(() => dispatchEvent(new Event("release-scan")));
+    await phone.locator(".review .err").filter({ hasText: "Local read interrupted" }).waitFor({ timeout: 3500 });
+    const hit = (await reviewRetry.boundingBox())!;
+    if (hit.height < 44 || hit.width < 44) throw new Error(`Review Try again measures ${hit.width} × ${hit.height} pt`);
+    await phone.evaluate(() => {
+      sessionStorage.removeItem("scanInterrupted");
+      sessionStorage.removeItem("missingReviews");
+    });
+    await tap(phone, reviewRetry);
     await phone.locator(".phone-full .review #review-check").waitFor({ timeout: 3500 });
   } finally {
     await phone.close();

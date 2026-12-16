@@ -2582,6 +2582,8 @@ button.home-plan:hover { color: var(--text); }
 .review-elsewhere { margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
 .review-elsewhere .link { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
 .phone .review-elsewhere .link { min-height: 44px; }
+.phone .review-body > .err { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; color: var(--text); font-size: calc(17px * var(--type, 1)); }
+.phone .review-body > .err .pill-btn { min-height: 44px; height: auto; font-size: inherit; }
 .review-q { font-family: var(--round); margin: 0; font-size: 24px; line-height: 1.35; font-weight: 650; user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; }
 .review-card .quiz-answer { min-height: 160px; }
 .quiz-label.ask { color: var(--c-orange); animation: nudge var(--t-4) ease-out; }
