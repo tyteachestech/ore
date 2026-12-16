@@ -3,7 +3,7 @@ import { basename, join } from "node:path";
 import { z } from "zod";
 import { parseFrontmatter, stringifyFrontmatter } from "./frontmatter.ts";
 import { localMarkdownNames, requireLocal, visible, writeAtomic } from "./fsutil.ts";
-import { nowIso, ulid } from "./ids.ts";
+import { isUlid, nowIso, ulid } from "./ids.ts";
 import { AiStamp, Evidence, readable } from "./items.ts";
 import { paths, type Library } from "./library.ts";
 import { readReviews } from "./reviews.ts";
@@ -131,6 +131,21 @@ export function listCards(lib: Library, item?: string): Card[] {
 export function cardsForChange(lib: Library): Card[] {
   const dir = paths.cards(lib);
   return uniqueCards(localMarkdownNames(dir).map((name) => readCardFile(join(dir, name))));
+}
+
+/** Lists skip unreadable exercises. Only the preferred file can clear its id
+ *  straight away. Otherwise a renamed file might still be waiting behind a
+ *  readable copy, and only its contents can distinguish that from a deletion. */
+export function checkReceiptExercises(lib: Library, ids: Iterable<string>, exercises: Card[]) {
+  const missing = new Set(ids);
+  for (const c of exercises) if (missing.has(c.meta.id) && basename(c.path) === `${c.meta.id}.md`) missing.delete(c.meta.id);
+  if (!missing.size) return;
+  const dir = paths.cards(lib);
+  const candidates = localMarkdownNames(dir, (name) => {
+    const id = name.slice(0, -3).toUpperCase();
+    return !isUlid(id) || missing.has(id);
+  });
+  for (const name of candidates) readCardFile(join(dir, name));
 }
 
 function uniqueCards<T extends { path: string; meta: { id: string } }>(cards: T[]): T[] {

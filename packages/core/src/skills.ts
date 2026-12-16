@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import type * as YAMLLib from "yaml";
 import { z } from "zod";
-import { cardsForChange, listCards, readCardFile, writeCardMeta } from "./cards.ts";
+import { cardsForChange, checkReceiptExercises, listCards, writeCardMeta } from "./cards.ts";
 import { withIndex } from "./db.ts";
 import { parseYaml, stringifyFrontmatter, loadYaml } from "./frontmatter.ts";
 import { isOther, tidyCollection } from "./collection-name.ts";
@@ -485,19 +485,9 @@ export const SuggestionUndoSchema = z.object({
 });
 export type SuggestionUndo = z.input<typeof SuggestionUndoSchema>;
 
-// Lists skip unreadable exercises. A receipt names the ones a change must
-// reach, even if the rest of the folder is readable. Skip real deletions.
-function checkMissingExercise(lib: Library, id: string) {
-  if (!isUlid(id)) return;
-  const path = paths.card(lib, id);
-  requireLocal(path);
-  if (existsSync(path)) readCardFile(path);
-}
-
 function undoExercises(lib: Library, ids: Iterable<string>) {
   const exercises = listCards(lib);
-  const seen = new Set(exercises.map((c) => c.meta.id));
-  for (const id of ids) if (!seen.has(id)) checkMissingExercise(lib, id);
+  checkReceiptExercises(lib, ids, exercises);
   return exercises;
 }
 
@@ -671,8 +661,9 @@ export function fileItemsUnderLock(lib: Library, items: Item[], to: string[] | F
     };
     const exercises = listCards(lib, item.meta.id);
     const before = Object.fromEntries(exercises.map((c) => [c.meta.id, c.meta.skills]));
-    for (const [id, skip] of Object.entries(delta?.preserved ?? {})) {
-      if (!Object.hasOwn(before, id) && filed.some((s) => !skip.includes(s))) checkMissingExercise(lib, id);
+    if (delta?.preserved) {
+      const changed = Object.entries(delta.preserved).filter(([, skip]) => filed.some((s) => !skip.includes(s)));
+      checkReceiptExercises(lib, changed.map(([id]) => id), exercises);
     }
     // Not on an Undo (`cards`): a filing taken back gave its skill nothing to keep (code review of #538).
     if (!cards && !delta?.undo) {

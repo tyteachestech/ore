@@ -400,6 +400,34 @@ for (const action of ["Accept", "Delete"]) test(`skill Undo waits for an individ
   expect(findItem(lib, item.meta.id).meta.skills).toEqual(action === "Accept" ? item.meta.skills : ["learning"]);
 });
 
+for (const action of ["Delete", "import"]) for (const renamed of [false, true]) {
+  const reason = renamed ? "a renamed exercise (F-new-undo-renamed-exercise)" : "the original exercise when Finder made a copy (F-new-undo-exercise-copy)";
+  test(`Undo waits for ${reason}, ${action}`, async () => {
+    const { lib, item, card } = await library();
+    const original = renamed ? join(paths.cards(lib), "Recall.md") : card.path;
+    if (renamed) renameSync(card.path, original);
+    let undo: () => Promise<unknown>;
+    if (action === "Delete") {
+      const { removed } = await removeSkill(lib, "learning");
+      undo = () => restoreSkill(lib, removed);
+    } else {
+      const { filed, preserved } = await fileItemSkills(lib, item.meta.id, { filed: ["teaching"] });
+      undo = () => fileItemSkills(lib, item.meta.id, { filed, preserved, undo: true });
+    }
+    const copy = join(paths.cards(lib), card.meta.id + " 2.md");
+    if (!renamed) copyFileSync(original, copy);
+    const holder = evict(original);
+    const bytes = () => [paths.skills(lib), item.docPath, renamed ? holder : copy].map((p) => readFileSync(p, "utf8"));
+    const before = bytes();
+    await expect(undo()).rejects.toThrow(/iCloud.*Finder/);
+    expect(bytes()).toEqual(before);
+    renameSync(holder, original);
+    await undo();
+    expect(listCards(lib)[0]!.meta.skills).toEqual(["learning"]);
+    if (!renamed) expect(readFileSync(copy, "utf8")).toBe(before[2]!);
+  });
+}
+
 for (const scope of ["source", "topic"]) test(`deleting a skill waits for every file it may have to untag (${scope})`, async () => {
   const { lib, item, card } = await library();
   await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, skills: ["learning"] }));
