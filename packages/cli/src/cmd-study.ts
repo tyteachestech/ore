@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import {
   checkAiModel, prequestionEvidence,
-  AiStamp, CardState, cardStates, calibration, raterStats, loadParams, addCellCard, addFigureCard, figureFile, findItem, findItemDir, cardsToRemix, firstEndThisWeek, readReviews, doctor, findVariant, inHeadOk, cardHistory, loadSkills, rejectVariant, remixCard, restoreVariant, remixStats, reviewVersion, setVariant, dueQueue, endSession, sessionMissed, findCard, libraryStats, skillStats, listCards, openIndex, openLibrary, optimize, paths,
-  mergedReviews, readCardFile, rebuildIndex, recordReview, reminderNote, reviewSettings, skillsFileProblems, setAiVendor, setAiModel, setJobAi, jobAi, AI_JOBS, savedModel, listModels, chooseVendor, setReviewSettings, skillGrowth, skillStrength, snapshot, historyPaused, startSession, reopenSession, today, undoReview, withLock, writeCardContent, writeCardMeta, type AiJob, type Card, type Library, type LibraryIndex, type QueueEntry, type EndReceipt, type SkillStats, type Variant,
+  AiStamp, CardState, cardStates, calibration, raterStats, loadParams, addCellCard, addFigureCard, figureFile, findItem, findItemDir, cardsToRemix, firstEndThisWeek, readReviews, doctor, findVariant, inHeadOk, cardHistory, loadSkills, rejectVariant, remixCard, restoreVariant, remixStats, reviewVersion, setVariant, dueQueue, endSession, sessionMissed, findCard, libraryStats, skillReport, listCards, openIndex, openLibrary, optimize, paths,
+  mergedReviews, readCardFile, rebuildIndex, recordReview, reminderNote, reviewSettings, skillsFileProblems, setAiVendor, setAiModel, setJobAi, jobAi, AI_JOBS, savedModel, listModels, chooseVendor, setReviewSettings, snapshot, historyPaused, startSession, reopenSession, today, undoReview, withLock, writeCardContent, writeCardMeta, type AiJob, type Card, type Library, type QueueEntry, type EndReceipt, type Variant,
 } from "@ore/core";
 import { startCatchUp, startPendingRemix, startRemix } from "./background.ts";
 import type { Command } from "./types.ts";
@@ -63,8 +63,7 @@ const dueJson = (e: QueueEntry) => ({
 });
 export type DueRow = ReturnType<typeof dueJson>;
 /** `ore stats --skill`: a skill's row with its strength and its solid memories at each of the last 12 week ends. */
-const skillStatsJson = (lib: Library, x: SkillStats, now: Date, index: LibraryIndex) => ({ ...x, strength: skillStrength(lib, x.skill, now, index), growth: skillGrowth(lib, x.skill, now, 12, index) });
-export type SkillStatsRow = ReturnType<typeof skillStatsJson>;
+export type SkillStatsRow = NonNullable<ReturnType<typeof skillReport>>;
 /** `ore session end`: the receipt, with calibration on the week's first end screen only, never during a card (D69),
  *  and what he missed in it, for the end screen's list (D373). */
 const sessionEndJson = (lib: Library, r: EndReceipt) => {
@@ -227,7 +226,7 @@ export const studyCommands: Record<string, Command> = {
       const index = openIndex(lib);
       try {
         // A skill page asks for its one skill each time it opens: that reads the one skill, not all of them and the total.
-        const one = f.skill ? skillStats(lib, f.skill as string, index) : undefined;
+        const one = f.skill ? skillReport(lib, f.skill as string, new Date(), index) : undefined;
         if (f.skill && !one) throw new Error(`unknown skill "${f.skill}"`);
         const s = one ? { skills: [one], total: undefined } : libraryStats(lib, index);
         const rows = s.skills;
@@ -242,9 +241,10 @@ export const studyCommands: Record<string, Command> = {
         // remix: variant vs original pass rates, for us to watch the prompts (D66); ai_agreement and explain:
         // his rating against the AI's, typed against in-head answers; near_cut: his ratings one Good from a cut gem
         // against the other growing ones (D246). The app never shows them.
-        const now = new Date();
+        if (one) return { data: [one], text };
         const w = loadParams(lib);
-        return { data: f.skill ? rows.map((x) => skillStatsJson(lib, x, now, index)) : { skills: s.skills, total: s.total!, remix: remixStats(lib), calibration: calibration(readReviews(lib)), ...raterStats(mergedReviews(index.cards(), readReviews(lib), w), w) }, text };
+        const reviews = readReviews(lib);
+        return { data: { skills: s.skills, total: s.total!, remix: remixStats(lib), calibration: calibration(reviews), ...raterStats(mergedReviews(index.cards(), reviews, w), w) }, text };
       } finally {
         index.close();
       }
