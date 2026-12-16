@@ -12,6 +12,8 @@ export type * from "../../../packages/cli/src/answers";
 /** The iPhone build (`ORE_PHONE=1 vite build`, apps/phone). */
 export const PHONE = import.meta.env.VITE_PHONE === "1";
 
+/** Early labels from the phone folder while the complete list is still loading. */
+export const previewSkills = async (): Promise<Skill[] | undefined> => PHONE ? (await import("./phone/core")).previewSkills() : undefined;
 /** The share card's skill chips (phone/core.ts `shareSkills`); nothing on the Mac. */
 export const shareSkills = async (skills: { id: string; name: string; icon?: string; color?: string }[]): Promise<void> => {
   if (PHONE) (await import("./phone/core")).shareSkills(skills);

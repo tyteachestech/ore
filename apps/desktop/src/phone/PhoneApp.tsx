@@ -41,7 +41,7 @@ import { TitleField } from "../TitleField";
 import { skillMenu } from "./skill-menu";
 import { Exercises } from "../Exercises";
 import { manyImportanceActions, sourceImportanceActions } from "../importance";
-import { courseThumb, fillOwed, lessonsOf, opt, ore, pullFromMac, rereadLocal, searchFieldsOf, shareOpen, shareSkills, type AddedSource, type PhoneImports, type Item, type Skill, touched, whileOut } from "../ore";
+import { courseThumb, fillOwed, lessonsOf, opt, ore, previewSkills, pullFromMac, rereadLocal, searchFieldsOf, shareOpen, shareSkills, type AddedSource, type PhoneImports, type Item, type Skill, touched, whileOut } from "../ore";
 import { Reader } from "../Reader";
 import { Review } from "../Review";
 import { Thumb } from "../Thumb";
@@ -740,7 +740,7 @@ function LibraryApp() {
     preview();
     if (skillsKnown || firstSkills.length || !isTauri()) return;
     // A current answer always wins, including a skill list that became empty.
-    void import("./core").then(m => m.previewSkills()).then(early => {
+    void previewSkills().then(early => {
       if (early?.length) setFirstSkills(early);
     }).catch(() => { /* The full skills request reports a failure. */ });
   }, [needsList, preview, skillsKnown, firstSkills.length]);
