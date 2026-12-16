@@ -24,7 +24,7 @@ test("the phone checks the chosen folder while the screen loads and lists it onc
   const folder = await phone.directory();
   expect(await phone.directory()).toBe(folder);
   listing.resolve({ files: [], waiting: [] });
-  expect(await folder!.firstScan()).toEqual({ files: [], waiting: [] });
+  expect(await folder!.firstScan()).toEqual({ files: [], waiting: [], startedAt: expect.any(Number) });
   expect(calls).toEqual(["library_dir", "share_inbox", "library_scan"]);
 });
 
@@ -60,7 +60,7 @@ test("an early listing failure reaches the first command and a later mount reads
   const folder = await phone.directory();
   await expect(folder!.firstScan()).rejects.toThrow("Folder locked");
   expect(lists).toBe(1);
-  expect(await (await phone.directory())!.firstScan()).toEqual({ files: [], waiting: [] });
+  expect(await (await phone.directory())!.firstScan()).toEqual({ files: [], waiting: [], startedAt: expect.any(Number) });
   expect(lists).toBe(2);
 });
 

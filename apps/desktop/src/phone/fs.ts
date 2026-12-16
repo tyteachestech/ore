@@ -1,7 +1,7 @@
 import { Away, Changed, type Files, type State } from "../../../../packages/core/src/sync/client";
 import { openStore, stored } from "./device-store";
 import { isUlid } from "../../../../packages/core/src/ids";
-import { FRESH_MS, listed, PICTURE } from "./scan-files";
+import { FRESH_MS, listed, PICTURE, recentScan } from "./scan-files";
 
 // node:fs for the core on iPhone. The core reads and writes files synchronously, and a web view has no
 // synchronous file API, so the library's text files live in memory. On the phone they come from Ore's
@@ -206,6 +206,7 @@ function drop(p: string) {
 type Invoke = <T>(cmd: string, args: Record<string, unknown> | Uint8Array, options?: { headers: Record<string, string> }) => Promise<T>;
 type Stamped = [rel: string, mtime: number, stamp: string];
 export type Scan = { files: Stamped[]; waiting: string[]; other?: string[]; blocked?: string[]; blockedDirs?: string[]; agentLink?: boolean };
+export type FirstScan = Scan & { startedAt: number };
 export type LibraryMode = { local: boolean; syncing: boolean; relative?: string | null };
 let disk: { root: string; key: string; prefix: string; invoke: Invoke } & LibraryMode | null = null;
 /** Each file's native stamp as last read or written, to tell what the Mac changed since. */
@@ -357,7 +358,7 @@ export async function saveToDisk() {
 export const folderKey = (root: string, { local, relative }: LibraryMode) => local && relative ? "app:" + relative : root;
 
 /** Load the files already on this phone. The next scan brings in late downloads. */
-export async function mountDisk(prefix: string, root: string, invoke: Invoke, mode: LibraryMode = { local: false, syncing: false }, listing?: Promise<Scan>) {
+export async function mountDisk(prefix: string, root: string, invoke: Invoke, mode: LibraryMode = { local: false, syncing: false }, listing?: Promise<FirstScan>) {
   const { local, syncing } = mode;
   const key = folderKey(root, mode);
   disk = { root, key, prefix, invoke, local, syncing };
@@ -372,11 +373,15 @@ export async function mountDisk(prefix: string, root: string, invoke: Invoke, mo
       addDirs(p);
     }
   }).catch(() => {});
-  const scan = await (listing ?? invoke<Scan>("library_scan", { root, local }));
+  // A long read or suspension can outlive the first listing. The first command
+  // ages it from the scan request, even when React started after that request.
+  const startedAt = Date.now();
+  const scan = listing ? await listing : { ...await invoke<Scan>("library_scan", { root, local }), startedAt };
   setUnavailable(scan);
   await read(scan.files);
   listOthers(scan.other);
-  lastSync = scannedAt = Date.now();
+  scannedAt = scan.startedAt;
+  lastSync = Date.now();
   // iOS may suspend the app soon after it leaves the screen: what it wrote goes now.
   addEventListener("visibilitychange", () => document.hidden && void flush());
 }
@@ -501,7 +506,7 @@ export { FRESH_MS };
 /** True when it read something in. It waits for no write: while this phone's own are still going out (an hour's
  *  audio can take a while) it leaves the folder for the next scan, so a command never waits on an upload. */
 export async function fresh(within = FRESH_MS): Promise<boolean> {
-  if (!disk || Date.now() - scannedAt < within || inFlight || unsent.size) return false;
+  if (!disk || recentScan(scannedAt, within) || inFlight || unsent.size) return false;
   const came = await scan();
   if (came) unseen = true;
   return came;

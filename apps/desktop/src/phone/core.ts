@@ -10,7 +10,7 @@ import { parseHeader } from "./headers";
 import * as Mdast from "mdast-util-from-markdown";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { libraryDir, setLibraryRoot, shared } from "./tauri-core";
+import { deliverPendingShares, libraryDir, setLibraryRoot } from "./tauri-core";
 import { syncProblem } from "../sync-said";
 import { forgetPush, registerPush, syncNow } from "./sync";
 import { existsSync, folderKey, fresh, load, mkdirSync, mount, mountDisk, readdirSync, readFileSync, rescan, rmSync, saved, syncState, writeFileSync } from "./fs";
@@ -272,7 +272,7 @@ export const pull = () =>
   booted
     ? booted
         .then(async () => {
-          const came = isTauri() ? await shared() : 0;
+          const came = isTauri() ? await deliverPendingShares() : 0;
           // The app can import this file while offline. Waiting for a pull first can hold the
           // share behind a suspended request for minutes. The import below asks for its own sync.
           if (came > 0) {

@@ -477,6 +477,49 @@ for (const whole of [false, true]) test(`a cold iPhone cannot use incomplete rat
   });
 });
 
+for (const elapsed of [1100, -1000]) test(`the first command rechecks a listing that aged while reading files (${elapsed} ms, F-new-phone-mount-age)`, async () => {
+  const out = await phone(String.raw`
+    const { phoneOpening } = await import("./src/phone/opening.ts");
+    const { fresh } = await import("./src/phone/fs.ts");
+    const started = Date.now();
+    let now = started, scans = 0;
+    Date.now = () => now;
+    const listed = Promise.withResolvers(), reading = Promise.withResolvers(), release = Promise.withResolvers();
+    const disk = { "skills.yaml": "skills: []" };
+    const shell = async (cmd, args) => {
+      if (cmd === "library_dir") return { root: "/folder", local: true, syncing: false };
+      if (cmd === "share_inbox") return 0;
+      if (cmd === "library_scan") {
+        scans++;
+        listed.resolve();
+        return { files: Object.keys(disk).map(p => [p,1,"1"]), waiting: [] };
+      }
+      if (cmd === "library_read") {
+        reading.resolve();
+        await release.promise;
+        return args.paths.map(p => disk[p]);
+      }
+      return invoke(cmd, args);
+    };
+    const opening = phoneOpening(shell);
+    await opening.prepare();
+    await listed.promise;
+    now += 700;
+    const folder = await opening.directory();
+    const mounting = mountDisk("/lib", folder.root, shell, folder, folder.firstScan());
+    await reading.promise;
+    const review = "reviews/2026-12.mac.jsonl";
+    disk[review] = '{"rating":3}';
+    now = started + ${elapsed};
+    release.resolve();
+    await mounting;
+    await fresh();
+    const path = "/lib/" + review;
+    console.log(JSON.stringify({ scans, review: existsSync(path) && readFileSync(path, "utf8") }));
+  `);
+  expect(out).toEqual({ scans: 2, review: '{"rating":3}' });
+});
+
 for (const folder of ["skills", "skills/learning", "skills/Study", "skills/Work", "skills/Work/My course", "skills/Work/My course/.skill"]) test(`the phone waits for the skill note's folder before opening an empty editor (${folder}, F-new-phone-note-parent)`, async () => {
   const out = await phone(String.raw`
     const fs = await import("./src/phone/fs.ts");
