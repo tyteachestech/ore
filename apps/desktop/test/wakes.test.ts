@@ -17,6 +17,7 @@ test("a rename, delete or restore of a skill or source wakes open screens; other
 test("a source filed in or out of a skill wakes open screens", () => {
   expect(wakesScreens(["edit", "01ABC", "--skills", "learning"])).toBe(true);
   expect(wakesScreens(["edit", "01ABC", "--skills="])).toBe(true);
+  expect(wakesScreens(["edit", "01ABC", "--filing", '{"filed":["learning"]}', "--undo"])).toBe(true);
 });
 
 

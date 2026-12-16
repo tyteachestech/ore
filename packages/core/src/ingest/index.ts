@@ -10,13 +10,13 @@ import { parseFrontmatter, stringifyFrontmatter } from "../frontmatter.ts";
 import { deviceName, latestRevs, realNow, sha256, subdirs, writeAtomic } from "../fsutil.ts";
 import { isUlid, nowIso, ulid } from "../ids.ts";
 import { THEIRS_FIRST_MS, importQueued } from "../inbox.ts";
-import { allItems, createItem, findItem, keepPreview, ItemMetaSchema, readItemDir, setItemArchived, sourceFile, updateItemMeta, writeSource, type Asset, type Item, type ItemMeta, type ItemType, type NewItem } from "../items.ts";
+import { allItems, createItem, findItem, keepPreview, ItemMetaSchema, readItemDir, sourceFile, updateItemMeta, writeSource, type Asset, type Item, type ItemMeta, type ItemType, type NewItem } from "../items.ts";
 import { audiobookWords, type BookAudio } from "../audiobook.ts";
 import { paths, type Library } from "../library.ts";
 import { proseLines } from "../links.ts";
 import { withLock } from "../lock.ts";
 import { keepOriginalView, savedHtmlView, VIEW_HTML, VIEW_MANIFEST } from "../original-view.ts";
-import { loadSkills, setItemSkills, unarchiveFiled } from "../skills.ts";
+import { loadSkills, fileItemSkills, unarchiveFiled } from "../skills.ts";
 import { localImageSaves, saveImages, withImages } from "./assets.ts";
 import { recordEnd } from "../cut.ts";
 import { chapterLines } from "../ai/recall.ts";
@@ -821,7 +821,7 @@ function sameText(lib: Library, body: string): Item | undefined {
 }
 
 /** Kept sources: what adding one again did, so the app can say it ("Added to AI", "back from Archived"). */
-export type Kept = { kept: true; filed: string[]; restored: boolean; fromFeed: boolean };
+export type Kept = { kept: true; filed: string[]; preserved?: Record<string, string[]>; restored: boolean; fromFeed: boolean };
 
 /** A source already in the library, added again: filed under the new skills too, and back from the
  *  archive if it was there, since adding it again means he wants it. */
@@ -842,11 +842,8 @@ async function keep(lib: Library, had: Item, opts: AddOptions, draft?: NewItem):
   });
   // A post he was previewing from the Feed, added on purpose: it is a source now.
   const fromFeed = await keepPreview(lib, had.meta.id);
-  const filed = (opts.skills ?? []).filter((k) => !had.meta.skills.includes(k));
-  if (filed.length) await setItemSkills(lib, had.meta.id, [...had.meta.skills, ...filed]);
-  const restored = !!had.meta.archived_at;
-  if (restored) await setItemArchived(lib, had.meta.id, false);
-  return { ...findItem(lib, had.meta.id), kept: true, filed, restored, fromFeed };
+  const { filed, preserved, restored } = await fileItemSkills(lib, had.meta.id, { filed: opts.skills ?? [], restore: true });
+  return { ...findItem(lib, had.meta.id), kept: true, filed, preserved, restored, fromFeed };
 }
 
 /** Whether a link reads best by fetching it (a video's transcript, a GitHub file, a PDF), not from the

@@ -215,3 +215,14 @@ test("a saved video lesson is the plan's by its video, however its link is writt
   expect([again.added, again.failed, again.kept]).toEqual([[], [], 1]);
   expect(listItems(lib).map((i) => i.meta.id)).toEqual([saved.meta.id]);
 });
+
+test("overlapping adds claim one restoration and only their own filings", async () => {
+  const lib = await tempLibrary();
+  const url = "https://example.com/previously-archived";
+  const item = await createItem(lib, { type: "article", title: "Practice", body: "Compare outcomes.", url });
+  await setItemArchived(lib, item.meta.id, true);
+  const receipts = await Promise.all(["learning", "teaching", "learning"].map((id) => addSource(lib, url, { skills: [id] })));
+  expect(receipts.filter((r) => r.restored)).toHaveLength(1);
+  expect(receipts.flatMap((r) => r.filed!).sort()).toEqual(["learning", "teaching"]);
+  expect(findItem(lib, item.meta.id).meta.skills.toSorted()).toEqual(["learning", "teaching"]);
+});

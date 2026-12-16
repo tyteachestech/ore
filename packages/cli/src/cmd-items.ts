@@ -5,7 +5,7 @@ import { markSkillFolders, originalViewFile, paths, sourceExcerpt, withLock } fr
 import {
   digAnswer, digAsk, digReady, digState, dropDig, endDig, startDig, type Dig,
   reimportSource,
-  checkItemSkills,
+  checkItemSkills, ImportFilingSchema,
   tryView,
   undoReimport,
   readTables,
@@ -87,7 +87,7 @@ async function keptFromFeed(lib: Library, item: Item): Promise<boolean> {
 /** The source returned by `ore add`. A duplicate can be both restored and newly filed. */
 const addedSource = (item: Awaited<ReturnType<typeof addSource>>, path: string, enrich: string) => ({
   id: item.meta.id, title: item.meta.title, type: item.meta.type, path, enrich,
-  ...(item.kept ? { kept: item.kept, filed: item.filed, restored: item.restored, status: item.meta.status, skills: item.meta.skills } : {}),
+  ...(item.kept ? { kept: item.kept, filed: item.filed, preserved: item.preserved, restored: item.restored, status: item.meta.status, skills: item.meta.skills } : {}),
 });
 export type AddedSource = ReturnType<typeof addedSource>;
 
@@ -689,11 +689,20 @@ export const itemCommands: Record<string, Command> = {
   },
 
   edit: {
-    usage: '<item> [--title "<t>"] [--author "<a>"] [--priority P1|P2|P3|""] [--skills a,b [--cards <json>]]   rename a source, set its author ("" clears it), set how much it matters over its skills\' importance (P1 Focus, P2 Normal, P3 Light; "" follows its skills again), or file it under exactly these skills ("" for none; its cards follow; the output\'s cards_before, passed back as --cards, puts each card\'s own skills back for Undo)',
-    options: { title: { type: "string" }, author: { type: "string" }, priority: { type: "string" }, skills: { type: "string" }, cards: { type: "string" } },
+    usage: '<item> [--title "<t>"] [--author "<a>"] [--priority P1|P2|P3|""] [--skills a,b [--cards <json>]] | <item> --filing <JSON from add> [--undo]   replay or undo an import filing, rename a source, set its author ("" clears it), set how much it matters over its skills\' importance (P1 Focus, P2 Normal, P3 Light; "" follows its skills again), or file it under exactly these skills ("" for none; its cards follow; the output\'s cards_before, passed back as --cards, puts each card\'s own skills back for Undo)',
+    options: { title: { type: "string" }, author: { type: "string" }, priority: { type: "string" }, skills: { type: "string" }, cards: { type: "string" }, filing: { type: "string" }, undo: { type: "boolean" } },
     async run([ref], f) {
       const lib = openLibrary();
       const id = findItem(lib, need(ref, "<item>")).meta.id;
+      if (f.filing !== undefined) {
+        if ([f.title, f.author, f.priority, f.skills, f.cards].some((flag) => flag !== undefined)) throw new Error("--filing must be a separate edit");
+        let filing;
+        try { filing = ImportFilingSchema.parse(JSON.parse(str(f.filing)!)); }
+        catch { throw new Error("--filing needs the filed skills and optional preserved exercise skills from an import"); }
+        const { meta } = await fileItemSkills(lib, id, { ...filing, undo: !!f.undo });
+        return { data: meta, text: meta.title };
+      }
+      if (f.undo) throw new Error("--undo needs --filing");
       if (f.title === undefined && f.author === undefined && f.priority === undefined && f.skills === undefined) throw new Error("nothing to change (--title, --author, --priority or --skills)");
       // Every field is checked before the first is written, so a refused edit changes nothing.
       let cards: Record<string, string[]> | undefined;

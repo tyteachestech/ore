@@ -9,10 +9,9 @@ export function importHistory(results: AddedSource[], run: typeof ore, refresh: 
   const archive = new Set<string>();
   for (const r of results) {
     if (!r.kept || r.restored) archive.add(r.id);
-    if (r.filed?.length && r.skills) {
-      const now = r.skills;
-      const before = now.filter((id) => !r.filed!.includes(id));
-      steps.push((redo) => run("edit", r.id, "--skills", (redo ? now : before).join(",")));
+    if (r.filed?.length) {
+      const filing = JSON.stringify({ filed: r.filed, preserved: r.preserved });
+      steps.push((redo) => run("edit", r.id, "--filing", filing, ...(redo ? [] : ["--undo"])));
     }
   }
   for (const id of archive) steps.push((redo) => run("archive", id, ...(redo ? ["--undo"] : [])));
