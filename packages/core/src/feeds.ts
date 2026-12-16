@@ -3,12 +3,12 @@ import { join } from "node:path";
 import { z } from "zod";
 import { sourceCatalog, waitingForDetails, type SourceRow } from "./catalog.ts";
 import { readAnnotations } from "./annotations.ts";
-import { loadYaml, parseYaml } from "./frontmatter.ts";
+import { loadYaml, parseYaml, stringifyFrontmatter } from "./frontmatter.ts";
 import { appendJsonl, deviceLog, readLog, writeAtomic } from "./fsutil.ts";
 import { nowIso } from "./ids.ts";
 import { unreachable } from "./ingest/check.ts";
 import { addSource, linkKey, type Turn } from "./ingest/index.ts";
-import { findItem, keepPreview, updateItemMeta, type AiStamp, type Item } from "./items.ts";
+import { findItem, keepPreview, type AiStamp, type Item } from "./items.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
 import { readNotes } from "./notes.ts";
@@ -764,18 +764,22 @@ async function closePreview(lib: Library, id: string, expiredBefore?: number) {
   return r;
 }
 
-/** A post his one highlight kept, and he cancelled that highlight (Esc on a fresh selection, D15): an unsaved
- *  preview again, as if he had not selected (D107). Only a post of a feed he follows or has on Later, with nothing
- *  of his left in it and not finished: a source he added himself is never made a preview. */
-export async function unkeepPost(lib: Library, id: string): Promise<boolean> {
+/** Return an open post to a preview when he cancels its only highlight (D15)
+ *  or undoes an import. Only while the feed or Later still lists it, before
+ *  he finishes it and with none of his work left in it (D107). */
+export async function unkeepPost(lib: Library, id: string, expectedSkills?: string[]): Promise<boolean> {
   const posts = new Set([...Object.values(readCache(lib).feeds).flatMap((c) => c.posts).map((p) => linkKey(p.url)), ...laterMarks(lib).keys()]);
-  let done = false;
-  await updateItemMeta(lib, id, (m) => {
+  return withLock(paths.lock(lib), () => {
     const item = findItem(lib, id);
-    done = !m.preview && m.status !== "done" && !!m.url && posts.has(linkKey(m.url)) && !hasHisWork(item);
-    return done ? { ...m, preview: nowIso() } : m;
+    const m = item.meta;
+    if (m.preview || m.status === "done" || !m.url || !posts.has(linkKey(m.url))) return false;
+    // Undo of Add must not make a subsequently filed source disposable.
+    // Compare under the same lock as the write, including the primary skill.
+    if (expectedSkills && (expectedSkills.length !== m.skills.length || expectedSkills.some((s, i) => s !== m.skills[i]))) return false;
+    if (hasHisWork(item)) return false;
+    writeAtomic(item.docPath, stringifyFrontmatter({ ...m, preview: nowIso() }, item.body));
+    return true;
   });
-  return done;
 }
 
 /** Previews the app left behind (it quit with one open): kept if they hold his work, else deleted. */

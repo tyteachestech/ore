@@ -847,9 +847,11 @@ async function keep(lib: Library, had: Item, opts: AddOptions, draft?: NewItem):
     if (draft.originalView && original && bytes && Buffer.from(bytes).equals(readFileSync(original))) keepOriginalView(current.dir, draft.originalView);
   });
   // A post he was previewing from the Feed, added on purpose: it is a source now.
-  const { filed, preserved, topicSkills, restored, revived, fromFeed } = await fileItemSkills(lib, had.meta.id, { filed: opts.skills ?? [], restore: true, keepPreview: true });
+  const { meta, filed, preserved, topicSkills, restored, revived, fromFeed } = await fileItemSkills(lib, had.meta.id, { filed: opts.skills ?? [], restore: true, keepPreview: true });
   if (fromFeed) await clearLaterAfterKeep(lib);
-  return { ...findItem(lib, had.meta.id), kept: true, filed, preserved, topicSkills, restored, revived, fromFeed };
+  // The receipt needs the skills at the time we held the filing lock. A
+  // second filing may already have landed while clearing Later.
+  return { ...findItem(lib, had.meta.id), meta, kept: true, filed, preserved, topicSkills, restored, revived, fromFeed };
 }
 
 /** Whether a link reads best by fetching it (a video's transcript, a GitHub file, a PDF), not from the
