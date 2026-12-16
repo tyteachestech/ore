@@ -3,7 +3,7 @@ import { basename, dirname, join } from "node:path";
 import { z } from "zod";
 import { parseFrontmatter, stringifyFrontmatter } from "./frontmatter.ts";
 import { redoVersion, saveAutomaticUpdate, saveKeptPost } from "./feed-undo.ts";
-import { errorLine, fileStamp, requireLocal, sha256, subdirs, writeAtomic } from "./fsutil.ts";
+import { errorLine, fileStamp, localStat, requireLocal, sha256, subdirs, writeAtomic } from "./fsutil.ts";
 import { isUlid, nowIso, slugify, ulid } from "./ids.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
@@ -351,7 +351,10 @@ export function findItem(lib: Library, ref: string): Item {
   const key = ref.toUpperCase();
   let blocked: unknown;
   const exact = isUlid(key);
-  const folders = itemFolders(lib, exact ? (error) => { blocked = error; } : undefined);
+  const folders = itemFolders(lib, exact ? (error, dir) => {
+    if (dir.endsWith(`-${key}`)) throw error;
+    blocked = error;
+  } : undefined);
   const candidates = folders.filter((d) => {
     const id = d.slice(-26);
     return id === key || id.startsWith(key) || id.endsWith(key);
@@ -376,6 +379,9 @@ export function findItem(lib: Library, ref: string): Item {
       throw new Error(`This source’s doc.md can’t be read (${errorLine(e)}). Fix the lines between the --- lines at the top of ${basename(hits[0]!)}/doc.md`);
     }
   }
+  // A copy in Finder carries the same id. Its document cannot stand in for the original.
+  const waiting = candidates.find((dir) => existsSync(join(dir, ".doc.md.icloud")));
+  if (waiting) throw new Error(sourceWaiting(waiting));
   // Only doc.md knows the id after a Finder rename. Until we can check it,
   // an exact lookup can open a match elsewhere but cannot confirm a deletion.
   const renamed: Item[] = [];
@@ -396,8 +402,6 @@ export function findItem(lib: Library, ref: string): Item {
   // A renamed folder he then copied: one source, the one the lists show (real-use round 16, as F176).
   if (renamed.length > 1 && new Set(renamed.map((i) => i.meta.id)).size === 1) return oncePerId(renamed)[0]!;
   if (renamed.length > 1) throw new Error(`"${ref}" matches ${renamed.length} items; use more of the id`);
-  const waiting = candidates.find((dir) => existsSync(join(dir, ".doc.md.icloud")));
-  if (waiting) throw new Error(sourceWaiting(waiting));
   if (blocked) throw blocked;
   throw new Error(`no item matches "${ref}"`);
 }
@@ -440,22 +444,23 @@ export function itemsForChange(lib: Library, needed?: ReadonlySet<string>): Item
   requireLocal(paths.items(lib));
   let blocked: unknown;
   const items: Item[] = [];
-  for (const dir of itemFolders(lib, (error) => { blocked ??= error; })) {
-    if (needed && ID_END.test(dir) && !needed.has(dir.slice(-26))) continue;
+  const unrelated = (dir: string) => needed && ID_END.test(dir) && !needed.has(dir.slice(-26));
+  const unavailable = (error: unknown, path: string) => {
+    if (unrelated(path)) return;
+    if (ID_END.test(path)) throw error;
+    blocked ??= error;
+  };
+  for (const dir of itemFolders(lib, unavailable)) {
+    if (unrelated(dir)) continue;
     try {
-      const path = join(dir, "doc.md");
-      requireLocal(path);
-      const info = statSync(path, { throwIfNoEntry: false });
-      if (!info) continue;
-      // A previously opened document can still be shown while it downloads.
-      // Its old contents must never be used for a write.
-      if ("unavailable" in info && info.unavailable) throw info.unavailable;
+      if (!localStat(join(dir, "doc.md"))) continue;
       const item = readItemDir(dir);
       if (!item.meta.preview && (!needed || needed.has(item.meta.id))) items.push(item);
-    } catch (e) { blocked ??= e; }
+    } catch (e) { unavailable(e, dir); }
   }
   const found = oncePerId(items);
-  if (blocked && (!needed || found.length !== needed.size)) throw blocked;
+  // A Finder copy can carry the right id while the preferred folder is still away.
+  if (blocked && (!needed || found.length !== needed.size || found.some((i) => !i.dir.endsWith(i.meta.id)))) throw blocked;
   return found;
 }
 

@@ -35,6 +35,15 @@ export function requireLocal(path: string): void {
     throw new Error(`“${basename(path)}” is in iCloud. Download it in Finder, then try again.`);
 }
 
+/** Check the Mac placeholder and the phone's blocked path before treating a file or
+ *  folder as absent. The phone may keep an old document readable during a download. */
+export function localStat(path: string) {
+  requireLocal(path);
+  const info = statSync(path, { throwIfNoEntry: false });
+  if (info && "unavailable" in info && info.unavailable) throw info.unavailable;
+  return info;
+}
+
 /** A whole-skill change must see all exercises and topics that name the skill. */
 export function localMarkdownNames(dir: string): string[] {
   requireLocal(dir);

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { copyFileSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { listCards, writeNewCard } from "../src/cards.ts";
 import { sourceCatalog } from "../src/catalog.ts";
@@ -13,7 +13,7 @@ import { paths } from "../src/library.ts";
 import { getNotes, setNotes } from "../src/notes.ts";
 import { readReviews, reviewLogFiles } from "../src/reviews.ts";
 import { endSession, readSessions, startSession } from "../src/sessions.ts";
-import { acceptSuggestedSkill, loadSkills, removeSkill, restoreSkill, undoSuggestedSkill } from "../src/skills.ts";
+import { acceptSuggestedSkill, fileItemSkills, loadSkills, removeSkill, restoreSkill, undoSuggestedSkill } from "../src/skills.ts";
 import { cardHistory, dueQueue, recordReview } from "../src/study.ts";
 import { reviewOpening, today } from "../src/today.ts";
 import { ensureTopic, readTopic } from "../src/topics.ts";
@@ -461,6 +461,47 @@ test("Undo Delete waits for the topics named in its receipt", async () => {
   renameSync(holder, topic.path);
   await restoreSkill(lib, removed);
   expect(readTopic(lib, topic.slug)?.meta.skills).toEqual(["learning"]);
+});
+
+for (const scope of ["file", "folder", "second folder ending in the id"]) test(`Undo Delete waits for the original source even with a readable Finder copy (${scope}, F-new-undo-source-copy)`, async () => {
+  const { lib, item } = await library();
+  await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, skills: ["learning"] }));
+  const { removed } = await removeSkill(lib, "learning", { archive: true });
+  const copy = scope === "second folder ending in the id" ? join(dirname(item.dir), "zzz-" + item.meta.id) : item.dir + " copy";
+  mkdirSync(copy);
+  const doc = join(copy, "doc.md");
+  copyFileSync(item.docPath, doc);
+  const original = scope === "folder" ? item.dir : item.docPath;
+  const holder = evict(original);
+  const bytes = () => [paths.skills(lib), doc].map((p) => readFileSync(p, "utf8"));
+  const before = bytes();
+  await expect(restoreSkill(lib, removed)).rejects.toThrow(/iCloud.*Finder/);
+  expect(bytes()).toEqual(before);
+  renameSync(holder, original);
+  await restoreSkill(lib, removed);
+  expect(findItem(lib, item.meta.id).meta.skills).toEqual(["learning"]);
+  expect(readFileSync(doc, "utf8")).toBe(before[1]!);
+});
+
+test("Undo of an import cannot unfile a copy while the original source is away (F-new-import-source-copy)", async () => {
+  const { lib, item } = await library();
+  const id = item.meta.id;
+  const { filed, preserved } = await fileItemSkills(lib, id, { filed: ["teaching"] });
+  const copy = item.dir + " copy";
+  mkdirSync(copy);
+  const doc = join(copy, "doc.md");
+  copyFileSync(item.docPath, doc);
+  const before = readFileSync(doc, "utf8");
+  const undo = () => fileItemSkills(lib, id, { filed, preserved, undo: true });
+  for (const original of [item.docPath, item.dir]) {
+    const holder = evict(original);
+    await expect(undo()).rejects.toThrow(/iCloud.*Finder/);
+    expect(readFileSync(doc, "utf8")).toBe(before);
+    renameSync(holder, original);
+  }
+  await undo();
+  expect(findItem(lib, id).meta.skills).toEqual(item.meta.skills);
+  expect(readFileSync(doc, "utf8")).toBe(before);
 });
 
 test("Undo of a deleted skill skips actual deletions and waits for a single source in iCloud", async () => {
