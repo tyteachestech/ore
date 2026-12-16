@@ -182,7 +182,7 @@ export interface Device {
   remote: Remote;
   files: Files;
   state: State;
-  /** Persist the expected merge fingerprint before the file can land, without advancing the cursor. */
+  /** Save a merge fingerprint before a replacement lands, or its conflicting version before uploading. */
   checkpoint?: () => Promise<void> | void;
   /** After each file a pull took: how many of how many. The state then already holds it (save it there, and a sync
    *  cut off after resumes from that file on). */
@@ -201,6 +201,9 @@ export async function sync(device: Device): Promise<Result> {
   const result: Result = { conflicts: [], changed: 0 };
   for (let round = 0; round < ROUNDS; round++) {
     await pull(device, result);
+    // The next upload can replace the server's only current pointer to the other note. Keep it locally
+    // before that PUT: after a lost reply, a fresh pull would see only our own edit (F-new-sync-conflict-reply).
+    if (result.conflicts.some(notePath)) await device.checkpoint?.();
     const again = await push(device, result);
     if (!again) break;
     if (round === ROUNDS - 1) result.pending = true;

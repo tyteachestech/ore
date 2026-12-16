@@ -1,0 +1,301 @@
+// D222's actual path layout inside an isolated home. No system app, Keychain, iCloud or network.
+import { afterEach, expect, test } from "bun:test";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { initLibrary } from "../src/init.ts";
+
+const homes: string[] = [];
+afterEach(() => { for (const h of homes.splice(0)) rmSync(h, { recursive: true, force: true }); });
+const cli = join(import.meta.dir, "../../cli/src/ore.ts");
+async function mac() {
+  const user = realpathSync(mkdtempSync(join(tmpdir(), "ore-local-test-")));
+  homes.push(user);
+  const root = join(user, "Ore");
+  const cloud = join(user, "Library/Mobile Documents/iCloud~com~tylerpoelking~ore/Documents");
+  const home = join(user, "app");
+  const env = { ...process.env, HOME: user, ORE_LIBRARY: root, ORE_SYNC_HOME: home, ORE_CLOUD_URL: "http://127.0.0.1:9", ORE_NO_ENRICH: "1" };
+  const ore = (...args: string[]) => {
+    const r = Bun.spawnSync([process.execPath, cli, "sync", ...args, "--json"], { env });
+    if (r.exitCode) throw new Error(r.stderr.toString());
+    return JSON.parse(r.stdout.toString());
+  };
+  await initLibrary(root);
+  // A Mac where Ore Sync was enabled already, then D222's move into iCloud Drive.
+  const { code } = ore("on");
+  mkdirSync(join(cloud, ".."), { recursive: true });
+  renameSync(root, cloud);
+  symlinkSync(cloud, root);
+  return { user, root, cloud, home, env, ore, code };
+}
+
+test("only a confirmed local move switches ~/Ore, preserving hidden work, the original and the Mac's recovery code", async () => {
+  const { root, cloud, ore, code } = await mac();
+  mkdirSync(join(cloud, "skills/learning"), { recursive: true });
+  const kept = ["skills/learning/.skill", ".ore/session", ".git/HEAD", ".custom-notes", ".index/feeds.json"];
+  for (const p of kept.filter((p) => p !== ".git/HEAD")) writeFileSync(join(cloud, p), p);
+  const before = kept.map((p) => readFileSync(join(cloud, p)));
+  expect(ore("status").folder).toBe("icloud");
+  expect(() => ore("local")).toThrow(/confirm/);
+  expect(realpathSync(root)).toBe(cloud);
+  expect(ore("code").code === code).toBe(true);
+  expect(realpathSync(root)).toBe(cloud);
+
+  const result = ore("local", "--confirm");
+  const local = realpathSync(root);
+  expect(local).not.toBe(cloud);
+  expect(result).toMatchObject({ local, original: cloud });
+  expect(result.files).toBeGreaterThan(kept.length);
+  expect(readlinkSync(join(root, "CLAUDE.md"))).toBe("AGENTS.md");
+  expect(kept.map((p) => readFileSync(join(root, p)))).toEqual(before);
+  expect(ore("code").code === code).toBe(true);
+  writeFileSync(join(root, ".custom-notes"), "newest");
+  ore("off");
+  expect(ore("status")).toMatchObject({ on: false, folder: "local" });
+  expect(ore("local", "--confirm").local).toBe(local);
+  expect(readFileSync(join(root, ".custom-notes"), "utf8")).toBe("newest");
+  expect(kept.map((p) => readFileSync(join(cloud, p)))).toEqual(before);
+  expect((ore("on").code === code)).toBe(true);
+});
+
+test("iCloud stays the only writer until a new Ore Sync user confirms the move", async () => {
+  const { root, cloud, ore, home, env } = await mac();
+  rmSync(home, { recursive: true });
+  expect(() => { ore("on"); }).toThrow(/local --confirm/);
+  env.ORE_LIBRARY = cloud;
+  expect(() => { ore("on"); }).toThrow(/iCloud/);
+  env.ORE_LIBRARY = root;
+  expect(realpathSync(root)).toBe(cloud);
+  expect(existsSync(join(home, "sync-key"))).toBe(false);
+  ore("local", "--confirm");
+  expect(ore("status")).toMatchObject({ on: false, folder: "local" });
+  ore("on");
+  expect(ore("status")).toMatchObject({ on: true, folder: "local" });
+});
+
+test("incomplete sync history cannot authorize a Mac switch or be silently replaced", async () => {
+  const { root, cloud, ore, home } = await mac();
+  const path = join(home, "sync-state.json");
+  for (const state of ["null", JSON.stringify({ library: root, state: { seq: 13, files: [] } }), JSON.stringify({ library: root, state: { seq: 1, files: { a: {} } } })]) {
+    writeFileSync(path, state);
+    expect(() => ore("local", "--confirm")).toThrow(/read sync history/i);
+    expect(readFileSync(path, "utf8")).toBe(state);
+    expect(realpathSync(root)).toBe(cloud);
+  }
+});
+
+test("an offloaded file anywhere in the tree or an incomplete source refuses the move before switching", async () => {
+  const { root, cloud, ore, user } = await mac();
+  const placeholder = join(cloud, ".ore/.my-note.icloud");
+  writeFileSync(placeholder, "stand-in");
+  expect(() => ore("local", "--confirm")).toThrow(/download/i);
+  expect(realpathSync(root)).toBe(cloud);
+  expect(existsSync(join(user, "Ore Libraries"))).toBe(false);
+  rmSync(placeholder);
+  const item = join(cloud, "items/2026/book-01HZX4QK7M2N8P3R5T6V9W0YAB");
+  mkdirSync(item, { recursive: true });
+  writeFileSync(join(item, "notes.md"), "I need this back");
+  expect(() => ore("local", "--confirm")).toThrow(/doc.md/);
+  expect(realpathSync(root)).toBe(cloud);
+  writeFileSync(join(item, "doc.md"), "---\nid: cut");
+  expect(() => ore("local", "--confirm")).toThrow(/doc.md/);
+  expect(realpathSync(root)).toBe(cloud);
+});
+
+test("a missing disposable index can be rebuilt, and a sync home inside the library is refused", async () => {
+  const { root, cloud, home, env, ore } = await mac();
+  rmSync(join(cloud, ".index"), { recursive: true });
+  env.ORE_SYNC_HOME = join(cloud, ".ore/private");
+  expect(() => ore("local", "--confirm")).toThrow(/sync settings.*outside/i);
+  expect(realpathSync(root)).toBe(cloud);
+  env.ORE_SYNC_HOME = home;
+  ore("local", "--confirm");
+  expect(existsSync(join(root, ".index/library.sqlite"))).toBe(true);
+  expect(existsSync(join(cloud, ".index"))).toBe(false);
+});
+
+test("a link out of the library cannot redirect the move's lock files or copy data in from elsewhere", async () => {
+  const { root, cloud, ore, user } = await mac();
+  const outside = join(user, "outside");
+  mkdirSync(outside);
+  renameSync(join(cloud, ".ore"), join(cloud, "old"));
+  symlinkSync(outside, join(cloud, ".ore"));
+  expect(() => ore("local", "--confirm")).toThrow(/\.ore/);
+  expect(realpathSync(root)).toBe(cloud);
+  expect(existsSync(join(outside, "lock"))).toBe(false);
+  rmSync(join(cloud, ".ore"));
+  renameSync(join(cloud, "old"), join(cloud, ".ore"));
+  symlinkSync(outside, join(cloud, "notes"));
+  expect(() => ore("local", "--confirm")).toThrow(/notes/);
+  expect(realpathSync(root)).toBe(cloud);
+  rmSync(root);
+  symlinkSync(outside, root);
+  expect(() => ore("local", "--confirm")).toThrow(/iCloud Drive folder/);
+  expect(realpathSync(root)).toBe(outside);
+});
+
+// Stop or alter a real copy at the OS boundary. The command, file reads, hashing, writes and rename all run.
+function fault(device: Awaited<ReturnType<typeof mac>>, kind: "stop" | "prepared" | "switched" | "edit" | "corrupt" | "added" | "retarget" | "late-source" | "late-copy") {
+  const preload = join(device.user, "fault.ts");
+  writeFileSync(preload, [
+    'import { mock } from "bun:test";',
+    'import fs from "node:fs";',
+    'const { copyFileSync, renameSync } = fs;',
+    'const kind = ' + JSON.stringify(kind) + ';',
+    'mock.module("node:fs", () => ({ ...fs, default: fs,',
+    '  copyFileSync(from, to, flags) {',
+    '    copyFileSync(from, to, flags);',
+    '    if (!from.endsWith("/.secret-lesson")) return;',
+    '    if (kind === "stop") process.kill(process.pid, "SIGKILL");',
+    '    if (kind === "edit") fs.writeFileSync(from, "B");',
+    '    if (kind === "corrupt") fs.writeFileSync(to, "X");',
+    '    if (kind === "added") fs.writeFileSync(from + "-new", "new");',
+    '    if (kind === "retarget") { fs.unlinkSync(process.env.ORE_LIBRARY); fs.writeFileSync(process.env.ORE_LIBRARY, "leave this alone"); }',
+    '  },',
+    '  renameSync(from, to) {',
+    '    renameSync(from, to);',
+    '    if (to.endsWith("/sync-local.json")) {',
+    '      if (kind === "prepared") process.kill(process.pid, "SIGKILL");',
+    '      if (kind === "late-source") fs.writeFileSync(process.env.ORE_LIBRARY + "/.secret-lesson", "B");',
+    '      if (kind === "late-copy") fs.writeFileSync(JSON.parse(fs.readFileSync(to, "utf8")).local + "/.secret-lesson", "X");',
+    '    }',
+    '    if (to === process.env.ORE_LIBRARY && kind === "switched") process.kill(process.pid, "SIGKILL");',
+    '  },',
+    '}));',
+  ].join("\n"));
+  return Bun.spawnSync([process.execPath, "--preload", preload, cli, "sync", "local", "--confirm", "--json"], { env: device.env });
+}
+
+test("real process death on either side of the link swap always leaves one whole library, and retry keeps newer edits", async () => {
+  const device = await mac();
+  const { root, cloud, ore } = device;
+  const note = join(root, ".secret-lesson");
+  writeFileSync(note, "A");
+  expect(fault(device, "stop").signalCode).toBe("SIGKILL");
+  expect(realpathSync(root)).toBe(cloud);
+  expect(fault(device, "prepared").signalCode).toBe("SIGKILL");
+  expect(ore("status").folder).toBe("icloud");
+  writeFileSync(note, "after the interruption");
+  expect(fault(device, "switched").signalCode).toBe("SIGKILL");
+  const selected = realpathSync(root);
+  expect(selected).not.toBe(cloud);
+  expect(readFileSync(note, "utf8")).toBe("after the interruption");
+  writeFileSync(note, "latest");
+  expect(ore("local", "--confirm").local).toBe(selected);
+  expect(readFileSync(note, "utf8")).toBe("latest");
+  expect(readFileSync(join(cloud, ".secret-lesson"), "utf8")).toBe("after the interruption");
+});
+
+test("a last edit after verification of either tree still blocks the switch and retry keeps the original", async () => {
+  for (const kind of ["late-source", "late-copy"] as const) {
+    const device = await mac();
+    const { root, cloud, ore } = device;
+    writeFileSync(join(root, ".secret-lesson"), "A");
+    expect(fault(device, kind).stderr.toString()).toMatch(/changed|verify/);
+    expect(realpathSync(root)).toBe(cloud);
+    ore("local", "--confirm");
+    expect(readFileSync(join(root, ".secret-lesson"), "utf8")).toBe(kind === "late-source" ? "B" : "A");
+  }
+}, 30_000);
+
+test("an abandoned staging folder cannot be selected later by replacing the active link", async () => {
+  const device = await mac();
+  const { root, cloud, ore, home } = device;
+  writeFileSync(join(root, ".secret-lesson"), "A");
+  expect(fault(device, "prepared").signalCode).toBe("SIGKILL");
+  const pending = JSON.parse(readFileSync(join(home, "sync-local.json"), "utf8"));
+  writeFileSync(join(cloud, ".secret-lesson"), "newer");
+  renameSync(root, root + "-saved");
+  symlinkSync(pending.local, root);
+  expect(() => { ore("code"); }).toThrow(/verified local library/);
+  renameSync(root + "-saved", root);
+  ore("local", "--confirm");
+  expect(readFileSync(join(root, ".secret-lesson"), "utf8")).toBe("newer");
+});
+
+test("a changed source, new entry, bad copy or replaced ~/Ore all prevent the switch", async () => {
+  for (const kind of ["edit", "added", "corrupt", "retarget"] as const) {
+    const device = await mac();
+    const { root, cloud } = device;
+    writeFileSync(join(root, ".secret-lesson"), "A");
+    const r = fault(device, kind);
+    expect(r.exitCode).not.toBe(0);
+    expect(r.stderr.toString()).toMatch(/changed|verify/);
+    if (kind === "retarget") expect(readFileSync(root, "utf8")).toBe("leave this alone");
+    else expect(realpathSync(root)).toBe(cloud);
+    expect(readFileSync(join(cloud, ".secret-lesson"), "utf8")).toBe(kind === "edit" ? "B" : "A");
+  }
+});
+
+test("a moved library cannot silently sync a stale iCloud link, a lookalike copy or a replacement folder", async () => {
+  const { root, cloud, user, ore } = await mac();
+  const { local } = ore("local", "--confirm");
+  const other = join(user, "Ore Libraries/Mac-unverified");
+  mkdirSync(other);
+  for (const target of [cloud, other]) {
+    rmSync(root);
+    symlinkSync(target, root);
+    expect(() => { ore("code"); }).toThrow(/verified local library/);
+    expect(() => ore("local", "--confirm")).toThrow(/verified local library/);
+  }
+  rmSync(root);
+  symlinkSync(local, root);
+  expect(ore("status").folder).toBe("local");
+  renameSync(local, local + "-moved");
+  mkdirSync(local);
+  expect(() => ore("status")).toThrow(/verified local library/);
+});
+
+test("the Mac’s ordinary-name dataless files and directories are unavailable to sync and cannot be switched", async () => {
+  const { root, cloud, user, env } = await mac();
+  const file = join(cloud, "items/photo.bin");
+  writeFileSync(file, "local placeholder");
+  const probe = join(user, "mac-flags.ts");
+  // The native process boundary only. This result models Darwin st_flags without asking iCloud for a file.
+  writeFileSync(probe, [
+    'Object.defineProperty(process, "platform", { value: "darwin" });',
+    'const real = Bun.spawnSync;',
+    'Bun.spawnSync = (cmd, ...args) => Array.isArray(cmd) && cmd[0] === "/usr/bin/find" && cmd.includes("+dataless")',
+    '  ? { exitCode: 0, stdout: Buffer.from(' + JSON.stringify(file + "\0" + join(cloud, "cards") + "\0") + ') } : real(cmd, ...args);',
+  ].join("\n"));
+  const script = [
+    'import { folderFiles } from ' + JSON.stringify(join(import.meta.dir, "../src/sync/folder.ts")) + ';',
+    'const files = folderFiles({ root: process.env.ORE_LIBRARY }, ["cards/prior.md"]);',
+    'const list = await files.list();',
+    'const unavailable = async (p) => files.read(p).then(() => false, (e) => e.constructor.name === "Away");',
+    'console.log(JSON.stringify([list.includes("cards/prior.md"), await unavailable("items/photo.bin"), await unavailable("cards/prior.md")]));',
+  ].join("\n");
+  const check = Bun.spawnSync([process.execPath, "--preload", probe, "-e", script], { env });
+  expect(check.stderr.toString()).toBe("");
+  expect(JSON.parse(check.stdout.toString())).toEqual([true, true, true]);
+  const move = Bun.spawnSync([process.execPath, "--preload", probe, cli, "sync", "local", "--confirm"], { env });
+  expect(move.stderr.toString()).toMatch(/Download Now/);
+  expect(realpathSync(root)).toBe(cloud);
+});
+
+test("a CLI watch on the previous folder ends after another command switches the link", async () => {
+  const { env, ore, user } = await mac();
+  const signal = join(user, "watch-started");
+  const preload = join(user, "watch.ts");
+  writeFileSync(preload, [
+    'import { mock } from "bun:test";',
+    'import fs from "node:fs";',
+    'const { watch } = fs;',
+    'mock.module("node:fs", () => ({ ...fs, default: fs, watch(...args) {',
+    '  const watcher = watch(...args);',
+    '  fs.writeFileSync(' + JSON.stringify(signal) + ', "watching");',
+    '  return watcher;',
+    '} }));',
+  ].join("\n"));
+  const child = Bun.spawn([process.execPath, "--preload", preload, cli, "sync", "watch"], { env, stdout: "pipe", stderr: "pipe" });
+  try {
+    const by = Date.now() + 8_000;
+    while (!existsSync(signal) && child.exitCode === null && Date.now() < by) await Bun.sleep(20);
+    expect(existsSync(signal)).toBe(true);
+    ore("local", "--confirm");
+    expect(await Promise.race([child.exited, Bun.sleep(5000).then(() => "still on iCloud")])).toBe(0);
+  } finally {
+    if (child.exitCode === null) child.kill();
+    await child.exited;
+  }
+}, 20_000);

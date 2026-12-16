@@ -1,13 +1,13 @@
 // Ore Sync on the Mac: `ore sync` on two library folders through a real Ore Cloud server (in this process, on a
 // port), each "Mac" with its own key, session and state beside the app's data (ORE_SYNC_HOME).
-import { afterAll, beforeAll, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Away, Changed } from "@ore/core/sync/client";
 import { folderFiles } from "@ore/core/sync/folder";
 import { initLibrary } from "@ore/core/init";
-import { openLibrary } from "@ore/core";
+import { openIndex, openLibrary, readReviews, replay } from "@ore/core";
 import type { Sync } from "../src/handler.ts";
 import { library, syncRoute, type Blobs, type Library } from "../src/library.ts";
 import { makeHandler } from "../src/server.ts";
@@ -26,33 +26,119 @@ const of = (p: string) => {
 const store: Sync = { route: (p, req, url) => syncRoute(of(p), req, url), wipe: (p) => of(p).wipe() };
 let server: ReturnType<typeof Bun.serve>;
 let session = "";
+let hold: ((req: Request, answer: Response) => Promise<void>) | undefined;
+const homes: string[] = [];
+afterEach(() => {
+  hold = undefined;
+  libs.clear(); // A fresh library per test, even though the server issues one disposable account.
+  for (const dir of homes.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
 
 beforeAll(async () => {
   const { auth, as } = testAuth();
   const handle = makeHandler(auth, undefined, undefined, undefined, store);
-  server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: (req) => handle(req) });
+  server = Bun.serve({ port: 0, hostname: "127.0.0.1", async fetch(req) {
+    const answer = await handle(req);
+    await hold?.(req, answer);
+    return answer;
+  } });
   session = await as();
 });
 afterAll(() => server?.stop(true));
 
-async function mac() {
-  const root = mkdtempSync(join(tmpdir(), "ore-sync-lib-"));
+async function mac(device = "mac") {
+  const user = realpathSync(mkdtempSync(join(tmpdir(), "ore-sync-test-")));
+  homes.push(user);
+  const root = join(user, "Ore");
   await initLibrary(root);
-  const home = mkdtempSync(join(tmpdir(), "ore-sync-home-"));
+  const home = join(user, "app");
+  mkdirSync(home);
   writeFileSync(join(home, "cloud-session"), session);
-  const ore = async (...args: string[]) => {
-    const child = Bun.spawn(["bun", join(import.meta.dir, "../../cli/src/ore.ts"), ...args, "--json"], {
-      env: { ...process.env, ORE_LIBRARY: root, ORE_SYNC_HOME: home, ORE_CLOUD_URL: `http://127.0.0.1:${server.port}`, ORE_NO_ENRICH: "1" },
+  const env: NodeJS.ProcessEnv = { ...process.env, HOME: user, ORE_DEVICE: device, ORE_LIBRARY: root, ORE_SYNC_HOME: home, ORE_CLOUD_URL: `http://127.0.0.1:${server.port}`, ORE_NO_ENRICH: "1", NO_PROXY: "*", no_proxy: "*" };
+  const start = (...args: string[]) =>
+    Bun.spawn([process.execPath, join(import.meta.dir, "../../cli/src/ore.ts"), ...args, "--json"], {
+      env,
       stdout: "pipe",
       stderr: "pipe",
     });
+  const ore = async (...args: string[]) => {
+    const child = start(...args);
     const [out, err, code] = [await new Response(child.stdout).text(), await new Response(child.stderr).text(), await child.exited];
     if (code) throw new Error(err || out);
     return JSON.parse(out);
   };
   const file = (p: string) => join(root, p);
-  return { root, home, ore, file };
+  const intoCloud = () => {
+    const cloud = join(user, "Library/Mobile Documents/iCloud~com~tylerpoelking~ore/Documents");
+    mkdirSync(join(cloud, ".."), { recursive: true });
+    renameSync(root, cloud);
+    symlinkSync(cloud, root);
+    return cloud;
+  };
+  return { root, home, ore, file, env, start, intoCloud };
 }
+
+// Stop the real CLI after the local server accepted a request, before its response can reach disk.
+async function interrupt(device: Awaited<ReturnType<typeof mac>>, match: (req: Request) => boolean, during?: () => Promise<void>) {
+  const seen = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  hold = async (req, answer) => {
+    if (!answer.ok || !match(req)) return;
+    hold = undefined;
+    seen.resolve();
+    await resume.promise;
+  };
+  const child = device.start("sync");
+  try {
+    await Promise.race([seen.promise, child.exited.then(async () => { throw new Error("Transfer finished before interruption: " + await new Response(child.stderr).text()); })]);
+    await during?.();
+  } finally {
+    child.kill("SIGKILL");
+    await child.exited;
+    resume.resolve();
+    hold = undefined;
+  }
+  expect(child.signalCode).toBe("SIGKILL");
+}
+
+test("a live transfer keeps the original until it finishes, and a dead owner cannot strand the move", async () => {
+  const a = await mac();
+  await a.ore("sync", "on");
+  const cloud = a.intoCloud();
+  await interrupt(a, (r) => new URL(r.url).pathname === "/sync/changes", async () => {
+    await expect(a.ore("sync", "off")).rejects.toThrow(/busy|in progress/);
+    await expect(a.ore("sync", "local", "--confirm")).rejects.toThrow(/busy|in progress/);
+    expect(realpathSync(a.root)).toBe(cloud);
+  });
+  expect((await a.ore("sync", "local", "--confirm")).original).toBe(cloud);
+  expect(realpathSync(a.root)).not.toBe(cloud);
+  expect((await a.ore("sync")).conflicts).toEqual([]);
+}, 30_000);
+
+test("a stale transfer never writes through a replaced ~/Ore link or saves that folder’s cursor", async () => {
+  const a = await mac();
+  const b = await mac();
+  const { code } = await a.ore("sync", "on");
+  await b.ore("sync", "join", code);
+  await b.ore("notes", "--skill", "ai", "--set", "private lesson");
+  await b.ore("sync");
+  a.intoCloud();
+  const { local } = await a.ore("sync", "local", "--confirm");
+  const unrelated = await mac();
+  hold = async (request) => {
+    if (new URL(request.url).pathname !== "/sync/changes") return;
+    hold = undefined;
+    rmSync(a.root);
+    symlinkSync(unrelated.root, a.root);
+  };
+  await expect(a.ore("sync")).rejects.toThrow(/library.*changed|verified local library/i);
+  expect((await unrelated.ore("notes", "--skill", "ai")).text).toBe("");
+  expect(existsSync(join(a.home, "sync-state.json"))).toBe(false);
+  rmSync(a.root);
+  symlinkSync(local, a.root);
+  await a.ore("sync");
+  expect((await a.ore("notes", "--skill", "ai")).text).toBe("private lesson");
+}, 30_000);
 
 test("ore sync: on makes a code, join takes it on the other device, and the library comes across; a note edited on both merges", async () => {
   const a = await mac();
@@ -93,6 +179,7 @@ test("ore sync says what's wrong in words: off, or not signed in", async () => {
 
 test("a file the app wrote while sync was merging it is left for the next sync, never overwritten", async () => {
   const root = mkdtempSync(join(tmpdir(), "ore-sync-folder-"));
+  homes.push(root);
   await initLibrary(root);
   const files = folderFiles(openLibrary(root));
   writeFileSync(join(root, "n.md"), "his newest");
@@ -106,6 +193,7 @@ test("a file the app wrote while sync was merging it is left for the next sync, 
 
 test("a file iCloud took off the Mac's disk is still listed, and reading it waits for iCloud to bring it back", async () => {
   const root = mkdtempSync(join(tmpdir(), "ore-sync-folder-"));
+  homes.push(root);
   await initLibrary(root);
   const files = folderFiles(openLibrary(root));
   mkdirSync(join(root, "items"), { recursive: true });
@@ -113,6 +201,19 @@ test("a file iCloud took off the Mac's disk is still listed, and reading it wait
   renameSync(join(root, "items/n.md"), join(root, "items/.n.md.icloud"));
   expect(await files.list()).toContain("items/n.md");
   await expect(files.read("items/n.md")).rejects.toBeInstanceOf(Away);
+});
+
+test("a linked folder cannot redirect a pulled write or hide a synced child as deleted", async () => {
+  const a = await mac();
+  const b = await mac();
+  const name = "skills/linked/note.md";
+  const files = folderFiles(openLibrary(a.root), [name]);
+  mkdirSync(a.file("skills"));
+  symlinkSync(b.root, a.file("skills/linked"));
+  await expect(files.write(name, new TextEncoder().encode("secret"), null)).rejects.toThrow();
+  expect(existsSync(b.file("note.md"))).toBe(false);
+  expect(await files.list()).toContain(name);
+  await expect(files.read(name)).rejects.toBeInstanceOf(Away);
 });
 
 test("Turn off then Turn on on the Mac keeps the same code, so the iPhone and the synced library still open", async () => {
@@ -124,13 +225,13 @@ test("Turn off then Turn on on the Mac keeps the same code, so the iPhone and th
 });
 
 test("Ore Sync syncs only the library it was turned on for: a scratch library (a test, a journey) never touches the synced one", async () => {
-  libs.clear(); // a library of its own on the server, under a key of its own
   const a = await mac();
   await a.ore("sync", "on");
   writeFileSync(a.file("mine.md"), "his");
   await a.ore("sync");
   // Another library with the same key and session: ORE_LIBRARY pointing elsewhere, as a test run does.
   const other = mkdtempSync(join(tmpdir(), "ore-sync-scratch-"));
+  homes.push(other);
   await initLibrary(other);
   const run = (...args: string[]) =>
     Bun.spawn(["bun", join(import.meta.dir, "../../cli/src/ore.ts"), ...args, "--json"], {
@@ -159,6 +260,8 @@ test("a key from before libraries were named belongs to the default library (~/O
   const a = await mac();
   await a.ore("sync", "on");
   rmSync(join(a.home, "sync-library"));
+  expect((await a.ore("sync", "status")).on).toBe(true);
+  a.env.ORE_LIBRARY = (await mac()).root;
   await expect(a.ore("sync")).rejects.toThrow(/only for the library at/);
 });
 
@@ -196,3 +299,129 @@ test("ore sync with no way to Ore Cloud says so in plain words", async () => {
   expect(out).toContain("Can’t reach Ore Cloud. Check your connection.");
   expect(out).not.toMatch(/ECONNREFUSED|ENOTFOUND|Unable to connect/);
 });
+
+// Two fresh CLI processes and sync homes. Stop one midway through a pull, then kill it after a same-line
+// conflict's PUT has committed but before it can see the reply. No test-only shortcuts in the sync protocol.
+test("two offline libraries keep every rating, highlight, exercise and both edits after interrupted pull and upload", async () => {
+  const a = await mac("desktop");
+  const b = await mac("phone");
+  const { code } = await a.ore("sync", "on");
+  const source = await a.ore("snippet", "--text", "Recall a fact before checking your notes.", "--skill", "learning");
+  const { writeNewCard } = await import("@ore/core/cards");
+  const card = writeNewCard(openLibrary(a.root), {
+    item: source.id, kind: "card", skills: ["learning"], topics: [], content_type: "concept",
+    question: "What comes before checking?", answer: "Recall.", rubric: [],
+  }).meta.id;
+  const { path } = await a.ore("notes", source.id, "--set", "Base note");
+  await a.ore("sync");
+  await b.ore("sync", "join", code);
+  let blobs = 0;
+  await interrupt(b, (r) => new URL(r.url).pathname.startsWith("/sync/blobs/") && ++blobs === 3);
+  await b.ore("sync");
+  expect((await b.ore("notes", source.id)).text).toBe("Base note");
+  expect((await b.ore("card", "show", card)).answer).toBe("Recall.");
+
+  const cloud = a.intoCloud();
+  await a.ore("sync", "local", "--confirm");
+  const first = await a.ore("review", card, "--rating", "2", "--confidence", "1", "--answer", "First attempt");
+  const undo = await a.ore("review", card, "--rating", "1", "--confidence", "1");
+  await a.ore("review", card, "--undo", undo.ts);
+  const next = await b.ore("review", card, "--rating", "3", "--confidence", "2", "--answer", "Second attempt");
+  const ha = await a.ore("highlight", source.id, "--exact", "Recall", "--intent", "card", "--note", "Desktop highlight");
+  const hb = await b.ore("highlight", source.id, "--exact", "a fact", "--intent", "keep", "--note", "Phone highlight");
+  const extra = await b.ore("snippet", "--text", "New while offline.");
+  await a.ore("card", "set", card, "--question", "What comes first?");
+  await a.ore("notes", source.id, "--set", "Desktop edit");
+  await b.ore("notes", source.id, "--set", "Phone edit");
+  expect(readFileSync(join(cloud, path), "utf8")).toBe("Base note");
+  await a.ore("sync");
+  const { keysFrom, fromRecoveryCode, fileId } = await import("@ore/core/sync/crypto");
+  const noteId = await fileId(await keysFrom(fromRecoveryCode(code)), path);
+  await interrupt(b, (r) => r.method === "PUT" && new URL(r.url).pathname === "/sync/files/" + noteId);
+  await b.ore("sync");
+  await a.ore("sync");
+  for (const device of [a, b]) {
+    const result = await device.ore("sync");
+    expect(result).toEqual({ changed: 0, conflicts: [] });
+    expect((await device.ore("show", extra.id)).body).toContain("New while offline.");
+    const read = await device.ore("show", source.id);
+    expect(read.body).toContain("Recall a fact before checking");
+    expect(read.annotations).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: ha.id, note: "Desktop highlight" }),
+      expect.objectContaining({ id: hb.id, note: "Phone highlight" }),
+    ]));
+    expect(read.annotations).toHaveLength(3);
+    expect((await device.ore("notes", source.id)).text).toBe("Phone edit");
+    await device.ore("reindex");
+    const exercise = await device.ore("card", "show", card);
+    expect(exercise.question).toBe("What comes first?");
+    expect(exercise.history.reviews).toEqual([{ ts: first.ts, rating: 2 }, { ts: next.ts, rating: 3 }]);
+    const lib = openLibrary(device.root);
+    const index = openIndex(lib);
+    try {
+      const [row] = index.cards();
+      const log = readReviews(lib);
+      expect(log.map((r) => r.answer)).toEqual(["First attempt", "Second attempt"]);
+      expect(row!.fsrs?.reps).toBe(2);
+      expect(row!.fsrs).toEqual(replay(log, row!.retention));
+    } finally { index.close(); }
+  }
+  const versions = (await b.ore("sync", "history")).notes;
+  const conflict = versions.find((v: { conflict: boolean }) => v.conflict);
+  expect(conflict?.path).toBe(path);
+  const other = await b.ore("sync", "history", conflict.blob);
+  expect(other).toBe("Desktop edit");
+  await b.ore("notes", source.id, "--set", "Phone edit\n" + other);
+  await b.ore("sync");
+  await a.ore("sync");
+  expect((await a.ore("notes", source.id)).text).toBe("Phone edit\nDesktop edit");
+  expect(readFileSync(join(cloud, path), "utf8")).toBe("Base note");
+  const left = folderFiles(openLibrary(a.root));
+  const right = folderFiles(openLibrary(b.root));
+  const names = (await left.list()).sort();
+  expect((await right.list()).sort()).toEqual(names);
+  for (const name of names) expect(await left.read(name)).toEqual(await right.read(name));
+}, 60_000);
+
+test("a previously synced note missing without a placeholder cannot turn a partial copy into a deletion", async () => {
+  const a = await mac();
+  await a.ore("sync", "on");
+  const { path } = await a.ore("notes", "--skill", "learning", "--set", "still coming");
+  await a.ore("sync");
+  const original = a.intoCloud();
+  rmSync(a.file(path));
+  await expect(a.ore("sync", "local", "--confirm")).rejects.toThrow(/notes.md/);
+  expect(realpathSync(a.root)).toBe(original);
+  writeFileSync(a.file(path), "restored");
+  await a.ore("sync", "local", "--confirm");
+  expect(readFileSync(a.file(path), "utf8")).toBe("restored");
+});
+
+test("offloaded folders preserve every previously synced child and don’t hold back an available note", async () => {
+  const a = await mac();
+  const b = await mac("phone");
+  const { code } = await a.ore("sync", "on");
+  await b.ore("sync", "join", code);
+  await a.ore("notes", "--skill", "learning", "--set", "unavailable");
+  await a.ore("sync");
+  await b.ore("sync");
+
+  const held = join(a.home, "off-disk");
+  renameSync(a.file("skills/learning"), held);
+  writeFileSync(a.file("skills/.learning.icloud"), "stand-in");
+  await a.ore("notes", "--skill", "ai", "--set", "available");
+  // No iCloud helper or external tools in this simulated home.
+  a.env.PATH = a.home;
+  expect((await a.ore("sync")).pending).toBe(true);
+  await b.ore("sync");
+  expect((await b.ore("notes", "--skill", "ai")).text).toBe("available");
+  expect((await b.ore("notes", "--skill", "learning")).text).toBe("unavailable");
+  await b.ore("notes", "--skill", "learning", "--set", "the phone’s edit");
+  await b.ore("sync");
+  expect((await a.ore("sync")).pending).toBe(true);
+  expect(existsSync(a.file("skills/learning"))).toBe(false);
+  rmSync(a.file("skills/.learning.icloud"));
+  renameSync(held, a.file("skills/learning"));
+  await a.ore("sync");
+  expect((await a.ore("notes", "--skill", "learning")).text).toBe("the phone’s edit");
+}, 30_000);

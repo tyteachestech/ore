@@ -1,14 +1,15 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { writeAtomic } from "../fsutil.ts";
 import { libraryRoot, type Library } from "../library.ts";
-import { resolve } from "node:path";
+import { withLock } from "../lock.ts";
 import { UNREADABLE_HISTORY, emptyState, recoverNote, sync, type Result, type State } from "./client.ts";
 import { fromRecoveryCode, keysFrom, newLibraryKey, recoveryCode } from "./crypto.ts";
 import { folderFiles } from "./folder.ts";
 import { httpRemote } from "./http.ts";
 import { listenLive, type Had } from "./live.ts";
+import { copyLocal, linkedFolder } from "./local.ts";
 
 // Ore Sync on the Mac (docs/design/ore-sync.md): the library key, this Mac's sync state and the Ore Cloud session,
 // all beside the app's own data, outside the library (which may still sit in iCloud Drive), in files only he can
@@ -16,6 +17,7 @@ import { listenLive, type Had } from "./live.ts";
 // (the same reason the session is a file, D404).
 
 const home = () => process.env.ORE_SYNC_HOME ?? join(homedir(), "Library/Application Support/com.tylerpoelking.ore");
+const receipt = () => join(home(), "sync-local.json");
 const KEY = "sync-key";
 /** The key while Ore Sync is off: kept, since the synced library and the iPhone's code still need it. */
 const KEY_OFF = "sync-key-off";
@@ -26,6 +28,20 @@ const LIBRARY = "sync-library";
 /** Where the Mac's sign-in keeps its session (apps/desktop/src-tauri/src/cloud.rs). */
 const SESSION = "cloud-session";
 export const server = () => process.env.ORE_CLOUD_URL ?? "https://api.getore.app";
+
+// A live transfer owns its cursor and folder until its final save, even across separate CLI processes.
+// Do not hold the library write lock across a network call. Reading and reviewing can continue.
+async function exclusive<T>(run: () => T | Promise<T>): Promise<T> {
+  const path = join(home(), "sync.lock");
+  try {
+    return await withLock(path, run, 250);
+  } catch (e) {
+    if (e instanceof Error && e.message.startsWith(`library is locked (${path})`)) {
+      throw new Error("Ore Sync is busy. Wait for the current sync or copy to finish, then try again.");
+    }
+    throw e;
+  }
+}
 
 const read = (name: string) => {
   const p = join(home(), name);
@@ -42,6 +58,7 @@ function secret(name: string, text: string) {
 export interface SyncStatus {
   on: boolean;
   signedIn: boolean;
+  folder?: "icloud" | "local";
 }
 
 /** The library this key syncs: as turned on, or for a key from before that was kept, the default one (~/Ore). */
@@ -49,7 +66,16 @@ const bound = () => read(LIBRARY) || resolve(join(homedir(), "Ore"));
 const mine = (root: string) => resolve(root) === bound();
 function checkLibrary(root: string) {
   if (!mine(root)) throw new Error(`Ore Sync is only for the library at ${bound()}, not ${resolve(root)}.`);
+  linkedFolder(root, receipt());
 }
+function requireLocal(root: string) {
+  if (linkedFolder(root, receipt()) === "icloud") throw new Error("First copy and verify your iCloud library on this Mac. Choose Copy and switch in Settings or run ore sync local --confirm.");
+  // ORE_LIBRARY can also point straight at iCloud or through a second link.
+  const path = existsSync(root) ? realpathSync(root) : resolve(root);
+  if (path.startsWith(join(homedir(), "Library/Mobile Documents") + "/")) throw new Error("This library is in iCloud Drive. Use the ~/Ore link to copy and verify it before turning on Ore Sync.");
+}
+
+const knownFiles = (state: State) => Object.values(state.files).filter((f) => f.hash !== null).map((f) => f.path);
 
 /** A stale Show button must never make a key or turn sync back on. */
 export function showCode(root = libraryRoot()): string {
@@ -60,11 +86,20 @@ export function showCode(root = libraryRoot()): string {
 }
 
 /** On only for the library it was turned on for (`root`, the library `ore` is pointed at). */
-export const syncStatus = (root = libraryRoot()): SyncStatus => ({ on: !!read(KEY) && mine(root), signedIn: !!read(SESSION) });
+export const syncStatus = (root = libraryRoot()): SyncStatus => ({ on: !!read(KEY) && mine(root), signedIn: !!read(SESSION), folder: linkedFolder(root, receipt()) });
+
+export function moveLocal(root = libraryRoot()) {
+  return exclusive(() => {
+    if (read(KEY) || read(KEY_OFF)) checkLibrary(root);
+    return copyLocal(root, knownFiles(savedState(root)), receipt());
+  });
+}
 
 /** Turns Ore Sync on with a new library key, or keeps the one there is: the recovery code, to type (or paste) on
  *  the iPhone and to keep somewhere safe. */
-export function turnOn(root = libraryRoot()): string {
+export const turnOn = (root = libraryRoot()) => exclusive(() => enable(root));
+function enable(root: string): string {
+  if (!read(KEY)) requireLocal(root);
   const kept = read(KEY) || read(KEY_OFF);
   if (kept) {
     checkLibrary(root);
@@ -80,8 +115,10 @@ export function turnOn(root = libraryRoot()): string {
 }
 
 /** Joins a library another device turned on, from its recovery code. */
-export function joinLibrary(code: string, root = libraryRoot()): string {
+export const joinLibrary = (code: string, root = libraryRoot()) => exclusive(() => connect(code, root));
+function connect(code: string, root: string): string {
   if (read(KEY) || read(KEY_OFF)) checkLibrary(root);
+  requireLocal(root);
   const clean = recoveryCode(fromRecoveryCode(code));
   secret(LIBRARY, resolve(root));
   secret(KEY, clean);
@@ -92,7 +129,8 @@ export function joinLibrary(code: string, root = libraryRoot()): string {
 
 /** Off: this Mac stops syncing; the library's files stay as they are. The key is kept aside, so turning it on again
  *  opens the same synced library with the same code (a new key couldn't open what is already there). */
-export function turnOff(root = libraryRoot()) {
+export const turnOff = (root = libraryRoot()) => exclusive(() => disable(root));
+function disable(root: string) {
   const kept = read(KEY);
   if (kept) {
     checkLibrary(root);
@@ -113,29 +151,57 @@ function context(lib: Library) {
   const code = showCode(lib.root);
   const session = read(SESSION);
   if (!session) throw new Error("Sign in to Ore Cloud to sync (Settings › Ore Cloud).");
-  // The state is of one library: another library (ORE_LIBRARY, a move) starts with none.
-  let saved: { library: string; state: State } | undefined;
+  return { code, session, state: savedState(lib.root) };
+}
+
+function savedState(root: string): State {
+  // Only a genuinely new library starts with no history. Never reset a damaged cursor or carry it to a new path.
+  const path = join(home(), STATE);
+  if (!existsSync(path)) return emptyState();
+  let saved: { library: string; state: State };
   try {
-    if (existsSync(join(home(), STATE))) saved = JSON.parse(readFileSync(join(home(), STATE), "utf8"));
+    saved = JSON.parse(readFileSync(path, "utf8"));
   } catch (e) {
     if (e instanceof SyntaxError) throw new Error(UNREADABLE_HISTORY);
     throw e;
   }
-  const state = saved?.library === lib.root ? saved.state : emptyState();
-  return { code, session, state };
+  if (!saved || typeof saved.library !== "string") throw new Error(UNREADABLE_HISTORY);
+  if (saved.library !== root) throw new Error("This sync history belongs to another library. Check your library folder before syncing.");
+  const state = saved.state;
+  if (!state?.files || typeof state.files !== "object" || Array.isArray(state.files) || !Number.isSafeInteger(state.seq) || state.seq < 0
+    || Object.values(state.files).some((f) => !f || typeof f.path !== "string" || !Number.isSafeInteger(f.version)
+      || (f.hash !== null && typeof f.hash !== "string") || (f.blob !== null && typeof f.blob !== "string"))) throw new Error(UNREADABLE_HISTORY);
+  return state;
 }
 
-export async function syncNow(lib: Library, go: typeof fetch = fetch): Promise<Result> {
+export const syncNow = (lib: Library, go: typeof fetch = fetch) => exclusive(() => transfer(lib, go));
+async function transfer(lib: Library, go: typeof fetch): Promise<Result> {
   const { code, session, state } = context(lib);
-  const save = () => writeAtomic(join(home(), STATE), JSON.stringify({ library: lib.root, state }));
+  // A stale process must never follow a replacement link into someone else's library (F-new-sync-stale-folder).
+  // Pin all file work to the physical folder and check our authority again at each round trip and checkpoint.
+  const root = realpathSync(lib.root);
+  const current = () => {
+    if (realpathSync(lib.root) !== root || showCode(lib.root) !== code || read(SESSION) !== session) {
+      throw new Error("Your library or account changed during sync. Check the active library, then try again.");
+    }
+  };
+  const save = () => {
+    current();
+    writeAtomic(join(home(), STATE), JSON.stringify({ library: lib.root, state }));
+  };
   try {
     // A call that never reached the server (offline, DNS, a dropped line) throws the runtime's own words
     // ("getaddrinfo ENOTFOUND api.getore.app"): said as the iPhone's shell says it (F1389).
-    const reach = ((...call: Parameters<typeof fetch>) =>
-      go(...call).catch(() => {
+    const reach = (async (...call: Parameters<typeof fetch>) => {
+      current();
+      const response = await go(...call).catch(() => {
         throw new Error("Can’t reach Ore Cloud. Check your connection.");
-      })) as typeof fetch;
-    return await sync({ keys: await keysFrom(fromRecoveryCode(code)), remote: httpRemote(server(), session, reach), files: folderFiles(lib), state, checkpoint: save });
+      });
+      current();
+      return response;
+    }) as typeof fetch;
+    const files = folderFiles({ root }, knownFiles(state));
+    return await sync({ keys: await keysFrom(fromRecoveryCode(code)), remote: httpRemote(server(), session, reach), files, state, checkpoint: save });
   } finally {
     save();
   }
