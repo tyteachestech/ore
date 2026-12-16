@@ -8,7 +8,7 @@ import { keepKeysIn } from "./keys";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { Mole } from "./Mole";
 import { change } from "./change";
-import { ore, opt, removeEntry, rereadLocal, PHONE, type CardFull, type Skill, type Try } from "./ore";
+import { ore, opt, removeEntry, rereadLocal, PHONE, type CardFull, type Skill, type Try, type TryList } from "./ore";
 import { useLate, Working } from "./Working";
 import { passageText } from "./text";
 import { errorText, kept, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
@@ -138,10 +138,10 @@ export function useTries(skill: string, notify: Notify) {
     try {
       if (retry) await rereadLocal();
       if (read !== version.current) return;
-      const rows = await ore<Try[]>("tries", opt("skill", skill));
+      const { tries, warning } = await ore<TryList>("tries", opt("skill", skill), "--with-status");
       if (read !== version.current) return;
-      setTs(rows);
-      setError(null);
+      setTs(tries);
+      setError(warning);
     } catch (e) {
       if (read === version.current) setError(errorText(e));
     } finally {

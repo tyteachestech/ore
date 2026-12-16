@@ -413,6 +413,26 @@ test("cards --item resolves the same source references as show (JSON-08)", async
   expect((await ore(lib, ["cards", "--item", item.meta.id])).data.map((c: { id: string }) => c.id)).toEqual([card.meta.id]);
 });
 
+test("available techniques survive an unrelated download and distinguish an incomplete list from an empty one", async () => {
+  const lib = await tempLibrary();
+  const local = await createItem(lib, { title: "Practice", type: "article", body: "Space your practice.", skills: ["learning"] });
+  const mark = addHighlight(local, { exact: local.body, intent: "apply", note: "Repeat on Friday" });
+  const other = await createItem(lib, { title: "Lessons", type: "article", body: "Check understanding.", skills: ["teaching"] });
+  const placeholder = join(other.dir, ".doc.md.icloud");
+  renameSync(other.docPath, placeholder);
+  const args = ["tries", "--skill=learning"];
+  const plain = (await ore(lib, args)).data;
+  expect(plain).toMatchObject([{ id: mark.id, note: "Repeat on Friday", active: true }]);
+  const check = async (skill: string) => (await ore(lib, ["tries", "--skill", skill, "--with-status"])).data;
+  const partial = await check("learning");
+  expect(partial.tries).toEqual(plain);
+  expect(partial.warning).toMatch(/techniques.*iCloud.*Finder/);
+  expect(await check("teaching")).toEqual({ tries: [], warning: partial.warning });
+  renameSync(placeholder, other.docPath);
+  expect(await check("learning")).toEqual({ tries: plain, warning: null });
+  expect(await check("teaching")).toEqual({ tries: [], warning: null });
+});
+
 test("try mutations return the same source title and section as tries (JSON-09)", async () => {
   const lib = await tempLibrary();
   const added = await ore(lib, ["try", "--skill", "learning", "--plan", "Recall one idea"]);

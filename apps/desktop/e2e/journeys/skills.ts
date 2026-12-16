@@ -1072,3 +1072,29 @@ journey("All sources: an unavailable document keeps its name, the rest open duri
     await unhold(page, "ls --all");
   }
 });
+
+journey("Trying now and Forge keep a readable plan beside a download warning and retry", async (page) => {
+  const plan = "Practice my outline before recording";
+  const { id } = await ore("try", "--skill=learning", "--plan", plan) as { id: string };
+  await ore("try", id, "--pick");
+  const { items } = await ore("ls", "--all") as { items: { title: string; dir: string }[] };
+  const dir = items.find(i => i.title === TESTING)!.dir;
+  const path = join(dir, "doc.md"), placeholder = join(dir, ".doc.md.icloud");
+  renameSync(path, placeholder);
+  try {
+    await page.getByRole("button", { name: /^Learning/ }).first().click();
+    const warning = page.getByRole("alert").filter({ hasText: /techniques.*iCloud/ });
+    await page.locator(".try-now .try-do").filter({ hasText: plan }).waitFor();
+    await warning.waitFor({ timeout: 2000 });
+    await page.locator(".forge-door").click();
+    const row = page.locator(".forge .try-do").filter({ hasText: plan });
+    await row.waitFor();
+    renameSync(placeholder, path);
+    await warning.getByRole("button", { name: "Try again" }).click();
+    await warning.waitFor({ state: "detached" });
+    await row.waitFor();
+  } finally {
+    if (existsSync(placeholder)) renameSync(placeholder, path);
+    await ore("annotate", id, "--status=deleted");
+  }
+});

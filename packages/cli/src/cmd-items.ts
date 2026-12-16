@@ -107,16 +107,17 @@ function appliedFiling({ meta, filed, preserved, topicSkills, move }: Awaited<Re
 }
 export type AppliedFiling = ReturnType<typeof appliedFiling>;
 
-/** Only a complete read of a skill can say it has no questions or techniques.
- *  Home's optional reminder (--now) can still offer a technique it found. */
-function markedSources(lib: Library, skill: string | undefined, section?: "questions" | "techniques") {
+/** Only a complete read of a skill can say it has no questions or techniques. */
+function markedSources(lib: Library, skill: string | undefined) {
   const unavailable: string[] = [];
   const rows = sourceCatalog(lib, unavailable).filter(row => !row.meta.preview);
   // Without a cached row we cannot tell which skill this source belongs to.
   const missing = unavailable[0] ?? rows.find(r => r.unavailable && !r.meta.archived_at && (!skill || r.meta.skills.includes(skill)))?.unavailable;
-  if (missing && section) throw new Error(`Couldn’t load all ${section}. ${missing}`);
-  return rows.filter(r => !r.unavailable);
+  return { rows: rows.filter(r => !r.unavailable), missing };
 }
+
+const tryList = (tries: ReturnType<typeof listTries>, warning: string | null) => ({ tries, warning });
+export type TryList = ReturnType<typeof tryList>;
 
 async function importedInbox(lib: Library, owe: boolean) {
   const r = await importQueued(lib, async (url, skills, capture) => {
@@ -472,7 +473,9 @@ export const itemCommands: Record<string, Command> = {
       const lib = openLibrary();
       if (f.skill && !loadSkills(lib).skills.some((s) => s.id === f.skill)) throw new Error(`unknown skill "${f.skill}"`);
       const skill = str(f.skill);
-      const data = listQuestions(lib, { skill, item: str(f.item) }, markedSources(lib, skill, "questions"));
+      const { rows, missing } = markedSources(lib, skill);
+      if (missing) throw new Error(`Couldn’t load all questions. ${missing}`);
+      const data = listQuestions(lib, { skill, item: str(f.item) }, rows);
       const text = data.length
         ? data
             .map((q) =>
@@ -503,15 +506,20 @@ export const itemCommands: Record<string, Command> = {
   },
 
   tries: {
-    usage: "[--skill s | --now]   techniques he plans to try on his own work (Apply highlights, D127), to try first, with his plan and, once tried, how it went; --now: only the one he is trying now in each skill",
-    options: { skill: { type: "string" }, now: { type: "boolean" } },
+    usage: "[--skill s | --now] [--with-status]   techniques he plans to try on his own work (Apply highlights, D127), to try first, with his plan and, once tried, how it went; --now: only the one he is trying now in each skill; --with-status: include a warning for unavailable sources",
+    options: { skill: { type: "string" }, now: { type: "boolean" }, "with-status": { type: "boolean" } },
     async run(_, f) {
       const lib = openLibrary();
       if (f.skill && !loadSkills(lib).skills.some((s) => s.id === f.skill)) throw new Error(`unknown skill "${f.skill}"`);
       if (f.now && f.skill) throw new Error("give --skill or --now, not both");
       const skill = str(f.skill);
-      const rows = markedSources(lib, skill, f.now ? undefined : "techniques").filter(row => !row.meta.archived_at);
-      const data = f.now ? tryingNow(lib, rows) : listTries(lib, { skill }, rows);
+      const { rows, missing } = markedSources(lib, skill);
+      const live = rows.filter(row => !row.meta.archived_at);
+      const data = f.now ? tryingNow(lib, live) : listTries(lib, { skill }, live);
+      const warning = missing ? `Couldn’t load all techniques. ${missing}` : null;
+      // Preserve the array for existing callers. With no rows, only the
+      // status response can tell an incomplete list from a confirmed empty one.
+      if (warning && !data.length && !f.now && !f["with-status"]) throw new Error(warning);
       const text = data.length
         ? data
             .map((t) =>
@@ -527,8 +535,8 @@ export const itemCommands: Record<string, Command> = {
               ].join("\n"),
             )
             .join("\n")
-        : "Nothing to try.";
-      return { data, text };
+        : warning ?? "Nothing to try.";
+      return { data: f["with-status"] ? tryList(data, warning) : data, text: data.length && warning ? `${text}\n${warning}` : text };
     },
   },
 
