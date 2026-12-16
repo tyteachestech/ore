@@ -356,9 +356,12 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
       // The field stays editable while the phone checks for downloads.
       // A new query already has its own read and must keep its results.
       if (error && inputRef.current?.value === q) {
-        setError(null);
-        setMatches(null);
-        setSearchAttempt(n => n + 1);
+        // Leave the retry visible until this passage search settles or the query changes.
+        if (query.length < 2) setError(null);
+        else {
+          setMatches(null);
+          setSearchAttempt(n => n + 1);
+        }
       }
       if (sourceError) await retrySources();
     } catch (e) {
@@ -367,12 +370,6 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
       setRetrying(false);
     }
   };
-  const retryButton = (
-    <button ref={retryRef} className="pill-btn" disabled={retrying} aria-label={retrying ? "Checking…" : undefined} onClick={retry}>
-      {retrying ? <Working stage="read" label="Checking…" /> : "Try again"}
-    </button>
-  );
-
   /** The query is one link: the rows are what to do with it. */
   useEffect(() => {
     if (!link) return;
@@ -602,6 +599,12 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
   const pick = (r: Row) => (page?.kind !== "source" && (r.value === "create" || /^New (skill|collection)…$/.test(r.value)) ? r.run() : run(r.run));
   /** The source under the highlight, when its row has an action page to step into. */
   const stepInto = !page && sourceActions ? byId.get(sourceOf(selected, hits) ?? "") : undefined;
+  const checking = retrying || (!!error && searching);
+  const retryButton = (
+    <button ref={retryRef} className="pill-btn" disabled={checking} aria-keyshortcuts={PHONE ? undefined : "Shift+Tab"} aria-label={checking ? "Checking…" : undefined} onClick={retry}>
+      {checking ? <Working stage="read" label="Checking…" /> : <>Try again{stepInto && <kbd aria-hidden="true">⇧Tab</kbd>}</>}
+    </button>
+  );
   const quick = groups.flatMap((g) => g.rows).slice(0, 9);
 
   useEffect(() => {
@@ -642,16 +645,14 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
             e.stopPropagation();
             setNumbers(false);
             pick(n);
-          } else if (!PHONE && e.key === "Tab" && !e.shiftKey && !e.altKey && e.target === inputRef.current && retryRef.current) {
-            // The Mac palette uses Tab for the next action. WebKit skips
-            // buttons on plain Tab, so take it to the retry explicitly.
+          } else if (e.key === "Tab" && (!searchError || (!PHONE && !e.altKey && !e.metaKey && !e.ctrlKey))) {
+            // Tab on a source always opens its actions (D302). ⇧Tab reaches Try again,
+            // as does Tab with no source. WebKit skips buttons unless we focus them.
             e.preventDefault();
-            e.stopPropagation(); // Radix would see the last control and loop back to the field.
-            retryRef.current.focus();
-          } else if (e.key === "Tab" && !searchError) {
-            e.preventDefault(); // one input; arrows move through the list
-            // Tab on a source steps into what can be done with it (Raycast's ⌘K on a result, Linear's Tab).
-            if (!e.shiftKey && stepInto) open({ kind: "source", id: stepInto.id, title: stepInto.title });
+            e.stopPropagation(); // Radix would loop back to the field on the same key.
+            if (e.target === retryRef.current) inputRef.current?.focus();
+            else if (!e.shiftKey && stepInto) open({ kind: "source", id: stepInto.id, title: stepInto.title });
+            else retryRef.current?.focus();
           }
           // Esc clears what he typed first, then goes back a page, then closes (Raycast).
           else if (e.key === "Escape" && q) {

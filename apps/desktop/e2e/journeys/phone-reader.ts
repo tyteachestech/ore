@@ -1146,17 +1146,23 @@ journey("phone: Finish's card sits inside the screen, the source keeps its width
   if (Math.abs((await at()) - was) > 2) throw new Error(`he was ${was} pt down the source; after Finish was closed he is at ${await at()}`);
 }, "phone");
 
-journey("phone: Return on the focused Search retry checks titles instead of opening a result", async (page) => {
-  await page.addInitScript('window.__ORE_FAIL = { ls: "Titles unavailable." }');
+async function searchWithoutTitles(page: Page, query: string) {
+  await page.addInitScript('window.__ORE_FAIL = { ls: "Titles unavailable.", search: "Index unavailable." }');
   await page.reload();
   await phoneTab(page, "Sources");
   await page.getByText("Titles unavailable.").first().waitFor();
   await tap(page, page.getByRole("button", { name: "Search", exact: true }));
   const search = page.getByRole("dialog", { name: "Search" });
   const input = search.locator("input");
-  await input.fill("B");
-  const retry = search.getByRole("button", { name: "Try again", exact: true });
-  await page.evaluate(() => { Object.assign(window, { __ORE_FAIL: {}, __ORE_SLOW: { inbox: 60000 } }); });
+  await input.fill(query);
+  return { search, input, retry: search.getByRole("button", { name: "Try again", exact: true }) };
+}
+
+const recoverSearch = (page: Page) => page.evaluate(() => { Object.assign(window, { __ORE_FAIL: {}, __ORE_SLOW: { inbox: 60000 } }); });
+
+journey("phone: Return on the focused Search retry checks titles instead of opening a result", async (page) => {
+  const { search, input, retry } = await searchWithoutTitles(page, "B");
+  await recoverSearch(page);
   await retry.focus();
   await page.keyboard.press("Enter");
   await search.locator("[cmdk-item]").filter({ hasText: AGENTS }).waitFor({ timeout: 3000 });
@@ -1165,18 +1171,10 @@ journey("phone: Return on the focused Search retry checks titles instead of open
 }, "phone");
 
 journey("phone: Search retries a failed passage and titles together while the inbox is still loading", async (page) => {
-  await page.addInitScript('window.__ORE_FAIL = { ls: "Titles unavailable.", search: "Index unavailable." }');
-  await page.reload();
-  await phoneTab(page, "Sources");
-  await page.getByText("Titles unavailable.").first().waitFor();
-  await tap(page, page.getByRole("button", { name: "Search", exact: true }));
-  const search = page.getByRole("dialog", { name: "Search" });
-  const input = search.locator("input");
-  await input.fill("plausible"); // In a passage only.
+  const { search, input, retry } = await searchWithoutTitles(page, "plausible"); // In a passage only.
   await keyboardUp(page, 320);
   await search.getByText(/Index unavailable/).waitFor();
-  const retry = search.getByRole("button", { name: "Try again", exact: true });
-  await page.evaluate(() => { Object.assign(window, { __ORE_FAIL: {}, __ORE_SLOW: { inbox: 60000 } }); });
+  await recoverSearch(page);
   await tap(page, retry);
   await search.getByText(/Titles unavailable/).waitFor({ state: "detached", timeout: 2500 });
   if (await search.getByText("No matches").isVisible()) throw new Error("A failed passage was reported as an empty search");

@@ -442,6 +442,37 @@ journey("search: when searching the text fails, ⌘K and the sources filter say 
   if (!await dialog.locator("input").evaluate(el => el === document.activeElement)) throw new Error("After Try again, keyboard focus left the field");
   if (await dialog.locator(".err").count() || await dialog.locator("input").inputValue() !== "plausible") throw new Error("Return did not recover the current search");
   await page.evaluate(() => { Object.assign(window, { __ORE_FAIL: { search: "The index is busy." } }); });
+  // F-new-palette-source-warning: a source still owns Tab, and the warning still has a keyboard route.
+  const input = dialog.locator("input");
+  const titled = async () => {
+    await input.fill("The Testing");
+    await retry.waitFor();
+    await dialog.locator("[cmdk-item][data-selected=true]").filter({ hasText: TESTING }).waitFor();
+  };
+  await titled();
+  await page.keyboard.press("ArrowDown");
+  await dialog.locator("[cmdk-item][data-selected=true]").filter({ hasText: "Lecture 4" }).waitFor();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Tab");
+  if (!await dialog.getByPlaceholder(`Do what with “${TESTING}”?`).isVisible()) throw new Error("Tab lost the selected source’s actions during a passage failure");
+  await page.keyboard.press("Escape");
+  await titled();
+  await page.keyboard.press("Shift+Tab");
+  if (!await retry.evaluate(el => el === document.activeElement)) throw new Error("Shift+Tab did not reach Try again beside a title");
+  await page.evaluate(() => { Object.assign(window, { __ORE_FAIL: {} }); });
+  // F-new-palette-quiet-retry: a title keeps the empty-list status out of view.
+  await hold(page, "search");
+  const checking = dialog.getByRole("status").filter({ hasText: "Checking" });
+  try {
+    await page.keyboard.press("Enter");
+    await until("the retried passage is still loading", () => isHeld(page, "search"));
+    if (!await checking.isVisible()) throw new Error("Retry stopped showing progress before the passage arrived");
+  } finally {
+    await unhold(page, "search");
+  }
+  await checking.waitFor({ state: "detached" });
+  if (await retry.isVisible() || await input.inputValue() !== "The Testing" || !await input.evaluate(el => el === document.activeElement)) throw new Error("Retry lost the field or opened the source");
+  await page.evaluate(() => { Object.assign(window, { __ORE_FAIL: { search: "The index is busy." } }); });
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: /^All sources/ }).click();
