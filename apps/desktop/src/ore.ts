@@ -12,7 +12,6 @@ export type * from "../../../packages/cli/src/answers";
 /** The iPhone build (`ORE_PHONE=1 vite build`, apps/phone). */
 export const PHONE = import.meta.env.VITE_PHONE === "1";
 
-/** On iPhone, reads in what the Mac changed (through iCloud) since; true if anything did. Never on the Mac. */
 /** The share card's skill chips (phone/core.ts `shareSkills`); nothing on the Mac. */
 export const shareSkills = async (skills: { id: string; name: string; icon?: string; color?: string }[]): Promise<void> => {
   if (PHONE) (await import("./phone/core")).shareSkills(skills);
@@ -27,6 +26,11 @@ export const queuePicked = async (name: string, bytes: Uint8Array, skill?: strin
 export const fillOwed = async (landed: () => void): Promise<void> => {
   if (PHONE) await (await import("./phone/core")).fill(landed);
 };
+/** Retry pending local files without waiting for a sync. The command table only exists in the phone build. */
+export const rereadLocal = async (): Promise<void> => {
+  if (PHONE) await (await import("./phone/core")).rereadLocal();
+};
+/** Pick up changes since the last read, including changes from the Mac. */
 export const pullFromMac = async (): Promise<boolean> => (PHONE ? (await import("./phone/core")).pull() : false);
 
 // Every library read and write goes through the `ore` CLI (D30). Errors are the CLI's one-line message.
