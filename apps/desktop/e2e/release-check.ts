@@ -102,9 +102,12 @@ try {
   await page.locator(".side-item").first().waitFor();
   at = "All sources";
   await page.getByRole("button", { name: /^All sources/ }).click();
-  await page.locator(".row").first().click();
-  at = "a source";
+  at = "a recording loads before leaving the source";
+  await page.locator(".row", { hasText: "Lecture 4" }).click();
   await page.locator(".doc-head").waitFor();
+  // Leaving during WebKit's first range request cancels it. Check the length
+  // read from the recording before navigating, keeping every failed load visible.
+  await page.locator(".player.audio .time", { hasText: "1:00" }).waitFor();
   at = "a skill";
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
   at = "All sources again";
@@ -153,7 +156,7 @@ try {
   // build runs every effect twice as a screen mounts (React's strict mode), which gave the recall box the last word.
   at = "Finish with the note open";
   await page.getByRole("button", { name: /^All sources/ }).click();
-  await page.locator(".row", { hasText: "The Testing Effect" }).first().click();
+  await page.locator(".row", { hasText: "The Testing Effect: Why Retrieval Beats Rereading" }).click();
   await page.locator(".doc-head").waitFor();
   await page.getByRole("tab", { name: "Source note" }).click();
   const note = page.locator(".mynotes .ProseMirror");
