@@ -237,12 +237,12 @@ for (const path of ["Mac Add", "Mac share", "iPhone share"]) test(`adding an ope
   await markOpened(lib, id);
   await updateItemMeta(lib, id, (m) => ({ ...m, enriched_at: new Date().toISOString() }));
   await step.undo!();
-  expect((await show(id)).preview).toBeDefined();
+  expect((await show(id)).preview, "Undo returns an automatically opened import to Feed").toBeDefined();
   expect((await show(id)).skills).toEqual(["ai"]); // inherited from the feed
   expect((await show(id)).archived_at).toBeUndefined();
   await ore("feed", "close", id);
   await step.redo!();
-  expect((await show(id)).preview).toBeUndefined();
+  expect((await show(id)).preview, "Redo keeps a Feed import after leaving the Reader").toBeUndefined();
   expect((await show(id)).skills).toEqual(["ai", "learning"]);
   await setNotes(lib, id, "A note worth keeping");
   await expect(step.undo!()).rejects.toBeInstanceOf(Stale);
@@ -527,7 +527,7 @@ for (const edit of ["rename", "archive", "pin", "text", "rename with an enrichme
     else await ore(edit, id);
     await markOpened(lib, id, new Date(Date.now() + 3600_000));
     const saved = readFileSync(path, "utf8");
-    await expect(step.undo!()).rejects.toBeInstanceOf(Stale);
+    await expect(step.undo!(), "An edited Feed import reports that Undo could not apply").rejects.toBeInstanceOf(Stale);
     await expect(step.redo!()).rejects.toBeInstanceOf(Stale);
     await expect(step.undo!()).rejects.toBeInstanceOf(Stale);
     expect(await ore("feed", "close", id)).toEqual({ result: "source" });
