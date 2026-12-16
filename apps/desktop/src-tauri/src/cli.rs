@@ -37,3 +37,52 @@ pub fn for_command(home: &Path, args: &[String], login: impl FnOnce() -> &'stati
     let path = login();
     resolve(home, path).map(|bin| (bin, path))
 }
+
+/// Return the CLI error without its prefix. If the process stopped first, give the safest next step.
+pub fn one_line_error(stderr: &[u8], code: Option<i32>, command: &str) -> String {
+    let text = String::from_utf8_lossy(stderr);
+    let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    if let Some(line) = lines.iter().find(|l| l.starts_with("ore:")) {
+        return line["ore:".len()..].trim().to_string();
+    }
+    if lines.iter().any(|l| l.contains("bun: No such file") || l.contains("bun: not found")) {
+        return "Ore can't run its `ore` command: Bun isn't installed or isn't on your PATH. Install Bun from bun.sh, then reopen Ore.".into();
+    }
+    // A runtime report cannot tell us how far the command got. Never suggest repeating a write.
+    if lines.iter().any(|line| line.starts_with("oh no: Bun has crashed.")) {
+        return "The library command stopped unexpectedly. If you were saving a change, check whether it was saved before trying again.".into();
+    }
+    let see = format!("Run `ore {command}` in Terminal to see the whole error.");
+    // Bun's report of an uncaught error ("error: Cannot find module …") comes after the source lines it quotes.
+    let line = lines.iter().find(|l| l.starts_with("error:")).or(lines.first()).map(|l| l.strip_prefix("error:").unwrap_or(l).trim());
+    match (line, code) {
+        (Some(line), _) => format!("ore crashed: {}. {see}", line.trim_end_matches('.')),
+        (None, Some(code)) => format!("ore stopped without saying why (exit code {code}). {see}"),
+        (None, None) => format!("ore was stopped before it finished. {see}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::one_line_error;
+
+    #[test]
+    fn a_runtime_crash_does_not_ask_for_the_write_again() {
+        // Bun's crash report starts with a rule. It can include file names and a report URL.
+        let report = b"============================================================\nBun v1.4.4\nArgs: ore review example\npanic(main thread): Trap instruction\noh no: Bun has crashed. This indicates a bug in Bun, not your code.\n";
+        assert_eq!(
+            one_line_error(report, None, "review"),
+            "The library command stopped unexpectedly. If you were saving a change, check whether it was saved before trying again."
+        );
+    }
+
+    #[test]
+    fn says_what_failed_and_what_to_do() {
+        assert_eq!(one_line_error(b"ore: no such source\n", Some(1), "show"), "no such source");
+        assert!(one_line_error(b"env: bun: No such file or directory\n", Some(127), "ls").contains("Install Bun"));
+        let crash = one_line_error(b"1 | import x from 'y'\nerror: Cannot find module 'y'\n    at /a.ts:1\n", Some(1), "ls");
+        assert_eq!(crash, "ore crashed: Cannot find module 'y'. Run `ore ls` in Terminal to see the whole error.");
+        assert!(one_line_error(b"", Some(3), "ls").contains("exit code 3"));
+        assert!(one_line_error(b"", None, "ls").starts_with("ore was stopped"));
+    }
+}

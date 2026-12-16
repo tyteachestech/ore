@@ -91,43 +91,6 @@ fn resolve(args: &[String]) -> Result<(PathBuf, String), String> {
     Ok((bin, child_path))
 }
 
-/// The CLI's one-line error ("ore: …" on stderr), without the "ore: " prefix. When ore could not
-/// start or crashed before it could say why (Bun missing, a broken install, a signal), the line says
-/// what happened and what to run to see the whole error, never a bare "ore failed".
-fn one_line_error(stderr: &[u8], code: Option<i32>, command: &str) -> String {
-    let text = String::from_utf8_lossy(stderr);
-    let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
-    if let Some(line) = lines.iter().find(|l| l.starts_with("ore:")) {
-        return line["ore:".len()..].trim().to_string();
-    }
-    if lines.iter().any(|l| l.contains("bun: No such file") || l.contains("bun: not found")) {
-        return "Ore can't run its `ore` command: Bun isn't installed or isn't on your PATH. Install Bun from bun.sh, then reopen Ore.".into();
-    }
-    let see = format!("Run `ore {command}` in Terminal to see the whole error.");
-    // Bun's report of an uncaught error ("error: Cannot find module …") comes after the source lines it quotes.
-    let line = lines.iter().find(|l| l.starts_with("error:")).or(lines.first()).map(|l| l.strip_prefix("error:").unwrap_or(l).trim());
-    match (line, code) {
-        (Some(line), _) => format!("ore crashed: {}. {see}", line.trim_end_matches('.')),
-        (None, Some(code)) => format!("ore stopped without saying why (exit code {code}). {see}"),
-        (None, None) => format!("ore was stopped before it finished. {see}"),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::one_line_error;
-
-    #[test]
-    fn says_what_failed_and_what_to_do() {
-        assert_eq!(one_line_error(b"ore: no such source\n", Some(1), "show"), "no such source");
-        assert!(one_line_error(b"env: bun: No such file or directory\n", Some(127), "ls").contains("Install Bun"));
-        let crash = one_line_error(b"1 | import x from 'y'\nerror: Cannot find module 'y'\n    at /a.ts:1\n", Some(1), "ls");
-        assert_eq!(crash, "ore crashed: Cannot find module 'y'. Run `ore ls` in Terminal to see the whole error.");
-        assert!(one_line_error(b"", Some(3), "ls").contains("exit code 3"));
-        assert!(one_line_error(b"", None, "ls").starts_with("ore was stopped"));
-    }
-}
-
 /// Runs `ore <args> --json`. A long step's `{"progress":…}` lines on stderr (`ore add --course`) go to
 /// the window as `ore-progress` events while it runs; the rest of stderr is kept for the error line.
 /// Runs that can be cancelled (an add), by the job name the window gave: the process group of each.
@@ -185,7 +148,7 @@ fn run(args: Vec<String>, stdin: Option<String>, app: Option<AppHandle>, job: Op
     let out = out?;
     let err = stderr.and_then(|t| t.join().ok()).unwrap_or_default();
     if !out.status.success() {
-        return Err(one_line_error(err.as_bytes(), out.status.code(), args.first().map_or("", String::as_str)));
+        return Err(cli::one_line_error(err.as_bytes(), out.status.code(), args.first().map_or("", String::as_str)));
     }
     if out.stdout.iter().all(u8::is_ascii_whitespace) {
         return Ok(Value::Null);

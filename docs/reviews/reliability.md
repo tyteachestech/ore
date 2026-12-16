@@ -141,6 +141,10 @@ On the 10,000-exercise Simulator library, the test withheld a generated file con
 
 Rating Again moved on to the next question. Undo returned to the first one. Replaying the copied logs found 13,392 active ratings and one reversal naming exactly that new rating. The restored file matched its original SHA-256. The queue had 9,540 due at 09:43 UTC and 9,541 at 10:52 UTC because a different exercise came due at 09:58:53. At the times immediately before the rating and after its Undo the counts matched.
 
+At `33455391` an optimized Simulator build opened the same library after an update. The Mac copy of `.index/feeds.json` is separate from the phone's device store. Try again downloaded a single post from the test publication. With that server stopped and **all 15 review logs** held outside the library, a cold launch showed the downloaded post and opened a highlighted source. Today withheld Start review and offered an 89 × 45 pt retry. A tap with the folder still missing kept Review unavailable. Restoring the folder and tapping near the lower edge brought the minute and Start review back. All 15 checksums matched before the next rating.
+
+Three copies of the library captured the result before Again, after Again and after Undo. Replaying the logs gave 13,392, 13,393 and 13,392 effective ratings. The new reversal referred to the exact new rating. At the same timestamp every effective rating and all 9,542 queue positions matched before and after. The 14 other logs stayed byte for byte identical.
+
 ## Mac after the catalog change
 
 Five process launches of Ore Nightly at `ef21fb92` on the same size workload gave the following times. The first launch still exceeds the limit [F1334]. The driver answered after 1,556 ms, already over the whole 1,500 ms allowance. A disposable build instrumented from Rust entry through the first command also found that referring to the same Mac folder through two paths forced an unnecessary index rebuild [F-new-index-alias]. Storing paths relative to the library fixed that second problem. A database discarded on purpose still has to be rebuilt.
@@ -175,6 +179,12 @@ This separate Mac check ran the core on APFS copies of a generated Simulator fol
 | Together | 23,084 ms | 1,976 ms |
 
 The second process previously repeated the entire rebuild. It now checks for another command’s work while holding the write lock. On the same copy it reconciled zero changes [F-new-racing-index]. A replacement batch previously walked the search table separately for each file. It now reads the old row numbers once [F-new-index-copy]. All three final databases passed SQLite’s quick check. Hashes of all 12,579 search rows, 954 sources, 10,000 exercises, their 10,000 schedules and all file names and types matched across the three cases. Each returned 9,541 due at the same instant. File stamps and internal row numbers are specific to each copy.
+
+### A runtime failure before a library command
+
+On this Apple Silicon Mac, six different command checks stopped in Bun's JavaScriptCore startup path [F-new-bun-startup-trap]. A child running only `process.stdout.write("ready")` under `bun test` stopped with the same SIGTRAP on invocation 6,093. No library or Ore imports are needed to reproduce it. This one run cannot estimate the failure rate. A separate check with the source CLI returned five expected titles and a nonempty exercise list from each of four historical libraries. All 44 commands answered.
+
+If a runtime crash reaches the Mac app, the shell cannot tell from the crash banner whether the command already saved a change. The message asks the learner to check before trying again [F-new-bun-error-banner]. The crash itself remains open. The application and tests keep Bun 1.4.4 and do not automatically repeat failed commands.
 
 ## Release rehearsal
 

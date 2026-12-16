@@ -25,10 +25,14 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      - name: Release CLI selection and atomic bundle exchange on a temporary destination
+      - name: Mac command handling, library access and atomic bundle exchange on a temporary destination
         run: |
           bun apps/desktop/test/cli-resolution.ts
           dir=$(mktemp -d "$RUNNER_TEMP/ore-swap.XXXXXX")
+          for module in cli sync_assets; do
+            rustc --edition=2021 --test "apps/desktop/src-tauri/src/$module.rs" -o "$dir/$module"
+            "$dir/$module"
+          done
           swiftc apps/desktop/scripts/swap.swift -o "$dir/swap"
           cd "$dir"
           mkdir active staged
