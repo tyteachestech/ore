@@ -304,7 +304,7 @@ export function readItemDir(dir: string): Item {
       const meta = parseItemMeta(data);
       hit = { stamp, meta: process.env.NODE_ENV === "test" ? frozen(meta) : meta, body, text: settled ? undefined : text };
     } catch (e) {
-      throw new Error(`This source’s doc.md can’t be read (${errorLine(e)}). Fix the lines between the --- lines at the top of ${basename(dir)}/doc.md`);
+      throw new Error(`This source’s doc.md can’t be read (${errorLine(e)}). Fix the lines between the --- lines at the top of ${basename(dir)}/doc.md`, { cause: e });
     }
     parsed.set(docPath, hit);
   } else if (hit) Object.assign(hit, { stamp, text: settled ? undefined : hit.text });

@@ -101,7 +101,8 @@ export async function doctor(lib: Library, opts: { fix?: boolean } = {}): Promis
     try {
       item = readItemDir(dir);
     } catch (e) {
-      add("error", doc, `doc.md frontmatter invalid: ${errorLine(e)}`);
+      // Doctor already names the file. Report the bad field from the parser.
+      add("error", doc, `doc.md frontmatter invalid: ${errorLine(e instanceof Error ? e.cause ?? e : e)}`);
       continue;
     }
     const twin = items.get(item.meta.id);
