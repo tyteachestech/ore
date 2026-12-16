@@ -808,3 +808,69 @@ test("a feed just followed lists its five newest posts whatever their age, for t
   await refreshFeeds(lib);
   expect(feedView(lib).posts).toEqual([]);
 });
+
+test("Feed survives a damaged cache and still shows intact subscriptions offline", async () => {
+  serve();
+  const lib = await tempLibrary();
+  await followFeed(lib, "https://simonwillison.net/");
+  await followFeed(lib, "https://howiai.example.com/feed");
+  await refreshFeeds(lib);
+  const path = join(lib.root, ".index", "feeds.json");
+  const cache = JSON.parse(readFileSync(path, "utf8"));
+  const intact = "https://howiai.example.com/feed";
+  const damaged = listFeeds(lib).find((f) => f.url !== intact)!.url;
+  cache.feeds[damaged].posts = [{ title: null, url: 42 }];
+  writeFileSync(path, JSON.stringify(cache));
+  expect(feedView(lib).posts.map((p) => p.feed)).toEqual([intact, intact]);
+  writeFileSync(path, JSON.stringify({ feeds: null, generation: "stale" }));
+  expect(feedView(lib).posts).toEqual([]);
+  expect(listFeeds(lib)).toHaveLength(2);
+  await refreshFeeds(lib);
+  expect(feedView(lib).posts.length).toBeGreaterThan(2);
+});
+
+for (const file of [".notes.md.icloud", ".annotations.jsonl.icloud", ".annotations.another-device.jsonl.icloud", ".annotations 2.jsonl.icloud"]) {
+  test(`Feed cleanup leaves a preview alone until its ${file} arrives`, async () => {
+    serve();
+    const lib = await tempLibrary();
+    await followFeed(lib, "https://simonwillison.net/");
+    await refreshFeeds(lib);
+    const item = await openPost(lib, "https://simonwillison.net/2026/Nov/1/injection/");
+    await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, preview: iso(2) }));
+    const placeholder = join(item.dir, file);
+    writeFileSync(placeholder, "stored elsewhere");
+    await clearPreviews(lib);
+    expect(readFileSync(placeholder, "utf8")).toBe("stored elsewhere");
+    expect(findItem(lib, item.meta.id).meta.preview).toBeTruthy();
+    await expect(closePost(lib, item.meta.id)).rejects.toThrow(/iCloud/);
+    expect(readFileSync(placeholder, "utf8")).toBe("stored elsewhere");
+    rmSync(placeholder);
+    writeFileSync(join(item.dir, "notes.md"), "My note");
+    expect(await closePost(lib, item.meta.id)).toBe("kept");
+    expect(readNotes(findItem(lib, item.meta.id))).toBe("My note");
+  });
+}
+
+test("refresh cleanup verifies only expired previews and saved Later candidates, never every article", async () => {
+  serve();
+  const lib = await tempLibrary();
+  await followFeed(lib, "https://simonwillison.net/");
+  await refreshFeeds(lib);
+  const other = await createItem(lib, { type: "markdown", title: "Other", body: "Unrelated." });
+  const post = "https://simonwillison.net/2026/Nov/1/injection/";
+  markLater(lib, [post]);
+  const item = await openPost(lib, post);
+  await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, preview: iso(2) }));
+  feedView(lib);
+  const cleanup = readProbe(lib, `
+    const { clearPreviews, clearKeptLater } = await import(core + "feeds.ts");
+    active = true;
+    await clearPreviews(lib);
+    clearKeptLater(lib);
+    const result = true;
+  `);
+  expect(cleanup.reads).not.toContain(other.docPath);
+  expect(cleanup.reads).toContain(item.docPath);
+  expect(feedView(lib).posts.find((p) => p.url === post)?.later).toBe(true);
+  expect(listItems(lib, { preview: true })).toEqual([]);
+});

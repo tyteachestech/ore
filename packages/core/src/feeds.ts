@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { sourceCatalog, type SourceRow } from "./catalog.ts";
@@ -8,7 +8,7 @@ import { appendJsonl, deviceLog, readLog, writeAtomic } from "./fsutil.ts";
 import { nowIso } from "./ids.ts";
 import { unreachable } from "./ingest/check.ts";
 import { addSource, linkKey, type Turn } from "./ingest/index.ts";
-import { allItems, findItem, keepPreview, listItems, updateItemMeta, type AiStamp, type Item } from "./items.ts";
+import { findItem, keepPreview, updateItemMeta, type AiStamp, type Item } from "./items.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
 import { readNotes } from "./notes.ts";
@@ -33,9 +33,17 @@ const FeedsFile = z.object({ feeds: z.array(FeedSchema).default([]) });
 
 /** `summary`: the feed's own first words about the post, as text, cut short. Only the AI's line on what the post
  *  would teach reads it (D384); the Feed is never sent it. */
-export type Post = { feed: string; url: string; title: string; author?: string; published?: string; image?: string; summary?: string };
+const PostSchema = z.object({
+  feed: z.string(), url: z.string(), title: z.string(), author: z.string().optional(), published: z.string().optional(),
+  image: z.string().optional(), summary: z.string().optional(),
+});
+export type Post = z.infer<typeof PostSchema>;
 /** `failing_since`: the first of the failed checks in a row, set when the feed had read fine before them. */
-type Cache = { generation?: number; feeds: Record<string, { generation?: number; checked_at: string; error?: string; failing_since?: string; posts: Post[] }> };
+const CachedFeed = z.object({
+  generation: z.number().int().nonnegative().optional(), checked_at: z.string(), error: z.string().optional(),
+  failing_since: z.string().optional(), posts: z.array(PostSchema),
+});
+type Cache = { generation?: number; feeds: Record<string, z.infer<typeof CachedFeed>> };
 /** A feed that read fine and now fails is given a day before the Feed says so (2026-12-04, F1221): most
  *  failures are the feed's server stumbling, his posts stay, and a red line he can do nothing about is noise. One
  *  that never read says so at once. Reopen if he misses a feed that died because the line came a day late. */
@@ -83,7 +91,13 @@ const writeFeeds = (lib: Library, feeds: Feed[]) => writeAtomic(feedsPath(lib), 
 
 function readCache(lib: Library): Cache {
   try {
-    return JSON.parse(readFileSync(cachePath(lib), "utf8")) as Cache;
+    const { feeds, generation } = JSON.parse(readFileSync(cachePath(lib), "utf8"));
+    // The cache is disposable per subscription. One bad entry should not clear other offline posts.
+    const valid = Object.entries(feeds).flatMap(([url, value]) => {
+      const entry = CachedFeed.safeParse(value);
+      return entry.success ? [[url, entry.data] as const] : [];
+    });
+    return { feeds: Object.fromEntries(valid), generation: Number.isSafeInteger(generation) && generation >= 0 ? generation : 0 };
   } catch {
     return { feeds: {} };
   }
@@ -639,7 +653,14 @@ export function markLater(lib: Library, urls: string[], on = true): void {
 export function clearKeptLater(lib: Library): void {
   const on = [...laterMarks(lib)].filter(([, m]) => m.on);
   if (!on.length) return;
-  const kept = new Set(allItems(lib).flatMap((i) => (i.meta.url ? [linkKey(i.meta.url)] : [])));
+  const kept = new Set<string>();
+  const links = new Set(on.map(([key]) => key));
+  for (const { meta, unavailable } of sourceCatalog(lib)) {
+    if (unavailable || meta.preview || !meta.url || !links.has(linkKey(meta.url))) continue;
+    // Clearing a mark is a write. Check the file, even when the catalog matched.
+    const item = findItem(lib, meta.id);
+    if (!item.meta.preview && item.meta.url) kept.add(linkKey(item.meta.url));
+  }
   const done = on.filter(([key]) => kept.has(key)).map(([key, m]) => m.post?.url ?? key);
   if (done.length) markLater(lib, done, false);
 }
@@ -716,20 +737,30 @@ export async function openPost(lib: Library, url: string): Promise<Item> {
 }
 
 /** A preview with anything of his in it: a highlight or a line in its source note. */
-const hasHisWork = (item: Item) => readAnnotations(item).some((a) => a.status !== "deleted") || readNotes(item).trim() !== "";
+function hasHisWork(item: Item) {
+  const waiting = readdirSync(item.dir).some((name) => /^\.(notes\.md|annotations(?:[. ].*)?\.jsonl)\.icloud$/i.test(name));
+  if (waiting) throw new Error("This post’s notes or highlights are in iCloud. Download them and try again.");
+  return readAnnotations(item).some((a) => a.status !== "deleted") || readNotes(item).trim() !== "";
+}
 
 /** Leaving a previewed post: kept if he highlighted or wrote in it, else deleted. Decided under the
  *  lock from the source as it is then, so a note or highlight saved while this waited keeps it. */
 export async function closePost(lib: Library, id: string): Promise<"kept" | "dropped" | "source"> {
+  return (await closePreview(lib, id))!;
+}
+
+async function closePreview(lib: Library, id: string, expiredBefore?: number) {
   const r = await withLock(paths.lock(lib), () => {
     const item = findItem(lib, id);
     if (!item.meta.preview) return "source";
+    // Even a damaged catalog cannot authorize deletion. Check age and contents under the lock.
+    if (expiredBefore !== undefined && !(Date.parse(item.meta.preview) <= expiredBefore)) return;
     if (hasHisWork(item)) return "kept";
     rmSync(item.dir, { recursive: true, force: true });
     return "dropped";
   });
   if (r === "kept") await keepPreview(lib, id);
-  if (r !== "dropped") clearKeptLater(lib);
+  if (r && r !== "dropped") clearKeptLater(lib);
   return r;
 }
 
@@ -749,8 +780,13 @@ export async function unkeepPost(lib: Library, id: string): Promise<boolean> {
 
 /** Previews the app left behind (it quit with one open): kept if they hold his work, else deleted. */
 export async function clearPreviews(lib: Library, now = Date.now()): Promise<void> {
-  for (const item of listItems(lib, { preview: true })) {
-    if (now - Date.parse(item.meta.preview!) < PREVIEW_MS) continue;
-    await closePost(lib, item.meta.id);
+  const before = now - PREVIEW_MS;
+  for (const { meta, unavailable } of sourceCatalog(lib)) {
+    if (unavailable || !meta.preview || !(Date.parse(meta.preview) <= before)) continue;
+    try {
+      await closePreview(lib, meta.id, before);
+    } catch {
+      // Cleanup is best effort. A missing or unreadable post must not hold up other subscriptions.
+    }
   }
 }
