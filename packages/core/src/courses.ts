@@ -44,7 +44,8 @@ export async function setCourseSkills(lib: Library, id: string, skills: string[]
  *  an Undo given what its Archive changed brings back those, not one archived before (F573).
  *  Returns the ids of the lessons it changed. */
 export async function setCourseArchived(lib: Library, id: string, archived: boolean, only?: string[]): Promise<string[]> {
-  const lessons = orderedLessons(itemsForChange(lib), id).filter((l) => !!l.meta.archived_at !== archived && (!only || only.includes(l.meta.id)));
+  if (only?.length === 0) return [];
+  const lessons = orderedLessons(itemsForChange(lib, only && new Set(only)), id).filter((l) => !!l.meta.archived_at !== archived);
   for (const l of lessons) await setItemArchived(lib, l.meta.id, archived);
   return lessons.map((l) => l.meta.id);
 }
