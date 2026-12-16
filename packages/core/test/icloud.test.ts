@@ -478,6 +478,31 @@ test("Undo Accept checks the skill list before changing the source or exercises"
   expect(loadSkills(lib).skills).not.toContainEqual(skill);
 });
 
+for (const undo of [true, false]) test(`an import waits for its own topic before changing an exercise or source (${undo ? "Undo" : "Redo"}, F-new-import-topic-away)`, async () => {
+  const { lib, item, card } = await library();
+  const { topic } = ensureTopic(lib, { slug: "testing", name: "Testing", status: "active" });
+  const id = item.meta.id;
+  await updateItemMeta(lib, id, (m) => ({ ...m, topics: [topic.slug] }));
+  const added = await fileItemSkills(lib, id, { filed: ["teaching"] });
+  const replay = ({ filed, preserved, topicSkills }: typeof added, undo: boolean) =>
+    fileItemSkills(lib, id, { filed, preserved, topicSkills, undo });
+  const receipt = undo ? added : await replay(added, true);
+  const holder = evict(topic.path);
+  const bytes = () => [item.docPath, card.path, holder].map((p) => readFileSync(p, "utf8"));
+  const before = bytes();
+  await expect(replay(receipt, undo)).rejects.toThrow(/iCloud.*Finder/);
+  expect(bytes()).toEqual(before);
+  renameSync(holder, topic.path);
+  // Another topic added later has no place on this receipt.
+  const later = ensureTopic(lib, { slug: "another", name: "Another", status: "active" }).topic;
+  await updateItemMeta(lib, id, (m) => ({ ...m, topics: [later.slug, topic.slug] }));
+  evict(later.path);
+  await replay(receipt, undo);
+  expect(readTopic(lib, topic.slug)?.meta.skills).toEqual(undo ? [] : ["teaching"]);
+  expect(listCards(lib)[0]!.meta.skills).toEqual(undo ? ["learning"] : ["learning", "teaching"]);
+  expect(findItem(lib, id).meta.skills).toEqual(undo ? [] : ["teaching"]);
+});
+
 test("Undo Delete waits for the topics named in its receipt", async () => {
   const { lib } = await library();
   const { topic } = ensureTopic(lib, { slug: "spacing", name: "Spacing", status: "active", skills: ["learning"] });

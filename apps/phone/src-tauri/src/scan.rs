@@ -19,7 +19,7 @@ fn wanted(name: &str) -> bool {
 fn library_folder(parent: &str, name: &str) -> bool {
     let year = |s: &str| s.len() == 4 && s.bytes().all(|b| b.is_ascii_digit());
     match parent {
-        "" => matches!(name, "cards" | "reviews" | "sessions" | "items" | "skills"),
+        "" => matches!(name, "cards" | "reviews" | "sessions" | "items" | "skills" | "topics"),
         "skills" => !name.starts_with('.') && !wanted(name),
         "items" => year(name),
         _ => parent.strip_prefix("items/").is_some_and(year)
@@ -364,7 +364,7 @@ mod tests {
         static REQUESTS: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
         let folder = tempfile::tempdir().unwrap();
         let root = folder.path();
-        let dirs = ["cards", "items/2025", "items/2026/My Essays", "reviews", "sessions"];
+        let dirs = ["cards", "items/2025", "items/2026/My Essays", "reviews", "sessions", "topics"];
         fs::create_dir_all(root.join("items/2026")).unwrap();
         let marker = |rel: &str| {
             let path = root.join(rel);
@@ -392,7 +392,7 @@ mod tests {
         requested.sort();
         let expected = std::iter::once(root.to_owned()).chain(dirs.map(|dir| root.join(dir))).collect::<Vec<_>>();
         assert_eq!(requested, expected);
-        for (dir, name) in dirs.into_iter().zip(["one.md", "saved/doc.md", "doc.md", "2026-01.mac.jsonl", "2026-01.mac.jsonl"]) {
+        for (dir, name) in dirs.into_iter().zip(["one.md", "saved/doc.md", "doc.md", "2026-01.mac.jsonl", "2026-01.mac.jsonl", "spacing.md"]) {
             fs::remove_file(marker(dir)).unwrap();
             land(&root.join(dir).join(name), b"saved").unwrap();
         }

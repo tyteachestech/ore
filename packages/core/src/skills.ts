@@ -6,7 +6,7 @@ import { withIndex } from "./db.ts";
 import { parseYaml, stringifyFrontmatter, loadYaml } from "./frontmatter.ts";
 import { isOther, tidyCollection } from "./collection-name.ts";
 import { saveAutomaticUpdate, saveKeptPost } from "./feed-undo.ts";
-import { errorLine, localMarkdownNames, requireLocal, writeAtomic } from "./fsutil.ts";
+import { errorLine, localMarkdownNames, localStat, requireLocal, writeAtomic } from "./fsutil.ts";
 import { createItem, findItem, itemsForChange, parseItemMeta, SuggestedSkill, updateItemMeta, type Item, type ItemMeta, type NewItem } from "./items.ts";
 import { isUlid, nowIso, slugify } from "./ids.ts";
 import { paths, type Library } from "./library.ts";
@@ -491,16 +491,28 @@ function undoExercises(lib: Library, ids: Iterable<string>) {
   return exercises;
 }
 
-/** A receipt needs just its topics. Removing a skill needs every remaining reference. */
-function topicsForChange(lib: Library, needed?: string[]) {
-  if (needed?.length === 0) return [];
-  if (needed) requireLocal(paths.topics(lib));
+/** Removing a skill needs every topic. Undo needs the slugs in its receipt,
+ *  or, for an import, just the topic ids it changed among the source's slugs. */
+function topicsForChange(lib: Library, needed?: string[], ids?: string[]) {
+  if (needed?.length === 0 || ids?.length === 0) return [];
+  if (needed) localStat(paths.topics(lib));
   const slugs = needed ?? localMarkdownNames(paths.topics(lib)).map((name) => name.slice(0, -3));
-  return slugs.flatMap((slug) => {
-    if (needed) requireLocal(paths.topic(lib, slug));
-    const topic = readTopic(lib, slug);
-    return topic ? [topic] : [];
+  const missing = ids && new Set(ids);
+  let blocked: unknown;
+  const topics = slugs.flatMap((slug) => {
+    try {
+      if (needed) requireLocal(paths.topic(lib, slug));
+      const topic = readTopic(lib, slug);
+      if (!topic || (missing && !missing.delete(topic.meta.id))) return [];
+      return [topic];
+    } catch (e) {
+      if (!missing) throw e;
+      blocked ??= e;
+      return [];
+    }
   });
+  if (blocked && missing?.size) throw blocked;
+  return topics;
 }
 
 /** Undoes an accept or a dismiss in one locked step: the skill comes off what the accept filed under it
@@ -665,6 +677,9 @@ export function fileItemsUnderLock(lib: Library, items: Item[], to: string[] | F
       const changed = Object.entries(delta.preserved).filter(([, skip]) => filed.some((s) => !skip.includes(s)));
       checkReceiptExercises(lib, changed.map(([id]) => id), exercises);
     }
+    const receipt = delta?.topicSkills;
+    const topics = receipt && topicsForChange(lib, meta.topics,
+      Object.keys(receipt).filter((topic) => filed.some((id) => receipt[topic]!.includes(id))));
     // Not on an Undo (`cards`): a filing taken back gave its skill nothing to keep (code review of #538).
     if (!cards && !delta?.undo) {
       for (const id of removed) if (exercises.some((c) => c.meta.skills.includes(id))) peaks.add(id);
@@ -689,12 +704,8 @@ export function fileItemsUnderLock(lib: Library, items: Item[], to: string[] | F
           if (untouched) preserved[c.meta.id] = untouched;
           if (skills.join() !== c.meta.skills.join()) rollback.push([c.path, writeCardMeta(c, { ...c.meta, skills })]);
         }
-        for (const t of meta.topics.map((slug) => readTopic(lib, slug))) {
+        for (const t of topics ?? meta.topics.map((slug) => readTopic(lib, slug))) {
           if (!t) continue;
-          // Topics can belong to several sources. Replay only additions made to
-          // this very topic, even if the source has gained more topics since.
-          const receipt = delta?.topicSkills;
-          if (receipt && !Object.hasOwn(receipt, t.meta.id)) continue;
           const take = receipt ? filed.filter((id) => receipt[t.meta.id]!.includes(id)) : added;
           const changed = take.filter((id) => t.meta.skills.includes(id) === !!delta?.undo);
           if (!changed.length) continue;

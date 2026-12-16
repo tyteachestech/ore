@@ -300,6 +300,26 @@ for (const undo of [true, false]) for (const renamed of [false, true]) test(`a b
   expect(JSON.parse(result)).toEqual({ refused: true, during: undo ? filed : empty, after: undo ? empty : filed });
 });
 
+test("Undo Delete on a cold phone waits for the whole topics folder (F-new-undo-topics-folder)", () => {
+  const result = phoneLibrary(String.raw`
+    const { restoreSkill, loadSkills } = await import("../../packages/core/src/skills.ts");
+    const { readTopic } = await import("../../packages/core/src/topics.ts");
+    const skill = { id: "learning", name: "Learning", priority: "P3" };
+    const undo = () => restoreSkill(lib, { skill, at: 1, items: [], cards: [], topics: [{ id: "spacing", at: 0 }] });
+    files["topics/spacing.md"] = "---\nid: topic-id\nname: Spacing\nstatus: active\nskills: []\n---\nText";
+    blocked = ["topics"];
+    await fs.mountDisk(lib.root, "/folder", shell);
+    const refused = await undo().then(() => false, e => e.code === "EBUSY");
+    const during = loadSkills(lib).skills.map(s => s.id);
+    blocked = [];
+    await fs.rescan();
+    if (refused) await undo();
+    console.log(JSON.stringify({ refused, during, after: readTopic(lib, "spacing").meta.skills }));
+    await fs.flush();
+  `);
+  expect(JSON.parse(result)).toEqual({ refused: true, during: ["ai"], after: ["learning"] });
+});
+
 test("iPhone search reflects a batch of edited notes once and preserves the other hits", () => {
   const result = phoneLibrary(`
     const { withIndex } = await import("../../packages/core/src/db.ts");
