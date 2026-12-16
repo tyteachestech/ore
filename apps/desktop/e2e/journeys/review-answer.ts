@@ -124,7 +124,7 @@ journey("review: a wrong typed Fact with a short answer gets one more try before
   const short = async () => {
     if (!(await isFact(page))) return null;
     const { answer } = (await ore("card", "show", (await page.locator(".review-card").getAttribute("data-id"))!)) as { answer: string };
-    return answer.trim().split(/\s+/).length <= 3 ? answer : null;
+    return answer.trim().split(/\s+/).length <= 3 && !/[\d=$`]/.test(answer) ? answer : null;
   };
   try {
     await startReview(page, null);
@@ -138,11 +138,13 @@ journey("review: a wrong typed Fact with a short answer gets one more try before
     }
     if (!answer) throw new Error("no Fact exercise with a short answer came up");
     const box = page.getByLabel("Your answer");
-    await typeFact(page, "wrongword");
+    // A wording the offline grader couldn't check is never called a miss (F1106).
+    await page.evaluate(() => void ((window as unknown as { __ORE_FAIL?: object }).__ORE_FAIL = { grade: "ETIMEDOUT" }));
+    await typeFact(page, `${answer.replace(/[.!?]+$/, "")} of that kind`);
     const retry = page.locator(".review-retry");
     await retry.waitFor();
     // The same line says "Reading your answer…" first, while the grader reads other wording (D388).
-    await until("the line asks for one more try", async () => (await retry.innerText()) === "Couldn’t check your wording. One more try."); // the journeys' AI is off: only code compared it
+    await until("the line asks for one more try", async () => (await retry.innerText()) === "Couldn’t check your wording. One more try.");
     if (await page.locator(".review-answer").count()) throw new Error("the answer showed before his second try");
     if ((await box.getAttribute("data-tried")) === null) throw new Error("the box isn't marked as a second try");
     await until("the box has focus again", () => box.evaluate((b) => b === document.activeElement));
@@ -157,6 +159,7 @@ journey("review: a wrong typed Fact with a short answer gets one more try before
     await page.getByRole("button", { name: "Hard", exact: true }).click();
     await until("the rating is sent with its second try", async () => calls.calls.some((a) => a[0] === "review" && a.includes("--retried") && a.includes("--rating=2")));
   } finally {
+    await page.evaluate(() => void delete (window as unknown as { __ORE_FAIL?: object }).__ORE_FAIL);
     await calls.undoAll();
     if (await page.locator(".review").count()) await page.keyboard.press("Escape");
     await page.locator(".review").waitFor({ state: "detached" }).catch(() => {});
@@ -287,42 +290,6 @@ journey("review: a Fact answered in other words is read by the grader: right sug
   }
 });
 
-journey("review: a Fact in other words that the grader could not read is never called Not a match: the line says it could not be checked (real-use round 10)", async (page) => {
-  type W = { __ORE_FAIL?: Record<string, string> };
-  const calls = oreCalls(page);
-  const short = async () => {
-    if (!(await isFact(page))) return null;
-    const { answer } = (await ore("card", "show", (await page.locator(".review-card").getAttribute("data-id"))!)) as { answer: string };
-    return answer.trim().split(/\s+/).length <= 3 && !/[\d=$`]/.test(answer) ? answer : null;
-  };
-  try {
-    await startReview(page, null);
-    await page.locator(".review-q").waitFor();
-    let answer = await short();
-    for (let n = 0; n < 14 && !answer; n++) {
-      const was = await page.locator(".review-card").getAttribute("data-id");
-      await page.keyboard.press("Meta+KeyL");
-      await until("the next exercise", async () => (await page.locator(".review-card").getAttribute("data-id")) !== was);
-      answer = await short();
-    }
-    if (!answer) throw new Error("no Fact exercise with a short answer came up");
-    await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = { grade: "ETIMEDOUT" }));
-    await typeFact(page, `${answer.replace(/[.!?]+$/, "")} of that kind`);
-    const retry = page.locator(".review-retry");
-    await until("the second try's line", async () => /One more try/.test(await retry.innerText().catch(() => "")));
-    if ((await retry.innerText()) !== "Couldn’t check your wording. One more try.") throw new Error(`a check that never ran said “${await retry.innerText()}”`);
-    // The same words again show the answer for him to rate, with nothing suggested: nothing read them.
-    await page.keyboard.press("Enter");
-    await page.locator(".review-answer").waitFor();
-    if (await page.locator("[class*=rate-].suggested").count()) throw new Error("a rating was suggested with no reading behind it");
-  } finally {
-    await page.evaluate(() => void delete (window as unknown as W).__ORE_FAIL);
-    await calls.undoAll();
-    if (await page.locator(".review").count()) await page.keyboard.press("Escape");
-    await page.locator(".review").waitFor({ state: "detached" }).catch(() => {});
-  }
-});
-
 journey("review: No idea pressed while the grader is still reading his Fact shows the answer, and the late reading changes nothing (real-use round 5)", async (page) => {
   type W = { __ORE_REPLY?: object };
   const calls = oreCalls(page);
@@ -395,5 +362,48 @@ journey("review: a checked Fact he left before rating comes back checked after t
     await calls.undoAll();
     if (await page.locator(".review").count()) await page.keyboard.press("Escape");
     await page.locator(".review").waitFor({ state: "detached" }).catch(() => {});
+  }
+});
+
+journey("review: leaving a first attempt behind never skips a check of the same words on a different Fact", async (page) => {
+  type W = { __ORE_REPLY?: object };
+  const grade = (rating: number) => page.evaluate((rating) => void ((window as unknown as W).__ORE_REPLY = { grade: { rating, gaps: [], feedback: "", covered: [], evidence: [], ai: { vendor: "mock", model: "reader", prompt_version: "7" } } }), rating);
+  const later = async () => {
+    const was = await page.locator(".review-card").getAttribute("data-id");
+    await page.keyboard.press("Meta+KeyL");
+    await until("the next exercise is ready", async () => page.locator(".review-card").evaluateAll((cards, before) => !!cards[0]?.getAttribute("data-id") && cards[0].getAttribute("data-id") !== before, was));
+    await page.locator(".review-q").waitFor();
+  };
+  const nextShort = async () => {
+    for (let n = 0; n < 22; n++) {
+      if (await isFact(page)) {
+        const { answer } = await ore("card", "show", (await page.locator(".review-card").getAttribute("data-id"))!) as { answer: string };
+        if (answer.trim().split(/\s+/).length <= 3 && !/[\d=$`]/.test(answer)) return;
+      }
+      await later();
+    }
+    throw new Error("expected a short typed Fact");
+  };
+  // The seed has one short verbal Fact. Give the numerical one a verbal answer for this check too.
+  const due = await ore("due", "--all") as { id: string; kind: string; question: string }[];
+  const numeric = due.find((e) => e.kind === "card" && e.question.includes("Karpicke"))!;
+  const saved = await ore("card", "show", numeric.id) as { answer: string };
+  try {
+    await ore("card", "set", numeric.id, "--answer", "One half");
+    await startReview(page, null);
+    await page.locator(".review-q").waitFor();
+    await nextShort();
+    await grade(1);
+    await typeFact(page, "the same words");
+    await page.locator(".review-retry", { hasText: "One more try" }).waitFor();
+    await later();
+    await nextShort();
+    await grade(3);
+    await typeFact(page, "the same words");
+    await page.locator(".rate-3.suggested").waitFor({ timeout: 3500 });
+  } finally {
+    await ore("card", "set", numeric.id, "--answer", saved.answer);
+    await page.evaluate(() => void delete (window as unknown as W).__ORE_REPLY);
+    if (await page.locator(".review").count()) await page.keyboard.press("Escape");
   }
 });

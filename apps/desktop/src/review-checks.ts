@@ -1,0 +1,109 @@
+import { exactOnly, factMatches, secondTry } from "./fact-check";
+import type { Grade } from "./ore";
+import { errorText } from "./util";
+
+type Fact = { typed: string; expected: string; tried: boolean; show: boolean };
+
+/** Attempts and pending feedback belong to one showing, including when Later brings back
+ *  the same exercise. A late reply must never finish a newer check or change its suggestion. */
+export function reviewChecks(reading: (busy: boolean) => void, limit = 12_000) {
+  let turn = 0, grading = 0;
+  let firstTry = "";
+  let pending: (() => void) | undefined;
+
+  function cancelFact() {
+    if (!pending) return;
+    pending();
+    pending = undefined;
+    reading(false);
+  }
+
+  async function fact({ typed, expected, tried, show }: Fact, check?: () => Promise<Grade | null>) {
+    if (pending) return;
+    // Equations and code must match as written. A second try with unchanged words keeps its first reading.
+    const ask = check && typed.trim() && typed !== firstTry && !factMatches(typed, expected) && !exactOnly(expected);
+    let read: Grade | null = null;
+    let unread = false;
+    if (ask) {
+      let cancel!: () => void;
+      const stopped = new Promise<undefined>((resolve) => { cancel = () => resolve(undefined); });
+      pending = cancel;
+      const timer = setTimeout(cancel, limit);
+      reading(true);
+      try {
+        const g = await Promise.race([check(), stopped]);
+        if (g && typeof g.rating === "number") read = g;
+        else if (g !== null) unread = true;
+      } catch {
+        unread = true;
+      } finally {
+        clearTimeout(timer);
+      }
+      if (pending !== cancel) return;
+      pending = undefined;
+      reading(false);
+    }
+    // D372. A short answer gets one retry before revealing it, unless he chose Show answer.
+    const retry = !show && !tried && (read?.rating ?? 0) < 3 && secondTry(typed, expected);
+    if (retry) firstTry = typed;
+    return { retry, unread, read, asked: !!ask };
+  }
+
+  async function explain(points: number, check: () => Promise<Grade>) {
+    const at = ++grading;
+    try {
+      const grade = await check();
+      if (at !== grading) return;
+      if (!Array.isArray(grade.covered) || grade.covered.length !== points || grade.covered.some((m) => typeof m !== "boolean"))
+        return { error: "Couldn’t check this one: the marks didn’t match the key points." };
+      return { grade };
+    } catch (e) {
+      if (at !== grading) return;
+      const why = errorText(e);
+      return { error: e instanceof TypeError || e instanceof SyntaxError ? "Couldn’t check this one: got an unexpected reply." : `Couldn’t check this one. ${why}${/[.!?]$/.test(why) ? "" : "."}` };
+    }
+  }
+
+  return {
+    fact, explain, cancelFact,
+    get firstTry() { return firstTry; },
+    get turn() { return turn; },
+    restore(typed: string) { firstTry = typed; },
+    edited() { grading++; },
+    reset() {
+      turn++;
+      grading++;
+      firstTry = "";
+      cancelFact();
+    },
+  };
+}
+
+type Feedback = {
+  kind: "card" | "prompt"; answer: string; expected: string; read: Grade | null; tried: boolean;
+  grade: Grade | null; failed: boolean; inHead: boolean; marks: (boolean | undefined)[] | null; remark: boolean; cued: number;
+};
+
+/** A suggestion only. The learner's choice goes to the scheduler (D21). */
+export function suggestedRating(feedback: Feedback): number | undefined {
+  const rating = fromMarks(feedback);
+  return feedback.cued && rating ? Math.min(rating, 2) : rating;
+}
+
+function fromMarks({ kind, answer, expected, read, tried, grade, failed, inHead, marks, remark }: Feedback) {
+  if (kind === "card") {
+    if (!answer.trim()) return 1;
+    if (factMatches(answer, expected) || (read?.rating ?? 0) >= 3) return tried ? 2 : 3;
+    return read?.rating;
+  }
+  if (inHead || failed) {
+    if (remark || !marks || marks.every((m) => m === undefined)) return undefined;
+    const got = marks.filter(Boolean).length;
+    return got === marks.length ? 3 : got ? 2 : 1;
+  }
+  if (!answer.trim()) return 1;
+  if (!grade || !marks) return undefined;
+  if (marks.every((m, i) => m === grade.covered[i])) return grade.rating;
+  const got = marks.filter(Boolean).length;
+  return got === marks.length ? Math.max(3, grade.rating) : got ? 2 : 1;
+}

@@ -59,3 +59,16 @@ The original timing walk stopped at No idea because it matched the shortcut as p
 The first launch missed its target before the driver answered. This timing alone cannot identify the process that held it up. The Start review milestone means the button is usable. Choosing what to review and reaching the first exercise takes additional time.
 
 Counting reads separately with a CLI file probe, the active list and archive each read all 953 documents. On Learning, questions ran twice, each reading 953 documents and 533 highlight logs. Tries read 953 documents and 91 logs. Backlinks read 177 documents and notes. Trying now read 953 documents and 533 logs. Even an empty Feed read 953 documents. Today read one document and 13 review logs. File counts and elapsed times were collected in separate runs.
+
+## Checking the smaller screens
+
+Reader now delegates document reads and wake recovery to `reader-source.ts`. Review delegates first attempts, checks in flight and rating suggestions to `review-checks.ts`. These modules do not write ratings. The session and the scheduler still take the learner’s choice. [Import Undo and Redo](2026-12-15-import-undo.md) cover the shared import paths.
+
+In a fault experiment, each test process loaded one modified module. The unchanged tests in `reader-source.test.ts` and `review-checks.test.ts` rejected each fault. The unmodified modules passed.
+
+| Boundary | Faults caught | What stays in the browser |
+| --- | ---: | --- |
+| Reader | 5 | A stale filing overwrote a newer one, a changed body reused old ranges, a later success left an error, an obsolete read landed, or a draft overwrote a changed note. The browser still checks the visible picker, keyboard focus on an error and reopening on return. |
+| Review | 7 | Attempts crossed exercises, stale checks cleared a new wait, moving on left the wait active, different key points accepted old marks or a wrong count, or a retry or hint suggested Good. The browser still checks Later, the rating bar, selection and actual grade requests. |
+
+A thirteenth fault turned an unavailable wording check into a miss. Two browser journeys and the headless test all failed. The existing retry journey now uses an explicit timeout and checks the actual text and keyboard focus. A headless test checks the unchanged second answer and the absence of a suggestion [F1106]. This retires the separate failed-wording journey. The cross-exercise regression still runs in the browser because it verifies that Later starts a fresh check on the next exercise.
