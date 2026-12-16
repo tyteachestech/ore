@@ -2,7 +2,7 @@ import { constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSyn
 import { basename, dirname, join } from "node:path";
 import { z } from "zod";
 import { validRevision, type Annotation } from "./annotations.ts";
-import { catalogStamp, keepsListedFile, lastListing, versionOf, type ListedFolder } from "./catalog-cache.ts";
+import { catalogStamp, hasListedLogs, keepsListedFile, lastListing, versionOf, type ListedFolder } from "./catalog-cache.ts";
 import { parseFrontmatter, stringifyFrontmatter } from "./frontmatter.ts";
 import { redoVersion, saveAutomaticUpdate, saveKeptPost } from "./feed-undo.ts";
 import { errorLine, fileStamp, localStat, logFiles, readJsonl, requireLocal, revisionKey, sha256, subdirs, waitingForHighlights, writeAtomic } from "./fsutil.ts";
@@ -392,7 +392,8 @@ const validLog = (dir: string) => completeLog(dir).filter(validRevision);
 // A document or one device's file can remain unchanged while another
 // device's latest question or plan disappears. Check append-only history
 // so a later edit or deletion can still account for the listed revision.
-function includesListedRevisions(log: Annotation[], listed: ListedFolder) {
+function includesListedRevisions(dir: string, log: Annotation[], listed: ListedFolder) {
+  if (listed.checkLogs && !hasListedLogs(dir, listed.stamp)) return false;
   const versions = new Set(log.filter(a => a.item === listed.id).map(versionOf));
   return listed.revisions.every(mark => versions.has(versionOf(mark)));
 }
@@ -400,13 +401,16 @@ function includesListedRevisions(log: Annotation[], listed: ListedFolder) {
 // A matching source ID can occur in multiple folders. Before changing
 // anything, the selected folder must contain each copy's work, including
 // edits to other marks that a cut or a reimport would re-anchor.
-function includesHistory(id: string, log: Annotation[], other: Annotation[], missing: ListedFolder[] = []) {
+function includesHistory(item: Pick<Item, "dir" | "meta">, log: Annotation[], other: Annotation[], missing: ListedFolder[] = []) {
+  const { id } = item.meta;
   // One device's log or a whole year can disappear between listings.
   // Check each affected folder even when some older lines still exist.
   for (const folder of missing) {
     if (folder.id !== id) continue;
-    if (folder.firstHighlight && !log.some(a => a.item === id && a.id === folder.firstHighlight)) return false;
-    if (!includesListedRevisions(log, folder)) return false;
+    // The first ID is only a hint. A truncated hint cannot identify a
+    // missing highlight. Still compare every listed question and plan.
+    if (folder.firstHighlight && isUlid(folder.firstHighlight) && !log.some(a => a.item === id && a.id === folder.firstHighlight)) return false;
+    if (!includesListedRevisions(item.dir, log, folder)) return false;
   }
   if (!other.length) return true;
   const own = new Set(log.map(revisionKey));
@@ -422,7 +426,7 @@ function resolvedCopies(items: Item[], readOnly = false, pending?: Item[]): Item
     // both are readable, only writes need to prove a shared history.
     const log = completeLog(copy.dir);
     if (readOnly) completeLog(item.dir);
-    else if (!includesHistory(item.meta.id, validLog(item.dir), log))
+    else if (!includesHistory(item, validLog(item.dir), log))
       throw new Error("A copy of this source has different highlights. Check the two folders in Finder.");
   });
 }
@@ -518,8 +522,8 @@ export function unavailableOriginals<T>(lib: Library, blocked: ReadonlyMap<strin
     const local = () => log ??= validLog(item.dir);
     // The folder's own listed revisions matter even when a second folder
     // was selected. A later edit only adds to this history.
-    const current = () => checked ??= verified || known?.id !== id || !known.revisions.length
-      || includesListedRevisions(local(), known);
+    const current = () => checked ??= verified || known?.id !== id || (!known.checkLogs && !known.revisions.length)
+      || includesListedRevisions(item.dir, local(), known);
     let confirmed: ReturnType<typeof atCapturePath> | undefined;
     const atCapture = () => confirmed ??= current() && atCapturePath(lib, item, prior, verified);
     // A chapter number alone does not establish a copy. Finder may
@@ -532,7 +536,7 @@ export function unavailableOriginals<T>(lib: Library, blocked: ReadonlyMap<strin
       // readable side no longer has the complete history.
       const listedCopy = listedHere && atCapture() && (problem.isYearFolder || folders.get(problem.dir)?.id === id);
       if (!listedCopy && !finderCopy(problem)) return problem.reason;
-      if (problem.pending || !current() || !includesHistory(id, local(), problem.log, problem.prior)) return problem.reason;
+      if (problem.pending || !current() || !includesHistory(item, local(), problem.log, problem.prior)) return problem.reason;
     }
     const base = withoutCopySuffix(item.dir);
     let fallback: T | undefined;
