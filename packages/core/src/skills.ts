@@ -585,6 +585,7 @@ export async function fileItemSkills(lib: Library, ref: string, to: string[] | F
     const next = [...new Set(ids)];
     const added = next.filter((id) => !item.meta.skills.includes(id));
     const removed = item.meta.skills.filter((id) => !next.includes(id));
+    const filed = delta?.undo ? removed : added;
     const restored = !!(delta?.restore && item.meta.archived_at);
     // Exactly one concurrent add owns the preview, and only after the filing succeeds.
     const fromFeed = !!(delta?.keepPreview && item.meta.preview);
@@ -605,7 +606,7 @@ export async function fileItemSkills(lib: Library, ref: string, to: string[] | F
     const save = (write: boolean) => unarchiveFiled(lib, delta?.keepPreview ? delta.filed : added, () => {
       if (write) writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
     });
-    if (delta && !added.length && !removed.length && !Object.keys(delta.topicSkills ?? {}).length) {
+    if (delta && !filed.length) {
       const revived = save(restored || !!move || fromFeed);
       return { meta, cards_before: {}, filed: [], preserved: undefined, move, fromFeed, restored, revived };
     }
@@ -620,10 +621,14 @@ export async function fileItemSkills(lib: Library, ref: string, to: string[] | F
     const topicSkills: Record<string, string[]> = Object.create(null);
     try {
       for (const c of exercises) {
-        const had = delta && c.meta.skills.filter((id) => added.includes(id));
-        if (had?.length) preserved[c.meta.id] = had;
+        // A replay keeps each exercise's independent filing in both directions.
         const keep = delta?.preserved?.[c.meta.id];
-        const skills = cards?.[c.meta.id] ?? [...new Set([...c.meta.skills.filter((s) => !removed.includes(s) || keep?.includes(s)), ...added])];
+        const skills = cards?.[c.meta.id] ?? [...new Set([
+          ...c.meta.skills.filter((s) => !removed.includes(s) || keep?.includes(s)),
+          ...added.filter((s) => !keep?.includes(s)),
+        ])];
+        const untouched = delta && filed.filter((id) => c.meta.skills.includes(id) === skills.includes(id));
+        if (untouched?.length) preserved[c.meta.id] = untouched;
         if (skills.join() !== c.meta.skills.join()) rollback.push([c.path, writeCardMeta(c, { ...c.meta, skills })]);
       }
       for (const t of meta.topics.map((slug) => readTopic(lib, slug))) {
@@ -632,18 +637,18 @@ export async function fileItemSkills(lib: Library, ref: string, to: string[] | F
         // this very topic, even if the source has gained more topics since.
         const receipt = delta?.topicSkills;
         if (receipt && !Object.hasOwn(receipt, t.meta.id)) continue;
-        const take = receipt ? delta.filed.filter((id) => receipt[t.meta.id]!.includes(id)) : added;
-        const missing = take.filter((id) => !t.meta.skills.includes(id));
-        const skills = delta?.undo ? t.meta.skills.filter((id) => !take.includes(id)) : [...t.meta.skills, ...missing];
-        if (skills.length === t.meta.skills.length) continue;
-        if (missing.length) topicSkills[t.meta.id] = missing;
+        const take = receipt ? filed.filter((id) => receipt[t.meta.id]!.includes(id)) : added;
+        const changed = take.filter((id) => t.meta.skills.includes(id) === !!delta?.undo);
+        if (!changed.length) continue;
+        const skills = delta?.undo ? t.meta.skills.filter((id) => !changed.includes(id)) : [...t.meta.skills, ...changed];
+        topicSkills[t.meta.id] = changed;
         const text = readFileSync(t.path, "utf8");
         writeTopic({ ...t, meta: { ...t.meta, skills } });
         rollback.push([t.path, text]);
       }
       const revived = save(true);
       return {
-        meta, cards_before: before, filed: added, move, fromFeed, restored, revived,
+        meta, cards_before: before, filed, move, fromFeed, restored, revived,
         preserved: Object.keys(preserved).length ? preserved : undefined,
         topicSkills: Object.keys(topicSkills).length ? topicSkills : undefined,
       };

@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempLibrary } from "../../../packages/core/test/helpers";
-import { writeNewCard } from "../../../packages/core/src/cards";
+import { writeCardMeta, writeNewCard } from "../../../packages/core/src/cards";
 import { importQueued, queueLink, queuedLinks } from "../../../packages/core/src/inbox";
 import { importOnPhone } from "../../../packages/core/src/ingest";
 import { addCourse } from "../../../packages/core/src/ingest/course";
@@ -354,4 +354,51 @@ test("a failed import Redo restores the skill archive as well as the source", as
   await expect(step.redo!()).rejects.toThrow("Disk full");
   expect(loadSkills(lib).skills.find((k) => k.id === "learning")!.archived).toBe(true);
   expect(findItem(lib, id).meta).toMatchObject({ skills: ["ai"], archived_at: expect.any(String) });
+});
+
+test("import Redo leaves a later filing to its owner on the next Undo", async () => {
+  const { lib, ore, add, show } = await library();
+  const { id } = await add("Practice", "ai");
+  const step = importHistory([await add("Practice", "learning", "teaching")], ore, async () => {});
+  await step.undo!();
+  await fileItemSkills(lib, id, ["ai", "learning"]); // filed elsewhere
+  await step.redo!();
+  expect((await show(id)).skills).toEqual(["ai", "learning", "teaching"]);
+  await step.undo!();
+  expect((await show(id)).skills).toEqual(["ai", "learning"]);
+});
+
+test("a failed batch Undo leaves a filing another device already removed alone", async () => {
+  const { lib, ore, add, show } = await library();
+  const { id } = await add("Practice", "ai");
+  const receipt = await add("Practice", "learning");
+  const other = await add("Another");
+  const run = async <T,>(...args: string[]) => {
+    if (args[0] === "archive") throw new Error("Disk full");
+    return ore<T>(...args);
+  };
+  const step = importHistory([receipt, other], run, async () => {});
+  await fileItemSkills(lib, id, ["ai"]);
+  await expect(step.undo!()).rejects.toThrow("Disk full");
+  expect((await show(id)).skills).toEqual(["ai"]);
+});
+
+test("import Redo preserves independent exercise and topic filings on the next Undo", async () => {
+  const { lib, ore, add, show } = await library();
+  const { id } = await add("Practice", "ai");
+  const topic = ensureTopic(lib, { slug: "practice", name: "Practice", status: "active", skills: ["ai"] }).topic;
+  const exercise = writeNewCard(lib, { kind: "card", item: id, skills: ["ai"], topics: [], content_type: "fact", question: "When?", answer: "Tomorrow", rubric: [] });
+  await updateItemMeta(lib, id, (meta) => ({ ...meta, topics: [topic.slug] }));
+  const step = importHistory([await add("Practice", "learning", "teaching")], ore, async () => {});
+  await step.undo!();
+  writeCardMeta(exercise, { ...exercise.meta, skills: ["ai", "learning"] });
+  writeTopic({ ...topic, meta: { ...topic.meta, skills: ["ai", "teaching"] } });
+  const exerciseSkills = () => itemCardSkills(lib, id)[exercise.meta.id];
+  const topicSkills = () => readTopic(lib, topic.slug)!.meta.skills;
+  await step.redo!();
+  expect(exerciseSkills()).toEqual(["ai", "learning", "teaching"]);
+  expect(topicSkills()).toEqual(["ai", "teaching", "learning"]);
+  await step.undo!();
+  expect((await show(id)).skills).toEqual(["ai"]);
+  expect({ exercise: exerciseSkills(), topic: topicSkills() }).toEqual({ exercise: ["ai", "learning"], topic: ["ai", "teaching"] });
 });

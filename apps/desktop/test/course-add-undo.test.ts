@@ -26,6 +26,7 @@ for (const branch of ["added", "filled", "kept", "partial"]) {
         const { filed } = JSON.parse(args[1]!) as { filed: string[] };
         const had = skills.get(id)!;
         skills.set(id, args.includes("--undo") ? had.filter((s) => !filed.includes(s)) : [...had, ...filed]);
+        return { filed, topicSkills: {}, moved: false } as T;
       } else throw new Error(`Unexpected ${cmd} ${id}`);
       return undefined as T;
     };

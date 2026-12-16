@@ -15,15 +15,17 @@ export function importHistory(results: (Source | Course)[], run: typeof ore, ref
   const filed = new Set<string>();
   const revived = new Set(results.flatMap((r) => r.revived ?? []));
   const file = (r: Source | Course["filings"][number]) => {
-    let move = "move" in r ? r.move : undefined;
-    if (!r.filed?.length && !move) return;
+    const filing = { filed: r.filed ?? [], preserved: r.preserved, topicSkills: r.topicSkills ?? {}, move: "move" in r ? r.move : undefined };
+    if (!filing.filed.length && !filing.move) return;
     filed.add(r.id);
     steps.push(async (redo) => {
-      if (!r.filed?.length && !move) return;
-      const filing = JSON.stringify({ filed: r.filed, preserved: r.preserved, topicSkills: r.topicSkills ?? {}, move });
-      const result = await run<AppliedFiling>("edit", r.id, "--filing", filing, ...(redo ? [] : ["--undo"]));
-      // If someone else has moved it, Redo no longer owns this lesson's position.
-      if (move && !result.moved) move = undefined;
+      if (!filing.filed.length && !filing.move) return;
+      const result = await run<AppliedFiling>("edit", r.id, "--filing", JSON.stringify(filing), ...(redo ? [] : ["--undo"]));
+      // Only invert what the locked write actually changed, including on a batch rollback.
+      filing.filed = result.filed;
+      filing.preserved = result.preserved;
+      filing.topicSkills = result.topicSkills;
+      if (!result.moved) filing.move = undefined;
     });
   };
   for (const r of results) {
