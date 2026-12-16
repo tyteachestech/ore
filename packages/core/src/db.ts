@@ -89,6 +89,10 @@ function scan(lib: Library, errors: SyncReport["errors"]): { dirs: Map<string, s
     // Files can disappear after listing, including any of thousands of exercises.
     // Ask once for both presence and the current stamp.
     const s = statSync(path, { throwIfNoEntry: false });
+    if (kind === "doc" && s && "unavailable" in s && s.unavailable) {
+      blocked(s.unavailable, path);
+      return;
+    }
     if (s) out.push({ path, kind, stamp: fileStamp(s) });
   };
   const ls = visible;
@@ -547,7 +551,11 @@ function syncIndexOnce(lib: Library): { index: LibraryIndex; report: SyncReport 
     const mine = new Set(own);
     const changed = current.filter((f) => mine.has(f) || ((f.kind === "ann" || f.kind === "notes") && docs.has(dirname(f.path))) || (f.kind === "skill-notes" && skillsChanged));
     const currentPaths = new Set(current.map((f) => f.path));
-    const removed = [...known].filter(([path]) => !currentPaths.has(path)).map(([, file]) => file);
+    // A folder the scan could not list still owns its rows. Losing a source
+    // here also silently resets the priority and retention of its exercises.
+    const blocked = errors.map(({ path }) => join(lib.root, path));
+    const removed = [...known].filter(([path]) => !currentPaths.has(path)
+      && !blocked.some((p) => path === p || path.startsWith(p + "/"))).map(([, file]) => file);
     const report: SyncReport = { changed: changed.length, removed: removed.length, errors };
     if (changed.length || removed.length) {
       db.transaction(() => {
