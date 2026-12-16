@@ -1,17 +1,18 @@
 // D222's actual path layout inside an isolated home. No system app, Keychain, iCloud or network.
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { initLibrary } from "../src/init.ts";
 import { createItem } from "../src/items.ts";
 import { setNotes } from "../src/notes.ts";
+import { folderFiles } from "../src/sync/folder.ts";
 
 const homes: string[] = [];
 afterEach(() => { for (const h of homes.splice(0)) rmSync(h, { recursive: true, force: true }); });
 const cli = join(import.meta.dir, "../../cli/src/ore.ts");
 async function mac() {
-  const user = realpathSync(mkdtempSync(join(tmpdir(), "ore-local-test-")));
+  const user = realpathSync(mkdtempSync(join(tmpdir(), "ore-local-test-#? copy-")));
   homes.push(user);
   const root = join(user, "Ore");
   const cloud = join(user, "Library/Mobile Documents/iCloud~com~tylerpoelking~ore/Documents");
@@ -171,10 +172,12 @@ test("a link out of the library cannot redirect the move's lock files or copy da
   expect(realpathSync(root)).toBe(outside);
 });
 
+// Bun treats # and ? in an absolute preload path as URL delimiters. Keep the probes independent of TMPDIR.
+const probeModule = (lines: string[]) => "data:text/javascript;base64," + Buffer.from(lines.join("\n")).toString("base64");
+
 // Stop or alter a real copy at the OS boundary. The command, file reads, hashing, writes and rename all run.
 function fault(device: Awaited<ReturnType<typeof mac>>, kind: "stop" | "prepared" | "switched" | "receipt" | "edit" | "corrupt" | "added" | "retarget" | "late-source" | "late-copy") {
-  const preload = join(device.user, "fault.ts");
-  writeFileSync(preload, [
+  const preload = probeModule([
     'import { mock } from "bun:test";',
     'import fs from "node:fs";',
     'const { copyFileSync, renameSync } = fs;',
@@ -200,7 +203,7 @@ function fault(device: Awaited<ReturnType<typeof mac>>, kind: "stop" | "prepared
     '    if (to === process.env.ORE_LIBRARY && kind === "switched") process.kill(process.pid, "SIGKILL");',
     '  },',
     '}));',
-  ].join("\n"));
+  ]);
   return Bun.spawnSync([process.execPath, "--preload", preload, cli, "sync", "local", "--confirm", "--json"], { env: device.env });
 }
 
@@ -301,18 +304,44 @@ test("a moved library cannot silently sync a stale iCloud link, a lookalike copy
   expect(() => ore("status")).toThrow(/verified local library/);
 });
 
+test("sync can read a library while Git reorganizes local history but a move must verify it all", async () => {
+  const { cloud, root, ore } = await mac();
+  writeFileSync(join(cloud, "items/saved.md"), "Saved");
+  const unavailable = /iCloud downloads|EACCES|permission/i;
+  // A deterministic traversal error stands in for Git removing object directories under find.
+  // Only the three local trees at the root are private. A nested .index is ordinary content.
+  for (const rel of [".git/objects", ".ore/logs", ".index", "items/.index"]) {
+    const dir = join(cloud, rel);
+    mkdirSync(dir, { recursive: true });
+    const mode = statSync(dir).mode & 0o777;
+    chmodSync(dir, 0);
+    try {
+      if (rel === "items/.index" && process.getuid?.() !== 0) {
+        await expect(async () => folderFiles({ root }).list()).toThrow(unavailable);
+        continue;
+      }
+      expect(await folderFiles({ root }).list()).toContain("items/saved.md");
+      if (rel === ".git/objects" && process.getuid?.() !== 0) {
+        expect(() => ore("local", "--confirm")).toThrow(unavailable);
+        expect(realpathSync(root)).toBe(cloud);
+      }
+    } finally {
+      chmodSync(dir, mode);
+    }
+  }
+});
+
 test("the Mac’s ordinary-name dataless files and directories are unavailable to sync and cannot be switched", async () => {
-  const { root, cloud, user, env } = await mac();
+  const { root, cloud, env } = await mac();
   const file = join(cloud, "items/photo.bin");
   writeFileSync(file, "local placeholder");
-  const probe = join(user, "mac-flags.ts");
   // The native process boundary only. This result models Darwin st_flags without asking iCloud for a file.
-  writeFileSync(probe, [
+  const probe = probeModule([
     'Object.defineProperty(process, "platform", { value: "darwin" });',
     'const real = Bun.spawnSync;',
     'Bun.spawnSync = (cmd, ...args) => Array.isArray(cmd) && cmd[0] === "/usr/bin/find" && cmd.includes("+dataless")',
     '  ? { exitCode: 0, stdout: Buffer.from(' + JSON.stringify(file + "\0" + join(cloud, "cards") + "\0") + ') } : real(cmd, ...args);',
-  ].join("\n"));
+  ]);
   const script = [
     'import { folderFiles } from ' + JSON.stringify(join(import.meta.dir, "../src/sync/folder.ts")) + ';',
     'const files = folderFiles({ root: process.env.ORE_LIBRARY }, ["cards/prior.md"]);',
@@ -331,8 +360,7 @@ test("the Mac’s ordinary-name dataless files and directories are unavailable t
 test("a CLI watch on the previous folder ends after another command switches the link", async () => {
   const { env, ore, user } = await mac();
   const signal = join(user, "watch-started");
-  const preload = join(user, "watch.ts");
-  writeFileSync(preload, [
+  const preload = probeModule([
     'import { mock } from "bun:test";',
     'import fs from "node:fs";',
     'const { watch } = fs;',
@@ -341,7 +369,7 @@ test("a CLI watch on the previous folder ends after another command switches the
     '  fs.writeFileSync(' + JSON.stringify(signal) + ', "watching");',
     '  return watcher;',
     '} }));',
-  ].join("\n"));
+  ]);
   const child = Bun.spawn([process.execPath, "--preload", preload, cli, "sync", "watch"], { env, stdout: "pipe", stderr: "pipe" });
   try {
     const by = Date.now() + 8_000;
