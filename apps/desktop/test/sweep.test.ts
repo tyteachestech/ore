@@ -79,6 +79,8 @@ describe("mac load", () => {
       proc(200, 1, "bunx vite --port 1763", `${dir}/apps/desktop`),
       proc(201, 1, `bun ${dir}/codex-out/serve.ts`, "/u"),
       proc(202, 1, "claude --resume", dir),
+      proc(207, 1, "/Applications/ChatGPT.app/Contents/Resources/cua_node/bin/node --experimental-vm-modules", dir),
+      proc(208, 1, "/u/.local/share/uv/tools/activitywatch-mcp-server-py/bin/python /u/.local/bin/activitywatch-mcp-server", dir),
       proc(203, 1, "bun serve.ts", `${dir}2`),
       proc(204, 101, `sh -c pgrep -f ${dir}`, dir, 101),
       proc(205, 1, `bun ${dir}-retry/codex-out/serve.ts`, "/u"),
