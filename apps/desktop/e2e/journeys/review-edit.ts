@@ -1,6 +1,6 @@
 // Review's exercise once answered: its passage, editing it, key points, retiring, failures to load, and the try check-in.
 import { type Page } from "playwright";
-import { answered, typeFact, awayAndBack, hold, isHeld, journey, openSource, ore, oreCalls, passageIn, release, reveal, startReview, TESTING, type TryRec, until } from "../harness";
+import { answered, duringReply, settled, typeFact, awayAndBack, hold, isHeld, journey, openSource, ore, oreCalls, passageIn, release, reveal, startReview, TESTING, type TryRec, until } from "../harness";
 
 for (const ratedBefore of [false, true]) journey(`review: a Tutor card with no passage still offers Open in source after the answer, and it opens that source; ${ratedBefore ? "earned end screen" : "no ratings"} (F107)`, async (page) => {
   const log = oreCalls(page);
@@ -187,6 +187,69 @@ journey("review: retiring a card keeps ⌘Z for the ratings before it, and so do
   if (!((await ore("due")) as { question: string }[]).some((e) => e.question === third)) throw new Error("the retired card didn't come back");
   await page.keyboard.press("Escape");
   await page.locator(".review").waitFor({ state: "detached" });
+});
+
+// F-new-review-blank-check
+journey("review: a slow check-in can be skipped or closed before its answer returns", async (page) => {
+  await page.evaluate(() => localStorage.setItem("e2e.check-in", "1"));
+  await page.clock.setFixedTime(new Date(Date.now() + 26 * 3600e3));
+  await page.reload();
+  await page.locator(".side-item").first().waitFor();
+  const home = page.getByRole("button", { name: "Start review" });
+  const picker = page.getByRole("dialog", { name: "What to review" });
+  const waiting = page.getByRole("dialog", { name: "Review", exact: true });
+  const { calls } = oreCalls(page);
+  for (const close of [true, false]) {
+    await home.click();
+    await picker.getByRole("checkbox").first().waitFor();
+    for (const row of await picker.getByRole("checkbox").all()) {
+      const want = close || /Teaching|Storytelling/.test(await row.innerText());
+      if ((await row.getAttribute("aria-checked") === "true") !== want) await row.click();
+    }
+    await settled(page);
+    calls.length = 0;
+    await duringReply(page, "tries", () => page.keyboard.press("Enter"), async () => {
+      await waiting.getByRole("status").filter({ hasText: "Checking your plans…" }).waitFor({ timeout: 3000 });
+      if (!await waiting.evaluate(el => el.contains(document.activeElement))) throw new Error("focus stayed behind Review");
+      if (close) {
+        await page.keyboard.press("Escape");
+        await page.locator(".review").waitFor({ state: "detached" });
+        await until("focus returns to Start review", () => home.evaluate(el => el === document.activeElement));
+      } else {
+        await waiting.getByRole("button", { name: "Skip check-in" }).click();
+        await page.locator(".review-q").waitFor();
+      }
+    });
+    await settled(page);
+    if (await page.evaluate(() => localStorage.getItem("ore.try-checkin"))) throw new Error("a late check-in counted as asked");
+    if (calls.filter(a => a[0] === "tries").length !== 1) throw new Error("read the plans more than once");
+    if (close) {
+      if (await page.locator(".review").count() || calls.some(a => a[0] === "due")) throw new Error("a cancelled session started");
+    } else {
+      if (calls.find(a => a[0] === "tries")?.filter(a => a.startsWith("--skill=")).length !== 2) throw new Error("the selected skills weren’t checked together");
+      if (!await page.locator(".review-q").isVisible()) throw new Error("a late check-in took over the exercise");
+      await page.keyboard.press("Escape");
+    }
+  }
+  // F-new-review-leave-check. Start fresh so a previous exercise session's
+  // exit callback cannot accidentally close the new check-in.
+  await page.locator(".review").waitFor({ state: "detached" });
+  await page.reload();
+  await home.click();
+  await picker.getByRole("checkbox").first().waitFor();
+  await settled(page);
+  await duringReply(page, "tries", () => page.keyboard.press("Enter"), async () => {
+    await page.keyboard.press("Meta+k");
+    const palette = page.getByRole("dialog", { name: "Command palette" });
+    await palette.waitFor();
+    await until("the palette owns the keyboard", () => palette.locator("input").evaluate(el => el === document.activeElement));
+    await page.keyboard.type("Go to Feed");
+    await page.keyboard.press("Enter");
+    await page.locator(".home-goal").waitFor({ state: "detached" });
+    await page.locator(".review").waitFor({ state: "detached", timeout: 3000 });
+  });
+  await settled(page);
+  if (await page.locator(".review").count()) throw new Error("a late check-in took over Feed");
 });
 
 journey("review: a day after he last touched what he is trying, a session starts by asking if he did it; Not yet goes on, it asks once a day, and what he writes is a use (D324)", async (page) => {

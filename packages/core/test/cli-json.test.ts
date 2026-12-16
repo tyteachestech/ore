@@ -712,3 +712,22 @@ test("reselecting a passage waits for the annotation writer and preserves its ch
     else process.env.ORE_LIBRARY = was;
   }
 });
+
+// F-new-review-multiple-checks
+test("Review checks the selected skills in one read, even when No skill and a shared plan are picked", async () => {
+  const lib = await tempLibrary();
+  const shared = await createItem(lib, { type: "markdown", title: "Method", body: "Draw a map.", skills: ["ai", "teaching"] });
+  const mark = addHighlight(shared, { exact: "Draw a map.", intent: "apply" });
+  for (const plan of ["First", "Second"]) await ore(lib, ["try", "--skill=learning", "--plan=" + plan]);
+  const active = (await ore(lib, ["tries", "--skill=learning"])).data.find((t: { active?: boolean }) => t.active);
+  const now = (...ids: string[]) => ore(lib, ["tries", "--now", ...ids.map(id => "--skill=" + id)]);
+  // Pick order breaks ties when two plans have the same timestamp. Don't
+  // hide a shared one because a skill he didn't select also owns it.
+  expect((await now("learning", "-", "teaching")).data).toMatchObject([
+    { id: active.id, activeSkill: "learning" }, { id: mark.id, activeSkill: "teaching" },
+  ]);
+  expect((await now("teaching", "ai")).data).toMatchObject([{ id: mark.id, activeSkill: "teaching" }]);
+  expect((await now("-")).data).toEqual([]);
+  expect((await now("ai", "unknown")).code).not.toBe(0);
+  expect((await ore(lib, ["tries", "--skill=learning"])).data).toHaveLength(2);
+});

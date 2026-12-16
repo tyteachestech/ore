@@ -909,6 +909,9 @@ export function App() {
     [refresh],
   );
 
+  // A check-in has no exercise session to finish, even while it is waiting on a read.
+  const leaveForPalette = async () => leaveReview.current ? leaveReview.current() : endReview();
+
   // Review closed, by any way out: the screens left open under it read again. A rating changes a skill's gems and
   // depth, and its page showed the old ones until he left it and came back (real-use round 7). Once, as it closes,
   // not on every rating: nothing under Review is seen while it is up.
@@ -2568,7 +2571,7 @@ export function App() {
       {palette && (
         <Palette
           giveBack={screenFocus}
-          leave={reviewing && !reviewing.paused ? () => leaveReview.current?.() : undefined}
+          leave={reviewing && !reviewing.paused ? leaveForPalette : undefined}
           actions={actions}
           recent={recent.flatMap((id) => (id === openId ? [] : (items ?? []).filter((i) => i.id === id)))}
           items={items ?? []}

@@ -75,13 +75,14 @@ function activeTry(all: TryView[], withSkill?: string): TryView[] {
 }
 
 /** The one try he is trying now in each skill (D322), each once however many skills its source is filed under. */
-export function tryingNow(lib: Library, catalog?: TrySource[]): TryView[] {
-  // Prefer a visible route for Home, retaining archived-only tries for Review.
-  const skills = loadSkills(lib).skills.slice().sort((a, b) => Number(!!a.archived) - Number(!!b.archived));
+export function tryingNow(lib: Library, catalog?: TrySource[], pick?: string[]): TryView[] {
+  // Filter before deduplicating. A plan active in two skills still belongs to
+  // the one he picked. Home prefers a visible route for a shared plan.
+  const skills = pick ?? loadSkills(lib).skills.slice().sort((a, b) => Number(!!a.archived) - Number(!!b.archived)).map(s => s.id);
   if (!skills.length) return [];
   const tries = collectTries(lib, catalog);
   const seen = new Set<string>();
-  return skills.flatMap((s) => activeTry(tries.filter((t) => t.skills.includes(s.id)).map((t) => t.tried), s.id)
+  return skills.flatMap((id) => activeTry(tries.filter((t) => t.skills.includes(id)).map((t) => t.tried), id)
     .filter((t) => t.active && !seen.has(t.id) && !!seen.add(t.id)));
 }
 
