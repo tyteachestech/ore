@@ -345,6 +345,48 @@ test("Undo of a suggested skill waits for the exercises it filed (F-new-undo-sug
   expect(listCards(lib)[0]!.meta.skills).toEqual(card.meta.skills);
 });
 
+for (const action of ["Accept", "Delete"]) test(`skill Undo waits for an individual exercise before restoring anything (${action}, F-new-skill-undo-exercise)`, async () => {
+  const { lib, item, card } = await library();
+  let undo: () => Promise<unknown>;
+  if (action === "Accept") {
+    await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, suggested_skill: { name: "Spacing" } }));
+    const accepted = await acceptSuggestedSkill(lib, item.meta.id);
+    undo = () => undoSuggestedSkill(lib, item.meta.id, accepted.undo);
+  } else {
+    await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, skills: ["learning"] }));
+    const { removed } = await removeSkill(lib, "learning", { archive: true });
+    undo = () => restoreSkill(lib, removed);
+  }
+  const holder = evict(card.path);
+  const bytes = () => [paths.skills(lib), item.docPath, holder].map((p) => readFileSync(p, "utf8"));
+  const before = bytes();
+  await expect(undo()).rejects.toThrow(/iCloud.*Finder/);
+  expect(bytes()).toEqual(before);
+  renameSync(holder, card.path);
+  await undo();
+  expect(listCards(lib)[0]!.meta.skills).toEqual(["learning"]);
+  expect(loadSkills(lib).skills.map((s) => s.id)).toContain("learning");
+  expect(findItem(lib, item.meta.id).meta.skills).toEqual(action === "Accept" ? item.meta.skills : ["learning"]);
+});
+
+test("Undo of a deleted skill skips actual deletions and waits for a single source in iCloud", async () => {
+  const { lib, item, card } = await library();
+  await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, skills: ["learning"] }));
+  const gone = (await addSnippet(lib, { text: "Removed later", skills: ["learning"] })).item;
+  const { removed } = await removeSkill(lib, "learning", { archive: true });
+  const holder = evict(item.docPath);
+  const before = readFileSync(paths.skills(lib), "utf8");
+  await expect(restoreSkill(lib, removed)).rejects.toThrow(/iCloud.*Finder/);
+  expect(readFileSync(paths.skills(lib), "utf8")).toBe(before);
+  renameSync(holder, item.docPath);
+  rmSync(gone.dir, { recursive: true });
+  rmSync(card.path);
+  await restoreSkill(lib, removed);
+  expect(findItem(lib, item.meta.id).meta.skills).toEqual(["learning"]);
+  expect(existsSync(card.path)).toBe(false);
+  expect(existsSync(gone.dir)).toBe(false);
+});
+
 test("restoring a deleted skill waits for its previously filed exercises (F-new-restore-skill-folder)", async () => {
   const data = await library();
   const { lib, item, card } = data;
