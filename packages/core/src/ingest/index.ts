@@ -689,7 +689,9 @@ async function prepareSource(input: string, opts: AddOptions, isUrl: boolean) {
 /** What one source actually changed, for Add and for shares read from the inbox. */
 export function importedSource(item: Item & Partial<Kept>) {
   return {
-    id: item.meta.id, title: item.meta.title, kept: !!item.kept,
+    // An open Feed preview reused its file, but this is the first time it was saved.
+    id: item.meta.id, title: item.meta.title, kept: !!item.kept && !item.fromFeed,
+    ...(item.fromFeed && { fromFeed: true }),
     ...(item.revived?.length && { revived: item.revived }),
     ...(item.kept && { filed: item.filed, preserved: item.preserved, restored: item.restored, status: item.meta.status, skills: item.meta.skills }),
   };

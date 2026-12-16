@@ -2,7 +2,7 @@ import { allOrNone } from "./change";
 import type { AddedCourse, AddedSource, InboxImports, PhoneImports, Skill, ore } from "./ore";
 import { inOrder } from "./util";
 
-type Source = Pick<AddedSource | PhoneImports["added"][number], "id" | "kept" | "restored" | "revived" | "filed" | "preserved">;
+type Source = Pick<AddedSource | PhoneImports["added"][number], "id" | "kept" | "fromFeed" | "restored" | "revived" | "filed" | "preserved">;
 type Course = Pick<AddedCourse, "lessons" | "restored" | "revived" | "filings"> & Pick<InboxImports["added"][number], "retryCapture">;
 
 /** An add joins history once the import has landed. Restoration and filing are independent
@@ -11,6 +11,7 @@ export function importHistory(results: (Source | Course)[], run: typeof ore, ref
   const steps: ((redo: boolean) => Promise<unknown>)[] = [];
   const retries: typeof steps = [];
   const archive = new Set<string>();
+  const previews = new Set<string>();
   const filed = new Set<string>();
   const revived = new Set(results.flatMap((r) => r.revived ?? []));
   const file = (r: Pick<Source, "id" | "filed" | "preserved">) => {
@@ -36,16 +37,26 @@ export function importHistory(results: (Source | Course)[], run: typeof ore, ref
         });
       }
     } else {
-      if (!r.kept || r.restored) archive.add(r.id);
+      if (r.fromFeed) previews.add(r.id);
+      else if (!r.kept || r.restored) archive.add(r.id);
       file(r);
     }
+  }
+  for (const id of previews) {
+    // Undo must leave a post with later notes or highlights alone. Redo only our own conversion.
+    let mine = true;
+    steps.push(async (redo) => {
+      if (!mine) return;
+      mine = redo ? (await run<{ kept: boolean }>("feed", "keep", id)).kept
+        : (await run<{ preview: boolean }>("feed", "unkeep", id)).preview;
+    });
   }
   for (const id of archive) steps.push((redo) => run("archive", id, ...(redo ? ["--undo"] : [])));
   if (!steps.length && !revived.size) return {};
   // Redo brings the skill back before filing because filing can itself revive
   // it. If a later step fails, the last inverse must archive the skill again.
   const skills = [...revived].map((id) => (redo: boolean) => run("skills", "archive", id, ...(redo ? ["--undo"] : [])));
-  const keys = [...archive, ...filed, ...[...revived].map((id) => `skill ${id}`)];
+  const keys = [...archive, ...previews, ...filed, ...[...revived].map((id) => `skill ${id}`)];
   // Pause before undoing lessons. Resume last, after Redo has restored them.
   if (retries.length) keys.push("inbox");
   const write = (redo: boolean) => inOrder(keys, () => allOrNone(redo ? [...skills, ...steps, ...retries] : [...retries, ...steps, ...skills], redo))

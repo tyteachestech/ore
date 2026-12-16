@@ -198,12 +198,12 @@ export const itemCommands: Record<string, Command> = {
           ? await addTab(lib, { skills: strs(f.skill), onProgress })
           : await addSource(lib, need(input, "<url|path>"), { type: oneOf(f.type, ItemType.options, "type"), skills: strs(f.skill), onProgress });
       if (f.for) await matchQuestion(lib, item.meta.id, str(f.for)!);
-      const kept = !!item.kept;
       const enrich = afterAdd(lib, item, !!f["no-enrich"]);
       const path = relative(lib.root, item.docPath);
+      const data = addedSource(item, path, enrich);
       return {
-        data: addedSource(item, path, enrich),
-        text: kept ? `Already here: ${item.meta.title} (${item.meta.id})\n  skills ${item.meta.skills.join(", ") || "none"}` : `Added: ${item.meta.title} (${item.meta.id})\n  ${item.meta.type} → ${path}\n  enrichment ${enrich}`,
+        data,
+        text: data.kept ? `Already here: ${item.meta.title} (${item.meta.id})\n  skills ${item.meta.skills.join(", ") || "none"}` : `Added: ${item.meta.title} (${item.meta.id})\n  ${item.meta.type} → ${path}\n  enrichment ${enrich}`,
       };
     },
   },

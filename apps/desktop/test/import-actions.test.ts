@@ -5,7 +5,8 @@ import { tempLibrary } from "../../../packages/core/test/helpers";
 import { writeNewCard } from "../../../packages/core/src/cards";
 import { importQueued, queueLink, queuedLinks } from "../../../packages/core/src/inbox";
 import { importOnPhone } from "../../../packages/core/src/ingest";
-import { findItem, updateItemMeta } from "../../../packages/core/src/items";
+import { setNotes } from "../../../packages/core/src/notes";
+import { createItem, findItem, updateItemMeta } from "../../../packages/core/src/items";
 import { itemCardSkills, loadSkills } from "../../../packages/core/src/skills";
 import { ensureTopic } from "../../../packages/core/src/topics";
 import { importHistory } from "../src/import-actions";
@@ -121,6 +122,34 @@ test("Undo pauses automatic retrieval of a partial shared playlist until Redo", 
   expect(queuedLinks(lib)).toEqual([replacement]);
   await step.redo!();
   expect(queuedLinks(lib)).toEqual([replacement]);
+});
+
+for (const path of ["Mac Add", "Mac share", "iPhone share"]) test(`adding an open Feed preview by ${path} can be undone until it has work of its own`, async () => {
+  const { lib, ore, show } = await library();
+  const feed = "http://127.0.0.1:9/feed", url = "http://127.0.0.1:9/post", title = "Spacing";
+  await Bun.write(join(lib.root, ".index", "feeds.json"), JSON.stringify({
+    feeds: { [feed]: { checked_at: new Date().toISOString(), posts: [{ feed, url, title }] } },
+  }));
+  const { meta: { id } } = await createItem(lib, { title, type: "article", url, body: "Space your practice sessions.", preview: true });
+  const receipt = path === "Mac Add" ? await ore<AddedSource>("add", url, "--no-enrich") : await (async () => {
+    queueLink(lib, url);
+    const result = path === "Mac share" ? await ore<InboxImports>("inbox", "--import") : await importOnPhone(lib, async (run) => run());
+    return result.added[0]!;
+  })();
+  expect((await show(id)).preview).toBeUndefined();
+  const step = importHistory([receipt], ore, async () => {});
+  expect(step.undo).toBeDefined();
+  expect(receipt).toMatchObject({ id, fromFeed: true });
+  expect(receipt.kept).toBeFalsy(); // report a new save, not “Already here”
+  await step.undo!();
+  expect((await show(id)).preview).toBeDefined();
+  expect((await show(id)).archived_at).toBeUndefined();
+  await step.redo!();
+  expect((await show(id)).preview).toBeUndefined();
+  await setNotes(lib, id, "A note worth keeping");
+  await step.undo!();
+  expect((await show(id)).preview).toBeUndefined();
+  expect((await show(id)).archived_at).toBeUndefined();
 });
 
 test("a kept source with nothing new has no Undo", async () => {
