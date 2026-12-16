@@ -8,6 +8,7 @@ import { join, resolve } from "node:path";
 const dir = realpathSync(mkdtempSync(join(tmpdir(), "ore-cli-path-")));
 try {
   const cli = resolve(import.meta.dir, "../src-tauri/src/cli.rs");
+  // F-new-shell-wait
   writeFileSync(join(dir, "probe.rs"), `
     #[path = ${JSON.stringify(cli)}]
     mod cli;

@@ -427,6 +427,7 @@ journey("All sources' Filter by keys alone: Enter picks the field, Enter picks i
   await page.getByRole("button", { name: "Kind: Text" }).waitFor();
 });
 
+// F-new-mac-passage-retry, F-new-palette-webkit-tab
 journey("search: when searching the text fails, ⌘K and the sources filter say so instead of “no matches”", async (page) => {
   await page.evaluate(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = { search: "The index is busy." }));
   await page.keyboard.press("Meta+k");
@@ -1007,6 +1008,7 @@ journey("list: an archive whose save hangs never freezes the list; a read starte
   }
 });
 
+// F-new-course-title-after-cache
 journey("course: a rename from its menu goes on the history; ⌘Z puts the old name back, ⇧⌘Z renames it again", async (page) => {
   // A course needs a course site to add. Stand in three lessons, including an archived one.
   if (!LIB) throw new Error("this journey edits the library: set ORE_LIBRARY to the running mock's");

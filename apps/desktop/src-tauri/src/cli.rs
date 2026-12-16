@@ -246,6 +246,7 @@ mod tests {
     }
 
     #[test]
+    // F-new-signed-start
     fn replace_a_trapped_start_only_before_sending_the_command() {
         let script = format!("if ! test -f tried; then touch tried; exit 133; fi\n{SAVE}");
         let paste = "Écouter 音楽 ".repeat(20_000);
@@ -289,6 +290,7 @@ mod tests {
     }
 
     #[test]
+    // F-new-mac-helper-cancel
     fn cancel_while_waiting_for_ready_withholds_the_command_and_the_paste() {
         use std::io::{BufRead, BufReader};
         let dir = std::env::temp_dir().join(format!("ore-cancel-{}", std::process::id()));
@@ -330,6 +332,7 @@ mod tests {
     }
 
     #[test]
+    // F-new-cli-pipes
     fn progress_can_fill_the_pipe_before_ready_and_unbundled_tools_get_plain_stdin() {
         let script = format!("head -c 262144 /dev/zero >&2\n{SAVE}");
         let (_, _, result) = launches(&script, true, Some("hello"));
@@ -342,6 +345,7 @@ mod tests {
     }
 
     #[test]
+    // F-new-bun-error-banner
     fn a_runtime_crash_does_not_ask_for_the_write_again() {
         // Bun's crash report starts with a rule. It can include file names and a report URL.
         let report = b"============================================================\nBun v1.4.4\nArgs: ore review example\npanic(main thread): Trap instruction\noh no: Bun has crashed. This indicates a bug in Bun, not your code.\n";

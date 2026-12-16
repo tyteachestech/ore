@@ -1182,6 +1182,7 @@ test("Later given again (⇧⌘Z) keeps the exercise as the step held it while a
 // the same 30-second hang guard, including a failed property and its shrinking.
 const orders = Number(process.env.ORE_ORDERS ?? 300);
 if (!Number.isSafeInteger(orders) || orders < 1) throw new Error("ORE_ORDERS must be a positive whole number");
+// F-new-review-deep
 for (let from = 0; from < orders; from += 300) test("in any order of presses and saves, the session and the log agree once all is still" + (orders > 300 ? ` (batch ${1 + from / 300})` : ""), async () => {
   const press = fc.oneof(
     fc.record({ do: fc.constant("rate" as const), rating: fc.integer({ min: 1, max: 4 }) }),

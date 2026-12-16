@@ -73,6 +73,7 @@ journey("two devices: a rename and an archive made on the Mac aren't undone by t
   }
 });
 
+// F-new-phone-upgrade-local
 journey("two devices: an upgrade with an uncertain library waits for a choice before importing shares", async () => {
   const phone = await phoneOnMacLibrary(`
     const shell = window.__TAURI_INTERNALS__, native = shell.invoke;
@@ -99,6 +100,8 @@ journey("two devices: an upgrade with an uncertain library waits for a choice be
   }
 });
 
+// F-new-phone-share-held, F-new-phone-local-settings, F-new-phone-share-offline
+// F-new-phone-sync-join
 journey("two devices: a shared file opens on the iPhone before a stalled sync returns and survives turning sync off", async () => {
   // The phone's native tests cover the App Group move and durable choice. Here the shell hands over
   // a real inbox item and a local folder. A sync that can't reach Ore Cloud never answers.
@@ -198,6 +201,9 @@ journey("two devices: a shared file opens on the iPhone before a stalled sync re
   }
 });
 
+// F-new-phone-retry-list, F-new-phone-wait-place, F-new-phone-reader-esc
+// F-new-phone-note-retry, F-new-phone-reader-target, F-new-review-retry-scan
+// F-new-review-retry-target
 journey("two devices: an iCloud download holds only its article, and Try again reads it locally", async () => {
   const source = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === TESTING)!;
   const phone = await phoneOnMacLibrary(`
@@ -325,6 +331,7 @@ journey("two devices: an iCloud download holds only its article, and Try again r
     const why = await today.getByRole("alert").innerText();
     const problems: string[] = [];
     if (area.width < 44 || area.height < 44) problems.push(`Today Try again measures ${area.width} × ${area.height} pt`);
+    // F-new-today-unread
     if (!/review history/i.test(why)) problems.push(`Today didn't name the unavailable review history: ${why}`);
     await phone.evaluate(() => {
       sessionStorage.removeItem("missingReviews");
@@ -333,6 +340,7 @@ journey("two devices: an iCloud download holds only its article, and Try again r
     await tap(phone, againToday);
     const retrying = today.getByRole("button", { name: "Trying again…" });
     await retrying.waitFor();
+    // F-new-today-retry
     if (await retrying.isEnabled() || !await retrying.getByRole("status").isVisible()) problems.push("Today needs a single, announced retry");
     await phone.evaluate(() => {
       sessionStorage.removeItem("holdScan");
@@ -345,6 +353,7 @@ journey("two devices: an iCloud download holds only its article, and Try again r
   }
 });
 
+// F-new-phone-source-preview, F-new-phone-open-retry, F-new-phone-launch-kept
 journey("two devices: the phone shows the last Sources list during a slow read, then shows the Mac edit", async () => {
   const { createItem, findItem, updateItemMeta } = await import("../../../../packages/core/src/items");
   const lib = { root: LIB };
@@ -465,6 +474,7 @@ journey("two devices: the phone shows the last Sources list during a slow read, 
   }
 });
 
+// F-new-preview-skills-moves, F-new-move-while-menu-closes
 journey("two devices: moving two skills during launch keeps both moves when the library arrives", async () => {
   const id = await idOf(AGENTS);
   const skills = async () => await ore("skills") as { id: string; collection?: string }[];

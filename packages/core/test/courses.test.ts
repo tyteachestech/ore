@@ -103,6 +103,7 @@ describe("adding a course", () => {
     expect((await addCourse(lib, plan)).added).toEqual([]);
   });
 
+  // F-new-import-revived-course
   test("a retry records its new, restored and differently filed lessons separately", async () => {
     const lib = await tempLibrary();
     serve(new Set(["delegation"]));
@@ -271,6 +272,7 @@ test("a saved video lesson is the plan's by its video, however its link is writt
   expect(listItems(lib).map((i) => i.meta.id)).toEqual([saved.meta.id]);
 });
 
+// F-new-import-race
 test("overlapping adds claim one restoration and only their own filings", async () => {
   const lib = await tempLibrary();
   const url = "https://example.com/previously-archived";
@@ -282,6 +284,7 @@ test("overlapping adds claim one restoration and only their own filings", async 
   expect(findItem(lib, item.meta.id).meta.skills.toSorted()).toEqual(["learning", "teaching"]);
 });
 
+// F-new-partial-course
 test("when missing lessons fail a course add still reports the lessons restored and filed", async () => {
   const { commands } = await import("../../cli/src/commands.ts");
   const lib = await tempLibrary();
@@ -306,6 +309,7 @@ test("when missing lessons fail a course add still reports the lessons restored 
   }
 });
 
+// F-new-existing-course-filing
 for (const reordered of [false, true]) test(`a failed existing lesson preserves Undo for the others and retries only its changes (${reordered ? "new order" : "same order"})`, async () => {
   const lib = await tempLibrary();
   serve(new Set());

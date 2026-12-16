@@ -32,6 +32,7 @@ async function library() {
   return { lib, item, card };
 }
 
+// F-new-source-waiting
 test("opening one undownloaded source explains how to get it back while another opens normally", async () => {
   const { lib, item } = await library();
   const { item: other } = await addSnippet(lib, { text: "Local learning." });
@@ -48,6 +49,7 @@ const evict = (f: string) => {
   renameSync(f, holder);
   return holder;
 };
+// F-new-source-renamed-warning
 test("a renamed source with a downloading document is unavailable until the document returns", async () => {
   const { lib, item } = await library();
   const { item: other } = await addSnippet(lib, { text: "Local learning." });
@@ -130,6 +132,7 @@ test("a rating during a source download agrees with the queue and the replay aft
   expect(readReviews(lib)).toHaveLength(1);
 });
 
+// F-new-temporary-rating
 test("a rating during both a source download and an index write matches the recovered schedule", async () => {
   const { lib, item, card } = await library();
   await setItemPriority(lib, item.meta.id, "P3");
@@ -274,6 +277,7 @@ describe("iCloud: logs arriving late or out of order", () => {
   });
 });
 
+// F-new-review-offload, F-new-mac-review-folder
 for (const scope of ["file", "folder"]) test(`an offloaded review log cannot make a second rating start from an empty history (${scope})`, async () => {
   const { lib, card, item } = await library();
   await recordReview(lib, card.meta.id, { rating: 3, confidence: 2 });
@@ -334,6 +338,7 @@ test("an offloaded sessions folder protects past receipts and the open session o
   expect(readSessions(lib)).toEqual([first, next]);
 });
 
+// F-new-mac-exercise-folder
 test("an offloaded exercises folder cannot empty Today or the review queue on Mac", async () => {
   const { lib, card, item } = await library();
   const tomorrow = new Date(Date.now() + 864e5);
@@ -347,6 +352,7 @@ test("an offloaded exercises folder cannot empty Today or the review queue on Ma
   expect(dueQueue(lib, tomorrow).map((c) => c.id)).toEqual([card.meta.id]);
 });
 
+// F-new-mac-exercise-folder-write
 test("creating an exercise cannot replace a downloading exercise folder on Mac", async () => {
   const { lib, card } = await library();
   const dir = paths.cards(lib);
@@ -453,6 +459,7 @@ for (const action of ["Delete", "import"]) for (const renamed of [false, true]) 
   });
 }
 
+// F-new-delete-skill-offload, F-new-undo-receipt-check
 for (const scope of ["source", "topic"]) test(`deleting a skill waits for every file it may have to untag (${scope})`, async () => {
   const { lib, item, card } = await library();
   await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, skills: ["learning"] }));
@@ -469,6 +476,7 @@ for (const scope of ["source", "topic"]) test(`deleting a skill waits for every 
   expect(removed.topics[0]).toMatchObject({ id: topic.slug });
 });
 
+// F-new-undo-accept-later-use
 for (const scope of ["exercise", "topic"]) test(`Undo Accept keeps a new skill that another file started using (${scope})`, async () => {
   const { lib, item, card } = await library();
   await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, suggested_skill: { name: "Spacing" } }));
@@ -488,6 +496,7 @@ for (const scope of ["exercise", "topic"]) test(`Undo Accept keeps a new skill t
   expect(findItem(lib, item.meta.id).meta.skills).not.toContain(skill.id);
 });
 
+// F-new-undo-accept-skill-list
 test("Undo Accept checks the skill list before changing the source or exercises", async () => {
   const { lib, item, card } = await library();
   await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, suggested_skill: { name: "Spacing" } }));
@@ -528,6 +537,7 @@ for (const undo of [true, false]) test(`an import waits for its own topic before
   expect(findItem(lib, id).meta.skills).toEqual(undo ? [] : ["teaching"]);
 });
 
+// F-new-undo-delete-topic
 test("Undo Delete waits for the topics named in its receipt", async () => {
   const { lib } = await library();
   const { topic } = ensureTopic(lib, { slug: "spacing", name: "Spacing", status: "active", skills: ["learning"] });
@@ -728,6 +738,7 @@ for (const scope of ["renamed folder", "nested folder", "group", "marker"]) test
   expect(existsSync(dir)).toBe(false);
 });
 
+// F-new-note-offload
 test("an offloaded note stays protected even while its source text is downloaded", async () => {
   const { lib, item } = await library();
   const path = join(item.dir, "notes.md");
@@ -740,6 +751,7 @@ test("an offloaded note stays protected even while its source text is downloaded
   expect(getNotes(lib, item.meta.id).text).toBe("first draft\n");
 });
 
+// F-new-highlight-offload
 test("an offloaded highlight log cannot be replaced by a new first highlight", async () => {
   const { item } = await library();
   const mark = addHighlight(item, { exact: "Spacing beats massing.", intent: "keep", start: 0 });
@@ -752,6 +764,7 @@ test("an offloaded highlight log cannot be replaced by a new first highlight", a
 });
 
 // Exercise the actual Darwin process policy during a CLI read. Never create, evict or download a real iCloud file.
+// F-new-dataless
 if (process.platform === "darwin") test("a list command leaves ordinary dataless filenames in iCloud", async () => {
   const { lib, item } = await library();
   const cli = new URL("../../cli/src/ore.ts", import.meta.url).pathname;

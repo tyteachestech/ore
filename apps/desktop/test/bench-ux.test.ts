@@ -82,6 +82,7 @@ test("the speed report shows every missed goal, including equality and an isolat
   expect(result.rows.next).toEqual({ limit: 150, median: 149, worst: 150, samples: [149, 150, 149] });
 });
 
+// F-new-phone-reader-list
 test("the phone speed report includes first launch even when every offline reopen passes", () => {
   const report = uxReport([quick, quick], 1600);
   expect(report.rows.launch.samples).toEqual([1600, quick.launch, quick.launch]);
@@ -192,6 +193,7 @@ async function timeScreens(hide?: "before" | "rating") {
   return run(doc, { now: () => now }, frame, 1000, 800, (f: () => void, ms = 0) => { if (ms) throw new Error("missing control"); f(); });
 }
 
+// F-new-speed-keys
 test("timings wait for unobscured, interactive content and a new exercise even when the words repeat", async () => {
   expect(await timeScreens()).toEqual({ skill: 40, feed: 20, article: 50, feedback: 30, start: 10, next: 40 });
 });

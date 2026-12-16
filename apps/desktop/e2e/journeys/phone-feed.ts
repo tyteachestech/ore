@@ -229,6 +229,7 @@ journey("phone Search: a feed's link offers Follow by the feed's name, not a sea
   await post(page, "Spacing in practice").waitFor();
 }, "phone");
 
+// F-new-phone-cache, F-new-phone-update-feed
 journey("phone Feed: downloaded posts survive a relaunch with no network", async (page) => {
   await blog(page, ["Saved while online"]);
   await follow(page);
@@ -274,6 +275,7 @@ journey("phone Feed: downloaded posts survive a relaunch with no network", async
   });
 }, "phone");
 
+// F-new-phone-check
 journey("phone Feed: a stalled check leaves Later and local library reads usable", async (page) => {
   await blog(page, ["Keep this offline"]);
   await follow(page);
@@ -309,6 +311,7 @@ journey("phone Feed: a stalled check leaves Later and local library reads usable
   await row.waitFor();
 }, "phone");
 
+// F-new-phone-feed-progress
 journey("phone Feed: a slow first read and a retry both show progress until the local answer arrives", async (page) => {
   type W = { __ORE_SLOW?: object; __ORE_FAIL?: object };
   await page.evaluate(() => {
@@ -331,6 +334,7 @@ journey("phone Feed: a slow first read and a retry both show progress until the 
     const empty = feed.locator(".phone-feed-empty");
     await retrying.or(empty).first().waitFor();
     if (!(await retrying.isVisible())) issues.push("Try again gave no feedback while the retry ran");
+    // F-new-feed-reread-name
     if (!(await alert.getByRole("button", { name: "Trying again…" }).isVisible())) issues.push("Feed retry lost its button name while checking");
     await empty.waitFor();
     if (issues.length) throw new Error(issues.join(". "));

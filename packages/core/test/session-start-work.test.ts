@@ -39,6 +39,7 @@ test("Home and Review see the newest rating while a different process owns the i
   }
 }, 20000);
 
+// F-new-temporary-priority
 test("a busy index keeps a downloading source’s importance and refuses missing review history", async () => {
   const lib = await tempLibrary();
   const item = await addText(lib, "# Numbers\n\nEstimate before calculating.");
@@ -68,6 +69,7 @@ test("a busy index keeps a downloading source’s importance and refuses missing
   }
 });
 
+// F-new-temporary-linux, F-new-readonly-sidecars
 for (const state of ["an old index", "a checkpoint without sidecars", "a damaged index", "no index", "no folder"]) test(`a read-only index directory still shows current progress with ${state}`, async () => {
   const lib = await tempLibrary();
   const item = await addText(lib, "# Cooking\n\nTaste as you go.");
@@ -118,6 +120,7 @@ test("opening review does not read every exercise to prepare background remixes"
   expect(probe.reads).not.toContain(card.path);
 });
 
+// F-new-review-day-reads
 test("opening Review gets Today and the ordered exercises from one check of the current library", async () => {
   const lib = await tempLibrary();
   const item = await addText(lib, "# Sketching\n\nSketch before outlining.");

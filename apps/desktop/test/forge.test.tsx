@@ -96,6 +96,7 @@ async function editor() {
     undo: () => act(async () => toasts.undo()), redo: () => act(async () => toasts.redo()) };
 }
 
+// F-new-plan-window-history
 for (const action of ["undo", "redo"] as const) test(`a superseded plan ${action} leaves the other window's edit and retires the step`, async () => {
   const e = await editor();
   try {
@@ -114,6 +115,7 @@ for (const action of ["undo", "redo"] as const) test(`a superseded plan ${action
   } finally { await e.close(); }
 });
 
+// F-new-plan-window-queued
 test("queued plan saves cannot replace an intervening edit after the first save fails", async () => {
   const e = await editor();
   try {
@@ -131,6 +133,7 @@ test("queued plan saves cannot replace an intervening edit after the first save 
   } finally { await e.close(); }
 });
 
+// F-new-plan-undo-refresh
 for (const next of ["Second", "Original"]) test(`Undo during a plan refresh restores the last successful edit before ${next}`, async () => {
   const e = await editor();
   try {
@@ -146,6 +149,7 @@ for (const next of ["Second", "Original"]) test(`Undo during a plan refresh rest
   } finally { await e.close(); }
 });
 
+// F-new-plan-failed-refresh
 test("a failed second save keeps the next plan draft through the first refresh", async () => {
   const e = await editor();
   try {
@@ -166,6 +170,7 @@ test("a failed second save keeps the next plan draft through the first refresh",
   } finally { await e.close(); }
 });
 
+// F-new-plan-remount-refresh
 test("continuing a draft on a reopened plan survives the old editor's write and the new editor's read", async () => {
   const e = await editor();
   try {

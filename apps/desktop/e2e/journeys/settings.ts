@@ -722,6 +722,8 @@ journey("Settings: the Ore Cloud account signs in with Apple, says nothing on a 
 
 // The Mac already on Ore Sync must be able to move without signing up again. See mac-sync.test.ts for
 // the files and the real commands. Here we check what he sees, cancels, retries, and presses in order.
+// F-new-sync-copy-focus, F-new-settings-sync-remount, F-new-settings-sync-confirm
+// F-new-move-below-sheet
 journey("Settings: moving the iCloud library asks first, keeps the recovery code and leaves a local library when off", async (page) => {
   const settings = page.getByRole("dialog", { name: "Settings" });
   const account = settings.locator(".cloud-account");

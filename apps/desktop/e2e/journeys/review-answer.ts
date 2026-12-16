@@ -365,6 +365,7 @@ journey("review: a checked Fact he left before rating comes back checked after t
   }
 });
 
+// F-new-review-check
 journey("review: leaving a first attempt behind never skips a check of the same words on a different Fact", async (page) => {
   type W = { __ORE_REPLY?: object };
   const grade = (rating: number) => page.evaluate((rating) => void ((window as unknown as W).__ORE_REPLY = { grade: { rating, gaps: [], feedback: "", covered: [], evidence: [], ai: { vendor: "mock", model: "reader", prompt_version: "7" } } }), rating);

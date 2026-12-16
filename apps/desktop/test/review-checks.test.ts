@@ -26,6 +26,7 @@ test("a first try belongs only to this Fact and returning restores only the save
   expect(calls).toBe(0);
 });
 
+// F-new-review-pending
 test("a late Fact cannot hold the next answer, clear its wait or supply its mark", async () => {
   const states: boolean[] = [];
   const checks = reviewChecks((v) => states.push(v));

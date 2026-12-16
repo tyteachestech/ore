@@ -112,6 +112,7 @@ describe("a damaged library", () => {
     expect(report.issues.find((i) => i.message.includes("an add that stopped before it finished"))?.path).toBe("items/2026/big-notes-01KX0000000000000000000000");
   });
 
+  // F-new-doctor-delete-advice
   test("a missing document leaves its notes in place and asks for recovery instead of deletion", async () => {
     const lib = await tempLibrary();
     const dir = join(paths.items(lib), "2026", "my reading");

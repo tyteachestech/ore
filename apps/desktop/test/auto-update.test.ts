@@ -25,6 +25,7 @@ function run(script: string, ...args: string[]) {
   });
 }
 
+// F-new-automatic-installs
 test("the old updater never pulls, retries a failed install, contacts a phone or advances a build marker", () => {
   const job = "../scripts/auto-update.ts";
   expect(run(job, "run").exitCode).toBe(0);

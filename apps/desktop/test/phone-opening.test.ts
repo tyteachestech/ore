@@ -64,6 +64,7 @@ test("an early listing failure reaches the first command and a later mount reads
   expect(lists).toBe(2);
 });
 
+// F-new-phone-old-first-scan
 test("after suspension during launch the first phone command sees files added since the early scan", async () => {
   const early = Promise.withResolvers<void>();
   let files = ["one.md"];

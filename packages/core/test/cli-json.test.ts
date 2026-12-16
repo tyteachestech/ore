@@ -98,6 +98,7 @@ test("annotate --note-was: a note changed since the writer read it is kept above
   expect(r.data.merged).toBe(true);
 });
 
+// F-new-highlight-offloaded-copy
 for (const scope of ["file", "folder", "year"]) test(`a highlight edit waits for its original beside a Finder copy (${scope})`, async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { title: "Learning", type: "article", body: "Explain it." });
@@ -133,6 +134,7 @@ test("a highlight edit names a damaged document and how to repair it (F-new-high
   expect(saved(lib)).toEqual(before);
 });
 
+// F-new-highlight-reselect-owner
 test("a highlight edit uses the source in its own folder, even after a misleading rename (F-new-highlight-folder)", async () => {
   const lib = await tempLibrary();
   const one = await createItem(lib, { title: "Learning", type: "article", body: "Explain the idea." });
@@ -197,6 +199,7 @@ test("Reader never substitutes a stale copy for a listed source whose frontmatte
   expect(listed.data).toMatchObject([{ dir: item.dir }]);
 });
 
+// F-new-source-index-race
 for (const state of ["missing", "invalid", "busy"]) test(`a broken original stays unavailable during simultaneous reads with a ${state} index`, async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { title: "Learning", type: "article", body: "Original." });
@@ -220,6 +223,9 @@ for (const state of ["missing", "invalid", "busy"]) test(`a broken original stay
 });
 
 for (const warm of [true, false]) for (const scope of ["year", "document", "folder", "frontmatter"]) {
+  // F-new-reader-year-copy, F-new-undo-year-copy, F-new-highlight-year-copy
+  // F-new-reader-renamed-copy, F-new-reader-renamed-damage, F-new-undo-renamed-copy
+  // F-new-highlight-renamed-copy
   test(`Reader, highlight edits and import Undo wait for the same original (${scope}, ${warm ? "listed" : "cold"})`, async () => {
     const lib = await tempLibrary();
     const item = await createItem(lib, { title: "Learning", type: "article", body: "Original.", skills: ["learning", "teaching"] });
@@ -574,6 +580,7 @@ test("cards --item resolves the same source references as show (JSON-08)", async
   expect((await ore(lib, ["cards", "--item", item.meta.id])).data.map((c: { id: string }) => c.id)).toEqual([card.meta.id]);
 });
 
+// F-new-questions-renamed-year, F-new-questions-broken-copy
 for (const scope of ["other year", "damaged copy"]) test(`a readable article keeps its questions beside a failure (${scope})`, async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { title: "Practice", type: "article", body: "What helps?", skills: ["learning"] });
@@ -612,6 +619,7 @@ test("available questions survive an unrelated download on the skill and the sou
   expect(await check("--skill=teaching")).toEqual({ questions: [], warning: null });
 });
 
+// F-new-techniques-partial
 test("available techniques survive an unrelated download and distinguish an incomplete list from an empty one", async () => {
   const lib = await tempLibrary();
   const local = await createItem(lib, { title: "Practice", type: "article", body: "Space your practice.", skills: ["learning"] });

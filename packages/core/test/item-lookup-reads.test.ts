@@ -51,6 +51,7 @@ test("filtered lookup keeps copy selection, prefix ambiguity, empty folders and 
   expect(findItemDir(lib, b.meta.id)).toBe(renamed);
 });
 
+// F-new-partial-source-unavailable
 for (const scope of ["folder", "document", "damage"]) test(`a partial ID stays ambiguous when one matching source is unavailable (${scope})`, async () => {
   const lib = await tempLibrary();
   const a = await createItem(lib, { type: "article", title: "First", body: "First article." });
@@ -65,6 +66,7 @@ for (const scope of ["folder", "document", "damage"]) test(`a partial ID stays a
   expect(listedItem(lib, b.meta.id).body).toBe(b.body);
 });
 
+// F-new-cold-year-copy
 test("a cold list, review folder and filing receipt cannot use a copy in place of a blocked year", async () => {
   const lib = await tempLibrary();
   const a = await createItem(lib, { type: "article", title: "First", body: "A thought." });
@@ -79,6 +81,7 @@ test("a cold list, review folder and filing receipt cannot use a copy in place o
   expect(() => itemsForChange(lib, new Set([id]))).toThrow(/iCloud.*Finder/);
 });
 
+// F-new-renamed-neighbor
 test("a renamed article stays usable beside unrelated damage and an unavailable year", async () => {
   const lib = await tempLibrary();
   const a = await createItem(lib, { type: "article", title: "First", body: "A thought." });
@@ -94,6 +97,7 @@ test("a renamed article stays usable beside unrelated damage and an unavailable 
   expect(sourceCatalog(lib).filter(row => !row.unavailable).map(row => row.dir)).toEqual([renamed]);
 });
 
+// F-new-numbered-source-neighbor, F-new-source-ownership-siblings
 for (const state of ["listed", "cold", "folder"]) test(`the name Chapter 2 does not make it a copy of another source (${state})`, async () => {
   const lib = await tempLibrary();
   const a = await createItem(lib, { type: "article", title: "One", body: "One thought." });
@@ -111,6 +115,7 @@ for (const state of ["listed", "cold", "folder"]) test(`the name Chapter 2 does 
   expect(sourceCatalog(lib).filter(row => !row.unavailable)).toMatchObject([{ dir: second, questions: [{ id: mark.id }] }]);
 });
 
+// F-new-cold-year-document-damage
 test("a damaged original cannot be replaced by the same folder name in another year on a cold start", async () => {
   const lib = await tempLibrary();
   const a = await createItem(lib, { type: "article", title: "One", body: "One thought." });
@@ -203,6 +208,9 @@ const copies: CopyCase[] = [
   { copy: "next year", problem: "document", question: "before", listed: "original" },
   { copy: "next year", problem: "folder", question: "before", listed: "original" },
 ];
+// F-new-source-ownership-stale-list, F-new-source-ownership-cold-folder, F-new-source-ownership-log
+// F-new-source-ownership-renamed, F-new-source-copy-first, F-new-source-offline-capture
+// F-new-source-unmarked-copy
 for (const scenario of copies) test(`a copy cannot replace an unresolved original ${JSON.stringify(scenario)}`, async () => {
   const { original: name = "My book", copy: copyName, problem, question, listed, notes } = scenario;
   const lib = await tempLibrary();
@@ -264,6 +272,7 @@ const neighbors = [
   { offline: "placeholder", url: "https://example.test/lesson" },
   { offline: "placeholder", file: "Reading material.md" },
 ];
+// F-new-source-unrelated-copy, F-new-source-unrelated-file, F-new-source-cold-neighbor
 for (const scenario of neighbors) test(`an unrelated download leaves the article, its question and filing receipt usable ${JSON.stringify(scenario)}`, async () => {
   const { file, url, offline, listed, retitled, notes } = scenario;
   const lib = await tempLibrary();
@@ -329,6 +338,7 @@ for (const scenario of downloads) test(`Reader names the requested download when
   }
 });
 
+// F-new-source-renamed-read
 test("a targeted lookup never opens the body of an unrelated renamed book", async () => {
   const lib = await tempLibrary();
   const a = await createItem(lib, { type: "article", title: "One", body: "One thought." });
@@ -344,6 +354,7 @@ test("a targeted lookup never opens the body of an unrelated renamed book", asyn
   expect(probe.reads.filter(p => p.endsWith("/doc.md"))).toEqual([a.docPath]);
 });
 
+// F-new-source-unrelated-logs, F-new-source-renamed-reads
 for (const renamed of [false, true]) test(`ls --ids skips unchanged highlight logs on unrelated renamed books (${renamed ? "renamed" : "normal"})`, async () => {
   const lib = await tempLibrary();
   const target = await createItem(lib, { type: "article", title: "One", body: "One thought." });
@@ -378,7 +389,10 @@ for (const [scope, variant, name] of [
   ["folder", "question before", "cold Finder"],
   ["damage", "question before", "cold Finder"],
 ] as const) test(name === "cold Finder"
+  // F-new-source-cold-finder
   ? `a local article stays readable before its first listing when a Finder copy fails (${scope})`
+  // F-new-source-offline-duplicate, F-new-source-copy-logs, F-new-source-copy-title
+  // F-new-source-copy-writes, F-new-source-highlight-duplicate
   : `a previously listed local article stays readable while its duplicate downloads (${scope}, ${variant}, ${name})`, async () => {
   const lib = await tempLibrary();
   const url = "https://example.test/read";
@@ -407,6 +421,7 @@ for (const [scope, variant, name] of [
   }
 });
 
+// F-new-source-duplicate-io
 for (const code of ["EBUSY", "EDEADLK", "EACCES"]) test(`a file error in a listed duplicate leaves only the original usable (${code})`, async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "article", title: "One", body: "One thought." });
@@ -430,6 +445,7 @@ for (const code of ["EBUSY", "EDEADLK", "EACCES"]) test(`a file error in a liste
   expect(result).toEqual([[item.dir, item.dir, item.dir], ["blocked", "blocked", "blocked"]]);
 });
 
+// F-new-source-offline-replaced, F-new-source-reused-suffix
 for (const name of ["Chapter", "ID"]) test(`a new log under an old folder name cannot hide the article that moved (${name})`, async () => {
   const lib = await tempLibrary();
   const a = await createItem(lib, { type: "article", title: "One", body: "One thought." });

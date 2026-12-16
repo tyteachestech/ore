@@ -341,6 +341,7 @@ journey("the end of a review closes the session: no try line even with a try ope
   await calls.undoAll(); // the rating, for the journeys after this one
 });
 
+// F-new-opening-journey
 journey("review: a first day with no exercises yet says how to get one, not that he is caught up (Codex sweep 4)", async (page) => {
   await page.reload();
   await page.locator(".home-goal h1").waitFor();

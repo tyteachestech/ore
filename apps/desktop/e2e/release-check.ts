@@ -5,6 +5,7 @@
 // to over http), walks Home, a source, a skill, All sources and a review, loads every font the CSS declares, and
 // fails on any CSP refusal, failed load (a request, a 4xx/5xx from the page's server, a font) or page error. On CI
 // WebKit must start; elsewhere it falls back to Chromium with a warning.
+// F-new-retry-phone-build, F-new-preview-skill-build
 //   bun run --cwd apps/desktop build && bun run release:check
 //   ORE_RELEASE_PORT=1632 ORE_RELEASE_MOCK_PORT=1633   the page's and the bridge's ports (free ones by default)
 import { newMutedPage } from "./test-page";

@@ -87,6 +87,7 @@ describe("mac load", () => {
     expect(toStop(ps, dir, 10)).toEqual([24, 25, 29]);
   });
 
+  // F-new-mac-clean-helpers
   test("clean stops what a worktree started, never itself, its shells, a Claude session or a sibling folder", () => {
     const dir = "/u/Developer/ore-wt/sweep4";
     const ps = [

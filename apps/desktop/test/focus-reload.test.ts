@@ -71,6 +71,7 @@ async function app() {
   };
 }
 
+// F-new-focus-inbox-deps
 test("SOAK-02: returning after an outside rename refreshes sidebar skills, their cache and source lists", async () => {
   const a = await app();
   expect(a.state().skills[0]!.name).toBe("Creativity");

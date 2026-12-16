@@ -12,6 +12,7 @@ const core = join(import.meta.dir, "../../../packages/core/src");
 const files = (readdirSync(core, { recursive: true }) as string[]).filter((f) => f.endsWith(".ts"));
 
 for (const [mod, shim] of [["fs", fs], ["os", os], ["util", node], ["child_process", node], ["crypto", node]] as const) {
+  // F-new-phone-readlink
   test(`phone ${mod} stand-in has every function the core imports`, () => {
     const used = new Set<string>();
     const re = new RegExp(`import\\s*(?:type\\s*)?\\{([^}]*)\\}\\s*from\\s*["'](?:node:)?${mod}["']`, "g");

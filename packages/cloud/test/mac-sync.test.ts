@@ -101,6 +101,7 @@ async function interrupt(device: Awaited<ReturnType<typeof mac>>, match: (req: R
   expect(child.signalCode).toBe("SIGKILL");
 }
 
+// F-new-sync-mac-overlap
 test("a live transfer keeps the original until it finishes, and a dead owner cannot strand the move", async () => {
   const a = await mac();
   await a.ore("sync", "on");
@@ -115,6 +116,7 @@ test("a live transfer keeps the original until it finishes, and a dead owner can
   expect((await a.ore("sync")).conflicts).toEqual([]);
 }, 30_000);
 
+// F-new-sync-stale-folder
 test("a stale transfer never writes through a replaced ~/Ore link or saves that folder’s cursor", async () => {
   const a = await mac();
   const b = await mac();
@@ -203,6 +205,7 @@ test("a file iCloud took off the Mac's disk is still listed, and reading it wait
   await expect(files.read("items/n.md")).rejects.toBeInstanceOf(Away);
 });
 
+// F-new-sync-link-child
 test("a linked folder cannot redirect a pulled write or hide a synced child as deleted", async () => {
   const a = await mac();
   const b = await mac();
@@ -329,6 +332,7 @@ test("ore sync with no way to Ore Cloud says so in plain words", async () => {
 
 // Two fresh CLI processes and sync homes. Stop one midway through a pull, then kill it after a same-line
 // conflict's PUT has committed but before it can see the reply. No test-only shortcuts in the sync protocol.
+// F-new-sync-conflict-reply
 test("two offline libraries keep every rating, highlight, exercise and both edits after interrupted pull and upload", async () => {
   const a = await mac("desktop");
   const b = await mac("phone");
@@ -424,6 +428,7 @@ test("a previously synced note missing without a placeholder cannot turn a parti
   expect(readFileSync(a.file(path), "utf8")).toBe("restored");
 });
 
+// F-new-sync-offloaded-folder, F-new-sync-new-note-fixture
 test("offloaded folders preserve every previously synced child and don’t hold back an available note", async () => {
   const a = await mac();
   const b = await mac("phone");

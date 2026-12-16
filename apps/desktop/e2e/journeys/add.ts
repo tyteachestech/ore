@@ -67,6 +67,7 @@ journey("add: File keeps what he typed in the box; cancelling the picker keeps i
   await page.keyboard.press("Escape");
 });
 
+// F-new-partial-reader
 journey("add a list where one fails: ⌘Z still takes back the ones that went in", async (page) => {
   await page.getByRole("button", { name: /^All sources/ }).click();
   const rows = page.locator(".row");

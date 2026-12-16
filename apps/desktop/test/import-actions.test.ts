@@ -42,6 +42,7 @@ async function library() {
   return { lib, ore, add, show };
 }
 
+// F-new-import-filing
 test("import Undo and Redo keep later filings and the exercise's original skill", async () => {
   const { lib, ore, add, show } = await library();
   const { id } = await add("Rehearsal", "ai");
@@ -71,6 +72,7 @@ test("a malformed import filing refuses the entire change", async () => {
 });
 
 for (const device of ["Mac", "iPhone"]) {
+  // F-new-import-topic-undo
   test(`import Undo and Redo touch only the topic skills added by sharing on ${device}`, async () => {
     const { lib, ore, add } = await library();
     const { id } = await add("Shared topic", "ai");
@@ -114,6 +116,7 @@ for (const device of ["Mac", "iPhone"]) {
   });
 }
 
+// F-new-import-course-order
 for (const filed of [false, true]) test(`Undo and Redo restore the playlist order ${filed ? "with" : "without"} new skills`, async () => {
   const { lib, ore } = await library();
   const course = { id: "practice", title: "Practice", url: "http://127.0.0.1:9/playlist" };
@@ -167,6 +170,7 @@ test("Undo and Redo of a new lesson leave an exercise created after import alone
   expect(itemCardSkills(lib, id)[exercise.meta.id]).toEqual(["teaching"]);
 });
 
+// F-new-undo-playlist-retry
 test("Undo pauses automatic retrieval of a partial shared playlist until Redo", async () => {
   const { lib, ore, add, show } = await library();
   const { id, title, type } = await add("Spacing", "learning");
@@ -215,6 +219,7 @@ async function openFeedPost(skills: string[] = []) {
   return { lib, ore, show, feed, url, id };
 }
 
+// F-new-feed-undo-open
 test("Undo of Keep as source survives opening the post and a later enrichment stamp", async () => {
   const { lib, ore, show, id } = await openFeedPost();
   const kept = await ore<KeptPost>("feed", "keep", id);
@@ -228,6 +233,7 @@ test("Undo of Keep as source survives opening the post and a later enrichment st
   expect((await show(id)).preview).toBeDefined();
 });
 
+// F-new-feed-redo-close
 test("Redo of Keep as source survives leaving the Reader after Undo", async () => {
   const { lib, ore, show, id, url } = await openFeedPost();
   const kept = await ore<KeptPost>("feed", "keep", id);
@@ -237,6 +243,7 @@ test("Redo of Keep as source survives leaving the Reader after Undo", async () =
   await replay(false);
   await ore("feed", "close", id);
   expect(feedView(lib).posts.map((p) => p.url)).toEqual([url]);
+  // F-new-feed-redo-search
   expect(await search(), "a Feed preview kept for Redo stays out of Search").toEqual([]);
   await replay(true);
   expect((await show(id)).preview).toBeUndefined();
@@ -248,6 +255,7 @@ test("Redo of Keep as source survives leaving the Reader after Undo", async () =
   await expect(replay(true)).rejects.toBeInstanceOf(Stale);
 });
 
+// F-new-undo-preview
 for (const path of ["Mac Add", "Mac share", "iPhone share"]) test(`adding an open Feed preview by ${path} can be undone until it has work of its own`, async () => {
   const { lib, ore, show, url, id } = await openFeedPost(["ai"]);
   const receipt = path === "Mac Add" ? await ore<AddedSource>("add", url, "--skill=learning", "--no-enrich") : await (async () => {
@@ -263,11 +271,13 @@ for (const path of ["Mac Add", "Mac share", "iPhone share"]) test(`adding an ope
   await markOpened(lib, id);
   await updateItemMeta(lib, id, (m) => ({ ...m, enriched_at: new Date().toISOString() }));
   await step.undo!();
+  // F-new-feed-undo-add
   expect((await show(id)).preview, "Undo returns an automatically opened import to Feed").toBeDefined();
   expect((await show(id)).skills).toEqual(["ai"]); // inherited from the feed
   expect((await show(id)).archived_at).toBeUndefined();
   await ore("feed", "close", id);
   await step.redo!();
+  // F-new-feed-redo-import
   expect((await show(id)).preview, "Redo keeps a Feed import after leaving the Reader").toBeUndefined();
   expect((await show(id)).skills).toEqual(["ai", "learning"]);
   await setNotes(lib, id, "A note worth keeping");
@@ -277,6 +287,7 @@ for (const path of ["Mac Add", "Mac share", "iPhone share"]) test(`adding an ope
   expect((await show(id)).archived_at).toBeUndefined();
 });
 
+// F-new-feed-redo-expired
 test("Redo of a Feed import with a filing leaves history when its preview has expired", async () => {
   const { lib, ore, url, id } = await openFeedPost();
   const receipt = await ore<AddedSource>("add", url, "--skill=learning", "--no-enrich");
@@ -287,6 +298,7 @@ test("Redo of a Feed import with a filing leaves history when its preview has ex
   await expect(step.redo!()).rejects.toBeInstanceOf(Stale);
 });
 
+// F-new-feed-redo-edit
 test("Redo never adopts a Finder edit made after Feed Undo", async () => {
   const { lib, ore, id } = await openFeedPost();
   const kept = await ore<KeptPost>("feed", "keep", id);
@@ -347,6 +359,7 @@ test("a note arriving after Undo outlives the Feed preview and its Redo", async 
   expect(readFileSync(join(dir, "notes.md"), "utf8")).toBe("A note from another device.");
 });
 
+// F-new-feed-undo-later-filing
 test("Undo of a Feed import leaves a post filed later safe from close and cleanup", async () => {
   const { lib, ore, show, url, id } = await openFeedPost();
   const receipt = await ore<AddedSource>("add", url, "--no-enrich");
@@ -427,6 +440,7 @@ test("overlapping filing and import Undo settle in the order asked", async () =>
   expect((await show(id)).skills).toEqual(["ai", "teaching", "learning"]);
 });
 
+// F-new-import-filing-save
 test("a refused source save rolls back exercise, topic and archived skill edits before import retry", async () => {
   const { lib, ore, add, show } = await library();
   const { id } = await add("Group practice", "ai");
@@ -451,6 +465,7 @@ test("a refused source save rolls back exercise, topic and archived skill edits 
   expect(itemCardSkills(lib, id)).toEqual(Object.fromEntries(exercises.map((c) => [c.meta.id, c.meta.skills])));
 });
 
+// F-new-import-revived
 for (const kind of ["new source", "kept source", "iPhone share"]) test(`Undo and Redo restore only the skills revived by a ${kind}`, async () => {
   const { lib, ore, add } = await library();
   if (kind !== "new source") await add("Revived", "ai");
@@ -488,6 +503,7 @@ test("a failed import Redo restores the skill archive as well as the source", as
   expect(findItem(lib, id).meta).toMatchObject({ skills: ["ai"], archived_at: expect.any(String) });
 });
 
+// F-new-import-refiled
 test("import Redo leaves a later filing to its owner on the next Undo", async () => {
   const { lib, ore, add, show } = await library();
   const { id } = await add("Practice", "ai");
@@ -500,6 +516,7 @@ test("import Redo leaves a later filing to its owner on the next Undo", async ()
   expect((await show(id)).skills).toEqual(["ai", "learning"]);
 });
 
+// F-new-import-undo-rollback
 test("a failed batch Undo leaves a filing another device already removed alone", async () => {
   const { lib, ore, add, show } = await library();
   const { id } = await add("Practice", "ai");
@@ -515,6 +532,7 @@ test("a failed batch Undo leaves a filing another device already removed alone",
   expect((await show(id)).skills).toEqual(["ai"]);
 });
 
+// F-new-import-refiled-exercise
 test("import Redo preserves independent exercise and topic filings on the next Undo", async () => {
   const { lib, ore, add, show } = await library();
   const { id } = await add("Practice", "ai");
@@ -535,6 +553,7 @@ test("import Redo preserves independent exercise and topic filings on the next U
   expect({ exercise: exerciseSkills(), topic: topicSkills() }).toEqual({ exercise: ["ai", "learning"], topic: ["ai", "teaching"] });
 });
 
+// F-new-import-archive-replay
 for (const other of ["archived", "restored"]) test(`an import leaves a source and skill ${other} on another device alone`, async () => {
   const { lib, ore, add, show } = await library();
   await ore("skills", "archive", "learning");
@@ -552,6 +571,7 @@ for (const other of ["archived", "restored"]) test(`an import leaves a source an
   expect({ source: !!(await show(receipt.id)).archived_at, skill: !!skill.archived }).toEqual({ source: archived, skill: archived });
 });
 
+// F-new-import-archive-refiling
 test("replaying a filing does not revive a skill archived after the import", async () => {
   const { lib, ore, add } = await library();
   await add("Practice", "ai");
@@ -563,6 +583,7 @@ test("replaying a filing does not revive a skill archived after the import", asy
 });
 
 for (const edit of ["rename", "archive", "pin", "text", "rename with an enrichment stamp"]) {
+  // F-new-feed-undo-edits
   test(`Undo of a Feed import keeps the other device’s ${edit} through close and cleanup`, async () => {
     const { lib, ore, url, id } = await openFeedPost();
     const receipt = await ore<AddedSource>("add", url, "--no-enrich");
@@ -575,6 +596,7 @@ for (const edit of ["rename", "archive", "pin", "text", "rename with an enrichme
     else await ore(edit, id);
     await markOpened(lib, id, new Date(Date.now() + 3600_000));
     const saved = readFileSync(path, "utf8");
+    // F-new-feed-import-feedback
     await expect(step.undo!(), "An edited Feed import reports that Undo could not apply").rejects.toBeInstanceOf(Stale);
     await expect(step.redo!()).rejects.toBeInstanceOf(Stale);
     await expect(step.undo!()).rejects.toBeInstanceOf(Stale);
@@ -584,6 +606,7 @@ for (const edit of ["rename", "archive", "pin", "text", "rename with an enrichme
   });
 }
 
+// F-new-feed-undo-later
 for (const cached of [false, true]) test(`Undo of a Later-only post keeps it reachable after unfollowing (cached: ${cached})`, async () => {
   const { lib, ore, show, feed, url, id } = await openFeedPost();
   markLater(lib, [url]);
@@ -599,6 +622,7 @@ for (const cached of [false, true]) test(`Undo of a Later-only post keeps it rea
   expect(feedView(lib).posts).toEqual([]);
 });
 
+// F-new-feed-keep-undo-edits
 test("Undo of Keep as source protects a rename made on another device", async () => {
   const { lib, ore, show, id } = await openFeedPost();
   const kept = await ore<KeptPost>("feed", "keep", id);

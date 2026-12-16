@@ -13,6 +13,7 @@ import type { Library } from "../src/library";
 import { tempLibrary } from "./helpers";
 import { readProbe } from "./helpers/read-probe";
 
+// F-new-feed-damaged-stamp
 test("Feed checks the document again when a saved file stamp is damaged", () => {
   expect(documentDiskStamp('[["doc.md"],"21.5:32:12:14:27"]')).toBe("12:14:27");
   for (const stamp of ["", "not json", "null", '{"1":"21:32:foo"}', '[[],"bad:stamp:foo"]', '[[],"21:32:"]']) {
@@ -124,6 +125,7 @@ test("one catalog lists active and archived sources across processes and rereads
   expect(gone.reads.filter((p) => p.endsWith("/doc.md"))).toEqual([b.docPath]);
 });
 
+// F-new-catalog-wait
 test("one unavailable source retains its last title and retry information without hiding its neighbors", async () => {
   const lib = await tempLibrary();
   const a = await createItem(lib, { type: "markdown", title: "Available", body: "My text." });
@@ -204,6 +206,7 @@ test("F294: targeted listing reads a changed archived row without reading unrela
   expect(probe.reads.filter((p) => p === a.docPath)).toHaveLength(1);
 });
 
+// F-new-stamp
 test("a same-size direct edit with the old timestamp updates the list and search in a long-running app", async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "markdown", title: "Before", body: "alpha" });
@@ -223,6 +226,7 @@ test("a same-size direct edit with the old timestamp updates the list and search
   expect(snapshot()).toEqual(["Edited", "Edited"]);
 });
 
+// F-new-index-transient
 test("a transiently offloaded source returns to search after recovery without another file edit", async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "markdown", title: "Survivor", body: "text" });
@@ -252,6 +256,7 @@ test("a transiently offloaded source returns to search after recovery without an
 });
 
 for (const file of ["doc.md", "annotations.phone.jsonl"]) {
+  // F-new-question-offloaded, F-new-trying-unavailable
   for (const warm of [false, true]) test(`skill questions report an unavailable ${file} on a ${warm ? "warm" : "cold"} read and recover`, async () => {
     const lib = await tempLibrary();
     const item = await createItem(lib, { type: "markdown", title: "Study", body: "How long?", skills: ["learning"] });
@@ -275,6 +280,7 @@ for (const file of ["doc.md", "annotations.phone.jsonl"]) {
   });
 }
 
+// F-new-question-offloaded-write
 test("answering a question waits for an offloaded device revision instead of editing stale highlights", async () => {
   const lib = await tempLibrary();
   const { item, annotation } = await addSnippet(lib, { text: "Why practice?", intent: "question", skills: ["learning"] });
@@ -287,6 +293,7 @@ test("answering a question waits for an offloaded device revision instead of edi
   expect(question.answers?.map((a) => a.text)).toEqual(["First", "Second"]);
 });
 
+// F-new-racing-index
 test("an older scan cannot remove a source a second command just indexed", async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "markdown", title: "Earlier", body: "Remember this text." });

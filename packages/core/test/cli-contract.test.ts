@@ -37,6 +37,7 @@ describe("the CLI as an agent drives it", () => {
     expect(() => readFileSync(join(lib.root, "skills.yaml"))).toThrow();
   });
 
+  // F-new-review-queue-payload
   test("starting Review keeps the ordered queue without sending every question to the screen", async () => {
     const lib = await tempLibrary();
     const item = await addText(lib, "# Spacing\n\nSpaced practice beats massed practice.");

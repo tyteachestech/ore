@@ -50,6 +50,7 @@ test("the compiled CLI reads a Korean PDF whose font names its encoding", async 
 
 // The Mac can replace a helper lost in runtime startup only until it gives the go-ahead.
 // The helper must leave the rest of stdin intact, even when a whole paste follows in one write.
+// F-new-helper-file, F-new-shell-install-check
 test("the bundled command waits for the Mac before it touches the library", async () => {
   const dir = mkdtempSync(join(root, "case-"));
   const env = { ...process.env, ORE_LIBRARY: join(dir, "library"), ORE_NO_ENRICH: "1" };

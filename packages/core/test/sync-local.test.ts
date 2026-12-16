@@ -61,6 +61,7 @@ test("only a confirmed local move switches ~/Ore, preserving hidden work, the or
   expect((ore("on").code === code)).toBe(true);
 });
 
+// F-new-sync-icloud-alias
 test("iCloud stays the only writer until a new Ore Sync user confirms the move", async () => {
   const { root, cloud, ore, home, env } = await mac();
   rmSync(home, { recursive: true });
@@ -76,6 +77,7 @@ test("iCloud stays the only writer until a new Ore Sync user confirms the move",
   expect(ore("status")).toMatchObject({ on: true, folder: "local" });
 });
 
+// F-new-sync-incomplete-state
 test("incomplete sync history cannot authorize a Mac switch or be silently replaced", async () => {
   const { root, cloud, ore, home } = await mac();
   const path = join(home, "sync-state.json");
@@ -105,6 +107,7 @@ test("an offloaded file anywhere in the tree or an incomplete source refuses the
   expect(realpathSync(root)).toBe(cloud);
 });
 
+// F-new-finder-empty-move
 test("empty Finder folders survive the move while a missing source still blocks it", async () => {
   const { cloud, root, ore } = await mac();
   const year = "items/2026";
@@ -129,6 +132,7 @@ test("empty Finder folders survive the move while a missing source still blocks 
   }
 });
 
+// F-new-sync-advisory-words
 test("a local move refuses missing originals regardless of the words in an advisory", async () => {
   const { cloud, root, ore } = await mac();
   const lib = { root: cloud };
@@ -207,6 +211,7 @@ function fault(device: Awaited<ReturnType<typeof mac>>, kind: "stop" | "prepared
   return Bun.spawnSync([process.execPath, "--preload", preload, cli, "sync", "local", "--confirm", "--json"], { env: device.env });
 }
 
+// F-new-sync-committed-receipt
 test("a committed local move succeeds even when shortening its receipt fails", async () => {
   const device = await mac();
   const { root, cloud, ore, home } = device;
@@ -244,6 +249,7 @@ test("real process death on either side of the link swap always leaves one whole
   expect(readFileSync(join(cloud, ".secret-lesson"), "utf8")).toBe("after the interruption");
 });
 
+// F-new-sync-late-edit
 test("a last edit after verification of either tree still blocks the switch and retry keeps the original", async () => {
   for (const kind of ["late-source", "late-copy"] as const) {
     const device = await mac();
@@ -256,6 +262,7 @@ test("a last edit after verification of either tree still blocks the switch and 
   }
 }, 30_000);
 
+// F-new-sync-staging-link
 test("an abandoned staging folder cannot be selected later by replacing the active link", async () => {
   const device = await mac();
   const { root, cloud, ore, home } = device;
@@ -304,6 +311,7 @@ test("a moved library cannot silently sync a stale iCloud link, a lookalike copy
   expect(() => ore("status")).toThrow(/verified local library/);
 });
 
+// F-new-sync-history-repack
 test("sync can read a library while Git reorganizes local history but a move must verify it all", async () => {
   const { cloud, root, ore } = await mac();
   writeFileSync(join(cloud, "items/saved.md"), "Saved");
@@ -331,6 +339,7 @@ test("sync can read a library while Git reorganizes local history but a move mus
   }
 });
 
+// F-new-sync-test-home
 test("the Mac’s ordinary-name dataless files and directories are unavailable to sync and cannot be switched", async () => {
   const { root, cloud, env } = await mac();
   const file = join(cloud, "items/photo.bin");
@@ -357,6 +366,7 @@ test("the Mac’s ordinary-name dataless files and directories are unavailable t
   expect(realpathSync(root)).toBe(cloud);
 });
 
+// F-new-sync-link-watch
 test("a CLI watch on the previous folder ends after another command switches the link", async () => {
   const { env, ore, user } = await mac();
   const signal = join(user, "watch-started");

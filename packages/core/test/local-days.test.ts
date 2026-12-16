@@ -105,6 +105,7 @@ test("a review saved before zones were (no `tz`) replays as it always did, by UT
   expect(now.state.last_review).toBe(steps[1]![0].toISOString());
 });
 
+// F-new-review-order-index
 for (const change of ["clock", "tie"] as const) test(`an updated review log replays a changed ${change} at the same timestamps`, async () => {
   const { lib, card } = await exercise();
   const first = new Date("2026-01-20T23:50:00Z");
@@ -128,6 +129,7 @@ for (const change of ["clock", "tie"] as const) test(`an updated review log repl
   expect(current().fsrs).toEqual(expected);
 });
 
+// F-new-review-zone-index
 test("an older index with a stale review day repairs itself without rereading the whole library", async () => {
   const { lib, card } = await exercise();
   const steps: [Date, 1 | 2 | 3 | 4][] = [[at("America/Los_Angeles", "2026-01-20T15:50:00"), 1], [at("America/Los_Angeles", "2026-01-20T16:05:00"), 3]];

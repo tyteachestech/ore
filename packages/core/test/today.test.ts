@@ -1025,6 +1025,7 @@ test("Then and now never puts earlier words under a rewritten question", async (
   expect((await endSession(lib, now)).then_now).toBeUndefined();
 });
 
+// F-new-home-file-checks
 test("Home checks each indexed exercise once and still sees a file removed between launches", async () => {
   const { lib, cards } = await library(3);
   expect(today(lib).exercises).toBe(3);
@@ -1041,6 +1042,7 @@ test("Home checks each indexed exercise once and still sees a file removed betwe
   expect(read().result.exercises).toBe(2);
 });
 
+// F-new-skill-stat-reads
 test("one skill command reads its exercises once for stats, strength and growth, and the next sees a new rating", async () => {
   const { lib, cards: [c] } = await library(2);
   const read = () => readProbe(lib, `

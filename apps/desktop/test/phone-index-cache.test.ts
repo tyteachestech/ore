@@ -27,6 +27,7 @@ function inspect(version: string, text: string) {
   `);
 }
 
+// F-new-phone-disk-version
 test("a phone index recognises the same file on reopen but notices an equal-size replacement with the same date", () => {
   const first = inspect("123:3:4:5:101", "old");
   expect(inspect("123:3:4:5:101", "old")).toBe(first);
@@ -74,6 +75,7 @@ test("a large index or one containing searchable article bodies stays in memory"
   expect(!!await snapshotIndex("large", "app:Library")).toBe(false);
 });
 
+// F-new-phone-index-launch
 test("Today reconciles a review written after the phone saved its index, even across a container move", () => {
   const result = launch(`
     import { mock } from "bun:test";
@@ -217,6 +219,7 @@ test("a Feed preview waits for every device’s marks even while another file ho
   expect(JSON.parse(result)).toEqual([false, false, false, "Read last night"]);
 });
 
+// F-new-phone-preview-slow-url, F-new-feed-stalled-pair, F-new-feed-preview-repeat
 for (const stalled of [1, 2, 6]) test(`Feed checks only changed URLs and keeps opening beside a stalled document (${stalled} reads held)`, () => {
   const result = phoneLibrary(String.raw`
     const { previewFeed } = await import("./src/phone/feed-preview.ts");
@@ -280,6 +283,7 @@ for (const stalled of [1, 2, 6]) test(`Feed checks only changed URLs and keeps o
   expect(JSON.parse(result)).toEqual({ scans: 1, opening: true, views: Array(3).fill(["then", "open"]), onlyChanges: true });
 });
 
+// F-new-feed-ready-batch
 test("Feed uses a finished launch batch beyond a stalled batch without rereading or exposing partial articles", () => {
   const result = phoneLibrary(String.raw`
     const stalled = Promise.withResolvers(), arrived = Promise.withResolvers();
@@ -341,6 +345,7 @@ test("a phone launch retry drops the previous listing’s deleted sources and ex
   expect(JSON.parse(result)).toEqual({ opened: true, error: "interrupted", due: 0, queue: 0, sources: 0 });
 });
 
+// F-new-phone-retry-late
 for (const delayed of ["library_scan", "library_read"]) test(`a superseded phone ${delayed} cannot bring back deleted sources or exercises`, () => {
   const result = phoneLibrary(String.raw`
     const held = Promise.withResolvers(), release = Promise.withResolvers();
@@ -364,6 +369,7 @@ for (const delayed of ["library_scan", "library_read"]) test(`a superseded phone
 
 // A topics download can delay an edit, never a local review (F-new-phone-review-topics).
 for (const scope of ["document", "source", "year", "skill note", "drawings", "topics", "reviews"]) {
+  // F-new-phone-blocked-review
   test(`Today on a cold iPhone can start another source’s review unless history is blocked (${scope})`, () => {
     const result = phoneLibrary(String.raw`
       const scope = "${scope}";
@@ -518,6 +524,7 @@ for (const undo of [true, false]) for (const renamed of [false, true]) test(`a b
   expect(JSON.parse(result)).toEqual({ refused: true, during: undo ? filed : empty, after: undo ? empty : filed });
 });
 
+// F-new-filing-hidden-original
 for (const scope of ["document", "year", "year with same name"]) test(`a phone import waits for the original document even when a second folder ends in its ID (${scope})`, () => {
   const result = phoneLibrary(String.raw`
     const { fileItemSkills } = await import("../../packages/core/src/skills.ts");

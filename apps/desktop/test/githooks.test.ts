@@ -38,6 +38,7 @@ test("committing and pulling desktop or CLI changes into master never starts an 
   expect(existsSync(join(tmp, "attempt"))).toBe(false);
 });
 
+// F-new-nightly-signature
 test("the local builder signs and verifies the Mac bundle without installing it and grants JIT only to the local CLI (F1333, F1335)", () => {
   const tools = join(tmp, "signing");
   const target = join(tmp, "Mac builds");
@@ -102,6 +103,7 @@ test("the local builder signs and verifies the Mac bundle without installing it 
   expect(contents.match(/<dict>([\s\S]*)<\/dict>/)?.[1]?.replace(/\s/g, "")).toBe("<key>com.apple.security.cs.allow-jit</key><true/>");
 });
 
+// F-new-dmg-signed-helper, F-new-dmg-size
 test("the Mac packaging job checks the helper inside the finished app", () => {
   const action = readFileSync(join(import.meta.dir, "../../../.github/workflows/release.yml"), "utf8");
   expect(action).toContain("run: sh scripts/build-mac.sh");
@@ -116,6 +118,7 @@ test("the Mac packaging job checks the helper inside the finished app", () => {
   expect(verify).toBeLessThan(action.indexOf("actions/upload-artifact@"));
 });
 
+// F-new-partial-signing
 test("Mac release settings keep Apple credentials away from PRs and refuse partial signing", () => {
   const action = readFileSync(join(import.meta.dir, "../../../.github/workflows/release.yml"), "utf8");
   const workflow = Bun.YAML.parse(action) as { jobs: { mac: { steps: { id?: string; uses?: string; run?: string; if?: string }[] } } };

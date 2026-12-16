@@ -81,6 +81,7 @@ describe("waits show they are working", () => {
     expect(Object.keys(WAITS).filter((k) => !found.has(k))).toEqual([]);
   });
 
+  // F-new-check-labels
   test("each listed label is drawn with the working spinner on its screen", () => {
     const labels = Object.entries(WAITS).flatMap(([k, v]) => [v].flat().map((label) => [k, label] as const));
     const bad = labels.filter(([k, label]) => {

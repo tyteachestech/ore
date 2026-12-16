@@ -122,6 +122,7 @@ test("a failed reread leaves the open page, reports unreadable text once and dis
   expect(s.error()).toContain("no longer");
 });
 
+// F-new-reader-poll
 test("check only the open source for prequestions and discard a check overtaken by a fresh read", async () => {
   const s = screen();
   s.open();

@@ -391,6 +391,7 @@ describe("Later: a post he wants to read when he has the time (D385)", () => {
     expect(feedView(lib).posts.map((p) => [p.url, p.later])).toEqual([[POST, undefined]]);
   });
 
+  // F-new-preview-failed-filing
   test("a refused filing leaves an open post on Later and retry owns the preview change", async () => {
     const lib = await followed();
     markLater(lib, [POST]);
@@ -408,6 +409,7 @@ describe("Later: a post he wants to read when he has the time (D385)", () => {
     expect(later(lib)).toEqual([]);
   });
 
+  // F-new-preview-overlapping-add
   test("only the add that saves a Feed preview can undo it", async () => {
     const lib = await followed();
     await openPost(lib, POST);
@@ -860,6 +862,7 @@ test("a feed just followed lists its five newest posts whatever their age, for t
   expect(feedView(lib).posts).toEqual([]);
 });
 
+// F-new-feed-damaged
 test("Feed survives a damaged cache and still shows intact subscriptions offline", async () => {
   serve();
   const lib = await tempLibrary();
@@ -881,6 +884,7 @@ test("Feed survives a damaged cache and still shows intact subscriptions offline
 });
 
 for (const file of [".notes.md.icloud", ".annotations.jsonl.icloud", ".annotations.another-device.jsonl.icloud", ".annotations 2.jsonl.icloud"]) {
+  // F-new-feed-cleanup
   test(`Feed cleanup leaves a preview alone until its ${file} arrives`, async () => {
     serve();
     const lib = await tempLibrary();
@@ -902,6 +906,7 @@ for (const file of [".notes.md.icloud", ".annotations.jsonl.icloud", ".annotatio
   });
 }
 
+// F-new-feed-recheck
 test("refresh cleanup verifies only expired previews and saved Later candidates, never every article", async () => {
   serve();
   const lib = await tempLibrary();

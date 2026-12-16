@@ -234,6 +234,7 @@ mod tests {
     }
 
     #[test]
+    // F-new-phone-file-replacement
     fn a_failed_replacement_keeps_the_saved_note_for_retry() {
         use std::os::unix::fs::PermissionsExt;
         let folder = tempfile::tempdir().unwrap();
@@ -278,6 +279,7 @@ mod tests {
     }
 
     #[test]
+    // F-new-phone-stamp
     fn a_replacement_with_the_same_size_and_date_changes_the_stamp() {
         let folder = tempfile::tempdir().unwrap();
         let root = folder.path();
@@ -330,6 +332,7 @@ mod tests {
     }
 
     #[test]
+    // F-new-phone-scan-hidden
     fn hidden_library_files_are_listed_and_links_never_followed() {
         let folder = tempfile::tempdir().unwrap();
         let root = folder.path();
@@ -363,6 +366,7 @@ mod tests {
     }
 
     #[test]
+    // F-new-phone-scan-topics
     fn offloaded_folders_stay_blocked_until_the_next_complete_scan() {
         // F-new-phone-folder-placeholders: the metadata file itself is a regular file.
         static REQUESTS: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
@@ -408,6 +412,7 @@ mod tests {
     }
 
     #[test]
+    // F-new-phone-skill-note-folder, F-new-phone-scan-moved-note
     fn a_skill_note_folder_in_icloud_is_requested_and_blocked_until_readable() {
         static REQUESTS: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
         for dir in ["skills", "skills/learning", "skills/Work/My course", "skills/Work/Language/Spring/My course"] {
@@ -430,6 +435,7 @@ mod tests {
     }
 
     #[test]
+    // F-new-phone-blocked-renamed-folder
     fn a_blocked_renamed_folder_keeps_its_directory_type() {
         let root = tempfile::tempdir().unwrap();
         let dir = "items/2026/My Essays";

@@ -64,6 +64,7 @@ test("a phone probe opts out of the Apple Silicon startup trap without changing 
   expect(process.env.BUN_JSC_useJIT).toBe(parent);
 });
 
+// F-new-phone-off-failed
 test("turning Ore Sync off never forgets sync history or restarts if the phone refused the change", async () => {
   const out = await phone(`
     accepts = false;
@@ -72,6 +73,7 @@ test("turning Ore Sync off never forgets sync history or restarts if the phone r
   expect(out).toEqual({ stopped: false, state: "keep me" });
 });
 
+// F-new-phone-off-pending
 test("a local edit must reach disk before turning off Ore Sync can restart the phone app", async () => {
   const out = await phone(`
     full = true;
@@ -83,6 +85,7 @@ test("a local edit must reach disk before turning off Ore Sync can restart the p
   expect(out).toEqual({ stopped: false, held: "keep me", retried: true, calls: ["My offline edit", "off"] });
 });
 
+// F-new-phone-sync-overlap
 test("a held push removal keeps the switch exclusive and a late edit must reach disk before restart", async () => {
   const out = await phone(`
     store.set("ore.sync-push", JSON.stringify({ device: "phone" }));
@@ -105,6 +108,7 @@ test("a held push removal keeps the switch exclusive and a late edit must reach 
   expect(out).toEqual({ method: "DELETE", joined: false, restarted: false, retried: true, calls: ["off", "Still writing"] });
 });
 
+// F-new-phone-sync-finish-retry
 test("retry after Join saves late edits once without syncing the old iCloud folder", async () => {
   const out = await phone(`
     store.clear();
@@ -128,6 +132,7 @@ test("retry after Join saves late edits once without syncing the old iCloud fold
   expect(out).toEqual({ first: false, second: false, saved: true, requests: 0, calls: ["on", "Last line"] });
 });
 
+// F-new-phone-pull-unsaved
 test("a phone cannot record a completed sync if the pulled file never reached disk", async () => {
   const out = await phone(`
     store.clear();
@@ -146,6 +151,7 @@ test("a phone cannot record a completed sync if the pulled file never reached di
   expect(out).toEqual({ first: null, held: null, calls: ["Shared offline"], saved: 1 });
 });
 
+// F-new-phone-late-sync
 test("a sync response that arrives after turning sync off cannot restore old history or write a file", async () => {
   const out = await phone(`
     store.clear();
@@ -193,6 +199,7 @@ const paired = String.raw`
     };
 `;
 
+// F-new-phone-sync-progress
 for (const ending of ["saved", "refused", "disk full", "stopped"]) test(`a long phone pull announces success only after a completed save (${ending})`, async () => {
   const out = await phone(String.raw`
     const ending = ${JSON.stringify(ending)};
@@ -274,6 +281,7 @@ test("an emptied iPhone library cannot erase the Mac after a sync or a change to
   });
 });
 
+// F-new-phone-rejoin-base
 test("rejoining on this iPhone keeps the common version for edits, deletions, restored ratings and conflicting notes", async () => {
   const out = await phone(String.raw`
     const changed = "items/a/notes.md", gone = "items/b/doc.md", log = "reviews/2026-12.mac.jsonl", both = "skills/one/notes.md";
@@ -323,6 +331,7 @@ test("an upgrade keeps paused history only for the same key and folder, even aft
   expect(out).toEqual({ differentKey: null, same: 123, differentFolder: null });
 });
 
+// F-new-phone-update-state
 test("an iOS update can move the private folder without losing the common sync version", async () => {
   const out = await phone(`
     const mount = (container, relative) => mountDisk("/lib", container + "/" + relative, invoke, { local: true, syncing: true, relative });
@@ -339,6 +348,7 @@ test("an iOS update can move the private folder without losing the common sync v
   expect(out).toEqual({ afterUpdate: 321, separate: null });
 });
 
+// F-new-phone-invalid-history
 test("damaged phone history pauses sync without replacing the cursor or sending a request", async () => {
   const out = await phone(`
     let requests = 0;
@@ -397,6 +407,7 @@ test("the generated agent link lets a phone sync without claiming a missing file
   expect(out).toEqual({ first: { complete: true, uploaded: 2, readLink: false }, afterFile: 3, protected: true, removes: 0 });
 });
 
+// F-new-phone-scan-partial
 test("an incomplete native scan cannot sync a deletion and available articles stay readable", async () => {
   const out = await phone(`
     store.clear();
@@ -649,6 +660,7 @@ for (const action of ["Accept", "Delete"]) for (const scope of ["year", "source"
   });
 }
 
+// F-new-phone-blocked-source-place, F-new-lookup-blocked-renamed-doc
 for (const scope of ["source", "year", "items", "renamed", "document", "unrelated"]) test(`a cold iPhone keeps a saved place when a source folder cannot be listed (${scope})`, async () => {
   const out = await phone(String.raw`
     const fs = await import("./src/phone/fs.ts");
@@ -729,6 +741,7 @@ test("a shared source reaches the phone folder whole, before the inbox is cleare
     doc: "complete", source: [1,0,255], image: [9,0,1] });
 });
 
+// F-new-phone-publish-deletion
 test("an unpublished phone import cannot delete the Mac’s last inbox copy", async () => {
   const out = await phone(String.raw`
     import { command } from "./scripts/mock/phone-shell.ts";
@@ -768,6 +781,7 @@ test("an unpublished phone import cannot delete the Mac’s last inbox copy", as
   expect(out).toEqual({ first: "waiting", held: ["waiting", null, true], after: [null, "published", false] });
 });
 
+// F-new-phone-scan-other
 test("hidden files outside device folders sync and a real deletion reaches the phone disk", async () => {
   const out = await phone(`
     const { syncFiles, flush } = await import("./src/phone/fs.ts");
@@ -789,6 +803,7 @@ test("hidden files outside device folders sync and a real deletion reaches the p
   expect(out).toEqual({ paths: [".gitignore", "skills/.index/notes.md"], calls: [[".gitignore", null, false]] });
 });
 
+// F-new-phone-skill-mark
 test("a renamed skill opens its note before the first sync and keeps its marker on iPhone", async () => {
   const out = await phone(String.raw`
     import { command } from "./scripts/mock/phone-shell.ts";

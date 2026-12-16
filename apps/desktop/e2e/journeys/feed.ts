@@ -356,6 +356,7 @@ journey("feed: Keep as source saves a post with no highlight or note, Undo lets 
     await ore("pin", id);
     await page.keyboard.press("Meta+z");
     await page.locator(".toast").filter({ hasText: /Couldn’t undo.*post changed/ }).waitFor();
+    // F-new-feed-undo-feedback
     if (!(await listed())) throw new Error("Undo dropped a post pinned after Keep");
   } finally {
     const id = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === feed.title)?.id;
@@ -966,6 +967,7 @@ journey("feed: ⌘K finds the view menu's Check for new posts, and it checks the
   await until("Check for new posts from ⌘K checks the feeds", async () => checks() === before + 1);
 });
 
+// F-new-saved-feed
 journey("Feed: a saved post stays readable while the library is checked and after a failed check", async (page) => {
   const site = Bun.serve({ port: 0, fetch: () => new Response(`<rss version="2.0"><channel><title>Offline</title><link>http://localhost/</link><item><title>Read this offline</title><link>http://localhost/held-feed</link><pubDate>${new Date().toUTCString()}</pubDate></item></channel></rss>`, { headers: { "content-type": "application/rss+xml" } }) });
   const url = `http://localhost:${site.port}/feed.xml`;
