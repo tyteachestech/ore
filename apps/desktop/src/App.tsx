@@ -372,9 +372,10 @@ export function App() {
         save(LAST_SKILLS, JSON.stringify(all));
         setSkill((k) => (k && !all.some((s) => s.id === k) ? null : k));
       },
-      // Try again while `ore` is still down says so again in the same toast.
+      // Only a successful list, including an empty one, supersedes the
+      // skills Today verified for the picker (D80).
       (e) => {
-        if (read.newest()) setSkillsLoading(false);
+        if (!read.newest()) return;
         notify(errorText(e), "error", undefined, undefined, undefined, undefined, "skills");
       },
     );
