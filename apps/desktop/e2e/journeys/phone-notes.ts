@@ -7,9 +7,18 @@ import { AGENTS, fits44, itemFile, journey, keyboardUp, macChanges, NOTED, NOTED
 // iPhone sizes, not the Mac's (Tyler 2026-11-13, option A): list titles 17 pt, every tap 44 pt, the bar's buttons round.
 journey("phone: every tap on a skill page is at least 44 pt (F89)", async (page) => {
   await phoneTab(page, "Skills");
+  await page.evaluate(() => { Object.assign(window, { __ORE_FAIL: { questions: "Questions are downloading." } }); });
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
   await page.locator(".phone-skill .head-tab-btn").first().waitFor();
   await slid(page); // Mid-slide WebKit reported a 44 pt button as 43.999992 pt at a fractional x.
+  const skill = page.locator(".phone-skill");
+  const alert = skill.getByRole("alert").filter({ hasText: "Questions are downloading." });
+  await alert.waitFor();
+  await page.evaluate(() => { Object.assign(window, { __ORE_FAIL: {} }); });
+  await fits44(page, ".phone-skill .empty-state.err button", "Retry loading questions");
+  await tap(page, alert.getByRole("button", { name: "Try again" }));
+  await skill.locator(".question-quote").first().waitFor();
+  if (await alert.isVisible()) throw new Error("Question error stayed after a successful retry");
   // What a finger hits: the control, grown by an unseen ::before or ::after laid over it (the question circles' way).
   const small = () => page.locator(".phone-skill").evaluate((root) => [...root.querySelectorAll<HTMLElement>("button, [role=button], [role=tab]")].flatMap((e) => {
     const r = e.getBoundingClientRect();

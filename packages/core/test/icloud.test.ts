@@ -45,6 +45,22 @@ const evict = (f: string) => {
   renameSync(f, holder);
   return holder;
 };
+test("a renamed source with a downloading document is unavailable until the document returns", async () => {
+  const { lib, item } = await library();
+  const { item: other } = await addSnippet(lib, { text: "Local learning." });
+  const dir = join(dirname(item.dir), "My Essays");
+  renameSync(item.dir, dir);
+  renameSync(other.dir, join(dirname(other.dir), "Reading"));
+  const path = join(dir, "doc.md");
+  const holder = evict(path);
+  expect(findItem(lib, other.meta.id).body).toContain("Local learning.");
+  expect(() => findItem(lib, item.meta.id)).toThrow(/iCloud.*My Essays.*Finder/);
+  renameSync(holder, path);
+  expect(findItem(lib, item.meta.id).body).toContain("Spacing beats massing.");
+  rmSync(path);
+  expect(() => findItem(lib, item.meta.id)).toThrow(/no item matches/);
+});
+
 const messages = async (lib: { root: string }) => (await doctor(lib)).issues.map((i) => `${i.path}: ${i.message}`);
 
 for (const scope of ["document", "renamed", "folder", "year"]) test(`Review keeps a source’s own importance while it is offloaded on Mac (${scope}, F-new-mac-offloaded-priority)`, async () => {
@@ -231,18 +247,45 @@ describe("iCloud: logs arriving late or out of order", () => {
   });
 });
 
-test("an offloaded review log cannot make a second rating start from an empty history", async () => {
+for (const scope of ["file", "folder"]) test(`an offloaded review log cannot make a second rating start from an empty history (${scope})`, async () => {
   const { lib, card, item } = await library();
   await recordReview(lib, card.meta.id, { rating: 3, confidence: 2 });
-  const path = reviewLogFiles(lib)[0]!;
+  const path = scope === "file" ? reviewLogFiles(lib)[0]! : paths.reviews(lib);
   const holder = evict(path);
   expect(findItem(lib, item.meta.id).body).toContain("Spacing");
   await expect(recordReview(lib, card.meta.id, { rating: 2, confidence: 2 })).rejects.toThrow(/review.*iCloud|iCloud.*review/i);
   expect(existsSync(path)).toBe(false);
+  expect(() => dueQueue(lib)).toThrow(/iCloud.*Finder/);
   renameSync(holder, path);
   expect(readReviews(lib)).toHaveLength(1);
   await recordReview(lib, card.meta.id, { rating: 2, confidence: 2 });
   expect(readReviews(lib)[1]!.state_before.reps).toBe(1);
+});
+
+test("an offloaded exercises folder cannot empty Today or the review queue on Mac", async () => {
+  const { lib, card, item } = await library();
+  const tomorrow = new Date(Date.now() + 864e5);
+  expect(today(lib, tomorrow).due).toBe(1);
+  const dir = paths.cards(lib);
+  const holder = evict(dir);
+  expect(findItem(lib, item.meta.id).body).toContain("Spacing");
+  expect(() => dueQueue(lib, tomorrow)).toThrow(/cards.*iCloud.*Finder/);
+  expect(() => today(lib, tomorrow)).toThrow(/cards.*iCloud.*Finder/);
+  renameSync(holder, dir);
+  expect(dueQueue(lib, tomorrow).map((c) => c.id)).toEqual([card.meta.id]);
+});
+
+test("creating an exercise cannot replace a downloading exercise folder on Mac", async () => {
+  const { lib, card } = await library();
+  const dir = paths.cards(lib);
+  const holder = evict(dir);
+  const draft = { ...card.meta, question: "Another?", answer: "Yes", rubric: [] };
+  expect(() => writeNewCard(lib, draft)).toThrow(/cards.*iCloud.*Finder/);
+  expect(existsSync(dir)).toBe(false);
+  expect(() => listCards(lib, card.meta.item)).toThrow(/cards.*iCloud.*Finder/);
+  renameSync(holder, dir);
+  writeNewCard(lib, draft);
+  expect(listCards(lib)).toHaveLength(2);
 });
 
 test("an offloaded exercise cannot count as caught up on Mac (F-new-offloaded-exercise)", async () => {

@@ -17,7 +17,7 @@ function screen(phone: boolean) {
   const disk = [a, b].map((i) => ({ ...i }));
   const calls: string[][] = [], held: (() => void)[] = [];
   let ready = false, skillsKnown = false, error: string | null = null;
-  const control = { unavailable: [] as string[], hold: false, fail: false, inbox: "ready", waitForCache: false, cache: null as Item[] | null };
+  const control = { unavailable: [] as string[], hold: false, fail: false, listFailure: false, inbox: "ready", waitForCache: false, cache: null as Item[] | null };
   let undo!: () => Promise<unknown>;
   const deps = {
     sourceLists, useState: <T>(init: () => T) => [init()],
@@ -36,6 +36,7 @@ function screen(phone: boolean) {
         if (control.inbox === "hold") return new Promise((resolve) => held.push(() => resolve([])));
       }
       if (args[0] !== "ls") return [];
+      if (control.listFailure) throw new Error("Cannot read sources");
       const rows = structuredClone(disk.filter((i) => args.includes("--all") || (args.includes("--ids") ? args[2]!.split(",").includes(i.id) : !!i.archived_at === args.includes("--archived"))));
       const cached = args.includes("--cached");
       const result = cached ? control.cache && { items: control.cache, unavailable: [] } : args.includes("--all") ? { items: rows, unavailable: control.unavailable } : rows;
@@ -187,4 +188,64 @@ test("iPhone lists ready sources before a slow inbox answers and after it fails"
   for (const release of s.held) release();
   await slow;
   expect(s.state().items[1]?.title).toBe("New after the scan");
+});
+
+test("iPhone keeps checking a retried inbox after showing the new sources", async () => {
+  const s = screen(true);
+  s.control.inbox = "fail";
+  await s.refresh();
+  await settle();
+  expect(s.state().error).toBe("Inbox unavailable");
+
+  s.control.inbox = "hold";
+  s.disk[1]!.title = "Available during retry";
+  let finished = false;
+  const retry = s.refresh(undefined, { retry: true }).then(() => { finished = true; });
+  await settle();
+  expect(s.state().items[1]?.title).toBe("Available during retry");
+  expect({ finished, error: s.state().error }).toEqual({ finished: false, error: "Inbox unavailable" });
+  for (const release of s.held) release();
+  await retry;
+  expect(s.state().error).toBeNull();
+});
+
+test("iPhone reports a failed source read while it finishes checking the inbox", async () => {
+  const s = screen(true);
+  s.control.inbox = "fail";
+  await s.refresh();
+  await settle();
+  s.control.inbox = "hold";
+  s.control.listFailure = true;
+  let finished = false;
+  const retry = s.refresh(undefined, { retry: true }).then(() => { finished = true; });
+  await settle();
+  expect(s.state().error).toBe("Cannot read sources");
+  expect(finished).toBe(false);
+  for (const release of s.held) release();
+  await retry;
+  expect(s.state().error).toBe("Cannot read sources");
+});
+
+test("an iPhone inbox retry follows the latest refresh without holding navigation", async () => {
+  const s = screen(true);
+  s.control.inbox = "fail";
+  await s.refresh();
+  await settle();
+  s.control.inbox = "hold";
+  let finished = false;
+  const retry = s.refresh(undefined, { retry: true }).then(() => { finished = true; });
+  await settle();
+  s.disk[1]!.title = "Newer list";
+  await s.refresh();
+  expect(s.state().items[1]?.title).toBe("Newer list");
+  expect({ finished, error: s.state().error }).toEqual({ finished: false, error: "Inbox unavailable" });
+  s.held[1]!();
+  await settle();
+  expect({ finished, error: s.state().error }).toEqual({ finished: true, error: null });
+  s.control.listFailure = true;
+  s.control.inbox = "ready";
+  await s.refresh();
+  s.held[0]!();
+  await retry;
+  expect(s.state().error).toBe("Cannot read sources");
 });

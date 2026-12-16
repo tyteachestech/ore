@@ -1306,7 +1306,7 @@ function LibraryApp() {
     setChecking(true);
     try {
       await rereadLocal();
-      await refresh();
+      await refresh(undefined, { retry: true });
     } catch (e) {
       setError(errorText(e));
     } finally {

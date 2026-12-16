@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { appendJsonl, deviceLog, fileStamp, readJsonl } from "./fsutil.ts";
+import { appendJsonl, deviceLog, fileStamp, readJsonl, requireLocal } from "./fsutil.ts";
 import { AiStamp } from "./items.ts";
 import { paths, type Library } from "./library.ts";
 
@@ -68,6 +68,7 @@ const replayable = (l: Record<string, unknown>): l is Review =>
  *  conflicted copy a synced folder made. */
 export function reviewLogFiles(lib: Library): string[] {
   const dir = paths.reviews(lib);
+  requireLocal(dir);
   if (!existsSync(dir)) return [];
   const files = readdirSync(dir);
   const pending = files.find((f) => /^\.\d{4}-\d{2}\b.*\.jsonl\.icloud$/i.test(f));

@@ -477,7 +477,7 @@ for (const whole of [false, true]) test(`a cold iPhone cannot use incomplete rat
   });
 });
 
-for (const scope of ["source", "year", "items", "unrelated"]) test(`a cold iPhone keeps a saved place when a source folder cannot be listed (${scope})`, async () => {
+for (const scope of ["source", "year", "items", "renamed", "document", "unrelated"]) test(`a cold iPhone keeps a saved place when a source folder cannot be listed (${scope})`, async () => {
   const out = await phone(String.raw`
     const fs = await import("./src/phone/fs.ts");
     import * as native from "node:fs";
@@ -486,13 +486,15 @@ for (const scope of ["source", "year", "items", "unrelated"]) test(`a cold iPhon
     const { findItem } = await import("../../packages/core/src/items.ts");
     const scope = "${scope}", root = (await import("node:os")).tmpdir() + "/ore-phone-" + crypto.randomUUID();
     const id = "01M9X000000000000000000000", other = "01M9X000000000000000000001";
-    const folder = "items/2026/saved-" + id;
+    const folder = scope === "renamed" || scope === "document" ? "items/2026/My Essays" : "items/2026/saved-" + id;
     const doc = (id, title) => "---\nid: " + id + "\ntype: markdown\ntitle: " + title + "\ncaptured_at: '2026'\ntext_sha256: hash\nstatus: inbox\n---\nText";
     const disk = { "skills.yaml": "skills: []" };
     if (scope !== "items") disk["items/2025/ready-" + other + "/doc.md"] = doc(other, "Ready");
-    let blocked = { source: [folder], year: ["items/2026"], items: ["items"], unrelated: ["cards/a.md", "items/2026/memo.txt"] }[scope];
+    let blocked = { source: [folder], year: ["items/2026"], items: ["items"], renamed: [folder], document: [folder + "/doc.md"],
+      unrelated: ["cards/a.md", "items/2026/memo.txt"] }[scope];
     const shell = (cmd, args) => {
-      if (cmd === "library_scan") return { files: Object.keys(disk).map(p => [p,1,"1"]), waiting: [], blocked };
+      if (cmd === "library_scan") return { files: Object.keys(disk).map(p => [p,1,"1"]), waiting: [], blocked,
+        blockedDirs: scope === "renamed" ? blocked : [] };
       if (cmd === "library_read") return args.paths.map(p => disk[p]);
       return invoke(cmd, args);
     };

@@ -350,7 +350,8 @@ export function itemDirs(lib: Library): string[] {
 export function findItem(lib: Library, ref: string): Item {
   const key = ref.toUpperCase();
   let blocked: unknown;
-  const folders = itemFolders(lib, isUlid(key) ? (error) => { blocked = error; } : undefined);
+  const exact = isUlid(key);
+  const folders = itemFolders(lib, exact ? (error) => { blocked = error; } : undefined);
   const candidates = folders.filter((d) => {
     const id = d.slice(-26);
     return id === key || id.startsWith(key) || id.endsWith(key);
@@ -375,8 +376,22 @@ export function findItem(lib: Library, ref: string): Item {
       throw new Error(`This source’s doc.md can’t be read (${errorLine(e)}). Fix the lines between the --- lines at the top of ${basename(hits[0]!)}/doc.md`);
     }
   }
-  // A folder renamed in Finder no longer ends in its id, but its doc.md still names it.
-  const renamed = readable(folders.filter((d) => !ID_END.test(d) && existsSync(join(d, "doc.md"))), readItemDir).filter((i) => i.meta.id === key || i.meta.id.startsWith(key) || i.meta.id.endsWith(key));
+  // Only doc.md knows the id after a Finder rename. Until we can check it,
+  // an exact lookup can open a match elsewhere but cannot confirm a deletion.
+  const renamed: Item[] = [];
+  for (const dir of folders) {
+    if (ID_END.test(dir)) continue;
+    try {
+      const item = readItemDir(dir);
+      if (item.meta.id.startsWith(key) || item.meta.id.endsWith(key)) renamed.push(item);
+    } catch (e) {
+      if (!exact) continue;
+      const code = (e as { code?: string } | null)?.code;
+      if (code === "ENOENT") {
+        if (existsSync(join(dir, ".doc.md.icloud"))) blocked ??= new Error(sourceWaiting(dir));
+      } else blocked ??= code === "EBUSY" ? e : new Error(`Couldn’t read ${basename(dir)}/doc.md. ${errorLine(e)}`);
+    }
+  }
   if (renamed.length === 1) return renamed[0]!;
   // A renamed folder he then copied: one source, the one the lists show (real-use round 16, as F176).
   if (renamed.length > 1 && new Set(renamed.map((i) => i.meta.id)).size === 1) return oncePerId(renamed)[0]!;

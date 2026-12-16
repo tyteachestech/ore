@@ -73,9 +73,19 @@ pub struct Scan {
     other: Vec<String>,
     /// A file or subtree that could not be checked. Its absence is never evidence of deletion.
     blocked: Vec<String>,
+    /// Which blocked entries were folders, even if their owner renamed them.
+    #[serde(rename = "blockedDirs")]
+    blocked_dirs: Vec<String>,
     /// A Mac-created library has this one alias, never opened or sent as a file.
     #[serde(rename = "agentLink")]
     agent_link: bool,
+}
+
+impl Scan {
+    fn block_dir(&mut self, rel: &str) {
+        self.blocked.push(rel.to_owned());
+        self.blocked_dirs.push(rel.to_owned());
+    }
 }
 
 pub fn scan(root: &Path, local: bool, download: fn(&Path)) -> Scan {
@@ -90,16 +100,16 @@ pub fn scan(root: &Path, local: bool, download: fn(&Path)) -> Scan {
 
 fn walk(dir: &Path, rel: &str, out: &mut Scan, local: bool, download: fn(&Path)) {
     if !fs::symlink_metadata(dir).is_ok_and(|m| m.is_dir()) {
-        out.blocked.push(rel.to_owned());
+        out.block_dir(rel);
         return;
     }
     let Ok(entries) = fs::read_dir(dir) else {
-        out.blocked.push(rel.to_owned());
+        out.block_dir(rel);
         return;
     };
     for entry in entries {
-        let Some((e, name)) = entry.ok().and_then(|e| Some((e.path(), e.file_name().into_string().ok()?))) else {
-            out.blocked.push(rel.to_owned());
+        let Some((name, entry)) = entry.ok().and_then(|e| Some((e.file_name().into_string().ok()?, e))) else {
+            out.block_dir(rel);
             continue;
         };
         // Match sync/client.ts and sync/folder.ts. Other dot files belong to the library.
@@ -111,8 +121,13 @@ fn walk(dir: &Path, rel: &str, out: &mut Scan, local: bool, download: fn(&Path))
         }
         let relative = |n: &str| if rel.is_empty() { n.to_string() } else { format!("{rel}/{n}") };
         let r = relative(&name);
+        let e = entry.path();
         let Ok(meta) = fs::symlink_metadata(&e) else {
-            out.blocked.push(r);
+            if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+                out.block_dir(&r);
+            } else {
+                out.blocked.push(r);
+            }
             continue;
         };
         if meta.is_dir() {
@@ -320,6 +335,21 @@ mod tests {
         assert!(list.blocked.contains(&"file.md".to_string()));
         assert!(inside(root.to_str().unwrap(), "linked/notes.md").is_err());
         assert!(inside(root.to_str().unwrap(), "file.md").is_err());
+    }
+
+    #[test]
+    fn a_blocked_renamed_folder_keeps_its_directory_type() {
+        let root = tempfile::tempdir().unwrap();
+        let dir = "items/2026/My Essays";
+        let file = "items/2026/memo.txt";
+        fs::create_dir_all(root.path().join("items/2026")).unwrap();
+        symlink("missing", root.path().join(file)).unwrap();
+        let mut list = scan(root.path(), true, offline);
+        // The parent saw a directory, but it vanished before the child listing.
+        walk(&root.path().join(dir), dir, &mut list, true, offline);
+        let result = serde_json::to_value(list).unwrap();
+        assert_eq!(result["blocked"], serde_json::json!([file, dir]));
+        assert_eq!(result["blockedDirs"], serde_json::json!([dir]));
     }
 
     #[test]
