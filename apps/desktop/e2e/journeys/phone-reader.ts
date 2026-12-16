@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { readFileSync } from "node:fs";
 import { type Locator, type Page } from "playwright";
 import { $ } from "bun";
-import { AGENTS, doubleTap, askFieldIsPlain, fits44, itemFile, journey, longPassages, macChanges, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press as hold, slid, swipe, tap, TESTING, until, phoneTab } from "../harness";
+import { AGENTS, doubleTap, askFieldIsPlain, fits44, itemFile, journey, keyboardUp, layout, longPassages, macChanges, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press as hold, slid, swipe, tap, TESTING, until, phoneTab } from "../harness";
 
 // iPhone sizes, not the Mac's (Tyler 2026-11-13, option A): list titles 17 pt, every tap 44 pt, the bar's buttons round.
 journey("phone: Finish comes straight after a source's text, with the room for the bars under it (F88)", async (page) => {
@@ -1189,15 +1189,49 @@ journey("phone: a delayed skills list and a failed source list each keep their o
   await skill.locator(".phone-sources li button").first().waitFor();
   if (await retry.isVisible()) throw new Error("the error remained after a successful retry");
 
-  // A successful list can show its rows while the capture queue is still being checked.
   await tap(page, page.locator(".phone-full:has(.phone-skill) .phone-back"));
   await skill.waitFor({ state: "detached" });
   await phoneTab(page, "Sources");
+  // F-new-phone-search-retry: one letter checks titles without a text search.
+  await page.evaluate(() => sessionStorage.setItem("failedSources", "1"));
+  await page.reload();
+  await page.getByText("Sources are downloading.").first().waitFor();
+  await tap(page, page.getByRole("button", { name: "Search", exact: true }));
+  const search = page.getByRole("dialog", { name: "Search" });
+  await search.locator("input").fill("Ж");
+  await keyboardUp(page, 320);
+  const empty = search.locator("[cmdk-empty]");
+  if (await empty.filter({ hasText: "No matches" }).isVisible()) throw new Error("Search reported no matches after the list failed");
+  await search.getByRole("alert").filter({ hasText: "Sources are downloading." }).waitFor();
+  await fits44(page, ".overlay .phone-error button", "Retry reading sources in Search");
+  await layout(page, "recovery-search-error");
+  await page.evaluate(() => {
+    sessionStorage.removeItem("failedSources");
+    Object.assign(window, { __ORE_FAIL: {}, __ORE_SLOW: { ls: 800 } });
+  });
+  await tap(page, search.getByRole("button", { name: "Try again", exact: true }));
+  const checking = search.getByRole("button", { name: "Checking…" });
+  await checking.getByRole("status").waitFor();
+  if (await checking.isEnabled()) throw new Error("Search can retry twice");
+  await empty.filter({ hasText: "No matches" }).waitFor();
+  if (await search.locator("input").inputValue() !== "Ж" || await search.getByRole("alert").count()) throw new Error("Search lost the query or kept the failure");
+  await search.locator("input").fill("B");
+  await search.locator("[cmdk-item]").filter({ hasText: AGENTS }).waitFor();
+  await keyboardUp(page, 0);
+  await tap(page, search.locator(".palette-close"));
+
+  // The capture queue has its own error. Search can still check titles.
   await page.evaluate(() => sessionStorage.setItem("failedInbox", "1"));
   await page.reload();
   await phoneTab(page, "Sources");
   const sources = page.locator(".phone-root");
   await sources.getByRole("alert").filter({ hasText: "Cannot read inbox." }).waitFor();
+  await tap(page, page.getByRole("button", { name: "Search", exact: true }));
+  await search.locator("input").fill("Ж");
+  if (await search.getByRole("alert").count()) throw new Error("An inbox failure hid the title search result");
+  await empty.filter({ hasText: "No matches" }).waitFor();
+  await tap(page, search.locator(".palette-close"));
+  // A successful list can show its rows while the capture queue is still being checked.
   await page.evaluate(() => {
     sessionStorage.removeItem("failedInbox");
     Object.assign(window, { __ORE_FAIL: {}, __ORE_SLOW: { inbox: 60000 } });
