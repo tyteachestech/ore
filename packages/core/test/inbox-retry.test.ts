@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { importQueued, queueLink, queuedLinks, removeQueuedLink } from "../src/inbox.ts";
+import { archiveSkill } from "../src/skills.ts";
 import { commands } from "../../cli/src/commands.ts";
 import { tempLibrary } from "./helpers.ts";
 
@@ -85,10 +86,11 @@ esac
       if (down && url.endsWith("2")) return new Response(null, { status: 503 });
       return new Response("WEBVTT\n\n00:00:00.000 --> 00:00:04.000\nSpacing reviews out beats cramming them together.\n");
     }) as typeof fetch;
+    await archiveSkill(lib, "learning", true);
     const shared = queueLink(lib, "https://www.youtube.com/playlist?list=PLabc", ["learning"]);
     const run = () => commands.inbox!.run([], { import: true, json: true });
     const first = await run();
-    expect(first.data).toMatchObject({ added: [{ lessons: [{ part: 1 }], failed: [{ part: 2 }] }] });
+    expect(first.data).toMatchObject({ added: [{ lessons: [{ part: 1 }], failed: [{ part: 2 }], revived: ["learning"] }] });
     expect(queuedLinks(lib)).toMatchObject([{ id: shared.id, error: expect.stringMatching(/Lesson 2.*503/) }]);
     expect(first.text).toMatch(/Lesson 2.*503/);
     const again = await run();

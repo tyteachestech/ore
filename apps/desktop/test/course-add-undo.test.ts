@@ -12,14 +12,16 @@ for (const branch of ["added", "filled", "kept", "partial"]) {
       lessons: added ? [{ id: "new", title: "New", part: 3, type: "article" }] : [],
       filled: branch === "filled" ? [{ id: "old", title: "Old", part: 1 }] : [],
       failed: branch === "partial" ? [{ part: 4, title: "Late", error: "Offline" }] : [],
-      kept: 2, restored: ["old"], skills: ["ai", "learning"], filed: ["learning"], enrich: "skipped",
+      kept: 2, restored: ["old"], revived: ["learning"], skills: ["ai", "learning"], filed: ["learning"], enrich: "skipped",
       first: { id: "old", title: "Old", status: "inbox" },
       filings: [{ id: "old", filed: ["learning"] }, { id: "active", filed: ["ai", "learning"] }],
     };
     const archived = new Set(["unrelated"]);
+    const archivedSkills = new Set<string>();
     const skills = new Map([["old", ["ai", "learning"]], ["active", ["ai", "learning", "teaching"]], ["late", ["habits"]]]);
     const run = async <T,>(cmd: string, id: string, ...args: string[]): Promise<T> => {
       if (cmd === "archive") args.includes("--undo") ? archived.delete(id) : archived.add(id);
+      else if (cmd === "skills" && id === "archive") args.includes("--undo") ? archivedSkills.delete(args[0]!) : archivedSkills.add(args[0]!);
       else if (cmd === "edit" && args[0] === "--filing") {
         const { filed } = JSON.parse(args[1]!) as { filed: string[] };
         const had = skills.get(id)!;
@@ -29,10 +31,12 @@ for (const branch of ["added", "filled", "kept", "partial"]) {
     };
     const step = importHistory([receipt], run, async () => {});
     await step.undo!();
+    expect([...archivedSkills]).toEqual(["learning"]);
     expect([...archived].sort()).toEqual(added ? ["new", "old", "unrelated"] : ["old", "unrelated"]);
     expect([...skills.values()]).toEqual([["ai"], ["teaching"], ["habits"]]);
     archived.add("active");
     await step.redo!();
+    expect([...archivedSkills]).toEqual([]);
     expect([...archived]).toEqual(["unrelated", "active"]);
     expect([...skills.values()]).toEqual([["ai", "learning"], ["teaching", "ai", "learning"], ["habits"]]);
   });

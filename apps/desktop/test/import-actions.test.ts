@@ -170,3 +170,40 @@ test("a refused source save rolls back exercise, topic and archived skill edits 
   await importHistory([retry], ore, async () => {}).undo!();
   expect(itemCardSkills(lib, id)).toEqual(Object.fromEntries(exercises.map((c) => [c.meta.id, c.meta.skills])));
 });
+
+for (const kind of ["new source", "kept source", "iPhone share"]) test(`Undo and Redo restore only the skills revived by a ${kind}`, async () => {
+  const { lib, ore, add } = await library();
+  if (kind !== "new source") await add("Revived", "ai");
+  await ore("skills", "archive", "learning");
+  await ore("skills", "archive", "teaching");
+  const archived = () => loadSkills(lib).skills.filter((k) => k.archived).map((k) => k.id).sort();
+  const before = archived();
+  const receipt = kind === "iPhone share" ? await (async () => {
+    await ore("inbox", "--add-file", join(lib.root, "Revived.md"), "--skill=ai", "--skill=learning");
+    return (await importOnPhone(lib, async (run) => run())).added[0]!;
+  })() : await add("Revived", "ai", "learning");
+  const after = before.filter((id) => id !== "learning");
+  expect(archived()).toEqual(after);
+  const step = importHistory([receipt], ore, async () => {});
+  await step.undo!();
+  expect(archived()).toEqual(before);
+  await step.redo!();
+  expect(archived()).toEqual(after);
+});
+
+test("a failed import Redo restores the skill archive as well as the source", async () => {
+  const { lib, ore, add } = await library();
+  const { id } = await add("Archived", "ai");
+  await ore("archive", id);
+  await ore("skills", "archive", "learning");
+  const receipt = await add("Archived", "learning");
+  const run = async <T,>(...args: string[]): Promise<T> => {
+    if (args[0] === "archive" && args.includes("--undo")) throw new Error("Disk full");
+    return ore<T>(...args);
+  };
+  const step = importHistory([receipt], run, async () => {});
+  await step.undo!();
+  await expect(step.redo!()).rejects.toThrow("Disk full");
+  expect(loadSkills(lib).skills.find((k) => k.id === "learning")!.archived).toBe(true);
+  expect(findItem(lib, id).meta).toMatchObject({ skills: ["ai"], archived_at: expect.any(String) });
+});

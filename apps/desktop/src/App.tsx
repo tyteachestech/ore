@@ -382,8 +382,9 @@ export function App() {
 
   /** Loads the sources and the skills, at launch, on return and on a Try again after `ore` failed. */
   const reload = useCallback(() => {
-    void refresh();
+    const lists = refresh();
     reloadSkills();
+    return lists;
   }, [refresh, reloadSkills]);
   useEffect(() => {
     // A discarded development mount must not consume the launch snapshot.
@@ -403,11 +404,11 @@ export function App() {
         const waiting = new Map(r.errors.map((e) => [e.id, e.error]));
         const fresh = r.added.filter((a) => !a.kept && !waiting.has(a.inbox));
         if (fresh.length) {
-          const { undo, redo } = importHistory(fresh, ore, refresh);
+          const { undo, redo } = importHistory(fresh, ore, reload);
           notify(fresh.length === 1 ? `Added “${fresh[0]!.title}” from your iPhone` : `Added ${fresh.length} sources from your iPhone`, "info", undo, redo);
         }
         for (const a of r.added.filter((a) => a.kept || waiting.has(a.inbox))) {
-          const { undo, redo } = importHistory([a], ore, refresh);
+          const { undo, redo } = importHistory([a], ore, reload);
           const reason = waiting.get(a.inbox);
           if (reason) {
             notify(`“${a.title}” from your iPhone is incomplete. ${reason}`, "error", undo, redo);
@@ -441,7 +442,7 @@ export function App() {
     addEventListener("blur", away);
     addEventListener("focus", back);
     return () => (clearTimeout(first), removeEventListener("blur", away), removeEventListener("focus", back));
-  }, [notify, reload, refresh]);
+  }, [notify, reload]);
 
   useEffect(() => save("ore.view", JSON.stringify({ status, skill, sub })), [status, skill, sub]);
   // Ore Sync, when he turned it on (Settings › Ore Cloud): what it brought from the iPhone is read in at once.
@@ -553,7 +554,7 @@ export function App() {
       }
       await refresh();
       // Filed under an archived skill, it brought the skill back (D173).
-      if (to.some((id) => skills.some((s) => s.id === id && s.archived))) reloadSkills();
+      if (results.some((r) => r.revived?.length)) reloadSkills();
       const at = last?.id;
       // Show opens the tab it is in: a source he finished is under Done.
       const done = last?.status === "done";
@@ -572,7 +573,7 @@ export function App() {
       if (opens) openSource(at);
       else if (at && failure && stillHere) show();
       const message = list.length > 1 ? manyAdded(results.length, here) : added || (last ? `Added “${last.title}”` : "");
-      const { undo, redo } = importHistory(results, ore, refresh, opens ? (source) => setOpenId((id) => id === source ? null : id) : undefined);
+      const { undo, redo } = importHistory(results, ore, reload, opens ? (source) => setOpenId((id) => id === source ? null : id) : undefined);
       if (failure) {
         if (toastError) notify(failure, "error");
         else clearToast();
@@ -581,7 +582,7 @@ export function App() {
       } else if (message) notify(message, "info", undo, redo, opens ? undefined : show);
       return { failure, failed: [...failed, ...stopped], first, cancelled };
     },
-    [notify, progress, refresh, skills, openSource, reloadSkills],
+    [notify, progress, refresh, skills, openSource, reloadSkills, reload],
   );
 
   /** New sources go to the skill whose page is open, else no skill. */
@@ -2446,7 +2447,7 @@ export function App() {
             onQuestion={(q) => openSource(q.item, q.id)}
             onMatches={setMayAnswer}
             onOpenSource={(id) => openSource(id)}
-            onAdded={() => void refresh()}
+            onAdded={reload}
             onAddSource={() => setAdding(true)}
             onSkillChanged={reloadSkills}
             importance={importanceActions(skillOf(skill), setImportance)}

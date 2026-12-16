@@ -83,7 +83,7 @@ function addedCourse(lib: Library, r: CourseAdded, enrich: string) {
   const filled = r.filled.map((i) => ({ id: i.meta.id, title: i.meta.title, part: i.meta.course!.part }));
   return {
     course: r.course, lessons, kept: r.kept, filled, failed: r.failed, filed: r.filed, filings: r.filings,
-    restored: r.restored, enrich, ...courseNow(lib, r.course.id),
+    restored: r.restored, revived: r.revived, enrich, ...courseNow(lib, r.course.id),
   };
 }
 export type AddedCourse = ReturnType<typeof addedCourse>;

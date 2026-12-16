@@ -566,7 +566,7 @@ export async function fileItemSkills(lib: Library, ref: string, to: string[] | I
     const meta = parseItemMeta({ ...item.meta, skills: next, ...(restored && { archived_at: undefined }), ...(moved && { course: { ...item.meta.course, part } }) });
     if (delta && !added.length && !removed.length) {
       if (restored || moved) writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
-      return { meta, cards_before: {}, filed: [], preserved: undefined, restored };
+      return { meta, cards_before: {}, filed: [], preserved: undefined, restored, revived: [] };
     }
     const exercises = listCards(lib, item.meta.id);
     const before = Object.fromEntries(exercises.map((c) => [c.meta.id, c.meta.skills]));
@@ -595,7 +595,7 @@ export async function fileItemSkills(lib: Library, ref: string, to: string[] | I
       const revived = added.length ? unarchiveFiled(lib, added) : [];
       if (revived.length) rollback.push([yaml, prior]);
       writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
-      return { meta, cards_before: before, filed: added, restored, preserved: Object.keys(preserved).length ? preserved : undefined };
+      return { meta, cards_before: before, filed: added, restored, revived, preserved: Object.keys(preserved).length ? preserved : undefined };
     } catch (e) {
       let failed: string | undefined;
       for (const [path, text] of rollback.reverse()) {

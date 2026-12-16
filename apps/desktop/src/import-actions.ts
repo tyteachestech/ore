@@ -2,8 +2,8 @@ import { allOrNone } from "./change";
 import type { AddedCourse, AddedSource, PhoneImports, Skill, ore } from "./ore";
 import { inOrder } from "./util";
 
-type Source = Pick<AddedSource | PhoneImports["added"][number], "id" | "kept" | "restored" | "filed" | "preserved">;
-type Course = Pick<AddedCourse, "lessons" | "restored" | "filings">;
+type Source = Pick<AddedSource | PhoneImports["added"][number], "id" | "kept" | "restored" | "revived" | "filed" | "preserved">;
+type Course = Pick<AddedCourse, "lessons" | "restored" | "revived" | "filings">;
 
 /** An add joins history once the import has landed. Restoration and filing are independent
  *  changes, even when they came from one paste. Keep them together on failure and retry. */
@@ -11,6 +11,7 @@ export function importHistory(results: (Source | Course)[], run: typeof ore, ref
   const steps: ((redo: boolean) => Promise<unknown>)[] = [];
   const archive = new Set<string>();
   const filed = new Set<string>();
+  const revived = new Set(results.flatMap((r) => r.revived ?? []));
   const file = (r: Pick<Source, "id" | "filed" | "preserved">) => {
     if (!r.filed?.length) return;
     filed.add(r.id);
@@ -30,8 +31,12 @@ export function importHistory(results: (Source | Course)[], run: typeof ore, ref
     }
   }
   for (const id of archive) steps.push((redo) => run("archive", id, ...(redo ? ["--undo"] : [])));
-  if (!steps.length) return {};
-  const write = (redo: boolean) => inOrder([...archive, ...filed], () => allOrNone(steps, redo))
+  if (!steps.length && !revived.size) return {};
+  // Redo brings the skill back before filing because filing can itself revive
+  // it. If a later step fails, the last inverse must archive the skill again.
+  const skills = [...revived].map((id) => (redo: boolean) => run("skills", "archive", id, ...(redo ? ["--undo"] : [])));
+  const keys = [...archive, ...filed, ...[...revived].map((id) => `skill ${id}`)];
+  const write = (redo: boolean) => inOrder(keys, () => allOrNone(redo ? [...skills, ...steps] : [...steps, ...skills], redo))
     .then(() => { if (!redo && close) archive.forEach(close); })
     .finally(refresh);
   return { undo: () => write(false), redo: () => write(true) };

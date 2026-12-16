@@ -690,6 +690,7 @@ async function prepareSource(input: string, opts: AddOptions, isUrl: boolean) {
 export function importedSource(item: Item & Partial<Kept>) {
   return {
     id: item.meta.id, title: item.meta.title, kept: !!item.kept,
+    ...(item.revived?.length && { revived: item.revived }),
     ...(item.kept && { filed: item.filed, preserved: item.preserved, restored: item.restored, status: item.meta.status, skills: item.meta.skills }),
   };
 }
@@ -733,14 +734,19 @@ async function saveSource(lib: Library, input: string, opts: AddOptions, isUrl: 
   const made = same ? undefined : await createItem(lib, { ...ready, skills: opts.skills, preview: opts.preview, capture: opts.capture }, () => (isUrl ? byLink(lib, input, true) : sameFile(lib, ready)));
   if (made?.already && opts.preview) return made; // a Feed post opened twice at once is still only being read
   if (made?.already) same = made;
-  const item = same ? await keep(lib, same, opts, ready) : made!;
+  const item: Item & Partial<Kept> = same ? await keep(lib, same, opts, ready) : made!;
   if (!isUrl && resolve(input).startsWith(paths.inbox(lib) + sep)) unlinkSync(resolve(input));
   if (!same && ready.owed?.length) {
     mkdirSync(paths.inbox(lib), { recursive: true });
     writeAtomic(owedNote(lib, item.meta.id), JSON.stringify({ id: item.meta.id, owed: ready.owed, device: deviceName(), added: nowIso(), ...((await canFill(item)) ? { self: true } : {}), ...(ready.listen ? { audio: ready.listen } : {}) }) + "\n");
   }
   if (!same) await makeThumbnail(item, { from: ready.picture, prepared });
-  if (!opts.preview) await unarchive(lib, opts.skills); // a Feed post read as a preview isn't filed
+  // A Feed post read as a preview isn't filed. A duplicate may already
+  // have revived skills while its source and exercises were filed together.
+  if (!opts.preview) {
+    const back = await unarchive(lib, opts.skills);
+    if (back.length) item.revived = [...(item.revived ?? []), ...back];
+  }
   return item;
 }
 
@@ -791,8 +797,9 @@ export async function peekLink(input: string): Promise<Peek | null> {
 }
 
 /** A new source filed under an archived skill brings the skill back (D173). */
-export async function unarchive(lib: Library, skills: string[] | undefined): Promise<void> {
-  if (skills?.length && loadSkills(lib).skills.some((s) => s.archived && skills.includes(s.id))) await withLock(paths.lock(lib), () => unarchiveFiled(lib, skills));
+export async function unarchive(lib: Library, skills: string[] | undefined): Promise<string[]> {
+  if (!skills?.length || !loadSkills(lib).skills.some((s) => s.archived && skills.includes(s.id))) return [];
+  return withLock(paths.lock(lib), () => unarchiveFiled(lib, skills));
 }
 
 /** A reader upgrade can change the extracted text of the very same book. For self-contained
@@ -830,7 +837,7 @@ function sameText(lib: Library, body: string): Item | undefined {
 }
 
 /** Kept sources: what adding one again did, so the app can say it ("Added to AI", "back from Archived"). */
-export type Kept = { kept: true; filed: string[]; preserved?: Record<string, string[]>; restored: boolean; fromFeed: boolean };
+export type Kept = { kept: true; filed: string[]; revived?: string[]; preserved?: Record<string, string[]>; restored: boolean; fromFeed: boolean };
 
 /** A source already in the library, added again: filed under the new skills too, and back from the
  *  archive if it was there, since adding it again means he wants it. */
@@ -851,8 +858,8 @@ async function keep(lib: Library, had: Item, opts: AddOptions, draft?: NewItem):
   });
   // A post he was previewing from the Feed, added on purpose: it is a source now.
   const fromFeed = await keepPreview(lib, had.meta.id);
-  const { filed, preserved, restored } = await fileItemSkills(lib, had.meta.id, { filed: opts.skills ?? [], restore: true });
-  return { ...findItem(lib, had.meta.id), kept: true, filed, preserved, restored, fromFeed };
+  const { filed, preserved, restored, revived } = await fileItemSkills(lib, had.meta.id, { filed: opts.skills ?? [], restore: true });
+  return { ...findItem(lib, had.meta.id), kept: true, filed, preserved, restored, revived, fromFeed };
 }
 
 /** Whether a link reads best by fetching it (a video's transcript, a GitHub file, a PDF), not from the
@@ -872,8 +879,7 @@ export async function addTab(lib: Library, opts: AddOptions & { tab?: Tab } = {}
   const draft = await tabDraft(tab, host);
   const item = await createItem(lib, { ...(await withImages(draft)), skills: opts.skills });
   await makeThumbnail(item);
-  await unarchive(lib, opts.skills);
-  return item;
+  return { ...item, revived: await unarchive(lib, opts.skills) };
 }
 
 async function tabDraft(tab: Tab, host: string): Promise<NewItem> {
@@ -920,8 +926,7 @@ export async function addText(lib: Library, text: string, opts: AddOptions & { h
   if (same) return keep(lib, same, opts);
   const title = md.title || nameFromLine(firstWords(body));
   const item = await createItem(lib, { type: "markdown", title, author: md.author, published: md.published, body, source: { ext: draft ? "html" : "md", data: source }, assets, skills: opts.skills });
-  await unarchive(lib, opts.skills);
-  return item;
+  return { ...item, revived: await unarchive(lib, opts.skills) };
 }
 
 /** Pasted HTML as a Markdown source, its paste kept whole as the original (source.html), which a

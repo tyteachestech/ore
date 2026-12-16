@@ -5,7 +5,7 @@ import { courseLessons, renameCourse, setCourseArchived, setCourseSkills } from 
 import { academyLessons, addCourse, isCourseUrl, type CoursePlan } from "../src/ingest/course.ts";
 import { addSource, courseCoverFile } from "../src/ingest/index.ts";
 import { createItem, findItem, listItems, setItemArchived, setItemStatus } from "../src/items.ts";
-import { setItemSkills } from "../src/skills.ts";
+import { archiveSkill, setItemSkills } from "../src/skills.ts";
 import { tempLibrary } from "./helpers.ts";
 
 const COURSE = `<html><head><title>AI Fluency: Framework and foundations · Claude Academy</title></head><body>
@@ -93,7 +93,9 @@ describe("adding a course", () => {
     await setItemSkills(lib, active, ["teaching"]);
     await setItemArchived(lib, archived, true);
     serve(new Set());
+    await archiveSkill(lib, "learning", true);
     const retry = await addCourse(lib, plan, { skills: ["learning"] });
+    expect(retry).toMatchObject({ revived: ["learning"] });
     expect(retry.restored).toEqual([archived]);
     expect(retry.added).toHaveLength(1);
     expect(Object.fromEntries(retry.filings.map((f) => [f.id, f.filed]))).toEqual({

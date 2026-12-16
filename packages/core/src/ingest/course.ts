@@ -169,6 +169,8 @@ export interface CourseAdded {
   filings: { id: string; filed: string[]; preserved?: Record<string, string[]> }[];
   /** The archived lessons this add brought back, by id: its Undo archives these, not every lesson. */
   restored: string[];
+  /** Skills brought back by a successful lesson, counted once per course. */
+  revived: string[];
 }
 
 /** Adds every lesson of a course as its own source, in order. Adding a course already in the library
@@ -202,6 +204,7 @@ export async function addCourse(lib: Library, plan: CoursePlan, opts: { skills?:
   const skills = [...had, ...filed];
   const filings: CourseAdded["filings"] = [];
   const restored: string[] = [];
+  const revived = new Set<string>();
   const failed: CourseAdded["failed"] = [];
   const blocked = new Set<Item>();
   for (const { item, part } of positions) {
@@ -210,6 +213,7 @@ export async function addCourse(lib: Library, plan: CoursePlan, opts: { skills?:
       const change = await fileItemSkills(lib, item.meta.id, { filed: skills, restore: true, coursePart: part });
       if (change.filed.length) filings.push({ id: item.meta.id, filed: change.filed, preserved: change.preserved });
       if (change.restored) restored.push(item.meta.id);
+      for (const id of change.revived) revived.add(id);
     } catch (e) {
       failed.push({ part, title: item.meta.title, error: errorLine(e) });
       blocked.add(item);
@@ -240,6 +244,9 @@ export async function addCourse(lib: Library, plan: CoursePlan, opts: { skills?:
   // The course's own picture for its row, made once (a re-add makes it for a course added before it).
   const lessons = [...existing, ...added];
   if (lessons.length && !lessons.some(courseCoverFile)) await makeCourseCover(lessons[0]!, plan.url);
-  if (skills.length && added.length) await withLock(paths.lock(lib), () => unarchiveFiled(lib, skills)); // D173
-  return { course: { id, title, url: plan.url }, added, kept: existing.length, filled, failed, filed, filings, restored };
+  if (skills.length && added.length) {
+    const back = await withLock(paths.lock(lib), () => unarchiveFiled(lib, skills));
+    for (const id of back) revived.add(id);
+  }
+  return { course: { id, title, url: plan.url }, added, kept: existing.length, filled, failed, filed, filings, restored, revived: [...revived] };
 }
