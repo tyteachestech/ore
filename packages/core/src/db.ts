@@ -32,6 +32,10 @@ create virtual table fts using fts5(kind unindexed, ref unindexed, item unindexe
 type FileKind = "doc" | "ann" | "notes" | "skill-notes" | "card" | "topic" | "review" | "config";
 interface FileStat { path: string; kind: FileKind; stamp: string }
 
+// Older indexes could mark a review log current while still using a schedule
+// from before an offset or tie changed. Refresh just those logs once on upgrade.
+const reviewStamp = (s: Parameters<typeof fileStamp>[0]) => "2|" + fileStamp(s);
+
 /** The source folders the index reads, each with its source's id: one folder per id, as `listItems` lists
  *  them. A folder named as Ore names it (`<slug>-<id>`) is the one; a folder renamed in Finder, whose name
  *  no longer ends in its id, is read for the id its doc.md names, and counts unless a folder ending in that
@@ -95,7 +99,7 @@ function scan(lib: Library, errors: SyncReport["errors"]): { dirs: Map<string, s
       if (!s && existsSync(join(dirname(path), ".doc.md.icloud"))) return blocked(sourceWaiting(dirname(path)), path);
       if (s && "unavailable" in s && s.unavailable) return blocked(s.unavailable, path);
     }
-    if (s) out.push({ path, kind, stamp: fileStamp(s) });
+    if (s) out.push({ path, kind, stamp: kind === "review" ? reviewStamp(s) : fileStamp(s) });
   };
   const together = (files: string[]) => files.length === 1 ? fileStamp(statSync(files[0]!))
     : JSON.stringify(files.map((name) => [basename(name), fileStamp(statSync(name))]));
@@ -534,11 +538,12 @@ function dropFile(db: Database, dropHits: DropHits, path: string, kind: FileKind
   }
 }
 
-// A card's state is a replay of its reviews (ts and rating) at its retention under the FSRS weights,
-// so a card whose inputs hash the same keeps its stored state and only changed cards are replayed.
+// Replay uses the clock saved on each rating (D419). readReviews is already in
+// replay order. Sorting the ratings again would reorder ties between devices.
 function recomputeStates(db: Database, lib: Library): void {
   const skills = loadSkills(lib).skills;
   const w = loadParams(lib);
+  const weights = w?.join(",") ?? "";
   const byCard = new Map<string, Review[]>();
   for (const r of readReviews(lib)) {
     const list = byCard.get(r.card);
@@ -552,7 +557,7 @@ function recomputeStates(db: Database, lib: Library): void {
     keep.add(row.id);
     const retention = desiredRetention(JSON.parse(row.skills), skills, row.own);
     const own = byCard.get(row.id) ?? [];
-    const sig = Bun.hash(`${retention}|${w?.join(",") ?? ""}|${own.map((r) => `${r.ts}:${r.rating}`).sort().join(",")}`).toString(36);
+    const sig = Bun.hash(`${retention}|${weights}|${own.map((r) => `${r.ts}:${r.rating}:${r.tz ?? 0}`).join(",")}`).toString(36);
     if (stored.get(row.id) === sig) continue;
     const s = replay(own, retention, w);
     db.run("insert or replace into card_state values (?,?,?,?,?,?)", [row.id, retention, s ? JSON.stringify(s) : null, s?.due ?? null, s?.reps ?? 0, sig]);
@@ -770,7 +775,7 @@ export function withReviewIndex<T>(lib: Library, open: LibraryIndex | undefined,
       if (files.length !== indexed.size) return;
       for (const file of files) {
         const stat = statSync(file, { throwIfNoEntry: false });
-        if (!stat || fileStamp(stat) !== indexed.get(file)) return;
+        if (!stat || reviewStamp(stat) !== indexed.get(file)) return;
       }
       return { value: read(index, history) };
     })(), openForReview);
