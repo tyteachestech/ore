@@ -8,7 +8,7 @@ import { annotationsPath, readAnnotations } from "./annotations.ts";
 import { errorLine, fileStamp, logFiles, visible } from "./fsutil.ts";
 import { readCardFile } from "./cards.ts";
 import { parseFrontmatter } from "./frontmatter.ts";
-import { ID_END, itemFolders, readItemDir } from "./items.ts";
+import { ID_END, itemFolders, readItemDir, sourceWaiting } from "./items.ts";
 import { paths, type Library } from "./library.ts";
 import { diagramPath, parseScene, sceneOutline } from "./diagrams.ts";
 import { readReviews, type FsrsState, type Review } from "./reviews.ts";
@@ -43,13 +43,15 @@ function sourceDirs(lib: Library, blocked: (error: unknown, dir: string) => void
   for (const dir of itemFolders(lib, blocked)) {
     if (ID_END.test(dir)) dirs.set(dir, dir.slice(-26));
     else if (existsSync(join(dir, "doc.md"))) renamed.push(dir);
+    else if (existsSync(join(dir, ".doc.md.icloud"))) blocked(sourceWaiting(dir), dir);
   }
   const named = new Set(dirs.values());
   for (const dir of renamed.sort()) {
     let id: string;
     try {
       id = readItemDir(dir).meta.id;
-    } catch {
+    } catch (e) {
+      if ((e as { code?: string } | null)?.code) blocked(e, dir);
       continue;
     }
     if (!named.has(id)) (named.add(id), dirs.set(dir, id));
@@ -89,9 +91,9 @@ function scan(lib: Library, errors: SyncReport["errors"]): { dirs: Map<string, s
     // Files can disappear after listing, including any of thousands of exercises.
     // Ask once for both presence and the current stamp.
     const s = statSync(path, { throwIfNoEntry: false });
-    if (kind === "doc" && s && "unavailable" in s && s.unavailable) {
-      blocked(s.unavailable, path);
-      return;
+    if (kind === "doc") {
+      if (!s && existsSync(join(dirname(path), ".doc.md.icloud"))) return blocked(sourceWaiting(dirname(path)), path);
+      if (s && "unavailable" in s && s.unavailable) return blocked(s.unavailable, path);
     }
     if (s) out.push({ path, kind, stamp: fileStamp(s) });
   };
@@ -105,7 +107,12 @@ function scan(lib: Library, errors: SyncReport["errors"]): { dirs: Map<string, s
     out.push({ path, kind, stamp: together(files) });
   };
   for (const dir of dirs.keys()) {
-    add(join(dir, "doc.md"), "doc");
+    const doc = join(dir, "doc.md");
+    try { add(doc, "doc"); }
+    catch (e) {
+      if (!(e as { code?: string } | null)?.code) throw e;
+      blocked(e, doc);
+    }
     // One entry for a source's highlight log however many device files it spans (they are indexed together).
     const logs = logFiles(annotationsPath(dir), searchFiles(dir));
     if (logs.length) out.push({ path: annotationsPath(dir), kind: "ann", stamp: together(logs) });
@@ -420,11 +427,11 @@ function addFts(db: Database, [kind, ref, item, title, body]: [string, string, s
 }
 
 /** `part`: the file's rows (what the lists and the queue read), its search rows, or both (`SEARCH_LATER`). */
-function indexFile(db: Database, lib: Library, f: Pick<FileStat, "path" | "kind">, part: "rows" | "search" | "both" = "both"): void {
+function indexFile(db: Database, lib: Library, f: Pick<FileStat, "path" | "kind">, part: "rows" | "search" | "both", doc?: ReturnType<typeof readItemDir>): void {
   const dir = dirname(f.path);
   const rows = part !== "search", search = part !== "rows";
   if (f.kind === "doc") {
-    const item = readItemDir(dir);
+    const item = doc ?? readItemDir(dir);
     const m = item.meta;
     if (rows) db.run("insert or replace into items values (?,?,?,?,?,?,?,?,?,?,?)", [
       m.id, relative(lib.root, f.path), m.title, m.type, m.status, JSON.stringify(m.skills), JSON.stringify(m.topics), m.finished_at ?? null, m.enriched_at ?? null, m.archived_at ? 1 : 0, m.priority ?? null,
@@ -588,10 +595,13 @@ function syncIndexOnce(lib: Library): { index: LibraryIndex; report: SyncReport 
         for (const f of changed) {
           // Otherwise always, not only for files this process saw before: several `ore` processes sync at once (the
           // app's launch), and one that read the files table before another committed would index a file twice.
-          if (!fresh) dropFile(db, lib, f.path, f.kind, idOf);
           let stamp = f.stamp;
           try {
-            indexFile(db, lib, f, part);
+            // A Mac file can look present until the read itself (EDEADLK).
+            // Read it before dropping its last known importance and search row.
+            const doc = f.kind === "doc" ? readItemDir(dirname(f.path)) : undefined;
+            if (!fresh) dropFile(db, lib, f.path, f.kind, idOf);
+            indexFile(db, lib, f, part, doc);
           } catch (e) {
             if (corruptIndex(e)) throw e;
             // An incomplete exercise set cannot tell Today or a session that
@@ -600,6 +610,7 @@ function syncIndexOnce(lib: Library): { index: LibraryIndex; report: SyncReport 
             if (f.kind === "card" && code && ["EBUSY", "EACCES", "EPERM", "EIO", "EDEADLK", "EDEADLOCK"].includes(code)) throw e;
             // A temporary I/O failure may clear without a file edit. A syntax error waits for an edit.
             if (code) stamp = "";
+            else if (!fresh && f.kind === "doc") dropFile(db, lib, f.path, f.kind, idOf);
             report.errors.push({ path: relative(lib.root, f.path), error: errorLine(e) });
           }
           db.run("insert or replace into files values (?,?,?)", [relative(lib.root, f.path), f.kind, stamp]);

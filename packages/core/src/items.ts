@@ -328,8 +328,9 @@ export function sourceFile(item: Item): string | undefined {
  *  A partial id or a write needing every item must wait for the whole list. */
 export function itemFolders(lib: Library, blocked?: (error: unknown, dir: string) => void): string[] {
   const root = paths.items(lib);
+  const waiting = blocked && ((path: string) => blocked(new Error(sourceWaiting(path)), path));
   const folders = (dir: string) => {
-    try { return subdirs(dir); }
+    try { return subdirs(dir, waiting); }
     catch (e) {
       if (!blocked || (e as { code?: string } | null)?.code !== "EBUSY") throw e;
       blocked(e, dir);

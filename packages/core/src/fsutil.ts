@@ -14,8 +14,19 @@ export const fileStamp = (s: Pick<Stats, "mtimeMs" | "size"> & Partial<Pick<Stat
 export const visible = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir).filter((n) => !n.startsWith(".")).sort() : []);
 
 /** A library folder's subfolders, without dotfolders or stray files. */
-export const subdirs = (dir: string): string[] =>
-  existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith(".")).map((d) => d.name).sort() : [];
+export function subdirs(dir: string, waiting?: (path: string) => void): string[] {
+  if (!existsSync(dir)) return [];
+  const names: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.name.startsWith(".")) {
+      if (entry.isDirectory()) names.push(entry.name);
+    } else if (waiting && /^\.[^.].*\.icloud$/.test(entry.name)) {
+      const path = join(dir, entry.name.slice(1, -7));
+      if (!existsSync(path)) waiting(path);
+    }
+  }
+  return names.sort();
+}
 
 /** A missing file with a File Provider placeholder is still the user's file. Never start
  *  a new note or log at its name while its previous contents are unavailable. */
