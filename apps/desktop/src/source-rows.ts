@@ -51,7 +51,18 @@ export function sourceLists(io: Lists) {
     }
   };
 
-  const refresh = async (sources?: readonly string[], options?: { retry: boolean }) => {
+  // Only Try again waits for the inbox and skills. If another refresh takes
+  // over, its results finish the retry, even if the old read never answers.
+  const retries: (() => void)[] = [];
+  const refresh = (sources?: readonly string[], options?: { retry: boolean }) => {
+    if (!options?.retry) return load(sources);
+    return new Promise<void>((done) => {
+      retries.push(done);
+      if (retries.length === 1) void load(sources);
+    });
+  };
+
+  const load = async (sources?: readonly string[]) => {
     const ids = sources?.length && !missed ? sources : undefined;
     const read = guard.begin();
     missed = true;
@@ -63,11 +74,12 @@ export function sourceLists(io: Lists) {
       }, () => { /* only the fresh read can report a failure */ });
     }
     first = false;
+    let problem: string | null = null;
+    let alongside: Promise<void>[] = [];
     try {
       const list = ids ? io.ore<Item[]>("ls", "--ids", ids.join(",")).then((items) => ({ items, unavailable: [] })) : io.ore<SourceList>("ls", "--all");
       // Each part can appear as soon as it is read. A stalled inbox must not stall the sources or skills.
-      let problem: string | null = null;
-      const alongside = (io.alongside?.() ?? []).map((part) =>
+      alongside = (io.alongside?.() ?? []).map((part) =>
         part.then((apply) => {
           if (read.lands()) apply();
         }).catch((e) => {
@@ -85,15 +97,17 @@ export function sourceLists(io: Lists) {
         unavailable = rows.unavailable[0] ?? null;
         io.confirmed?.();
       }
-      // Try again covers the skills and inbox too. Only that button waits for
-      // them, after the sources are usable. Navigation still follows the list.
-      if (options?.retry) {
-        await Promise.all(alongside);
-        if (!read.lands()) return;
-      }
-      io.error(unavailable ?? problem);
     } catch (e) {
+      current = false;
       if (read.newest()) io.error(errorText(e));
+    } finally {
+      const finish = () => {
+        if (!read.newest()) return;
+        if (current && read.lands()) io.error(unavailable ?? problem);
+        for (const done of retries.splice(0)) done();
+      };
+      if (retries.length) void Promise.all(alongside).then(finish);
+      else finish();
     }
   };
 
