@@ -456,6 +456,25 @@ for (const delayed of ["library_scan", "library_read"]) test(`a superseded phone
   expect(JSON.parse(result)).toEqual({ due: 0, queue: 0, sources: 0 });
 });
 
+// F-new-search-during-review
+for (const warm of [true, false]) test(`an open phone search follows Today’s new source and skill titles (${warm ? "already searched" : "first search"})`, () => {
+  const result = phoneLibrary(String.raw`
+    const { openIndex } = await import("../../packages/core/src/db.ts");
+    const { dir } = localQuestion();
+    files[dir + "notes.md"] = files[note] = "Obsidian";
+    await fs.mountDisk(lib.root, "/folder", shell);
+    const first = openIndex(lib), second = openIndex(lib);
+    if (${warm}) first.search("Obsidian");
+    fs.writeFileSync(lib.root + "/" + dir + "doc.md", doc(good, "Atlas"));
+    fs.writeFileSync(lib.root + "/skills.yaml", files["skills.yaml"].replace("AI", "Geography"));
+    today(lib);
+    const found = first.search("Obsidian").map(row => row.title).sort();
+    const marks = second.search("Text").filter(row => row.kind === "annotation").map(row => row.title);
+    console.log(JSON.stringify({ found, marks }));
+  `);
+  expect(JSON.parse(result)).toEqual({ found: ["My notes: Atlas", "Notes: Geography"], marks: ["question: Atlas"] });
+});
+
 // A topics download can delay an edit, never a local review (F-new-phone-review-topics).
 for (const scope of ["document", "source", "year", "skill note", "drawings", "topics", "reviews"]) {
   // F-new-phone-blocked-review
