@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
-import { readdirSync } from "node:fs";
-import { relative } from "node:path";
+import { existsSync, readdirSync } from "node:fs";
+import { join, relative } from "node:path";
 import { annotationRevs, isQuestionOnly, readAnnotations, waitingForHighlights } from "./annotations.ts";
 import { catalogStamp, decode, lastListing, previous, revision, VERSION, type Stored } from "./catalog-cache.ts";
 import { openDb } from "./db.ts";
@@ -202,9 +202,22 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
         return false;
       });
     }
+    const selected = oncePerId(rows);
+    if (selected.length !== rows.length) {
+      // Like Reader, never prefer a still-downloading document over a
+      // second readable document just because its folder bears the ID.
+      const byId = new Map(selected.map(row => [row.meta.id, row]));
+      for (const copy of rows) {
+        const row = byId.get(copy.meta.id)!;
+        if (row !== copy && !row.unavailable && existsSync(join(row.dir, ".doc.md.icloud"))) {
+          row.unavailable = sourceWaiting(row.dir);
+          complete = false;
+        }
+      }
+    }
     if (complete && db && before && (changed.length || remaining.size || !before.rev?.startsWith(VERSION))) {
       try { save(db, before.rev, changed, [...remaining]); } catch { /* a later read can cache it */ }
     }
-    return oncePerId(rows);
+    return selected;
   } finally { db?.close(); }
 }

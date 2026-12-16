@@ -767,6 +767,23 @@ for (const listed of [false, true]) for (const named of [false, true]) {
   });
 }
 
+// F-new-source-pending-duplicate
+for (const listing of ["cold", "listed", "both listed"] as const) for (const name of ["My book", "other ID"] as const)
+test(`a pending document cannot win over another copy discovered by its contents (${listing}, ${name})`, async () => {
+  const { lib, id, copy, original } = await copiedQuestion(listing, "capture", name);
+  writeFileSync(join(copy, ".doc.md.icloud"), "");
+  const show = () => ore(lib, ["show", id, "--annotations"]);
+  const before = saved(lib);
+  const result = await show();
+  expect(result.code).toBe(1);
+  expect(result.data.error).toMatch(/Download.*learn-.*Finder/);
+  expect(sourceCatalog(lib).filter(row => !row.unavailable)).toEqual([]);
+  expect(saved(lib)).toEqual(before);
+  rmSync(original, { recursive: true });
+  expect((await show()).data).toMatchObject({ dir: copy, annotations: [{ rev: 1 }] });
+  expect(sourceCatalog(lib).filter(row => !row.unavailable)).toMatchObject([{ dir: copy }]);
+});
+
 // F-new-source-pending-original
 test("a pending original prevents both a passage edit and an edit by question ID", async () => {
   const { lib, id, mark, original } = await copiedQuestion("cold", "same ID", "My book");
