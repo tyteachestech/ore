@@ -90,7 +90,7 @@ esac
     const shared = queueLink(lib, "https://www.youtube.com/playlist?list=PLabc", ["learning"]);
     const run = () => commands.inbox!.run([], { import: true, json: true });
     const first = await run();
-    expect(first.data).toMatchObject({ added: [{ lessons: [{ part: 1 }], failed: [{ part: 2 }], revived: ["learning"] }] });
+    expect(first.data).toMatchObject({ added: [{ lessons: [{ part: 1 }], failed: [{ part: 2 }], revived: ["learning"], retryCapture: { id: shared.id, key: expect.any(String) } }] });
     expect(queuedLinks(lib)).toMatchObject([{ id: shared.id, error: expect.stringMatching(/Lesson 2.*503/) }]);
     expect(first.text).toMatch(/Lesson 2.*503/);
     const again = await run();

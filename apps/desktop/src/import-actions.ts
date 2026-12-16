@@ -1,14 +1,15 @@
 import { allOrNone } from "./change";
-import type { AddedCourse, AddedSource, PhoneImports, Skill, ore } from "./ore";
+import type { AddedCourse, AddedSource, InboxImports, PhoneImports, Skill, ore } from "./ore";
 import { inOrder } from "./util";
 
 type Source = Pick<AddedSource | PhoneImports["added"][number], "id" | "kept" | "restored" | "revived" | "filed" | "preserved">;
-type Course = Pick<AddedCourse, "lessons" | "restored" | "revived" | "filings">;
+type Course = Pick<AddedCourse, "lessons" | "restored" | "revived" | "filings"> & Pick<InboxImports["added"][number], "retryCapture">;
 
 /** An add joins history once the import has landed. Restoration and filing are independent
  *  changes, even when they came from one paste. Keep them together on failure and retry. */
 export function importHistory(results: (Source | Course)[], run: typeof ore, refresh: () => Promise<void>, close?: (id: string) => void) {
   const steps: ((redo: boolean) => Promise<unknown>)[] = [];
+  const retries: typeof steps = [];
   const archive = new Set<string>();
   const filed = new Set<string>();
   const revived = new Set(results.flatMap((r) => r.revived ?? []));
@@ -25,6 +26,15 @@ export function importHistory(results: (Source | Course)[], run: typeof ore, ref
       for (const lesson of r.lessons) archive.add(lesson.id);
       for (const id of r.restored) archive.add(id);
       r.filings.forEach(file);
+      const capture = r.retryCapture;
+      if (capture) {
+        let paused = false;
+        retries.push(async (redo) => {
+          if (redo && !paused) return;
+          const moved = await run<boolean>("inbox", redo ? "--restore" : "--remove", capture.id, "--capture", capture.key);
+          paused = !redo && moved;
+        });
+      }
     } else {
       if (!r.kept || r.restored) archive.add(r.id);
       file(r);
@@ -36,7 +46,9 @@ export function importHistory(results: (Source | Course)[], run: typeof ore, ref
   // it. If a later step fails, the last inverse must archive the skill again.
   const skills = [...revived].map((id) => (redo: boolean) => run("skills", "archive", id, ...(redo ? ["--undo"] : [])));
   const keys = [...archive, ...filed, ...[...revived].map((id) => `skill ${id}`)];
-  const write = (redo: boolean) => inOrder(keys, () => allOrNone(redo ? [...skills, ...steps] : [...steps, ...skills], redo))
+  // Pause before undoing lessons. Resume last, after Redo has restored them.
+  if (retries.length) keys.push("inbox");
+  const write = (redo: boolean) => inOrder(keys, () => allOrNone(redo ? [...skills, ...steps, ...retries] : [...retries, ...steps, ...skills], redo))
     .then(() => { if (!redo && close) archive.forEach(close); })
     .finally(refresh);
   return { undo: () => write(false), redo: () => write(true) };

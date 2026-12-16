@@ -3,6 +3,7 @@ import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempLibrary } from "../../../packages/core/test/helpers";
 import { writeNewCard } from "../../../packages/core/src/cards";
+import { importQueued, queueLink, queuedLinks } from "../../../packages/core/src/inbox";
 import { importOnPhone } from "../../../packages/core/src/ingest";
 import { findItem, updateItemMeta } from "../../../packages/core/src/items";
 import { itemCardSkills, loadSkills } from "../../../packages/core/src/skills";
@@ -84,6 +85,43 @@ for (const device of ["Mac", "iPhone"]) {
     expect(again.archived_at).toBeUndefined();
   });
 }
+
+test("Undo pauses automatic retrieval of a partial shared playlist until Redo", async () => {
+  const { lib, ore, add, show } = await library();
+  const { id, title, type } = await add("Spacing", "learning");
+  const shared = queueLink(lib, "https://www.youtube.com/playlist?list=PLabc", ["learning"]);
+  const first = await importQueued(lib, async () => ({
+    id, title, lessons: [{ id, title, type, part: 1 }], restored: [], filings: [], revived: [], retry: "Lesson 2 failed",
+  }));
+  const blocked = async <T,>(...args: string[]) => {
+    if (args[0] === "archive") throw new Error("Disk full");
+    return ore<T>(...args);
+  };
+  await expect(importHistory(first.added, blocked, async () => {}).undo!()).rejects.toThrow("Disk full");
+  expect(queuedLinks(lib)).toEqual([{ ...shared, error: "Lesson 2 failed" }]);
+  const step = importHistory(first.added, ore, async () => {});
+  // Like addCourse, scanning an existing lesson for the shared link restores it.
+  const automatic = () => importQueued(lib, async () => {
+    if ((await show(id)).archived_at) await ore("archive", id, "--undo");
+    return { id, title };
+  });
+  await step.undo!();
+  expect((await automatic()).added).toEqual([]);
+  expect((await show(id)).archived_at).toBeDefined();
+  await step.redo!();
+  expect(queuedLinks(lib)).toEqual([{ ...shared, error: "Lesson 2 failed" }]);
+  expect((await show(id)).archived_at).toBeUndefined();
+  expect((await automatic()).added).toHaveLength(1);
+  expect(queuedLinks(lib)).toEqual([]);
+
+  // A newer share can use the same filename. Neither direction owns it.
+  const replacement = { ...shared, url: "https://example.com/new" };
+  writeFileSync(join(lib.root, "inbox", shared.id + ".link.json"), JSON.stringify(replacement));
+  await step.undo!();
+  expect(queuedLinks(lib)).toEqual([replacement]);
+  await step.redo!();
+  expect(queuedLinks(lib)).toEqual([replacement]);
+});
 
 test("a kept source with nothing new has no Undo", async () => {
   const { ore, add } = await library();

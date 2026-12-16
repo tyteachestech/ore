@@ -70,7 +70,7 @@ import { CHIP_LOOKS, chipLook, DeleteSkill, setChipLook, SkillChips, SkillEditor
 import type { Sub } from "./Forge";
 import { addArgs, dropPoint, entries, entryName, FILE_TYPES, fileKind, isFeedList, manyAdded, noteImage, pastedHtml, withHtml, type Entry, type FileKind } from "./paste";
 import { keepInSync } from "./sync";
-import { count, errorText, focusQuietly, keepScroll, keptScrolls, load, save, usable, wakeOpenScreens, wakeScreens, useNarrow } from "./util";
+import { count, errorText, focusQuietly, inOrder, keepScroll, keptScrolls, load, save, usable, wakeOpenScreens, wakeScreens, useNarrow } from "./util";
 import { byline, DETAILS, loadDetails, saveDetails, siteOf, type Detail } from "./details";
 import { bigger, DEFAULT_SIZE, FONTS, PAGES, setFont, setPage, setSize, setSpacing, setWidth, smaller, SPACINGS, useReading, WIDTHS } from "./reading";
 
@@ -400,7 +400,7 @@ export function App() {
       if (busy) return;
       busy = true;
       try {
-        const r = await ore<InboxImports>("inbox", "--import");
+        const r = await inOrder("inbox", () => ore<InboxImports>("inbox", "--import"));
         const waiting = new Map(r.errors.map((e) => [e.id, e.error]));
         const fresh = r.added.filter((a) => !a.kept && !waiting.has(a.inbox));
         if (fresh.length) {

@@ -1,6 +1,6 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, utimesSync } from "node:fs";
 import { basename, join } from "node:path";
-import { deviceName, realNow, writeAtomic } from "./fsutil.ts";
+import { deviceName, realNow, requireLocal, sha256, writeAtomic } from "./fsutil.ts";
 import { nowIso, ulid } from "./ids.ts";
 import { paths, type Library } from "./library.ts";
 
@@ -146,6 +146,28 @@ export function restoreQueuedLink(lib: Library, id: string): void {
   renameSync(f, join(paths.inbox(lib), basename(f)));
 }
 
+// A later retry can change the error. Only the capture itself identifies the link Undo owns.
+const captureKey = (l: QueuedLink) => sha256(JSON.stringify([l.url, l.file, l.skills, l.added, l.device]));
+
+/** Pause or resume automatic retries without touching a replacement or a completed import. */
+export function moveQueuedRetry(lib: Library, id: string, key: string, restore: boolean) {
+  if (strays(id) || /[\\/]/.test(id)) throw new Error("Not an inbox id");
+  const waiting = join(paths.inbox(lib), id + LINK);
+  const paused = join(removedDir(lib), id + LINK);
+  const file = restore ? paused : waiting;
+  requireLocal(file);
+  if (!existsSync(file) || captureKey(JSON.parse(readFileSync(file, "utf8"))) !== key) return false;
+  requireLocal(restore ? waiting : paused);
+  if (restore) {
+    if (find(lib, id)) return false;
+    restoreQueuedLink(lib, id);
+  } else {
+    if (existsSync(paused)) throw new Error("Another share is already waiting for Undo.");
+    removeQueuedLink(lib, id, true);
+  }
+  return true;
+}
+
 /** How long another device's link is left for that device to import itself. */
 export const THEIRS_FIRST_MS = 5 * 60_000;
 
@@ -166,7 +188,7 @@ export async function importQueued<T extends { id: string; title: string; retry?
   prepare: (input: string, capture: QueuedLink) => Promise<() => Promise<T>>;
 }) {
   // `inbox` is the waiting item's own id: the share card asks the app to open what that item became.
-  const added: (T & { url: string; inbox: string })[] = [];
+  const added: (T & { url: string; inbox: string; retryCapture?: { id: string; key: string } })[] = [];
   const failed: (QueuedLink & { error: string })[] = [];
   const errors: typeof failed = [];
   const turn = phone?.turn ?? (async <R>(f: () => Promise<R>) => f());
@@ -199,7 +221,7 @@ export async function importQueued<T extends { id: string; title: string; retry?
       else try {
         removeQueuedLink(lib, l.id);
       } catch {}
-      added.push({ ...got, url: l.url, inbox: l.id });
+      added.push({ ...got, url: l.url, inbox: l.id, ...(got.retry && { retryCapture: { id: l.id, key: captureKey(l) } }) });
     });
   }
   return { added, failed, errors };
