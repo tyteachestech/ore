@@ -1,4 +1,5 @@
 import { allOrNone } from "./change";
+import { Stale } from "./history";
 import type { AddedCourse, AddedSource, AppliedFiling, ArchiveChange, InboxImports, KeptPost, PhoneImports, ReleasedPost, Skill, ore } from "./ore";
 import { inOrder } from "./util";
 
@@ -10,13 +11,13 @@ type Course = Pick<AddedCourse, "lessons" | "restored" | "revived" | "filings"> 
 export function keptPostHistory(id: string, version: string, run: typeof ore) {
   let mine = true;
   return async (redo: boolean) => {
-    if (!mine) return false;
-    if (redo) {
+    if (mine && redo) {
       const kept = await run<KeptPost>("feed", "keep", id);
       mine = !!kept.previewVersion;
       if (kept.previewVersion) version = kept.previewVersion;
-    } else mine = (await run<ReleasedPost>("feed", "unkeep", id, "--if-doc", version)).preview;
-    return mine;
+    } else if (mine) mine = (await run<ReleasedPost>("feed", "unkeep", id, "--if-doc", version)).preview;
+    if (!mine) throw new Stale("The post changed or is no longer in Feed. It was left as it is.");
+    return true;
   };
 }
 
