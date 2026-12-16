@@ -711,6 +711,8 @@ function LibraryApp() {
   const [confirmed, setConfirmed] = useState(false);
   const [{ refresh, listChange: changeList }] = useState(() => sourceLists({
     ore, items: setItems, archived: setArchived,
+    // Only the lists need a preview at launch. Today checks the current ratings first.
+    cached: start.tab === "sources" || start.tab === "archive",
     error: (reason) => {
       setError(reason);
       // A failed read cannot tell us the saved source is gone. Let the Reader explain (F128).
@@ -1279,7 +1281,7 @@ function LibraryApp() {
     if (!openId) (backTo.current = []), (backToSkillNote.current = null);
   }, [openId]);
   // A course archived or gone (on the Mac) closes its screen.
-  const courseGone = loaded && !error && !!course && !courseOf.length;
+  const courseGone = confirmed && !error && !!course && !courseOf.length;
   useEffect(() => void (courseGone && setCourse(null)), [courseGone]);
   const removeWaiting = (l: Waiting) => {
     // Keep the descriptor and attachment in core; Undo restores the same entry, including shared files.

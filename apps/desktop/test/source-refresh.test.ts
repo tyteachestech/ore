@@ -46,7 +46,7 @@ function screen(phone: boolean) {
     setArchived: (v: Item[] | ((all: Item[]) => Item[])) => { archived = typeof v === "function" ? v(archived) : v; },
     setListError: (s: string | null) => { error = s; }, setSourcesReady: (v: boolean) => { ready = v; }, errorText: String,
     setConfirmed: (v: boolean) => { ready = v; }, setSkillsKnown: (v: boolean) => { skillsKnown = v; },
-    tabNow: { current: "archive" }, removing: { current: new Set() }, setWaiting() {}, setSkills() {}, shareSkills() {}, setError: (s: string | null) => { error = s; }, setStartKnown() {},
+    start: { tab: "sources" }, tabNow: { current: "archive" }, removing: { current: new Set() }, setWaiting() {}, setSkills() {}, shareSkills() {}, setError: (s: string | null) => { error = s; }, setStartKnown() {},
   };
   const { listChange, refresh } = new Function(...Object.keys(deps), code + "\nreturn { listChange, refresh };")(...Object.values(deps));
   const actions = sourceActions({ ...deps, ore: deps.ore as never, change: listChange, skillChange: listChange, items: deps.setItems, archived: deps.setArchived, skills: [], reloadSkills() {} });
@@ -115,8 +115,8 @@ for (const phone of [false, true]) {
   });
 }
 
-test("an indexed library opens during a slow refresh, then both lists switch to current files", async () => {
-  const s = screen(false);
+for (const phone of [false, true]) test(`an indexed library opens during a slow refresh, then both lists switch to current files (${phone ? "iPhone" : "Mac"})`, async () => {
+  const s = screen(phone);
   s.control.hold = true;
   s.control.cache = [{ ...s.a, title: "Last time" }, { ...s.disk[1]!, archived_at: "2026-12-14" }];
   const ready = s.refresh();
@@ -132,47 +132,65 @@ test("an indexed library opens during a slow refresh, then both lists switch to 
   expect(s.calls.filter((c) => c.includes("--cached"))).toHaveLength(1);
 });
 
-test("a preview missing the open source cannot confirm it is gone", async () => {
-  const s = screen(false);
-  s.control.hold = true;
-  s.control.cache = [s.a];
-  const full = s.refresh();
-  await settle();
-  expect(s.state().items.map((i) => i.id)).toEqual(["a"]);
-  expect(s.state().ready).toBe(false);
-  for (const land of s.held) land();
-  await full;
-  expect(s.state().items.map((i) => i.id)).toEqual(["a", "b"]);
-  expect(s.state().ready).toBe(true);
-});
+for (const phone of [false, true]) {
+  const device = phone ? "iPhone" : "Mac";
+  test(`${device}: a second launch read keeps the preview until a current list arrives`, async () => {
+    const s = screen(phone);
+    s.control.hold = true;
+    s.control.cache = [{ ...s.a, title: "Saved" }];
+    const first = s.refresh();
+    const second = s.refresh();
+    await settle();
+    expect(s.state().items.map((i) => i.title)).toEqual(["Saved"]);
+    expect(s.state().ready).toBe(false);
+    for (const land of s.held) land();
+    await Promise.all([first, second]);
+    expect(s.state().items.map((i) => i.title)).toEqual(["A", "B"]);
+    expect(s.calls.filter((c) => c.includes("--cached"))).toHaveLength(1);
+  });
 
-test("a late saved list cannot replace current source rows", async () => {
-  const s = screen(false);
-  s.control.waitForCache = true;
-  s.control.cache = [{ ...s.a, title: "Last time" }];
-  await s.refresh();
-  expect(s.held).toHaveLength(1);
-  for (const land of s.held) land();
-  await settle();
-  expect(s.state().items.map((i) => i.title)).toEqual(["A", "B"]);
-});
+  test(`${device}: a preview missing the open source cannot confirm it is gone`, async () => {
+    const s = screen(phone);
+    s.control.hold = true;
+    s.control.cache = [s.a];
+    const full = s.refresh();
+    await settle();
+    expect(s.state().items.map((i) => i.id)).toEqual(["a"]);
+    expect(s.state().ready).toBe(false);
+    for (const land of s.held) land();
+    await full;
+    expect(s.state().items.map((i) => i.id)).toEqual(["a", "b"]);
+    expect(s.state().ready).toBe(true);
+  });
 
-test("filing from a saved list cannot overwrite a change made while Ore was closed", async () => {
-  const s = screen(false);
-  s.control.cache = [s.a];
-  s.disk[0]!.skills = ["outside"];
-  s.control.hold = true;
-  const initial = s.refresh();
-  await settle();
-  s.control.hold = false;
-  expect(await s.actions.refile(s.a, ["learning"], [], { id: "learning", name: "Learning" } as never)).toBe(false);
-  await settle();
-  for (const land of s.held) land();
-  await initial;
-  expect(s.calls.some(([cmd]) => cmd === "edit")).toBe(false);
-  expect(s.disk[0]!.skills).toEqual(["outside"]);
-  expect(s.state().items.find((i) => i.id === "a")?.skills).toEqual(["outside"]);
-});
+  test(`${device}: a late saved list cannot replace current source rows`, async () => {
+    const s = screen(phone);
+    s.control.waitForCache = true;
+    s.control.cache = [{ ...s.a, title: "Last time" }];
+    await s.refresh();
+    expect(s.held).toHaveLength(1);
+    for (const land of s.held) land();
+    await settle();
+    expect(s.state().items.map((i) => i.title)).toEqual(["A", "B"]);
+  });
+
+  test(`${device}: filing from a saved list cannot overwrite a change made while Ore was closed`, async () => {
+    const s = screen(phone);
+    s.control.cache = [s.a];
+    s.disk[0]!.skills = ["outside"];
+    s.control.hold = true;
+    const initial = s.refresh();
+    await settle();
+    s.control.hold = false;
+    expect(await s.actions.refile(s.a, ["learning"], [], { id: "learning", name: "Learning" } as never)).toBe(false);
+    await settle();
+    for (const land of s.held) land();
+    await initial;
+    expect(s.calls.some(([cmd]) => cmd === "edit")).toBe(false);
+    expect(s.disk[0]!.skills).toEqual(["outside"]);
+    expect(s.state().items.find((i) => i.id === "a")?.skills).toEqual(["outside"]);
+  });
+}
 
 test("iPhone lists ready sources before a slow inbox answers and after it fails", async () => {
   const s = screen(true);

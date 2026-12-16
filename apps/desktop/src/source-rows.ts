@@ -22,7 +22,7 @@ type Lists = {
   items: SetRows;
   archived: SetRows;
   error: (message: string | null) => void;
-  /** Mac processes can read a snapshot in parallel. The phone builds its index in memory. */
+  /** Offer prior rows while checking the current files. */
   cached?: boolean;
   /** A preview can show rows, but only a full read can confirm an absence. */
   confirmed?: () => void;
@@ -35,7 +35,7 @@ type Lists = {
 export function sourceLists(io: Lists) {
   const guard = readGuard();
   let missed = false;
-  let first = true;
+  let opening: "first" | "waiting" | "current" = "first";
   let unavailable: string | null = null;
   const unconfirmed = new Map<string, Item>();
   const show = (rows: Item[], ids?: readonly string[], preview = false) => {
@@ -46,8 +46,11 @@ export function sourceLists(io: Lists) {
       io.items((before) => mergeSourceRows(before, rows, ids, false));
       io.archived((before) => mergeSourceRows(before, rows, ids, true));
     } else {
-      io.items(rows.filter((i) => !i.archived_at));
-      io.archived(rows.filter((i) => i.archived_at));
+      const active = rows.filter((i) => !i.archived_at);
+      const archived = rows.filter((i) => i.archived_at);
+      // Neither half of the preview can establish that a list is empty.
+      if (!preview || active.length) io.items(active);
+      if (!preview || archived.length) io.archived(archived);
     }
   };
 
@@ -67,13 +70,14 @@ export function sourceLists(io: Lists) {
     const read = guard.begin();
     missed = true;
     let current = false;
-    if (first && io.cached && !ids) {
+    if (opening === "first" && io.cached && !ids) {
       void io.ore<SourceList | null>("ls", "--cached", "--all").then((last) => {
-        // A late cache miss or an old empty list says nothing about what's there now.
-        if (last?.items.length && !current && read.lands() && read.unchanged()) show(last.items, undefined, true);
+        // A second pending read still needs this preview. A write or any current
+        // answer (including an empty folder) makes it obsolete.
+        if (last?.items.length && opening === "waiting" && read.unchanged()) show(last.items, undefined, true);
       }, () => { /* only the fresh read can report a failure */ });
     }
-    first = false;
+    if (opening === "first") opening = "waiting";
     let problem: string | null = null;
     let alongside: Promise<void>[] = [];
     try {
@@ -91,6 +95,7 @@ export function sourceLists(io: Lists) {
       if (!read.newest()) return;
       if ((missed = !read.lands())) return;
       current = true;
+      opening = "current";
       show(rows.items, ids);
       // A targeted read knows nothing about the other files that failed.
       if (!ids) {

@@ -1,7 +1,7 @@
 import { Away, Changed, type Files, type State } from "../../../../packages/core/src/sync/client";
 import { openStore, stored } from "./device-store";
 import { isUlid } from "../../../../packages/core/src/ids";
-import { listed, PICTURE } from "./scan-files";
+import { FRESH_MS, listed, PICTURE } from "./scan-files";
 
 // node:fs for the core on iPhone. The core reads and writes files synchronously, and a web view has no
 // synchronous file API, so the library's text files live in memory. On the phone they come from Ore's
@@ -205,7 +205,7 @@ function drop(p: string) {
 
 type Invoke = <T>(cmd: string, args: Record<string, unknown> | Uint8Array, options?: { headers: Record<string, string> }) => Promise<T>;
 type Stamped = [rel: string, mtime: number, stamp: string];
-type Scan = { files: Stamped[]; waiting: string[]; other?: string[]; blocked?: string[]; blockedDirs?: string[]; agentLink?: boolean };
+export type Scan = { files: Stamped[]; waiting: string[]; other?: string[]; blocked?: string[]; blockedDirs?: string[]; agentLink?: boolean };
 export type LibraryMode = { local: boolean; syncing: boolean; relative?: string | null };
 let disk: { root: string; key: string; prefix: string; invoke: Invoke } & LibraryMode | null = null;
 /** Each file's native stamp as last read or written, to tell what the Mac changed since. */
@@ -357,7 +357,7 @@ export async function saveToDisk() {
 export const folderKey = (root: string, { local, relative }: LibraryMode) => local && relative ? "app:" + relative : root;
 
 /** Load the files already on this phone. The next scan brings in late downloads. */
-export async function mountDisk(prefix: string, root: string, invoke: Invoke, mode: LibraryMode = { local: false, syncing: false }) {
+export async function mountDisk(prefix: string, root: string, invoke: Invoke, mode: LibraryMode = { local: false, syncing: false }, listing?: Promise<Scan>) {
   const { local, syncing } = mode;
   const key = folderKey(root, mode);
   disk = { root, key, prefix, invoke, local, syncing };
@@ -372,7 +372,7 @@ export async function mountDisk(prefix: string, root: string, invoke: Invoke, mo
       addDirs(p);
     }
   }).catch(() => {});
-  const scan = await invoke<Scan>("library_scan", { root, local });
+  const scan = await (listing ?? invoke<Scan>("library_scan", { root, local }));
   setUnavailable(scan);
   await read(scan.files);
   listOthers(scan.other);
@@ -497,7 +497,7 @@ let unseen = false;
  *  file is written whole from memory, so a command run on a copy older than the folder's saved it over the Mac's
  *  edit: a rename, an archive, a new skill or a note line the phone, on screen, hadn't scanned for yet (up to 30 s,
  *  F765). What iCloud hasn't brought down yet still keeps iCloud's latest (D222). */
-export const FRESH_MS = 1000;
+export { FRESH_MS };
 /** True when it read something in. It waits for no write: while this phone's own are still going out (an hour's
  *  audio can take a while) it leaves the folder for the next scan, so a command never waits on an upload. */
 export async function fresh(within = FRESH_MS): Promise<boolean> {

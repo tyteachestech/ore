@@ -107,6 +107,10 @@ const phoneAliases = [
 // build ships no library unless ORE_PHONE_LIBRARY is set.
 const phoneLibrary: Plugin = {
   name: "phone-library",
+  transformIndexHtml: {
+    order: "pre",
+    handler: (html) => html.replace("/src/main.tsx", "/src/phone/start.ts"),
+  },
   configureServer(server) {
     server.middlewares.use("/library.json", (_req, res) => res.end(JSON.stringify(snapshot())));
     // A source's own files (its images, audio, PDF) for a browser standing in for the phone, as the shell's asset

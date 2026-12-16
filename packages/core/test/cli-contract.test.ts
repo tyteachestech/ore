@@ -23,6 +23,20 @@ async function ore(root: string, args: string[], opts: { stdin?: string; env?: R
 }
 
 describe("the CLI as an agent drives it", () => {
+  test("a saved Sources list can be read while the library is arriving, with live commands still blocked", async () => {
+    const lib = await tempLibrary();
+    const item = await addText(lib, "# Spacing\n\nSpaced practice beats massed practice.");
+    const live = ["ls", "--all", "--json"];
+    const preview = [...live, "--cached"];
+    expect(JSON.parse((await ore(lib.root, live)).out).items[0].id).toBe(item.meta.id);
+    renameSync(join(lib.root, "skills.yaml"), join(lib.root, ".skills.yaml.icloud"));
+    const last = await ore(lib.root, preview);
+    expect(last.err).toBe("");
+    expect(JSON.parse(last.out).items[0].id).toBe(item.meta.id);
+    expect((await ore(lib.root, live)).code).not.toBe(0);
+    expect(() => readFileSync(join(lib.root, "skills.yaml"))).toThrow();
+  });
+
   test("starting Review keeps the ordered queue without sending every question to the screen", async () => {
     const lib = await tempLibrary();
     const item = await addText(lib, "# Spacing\n\nSpaced practice beats massed practice.");

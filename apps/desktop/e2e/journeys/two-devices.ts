@@ -343,3 +343,42 @@ journey("two devices: an iCloud download holds only its article, and Try again r
     await phone.close();
   }
 });
+
+journey("two devices: the phone shows the last Sources list during a slow read, then shows the Mac edit", async () => {
+  const id = await idOf(AGENTS);
+  const edited = "Renamed on the Mac while Ore was closed";
+  const phone = await phoneOnMacLibrary(`
+    const shell = window.__TAURI_INTERNALS__, native = shell.invoke;
+    const held = new Promise(resolve => window.releaseRead = resolve);
+    shell.invoke = async (cmd, args, opts) => {
+      if (cmd === "library_read" && sessionStorage.getItem("hold")) {
+        window.readingFiles = true;
+        await held;
+      }
+      return native(cmd, args, opts);
+    };
+  `);
+  const row = (name: string) => phone.locator(".phone-sources button").filter({ hasText: name });
+  try {
+    await phone.locator(".home-go").waitFor();
+    await phoneTab(phone, "Sources");
+    await row(AGENTS).waitFor();
+    await until("the phone saved the first index", () => phone.evaluate(async (path) => {
+      const { openStore, stored } = await import(path);
+      const db = await openStore("ore-phone-index");
+      try { return !!(await stored(db, "last")); } finally { db.close(); }
+    }, "/src/phone/device-store.ts"));
+    await ore("edit", id, "--title", edited);
+    await phone.evaluate(() => sessionStorage.setItem("hold", "1"));
+    await phone.reload();
+    await phone.waitForFunction(() => (window as Window & { readingFiles?: boolean }).readingFiles);
+    await row(AGENTS).waitFor();
+    if (await row(edited).count()) throw new Error("the phone applied an edit through a held read");
+    await phone.evaluate(() => (window as Window & { releaseRead?: () => void }).releaseRead!());
+    await row(edited).waitFor();
+    await row(AGENTS).waitFor({ state: "detached" });
+  } finally {
+    await phone.close();
+    await ore("edit", id, "--title", AGENTS);
+  }
+});

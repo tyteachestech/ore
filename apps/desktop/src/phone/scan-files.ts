@@ -2,3 +2,6 @@
 export const PICTURE = /(?:^|\/)(thumbnail|course-cover)\.(jpe?g|png|webp|gif)$/i;
 export const listed = (path: string) =>
   /(?:^|\/)\.skill$/.test(path) || /\.(md|ya?ml|jsonl?|excalidraw|vtt)$/i.test(path) || PICTURE.test(path);
+
+/** An early listing and a normal command allow the same age for the last scan. */
+export const FRESH_MS = 1000;
