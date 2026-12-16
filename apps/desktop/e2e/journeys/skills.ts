@@ -1,3 +1,5 @@
+import { existsSync, renameSync } from "node:fs";
+import { join } from "node:path";
 import { type Page } from "playwright";
 import { AGENTS, answered, awayAndBack, BRIDGE, failNext, hold, isHeld, journey, openSource, ore, oreCalls, release, type Rigged, settled, TESTING, unhold, until } from "../harness";
 
@@ -1000,4 +1002,34 @@ journey("a skill's menu in the sidebar has Review this skill, which starts a rev
   await page.keyboard.type("Review this skill");
   await page.getByRole("option", { name: "Review Learning" }).waitFor();
   await page.keyboard.press("Escape");
+});
+
+journey("All sources: an unavailable document keeps its name, the rest open during refresh and a download can be retried", async (page) => {
+  const { items } = await ore("ls", "--all") as { items: { id: string; title: string }[] };
+  const { dir } = await ore("show", items.find((i) => i.title === TESTING)!.id) as { dir: string };
+  const path = join(dir, "doc.md"), placeholder = join(dir, ".doc.md.icloud");
+  renameSync(path, placeholder);
+  try {
+    await page.addInitScript('window.__ORE_HOLD = { "ls --all": Array(8).fill("manual") }');
+    await page.reload();
+    await until("fresh list still checking the folder", () => isHeld(page, "ls --all"));
+    await openSource(page, AGENTS);
+    if (!(await isHeld(page, "ls --all"))) throw new Error("the Reader waited for the whole library");
+    await page.keyboard.press("Escape");
+    await unhold(page, "ls --all");
+    const row = page.locator(".list .row").filter({ hasText: TESTING }).first();
+    await row.getByText("Unavailable", { exact: true }).waitFor({ timeout: 4000 });
+    await row.click();
+    const alert = page.locator(".reader [role=alert]");
+    await alert.filter({ hasText: "in iCloud" }).waitFor();
+    renameSync(placeholder, path);
+    await alert.getByRole("button", { name: "Try again" }).click();
+    await page.locator(".doc-head").filter({ hasText: TESTING }).waitFor();
+    await page.keyboard.press("Escape");
+    await row.waitFor();
+    await row.getByText("Unavailable", { exact: true }).waitFor({ state: "detached" });
+  } finally {
+    if (existsSync(placeholder)) renameSync(placeholder, path);
+    await unhold(page, "ls --all");
+  }
 });

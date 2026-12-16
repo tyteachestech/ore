@@ -238,7 +238,7 @@ function SwipeRow({ id, item, row, onOpen }: { id: string; item: Item; row: RowA
   picking.current = !!row.picked;
   const on = !!row.picked?.includes(item.id);
   const at = Number(load(`ore.pos.${item.id}`) ?? 0) || 0;
-  const line = rowLine(item, at);
+  const line = item.unavailable ? "Unavailable" : rowLine(item, at);
   const mine = item.skills.flatMap((id) => row.skills.find((k) => k.id === id) ?? []);
   const { side, swiped } = useRowSwipe(ref, {
     // While he picks, a row only takes taps, as Mail's do in Select.

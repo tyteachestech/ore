@@ -2034,7 +2034,9 @@ export function App() {
             <span className="row-line">
               <span className="title">{r.title}</span>
             </span>
-            {snip ? (
+            {r.unavailable ? (
+              <span className="snip" title={r.unavailable}>Unavailable</span>
+            ) : snip ? (
               <span className="snip">{snippet(snip, q)}</span>
             ) : !lesson && (() => {
               const by = authorOf(r);
