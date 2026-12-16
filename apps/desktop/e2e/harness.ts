@@ -4,6 +4,7 @@ import { newMutedPage } from "./test-page";
 import { controlsScript, KNOWN } from "./controls";
 import { middayZone } from "./midday";
 import { chromium, devices, webkit, type Browser, type Locator, type Page } from "playwright";
+import type { CardFull, ReviewOpening } from "../src/ore";
 import { appendFileSync, chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -659,6 +660,24 @@ export const ore = (...args: string[]) =>
     if (!r.ok) throw new Error(await r.text());
     return r.json();
   });
+
+/** The first exercise can travel with the queue. Reads after that (including Undo)
+ *  need the same fixture. Leave the order and the rest of the library alone. */
+export async function withReviewExercise(page: Page, edit: (exercise: CardFull) => void) {
+  await page.route(/\/ore$/, async (route) => {
+    const args = (route.request().postDataJSON() as { args?: string[] }).args ?? [];
+    const opening = args[0] === "due" && args.includes("--with-first");
+    const separate = args[0] === "card" && args[1] === "show" && args.includes("--review");
+    if (!opening && !separate) return route.fallback();
+    const response = await route.fetch();
+    if (!response.ok()) return route.fulfill({ response });
+    const json = await response.json();
+    const reply = json.data ?? json;
+    const exercise = opening ? (reply as ReviewOpening).first : reply as CardFull;
+    if (exercise) edit(exercise);
+    await route.fulfill({ response, json });
+  });
+}
 
 /** Starts a review of the skills whose row in "What to review" matches `only` (null: every skill). */
 export async function startReview(page: Page, only: RegExp | null, keys = false, first: "question" | "check-in" = "question") {

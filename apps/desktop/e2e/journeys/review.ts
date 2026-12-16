@@ -1,4 +1,5 @@
-import { armGood, failNext, hold, loaded, unhold, isFact, showAnswer, typeFact, journey, openSource, ore, oreCalls, reveal, startReview, TESTING, until } from "../harness";
+import type { Page } from "playwright";
+import { withReviewExercise, armGood, failNext, hold, loaded, unhold, isFact, showAnswer, typeFact, journey, openSource, ore, oreCalls, reveal, startReview, TESTING, until } from "../harness";
 
 journey("Add, Settings and What to review: Tab and ⇧Tab stay inside the panel, as a Mac sheet's do", async (page) => {
   const inside = (sel: string) => page.evaluate((sel) => !!document.activeElement?.closest(sel), sel);
@@ -606,20 +607,16 @@ journey("review: the screen reader's summary counts the key points as he has mar
   await page.locator(".review").waitFor({ state: "detached" });
 });
 
-journey("review: Good over a miss takes a second press, and a cut gem he misses comes loose with the mole's line; ⌘Z takes both back (D237)", async (page) => {
-  // The exercise's gem is cut, whatever the seed's schedule says: its history comes back with that gem.
-  await page.route(/\/ore$/, async (route) => {
-    const args = (JSON.parse(route.request().postData() ?? "{}") as { args?: string[] }).args ?? [];
-    if (args[0] !== "card" || !args.includes("--review")) return route.continue();
-    const r = await route.fetch();
-    const j = JSON.parse(await r.text()) as { history?: Record<string, unknown>; data?: { history?: Record<string, unknown> } };
-    const h = (j.data ?? j).history;
-    if (h) {
-      h.reviews = [{ ts: new Date(Date.now() - 38 * 86_400_000).toISOString(), rating: 3 }];
-      h.gem = { kind: "cut", after: { 1: { kind: "dull", days: 0 }, 2: { kind: "cut", days: 2 }, 3: { kind: "cut", days: 9 }, 4: { kind: "cut", days: 14 } } };
-    }
-    await route.fulfill({ response: r, body: JSON.stringify(j) });
+// F-new-review-gem-fixture. A cut gem last seen 38 days ago.
+async function cutGem(page: Page, good: number, easy: number) {
+  await withReviewExercise(page, ({ history }) => {
+    history.reviews = [{ ts: new Date(Date.now() - 38 * 86_400_000).toISOString(), rating: 3 }];
+    history.gem = { kind: "cut", after: { 1: { kind: "dull", days: 0 }, 2: { kind: "cut", days: 2 }, 3: { kind: "cut", days: good }, 4: { kind: "cut", days: easy } } };
   });
+}
+
+journey("review: Good over a miss takes a second press, and a cut gem he misses comes loose with the mole's line; ⌘Z takes both back (D237)", async (page) => {
+  await cutGem(page, 9, 14);
   await page.evaluate(() => ((window as unknown as { __ORE_REPLY: unknown }).__ORE_REPLY = { grade: { rating: 1, gaps: [], feedback: "", covered: [false, false] } }));
   await startReview(page, /Teaching/);
   const q = page.locator(".review-q");
@@ -672,19 +669,7 @@ journey("review: Good over a miss takes a second press, and a cut gem he misses 
 });
 
 journey("what a rating won shows as a chip in the head bar, its days in dots (F140)", async (page) => {
-  // A cut gem last seen 38 days ago, and a Good worth 61 more days: the biggest reward a rating has.
-  await page.route(/\/ore$/, async (route) => {
-    const args = (JSON.parse(route.request().postData() ?? "{}") as { args?: string[] }).args ?? [];
-    if (args[0] !== "card" || !args.includes("--review")) return route.fallback();
-    const r = await route.fetch();
-    const j = JSON.parse(await r.text()) as { history?: Record<string, unknown>; data?: { history?: Record<string, unknown> } };
-    const h = (j.data ?? j).history;
-    if (h) {
-      h.reviews = [{ ts: new Date(Date.now() - 38 * 86_400_000).toISOString(), rating: 3 }];
-      h.gem = { kind: "cut", after: { 1: { kind: "dull", days: 0 }, 2: { kind: "cut", days: 2 }, 3: { kind: "cut", days: 61 }, 4: { kind: "cut", days: 80 } } };
-    }
-    await route.fulfill({ response: r, body: JSON.stringify(j) });
-  });
+  await cutGem(page, 61, 80);
   try {
     await page.evaluate(() => ((window as unknown as { __ORE_REPLY: unknown }).__ORE_REPLY = { grade: { rating: 3, gaps: [], feedback: "", covered: [true, true] } }));
     await startReview(page, /Teaching/);
