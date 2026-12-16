@@ -66,7 +66,7 @@ const reviewRow = (e: QueueEntry) => ({
 });
 export type ReviewRow = ReturnType<typeof reviewRow>;
 function openingJson({ today, queue }: ReturnType<typeof reviewOpening>, limit?: number) {
-  return { today, queue: (limit === undefined ? queue : queue.slice(0, limit)).map(reviewRow) };
+  return { today, queue: queue.slice(0, limit).map(reviewRow) };
 }
 export type ReviewOpening = ReturnType<typeof openingJson>;
 /** `ore due`: one exercise in queue order. */
@@ -196,7 +196,7 @@ export const studyCommands: Record<string, Command> = {
         return { data: openingJson(reviewOpening(lib, new Date(), opts), limit) };
       }
       const all = dueQueue(lib, new Date(), opts);
-      const q = limit === undefined ? all : all.slice(0, limit);
+      const q = all.slice(0, limit);
       const data = f.review ? q.map(reviewRow) : q.map(dueJson);
       if (f.json) return { data }; // The app never reads the terminal listing of the entire backlog.
       const text = q.length
