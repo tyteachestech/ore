@@ -161,7 +161,7 @@ export function mine(l: QueuedLink, now = Date.now(), device = deviceName()): bo
  *  to show and is tried again next time (the Mac may just have been offline); `failed` lists only new reasons, so
  *  the same failure isn't announced on every import. `errors` includes every failed attempt this time,
  *  including unchanged reasons: notification deduplication must not turn a failed retry into success. */
-export async function importQueued<T extends { id: string; title: string }>(lib: Library, add: (input: string, skills: string[], capture: QueuedLink) => Promise<T>, now = Date.now(), phone?: {
+export async function importQueued<T extends { id: string; title: string; retry?: string }>(lib: Library, add: (input: string, skills: string[], capture: QueuedLink) => Promise<T>, now = Date.now(), phone?: {
   turn: <R>(f: () => Promise<R>) => Promise<R>;
   prepare: (input: string, capture: QueuedLink) => Promise<() => Promise<T>>;
 }) {
@@ -181,18 +181,22 @@ export async function importQueued<T extends { id: string; title: string }>(lib:
       : undefined;
     await turn(async () => {
       if (!existsSync(item(lib, l))) return;
+      const wait = (error: string) => {
+        if (!existsSync(item(lib, l))) return;
+        errors.push({ ...l, error });
+        if (error === l.error) return;
+        writeAtomic(item(lib, l), JSON.stringify({ ...l, error }, null, 2) + "\n");
+        failed.push({ ...l, error });
+      };
       let got: T;
       try {
         got = prepared ? await prepared() : await add(input, l.skills, l);
       } catch (e) {
-        const error = e instanceof Error ? e.message : String(e);
-        if (!existsSync(item(lib, l))) return;
-        errors.push({ ...l, error });
-        writeAtomic(item(lib, l), JSON.stringify({ ...l, error }, null, 2) + "\n");
-        if (error !== l.error) failed.push({ ...l, error });
-        return;
+        return wait(e instanceof Error ? e.message : String(e));
       }
-      try {
+      // A course can make real changes and still need a retry. Keep both the receipt and the link.
+      if (got.retry) wait(got.retry);
+      else try {
         removeQueuedLink(lib, l.id);
       } catch {}
       added.push({ ...got, url: l.url, inbox: l.id });

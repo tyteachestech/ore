@@ -400,18 +400,24 @@ export function App() {
       busy = true;
       try {
         const r = await ore<InboxImports>("inbox", "--import");
-        const fresh = r.added.filter((a) => !a.kept);
+        const waiting = new Map(r.errors.map((e) => [e.id, e.error]));
+        const fresh = r.added.filter((a) => !a.kept && !waiting.has(a.inbox));
         if (fresh.length) {
           const { undo, redo } = importHistory(fresh, ore, refresh);
           notify(fresh.length === 1 ? `Added “${fresh[0]!.title}” from your iPhone` : `Added ${fresh.length} sources from your iPhone`, "info", undo, redo);
         }
-        for (const a of r.added.filter((a) => a.kept)) {
+        for (const a of r.added.filter((a) => a.kept || waiting.has(a.inbox))) {
           const { undo, redo } = importHistory([a], ore, refresh);
+          const reason = waiting.get(a.inbox);
+          if (reason) {
+            notify(`“${a.title}” from your iPhone is incomplete. ${reason}`, "error", undo, redo);
+            continue;
+          }
           const restored = "lessons" in a ? a.restored.length > 0 : !!a.restored;
           const message = undo ? addedAgain(a.title, a.filed ?? [], restored, importSkills.current) : `Already here: “${a.title}”`;
           notify(`${message} (from your iPhone)`, "info", undo, redo);
         }
-        for (const f of r.failed) notify(`Couldn’t add ${f.url} from your iPhone: ${f.error}`, "error");
+        for (const f of r.failed) if (!r.added.some((a) => a.inbox === f.id)) notify(`Couldn’t add ${f.url} from your iPhone: ${f.error}`, "error");
         if (r.added.length || r.filled?.length) reload();
       } catch (e) {
         notify(`Couldn’t bring in links from your iPhone: ${errorText(e)}`, "error");

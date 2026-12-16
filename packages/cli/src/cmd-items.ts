@@ -109,11 +109,12 @@ async function importedInbox(lib: Library, owe: boolean) {
     // A playlist only: an Academy lesson's own link stays one source, as the phone adds it.
     if (!owe && isCourseUrl(url) && /youtube\.com\/playlist\?/i.test(url)) {
       const c = await addCourse(lib, await planCourse(url), { skills });
-      // Nothing came in and nothing was here: the link waits with the reason, for a retry.
-      if (!c.added.length && c.failed.length && !c.kept) throw new Error(c.failed[0]!.error);
+      const missing = c.failed[0];
+      const retry = missing && `Lesson ${missing.part}${c.failed.length > 1 ? ` and ${c.failed.length - 1} more` : ""} failed. ${missing.error} Ore will retry the missing lessons.`;
+      if (retry && !c.added.length && !c.filled.length && !c.filings.length && !c.restored.length) throw new Error(retry);
       const enrich = startEnrichMany(lib, c.added.map((i) => i.meta.id));
       const first = c.added[0] ?? courseLessons(lib, c.course.id)[0];
-      return { ...addedCourse(lib, c, enrich), id: first?.meta.id ?? c.course.id, title: c.course.title, kept: !c.added.length };
+      return { ...addedCourse(lib, c, enrich), ...(retry && { retry }), id: first?.meta.id ?? c.course.id, title: c.course.title, kept: !c.added.length };
     }
     const item = await addSource(lib, url, { skills, owe, capture });
     afterAdd(lib, item, false);
