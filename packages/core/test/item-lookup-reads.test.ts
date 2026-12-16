@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { cpSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { addHighlight, findAnnotation, reviseAnnotation } from "../src/annotations.ts";
-import { listedItem, sourceCatalog } from "../src/catalog.ts";
+import { cachedCatalog, listedItem, sourceCatalog } from "../src/catalog.ts";
 import { ulid } from "../src/ids.ts";
 import { queueFile } from "../src/inbox.ts";
 import { importOnPhone } from "../src/ingest/index.ts";
@@ -159,6 +159,79 @@ for (const state of ["listed", "both listed", "cold"] as const) for (const probl
     expect(findAnnotation(lib, mark.id)).toMatchObject({ item: { dir: original }, annotation: { rev: 2 } });
   });
 }
+
+// F-new-warning-copy-ownership, F-new-warning-copy-neighbor, F-new-warning-copy-refresh
+// F-new-warning-copy-neighbor-edit
+for (const scope of ["folder", "document", "refresh"]) test(`a cached warning cannot make an older copy the original (${scope})`, async () => {
+  const { lib, id, mark, original, copy } = await copiedQuestion("listed", "capture", "My book");
+  const other = await createItem(lib, { type: "article", title: "Independent", body: "Another thought." });
+  const question = addHighlight(other, { exact: other.body, intent: "question" });
+  const marker = join(copy, ".doc.md.icloud");
+  writeFileSync(marker, "");
+  expect(sourceCatalog(lib).find(row => row.meta.id === id)?.unavailable).toContain(basename(copy));
+  expect(cachedCatalog(lib)?.find(row => row.meta.id === id)?.unavailable).toContain(basename(copy));
+  rmSync(marker);
+  if (scope === "refresh") {
+    sourceCatalog(lib);
+    expect(() => findItem(lib, id)).toThrow(/copy.*Finder/);
+  }
+  const path = scope === "document" ? join(original, "doc.md") : original;
+  renameSync(path, join(dirname(path), "." + basename(path) + ".icloud"));
+  const warning = /Download .*My book.*Finder/;
+  for (let run = 0; run < 2; run++) {
+    expect(() => listedItem(lib, id)).toThrow(warning);
+    expect(() => findItemDir(lib, id)).toThrow(warning);
+    expect(() => findItem(lib, id)).toThrow(warning);
+    expect(() => itemsForChange(lib, new Set([id]))).toThrow(warning);
+    expect(() => findAnnotation(lib, mark.id)).toThrow(warning);
+    expect(listedItem(lib, other.meta.id).dir).toBe(other.dir);
+    expect(findItem(lib, other.meta.id).dir).toBe(other.dir);
+    expect(itemsForChange(lib, new Set([other.meta.id]))[0]?.dir).toBe(other.dir);
+    expect(findAnnotation(lib, question.id).item.dir).toBe(other.dir);
+    const rows = sourceCatalog(lib);
+    expect(rows.find(row => row.meta.id === id)?.unavailable).toMatch(warning);
+    expect(rows.filter(row => !row.unavailable)).toMatchObject([{ dir: other.dir, questions: [{ id: question.id }] }]);
+    if (!run) await renameItem(lib, other.meta.id, "Edited");
+    else expect(listedItem(lib, other.meta.id).meta.title).toBe("Edited");
+  }
+});
+
+// F-new-warning-copy-ownership
+for (const pending of ["copy", "original"]) test(`a warning confirms neither folder when there is no highlight log (${pending})`, async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "article", title: "Learn", body: "The earlier text." });
+  // When both names end in the ID, the earlier name wins the list.
+  const original = join(dirname(item.dir), pending === "copy" ? "My book" : "aaa-" + item.meta.id);
+  cpSync(item.dir, original, { recursive: true });
+  const doc = join(original, "doc.md");
+  writeFileSync(doc, readFileSync(doc, "utf8").replace("earlier", "current"));
+  const marker = join(pending === "copy" ? item.dir : original, ".doc.md.icloud");
+  writeFileSync(marker, "");
+  expect(sourceCatalog(lib)[0]?.unavailable).toContain(basename(dirname(marker)));
+  rmSync(marker);
+  renameSync(original, join(dirname(original), "." + basename(original) + ".icloud"));
+  expect(() => findItem(lib, item.meta.id)).toThrow(`Download “${basename(original)}”`);
+});
+
+// F-new-warning-folder-reused
+test("a reused folder cannot clear a replacement copy for editing", async () => {
+  const lib = await tempLibrary();
+  const first = await createItem(lib, { type: "article", title: "First", body: "A thought." });
+  const original = join(dirname(first.dir), "My book");
+  renameSync(first.dir, original);
+  const article = await createItem(lib, { type: "article", title: "Learn", body: "A question." });
+  const mark = addHighlight(article, { exact: article.body, intent: "question" });
+  expect(sourceCatalog(lib)).toHaveLength(2);
+  renameSync(original, join(lib.root, "First"));
+  renameSync(article.dir, original);
+  cpSync(original, article.dir, { recursive: true });
+  reviseAnnotation(readItemDir(original), mark, { note: "A newer question." });
+  renameSync(original, join(dirname(original), ".My book.icloud"));
+  const warning = /Download .*My book.*Finder/;
+  expect(() => findAnnotation(lib, mark.id)).toThrow(warning);
+  expect(() => findItem(lib, article.meta.id)).toThrow(warning);
+  expect(sourceCatalog(lib).filter(row => !row.unavailable)).toEqual([]);
+});
 
 // F-new-source-pending-original
 for (const listing of ["cold", "both listed"] as const) for (const name of ["capture", "same ID"] as const) {
