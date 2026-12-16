@@ -20,7 +20,7 @@ import { DotRing } from "./Ring";
 import { Gem, GEM_WORD, gemHint, GemRing, levelRing, NearGoal, type GemKind } from "./Gem";
 import { change, valueChange } from "./change";
 import { addedAgain, importHistory } from "./import-actions";
-import { depthText, levelProgress, ore, opt, PHONE, type AddedSource, type Question, type Research, type Skill, type SkillStats } from "./ore";
+import { depthText, levelProgress, ore, opt, PHONE, rereadLocal, type AddedSource, type Question, type Research, type Skill, type SkillStats } from "./ore";
 import { AnswerBox, AskQuestion, announce, questionText, typedQuestion, useQuestionEdits } from "./Questions";
 import { SkillChip, SkillName } from "./Skills";
 import { Roll } from "./Roll";
@@ -643,6 +643,7 @@ function Questions({ skill, onMatches, onQuestion, onOpenSource, onAdded, notify
   const [qs, setQs] = useState<Question[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
+  const checkLocal = useRef(false);
   const loading = !loadError && (qs === null || retrying);
   const opening = useLate(loading, 300);
   const [showAnswered, setShowAnswered] = useState(false);
@@ -668,17 +669,24 @@ function Questions({ skill, onMatches, onQuestion, onOpenSource, onAdded, notify
     let live = true;
     const at = writes.current;
     setLoadError(null);
-    queueMicrotask(() => {
+    queueMicrotask(async () => {
       if (!live) return;
-      ore<Question[]>("questions", opt("skill", skill.id)).then(
-        (r) => {
+      try {
+        // Only an explicit retry reopens files the phone stopped asking for.
+        if (checkLocal.current) {
+          checkLocal.current = false;
+          await rereadLocal();
           if (!live) return;
-          if (writes.current !== at) return writes.current % 2 ? (owed.current = true) : reload();
-          setQs(r);
-          setRetrying(false);
-        },
-        (e) => live && (setRetrying(false), setLoadError(errorText(e))),
-      );
+        }
+        const r = await ore<Question[]>("questions", opt("skill", skill.id));
+        if (!live) return;
+        if (writes.current !== at) return writes.current % 2 ? (owed.current = true) : reload();
+        setQs(r);
+      } catch (e) {
+        if (!live) return;
+        setLoadError(errorText(e));
+      }
+      setRetrying(false);
     });
     return () => {
       live = false;
@@ -751,7 +759,7 @@ function Questions({ skill, onMatches, onQuestion, onOpenSource, onAdded, notify
       {loading && opening && <p className="quiet"><Working stage="read" label="Loading questions…" /></p>}
       {loadError && <div className="empty-state err" role="alert">
         <p>{loadError}</p>
-        <button className="pill-btn" onClick={() => (setRetrying(true), reload())}>Try again</button>
+        <button className="pill-btn" onClick={() => { checkLocal.current = true; setRetrying(true); reload(); }}>Try again</button>
       </div>}
       {!retrying && !loadError && qs && !qs.length && !asking && !find && <p className="quiet">No questions yet. Add one with +, or highlight a passage as a question while you read.</p>}
       {!retrying && !loadError && qs && find && !found.length && <p className="quiet">No questions match “{find}”.</p>}
