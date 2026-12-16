@@ -116,6 +116,9 @@ function markedSources(lib: Library, skill: string | undefined) {
   return { rows: rows.filter(r => !r.unavailable), missing };
 }
 
+const questionList = (questions: ReturnType<typeof listQuestions>, warning: string | null) => ({ questions, warning });
+export type QuestionList = ReturnType<typeof questionList>;
+
 const tryList = (tries: ReturnType<typeof listTries>, warning: string | null) => ({ tries, warning });
 export type TryList = ReturnType<typeof tryList>;
 
@@ -470,15 +473,16 @@ export const itemCommands: Record<string, Command> = {
   },
 
   questions: {
-    usage: "[--skill s | --item <source>]   his questions (D47, D75), open first, with his answer so far and the sources that may answer them; --item: the ones that source is read for",
-    options: { skill: { type: "string" }, item: { type: "string" } },
+    usage: "[--skill s | --item <source>] [--with-status]   his questions (D47, D75), open first, with his answer so far and the sources that may answer them. --item shows the ones that source is read for. --with-status includes a warning for unavailable sources.",
+    options: { skill: { type: "string" }, item: { type: "string" }, "with-status": { type: "boolean" } },
     async run(_, f) {
       const lib = openLibrary();
       if (f.skill && !loadSkills(lib).skills.some((s) => s.id === f.skill)) throw new Error(`unknown skill "${f.skill}"`);
       const skill = str(f.skill);
       const { rows, missing } = markedSources(lib, skill);
-      if (missing) throw new Error(`Couldn’t load all questions. ${missing}`);
       const data = listQuestions(lib, { skill, item: str(f.item) }, rows);
+      const warning = missing ? `Couldn’t load all questions. ${missing}` : null;
+      if (warning && !data.length && !f["with-status"]) throw new Error(warning);
       const text = data.length
         ? data
             .map((q) =>
@@ -491,8 +495,8 @@ export const itemCommands: Record<string, Command> = {
               ].join("\n"),
             )
             .join("\n")
-        : "No questions.";
-      return { data, text };
+        : warning ?? "No questions.";
+      return { data: f["with-status"] ? questionList(data, warning) : data, text: data.length && warning ? `${text}\n${warning}` : text };
     },
   },
 

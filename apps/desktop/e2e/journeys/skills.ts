@@ -1203,3 +1203,44 @@ journey("Forge Undo restores a choice that was still downloading when another pl
     }
   });
 });
+
+journey("Questions stay readable on the skill and in Collected beside a download warning", async (page) => {
+  const text = "When should I check recall?";
+  const q = await ore("snippet", "--no-enrich", "--text", text, "--intent=question", "--skill=learning") as { id: string; annotation: { id: string } };
+  const { dir } = await ore("show", q.id) as { dir: string };
+  const path = join(dir, "doc.md"), placeholder = join(dir, ".doc.md.icloud");
+  const warning = page.getByRole("alert").filter({ hasText: /questions.*iCloud/ });
+  try {
+    renameSync(path, placeholder);
+    await page.getByRole("button", { name: /^Learning/ }).first().click();
+    const side = page.locator(".skill-col.side");
+    const local = side.locator(".question-quote").filter({ hasText: "Does this hold for kids?" });
+    await local.waitFor();
+    await warning.waitFor({ timeout: 2000 });
+    renameSync(placeholder, path);
+    await warning.getByRole("button", { name: "Try again" }).click();
+    await side.locator(".question-quote").filter({ hasText: text }).waitFor();
+    await warning.waitFor({ state: "detached" });
+
+    renameSync(path, placeholder);
+    await openSource(page, TESTING);
+    await page.getByRole("tab", { name: "Collected" }).click();
+    const row = page.locator(".qp-row").filter({ hasText: "Does this hold for kids?" });
+    await row.waitFor();
+    await warning.waitFor({ timeout: 2000 });
+    renameSync(placeholder, path);
+    await hold(page, "questions");
+    try {
+      await warning.getByRole("button", { name: "Try again" }).click();
+      await page.getByRole("status").filter({ hasText: "Loading questions" }).waitFor({ timeout: 2000 });
+      if (!await row.isVisible()) throw new Error("Retry hid the source's question");
+    } finally {
+      await unhold(page, "questions");
+    }
+    await warning.waitFor({ state: "detached" });
+    await row.waitFor();
+  } finally {
+    if (existsSync(placeholder)) renameSync(placeholder, path);
+    await ore("annotate", q.annotation.id, "--status=deleted");
+  }
+});

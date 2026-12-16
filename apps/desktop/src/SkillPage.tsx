@@ -20,7 +20,7 @@ import { DotRing } from "./Ring";
 import { Gem, GEM_WORD, gemHint, GemRing, levelRing, NearGoal, type GemKind } from "./Gem";
 import { change, valueChange } from "./change";
 import { addedAgain, importHistory } from "./import-actions";
-import { depthText, levelProgress, ore, opt, PHONE, rereadLocal, type AddedSource, type Question, type Research, type Skill, type SkillStats } from "./ore";
+import { depthText, levelProgress, ore, opt, PHONE, rereadLocal, type AddedSource, type Question, type QuestionList, type Research, type Skill, type SkillStats } from "./ore";
 import { AnswerBox, AskQuestion, announce, questionText, typedQuestion, useQuestionEdits } from "./Questions";
 import { SkillChip, SkillName } from "./Skills";
 import { Roll } from "./Roll";
@@ -678,10 +678,11 @@ function Questions({ skill, onMatches, onQuestion, onOpenSource, onAdded, notify
           await rereadLocal();
           if (!live) return;
         }
-        const r = await ore<Question[]>("questions", opt("skill", skill.id));
+        const { questions, warning } = await ore<QuestionList>("questions", opt("skill", skill.id), "--with-status");
         if (!live) return;
         if (writes.current !== at) return writes.current % 2 ? (owed.current = true) : reload();
-        setQs(r);
+        setQs(questions);
+        setLoadError(warning);
       } catch (e) {
         if (!live) return;
         setLoadError(errorText(e));

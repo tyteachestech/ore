@@ -458,6 +458,26 @@ test("cards --item resolves the same source references as show (JSON-08)", async
   expect((await ore(lib, ["cards", "--item", item.meta.id])).data.map((c: { id: string }) => c.id)).toEqual([card.meta.id]);
 });
 
+test("available questions survive an unrelated download on the skill and the source", async () => {
+  const lib = await tempLibrary();
+  const local = await createItem(lib, { title: "Practice", type: "article", body: "What is the key idea?", skills: ["learning"] });
+  const mark = addHighlight(local, { exact: local.body, intent: "question" });
+  const other = await createItem(lib, { title: "Lessons", type: "article", body: "Check understanding.", skills: ["teaching"] });
+  const placeholder = join(other.dir, ".doc.md.icloud");
+  renameSync(other.docPath, placeholder);
+  const check = async (scope: string) => (await ore(lib, ["questions", scope, "--with-status"])).data;
+  const plain = (await ore(lib, ["questions", "--skill=learning"])).data;
+  expect(plain).toMatchObject([{ id: mark.id, exact: "What is the key idea?" }]);
+  const partial = await check("--skill=learning");
+  expect(partial.questions).toEqual(plain);
+  expect(partial.warning).toMatch(/questions.*iCloud.*Finder/);
+  expect(await check("--item=" + local.meta.id)).toMatchObject({ questions: [{ id: mark.id, here: "from" }], warning: partial.warning });
+  expect(await check("--skill=teaching")).toEqual({ questions: [], warning: partial.warning });
+  renameSync(placeholder, other.docPath);
+  expect(await check("--skill=learning")).toEqual({ questions: plain, warning: null });
+  expect(await check("--skill=teaching")).toEqual({ questions: [], warning: null });
+});
+
 test("available techniques survive an unrelated download and distinguish an incomplete list from an empty one", async () => {
   const lib = await tempLibrary();
   const local = await createItem(lib, { title: "Practice", type: "article", body: "Space your practice.", skills: ["learning"] });
