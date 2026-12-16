@@ -57,7 +57,7 @@ export function cachedCatalog(lib: Library): SourceRow[] | null {
 /** Keep the identity of every folder separate from the one shown per source. */
 export function lastListing(lib: Library, rows?: Map<string, Stored>) {
   const docs = (rows ? catalogDocuments(lib, rows) : cachedDocuments(lib)) ?? [];
-  const folders = new Map(docs.map(({ row, stamp }) => [row.dir, { id: row.meta.id, stamp }]));
+  const folders = new Map(docs.map(({ row, stamp }) => [row.dir, { id: row.meta.id, title: row.meta.title, stamp }]));
   const listed = new Map(oncePerId(docs.map(({ row }) => row)).map(row => [row.meta.id, row.dir]));
   return { folders, listed };
 }

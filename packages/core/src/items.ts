@@ -359,16 +359,32 @@ function localItem(dir: string): Item | undefined {
   if (localStat(join(dir, "doc.md"))) return readItemDir(dir);
 }
 
-function ownersInLog(dir: string) {
-  const ids = new Set<string>();
+function sourceLog(dir: string) {
   try {
-    for (const a of readLog<{ item: string }>(join(dir, "annotations.jsonl"))) if (isUlid(a.item)) ids.add(a.item);
-  } catch { /* The whole folder or its logs may be unavailable. */ }
-  return ids;
+    return readLog<{ item: string }>(join(dir, "annotations.jsonl")).filter(a => typeof a.item === "string" && isUlid(a.item));
+  } catch { return []; } // The whole folder or its logs may be unavailable.
 }
 
 // Finder appends a suffix to the original folder name, including its source ID.
 const withoutCopySuffix = (dir: string) => dir.replace(/ (?:copy(?: \d+)?|\d+)$/i, "");
+
+const captureYearOf = (meta: ItemMeta) => /^(\d{4})-/.exec(meta.captured_at)?.[1];
+
+// Is this a plausible capture location? Use only against an unidentified
+// placeholder, never to override an ID in a document or a current log.
+function atCapturePath(lib: Library, { dir, meta }: Pick<Item, "dir" | "meta">, priorTitle?: string) {
+  const year = captureYearOf(meta);
+  if (!year || dirname(dir) !== join(paths.items(lib), year) || !dir.endsWith("-" + meta.id)) return false;
+  const named = (name: string) => dir === captureDir(lib, year, name, meta.id);
+  if (named(meta.title) || (priorTitle && named(priorTitle))) return true;
+  if (meta.url) {
+    try { return named(new URL(meta.url).hostname); } catch { return false; }
+  }
+  // A shared file's name can differ from the title inside it. The original
+  // remains as source.<ext>, with the extension in the shared name too.
+  const ext = /-([a-z0-9]+)$/.exec(basename(dir).slice(0, -meta.id.length - 1))?.[1];
+  return !!ext && existsSync(join(dir, "source." + ext));
+}
 
 /** Account for the same unavailable originals in the list, Reader and edits.
  *  An unavailable folder's own log takes precedence over the last listing. A
@@ -377,7 +393,8 @@ export function unavailableOriginals<T>(lib: Library, blocked: ReadonlyMap<strin
   const root = paths.items(lib);
   const missing = [...blocked].map(([dir, reason]) => {
     const isYearFolder = dirname(dir) === root;
-    const ids = isYearFolder ? new Set<string>() : ownersInLog(dir);
+    const log = isYearFolder ? [] : sourceLog(dir);
+    const ids = new Set(log.map(a => a.item));
     if (isYearFolder) {
       for (const [folder, { id }] of folders) if (dirname(folder) === dir) ids.add(id);
     } else {
@@ -388,120 +405,167 @@ export function unavailableOriginals<T>(lib: Library, blocked: ReadonlyMap<strin
     if (!isYearFolder && !ids.size) {
       try { offline = !localStat(join(dir, "doc.md")); } catch { offline = true; }
     }
-    return { dir, reason, isYearFolder, ids, offline, folderMissing: offline && !existsSync(dir), base: withoutCopySuffix(dir) };
+    const notes = !isYearFolder && !ids.size && existsSync(join(dir, "notes.md"));
+    return { dir, reason, isYearFolder, ids, log, notes, offline, folderMissing: offline && !existsSync(dir), base: withoutCopySuffix(dir) };
   });
-  return (item: Pick<Item, "dir" | "meta">, writing = false): T | undefined => {
-    const { id, captured_at, title } = item.meta;
-    const captureYear = /^(\d{4})-/.exec(captured_at)?.[1];
-    const base = withoutCopySuffix(item.dir);
-    for (const problem of missing) {
-      const { dir, reason, ids } = problem;
-      if (problem.base === item.dir && listed.get(id) !== dir) continue;
-      // The same log can occur in two copies. A listing that saw *both*
-      // identifies which one was displayed. A new path with a matching log
-      // still needs checking, even if we listed the readable copy before.
-      if (ids.has(id)) {
-        if (listed.get(id) === item.dir && (problem.isYearFolder || folders.get(dir)?.id === id)) continue;
-        return reason;
+  // The walk reports a missing folder before a missing document. Prefer
+  // the source we can identify, then an ID in its name, then an unknown.
+  type Problem = (typeof missing)[number];
+  const owners = new Map<string, Problem[]>();
+  for (const problem of missing) for (const id of problem.ids) {
+    const known = owners.get(id) ?? [];
+    const prior = listed.get(id);
+    if (prior === problem.dir || (prior && dirname(prior) === problem.dir)) known.unshift(problem);
+    else known.push(problem);
+    owners.set(id, known);
+  }
+  const unknown = missing.filter(p => p.isYearFolder || !p.ids.size);
+  function forId(id: string): T | undefined {
+    return (owners.get(id)?.[0] ?? unknown.find(p => p.base.endsWith("-" + id))
+      ?? unknown.find(p => !ID_END.test(p.base)))?.reason;
+  }
+  function forItem(item: Pick<Item, "dir" | "meta">, writing = false): T | undefined {
+    const { id } = item.meta;
+    const listedHere = listed.get(id) === item.dir;
+    // A chapter number alone does not establish a copy. Finder may
+    // append a number to an ID, or the word “copy” to any name.
+    const finderCopy = (p: Problem) => p.base === item.dir && listed.get(id) !== p.dir
+      && (ID_END.test(item.dir) || / copy(?: \d+)?$/i.test(p.dir));
+    let revisions: Set<string> | undefined;
+    for (const problem of owners.get(id) ?? []) {
+      // A copied log identifies the source but not which folder to use.
+      // Even for a known duplicate, an independent revision means the
+      // readable side no longer has the complete history.
+      const listedCopy = listedHere && (problem.isYearFolder || folders.get(problem.dir)?.id === id);
+      if (!listedCopy && !finderCopy(problem)) return problem.reason;
+      if (problem.log.length) {
+        revisions ??= new Set(sourceLog(item.dir).map(a => JSON.stringify(a)));
+        for (const a of problem.log) if (a.item === id && !revisions.has(JSON.stringify(a))) return problem.reason;
       }
+    }
+    const captureYear = captureYearOf(item.meta);
+    const base = withoutCopySuffix(item.dir);
+    const prior = listedHere ? folders.get(item.dir) : undefined;
+    const atCapture = atCapturePath(lib, item, prior?.title);
+    let fallback: T | undefined;
+    for (const problem of unknown) {
+      const { dir, reason } = problem;
       if (problem.isYearFolder) {
-        if (captureYear ? captureYear === basename(dir) : dir < dirname(item.dir)) return reason;
+        if (listedHere && problem.ids.size) continue;
+        if (captureYear ? captureYear === basename(dir) : dir < dirname(item.dir)) fallback ??= reason;
         continue;
       }
-      if (ids.size) continue; // A different chapter, even if the names look like copies.
+      if (finderCopy(problem)) continue;
       if (base === dir) return reason;
-      // A broken duplicate with this suffix alone cannot displace the
-      // document at its capture path. An unidentified offline folder in
-      // the capture year could still be the renamed original, though.
+      // A second matching ID without a readable document is ambiguous
+      // for writes. Reader can still show the article at its capture path.
       if (ID_END.test(problem.base)) {
-        if (problem.base.endsWith("-" + id) && (writing || !captureYear || item.dir !== captureDir(lib, captureYear, title, id))) return reason;
-      } else if (problem.offline && (captureYear ? captureYear === basename(dirname(dir)) : dirname(dir) <= dirname(item.dir))) {
+        if (problem.base.endsWith("-" + id) && (writing || !atCapture)) return reason;
+      } else if ((problem.offline || problem.notes) && (captureYear ? captureYear === basename(dirname(dir)) : dirname(dir) <= dirname(item.dir))) {
         // A lone placeholder inside an unrelated folder doesn't challenge a
         // normal capture. A missing folder may hide the original's log too.
-        if (problem.folderMissing || !item.dir.endsWith("-" + id)) return reason;
+        if (problem.folderMissing) fallback ??= reason;
+        else if (!atCapture) {
+          // A retitle leaves its folder in place. A prior listing only
+          // vouches for the same files, not every later use of the path.
+          const sameYear = dirname(dir) === dirname(item.dir);
+          if (!sameYear || problem.notes || !prior?.stamp || !unchanged(item.dir, prior.stamp)) fallback ??= reason;
+        }
       }
     }
-  };
+    return fallback;
+  }
+  return { forItem, forId };
 }
 
-// Accepts a full id or a unique prefix/suffix of one.
-export function findItem(lib: Library, ref: string, opts: {
+function unchanged(dir: string, stamp: string) {
+  try { return catalogStamp(dir, readdirSync(dir)) === stamp; }
+  catch { return false; }
+}
+
+type Lookup = {
   readOnly?: boolean;
-  /** A highlight log also identifies a candidate even if Finder put another ID on its folder. */
-  logDir?: string;
-} = {}): Item {
+  /** Every current match, including copies with another ID on the folder. */
+  logDirs?: ReadonlySet<string>;
+};
+
+// Accepts a full id or a unique prefix/suffix of one.
+export function findItem(lib: Library, ref: string, opts: Lookup = {}): Item {
   const key = ref.toUpperCase();
-  const exact = isUlid(key);
-  const matchesId = (id: string) => exact ? id === key : id.startsWith(key) || id.endsWith(key);
-  const matches = (dir: string) => matchesId(dir.slice(-26));
+  const hits = selectedItems(lib, new Set([key]), opts, isUlid(key) ? undefined : key);
+  if (hits.length > 1) throw new Error(`"${ref}" matches ${hits.length} items; use more of the id`);
+  if (!hits.length) throw new Error(`no item matches "${ref}"`);
+  return hits[0]!;
+}
+
+/** An exact lookup and a filing receipt both need the current document.
+ *  A receipt may name several, or one that was deleted since the action. */
+function selectedItems(lib: Library, ids: ReadonlySet<string>, opts: Lookup, partial?: string): Item[] {
+  const matches = (id: string) => partial === undefined ? ids.has(id) : id.startsWith(partial) || id.endsWith(partial);
+  const named = (dir: string) => matches(dir.slice(-26));
   const blocked = new Map<string, unknown>();
   const folders = itemFolders(lib, (error, dir) => {
-    if (!exact && !ID_END.test(dir)) throw error;
+    if (partial !== undefined && !ID_END.test(dir)) throw error;
     blocked.set(dir, error);
   });
-  const candidates = [...folders, ...blocked.keys()].filter(matches).sort();
   const found: Item[] = [];
-  let damaged: unknown;
-  for (const dir of candidates) {
-    // A folder suffix is a hint. Check the document ID even for a single
-    // match, and never substitute a copy for a downloading original.
-    if (blocked.has(dir)) continue;
+  for (const dir of folders) {
+    if (!named(dir)) continue;
+    // A folder suffix is a hint. Verify the ID in its document.
     try {
-      const path = join(dir, "doc.md");
-      if (!(candidates.length > 1 ? localStat(path) : existsSync(path))) {
-        if (existsSync(join(dir, ".doc.md.icloud"))) blocked.set(dir, new Error(sourceWaiting(dir)));
-        continue;
-      }
-      const item = readItemDir(dir);
-      if (!matchesId(item.meta.id)) continue;
-      found.push(item);
+      const item = localItem(dir);
+      if (item && matches(item.meta.id)) found.push(item);
     } catch (e) {
-      const reason = sourceReadError(dir, e);
-      damaged ??= reason;
-      blocked.set(dir, reason);
+      blocked.set(dir, sourceReadError(dir, e));
     }
   }
-  // Even an exact suffix can be a copy of a renamed, offloaded original.
-  // Once we have a candidate, only open other local books with evidence
-  // they belong to this ID. A placeholder still needs checking either way.
-  const named = exact && found.length > 0;
+  // If an ID has moved, a matching log can locate it even under a
+  // different ID. Keep the ordinary lookup off unrelated books.
+  const missing = new Set(ids);
+  for (const item of found) missing.delete(item.meta.id);
+  const displaced = found.some(item => !atCapturePath(lib, item));
   let previous: ReturnType<typeof lastListing> | undefined;
   for (const dir of folders) {
-    if (ID_END.test(dir) && (dir !== opts.logDir || matches(dir))) continue;
+    if (named(dir)) continue;
+    const otherId = ID_END.test(dir);
+    const logMatch = opts.logDirs?.has(dir);
+    if (otherId && !logMatch && (partial !== undefined || (!missing.size && !displaced))) continue;
     try {
-      if (exact && dir !== opts.logDir) {
-        if (!localStat(join(dir, "doc.md"))) continue;
+      if (!localStat(join(dir, "doc.md"))) continue;
+      if (partial === undefined && !logMatch) {
         previous ??= lastListing(lib);
         const known = previous.folders.get(dir);
-        if (known?.id !== key) {
+        if (!known || !matches(known.id)) {
           // A directory can be reused. Trust a different ID only while the
           // document and every device's highlight log are unchanged.
-          if (known?.stamp && catalogStamp(dir, readdirSync(dir)) === known.stamp) continue;
-          if (named && !ownersInLog(dir).has(key)) continue;
+          if (known?.stamp && unchanged(dir, known.stamp)) continue;
+          const possibleRename = !otherId && (missing.size > 0 || (displaced && existsSync(join(dir, "notes.md"))));
+          if (!possibleRename && !sourceLog(dir).some(a => matches(a.item))) continue;
         }
       }
       const item = readItemDir(dir);
-      if (matchesId(item.meta.id)) found.push(item);
+      if (matches(item.meta.id)) found.push(item);
     } catch (e) {
       const reason = sourceReadError(dir, e);
       if ((reason as { code?: string } | null)?.code !== "ENOENT") blocked.set(dir, reason);
     }
   }
   // A partial ID is unique only after every possible match has been checked.
-  if (!exact && blocked.size) throw blocked.values().next().value;
-  const hits = oncePerId(found);
-  if (hits.length > 1) throw new Error(`"${ref}" matches ${hits.length} items; use more of the id`);
-  if (hits.length === 1) {
-    const item = hits[0]!;
-    if (blocked.size) {
-      const problem = unavailableOriginals(lib, blocked, previous)(item, !opts.readOnly);
+  if (partial !== undefined && blocked.size) throw blocked.values().next().value;
+  const hits = oncePerId(found.sort((a, b) => a.dir < b.dir ? -1 : a.dir > b.dir ? 1 : 0));
+  if (blocked.size) {
+    const { forItem, forId } = unavailableOriginals(lib, blocked, previous);
+    for (const item of hits) {
+      missing.delete(item.meta.id);
+      const problem = forItem(item, !opts.readOnly);
       if (problem) throw problem;
     }
-    return item;
+    for (const id of missing) {
+      const problem = forId(id);
+      if (problem) throw problem;
+    }
   }
-  if (damaged) throw damaged;
-  if (blocked.size) throw blocked.values().next().value;
-  throw new Error(`no item matches "${ref}"`);
+  return hits;
 }
 
 export const sourceWaiting = (dir: string) => `This source is in iCloud. Download “${basename(dir)}” in Finder, then try again.`;
@@ -562,32 +626,13 @@ export function listItems(lib: Library, opts: { archived?: boolean; preview?: bo
 export function itemsForChange(lib: Library, needed?: ReadonlySet<string>): Item[] {
   if (needed?.size === 0) return [];
   requireLocal(paths.items(lib));
-  const blocked = new Map<string, unknown>();
+  if (needed) return selectedItems(lib, needed, {}).filter(item => !item.meta.preview);
   const items: Item[] = [];
-  const unrelated = (dir: string) => needed && ID_END.test(dir) && !needed.has(dir.slice(-26));
-  const unavailable = (error: unknown, path: string) => {
-    if (unrelated(path)) return;
-    if (!needed) throw error;
-    blocked.set(path, error);
-  };
-  for (const dir of itemFolders(lib, unavailable)) {
-    if (unrelated(dir)) continue;
-    try {
-      const item = localItem(dir);
-      if (item && !item.meta.preview && (!needed || needed.has(item.meta.id))) items.push(item);
-    } catch (e) { unavailable(e, dir); }
+  for (const dir of itemFolders(lib, error => { throw error; })) {
+    const item = localItem(dir);
+    if (item && !item.meta.preview) items.push(item);
   }
-  const found = oncePerId(items);
-  // A Finder copy can carry the right id while the preferred folder is still away.
-  if (blocked.size) {
-    if (!needed || found.length !== needed.size) throw blocked.values().next().value;
-    const unavailable = unavailableOriginals(lib, blocked);
-    for (const item of found) {
-      const problem = unavailable(item, true);
-      if (problem) throw problem;
-    }
-  }
-  return found;
+  return oncePerId(items);
 }
 
 /** Live and archived sources in one read; with `preview`, the Feed's previews too. */
