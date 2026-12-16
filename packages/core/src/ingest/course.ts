@@ -4,10 +4,10 @@ import { reanchorItem } from "../annotations.ts";
 import { stringifyFrontmatter } from "../frontmatter.ts";
 import { errorLine, writeAtomic } from "../fsutil.ts";
 import { ulid } from "../ids.ts";
-import { createItem, findItem, listItems, readItemDir, sourceFile, type CourseRef, type Item, type NewItem } from "../items.ts";
+import { findItem, listItems, readItemDir, sourceFile, type CourseRef, type Item, type NewItem } from "../items.ts";
 import { paths, type Library } from "../library.ts";
 import { withLock } from "../lock.ts";
-import { fileItemSkills, unarchiveFiled, type ImportFiling } from "../skills.ts";
+import { createFiledItem, fileItemSkills, type ImportFiling } from "../skills.ts";
 import { withImages } from "./assets.ts";
 import { unreachable } from "./check.ts";
 import { dropTitle, hasText, pageDraft, withTranscript } from "./page.ts";
@@ -233,7 +233,8 @@ export async function addCourse(lib: Library, plan: CoursePlan, opts: { skills?:
       }
       const draft = await withImages(await lessonDraft(l));
       if (!draft.body.trim()) throw new Error("Found no text to read in it.");
-      const item = await createItem(lib, { ...draft, skills, course: { id, title, part, url: plan.url } });
+      const item = await createFiledItem(lib, { ...draft, skills, course: { id, title, part, url: plan.url } });
+      for (const skill of item.revived) revived.add(skill);
       await makeThumbnail(item);
       added.push(item);
       // An archived lesson still contributes its skills the next time the course is added.
@@ -245,9 +246,5 @@ export async function addCourse(lib: Library, plan: CoursePlan, opts: { skills?:
   // The course's own picture for its row, made once (a re-add makes it for a course added before it).
   const lessons = [...existing, ...added];
   if (lessons.length && !lessons.some(courseCoverFile)) await makeCourseCover(lessons[0]!, plan.url);
-  if (skills.length && added.length) {
-    const back = await withLock(paths.lock(lib), () => unarchiveFiled(lib, skills));
-    for (const id of back) revived.add(id);
-  }
   return { course: { id, title, url: plan.url }, added, kept: existing.length, filled, failed, filed, filings, restored, revived: [...revived] };
 }

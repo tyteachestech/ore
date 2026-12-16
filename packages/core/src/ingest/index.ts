@@ -10,13 +10,13 @@ import { parseFrontmatter, stringifyFrontmatter } from "../frontmatter.ts";
 import { deviceName, latestRevs, realNow, sha256, subdirs, writeAtomic } from "../fsutil.ts";
 import { isUlid, nowIso, ulid } from "../ids.ts";
 import { THEIRS_FIRST_MS, importQueued } from "../inbox.ts";
-import { allItems, clearLaterAfterKeep, createItem, findItem, ItemMetaSchema, readItemDir, sourceFile, updateItemMeta, writeSource, type Asset, type Item, type ItemMeta, type ItemType, type NewItem } from "../items.ts";
+import { allItems, clearLaterAfterKeep, findItem, ItemMetaSchema, readItemDir, sourceFile, updateItemMeta, writeSource, type Asset, type Item, type ItemMeta, type ItemType, type NewItem } from "../items.ts";
 import { audiobookWords, type BookAudio } from "../audiobook.ts";
 import { paths, type Library } from "../library.ts";
 import { proseLines } from "../links.ts";
 import { withLock } from "../lock.ts";
 import { keepOriginalView, savedHtmlView, VIEW_HTML, VIEW_MANIFEST } from "../original-view.ts";
-import { loadSkills, fileItemSkills, unarchiveFiled, type ImportFiling } from "../skills.ts";
+import { createFiledItem, fileItemSkills, type ImportFiling } from "../skills.ts";
 import { localImageSaves, saveImages, withImages } from "./assets.ts";
 import { recordEnd } from "../cut.ts";
 import { chapterLines } from "../ai/recall.ts";
@@ -733,7 +733,7 @@ async function saveSource(lib: Library, input: string, opts: AddOptions, isUrl: 
   // The same file added again (dropped twice, or a copy) is the source already here.
   let same = !isUrl && sameFile(lib, ready);
   // Looked for again under the write lock: the same link or file added at once by another add (F572).
-  const made = same ? undefined : await createItem(lib, { ...ready, skills: opts.skills, preview: opts.preview, capture: opts.capture }, () => (isUrl ? byLink(lib, input, true) : sameFile(lib, ready)));
+  const made = same ? undefined : await createFiledItem(lib, { ...ready, skills: opts.skills, preview: opts.preview, capture: opts.capture }, () => (isUrl ? byLink(lib, input, true) : sameFile(lib, ready)));
   if (made?.already && opts.preview) return made; // a Feed post opened twice at once is still only being read
   if (made?.already) same = made;
   const item: Item & Partial<Kept> = same ? await keep(lib, same, opts, ready) : made!;
@@ -743,12 +743,6 @@ async function saveSource(lib: Library, input: string, opts: AddOptions, isUrl: 
     writeAtomic(owedNote(lib, item.meta.id), JSON.stringify({ id: item.meta.id, owed: ready.owed, device: deviceName(), added: nowIso(), ...((await canFill(item)) ? { self: true } : {}), ...(ready.listen ? { audio: ready.listen } : {}) }) + "\n");
   }
   if (!same) await makeThumbnail(item, { from: ready.picture, prepared });
-  // A Feed post read as a preview isn't filed. A duplicate may already
-  // have revived skills while its source and exercises were filed together.
-  if (!opts.preview) {
-    const back = await unarchive(lib, opts.skills);
-    if (back.length) item.revived = [...(item.revived ?? []), ...back];
-  }
   return item;
 }
 
@@ -796,12 +790,6 @@ export async function peekLink(input: string): Promise<Peek | null> {
   const why = refusal(w.title, w.markdown, host);
   // An episode's page reads as an article here: only its title and author are shown, as for an episode link.
   return why ? { refused: why } : { title: w.title, author: w.author, words: wordCount(w.markdown), type: "article" };
-}
-
-/** A new source filed under an archived skill brings the skill back (D173). */
-export async function unarchive(lib: Library, skills: string[] | undefined): Promise<string[]> {
-  if (!skills?.length || !loadSkills(lib).skills.some((s) => s.archived && skills.includes(s.id))) return [];
-  return withLock(paths.lock(lib), () => unarchiveFiled(lib, skills));
 }
 
 /** A reader upgrade can change the extracted text of the very same book. For self-contained
@@ -879,9 +867,9 @@ export async function addTab(lib: Library, opts: AddOptions & { tab?: Tab } = {}
   if (had) return addSource(lib, tab.url, opts);
   const host = new URL(tab.url).host;
   const draft = await tabDraft(tab, host);
-  const item = await createItem(lib, { ...(await withImages(draft)), skills: opts.skills });
+  const item = await createFiledItem(lib, { ...(await withImages(draft)), skills: opts.skills });
   await makeThumbnail(item);
-  return { ...item, revived: await unarchive(lib, opts.skills) };
+  return item;
 }
 
 async function tabDraft(tab: Tab, host: string): Promise<NewItem> {
@@ -927,8 +915,7 @@ export async function addText(lib: Library, text: string, opts: AddOptions & { h
   const same = sameText(lib, body);
   if (same) return keep(lib, same, opts);
   const title = md.title || nameFromLine(firstWords(body));
-  const item = await createItem(lib, { type: "markdown", title, author: md.author, published: md.published, body, source: { ext: draft ? "html" : "md", data: source }, assets, skills: opts.skills });
-  return { ...item, revived: await unarchive(lib, opts.skills) };
+  return createFiledItem(lib, { type: "markdown", title, author: md.author, published: md.published, body, source: { ext: draft ? "html" : "md", data: source }, assets, skills: opts.skills });
 }
 
 /** Pasted HTML as a Markdown source, its paste kept whole as the original (source.html), which a
@@ -1075,8 +1062,7 @@ export async function addSnippet(lib: Library, s: SnippetInput): Promise<{ item:
   if (!body.trim()) throw new Error("snippet text is empty");
   // A captured selection is plain text from another app, so its first line is its name as it stands ("#1 in sales").
   const title = nameFromLine(body.split("\n")[0]!);
-  const item = await createItem(lib, { type: "snippet", title, body, url: s.url, source_app: s.app, skills: s.skills });
-  await unarchive(lib, s.skills);
+  const item = await createFiledItem(lib, { type: "snippet", title, body, url: s.url, source_app: s.app, skills: s.skills });
   const annotation = addHighlight(item, { exact: item.body.trim(), intent: s.intent ?? "keep", note: s.note, point: s.point, when: s.when });
   return { item, annotation };
 }

@@ -5,7 +5,7 @@ import { listCards, writeCardMeta } from "./cards.ts";
 import { parseYaml, stringifyFrontmatter, loadYaml } from "./frontmatter.ts";
 import { isOther, tidyCollection } from "./collection-name.ts";
 import { errorLine, writeAtomic } from "./fsutil.ts";
-import { allItems, findItem, parseItemMeta, SuggestedSkill, updateItemMeta, type ItemMeta } from "./items.ts";
+import { allItems, createItem, findItem, parseItemMeta, SuggestedSkill, updateItemMeta, type Item, type ItemMeta, type NewItem } from "./items.ts";
 import { nowIso, slugify } from "./ids.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
@@ -309,14 +309,37 @@ function setArchived(doc: YAMLLib.Document, id: string, archived: boolean): bool
   return true;
 }
 
+/** A refusal to restore the skill must leave the original in the inbox and
+ *  no visible source. A duplicate or a preview leaves the filing to its own save. */
+export async function createFiledItem(lib: Library, input: NewItem, already?: () => Item | undefined) {
+  let revived: string[] = [];
+  const item = await createItem(lib, input, already, (save) => {
+    revived = unarchiveFiled(lib, input.preview ? [] : input.skills ?? [], save);
+  });
+  return { ...item, revived };
+}
+
 /** Filing a source under an archived skill brings the skill back (D173): he is learning it again.
- *  Call inside the library lock. Returns the ids it brought back. */
-export function unarchiveFiled(lib: Library, ids: string[]): string[] {
-  const back = loadSkills(lib).skills.filter((s) => s.archived && ids.includes(s.id)).map((s) => s.id);
-  if (!back.length) return back;
-  const doc = loadYaml().parseDocument(readFileSync(paths.skills(lib), "utf8"));
+ *  Call inside the library lock. Restore the original YAML if saving the source fails. */
+export function unarchiveFiled(lib: Library, ids: string[], save?: () => void): string[] {
+  const back = ids.length ? loadSkills(lib).skills.filter((s) => s.archived && ids.includes(s.id)).map((s) => s.id) : [];
+  if (!back.length) {
+    save?.();
+    return back;
+  }
+  const yaml = paths.skills(lib);
+  const before = readFileSync(yaml, "utf8");
+  const doc = loadYaml().parseDocument(before);
   for (const id of back) setArchived(doc, id, false);
-  writeAtomic(paths.skills(lib), doc.toString({ lineWidth: 0 }));
+  writeAtomic(yaml, doc.toString({ lineWidth: 0 }));
+  try {
+    save?.();
+  } catch (e) {
+    try { writeAtomic(yaml, before); } catch (undo) {
+      throw new Error(`${errorLine(e)} Couldn’t restore the previous filing. ${errorLine(undo)}`);
+    }
+    throw e;
+  }
   return back;
 }
 
@@ -577,9 +600,14 @@ export async function fileItemSkills(lib: Library, ref: string, to: string[] | F
       ...(restored && { archived_at: undefined }),
       ...(move && { course: { ...course, part } }),
     });
+    // Adding an existing source can explicitly select a skill it already
+    // has. Bring that skill back too, before the inbox attachment is removed.
+    const save = (write: boolean) => unarchiveFiled(lib, delta?.keepPreview ? delta.filed : added, () => {
+      if (write) writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
+    });
     if (delta && !added.length && !removed.length && !Object.keys(delta.topicSkills ?? {}).length) {
-      if (restored || move || fromFeed) writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
-      return { meta, cards_before: {}, filed: [], preserved: undefined, move, fromFeed, restored, revived: [] };
+      const revived = save(restored || !!move || fromFeed);
+      return { meta, cards_before: {}, filed: [], preserved: undefined, move, fromFeed, restored, revived };
     }
     const exercises = listCards(lib, item.meta.id);
     const before = Object.fromEntries(exercises.map((c) => [c.meta.id, c.meta.skills]));
@@ -613,11 +641,7 @@ export async function fileItemSkills(lib: Library, ref: string, to: string[] | F
         writeTopic({ ...t, meta: { ...t.meta, skills } });
         rollback.push([t.path, text]);
       }
-      const yaml = paths.skills(lib);
-      const prior = added.length ? readFileSync(yaml, "utf8") : "";
-      const revived = added.length ? unarchiveFiled(lib, added) : [];
-      if (revived.length) rollback.push([yaml, prior]);
-      writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
+      const revived = save(true);
       return {
         meta, cards_before: before, filed: added, move, fromFeed, restored, revived,
         preserved: Object.keys(preserved).length ? preserved : undefined,

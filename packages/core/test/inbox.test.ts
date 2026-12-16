@@ -320,3 +320,68 @@ test("a repeated share ID cannot overwrite an unrelated file or consume the new 
   expect(listItems(lib).map(i => i.body)).toEqual(["This source must remain."]);
   expect(readFileSync(join(paths.inbox(lib), queuedLinks(lib)[0]!.file!), "utf8")).toContain("A different file was shared.");
 });
+
+// F-new-archived-skill-import. The file and its request are one retry even when skills.yaml is still readable.
+for (const shared of [true, false]) test(`an unavailable archived skill leaves a new ${shared ? "share" : "direct add"} intact for retry`, async () => {
+  const { addSource, importOnPhone } = await import("../src/ingest/index.ts");
+  const { archiveSkill, loadSkills } = await import("../src/skills.ts");
+  const { allItems } = await import("../src/items.ts");
+  const lib = await tempLibrary();
+  const path = join(import.meta.dir, "fixtures/intake/files/math-note.md");
+  const file = shared ? queueFile(lib, path, ["learning"]) : undefined;
+  const waiting = file ? join(paths.inbox(lib), file.file!) : path;
+  const original = readFileSync(path);
+  await archiveSkill(lib, "learning", true);
+  const blocked = join(lib.root, ".skills.yaml.icloud");
+  writeFileSync(blocked, "unavailable");
+  const add = () => addSource(lib, path, { skills: ["learning"] });
+  const receive = () => importOnPhone(lib, f => f());
+  if (file) expect(await receive()).toMatchObject({ added: [], errors: [{ id: file.id, error: expect.stringContaining("iCloud") }] });
+  else await expect(add()).rejects.toThrow(/iCloud/);
+  const ids = () => allItems(lib, { preview: true }).map(i => i.meta.id);
+  expect({ published: ids(), waiting: queuedLinks(lib).map(l => l.id), intact: existsSync(waiting) })
+    .toEqual({ published: [], waiting: file ? [file.id] : [], intact: true });
+  expect(readFileSync(waiting)).toEqual(original);
+  expect(loadSkills(lib).skills.find(s => s.id === "learning")!.archived).toBe(true);
+  unlinkSync(blocked);
+  const item = file ? (await receive()).added[0]! : await add();
+  expect(item.revived).toEqual(["learning"]);
+  expect(ids()).toEqual(["meta" in item ? item.meta.id : item.id]);
+  if (file) expect(ids()).toEqual([file.id]);
+  expect(queuedLinks(lib)).toEqual([]);
+  expect(loadSkills(lib).skills.find(s => s.id === "learning")!.archived).toBeUndefined();
+});
+
+test("a repeated share under its existing archived skill still revives it and keeps the attachment on failure (F-new-archived-skill-repeat)", async () => {
+  const { addSource, importOnPhone } = await import("../src/ingest/index.ts");
+  const { archiveSkill, loadSkills } = await import("../src/skills.ts");
+  const lib = await tempLibrary();
+  const path = join(import.meta.dir, "fixtures/intake/files/math-note.md");
+  const existing = await addSource(lib, path, { skills: ["learning"] });
+  const file = queueFile(lib, path, ["learning"]);
+  await archiveSkill(lib, "learning", true);
+  const blocked = join(lib.root, ".skills.yaml.icloud");
+  writeFileSync(blocked, "unavailable");
+  const receive = () => importOnPhone(lib, f => f());
+  expect(await receive()).toMatchObject({ added: [], errors: [{ id: file.id, error: expect.stringContaining("iCloud") }] });
+  expect(queuedLinks(lib).map(q => q.id)).toEqual([file.id]);
+  unlinkSync(blocked);
+  expect(await receive()).toMatchObject({ added: [{ id: existing.meta.id, kept: true, revived: ["learning"] }] });
+  expect(loadSkills(lib).skills.find(s => s.id === "learning")!.archived).toBeUndefined();
+  expect(queuedLinks(lib)).toEqual([]);
+});
+
+test("a failed source write leaves its skill archived byte for byte", async () => {
+  const { addSource } = await import("../src/ingest/index.ts");
+  const { archiveSkill } = await import("../src/skills.ts");
+  const lib = await tempLibrary();
+  await archiveSkill(lib, "learning", true);
+  const archived = readFileSync(paths.skills(lib));
+  // A file where the year's source folder should go blocks a new source.
+  const blocker = join(paths.items(lib), String(new Date().getUTCFullYear()));
+  writeFileSync(blocker, "occupied");
+  const path = join(import.meta.dir, "fixtures/intake/files/math-note.md");
+  await expect(addSource(lib, path, { skills: ["learning"] })).rejects.toThrow();
+  expect(readFileSync(paths.skills(lib))).toEqual(archived);
+  expect(readFileSync(blocker, "utf8")).toBe("occupied");
+});

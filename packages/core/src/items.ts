@@ -190,8 +190,12 @@ export function wordCount(s: string): number {
 const oneLine = (title: string) => title.replace(/\s+/g, " ").trim();
 
 /** `already`, asked under the write lock, finds a source that is this one (its link, its text) saved while this
- *  one was read: that one comes back instead, and nothing is written (F572). */
-export async function createItem(lib: Library, input: NewItem, already?: () => Item | undefined): Promise<Item & { already?: true }> {
+ *  one was read: that one comes back instead, and nothing is written (F572).
+ *  A new source can bring back an archived skill under the same lock. If publishing
+ *  fails, restore that skill before another edit can land. */
+export async function createItem(
+  lib: Library, input: NewItem, already?: () => Item | undefined, publish: (save: () => void) => void = (save) => save(),
+): Promise<Item & { already?: true }> {
   // Line ends as every read sees them (Windows and old-Mac files too), so offsets and the hash hold.
   const body = input.body.replace(/\r\n?/g, "\n");
   const title = oneLine(input.title) || "Untitled";
@@ -241,13 +245,13 @@ export async function createItem(lib: Library, input: NewItem, already?: () => I
     };
     if (!shared) {
       madeThisRun(dir);
-      return write(dir);
+      return publish(() => write(dir));
     }
     const stage = mkdtempSync(join(lib.root, ".ore", "share-"));
     try {
       write(stage);
       mkdirSync(dirname(dir), { recursive: true });
-      renameSync(stage, dir);
+      publish(() => renameSync(stage, dir));
     } catch (e) {
       rmSync(stage, { recursive: true, force: true });
       throw e;

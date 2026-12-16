@@ -60,6 +60,25 @@ describe("course links", () => {
 });
 
 describe("adding a course", () => {
+  test("a new course waits for its archived skill before publishing any lessons (F-new-archived-skill-course)", async () => {
+    const lib = await tempLibrary();
+    serve(new Set());
+    await archiveSkill(lib, "learning", true);
+    const blocked = join(lib.root, ".skills.yaml.icloud");
+    writeFileSync(blocked, "unavailable");
+    const add = () => addCourse(lib, plan, { skills: ["learning"] });
+    const first = await add();
+    expect(first.added).toEqual([]);
+    expect(first.failed.map(f => f.part)).toEqual([1, 2, 3]);
+    expect(first.failed[0]!.error).toContain("iCloud");
+    expect(listItems(lib)).toEqual([]);
+    rmSync(blocked);
+    const next = await add();
+    expect(next.added.map(i => i.meta.course!.part)).toEqual([1, 2, 3]);
+    expect(next.revived).toEqual(["learning"]);
+    expect(next.failed).toEqual([]);
+  });
+
   test("each lesson becomes a source in course order; a retry adds only the lessons that failed", async () => {
     const lib = await tempLibrary();
     serve(new Set(["delegation"]));
