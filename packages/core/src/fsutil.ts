@@ -35,13 +35,15 @@ export function requireLocal(path: string): void {
     throw new Error(`“${basename(path)}” is in iCloud. Download it in Finder, then try again.`);
 }
 
+export const REVIEW_LOG = /^\d{4}-\d{2}\b.*\.jsonl$/;
+
 /** The month's logs can include separate devices and conflicted copies. A hidden
  *  placeholder means the history would be incomplete, even with other logs present. */
 export function historyFiles(dir: string, kind: "review" | "session"): string[] {
   requireLocal(dir);
   if (!existsSync(dir)) return [];
   const files = readdirSync(dir);
-  const log = kind === "review" ? /^\d{4}-\d{2}\b.*\.jsonl$/ : /^[^.].*\.jsonl$/;
+  const log = kind === "review" ? REVIEW_LOG : /^[^.].*\.jsonl$/;
   const pending = files.find((f) => f.startsWith(".") && /\.icloud$/i.test(f) && log.test(f.slice(1, -7).toLowerCase()));
   if (pending) throw new Error(`Part of your ${kind} history is in iCloud. Download “${pending.slice(1, -7)}” in Finder, then try again.`);
   return files.filter((f) => log.test(f)).sort().map((f) => join(dir, f));

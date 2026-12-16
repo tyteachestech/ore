@@ -1,5 +1,6 @@
 import { describe, expect, spyOn, test } from "bun:test";
 import * as db from "../src/db.ts";
+import * as reviews from "../src/reviews.ts";
 import { copyFileSync, cpSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { findCard, writeCardContent, writeCardMeta, writeNewCard } from "../src/cards.ts";
@@ -14,7 +15,7 @@ import { calibration, raterStats } from "../src/stats.ts";
 import { addSkill, archiveSkill, loadSkills, reviewSettings, setAiVendor, setReviewSettings, setSkillLook } from "../src/skills.ts";
 import { NO_SKILL } from "../src/no-skill.ts";
 import { cardHistory, dueQueue, libraryStats, recordReview, undoReview } from "../src/study.ts";
-import { level, nextLevelAt, reminderNote, skillGrowth, skillStrength, SOLID_DAYS, today } from "../src/today.ts";
+import { level, nextLevelAt, reminderNote, reviewOpening, skillGrowth, skillStrength, SOLID_DAYS, today } from "../src/today.ts";
 import { tempLibrary } from "./helpers.ts";
 import { readProbe } from "./helpers/read-probe.ts";
 
@@ -150,6 +151,34 @@ describe("new-card limit and skill filter (D58, D60)", () => {
       expect(today(lib, now)).toMatchObject({ due: 1, caught_up: false, new_today: 1 });
     } finally {
       opening.mockRestore();
+    }
+  });
+
+  for (const view of ["Home", "Review"]) test(`${view} counts a Good that arrives after the index opens without queuing it again (F-new-review-arrives-late)`, async () => {
+    const { lib, cards } = await library(1);
+    const now = T();
+    const card = cards[0]!.meta.id;
+    await recordReview(lib, card, { rating: 3, confidence: 2, now: new Date(now.getTime() - 90 * 864e5) });
+    await recordReview(lib, card, { rating: 3, confidence: 2, elapsed_ms: 60_000, now });
+    const file = reviewLogFiles(lib).at(-1)!;
+    renameSync(file, file + ".held");
+    // One new file, one replacement with the same name.
+    if (view === "Review") writeFileSync(file, "");
+    expect(today(lib, now).due).toBe(1);
+    const read = reviews.reviewHistory;
+    const arrival = spyOn(reviews, "reviewHistory").mockImplementationOnce((lib) => {
+      renameSync(file + ".held", file);
+      return read(lib);
+    });
+    try {
+      if (view === "Home") expect(today(lib, now)).toMatchObject({ active_ms: 60_000, due: 0 });
+      else {
+        const start = reviewOpening(lib, now, { start: true });
+        expect(start.today).toMatchObject({ active_ms: 60_000, due: 0 });
+        expect(start.queue).toEqual([]);
+      }
+    } finally {
+      arrival.mockRestore();
     }
   });
 

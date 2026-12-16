@@ -1,9 +1,9 @@
 import { dirname } from "node:path";
-import { withIndex, type CardRow, type LibraryIndex } from "./db.ts";
+import { withIndex, withReviewIndex, type CardRow, type LibraryIndex } from "./db.ts";
 import { errorLine } from "./fsutil.ts";
 import { readItemDir } from "./items.ts";
 import type { Library } from "./library.ts";
-import { readReviews, reviewHistory, type Review } from "./reviews.ts";
+import { readReviews, type reviewHistory, type Review } from "./reviews.ts";
 import { readSessions } from "./sessions.ts";
 import { loadSkills, unfiled } from "./skills.ts";
 import { localDay } from "./ids.ts";
@@ -173,22 +173,20 @@ export interface Today {
   unreadable: { dir: string; error: string }[];
 }
 
-// Read the log after the index refresh so a miss seen by the index also gets its retry.
-function dayInputs(index: LibraryIndex, now: Date) {
-  const { reviews, undone } = reviewHistory(index.lib);
+function dayInputs(index: LibraryIndex, now: Date, { reviews, undone }: ReturnType<typeof reviewHistory>) {
   const receipts = readSessions(index.lib);
   return { reviews, undone, receipts, selected: selectDue(index, now, reviews, receipts), w: loadParams(index.lib) };
 }
 
 export function today(lib: Library, now = new Date()): Today {
-  return withIndex(lib, undefined, (index) => summarize(index, now, dayInputs(index, now)));
+  return withReviewIndex(lib, undefined, (index, history) => summarize(index, now, dayInputs(index, now, history)));
 }
 
 /** A session starts with the whole day's progress even if he picked one skill or one source.
  *  Use one clock, one index check and the same ratings for both. A later refresh checks again. */
 export function reviewOpening(lib: Library, now: Date, opts: QueueOptions) {
-  return withIndex(lib, undefined, (index) => {
-    const day = dayInputs(index, now);
+  return withReviewIndex(lib, undefined, (index, history) => {
+    const day = dayInputs(index, now, history);
     const selection = opts.skills || opts.item || opts.early || opts.newLimit === false
       ? selectDueFrom(day.selected, opts)
       : day.selected;

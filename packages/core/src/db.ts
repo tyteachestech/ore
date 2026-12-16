@@ -5,13 +5,13 @@ import { Database } from "bun:sqlite";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import { annotationsPath, readAnnotations } from "./annotations.ts";
-import { errorLine, fileStamp, logFiles, requireLocal, visible } from "./fsutil.ts";
+import { errorLine, fileStamp, logFiles, requireLocal, REVIEW_LOG, visible } from "./fsutil.ts";
 import { readCardFile } from "./cards.ts";
 import { parseFrontmatter } from "./frontmatter.ts";
 import { ID_END, itemFolders, readItemDir, sourceWaiting } from "./items.ts";
 import { paths, type Library } from "./library.ts";
 import { diagramPath, parseScene, sceneOutline } from "./diagrams.ts";
-import { readReviews, type FsrsState, type Review } from "./reviews.ts";
+import { readReviews, reviewHistory, reviewLogFiles, type FsrsState, type Review } from "./reviews.ts";
 import { loadParams, replay } from "./scheduler.ts";
 import { desiredRetention, loadSkills, type Priority } from "./skills.ts";
 
@@ -129,7 +129,7 @@ function scan(lib: Library, errors: SyncReport["errors"]): { dirs: Map<string, s
     if (/^[0-9A-HJKMNP-TV-Z]{26}\.md$/.test(f)) add(join(cards, f), "card");
   }
   for (const f of ls(paths.topics(lib))) if (f.endsWith(".md")) add(join(paths.topics(lib), f), "topic");
-  for (const f of ls(paths.reviews(lib))) if (f.endsWith(".jsonl")) add(join(paths.reviews(lib), f), "review");
+  for (const f of ls(paths.reviews(lib))) if (REVIEW_LOG.test(f)) add(join(paths.reviews(lib), f), "review");
   add(paths.skills(lib), "config");
   add(paths.fsrsParams(lib), "config");
   return { dirs, files: out };
@@ -704,6 +704,28 @@ export function withIndex<T>(lib: Library, index: LibraryIndex | undefined, f: (
   } finally {
     own.close();
   }
+}
+
+/** Pin the exercise states to the same index read as their log stamps. A quick quiz or sync
+ *  can append between opening the index and reading history. Only in that case refresh once,
+ *  before reporting progress from newer ratings alongside older due dates. */
+export function withReviewIndex<T>(lib: Library, open: LibraryIndex | undefined, read: (index: LibraryIndex, history: ReturnType<typeof reviewHistory>) => T): T {
+  for (const existing of [open, undefined]) {
+    const result = withIndex(lib, existing, (index) => index.db.transaction(() => {
+      const rows = index.db.query<Pick<FileStat, "path" | "stamp">, []>("select path, stamp from files where path glob 'reviews/*'").all();
+      const indexed = new Map(rows.map((r) => [join(lib.root, r.path), r.stamp]));
+      const history = reviewHistory(lib);
+      const files = reviewLogFiles(lib);
+      if (files.length !== indexed.size) return;
+      for (const file of files) {
+        const stat = statSync(file, { throwIfNoEntry: false });
+        if (!stat || fileStamp(stat) !== indexed.get(file)) return;
+      }
+      return { value: read(index, history) };
+    })());
+    if (result) return result.value;
+  }
+  throw new Error("Your review history is still changing. Try again in a moment.");
 }
 
 export function rebuildIndex(lib: Library): SyncReport {
