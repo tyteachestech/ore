@@ -209,6 +209,7 @@ ore edit <item> --filing <json> [--undo]   replay one filing from add, or take i
   topicSkills  Copy the map of topic IDs to skills added by this import. Pass {} if absent so Redo leaves topics added later alone.
   move         If returned, copy the course ID and the lesson’s original and new positions (from and to, starting at 1).
   For the next Undo or Redo, use the filed, preserved and topicSkills returned by the last edit. They name only the changes it made. Keep the original move only when moved is true.
+  Replays leave skill archives alone. Use the import’s revived IDs to restore skills separately. The archive and skills archive commands return changed in JSON. Only reverse a change when changed was true.
   Substitute the IDs from your own result in these examples.
   ore edit "$item" --filing '{"filed":["learning"],"preserved":{"exercise-id":["learning"]},"topicSkills":{"topic-id":["learning"]}}' --undo
   ore edit "$lesson" --filing '{"filed":[],"topicSkills":{},"move":{"course":"course-id","from":2,"to":1}}'

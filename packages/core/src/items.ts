@@ -451,8 +451,6 @@ export async function markOpened(lib: Library, id: string, now = new Date()): Pr
   return updateItemMeta(lib, id, (x) => ({ ...x, status: x.status === "inbox" ? "reading" : x.status, opened_at: nowIso(now) }));
 }
 
-// Archive hides a source from lists and search; nothing is deleted (SPEC: core never deletes item
-// folders) and its cards keep reviewing. `false` brings it back.
 /** A previewed Feed post kept as a source: he highlighted or wrote in it. */
 export async function keepPreview(lib: Library, id: string): Promise<boolean> {
   const kept = await withLock(paths.lock(lib), () => {
@@ -473,8 +471,16 @@ export async function clearLaterAfterKeep(lib: Library) {
   catch { /* Refresh retries cleanup. The save has landed and must still return its Undo. */ }
 }
 
-export async function setItemArchived(lib: Library, id: string, archived: boolean): Promise<ItemMeta> {
-  return updateItemMeta(lib, id, (m) => ({ ...m, archived_at: archived ? (m.archived_at ?? nowIso()) : undefined }));
+/** Archive hides a source but keeps its files and exercises. The history can only
+ *  reverse a change this call made, so check and set the flag under one lock. */
+export async function setItemArchived(lib: Library, id: string, archived: boolean) {
+  return withLock(paths.lock(lib), () => {
+    const item = findItem(lib, id);
+    if (!!item.meta.archived_at === archived) return { ...item.meta, changed: false };
+    const meta = { ...item.meta, archived_at: archived ? nowIso() : undefined };
+    writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
+    return { ...meta, changed: true };
+  });
 }
 
 /** Pins a source to the top of every list it is in (Raycast's Pinned); `false` unpins it. Pinned

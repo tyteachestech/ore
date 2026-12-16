@@ -402,3 +402,30 @@ test("import Redo preserves independent exercise and topic filings on the next U
   expect((await show(id)).skills).toEqual(["ai"]);
   expect({ exercise: exerciseSkills(), topic: topicSkills() }).toEqual({ exercise: ["ai", "learning"], topic: ["ai", "teaching"] });
 });
+
+for (const other of ["archived", "restored"]) test(`an import leaves a source and skill ${other} on another device alone`, async () => {
+  const { lib, ore, add, show } = await library();
+  await ore("skills", "archive", "learning");
+  const receipt = await add("Shared practice", "learning");
+  const step = importHistory([receipt], ore, async () => {});
+  const archived = other === "archived";
+  if (!archived) await step.undo!();
+  const flags = archived ? [] : ["--undo"];
+  await ore("archive", receipt.id, ...flags);
+  await ore("skills", "archive", "learning", ...flags);
+  if (archived) await step.undo!();
+  await step.redo!();
+  if (!archived) await step.undo!();
+  const skill = loadSkills(lib).skills.find((s) => s.id === "learning")!;
+  expect({ source: !!(await show(receipt.id)).archived_at, skill: !!skill.archived }).toEqual({ source: archived, skill: archived });
+});
+
+test("replaying a filing does not revive a skill archived after the import", async () => {
+  const { lib, ore, add } = await library();
+  await add("Practice", "ai");
+  const step = importHistory([await add("Practice", "learning")], ore, async () => {});
+  await step.undo!();
+  await ore("skills", "archive", "learning");
+  await step.redo!();
+  expect(loadSkills(lib).skills.find((s) => s.id === "learning")!.archived).toBe(true);
+});

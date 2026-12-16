@@ -1,5 +1,5 @@
 import { allOrNone } from "./change";
-import type { AddedCourse, AddedSource, AppliedFiling, InboxImports, KeptPost, PhoneImports, ReleasedPost, Skill, ore } from "./ore";
+import type { AddedCourse, AddedSource, AppliedFiling, ArchiveChange, InboxImports, KeptPost, PhoneImports, ReleasedPost, Skill, ore } from "./ore";
 import { inOrder } from "./util";
 
 type Source = Pick<AddedSource | PhoneImports["added"][number], "id" | "kept" | "fromFeed" | "skills" | "restored" | "revived" | "filed" | "preserved" | "topicSkills">;
@@ -61,11 +61,19 @@ export function importHistory(results: (Source | Course)[], run: typeof ore, ref
         : (await run<ReleasedPost>("feed", "unkeep", id, "--if-skills", JSON.stringify(skills))).preview;
     });
   }
-  for (const id of archive) steps.push((redo) => run("archive", id, ...(redo ? ["--undo"] : [])));
+  const archiveStep = (id: string, skill = false) => {
+    let mine = true;
+    return async (redo: boolean) => {
+      if (!mine) return;
+      const result = await run<ArchiveChange>(...(skill ? ["skills"] : []), "archive", id, ...(redo ? ["--undo"] : []));
+      mine = result.changed;
+      if (!mine && !skill) archive.delete(id);
+    };
+  };
+  for (const id of archive) steps.push(archiveStep(id));
   if (!steps.length && !revived.size) return {};
-  // Redo brings the skill back before filing because filing can itself revive
-  // it. If a later step fails, the last inverse must archive the skill again.
-  const skills = [...revived].map((id) => (redo: boolean) => run("skills", "archive", id, ...(redo ? ["--undo"] : [])));
+  // Restore skills before filing, so a failed batch also restores their archive state.
+  const skills = [...revived].map((id) => archiveStep(id, true));
   const keys = [...archive, ...previews.keys(), ...filed, ...[...revived].map((id) => `skill ${id}`)];
   // Pause before undoing lessons. Resume last, after Redo has restored them.
   if (retries.length) keys.push("inbox");

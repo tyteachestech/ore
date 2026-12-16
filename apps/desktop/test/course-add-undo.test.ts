@@ -28,7 +28,7 @@ for (const branch of ["added", "filled", "kept", "partial"]) {
         skills.set(id, args.includes("--undo") ? had.filter((s) => !filed.includes(s)) : [...had, ...filed]);
         return { filed, topicSkills: {}, moved: false } as T;
       } else throw new Error(`Unexpected ${cmd} ${id}`);
-      return undefined as T;
+      return { changed: true } as T;
     };
     const step = importHistory([receipt], run, async () => {});
     await step.undo!();

@@ -3,12 +3,15 @@
 // Types only. The app (apps/desktop/src/ore.ts) imports these and nothing else from here; before this file it
 // kept its own copies, and one had drifted (a search hit's `item` and `snippet`).
 import type {
-  AnchoredAnnotation, askAboutCard, attachAudiobook, chapterRecallFeedback, cardHistory, DiagramResult, explainTerm, gradeAnswer, importOnPhone, importOpml, itemCardSkills, NotesResult, QuestionView, readExerciseChat, recallFeedback, recapAt, research, sourceExcerpt, transcriptOf, TryView,
+  AnchoredAnnotation, archiveSkill, setItemArchived, askAboutCard, attachAudiobook, chapterRecallFeedback, cardHistory, DiagramResult, explainTerm, gradeAnswer, importOnPhone, importOpml, itemCardSkills, NotesResult, QuestionView, readExerciseChat, recallFeedback, recapAt, research, sourceExcerpt, transcriptOf, TryView,
 } from "@ore/core";
 import type { Highlighted, ListedSource, ShownSource } from "./cmd-items.ts";
 export type { AddedCourse, AddedSource, AppliedFiling, InboxImports, SourceList } from "./cmd-items.ts";
 export type { KeptPost, ReleasedPost } from "./cmd-feed.ts";
 import type { DueRow, ShownCard, SkillStatsRow } from "./cmd-study.ts";
+
+/** Whether an archive or restore changed the source or skill. */
+export type ArchiveChange = Awaited<ReturnType<typeof archiveSkill | typeof setItemArchived>>;
 
 /** `ore peek <url>`: what a link will come in as, or why it would be refused; null when there is nothing quick to read. */
 export type { Peek } from "@ore/core";

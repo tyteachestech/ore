@@ -291,13 +291,15 @@ export async function setSkillLook(lib: Library, id: string, look: Partial<Recor
 
 /** Archives a skill, or brings it back (D173): only the flag changes; its sources, cards and FSRS
  *  state stay as they are, so bringing it back is the same call with `false`. */
-export async function archiveSkill(lib: Library, id: string, archived: boolean): Promise<Skill> {
+export async function archiveSkill(lib: Library, id: string, archived: boolean) {
   return withLock(paths.lock(lib), () => {
     const doc = loadYaml().parseDocument(readFileSync(paths.skills(lib), "utf8"));
-    if (!setArchived(doc, id, archived)) throw new Error(`unknown skill "${id}"`);
-    const skill = parseSkillsFile(doc.toJSON()).file.skills.find((s) => s.id === id)!;
+    const skill = parseSkillsFile(doc.toJSON()).file.skills.find((s) => s.id === id);
+    if (!skill) throw new Error(`unknown skill "${id}"`);
+    if (!!skill.archived === archived) return { ...skill, changed: false };
+    setArchived(doc, id, archived);
     writeAtomic(paths.skills(lib), doc.toString({ lineWidth: 0 }));
-    return skill;
+    return { ...skill, archived: archived || undefined, changed: true };
   });
 }
 
@@ -603,7 +605,9 @@ export async function fileItemSkills(lib: Library, ref: string, to: string[] | F
     });
     // Adding an existing source can explicitly select a skill it already
     // has. Bring that skill back too, before the inbox attachment is removed.
-    const save = (write: boolean) => unarchiveFiled(lib, delta?.keepPreview ? delta.filed : added, () => {
+    // Replays handle the original skill restorations separately in importHistory.
+    const revive = delta?.undo !== undefined ? [] : delta?.keepPreview ? delta.filed : added;
+    const save = (write: boolean) => unarchiveFiled(lib, revive, () => {
       if (write) writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
     });
     if (delta && !filed.length) {
