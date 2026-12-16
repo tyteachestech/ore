@@ -588,6 +588,10 @@ export function statSync(p: string) {
 }
 export const lstatSync = statSync;
 export const realpathSync = (p: string) => p;
+// The phone has no symbolic links. The Mac's move command is in the shared table.
+export function readlinkSync(p: string): never {
+  throw err(existsSync(p) ? "EINVAL" : "ENOENT", p);
+}
 
 // The library lock (lock.ts) is a file opened exclusively; the phone runs one command at a time.
 // appendJsonl reads a log's last byte ("r") to see whether it ends in a newline.
@@ -623,5 +627,5 @@ export function utimesSync(p: string, _atime: Date | number, mtime: Date | numbe
 
 export default {
   existsSync, readFileSync, writeFileSync, appendFileSync, mkdirSync, unlinkSync, rmdirSync, rmSync, renameSync, copyFileSync, constants, mkdtempSync,
-  readdirSync, statSync, lstatSync, realpathSync, openSync, readSync, writeSync, closeSync, symlinkSync, cpSync, utimesSync,
+  readdirSync, statSync, lstatSync, readlinkSync, realpathSync, openSync, readSync, writeSync, closeSync, symlinkSync, cpSync, utimesSync,
 };

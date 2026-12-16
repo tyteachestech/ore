@@ -111,7 +111,8 @@ journey("phone: Source actions puts study first, keeps the file tools and opens 
       throw new Error("Archive is cut off on a screen with room for the whole sheet");
     const buttons = await study.getByRole("button").evaluateAll((buttons) => buttons.map((b) => {
       const r = b.getBoundingClientRect(), label = b.querySelector(".name")!;
-      return { top: r.top, fits: r.width >= 44 && r.height >= 44 && label.scrollWidth <= label.clientWidth + 1 &&
+      // Layout rows share an offset. WebKit advances the sheet's translation between rect reads.
+      return { top: (b as HTMLElement).offsetTop, fits: r.width >= 44 && r.height >= 44 && label.scrollWidth <= label.clientWidth + 1 &&
         !!b.querySelector("svg") && b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) };
     }));
     if (buttons.length !== 4 || buttons.some((b) => !b.fits) || new Set(buttons.map((b) => b.top)).size !== (large ? 2 : 1))

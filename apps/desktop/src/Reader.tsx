@@ -1602,8 +1602,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // that takes focus itself, and the text under it can't.
   const openingRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (!PHONE && (!document.activeElement || document.activeElement === document.body) && !document.querySelector('[aria-modal="true"]')) (doc ? scrollRef.current : openingRef.current)?.focus({ preventScroll: true });
-  }, [!doc]);
+    if (!PHONE && (!document.activeElement || document.activeElement === document.body) && !document.querySelector('[aria-modal="true"]')) (doc && !error ? scrollRef.current : openingRef.current)?.focus({ preventScroll: true });
+  }, [!doc, !!error]);
 
   const beside = (t: EventTarget | null) => t instanceof Element && !!readerRef.current?.contains(t) && !!t.closest(".mynotes");
   // A field taken off the page with the keyboard still in it (its page closed) sends no focusout in WebKit.
@@ -4074,7 +4074,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     return (
       <div className="reader">
         {/* The same block as Home's and the list's failure: what went wrong, Try again, and the way out. */}
-        <div className="empty-state err" role="alert">
+        <div className="empty-state err" role="alert" ref={openingRef} tabIndex={-1}>
           <p>{error}</p>
           {!/no longer in your library/.test(error) && (
             <button className="pill-btn" onClick={() => (setError(null), setTries((n) => n + 1))}>

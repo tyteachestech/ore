@@ -1222,7 +1222,9 @@ journey("a source that fails to open says why and offers Try again, which opens 
   await row.waitFor();
   await page.evaluate(() => ((window as Fail).__ORE_FAIL = { show: "The library is busy." }));
   await row.click();
-  await page.locator(".reader [role=alert]").filter({ hasText: "The library is busy." }).waitFor();
+  const alert = page.locator(".reader [role=alert]").filter({ hasText: "The library is busy." });
+  await alert.waitFor();
+  if (!await alert.evaluate((box) => box.contains(document.activeElement))) throw new Error("The failed source left the keyboard on the page.");
   await page.evaluate(() => ((window as Fail).__ORE_FAIL = {}));
   await page.locator(".reader").getByRole("button", { name: "Try again" }).click();
   await page.locator(".doc-head").filter({ hasText: TESTING }).waitFor();
@@ -1637,7 +1639,9 @@ journey("Reader: a source that became available while away opens when the librar
   await page.getByRole("button", { name: /^All sources/ }).click();
   await page.evaluate(() => ((window as unknown as { __ORE_FAIL: object }).__ORE_FAIL = { show: "The library is busy." }));
   await page.locator(".row").filter({ hasText: TESTING }).first().click();
-  await page.locator(".reader [role=alert]").filter({ hasText: "The library is busy." }).waitFor();
+  const alert = page.locator(".reader [role=alert]").filter({ hasText: "The library is busy." });
+  await alert.waitFor();
+  if (!await alert.evaluate((box) => box.contains(document.activeElement))) throw new Error("The failed source left the keyboard on the page.");
   await page.evaluate(() => ((window as unknown as { __ORE_FAIL: object }).__ORE_FAIL = {}));
   await hold(page, "show", 4);
   await awayAndBack(page);
