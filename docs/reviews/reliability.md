@@ -62,14 +62,14 @@ Counting reads separately with a CLI file probe, the active list and archive eac
 
 ## Repeating the browser benchmark
 
-Three compiled rounds at `44afe4f8` on the 953-source fixture gave the following medians. These include waiting for each screen to settle in Chromium. Use the separate Mac and phone tests below for time to the first usable content.
+Three compiled rounds on the 953-source fixture gave the following medians. These include waiting for each screen to settle in Chromium. Use the separate Mac and phone tests below for time to the first usable content.
 
-| Step in ms | Baseline | After |
-| --- | ---: | ---: |
-| Home | 416 | 224 |
-| Learning | 258 | 168 |
-| Open short source | 202 | 160 |
-| Start review | 885 | 393 |
+| Step in ms | Baseline | `44afe4f8` | `b61ed7b8` |
+| --- | ---: | ---: | ---: |
+| Home | 416 | 224 | 226 |
+| Learning | 258 | 168 | 165 |
+| Open short source | 202 | 160 | 167 |
+| Start review | 885 | 393 | 390 |
 
 ## What a second visit reads
 
@@ -109,6 +109,8 @@ Repeating that check at `44afe4f8` after correcting the phone file scans gave 1,
 
 With a checked index at `1c13418e`, the seeded phone build took 1,391 ms on first launch. Its five offline reopens took 1,105, 712, 711, 711 and 697 ms. The slowest skill, Feed, article, picker, first exercise and next exercise took 184, 23, 204, 42, 414 and 36 ms. The separate APFS copy still took **2,307 ms** to open for the first time, then 1,058, 691, 603, 624 and 642 ms.
 
+At `b61ed7b8` the same check opened a freshly generated library of 10,000 exercises, 9,531 due, in 1,165 ms. The five offline reopens took 900, 687, 732, 691 and 652 ms. The slowest results were 173 ms for Learning, 27 ms for Feed, 192 ms for an article, 50 ms for the picker, 258 ms for the first exercise and 36 ms for the next. All were under the targets. A separate two-device check held the file reads after a restart. Sources showed the previous title and replaced it with the Mac's edit once the read finished. The preview cannot confirm a deletion or authorize a write.
+
 ## Offline update in Simulator
 
 On a disposable iPhone 14 running iOS 27.2 the test publication was stopped after the first post arrived. The saved Feed row remained visible on relaunch. Its unsaved link gave a connection error. A downloaded article, its highlights and its note opened. An edit appeared in the local Markdown and rating Again added one iPhone review. Replacing the app built from `0f8ae05c` with `36477081` changed both app and data paths. Nine checksums covering the document, note, highlights, reviews and sessions matched before and after launch. Feed still showed the saved post offline. The Simulator uses the project's test group folder. No signed-in account, physical phone or personal library was used.
@@ -133,7 +135,9 @@ The optimized Simulator build at `43858fba` took **1,910 ms** from web navigatio
 
 At `ba74e69b`, a fresh device store in an optimized Simulator build took **1,757 ms** from web navigation and **6,028 ms** from the host request. Five reopens took 846, 843, 847, 848 and 820 ms from navigation, or 2,726–2,842 ms from the host. A 390-point WebKit run on a freshly generated library took 1,351 ms from navigation and 703–1,139 ms on offline reopens. The slowest skill, cached Feed and article took 177, 24 and 225 ms. The two starting points measure different parts of launch.
 
-A separate run of the native scanner on a disposable Mac disk read 11,726 files totaling 14.7 MB. Two first reads took 1,315 and 1,342 ms for file contents alone. Reading the same folders again took 222 and 223 ms. These are sequential file reads on the Mac. The phone requests multiple groups of files together. A warm disk and a saved index each matter, and a fast repeat run does not establish a fast first launch.
+At `b61ed7b8` Ore asked for the selected folder while React loaded and used a faster parser for simple exercise headers. A fresh index took **1,525 ms** from navigation and **7,218 ms** from the host launch request. Five reopens took 849, 796, 785, 818 and 796 ms from navigation, or 2,705–2,880 ms from the host. The clock includes a frame with Start review enabled. Moving the observer into the entry script still gave **1,578 ms** on a first visit. A separate sample of the process placed 226 of the first 242 main-thread samples in the Simulator loader. The first visit still exceeds 1,500 ms [F-new-iphone-first-index]. None of these runs measures a physical phone.
+
+A separate run of the native scanner on a disposable Mac disk read 11,726 files totaling 14.7 MB. Two first reads took 1,315 and 1,342 ms for file contents alone. Reading the same folders again took 222 and 223 ms. These are sequential file reads on the Mac. The phone requests multiple groups of files together. With 2, 4, 8 and 10 workers, separate first reads took 678, 374, 192 and 154 ms respectively, excluding listing and transfer to WebKit. A warm disk and a saved index each matter, and a fast repeat run does not establish a fast first launch.
 
 That scanner check also revealed that the standard Mac link from `CLAUDE.md` to `AGENTS.md` blocked every upload [F-new-phone-agent-link]. The phone recognizes only that exact link at the library root, never opens it and never sends it. If it replaces a previously synced file, the other device keeps its copy. Repeating the interrupted transfer test with the link present again matched all 42 content files and 13 ratings.
 
@@ -201,6 +205,12 @@ At 04:46:24 Pacific time the seventh test failure occurred during a check of bac
 The Mac now waits for the bundled helper to say it is ready. The helper needs a one-byte go-ahead before it can open a library. If the process closes its output before saying anything and stops with SIGTRAP, the Mac can start one replacement. A second failed start, cancellation or invalid response stops the operation. Once the helper has answered, Ore never sends the command again automatically. After an unexpected stop the message asks the learner to check whether the change was saved [F-new-bun-error-banner]. A large paste travels while the Mac reads output, so neither side fills its pipe and blocks the other [F-new-cli-pipes].
 
 The subprocess tests force a stop before the go-ahead and after saving, and check the difference between the Mac trap status and cancellation. With the production Rust launcher and a locally signed helper, a 408,036-byte paste arrived intact. The exercise first appeared on the next day, the rating count went from zero to one and back to zero after Undo, and the same exercise returned. The source and signed helpers passed 30 commands between them across four fresh and previously indexed libraries with a missing note. In 6,400 further starts the signed helper answered each time, with no replacement needed. These results test the recovery boundary. Bun 1.4.4 can still crash at startup when invoked directly, including in tests and background jobs. The suite has no automatic retry.
+
+## A verified switch to local files
+
+The large speed fixture includes an empty Finder folder and omits 815 originals. The initial refusal named the empty folder [F-new-finder-empty-move]. At `1a9cc385` the empty folder was preserved and the missing originals still blocked the switch. Doctor now advises keeping a source folder and restoring the document when its notes remain [F-new-doctor-delete-advice].
+
+In a disposable home, the test supplied the generated Markdown texts for those 815 mock sources and imported the intake suite’s PDF and EPUB. Doctor reported zero errors and warnings. The CLI verified and switched the 956-source library in 3.696 seconds. An independent SHA-256 comparison matched every one of 12,602 files in both trees, including the hidden history, Feed and 10,000 exercises, plus the exact CLAUDE.md link. The comparison excluded the disposable SQLite database and its journals. The test edited a title, turned off sync and requested the switch again. The title remained, the original tree still matched and the disposable recovery code was unchanged when sync was enabled again. The test used a local directory in the iCloud path layout and a loopback address.
 
 ## Release rehearsal
 
