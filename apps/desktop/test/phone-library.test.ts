@@ -629,3 +629,59 @@ test("a phone scan reads only changed files after acknowledging a skill marker, 
     unchanged: false, changed: true, read: ["skills/Work/.skill"], current: "learning",
   });
 });
+
+// F-new-phone-mid-push. A command can import a share during the network wait between two files.
+test("an inbox entry removed during a push stays on the Mac until a fresh phone listing", async () => {
+  const out = await phone(String.raw`
+    import { command } from "./scripts/mock/phone-shell.ts";
+    import { mkdtempSync, existsSync as onDisk, rmSync } from "node:fs";
+    import { tmpdir } from "node:os";
+    const fs = await import("./src/phone/fs.ts");
+    const disk = mkdtempSync(tmpdir() + "/ore-mid-push-");
+    const inbox = "inbox/lesson.link.json";
+    const dest = "items/2026/lesson-01M9X000000000000000000000";
+    const mac = {};
+    ${paired}
+    const reached = Promise.withResolvers(), release = Promise.withResolvers();
+    const shell = async (cmd, args, options) => {
+      if (cmd === "library_publish" && full) {
+        reached.resolve();
+        await release.promise;
+        throw new Error("full");
+      }
+      return command(disk, cmd, args, args, decodeURIComponent(options?.headers["x-path"] ?? ""));
+    };
+    try {
+      await mountDisk("/lib", disk, shell, { local: true, syncing: true });
+      writeFileSync("/lib/skills.yaml", "settings");
+      writeFileSync("/lib/" + inbox, "waiting");
+      const phone = { ...other, files: fs.syncFiles("/lib", f => f()), state: emptyState() };
+      await sync(phone);
+      await sync(other);
+      writeFileSync("/lib/skills.yaml", "changed");
+      let saving;
+      const remote = { ...other.remote, put: async (...args) => {
+        if (!saving) {
+          full = true;
+          const stage = fs.mkdtempSync("/lib/.ore/share-");
+          writeFileSync(stage + "/doc.md", "published");
+          fs.renameSync(stage, "/lib/" + dest);
+          fs.unlinkSync("/lib/" + inbox);
+          saving = fs.flush();
+          await reached.promise;
+        }
+        return other.remote.put(...args);
+      }};
+      const pushed = await sync({ ...phone, remote });
+      release.resolve();
+      await saving;
+      await sync(other);
+      const held = [mac["skills.yaml"], mac[inbox], mac[dest + "/doc.md"], onDisk(disk + "/" + inbox), pushed.pending];
+      full = false;
+      const retried = await sync(phone);
+      await sync(other);
+      console.log(JSON.stringify({ held, after: [mac[inbox], mac[dest + "/doc.md"], onDisk(disk + "/" + inbox), !!retried.pending] }));
+    } finally { rmSync(disk, { recursive: true, force: true }); }
+  `);
+  expect(out).toEqual({ held: ["changed", "waiting", null, true, true], after: [null, "published", false, false] });
+});
