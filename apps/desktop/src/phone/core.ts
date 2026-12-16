@@ -6,6 +6,7 @@ import { sha256 } from "@noble/hashes/sha2";
 import { bytesToHex } from "@noble/hashes/utils";
 import { parseArgs } from "@pkgjs/parseargs";
 import * as YAML from "yaml";
+import { parseHeader } from "./headers";
 import * as Mdast from "mdast-util-from-markdown";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 import { invoke, isTauri } from "@tauri-apps/api/core";
@@ -44,7 +45,7 @@ g.require = (m: string) => {
   throw new Error(`require(${m}) on iPhone`);
 };
 g.Bun = {
-  YAML: { parse: YAML.parse },
+  YAML: { parse: parseHeader },
   sleep: (ms: number) => new Promise((r) => setTimeout(r, ms)),
   hash: (s: string) => {
     let h = 5381n;
