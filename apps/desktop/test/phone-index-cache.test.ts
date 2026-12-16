@@ -217,13 +217,19 @@ test("a Feed preview waits for every device’s marks even while another file ho
   expect(JSON.parse(result)).toEqual([false, false, false, "Read last night"]);
 });
 
-test("Feed checks only changed URLs and keeps opening beside a stalled document", () => {
+for (const stalled of [1, 2, 6]) test(`Feed checks only changed URLs and keeps opening beside a stalled document (${stalled} reads held)`, () => {
   const result = phoneLibrary(String.raw`
     const { previewFeed } = await import("./src/phone/feed-preview.ts");
     const feed = "https://example.org/rss", url = name => "https://example.org/" + name;
     const article = (id, slug) => doc(id, slug).replace("status: inbox", "status: inbox\nurl: " + url(slug) + "\narchived_at: '2026'");
     const slow = folder + "/doc.md", changed = "items/2026/changed/doc.md", added = "items/2026/added/doc.md";
+    const heldPaths = [slow];
     files[slow] = article(id, "slow");
+    for (let i = 1; i < ${stalled}; ++i) {
+      const path = "items/2026/held-" + i + "/doc.md";
+      heldPaths.push(path);
+      files[path] = article(id.slice(0, -1) + (3 + i), "hold-" + i);
+    }
     files[changed] = article(id.slice(0, -1) + "2", "then");
     files["feeds.yaml"] = JSON.stringify({ feeds: [{ url: feed, title: "News", followed_at: "2025" }] });
     await fs.mountDisk(lib.root, "/folder", shell);
@@ -239,7 +245,7 @@ test("Feed checks only changed URLs and keeps opening beside a stalled document"
       if (cmd === "library_scan") {
         scans++;
         const scan = await shell(cmd, args);
-        for (const entry of scan.files) if (entry[0] === changed || entry[0] === slow) entry[2] = "2";
+        for (const entry of scan.files) if (entry[0] === changed || heldPaths.includes(entry[0])) entry[2] = "2";
         return scan;
       }
       if (cmd === "library_read" && args.paths.includes(slow)) {
@@ -248,7 +254,10 @@ test("Feed checks only changed URLs and keeps opening beside a stalled document"
       }
       if (cmd === "library_bytes") {
         invoked.push(args.path);
-        if (args.path === slow) await held.promise;
+        if (heldPaths.includes(args.path)) {
+          await held.promise;
+          throw new Error("File still unavailable after the preview");
+        }
         return Buffer.from(files[args.path]).toString("base64");
       }
       if (cmd === "library_apply") throw new Error("Preview wrote to the library");
@@ -258,15 +267,54 @@ test("Feed checks only changed URLs and keeps opening beside a stalled document"
     const marks = await fs.openingFeed();
     // A preview that waits the full 500 ms opening budget has already missed it.
     const limit = setTimeout(() => held.resolve(), 500);
-    const view = marks && await previewFeed(lib);
+    const posts = async () => marks && (await previewFeed(lib))?.posts.map(p => p.title);
+    const views = await Promise.all([posts(), posts()]);
+    views.push(await posts());
     clearTimeout(limit);
     const opening = fs.mountingDisk();
     held.resolve();
     await mount;
-    console.log(JSON.stringify({ scans, opening, posts: view?.posts.map(p => p.title), onlyChanges:
-      JSON.stringify(invoked.sort()) === JSON.stringify([added, changed, slow].sort()) }));
+    console.log(JSON.stringify({ scans, opening, views, onlyChanges:
+      JSON.stringify(invoked.sort()) === JSON.stringify([added, changed, ...heldPaths].sort()) }));
   `);
-  expect(JSON.parse(result)).toEqual({ scans: 1, opening: true, posts: ["then", "open"], onlyChanges: true });
+  expect(JSON.parse(result)).toEqual({ scans: 1, opening: true, views: Array(3).fill(["then", "open"]), onlyChanges: true });
+});
+
+test("Feed uses a finished launch batch beyond a stalled batch without rereading or exposing partial articles", () => {
+  const result = phoneLibrary(String.raw`
+    const stalled = Promise.withResolvers(), arrived = Promise.withResolvers();
+    const held = [];
+    for (let n = 0; n < 400; n++) files["items/2026/held-" + n + "/doc.md"] = "still downloading";
+    const available = folder + "/doc.md";
+    files[available] = doc(id, "Ready in the second batch");
+    const mount = fs.mountDisk(lib.root, "/folder", async (cmd, args) => {
+      if (cmd === "library_read") {
+        if (args.paths.includes("skills.yaml")) await stalled.promise;
+        else arrived.resolve();
+      }
+      if (cmd === "library_bytes") {
+        held.push(args.path);
+        await stalled.promise;
+        throw Error("Unavailable");
+      }
+      return shell(cmd, args);
+    });
+    await arrived.promise;
+    await new Promise(resolve => setImmediate(resolve));
+    const visible = [];
+    const stamps = new Map();
+    const show = () => fs.openingDocuments(stamps, (path, text) => { if (path === available && text === files[path]) visible.push(path); });
+    await Promise.all([show(), show()]);
+    await show();
+    let guarded = false;
+    try { fs.readFileSync(lib.root + "/" + available, "utf8"); } catch (e) { guarded = e.code === "EBUSY"; }
+    stalled.resolve();
+    await mount;
+    console.log(JSON.stringify({ previews: visible.length, guarded, reread: held.includes(available), requests: held.length }));
+  `);
+  const resultOfLaunch = JSON.parse(result);
+  expect(resultOfLaunch).toMatchObject({ previews: 3, guarded: true, reread: false });
+  expect(resultOfLaunch.requests).toBeLessThanOrEqual(20);
 });
 
 test("a phone launch retry drops the previous listing’s deleted sources and exercises (F-new-phone-retry-deleted)", () => {

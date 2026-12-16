@@ -357,7 +357,13 @@ export async function saveToDisk() {
 // An iOS update moves the private container. Other mounts keep their own full paths.
 export const folderKey = (root: string, { local, relative }: LibraryMode) => local && relative ? "app:" + relative : root;
 
-type Mount = { scan: FirstScan; ready: Promise<number>; selected: Map<string, Promise<number>> };
+type Mount = {
+  scan: FirstScan;
+  ready: Promise<number>;
+  selected: Map<string, Promise<number>>;
+  documents: Map<string, string>;
+  preview?: Promise<void>;
+};
 let mounting: Promise<Mount | undefined> | undefined;
 export const mountingDisk = () => !!mounting;
 
@@ -388,7 +394,8 @@ export async function mountDisk(prefix: string, root: string, invoke: Invoke, mo
     if (disk !== here) return;
     reconcileListing(scan);
     listOthers(scan.other);
-    return { scan, ready: readFiles(scan.files), selected: new Map<string, Promise<number>>() };
+    const documents = new Map<string, string>();
+    return { scan, ready: readFiles(scan.files, undefined, documents), selected: new Map<string, Promise<number>>(), documents };
   })();
   try {
     const active = await opening;
@@ -496,27 +503,48 @@ export async function openingDocuments(stamps: ReadonlyMap<string, string | unde
   // An offloaded file or a blocked folder keeps its last known URL.
   for (const path of removed) if (!downloading.has(path) && !blockedPath(path)) changed(path, null);
   if (!pending.length) return true;
-  // Keep the other reads moving past one stuck file, with at most two extra
-  // reads in flight. Leave most of Feed's 500 ms budget for opening and drawing
-  // the posts. Anything still missing keeps its last known URL for this preview.
+  // A launch has one listing and one restored catalog. Opening Feed again
+  // shares the work, including any still-stalled native requests.
+  active.preview ??= checkDocuments(here, active, pending);
+  await active.preview;
+  if (opening !== mounting) return false;
+  for (const path of pending) {
+    const text = failed.has(path) ? active.documents.get(path) : readFileSync(here.prefix + "/" + path, "utf8");
+    if (text !== undefined) changed(path, text);
+  }
+  return true;
+}
+
+async function checkDocuments(here: NonNullable<typeof disk>, active: Mount, pending: string[]) {
+  // A document read for Feed never publishes a partial article into the shared file map.
+  const budgetMs = 150, stepMs = 15;
+  const end = Date.now() + budgetMs;
   let next = 0, done = false;
+  const check = async (path: string) => {
+    if (!failed.has(path) || active.documents.has(path)) return;
+    try {
+      const bytes = await readBytes(here, path);
+      if (bytes && disk === here) active.documents.set(path, fatal.decode(bytes));
+    } catch { /* Keep the last URL. The full read reports an unavailable source. */ }
+  };
+  // Two readers. If both stall, let each move on after 15 ms, at most ten
+  // outstanding slow requests each within the 150 ms preview budget.
   const read = async () => {
-    while (!done && opening === mounting && next < pending.length) {
-      const path = pending[next++]!;
-      try {
-        if (!failed.has(path)) changed(path, readFileSync(here.prefix + "/" + path, "utf8"));
-        else {
-          const bytes = await readBytes(here, path);
-          if (!done && bytes && opening === mounting) changed(path, fatal.decode(bytes));
-        }
-      } catch { /* Keep the last URL. The full read reports an unavailable source. */ }
+    const late: Promise<void>[] = [];
+    while (!done && here === disk && next < pending.length && Date.now() < end && late.length < budgetMs / stepMs) {
+      const request = check(pending[next++]!);
+      let slow: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([request, new Promise<void>(resolve => {
+        slow = setTimeout(() => { late.push(request); resolve(); }, stepMs);
+      })]);
+      clearTimeout(slow);
     }
+    await Promise.all(late);
   };
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const budget = new Promise<void>(resolve => { timer = setTimeout(resolve, 150); });
+    const budget = new Promise<void>(resolve => { timer = setTimeout(resolve, budgetMs); });
     await Promise.race([active.ready, Promise.all([read(), read()]), budget]);
-    return opening === mounting;
   } finally {
     done = true;
     clearTimeout(timer);
@@ -560,7 +588,7 @@ async function readOpening(target: { id: string } | "feeds" | "skills.yaml") {
   return true;
 }
 
-async function readFiles(list: Stamped[], opening?: typeof mounting): Promise<number> {
+async function readFiles(list: Stamped[], opening?: typeof mounting, documents?: Map<string, string>): Promise<number> {
   const here = disk!;
   // A scan can say a download finished just before the whole library_read call is
   // interrupted. Keep both placeholders and old copies guarded until we have the
@@ -573,8 +601,16 @@ async function readFiles(list: Stamped[], opening?: typeof mounting): Promise<nu
   const parts: Stamped[][] = [];
   for (let i = 0; i < list.length; i += 400) parts.push(list.slice(i, i + 400));
   // Asked for together: one after another, seven parts of a 950-source library held the launch about 260 ms.
-  const got = await Promise.all(parts.map((files) =>
-    here.invoke<(string | null)[]>("library_read", { root: here.root, paths: files.map(([r]) => r) })));
+  const got = await Promise.all(parts.map(async (files) => {
+    const texts = await here.invoke<(string | null)[]>("library_read", { root: here.root, paths: files.map(([r]) => r) });
+    // Feed can compare the URLs in a completed batch while the rest are still
+    // coming in. Only the full read below publishes the files to other commands.
+    if (documents) files.forEach(([path], i) => {
+      const text = texts[i];
+      if (text != null && path.endsWith("/doc.md")) documents.set(path, text);
+    });
+    return texts;
+  }));
   if (disk !== here || (opening && opening !== mounting)) return 0;
   let landed = 0;
   parts.forEach((batch, n) => {
