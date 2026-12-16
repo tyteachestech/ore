@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
@@ -10,7 +10,7 @@ import { courseLessons } from "../src/courses.ts";
 import { setChapterRecall } from "../src/notes.ts";
 import { addHighlight, readAnnotations } from "../src/annotations.ts";
 import { cutText } from "../src/cut.ts";
-import { findItem, listItems } from "../src/items.ts";
+import { createItem, findItem, listItems, setItemArchived } from "../src/items.ts";
 import { originalViewFile } from "../src/original-view.ts";
 import { doctor } from "../src/doctor.ts";
 import { frontTab } from "../src/ingest/tab.ts";
@@ -1324,6 +1324,34 @@ describe("import coverage: awkward files", () => {
     await expect(addSource(lib, "notes.md")).rejects.toThrow("Check the path");
   });
 
+  test("the same EPUB after extraction changes keeps its active copy and highlights", async () => {
+    const lib = await tempLibrary();
+    const book = file("book.epub");
+    const data = readFileSync(book);
+    const other = Buffer.from(data);
+    other[10] = other[10]! ^ 1;
+    await createItem(lib, { type: "epub", title: "Other edition", body: "Different text.", source: { ext: "epub", data: other } });
+    const original = await createItem(lib, { type: "epub", title: "My copy", body: "An older extraction.", source: { ext: "epub", data } });
+    addHighlight(original, { exact: "older extraction", intent: "keep" });
+    const again = await addSource(lib, book);
+    expect(again.meta.id).toBe(original.meta.id);
+    expect(again.meta.title).toBe("My copy");
+    expect(readAnnotations(again)).toHaveLength(1);
+    const otherLib = await tempLibrary();
+    const latest = await addSource(otherLib, book);
+    const archived = await createItem(lib, { type: "epub", title: "Archived copy", body: latest.body, source: { ext: "epub", data } });
+    await setItemArchived(lib, archived.meta.id, true);
+    expect((await addSource(lib, book)).meta.id).toBe(original.meta.id);
+    expect(listItems(lib)).toHaveLength(2);
+  });
+
+  test("a broken original elsewhere cannot block adding a book", async () => {
+    const lib = await tempLibrary();
+    const bad = await createItem(lib, { type: "epub", title: "Broken original", body: "An unrelated book." });
+    symlinkSync("source.epub", join(bad.dir, "source.epub"));
+    expect((await addSource(lib, file("book.epub"))).meta.id).not.toBe(bad.meta.id);
+  });
+
   test("the same file added twice is the source already here, filed under the new skill too", async () => {
     const lib = await tempLibrary();
     const f = put("notes.md", "# Same\n\nThe same text, dropped twice.");
@@ -1597,6 +1625,51 @@ describe("import coverage: video", () => {
     const item = await addSource(await tempLibrary(), "https://www.ted.com/talks/sir_ken_robinson_do_schools_kill_creativity");
     expect(item.meta).toMatchObject({ type: "article", title: "Do schools kill creativity?", author: "Sir Ken Robinson", published: "2006-06-27" });
     expect(item.body).toBe("[00:02] Good morning. Creativity is as important as literacy.\n");
+  });
+
+  test("a lesson with a VideoObject keeps the transcript and the written exercise", async () => {
+    ytdlp({ title: "Drawing a leaf", webpage_url: "https://www.youtube.com/watch?v=oreGolden02", subtitles: { en: [{ ext: "vtt", url: "https://captions.test/en.vtt" }] } });
+    const url = "https://example.com/notebook";
+    serve({ [url]: { body: web("lesson-video.html"), type: HTML }, "https://captions.test/en.vtt": { body: VTT, type: "text/vtt" } });
+    const item = await addSource(await tempLibrary(), url);
+    expect(item.meta).toMatchObject({ type: "article", title: "A field notebook", author: "Maya Reed", published: "2026-11-28T09:00:00+00:00", video: "https://www.youtube.com/watch?v=oreGolden02" });
+    expect(item.body).toStartWith("## Video transcript\n\n[00:00] Welcome to the talk.");
+    expect(item.body).toContain("[01:00] Then we train the model.");
+    expect(item.body).toContain("Take a pencil");
+    expect(item.body).toContain("## Back at home");
+    expect(item.body).toContain("mark your corrections in blue.");
+  });
+
+  test("Open edX: read every tab in order, without the player controls or raw markup", async () => {
+    ytdlp({ title: "Reading the scale", webpage_url: "https://www.youtube.com/watch?v=oreGolden03", subtitles: { en: [{ ext: "vtt", url: "https://captions.test/en.vtt" }] } });
+    const url = "https://example.com/courseware/cup";
+    serve({ [url]: { body: web("sequence.html"), type: HTML }, "https://captions.test/en.vtt": { body: VTT, type: "text/vtt" } });
+    const item = await addSource(await tempLibrary(), url);
+    expect(item.meta).toMatchObject({ type: "article", title: "Reading a measuring cup", video: "https://www.youtube.com/watch?v=oreGolden03" });
+    expect(item.body).toContain("[00:00] Welcome to the talk.");
+    expect(item.body).toMatch(/## The first mark[\s\S]*Place the cup[\s\S]*## A second reading[\s\S]*empty the cup/);
+    expect(item.body).toContain(`[Exercise](${url})`);
+    expect(item.body).not.toContain("learner_id");
+    expect(item.body).toContain("## Share your learning");
+    expect(item.body).toContain("https://example.org/discuss");
+    expect(item.body).not.toMatch(/data-block|<div|Hide captions|seq_contents/);
+    expect(readFileSync(join(item.dir, "source.html"), "utf8")).toContain("seq_contents_1");
+  });
+
+  test("Open edX refuses an unreadable tab, missing video or failed player", async () => {
+    const url = "https://example.com/courseware/cup";
+    const lib = await tempLibrary();
+    const page = web("sequence.html");
+    const read = (body: string) => {
+      serve({ [url]: { body, type: HTML } });
+      return addSource(lib, url);
+    };
+    await expect(read(page.replace("vertical", "unknown"))).rejects.toThrow(/course tab/);
+    await expect(read(page.replace("oreGolden03", "missing"))).rejects.toThrow(/lesson video/);
+    writeFileSync(join(bin, "yt-dlp"), '#!/bin/sh\necho "video unavailable" >&2\nexit 1\n');
+    chmodSync(join(bin, "yt-dlp"), 0o755);
+    await expect(read(page)).rejects.toThrow(/video unavailable/i);
+    expect(listItems(lib)).toHaveLength(0);
   });
 
   test("a Claude Academy lesson: its page's text and its video's transcript, the video named in the lesson's own script (Codex sweep 8)", async () => {

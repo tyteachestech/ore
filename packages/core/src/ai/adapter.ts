@@ -1,6 +1,6 @@
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { z } from "zod";
 import type { AiStamp } from "../items.ts";
 import type { Library } from "../library.ts";
@@ -51,6 +51,7 @@ export interface AgentResult<T> {
 export interface WebSeen { searched: boolean; pages: { url: string; title: string; text: string }[]; /** codex: each result's snippet, not the page's text, so a quote can't be checked against it. */ snippets?: true }
 
 interface RawRun {
+  readDenied?: boolean;
   output: unknown; // parsed JSON (or a string to parse)
   model: string;
   usage: Usage;
@@ -247,7 +248,7 @@ export function vendorFailure(vendor: Vendor, r: Exec): Error {
 
 /** A `claude -p --output-format json` run's result (or, for a stream-json run, its last `result` event), or why it failed. */
 function claudeResult(r: Exec, events?: StreamEvent[]) {
-  let out: ClaudeOut & { is_error?: boolean; subtype?: string; result?: string; structured_output?: unknown; modelUsage?: Record<string, { outputTokens?: number }> };
+  let out: ClaudeOut & { permission_denials?: { tool_name?: string; tool_input?: { file_path?: string } }[]; is_error?: boolean; subtype?: string; result?: string; structured_output?: unknown; modelUsage?: Record<string, { outputTokens?: number }> };
   try {
     out = events ? (events.findLast((e) => e.type === "result") as typeof out) : JSON.parse(r.stdout);
   } catch {
@@ -267,6 +268,8 @@ function claudeResult(r: Exec, events?: StreamEvent[]) {
   return out;
 }
 
+const realFile = (f: string) => { try { return realpathSync(f); } catch { return f; } };
+
 /** The tools a claude task gets, and what each may touch (D292). File tools only for a task that names
  *  files: each tool's definition is input on every call, and a task given everything in its input (grading) has
  *  nothing to read. What it may read is those files and no others: a task reads text Ore didn't write (an imported
@@ -275,8 +278,7 @@ function claudeResult(r: Exec, events?: StreamEvent[]) {
  *  through each file's folder (a source's doc.md sits beside its images). The rule names the real path, since
  *  claude refuses one through a symlink (/tmp on a Mac). Files in the task's `cwd` are readable with no rule. */
 export function claudeTools(task: Pick<AgentTask<unknown>, "files" | "web">): { tools: string[]; allowed: string[] } {
-  const real = (f: string) => { try { return realpathSync(f); } catch { return f; } };
-  const files = [...new Set((task.files ?? []).map(real))];
+  const files = [...new Set((task.files ?? []).map(realFile))];
   const read = task.web ? files.map((f) => `Read(/${f})`) : [...new Set(files.map((f) => `Read(/${dirname(f)}/**)`))];
   const web = task.web ? ["WebSearch", "WebFetch"] : [];
   return { tools: [...(files.length ? (task.web ? ["Read"] : ["Read", "Grep", "Glob"]) : []), ...web], allowed: [...read, ...web] };
@@ -317,7 +319,10 @@ async function runClaude(system: string, message: string, schema: object, task: 
   const ran = events?.find((e) => e.type === "system" && e.subtype === "init" && typeof e.model === "string")?.model as string | undefined;
   // A session picked up again reports what the whole session has cost so far, not this run: no figure is better than that one.
   const { cost_usd, ...tokens } = claudeUsage(out);
-  return { output: out.structured_output ?? out.result, model: ran ?? usage[0]?.[0] ?? model ?? "claude-default", usage: resume ? tokens : { ...tokens, ...(cost_usd !== undefined ? { cost_usd } : {}) }, ...(events ? { web: webSeen(events) } : {}), ...(session ? { session } : {}) };
+  // A valid JSON answer can still be a guess after a denied read. Only check the files this job requires.
+  const readDenied = out.permission_denials?.some(({ tool_name, tool_input }) =>
+    tool_name === "Read" && tool_input?.file_path && task.files?.includes(realFile(resolve(task.cwd, tool_input.file_path))));
+  return { readDenied, output: out.structured_output ?? out.result, model: ran ?? usage[0]?.[0] ?? model ?? "claude-default", usage: resume ? tokens : { ...tokens, ...(cost_usd !== undefined ? { cost_usd } : {}) }, ...(events ? { web: webSeen(events) } : {}), ...(session ? { session } : {}) };
 }
 
 type StreamEvent = { type?: string; subtype?: string; model?: unknown; message?: { content?: unknown }; tool_use_result?: unknown; [k: string]: unknown };
@@ -486,7 +491,10 @@ export async function runAgent<T>(lib: Library, task: AgentTask<T>): Promise<Age
   const schema = vendorSchema(task.schema, vendor);
   const run = vendor === "claude" ? runClaude : runCodex;
   const opts: RunOpts = { model: aiModel(lib, vendor, job), resume: task.session?.id };
-  let message = userMessage(task.input, task.files ?? []);
+  // A symlink and its target can be different permissions. Name the same file in the prompt and the rule.
+  if (vendor === "claude" && task.files) task = { ...task, files: task.files.map(realFile) };
+  const request = userMessage(task.input, task.files ?? []);
+  let message = request;
   let lastError = "";
   let usage: Usage = { input_tokens: 0, output_tokens: 0 };
   // What every attempt's web search returned: the retry's reason lists the first one's pages, so a retry
@@ -506,6 +514,10 @@ export async function runAgent<T>(lib: Library, task: AgentTask<T>): Promise<Age
     }
     usage = addUsage(usage, raw.usage);
     model = raw.model;
+    if (raw.readDenied) {
+      logged(attempt, false);
+      throw new Error("Claude couldn’t read the source. Check file access and try again.");
+    }
     opts.resume = raw.session ?? opts.resume;
     if (raw.web) web = web ? { ...raw.web, searched: web.searched || raw.web.searched, pages: [...web.pages, ...raw.web.pages.filter((p) => !web!.pages.some((q) => samePage(q.url, p.url)))] } : raw.web;
     try {
@@ -518,7 +530,7 @@ export async function runAgent<T>(lib: Library, task: AgentTask<T>): Promise<Age
     } catch (e) {
       lastError = (e as Error).message;
       // In a session the task is already there: only the reason goes back.
-      message = `${task.session ? "" : `${userMessage(task.input, task.files ?? [])}\n\n`}Your previous output was invalid: ${lastError}\nReturn only JSON that matches the schema.`;
+      message = `${task.session ? "" : `${request}\n\n`}Your previous output was invalid: ${lastError}\nReturn only JSON that matches the schema.`;
     }
   }
   logged(2, false);

@@ -55,3 +55,17 @@ test("wordCount counts runs of non-space, whatever the space", () => {
   const split = (s: string) => s.split(/\s+/).filter(Boolean).length;
   for (const s of ["", "   ", "one", " two  words\n", "tabs\tand\r\nlines nbsp em　wide﻿bom sep", "間隔反復 は 記憶術", "a​b zero-width stays one"]) expect(wordCount(s)).toBe(split(s));
 });
+
+test("a complete source title outranks a shorter article repeating the same words", async () => {
+  const lib = await tempLibrary();
+  const book = await createItem(lib, { type: "epub", title: "Spring Tides", body: "A very long chapter about water. ".repeat(3000) });
+  const other = await createItem(lib, { type: "article", title: "Spring tides around the world", body: "Spring tides. ".repeat(30) });
+  const index = openIndex(lib);
+  try {
+    expect(index.search("spring tides", 1)[0]?.item).toBe(book.meta.id);
+    expect(index.search("Spring Tides", 1, true)[0]?.item).toBe(book.meta.id);
+    expect(index.search("Spring Tides", 1, true, [other.meta.id, book.meta.id])[0]?.item).toBe(other.meta.id);
+  } finally {
+    index.close();
+  }
+});

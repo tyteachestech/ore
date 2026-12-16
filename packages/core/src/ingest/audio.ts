@@ -1,3 +1,4 @@
+import { pageNodes } from "./json-ld.ts";
 import { parseHTML } from "linkedom";
 import { cleanDate } from "./check.ts";
 import { AUDIO_TYPES } from "./hear.ts";
@@ -254,20 +255,11 @@ function ldEpisode(html: string): Partial<Pick<Episode, "audio" | "language" | "
       return u && (AUDIO_FILE.test(u) || /^audio\//i.test(String(o.encodingFormat ?? ""))) ? [u] : [];
     })[0];
   let title: string | undefined;
-  for (const m of html.matchAll(/<script\b[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
-    let data: unknown;
-    try {
-      data = JSON.parse(m[1]!);
-    } catch {
-      continue;
-    }
-    const nodes = [data].flat().flatMap((n) => (n && typeof n === "object" ? [n, ...[(n as Record<string, unknown>)["@graph"] ?? []].flat()] : [])) as Record<string, unknown>[];
-    for (const n of nodes) {
-      if (!n || typeof n !== "object" || ![n["@type"]].flat().some((t) => /^(?:PodcastEpisode|RadioEpisode)$/.test(String(t)))) continue;
-      const u = media(n.associatedMedia) ?? media(n.audio);
-      if (u) return { audio: u, language: languageTag(typeof n.inLanguage === "string" ? n.inLanguage : undefined) };
-      if (!n.associatedMedia && !n.audio && !n.video && typeof n.name === "string") title ??= n.name.trim() || undefined;
-    }
+  for (const n of pageNodes(html)) {
+    if (![n["@type"]].flat().some((t) => /^(?:PodcastEpisode|RadioEpisode)$/.test(String(t)))) continue;
+    const u = media(n.associatedMedia) ?? media(n.audio);
+    if (u) return { audio: u, language: languageTag(typeof n.inLanguage === "string" ? n.inLanguage : undefined) };
+    if (!n.associatedMedia && !n.audio && !n.video && typeof n.name === "string") title ??= n.name.trim() || undefined;
   }
   return title ? { title } : undefined;
 }

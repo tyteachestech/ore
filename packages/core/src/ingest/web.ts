@@ -11,6 +11,7 @@ import { td, unlinkFileNames } from "./markdown.ts";
 import { plainText } from "./plain.ts";
 import { joinMatrixTables } from "./mathml.ts";
 import { chatMarkdown, notionMarkdown } from "./rendered.ts";
+import { courseSequence } from "./sequence.ts";
 import { youtubeId } from "./youtube.ts";
 
 export interface WebDoc {
@@ -18,6 +19,8 @@ export interface WebDoc {
   author?: string;
   published?: string;
   markdown: string;
+  /** A course player whose transcript is required for this page (D92). */
+  lessonVideo?: string;
   /** A chat he had with an AI, shared from its app: whose it is. */
   chat?: "claude";
   /** Pictures the page draws itself (its Vega charts), which the Markdown shows as `assets/<name>`. */
@@ -936,6 +939,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
   if (pre) return pre;
   if (deck) return deck;
   const { document } = parseHTML(html);
+  const sequence = html.includes("seq_contents") && courseSequence(document as unknown as Document, url);
   templatePost(document as unknown as Document);
   // A forum's thread, rebuilt for the reader; a link partway into one is refused, not read as the page.
   const poster = hackerNews(document as unknown as Document, url) ?? (await discourse(document as unknown as Document, url));
@@ -976,16 +980,19 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     for (const m of document.querySelectorAll('meta[property="og:image"], meta[name="twitter:image"], meta[name="sailthru.image.full"]')) m.remove();
     document.head?.insertAdjacentHTML("afterbegin", '<meta property="og:image" content="https://ore.invalid/none">');
     Object.defineProperty(document, "defaultView", { value: null });
-    const r = await quiet(() => Defuddle(document as unknown as Document, url, { markdown: true }));
+    // Every tab is part of a lesson, even short tabs that look like related links or a share footer.
+    const keepTabs = sequence ? { contentSelector: "article", removeExactSelectors: false, removePartialSelectors: false, removeLowScoring: false, removeContentPatterns: false } : {};
+    const r = await quiet(() => Defuddle(document as unknown as Document, url, { markdown: true, ...keepTabs }));
     const markdown = strayMarks(chartLinks(inlineMath(cellBreaks(htmlTables(r.content.trim())))));
-    if (markdown.length > min) {
+    if (markdown.length > (sequence ? 0 : min)) {
       // Only the charts the article kept (one in a sidebar is gone with it).
       const assets = charts.filter((a) => markdown.includes(`assets/${a.name}`));
-      return { title: siteless(r.title, named) || url, author: paper ?? poster ?? cleanAuthor(r.author) ?? cleanAuthor(linked), published: cleanDate(r.published) ?? shown, markdown: markdown + "\n", ...(assets.length ? { assets } : {}) };
+      return { ...(sequence && sequence.video ? { lessonVideo: sequence.video } : {}), title: siteless(r.title, named) || url, author: paper ?? poster ?? cleanAuthor(r.author) ?? cleanAuthor(linked), published: cleanDate(r.published) ?? shown, markdown: markdown + "\n", ...(assets.length ? { assets } : {}) };
     }
   } catch {
     // fall through to Readability
   }
+  if (sequence) throw new Error("This course tab couldn’t be read. Open the lesson and add it from your browser.");
   let named: ReturnType<typeof names> | undefined;
   const r = (() => {
     try {

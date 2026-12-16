@@ -1,5 +1,5 @@
 import { hasMark } from "../marks.ts";
-import { constants, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { inlineMath } from "./inline-math.ts";
 import type { Region } from "./paddle.ts";
 import { paddlePath } from "./paddle-path.ts";
@@ -719,9 +719,9 @@ export async function importOnPhone(lib: Library, turn: Turn) {
 
 async function saveSource(lib: Library, input: string, opts: AddOptions, isUrl: boolean, ready: NewItem, prepared?: Awaited<ReturnType<typeof prepareWebPicture>>): Promise<Item & Partial<Kept>> {
   // The same file added again (dropped twice, or a copy) is the source already here.
-  let same = !isUrl && sameText(lib, ready.body);
+  let same = !isUrl && sameFile(lib, ready);
   // Looked for again under the write lock: the same link or file added at once by another add (F572).
-  const made = same ? undefined : await createItem(lib, { ...ready, skills: opts.skills, preview: opts.preview }, () => (isUrl ? byLink(lib, input, true) : sameText(lib, ready.body)));
+  const made = same ? undefined : await createItem(lib, { ...ready, skills: opts.skills, preview: opts.preview }, () => (isUrl ? byLink(lib, input, true) : sameFile(lib, ready)));
   if (made?.already && opts.preview) return made; // a Feed post opened twice at once is still only being read
   if (made?.already) same = made;
   const item = same ? await keep(lib, same, opts, ready) : made!;
@@ -784,6 +784,33 @@ export async function peekLink(input: string): Promise<Peek | null> {
 /** A new source filed under an archived skill brings the skill back (D173). */
 export async function unarchive(lib: Library, skills: string[] | undefined): Promise<void> {
   if (skills?.length && loadSkills(lib).skills.some((s) => s.archived && skills.includes(s.id))) await withLock(paths.lock(lib), () => unarchiveFiled(lib, skills));
+}
+
+/** A reader upgrade can change the extracted text of the very same book. For self-contained
+ *  documents also compare the original, checking size before reading any bytes. A saved page
+ *  or Markdown file may depend on neighbouring files, so its bytes alone aren't its content. */
+function sameFile(lib: Library, draft: NewItem): Item | undefined {
+  const src = draft.source;
+  if (!src || !("data" in src) || typeof src.data === "string" || !["epub", "pdf", "docx", "xlsx", "pptx", "rtf"].includes(src.ext)) return sameText(lib, draft.body);
+  const items = allItems(lib, { preview: true }).filter((i) => !i.meta.course);
+  const hash = sha256(draft.body.replace(/\r\n?/g, "\n"));
+  const bytes = src.data;
+  const original = (i: Item) => {
+    if (i.meta.type !== draft.type) return false;
+    const path = join(i.dir, `source.${src.ext}`);
+    try {
+      const info = lstatSync(path, { throwIfNoEntry: false });
+      return !!info?.isFile() && info.size === bytes.byteLength && readFileSync(path).equals(bytes);
+    } catch {
+      return false; // An inaccessible original elsewhere is no evidence of a match.
+    }
+  };
+  // An old duplicate with today's extracted text may have been archived to keep the copy with progress.
+  for (const archived of [false, true]) {
+    const group = items.filter((i) => !!i.meta.archived_at === archived);
+    const match = group.find((i) => i.meta.text_sha256 === hash) ?? group.find(original);
+    if (match) return match;
+  }
 }
 
 /** The source already here with this text (a file dropped twice, text pasted again), by the hash createItem

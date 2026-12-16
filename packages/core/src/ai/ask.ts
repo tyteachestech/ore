@@ -131,14 +131,36 @@ export function splitPassages(body: string): Omit<Passage, "id" | "item" | "titl
   return out;
 }
 
+// A comparison can fill the shortlist with a single subject (F729). Keep the six strongest
+// overall results and let each side nominate one source. Prefer the whole clause. If the same
+// sources win again, look for evidence for a distinct term. Never open more than eight files.
+function sourceCandidates(index: LibraryIndex, question: string, terms: string[]): string[] {
+  const ranked = index.sourcesMatching(terms, 8);
+  if (ranked.length < 8) return ranked;
+  const parts = question.split(/\b(?:and|versus|vs)\b/i).map(queryTerms).filter((part) => part.length);
+  if (parts.length < 2) return ranked;
+  const picks = new Set(ranked.slice(0, 6));
+  for (const part of parts.slice(-2)) {
+    // Bound the additional index lookups even when the question includes earlier chat turns.
+    const alternatives = part.length > 1 ? part.slice(0, 4).map((t) => [t]) : [];
+    for (const query of [part, ...alternatives]) {
+      const best = index.sourcesMatching(query, 1)[0];
+      if (best && !picks.has(best)) {
+        picks.add(best);
+        break;
+      }
+    }
+  }
+  return [...new Set([...picks, ...ranked])].slice(0, 8);
+}
+
 /** The passages most likely to answer the question: up to `max` in all, at most five per source.
  *  `only` searches that one source (no cap per source) or those sources instead of the whole library
  *  (the tutor's "this source", or the sources he @-mentioned). */
 export function retrieve(lib: Library, question: string, max = PASSAGES, only?: string | string[], index?: LibraryIndex): Passage[] {
   const terms = queryTerms(question);
   if (!terms.length) return [];
-  // Six lost a two-source question's second source among 250.
-  const ids = only === undefined ? withIndex(lib, index, (idx) => idx.sourcesMatching(terms, 8)) : [only].flat();
+  const ids = only === undefined ? withIndex(lib, index, (idx) => sourceCandidates(idx, question, terms)) : [only].flat();
   // Link targets and footnote marks aren't words he reads; a word in the title or heading counts as half a match.
   const tokens = (s: string) => s.replace(/\]\([^)]*\)|\[\^\d+\]/g, " ").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
   const words = (s: string) => new Set(tokens(s));

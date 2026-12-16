@@ -1,7 +1,7 @@
 // bun:sqlite for the core on iPhone (phase 0 feel test): the same calls over sql.js (SQLite in
 // WebAssembly). The index is a disposable cache (D5), so it lives in memory and is rebuilt at launch.
 // sql.js's stock build has FTS4, not FTS5: the search statements are rewritten for it, without bm25's
-// ranking (hits come in library order). Phase 1 uses the phone's own SQLite instead.
+// ranking (library order breaks ties after exact titles). Phase 1 uses the phone's own SQLite instead.
 import initSqlJs, { type Database as SqlJsDb, type SqlValue } from "sql.js";
 
 let SQL: Awaited<ReturnType<typeof initSqlJs>> | null = null;
@@ -28,7 +28,17 @@ const fix = (sql: string) =>
 const bind = (p: unknown[]): SqlValue[] => p.map((v) => (typeof v === "boolean" ? Number(v) : v === undefined ? null : (v as SqlValue)));
 const params = (p: unknown[]) => bind(p.length === 1 && Array.isArray(p[0]) ? p[0] : p);
 /** FTS5's prefix query is `"word"*`; FTS4 wants the star inside the quotes. */
-const matchParams = (sql: string, p: unknown[]) => params(p).map((v) => (/\bfts match \?/i.test(sql) && typeof v === "string" ? v.replace(/"([^"]*)"\*/g, '"$1*"') : v));
+const matchParams = (sql: string, p: unknown[]) => {
+  const values = params(p);
+  // Only the MATCH expression uses FTS syntax. Later parameters can be literal source titles.
+  const match = /\bfts match \?/i.exec(sql);
+  if (match) {
+    const i = sql.slice(0, match.index).split("?").length - 1;
+    const term = values[i];
+    if (typeof term === "string") values[i] = term.replace(/"([^"]*)"\*/g, '"$1*"');
+  }
+  return values;
+};
 
 export class Database {
   private db: SqlJsDb;

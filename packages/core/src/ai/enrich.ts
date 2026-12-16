@@ -115,10 +115,17 @@ export function pendingPrequestions(item: Item, cards: Card[]): { n: number; q: 
   return (item.meta.prequestions ?? []).map((p, i) => ({ n: i + 1, q: p.q, skipped: !!p.skipped })).filter((p) => !p.skipped && !drafted.has(p.n)).map(({ n, q }) => ({ n, q }));
 }
 
+// Older runs could save a whole set of bracketed error placeholders. Only replace these before any answers, skips or completion.
+const placeholder = (q: string) => /^\s*\[placeholder\b/i.test(q);
+function needsQuestions({ meta }: Item): boolean {
+  return !meta.enriched_at || ((meta.status === "inbox" || meta.status === "reading") && !!meta.prequestions?.length && !hasAttempts(meta)
+    && meta.prequestions.every((p) => !p.skipped && placeholder(p.q)));
+}
+
 // Also true when the source note changed since the last enrich drafted from it,
 // or a finished item has prequestions without a review item.
 export function needsEnrich(item: Item, cards: Card[], now = new Date()): boolean {
-  return !item.meta.enriched_at || pendingHighlights(item, cards, now).length > 0 || pendingNotes(item) !== null || pendingPrequestions(item, cards).length > 0;
+  return needsQuestions(item) || pendingHighlights(item, cards, now).length > 0 || pendingNotes(item) !== null || pendingPrequestions(item, cards).length > 0;
 }
 
 export interface EnrichResult {
@@ -192,7 +199,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
   const notes = pendingNotes(item);
   const preqs = pendingPrequestions(item, allCards);
   const base = { item: item.meta.id, title: item.meta.title, prequestions: (item.meta.prequestions ?? []).map((p) => p.q), skills: item.meta.skills, topics: item.meta.topics, topics_created: [], cards: [] };
-  if (item.meta.enriched_at && !pending.length && notes === null && !preqs.length) return { ...base, skipped: "already enriched; no new highlights to plan, note changes or undrafted prequestions" };
+  if (!needsQuestions(item) && !pending.length && notes === null && !preqs.length) return { ...base, skipped: "already enriched; no new highlights to plan, note changes or undrafted prequestions" };
 
   const all = loadSkills(lib).skills;
   // The AI never files under an archived skill (D173), unless the source already is.
@@ -204,7 +211,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
   const plainIds = new Set(plain.map((a) => a.id));
   const keyIds = pending.filter((a) => a.intent === "card" || a.intent === "question").map((a) => a.id);
   const preqNs = preqs.map((p) => p.n);
-  const questions = item.meta.enriched_at ? [] : openQuestions(lib, item);
+  const questions = needsQuestions(item) ? openQuestions(lib, item) : [];
   const questionIds = new Set(questions.map((q) => q.id));
   const { data, ai, usage } = await runAgent(lib, {
     prompt: "enrich",
@@ -237,6 +244,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
       plain_cap: cap,
     },
     check: (d) => {
+      if (d.prequestions.some(placeholder)) return "Read the source and return real prequestions, without placeholders.";
       if (notes === null && d.drafts.some((x) => x.from_notes)) return "from_notes drafts are only allowed when `notes` is given";
       if (d.drafts.some((x) => x.from_notes && x.annotation !== null)) return "from_notes drafts must have annotation null";
       const fromPreq = d.drafts.filter((x) => x.prequestion !== null);
@@ -291,7 +299,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
     // Compare the complete saved row before projecting it to the prompt.
     const sent = new Map(submitted.map((a) => [a.id, JSON.stringify(a)]));
     const liveHighlights = new Set(readAnnotations(fresh).filter((a) => sent.has(a.id) && sent.get(a.id) === JSON.stringify(a)).map((a) => a.id));
-    const firstRun = !fresh.meta.enriched_at;
+    const firstRun = needsQuestions(fresh);
     const created: string[] = [];
     const slugs = data.topics.map((t) => {
       const { topic, created: isNew } = ensureTopic(lib, { slug: slugify(t.slug), name: t.name, status: "active", skills: skillIds, summary: t.summary, ai });
