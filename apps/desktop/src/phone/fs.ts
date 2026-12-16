@@ -224,7 +224,7 @@ const TRIES = 3;
  *  call each (lib.rs `library_write`): as base64 text an hour's audio cost several times its size. */
 type Write = { text: string } | { bytes: Uint8Array };
 type Op = Write | { publish: string; entries: [string, Write][] } | null;
-const unsent = new Map<string, Op>();
+let unsent = new Map<string, Op>();
 /** Paths listed without a stamp or already sent since launch: a delete still goes to the folder
  *  even before the folder's stamp for it comes back (or a folder, which has no stamp). */
 const sent = new Set<string>();
@@ -240,6 +240,11 @@ const downloading = new Set<string>();
 let blocked: string[] = [];
 const blockedPath = (path: string) => blocked.some((p) => !p || path === p || path.startsWith(p + "/"));
 let sending: Promise<void> = Promise.resolve();
+// A later note must not create the source folder, or remove its inbox entry,
+// if the shell fails to publish the whole folder first.
+let publishing: Promise<boolean> | undefined;
+// Includes a folder still queued for its first save or a retry.
+const unpublished = new Set<string>();
 /** Operations handed to the flush chain, including batches waiting behind the current native call. */
 let inFlight = 0;
 /** When the folder was last listed (mount, rescan, `fresh`). */
@@ -266,6 +271,7 @@ const HEAVY = /\.(mp3|m4a|wav|aac|aiff|flac|mp4|mov|m4v)$/i;
 export function flush(): Promise<void> {
   clearTimeout(timer);
   timer = undefined;
+  if (publishing && unsent.size) return publishing.then((saved) => saved ? flush() : undefined);
   const ops = [...unsent].filter(([r, op]) => op !== null || known.has(r) || sent.has(r));
   unsent.clear();
   if (!ops.length || !disk) return sending;
@@ -273,7 +279,7 @@ export function flush(): Promise<void> {
   const n = ++flushes;
   for (const [r] of ops) sent.add(r), sentBy.set(r, n);
   const { root, invoke } = disk;
-  sending = sending.then(async () => {
+  const saving = sending.then(async () => {
     const published = new Set<string>();
     try {
       const stamps: Stamped[] = [];
@@ -303,6 +309,7 @@ export function flush(): Promise<void> {
           await send();
           await invoke("library_publish", { root, stage: r, target: op.publish });
           published.add(r);
+          unpublished.delete(op.publish);
           for (const stamp of stamps.slice(start)) stamp[0] = op.publish + stamp[0].slice(r.length);
         } else {
           if (!op || "text" in op) batch.push([r, op?.text ?? null, false]);
@@ -326,15 +333,21 @@ export function flush(): Promise<void> {
       }
       [lastSync, lastError] = [Date.now(), null];
       for (const [r, op] of ops) if (op === null) for (const k of [...known.keys()]) if (k === r || k.startsWith(r + "/")) known.delete(k);
+      return true;
     } catch (e) {
-      // Kept for the next try, unless a newer write replaced it (still unsent, or sent since).
-      for (const [r, op] of ops) if (!published.has(r) && !unsent.has(r) && sentBy.get(r) === n) unsent.set(r, op);
+      // Retry in the original order, ahead of edits made during the save.
+      // A newer write to the same path still wins, even if already sent.
+      const retry = ops.filter(([r]) => !published.has(r) && !unsent.has(r) && sentBy.get(r) === n);
+      unsent = new Map([...retry, ...unsent]);
       lastError = String(e);
       dispatchEvent(new CustomEvent("ore:save-failed", { detail: String(e) }));
+      return false;
     } finally {
       inFlight -= ops.length;
     }
   });
+  if (ops.some(([, op]) => op && "publish" in op)) publishing = saving;
+  sending = saving.then(() => { if (publishing === saving) publishing = undefined; });
   return sending;
 }
 
@@ -546,7 +559,10 @@ const fatal = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 export function syncFiles(prefix: string, turn: <T>(f: () => Promise<T>) => Promise<T>): Files {
   const full = (r: string) => `${prefix}/${r}`;
-  const read = async (r: string): Promise<Uint8Array | null> => {
+  const read = async (r: string, writing = false): Promise<Uint8Array | null> => {
+    // A pull can reach a share before the next listing. Defer even a new
+    // path below it, whether the share arrived before or after the read.
+    for (const dir of unpublished) if (r === dir || r.startsWith(dir + "/")) throw writing ? changed() : new Away(r);
     if (failed.has(r) || downloading.has(r) || blockedPath(r)) throw new Away(r);
     const p = full(r);
     if (!files.has(p) || dirs.has(p)) return null;
@@ -571,7 +587,7 @@ export function syncFiles(prefix: string, turn: <T>(f: () => Promise<T>) => Prom
     }),
     read: (r) => turn(() => read(r)),
     write: (r, bytes, before) => turn(async () => {
-      if (!same(await read(r), before)) throw changed();
+      if (!same(await read(r, true), before)) throw changed();
       const p = full(r);
       addDirs(p);
       let text: string | null = null;
@@ -582,7 +598,7 @@ export function syncFiles(prefix: string, turn: <T>(f: () => Promise<T>) => Prom
       else put(p, "", undefined, bytes);
     }),
     remove: (r, before) => turn(async () => {
-      if (!same(await read(r), before)) throw changed();
+      if (!same(await read(r, true), before)) throw changed();
       if (files.has(full(r))) drop(full(r));
       pruneDirs();
     }),
@@ -658,7 +674,10 @@ export function renameSync(a: string, b: string) {
       if (disk) entries.push([suffix, e.bytes ? { bytes: e.bytes } : { text: e.text }]);
       else persist(to, e);
     }
-    if (disk) queue(a, { publish: rel(b), entries });
+    if (disk) {
+      unpublished.add(rel(b));
+      queue(a, { publish: rel(b), entries });
+    }
     rmSync(a);
     return;
   }

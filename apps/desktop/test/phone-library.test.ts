@@ -685,3 +685,64 @@ test("an inbox entry removed during a push stays on the Mac until a fresh phone 
   `);
   expect(out).toEqual({ held: ["changed", "waiting", null, true, true], after: [null, "published", false, false] });
 });
+
+// F-new-phone-note-before-source. A second flush can queue behind a failed folder save.
+for (const queued of [true, false]) test(`a note written during a failed phone share waits for its source folder (queued: ${queued})`, async () => {
+  const out = await phone(String.raw`
+    import { command } from "./scripts/mock/phone-shell.ts";
+    import * as native from "node:fs";
+    import { tmpdir } from "node:os";
+    const fs = await import("./src/phone/fs.ts");
+    const disk = native.mkdtempSync(tmpdir() + "/ore-share-note-");
+    const dest = "items/2026/lesson-01M9X000000000000000000000";
+    const inbox = "inbox/lesson.link.json";
+    const reached = Promise.withResolvers(), release = Promise.withResolvers();
+    const shell = async (cmd, args, options) => {
+      if (cmd === "library_publish" && full) {
+        reached.resolve();
+        await release.promise;
+        throw new Error("full");
+      }
+      return command(disk, cmd, args, args, decodeURIComponent(options?.headers["x-path"] ?? ""));
+    };
+    try {
+      command(disk, "library_apply", { ops: [[inbox, "waiting", false]] });
+      await mountDisk("/lib", disk, shell, { local: true, syncing: true });
+      full = true;
+      const stage = fs.mkdtempSync("/lib/.ore/share-");
+      writeFileSync(stage + "/source.bin", new Uint8Array([1,0,255]));
+      writeFileSync(stage + "/doc.md", "document");
+      fs.renameSync(stage, "/lib/" + dest);
+      const saving = fs.flush();
+      await reached.promise;
+      // F-new-phone-pull-before-source. A pull can meet the share after
+      // checking the path and before the shell publishes it.
+      const { Away, Changed } = await import("../../packages/core/src/sync/client.ts");
+      const files = fs.syncFiles("/lib", f => f());
+      const busy = await files.read(dest + "/doc.md").then(() => false, e => e instanceof Away);
+      const deferred = await files.write(dest + "/remote.md", new TextEncoder().encode("remote"), null)
+        .then(() => false, e => e instanceof Changed);
+      writeFileSync("/lib/" + dest + "/notes.md", "my note");
+      fs.unlinkSync("/lib/" + inbox);
+      const next = ${queued} ? fs.flush() : undefined;
+      release.resolve();
+      await saving;
+      await next;
+      const held = [native.existsSync(disk + "/" + dest), native.existsSync(disk + "/" + inbox)];
+      full = false;
+      await fs.flush();
+      const pending = fs.syncState().unsent;
+      // Mount at a fresh path to prove that the folder alone has the complete source.
+      await mountDisk("/restart", disk, shell, { local: true, syncing: true });
+      const path = "/restart/" + dest + "/";
+      await fs.load(path + "source.bin");
+      console.log(JSON.stringify({ held, busy, deferred, pending, inbox: existsSync("/restart/" + inbox),
+        doc: readFileSync(path + "doc.md", "utf8"), original: [...readFileSync(path + "source.bin")],
+        note: readFileSync(path + "notes.md", "utf8") }));
+    } finally { native.rmSync(disk, { recursive: true, force: true }); }
+  `);
+  expect(out).toEqual({
+    held: [false, true], busy: true, deferred: true, pending: 0, inbox: false,
+    doc: "document", original: [1,0,255], note: "my note",
+  });
+});
