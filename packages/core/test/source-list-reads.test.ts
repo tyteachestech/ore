@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { copyFileSync, mkdirSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, mkdirSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { rebuildIndex, syncIndex } from "../src/db";
 import { documentDiskStamp, sourceCatalog } from "../src/catalog";
@@ -168,6 +168,27 @@ for (const warm of [true, false]) test(`a waiting note retains its source and kn
   writeFileSync(path, "");
   expect(skillList(lib, "backlinks").result).toEqual([]);
   expect(listing(lib, { all: true }).result.items[0].has_notes).toBe(false);
+});
+
+// F-new-duplicate-note-only
+for (const warm of [false, true]) test(`a copy’s pending note leaves the original question and unrelated title current (${warm ? "listed" : "cold"})`, async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "markdown", title: "Map", body: "Read the key.", skills: ["learning"] });
+  const roads = await createItem(lib, { type: "markdown", title: "Roads", body: "A journey." });
+  const question = addHighlight(item, { exact: item.body, intent: "question" });
+  writeFileSync(join(item.dir, "notes.md"), "Original");
+  const copy = item.dir + " copy";
+  cpSync(item.dir, copy, { recursive: true });
+  if (warm) expect(skillList(lib, "questions").result).toHaveLength(1);
+  renameSync(join(copy, "notes.md"), join(copy, ".notes.md.icloud"));
+  await renameItem(lib, roads.meta.id, "Lanes");
+  const current = listing(lib, { all: true }).result;
+  expect(current.items[0].unavailable).toBeUndefined();
+  expect(current.items).toMatchObject([{ dir: item.dir, has_notes: true }, { title: "Lanes" }]);
+  expect(listing(lib, { all: true, cached: true }).result).toEqual(current);
+  expect(skillList(lib, "questions").result).toMatchObject([{ id: question.id }]);
+  writeFileSync(join(copy, ".annotations.mac.jsonl.icloud"), "");
+  expect(listing(lib, { all: true }).result.items[0].unavailable).toMatch(/iCloud/);
 });
 
 test("a copied index cannot show another library's sources, and direct edits and moves are picked up", async () => {

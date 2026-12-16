@@ -175,6 +175,20 @@ for (const document of [true, false]) test(`a phone waits for the renamed articl
   expect(JSON.parse(result)).toEqual({ read: "EBUSY", write: "EBUSY", filing: "EBUSY", available: [] });
 });
 
+// F-new-duplicate-note-only
+for (const log of [false, true]) test(`a phone keeps the original question unless a copied device log is missing (${log ? "note and log" : "note only"})`, () => {
+  const result = phoneLibrary(String.raw`
+    const { dir } = localQuestion();
+    const copy = dir.slice(0, -1) + " copy/";
+    for (const name of ["doc.md", "annotations.mac.jsonl"]) files[copy + name] = files[dir + name];
+    waiting = [copy + "notes.md"];
+    if (${log}) waiting.push(copy + "annotations.other.jsonl");
+    await fs.mountDisk(lib.root, "/folder", shell);
+    console.log(sourceCatalog(lib).filter(row => !row.unavailable).flatMap(row => row.questions).length);
+  `);
+  expect(Number(result)).toBe(log ? 0 : 1);
+});
+
 // F-new-source-independent-log
 for (const other of [true, false]) test(`a passage edit waits only for a device log that can belong to its source (${other ? "different source" : "same source"})`, () => {
   const result = phoneLibrary(String.raw`

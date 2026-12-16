@@ -23,10 +23,9 @@ export function sourceRow(lib: Library, item: Item) {
   return rowFor(lib, item);
 }
 
-function rowFor(lib: Library, item: Item) {
+function rowFor(lib: Library, item: Item, latest = latestRevs(annotationRevs(item.dir))) {
   const { dir, meta } = item;
   const original_view = originalViewFile(item);
-  const latest = latestRevs(annotationRevs(dir));
   const marks = readAnnotations(item, latest);
   const note = readNotes(item);
   return {
@@ -110,12 +109,13 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
       const known = before?.rows.get(dir);
       let item: Item | undefined;
       let names: string[] = [];
+      let historyReady = false;
       const waiting = (reason: string) => {
         const last = known && decode(lib, known);
         if (item) {
-          // This document identifies the source while its notes or highlights
-          // download. A second folder with that ID cannot supply the missing work.
-          incomplete.set(item.meta.id, reason);
+          // A missing device log may hold a newer revision of a copied
+          // highlight. A missing source note affects only its own folder.
+          if (!historyReady) incomplete.set(item.meta.id, reason);
           // The document still tells us the URL, skills and archive status. A
           // partial row keeps Feed accurate but never validates a later read.
           const prior = last?.meta.id === item.meta.id ? last : undefined;
@@ -148,20 +148,25 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
           continue;
         }
         // A placeholder can be new even when every local file still has its old stamp.
-        if (names.some(waitingForDetails)) {
-          item = readItemDir(dir);
-          waiting(sourceWaiting(dir));
-          continue;
-        }
-        const sig = catalogStamp(dir, names);
+        const sig = names.some(waitingForDetails) ? "" : catalogStamp(dir, names);
         remaining.delete(dir);
-        const cached = known?.stamp === sig && decode(lib, known);
+        const cached = sig && known?.stamp === sig && decode(lib, known);
         if (cached) {
           rows.push(cached);
           continue;
         }
         item = readItemDir(dir);
-        const row = rowFor(lib, item);
+        if (names.some(waitingForHighlights)) {
+          waiting(sourceWaiting(dir));
+          continue;
+        }
+        const latest = latestRevs(annotationRevs(dir));
+        historyReady = true;
+        if (!sig) {
+          waiting(sourceWaiting(dir));
+          continue;
+        }
+        const row = rowFor(lib, item, latest);
         rows.push(row);
         if (before) changed.push({ dir, stamp: sig, data: JSON.stringify(row) });
       } catch (e) {
