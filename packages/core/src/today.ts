@@ -285,16 +285,21 @@ export function skillStrength(lib: Library, skill: string, now = new Date(), ope
 export function skillGrowth(lib: Library, skill: string, now = new Date(), weeks = 12, open?: LibraryIndex): { week_end: string; solid: number }[] {
   return withIndex(lib, open, (index) => {
     const cards = index.cards();
-    const ids = new Set(cards.filter((c) => c.state !== "retired" && c.skills.includes(skill)).map((c) => c.id));
-    const reviews = mergedReviews(cards, readReviews(lib).filter((r) => ids.has(r.card)), loadParams(lib));
-    return Array.from({ length: weeks }, (_, i) => {
-      // Back by calendar weeks, not 7 × 864e5 ms: a week holding a clock change is an hour short or long (F1229).
-      const end = new Date(now);
-      end.setDate(end.getDate() - (weeks - 1 - i) * 7);
-      const last = new Map<string, Review>();
-      for (const r of reviews) if (new Date(r.ts) <= end) last.set(r.card, r);
-      return { week_end: localDay(end), solid: [...last.values()].filter((r) => r.state_after.stability >= SOLID_DAYS).length };
-    });
+    return growth(cards, mergedReviews(cards, readReviews(lib), loadParams(lib)), skill, now, weeks);
+  });
+}
+
+/** The growth line can use the same merged history as strength, excluding retired exercises. */
+export function growth(cards: CardRow[], history: Review[], skill: string, now: Date, weeks = 12) {
+  const ids = new Set(cards.filter((c) => c.state !== "retired" && c.skills.includes(skill)).map((c) => c.id));
+  const reviews = history.filter((r) => ids.has(r.card));
+  return Array.from({ length: weeks }, (_, i) => {
+    // Back by calendar weeks, not 7 × 864e5 ms: a week holding a clock change is an hour short or long (F1229).
+    const end = new Date(now);
+    end.setDate(end.getDate() - (weeks - 1 - i) * 7);
+    const last = new Map<string, Review>();
+    for (const r of reviews) if (new Date(r.ts) <= end) last.set(r.card, r);
+    return { week_end: localDay(end), solid: [...last.values()].filter((r) => r.state_after.stability >= SOLID_DAYS).length };
   });
 }
 

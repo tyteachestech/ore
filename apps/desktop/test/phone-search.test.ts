@@ -1,6 +1,6 @@
 // Search on the iPhone runs the core's own SQL over sql.js, whose stock build has FTS4, not FTS5
 // (src/phone/sqlite.ts rewrites it). Run the real search so its SQL and bindings change together.
-import { beforeAll, expect, test } from "bun:test";
+import { beforeAll, expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { LibraryIndex } from "../../../packages/core/src/db";
 import { Database, ready } from "../src/phone/sqlite";
@@ -62,4 +62,33 @@ test("the phone preserves literal quote and star characters in an exact title", 
   const title = 'Study "tips"*';
   index.db.run("insert into fts (kind, ref, item, title, body) values (?, ?, ?, ?, ?)", ["item", "literal", "literal", title, ""]);
   expect(index.search(title, 1).map((h) => h.ref)).toEqual(["literal"]);
+});
+
+test("a phone index rebuild prepares each batch write once and releases it even if the batch fails", () => {
+  const db = new Database("phone-index-batch");
+  db.exec("create table sources (id text primary key, title text, done int)");
+  const sql = "insert into sources values (?,?,?)";
+  const write = db.query(sql);
+  const prepare = spyOn(db["db"], "prepare");
+  const writes = () => prepare.mock.calls.filter(([s]) => s === sql).length;
+  try {
+    db.transaction(() => {
+      for (let i = 0; i < 10; i++) db.run(sql, [String(i), "Title " + i, true]);
+      write.run("x", undefined, false);
+    })();
+    expect(writes()).toBe(1);
+    expect(db.query("select * from sources where id=?").get("x")).toEqual({ id: "x", title: null, done: 0 });
+    expect(() => db.transaction(() => {
+      write.run("y", "Transient", false);
+      write.run("x", "Duplicate", true);
+    })()).toThrow(/unique/i);
+    expect(writes()).toBe(2);
+    expect(db.query("select * from sources where id=?").get("y")).toBeNull();
+    db.transaction(() => write.run(["y", "Retried", true]))();
+    expect(writes()).toBe(3);
+    expect(db.query("select * from sources where id=?").get("y")).toEqual({ id: "y", title: "Retried", done: 1 });
+    db.exec("drop table sources");
+  } finally {
+    prepare.mockRestore();
+  }
 });

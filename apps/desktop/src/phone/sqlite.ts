@@ -2,7 +2,7 @@
 // WebAssembly). The index is a disposable cache (D5), so it lives in memory and is rebuilt at launch.
 // sql.js's stock build has FTS4, not FTS5: the search statements are rewritten for it, without bm25's
 // ranking (library order breaks ties after exact titles). Phase 1 uses the phone's own SQLite instead.
-import initSqlJs, { type Database as SqlJsDb, type SqlValue } from "sql.js";
+import initSqlJs, { type Database as SqlJsDb, type SqlValue, type Statement } from "sql.js";
 
 let SQL: Awaited<ReturnType<typeof initSqlJs>> | null = null;
 export async function ready(wasmUrl: string) {
@@ -42,6 +42,9 @@ const matchParams = (sql: string, p: unknown[]) => {
 
 export class Database {
   private db: SqlJsDb;
+  // An index rebuild writes thousands of rows with the same few statements. Keep them for
+  // this transaction only, so a rollback or schema change starts with a clean slate.
+  private writes?: Map<string, Statement>;
   /** One database per path for the life of the app: every command opens the index, and rebuilding it each time would be slow. */
   constructor(path: string, _o?: unknown) {
     if (!SQL) throw new Error("sqlite not ready");
@@ -54,8 +57,23 @@ export class Database {
     if (s.trim()) this.db.exec(s);
   }
   run(sql: string, p: unknown[] = []) {
-    const s = fix(sql);
-    if (s.trim()) this.db.run(s, bind(p));
+    this.write(sql, bind(p));
+  }
+  private write(sql: string, values: SqlValue[]) {
+    if (this.writes && values.length) {
+      let statement = this.writes.get(sql);
+      if (!statement) {
+        const s = fix(sql);
+        if (!s.trim()) return;
+        statement = this.db.prepare(s);
+        this.writes.set(sql, statement);
+      }
+      statement.run(values);
+    } else {
+      const s = fix(sql);
+      if (s.trim()) this.db.run(s, values);
+    }
+    return this.db;
   }
   query<T = Record<string, SqlValue>, _P = unknown>(sql: string) {
     const db = this.db;
@@ -73,7 +91,7 @@ export class Database {
     return {
       all,
       get: (...p: unknown[]): T | null => all(...p)[0] ?? null,
-      run: (...p: unknown[]) => db.run(fix(sql), params(p)),
+      run: (...p: unknown[]) => this.write(sql, params(p)),
       values: (...p: unknown[]) => all(...p).map((r) => Object.values(r as object)),
     };
   }
@@ -83,6 +101,7 @@ export class Database {
   transaction<A extends unknown[], R>(fn: (...a: A) => R) {
     return (...a: A): R => {
       this.db.exec("begin");
+      this.writes = new Map();
       try {
         const r = fn(...a);
         this.db.exec("commit");
@@ -90,6 +109,9 @@ export class Database {
       } catch (e) {
         this.db.exec("rollback");
         throw e;
+      } finally {
+        for (const st of this.writes.values()) st.free();
+        this.writes = undefined;
       }
     };
   }

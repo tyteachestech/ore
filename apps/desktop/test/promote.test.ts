@@ -92,6 +92,8 @@ function fixture() {
       expect(build?.ORE_CLOUD_URL).toBe("http://127.0.0.1:9");
       expect(build?.ORE_SYNC_HOME).toStartWith(build!.HOME!);
       expect(build?.ORE_LIBRARY).toStartWith(build!.HOME!);
+      // Tauri interprets CI as its --ci boolean, including when building Nightly under bench:ux.
+      expect(build!.CI).toBe("true");
       const step = cmd.slice(1).join(" ");
       if (step === local.fail) throw new Error(`failed ${step}`);
       if (cmd[1] === "install" || cmd[1] === "audit") return "";
@@ -103,7 +105,6 @@ function fixture() {
         return "";
       }
       if (step === "run release:check" || step === "run bench:ux --rounds 5") {
-        expect(build!.CI).toBe("1");
         const bin = step === "run release:check" ? build!.ORE_BRIDGE_BIN! : build!.ORE_BIN!;
         expect(Bun.spawnSync([bin], { cwd, env: build }).stdout.toString().trim()).toBe("new");
         local.checks.push(step);

@@ -16,7 +16,7 @@ import { NO_SKILL } from "./no-skill.ts";
 import { openSessionId, openSessionIds, readSessions, type SessionReceipt } from "./sessions.ts";
 import { archivedOnly, cardPriority, unfiled, desiredRetention, loadSkills, REVIEW_DEFAULTS, sourcePriority } from "./skills.ts";
 import { retentionMetric } from "./stats.ts";
-import { gemPast, mergedReviews, SOLID_DAYS } from "./today.ts";
+import { gemPast, growth, mergedReviews, SOLID_DAYS, strength } from "./today.ts";
 
 export interface ReviewInput {
   rating: 1 | 2 | 3 | 4;
@@ -320,14 +320,26 @@ export function libraryStats(lib: Library, open?: LibraryIndex): { skills: Skill
  *  opens): only its own exercises, reviews and sources' highlight logs are read, not every skill's and the total. */
 export const skillStats = (lib: Library, skill: string, open?: LibraryIndex): SkillStats | undefined => stats(lib, open, skill).skills[0];
 
-function stats(lib: Library, open: LibraryIndex | undefined, only?: string): { skills: SkillStats[]; total?: Omit<SkillStats, "name" | "priority"> } {
+/** All three parts of a skill page come from the same read, including ratings made just before it opened. */
+export function skillReport(lib: Library, skill: string, now = new Date(), open?: LibraryIndex) {
+  const { skills: [row], cards, reviews, w, peak } = stats(lib, open, skill);
+  if (!row) return;
+  return {
+    ...row,
+    strength: strength(cards, reviews, skill, w, now, peak),
+    growth: growth(cards, reviews, skill, now),
+  };
+}
+
+function stats(lib: Library, open: LibraryIndex | undefined, only?: string) {
   return withIndex(lib, open, (index) => {
     const items = index.items();
     const all = index.cards();
     const cards = only ? all.filter((c) => c.skills.includes(only)) : all;
     // Retention reads each review's state before it as the merged logs replay it: a device that hadn't seen
     // another's reviews yet saved its own (Codex deep scan 3).
-    const reviews = mergedReviews(all, readReviews(lib), loadParams(lib));
+    const w = loadParams(lib);
+    const reviews = mergedReviews(all, readReviews(lib), w);
     const starts = new Set(readSessions(lib).filter((s) => s.type === "start").map((s) => s.id));
     const skillsOf = new Map(cards.map((c) => [c.id, c.skills]));
     const noted = new Set(cards.filter((c) => !c.from_notes && c.annotation).map((c) => c.item));
@@ -357,8 +369,10 @@ function stats(lib: Library, open: LibraryIndex | undefined, only?: string): { s
         session_starts: new Set(rs.flatMap((r) => (r.session && starts.has(r.session) ? [r.session] : []))).size,
       };
     };
-    const skills = loadSkills(lib).skills.filter((s) => !only || s.id === only).map((s) => ({ skill: s.id, name: s.name, priority: s.priority, ...compute((xs) => xs.includes(s.id)) }));
-    return only ? { skills } : { skills, total: { skill: "all", ...compute(() => true), session_starts: starts.size } };
+    const selected = loadSkills(lib).skills.filter((s) => !only || s.id === only);
+    const skills = selected.map((s) => ({ skill: s.id, name: s.name, priority: s.priority, ...compute((xs) => xs.includes(s.id)) }));
+    const total = only ? undefined : { skill: "all", ...compute(() => true), session_starts: starts.size };
+    return { skills, total, cards, reviews, w, peak: selected[0]?.earned_peak };
   });
 }
 

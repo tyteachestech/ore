@@ -16,6 +16,7 @@ import { NO_SKILL } from "../src/no-skill.ts";
 import { cardHistory, dueQueue, libraryStats, recordReview, undoReview } from "../src/study.ts";
 import { level, nextLevelAt, reminderNote, skillGrowth, skillStrength, SOLID_DAYS, today } from "../src/today.ts";
 import { tempLibrary } from "./helpers.ts";
+import { readProbe } from "./helpers/read-probe.ts";
 
 /** Drafts wait until the day after they were written (D65), so queue checks run a day later. */
 // Tomorrow at midday, not at this minute: a test that steps a few minutes on must stay in the same day. Run at
@@ -979,4 +980,30 @@ test("Then and now never puts earlier words under a rewritten question", async (
   await startSession(lib, now);
   await recordReview(lib, card, { rating: 3, confidence: 2, answer: "The scope", now });
   expect((await endSession(lib, now)).then_now).toBeUndefined();
+});
+
+test("one skill command reads its exercises once for stats, strength and growth, and the next sees a new rating", async () => {
+  const { lib, cards: [c] } = await library(2);
+  const read = () => readProbe(lib, `
+    const { setSystemTime } = await import("bun:test");
+    setSystemTime(new Date("2026-06-01T12:00:00Z"));
+    const { skillStrength, skillGrowth } = await import(core + "today.ts");
+    const { LibraryIndex } = await import(core + "db.ts");
+    const { studyCommands } = await import(core + "../../cli/src/cmd-study.ts");
+    const cards = LibraryIndex.prototype.cards;
+    let lookups = 0;
+    LibraryIndex.prototype.cards = function() { lookups++; return cards.call(this); };
+    const { data } = await studyCommands.stats.run([], { skill: "learning" });
+    const result = { lookups, skill: data[0], growth: skillGrowth(lib, "learning"), strength: skillStrength(lib, "learning") };
+  `).result;
+  const before = read();
+  expect(before.skill).toMatchObject({ reviews: 0, strength: { new: 2 } });
+  expect(before.lookups).toBe(1);
+  await recordReview(lib, c!.meta.id, { rating: 3, confidence: 2, now: new Date("2026-05-31T12:00:00Z") });
+  const after = read();
+  expect(after.skill.reviews).toBe(1);
+  expect(after.skill.growth).toEqual(after.growth);
+  expect(after.skill.strength).toEqual(after.strength);
+  expect(after.skill.strength.new).toBe(1);
+  expect(after.lookups).toBe(1);
 });

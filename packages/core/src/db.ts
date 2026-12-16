@@ -18,7 +18,7 @@ import { desiredRetention, loadSkills, type Priority } from "./skills.ts";
 // .index/library.sqlite is a disposable cache of the files: FTS5 search plus
 // card states replayed from the review log. Every open syncs it by comparing
 // each file's stamp, including each log in a group, so same-size edits are picked up.
-const SCHEMA_VERSION = "11"; // 11: per-file stamps; 10: fts.chars keeps runs apart; 9: items.priority, the importance he set on a source; 5: card_state.sig, so a new review replays only its own card; 6: rebuilt once to drop doubled search rows; 7: again, for rows from copied folders; 8: fts.chars, words inside Chinese, Japanese and Thai
+const SCHEMA_VERSION = "12"; // 12: paths relative to the library; 11: per-file stamps; 10: fts.chars keeps runs apart; 9: items.priority, the importance he set on a source; 5: card_state.sig, so a new review replays only its own card; 6: rebuilt once to drop doubled search rows; 7: again, for rows from copied folders; 8: fts.chars, words inside Chinese, Japanese and Thai
 
 const SCHEMA = `
 create table meta(key text primary key, value text);
@@ -235,8 +235,8 @@ export class LibraryIndex {
     return this.db
       .query<{ path: string }, []>("select path from files where kind = 'doc'")
       .all()
-      .map((r) => r.path)
-      .filter((p) => !indexed.has(relative(this.lib.root, p)));
+      .filter((r) => !indexed.has(r.path))
+      .map((r) => join(this.lib.root, r.path));
   }
 
   /** Matches for `query`, best first. `bySource`: each source's best match only, every source that has
@@ -453,7 +453,7 @@ function buildSearch(db: Database, lib: Library): void {
     db.run("delete from fts");
     for (const f of db.query<{ path: string; kind: FileKind }, []>("select path, kind from files").all()) {
       // One that can't be read has no rows either: the sync that indexed it said so (`ore doctor`).
-      try { indexFile(db, lib, f, "search"); } catch (e) { if (corruptIndex(e)) throw e; }
+      try { indexFile(db, lib, { ...f, path: join(lib.root, f.path) }, "search"); } catch (e) { if (corruptIndex(e)) throw e; }
     }
     db.run("delete from meta where key = 'fts'");
   })();
@@ -516,8 +516,10 @@ export interface SyncReport {
 function syncIndexOnce(lib: Library): { index: LibraryIndex; report: SyncReport } {
   const db = openDb(lib);
   try {
+    // Keep one key even when the app opens ~/Ore and the CLI opens its symlink target.
+    // Compare absolute paths in this process only. A second spelling used to drop every search row.
     const known = new Map(
-      db.query<FileStat, []>("select * from files").all().map((r) => [r.path, r]),
+      db.query<FileStat, []>("select * from files").all().map((r) => [join(lib.root, r.path), r]),
     );
     const dirs = sourceDirs(lib);
     // A folder gone or renamed away is known by the id it was indexed under.
@@ -535,7 +537,7 @@ function syncIndexOnce(lib: Library): { index: LibraryIndex; report: SyncReport 
     const mine = new Set(own);
     const changed = current.filter((f) => mine.has(f) || ((f.kind === "ann" || f.kind === "notes") && docs.has(dirname(f.path))) || (f.kind === "skill-notes" && skillsChanged));
     const currentPaths = new Set(current.map((f) => f.path));
-    const removed = [...known.values()].filter((k) => !currentPaths.has(k.path));
+    const removed = [...known].filter(([path]) => !currentPaths.has(path)).map(([, file]) => file);
     const report: SyncReport = { changed: changed.length, removed: removed.length, errors: [] };
     if (changed.length || removed.length) {
       db.transaction(() => {
@@ -546,7 +548,7 @@ function syncIndexOnce(lib: Library): { index: LibraryIndex; report: SyncReport 
         const set = () => db.query<{ p: string }, []>("select coalesce(group_concat(id || priority), '') as p from (select id, priority from items where priority is not null order by id)").get()!.p;
         const before = set();
         for (const k of removed) {
-          dropFile(db, lib, k.path, k.kind, idOf);
+          dropFile(db, lib, join(lib.root, k.path), k.kind, idOf);
           db.run("delete from files where path = ?", [k.path]);
         }
         // A skill's folder renamed by hand and then removed: its row is under the skill's id, which the gone
@@ -573,7 +575,7 @@ function syncIndexOnce(lib: Library): { index: LibraryIndex; report: SyncReport 
             if ((e as { code?: string } | null)?.code) stamp = "";
             report.errors.push({ path: relative(lib.root, f.path), error: errorLine(e) });
           }
-          db.run("insert or replace into files values (?,?,?)", [f.path, f.kind, stamp]);
+          db.run("insert or replace into files values (?,?,?)", [relative(lib.root, f.path), f.kind, stamp]);
         }
         if ([...changed, ...removed].some((f) => f.kind === "card" || f.kind === "review" || f.kind === "config") || set() !== before) recomputeStates(db, lib);
       })();
