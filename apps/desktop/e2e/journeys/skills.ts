@@ -1196,6 +1196,31 @@ journey("Forge keeps an unsubmitted plan through a partial refresh", async (page
   });
 });
 
+journey("Forge keeps another window’s edit when a plan returns during typing", async (page) => {
+  await withPickedPlan(async (_, picked, path, placeholder) => {
+    await page.getByRole("button", { name: /^Learning/ }).first().click();
+    await page.locator(`.try-now[data-try="${picked}"] .try-line`).click();
+    const field = page.locator(".plan-line").filter({ hasText: "I’ll" }).locator("textarea");
+    const draft = "Read both paragraphs";
+    const remote = "Record a practice take";
+    await field.fill(draft);
+    renameSync(path, placeholder);
+    await awayAndBack(page);
+    const warning = page.getByRole("alert").filter({ hasText: /techniques.*iCloud/ });
+    await warning.waitFor();
+    renameSync(placeholder, path);
+    await ore("try", picked, "--plan", remote);
+    await field.press("Enter");
+    await settled(page);
+    const plans = await ore("tries", "--skill=learning") as { id: string; note: string }[];
+    if (plans.find(t => t.id === picked)?.note !== remote) throw new Error("Saving a stale draft replaced the other window's plan");
+    await page.getByRole("alert").filter({ hasText: "This plan changed" }).waitFor();
+    if (await field.inputValue() !== draft) throw new Error("The refused save discarded the draft");
+    await warning.getByRole("button", { name: "Try again" }).click();
+    await until("the latest plan is available to edit", async () => await field.inputValue() === remote);
+  });
+});
+
 journey("Forge Undo restores a choice that was still downloading when another plan was picked", async (page) => {
   await withPickedPlan(async (first, picked, path, placeholder) => {
     const plan = "Try the outline on paper";

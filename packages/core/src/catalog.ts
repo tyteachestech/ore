@@ -1,10 +1,10 @@
 import type { Database } from "bun:sqlite";
-import { readdirSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
-import { annotationRevs, annotationsPath, isQuestionOnly, readAnnotations, waitingForHighlights } from "./annotations.ts";
-import { decode, previous, revision, VERSION, type Stored } from "./catalog-cache.ts";
+import { readdirSync } from "node:fs";
+import { relative } from "node:path";
+import { annotationRevs, isQuestionOnly, readAnnotations, waitingForHighlights } from "./annotations.ts";
+import { catalogStamp, decode, lastListing, previous, revision, VERSION, type Stored } from "./catalog-cache.ts";
 import { openDb } from "./db.ts";
-import { diskStampOf, errorLine, fileStamp, latestRevs, logFiles } from "./fsutil.ts";
+import { diskStampOf, errorLine, latestRevs } from "./fsutil.ts";
 import { ulid } from "./ids.ts";
 import { courseCoverFile, thumbnailFile } from "./ingest/thumbnail.ts";
 import { findItem, itemFolders, oncePerId, readItemDir, sourceFile, sourceWaiting, unavailableOriginals, wordCount, type Item } from "./items.ts";
@@ -42,28 +42,15 @@ function rowFor(lib: Library, item: Item) {
 }
 
 export type SourceRow = ReturnType<typeof sourceRow> & { unavailable?: string };
-// Include the names themselves: a second device can supply a new highlight log whose
-// time is older than the first one's. An atomic save can preserve size and mtime.
-function stamp(dir: string, names: string[]): string {
-  const files = [join(dir, "doc.md"), ...logFiles(annotationsPath(dir), names)];
-  if (names.includes("notes.md")) files.push(join(dir, "notes.md"));
-  return JSON.stringify([names.filter((n) => !n.startsWith(".")).sort(), ...files.map((file) => {
-    const s = statSync(file);
-    if (!s.isFile()) throw new Error("Expected a regular file.");
-    if (file === files[0] && "unavailable" in s && s.unavailable) throw s.unavailable;
-    return fileStamp(s);
-  })]);
-}
 
 export { cachedCatalog, cachedDocuments } from "./catalog-cache.ts";
 
-/** The Reader and a single-row refresh use the same source. Consult the last list
- *  only on damage, and only to rule out a substitute. The document still supplies every word. */
+/** Reader and a single-row refresh use the same source. The document supplies every word. */
 export function listedItem(lib: Library, ref: string) {
   return findItem(lib, ref, { readOnly: true });
 }
 
-/** Native part of doc.md's fileStamp, the first file in stamp(). A partial row has no stamp. */
+/** Native part of doc.md's fileStamp, the first file in catalogStamp(). A partial row has no stamp. */
 export function documentDiskStamp(stamp: string): string | undefined {
   if (!stamp) return;
   try {
@@ -159,7 +146,7 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
           waiting(sourceWaiting(dir));
           continue;
         }
-        const sig = stamp(dir, names);
+        const sig = catalogStamp(dir, names);
         remaining.delete(dir);
         const cached = known?.stamp === sig && decode(lib, known);
         if (cached) {
@@ -178,8 +165,7 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
       // The folder walk reports missing folders first. Restore list order
       // before choosing the winner among duplicates, including prior ones.
       rows.sort((a, b) => a.dir < b.dir ? -1 : a.dir > b.dir ? 1 : 0);
-      const prior = oncePerId(rows.filter(row => before?.rows.has(row.dir)));
-      const problemFor = unavailableOriginals(lib, blocked, prior);
+      const problemFor = unavailableOriginals(lib, blocked, lastListing(lib, before?.rows ?? new Map()));
       const local = new Set<string>();
       for (const row of rows) {
         if (row.unavailable) continue;

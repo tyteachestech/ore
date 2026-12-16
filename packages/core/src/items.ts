@@ -1,7 +1,7 @@
 import { constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { z } from "zod";
-import { cachedCatalog } from "./catalog-cache.ts";
+import { catalogStamp, lastListing } from "./catalog-cache.ts";
 import { parseFrontmatter, stringifyFrontmatter } from "./frontmatter.ts";
 import { redoVersion, saveAutomaticUpdate, saveKeptPost } from "./feed-undo.ts";
 import { errorLine, fileStamp, localStat, readLog, requireLocal, sha256, subdirs, writeAtomic } from "./fsutil.ts";
@@ -367,44 +367,59 @@ function ownersInLog(dir: string) {
   return ids;
 }
 
+// Finder appends a suffix to the original folder name, including its source ID.
+const withoutCopySuffix = (dir: string) => dir.replace(/ (?:copy(?: \d+)?|\d+)$/i, "");
+
 /** Account for the same unavailable originals in the list, Reader and edits.
  *  An unavailable folder's own log takes precedence over the last listing. A
  *  cached path for the readable candidate alone cannot rule out a duplicate. */
-export function unavailableOriginals<T>(lib: Library, blocked: ReadonlyMap<string, T>, previous = cachedCatalog(lib) ?? []) {
+export function unavailableOriginals<T>(lib: Library, blocked: ReadonlyMap<string, T>, { folders, listed } = lastListing(lib)) {
   const root = paths.items(lib);
-  const known = new Map(previous.map(({ dir, meta }) => [dir, meta.id]));
   const missing = [...blocked].map(([dir, reason]) => {
-    const year = dirname(dir) === root;
-    const ids = year ? new Set<string>() : ownersInLog(dir);
-    if (year) {
-      for (const [folder, id] of known) if (dirname(folder) === dir) ids.add(id);
+    const isYearFolder = dirname(dir) === root;
+    const ids = isYearFolder ? new Set<string>() : ownersInLog(dir);
+    if (isYearFolder) {
+      for (const [folder, { id }] of folders) if (dirname(folder) === dir) ids.add(id);
     } else {
-      const last = known.get(dir);
+      const last = folders.get(dir)?.id;
       if (!ids.size && last) ids.add(last);
     }
     let offline = false;
-    if (!year && !ids.size) {
+    if (!isYearFolder && !ids.size) {
       try { offline = !localStat(join(dir, "doc.md")); } catch { offline = true; }
     }
-    return { dir, reason, year, ids, offline };
+    return { dir, reason, isYearFolder, ids, offline, folderMissing: offline && !existsSync(dir), base: withoutCopySuffix(dir) };
   });
-  return (item: Pick<Item, "dir" | "meta">): T | undefined => {
+  return (item: Pick<Item, "dir" | "meta">, writing = false): T | undefined => {
     const { id, captured_at, title } = item.meta;
-    const year = /^(\d{4})-/.exec(captured_at)?.[1];
+    const captureYear = /^(\d{4})-/.exec(captured_at)?.[1];
+    const base = withoutCopySuffix(item.dir);
     for (const problem of missing) {
       const { dir, reason, ids } = problem;
-      if (ids.has(id)) return reason;
-      if (problem.year) {
-        if (year ? year === basename(dir) : dir < dirname(item.dir)) return reason;
+      if (problem.base === item.dir && listed.get(id) !== dir) continue;
+      // The same log can occur in two copies. A listing that saw *both*
+      // identifies which one was displayed. A new path with a matching log
+      // still needs checking, even if we listed the readable copy before.
+      if (ids.has(id)) {
+        if (listed.get(id) === item.dir && (problem.isYearFolder || folders.get(dir)?.id === id)) continue;
+        return reason;
+      }
+      if (problem.isYearFolder) {
+        if (captureYear ? captureYear === basename(dir) : dir < dirname(item.dir)) return reason;
         continue;
       }
       if (ids.size) continue; // A different chapter, even if the names look like copies.
+      if (base === dir) return reason;
       // A broken duplicate with this suffix alone cannot displace the
       // document at its capture path. An unidentified offline folder in
       // the capture year could still be the renamed original, though.
-      if (ID_END.test(dir)) {
-        if (dir.endsWith("-" + id) && (!year || item.dir !== captureDir(lib, year, title, id))) return reason;
-      } else if (problem.offline && (year ? year === basename(dirname(dir)) : dirname(dir) <= dirname(item.dir))) return reason;
+      if (ID_END.test(problem.base)) {
+        if (problem.base.endsWith("-" + id) && (writing || !captureYear || item.dir !== captureDir(lib, captureYear, title, id))) return reason;
+      } else if (problem.offline && (captureYear ? captureYear === basename(dirname(dir)) : dirname(dir) <= dirname(item.dir))) {
+        // A lone placeholder inside an unrelated folder doesn't challenge a
+        // normal capture. A missing folder may hide the original's log too.
+        if (problem.folderMissing || !item.dir.endsWith("-" + id)) return reason;
+      }
     }
   };
 }
@@ -430,57 +445,56 @@ export function findItem(lib: Library, ref: string, opts: {
   for (const dir of candidates) {
     // A folder suffix is a hint. Check the document ID even for a single
     // match, and never substitute a copy for a downloading original.
-    if (blocked.has(dir)) {
-      if (!opts.readOnly) throw blocked.get(dir);
-      continue;
-    }
+    if (blocked.has(dir)) continue;
     try {
       const path = join(dir, "doc.md");
-      if (!(candidates.length > 1 ? localStat(path) : existsSync(path))) continue;
+      if (!(candidates.length > 1 ? localStat(path) : existsSync(path))) {
+        if (existsSync(join(dir, ".doc.md.icloud"))) blocked.set(dir, new Error(sourceWaiting(dir)));
+        continue;
+      }
       const item = readItemDir(dir);
       if (!matchesId(item.meta.id)) continue;
       found.push(item);
     } catch (e) {
-      if ((e as { code?: string } | null)?.code === "EBUSY") throw e;
-      if (["EDEADLK", "EDEADLOCK"].includes((e as { code?: string } | null)?.code ?? "")) throw new Error(sourceWaiting(dir));
-      if (["EACCES", "EPERM"].includes((e as { code?: string } | null)?.code ?? "")) throw new Error(errorLine(e));
-      damaged ??= e;
-      blocked.set(dir, e);
-      if (!opts.readOnly) throw e;
+      const reason = sourceReadError(dir, e);
+      damaged ??= reason;
+      blocked.set(dir, reason);
     }
-  }
-  if (!found.length) {
-    const waiting = candidates.find((dir) => existsSync(join(dir, ".doc.md.icloud")));
-    if (waiting) throw new Error(sourceWaiting(waiting));
   }
   // Even an exact suffix can be a copy of a renamed, offloaded original.
   // Once we have a candidate, only open other local books with evidence
   // they belong to this ID. A placeholder still needs checking either way.
   const named = exact && found.length > 0;
-  let previous: NonNullable<ReturnType<typeof cachedCatalog>> | undefined;
+  let previous: ReturnType<typeof lastListing> | undefined;
   for (const dir of folders) {
     if (ID_END.test(dir) && (dir !== opts.logDir || matches(dir))) continue;
     try {
-      if (named && dir !== opts.logDir) {
+      if (exact && dir !== opts.logDir) {
         if (!localStat(join(dir, "doc.md"))) continue;
-        previous ??= cachedCatalog(lib) ?? [];
-        if (!previous.some(r => r.dir === dir && r.meta.id === key) && !ownersInLog(dir).has(key)) continue;
+        previous ??= lastListing(lib);
+        const known = previous.folders.get(dir);
+        if (known?.id !== key) {
+          // A directory can be reused. Trust a different ID only while the
+          // document and every device's highlight log are unchanged.
+          if (known?.stamp && catalogStamp(dir, readdirSync(dir)) === known.stamp) continue;
+          if (named && !ownersInLog(dir).has(key)) continue;
+        }
       }
       const item = readItemDir(dir);
       if (matchesId(item.meta.id)) found.push(item);
     } catch (e) {
-      const code = (e as { code?: string } | null)?.code;
-      if (code === "ENOENT") {
-        if (existsSync(join(dir, ".doc.md.icloud"))) blocked.set(dir, new Error(sourceWaiting(dir)));
-      } else blocked.set(dir, e);
+      const reason = sourceReadError(dir, e);
+      if ((reason as { code?: string } | null)?.code !== "ENOENT") blocked.set(dir, reason);
     }
   }
+  // A partial ID is unique only after every possible match has been checked.
+  if (!exact && blocked.size) throw blocked.values().next().value;
   const hits = oncePerId(found);
   if (hits.length > 1) throw new Error(`"${ref}" matches ${hits.length} items; use more of the id`);
   if (hits.length === 1) {
     const item = hits[0]!;
     if (blocked.size) {
-      const problem = unavailableOriginals(lib, blocked, previous)(item);
+      const problem = unavailableOriginals(lib, blocked, previous)(item, !opts.readOnly);
       if (problem) throw problem;
     }
     return item;
@@ -492,14 +506,20 @@ export function findItem(lib: Library, ref: string, opts: {
 
 export const sourceWaiting = (dir: string) => `This source is in iCloud. Download “${basename(dir)}” in Finder, then try again.`;
 
+function sourceReadError(dir: string, cause: unknown) {
+  const code = (cause as { code?: string } | null)?.code;
+  if (code === "EDEADLK" || code === "EDEADLOCK" || existsSync(join(dir, ".doc.md.icloud")))
+    return new Error(sourceWaiting(dir));
+  return code === "EACCES" || code === "EPERM" ? new Error(errorLine(cause)) : cause;
+}
+
 /** An item's folder, found by its full id without reading its doc.md (a book's runs to megabytes); a copy or a
  *  folder renamed in Finder is looked up as `findItem` does. */
 export function findItemDir(lib: Library, id: string): string {
   const suffix = `-${id.toUpperCase()}`;
   let blocked = false;
-  const candidates = itemFolders(lib, (error, dir) => {
-    if (dir.endsWith(suffix)) throw error;
-    if (!ID_END.test(dir)) blocked = true;
+  const candidates = itemFolders(lib, (_, dir) => {
+    if (dir.endsWith(suffix) || !ID_END.test(dir)) blocked = true;
   }).filter((d) => {
     if (!ID_END.test(d)) blocked = true;
     return d.endsWith(suffix);
@@ -547,7 +567,7 @@ export function itemsForChange(lib: Library, needed?: ReadonlySet<string>): Item
   const unrelated = (dir: string) => needed && ID_END.test(dir) && !needed.has(dir.slice(-26));
   const unavailable = (error: unknown, path: string) => {
     if (unrelated(path)) return;
-    if (ID_END.test(path)) throw error;
+    if (!needed) throw error;
     blocked.set(path, error);
   };
   for (const dir of itemFolders(lib, unavailable)) {
@@ -563,7 +583,7 @@ export function itemsForChange(lib: Library, needed?: ReadonlySet<string>): Item
     if (!needed || found.length !== needed.size) throw blocked.values().next().value;
     const unavailable = unavailableOriginals(lib, blocked);
     for (const item of found) {
-      const problem = unavailable(item);
+      const problem = unavailable(item, true);
       if (problem) throw problem;
     }
   }

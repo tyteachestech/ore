@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { Window } from "happy-dom";
 import { act } from "react";
+import { PLAN_CHANGED } from "../../../packages/core/src/marks";
 import type { Skill } from "../src/ore";
 
 // The actual plan, command bridge, and window history. A write and the list read
@@ -52,7 +53,9 @@ async function editor() {
     }
     if (cmd === "try") {
       const note = args.find(a => a.startsWith("--plan="))!.slice(7);
+      const expected = args.find(a => a.startsWith("--if-fields="))?.slice("--if-fields=".length);
       await next;
+      if (expected && JSON.parse(expected).plan !== plan.note) throw PLAN_CHANGED;
       writes.push(note);
       return plan = { ...plan, rev: plan.rev + 1, note };
     }
@@ -89,8 +92,44 @@ async function editor() {
     host.remove();
   };
   return { open, close, hold, writes, type, save, field,
+    elsewhere(note: string) { plan = { ...plan, rev: plan.rev + 1, note }; },
     undo: () => act(async () => toasts.undo()), redo: () => act(async () => toasts.redo()) };
 }
+
+for (const action of ["undo", "redo"] as const) test(`a superseded plan ${action} leaves the other window's edit and retires the step`, async () => {
+  const e = await editor();
+  try {
+    await e.save("First");
+    await e.save("Second");
+    if (action === "redo") await e.undo();
+    const before = [...e.writes];
+    e.elsewhere("New plan");
+    await e[action]();
+    expect(e.writes).toEqual(before);
+    expect(e.field().value).toBe("New plan");
+    // If the old step stayed on top it could apply again after another edit.
+    e.elsewhere("First");
+    await e[action]();
+    expect(e.writes).toEqual(action === "undo" ? [...before, "Original"] : before);
+  } finally { await e.close(); }
+});
+
+test("queued plan saves cannot replace an intervening edit after the first save fails", async () => {
+  const e = await editor();
+  try {
+    const first = e.hold("try");
+    await e.save("First");
+    await e.save("Second");
+    e.elsewhere("New plan");
+    await first(true);
+    expect(e.writes).toEqual([]);
+    expect(e.field().value).toBe("Second");
+    await e.undo();
+    expect(e.writes).toEqual([]);
+    await e.open();
+    expect(e.field().value).toBe("New plan");
+  } finally { await e.close(); }
+});
 
 for (const next of ["Second", "Original"]) test(`Undo during a plan refresh restores the last successful edit before ${next}`, async () => {
   const e = await editor();

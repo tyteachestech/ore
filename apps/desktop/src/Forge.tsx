@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import { PICK_CHANGED } from "../../../packages/core/src/marks";
+import { PICK_CHANGED, PLAN_CHANGED } from "../../../packages/core/src/marks";
 import { CaretRight, Plus, Target } from "./icons";
 import { Rehearsal, hasRehearsal } from "./Rehearsal";
 import { Grow } from "./Grow";
@@ -212,13 +212,16 @@ export function useTries(skill: string, notify: Notify, openId?: string) {
       return ok;
     },
     plan: async (t: Try, p: { plan?: string; when?: string; obstacle?: string }, rehearsal = false) => {
-      // Guard the first save against a change between rendering and acquiring the write lock.
-      // Redo follows our own inverse, which has a new revision.
+      // Every write checks the lines it replaces, including the actual
+      // predecessor of a queued edit. Only rehearsal needs the whole revision.
       let guard = rehearsal;
-      const write = async (patch: typeof p) => {
+      const write = async (patch: typeof p, inverse: typeof p) => {
         const version = guard ? [opt("if-version", `${t.rev}/${t.ts}`)] : [];
         guard = false;
-        const saved = await ore<SavedTry>("try", t.id, ...flags(patch), ...version);
+        const saved = await ore<SavedTry>("try", t.id, ...flags(patch), ...version, opt("if-fields", JSON.stringify(inverse))).catch(e => {
+          const message = errorText(e);
+          throw message.includes(PLAN_CHANGED) ? new Stale(message) : e;
+        });
         for (const update of planSaved) update(saved);
       };
       const before = { ...(p.plan !== undefined ? { plan: t.note ?? "" } : {}), ...(p.when !== undefined ? { when: t.when ?? "" } : {}), ...(p.obstacle !== undefined ? { obstacle: t.obstacle ?? "" } : {}) };
