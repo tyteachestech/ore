@@ -2,10 +2,9 @@ import type { Database } from "bun:sqlite";
 import { existsSync, readdirSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { annotationRevs, isQuestionOnly, readAnnotations, waitingForHighlights } from "./annotations.ts";
-import { catalogStamp, decode, decodeCatalogStamp, lastListing, previous, revision, VERSION, type Stored } from "./catalog-cache.ts";
+import { catalogStamp, choice, decode, decodeCatalogStamp, lastListing, previous, rememberChoice, replaceListing, revision, VERSION, type Stored } from "./catalog-cache.ts";
 import { openDb } from "./db.ts";
 import { diskStampOf, errorLine, latestRevs } from "./fsutil.ts";
-import { ulid } from "./ids.ts";
 import { courseCoverFile, thumbnailFile } from "./ingest/thumbnail.ts";
 import { findItem, itemFolders, oncePerId, readItemDir, sourceFile, sourceWaiting, unavailableOriginals, wordCount, type Item } from "./items.ts";
 import type { Library } from "./library.ts";
@@ -23,17 +22,33 @@ export function sourceRow(lib: Library, item: Item) {
   return rowFor(lib, item);
 }
 
-function rowFor(lib: Library, item: Item, latest = latestRevs(annotationRevs(item.dir))) {
-  const { dir, meta } = item;
-  const original_view = originalViewFile(item);
+/** Only a successful targeted refresh can confirm the details of a duplicate. */
+export function listedSourceRow(lib: Library, ref: string) {
+  let copies = false;
+  const item = listedItem(lib, ref, () => { copies = true; });
+  const row = sourceRow(lib, item);
+  if (copies) rememberChoice(lib, item);
+  return row;
+}
+
+function highlightDetails(item: Item) {
+  const latest = latestRevs(annotationRevs(item.dir));
   const marks = readAnnotations(item, latest);
-  const note = readNotes(item);
   return {
-    dir, meta, hidden: isQuestionOnly(item, latest),
+    hidden: isQuestionOnly(item, latest),
     // Keep one ID from the append-only history, whatever marks it carries.
     // Only the live log can confirm it still belongs to this document.
-    firstHighlight: latest.find(a => a.item === meta.id)?.id,
-    questions: questionsIn(item, marks), tries: triesIn(item, marks), links: linkLines(note),
+    firstHighlight: latest.find(a => a.item === item.meta.id)?.id,
+    questions: questionsIn(item, marks), tries: triesIn(item, marks),
+  };
+}
+
+function rowFor(lib: Library, item: Item, highlights = highlightDetails(item)) {
+  const { dir, meta } = item;
+  const original_view = originalViewFile(item);
+  const note = readNotes(item);
+  return {
+    dir, meta, ...highlights, links: linkLines(note),
     details: {
       path: relative(lib.root, item.docPath), source_file: sourceFile(item),
       thumbnail: thumbnailFile(item), course_cover: meta.course ? courseCoverFile(item) : undefined,
@@ -48,8 +63,8 @@ export type SourceRow = ReturnType<typeof sourceRow> & { unavailable?: string };
 export { cachedCatalog, cachedDocuments } from "./catalog-cache.ts";
 
 /** Reader and a single-row refresh use the same source. The document supplies every word. */
-export function listedItem(lib: Library, ref: string) {
-  return findItem(lib, ref, { readOnly: true });
+export function listedItem(lib: Library, ref: string, onCopies?: () => void) {
+  return findItem(lib, ref, { readOnly: true, onCopies });
 }
 
 /** Native part of doc.md's fileStamp. A partial row has no stamp. */
@@ -70,7 +85,7 @@ function save(db: Database, rev: string | undefined, changed: Stored[], removed:
     for (const dir of removed) db.run("delete from catalog where dir = ?", [dir]);
     const write = db.query("insert or replace into catalog values (?,?,?)");
     for (const row of changed) write.run(row.dir, row.stamp, row.data);
-    db.run("insert or replace into meta values ('catalog', ?)", [VERSION + ulid()]);
+    replaceListing(db);
   })();
 }
 
@@ -83,6 +98,8 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
       db = openDb(lib, 30);
       before = previous(db);
     } catch { /* no usable cache */ }
+    const readError = (dir: string, e: unknown) => (e as { code?: string } | null)?.code === "EBUSY"
+      ? errorLine(e) : `Couldn’t read ${relative(lib.root, dir)}/doc.md or its notes. ${errorLine(e)}`;
     const remaining = new Set(before?.rows.keys());
     let rows: SourceRow[] = [];
     const blocked = new Map<string, string>();
@@ -100,26 +117,31 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
       // Feed can still recognise saved posts, including archived ones.
       if (before) for (const stored of before.rows.values()) {
         if (stored.dir !== folder && !stored.dir.startsWith(folder + "/")) continue;
-        const row = decode(lib, stored);
+        const row = decode(lib, stored, "partial");
         if (row) rows.push({ ...row, unavailable: reason });
       }
     })) {
       const known = before?.rows.get(dir);
       let item: Item | undefined;
       let names: string[] = [];
-      let historyReady = false;
+      let highlights: ReturnType<typeof highlightDetails> | undefined;
       const waiting = (reason: string) => {
-        const last = known && decode(lib, known);
+        const last = known && decode(lib, known, "partial");
         if (item) {
           // A missing device log may hold a newer revision of a copied
           // highlight. A missing source note affects only its own folder.
-          if (!historyReady) incomplete.set(item.meta.id, reason);
+          if (!highlights) incomplete.set(item.meta.id, reason);
           // The document still tells us the URL, skills and archive status. A
           // partial row keeps Feed accurate but never validates a later read.
           const prior = last?.meta.id === item.meta.id ? last : undefined;
           const row: SourceRow = {
-            dir, meta: item.meta, hidden: prior?.hidden ?? false, unavailable: reason,
-            firstHighlight: prior?.firstHighlight, questions: [], tries: [], links: prior?.links ?? [],
+            dir, meta: item.meta, hidden: highlights?.hidden ?? prior?.hidden ?? false, unavailable: reason,
+            // Remember work already seen on either read, even if only
+            // the source note is missing. Study skips unavailable rows.
+            firstHighlight: highlights?.firstHighlight ?? prior?.firstHighlight,
+            questions: latestRevs([...(prior?.questions ?? []), ...(highlights?.questions ?? [])]),
+            tries: latestRevs([...(prior?.tries ?? []), ...(highlights?.tries ?? [])]),
+            links: prior?.links ?? [],
             details: {
               source_file: undefined, thumbnail: undefined, course_cover: undefined, ...prior?.details,
               path: relative(lib.root, item.docPath), words: wordCount(item.body),
@@ -157,17 +179,16 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
           waiting(sourceWaiting(dir));
           continue;
         }
-        const latest = latestRevs(annotationRevs(dir));
-        historyReady = true;
+        highlights = highlightDetails(item);
         if (!sig) {
           waiting(sourceWaiting(dir));
           continue;
         }
-        const row = rowFor(lib, item, latest);
+        const row = rowFor(lib, item, highlights);
         rows.push(row);
         changed.set(row, sig);
       } catch (e) {
-        waiting((e as { code?: string } | null)?.code === "EBUSY" ? errorLine(e) : `Couldn’t read ${relative(lib.root, dir)}/doc.md or its notes. ${errorLine(e)}`);
+        waiting(readError(dir, e));
       }
     }
     if (incomplete.size) for (const row of rows) {
@@ -191,11 +212,17 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
             && (blocked.has(row.dir) || blocked.has(dirname(row.dir)))) waiting.set(row.meta.id, row);
           continue;
         }
-        const reason = forItem(row);
+        let reason: string | undefined;
+        try { reason = forItem(row, changed.has(row) ? "read" : "unchanged"); }
+        catch (e) { reason = readError(row.dir, e); }
         if (reason) {
           row.unavailable = reason;
           complete = false;
         } else local.add(row.meta.id);
+      }
+      if (before?.choices.size && waiting.size) for (const row of rows) {
+        if (waiting.has(row.meta.id) && !row.meta.preview && changed.get(row) && before.choices.get(row.meta.id) === choice(row))
+          waiting.set(row.meta.id, row);
       }
       // An old row from a missing folder can only stand in when the
       // document is unavailable. Its log may now identify another source.
@@ -222,7 +249,7 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
         const known = before.rows.get(row.dir), data = JSON.stringify(row);
         if (known?.stamp !== stamp || known.data !== data) writes.push({ dir: row.dir, stamp, data });
       }
-      if (writes.length || remaining.size || !before.rev?.startsWith(VERSION)) {
+      if (writes.length || remaining.size || before.choices.size || !before.rev?.startsWith(VERSION)) {
         try { save(db, before.rev, writes, [...remaining]); } catch { /* a later read can cache it */ }
       }
     }

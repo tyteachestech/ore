@@ -1,3 +1,4 @@
+import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { cpSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -6,7 +7,8 @@ import { cachedCatalog, listedItem, sourceCatalog } from "../src/catalog.ts";
 import { ulid } from "../src/ids.ts";
 import { queueFile } from "../src/inbox.ts";
 import { importOnPhone } from "../src/ingest/index.ts";
-import { createItem, findItem, findItemDir, itemsForChange, listItems, readItemDir, renameItem } from "../src/items.ts";
+import { createItem, findItem, findItemDir, itemsForChange, listItems, readItemDir, renameItem, type Item } from "../src/items.ts";
+import { paths, type Library } from "../src/library.ts";
 import { setNotes } from "../src/notes.ts";
 import { fileItemSkills, removeSkill, restoreSkill } from "../src/skills.ts";
 import { tempLibrary } from "./helpers.ts";
@@ -160,6 +162,13 @@ for (const state of ["listed", "both listed", "cold"] as const) for (const probl
   });
 }
 
+function expectSourceWaiting(lib: Library, id: string, warning: string | RegExp) {
+  expect(() => listedItem(lib, id)).toThrow(warning);
+  expect(() => findItemDir(lib, id)).toThrow(warning);
+  expect(() => findItem(lib, id)).toThrow(warning);
+  expect(() => itemsForChange(lib, new Set([id]))).toThrow(warning);
+}
+
 // F-new-warning-copy-ownership, F-new-warning-copy-neighbor, F-new-warning-copy-refresh
 // F-new-warning-copy-neighbor-edit
 for (const scope of ["folder", "document", "refresh"]) test(`a cached warning cannot make an older copy the original (${scope})`, async () => {
@@ -179,10 +188,7 @@ for (const scope of ["folder", "document", "refresh"]) test(`a cached warning ca
   renameSync(path, join(dirname(path), "." + basename(path) + ".icloud"));
   const warning = /Download .*My book.*Finder/;
   for (let run = 0; run < 2; run++) {
-    expect(() => listedItem(lib, id)).toThrow(warning);
-    expect(() => findItemDir(lib, id)).toThrow(warning);
-    expect(() => findItem(lib, id)).toThrow(warning);
-    expect(() => itemsForChange(lib, new Set([id]))).toThrow(warning);
+    expectSourceWaiting(lib, id, warning);
     expect(() => findAnnotation(lib, mark.id)).toThrow(warning);
     expect(listedItem(lib, other.meta.id).dir).toBe(other.dir);
     expect(findItem(lib, other.meta.id).dir).toBe(other.dir);
@@ -242,10 +248,7 @@ for (const [intent, damage, folder] of [
     else writeFileSync(phone, JSON.stringify({ id: mark.id, item: id, rev: 2, ts: latest.ts }) + "\n");
     const warning = `Download “${basename(book)}” in Finder`;
     for (let run = 0; run < 2; run++) {
-      expect(() => listedItem(lib, id)).toThrow(warning);
-      expect(() => findItemDir(lib, id)).toThrow(warning);
-      expect(() => findItem(lib, id)).toThrow(warning);
-      expect(() => itemsForChange(lib, new Set([id]))).toThrow(warning);
+      expectSourceWaiting(lib, id, warning);
       expect(() => findAnnotation(lib, mark.id)).toThrow(warning);
       expect(findItem(lib, other.meta.id).dir).toBe(other.dir);
       const rows = sourceCatalog(lib);
@@ -258,6 +261,117 @@ for (const [intent, damage, folder] of [
     expect(sourceCatalog(lib).find(row => row.meta.id === id)?.unavailable).toBeUndefined();
   });
 }
+
+function damageCachedMark(lib: Library, dir: string, field: string) {
+  const db = new Database(paths.index(lib));
+  try { db.run("update catalog set data = json_remove(data, ?) where dir = ?", [field, dir]); }
+  finally { db.close(); }
+}
+
+// F-new-catalog-revision-fields
+for (const [intent, field] of [["question", "rev"], ["apply", "ts"]] as const)
+  test(`a broken cached revision cannot block an available source (${field})`, async () => {
+    const lib = await tempLibrary();
+    const item = await createItem(lib, { type: "article", title: "Learn", body: "Recall improves memory." });
+    const id = item.meta.id, mark = addHighlight(item, { exact: item.body, intent });
+    const book = join(dirname(item.dir), "My book");
+    mkdirSync(book);
+    writeFileSync(join(book, ".doc.md.icloud"), "");
+    sourceCatalog(lib);
+    const marks = intent === "question" ? "questions" : "tries";
+    damageCachedMark(lib, item.dir, `$.${marks}[0].${field}`);
+    expect(listedItem(lib, id).dir).toBe(item.dir);
+    expect(findItem(lib, id).dir).toBe(item.dir);
+    expect(itemsForChange(lib, new Set([id]))[0]?.dir).toBe(item.dir);
+    expect(findAnnotation(lib, mark.id).annotation.rev).toBe(1);
+    expect(sourceCatalog(lib).filter(row => !row.unavailable)).toMatchObject([{ dir: item.dir, [marks]: [{ id: mark.id, rev: 1, ts: mark.ts }] }]);
+    expect(cachedCatalog(lib)?.[0]?.[marks][0]).toMatchObject({ id: mark.id, rev: 1, ts: mark.ts });
+  });
+
+function checkMissingRevision(lib: Library, item: Item, markId: string) {
+  const id = item.meta.id, copy = item.dir + " copy";
+  const phone = join(item.dir, "annotations.phone.jsonl"), latest = readFileSync(phone);
+  cpSync(item.dir, join(dirname(copy), "." + basename(copy) + ".icloud"), { recursive: true });
+  rmSync(phone);
+  const warning = `Download “${basename(copy)}” in Finder`;
+  expectSourceWaiting(lib, id, warning);
+  expect(() => findAnnotation(lib, markId)).toThrow(warning);
+  expect(sourceCatalog(lib).find(row => row.meta.id === id)?.unavailable).toContain(warning);
+  // A later edit on another device does not replace the missing line.
+  const later = { ...JSON.parse(latest.toString()), rev: 3, note: "Edited again" };
+  writeFileSync(join(item.dir, "annotations.tablet.jsonl"), JSON.stringify(later) + "\n");
+  expect(() => findAnnotation(lib, markId)).toThrow(warning);
+  writeFileSync(phone, latest);
+  expect(findAnnotation(lib, markId).annotation).toMatchObject({ rev: 3, note: "Edited again" });
+}
+
+// F-new-catalog-current-history
+test("a waiting source note keeps the complete plan just read from the device logs", async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "article", title: "Learn", body: "Recall improves memory." });
+  const mark = addHighlight(item, { exact: item.body, intent: "apply" });
+  expect(sourceCatalog(lib)[0]?.tries[0]?.rev).toBe(1);
+  const phone = join(item.dir, "annotations.phone.jsonl");
+  writeFileSync(phone, JSON.stringify({ ...mark, rev: 2, note: "A later edit." }) + "\n");
+  const marker = join(item.dir, ".notes.md.icloud");
+  writeFileSync(marker, "");
+  expect(sourceCatalog(lib)[0]?.unavailable).toContain("Finder");
+  rmSync(marker);
+  checkMissingRevision(lib, item, mark.id);
+});
+
+// F-new-catalog-interrupted-history
+for (const pending of ["notes.md", "annotations.phone.jsonl"]) test(`a download warning keeps the last complete question history (${pending})`, async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "article", title: "Learn", body: "Recall improves memory." });
+  const mark = addHighlight(item, { exact: item.body, intent: "question" });
+  const phone = join(item.dir, "annotations.phone.jsonl");
+  const latest = JSON.stringify({ ...mark, rev: 2, note: "The later edit." }) + "\n";
+  writeFileSync(phone, latest);
+  expect(sourceCatalog(lib)[0]?.questions[0]?.rev).toBe(2);
+  const marker = join(item.dir, "." + pending + ".icloud");
+  writeFileSync(marker, "");
+  expect(sourceCatalog(lib)[0]?.unavailable).toContain("Finder");
+  rmSync(marker);
+  checkMissingRevision(lib, item, mark.id);
+});
+
+// F-new-catalog-sibling-history, F-new-catalog-interrupted-sibling
+for (const scope of ["another source", "same source", "interrupted"]) test(`one damaged plan in the index cannot hide a missing question revision (${scope})`, async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "article", title: "Learn", body: "Recall first. Then compare." });
+  const mark = addHighlight(item, { exact: "Recall first.", intent: "question" });
+  const other = scope === "another source" ? await createItem(lib, { type: "article", title: "Practice", body: "Then compare." }) : item;
+  addHighlight(other, { exact: "Then compare.", intent: "apply" });
+  const phone = join(item.dir, "annotations.phone.jsonl");
+  const latest = JSON.stringify({ ...mark, rev: 2, note: "A later edit." }) + "\n";
+  writeFileSync(phone, latest);
+  expect(sourceCatalog(lib).find(row => row.dir === item.dir)?.questions[0]?.rev).toBe(2);
+  damageCachedMark(lib, other.dir, "$.tries[0].rev");
+  if (scope === "interrupted") {
+    const marker = join(item.dir, ".annotations.phone.jsonl.icloud");
+    writeFileSync(marker, "");
+    expect(sourceCatalog(lib)[0]?.unavailable).toContain("Finder");
+    rmSync(marker);
+  }
+  checkMissingRevision(lib, item, mark.id);
+});
+
+// F-new-copy-invalid-revision
+for (const waiting of [false, true]) test(`an extra damaged line in identical question histories leaves the source usable (${waiting ? "waiting" : "local"})`, async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "article", title: "Learn", body: "Recall improves memory." });
+  const id = item.meta.id, mark = addHighlight(item, { exact: item.body, intent: "question" });
+  writeFileSync(join(item.dir, "annotations.phone.jsonl"), JSON.stringify({ item: id, id: mark.id, rev: 2 }) + "\n");
+  const copy = item.dir + " copy";
+  cpSync(item.dir, copy, { recursive: true });
+  if (waiting) renameSync(join(copy, "doc.md"), join(copy, ".doc.md.icloud"));
+  expect(listedItem(lib, id).dir).toBe(item.dir);
+  expect(findItem(lib, id).dir).toBe(item.dir);
+  expect(itemsForChange(lib, new Set([id]))[0]?.dir).toBe(item.dir);
+  expect(findAnnotation(lib, mark.id).annotation.rev).toBe(1);
+  expect(sourceCatalog(lib).filter(row => !row.unavailable)).toMatchObject([{ dir: item.dir, questions: [{ rev: 1 }] }]);
+});
 
 // F-new-lastknown-damaged-owner
 test("a damaged device record can flag a missing original without proving a revision", async () => {
@@ -315,10 +429,7 @@ for (const scope of ["folder", "document"]) test(`a waiting note cannot turn the
   renameSync(path, join(dirname(path), "." + basename(path) + ".icloud"));
   renameSync(earlier, item.dir);
   for (let run = 0; run < 2; run++) {
-    expect(() => listedItem(lib, id)).toThrow(warning);
-    expect(() => findItemDir(lib, id)).toThrow(warning);
-    expect(() => findItem(lib, id)).toThrow(warning);
-    expect(() => itemsForChange(lib, new Set([id]))).toThrow(warning);
+    expectSourceWaiting(lib, id, warning);
     const row = sourceCatalog(lib)[0];
     expect(row?.unavailable).toContain(warning);
     expect(row).toMatchObject({ dir: selected, meta: { title: "Current lesson" } });
@@ -353,10 +464,7 @@ for (const listing of ["cold", "both listed"] as const) for (const name of ["cap
     const log = offloadQuestion(original);
     const warning = /Download .*My book.*Finder/;
     for (let run = 0; run < 2; run++) {
-      expect(() => listedItem(lib, id)).toThrow(warning);
-      expect(() => findItemDir(lib, id)).toThrow(warning);
-      expect(() => findItem(lib, id)).toThrow(warning);
-      expect(() => itemsForChange(lib, new Set([id]))).toThrow(warning);
+      expectSourceWaiting(lib, id, warning);
       expect(() => findAnnotation(lib, mark.id)).toThrow(warning);
       expect(sourceCatalog(lib).filter(row => !row.unavailable)).toEqual([]);
     }

@@ -414,7 +414,9 @@ function includesHistory(id: string, log: Annotation[], other: Annotation[], mis
   }
   if (!other.length) return true;
   const own = new Set(log.map(revisionKey));
-  return other.every(a => a.item !== id || own.has(revisionKey(a)));
+  // The other folder's raw records identified the owner. Compare only
+  // revisions accepted by the highlight reader, just as in the local log.
+  return other.every(a => a.item !== id || !validRevision(a) || own.has(revisionKey(a)));
 }
 
 function resolvedCopies(items: Item[], readOnly = false, pending?: Item[]): Item[] {
@@ -436,7 +438,7 @@ const captureYearOf = (meta: ItemMeta) => /^(\d{4})-/.exec(meta.captured_at)?.[1
 
 // Is this a plausible capture location? Use only against an unidentified
 // placeholder, never to override an ID in a document or a current log.
-function atCapturePath(lib: Library, { dir, meta }: Pick<Item, "dir" | "meta">, prior?: ListedFolder): "named" | "retained" | false {
+function atCapturePath(lib: Library, { dir, meta }: Pick<Item, "dir" | "meta">, prior?: ListedFolder, verified = false): "named" | "retained" | false {
   const year = captureYearOf(meta);
   if (!year || dirname(dir) !== join(paths.items(lib), year) || !dir.endsWith("-" + meta.id)) return false;
   const named = (name: string) => dir === captureDir(lib, year, name, meta.id);
@@ -455,6 +457,7 @@ function atCapturePath(lib: Library, { dir, meta }: Pick<Item, "dir" | "meta">, 
   // After a retitle the local history can also tie the document to its folder.
   // Another device can keep a known question or plan after the first
   // highlight's log disappears. Both the earlier and current IDs must match.
+  if (verified && prior) return prior.firstHighlight && isUlid(prior.firstHighlight) ? "retained" : false;
   const known = new Set([prior?.firstHighlight]);
   if (prior) for (const mark of [...prior.questions, ...prior.tries]) if (mark?.item === meta.id) known.add(mark.id);
   if (sourceHistory(dir).log.some(a => a.item === meta.id && isUlid(a.id) && (!prior || known.has(a.id)) && validRevision(a))) return "retained";
@@ -505,21 +508,24 @@ export function unavailableOriginals<T>(lib: Library, blocked: ReadonlyMap<strin
     // another ID. Only a current log can positively identify another owner.
     return (owners.get(id)?.[0] ?? unknown.find(p => p.base.endsWith("-" + id)) ?? unknown[0])?.reason;
   }
-  function forItem(item: Pick<Item, "dir" | "meta">, writing = false): T | undefined {
+  function forItem(item: Pick<Item, "dir" | "meta">, mode: "read" | "write" | "unchanged" = "read"): T | undefined {
     const { id } = item.meta;
     const winner = selected.get(id);
     const listedHere = winner?.dir === item.dir && winner.available;
     const captureYear = captureYearOf(item.meta);
     const known = folders.get(item.dir);
     const prior = listedHere ? known : undefined;
+    // Only the list can reuse a row whose document and every log just
+    // matched. An edit or Reader lookup must check the files for itself.
+    const verified = mode === "unchanged";
     let log: Annotation[] | undefined, checked: boolean | undefined;
     const local = () => log ??= validLog(item.dir);
     // The folder's own listed revisions matter even when a second folder
     // was selected. A later edit only adds to this history.
-    const current = () => checked ??= known?.id !== id || (!known.questions.length && !known.tries.length)
+    const current = () => checked ??= verified || known?.id !== id || (!known.questions.length && !known.tries.length)
       || includesListedRevisions(local(), known);
     let confirmed: ReturnType<typeof atCapturePath> | undefined;
-    const atCapture = () => confirmed ??= current() && atCapturePath(lib, item, prior);
+    const atCapture = () => confirmed ??= current() && atCapturePath(lib, item, prior, verified);
     // A chapter number alone does not establish a copy. Finder may
     // append a number to an ID, or the word “copy” to any name.
     const finderCopy = (p: Problem) => p.base === item.dir && winner?.dir !== p.dir
@@ -553,11 +559,11 @@ export function unavailableOriginals<T>(lib: Library, blocked: ReadonlyMap<strin
       // A second matching ID without a readable document is ambiguous
       // for writes. Reader can still show the article at its capture path.
       if (ID_END.test(problem.base)) {
-        if (problem.base.endsWith("-" + id) && (problem.pending || writing || atCapture() !== "named")) return reason;
+        if (problem.base.endsWith("-" + id) && (problem.pending || mode === "write" || atCapture() !== "named")) return reason;
       } else if (captureYear ? captureYear === basename(dirname(dir)) : dirname(dir) <= dirname(item.dir)) {
         // A previously separate folder need not block a known capture.
         // Check local files too, since either path can be reused.
-        if (problem.folderMissing && problem.ids.size && prior?.stamp && atCapture() && keepsListedFile(item.dir, prior.stamp)) continue;
+        if (problem.folderMissing && problem.ids.size && prior?.stamp && atCapture() && (verified || keepsListedFile(item.dir, prior.stamp))) continue;
         // A copied document and log can reproduce every part of a capture.
         // A pending log, like a missing folder, may hide a later revision.
         if (problem.folderMissing || problem.pending || (problem.notes ? atCapture() !== "named" : problem.offline && !atCapture())) fallback ??= reason;
@@ -575,6 +581,8 @@ function unchanged(dir: string, stamp: string) {
 
 type Lookup = {
   readOnly?: boolean;
+  /** A direct read chose one source while both copies were available. */
+  onCopies?: () => void;
   /** Skill changes never include Feed previews, even as fallback matches. */
   keptOnly?: boolean;
   /** Every current match, including copies with another ID on the folder. */
@@ -683,7 +691,7 @@ function selectedItems(lib: Library, ids: ReadonlySet<string>, opts: Lookup, par
     const { forItem, forId } = unavailableOriginals(lib, blocked, previous);
     for (const item of hits) {
       missing.delete(item.meta.id);
-      const problem = forItem(item, !opts.readOnly);
+      const problem = forItem(item, opts.readOnly ? "read" : "write");
       if (problem) throw problem;
     }
     for (const id of missing) {
@@ -691,6 +699,7 @@ function selectedItems(lib: Library, ids: ReadonlySet<string>, opts: Lookup, par
       if (problem) throw problem;
     }
   }
+  if (found.length > 1 && hits.length === 1 && !pending.length) opts.onCopies?.();
   return hits;
 }
 

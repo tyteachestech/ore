@@ -1,4 +1,4 @@
-import { cachedCatalog, listedItem, sourceCatalog, sourceRow, type SourceRow } from "@ore/core/catalog";
+import { cachedCatalog, listedItem, listedSourceRow, sourceCatalog, type SourceRow } from "@ore/core/catalog";
 import { relative, resolve } from "node:path";
 import { NO_SKILL } from "@ore/core/no-skill";
 import { MARKS, hasMark, marksOf, markStatus, markText, markView } from "@ore/core/marks";
@@ -348,7 +348,7 @@ export const itemCommands: Record<string, Command> = {
       const unavailable: string[] = [];
       const selected: SourceRow[] | null = f.cached ? cachedCatalog(lib) : f.ids === undefined ? sourceCatalog(lib, unavailable) : [...new Set(strs(f.ids))].flatMap((id) => {
         // A source gone since (removed, or deleted in Finder) is left out: the app drops its row.
-        try { return [sourceRow(lib, listedItem(lib, id))]; } catch (e) {
+        try { return [listedSourceRow(lib, id)]; } catch (e) {
           if (e instanceof Error && e.message.startsWith("no item matches")) return [];
           throw e;
         }
