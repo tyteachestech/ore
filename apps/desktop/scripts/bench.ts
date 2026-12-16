@@ -21,6 +21,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { $ } from "bun";
 import { compileCli } from "./compile-cli.ts";
+import { readLimits, RUNNER } from "./bench-limits.ts";
 import { phoneShell, serveShell } from "./mock/phone-shell.ts";
 import { STRESS_TITLES } from "./mock/stress-limits.ts";
 import { stressEpub } from "../../../packages/core/test/fixtures/intake/stress-epub.ts";
@@ -81,7 +82,6 @@ const PROBE = `
 
 /** The runner's speed, in ms: fixed work in a page of its own (sorting and copying numbers, laying out a list), and
  *  starting a process 5 times (each `ore` call is one), as the steps do both. */
-const RUNNER = "runner: fixed work";
 async function runnerMs(browser: Awaited<ReturnType<typeof chromium.launch>>): Promise<number[]> {
   const page = await browser.newPage();
   const ms: number[] = [];
@@ -457,13 +457,17 @@ for (const [name, rs] of runs) {
 
 console.log(`${RUNNER.padEnd(W)} ${String(Math.round(median(runner))).padStart(6)}`);
 
+// bench.yml takes a second measurement only for a completed run over its limit.
+// A build failure, missing input or broken interaction must fail on that pass.
+const SLOW = 75;
 if (CHECK) {
   const medians = Object.fromEntries([...runs].map(([name, rs]) => [name, median(rs.map((r) => r.ms))]));
   medians[RUNNER] = Math.round(median(runner));
   if (!existsSync(CHECK)) {
     console.log(`\nno baseline at ${CHECK}; this machine's, to save there:\n${JSON.stringify(medians, null, 2)}`);
+    process.exit(1);
   } else {
-    const { [RUNNER]: baseRunner, ...base }: Record<string, number> = await Bun.file(CHECK).json();
+    const { [RUNNER]: baseRunner, ...base } = readLimits(CHECK, "baseline");
     // Never stricter than the baseline: a fast runner keeps the plain 1.5×.
     const slower = baseRunner ? Math.max(1, medians[RUNNER]! / baseRunner) : 1;
     if (slower > 1.2) console.log(`\nthis runner is ${slower.toFixed(1)}× slower than the baseline's at fixed work; every step gets that much more room`);
@@ -479,7 +483,8 @@ if (CHECK) {
       const name = l.slice(0, l.lastIndexOf(": "));
       for (const [i, r] of (runs.get(name) ?? []).entries()) console.error(`  ${name}, round ${i + 1}: ${r.ms} ms (ms into the step)\n${(r.trace ?? []).map((t) => `  ${t}`).join("\n")}`);
     }
-    if (failed.length || slow.length || missing.length) process.exit(1);
+    if (failed.length || missing.length) process.exit(1);
+    if (slow.length) process.exit(SLOW);
     console.log(`\nevery step within 1.5× of ${CHECK}`);
   }
 }
@@ -488,8 +493,7 @@ if (CHECK) {
 // slowness is a known findings row (`open`) fails only if it gets worse than `now`, its time when the row was written,
 // so the run still guards it until the row's fix lands and the budget takes over.
 if (BUDGETS) {
-  type Budget = { ms: number; open?: string; now?: number };
-  const { [RUNNER]: base, ...budgets }: Record<string, Budget> = await Bun.file(BUDGETS).json();
+  const { [RUNNER]: base, ...budgets } = readLimits(BUDGETS, "budgets");
   const slower = base ? Math.max(1, median(runner) / base.ms) : 1;
   const lines: string[] = [];
   const over: string[] = [];
@@ -510,10 +514,11 @@ if (BUDGETS) {
   // --over: a second pass fails only the steps the first pass found over too. A real regression is slow both times;
   // a runner's slow minute is a different step each pass, and three runs of one PR each failed another
   // (F946).
+  console.log(`\nbudgets${slower > 1.2 ? ` (×${slower.toFixed(1)} for this runner)` : ""}:\n${lines.join("\n")}`);
+  if (failed.some((n) => !budgets[n]?.open || budgets[n]?.now) || over.some((n) => !runs.has(n))) process.exit(1);
   const before = OVER && existsSync(OVER) ? new Set<string>(await Bun.file(OVER).json()) : undefined;
   const bad = before ? over.filter((n) => before.has(n)) : over;
   if (OVER && !before) writeFileSync(OVER, JSON.stringify(over));
-  console.log(`\nbudgets${slower > 1.2 ? ` (×${slower.toFixed(1)} for this runner)` : ""}:\n${lines.join("\n")}`);
   if (before && over.length > bad.length) console.log(`over on this pass only, so not failed: ${over.filter((n) => !before.has(n)).join(", ")}`);
-  if (bad.length) { if (before) console.error(`over budget on both passes: ${bad.join(", ")}`); process.exit(1); }
+  if (bad.length) { if (before) console.error(`over budget on both passes: ${bad.join(", ")}`); process.exit(SLOW); }
 }
