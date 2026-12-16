@@ -2,7 +2,10 @@ import type { Database } from "bun:sqlite";
 import { existsSync, readdirSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { annotationRevs, isQuestionOnly, readAnnotations, waitingForHighlights } from "./annotations.ts";
-import { catalogStamp, choice, decode, decodeCatalogStamp, lastListing, previous, rememberChoice, replaceListing, revision, VERSION, type Stored } from "./catalog-cache.ts";
+import {
+  catalogRevision, catalogStamp, choice, combineRevisions, decode, decodeCatalogStamp, encode, lastListing, previous,
+  recoveredHistory, rememberChoices, replaceListing, revision, revisionsOf, VERSION, type Stored,
+} from "./catalog-cache.ts";
 import { openDb } from "./db.ts";
 import { diskStampOf, errorLine, latestRevs } from "./fsutil.ts";
 import { courseCoverFile, thumbnailFile } from "./ingest/thumbnail.ts";
@@ -22,24 +25,39 @@ export function sourceRow(lib: Library, item: Item) {
   return rowFor(lib, item);
 }
 
-/** Only a successful targeted refresh can confirm the details of a duplicate. */
-export function listedSourceRow(lib: Library, ref: string) {
-  let copies = false;
-  const item = listedItem(lib, ref, () => { copies = true; });
-  const row = sourceRow(lib, item);
-  if (copies) rememberChoice(lib, item);
-  return row;
+/** The app accepts the whole targeted refresh or none of it. A failed
+ *  document or note read must leave all previous choices intact. */
+export function listedSourceRows(lib: Library, refs: string[]) {
+  const observed = catalogRevision(lib);
+  const choices = new Map<string, string | undefined>();
+  const rows: SourceRow[] = [];
+  for (const ref of new Set(refs)) {
+    let copies = false, item: Item;
+    try { item = listedItem(lib, ref, () => { copies = true; }); }
+    catch (e) {
+      // A removed source drops out of the list.
+      if (!(e instanceof Error && e.message.startsWith("no item matches"))) throw e;
+      choices.set(ref.toUpperCase(), undefined);
+      continue;
+    }
+    rows.push(sourceRow(lib, item));
+    choices.set(item.meta.id, copies ? choice(item) : undefined);
+  }
+  rememberChoices(lib, observed, choices);
+  return rows;
 }
 
 function highlightDetails(item: Item) {
   const latest = latestRevs(annotationRevs(item.dir));
   const marks = readAnnotations(item, latest);
+  const questions = questionsIn(item, marks), tries = triesIn(item, marks);
   return {
     hidden: isQuestionOnly(item, latest),
     // Keep one ID from the append-only history, whatever marks it carries.
     // Only the live log can confirm it still belongs to this document.
     firstHighlight: latest.find(a => a.item === item.meta.id)?.id,
-    questions: questionsIn(item, marks), tries: triesIn(item, marks),
+    revisions: revisionsOf(item.meta.id, [...questions, ...tries]),
+    questions, tries,
   };
 }
 
@@ -134,11 +152,14 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
           // The document still tells us the URL, skills and archive status. A
           // partial row keeps Feed accurate but never validates a later read.
           const prior = last?.meta.id === item.meta.id ? last : undefined;
+          const recovered = !last && known ? recoveredHistory(lib, known) : undefined;
+          const revisions = recovered?.id === item.meta.id ? recovered.revisions : prior?.revisions;
           const row: SourceRow = {
             dir, meta: item.meta, hidden: highlights?.hidden ?? prior?.hidden ?? false, unavailable: reason,
             // Remember work already seen on either read, even if only
             // the source note is missing. Study skips unavailable rows.
             firstHighlight: highlights?.firstHighlight ?? prior?.firstHighlight,
+            revisions: combineRevisions(revisions, highlights?.revisions),
             questions: latestRevs([...(prior?.questions ?? []), ...(highlights?.questions ?? [])]),
             tries: latestRevs([...(prior?.tries ?? []), ...(highlights?.tries ?? [])]),
             links: prior?.links ?? [],
@@ -246,12 +267,12 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
     if (complete && db && before) {
       const writes: Stored[] = [];
       for (const [row, stamp] of changed) {
-        const known = before.rows.get(row.dir), data = JSON.stringify(row);
+        const known = before.rows.get(row.dir), data = encode(row);
         if (known?.stamp !== stamp || known.data !== data) writes.push({ dir: row.dir, stamp, data });
       }
-      if (writes.length || remaining.size || before.choices.size || !before.rev?.startsWith(VERSION)) {
-        try { save(db, before.rev, writes, [...remaining]); } catch { /* a later read can cache it */ }
-      }
+      // Even an unchanged complete list supersedes a targeted read still
+      // in flight. Only the generation changes on that path.
+      try { save(db, before.rev, writes, [...remaining]); } catch { /* a later read can cache it */ }
     }
     return selected;
   } finally { db?.close(); }

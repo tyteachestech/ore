@@ -1,8 +1,8 @@
 import { constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { z } from "zod";
-import { AnnotationSchema, type Annotation } from "./annotations.ts";
-import { catalogStamp, keepsListedFile, lastListing, type ListedFolder } from "./catalog-cache.ts";
+import { validRevision, type Annotation } from "./annotations.ts";
+import { catalogStamp, keepsListedFile, lastListing, versionOf, type ListedFolder } from "./catalog-cache.ts";
 import { parseFrontmatter, stringifyFrontmatter } from "./frontmatter.ts";
 import { redoVersion, saveAutomaticUpdate, saveKeptPost } from "./feed-undo.ts";
 import { errorLine, fileStamp, localStat, logFiles, readJsonl, requireLocal, revisionKey, sha256, subdirs, waitingForHighlights, writeAtomic } from "./fsutil.ts";
@@ -387,18 +387,14 @@ function completeLog(dir: string) {
 
 // A damaged record can still point us to a missing original. Only a
 // revision the highlight reader accepts can prove that work is here.
-const validRevision = (row: Annotation) => AnnotationSchema.safeParse(row).success;
 const validLog = (dir: string) => completeLog(dir).filter(validRevision);
 
 // A document or one device's file can remain unchanged while another
 // device's latest question or plan disappears. Check append-only history
 // so a later edit or deletion can still account for the listed revision.
 function includesListedRevisions(log: Annotation[], listed: ListedFolder) {
-  const version = (a: Annotation) => `${a.id}/${a.rev}/${a.ts}`;
-  const versions = new Set(log.filter(a => a.item === listed.id).map(version));
-  for (const mark of [...listed.questions, ...listed.tries])
-    if (mark?.item === listed.id && !versions.has(version(mark))) return false;
-  return true;
+  const versions = new Set(log.filter(a => a.item === listed.id).map(versionOf));
+  return listed.revisions.every(mark => versions.has(versionOf(mark)));
 }
 
 // A matching source ID can occur in multiple folders. Before changing
@@ -457,9 +453,9 @@ function atCapturePath(lib: Library, { dir, meta }: Pick<Item, "dir" | "meta">, 
   // After a retitle the local history can also tie the document to its folder.
   // Another device can keep a known question or plan after the first
   // highlight's log disappears. Both the earlier and current IDs must match.
-  if (verified && prior) return prior.firstHighlight && isUlid(prior.firstHighlight) ? "retained" : false;
   const known = new Set([prior?.firstHighlight]);
-  if (prior) for (const mark of [...prior.questions, ...prior.tries]) if (mark?.item === meta.id) known.add(mark.id);
+  if (prior) for (const mark of prior.revisions) known.add(mark.id);
+  if (verified && prior) return [...known].some(id => id && isUlid(id)) ? "retained" : false;
   if (sourceHistory(dir).log.some(a => a.item === meta.id && isUlid(a.id) && (!prior || known.has(a.id)) && validRevision(a))) return "retained";
   return false;
 }
@@ -522,7 +518,7 @@ export function unavailableOriginals<T>(lib: Library, blocked: ReadonlyMap<strin
     const local = () => log ??= validLog(item.dir);
     // The folder's own listed revisions matter even when a second folder
     // was selected. A later edit only adds to this history.
-    const current = () => checked ??= verified || known?.id !== id || (!known.questions.length && !known.tries.length)
+    const current = () => checked ??= verified || known?.id !== id || !known.revisions.length
       || includesListedRevisions(local(), known);
     let confirmed: ReturnType<typeof atCapturePath> | undefined;
     const atCapture = () => confirmed ??= current() && atCapturePath(lib, item, prior, verified);

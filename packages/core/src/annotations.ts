@@ -66,6 +66,7 @@ export const AnnotationSchema = z.object({
   looked_up: z.boolean().optional(),
 });
 export type Annotation = z.infer<typeof AnnotationSchema>;
+export const validRevision = (row: Annotation) => AnnotationSchema.safeParse(row).success;
 
 // D91: Research folded into Question (research starts from a question). Logs are append-only and
 // shared across devices, so older "research" revisions are read as questions rather than rewritten.
@@ -85,7 +86,7 @@ export function annotationRevs(dir: string): Annotation[] {
 function annotationRows(records: Annotation[]) {
   const rows = records
     // Every line was written through the schema; one that no longer fits (a hand edit) is skipped, not fatal.
-    .filter((a) => AnnotationSchema.safeParse(a).success)
+    .filter(validRevision)
     .map((a) => ({ ...a, intent: fromResearch(a.intent) as Intent }));
   // An older client strips unknown fields on every save. Carry them forward from the
   // most recent explicit marks, across device logs read in filename order. Only its

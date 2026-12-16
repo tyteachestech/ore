@@ -10,6 +10,7 @@ import { importOnPhone } from "../src/ingest/index.ts";
 import { createItem, findItem, findItemDir, itemsForChange, listItems, readItemDir, renameItem, type Item } from "../src/items.ts";
 import { paths, type Library } from "../src/library.ts";
 import { setNotes } from "../src/notes.ts";
+import { answerQuestion } from "../src/questions.ts";
 import { fileItemSkills, removeSkill, restoreSkill } from "../src/skills.ts";
 import { tempLibrary } from "./helpers.ts";
 import { copiedQuestion, offloadQuestion } from "./helpers/copied-question.ts";
@@ -262,15 +263,78 @@ for (const [intent, damage, folder] of [
   });
 }
 
-function damageCachedMark(lib: Library, dir: string, field: string) {
+function damageCachedMark(lib: Library, dir: string, field: string, replace?: string | number) {
   const db = new Database(paths.index(lib));
-  try { db.run("update catalog set data = json_remove(data, ?) where dir = ?", [field, dir]); }
+  try {
+    if (replace === undefined) db.run("update catalog set data = json_remove(data, ?) where dir = ?", [field, dir]);
+    else db.run("update catalog set data = json_replace(data, ?, ?) where dir = ?", [field, replace, dir]);
+  }
   finally { db.close(); }
 }
 
-// F-new-catalog-revision-fields
-for (const [intent, field] of [["question", "rev"], ["apply", "ts"]] as const)
-  test(`a broken cached revision cannot block an available source (${field})`, async () => {
+// F-new-catalog-earlier-list
+test("an earlier saved list stays available while the device logs are offline", async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "article", title: "Learn", body: "Try recall." });
+  const mark = addHighlight(item, { exact: item.body, intent: "question" });
+  sourceCatalog(lib);
+  // Original version 6 rows had the complete questions but no separate identities.
+  damageCachedMark(lib, item.dir, "$.revisions");
+  damageCachedMark(lib, item.dir, "$.history");
+  offloadQuestion(item.dir);
+  expect(cachedCatalog(lib)).toMatchObject([{ dir: item.dir, questions: [{ id: mark.id }] }]);
+  expect(sourceCatalog(lib)[0]?.unavailable).toContain("Finder");
+});
+
+// F-new-catalog-missing-answer, F-new-catalog-missing-details
+for (const field of ["ts", "rev", "id", "item", "answers", "$.questions", "$.revisions[0]", "$.details.path", "$.meta.title", "$.meta.id"]) {
+  test(`a damaged saved list cannot let an answer replace a missing phone revision (${field})`, async () => {
+    const lib = await tempLibrary();
+    const item = await createItem(lib, { type: "article", title: "Learn", body: "Try recall." });
+    const mark = addHighlight(item, { exact: item.body, intent: "question" });
+    const phone = join(item.dir, "annotations.phone.jsonl");
+    const latest = JSON.stringify({ ...mark, rev: 2, answers: [{ text: "From phone", ts: mark.ts }] }) + "\n";
+    writeFileSync(phone, latest);
+    expect(sourceCatalog(lib)[0]?.questions[0]?.rev).toBe(2);
+    damageCachedMark(lib, item.dir, field.startsWith("$") ? field : `$.questions[0].${field}`, field === "$.meta.id" ? "truncated" : undefined);
+    cpSync(item.dir, join(dirname(item.dir), "." + basename(item.dir) + " copy.icloud"), { recursive: true });
+    rmSync(phone);
+    await expect(answerQuestion(lib, mark.id, { text: "From Mac" })).rejects.toThrow(/copy.*Finder/);
+    expect(sourceCatalog(lib)[0]?.unavailable).toMatch(/copy.*Finder/);
+    writeFileSync(phone, latest);
+    const { question } = await answerQuestion(lib, mark.id, { text: "From Mac" });
+    expect(question.answers?.map(a => a.text)).toEqual(["From phone", "From Mac"]);
+  });
+}
+
+// F-new-catalog-retitled-mark
+for (const [intent, command] of [["question", "questions"], ["apply", "tries"]] as const)
+  test(`a retitled article keeps its marks when another book is downloading (${intent})`, async () => {
+    const lib = await tempLibrary();
+    const item = await createItem(lib, { type: "article", title: "Learn", body: "Try recall." });
+    const mark = addHighlight(item, { exact: item.body, intent });
+    await renameItem(lib, item.meta.id, "New title");
+    expect(sourceCatalog(lib)[0]?.[command]).toMatchObject([{ id: mark.id }]);
+    damageCachedMark(lib, item.dir, "$.firstHighlight");
+    const book = join(dirname(item.dir), "My book");
+    mkdirSync(book);
+    writeFileSync(join(book, ".doc.md.icloud"), "");
+    const { result, reads } = readProbe(lib, `
+      const { itemCommands } = await import(core + "../../cli/src/cmd-items.ts");
+      active = true;
+      const result = (await itemCommands.${command}.run([], { "with-status": true })).data;
+    `);
+    expect(result).toMatchObject({ [command]: [{ id: mark.id, item_title: "New title" }], warning: expect.stringMatching(/My book.*Finder/) });
+    expect(reads.filter(p => p.startsWith(item.dir))).toEqual([]);
+    expect(findAnnotation(lib, mark.id).item.dir).toBe(item.dir);
+  });
+
+// F-new-catalog-revision-fields, F-new-catalog-missing-mark, F-new-catalog-mismatched-revision
+for (const [intent, field, value] of [
+  ["question", "rev"], ["apply", "ts"], ["question", "whole mark"], ["apply", "whole mark"],
+  ["question", "rev", 99], ["apply", "ts", "not-a-date"], ["question", "$.revisions[0].id", "truncated"],
+] as const)
+  test(`a broken cached revision cannot block an available source (${intent}, ${field}, ${value ?? "absent"})`, async () => {
     const lib = await tempLibrary();
     const item = await createItem(lib, { type: "article", title: "Learn", body: "Recall improves memory." });
     const id = item.meta.id, mark = addHighlight(item, { exact: item.body, intent });
@@ -279,7 +343,8 @@ for (const [intent, field] of [["question", "rev"], ["apply", "ts"]] as const)
     writeFileSync(join(book, ".doc.md.icloud"), "");
     sourceCatalog(lib);
     const marks = intent === "question" ? "questions" : "tries";
-    damageCachedMark(lib, item.dir, `$.${marks}[0].${field}`);
+    const key = field.startsWith("$") ? field : `$.${marks}[0]` + (field === "whole mark" ? "" : "." + field);
+    damageCachedMark(lib, item.dir, key, value);
     expect(listedItem(lib, id).dir).toBe(item.dir);
     expect(findItem(lib, id).dir).toBe(item.dir);
     expect(itemsForChange(lib, new Set([id]))[0]?.dir).toBe(item.dir);

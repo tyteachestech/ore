@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { copyFileSync, cpSync, mkdirSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { rebuildIndex, syncIndex } from "../src/db";
 import { documentDiskStamp, sourceCatalog } from "../src/catalog";
@@ -125,22 +125,29 @@ test("one catalog lists active and archived sources across processes and rereads
   expect(gone.reads.filter((p) => p.endsWith("/doc.md"))).toEqual([b.docPath]);
 });
 
-// F-new-catalog-recent-edit, F-new-catalog-choice-neighbor
-for (const archived of [true, false]) test(`the list keeps the new title and archive status during a copy download (${archived ? "archive" : "restore"})`, async () => {
+// Begin with only the Finder copy listed. The original path wins when
+// both folders are readable, even when it contains an earlier version.
+async function listedCopy(archived = false) {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "article", title: "Original", body: "Recall improves memory." });
   const id = item.meta.id, copy = item.dir + " copy";
-  if (!archived) await setItemArchived(lib, id, true);
+  if (archived) await setItemArchived(lib, id, true);
   renameSync(item.dir, copy);
   expect(sourceCatalog(lib)[0]?.dir).toBe(copy);
   cpSync(copy, item.dir, { recursive: true });
+  return { lib, item, id, copy, earlier: join(lib.root, "Earlier"), offload: () => renameSync(copy, join(dirname(copy), "." + basename(copy) + ".icloud")) };
+}
+
+// F-new-catalog-recent-edit, F-new-catalog-choice-neighbor
+for (const archived of [true, false]) test(`the list keeps the new title and archive status during a copy download (${archived ? "archive" : "restore"})`, async () => {
+  const { lib, item, id, offload } = await listedCopy(!archived);
   await renameItem(lib, id, "Updated");
   await setItemArchived(lib, id, archived);
   if (!archived) mkdirSync(join(paths.items(lib), ".2001.icloud"));
   const changed = listing(lib, { ids: id }).result[0];
   expect(changed).toMatchObject({ dir: item.dir, title: "Updated" });
   expect(!!changed.archived_at).toBe(archived);
-  renameSync(copy, join(dirname(copy), "." + basename(copy) + ".icloud"));
+  offload();
   for (let run = 0; run < 2; run++) {
     const row = listing(lib, { all: true }).result.items[0];
     expect(row).toMatchObject({ dir: item.dir, title: "Updated", unavailable: expect.stringMatching(/copy.*Finder/) });
@@ -149,48 +156,111 @@ for (const archived of [true, false]) test(`the list keeps the new title and arc
   }
 });
 
-// F-new-catalog-failed-choice
-test("an interrupted direct read cannot select an older copy for the next list", async () => {
-  const lib = await tempLibrary();
-  const item = await createItem(lib, { type: "article", title: "Original", body: "Recall improves memory." });
-  const id = item.meta.id, copy = item.dir + " copy";
-  const earlier = join(lib.root, "Earlier");
+async function latestArchivedCopy() {
+  const setup = await listedCopy();
+  const { lib, item, id, earlier, copy } = setup;
   renameSync(item.dir, earlier);
-  cpSync(earlier, copy, { recursive: true });
   await renameItem(lib, id, "Latest");
+  await setItemArchived(lib, id, true);
   expect(sourceCatalog(lib)[0]?.dir).toBe(copy);
   renameSync(earlier, item.dir);
-  const marker = join(item.dir, ".notes.md.icloud");
+  return setup;
+}
+
+// F-new-catalog-failed-choice, F-new-catalog-failed-batch
+for (const batch of [false, true]) test(`an interrupted direct read cannot select an older copy for the next list (${batch ? "batch" : "single"})`, async () => {
+  const { lib, item, id, copy, offload } = await latestArchivedCopy();
+  const blocked = batch ? await createItem(lib, { type: "article", title: "Second", body: "Read later." }) : item;
+  const marker = join(blocked.dir, ".notes.md.icloud");
   writeFileSync(marker, "");
   const { result } = readProbe(lib, `
     const { itemCommands } = await import(core + "../../cli/src/cmd-items.ts");
-    const result = await itemCommands.ls.run([], { ids: "${id}" }).catch(e => e.message);
+    const result = await itemCommands.ls.run([], { ids: "${id},${blocked.meta.id}" }).catch(e => e.message);
   `);
   expect(result).toMatch(/Finder/);
   rmSync(marker);
-  renameSync(copy, join(dirname(copy), "." + basename(copy) + ".icloud"));
-  expect(sourceCatalog(lib)[0]).toMatchObject({ dir: copy, meta: { title: "Latest" }, unavailable: expect.stringMatching(/copy.*Finder/) });
+  offload();
+  for (let run = 0; run < 2; run++)
+    expect(sourceCatalog(lib)[0]).toMatchObject({ dir: copy, meta: { title: "Latest", archived_at: expect.any(String) }, unavailable: expect.stringMatching(/copy.*Finder/) });
+});
+
+// F-new-catalog-late-choice
+for (const next of ["renamed", "unchanged", "targeted"]) test(`a delayed targeted read cannot undo a newer selection (${next})`, async () => {
+  const { lib, item, id, earlier, copy, offload } = await latestArchivedCopy();
+  const note = join(item.dir, "notes.md"), doc = join(copy, "doc.md");
+  writeFileSync(note, "The earlier note.");
+  const { result } = readProbe(lib, `
+    let newer;
+    // Complete a second lookup while the first is still reading notes.
+    mock.module("node:fs", () => ({ ...fs, readFileSync(p, ...args) {
+      const text = read(p, ...args);
+      if (p === ${JSON.stringify(note)}) {
+        const original = ${JSON.stringify(item.dir)}, earlier = ${JSON.stringify(earlier)}, doc = ${JSON.stringify(doc)};
+        fs.renameSync(original, earlier);
+        if (${next === "renamed"}) fs.writeFileSync(doc, read(doc, "utf8").replace("Latest", "Newer"));
+        if (${next === "targeted"}) newer = listedSourceRows(lib, ["${id}"])[0];
+        else {
+          sourceCatalog(lib);
+          newer = cachedCatalog(lib)[0];
+        }
+        fs.renameSync(earlier, original);
+      }
+      return text;
+    }}));
+    const { sourceCatalog, cachedCatalog, listedSourceRows } = await import(core + "catalog.ts");
+    const { itemCommands } = await import(core + "../../cli/src/cmd-items.ts");
+    const older = (await itemCommands.ls.run([], { ids: "${id}" })).data[0];
+    const result = { older, newer };
+  `);
+  const title = next === "renamed" ? "Newer" : "Latest";
+  expect(result.older).toMatchObject({ dir: item.dir, title: "Original" });
+  expect(result.newer).toMatchObject({ dir: copy, meta: { title, archived_at: expect.any(String) } });
+  offload();
+  for (let run = 0; run < 2; run++)
+    expect(sourceCatalog(lib)[0]).toMatchObject({ dir: copy, meta: { title, archived_at: expect.any(String) }, unavailable: expect.stringMatching(/copy.*Finder/) });
+});
+
+// F-new-catalog-single-choice
+for (const removed of [false, true]) test(`a targeted refresh retires an old selection when the second copy is gone (${removed ? "removed" : "restored"})`, async () => {
+  const { lib, item, id, earlier, copy, offload } = await listedCopy();
+  await renameItem(lib, id, "Earlier selection");
+  await setItemArchived(lib, id, true);
+  expect(listing(lib, { ids: id }).result[0].archived_at).toBeTruthy();
+  renameSync(item.dir, earlier);
+  if (removed) {
+    const away = join(lib.root, "Removed");
+    renameSync(copy, away);
+    expect(listing(lib, { ids: id.toLowerCase() }).result).toEqual([]);
+    renameSync(away, copy);
+  } else {
+    await setItemArchived(lib, id, true);
+    await setItemArchived(lib, id, false);
+    const row = listing(lib, { ids: id }).result[0];
+    expect(row.dir).toBe(copy);
+    expect(row.archived_at).toBeUndefined();
+  }
+  offload();
+  renameSync(earlier, item.dir);
+  for (let run = 0; run < 2; run++) {
+    const row = sourceCatalog(lib)[0];
+    expect(row).toMatchObject({ dir: copy, meta: { title: "Original" }, unavailable: expect.stringMatching(/copy.*Finder/) });
+    expect(row?.meta.archived_at).toBeUndefined();
+  }
 });
 
 // F-new-catalog-expired-choice
 for (const updated of [false, true]) test(`a complete list supersedes a direct read when an old path returns (${updated ? "renamed" : "unchanged"})`, async () => {
-  const lib = await tempLibrary();
-  const item = await createItem(lib, { type: "article", title: "Initial", body: "Recall improves memory." });
-  const id = item.meta.id, copy = item.dir + " copy";
-  renameSync(item.dir, copy);
-  expect(sourceCatalog(lib)[0]?.dir).toBe(copy);
-  cpSync(copy, item.dir, { recursive: true });
+  const { lib, item, id, copy, earlier, offload } = await listedCopy();
   await renameItem(lib, id, "Earlier selection");
   expect(listing(lib, { ids: id }).result[0].title).toBe("Earlier selection");
-  const earlier = join(lib.root, "Earlier");
   renameSync(item.dir, earlier);
   if (updated) {
     await renameItem(lib, id, "Later selection");
     await setItemArchived(lib, id, true);
   }
-  const title = updated ? "Later selection" : "Initial";
+  const title = updated ? "Later selection" : "Original";
   expect(listing(lib, { all: true }).result.items).toMatchObject([{ dir: copy, title }]);
-  renameSync(copy, join(dirname(copy), "." + basename(copy) + ".icloud"));
+  offload();
   renameSync(earlier, item.dir);
   for (let run = 0; run < 2; run++) {
     const row = sourceCatalog(lib)[0];
@@ -198,6 +268,29 @@ for (const updated of [false, true]) test(`a complete list supersedes a direct r
     expect(!!row?.meta.archived_at).toBe(updated);
   }
 });
+
+// F-new-catalog-readable-log
+for (const [intent, edit] of [["question", { ts: "not-a-date" }], ["apply", { id: "truncated" }]] as const)
+  test(`a readable device record allows the saved list and Feed to reopen (${intent})`, async () => {
+    const lib = await tempLibrary();
+    const item = await createItem(lib, { type: "article", title: "Learn", body: "Try recall." });
+    const other = await createItem(lib, { type: "article", title: "Neighbor", body: "Next article." });
+    const mark = addHighlight(item, { exact: item.body, intent });
+    const log = readdirSync(item.dir).find(name => name.endsWith(".jsonl"))!;
+    writeFileSync(join(item.dir, log), JSON.stringify({ ...mark, ...edit }) + "\n");
+    for (let run = 0; run < 2; run++) {
+      expect(sourceCatalog(lib).find(row => row.dir === item.dir)?.[intent === "question" ? "questions" : "tries"]).toMatchObject([edit]);
+      const { result, reads } = readProbe(lib, `
+        const { itemCommands } = await import(core + "../../cli/src/cmd-items.ts");
+        const { feedCommands } = await import(core + "../../cli/src/cmd-feed.ts");
+        active = true;
+        const result = [(await itemCommands.ls.run([], { all: true, cached: true })).data,
+          (await feedCommands.feed.run([], { cached: true })).data];
+      `);
+      expect(result).toMatchObject([{ items: [{ dir: item.dir }, { dir: other.dir }] }, { posts: [] }]);
+      expect(reads.filter(p => p.startsWith(paths.items(lib)))).toEqual([]);
+    }
+  });
 
 // F-new-catalog-neighbor-reads
 test("a waiting book leaves unchanged questions and plans on disk", async () => {

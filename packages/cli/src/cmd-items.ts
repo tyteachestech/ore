@@ -1,4 +1,4 @@
-import { cachedCatalog, listedItem, listedSourceRow, sourceCatalog, type SourceRow } from "@ore/core/catalog";
+import { cachedCatalog, listedItem, listedSourceRows, sourceCatalog, type SourceRow } from "@ore/core/catalog";
 import { relative, resolve } from "node:path";
 import { NO_SKILL } from "@ore/core/no-skill";
 import { MARKS, hasMark, marksOf, markStatus, markText, markView } from "@ore/core/marks";
@@ -346,13 +346,7 @@ export const itemCommands: Record<string, Command> = {
       if (f.all && (f.archived || f.ids !== undefined)) throw new Error("use --all on its own");
       if (f.cached && !f.all) throw new Error("use --cached with --all");
       const unavailable: string[] = [];
-      const selected: SourceRow[] | null = f.cached ? cachedCatalog(lib) : f.ids === undefined ? sourceCatalog(lib, unavailable) : [...new Set(strs(f.ids))].flatMap((id) => {
-        // A source gone since (removed, or deleted in Finder) is left out: the app drops its row.
-        try { return [listedSourceRow(lib, id)]; } catch (e) {
-          if (e instanceof Error && e.message.startsWith("no item matches")) return [];
-          throw e;
-        }
-      });
+      const selected = f.cached ? cachedCatalog(lib) : f.ids === undefined ? sourceCatalog(lib, unavailable) : listedSourceRows(lib, strs(f.ids));
       if (!selected) return { data: null, text: "No saved list yet." };
       const listed = selected.filter((i) => !i.meta.preview && !i.hidden && (f.all || !i.unavailable));
       const logs = f.cached ? () => ({}) : enrichLogs(lib);
