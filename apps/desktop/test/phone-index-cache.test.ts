@@ -175,7 +175,7 @@ test("a ready article and its highlights can open and retry beside a slow file i
     const read = () => [findItem(lib, good).meta.title, getNotes(lib, good).text, fs.readFileSync(lib.root + "/" + log, "utf8")];
     const states = [];
     const article = (async () => {
-      states.push(await fs.openingSource(good));
+      states.push(await fs.openingSource(good).catch(e => e.code));
       const retry = await Promise.all([fs.openingSource(good), fs.openingSource(good)]);
       if (retry.every(Boolean)) states.push(read());
     })();
@@ -187,7 +187,7 @@ test("a ready article and its highlights can open and retry beside a slow file i
     console.log(JSON.stringify({ before, after: read(), attempts, due: today(lib).due }));
   `);
   const expected = ["New title", "New note", "New highlight"];
-  expect(JSON.parse(result)).toEqual({ before: [false, expected], after: expected, attempts: 2, due: 1 });
+  expect(JSON.parse(result)).toEqual({ before: ["EBUSY", expected], after: expected, attempts: 2, due: 1 });
 });
 
 test("a phone launch retry drops the previous listing’s deleted sources and exercises (F-new-phone-retry-deleted)", () => {

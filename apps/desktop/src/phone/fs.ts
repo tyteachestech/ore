@@ -359,6 +359,7 @@ export const folderKey = (root: string, { local, relative }: LibraryMode) => loc
 
 type Mount = { scan: FirstScan; ready: Promise<number>; selected: Map<string, Promise<number>> };
 let mounting: Promise<Mount | undefined> | undefined;
+export const mountingDisk = () => !!mounting;
 
 /** Load the files already on this phone. The next scan brings in late downloads. */
 export async function mountDisk(prefix: string, root: string, invoke: Invoke, mode: LibraryMode = { local: false, syncing: false }, listing?: Promise<FirstScan>) {
@@ -495,7 +496,11 @@ export async function openingSource(id: string) {
     }
     await Promise.race([ready, reading]);
   }
-  return opening === mounting && pending.every(([r]) => !failed.has(r));
+  if (opening !== mounting) return false;
+  // A failed selected read needs an immediate, retryable error. Falling back
+  // to the full launch here would hide Try again behind the slow file.
+  for (const [r] of pending) requireAvailable(`${disk!.prefix}/${r}`);
+  return true;
 }
 
 async function readFiles(list: Stamped[], opening?: typeof mounting): Promise<number> {
@@ -591,6 +596,7 @@ async function scan(retryFailed = false): Promise<boolean> {
  *  the same rules as any refresh, preserving blocked files and pending edits. */
 function reconcileListing(scan: Scan) {
   setUnavailable(scan);
+  if (!known.size && !failed.size) return 0;
   const seen = new Set([...scan.files.map(([rel]) => rel), ...scan.waiting]);
   const gone = [...known.keys()].filter((r) => !seen.has(r) && !unsent.has(r) && !blockedPath(r));
   for (const r of gone) {
