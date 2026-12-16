@@ -403,6 +403,31 @@ for (const variant of [false, true]) test(`an exercise edit waits for its review
   } else expect(findCard(lib, id).question).toBe("Changed?");
 });
 
+// F-new-exercise-edit-identity
+for (const original of [true, false]) for (const variant of [true, false]) for (const short of [true, false])
+test(`an exercise edit refuses a different ID in its file (${original ? "other file present" : "only this file"}, ${variant ? "variant" : "original"}, ${short ? "short" : "full"})`, async () => {
+  const lib = await tempLibrary();
+  const id = await reviewedExercise(lib);
+  // Same suffix, so even a short reference must verify the complete ID on disk.
+  const other = (id[0] === "0" ? "1" : "0") + id.slice(1);
+  const path = paths.card(lib, id), text = readFileSync(path, "utf8");
+  writeFileSync(path, text.replace(id, other));
+  if (original) writeFileSync(paths.card(lib, other), text.replace(id, other));
+  if (variant) {
+    addVariant(lib, id);
+    addVariant(lib, other);
+  }
+  const ref = short ? (original ? id.slice(0, 15) : id.slice(-15)).toLowerCase() : id;
+  const edit = ["card", "set", ref, "--question", "Different?", ...(variant ? ["--variant", "V1"] : [])];
+  const before = saved(lib);
+  const result = await ore(lib, edit);
+  expect(result.code).toBe(1);
+  expect(result.data.error).toMatch(/different exercise/);
+  expect(saved(lib)).toEqual(before);
+  writeFileSync(path, text);
+  expect((await ore(lib, edit)).data).toMatchObject({ id, question: "Different?" });
+});
+
 for (const action of ["retire", "restore"]) test(`changing exercise state waits for review history before saving (${action}, F-new-exercise-state-history)`, async () => {
   const lib = await tempLibrary();
   const id = await reviewedExercise(lib);
@@ -741,6 +766,23 @@ for (const listed of [false, true]) for (const named of [false, true]) {
     expect((await edit(mark.exact)).data).toMatchObject({ id: mark.id, rev: 3 });
   });
 }
+
+// F-new-source-pending-duplicate
+for (const listing of ["cold", "listed", "both listed"] as const) for (const name of ["My book", "other ID"] as const)
+test(`a pending document cannot win over another copy discovered by its contents (${listing}, ${name})`, async () => {
+  const { lib, id, copy, original } = await copiedQuestion(listing, "capture", name);
+  writeFileSync(join(copy, ".doc.md.icloud"), "");
+  const show = () => ore(lib, ["show", id, "--annotations"]);
+  const before = saved(lib);
+  const result = await show();
+  expect(result.code).toBe(1);
+  expect(result.data.error).toMatch(/Download.*learn-.*Finder/);
+  expect(sourceCatalog(lib).filter(row => !row.unavailable)).toEqual([]);
+  expect(saved(lib)).toEqual(before);
+  rmSync(original, { recursive: true });
+  expect((await show()).data).toMatchObject({ dir: copy, annotations: [{ rev: 1 }] });
+  expect(sourceCatalog(lib).filter(row => !row.unavailable)).toMatchObject([{ dir: copy }]);
+});
 
 // F-new-source-pending-original
 test("a pending original prevents both a passage edit and an edit by question ID", async () => {

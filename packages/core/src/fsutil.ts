@@ -119,10 +119,12 @@ export interface JsonlLine<T> {
   error?: string;
 }
 
-export function readJsonlLines<T>(path: string): JsonlLine<T>[] {
+export function readJsonlLines<T>(path: string, contains?: string): JsonlLine<T>[] {
   if (!existsSync(path)) return [];
+  const text = readFileSync(path, "utf8");
+  if (contains && !text.includes(contains)) return [];
   const out: JsonlLine<T>[] = [];
-  readFileSync(path, "utf8")
+  text
     .split("\n")
     .forEach((raw, i) => {
       if (!raw.trim()) return;
@@ -137,8 +139,8 @@ export function readJsonlLines<T>(path: string): JsonlLine<T>[] {
   return out;
 }
 
-export function readJsonl<T>(path: string): T[] {
-  return readJsonlLines<T>(path).flatMap((l) => (l.value === undefined ? [] : [l.value]));
+export function readJsonl<T>(path: string, contains?: string): T[] {
+  return readJsonlLines<T>(path, contains).flatMap((l) => (l.value === undefined ? [] : [l.value]));
 }
 
 /** Compare copied log records by JSON value, including objects inside arrays

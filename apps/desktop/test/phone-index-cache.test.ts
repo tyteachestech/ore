@@ -131,11 +131,18 @@ function phoneLibrary(script: string) {
         ["items/2025/ready-" + good + "/doc.md"]: doc(good, "Ready"),
         ["cards/" + good + ".md"]: "---\nid: " + good + "\nkind: card\nitem: " + good + "\ncontent_type: fact\nstate: live\ncreated: '2025-01-01'\n---\nWhat?\n---\nExample",
       };
-      let blocked = [];
+      const localQuestion = () => {
+        const dir = "items/2025/ready-" + good + "/";
+        const question = { id: "01M9X000000000000000000002", item: good, rev: 1, ts: "2026-06-01",
+          intent: "question", exact: "Text", prefix: "", suffix: "", start: 0, end: 4, status: "open" };
+        files[dir + "annotations.mac.jsonl"] = JSON.stringify(question) + "\n";
+        return { dir, question };
+      };
+      let blocked = [], waiting = [];
       const shell = async (cmd, args) => {
         if (cmd === "library_scan") return { files: Object.keys(files)
           .filter(p => !blocked.some(b => p === b || p.startsWith(b + "/")))
-          .map(p => [p,1,"1"]), waiting: [], blocked };
+          .map(p => [p,1,"1"]), waiting, blocked };
         if (cmd === "library_read") return args.paths.map(p => files[p]);
         if (cmd === "library_apply") return args.ops.map(([p, text]) => {
           if (text == null) delete files[p]; else files[p] = text;
@@ -153,14 +160,10 @@ for (const document of [true, false]) test(`a phone waits for the renamed articl
     const { findItem, itemsForChange } = await import("../../packages/core/src/items.ts");
     const dir = "items/2025/ready-" + good + "/", original = "items/2025/My book/";
     files[dir + "doc.md"] = files[dir + "doc.md"].replace("'2026'", "'2025-02-01'");
-    const waiting = [original + "annotations.iphone.jsonl"];
+    waiting = [original + "annotations.iphone.jsonl"];
     if (${document}) files[original + "doc.md"] = files[dir + "doc.md"];
     else waiting.push(original + "doc.md");
-    await fs.mountDisk(lib.root, "/folder", async (cmd, args) => {
-      const reply = await shell(cmd, args);
-      if (cmd === "library_scan") reply.waiting = waiting;
-      return reply;
-    });
+    await fs.mountDisk(lib.root, "/folder", shell);
     const lookup = f => { try { return f().dir; } catch (e) { return e.code ?? e.message; } };
     console.log(JSON.stringify({
       read: lookup(() => findItem(lib, good, { readOnly: true })),
@@ -172,6 +175,20 @@ for (const document of [true, false]) test(`a phone waits for the renamed articl
   expect(JSON.parse(result)).toEqual({ read: "EBUSY", write: "EBUSY", filing: "EBUSY", available: [] });
 });
 
+// F-new-duplicate-note-only
+for (const log of [false, true]) test(`a phone keeps the original question unless a copied device log is missing (${log ? "note and log" : "note only"})`, () => {
+  const result = phoneLibrary(String.raw`
+    const { dir } = localQuestion();
+    const copy = dir.slice(0, -1) + " copy/";
+    for (const name of ["doc.md", "annotations.mac.jsonl"]) files[copy + name] = files[dir + name];
+    waiting = [copy + "notes.md"];
+    if (${log}) waiting.push(copy + "annotations.other.jsonl");
+    await fs.mountDisk(lib.root, "/folder", shell);
+    console.log(sourceCatalog(lib).filter(row => !row.unavailable).flatMap(row => row.questions).length);
+  `);
+  expect(Number(result)).toBe(log ? 0 : 1);
+});
+
 // F-new-source-independent-log
 for (const other of [true, false]) test(`a passage edit waits only for a device log that can belong to its source (${other ? "different source" : "same source"})`, () => {
   const result = phoneLibrary(String.raw`
@@ -179,16 +196,10 @@ for (const other of [true, false]) test(`a passage edit waits only for a device 
     process.env.ORE_DEVICE = "iphone";
     const { itemCommands } = await import("../../packages/cli/src/cmd-items.ts");
     const { findAnnotation } = await import("../../packages/core/src/annotations.ts");
-    const dir = "items/2025/ready-" + good + "/";
-    const question = { id: "01M9X000000000000000000002", item: good, rev: 1, ts: "2026-06-01",
-      intent: "question", exact: "Text", prefix: "", suffix: "", start: 0, end: 4, status: "open" };
-    files[dir + "annotations.mac.jsonl"] = JSON.stringify(question) + "\n";
+    const { dir, question } = localQuestion();
     files[folder + "/doc.md"] = doc(${other} ? id : good, "Saved");
-    await fs.mountDisk(lib.root, "/folder", async (cmd, args) => {
-      const reply = await shell(cmd, args);
-      if (cmd === "library_scan") reply.waiting = [folder + "/annotations.iphone.jsonl"];
-      return reply;
-    });
+    waiting = [folder + "/annotations.iphone.jsonl"];
+    await fs.mountDisk(lib.root, "/folder", shell);
     const edit = itemCommands.highlight.run([good], { exact: "Text", intent: "question", note: "Why?" });
     const revision = await edit.then(r => r.data.rev, e => e.code);
     await fs.flush();
@@ -198,6 +209,31 @@ for (const other of [true, false]) test(`a passage edit waits only for a device 
   `);
   const revision = other ? 2 : "EBUSY";
   expect(JSON.parse(result)).toEqual({ revision, found: revision, saved: other });
+});
+
+// F-new-highlight-mixed-logs
+for (const pending of ["aaa", "zzz"]) for (const edit of ["annotate", "highlight"])
+test(`a busy log cannot hide a newer question in another device’s file (${pending}, ${edit})`, () => {
+  const result = phoneLibrary(String.raw`
+    process.env.ORE_LIBRARY = lib.root;
+    process.env.ORE_DEVICE = "iphone";
+    const { itemCommands } = await import("../../packages/cli/src/cmd-items.ts");
+    const { question } = localQuestion();
+    files[folder + "/doc.md"] = doc(id, "Saved");
+    files[folder + "/annotations.mac.jsonl"] = JSON.stringify({ ...question, rev: 2, note: "Newer" }) + "\n";
+    waiting = [folder + "/annotations.${pending}.jsonl"];
+    await fs.mountDisk(lib.root, "/folder", shell);
+    const before = JSON.stringify(files);
+    const edit = ${edit === "annotate"}
+      ? itemCommands.annotate.run([question.id], { note: "Why?" })
+      : itemCommands.highlight.run([good], { exact: "Text", intent: "question", note: "Why?" });
+    const message = await edit.then(r => r.data.rev, e => e.message);
+    await fs.flush();
+    console.log(JSON.stringify({ message, unchanged: before === JSON.stringify(files) }));
+  `);
+  const { message, unchanged } = JSON.parse(result);
+  expect(unchanged).toBe(true);
+  expect(message).toMatch(/copy.*Finder/);
 });
 
 test("a ready article and its highlights can open and retry beside a slow file in the same read (F-new-phone-same-batch)", () => {
@@ -418,6 +454,25 @@ for (const delayed of ["library_scan", "library_read"]) test(`a superseded phone
     console.log(JSON.stringify({ due: today(lib).due, queue: dueQueue(lib).length, sources: sourceCatalog(lib).length }));
   `);
   expect(JSON.parse(result)).toEqual({ due: 0, queue: 0, sources: 0 });
+});
+
+// F-new-search-during-review
+for (const warm of [true, false]) test(`an open phone search follows Today’s new source and skill titles (${warm ? "already searched" : "first search"})`, () => {
+  const result = phoneLibrary(String.raw`
+    const { openIndex } = await import("../../packages/core/src/db.ts");
+    const { dir } = localQuestion();
+    files[dir + "notes.md"] = files[note] = "Obsidian";
+    await fs.mountDisk(lib.root, "/folder", shell);
+    const first = openIndex(lib), second = openIndex(lib);
+    if (${warm}) first.search("Obsidian");
+    fs.writeFileSync(lib.root + "/" + dir + "doc.md", doc(good, "Atlas"));
+    fs.writeFileSync(lib.root + "/skills.yaml", files["skills.yaml"].replace("AI", "Geography"));
+    today(lib);
+    const found = first.search("Obsidian").map(row => row.title).sort();
+    const marks = second.search("Text").filter(row => row.kind === "annotation").map(row => row.title);
+    console.log(JSON.stringify({ found, marks }));
+  `);
+  expect(JSON.parse(result)).toEqual({ found: ["My notes: Atlas", "Notes: Geography"], marks: ["question: Atlas"] });
 });
 
 // A topics download can delay an edit, never a local review (F-new-phone-review-topics).

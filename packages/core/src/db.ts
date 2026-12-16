@@ -245,6 +245,24 @@ export interface SearchHit {
 export class LibraryIndex {
   constructor(readonly db: Database, readonly lib: Library) {}
 
+  // A scheduling refresh on another connection can change a title or
+  // move a source between opening this index and asking for its matches.
+  // Pin the freshness check, hits and snippets to one committed snapshot.
+  private readSearch<T>(read: () => T): T {
+    const snapshot = this.db.transaction(() => {
+      if (searchScanDue(this.db) || searchLater(this.db)) return;
+      return { value: read() };
+    });
+    for (;;) {
+      const result = snapshot();
+      if (result) return result.value;
+      // Release the read snapshot before taking a write lock. Check again
+      // afterward in case another command committed while we were waiting.
+      if (searchScanDue(this.db)) syncIndexOnce(this.lib, "all", this.db);
+      if (searchLater(this.db)) buildSearch(this.db, this.lib);
+    }
+  }
+
   cards(): CardRow[] {
     return this.db
       // A reviewed draft is live: its finishing review is in the log, not the card file (D20).
@@ -284,7 +302,10 @@ export class LibraryIndex {
    *  them), so the ones it shows first are the ones with a snippet. `without`: none of these sources, taken out
    *  before `limit` cuts, so theirs never crowd out the rest (⌘K, which lists them by title already). */
   search(query: string, limit = 20, bySource = false, within?: string[], without?: string[]): SearchHit[] {
-    if (searchLater(this.db)) buildSearch(this.db, this.lib);
+    return this.readSearch(() => this.hits(query, limit, bySource, within, without));
+  }
+
+  private hits(query: string, limit: number, bySource: boolean, within?: string[], without?: string[]): SearchHit[] {
     // FTS5 drops "+" and "#" from words, so "c++" would find every word starting with c. A term that ends
     // in them ("c++", "c#", "f#") asks the index for the bare word and keeps only rows that spell it out.
     const terms = query.normalize("NFC").match(/[\p{L}\p{M}\p{N}_]+[+#]*/gu) ?? [];
@@ -343,22 +364,20 @@ export class LibraryIndex {
 
   /** Sources whose title or text holds any of these word stems, best first (Ask your library). */
   sourcesMatching(stems: string[], limit: number): string[] {
-    if (searchLater(this.db)) buildSearch(this.db, this.lib);
     const match = stems.map((t) => `"${t.replace(/"/g, "")}"*`).join(" OR ");
-    return this.db
+    return this.readSearch(() => this.db
       .query<{ item: string }, [string, number]>("select item from fts where fts match ? and kind = 'item' order by bm25(fts, 0, 0, 0, 5, 1) * (case when item in (select id from items where archived = 1) then 0.5 else 1 end) limit ?")
       .all(match, limit)
-      .map((r) => r.item);
+      .map((r) => r.item));
   }
 
   /** His own writing that holds any of these word stems, best first (Ask your library, F1009): a source's note,
    *  a highlight's note (`ref` its id) and a skill's note (`ref` the skill, no source). */
   notesMatching(stems: string[], limit: number): { kind: "notes" | "annotation" | "skill-notes"; ref: string; item: string | null }[] {
-    if (searchLater(this.db)) buildSearch(this.db, this.lib);
     const match = stems.map((t) => `"${t.replace(/"/g, "")}"*`).join(" OR ");
-    return this.db
+    return this.readSearch(() => this.db
       .query<{ kind: "notes" | "annotation" | "skill-notes"; ref: string; item: string | null }, [string, number]>("select kind, ref, item from fts where fts match ? and kind in ('notes', 'annotation', 'skill-notes') order by bm25(fts, 0, 0, 0, 5, 1) limit ?")
-      .all(match, limit);
+      .all(match, limit));
   }
 
   close(): void {
@@ -488,6 +507,7 @@ function indexFile(db: Database, lib: Library, f: Pick<FileStat, "path" | "kind"
  *  is felt on a real library: build them in slices after the first screen instead. */
 const SEARCH_LATER = "later";
 const searchLater = (db: Database) => db.query<{ value: string }, []>("select value from meta where key = 'fts'").get()?.value === SEARCH_LATER;
+const searchScanDue = (db: Database) => !!db.query("select 1 from meta where key = 'search-scan'").get();
 function buildSearch(db: Database, lib: Library): void {
   db.transaction(() => {
     db.run("delete from fts");
@@ -607,30 +627,34 @@ function indexChanges(db: Database, lib: Library, scope: Scope) {
   // A folder the scan could not list still owns its rows. Losing a source
   // here also silently resets the priority and retention of its exercises.
   const blocked = errors.map(({ path }) => join(lib.root, path));
-  const removed = [...known].filter(([path, { kind }]) => {
-    if (currentPaths.has(path) || blocked.some((p) => path === p || path.startsWith(p + "/"))) return false;
-    // An unchecked file is still present as far as Review knows. Invalidate
-    // only search rows whose owner changed or left. The next full scan
-    // reads those files again, even if just the owner's title changed.
+  const removed: FileStat[] = [], stale: string[] = [];
+  for (const [path, file] of known) {
+    if (currentPaths.has(path) || blocked.some((p) => path === p || path.startsWith(p + "/"))) continue;
+    // Review hasn't checked these files. Keep their hits until a full scan
+    // can replace them, but invalidate the stamp when their owner changed.
     if (scope === "review") {
-      if (kind === "topic") return false;
-      if (kind === "skill-notes") return skillsChanged;
-      if (kind === "notes" || kind === "ann") {
+      if (file.kind === "topic") continue;
+      if (file.kind === "skill-notes") {
+        if (skillsChanged) stale.push(file.path);
+        continue;
+      }
+      if (file.kind === "notes" || file.kind === "ann") {
         const dir = dirname(path);
         const doc = join(dir, "doc.md");
-        return docs.has(dir) || (!currentPaths.has(doc) && !blocked.includes(doc));
+        if (docs.has(dir)) stale.push(file.path);
+        if (currentPaths.has(doc) || blocked.includes(doc)) continue;
       }
     }
-    return true;
-  }).map(([, file]) => file);
+    removed.push(file);
+  }
   const report: SyncReport = { changed: changed.length, removed: removed.length, errors };
-  return { version, report, idOf, current, changed, removed };
+  return { version, report, idOf, current, changed, removed, stale };
 }
 
 function syncIndexOnce(lib: Library, scope: Scope, db = openDb(lib), deferSearch = !!process.env.ORE_SEARCH_LATER): { index: LibraryIndex; report: SyncReport } {
   try {
     let changes = indexChanges(db, lib, scope);
-    if (changes.changed.length || changes.removed.length) {
+    if (changes.changed.length || changes.removed.length || (scope === "all" && searchScanDue(db))) {
       db.transaction(() => {
         // A write comes first so this process holds the lock before it looks: a read that another process
         // then wrote past would fail the transaction instead of waiting its turn.
@@ -638,7 +662,14 @@ function syncIndexOnce(lib: Library, scope: Scope, db = openDb(lib), deferSearch
         // A second command can finish a refresh between our scan and this lock.
         // Never apply the older removals or repeat a rebuild it already completed.
         if (revision(db) !== changes.version) changes = indexChanges(db, lib, scope);
-        const { changed, removed, current, idOf, report } = changes;
+        const { changed, removed, current, idOf, report, stale } = changes;
+        // Publish this marker in the same commit as the affected rows.
+        // Even a moved document can bring notes the old path didn't have.
+        if (scope === "all") db.run("delete from meta where key = 'search-scan'");
+        else if ([...changed, ...removed].some(f => f.kind === "doc" || f.kind === "config")) {
+          db.run("insert or replace into meta values ('search-scan', 'needed')");
+          for (const path of stale) db.run("update files set stamp = '' where path = ?", [path]);
+        }
         if (!changed.length && !removed.length) return;
         // The sources he set an importance on: a change there moves their cards' retention, as a skill's does.
         const set = () => db.query<{ p: string }, []>("select coalesce(group_concat(id || priority), '') as p from (select id, priority from items where priority is not null order by id)").get()!.p;

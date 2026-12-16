@@ -433,8 +433,11 @@ function atCapturePath(lib: Library, { dir, meta }: Pick<Item, "dir" | "meta">, 
     return ext && (slug.endsWith("-" + ext) || named(slug + "." + ext)) ? "named" : "retained";
   }
   // After a retitle the local history can also tie the document to its folder.
-  // When there is an earlier list, verify continuity with a mark it saw here.
-  if (sourceHistory(dir).log.some(a => a.item === meta.id && isUlid(a.id) && (!prior || prior.firstHighlight === a.id))) return "retained";
+  // Another device can keep a known question or plan after the first
+  // highlight's log disappears. Both the earlier and current IDs must match.
+  const known = new Set([prior?.firstHighlight]);
+  if (prior) for (const mark of [...prior.questions, ...prior.tries]) if (mark?.item === meta.id) known.add(mark.id);
+  if (sourceHistory(dir).log.some(a => a.item === meta.id && isUlid(a.id) && (!prior || known.has(a.id)))) return "retained";
   return false;
 }
 
@@ -571,11 +574,16 @@ function selectedItems(lib: Library, ids: ReadonlySet<string>, opts: Lookup, par
   // Only an exact read of a single candidate may use it. Keep changes and
   // duplicate selection on fully available files.
   const singleRead = opts.readOnly && partial === undefined && candidates.length === 1 && ![...blocked.keys()].some(named);
+  let pendingRead: Item | undefined;
   for (const dir of candidates) {
     // A folder suffix is a hint. Verify the ID in its document.
     try {
       const item = localItem(dir, singleRead);
-      if (item && wanted(item)) found.push(item);
+      if (!item || !wanted(item)) continue;
+      // Leave the ID missing until the fallback has checked for a renamed
+      // original, even one in a folder bearing a different source's ID.
+      if (singleRead && existsSync(join(dir, ".doc.md.icloud"))) pendingRead = item;
+      else found.push(item);
     } catch (e) {
       blocked.set(dir, sourceReadError(dir, e));
     }
@@ -628,6 +636,10 @@ function selectedItems(lib: Library, ids: ReadonlySet<string>, opts: Lookup, par
   }
   // A partial ID is unique only after every possible match has been checked.
   if (partial !== undefined && blocked.size) throw blocked.values().next().value;
+  if (pendingRead) {
+    if (found.length) throw new Error(sourceWaiting(pendingRead.dir));
+    found.push(pendingRead);
+  }
   found.sort((a, b) => a.dir < b.dir ? -1 : a.dir > b.dir ? 1 : 0);
   const hits = resolvedCopies(found, opts.readOnly);
   if (blocked.size) {
