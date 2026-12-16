@@ -117,6 +117,8 @@ Holding the Skills response for a minute hid Start review even after Today finis
 
 At `61d75624`, the 390 pt WebKit phone benchmark opened with 9,531 due in 1,167 ms. Five offline reopens took 879, 691, 684, 653 and 655 ms. The slowest skill was 211 ms, Feed 22 ms, saved article 204 ms, picker 49 ms, first exercise 265 ms and following exercise 36 ms. Every timed action used the ordinary benchmark.
 
+With Feed, Reader and Skills able to open during a held read, the same workload at `26cc97bf` opened in 1,099 ms. Five offline reopens took 880, 674, 659, 671 and 657 ms. The slowest skill took 210 ms, cached Feed 82 ms, local article 211 ms, picker 46 ms, first exercise 259 ms and following exercise 36 ms.
+
 The copied-folder result is sensitive to how the Mac test service reads files [F-new-phone-cold-files]. A separate experiment used the same app at `c146e43c` and the same file commands, each time on a fresh APFS copy. A single worker took 2,183 and 2,086 ms to an enabled button. Four workers took 1,117 and 1,109 ms. This measures how much the file service contributes. The original test, including its single-worker misses, remains unchanged. The real iOS shell dispatches requests together. The number of threads available depends on the device.
 
 ## Offline update in Simulator
@@ -152,6 +154,12 @@ That scanner check also revealed that the standard Mac link from `CLAUDE.md` to 
 At `c146e43c` the first Simulator run with a new index took 1,660 ms. Today completed at 1,390 ms. By then the listing was over a second old, so the next read checked it again. The first Skills answer arrived at 1,579 ms. Dating a scan from its completion instead would miss a file changed while the phone was asleep. That check stays in place.
 
 At `61d75624` with the picker labels and another new index, Today finished at 1,378 ms and Start review was usable at 1,400 ms, before the following scan completed. Five reopens took 827, 792, 797, 776 and 789 ms from navigation. From the Simulator launch command these were **6,352 ms** to the first visit and **2,714–2,821 ms** to reopen. Passing the web navigation target does not establish that the launch feels this fast on a physical phone.
+
+### Repeating a first visit
+
+The optimized iPhone 14 Simulator app at `26cc97bf` opened with an empty index. The listing arrived at 548 ms, file contents at 884 ms, Today at 1,488 ms and an enabled Start review button at **1,536 ms** from web navigation [F-new-iphone-first-index]. Reopens took 881, 824, 807, 814 and 784 ms. From the Mac's launch request those six timings were 5,212, 2,903, 2,907, 2,789, 2,872 and 2,777 ms. The host clock includes loading the Simulator app. Neither set measures a physical phone.
+
+I compared 160, 400 and 1,000 files per read request. In one optimized app, each size occupied each position twice across six groups. All 18 navigations used a new index. Median time to Start review was 1,014, 1,009 and 1,012.5 ms respectively. The app still asks for 400 at a time.
 
 ### Recovering review history on the phone
 
@@ -208,6 +216,12 @@ This separate Mac check ran the core on APFS copies of a generated Simulator fol
 
 The second process previously repeated the entire rebuild. It now checks for another command’s work while holding the write lock. On the same copy it reconciled zero changes [F-new-racing-index]. A replacement batch previously walked the search table separately for each file. It now reads the old row numbers once [F-new-index-copy]. All three final databases passed SQLite’s quick check. Hashes of all 12,579 search rows, 954 sources, 10,000 exercises, their 10,000 schedules and all file names and types matched across the three cases. Each returned 9,541 due at the same instant. File stamps and internal row numbers are specific to each copy.
 
+### Rechecking changed review history
+
+Two histories had the same rating timestamps and values. A change in the saved clock offset made a 15-minute pause a same-day gap [F-new-review-zone-index]. A replacement for one of two ratings at the same instant reversed their order [F-new-review-order-index]. The old comparison kept the earlier schedule in both cases. For the second exercise, this made the due date a day late.
+
+The stored comparison now includes each rating's UTC offset and preserves the order in the log. A library carrying the old comparison rechecks the review logs once without reindexing all the source texts. A fixture with a stale schedule needed one log refresh and no further changes on the second open. These checks compare the resulting state with a full replay by ts-fsrs. The scheduler itself did not change.
+
 ### Reading while the index is busy or read-only
 
 An independent write lock reproduced the reported five-second wait and failure [F1568]. We still don't know who held the original lock. A review read now allows 200 ms for a competing writer. If the index stays busy or can't be updated, it checks the files against the committed scheduling rows in memory. It can also start without an index. This never replaces the writer's database or skips the check for missing or changing rating logs. An offline source retains its last known importance, even when saving a rating [F-new-temporary-priority, F-new-temporary-rating].
@@ -226,11 +240,15 @@ The Mac now waits for the bundled helper to say it is ready. The helper needs a 
 
 The subprocess tests force a stop before the go-ahead and after saving, and check the difference between the Mac trap status and cancellation. With the production Rust launcher and a locally signed helper, a 408,036-byte paste arrived intact. The exercise first appeared on the next day, the rating count went from zero to one and back to zero after Undo, and the same exercise returned. The source and signed helpers passed 30 commands between them across four fresh and previously indexed libraries with a missing note. In 6,400 further starts the signed helper answered each time, with no replacement needed. These results test the recovery boundary. Bun 1.4.4 can still crash at startup when invoked directly, including in tests and background jobs. The suite has no automatic retry.
 
+Three later test failures stopped at the same runtime address before JavaScript ran. The Apple Silicon file-read counter subprocesses now use Bun's interpreter mode. All 6,400 isolated interpreter starts succeeded. The instrumentation suite passed 236 tests in 11 files. The bundled and standalone commands still use their normal runtime settings. The underlying standalone Bun failure remains open [F-new-bun-startup-trap].
+
 ## A verified switch to local files
 
 The large speed fixture includes an empty Finder folder and omits 815 originals. The initial refusal named the empty folder [F-new-finder-empty-move]. At `1a9cc385` the empty folder was preserved and the missing originals still blocked the switch. Doctor now advises keeping a source folder and restoring the document when its notes remain [F-new-doctor-delete-advice].
 
 In a disposable home, the test supplied the generated Markdown texts for those 815 mock sources and imported the intake suite’s PDF and EPUB. Doctor reported zero errors and warnings. The CLI verified and switched the 956-source library in 3.696 seconds. An independent SHA-256 comparison matched every one of 12,602 files in both trees, including the hidden history, Feed and 10,000 exercises, plus the exact CLAUDE.md link. The comparison excluded the disposable SQLite database and its journals. The test edited a title, turned off sync and requested the switch again. The title remained, the original tree still matched and the disposable recovery code was unchanged when sync was enabled again. The test used a local directory in the iCloud path layout and a loopback address.
+
+In two local libraries, a previously synchronized note with its own readable identity could be edited while another skill folder was unavailable. A first draft waited because the hidden folder could already hold the same note after a rename. Restoration allowed the new draft to reach the other copy. Both the earlier edit and the phone’s change inside the unavailable folder survived. The old fixture treated a first draft as an identified note [F-new-sync-new-note-fixture]. The revised checks passed on Mac and Linux.
 
 ## Release rehearsal
 
@@ -249,6 +267,20 @@ A local replay of the previous GitHub signing command succeeded at strict verifi
 The initial image ran out of space inside its temporary volume [F-new-dmg-size]. After including filesystem space, the 69 MB read-only image mounted, its two executable files matched the build byte for byte and its helper passed all six operations in 1,256 ms. The app on disk stayed closed. A second isolated installer rehearsal checked the staged helper in 1,007–1,102 ms, rejected a changed receipt and recovered both originals after interruption and another exchange.
 
 Release signing keeps the existing six Apple settings. A partial configuration fails the job [F-new-partial-signing]. The release workflow uses a [temporary signing keychain](https://github.com/Apple-Actions/import-codesign-certs/tree/288b8ec97b82c66b6f2a6baaf7acc8dfbcbe331c) for a configured developer release and follows Apple's [distribution instructions](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution) for signing and notarizing the final image. Only local signing and simulated settings were tested here. No certificate, remote notary, tag or public release was used.
+
+The packaged main executable now has to find the disposable skill through the real helper bridge before installation. The earlier check accepted a signed app whose executable returned status 42 [F-new-shell-install-check]. At `32f81880` the helper and main executable checks took 1,333 and 33 ms in the locally signed bundle, then 1,139 and 31 ms in the mounted image. The first visible launch still needs its own measurement.
+
+### What the timing jobs will accept
+
+At `0cb84c0a` the Mac build failed when phone-only code reached the desktop bundle [F-new-preview-skill-build]. The [ordinary](https://github.com/tyteachestech/ore/actions/runs/49834134711/job/153549829691) and [stress](https://github.com/tyteachestech/ore/actions/runs/49834134711/job/153549829150) jobs called this a slow result and spent another 17 minutes trying to measure the missing app. Both builds passed after moving the phone import back behind the device check. The jobs now end on a build or interaction failure. A completed timing over the existing limit still gets the existing second measurement [F-new-speed-unbuilt].
+
+Tests exercised the two job scripts with a failing build, a terminated process, a timing miss and both second-pass outcomes. Running the real benchmark with a missing, empty or incomplete comparison failed. Artificially low limits produced a timing miss. At `291263d1` all ordinary checks passed. The median times were 227 ms for Home, 179 ms for Learning, 157 ms for a short article and 391 ms for Review. This is Chromium with the packaged CLI. All 31 stress measurements also passed locally. Scrolling All sources took 175 ms. The iPhone build showed the first exercise with 3,000 due in 745 ms.
+
+### Selecting work during launch
+
+The phone now uses the saved document stamps to check newly changed or saved URLs before showing Feed. One unavailable article held up the preview when the comparison ran for a full second. Giving at most two reads at once a combined 150 ms let the other posts display inside 500 ms. A post can remain visible until its new URL becomes readable [F-new-phone-preview-slow-url]. The full read still reconciles the list.
+
+Two consecutive changes to the visible skills on iPhone survived the completed read and a check of the saved file. The Mac retained both review choices after Skills failed. Partial results for techniques stayed visible alongside a retry. In Search, retrying by keyboard or touch brought back the passage and cleared the warning even with the inbox still loading. On Mac WebKit the keyboard test caught the enclosing dialog taking Tab back from Try again. The fixed journey also checks that focus returns after recovery.
 
 ## Checking the smaller screens
 
