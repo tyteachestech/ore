@@ -157,7 +157,17 @@ fn deliver_one(from: &Path, to: &Path, name: &str) -> bool {
     fs::rename(source, target).is_ok()
 }
 
-pub fn deliver(from: &Path, to: &Path) -> usize {
+// The extension can publish to the App Group between a key change and a reload.
+// An old mount, a transition or an unreadable marker leaves that share in place.
+pub fn deliver_mounted(group: &Path, root: &Path, local: bool) -> usize {
+    let expected = if local { "local" } else { "icloud" };
+    if !fs::read_to_string(group.join(MODE)).is_ok_and(|mode| mode == expected) {
+        return 0;
+    }
+    deliver(&group.join("inbox"), &root.join("inbox"))
+}
+
+fn deliver(from: &Path, to: &Path) -> usize {
     if !folder(from) || fs::create_dir_all(to).is_err() || !folder(to) {
         return 0;
     }
@@ -335,6 +345,28 @@ mod tests {
         assert_eq!(fs::read_to_string(group.join("library-mode")).unwrap(), "icloud");
         fs::write(group.join("library-mode"), "").unwrap();
         assert!(library(group, &private, false).is_err());
+    }
+
+    #[test]
+    fn shares_wait_for_the_correct_mount_after_join() {
+        let app = tempfile::tempdir().unwrap();
+        let group = app.path().join("group");
+        let cloud = app.path().join("cloud");
+        let private = app.path().join("library");
+        assert_eq!(library(&group, &private, false).unwrap(), Library::Cloud);
+        assert!(join(&group, || true));
+        let from = group.join("inbox");
+        let path = format!("{ID}/Lesson.pdf");
+        fs::create_dir_all(from.join(ID)).unwrap();
+        fs::write(from.join(&path), [0, 255, 10]).unwrap();
+        shared_file(&from);
+        assert_eq!(deliver_mounted(&group, &cloud, false), 0);
+        assert!(from.join(&path).exists());
+        assert!(!cloud.exists());
+        assert_eq!(library(&group, &private, true).unwrap(), Library::Local);
+        assert_eq!(deliver_mounted(&group, &private, true), 1);
+        assert_eq!(fs::read(private.join("inbox").join(&path)).unwrap(), [0, 255, 10]);
+        assert_eq!(deliver_mounted(&group, &private, true), 0);
     }
 
     #[test]

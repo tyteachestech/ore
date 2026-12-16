@@ -21,7 +21,11 @@ struct Location {
 
 // Share always targets the folder the app mounted. A command from the page can't redirect
 // it to a path of its choosing, and two foreground notifications can't take one share twice.
-type ActiveLibrary = std::sync::Mutex<Option<PathBuf>>;
+struct Mount {
+    root: PathBuf,
+    local: bool,
+}
+type ActiveLibrary = std::sync::Mutex<Option<Mount>>;
 
 /// Choose once for this launch, independently of whether Ore Sync can run. Never consult iCloud
 /// for a local library, even when this phone can't open its folder.
@@ -58,7 +62,8 @@ async fn library_dir(app: tauri::AppHandle, choice: Option<bool>) -> Result<Opti
         let _ = app.asset_protocol_scope().allow_directory(&dir, true);
         Some(dir.to_string_lossy().into_owned())
     });
-    *app.state::<ActiveLibrary>().lock().map_err(|_| "Restart Ore to open this library.")? = root.as_ref().map(PathBuf::from);
+    *app.state::<ActiveLibrary>().lock().map_err(|_| "Restart Ore to open this library.")? =
+        root.as_ref().map(|path| Mount { root: PathBuf::from(path), local });
     Ok(Some(Location { root, relative: local.then_some(LIBRARY), local, syncing }))
 }
 
@@ -131,7 +136,7 @@ async fn library_write(request: tauri::ipc::Request<'_>) -> Result<(String, f64,
 async fn library_publish(app: tauri::AppHandle, root: String, stage: String, target: String) -> Result<(), String> {
     let active = app.state::<ActiveLibrary>();
     let library = active.lock().map_err(|_| "Restart Ore to open this library.")?;
-    if library.as_deref() != Some(Path::new(&root)) {
+    if library.as_ref().map(|m| m.root.as_path()) != Some(Path::new(&root)) {
         return Err("The library changed. Restart Ore and try again.".into());
     }
     scan::publish(&root, &stage, &target)
@@ -516,7 +521,7 @@ fn sync_key() -> Option<String> {
 
 /// Keeps the library key ("" forgets it: Ore Sync off). Whether it was kept.
 #[tauri::command]
-fn sync_set_key(code: String) -> bool {
+fn sync_set_key(app: tauri::AppHandle, code: String) -> bool {
     #[cfg(target_os = "ios")]
     {
         let Ok(value) = std::ffi::CString::new(code) else { return false };
@@ -524,12 +529,15 @@ fn sync_set_key(code: String) -> bool {
         if value.as_bytes().is_empty() {
             save()
         } else {
+            // No share may cross the mode check while Join is changing it.
+            let active = app.state::<ActiveLibrary>();
+            let Ok(_mount) = active.lock() else { return false };
             group().is_some_and(|g| handoff::join(&g, save))
         }
     }
     #[cfg(not(target_os = "ios"))]
     {
-        let _ = code;
+        let _ = (app, code);
         false
     }
 }
@@ -679,11 +687,11 @@ async fn picked_bytes(webview: tauri::Webview, rid: u32, index: usize) -> Result
 /// (D223), where the app shows them. Returns how many came in.
 #[tauri::command]
 async fn share_inbox(app: tauri::AppHandle) -> usize {
-    let Some(from) = group().map(|g| g.join("inbox")) else { return 0 };
+    let Some(group) = group() else { return 0 };
     let active = app.state::<ActiveLibrary>();
     let Ok(root) = active.lock() else { return 0 };
-    let Some(root) = root.as_ref() else { return 0 };
-    handoff::deliver(&from, &root.join("inbox"))
+    let Some(mount) = root.as_ref() else { return 0 };
+    handoff::deliver_mounted(&group, &mount.root, mount.local)
 }
 
 /// One file's bytes as base64: a file the share sheet saved to the inbox, read when the phone imports it.
