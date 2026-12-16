@@ -508,18 +508,25 @@ const planDrafts = kept<{ from: string; to: string }>("ore.try-plan-unsaved");
 
 function PlanField({ label, hint, value, draftKey, onSave }: { label: string; hint: string; value: string; draftKey: string; onSave: (v: string) => Promise<boolean> }) {
   const [v, setV] = useState(() => planDrafts.get(draftKey)?.to ?? value);
-  // A change from elsewhere (the phone, ⌘Z, a re-read) since the failed save wins: the kept words go.
+  const saving = useRef<string | null>(null);
+  // A change from elsewhere (the phone, ⌘Z) wins. Our own save can arrive
+  // while he is already typing the next draft of this line.
   useEffect(() => {
     const d = planDrafts.get(draftKey);
-    if (d && d.from === value) return setV(d.to);
+    if (d && (d.from === value || saving.current === value)) return setV(d.to);
     planDrafts.delete(draftKey);
     setV(value);
   }, [value, draftKey]);
   const save = () => {
     const to = v.trim();
     if (to === value) return planDrafts.delete(draftKey);
+    saving.current = to;
     void onSave(to).then((ok) => {
-      if (ok && planDrafts.get(draftKey)?.to === v) planDrafts.delete(draftKey);
+      if (saving.current === to) saving.current = null;
+      const draft = planDrafts.get(draftKey);
+      if (!ok || draft?.from !== value) return;
+      if (draft.to === v) planDrafts.delete(draftKey);
+      else planDrafts.set(draftKey, { from: to, to: draft.to });
     });
   };
   return (
@@ -532,7 +539,7 @@ function PlanField({ label, hint, value, draftKey, onSave }: { label: string; hi
         onChange={(e) => {
           const to = e.target.value;
           setV(to);
-          if (to === value) planDrafts.delete(draftKey);
+          if (to === value && saving.current === null) planDrafts.delete(draftKey);
           else planDrafts.set(draftKey, { from: value, to });
         }}
         onBlur={() => document.hasFocus() && save()}
