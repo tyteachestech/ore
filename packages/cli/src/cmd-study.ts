@@ -138,13 +138,16 @@ export const studyCommands: Record<string, Command> = {
       }
       if (sub === "edit") {
         const c = findCard(lib, id);
-        const stateOf = cardStates(lib);
+        let stateOf = cardStates(lib);
         const editor = process.env.VISUAL || process.env.EDITOR || "vi";
         // The editor talks to the terminal on stderr's side, so stdout keeps only Ore's answer (JSON with --json).
         const proc = Bun.spawn(["sh", "-c", `${editor} "$1" >&2`, "sh", c.path], { stdio: ["inherit", "inherit", "inherit"] });
         const code = await proc.exited;
         if (code !== 0) throw new Error(`the editor (${editor}) exited with ${code}, so nothing was saved`);
         const after = readCardFile(c.path);
+        // Review can advance during an edit. If the history went away after the save, keep
+        // the preflight state instead of reporting a failed edit that cannot be undone.
+        try { stateOf = cardStates(lib); } catch { /* Last readable state. */ }
         return { data: cardJson(lib, after, stateOf(after)), text: `Saved ${after.meta.id}` };
       }
       if (sub === "set") {
