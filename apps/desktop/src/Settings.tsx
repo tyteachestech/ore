@@ -707,7 +707,7 @@ const AppleLogo = () => (
 // The Mac command outlives Settings. A reopened dialog uses the same
 // disabled controls until the command finishes and the status is read again.
 // Never hold the recovery code outside the dialog that asked for it.
-type SyncJob = { step: "move" | "on" | "off" | "show"; on: boolean; folder?: SyncStatus["folder"] };
+type SyncJob = { step: "move" | "on" | "off" | "show"; on: boolean; folder?: SyncStatus["folder"]; retry?: boolean };
 let syncing: SyncJob | null = null;
 const syncListeners = new Set<() => void>();
 const watchSync = (update: () => void) => (syncListeners.add(update), () => void syncListeners.delete(update));
@@ -858,22 +858,26 @@ function SyncRows({ notify, busy, job }: { notify?: Notify; busy: boolean; job: 
     }
   }, [busy]);
   const phone = async (code?: string) => {
-    if (busy || syncing || on === null) return;
-    setSyncJob({ step: code ? "on" : "off", on });
+    const retry = syncing?.retry ? syncing.step : null;
+    if (((busy || syncing) && !retry) || on === null) return;
+    const change: SyncJob = { step: retry ?? (code ? "on" : "off"), on };
+    setSyncJob(change);
     setError(null);
+    let sync: typeof import("./phone/sync") | undefined;
     try {
-      const sync = await import("./phone/sync");
-      if (code) await sync.joinSync(code);
+      sync = await import("./phone/sync");
+      if (retry) await sync.finishSyncChange();
+      else if (code) await sync.joinSync(code);
       else await sync.leaveSync();
       // Keep the controls disabled until the new page takes over.
       location.reload();
     } catch (e) {
-      setError(errorText(e, code ? "turn on Ore Sync" : "turn off Ore Sync"));
+      setError(errorText(e, retry ? "save your changes" : code ? "turn on Ore Sync" : "turn off Ore Sync"));
       refocus.current = true;
-      setSyncJob(null);
+      setSyncJob(sync?.needsFinalSave() ? { ...change, retry: true } : null);
     }
   };
-  const waiting = useLate(PHONE && !!job, 250);
+  const waiting = useLate(PHONE && !!job && !job.retry, 250);
   const progress = waiting && job && <Working stage="write" label={job.step === "on" ? "Turning on Ore Sync…" : "Turning off Ore Sync…"} />;
   const mac = async (step: SyncJob["step"]) => {
     if (busy || syncing || on === null) return;
@@ -932,6 +936,12 @@ function SyncRows({ notify, busy, job }: { notify?: Notify; busy: boolean; job: 
   );
   const copyHere = "Ore checks a copy on this Mac before switching. The original stays in iCloud Drive.";
   const problem = error && <p className="err cloud-error" role="alert" ref={feedback}>{error}</p>;
+  if (PHONE && job?.retry) return <>
+    <Row title="Ore Sync" text="Save your last changes to finish restarting Ore.">
+      <button className="settings-btn" autoFocus onClick={() => void phone()}>Try again</button>
+    </Row>
+    {problem}
+  </>;
   const switchRow = move && <>
     {on ? <Row title="Local library" text={copyHere}>{move}</Row> : <Row title="Ore Sync" text={`Keep this Mac and your iPhone in step. ${copyHere}`}>{move}</Row>}
     {moving && <p className="cloud-error" ref={feedback}><Working label="Copying and checking…" /> Keep Ore open and wait to edit until the copy finishes.</p>}

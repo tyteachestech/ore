@@ -8,7 +8,7 @@ import { fileId, fromRecoveryCode, keysFrom, recoveryCode, type Keys } from "../
 import { httpRemote } from "../../../../packages/core/src/sync/http";
 import { syncAttempt, syncTeller } from "../sync-said";
 import { singleFlight, withTimeout } from "./single-flight";
-import { existsSync, libraryKey, saveToDisk, syncFiles, syncFolder } from "./fs";
+import { existsSync, libraryKey, saveToDisk, syncFiles, syncFolder, syncState } from "./fs";
 
 /** Where this phone's sync state is kept: the page's own storage, since the library's `.ore/` is rebuilt each launch. */
 const STATE = "ore.sync-state";
@@ -17,8 +17,22 @@ const MISSING_LIBRARY = "This iPhone’s local library is missing files. Sync is
 export const syncKey = () => invoke<string | null>("sync_key").catch(() => null);
 
 let switching = false;
+// The key has changed. Until the last save lands, the page still owns the old
+// folder. Retry that save only, without writing a key or registering push again.
+let finishing = false;
+export const needsFinalSave = () => finishing;
+export async function finishSyncChange() {
+  if (!finishing || switching) throw new Error("Ore Sync is changing. Try again in a moment.");
+  switching = true;
+  try {
+    await saveToDisk();
+    finishing = false;
+  } finally {
+    switching = false;
+  }
+}
 async function setKey(code: string, failed: string) {
-  if (switching) throw new Error("Ore Sync is changing. Try again in a moment.");
+  if (switching || finishing) throw new Error("Ore Sync is changing. Try again in a moment.");
   switching = true;
   replaceRun();
   try {
@@ -39,9 +53,11 @@ async function setKey(code: string, failed: string) {
       }
     }
     if (!(await invoke<boolean>("sync_set_key", { code }))) throw new Error(failed);
+    finishing = true;
     if (!code) await withTimeout(forgetPush(), 3000, "").catch(() => {});
     // The Keychain and push service can take time. A write during either still belongs on disk.
     await saveToDisk();
+    finishing = false;
   } finally {
     switching = false;
   }
@@ -196,7 +212,7 @@ function replaceRun() {
 }
 
 const flight = singleFlight(async (): Promise<Result | null> => {
-  if (switching) return null;
+  if (switching || finishing || syncState().icloud) return null;
   const { prefix, turn } = asked!;
   const root = syncFolder();
   const me = replaceRun();

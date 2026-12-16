@@ -7,7 +7,7 @@ async function phone(scenario: string) {
     const store = new Map([["ore.sync-state", "keep me"]]);
     globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) };
     const calls = [];
-    let accepts = true, full = false;
+    let accepts = true, full = false, onKey;
     const { recoveryCode, keysFrom, fileId, seal } = await import("../../packages/core/src/sync/crypto.ts");
     const raw = new Uint8Array(32);
     let remote, code = recoveryCode(raw);
@@ -26,7 +26,10 @@ async function phone(scenario: string) {
       }
       if (cmd === "sync_set_key") {
         calls.push(args.code ? "on" : "off");
-        if (accepts) code = args.code || null;
+        if (accepts) {
+          code = args.code || null;
+          onKey?.();
+        }
         return accepts;
       }
       throw new Error("unexpected " + cmd);
@@ -34,10 +37,11 @@ async function phone(scenario: string) {
     mock.module("@tauri-apps/api/core", () => ({ invoke }));
     const { mountDisk, writeFileSync, readFileSync, existsSync } = await import("./src/phone/fs.ts");
     await mountDisk("/lib", "/folder", invoke, { local: true, syncing: true });
-    const { leaveSync, joinSync, syncNow, noteHistory } = await import("./src/phone/sync.ts");
+    const { leaveSync, joinSync, syncNow, noteHistory, finishSyncChange } = await import("./src/phone/sync.ts");
     const run = () => syncNow("/lib", f => f());
     globalThis.dispatchEvent = () => true;
     const stop = () => leaveSync().then(() => true, () => false);
+    const finish = () => finishSyncChange().then(() => true, () => false);
     const state = () => store.get("ore.sync-state");
     ${scenario}
   `;
@@ -84,9 +88,32 @@ test("a held push removal keeps the switch exclusive and a late edit must reach 
     release.resolve();
     const restarted = await switching;
     full = false;
-    console.log(JSON.stringify({ method, joined, restarted, retried: await stop(), calls }));
+    console.log(JSON.stringify({ method, joined, restarted, retried: await finish(), calls }));
   `);
-  expect(out).toEqual({ method: "DELETE", joined: false, restarted: false, retried: true, calls: ["off", "Still writing", "off"] });
+  expect(out).toEqual({ method: "DELETE", joined: false, restarted: false, retried: true, calls: ["off", "Still writing"] });
+});
+
+test("retry after Join saves late edits once without syncing the old iCloud folder", async () => {
+  const out = await phone(`
+    store.clear();
+    code = null;
+    await mountDisk("/lib", "/old", invoke, { local: false, syncing: false });
+    let requests = 0;
+    remote = () => { requests++; return Response.json({ seq: 0, entries: [] }); };
+    onKey = () => {
+      full = true;
+      writeFileSync("/lib/skills/ai/notes.md", "Last line");
+    };
+    const join = () => joinSync(recoveryCode(raw)).then(() => true, () => false);
+    const first = await join();
+    await run();
+    const second = await finish();
+    full = false;
+    const saved = await finish();
+    await run();
+    console.log(JSON.stringify({ first, second, saved, requests, calls }));
+  `);
+  expect(out).toEqual({ first: false, second: false, saved: true, requests: 0, calls: ["on", "Last line"] });
 });
 
 test("a phone cannot record a completed sync if the pulled file never reached disk", async () => {

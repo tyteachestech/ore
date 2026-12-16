@@ -110,10 +110,14 @@ journey("two devices: a shared file opens on the iPhone before a stalled sync re
       if (cmd === "sync_set_key") {
         document.body.dataset.changing = "yes";
         await new Promise(resolve => addEventListener("finish-switch", resolve, { once: true }));
-        if (args.code) sessionStorage.removeItem("off");
-        else sessionStorage.setItem("off", "yes");
+        if (args.code) {
+          if (sessionStorage.getItem("joined")) throw new Error("Retried the key instead of the last save");
+          sessionStorage.setItem("joined", "yes");
+          sessionStorage.removeItem("off");
+        } else sessionStorage.setItem("off", "yes");
         return true;
       }
+      if (cmd === "library_apply" && document.body.dataset.diskFull) throw new Error("Disk full");
       if (cmd === "sync_call") { document.body.dataset.stalled = "yes"; return new Promise(() => {}); }
       if (cmd === "http_fetch") throw new Error("Offline");
       if (cmd === "cloud_signed_in") return true;
@@ -148,6 +152,10 @@ journey("two devices: a shared file opens on the iPhone before a stalled sync re
       if (name === "Join") disabled.push(phone.locator("#sync-code"));
       for (const control of disabled) if (!(await control.isDisabled())) throw new Error(`${name} left ${await control.innerText()} enabled`);
       await phone.getByRole("status").filter({ hasText: name === "Join" ? "Turning on" : "Turning off" }).waitFor({ timeout: 1800 });
+      if (name === "Join") await phone.evaluate(async (fs) => {
+        document.body.dataset.diskFull = "yes";
+        (await import(fs)).writeFileSync("/lib/skills/ai/last-edit.md", "Last line during Join");
+      }, "/src/phone/fs.ts");
       await phone.evaluate(() => window.dispatchEvent(new Event("finish-switch")));
     };
     await change("Turn off");
@@ -176,7 +184,14 @@ journey("two devices: a shared file opens on the iPhone before a stalled sync re
     await tap(phone, phone.getByRole("button", { name: "Turn on", exact: true }));
     await phone.locator("#sync-code").fill("0".repeat(52));
     await change("Join");
+    const retry = phone.getByRole("button", { name: "Try again", exact: true });
+    await retry.waitFor();
+    if (!(await phone.locator(".phone-back").first().isDisabled())) throw new Error("Join allowed more edits before restarting");
+    await phone.evaluate(() => { delete document.body.dataset.diskFull; });
+    await tap(phone, retry);
     await phone.getByRole("button", { name: "Turn off", exact: true }).waitFor();
+    const last = await phone.evaluate(async (fs) => (await import(fs)).readFileSync("/lib/skills/ai/last-edit.md", "utf8"), "/src/phone/fs.ts");
+    if (last !== "Last line during Join") throw new Error("Restart discarded the last edit");
   } finally {
     await phone.close();
   }
