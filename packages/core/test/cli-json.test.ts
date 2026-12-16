@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { addHighlight, findAnnotation } from "../src/annotations.ts";
 import { findCard, listCards, writeNewCard } from "../src/cards.ts";
@@ -77,6 +77,52 @@ test("annotate --note-was: a note changed since the writer read it is kept above
   expect(r.data.merged).toBe(true);
 });
 
+for (const scope of ["file", "folder", "year"]) test(`a highlight edit waits for its original beside a Finder copy (${scope})`, async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { title: "Learning", type: "article", body: "Explain it." });
+  const highlight = addHighlight(item, { exact: item.body, intent: "keep" });
+  const nextYear = String(Number(basename(dirname(item.dir))) + 1);
+  const copy = join(paths.items(lib), nextYear, basename(item.dir) + " copy");
+  cpSync(item.dir, copy, { recursive: true });
+  const path = scope === "file" ? item.docPath : scope === "folder" ? item.dir : dirname(item.dir);
+  const placeholder = join(dirname(path), "." + basename(path) + ".icloud");
+  renameSync(path, placeholder);
+  const before = saved(lib);
+  const edit = () => ore(lib, ["annotate", highlight.id, "--note", "Keep my note."]);
+  const result = await edit();
+  expect(result.code).toBe(1);
+  expect(result.data.error).toContain("iCloud");
+  expect(saved(lib)).toEqual(before);
+  renameSync(placeholder, path);
+  rmSync(copy, { recursive: true });
+  expect((await edit()).code).toBe(0);
+  expect(findAnnotation(lib, highlight.id).annotation.note).toBe("Keep my note.");
+});
+
+test("a highlight edit uses the source in its own folder, even after a misleading rename (F-new-highlight-folder)", async () => {
+  const lib = await tempLibrary();
+  const one = await createItem(lib, { title: "Learning", type: "article", body: "Explain the idea." });
+  const two = await createItem(lib, { title: "Teaching", type: "article", body: "Explain the idea." });
+  const highlight = addHighlight(two, { exact: two.body, intent: "keep" });
+  const dir = join(dirname(one.dir), "aaa-" + one.meta.id);
+  renameSync(two.dir, dir);
+  const edited = await ore(lib, ["annotate", highlight.id, "--note", "Use an example."]);
+  expect(edited.code).toBe(0);
+  expect(findAnnotation(lib, highlight.id)).toMatchObject({ item: { dir }, annotation: { note: "Use an example.", rev: 2 } });
+
+  // If a copy or a hand edit replaces the document under this log, neither source may change.
+  writeFileSync(join(dir, "doc.md"), readFileSync(one.docPath));
+  const before = saved(lib);
+  const wrong = await ore(lib, ["annotate", highlight.id, "--note", "Wrong source"]);
+  expect(wrong.code).toBe(1);
+  expect(wrong.data.error).toContain("different source");
+  // Selecting the identical passage can revise an existing mark without a lookup by highlight ID.
+  const repeated = await ore(lib, ["highlight", one.meta.id, "--exact", one.body, "--intent", "question"]);
+  expect(repeated.code).toBe(1);
+  expect(repeated.data.error).toContain("different source");
+  expect(saved(lib)).toEqual(before);
+});
+
 for (const present of [true, false]) test(`Import Undo checks the document ID before changing a matching folder (${present ? "two folders" : "one folder"}, F-new-import-suffix)`, async () => {
   const lib = await tempLibrary();
   const target = await createItem(lib, { title: "Learning", type: "article", body: "Space your practice.", skills: ["learning", "teaching"] });
@@ -94,6 +140,27 @@ for (const present of [true, false]) test(`Import Undo checks the document ID be
   expect(result.code).toBe(present ? 0 : 1);
   expect(replay).toBe(present);
   if (present) expect(findItem(lib, target.meta.id).meta.skills).toEqual(["learning"]);
+});
+
+test("Reader never substitutes a stale copy for a listed source whose frontmatter broke (F-new-reader-cached-original)", async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { title: "Learning", type: "article", body: "Original." });
+  const copy = join(dirname(item.dir), "zzz-" + item.meta.id);
+  mkdirSync(copy);
+  const original = readFileSync(item.docPath, "utf8");
+  writeFileSync(join(copy, "doc.md"), original.replace("Original.", "Outdated."));
+  const list = async () => (await ore(lib, ["ls", "--all"])).data.items;
+  expect(await list()).toMatchObject([{ id: item.meta.id, dir: item.dir }]);
+  writeFileSync(item.docPath, "---\ntitle: [\n---\n");
+  expect(await list()).toMatchObject([{ dir: item.dir, unavailable: expect.any(String) }]);
+  const lookup = async () => Promise.all([ore(lib, ["show", item.meta.id, "--annotations"]), ore(lib, ["ls", "--ids", item.meta.id])]);
+  const failed = await lookup();
+  expect(failed.map(r => r.code)).toEqual([1, 1]);
+  for (const r of failed) expect(r.data.error).toContain(basename(item.dir));
+  writeFileSync(item.docPath, original);
+  const [shown, listed] = await lookup();
+  expect(shown.data).toMatchObject({ dir: item.dir, body: item.body });
+  expect(listed.data).toMatchObject([{ dir: item.dir }]);
 });
 
 for (const name of ["aaa", "zzz"]) test(`Reader opens the listed article beside a damaged duplicate (${name}, F-new-reader-duplicate)`, async () => {
@@ -411,6 +478,26 @@ test("cards --item resolves the same source references as show (JSON-08)", async
   // A source whose folder is gone: doctor says to find its exercises and retire them, so its full id still lists them.
   rmSync(item.dir, { recursive: true, force: true });
   expect((await ore(lib, ["cards", "--item", item.meta.id])).data.map((c: { id: string }) => c.id)).toEqual([card.meta.id]);
+});
+
+test("available questions survive an unrelated download on the skill and the source", async () => {
+  const lib = await tempLibrary();
+  const local = await createItem(lib, { title: "Practice", type: "article", body: "What is the key idea?", skills: ["learning"] });
+  const mark = addHighlight(local, { exact: local.body, intent: "question" });
+  const other = await createItem(lib, { title: "Lessons", type: "article", body: "Check understanding.", skills: ["teaching"] });
+  const placeholder = join(other.dir, ".doc.md.icloud");
+  renameSync(other.docPath, placeholder);
+  const check = async (scope: string) => (await ore(lib, ["questions", scope, "--with-status"])).data;
+  const plain = (await ore(lib, ["questions", "--skill=learning"])).data;
+  expect(plain).toMatchObject([{ id: mark.id, exact: "What is the key idea?" }]);
+  const partial = await check("--skill=learning");
+  expect(partial.questions).toEqual(plain);
+  expect(partial.warning).toMatch(/questions.*iCloud.*Finder/);
+  expect(await check("--item=" + local.meta.id)).toMatchObject({ questions: [{ id: mark.id, here: "from" }], warning: partial.warning });
+  expect(await check("--skill=teaching")).toEqual({ questions: [], warning: partial.warning });
+  renameSync(placeholder, other.docPath);
+  expect(await check("--skill=learning")).toEqual({ questions: plain, warning: null });
+  expect(await check("--skill=teaching")).toEqual({ questions: [], warning: null });
 });
 
 test("available techniques survive an unrelated download and distinguish an incomplete list from an empty one", async () => {

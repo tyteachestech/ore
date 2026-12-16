@@ -8,7 +8,7 @@ import { keepKeysIn } from "./keys";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { Mole } from "./Mole";
 import { change } from "./change";
-import { ore, opt, removeEntry, rereadLocal, PHONE, type CardFull, type Skill, type Try, type TryList } from "./ore";
+import { ore, opt, removeEntry, rereadLocal, PHONE, type CardFull, type SavedTry, type Skill, type Try, type TryList } from "./ore";
 import { useLate, Working } from "./Working";
 import { passageText } from "./text";
 import { errorText, kept, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
@@ -164,10 +164,14 @@ export function useTries(skill: string, notify: Notify) {
     await read;
     return ok;
   };
-  const active = ts?.find((t) => t.active);
   return {
     ts, error, retrying, retry: () => reload(true),
-    pick: (t: Try) => step("Trying this now", () => ore("try", t.id, "--pick"), () => (active && active.id !== t.id ? ore("try", active.id, "--pick") : Promise.resolve())),
+    pick: (t: Try) => {
+      let undo = "";
+      return step("Trying this now", async () => {
+        undo = (await ore<SavedTry>("try", t.id, "--pick")).undoPick ?? "";
+      }, () => ore("try", t.id, opt("undo-pick", undo)));
+    },
     /** He used it: how it went, and whether it is his now or stays in the works. */
     did: async (t: Try, text: string, mine: boolean) => {
       const use = writeUse(t, text, mine);
@@ -244,7 +248,12 @@ export function Did({ t, onSave, onClose, skip }: { t: Try; onSave: (text: strin
   const save = (mine: boolean) => {
     if (saving.current) return;
     saving.current = true;
-    void onSave(v.trim(), mine).then((ok) => (ok ? (drafts.delete(t.id), onClose()) : (saving.current = false)));
+    void onSave(v.trim(), mine).then((ok) => {
+      saving.current = false;
+      if (!ok || (drafts.get(t.id) ?? "") !== v) return;
+      drafts.delete(t.id);
+      onClose();
+    });
   };
   const canMine = usesOf(t) >= MINE_FROM;
   return (
@@ -293,7 +302,8 @@ const usedHint = (t: Try) => (usesOf(t) ? `Used ${usesOf(t)} of ${MINE_FROM + 1}
 
 /** The skill page's own piece of it: the one try he is on, in one line, the waiting ones as stones, and the door to the Forge. */
 export function TryingNow({ tries, onSub, head }: { tries: Tries; onSub: (s: Sub) => void; head: (action: ReactNode, actions: MenuAction[], body: ReactNode) => ReactNode }) {
-  const [did, setDid] = useState(false);
+  // A download can change which plan is active while he writes about this one.
+  const [writing, setWriting] = useState<string | null>(null);
   const ts = tries.ts ?? [];
   const now = ts.find((t) => t.active);
   const waiting = ts.filter((t) => t.status === "open" && !t.active);
@@ -312,7 +322,7 @@ export function TryingNow({ tries, onSub, head }: { tries: Tries; onSub: (s: Sub
       {now ? (
         <div className="try-now" data-try={now.id}>
           <Hint text="I did it">
-            <button className="try-check" role="checkbox" aria-checked={false} aria-label="I did it" onClick={() => setDid(true)} />
+            <button className="try-check" role="checkbox" aria-checked={false} aria-label="I did it" onClick={() => setWriting(now.id)} />
           </Hint>
           <Hint text="Open its plan">
             <button className="try-line" data-find="" onClick={() => onSub(`try:${now.id}`)}>
@@ -323,7 +333,7 @@ export function TryingNow({ tries, onSub, head }: { tries: Tries; onSub: (s: Sub
           <Hint text={usedHint(now)}>
             <span className="try-stone" role="img" aria-label={usedHint(now)}><Stone uses={usesOf(now)} /></span>
           </Hint>
-          {did && <Did t={now} onClose={() => setDid(false)} onSave={(text, mine) => tries.did(now, text, mine)} />}
+          {writing === now.id && <Did key={now.id} t={now} onClose={() => setWriting(id => id === now.id ? null : id)} onSave={(text, mine) => tries.did(now, text, mine)} />}
         </div>
       ) : tries.ts && !tries.error && (
         <p className="quiet">{ts.length ? "Nothing in the works. Pick the next one in the Forge." : "Mark a technique with Try it while you read, or add one in the Forge."}</p>
@@ -492,24 +502,32 @@ function AddTry({ skill, onAdd, onClose }: { skill: string; onAdd: (plan: string
 }
 
 /** One line of the plan, edited in place: Enter or a click away saves, Esc puts back what was there (D211). */
-/** A plan line whose save failed, by try and line: it opens on his words again (Codex UX sweep 5: Back dropped them),
- *  after the app is opened again too (real-use round 5: kept in memory, a relaunch lost them). */
+/** Keep each line as he types. A partial refresh can close the page without a blur,
+ *  just as a failed save followed by Back or a restart used to lose his words. */
 const planDrafts = kept<{ from: string; to: string }>("ore.try-plan-unsaved");
 
 function PlanField({ label, hint, value, draftKey, onSave }: { label: string; hint: string; value: string; draftKey: string; onSave: (v: string) => Promise<boolean> }) {
   const [v, setV] = useState(() => planDrafts.get(draftKey)?.to ?? value);
-  // A change from elsewhere (the phone, ⌘Z, a re-read) since the failed save wins: the kept words go.
+  const saving = useRef<string | null>(null);
+  // A change from elsewhere (the phone, ⌘Z) wins. Our own save can arrive
+  // while he is already typing the next draft of this line.
   useEffect(() => {
     const d = planDrafts.get(draftKey);
-    if (d && d.from === value) return setV(d.to);
+    if (d && (d.from === value || saving.current === value)) return setV(d.to);
     planDrafts.delete(draftKey);
     setV(value);
   }, [value, draftKey]);
   const save = () => {
     const to = v.trim();
-    if (to === value) return;
-    planDrafts.set(draftKey, { from: value, to });
-    void onSave(to).then((ok) => ok && planDrafts.delete(draftKey));
+    if (to === value) return planDrafts.delete(draftKey);
+    saving.current = to;
+    void onSave(to).then((ok) => {
+      if (saving.current === to) saving.current = null;
+      const draft = planDrafts.get(draftKey);
+      if (!ok || draft?.from !== value) return;
+      if (draft.to === v) planDrafts.delete(draftKey);
+      else planDrafts.set(draftKey, { from: to, to: draft.to });
+    });
   };
   return (
     <label className="plan-line">
@@ -518,7 +536,12 @@ function PlanField({ label, hint, value, draftKey, onSave }: { label: string; hi
         className="field"
         placeholder={hint}
         value={v}
-        onChange={(e) => setV(e.target.value)}
+        onChange={(e) => {
+          const to = e.target.value;
+          setV(to);
+          if (to === value && saving.current === null) planDrafts.delete(draftKey);
+          else planDrafts.set(draftKey, { from: value, to });
+        }}
         onBlur={() => document.hasFocus() && save()}
         onKeyDown={(e) => {
           keepKeysIn(e);
@@ -566,12 +589,18 @@ export function TryPage({ skill, t, tries, onSub, onPassage, onReview }: { skill
   // makes it stick wider (varied practice), and typing nothing keeps the cue as it was.
   const main = useRef<HTMLDivElement>(null);
   const used = useRef(rounds.length);
+  const lastReflection = rounds.at(-1)?.reflection ?? "";
   useEffect(() => {
-    const when = rounds.length > used.current && !mine && !PHONE ? main.current?.querySelector<HTMLTextAreaElement>(".plan-line textarea") : null;
+    const added = rounds.length > used.current;
+    used.current = rounds.length;
+    if (!added || mine || PHONE) return;
+    // A newer draft is still being typed. Its next key belongs in that field.
+    const draft = drafts.get(t.id);
+    if (draft !== undefined && draft.trim() !== lastReflection) return;
+    const when = main.current?.querySelector<HTMLTextAreaElement>(".plan-line textarea");
     when?.focus();
     when?.select();
-    used.current = rounds.length;
-  }, [rounds.length, mine]);
+  }, [rounds.length, lastReflection, mine, t.id]);
   // The exercise may already exist from a Key point or an answer before his first use.
   const [card, setCard] = useState<CardFull | null>(null);
   useEffect(() => {

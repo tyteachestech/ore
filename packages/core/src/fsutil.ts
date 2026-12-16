@@ -9,6 +9,10 @@ import { slugify } from "./ids.ts";
 export const fileStamp = (s: Pick<Stats, "mtimeMs" | "size"> & Partial<Pick<Stats, "ctimeMs" | "ino">> & { diskStamp?: string }) =>
   `${s.mtimeMs}:${s.size}:${s.diskStamp ?? `${s.ctimeMs ?? ""}:${s.ino ?? ""}`}`;
 
+/** The native scanner's stamp can itself contain colons. An invalid prefix forces a fresh read. */
+export const diskStampOf = (stamp: unknown) =>
+  typeof stamp === "string" ? /^-?\d+(?:\.\d+)?:\d+:(.+)$/.exec(stamp)?.[1] : undefined;
+
 /** A library folder's entries, without dotfiles (Finder's .DS_Store, AppleDouble ._ files, our temp files),
  *  in name order: the filesystem's own order differs by Mac and Bun, and readers keep the first copy they read. */
 export const visible = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir).filter((n) => !n.startsWith(".")).sort() : []);

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { copyFileSync, mkdirSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { rebuildIndex, syncIndex } from "../src/db";
-import { sourceCatalog } from "../src/catalog";
+import { documentDiskStamp, sourceCatalog } from "../src/catalog";
 import { paths } from "../src/library";
 import { answerQuestion } from "../src/questions";
 import { libraryStats } from "../src/study";
@@ -12,6 +12,13 @@ import { createItem, renameItem, setItemArchived } from "../src/items";
 import type { Library } from "../src/library";
 import { tempLibrary } from "./helpers";
 import { readProbe } from "./helpers/read-probe";
+
+test("Feed checks the document again when a saved file stamp is damaged", () => {
+  expect(documentDiskStamp('[["doc.md"],"21.5:32:12:14:27"]')).toBe("12:14:27");
+  for (const stamp of ["", "not json", "null", '{"1":"21:32:foo"}', '[[],"bad:stamp:foo"]', '[[],"21:32:"]']) {
+    expect(documentDiskStamp(stamp)).toBeUndefined();
+  }
+});
 
 const listing = (lib: Library, options: object) => readProbe(lib, `
   const { itemCommands } = await import(core + "../../cli/src/cmd-items.ts");

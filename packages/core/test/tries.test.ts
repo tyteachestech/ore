@@ -127,6 +127,21 @@ describe("tries: rounds without a write-up, and one card per idea (D148)", () =>
 });
 
 describe("the Forge: one try at a time, a plan with its cue, tries with no passage (D322)", () => {
+  test("Undo restores just the pick it changed and leaves newer edits and picks alone", async () => {
+    const lib = await tempLibrary();
+    const { tried: t } = await addTry(lib, { skill: "storytelling", plan: "Draft a new ending" });
+    const before = await planTry(lib, t.id, { pick: true });
+    const again = await planTry(lib, t.id, { pick: true });
+    await planTry(lib, t.id, { when: "After lunch" });
+    const restore = () => planTry(lib, t.id, { undoPick: again.undoPick });
+    expect((await restore()).tried).toMatchObject({ picked: before.tried.picked, when: "After lunch" });
+    expect((await planTry(lib, t.id, { undoPick: before.undoPick })).tried.picked).toBeUndefined();
+    const later = await planTry(lib, t.id, { pick: true });
+    await expect(restore()).rejects.toThrow(/changed/);
+    await expect(planTry(lib, t.id, { undoPick: later.tried.picked + "/invalid" })).rejects.toThrow(/invalid/);
+    expect(findAnnotation(lib, t.id).annotation.picked).toBe(later.tried.picked);
+  });
+
   test("one open try of a skill is active: the first he marked, then the one he picked last; a try that is his can't be picked", async () => {
     const lib = await tempLibrary();
     const src = await addText(lib, ARTICLE, { skills: ["storytelling"] });

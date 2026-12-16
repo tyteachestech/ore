@@ -4,7 +4,7 @@ import { addSnippet } from "./ingest/index.ts";
 import { listItems, type Item } from "./items.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
-import { nowIso, ulid } from "./ids.ts";
+import { isUlid, nowIso, ulid } from "./ids.ts";
 import { loadSkills } from "./skills.ts";
 
 // D127: techniques he plans to try on his own work (Apply-intent highlights). His plan is the note;
@@ -99,10 +99,12 @@ export interface PlanInput {
   obstacle?: string;
   /** Makes it the one he is trying now (an open try only). */
   pick?: boolean;
+  /** Restore this try's previous pick only while our own pick still stands. */
+  undoPick?: string;
 }
 
 /** Writes a try's plan, or picks it as the one he is trying now (D322). */
-export async function planTry(lib: Library, ref: string, input: PlanInput): Promise<{ tried: Annotation; item: Item }> {
+export async function planTry(lib: Library, ref: string, input: PlanInput): Promise<{ tried: Annotation; item: Item; undoPick?: string }> {
   return withLock(paths.lock(lib), () => {
     const { item, annotation } = findAnnotation(lib, ref);
     if (annotation.status === "deleted" || !hasMark(annotation, "apply")) throw new Error(`${annotation.id} is a ${annotation.intent} highlight, not a try`);
@@ -110,6 +112,15 @@ export async function planTry(lib: Library, ref: string, input: PlanInput): Prom
       throw new Error("This plan changed. Check the latest version before saving.");
     }
     if (input.pick && markStatus(annotation, "apply") !== "open") throw new Error("this one is already yours; put it back to try it again");
+    if (input.undoPick !== undefined) {
+      const [picked, prior, ...extra] = input.undoPick.split("/");
+      if (!picked || !isUlid(picked) || prior === undefined || (prior && !isUlid(prior)) || extra.length)
+        throw new Error("invalid Undo value for this pick");
+      if (input.pick || input.plan !== undefined || input.when !== undefined || input.obstacle !== undefined)
+        throw new Error("--undo-pick goes alone");
+      if (picked !== annotation.picked) throw new Error("This choice changed. Check the latest plan.");
+      return { tried: reviseAnnotation(item, annotation, { picked: prior || undefined }), item };
+    }
     const text = (v: string) => v.trim() || undefined;
     if (annotation.point && input.plan !== undefined && !input.plan.trim()) throw new Error("a try needs what you'll do");
     const patch = {
@@ -118,7 +129,9 @@ export async function planTry(lib: Library, ref: string, input: PlanInput): Prom
       ...(input.obstacle !== undefined ? { obstacle: text(input.obstacle) } : {}),
       ...(input.pick ? { picked: ulid() } : {}),
     };
-    return { tried: Object.keys(patch).length ? reviseAnnotation(item, annotation, patch, annotation.marks ? "apply" : undefined) : annotation, item };
+    const tried = Object.keys(patch).length ? reviseAnnotation(item, annotation, patch, annotation.marks ? "apply" : undefined) : annotation;
+    // The visible list may be incomplete. Capture the exact previous value under the write lock.
+    return { tried, item, ...(patch.picked && { undoPick: `${patch.picked}/${annotation.picked ?? ""}` }) };
   });
 }
 

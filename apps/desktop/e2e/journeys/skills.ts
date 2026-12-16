@@ -1098,3 +1098,152 @@ journey("Trying now and Forge keep a readable plan beside a download warning and
     await ore("annotate", id, "--status=deleted");
   }
 });
+
+/** Pick two techniques in order. While the second downloads the first is the best available choice. */
+async function withPickedPlan(run: (first: string, picked: string, path: string, placeholder: string) => Promise<void>) {
+  const add = async (plan: string) => await ore("try", "--skill=learning", "--plan", plan) as { id: string; item: string };
+  const a = await add("Sketch the outline");
+  const b = await add("Read the draft aloud");
+  const { dir } = await ore("show", b.item) as { dir: string };
+  const path = join(dir, "doc.md"), placeholder = join(dir, ".doc.md.icloud");
+  try {
+    await ore("try", a.id, "--pick");
+    await ore("try", b.id, "--pick");
+    await run(a.id, b.id, path, placeholder);
+  } finally {
+    if (existsSync(placeholder)) renameSync(placeholder, path);
+    await ore("annotate", a.id, "--status=deleted");
+    await ore("annotate", b.id, "--status=deleted");
+  }
+}
+
+journey("Trying now keeps a reflection with its plan when another choice arrives", async (page) => {
+  await withPickedPlan(async (first, picked, path, placeholder) => {
+    renameSync(path, placeholder);
+    await page.getByRole("button", { name: /^Learning/ }).first().click();
+    const warning = page.getByRole("alert").filter({ hasText: /techniques.*iCloud/ });
+    const now = (id: string) => page.locator(`.try-now[data-try="${id}"]`);
+    const field = page.getByLabel("How did it go?");
+    const words = "One sketch made the structure clearer.";
+    await now(first).getByRole("checkbox").click();
+    await field.fill(words);
+    renameSync(placeholder, path);
+    await warning.getByRole("button", { name: "Try again" }).click();
+    await now(picked).waitFor();
+    if (await field.isVisible()) throw new Error("The reflection stayed open under a different plan");
+    await now(picked).getByRole("checkbox").click();
+    if (await field.inputValue()) throw new Error("The other plan inherited the reflection");
+    await field.press("Escape");
+    await page.getByRole("button", { name: "Waiting: Sketch the outline" }).click();
+    await page.getByRole("button", { name: "Try this now" }).click();
+    if (!(await field.isVisible())) await page.getByRole("button", { name: "I did it" }).click();
+    if ((await field.inputValue()) !== words) throw new Error("The outline lost its reflection");
+    await field.press("Enter");
+    await page.locator(".try-use").filter({ hasText: words }).waitFor();
+    const plans = await ore("tries", "--skill=learning") as { id: string; uses?: { reflection?: string }[] }[];
+    if (plans.find(t => t.id === first)?.uses?.[0]?.reflection !== words || plans.find(t => t.id === picked)?.uses?.length)
+      throw new Error("The reflection was saved against the wrong plan");
+  });
+});
+
+journey("Forge keeps an unsubmitted plan through a partial refresh", async (page) => {
+  await withPickedPlan(async (first, picked, path, placeholder) => {
+    await page.getByRole("button", { name: /^Learning/ }).first().click();
+    await page.locator(`.try-now[data-try="${picked}"] .try-line`).click();
+    const field = page.locator(".plan-line").filter({ hasText: "I’ll" }).locator("textarea");
+    const words = "Read the first paragraph to a friend";
+    await field.fill(words);
+    renameSync(path, placeholder);
+    await awayAndBack(page);
+    const warning = page.getByRole("alert").filter({ hasText: /techniques.*iCloud/ });
+    await warning.waitFor();
+    renameSync(placeholder, path);
+    await warning.getByRole("button", { name: "Try again" }).click();
+    await warning.waitFor({ state: "detached" });
+    if ((await field.inputValue()) !== words) throw new Error("The refresh discarded an unsubmitted plan");
+    const plan = async (id: string) => (await ore("tries", "--skill=learning") as { id: string; note: string }[]).find(t => t.id === id)?.note;
+    if ((await plan(picked)) !== "Read the draft aloud") throw new Error("The refresh submitted the draft");
+    await field.press("Enter");
+    await until("the restored plan saves under its original ID", async () => (await plan(picked)) === words);
+    if ((await plan(first)) !== "Sketch the outline") throw new Error("The draft changed the wrong plan");
+  });
+});
+
+journey("Forge Undo restores a choice that was still downloading when another plan was picked", async (page) => {
+  await withPickedPlan(async (first, picked, path, placeholder) => {
+    const plan = "Try the outline on paper";
+    const { id } = await ore("try", "--skill=learning", "--plan", plan) as { id: string };
+    try {
+      renameSync(path, placeholder);
+      await page.getByRole("button", { name: /^Learning/ }).first().click();
+      await page.locator(".forge-door").click();
+      const warning = page.getByRole("alert").filter({ hasText: /techniques.*iCloud/ });
+      await warning.waitFor();
+      const current = page.locator('.forge-row[data-state="now"]');
+      await current.filter({ hasText: "Sketch the outline" }).waitFor();
+      const row = page.locator(".forge-row").filter({ hasText: plan });
+      await row.hover();
+      await row.getByRole("button", { name: "Try this now" }).click();
+      await current.filter({ hasText: plan }).waitFor();
+      await page.keyboard.press("Meta+z");
+      await current.filter({ hasText: "Sketch the outline" }).waitFor();
+      renameSync(placeholder, path);
+      await warning.getByRole("button", { name: "Try again" }).click();
+      await warning.waitFor({ state: "detached" });
+      const plans = await ore("tries", "--skill=learning") as { id: string; active?: boolean; picked?: string }[];
+      if (plans.find(t => t.active)?.id !== picked || plans.find(t => t.id === id)?.picked)
+        throw new Error(`Undo left the ${plans.find(t => t.active)?.id === first ? "temporary" : "wrong"} plan picked`);
+      await current.filter({ hasText: "Read the draft aloud" }).waitFor();
+      await page.keyboard.press("Meta+Shift+z");
+      await current.filter({ hasText: plan }).waitFor();
+      await page.keyboard.press("Meta+z");
+      await current.filter({ hasText: "Read the draft aloud" }).waitFor();
+    } finally {
+      await ore("annotate", id, "--status=deleted");
+    }
+  });
+});
+
+journey("Questions stay readable on the skill and in Collected beside a download warning", async (page) => {
+  const text = "When should I check recall?";
+  const q = await ore("snippet", "--no-enrich", "--text", text, "--intent=question", "--skill=learning") as { id: string; annotation: { id: string } };
+  const { dir } = await ore("show", q.id) as { dir: string };
+  const path = join(dir, "doc.md"), placeholder = join(dir, ".doc.md.icloud");
+  const warning = page.getByRole("alert").filter({ hasText: /questions.*iCloud/ });
+  try {
+    renameSync(path, placeholder);
+    await page.getByRole("button", { name: /^Learning/ }).first().click();
+    const side = page.locator(".skill-col.side");
+    const local = side.locator(".question-quote").filter({ hasText: "Does this hold for kids?" });
+    await local.waitFor();
+    await warning.waitFor({ timeout: 2000 });
+    renameSync(placeholder, path);
+    await warning.getByRole("button", { name: "Try again" }).click();
+    await side.locator(".question-quote").filter({ hasText: text }).waitFor();
+    await warning.waitFor({ state: "detached" });
+
+    renameSync(path, placeholder);
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await openSource(page, TESTING);
+    await page.getByRole("tab", { name: "Collected" }).click();
+    const row = page.locator(".qp-row").filter({ hasText: "Does this hold for kids?" });
+    await row.waitFor();
+    await warning.waitFor({ timeout: 2000 });
+    const gap = await warning.evaluate(el => el.getBoundingClientRect().top - el.closest(".qp")!.getBoundingClientRect().top);
+    if (gap > 32) throw new Error(`${Math.ceil(gap)} px of empty space above the warning pushed down the readable questions`);
+    renameSync(placeholder, path);
+    await hold(page, "questions");
+    try {
+      await warning.getByRole("button", { name: "Try again" }).click();
+      await page.getByRole("status").filter({ hasText: "Loading questions" }).waitFor({ timeout: 2000 });
+      if (!await row.isVisible()) throw new Error("Retry hid the source's question");
+    } finally {
+      await unhold(page, "questions");
+    }
+    await warning.waitFor({ state: "detached" });
+    await row.waitFor();
+  } finally {
+    if (existsSync(placeholder)) renameSync(placeholder, path);
+    await ore("annotate", q.annotation.id, "--status=deleted");
+  }
+});

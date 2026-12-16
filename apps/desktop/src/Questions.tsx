@@ -6,7 +6,8 @@ import { askFirst, MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { Hint } from "./Hint";
 import { is, label, useKeymap, keepKeysIn } from "./keys";
 import { change } from "./change";
-import { ore, opt, removeEntry, PHONE, whileOut, type Annotation, type CardFull, type Question } from "./ore";
+import { Working } from "./Working";
+import { ore, opt, removeEntry, rereadLocal, PHONE, whileOut, type Annotation, type CardFull, type Question, type QuestionList } from "./ore";
 import { rankScore } from "./match";
 import { errorText, focusQuietly, usable, useFocusBack, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
 import { passageText } from "./text";
@@ -512,6 +513,8 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
   const reload = useCallback(() => setVersion((v) => v + 1), []);
   /** Why the list didn't load; Try again reloads it. */
   const [failed, setFailed] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState(false);
+  const checkLocal = useRef(false);
   const listRef = useRef<HTMLDivElement>(null);
   const { setStatus, remove } = useQuestionEdits(setQs, notify);
   /** A question put back by ⌘Z: once drawn, it takes focus if focus fell to the page meanwhile. It stays owed for a
@@ -530,12 +533,25 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
 
   useEffect(() => {
     let live = true;
-    setFailed(null);
-    ore<Question[]>("questions", opt("item", item)).then(
-      // Answered ones stay out, except those answered just now (kept in place, struck through).
-      (r) => live && (setFailed(null), setQs((cur) => r.filter((q) => q.status !== "done" || cur?.some((c) => c.id === q.id)))),
-      (e) => live && setFailed(`Couldn’t load your questions: ${errorText(e)}`),
-    );
+    queueMicrotask(async () => {
+      if (!live) return;
+      try {
+        if (checkLocal.current) {
+          checkLocal.current = false;
+          await rereadLocal();
+          if (!live) return;
+        }
+        const { questions, warning } = await ore<QuestionList>("questions", opt("item", item), "--with-status");
+        if (!live) return;
+        setFailed(warning);
+        // Answered ones stay out, except those answered just now (kept in place, struck through).
+        setQs(cur => questions.filter(q => q.status !== "done" || cur?.some(c => c.id === q.id)));
+      } catch (e) {
+        if (live) setFailed(`Couldn’t load your questions: ${errorText(e)}`);
+      } finally {
+        if (live) setRetrying(false);
+      }
+    });
     return () => {
       live = false;
     };
@@ -694,12 +710,12 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
         {show && failed && (
           <div className="empty-state err" role="alert">
             <p>{failed}</p>
-            <button className="pill-btn" onClick={reload}>
-              Try again
+            <button className="pill-btn" disabled={retrying} onClick={() => { checkLocal.current = true; setRetrying(true); reload(); }}>
+              {retrying ? <Working stage="read" label="Loading questions…" /> : "Try again"}
             </button>
           </div>
         )}
-        {show && (!context || context.empty) && qs && !order.length && !asking && !find && (
+        {show && !failed && (!context || context.empty) && qs && !order.length && !asking && !find && (
           <p className="quiet qp-empty">
             {grouped ? "No open questions from this source." : `No open questions${skills.length ? ` for ${skills.map((s) => s.name).join(" or ")}` : ""}.`}{" "}
             <button className="qp-link" onClick={(e) => {

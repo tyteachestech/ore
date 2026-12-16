@@ -3,10 +3,10 @@ import { readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { annotationRevs, annotationsPath, isQuestionOnly, readAnnotations, waitingForHighlights } from "./annotations.ts";
 import { openDb } from "./db.ts";
-import { errorLine, fileStamp, latestRevs, logFiles } from "./fsutil.ts";
+import { diskStampOf, errorLine, fileStamp, latestRevs, logFiles } from "./fsutil.ts";
 import { ulid } from "./ids.ts";
 import { courseCoverFile, thumbnailFile } from "./ingest/thumbnail.ts";
-import { itemFolders, oncePerId, parseItemMeta, readItemDir, sourceFile, sourceWaiting, wordCount, type Item } from "./items.ts";
+import { findItem, itemFolders, oncePerId, parseItemMeta, readItemDir, sourceFile, sourceWaiting, wordCount, type Item } from "./items.ts";
 import { paths, type Library } from "./library.ts";
 import { readNotes } from "./notes.ts";
 import { linkLines } from "./links.ts";
@@ -89,6 +89,12 @@ export function cachedCatalog(lib: Library): SourceRow[] | null {
   return documents && oncePerId(documents.map(({ row }) => row));
 }
 
+/** The Reader and a single-row refresh use the same source. Consult the last list
+ *  only on damage, and only to rule out a substitute. The document still supplies every word. */
+export function listedItem(lib: Library, ref: string) {
+  return findItem(lib, ref, { readOnly: true, listedId: dir => cachedCatalog(lib)?.find(row => row.dir === dir)?.meta.id });
+}
+
 /** Keep all folders, including copies, until the first scan has accounted for moves and deletions. */
 export function cachedDocuments(lib: Library) {
   let db: Database | undefined;
@@ -111,8 +117,10 @@ export function cachedDocuments(lib: Library) {
 /** Native part of doc.md's fileStamp, the first file in stamp(). A partial row has no stamp. */
 export function documentDiskStamp(stamp: string): string | undefined {
   if (!stamp) return;
-  const doc = JSON.parse(stamp)[1];
-  return typeof doc === "string" ? doc.split(":").slice(2).join(":") : undefined;
+  try {
+    const parts = JSON.parse(stamp);
+    if (Array.isArray(parts) && Array.isArray(parts[0])) return diskStampOf(parts[1]);
+  } catch { /* The launch preview can check the document instead. */ }
 }
 
 function save(db: Database, rev: string | undefined, changed: Stored[], removed: string[]) {

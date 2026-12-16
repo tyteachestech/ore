@@ -1390,6 +1390,7 @@ body.resizing iframe { pointer-events: none; }
 .qp-link:hover { text-decoration: underline; }
 .qp-link.quiet { color: var(--faint); }
 .qp-empty { padding: 4px 8px; }
+.qp .empty-state.err { margin: 8px; text-align: left; }
 .qp-selection { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 8px; font-size: 12px; color: var(--muted); background: color-mix(in srgb, var(--question-solid) 8%, transparent); }
 .qp-selection q { color: var(--text); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .qp-x { flex: none; margin-left: auto; padding: 2px; border-radius: 4px; color: var(--faint); display: grid; }

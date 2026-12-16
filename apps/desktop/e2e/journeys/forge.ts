@@ -2,7 +2,7 @@ import { type Page } from "playwright";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { openLibrary, writeNewCard } from "../../../../packages/core/src/index";
-import { answered, hold, isHeld, journey, LIB, loaded, openSource, ore, oreCalls, release, reveal, searchPick, select, startReview, TESTING, type TryRec, until } from "../harness";
+import { answered, awayAndBack, hold, isHeld, journey, LIB, loaded, openSource, ore, oreCalls, release, reveal, searchPick, select, settled, startReview, TESTING, type TryRec, until } from "../harness";
 
 journey("try it: 4 marks a technique, the Forge makes it the one he is trying, each use is kept (through a failed save and a reload), and the third makes it his", async (page) => {
   await openSource(page, TESTING);
@@ -636,5 +636,70 @@ journey("forge: rehearse from memory, pick a different cue, then undo the plan w
   } finally {
     await page.locator(".sidebar .side-item").first().click().catch(() => {});
     await ore("annotate", id, "--status", "deleted");
+  }
+});
+
+// An answer held after the write landed lets him keep typing in the same field.
+async function duringReply(page: Page, command: "tried" | "try", save: () => Promise<void>, type: () => Promise<void>) {
+  await page.evaluate(cmd => { Object.assign(window, { __ORE_SLOW: { [cmd]: 60000 } }); }, command);
+  try {
+    await save();
+    await until("the write is saved and its reply held", () => isHeld(page, command));
+    await type();
+  } finally {
+    await page.evaluate(() => { Object.assign(window, { __ORE_SLOW: {} }); });
+    await release(page, command);
+  }
+}
+
+journey("forge: a late save leaves the newer reflection in its field and records one use", async (page) => {
+  const id = await newTry(page, "Creativity", "Draw an outline");
+  try {
+    const pick = page.getByRole("button", { name: "Try this now" });
+    if (await pick.count()) await pick.click();
+    const did = page.getByRole("button", { name: "I did it" });
+    await did.click();
+    const field = page.getByLabel("How did it go?");
+    const first = "The outline worked.";
+    const later = "Next time add my examples.";
+    await field.fill(first);
+    await duringReply(page, "tried", () => field.press("Enter"), () => field.fill(later));
+    await page.locator(".try-use", { hasText: first }).waitFor();
+    await settled(page);
+    if (!await field.isVisible() || (await field.inputValue()) !== later) throw new Error("A late save closed or erased the newer reflection");
+    if (!await field.evaluate(el => document.activeElement === el)) throw new Error("A late save moved the caret away from the newer reflection");
+    await field.press("Escape");
+    await did.click();
+    if ((await field.inputValue()) !== later) throw new Error("Reopening the plan lost the newer reflection");
+    if ((await tryById(id))?.uses?.length !== 1) throw new Error("The same use was recorded twice");
+    await field.press("Escape");
+  } finally {
+    await ore("annotate", id, "--status=deleted");
+  }
+});
+
+journey("forge: a late plan save keeps my newer draft until a different device edits the same line", async (page) => {
+  const id = await newTry(page, "Creativity", "Sketch the next example");
+  try {
+    const field = page.locator(".plan-line", { hasText: "I’ll" }).locator("textarea");
+    const title = page.locator(".try-title");
+    const first = "Draw the first example";
+    const later = "Draw the second one too";
+    const remote = "Use the diagram from the phone";
+    await field.fill(first);
+    await duringReply(page, "try", () => field.press("Enter"), () => field.fill(later));
+    await title.filter({ hasText: first }).waitFor();
+    await settled(page);
+    if ((await field.inputValue()) !== later) throw new Error("The previous save erased the newer plan");
+    await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+    await page.reload();
+    await title.filter({ hasText: first }).waitFor();
+    if ((await field.inputValue()) !== later) throw new Error("Reopening lost the newer draft");
+    await ore("try", id, "--plan", remote);
+    await awayAndBack(page);
+    await title.filter({ hasText: remote }).waitFor();
+    await until("an independent edit replaces the draft", async () => (await field.inputValue()) === remote);
+  } finally {
+    await ore("annotate", id, "--status=deleted");
   }
 });

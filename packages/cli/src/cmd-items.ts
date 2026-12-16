@@ -1,4 +1,4 @@
-import { cachedCatalog, sourceCatalog, sourceRow, type SourceRow } from "@ore/core/catalog";
+import { cachedCatalog, listedItem, sourceCatalog, sourceRow, type SourceRow } from "@ore/core/catalog";
 import { relative, resolve } from "node:path";
 import { MARKS, hasMark, marksOf, markStatus, markText, markView } from "@ore/core/marks";
 import { markSkillFolders, originalViewFile, paths, sourceExcerpt, withLock } from "@ore/core";
@@ -116,8 +116,14 @@ function markedSources(lib: Library, skill: string | undefined) {
   return { rows: rows.filter(r => !r.unavailable), missing };
 }
 
+const questionList = (questions: ReturnType<typeof listQuestions>, warning: string | null) => ({ questions, warning });
+export type QuestionList = ReturnType<typeof questionList>;
+
 const tryList = (tries: ReturnType<typeof listTries>, warning: string | null) => ({ tries, warning });
 export type TryList = ReturnType<typeof tryList>;
+
+const savedTry = ({ tried, item, undoPick }: Awaited<ReturnType<typeof planTry>>) => ({ ...tryView(item, tried), undoPick });
+export type SavedTry = ReturnType<typeof savedTry>;
 
 async function importedInbox(lib: Library, owe: boolean) {
   const r = await importQueued(lib, async (url, skills, capture) => {
@@ -340,7 +346,7 @@ export const itemCommands: Record<string, Command> = {
       const unavailable: string[] = [];
       const selected: SourceRow[] | null = f.cached ? cachedCatalog(lib) : f.ids === undefined ? sourceCatalog(lib, unavailable) : [...new Set(strs(f.ids))].flatMap((id) => {
         // A source gone since (removed, or deleted in Finder) is left out: the app drops its row.
-        try { return [sourceRow(lib, findItem(lib, id, { readOnly: true }))]; } catch (e) {
+        try { return [sourceRow(lib, listedItem(lib, id))]; } catch (e) {
           if (e instanceof Error && e.message.startsWith("no item matches")) return [];
           throw e;
         }
@@ -387,7 +393,7 @@ export const itemCommands: Record<string, Command> = {
     options: { annotations: { type: "boolean" } },
     async run([ref], f) {
       const lib = openLibrary();
-      const item = findItem(lib, need(ref, "<item>"), { readOnly: true });
+      const item = listedItem(lib, need(ref, "<item>"));
       const annotations = anchorAnnotations(item);
       const data = await shownJson(lib, item, annotations);
       const text = f.annotations
@@ -467,15 +473,16 @@ export const itemCommands: Record<string, Command> = {
   },
 
   questions: {
-    usage: "[--skill s | --item <source>]   his questions (D47, D75), open first, with his answer so far and the sources that may answer them; --item: the ones that source is read for",
-    options: { skill: { type: "string" }, item: { type: "string" } },
+    usage: "[--skill s | --item <source>] [--with-status]   his questions (D47, D75), open first, with his answer so far and the sources that may answer them. --item shows the ones that source is read for. --with-status includes a warning for unavailable sources.",
+    options: { skill: { type: "string" }, item: { type: "string" }, "with-status": { type: "boolean" } },
     async run(_, f) {
       const lib = openLibrary();
       if (f.skill && !loadSkills(lib).skills.some((s) => s.id === f.skill)) throw new Error(`unknown skill "${f.skill}"`);
       const skill = str(f.skill);
       const { rows, missing } = markedSources(lib, skill);
-      if (missing) throw new Error(`Couldn’t load all questions. ${missing}`);
       const data = listQuestions(lib, { skill, item: str(f.item) }, rows);
+      const warning = missing ? `Couldn’t load all questions. ${missing}` : null;
+      if (warning && !data.length && !f["with-status"]) throw new Error(warning);
       const text = data.length
         ? data
             .map((q) =>
@@ -488,8 +495,8 @@ export const itemCommands: Record<string, Command> = {
               ].join("\n"),
             )
             .join("\n")
-        : "No questions.";
-      return { data, text };
+        : warning ?? "No questions.";
+      return { data: f["with-status"] ? questionList(data, warning) : data, text: data.length && warning ? `${text}\n${warning}` : text };
     },
   },
 
@@ -541,18 +548,20 @@ export const itemCommands: Record<string, Command> = {
   },
 
   try: {
-    usage: '<try> [--plan "<I\'ll…>"] [--when "<When…>"] [--if "<what might get in the way, and then>"] [--pick] | --skill s --plan "<I\'ll…>" [--when "<When…>"]   write a try\'s plan, or --pick it as the one he is trying now in its skill; with --skill, a new try with no passage behind it (D322)',
-    options: { "if-version": { type: "string" }, plan: { type: "string" }, when: { type: "string" }, if: { type: "string" }, pick: { type: "boolean" }, skill: { type: "string" } },
+    usage: '<try> [--plan "<I\'ll…>"] [--when "<When…>"] [--if "<what might get in the way, and then>"] [--pick | --undo-pick <undoPick>] | --skill s --plan "<I\'ll…>" [--when "<When…>"]   write a try\'s plan, or --pick it as the one he is trying now in its skill; with --skill, a new try with no passage behind it (D322)',
+    options: { "if-version": { type: "string" }, "undo-pick": { type: "string" }, plan: { type: "string" }, when: { type: "string" }, if: { type: "string" }, pick: { type: "boolean" }, skill: { type: "string" } },
     async run([ref], f) {
       const lib = openLibrary();
       if (f.skill !== undefined) {
+        if (f["undo-pick"] !== undefined) throw new Error("--undo-pick goes alone");
         if (ref) throw new Error("--skill adds a new try; leave out the try's id");
         if (!loadSkills(lib).skills.some((s) => s.id === f.skill)) throw new Error(`unknown skill "${f.skill}"`);
         const { tried, item } = await addTry(lib, { skill: f.skill as string, plan: need(str(f.plan), "--plan"), when: str(f.when) });
         return { data: tryView(item, tried), text: `Try ${tried.id}: to try` };
       }
-      const { tried, item } = await planTry(lib, need(ref, "<try>"), { ifVersion: str(f["if-version"]), plan: f.plan as string | undefined, when: f.when as string | undefined, obstacle: f.if as string | undefined, pick: !!f.pick });
-      return { data: tryView(item, tried), text: `Try ${tried.id}: ${f.pick ? "trying now" : "plan saved"} · used ${useCount(tried)}×` };
+      const saved = await planTry(lib, need(ref, "<try>"), { ifVersion: str(f["if-version"]), plan: str(f.plan), when: str(f.when), obstacle: str(f.if), pick: !!f.pick, undoPick: str(f["undo-pick"]) });
+      const { tried } = saved;
+      return { data: savedTry(saved), text: `Try ${tried.id}: ${f.pick ? "trying now" : f["undo-pick"] ? "choice undone" : "plan saved"} · used ${useCount(tried)}×` };
     },
   },
 

@@ -6,7 +6,7 @@ import type {
   AnchoredAnnotation, archiveSkill, setItemArchived, askAboutCard, attachAudiobook, chapterRecallFeedback, cardHistory, DiagramResult, explainTerm, gradeAnswer, importOnPhone, importOpml, itemCardSkills, NotesResult, QuestionView, readExerciseChat, recallFeedback, recapAt, research, sourceExcerpt, transcriptOf, TryView,
 } from "@ore/core";
 import type { Highlighted, ListedSource, ShownSource } from "./cmd-items.ts";
-export type { AddedCourse, AddedSource, AppliedFiling, InboxImports, SourceList, TryList } from "./cmd-items.ts";
+export type { AddedCourse, AddedSource, AppliedFiling, InboxImports, QuestionList, SavedTry, SourceList, TryList } from "./cmd-items.ts";
 export type { FeedData, KeptPost, ReleasedPost } from "./cmd-feed.ts";
 import type { DueRow, ReviewOpening, ReviewRow, ShownCard, SkillStatsRow } from "./cmd-study.ts";
 
