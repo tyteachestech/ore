@@ -8,7 +8,7 @@ import { fileId, fromRecoveryCode, keysFrom, recoveryCode, type Keys } from "../
 import { httpRemote } from "../../../../packages/core/src/sync/http";
 import { syncAttempt, syncTeller } from "../sync-said";
 import { singleFlight, withTimeout } from "./single-flight";
-import { flush, syncFiles, syncFolder, syncState } from "./fs";
+import { flush, libraryKey, syncFiles, syncFolder, syncState } from "./fs";
 
 /** Where this phone's sync state is kept: the page's own storage, since the library's `.ore/` is rebuilt each launch. */
 const STATE = "ore.sync-state";
@@ -133,7 +133,7 @@ const viaShell = (async (url: string | URL | Request, init?: RequestInit) => {
 
 // A phone keeps its files when sync pauses. Only this key on this folder can use their common
 // version again. Sign a name no library path can have. The code itself stays in the Keychain.
-const ownerOf = (keys: Keys) => fileId(keys, "\0ore.sync-state\0" + syncFolder());
+const ownerOf = (keys: Keys) => fileId(keys, "\0ore.sync-state\0" + libraryKey());
 
 type PhoneState = State & { owner?: string };
 function savedState(): PhoneState | null {

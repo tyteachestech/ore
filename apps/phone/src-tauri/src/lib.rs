@@ -13,6 +13,8 @@ use tauri::Manager;
 #[derive(Serialize)]
 struct Location {
     root: Option<String>,
+    // iOS moves the app container on update. Only the app-relative name survives.
+    relative: Option<&'static str>,
     local: bool,
     syncing: bool,
 }
@@ -26,7 +28,8 @@ type ActiveLibrary = std::sync::Mutex<Option<PathBuf>>;
 #[tauri::command]
 async fn library_dir(app: tauri::AppHandle, choice: Option<bool>) -> Result<Option<Location>, String> {
     let syncing = sync_key().is_some();
-    let private = app.path().app_data_dir().map_err(|_| "Ore couldn’t open this iPhone’s storage.")?.join("library");
+    const LIBRARY: &str = "library";
+    let private = app.path().app_data_dir().map_err(|_| "Ore couldn’t open this iPhone’s storage.")?.join(LIBRARY);
     let group = group().ok_or("Ore couldn’t open its shared folder. Unlock this iPhone and try again.")?;
     let mode = handoff::library(&group, &private, syncing)
         .map_err(|_| "Ore couldn’t tell which library to open. Unlock this iPhone and try again.")?;
@@ -56,7 +59,7 @@ async fn library_dir(app: tauri::AppHandle, choice: Option<bool>) -> Result<Opti
         Some(dir.to_string_lossy().into_owned())
     });
     *app.state::<ActiveLibrary>().lock().map_err(|_| "Restart Ore to open this library.")? = root.as_ref().map(PathBuf::from);
-    Ok(Some(Location { root, local, syncing }))
+    Ok(Some(Location { root, relative: local.then_some(LIBRARY), local, syncing }))
 }
 
 #[tauri::command]
