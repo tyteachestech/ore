@@ -1,6 +1,11 @@
 import { expect } from "bun:test";
 import type { Library } from "../../src/library.ts";
 
+// F-new-bun-startup-trap. Bun 1.4.4 sometimes stops in JavaScriptCore
+// initialization on Apple Silicon. These isolated JS probes count file
+// calls or simulate a phone. Keep the real CLI, bun:ffi and timings on JIT.
+export const probeInterpreter = process.platform === "darwin" && process.arch === "arm64" ? { BUN_JSC_useJIT: "0" } : {};
+
 /** Isolate builtin instrumentation so it cannot affect another test's imports. */
 export function readProbe(lib: Library, body: string): { reads: string[]; checks: string[]; result: any } {
   const script = `
@@ -19,13 +24,8 @@ export function readProbe(lib: Library, body: string): { reads: string[]; checks
     ${body}
     console.log(JSON.stringify({ reads, checks, result }));
   `;
-  // These children count file calls, not elapsed time. On Apple Silicon the
-  // pinned interpreter has trapped in JSC's JIT startup before the first
-  // instrumented read. Use interpreter mode only for these isolated probes.
-  // The CLI, its Darwin file-policy test (bun:ffi) and timings need normal JIT.
-  const interpreter = process.platform === "darwin" && process.arch === "arm64" ? { BUN_JSC_useJIT: "0" } : {};
   const run = Bun.spawnSync([process.execPath, "--eval", script], {
-    env: { ...process.env, ...interpreter, ORE_NO_ENRICH: "1", ORE_LIBRARY: lib.root },
+    env: { ...process.env, ...probeInterpreter, ORE_NO_ENRICH: "1", ORE_LIBRARY: lib.root },
     stdout: "pipe", stderr: "pipe",
   });
   expect(run.stderr.toString()).toBe("");

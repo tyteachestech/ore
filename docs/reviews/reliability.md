@@ -248,6 +248,8 @@ The subprocess tests force a stop before the go-ahead and after saving, and chec
 
 Three later test failures stopped at the same runtime address before JavaScript ran. The Apple Silicon file-read counter subprocesses now use Bun's interpreter mode. All 6,400 isolated interpreter starts succeeded. The instrumentation suite passed 236 tests in 11 files. The bundled and standalone commands still use their normal runtime settings. The underlying standalone Bun failure remains open [F-new-bun-startup-trap].
 
+A later child in the phone library tests stopped after 1 ms with the same startup stack. The isolated phone library probes now use interpreter mode on Apple Silicon too. The normal Mac file policy and the phone probes passed together, 117 tests across three files. Only those test children change their runtime.
+
 ## A verified switch to local files
 
 The large speed fixture includes an empty Finder folder and omits 815 originals. The initial refusal named the empty folder [F-new-finder-empty-move]. At `1a9cc385` the empty folder was preserved and the missing originals still blocked the switch. Doctor now advises keeping a source folder and restoring the document when its notes remain [F-new-doctor-delete-advice].
@@ -306,3 +308,9 @@ In a fault experiment, each test process loaded one modified module. The unchang
 | Review | 7 | Attempts crossed exercises, stale checks cleared a new wait, moving on left the wait active, different key points accepted old marks or a wrong count, or a retry or hint suggested Good. The browser still checks Later, the rating bar, selection and actual grade requests. |
 
 A thirteenth fault turned an unavailable wording check into a miss. Two browser journeys and the headless test all failed. The existing retry journey now uses an explicit timeout and checks the actual text and keyboard focus. A headless test checks the unchanged second answer and the absence of a suggestion [F1106]. This retires the separate failed-wording journey. The cross-exercise regression still runs in the browser because it verifies that Later starts a fresh check on the next exercise.
+
+### Reaching an exercise during a slow check-in
+
+The optional check-in used to start one `tries` process per selected skill. A selection with No skill caused every plan to be ignored [F-new-review-multiple-checks]. One request now filters the active plans before deduplicating sources shared across skills. On a cold iPhone 18 Pro Simulator launch with 10,000 exercises, selecting AI and Learning showed the older plan. Not yet opened the first exercise without adding a use. The next session went straight to that exercise.
+
+While a plan read was held, Review showed a blank page [F-new-review-blank-check]. The status now appears while waiting. Skip check-in lets the learner start the exercises if the wait continues. It does not mark the plan as asked. A fresh queue is read only when Review starts. Closing the prompt or following a command from the Mac palette keeps a late answer off screen [F-new-review-leave-check]. WebKit checks covered the Mac window and the 390-point touch screen at 2× and 4×, plus the button at increased text size [F-new-review-check-layout].
