@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync 
 import { basename, dirname, join, relative } from "node:path";
 import { annotationsPath, readAnnotations } from "./annotations.ts";
 import { errorLine, fileStamp, logFiles, requireLocal, REVIEW_LOG, visible } from "./fsutil.ts";
+import { ulid } from "./ids.ts";
 import { readCardFile } from "./cards.ts";
 import { parseFrontmatter } from "./frontmatter.ts";
 import { ID_END, itemFolders, readItemDir, sourceWaiting } from "./items.ts";
@@ -243,14 +244,18 @@ export interface SearchHit {
 }
 
 export class LibraryIndex {
-  constructor(readonly db: Database, readonly lib: Library) {}
+  constructor(readonly db: Database, readonly lib: Library, private checkedSearch?: string) {}
 
   // A scheduling refresh on another connection can change a title or
   // move a source between opening this index and asking for its matches.
   // Pin the freshness check, hits and snippets to one committed snapshot.
   private readSearch<T>(read: () => T): T {
+    const needsScan = () => {
+      const pending = searchScan(this.db);
+      return pending !== undefined && pending !== this.checkedSearch;
+    };
     const snapshot = this.db.transaction(() => {
-      if (searchScanDue(this.db) || searchLater(this.db)) return;
+      if (needsScan() || searchLater(this.db)) return;
       return { value: read() };
     });
     for (;;) {
@@ -258,7 +263,7 @@ export class LibraryIndex {
       if (result) return result.value;
       // Release the read snapshot before taking a write lock. Check again
       // afterward in case another command committed while we were waiting.
-      if (searchScanDue(this.db)) syncIndexOnce(this.lib, "all", this.db);
+      if (needsScan()) this.checkedSearch = syncFiles(this.lib, "all", this.db).checkedSearch;
       if (searchLater(this.db)) buildSearch(this.db, this.lib);
     }
   }
@@ -507,7 +512,7 @@ function indexFile(db: Database, lib: Library, f: Pick<FileStat, "path" | "kind"
  *  is felt on a real library: build them in slices after the first screen instead. */
 const SEARCH_LATER = "later";
 const searchLater = (db: Database) => db.query<{ value: string }, []>("select value from meta where key = 'fts'").get()?.value === SEARCH_LATER;
-const searchScanDue = (db: Database) => !!db.query("select 1 from meta where key = 'search-scan'").get();
+const searchScan = (db: Database) => db.query<{ value: string }, []>("select value from meta where key = 'search-scan'").get()?.value;
 function buildSearch(db: Database, lib: Library): void {
   db.transaction(() => {
     db.run("delete from fts");
@@ -603,6 +608,9 @@ const revision = (db: Database) => db.query<{ data_version: number }, []>("pragm
 
 function indexChanges(db: Database, lib: Library, scope: Scope) {
   const version = revision(db);
+  // A clean scan can satisfy this request without writing. Remember only
+  // the request seen before scanning, never one published during the walk.
+  const checkedSearch = scope === "all" ? searchScan(db) : undefined;
   // Keep one key even when the app opens ~/Ore and the CLI opens its symlink target.
   // Compare absolute paths in this process only. A second spelling used to drop every search row.
   const known = new Map(
@@ -648,75 +656,81 @@ function indexChanges(db: Database, lib: Library, scope: Scope) {
     removed.push(file);
   }
   const report: SyncReport = { changed: changed.length, removed: removed.length, errors };
-  return { version, report, idOf, current, changed, removed, stale };
+  return { version, checkedSearch, report, idOf, current, changed, removed, stale };
 }
 
-function syncIndexOnce(lib: Library, scope: Scope, db = openDb(lib), deferSearch = !!process.env.ORE_SEARCH_LATER): { index: LibraryIndex; report: SyncReport } {
+/** Refresh an open connection. The caller owns it even if a file or the write lock is busy. */
+function syncFiles(lib: Library, scope: Scope, db: Database, deferSearch = !!process.env.ORE_SEARCH_LATER) {
+  let changes = indexChanges(db, lib, scope);
+  if (changes.changed.length || changes.removed.length) {
+    db.transaction(() => {
+      // A write comes first so this process holds the lock before it looks: a read that another process
+      // then wrote past would fail the transaction instead of waiting its turn.
+      db.run("delete from files where path = ''");
+      // A second command can finish a refresh between our scan and this lock.
+      // Never apply the older removals or repeat a rebuild it already completed.
+      if (revision(db) !== changes.version) changes = indexChanges(db, lib, scope);
+      const { changed, removed, current, idOf, report, stale } = changes;
+      // Publish this marker in the same commit as the affected rows.
+      // Even a moved document can bring notes the old path didn't have.
+      if (scope === "all") db.run("delete from meta where key = 'search-scan'");
+      else if ([...changed, ...removed].some(f => f.kind === "doc" || f.kind === "config")) {
+        db.run("insert or replace into meta values ('search-scan', ?)", [ulid()]);
+        for (const path of stale) db.run("update files set stamp = '' where path = ?", [path]);
+      }
+      if (!changed.length && !removed.length) return;
+      // The sources he set an importance on: a change there moves their cards' retention, as a skill's does.
+      const set = () => db.query<{ p: string }, []>("select coalesce(group_concat(id || priority), '') as p from (select id, priority from items where priority is not null order by id)").get()!.p;
+      const before = set();
+      const dropHits = searchRemovals(db, changed.length + removed.length);
+      for (const k of removed) {
+        dropFile(db, dropHits, join(lib.root, k.path), k.kind, idOf);
+        db.run("delete from files where path = ?", [k.path]);
+      }
+      // A skill's folder renamed by hand and then removed: its row is under the skill's id, which the gone
+      // folder no longer says. Rows of skills with no note file go.
+      if (removed.some((k) => k.kind === "skill-notes")) {
+        const have = new Set(current.filter((f) => f.kind === "skill-notes").map((f) => skillIdOf(dirname(f.path))));
+        for (const { ref } of db.query<{ ref: string }, []>("select distinct ref from fts where kind = 'skill-notes'").all()) if (!have.has(ref)) dropHits("skill-notes", ref);
+      }
+      // An empty index has no rows to drop, and each drop scans the whole search table: on a first build they cost
+      // most of its time (F84).
+      const fresh = !db.query("select 1 where exists (select 1 from fts) or exists (select 1 from items) or exists (select 1 from cards)").get();
+      if (fresh) db.run(deferSearch ? `insert or replace into meta values ('fts', '${SEARCH_LATER}')` : "delete from meta where key = 'fts'");
+      const part = searchLater(db) ? "rows" : "both";
+      for (const f of changed) {
+        // Otherwise always, not only for files this process saw before: several `ore` processes sync at once (the
+        // app's launch), and one that read the files table before another committed would index a file twice.
+        let stamp = f.stamp;
+        try {
+          // A Mac file can look present until the read itself (EDEADLK).
+          // Read it before dropping its last known importance and search row.
+          const doc = f.kind === "doc" ? readItemDir(dirname(f.path)) : undefined;
+          if (!fresh) dropFile(db, dropHits, f.path, f.kind, idOf);
+          indexFile(db, lib, f, part, doc);
+        } catch (e) {
+          if (corruptIndex(e)) throw e;
+          // An incomplete exercise set cannot tell Today or a session that
+          // nothing is due. Roll back this scan, keeping the last good index.
+          const code = (e as { code?: string } | null)?.code;
+          if (f.kind === "card" && code && ["EBUSY", "EACCES", "EPERM", "EIO", "EDEADLK", "EDEADLOCK"].includes(code)) throw e;
+          // A temporary I/O failure may clear without a file edit. A syntax error waits for an edit.
+          if (code) stamp = "";
+          else if (!fresh && f.kind === "doc") dropFile(db, dropHits, f.path, f.kind, idOf);
+          report.errors.push({ path: relative(lib.root, f.path), error: errorLine(e) });
+        }
+        db.run("insert or replace into files values (?,?,?)", [relative(lib.root, f.path), f.kind, stamp]);
+      }
+      if ([...changed, ...removed].some((f) => f.kind === "card" || f.kind === "review" || f.kind === "config") || set() !== before) recomputeStates(db, lib);
+    })();
+  }
+  return changes;
+}
+
+function syncIndexOnce(lib: Library, scope: Scope, db = openDb(lib), deferSearch?: boolean) {
   try {
-    let changes = indexChanges(db, lib, scope);
-    if (changes.changed.length || changes.removed.length || (scope === "all" && searchScanDue(db))) {
-      db.transaction(() => {
-        // A write comes first so this process holds the lock before it looks: a read that another process
-        // then wrote past would fail the transaction instead of waiting its turn.
-        db.run("delete from files where path = ''");
-        // A second command can finish a refresh between our scan and this lock.
-        // Never apply the older removals or repeat a rebuild it already completed.
-        if (revision(db) !== changes.version) changes = indexChanges(db, lib, scope);
-        const { changed, removed, current, idOf, report, stale } = changes;
-        // Publish this marker in the same commit as the affected rows.
-        // Even a moved document can bring notes the old path didn't have.
-        if (scope === "all") db.run("delete from meta where key = 'search-scan'");
-        else if ([...changed, ...removed].some(f => f.kind === "doc" || f.kind === "config")) {
-          db.run("insert or replace into meta values ('search-scan', 'needed')");
-          for (const path of stale) db.run("update files set stamp = '' where path = ?", [path]);
-        }
-        if (!changed.length && !removed.length) return;
-        // The sources he set an importance on: a change there moves their cards' retention, as a skill's does.
-        const set = () => db.query<{ p: string }, []>("select coalesce(group_concat(id || priority), '') as p from (select id, priority from items where priority is not null order by id)").get()!.p;
-        const before = set();
-        const dropHits = searchRemovals(db, changed.length + removed.length);
-        for (const k of removed) {
-          dropFile(db, dropHits, join(lib.root, k.path), k.kind, idOf);
-          db.run("delete from files where path = ?", [k.path]);
-        }
-        // A skill's folder renamed by hand and then removed: its row is under the skill's id, which the gone
-        // folder no longer says. Rows of skills with no note file go.
-        if (removed.some((k) => k.kind === "skill-notes")) {
-          const have = new Set(current.filter((f) => f.kind === "skill-notes").map((f) => skillIdOf(dirname(f.path))));
-          for (const { ref } of db.query<{ ref: string }, []>("select distinct ref from fts where kind = 'skill-notes'").all()) if (!have.has(ref)) dropHits("skill-notes", ref);
-        }
-        // An empty index has no rows to drop, and each drop scans the whole search table: on a first build they cost
-        // most of its time (F84).
-        const fresh = !db.query("select 1 where exists (select 1 from fts) or exists (select 1 from items) or exists (select 1 from cards)").get();
-        if (fresh) db.run(deferSearch ? `insert or replace into meta values ('fts', '${SEARCH_LATER}')` : "delete from meta where key = 'fts'");
-        const part = searchLater(db) ? "rows" : "both";
-        for (const f of changed) {
-          // Otherwise always, not only for files this process saw before: several `ore` processes sync at once (the
-          // app's launch), and one that read the files table before another committed would index a file twice.
-          let stamp = f.stamp;
-          try {
-            // A Mac file can look present until the read itself (EDEADLK).
-            // Read it before dropping its last known importance and search row.
-            const doc = f.kind === "doc" ? readItemDir(dirname(f.path)) : undefined;
-            if (!fresh) dropFile(db, dropHits, f.path, f.kind, idOf);
-            indexFile(db, lib, f, part, doc);
-          } catch (e) {
-            if (corruptIndex(e)) throw e;
-            // An incomplete exercise set cannot tell Today or a session that
-            // nothing is due. Roll back this scan, keeping the last good index.
-            const code = (e as { code?: string } | null)?.code;
-            if (f.kind === "card" && code && ["EBUSY", "EACCES", "EPERM", "EIO", "EDEADLK", "EDEADLOCK"].includes(code)) throw e;
-            // A temporary I/O failure may clear without a file edit. A syntax error waits for an edit.
-            if (code) stamp = "";
-            else if (!fresh && f.kind === "doc") dropFile(db, dropHits, f.path, f.kind, idOf);
-            report.errors.push({ path: relative(lib.root, f.path), error: errorLine(e) });
-          }
-          db.run("insert or replace into files values (?,?,?)", [relative(lib.root, f.path), f.kind, stamp]);
-        }
-        if ([...changed, ...removed].some((f) => f.kind === "card" || f.kind === "review" || f.kind === "config") || set() !== before) recomputeStates(db, lib);
-      })();
-    }
-    return { index: new LibraryIndex(db, lib), report: changes.report };
+    const changes = syncFiles(lib, scope, db, deferSearch);
+    return { index: new LibraryIndex(db, lib, changes.checkedSearch), report: changes.report };
   } catch (e) { db.close(); throw e; }
 }
 
