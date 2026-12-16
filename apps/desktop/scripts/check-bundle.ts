@@ -1,5 +1,5 @@
-// A valid signature alone doesn't tell us whether the packaged helper can run with its
-// final runtime permissions. Use the built copy only, with no user home, library or keys.
+// A valid signature alone doesn't tell us whether the packaged app can run its own helper
+// with the final permissions. Use the built copy only, with no user home, library or keys.
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -38,8 +38,18 @@ try {
   if (!source.id || rows.length !== 1 || rows[0]?.id !== source.id || rows[0]?.title !== title ||
       !hits.some(hit => hit.item === source.id && hit.title === title))
     throw new Error("The bundled helper could not save and find its test source.");
-  if (command<Today>(["today"]).exercises !== 0) throw new Error("Unexpected progress in an empty exercise library.");
   console.log(`Checked bundled helper in ${Math.round(performance.now() - start)} ms.`);
+
+  // From the main executable through its actual command bridge, before allowing a swap.
+  const shell = join(realpathSync(app), "Contents/MacOS/ore");
+  if (realpathSync(shell) !== shell) throw new Error("Expected the main executable inside the app.");
+  const opening = performance.now();
+  const r = spawnSync(shell, ["--check-bundle"], { cwd: home, env, encoding: "utf8", timeout: 30_000 });
+  if (r.status !== 0) throw new Error(`Bundled app failed to read Today. ${r.error?.message || r.signal || r.stderr}`);
+  const today: Today = JSON.parse(r.stdout);
+  if (today.exercises !== 0 || !today.skills.some(s => s.skill === skill.id))
+    throw new Error("Bundled app did not find the test skill in Today.");
+  console.log(`Checked bundled app in ${Math.round(performance.now() - opening)} ms.`);
 } finally {
   rmSync(home, { recursive: true, force: true });
 }

@@ -695,6 +695,26 @@ fn spelling_on() {
 }
 
 fn main() {
+    // The signed build and the staged copy must both reach Today through this
+    // exact bridge. No window, login shell, preferences or reminders in this check.
+    if env::args_os().nth(1).is_some_and(|arg| arg == "--check-bundle") {
+        let scratch = home();
+        if !scratch.is_absolute() || !scratch.file_name().is_some_and(|s| s.to_string_lossy().starts_with("ore-bundle-"))
+            || env::temp_dir() != scratch || library() != scratch.join("library")
+            || env::var("ORE_NO_ENRICH").as_deref() != Ok("1")
+        {
+            eprintln!("Run check-bundle.ts with a disposable library.");
+            std::process::exit(1);
+        }
+        match run(vec!["today".into()], None, None, cli::Job::default()) {
+            Ok(today) => println!("{today}"),
+            Err(error) => {
+                eprintln!("{error}");
+                std::process::exit(1);
+            }
+        }
+        return;
+    }
     if env::args().any(|a| a == "--remind") {
         return remind();
     }

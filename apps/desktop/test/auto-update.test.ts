@@ -56,11 +56,13 @@ test("a failed Nightly build on master cannot retry the everyday install", () =>
   expect(readFileSync(join(home, "nightly-build"), "utf8")).toContain("target-nightly run tauri build --features webdriver");
   expect(existsSync(join(home, "retry"))).toBe(false);
 
-  // The build checks its signed helper before any app process. Keep that time in the
+  // The build checks both signed executables before the first window. Keep their times in the
   // report even though this test deliberately supplies no actual Mac app to launch.
   writeFileSync(join(tools, "codesign"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
-  writeFileSync(join(tools, "bun"), '#!/bin/sh\nif [ "$1" = scripts/check-bundle.ts ]; then echo "Checked bundled helper in 1247 ms."; fi\n');
-  expect(nightly().stdout.toString()).toContain("Checked bundled helper in 1247 ms.");
+  writeFileSync(join(tools, "bun"), '#!/bin/sh\nif [ "$1" = scripts/check-bundle.ts ]; then echo "Checked bundled helper in 1247 ms."; echo "Checked bundled app in 877 ms."; fi\n');
+  const report = nightly().stdout.toString();
+  expect(report).toContain("Checked bundled helper in 1247 ms.");
+  expect(report).toContain("Checked bundled app in 877 ms.");
   expect(existsSync(join(home, "retry"))).toBe(false);
 });
 

@@ -105,10 +105,18 @@ test("the bundled command waits for the Mac before it touches the library", asyn
   // Run the same check as CI with a hostile parent environment. Only private scratch files may change.
   const check = join(import.meta.dir, "../scripts/check-bundle.ts");
   const verify = (bundle: string) => Bun.spawnSync([process.execPath, check, bundle], { env: { ...env, ORE_BIN: "/no-such-file", ORE_LIBRARY: join(dir, "untouched") } });
+  // The helper can be fine while the signed shell won't start or can't read it.
+  const shell = join(app, "Contents/MacOS/ore");
+  writeFileSync(shell, "#!/bin/sh\nexit 42\n", { mode: 0o755 });
+  const failed = verify(app);
+  expect(failed.exitCode).not.toBe(0);
+  expect(failed.stderr.toString()).toContain("Bundled app");
+  writeFileSync(shell, "#!/bin/sh\n[ \"$1\" = --check-bundle ] && [ \"$ORE_LIBRARY\" = \"$HOME/library\" ] && [ -z \"$ORE_BIN\" ] || exit 1\nexec \"${0%/*}/ore-cli\" today --json\n");
   const healthy = verify(app);
   expect(healthy.stderr.toString()).toBe("");
   expect(healthy.exitCode).toBe(0);
   expect(healthy.stdout.toString()).toContain("Checked bundled helper");
+  expect(healthy.stdout.toString()).toContain("Checked bundled app");
   expect(existsSync(join(dir, "untouched"))).toBe(false);
   const broken = join(dir, "Contents/MacOS");
   mkdirSync(broken, { recursive: true });

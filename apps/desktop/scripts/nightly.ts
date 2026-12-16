@@ -88,9 +88,8 @@ async function buildNightly(): Promise<string> {
     c.stderr!.on("data", (d) => (said = (said + d).slice(-20_000)));
     const code = await new Promise<number | null>((done) => c.on("close", done));
     if (code !== 0) throw new Error(`the build failed:\n${said.trim().split("\n").slice(-20).join("\n")}`);
-    // Keep the first run of the signed helper visible alongside the first window's launch time.
-    const check = said.match(/Checked bundled helper in [0-9]+ ms\./);
-    if (check) log(check[0]);
+    // Report both first executions as well as the first window's launch time.
+    for (const check of said.match(/Checked bundled (?:helper|app) in [0-9]+ ms\./g) ?? []) log(check);
   } finally {
     process.off("SIGINT", stop).off("SIGTERM", stop);
   }
