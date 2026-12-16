@@ -642,6 +642,31 @@ for (const whole of [false, true]) test(`a skill note waits for its folder befor
   expect(saved.text).toContain("New text");
 });
 
+for (const scope of ["renamed folder", "nested folder", "group", "marker"]) test(`a moved skill note never starts again in its old folder (${scope}, F-new-note-moved-away)`, async () => {
+  const lib = await tempLibrary();
+  const ref = { skill: "learning" };
+  const { dir } = await setNotes(lib, ref, "Original");
+  const other = { skill: "teaching" };
+  await setNotes(lib, other, "Ready");
+  const group = join(dirname(dir), "Work");
+  const moved = scope === "renamed folder" ? join(dirname(dir), "Study") : join(group, "My course");
+  mkdirSync(dirname(moved), { recursive: true });
+  renameSync(dir, moved);
+  expect(getNotes(lib, ref).text).toBe("Original");
+  const path = scope === "marker" ? join(moved, ".skill") : scope === "group" ? group : moved;
+  const holder = evict(path);
+  expect(() => getNotes(lib, ref)).toThrow(/iCloud.*Finder/);
+  await expect(setNotes(lib, ref, "New draft", "")).rejects.toThrow(/iCloud.*Finder/);
+  expect(existsSync(dir)).toBe(false);
+  expect(getNotes(lib, other).text).toBe("Ready");
+  renameSync(holder, path);
+  const edit = await setNotes(lib, ref, "New draft", "");
+  expect(edit.merged).toBe(true);
+  expect(edit.text).toContain("Original");
+  expect(edit.text).toContain("New draft");
+  expect(existsSync(dir)).toBe(false);
+});
+
 test("an offloaded note stays protected even while its source text is downloaded", async () => {
   const { lib, item } = await library();
   const path = join(item.dir, "notes.md");

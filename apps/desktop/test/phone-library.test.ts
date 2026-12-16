@@ -477,7 +477,7 @@ for (const whole of [false, true]) test(`a cold iPhone cannot use incomplete rat
   });
 });
 
-for (const folder of ["skills", "skills/learning"]) test(`the phone waits for the skill note's folder before opening an empty editor (${folder}, F-new-phone-note-parent)`, async () => {
+for (const folder of ["skills", "skills/learning", "skills/Study", "skills/Work", "skills/Work/My course", "skills/Work/My course/.skill"]) test(`the phone waits for the skill note's folder before opening an empty editor (${folder}, F-new-phone-note-parent)`, async () => {
   const out = await phone(String.raw`
     const fs = await import("./src/phone/fs.ts");
     import * as native from "node:fs";
@@ -487,7 +487,9 @@ for (const folder of ["skills", "skills/learning"]) test(`the phone waits for th
     const root = (await import("node:os")).tmpdir() + "/ore-phone-" + crypto.randomUUID();
     const ref = { skill: "learning" };
     let blocked = ["${folder}"];
+    const dir = blocked[0].startsWith("skills/Work") ? "skills/Work/My course" : blocked[0] === "skills" ? "skills/learning" : blocked[0];
     const disk = { "skills.yaml": defaultSkillsYaml() };
+    if (blocked[0].endsWith(".skill")) disk[dir + "/notes.md"] = "Prior note";
     if (blocked[0] !== "skills") disk["skills/teaching/notes.md"] = "Ready";
     const shell = (cmd, args) => {
       if (cmd === "library_scan") return { files: Object.keys(disk).map(p => [p,1,"1"]), waiting: [], blocked, blockedDirs: blocked };
@@ -504,7 +506,8 @@ for (const folder of ["skills", "skills/learning"]) test(`the phone waits for th
     const before = { refused, writes: calls.length };
     if (blocked[0] !== "skills") before.other = getNotes({root}, {skill: "teaching"}).text;
     blocked = [];
-    disk["skills/learning/notes.md"] = "Prior note";
+    disk[dir + "/notes.md"] = "Prior note";
+    disk[dir + "/.skill"] = "learning";
     await fs.rescan();
     console.log(JSON.stringify({ before, text: getNotes({root}, ref).text }));
   `);
