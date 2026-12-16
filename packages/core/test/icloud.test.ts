@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { Database } from "bun:sqlite";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { listCards, writeNewCard } from "../src/cards.ts";
@@ -128,6 +129,30 @@ test("a rating during a source download agrees with the queue and the replay aft
   expect(withIndex(lib, undefined, (i) => i.cards()[0]?.fsrs)).toEqual(saved.state_after);
   expect(readReviews(lib)).toHaveLength(1);
 });
+
+test("a rating during both a source download and an index write matches the recovered schedule", async () => {
+  const { lib, item, card } = await library();
+  await setItemPriority(lib, item.meta.id, "P3");
+  const now = new Date(Date.now() + 864e5);
+  const expected = cardHistory(lib, card.meta.id, now).next[3];
+  expect(dueQueue(lib, now)[0]?.priority).toBe("P3");
+  const holder = evict(item.docPath);
+  const writer = new Database(paths.index(lib));
+  writer.exec("begin immediate");
+  try {
+    // Another change forces an index refresh, even with this source offline.
+    await addSnippet(lib, { text: "A second source arrived.".repeat(10) });
+    const saved = await recordReview(lib, card.meta.id, { rating: 3, confidence: 2, now });
+    expect(saved.due_next).toBe(expected);
+  } finally {
+    writer.exec("rollback");
+    writer.close();
+    renameSync(holder, item.docPath);
+  }
+  const log = readReviews(lib);
+  expect(log).toHaveLength(1);
+  expect(withIndex(lib, undefined, (i) => i.cards()[0]?.fsrs)).toEqual(log[0]?.state_after);
+}, 15000);
 
 for (const change of ["removed", "malformed", "replaced"]) test(`a ${change} source cannot supply an old priority for a rating`, async () => {
   const { lib, item, card } = await library();

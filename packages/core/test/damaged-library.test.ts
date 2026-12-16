@@ -112,6 +112,29 @@ describe("a damaged library", () => {
     expect(report.issues.find((i) => i.message.includes("an add that stopped before it finished"))?.path).toBe("items/2026/big-notes-01KX0000000000000000000000");
   });
 
+  test("a missing document leaves its notes in place and asks for recovery instead of deletion", async () => {
+    const lib = await tempLibrary();
+    const dir = join(paths.items(lib), "2026", "my reading");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "notes.md"), "My annotations");
+    const report = await doctor(lib, { fix: true });
+    expect(report.issues[0]?.message).not.toContain("delete this folder");
+    expect(report.issues[0]?.message).toContain("restore");
+    expect(readFileSync(join(dir, "notes.md"), "utf8")).toBe("My annotations");
+  });
+
+  test("doctor does not advise deleting an empty Finder folder as an interrupted import", async () => {
+    const lib = await tempLibrary();
+    const year = join(paths.items(lib), "2026");
+    mkdirSync(join(year, "untitled folder"), { recursive: true });
+    const renamed = join(year, "Previously imported");
+    mkdirSync(renamed);
+    writeFileSync(join(renamed, ".DS_Store"), "Finder");
+    expect((await doctor(lib)).issues).toEqual([]);
+    writeFileSync(join(renamed, ".source.md.123.456.tmp"), "half a source");
+    expect((await doctor(lib)).issues).toMatchObject([{ code: "incomplete", path: "items/2026/Previously imported" }]);
+  });
+
   test("a source folder renamed in Finder still opens", async () => {
     const lib = await tempLibrary();
     const { item } = await addSnippet(lib, { text: "Retrieval practice beats rereading." });

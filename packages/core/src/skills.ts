@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import type * as YAMLLib from "yaml";
 import { z } from "zod";
 import { cardsForChange, checkReceiptExercises, listCards, writeCardMeta } from "./cards.ts";
-import { withIndex } from "./db.ts";
+import { withReviewIndex } from "./db.ts";
 import { parseYaml, stringifyFrontmatter, loadYaml } from "./frontmatter.ts";
 import { isOther, tidyCollection } from "./collection-name.ts";
 import { saveAutomaticUpdate, saveKeptPost } from "./feed-undo.ts";
@@ -201,7 +201,7 @@ export function sourcePriority(lib: Library, item: string): Priority | undefined
   } catch {
     // While a source downloads use the same importance as Review. A scan
     // drops a real deletion. An unavailable index must never block a rating.
-    try { return withIndex(lib, undefined, (i) => i.items().find((row) => row.id === item)?.priority ?? undefined); }
+    try { return withReviewIndex(lib, undefined, (i) => i.items().find((row) => row.id === item)?.priority ?? undefined); }
     catch { return undefined; }
   }
 }

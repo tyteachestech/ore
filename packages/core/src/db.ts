@@ -601,8 +601,7 @@ function indexChanges(db: Database, lib: Library) {
   return { version, report, idOf, current, changed, removed };
 }
 
-function syncIndexOnce(lib: Library): { index: LibraryIndex; report: SyncReport } {
-  const db = openDb(lib);
+function syncIndexOnce(lib: Library, db = openDb(lib), deferSearch = !!process.env.ORE_SEARCH_LATER): { index: LibraryIndex; report: SyncReport } {
   try {
     let changes = indexChanges(db, lib);
     if (changes.changed.length || changes.removed.length) {
@@ -632,7 +631,7 @@ function syncIndexOnce(lib: Library): { index: LibraryIndex; report: SyncReport 
         // An empty index has no rows to drop, and each drop scans the whole search table: on a first build they cost
         // most of its time (F84).
         const fresh = !db.query("select 1 where exists (select 1 from fts) or exists (select 1 from items) or exists (select 1 from cards)").get();
-        if (fresh) db.run(process.env.ORE_SEARCH_LATER ? `insert or replace into meta values ('fts', '${SEARCH_LATER}')` : "delete from meta where key = 'fts'");
+        if (fresh) db.run(deferSearch ? `insert or replace into meta values ('fts', '${SEARCH_LATER}')` : "delete from meta where key = 'fts'");
         const part = searchLater(db) ? "rows" : "both";
         for (const f of changed) {
           // Otherwise always, not only for files this process saw before: several `ore` processes sync at once (the
@@ -671,8 +670,8 @@ function discardDamagedIndex(lib: Library): void {
   for (const f of [path, `${path}-wal`, `${path}-shm`]) if (existsSync(f)) unlinkSync(f);
 }
 
-export function syncIndex(lib: Library): { index: LibraryIndex; report: SyncReport } {
-  try { return syncIndexOnce(lib); }
+export function syncIndex(lib: Library, waitMs?: number): { index: LibraryIndex; report: SyncReport } {
+  try { return syncIndexOnce(lib, openDb(lib, waitMs)); }
   catch (e) {
     if (!corruptIndex(e)) throw e;
     // Recheck under an exclusive repair lock: another opener may have repaired it
@@ -690,20 +689,68 @@ export function syncIndex(lib: Library): { index: LibraryIndex; report: SyncRepo
   }
 }
 
-export function openIndex(lib: Library): LibraryIndex {
-  return syncIndex(lib).index;
+export function openIndex(lib: Library, waitMs?: number): LibraryIndex {
+  return syncIndex(lib, waitMs).index;
 }
 
 /** Runs `f` on `index`, an index the caller already opened (and closes), or on one opened for it.
  *  A command that reads several views (Home's Today, a skill page's stats) syncs the files once. */
-export function withIndex<T>(lib: Library, index: LibraryIndex | undefined, f: (index: LibraryIndex) => T): T {
+export function withIndex<T>(lib: Library, index: LibraryIndex | undefined, f: (index: LibraryIndex) => T, open = openIndex): T {
   if (index) return f(index);
-  const own = openIndex(lib);
+  const own = open(lib);
   try {
     return f(own);
   } finally {
     own.close();
   }
+}
+
+/** Give a short, competing refresh time to finish. If the writer still owns
+ *  the index, build just the rows for this read from the files. Keep the
+ *  writer's database intact and never return a queue from an old snapshot. */
+function openForReview(lib: Library): LibraryIndex {
+  try { return openIndex(lib, 200); }
+  catch (e) {
+    const { code = "", path } = e as { code?: string; path?: string };
+    const denied = path === dirname(paths.index(lib)) && ["EACCES", "EPERM", "EROFS"].includes(code);
+    if (!denied && !/^SQLITE_(BUSY|LOCKED|READONLY|CANTOPEN)(_|$)/.test(code)) throw e;
+  }
+  // SQLite on Linux needs OPEN_URI explicitly for the read-only attachment.
+  const readWriteCreateUri = 0x02 | 0x04 | 0x40;
+  const db = new Database(":memory:", readWriteCreateUri);
+  try {
+    db.exec(SCHEMA);
+    // Preserve the same last-known rows for files iCloud is still bringing
+    // in. Copy only scheduling tables in one committed read, never search
+    // content or an uncommitted change. Detach before applying file changes.
+    if (existsSync(paths.index(lib))) copyReviewRows(db, paths.index(lib));
+  } catch (e) { db.close(); throw e; }
+  return syncIndexOnce(lib, db, true).index;
+}
+
+function copyReviewRows(db: Database, path: string) {
+  const attach = (suffix = "") => db.run("attach database ? as previous", [Bun.pathToFileURL(path).href + "?mode=ro" + suffix]);
+  // SQLite still wants to create WAL sidecars in a read-only folder.
+  // Only a closed, unchanged file can be read without them. Never bypass a WAL.
+  const closedStamp = () => ["-wal", "-shm", "-journal"].some((s) => existsSync(path + s)) ? undefined : fileStamp(statSync(path));
+  let stamp: string | undefined;
+  try { attach(); }
+  catch (e) {
+    if (!["SQLITE_READONLY_DIRECTORY", "SQLITE_CANTOPEN"].includes((e as { code: string }).code)) throw e;
+    stamp = closedStamp();
+    if (!stamp) throw e;
+    attach("&immutable=1");
+  }
+  try {
+    db.transaction(() => {
+      if (!db.query("select 1 from previous.sqlite_master where type='table' and name='meta'").get()) return;
+      const schema = db.query<{ value: string }, []>("select value from previous.meta where key = 'schema'").get();
+      if (schema?.value !== SCHEMA_VERSION) return;
+      for (const table of ["files", "items", "cards", "card_state"]) db.exec(`insert into ${table} select * from previous.${table}`);
+      db.run("insert into meta values ('fts', ?)", [SEARCH_LATER]);
+    })();
+  } finally { db.exec("detach database previous"); }
+  if (stamp && stamp !== closedStamp()) throw new Error("The read-only index changed while opening Review. Try again.");
 }
 
 /** Pin the exercise states to the same index read as their log stamps. A quick quiz or sync
@@ -722,7 +769,7 @@ export function withReviewIndex<T>(lib: Library, open: LibraryIndex | undefined,
         if (!stat || fileStamp(stat) !== indexed.get(file)) return;
       }
       return { value: read(index, history) };
-    })());
+    })(), openForReview);
     if (result) return result.value;
   }
   throw new Error("Your review history is still changing. Try again in a moment.");

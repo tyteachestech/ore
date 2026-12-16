@@ -7,7 +7,7 @@ import { strays } from "./inbox.ts";
 import { cardFiles, readCardFile } from "./cards.ts";
 import { syncIndex } from "./db.ts";
 import { errorLine, logFiles, readJsonlLines, realNow, sha256, subdirs, visible } from "./fsutil.ts";
-import { ID_END, itemDirs, readItemDir, sourceFile, type Item } from "./items.ts";
+import { ID_END, itemDirs, missingDocument, readItemDir, sourceFile, type Item } from "./items.ts";
 import { brokenLinks } from "./links.ts";
 import { recoverReimport, reimportRecovery } from "./ingest/index.ts";
 import { lockStale, tryWithLock, withLock } from "./lock.ts";
@@ -80,7 +80,7 @@ export async function doctor(lib: Library, opts: { fix?: boolean } = {}): Promis
   const root = paths.items(lib);
   for (const y of subdirs(root))
     for (const d of subdirs(join(root, y)))
-      if (!existsSync(join(root, y, d, "doc.md"))) {
+      if (missingDocument(join(root, y, d))) {
         const dir = join(root, y, d);
         if (reimportRecovery(lib, dir)) {
           if (opts.fix) {
@@ -90,7 +90,7 @@ export async function doctor(lib: Library, opts: { fix?: boolean } = {}): Promis
         } else if (existsSync(join(dir, ".doc.md.icloud")))
           // Evicted, not lost: deleting the folder would take his highlights and notes with it (F1232).
           incomplete(dir, "iCloud hasn't downloaded this source's doc.md yet, so it isn't listed: open the folder in Finder, or wait, and it comes back");
-        else incomplete(dir, "an add that stopped before it finished (no doc.md), so it is not in the library; delete this folder, then add the source again");
+        else incomplete(dir, "doc.md is missing, possibly from an add that stopped before it finished. Keep this folder and restore the document from history or a backup.");
       }
 
   const items = new Map<string, Item>();
