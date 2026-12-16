@@ -39,6 +39,8 @@ const epubToDoc = async (bytes: Uint8Array) => (await import("./epub.ts")).epubT
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
 
 export interface AddOptions {
+  /** An inbox entry may be retried independently on the phone and Mac. */
+  capture?: NewItem["capture"];
   type?: ItemType;
   skills?: string[];
   /** Long steps (transcribing audio) report 0..1, and a line to show when there is one. */
@@ -698,9 +700,9 @@ export async function importOnPhone(lib: Library, turn: Turn) {
   const add = async (path: string, skills: string[]) => importedSource(await addSource(lib, path, { skills, owe: true }));
   const result = await importQueued(lib, add, Date.now(), {
     turn,
-    async prepare(url, skills, file) {
-      const opts = { skills, owe: true };
-      if (file) {
+    async prepare(url, capture) {
+      const opts = { skills: capture.skills, owe: true, capture };
+      if (capture.file) {
         const draft = await turn(() => fromFile(resolve(url), opts, url));
         if (!draft.body.trim() && !draft.owed?.length) throw new Error("Found no text to read in that. Copy the text and paste it here instead.");
         const ready = await withImages(draft);
@@ -728,7 +730,7 @@ async function saveSource(lib: Library, input: string, opts: AddOptions, isUrl: 
   // The same file added again (dropped twice, or a copy) is the source already here.
   let same = !isUrl && sameFile(lib, ready);
   // Looked for again under the write lock: the same link or file added at once by another add (F572).
-  const made = same ? undefined : await createItem(lib, { ...ready, skills: opts.skills, preview: opts.preview }, () => (isUrl ? byLink(lib, input, true) : sameFile(lib, ready)));
+  const made = same ? undefined : await createItem(lib, { ...ready, skills: opts.skills, preview: opts.preview, capture: opts.capture }, () => (isUrl ? byLink(lib, input, true) : sameFile(lib, ready)));
   if (made?.already && opts.preview) return made; // a Feed post opened twice at once is still only being read
   if (made?.already) same = made;
   const item = same ? await keep(lib, same, opts, ready) : made!;

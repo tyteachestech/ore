@@ -3,7 +3,7 @@ import { basename, join } from "node:path";
 import { z } from "zod";
 import { parseFrontmatter, stringifyFrontmatter } from "./frontmatter.ts";
 import { errorLine, fileStamp, sha256, subdirs, writeAtomic } from "./fsutil.ts";
-import { nowIso, slugify, ulid } from "./ids.ts";
+import { isUlid, nowIso, slugify, ulid } from "./ids.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
 import { madeThisRun } from "./cancel.ts";
@@ -135,6 +135,8 @@ export interface Item {
 }
 
 export interface NewItem {
+  /** The shared descriptor supplies one identity, time and folder even if the page title changes. */
+  capture?: Pick<import("./inbox.ts").QueuedLink, "id" | "added" | "file" | "url">;
   type: ItemType;
   title: string;
   body: string;
@@ -193,9 +195,11 @@ export async function createItem(lib: Library, input: NewItem, already?: () => I
   // Line ends as every read sees them (Windows and old-Mac files too), so offsets and the hash hold.
   const body = input.body.replace(/\r\n?/g, "\n");
   const title = oneLine(input.title) || "Untitled";
-  const id = ulid();
-  const now = new Date();
-  const dir = join(paths.items(lib), String(now.getUTCFullYear()), `${slugify(title)}-${id}`);
+  const shared = input.capture && isUlid(input.capture.id) && Number.isFinite(Date.parse(input.capture.added)) ? input.capture : undefined;
+  const id = shared?.id ?? ulid();
+  const now = shared ? new Date(shared.added) : new Date();
+  const name = shared ? shared.file ? basename(shared.file) : new URL(shared.url).hostname : title;
+  const dir = join(paths.items(lib), String(now.getUTCFullYear()), `${slugify(name)}-${id}`);
   const meta: ItemMeta = {
     id,
     type: input.type,
@@ -221,6 +225,10 @@ export async function createItem(lib: Library, input: NewItem, already?: () => I
   await withLock(paths.lock(lib), () => {
     had = already?.();
     if (had) return;
+    // A descriptor copied into the inbox cannot claim a different source's folder or id.
+    if (shared && itemFolders(lib).some((d) => d.endsWith("-" + id))) {
+      throw new Error("Another source is using this share’s ID. Check the inbox and try again.");
+    }
     madeThisRun(dir);
     if (input.source) writeSource(dir, input.source);
     if (input.transcript) writeAtomic(join(dir, "transcript.vtt"), input.transcript);

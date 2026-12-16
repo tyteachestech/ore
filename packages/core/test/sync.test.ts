@@ -890,3 +890,62 @@ test("one busy note cannot evict another note’s only conflict from Note histor
   expect(await recoverNote(phone!.d, versions[0]!.blob)).toBe("Mac 21");
   expect(phone!.text()[quiet]).toBe("Phone 0");
 });
+
+test("one failed share retried separately on the Mac and iPhone converges on one filed source", async () => {
+  const { commands } = await import("../../cli/src/commands.ts");
+  const { queueLink, queuedLinks } = await import("../src/inbox.ts");
+  const { importOnPhone } = await import("../src/ingest/index.ts");
+  const { itemDirs, listItems, sourceFile } = await import("../src/items.ts");
+  const { readFileSync } = await import("node:fs");
+  const { remote } = standIn();
+  const keys = await keysFrom(newLibraryKey());
+  const phone = await tempLibrary(), mac = await tempLibrary();
+  const connect = (lib: typeof phone) => {
+    const state = emptyState();
+    return () => sync({ keys, remote, files: folderFiles(lib), state });
+  };
+  const phoneSync = connect(phone), macSync = connect(mac);
+  const before = { fetch: globalThis.fetch, device: process.env.ORE_DEVICE, root: process.env.ORE_LIBRARY, enrich: process.env.ORE_NO_ENRICH };
+  const capture = () => importOnPhone(phone, async (work) => work());
+  try {
+    process.env.ORE_DEVICE = "iphone";
+    process.env.ORE_NO_ENRICH = "1";
+    process.env.ORE_LIBRARY = mac.root;
+    let offline = true;
+    globalThis.fetch = Object.assign(async () => {
+      if (offline) throw new Error("offline");
+      const title = process.env.ORE_DEVICE === "iphone" ? "Spacing" : "Spacing in practice";
+      const page = "<html><head><title>" + title + "</title></head><body><article><h1>" + title + "</h1><p>" +
+        "Space each practice session over several days to remember the lesson. ".repeat(15) + "</p></article></body></html>";
+      return new Response(page, { headers: { "content-type": "text/html" } });
+    }, { preconnect: before.fetch.preconnect }) as typeof fetch;
+    const shared = queueLink(phone, "https://example.org/lesson", ["learning"]);
+    expect((await capture()).failed[0]?.id).toBe(shared.id);
+    await phoneSync();
+    await macSync();
+    expect(queuedLinks(mac)[0]?.id).toBe(shared.id);
+    // The devices are apart again and the page's title changed between downloads.
+    offline = false;
+    expect((await capture()).added).toHaveLength(1);
+    process.env.ORE_DEVICE = "mac";
+    expect((await commands.inbox!.run([], { import: true, json: true })).data).toMatchObject({ added: [{ inbox: shared.id }] });
+    await macSync();
+    await phoneSync();
+    await macSync();
+    for (const lib of [phone, mac]) {
+      expect(queuedLinks(lib)).toEqual([]);
+      expect(itemDirs(lib)).toHaveLength(1);
+      const [item] = listItems(lib);
+      expect(item!.meta).toMatchObject({ url: shared.url, skills: ["learning"] });
+      expect(item!.body).toContain("Space each practice session");
+      expect(readFileSync(sourceFile(item!)!, "utf8")).toContain("remember the lesson.");
+    }
+    expect(listItems(mac)[0]!.meta.id).toBe(listItems(phone)[0]!.meta.id);
+  } finally {
+    globalThis.fetch = before.fetch;
+    for (const [key, value] of Object.entries({ ORE_DEVICE: before.device, ORE_LIBRARY: before.root, ORE_NO_ENRICH: before.enrich })) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});

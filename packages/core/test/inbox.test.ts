@@ -275,3 +275,19 @@ test("an image in a queued document never holds a phone write turn", async () =>
     expect(locks).toEqual([false]);
   } finally { globalThis.fetch = before; }
 });
+
+test("a repeated share ID cannot overwrite an unrelated file or consume the new capture", async () => {
+  const { importOnPhone } = await import("../src/ingest/index.ts");
+  const { createItem, listItems } = await import("../src/items.ts");
+  const { renameSync } = await import("node:fs");
+  const lib = await tempLibrary();
+  const saved = await createItem(lib, { type: "markdown", title: "Old", body: "This source must remain." });
+  const path = join(lib.root, "new.md");
+  writeFileSync(path, "# New\n\nA different file was shared.\n");
+  const waiting = queueFile(lib, path);
+  renameSync(join(paths.inbox(lib), waiting.id + ".file.json"), join(paths.inbox(lib), saved.meta.id + ".file.json"));
+  const attempt = await importOnPhone(lib, async (run) => run());
+  expect(attempt.errors[0]?.error).toContain("ID");
+  expect(listItems(lib).map(i => i.body)).toEqual(["This source must remain."]);
+  expect(readFileSync(join(paths.inbox(lib), queuedLinks(lib)[0]!.file!), "utf8")).toContain("A different file was shared.");
+});

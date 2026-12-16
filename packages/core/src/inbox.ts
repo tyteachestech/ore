@@ -161,9 +161,9 @@ export function mine(l: QueuedLink, now = Date.now(), device = deviceName()): bo
  *  to show and is tried again next time (the Mac may just have been offline); `failed` lists only new reasons, so
  *  the same failure isn't announced on every import. `errors` includes every failed attempt this time,
  *  including unchanged reasons: notification deduplication must not turn a failed retry into success. */
-export async function importQueued<T extends { id: string; title: string }>(lib: Library, add: (input: string, skills: string[]) => Promise<T>, now = Date.now(), phone?: {
+export async function importQueued<T extends { id: string; title: string }>(lib: Library, add: (input: string, skills: string[], capture: QueuedLink) => Promise<T>, now = Date.now(), phone?: {
   turn: <R>(f: () => Promise<R>) => Promise<R>;
-  prepare: (input: string, skills: string[], file: boolean) => Promise<() => Promise<T>>;
+  prepare: (input: string, capture: QueuedLink) => Promise<() => Promise<T>>;
 }) {
   // `inbox` is the waiting item's own id: the share card asks the app to open what that item became.
   const added: (T & { url: string; inbox: string })[] = [];
@@ -177,13 +177,13 @@ export async function importQueued<T extends { id: string; title: string }>(lib:
     // edits, and check for a removal (including one from sync) before writing.
     const input = l.file ? join(paths.inbox(lib), l.file) : l.url;
     const prepared = phone
-      ? await phone.prepare(input, l.skills, !!l.file).catch((e: unknown) => async (): Promise<T> => { throw e; })
+      ? await phone.prepare(input, l).catch((e: unknown) => async (): Promise<T> => { throw e; })
       : undefined;
     await turn(async () => {
       if (!existsSync(item(lib, l))) return;
       let got: T;
       try {
-        got = prepared ? await prepared() : await add(input, l.skills);
+        got = prepared ? await prepared() : await add(input, l.skills, l);
       } catch (e) {
         const error = e instanceof Error ? e.message : String(e);
         if (!existsSync(item(lib, l))) return;

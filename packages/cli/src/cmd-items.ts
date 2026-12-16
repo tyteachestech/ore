@@ -103,7 +103,7 @@ function addedSource(item: Awaited<ReturnType<typeof addSource>>, path: string, 
 export type AddedSource = ReturnType<typeof addedSource>;
 
 async function importedInbox(lib: Library, owe: boolean) {
-  const r = await importQueued(lib, async (url, skills) => {
+  const r = await importQueued(lib, async (url, skills, capture) => {
     // A playlist or a course the phone queued comes in here as a course, a lesson per video (D79): its own
     // add refuses one, which the phone says the Mac does (Codex UX sweep 8). The phone (--owe) can't.
     // A playlist only: an Academy lesson's own link stays one source, as the phone adds it.
@@ -115,7 +115,7 @@ async function importedInbox(lib: Library, owe: boolean) {
       const first = c.added[0] ?? courseLessons(lib, c.course.id)[0];
       return { ...addedCourse(lib, c, enrich), id: first?.meta.id ?? c.course.id, title: c.course.title, kept: !c.added.length };
     }
-    const item = await addSource(lib, url, { skills, owe });
+    const item = await addSource(lib, url, { skills, owe, capture });
     afterAdd(lib, item, false);
     return importedSource(item);
   });
