@@ -1,8 +1,8 @@
 import { allOrNone } from "./change";
-import type { AddedCourse, AddedSource, ore } from "./ore";
+import type { AddedCourse, AddedSource, Skill, ore } from "./ore";
 import { inOrder } from "./util";
 
-type Source = Pick<AddedSource, "id" | "kept" | "restored" | "filed" | "preserved">;
+type Source = Pick<AddedSource, "id" | "restored" | "filed" | "preserved"> & { kept?: boolean };
 type Course = Pick<AddedCourse, "lessons" | "restored" | "filings">;
 
 /** An add joins history once the import has landed. Restoration and filing are independent
@@ -39,9 +39,10 @@ export function importHistory(results: (Source | Course)[], run: typeof ore, ref
 
 /** The skills and archive changes are worth naming even if the source was already here. */
 export function addedAgain(
-  title: string, filed: string[], restored: boolean, names: (ids: string[]) => string[],
+  title: string, filed: string[], restored: boolean, skills: Skill[],
   to: string[] = [], done = false,
 ) {
+  const names = (ids: string[]) => ids.map((k) => skills.find((s) => s.id === k)?.name ?? k);
   const where = done ? ", under Done" : "";
   if (filed.length) return `Added “${title}” to ${names(filed).join(", ")}${restored ? ", back from Archived" : where}`;
   if (restored) return `“${title}” is back from Archived`;

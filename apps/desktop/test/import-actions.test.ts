@@ -3,9 +3,12 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { tempLibrary } from "../../../packages/core/test/helpers";
 import { writeNewCard } from "../../../packages/core/src/cards";
+import { importOnPhone } from "../../../packages/core/src/ingest";
+import { findItem } from "../../../packages/core/src/items";
 import { itemCardSkills } from "../../../packages/core/src/skills";
 import { importHistory } from "../src/import-actions";
-import type { AddedSource, Item } from "../src/ore";
+import { inOrder } from "../src/util";
+import type { AddedSource, InboxImports } from "../src/ore";
 
 const scratch: string[] = [];
 afterEach(() => {
@@ -29,7 +32,7 @@ async function library() {
     await Bun.write(path, `# ${name}\n\nRecall ${name} the following day.\n`);
     return ore<AddedSource>("add", path, "--no-enrich", ...skills.map((id) => "--skill=" + id));
   };
-  const show = (id: string) => ore<Item>("show", id);
+  const show = async (id: string) => findItem(lib, id).meta;
   return { lib, ore, add, show };
 }
 
@@ -59,4 +62,87 @@ test("a malformed import filing refuses the entire change", async () => {
     await expect(ore("edit", id, "--filing=" + JSON.stringify(filing))).rejects.toThrow(/filing|unknown skill/);
     expect((await show(id)).skills).toEqual(["ai"]);
   }
+});
+
+for (const device of ["Mac", "iPhone"]) {
+  test(`a shared file carries both changes back to ${device} Undo`, async () => {
+    const { lib, ore, add, show } = await library();
+    const { id } = await add("Shared", "ai");
+    await ore("archive", id);
+    await ore("inbox", "--add-file", join(lib.root, "Shared.md"), "--skill=learning");
+    const result = device === "Mac"
+      ? await ore<InboxImports>("inbox", "--import")
+      : await importOnPhone(lib, async (run) => run());
+    expect(result.added[0]).toMatchObject({ id, kept: true, restored: true, filed: ["learning"] });
+    const step = importHistory(result.added, ore, async () => {});
+    await step.undo!();
+    expect(await show(id)).toMatchObject({ skills: ["ai"], archived_at: expect.any(String) });
+    await step.redo!();
+    const again = await show(id);
+    expect(again.skills).toEqual(["ai", "learning"]);
+    expect(again.archived_at).toBeUndefined();
+  });
+}
+
+test("a kept source with nothing new has no Undo", async () => {
+  const { ore, add } = await library();
+  await add("Kept", "ai");
+  const kept = await add("Kept", "ai");
+  expect(importHistory([kept], ore, async () => {})).toEqual({});
+});
+
+test("a failed batch Undo or Redo leaves every source as it was and permits retry", async () => {
+  const { ore, add, show } = await library();
+  const fresh = await add("New");
+  const { id } = await add("Again", "ai");
+  await ore("archive", id);
+  const restored = await add("Again", "learning");
+  const closed: string[] = [];
+  let reads = 0;
+  let blocked = true;
+  const run = async <T,>(...args: string[]): Promise<T> => {
+    if (blocked && args[0] === "archive" && args[1] === id) throw new Error("Disk full");
+    return ore<T>(...args);
+  };
+  const step = importHistory([fresh, restored], run, async () => { reads++; }, (id) => closed.push(id));
+  const check = async (archived: boolean) => {
+    expect(!!(await show(fresh.id)).archived_at).toBe(archived);
+    const r = await show(id);
+    expect(!!r.archived_at).toBe(archived);
+    expect(r.skills).toEqual(archived ? ["ai"] : ["ai", "learning"]);
+  };
+  await expect(step.undo!()).rejects.toThrow("Disk full");
+  await check(false);
+  expect(closed).toEqual([]);
+  blocked = false;
+  await step.undo!();
+  await check(true);
+  expect(closed).toEqual([fresh.id, id]);
+  blocked = true;
+  await expect(step.redo!()).rejects.toThrow("Disk full");
+  await check(true);
+  blocked = false;
+  await step.redo!();
+  await check(false);
+  expect(reads).toBe(4);
+});
+
+test("overlapping filing and import Undo settle in the order asked", async () => {
+  const { ore, add, show } = await library();
+  const { id } = await add("Overlap", "ai");
+  const receipt = await add("Overlap", "learning");
+  let release!: () => void;
+  const released = new Promise<void>((done) => { release = done; });
+  const slow = inOrder(id, async () => {
+    await released;
+    await ore("edit", id, "--skills=ai,learning,teaching");
+  });
+  const step = importHistory([receipt], ore, async () => {});
+  const undo = step.undo!();
+  const next = inOrder(id, () => show(id));
+  release();
+  await Promise.all([slow, undo]);
+  expect((await next).skills).toEqual(["ai", "teaching"]);
+  await step.redo!();
+  expect((await show(id)).skills).toEqual(["ai", "teaching", "learning"]);
 });

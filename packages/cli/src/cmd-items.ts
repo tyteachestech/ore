@@ -41,7 +41,7 @@ function afterAdd(lib: Library, item: Awaited<ReturnType<typeof addSource>>, noE
 }
 import { fromBase64, int, need, oneOf, progress, readStdin, str, strs, table } from "./util.ts";
 import { startEnrich, startEnrichMany, startTables } from "./background.ts";
-import { canFill, fillOwed, importQueued, queueFile, queueLink, queuedLinks, removeQueuedLink, restoreQueuedLink } from "@ore/core";
+import { canFill, fillOwed, importedSource, importQueued, queueFile, queueLink, queuedLinks, removeQueuedLink, restoreQueuedLink } from "@ore/core";
 
 const INTENTS = Intent.options;
 
@@ -96,11 +96,36 @@ async function keptFromFeed(lib: Library, item: Item): Promise<boolean> {
 }
 
 /** The source returned by `ore add`. A duplicate can be both restored and newly filed. */
-const addedSource = (item: Awaited<ReturnType<typeof addSource>>, path: string, enrich: string) => ({
-  id: item.meta.id, title: item.meta.title, type: item.meta.type, path, enrich,
-  ...(item.kept ? { kept: item.kept, filed: item.filed, preserved: item.preserved, restored: item.restored, status: item.meta.status, skills: item.meta.skills } : {}),
-});
+function addedSource(item: Awaited<ReturnType<typeof addSource>>, path: string, enrich: string) {
+  const { kept, ...source } = importedSource(item);
+  return { ...source, ...(kept && { kept }), type: item.meta.type, path, enrich };
+}
 export type AddedSource = ReturnType<typeof addedSource>;
+
+async function importedInbox(lib: Library, owe: boolean) {
+  const r = await importQueued(lib, async (url, skills) => {
+    // A playlist or a course the phone queued comes in here as a course, a lesson per video (D79): its own
+    // add refuses one, which the phone says the Mac does (Codex UX sweep 8). The phone (--owe) can't.
+    // A playlist only: an Academy lesson's own link stays one source, as the phone adds it.
+    if (!owe && isCourseUrl(url) && /youtube\.com\/playlist\?/i.test(url)) {
+      const c = await addCourse(lib, await planCourse(url), { skills });
+      // Nothing came in and nothing was here: the link waits with the reason, for a retry.
+      if (!c.added.length && c.failed.length && !c.kept) throw new Error(c.failed[0]!.error);
+      const enrich = startEnrichMany(lib, c.added.map((i) => i.meta.id));
+      const first = c.added[0] ?? courseLessons(lib, c.course.id)[0];
+      return { ...addedCourse(lib, c, enrich), id: first?.meta.id ?? c.course.id, title: c.course.title, kept: !c.added.length };
+    }
+    const item = await addSource(lib, url, { skills, owe });
+    afterAdd(lib, item, false);
+    return importedSource(item);
+  });
+  // What a phone added with a part owed (a video's transcript) is filled here, then enriched.
+  // --owe (the iPhone): an episode is in at once, and the app fills it after, showing how far it is.
+  const filled = owe ? [] : (await fillOwed(lib)).map((i) => ({ id: i.meta.id, title: i.meta.title }));
+  for (const i of filled) startEnrich(lib, i.id);
+  return { ...r, filled };
+}
+export type InboxImports = Awaited<ReturnType<typeof importedInbox>>;
 
 /** `ore ls`: one source as a list row. */
 const listedJson = (logs: ReturnType<typeof enrichLogs>, row: SourceRow) => ({
@@ -206,30 +231,12 @@ export const itemCommands: Record<string, Command> = {
         return { data: queuedLinks(lib), text: "Restored" };
       }
       if (f.import) {
-        const r = await importQueued(lib, async (url, skills) => {
-          // A playlist or a course the phone queued comes in here as a course, a lesson per video (D79): its own
-          // add refuses one, which the phone says the Mac does (Codex UX sweep 8). The phone (--owe) can't.
-          // A playlist only: an Academy lesson's own link stays one source, as the phone adds it.
-          if (!f.owe && isCourseUrl(url) && /youtube\.com\/playlist\?/i.test(url)) {
-            const c = await addCourse(lib, await planCourse(url), { skills });
-            // Nothing came in and nothing was here: the link waits with the reason, for a retry.
-            if (!c.added.length && c.failed.length && !c.kept) throw new Error(c.failed[0]!.error);
-            startEnrichMany(lib, c.added.map((i) => i.meta.id));
-            const first = c.added[0] ?? courseLessons(lib, c.course.id)[0];
-            return { id: first?.meta.id ?? c.course.id, title: c.course.title, kept: !c.added.length };
-          }
-          const item = await addSource(lib, url, { skills, owe: !!f.owe });
-          afterAdd(lib, item, false);
-          return { id: item.meta.id, title: item.meta.title, kept: !!item.kept };
-        });
-        // What a phone added with a part owed (a video's transcript) is filled here, then enriched.
-        // --owe (the iPhone): an episode is in at once, and the app fills it after, showing how far it is.
-        const filled = f.owe ? [] : (await fillOwed(lib)).map((i) => ({ id: i.meta.id, title: i.meta.title }));
-        for (const i of filled) startEnrich(lib, i.id);
+        const r = await importedInbox(lib, !!f.owe);
+        const { filled } = r;
         // Every link failing for a new reason is a failure (the links stay for a retry); some failing is reported, not
         // fatal. A retry failing for the same reason exits 0, or the Mac, which imports each time it comes to the front,
         // would say the same failure again each time; `errors` lists every link that failed this time, for an agent.
-        return { data: { ...r, filled }, text: [`Added ${r.added.length} from the iPhone`, ...r.errors.map((l) => `  ${l.url}: ${l.error}`), ...filled.map((i) => `  filled in: ${i.title}`)].join("\n"), exitCode: r.failed.length && !r.added.length && !filled.length ? 1 : 0 };
+        return { data: r, text: [`Added ${r.added.length} from the iPhone`, ...r.errors.map((l) => `  ${l.url}: ${l.error}`), ...filled.map((i) => `  filled in: ${i.title}`)].join("\n"), exitCode: r.failed.length && !r.added.length && !filled.length ? 1 : 0 };
       }
       const all = queuedLinks(lib);
       return { data: all, text: all.length ? table(all.map((l) => [l.id, l.url, l.error ?? "waiting"])) : "Nothing waiting" };

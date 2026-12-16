@@ -22,7 +22,7 @@ import { flushSync } from "react-dom";
 import { inTextField, is, isNotes, label, useKeymap, type KeyId } from "./keys";
 import { AddBox, DropOverlay, type Dropping } from "./Add";
 import { copiedFiles, pastesFiles, watchCopies } from "./copied";
-import { cancelOre, courseThumb, landing, lessonsOf, loadSkills, ore, oreWith, searchFieldsOf, oreJob, opt, PHONE, type AddedCourse, type AddedSource, type FeedImport, type Item, type Priority, type SearchHit, type Skill, type Tab, type Today, inTab, touched } from "./ore";
+import { cancelOre, courseThumb, landing, lessonsOf, loadSkills, ore, oreWith, searchFieldsOf, oreJob, opt, PHONE, type AddedCourse, type AddedSource, type InboxImports, type FeedImport, type Item, type Priority, type SearchHit, type Skill, type Tab, type Today, inTab, touched } from "./ore";
 import { openOriginal, pathOf, revealInFinder } from "./original";
 import { Palette, snippet, type Action } from "./Palette";
 import { Tutor, TutorBubble, useTutorChat, useUnheard } from "./Tutor";
@@ -187,6 +187,8 @@ export function App() {
   // The skills as last seen stand in until this launch's answer comes (D299): the sidebar opens
   // whole, where it used to open as three bare words and jump when the icons arrived (F300).
   const [skills, setSkills] = useState<Skill[]>(lastSkills);
+  const importSkills = useRef(skills);
+  importSkills.current = skills;
   const [skillsLoading, setSkillsLoading] = useState(true);
   const [status, setStatus] = useState<Tab>(() => lastView().status);
   /** Archived sources, for the Archived tab. */
@@ -394,10 +396,18 @@ export function App() {
       if (busy) return;
       busy = true;
       try {
-        const r = await ore<{ added: { title: string; kept: boolean }[]; failed: { url: string; error: string }[]; filled?: unknown[] }>("inbox", "--import");
+        const r = await ore<InboxImports>("inbox", "--import");
         const fresh = r.added.filter((a) => !a.kept);
-        if (fresh.length) notify(fresh.length === 1 ? `Added “${fresh[0]!.title}” from your iPhone` : `Added ${fresh.length} sources from your iPhone`, "info");
-        for (const a of r.added.filter((a) => a.kept)) notify(`Already here: “${a.title}”, from your iPhone`, "info");
+        if (fresh.length) {
+          const { undo, redo } = importHistory(fresh, ore, refresh);
+          notify(fresh.length === 1 ? `Added “${fresh[0]!.title}” from your iPhone` : `Added ${fresh.length} sources from your iPhone`, "info", undo, redo);
+        }
+        for (const a of r.added.filter((a) => a.kept)) {
+          const { undo, redo } = importHistory([a], ore, refresh);
+          const restored = "lessons" in a ? a.restored.length > 0 : !!a.restored;
+          const message = undo ? addedAgain(a.title, a.filed ?? [], restored, importSkills.current) : `Already here: “${a.title}”`;
+          notify(`${message}, from your iPhone`, "info", undo, redo);
+        }
         for (const f of r.failed) notify(`Couldn’t add ${f.url} from your iPhone: ${f.error}`, "error");
         if (r.added.length || r.filled?.length) reload();
       } catch (e) {
@@ -422,7 +432,7 @@ export function App() {
     addEventListener("blur", away);
     addEventListener("focus", back);
     return () => (clearTimeout(first), removeEventListener("blur", away), removeEventListener("focus", back));
-  }, [notify, reload]);
+  }, [notify, reload, refresh]);
 
   useEffect(() => save("ore.view", JSON.stringify({ status, skill, sub })), [status, skill, sub]);
   // Ore Sync, when he turned it on (Settings › Ore Cloud): what it brought from the iPhone is read in at once.
@@ -482,7 +492,6 @@ export function App() {
       const results: (AddedSource | AddedCourse)[] = [];
       let added = "";
       let here = 0;
-      const names = (ids: string[]) => ids.map((k) => skills.find((s) => s.id === k)?.name ?? k);
       for (const [i, e] of list.entries()) {
         if (cancelled) {
           stopped.push(e);
@@ -510,7 +519,7 @@ export function App() {
               ? `Added ${count(r.lessons.length, "lesson")} of “${r.course.title}”${filled ? `; ${filled}` : ""}`
               : filled
                 ? `“${r.course.title}”: ${filled}`
-                : addedAgain(r.course.title, r.filed, r.restored.length > 0, names, to, r.first?.status === "done");
+                : addedAgain(r.course.title, r.filed, r.restored.length > 0, skills, to, r.first?.status === "done");
             if (!r.lessons.length && !filled) here++;
             if (r.failed.length) {
               failure ??= `${added}. Lesson ${r.failed[0]!.part}${r.failed.length > 1 ? ` and ${r.failed.length - 1} more` : ""} failed: ${r.failed[0]!.error} Add the link again to retry just those.`;
@@ -521,7 +530,7 @@ export function App() {
             first ??= r.id;
             if (r.kept) {
               here++;
-              added = addedAgain(r.title, r.filed ?? [], !!r.restored, names, to, r.status === "done");
+              added = addedAgain(r.title, r.filed ?? [], !!r.restored, skills, to, r.status === "done");
             }
           }
         } catch (err) {

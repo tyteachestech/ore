@@ -469,8 +469,19 @@ journey("phone: a source added on the phone and a new skill each take ⌘Z (F160
   await phoneTab(page, "Sources");
   await page.locator(".phone-sources").waitFor();
   await until("Undo takes the source out of Sources", async () => !(await page.locator(".phone-sources").getByText("Spacing on the phone").count()));
-  const name = `Phone skill ${Date.now()}`;
+  // An inbox link, unlike pasted text, is read after the Add sheet closes.
   await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
+  await slid(page);
+  await tap(page, page.getByRole("button", { name: "Add a source to Learning", exact: true }));
+  await page.locator(".add-link .field").fill("https://example.com/articles/spacing-phone");
+  await tap(page, page.locator(".add-link").getByRole("button", { name: "Add", exact: true }));
+  await page.locator(".toast").filter({ hasText: "Added “Spacing on the phone” to Learning, back from Archived" }).waitFor();
+  await page.keyboard.press("Meta+z");
+  await page.locator(".toast").filter({ hasText: "Undone: Added “Spacing on the phone” to Learning" }).waitFor();
+  await tap(page, page.locator(".phone-back").filter({ hasText: "Skills" }));
+  await slid(page);
+  const name = `Phone skill ${Date.now()}`;
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "New skill" }));
   await page.getByRole("textbox", { name: "New skill name" }).fill(name);
   await page.keyboard.press("Enter");
