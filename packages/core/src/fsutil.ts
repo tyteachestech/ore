@@ -140,6 +140,11 @@ export function readJsonl<T>(path: string): T[] {
   return readJsonlLines<T>(path).flatMap((l) => (l.value === undefined ? [] : [l.value]));
 }
 
+/** Compare copied log records by JSON value, including objects inside arrays
+ *  such as answers. Key order is incidental. The order of answers matters. */
+export const revisionKey = (row: object): string => JSON.stringify(row, (_, v) =>
+  v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(k => [k, v[k]])) : v);
+
 // Latest revision per id ("rev" semantics for append-only edit logs). Two devices can each write the
 // same rev; the later one wins.
 export function latestRevs<T extends { id: string; rev: number; ts?: string }>(records: T[]): T[] {
@@ -162,11 +167,17 @@ export const deviceName = (): string => slugify(process.env.ORE_DEVICE || hostna
 /** The file this device appends to for the log at `path` (`x.jsonl` → `x.<device>.jsonl`). */
 export const deviceLog = (path: string): string => path.replace(/\.jsonl$/, `.${deviceName()}.jsonl`);
 
+/** A log left in iCloud may contain a newer edit, answer or deletion. */
+export const waitingForHighlights = (name: string) => /^\.annotations(?:[. ].*)?\.jsonl\.icloud$/i.test(name);
+
 /** Every file of the log at `path`: the shared one, each device's, and conflicted copies of either. */
 export function logFiles(path: string, names?: string[]): string[] {
   const dir = dirname(path);
   const stem = basename(path, ".jsonl");
-  return (names ?? visible(dir))
+  // A folder (or a link outside the library) can have the same suffix as
+  // a device log. Only regular files supply revisions.
+  const files = names ?? (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).filter(e => e.isFile()).map(e => e.name) : []);
+  return files
     .filter((f) => f.endsWith(".jsonl") && (f === `${stem}.jsonl` || f.startsWith(`${stem}.`) || f.startsWith(`${stem} `)))
     .sort()
     .map((f) => join(dir, f));

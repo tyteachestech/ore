@@ -1,10 +1,10 @@
 import { constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { z } from "zod";
-import { catalogStamp, lastListing } from "./catalog-cache.ts";
+import { catalogStamp, lastListing, type ListedFolder } from "./catalog-cache.ts";
 import { parseFrontmatter, stringifyFrontmatter } from "./frontmatter.ts";
 import { redoVersion, saveAutomaticUpdate, saveKeptPost } from "./feed-undo.ts";
-import { errorLine, fileStamp, localStat, readLog, requireLocal, sha256, subdirs, writeAtomic } from "./fsutil.ts";
+import { errorLine, fileStamp, localStat, readLog, requireLocal, revisionKey, sha256, subdirs, waitingForHighlights, writeAtomic } from "./fsutil.ts";
 import { isUlid, nowIso, slugify, ulid } from "./ids.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
@@ -359,10 +359,40 @@ function localItem(dir: string): Item | undefined {
   if (localStat(join(dir, "doc.md"))) return readItemDir(dir);
 }
 
-function sourceLog(dir: string) {
+function pendingHistory(dir: string) {
+  try { return readdirSync(dir).some(waitingForHighlights); }
+  catch { return true; } // A copy's history cannot be confirmed.
+}
+
+function sourceLog(dir: string, required = false) {
   try {
-    return readLog<{ item: string }>(join(dir, "annotations.jsonl")).filter(a => typeof a.item === "string" && isUlid(a.item));
-  } catch { return []; } // The whole folder or its logs may be unavailable.
+    if (required && pendingHistory(dir)) throw new Error(sourceWaiting(dir));
+    return readLog<{ id: string; item: string }>(join(dir, "annotations.jsonl")).filter(a => typeof a?.item === "string" && isUlid(a.item));
+  } catch (error) {
+    if (required) throw error;
+    return []; // A hint only. The whole folder or its logs may be away.
+  }
+}
+
+// A matching source ID can occur in multiple folders. Before changing
+// anything, the selected folder must contain each copy's work, including
+// edits to other marks that a cut or a reimport would re-anchor.
+function includesHistory(item: Pick<Item, "dir" | "meta">, other: ReturnType<typeof sourceLog>) {
+  if (!other.length) return true;
+  const own = new Set(sourceLog(item.dir, true).map(revisionKey));
+  return other.every(a => a.item !== item.meta.id || own.has(revisionKey(a)));
+}
+
+function currentForChange(items: Item[]): Item[] {
+  const chosen = oncePerId(items);
+  if (chosen.length === items.length) return chosen;
+  const byId = new Map(chosen.map(item => [item.meta.id, item]));
+  for (const copy of items) {
+    const item = byId.get(copy.meta.id)!;
+    if (item !== copy && !includesHistory(item, sourceLog(copy.dir, true)))
+      throw new Error("A copy of this source has different highlights. Check the two folders in Finder.");
+  }
+  return chosen;
 }
 
 // Finder appends a suffix to the original folder name, including its source ID.
@@ -372,18 +402,22 @@ const captureYearOf = (meta: ItemMeta) => /^(\d{4})-/.exec(meta.captured_at)?.[1
 
 // Is this a plausible capture location? Use only against an unidentified
 // placeholder, never to override an ID in a document or a current log.
-function atCapturePath(lib: Library, { dir, meta }: Pick<Item, "dir" | "meta">, priorTitle?: string) {
+function atCapturePath(lib: Library, { dir, meta }: Pick<Item, "dir" | "meta">, prior?: ListedFolder): "named" | "retained" | false {
   const year = captureYearOf(meta);
   if (!year || dirname(dir) !== join(paths.items(lib), year) || !dir.endsWith("-" + meta.id)) return false;
   const named = (name: string) => dir === captureDir(lib, year, name, meta.id);
-  if (named(meta.title) || (priorTitle && named(priorTitle))) return true;
+  if (named(meta.title) || (prior && named(prior.title))) return "named";
   if (meta.url) {
-    try { return named(new URL(meta.url).hostname); } catch { return false; }
+    try { if (named(new URL(meta.url).hostname)) return "named"; } catch { /* An edited URL need not parse. */ }
   }
-  // A shared file's name can differ from the title inside it. The original
-  // remains as source.<ext>, with the extension in the shared name too.
-  const ext = /-([a-z0-9]+)$/.exec(basename(dir).slice(0, -meta.id.length - 1))?.[1];
-  return !!ext && existsSync(join(dir, "source." + ext));
+  // A shared filename may have lost its extension when its slug was cut
+  // short. Check the retained original itself. After a retitle the local
+  // history can also tie the document to its folder. When there is an
+  // earlier list, verify continuity with a mark it saw here.
+  if (readdirSync(dir, { withFileTypes: true }).some(e => e.isFile() && e.name.startsWith("source."))) return "retained";
+  if (sourceLog(dir).some(a => a.item === meta.id && isUlid(a.id) && (!prior
+    || prior.questions.some(q => q?.id === a.id) || prior.tries.some(t => t?.id === a.id)))) return "retained";
+  return false;
 }
 
 /** Account for the same unavailable originals in the list, Reader and edits.
@@ -402,11 +436,13 @@ export function unavailableOriginals<T>(lib: Library, blocked: ReadonlyMap<strin
       if (!ids.size && last) ids.add(last);
     }
     let offline = false;
-    if (!isYearFolder && !ids.size) {
+    if (!isYearFolder && !log.length) {
       try { offline = !localStat(join(dir, "doc.md")); } catch { offline = true; }
     }
-    const notes = !isYearFolder && !ids.size && existsSync(join(dir, "notes.md"));
-    return { dir, reason, isYearFolder, ids, log, notes, offline, folderMissing: offline && !existsSync(dir), base: withoutCopySuffix(dir) };
+    const notes = !isYearFolder && !log.length && existsSync(join(dir, "notes.md"));
+    const folderMissing = offline && !existsSync(dir);
+    const pending = !isYearFolder && !folderMissing && pendingHistory(dir);
+    return { dir, reason, isYearFolder, ids, log, notes, offline, folderMissing, pending, base: withoutCopySuffix(dir) };
   });
   // The walk reports a missing folder before a missing document. Prefer
   // the source we can identify, then an ID in its name, then an unknown.
@@ -419,58 +455,57 @@ export function unavailableOriginals<T>(lib: Library, blocked: ReadonlyMap<strin
     else known.push(problem);
     owners.set(id, known);
   }
-  const unknown = missing.filter(p => p.isYearFolder || !p.ids.size);
+  const unknown = missing.filter(p => !p.log.length);
   function forId(id: string): T | undefined {
-    return (owners.get(id)?.[0] ?? unknown.find(p => p.base.endsWith("-" + id))
-      ?? unknown.find(p => !ID_END.test(p.base)))?.reason;
+    // With no readable match the folder may have been reused, even under
+    // another ID. Only a current log can positively identify another owner.
+    return (owners.get(id)?.[0] ?? unknown.find(p => p.base.endsWith("-" + id)) ?? unknown[0])?.reason;
   }
   function forItem(item: Pick<Item, "dir" | "meta">, writing = false): T | undefined {
     const { id } = item.meta;
     const listedHere = listed.get(id) === item.dir;
+    const captureYear = captureYearOf(item.meta);
+    const prior = listedHere ? folders.get(item.dir) : undefined;
+    let confirmed: ReturnType<typeof atCapturePath> | undefined;
+    const atCapture = () => confirmed ??= atCapturePath(lib, item, prior);
     // A chapter number alone does not establish a copy. Finder may
     // append a number to an ID, or the word “copy” to any name.
     const finderCopy = (p: Problem) => p.base === item.dir && listed.get(id) !== p.dir
       && (ID_END.test(item.dir) || / copy(?: \d+)?$/i.test(p.dir));
-    let revisions: Set<string> | undefined;
     for (const problem of owners.get(id) ?? []) {
       // A copied log identifies the source but not which folder to use.
       // Even for a known duplicate, an independent revision means the
       // readable side no longer has the complete history.
-      const listedCopy = listedHere && (problem.isYearFolder || folders.get(problem.dir)?.id === id);
+      const listedCopy = listedHere && atCapture() && (problem.isYearFolder || folders.get(problem.dir)?.id === id);
       if (!listedCopy && !finderCopy(problem)) return problem.reason;
-      if (problem.log.length) {
-        revisions ??= new Set(sourceLog(item.dir).map(a => JSON.stringify(a)));
-        for (const a of problem.log) if (a.item === id && !revisions.has(JSON.stringify(a))) return problem.reason;
-      }
+      if (problem.pending || !includesHistory(item, problem.log)) return problem.reason;
     }
-    const captureYear = captureYearOf(item.meta);
     const base = withoutCopySuffix(item.dir);
-    const prior = listedHere ? folders.get(item.dir) : undefined;
-    const atCapture = atCapturePath(lib, item, prior?.title);
     let fallback: T | undefined;
     for (const problem of unknown) {
       const { dir, reason } = problem;
       if (problem.isYearFolder) {
-        if (listedHere && problem.ids.size) continue;
         if (captureYear ? captureYear === basename(dir) : dir < dirname(item.dir)) fallback ??= reason;
         continue;
       }
-      if (finderCopy(problem)) continue;
+      if (problem.ids.has(id)) continue;
+      if (finderCopy(problem)) {
+        if (problem.pending) return reason;
+        continue;
+      }
+      // Distinct chapters can differ by just a number. A listed pair
+      // needs the local chapter's own current log to corroborate it.
+      if (base === dir && / \d+$/.test(item.dir) && listedHere && problem.ids.size && !problem.notes
+        && sourceLog(item.dir).some(a => a.item === id)) continue;
       if (base === dir) return reason;
       // A second matching ID without a readable document is ambiguous
       // for writes. Reader can still show the article at its capture path.
       if (ID_END.test(problem.base)) {
-        if (problem.base.endsWith("-" + id) && (writing || !atCapture)) return reason;
+        if (problem.base.endsWith("-" + id) && (writing || atCapture() !== "named")) return reason;
       } else if ((problem.offline || problem.notes) && (captureYear ? captureYear === basename(dirname(dir)) : dirname(dir) <= dirname(item.dir))) {
         // A lone placeholder inside an unrelated folder doesn't challenge a
         // normal capture. A missing folder may hide the original's log too.
-        if (problem.folderMissing) fallback ??= reason;
-        else if (!atCapture) {
-          // A retitle leaves its folder in place. A prior listing only
-          // vouches for the same files, not every later use of the path.
-          const sameYear = dirname(dir) === dirname(item.dir);
-          if (!sameYear || problem.notes || !prior?.stamp || !unchanged(item.dir, prior.stamp)) fallback ??= reason;
-        }
+        if (problem.folderMissing || (problem.notes ? atCapture() !== "named" : !atCapture())) fallback ??= reason;
       }
     }
     return fallback;
@@ -485,6 +520,8 @@ function unchanged(dir: string, stamp: string) {
 
 type Lookup = {
   readOnly?: boolean;
+  /** Skill changes never include Feed previews, even as fallback matches. */
+  keptOnly?: boolean;
   /** Every current match, including copies with another ID on the folder. */
   logDirs?: ReadonlySet<string>;
 };
@@ -502,6 +539,7 @@ export function findItem(lib: Library, ref: string, opts: Lookup = {}): Item {
  *  A receipt may name several, or one that was deleted since the action. */
 function selectedItems(lib: Library, ids: ReadonlySet<string>, opts: Lookup, partial?: string): Item[] {
   const matches = (id: string) => partial === undefined ? ids.has(id) : id.startsWith(partial) || id.endsWith(partial);
+  const wanted = (item: Item) => matches(item.meta.id) && !(opts.keptOnly && item.meta.preview);
   const named = (dir: string) => matches(dir.slice(-26));
   const blocked = new Map<string, unknown>();
   const folders = itemFolders(lib, (error, dir) => {
@@ -514,7 +552,7 @@ function selectedItems(lib: Library, ids: ReadonlySet<string>, opts: Lookup, par
     // A folder suffix is a hint. Verify the ID in its document.
     try {
       const item = localItem(dir);
-      if (item && matches(item.meta.id)) found.push(item);
+      if (item && wanted(item)) found.push(item);
     } catch (e) {
       blocked.set(dir, sourceReadError(dir, e));
     }
@@ -523,7 +561,11 @@ function selectedItems(lib: Library, ids: ReadonlySet<string>, opts: Lookup, par
   // different ID. Keep the ordinary lookup off unrelated books.
   const missing = new Set(ids);
   for (const item of found) missing.delete(item.meta.id);
-  const displaced = found.some(item => !atCapturePath(lib, item));
+  // A kept source may be in a renamed folder beside the Feed preview.
+  const preview = found.some(item => item.meta.preview);
+  // Titles change without moving folders. A matching ID in its capture
+  // year needs no search through other ID-shaped folders.
+  const displaced = found.some(item => basename(dirname(item.dir)) !== captureYearOf(item.meta));
   let previous: ReturnType<typeof lastListing> | undefined;
   for (const dir of folders) {
     if (named(dir)) continue;
@@ -539,12 +581,12 @@ function selectedItems(lib: Library, ids: ReadonlySet<string>, opts: Lookup, par
           // A directory can be reused. Trust a different ID only while the
           // document and every device's highlight log are unchanged.
           if (known?.stamp && unchanged(dir, known.stamp)) continue;
-          const possibleRename = !otherId && (missing.size > 0 || (displaced && existsSync(join(dir, "notes.md"))));
+          const possibleRename = missing.size > 0 || (!otherId && (preview || named(withoutCopySuffix(dir)) || existsSync(join(dir, "notes.md"))));
           if (!possibleRename && !sourceLog(dir).some(a => matches(a.item))) continue;
         }
       }
       const item = readItemDir(dir);
-      if (matches(item.meta.id)) found.push(item);
+      if (wanted(item)) found.push(item);
     } catch (e) {
       const reason = sourceReadError(dir, e);
       if ((reason as { code?: string } | null)?.code !== "ENOENT") blocked.set(dir, reason);
@@ -552,7 +594,8 @@ function selectedItems(lib: Library, ids: ReadonlySet<string>, opts: Lookup, par
   }
   // A partial ID is unique only after every possible match has been checked.
   if (partial !== undefined && blocked.size) throw blocked.values().next().value;
-  const hits = oncePerId(found.sort((a, b) => a.dir < b.dir ? -1 : a.dir > b.dir ? 1 : 0));
+  found.sort((a, b) => a.dir < b.dir ? -1 : a.dir > b.dir ? 1 : 0);
+  const hits = opts.readOnly ? oncePerId(found) : currentForChange(found);
   if (blocked.size) {
     const { forItem, forId } = unavailableOriginals(lib, blocked, previous);
     for (const item of hits) {
@@ -603,13 +646,14 @@ export function missingDocument(dir: string): boolean {
   return readdirSync(dir, { withFileTypes: true }).some((e) => !e.isFile() || e.name !== ".DS_Store");
 }
 
-/** One item per id: a copy Finder or iCloud made ("… 2", "… copy") lists once, as the folder ending in
- *  the id; `ore doctor` names the copy. */
+/** Prefer a kept source over a preview, then the folder ending in its ID.
+ *  Finder and iCloud copies list once. `ore doctor` names the copy. */
 export const oncePerId = <T extends Pick<Item, "meta" | "dir">>(items: T[]): T[] => {
   const best = new Map<string, T>();
   for (const i of items) {
     const had = best.get(i.meta.id);
-    if (!had || (!had.dir.endsWith(i.meta.id) && i.dir.endsWith(i.meta.id))) best.set(i.meta.id, i);
+    if (!had || (had.meta.preview && !i.meta.preview) ||
+      (!!had.meta.preview === !!i.meta.preview && !had.dir.endsWith(i.meta.id) && i.dir.endsWith(i.meta.id))) best.set(i.meta.id, i);
   }
   return items.filter((i) => best.get(i.meta.id) === i);
 };
@@ -626,13 +670,13 @@ export function listItems(lib: Library, opts: { archived?: boolean; preview?: bo
 export function itemsForChange(lib: Library, needed?: ReadonlySet<string>): Item[] {
   if (needed?.size === 0) return [];
   requireLocal(paths.items(lib));
-  if (needed) return selectedItems(lib, needed, {}).filter(item => !item.meta.preview);
+  if (needed) return selectedItems(lib, needed, { keptOnly: true });
   const items: Item[] = [];
   for (const dir of itemFolders(lib, error => { throw error; })) {
     const item = localItem(dir);
     if (item && !item.meta.preview) items.push(item);
   }
-  return oncePerId(items);
+  return currentForChange(items);
 }
 
 /** Live and archived sources in one read; with `preview`, the Feed's previews too. */
