@@ -98,6 +98,20 @@ test("annotate --note-was: a note changed since the writer read it is kept above
   expect(r.data.merged).toBe(true);
 });
 
+// F-new-highlight-escaped-id
+test("a highlight edit keeps a newer device note with a JSON-escaped ID", async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "article", title: "Learning", body: "Recall improves memory." });
+  const a = addHighlight(item, { exact: item.body, intent: "keep", note: "Original" });
+  // The source and highlight can share the same time prefix. Escape both in this device's file.
+  const phone = JSON.stringify({ ...a, rev: 2, note: "From the phone" }).replaceAll(a.id.slice(0, 8),
+    prefix => prefix.slice(0, 3) + "\\u00" + prefix.charCodeAt(3).toString(16) + prefix.slice(4));
+  writeFileSync(join(item.dir, "annotations.other-device.jsonl"), phone + "\n");
+  const edit = await ore(lib, ["annotate", a.id, "--note", "From the Mac", "--note-was", "Original"]);
+  expect(edit.data).toMatchObject({ rev: 3, merged: true, note: "From the phone\n\nFrom the Mac" });
+  expect(findAnnotation(lib, a.id).annotation).toMatchObject({ rev: 3, note: "From the phone\n\nFrom the Mac" });
+});
+
 // F-new-highlight-offloaded-copy
 for (const scope of ["file", "folder", "year"]) test(`a highlight edit waits for its original beside a Finder copy (${scope})`, async () => {
   const lib = await tempLibrary();

@@ -122,7 +122,8 @@ export interface JsonlLine<T> {
 export function readJsonlLines<T>(path: string, contains?: string): JsonlLine<T>[] {
   if (!existsSync(path)) return [];
   const text = readFileSync(path, "utf8");
-  if (contains && !text.includes(contains)) return [];
+  // A JSON Unicode escape can hide any part of a highlight ID from a raw substring check.
+  if (contains && !text.includes(contains) && !text.includes("\\u")) return [];
   const out: JsonlLine<T>[] = [];
   text
     .split("\n")
