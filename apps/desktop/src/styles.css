@@ -4069,8 +4069,8 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .phone .phone-skill .answered-toggle { min-height: 44px; }
 /* No folding on the phone: one scrolling page, as Notes' folder is. */
 .phone .phone-skill .fold-head.caret-only { display: none; }
-.phone .phone-skill .card-head .icon-btn { width: 44px; height: 44px; margin: -9px -9px -9px 0; }
-.phone .phone-skill .card-head .icon-btn + .icon-btn { margin-left: 4px; /* side by side, neither over the other's 44 pt */ }
+/* Keep the entire Add target inside the page padding, clear of the scroll bar. */
+.phone .phone-skill .card-head .icon-btn { width: 44px; height: 44px; margin: -9px 0; }
 .phone .phone-skill :is(.q-check, .try-check) { position: relative; }
 /* A question's and a try's actions are their long press on the phone (Mail's rows): the hover buttons never show. */
 .phone .phone-skill .question .question-actions { display: none; }

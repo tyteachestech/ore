@@ -982,6 +982,10 @@ journey("phone: a correction to a saved answer shows when its question folds and
   await tap(page, head);
   await tap(page, head);
   await page.getByRole("button", { name: "Edit: Folded correction" }).waitFor({ timeout: 3000 });
+  // A scroll to the answer puts the right edge under WebKit's scroll bar.
+  await head.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  await fits44(page, '.phone-skill [aria-label="Add a question"]', "Add a question after scrolling");
+  await fits44(page, '.phone-skill [aria-label="Add a source to Learning"]', "Add a source after scrolling");
 }, "phone");
 
 journey("phone: a long press on a Collected row opens its actions (Codex UX sweep 3)", async (page) => {

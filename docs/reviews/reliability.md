@@ -161,6 +161,12 @@ The optimized iPhone 14 Simulator app at `26cc97bf` opened with an empty index. 
 
 I compared 160, 400 and 1,000 files per read request. In one optimized app, each size occupied each position twice across six groups. All 18 navigations used a new index. Median time to Start review was 1,014, 1,009 and 1,012.5 ms respectively. The app still asks for 400 at a time.
 
+Reading column names once per query at `0e73b517` returned the same Today answer and row count (22,880) in the query comparison. On the optimized Simulator build a new index still took **1,705 ms** from navigation. Reopens took 840, 811, 786, 841 and 797 ms.
+
+I tested starting the directory read earlier in a separate build. After rebooting the same Simulator before each attempt, the ordinary and earlier requests each met the target in two of four attempts. Medians were 1,497 and 1,593.5 ms. In the longest attempt the listing was ready at 800 ms but the files did not arrive until 4,370 ms. The app keeps the existing order of delivering pending shares before listing the folder.
+
+The phone can already ask for a selected article independently. In a native test, a file provider held one batch open and the second request on the same command worker had to wait for the first [F-new-phone-native-worker]. Sending file reads to the runtime’s blocking pool let the second article finish before releasing that batch. The test checks request order. It does not establish a new launch time.
+
 ### Recovering review history on the phone
 
 On the 10,000-exercise Simulator library, the test withheld a generated file containing one minute of study. Today stopped offering Start review, kept Continue reading available and reopened an article with its highlight. The first build reported an unnamed file and had a 33 pt retry button. At `072a9fa9` it named the missing review history and the accessibility tree measured the retry at 89 × 45 pt. A tap near the bottom edge after restoring the file brought back Start review and the minute, without relaunching.

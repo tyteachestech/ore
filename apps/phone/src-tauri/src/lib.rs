@@ -74,18 +74,57 @@ async fn library_scan(root: String, local: bool) -> Scan {
 
 /// Each file's text (a picture as a data URL), or None if it went away.
 #[tauri::command]
-async fn library_read(root: String, paths: Vec<String>) -> Vec<Option<String>> {
-    paths
-        .iter()
-        .map(|rel| {
-            let p = inside(&root, rel).ok()?;
-            let name = p.file_name()?.to_string_lossy().to_ascii_lowercase();
-            match picture(&name) {
-                Some(kind) => Some(format!("data:image/{kind};base64,{}", base64::engine::general_purpose::STANDARD.encode(fs::read(&p).ok()?))),
-                None => fs::read_to_string(&p).ok(),
-            }
-        })
-        .collect()
+async fn library_read(root: String, paths: Vec<String>) -> Result<Vec<Option<String>>, String> {
+    // A provider can block inside a single file. Keep the command workers free
+    // to open a selected article while the launch batches are still reading.
+    tauri::async_runtime::spawn_blocking(move || {
+        paths
+            .iter()
+            .map(|rel| {
+                let p = inside(&root, rel).ok()?;
+                let name = p.file_name()?.to_string_lossy().to_ascii_lowercase();
+                match picture(&name) {
+                    Some(kind) => Some(format!("data:image/{kind};base64,{}", base64::engine::general_purpose::STANDARD.encode(fs::read(&p).ok()?))),
+                    None => fs::read_to_string(&p).ok(),
+                }
+            })
+            .collect()
+    })
+    .await
+    .map_err(|_| "Ore couldn’t finish reading these files. Try again.".into())
+}
+
+// A pipe stands in for a file provider stalled inside read(). Poll both commands
+// on the same executor thread, as when the other threads are already busy.
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+fn another_article_can_open_while_a_file_read_waits() {
+    use std::future::{poll_fn, Future};
+    use std::task::Poll;
+
+    let folder = tempfile::tempdir().unwrap();
+    let slow = folder.path().join("slow.md");
+    assert!(std::process::Command::new("mkfifo").arg(&slow).status().unwrap().success());
+    fs::write(folder.path().join("ready.md"), "article").unwrap();
+    let root = folder.path().to_str().unwrap().to_string();
+    let (release, opened) = std::sync::mpsc::channel();
+    let provider = std::thread::spawn(move || {
+        let _writer = fs::OpenOptions::new().write(true).open(slow).unwrap();
+        opened.recv_timeout(std::time::Duration::from_secs(4)).is_ok()
+    });
+    tauri::async_runtime::block_on(async {
+        let mut waiting = std::pin::pin!(library_read(root.clone(), vec!["slow.md".into()]));
+        let first = poll_fn(|cx| Poll::Ready(waiting.as_mut().poll(cx))).await;
+        let article = library_read(root, vec!["ready.md".into()]).await.unwrap();
+        let _ = release.send(());
+        let reply = match first {
+            Poll::Ready(value) => value,
+            Poll::Pending => waiting.await,
+        };
+        assert_eq!(reply.unwrap(), [Some(String::new())]);
+        assert_eq!(article, [Some("article".into())]);
+    });
+    assert!(provider.join().unwrap(), "the second article needed the first file to finish");
 }
 
 /// A header's value as the web view percent-encoded it (a header holds ASCII only; a path need not be).
