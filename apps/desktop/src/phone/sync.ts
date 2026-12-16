@@ -8,19 +8,13 @@ import { fileId, fromRecoveryCode, keysFrom, recoveryCode, type Keys } from "../
 import { httpRemote } from "../../../../packages/core/src/sync/http";
 import { syncAttempt, syncTeller } from "../sync-said";
 import { singleFlight, withTimeout } from "./single-flight";
-import { existsSync, flush, libraryKey, syncFiles, syncFolder, syncState } from "./fs";
+import { existsSync, libraryKey, saveToDisk, syncFiles, syncFolder } from "./fs";
 
 /** Where this phone's sync state is kept: the page's own storage, since the library's `.ore/` is rebuilt each launch. */
 const STATE = "ore.sync-state";
 const MISSING_LIBRARY = "This iPhone’s local library is missing files. Sync is paused. Restore the local library and try again.";
 
 export const syncKey = () => invoke<string | null>("sync_key").catch(() => null);
-
-/** A reload would discard an unsaved write. Recording it as synced could then send a deletion. */
-async function saveToDisk() {
-  await flush();
-  if (syncState().unsent) throw new Error("Ore hasn’t saved every change yet. Keep it open and try again.");
-}
 
 let switching = false;
 async function setKey(code: string, failed: string) {

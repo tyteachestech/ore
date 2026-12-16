@@ -343,6 +343,12 @@ export function flush(): Promise<void> {
   return sending;
 }
 
+/** Never reload or send a deletion from a folder whose writes have not all landed. */
+export async function saveToDisk() {
+  await flush();
+  if (syncState().unsent) throw new Error("Ore hasn’t saved every change yet. Keep it open and try again.");
+}
+
 /** Load the files already on this phone. The next scan brings in late downloads. */
 export async function mountDisk(prefix: string, root: string, invoke: Invoke, { local, syncing, relative }: LibraryMode = { local: false, syncing: false }) {
   // An iOS update moves the private container. Other mounts keep their own full paths.
@@ -550,6 +556,7 @@ export function syncFiles(prefix: string, turn: <T>(f: () => Promise<T>) => Prom
   return {
     list: () => turn(async () => {
       // Anything missing from this list that was synced before would be sent as a deletion.
+      await saveToDisk();
       if (blocked.length) throw new Error("Ore couldn’t check every file on this iPhone. Check the library folder and try again.");
       const paths = new Set([...failed.keys(), ...downloading]);
       for (const p of files.keys()) if (p.startsWith(prefix + "/") && !scratch(p) && !dirs.has(p)) paths.add(p.slice(prefix.length + 1));

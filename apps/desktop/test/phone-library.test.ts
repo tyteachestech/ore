@@ -415,6 +415,45 @@ test("a shared source reaches the phone folder whole, before the inbox is cleare
     doc: "complete", source: [1,0,255], image: [9,0,1] });
 });
 
+test("an unpublished phone import cannot delete the Mac’s last inbox copy", async () => {
+  const out = await phone(String.raw`
+    import { command } from "./scripts/mock/phone-shell.ts";
+    import { mkdtempSync, existsSync as onDisk, rmSync } from "node:fs";
+    import { tmpdir } from "node:os";
+    const fs = await import("./src/phone/fs.ts");
+    const disk = mkdtempSync(tmpdir() + "/ore-phone-publish-");
+    const inbox = "inbox/lesson.link.json";
+    const dest = "items/2026/lesson-01M9X000000000000000000000";
+    const mac = {};
+    ${paired}
+    const shell = async (cmd, args, options) => {
+      if (cmd === "library_publish" && full) throw new Error("full");
+      return command(disk, cmd, args, args, decodeURIComponent(options?.headers["x-path"] ?? ""));
+    };
+    try {
+      command(disk, "library_apply", { ops: [[inbox, "waiting", false], ["skills.yaml", "settings", false]] });
+      await mountDisk("/lib", disk, shell, { local: true, syncing: true });
+      await run();
+      await sync(other);
+      const first = mac[inbox];
+      full = true;
+      const stage = fs.mkdtempSync("/lib/.ore/share-");
+      writeFileSync(stage + "/doc.md", "published");
+      fs.renameSync(stage, "/lib/" + dest);
+      fs.unlinkSync("/lib/" + inbox);
+      await fs.flush();
+      await run();
+      await sync(other);
+      const held = [mac[inbox], mac[dest + "/doc.md"], onDisk(disk + "/" + inbox)];
+      full = false;
+      await run();
+      await sync(other);
+      console.log(JSON.stringify({ first, held, after: [mac[inbox], mac[dest + "/doc.md"], onDisk(disk + "/" + inbox)] }));
+    } finally { rmSync(disk, { recursive: true, force: true }); }
+  `);
+  expect(out).toEqual({ first: "waiting", held: ["waiting", null, true], after: [null, "published", false] });
+});
+
 test("hidden files outside device folders sync and a real deletion reaches the phone disk", async () => {
   const out = await phone(`
     const { syncFiles, flush } = await import("./src/phone/fs.ts");
