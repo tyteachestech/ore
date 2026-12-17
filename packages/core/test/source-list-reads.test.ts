@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { copyFileSync, cpSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { rebuildIndex, syncIndex } from "../src/db";
 import { documentDiskStamp, sourceCatalog } from "../src/catalog";
@@ -625,4 +625,25 @@ test("a library whose items folder has gone missing lists its sources as not ava
   const none: string[] = [];
   expect(sourceCatalog(fresh, none)).toEqual([]);
   expect(none).toEqual([]);
+});
+
+// F2168
+test("the saved list serves the library reached through a link (~/Ore) and by its real path alike, rereading no source", async () => {
+  const lib = await tempLibrary();
+  const a = await createItem(lib, { type: "markdown", title: "First", body: "My text.", skills: ["learning"] });
+  addHighlight(a, { exact: "My text.", intent: "question", note: "Why?" });
+  await createItem(lib, { type: "markdown", title: "Second", body: "Other text." });
+  const link = { root: lib.root + "-link" };
+  symlinkSync(lib.root, link.root);
+  try {
+    listing(lib, { all: true });
+    for (const way of [link, lib, link]) {
+      const cached = listing(way, { all: true, cached: true });
+      expect(cached.result.items.map((i: { title: string }) => i.title).sort()).toEqual(["First", "Second"]);
+      const read = listing(way, { all: true });
+      expect(read.result.items.map((i: { dir: string }) => dirname(dirname(i.dir)))).toEqual([paths.items(way), paths.items(way)]);
+      expect(read.reads.filter((p) => p.endsWith("doc.md"))).toEqual([]);
+      expect(skillList(way, "questions").result).toMatchObject([{ status: "open" }]);
+    }
+  } finally { rmSync(link.root); }
 });

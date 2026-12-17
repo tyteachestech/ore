@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
-import { statSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { realpathSync, statSync } from "node:fs";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { validRevision, type Annotation } from "./annotations.ts";
 import type { SourceRow } from "./catalog.ts";
 import { fileStamp, logFiles, sha256 } from "./fsutil.ts";
@@ -10,7 +10,7 @@ import { paths, type Library } from "./library.ts";
 
 // Display data only. No body, review state or write goes through this table. A new version
 // invalidates just the catalog, leaving search and the review queue alone.
-export const VERSION = "6/";
+export const VERSION = "7/";
 export type Stored = { dir: string; stamp: string; data: string };
 
 // Include the names themselves: a second device can supply a new highlight log whose
@@ -77,7 +77,8 @@ const validIdentity = (r: Revision) => !!r && typeof r.id === "string" && Number
 // identities survived before asking for work missing from the local logs.
 // Only marked rows need a checksum, and a normal display hit never hashes.
 type SavedRow = SourceRow & { history?: { id: string; hash: string } };
-const historyHash = (dir: string, id: string, revisions: Revision[]) => sha256(JSON.stringify([dir, id, revisions]));
+// The folder's place in the library, not the library's own path: the same library is reached as ~/Ore and by its real path.
+const historyHash = (dir: string, id: string, revisions: Revision[]) => sha256(JSON.stringify([join(basename(dirname(dirname(dir))), basename(dirname(dir)), basename(dir)), id, revisions]));
 export function encode(row: SourceRow) {
   if (!row.revisions.length) return JSON.stringify(row);
   const id = row.meta.id;
@@ -225,17 +226,31 @@ export function replaceListing(db: Database) {
   db.run("insert or replace into meta values ('catalog', ?)", [VERSION + ulid()]);
 }
 
-export function previous(db: Database) {
+/** The list is saved under the spelling of the library's path that wrote it. The same folder reached another way
+ *  (~/Ore is a link to it) reads those rows under its own spelling. Read as another library's, they were dropped and
+ *  every source was read again, at each change of spelling (F2168). */
+function respell(lib: Library, rows: Stored[]): Stored[] | undefined {
+  const here = paths.items(lib), first = rows[0];
+  if (!first || rows.some((r) => dirname(dirname(r.dir)) === here)) return;
+  const there = dirname(dirname(first.dir));
+  try { if (realpathSync(there) !== realpathSync(here)) return; } catch { return; }
+  if (rows.some((r) => dirname(dirname(r.dir)) !== there)) return;
+  const [from, to] = [there, here].map((p) => JSON.stringify(dirname(p) + "/").slice(1, -1)) as [string, string];
+  return rows.map((r) => ({ dir: here + r.dir.slice(there.length), stamp: r.stamp, data: r.data.replaceAll(from, to) }));
+}
+
+export function previous(db: Database, lib?: Library) {
   return db.transaction(() => {
     const rev = revision(db);
-    const rows = rev?.startsWith(VERSION) ? db.query<Stored, []>("select * from catalog order by dir").all() : [];
+    const saved = rev?.startsWith(VERSION) ? db.query<Stored, []>("select * from catalog order by dir").all() : [];
+    const respelled = lib && respell(lib, saved), rows = respelled ?? saved;
     const pending = db.query<{ key: string; value: string }, [string]>("select key, value from meta where key glob ?").all(choicePrefix + "*");
     const choices = new Map<string, string>();
     for (const row of pending) {
       const hash = confirmation(row.value).key;
       if (hash) choices.set(row.key.slice(choicePrefix.length), hash);
     }
-    return { rev, choices, rows: new Map(rows.map((r) => [r.dir, r])) };
+    return { rev, choices, rows: new Map(rows.map((r) => [r.dir, r])), respelled: !!respelled };
   })();
 }
 
@@ -292,6 +307,6 @@ export function cachedDocuments(lib: Library) {
 }
 
 function cachedRows(lib: Library) {
-  const saved = readCatalog(lib, previous);
+  const saved = readCatalog(lib, (db) => previous(db, lib));
   return saved?.rev?.startsWith(VERSION) ? saved.rows : null;
 }

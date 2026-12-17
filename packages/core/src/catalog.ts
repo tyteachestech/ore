@@ -90,7 +90,7 @@ export function documentDiskStamp(stamp: string): string | undefined {
   return diskStampOf(decodeCatalogStamp(stamp)?.document);
 }
 
-function save(db: Database, rev: string | undefined, changed: Stored[], removed: string[]) {
+function save(db: Database, rev: string | undefined, changed: Stored[], removed: string[], all = false) {
   db.transaction(() => {
     // Take the write lock only after reading files. A concurrent refresh or reindex
     // that finished during the scan owns the next snapshot.
@@ -100,7 +100,8 @@ function save(db: Database, rev: string | undefined, changed: Stored[], removed:
       db.run("drop table if exists catalog");
       db.run("create table catalog(dir text primary key, stamp text, data text)");
     }
-    for (const dir of removed) db.run("delete from catalog where dir = ?", [dir]);
+    if (all) db.run("delete from catalog");
+    else for (const dir of removed) db.run("delete from catalog where dir = ?", [dir]);
     const write = db.query("insert or replace into catalog values (?,?,?)");
     for (const row of changed) write.run(row.dir, row.stamp, row.data);
     replaceListing(db);
@@ -114,7 +115,7 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
     let before: ReturnType<typeof previous> | undefined;
     try {
       db = openDb(lib, 30);
-      before = previous(db);
+      before = previous(db, lib);
     } catch { /* no usable cache */ }
     const readError = (dir: string, e: unknown) => (e as { code?: string } | null)?.code === "EBUSY"
       ? errorLine(e) : `Couldn’t read ${relative(lib.root, dir)}/doc.md or its notes. ${errorLine(e)}`;
@@ -276,7 +277,12 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
       }
       // Even an unchanged complete list supersedes a targeted read still
       // in flight. Only the generation changes on that path.
-      try { save(db, before.rev, writes, [...remaining]); } catch { /* a later read can cache it */ }
+      // Rows read under the library's other spelling are saved under this one, all at once: no table of both.
+      if (before.respelled) {
+        const written = new Set(writes.map((w) => w.dir));
+        for (const [dir, stored] of before.rows) if (!remaining.has(dir) && !written.has(dir)) writes.push(stored);
+      }
+      try { save(db, before.rev, writes, [...remaining], before.respelled); } catch { /* a later read can cache it */ }
     }
     return selected;
   } finally { db?.close(); }
