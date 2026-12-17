@@ -10,7 +10,7 @@ import { folderFiles } from "./folder.ts";
 import { httpRemote } from "./http.ts";
 import { listenLive, type Had } from "./live.ts";
 import { restorable, restore } from "./restore.ts";
-import { copyLocal, linkedFolder, retire } from "./local.ts";
+import { adopt, copyLocal, linkedFolder, retire } from "./local.ts";
 
 // Ore Sync on the Mac (docs/design/ore-sync.md): the library key, this Mac's sync state and the Ore Cloud session,
 // all beside the app's own data, outside the library (which may still sit in iCloud Drive), in files only he can
@@ -72,7 +72,10 @@ function checkLibrary(root: string) {
 function requireLocal(root: string) {
   const folder = linkedFolder(root, receipt());
   if (folder === "icloud") throw new Error("First copy and verify your iCloud library on this Mac. Choose Copy and switch in Settings or run ore sync local --confirm.");
-  if (folder === "local") retire(realpathSync(root)); // a Mac moved before the mark existed gets it at its next sync
+  if (folder === "local") {
+    retire(realpathSync(root)); // a Mac moved before the mark existed gets it at its next sync
+    adopt(root, receipt()); // and its library's id, which a restore keeps (F2166)
+  }
   // ORE_LIBRARY can also point straight at iCloud or through a second link.
   const path = existsSync(root) ? realpathSync(root) : resolve(root);
   if (path.startsWith(join(homedir(), "Library/Mobile Documents") + "/")) throw new Error("This library is in iCloud Drive. Use the ~/Ore link to copy and verify it before turning on Ore Sync.");

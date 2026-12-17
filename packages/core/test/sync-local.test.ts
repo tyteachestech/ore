@@ -1,6 +1,6 @@
 // D222's actual path layout inside an isolated home. No system app, Keychain, iCloud or network.
 import { afterEach, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { initLibrary } from "../src/init.ts";
@@ -414,3 +414,33 @@ test("after the move the old iCloud folder is closed: opening it names where the
   renameSync(local, local + "-gone");
   expect(open(cloud).exitCode).toBe(0);
 });
+
+// F2166
+test("a library restored to the same place (Time Machine, a new Mac) is still the verified one, and an empty folder there is not", async () => {
+  const { home, ore, code } = await mac();
+  const { local } = ore("local", "--confirm");
+  const restore = () => {
+    cpSync(local, local + "-restored", { recursive: true, verbatimSymlinks: true });
+    rmSync(local, { recursive: true });
+    renameSync(local + "-restored", local);
+  };
+  restore();
+  expect(ore("status").folder).toBe("local");
+  expect(ore("code").code === code).toBe(true);
+  // A Mac moved by an older Ore has no id yet: the next move or sync gives it one while the old proof still holds.
+  const receipt = join(home, "sync-local.json");
+  const { id, ...old } = JSON.parse(readFileSync(receipt, "utf8"));
+  expect(typeof id).toBe("string");
+  rmSync(join(local, ".ore/library-id"));
+  writeFileSync(receipt, JSON.stringify({ ...old, directory: identityOf(local) }));
+  expect(ore("local", "--confirm").local).toBe(local);
+  restore();
+  expect(ore("status").folder).toBe("local");
+  // The id alone is no proof anywhere else, and a folder without it is not the library.
+  rmSync(join(local, ".ore/library-id"));
+  expect(() => ore("status")).toThrow(/verified local library/);
+});
+function identityOf(path: string) {
+  const s = lstatSync(path, { bigint: true });
+  return [s.dev, s.ino, s.birthtimeNs].join(":");
+}
