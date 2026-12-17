@@ -101,7 +101,14 @@ test("a busy index keeps a downloading source’s importance and refuses missing
 });
 
 // F1909, F1910
-for (const state of ["an old index", "a checkpoint without sidecars", "a checkpoint with only shared memory left", "a damaged index", "no index", "no folder"]) test(`a read-only index directory still shows current progress with ${state}`, async () => {
+for (const [state, label] of [
+  ["old", "an old index"],
+  ["checkpoint", "a checkpoint without sidecars"],
+  ["shm", "a checkpoint with only shared memory left"],
+  ["damaged", "a damaged index"],
+  ["absent", "no index"],
+  ["missing-folder", "no folder"],
+] as const) test(`a read-only index directory still shows current progress with ${label}`, async () => {
   const lib = await tempLibrary();
   const item = await addText(lib, "# Cooking\n\nTaste as you go.");
   await setItemPriority(lib, item.meta.id, "P3");
@@ -109,8 +116,8 @@ for (const state of ["an old index", "a checkpoint without sidecars", "a checkpo
   const now = new Date("2026-12-15T12:00:00");
   expect(today(lib, now).due).toBe(1);
   const file = paths.index(lib);
-  const present = !state.startsWith("no ");
-  if (state.startsWith("a checkpoint")) {
+  const present = state !== "absent" && state !== "missing-folder";
+  if (state === "checkpoint" || state === "shm") {
     const db = new Database(file);
     const shm = file + "-shm";
     let shared: Buffer;
@@ -120,20 +127,23 @@ for (const state of ["an old index", "a checkpoint without sidecars", "a checkpo
     } finally { db.close(); }
     for (const suffix of ["-wal", "-shm"]) rmSync(file + suffix, { force: true });
     // F-new-finish-shm: the Mac writer can close after checkpointing and leave just this file.
-    if (state === "a checkpoint with only shared memory left") writeFileSync(shm, shared);
+    if (state === "shm") writeFileSync(shm, shared);
   }
   if (!present) rmSync(file);
   const session = await startSession(lib, now);
   await recordReview(lib, card.meta.id, { confidence: 2, rating: 3, now, session: session.id });
-  if (state === "a damaged index") writeFileSync(file, "incomplete download"); // F1911
+  if (state === "damaged") writeFileSync(file, "incomplete download"); // F1911
   else if (present) renameSync(item.docPath, join(item.dir, ".doc.md.icloud"));
-  if (state === "no folder") rmSync(dirname(file), { recursive: true });
-  const folder = state === "no folder" ? lib.root : dirname(file);
+  if (state === "missing-folder") rmSync(dirname(file), { recursive: true });
+  const folder = state === "missing-folder" ? lib.root : dirname(file);
   const mode = statSync(folder).mode;
   const original = present && statSync(file).mode;
   try {
     if (original) chmodSync(file, 0o444);
     chmodSync(folder, 0o555);
+    if (state === "shm" || state === "checkpoint") {
+      expect(["-wal", "-shm", "-journal"].filter(s => existsSync(file + s))).toEqual(state === "shm" ? ["-shm"] : []);
+    }
     expect(await endSession(lib, now, "check", session.id)).toMatchObject({ id: session.id, kept: 1, reviews: 1 });
     expect(readSessions(lib).filter(r => r.type === "end" && r.id === session.id)).toHaveLength(1);
     expect(today(lib, now).due).toBe(0);

@@ -205,6 +205,7 @@ test("the speed check rejects a hidden window before or during a measurement (F1
   await expect(timeScreens("before")).rejects.toThrow("Keep Ore Nightly visible");
 });
 
+// F-new-speed-audio
 test("the Mac speed walk mutes only the connection to the speakers", async () => {
   class Node {
     gain = { value: 1 };
