@@ -262,6 +262,7 @@ function queue(p: string, op: Op) {
   // its folder's delete was sent before that delete, and the folder lost it.
   unsent.delete(rel(p));
   unsent.set(rel(p), op);
+  writes++;
   timer ??= setTimeout(flush, 0);
 }
 
@@ -350,6 +351,14 @@ export function flush(): Promise<void> {
   sending = saving.then(() => { if (publishing === saving) publishing = undefined; });
   return sending;
 }
+
+/** How many writes and deletes the folder has been owed so far: a command takes it before it runs. */
+let writes = 0;
+export const wrote = () => writes;
+/** Resolves once what was written since `mark` is in the folder (or its save has failed and said so, kept for the
+ *  next try). A command answers after this, so a rating he saw taken is on the phone's disk: before, the answer came
+ *  first and iOS ending the app in between lost it. Nothing written since: no wait, even behind another's save. */
+export const landed = (mark: number): Promise<void> => (disk && writes !== mark ? flush() : Promise.resolve());
 
 /** Never reload or send a deletion from a folder whose writes have not all landed. */
 export async function saveToDisk() {
