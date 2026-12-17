@@ -34,6 +34,8 @@ export type Player = {
   /** The webview would not start playback from a command; the next click goes to YouTube itself. */
   blocked: boolean;
   duration: number;
+  /** The parts of a book share a timeline even when one file is missing. */
+  multipart?: boolean;
   rate: number;
   /** Whole seconds, for the control row; `time()` is the smooth value. */
   elapsed: number;
@@ -425,7 +427,7 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
     setRateState(next);
     save(RATE_KEY, String(next));
   }, []);
-  return { frame, src: "", ready, playing, started, ended, error, blocked: false, duration, rate, elapsed, time, toggle, play, seek, skip, setRate, retry };
+  return { frame, src: "", ready, playing, started, ended, error, blocked: false, duration: parts?.length ?? duration, multipart: !!parts, rate, elapsed, time, toggle, play, seek, skip, setRate, retry };
 }
 
 /** True once `on` has held for `ms`. */
@@ -535,6 +537,7 @@ export function VideoPlayer({ player, title, onFinish, onOpen, audio = false, bo
   const shown = scrub ?? player.elapsed;
   const total = player.duration;
   const off = !player.ready;
+  const canSeek = total > 0 && (player.ready || (player.multipart && player.error !== null));
   // Said only once the wait is long enough to see, so a file read at once never flashes it.
   const loading = useAfter(audio && off && player.error === null, 500);
   return (
@@ -591,7 +594,7 @@ export function VideoPlayer({ player, title, onFinish, onOpen, audio = false, bo
         max={Math.max(1, total)}
         step={1}
         value={[Math.min(shown, Math.max(1, total))]}
-        disabled={off || !total}
+        disabled={!canSeek}
         onValueChange={([v]) => setScrub(v ?? 0)}
         onValueCommit={([v]) => {
           setScrub(null);
@@ -617,7 +620,7 @@ export function VideoPlayer({ player, title, onFinish, onOpen, audio = false, bo
             style={{ left: `${(t / total) * 100}%`, background: mark && `var(--${mark.intent}-solid)` }} />
         ))}
         <Slider.Thumb className="scrub-thumb" aria-valuetext={`${clock(shown)} of ${clock(total)}`} />
-        {over && total > 0 && !off && (() => {
+        {over && canSeek && (() => {
           const t = scrub ?? over.at * total;
           // While dragging, always show the time the slider will seek to.
           const tick = scrub === null && audio ? tickAt(ticks, t, total, over.width) : undefined;

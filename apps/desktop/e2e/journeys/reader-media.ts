@@ -515,15 +515,23 @@ journey("a book with its audiobook plays with each word lit as it is read, and s
     const failed = await height();
     const retryBox = (await retry.boundingBox())!;
     if (!(await player.locator(".scrub").isVisible())) throw new Error("he can't seek back to a working part");
+    // F-new-recording-still-missing: a second failure must not take away his way back to a working part.
+    const missing = page.waitForEvent("requestfailed", (r) => part.test(r.url()));
+    await retry.click();
+    await missing;
+    await retry.waitFor();
+    if (!(await player.locator(".scrub:not([data-disabled])").isVisible())) throw new Error("a failed retry took away the book's timeline");
     await page.unroute(part);
     await retry.click();
     await retry.waitFor({ state: "detached" });
-    await player.locator(".scrub:not([data-disabled])").waitFor();
+    await until("the book’s sound is back", async () => !(await player.locator(".ctl.play").isDisabled()));
     // F-new-recording-book: a book has a smaller margin than a transcript.
     const left = (await page.locator(".reader-scroll").boundingBox())!.x;
     const clock = (await player.locator(".time").boundingBox())!;
     if (clock.x < left || retryBox.x < left) throw new Error("the book’s margin cut off the clock or Try again");
     if (ready !== failed || ready !== await height()) throw new Error("the book moved when its audio failed or came back");
+    await page.getByRole("button", { name: "Hide side panel" }).click();
+    await until("the wider player shows both parts’ length", async () => (await player.locator(".time").innerText()).includes("0:22"));
   } finally {
     await ore("audiobook", book.id, "--remove");
   }
