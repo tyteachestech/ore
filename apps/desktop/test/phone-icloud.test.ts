@@ -53,7 +53,8 @@ const invoke = async <T,>(cmd: string, args: Record<string, unknown> | Uint8Arra
     const out: [string, number, string][] = [];
     for (const [rel, text, b64] of args.ops as [string, string | null, boolean][]) {
       sent.push(b64 ? [rel, text, true] : [rel, text]);
-      if (text === null) folder.delete(rel);
+      // The delete of a folder takes what is in it, as lib.rs removes a directory.
+      if (text === null) for (const k of [...folder.keys()]) (k === rel || k.startsWith(rel + "/")) && folder.delete(k);
       else {
         folder.set(rel, { text, mtime: ++clock });
         out.push([rel, clock, stamp(rel)]);
@@ -606,4 +607,22 @@ test("Try again retries a now-readable file with the same size and date after au
   await rescan({ retryFailed: true });
   expect(asked.get(r)).toBe(4);
   expect(fs.readFileSync(P + "/" + r, "utf8")).toBe("still saved");
+});
+
+test("a file put back after its folder was deleted is sent after the delete, so the folder keeps it", async () => {
+  // Saves pile up unsent while the disk is full. He deletes a skill, then takes it back: the rewrite of its note
+  // took the first write's place in the line, ahead of the folder's delete, and the folder lost the note.
+  mac("skills/one/notes.md", "Base.");
+  await rescan();
+  applyHook = () => Promise.reject(new Error("out of space"));
+  fs.writeFileSync(`${P}/skills/one/notes.md`, "First.");
+  await flush();
+  fs.rmSync(`${P}/skills/one`, { recursive: true });
+  fs.mkdirSync(`${P}/skills/one`, { recursive: true });
+  fs.writeFileSync(`${P}/skills/one/notes.md`, "Put back by Undo.");
+  applyHook = null;
+  await flush();
+  expect(folder.get("skills/one/notes.md")?.text).toBe("Put back by Undo.");
+  await rescan();
+  expect(fs.readFileSync(`${P}/skills/one/notes.md`, "utf8")).toBe("Put back by Undo.");
 });

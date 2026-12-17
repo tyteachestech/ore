@@ -1,7 +1,7 @@
 // Ore Sync's core (docs/design/ore-sync.md): sealing, the merge, and devices syncing through a stand-in server.
 import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
-import { Away, Changed, SyncError, emptyState, recoverNote, sync, type Device, type Entry, type Files, type Put, type Remote } from "../src/sync/client.ts";
+import { Away, Changed, LIBRARY_GONE, SyncError, emptyState, recoverNote, sync, type Device, type Entry, type Files, type Put, type Remote } from "../src/sync/client.ts";
 import { fileId, fromRecoveryCode, keysFrom, newLibraryKey, open, recoveryCode, seal } from "../src/sync/crypto.ts";
 import { merge, mergeLines } from "../src/sync/merge.ts";
 import { folderFiles } from "../src/sync/folder.ts";
@@ -949,4 +949,46 @@ test("one failed share retried separately on the Mac and iPhone converges on one
       else process.env[key] = value;
     }
   }
+});
+
+describe("a library that lost its files", () => {
+  test("an emptied library folder is never sent as deletes", async () => {
+    const server = standIn();
+    const start = { "skills.yaml": "skills: []\n", "cards/c1.md": "question: one\n", "items/2026/a/notes.md": "a note\n" };
+    const [mac, phone] = await devices(2, server.remote, [start]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    expect(phone!.text()).toEqual(start);
+    // The folder is there with nothing in it: a volume that isn't mounted, a restore cut off, a folder put back empty.
+    mac!.map.clear();
+    await expect(sync(mac!.d)).rejects.toThrow(LIBRARY_GONE);
+    expect([...server.head.values()].filter((e) => e.blob === null)).toEqual([]);
+    await sync(phone!.d);
+    expect(phone!.text()).toEqual(start);
+    // His files are back: sync goes on, and a file he really deleted still goes.
+    for (const [k, v] of Object.entries(start)) mac!.map.set(k, enc.encode(v));
+    mac!.map.delete("cards/c1.md");
+    await sync(mac!.d);
+    await sync(phone!.d);
+    expect(Object.keys(phone!.text())).toEqual(["items/2026/a/notes.md", "skills.yaml"]);
+  });
+
+  test("a folder made again with only a new settings file is never sent as deletes", async () => {
+    const server = standIn();
+    const start: Record<string, string> = { "skills.yaml": "skills: []\n" };
+    for (let i = 0; i < 12; i++) start[`cards/c${i}.md`] = `question: ${i}\n`;
+    const [mac, phone] = await devices(2, server.remote, [start]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    // The folder was lost and `ore init` wrote a fresh settings file into an empty one.
+    mac!.map.clear();
+    mac!.map.set("skills.yaml", enc.encode("skills: []\n"));
+    await expect(sync(mac!.d)).rejects.toThrow(LIBRARY_GONE);
+    expect([...server.head.values()].filter((e) => e.blob === null)).toEqual([]);
+    // All but one deleted by hand is his to do.
+    mac!.map.set("cards/c0.md", enc.encode(start["cards/c0.md"]!));
+    await sync(mac!.d);
+    await sync(phone!.d);
+    expect(Object.keys(phone!.text())).toEqual(["cards/c0.md", "skills.yaml"]);
+  });
 });

@@ -39,7 +39,7 @@ function fixture() {
     cloud: result(["image"]),
     missing: "",
   };
-  const local = { fail: "", moved: false, running: false, checks: [] as string[] };
+  const local = { fail: "", moved: false, running: false, busy: false, checks: [] as string[] };
   const run: Run = (cmd, opts = {}) => {
     if (cmd[0] === "git") {
       const r = Bun.spawnSync(cmd, { cwd: opts.cwd, env });
@@ -84,7 +84,10 @@ function fixture() {
       expect(cmd).toContain('=identifier "com.tylerpoelking.ore"');
       return "";
     }
-    if (cmd[0] === "bun" && cmd[1] === "apps/desktop/scripts/mac-load.ts") return "";
+    if (cmd[0] === "bun" && cmd[1] === "apps/desktop/scripts/mac-load.ts") {
+      if (local.busy) throw new Error("The Mac is busy: wait for the testers to finish.");
+      return "";
+    }
     if (cmd[0] === "bun") {
       const { cwd, env: build } = opts;
       expect(cwd).not.toBe(repo);
@@ -331,4 +334,15 @@ test("a cloud release needs the tested image, a current master and the full matc
   expect(() => checkCloud(sha, sha, run)).toThrow("moved");
   ci.master = sha;
   checkCloud(sha, sha, run);
+});
+
+test("a busy Mac holds a promotion and never the way back", async () => {
+  const { sha, local, go, read } = fixture();
+  await go("promote", sha);
+  // The load check keeps the timing honest. A rollback times nothing, and a build gone wrong is when the Mac is busiest.
+  local.busy = true;
+  await go("rollback", sha);
+  expect(read()).toBe("old");
+  await expect(go("promote", sha)).rejects.toThrow("busy");
+  expect(read()).toBe("old");
 });
