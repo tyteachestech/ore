@@ -501,3 +501,31 @@ test("offloaded folders preserve every previously synced child and don’t hold 
   expect((await b.ore("notes", "--skill", "teaching")).text).toBe("first draft");
   expect((await b.ore("notes", "--skill", "ai")).text).toBe("available");
 }, 30_000);
+
+test("ore sync restore lists what a sync deleted or replaced and brings it back on both Macs", async () => {
+  const a = await mac();
+  const b = await mac();
+  const { code } = await a.ore("sync", "on");
+  mkdirSync(a.file("items/2026/lesson"), { recursive: true });
+  writeFileSync(a.file("items/2026/lesson/doc.md"), "the lesson");
+  writeFileSync(a.file("items/2026/lesson/notes.md"), "first");
+  await a.ore("sync");
+  await b.ore("sync", "join", code);
+  await b.ore("sync");
+  // The other Mac loses the source and edits nothing else; a sync carries the loss here.
+  rmSync(b.file("items/2026/lesson"), { recursive: true });
+  await b.ore("sync");
+  await a.ore("sync");
+  expect(existsSync(a.file("items/2026/lesson/doc.md"))).toBe(false);
+  const list = await a.ore("sync", "restore");
+  expect(list.map((v: { path: string; deleted: boolean }) => [v.path, v.deleted]).sort()).toEqual([["items/2026/lesson/doc.md", true], ["items/2026/lesson/notes.md", true]]);
+  const one = list.find((v: { path: string }) => v.path.endsWith("doc.md"));
+  expect(await a.ore("sync", "restore", one.blob)).toEqual({ restored: ["items/2026/lesson/doc.md"] });
+  expect(readFileSync(a.file("items/2026/lesson/doc.md"), "utf8")).toBe("the lesson");
+  expect((await a.ore("sync", "restore", "--deleted")).restored).toEqual(["items/2026/lesson/notes.md"]);
+  await a.ore("sync");
+  await b.ore("sync");
+  expect(readFileSync(b.file("items/2026/lesson/doc.md"), "utf8")).toBe("the lesson");
+  expect(readFileSync(b.file("items/2026/lesson/notes.md"), "utf8")).toBe("first");
+  expect(await a.ore("sync", "restore", "--deleted")).toEqual({ restored: [] });
+});

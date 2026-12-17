@@ -38,7 +38,7 @@ async function main(argv: string[]): Promise<number> {
   if (name === "sync") {
     const operands = rest.filter(arg => arg !== "--json");
     const version = operands[1];
-    if (operands.length === 2 && operands[0] === "history" && version && /^-[\w-]{21}$/.test(version)) {
+    if (operands.length === 2 && (operands[0] === "history" || operands[0] === "restore") && version && /^-[\w-]{21}$/.test(version)) {
       rest.splice(rest.indexOf(version), 1);
       rest.push("--", version);
     }

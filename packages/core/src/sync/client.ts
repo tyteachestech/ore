@@ -14,6 +14,15 @@ export interface Entry {
   size: number;
 }
 
+/** A version the server still keeps after it was replaced or deleted (30 days). `replaced`: when, in seconds. */
+export interface Old {
+  id: string;
+  version: number;
+  blob: string;
+  size: number;
+  replaced: number;
+}
+
 export type Put =
   | { ok: true; entry: Entry }
   /** Another device wrote first: `current` is the server's newest version, to merge with. */
@@ -39,6 +48,9 @@ export interface Remote {
   blob(name: string): Promise<Uint8Array>;
   /** A new version of a file made from version `base` (0 for a file the device never saw), or its delete. */
   put(id: string, base: number, sealed: Uint8Array | null, size: number): Promise<Put>;
+  /** The replaced and deleted versions the server still keeps, newest replaced first: what a restore can bring
+   *  back (restore.ts). Absent on a server from before it listed them. */
+  versions?(): Promise<Old[]>;
 }
 
 /** The library's files on this device, by path from the library's root. A write or remove passes the file as sync

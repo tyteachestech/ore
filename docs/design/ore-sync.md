@@ -59,6 +59,15 @@ Ore merges on the device, where the words can be read, from three versions: the 
 
 To reconcile a note, open Settings › Ore Cloud › Note history on the device that reported the conflict. Show the earlier version, copy the lines you want into the current note, then use Sync now. The same history is available through `ore sync history` and `ore sync history <blob>`. Do this promptly, while the server still keeps the version.
 
+### Restore
+The server keeps every replaced or deleted version for 30 days, so a sync that deleted or replaced the wrong thing is put right from the Mac:
+- `ore sync restore` lists what a sync replaced or deleted, newest first: when, the file's path and the version's name. The path comes from this Mac's own sync history, since the server holds no names; a file this Mac never synced is not listed.
+- `ore sync restore <name>` writes that version back into the library. `ore sync restore --deleted` brings back the newest version of every file that is gone, and never writes over a file that is there.
+- A restore is an ordinary edit: the next sync sends it to the other devices. It holds sync's lock, refuses a version the server no longer lists and one whose sealed path is another file's, and leaves a file that changed meanwhile.
+- A copy a device set aside (Conflicts) is not on the server: it is in that device's `.ore/conflicts/`.
+
+There is no screen for this yet (`GET /sync/versions` is the route a screen would read). The command needs an Ore Cloud that has the route: until it is deployed, the command says so.
+
 ### Keeping in step
 - An open app holds a WebSocket to its library's object, so a change shows on the other device within a second. The object sleeps between messages (Cloudflare's WebSocket hibernation), so idle costs nothing.
 - When the phone is closed, the object asks Apple to wake it with a silent push, and the phone pulls in the background. iOS limits how often it allows this, so a closed phone may catch up only when opened. This needs an Apple push key (a sign-up step for Tyler).

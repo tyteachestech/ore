@@ -1,7 +1,8 @@
 // Ore Sync's core (docs/design/ore-sync.md): sealing, the merge, and devices syncing through a stand-in server.
 import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
-import { Away, Changed, LIBRARY_GONE, SyncError, emptyState, recoverNote, sync, type Device, type Entry, type Files, type Put, type Remote } from "../src/sync/client.ts";
+import { Away, Changed, LIBRARY_GONE, SyncError, emptyState, recoverNote, sync, type Device, type Entry, type Files, type Old, type Put, type Remote } from "../src/sync/client.ts";
+import { restorable, restore } from "../src/sync/restore.ts";
 import { fileId, fromRecoveryCode, keysFrom, newLibraryKey, open, recoveryCode, seal } from "../src/sync/crypto.ts";
 import { merge, mergeLines } from "../src/sync/merge.ts";
 import { folderFiles } from "../src/sync/folder.ts";
@@ -24,6 +25,8 @@ export function standIn(room = Infinity) {
   const blobs = new Map<string, Uint8Array>();
   const versions: Entry[] = [];
   const used = () => [...head.values()].reduce((n, e) => n + e.size, 0);
+  const old: Old[] = [];
+  let clock = 1000;
   const remote: Remote = {
     async changes(since) {
       return { entries: [...head.values()].filter((e) => e.seq > since).sort((a, b) => a.seq - b.seq), seq };
@@ -40,12 +43,14 @@ export function standIn(room = Infinity) {
       if (used() - (now?.size ?? 0) + size > room) return { ok: false, refused: "Your library is over Ore Sync's free 1 GB." };
       const blob = sealed ? `b${blobs.size + 1}` : null;
       if (sealed && blob) blobs.set(blob, sealed);
+      if (now?.blob) old.push({ id, version: now.version, blob: now.blob, size: now.size, replaced: ++clock });
       const entry = { seq: ++seq, id, version: base + 1, blob, size };
       head.set(id, entry);
       versions.push(entry);
       return { ok: true, entry };
     },
   };
+  remote.versions = async () => old.filter((v) => blobs.has(v.blob)).sort((a, b) => b.replaced - a.replaced);
   return { remote, head, blobs, versions };
 }
 
@@ -1051,4 +1056,64 @@ test("the Mac sets a replaced copy aside in .ore/conflicts, which never syncs (F
   const [stamp] = readdirSync(join(mac.root, ".ore/conflicts"));
   expect(readFileSync(join(mac.root, ".ore/conflicts", stamp!, "items/a/meta.json"), "utf8")).toBe('{"title":"Mine"}');
   expect((await folderFiles(mac).list()).some((p) => p.startsWith(".ore"))).toBe(false);
+});
+
+describe("bringing back what sync deleted or replaced (F2163, issue 835 story 3)", () => {
+  test("a file deleted on one device is listed with its path and comes back on both", async () => {
+    const s = standIn();
+    const [mac, phone] = await devices(2, s.remote, [{ "skills.yaml": "x: 1", "items/a/doc.md": "the lesson" }]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    phone!.map.delete("items/a/doc.md");
+    await sync(phone!.d);
+    await sync(mac!.d);
+    expect(mac!.text()["items/a/doc.md"]).toBeUndefined();
+    const list = await restorable(mac!.d);
+    expect(list.map(({ path, deleted }) => ({ path, deleted }))).toEqual([{ path: "items/a/doc.md", deleted: true }]);
+    expect(await restore(mac!.d, list[0]!.blob)).toBe("items/a/doc.md");
+    expect(mac!.text()["items/a/doc.md"]).toBe("the lesson");
+    await sync(mac!.d);
+    await sync(phone!.d);
+    expect(phone!.text()).toEqual(mac!.text());
+    expect(phone!.text()["items/a/doc.md"]).toBe("the lesson");
+  });
+
+  test("a replaced file's earlier versions are listed newest first, and one can be put back", async () => {
+    const s = standIn();
+    const [mac] = await devices(1, s.remote, [{ "skills.yaml": "x: 1", "items/a/meta.json": "v1" }]);
+    await sync(mac!.d);
+    for (const v of ["v2", "v3"]) {
+      mac!.map.set("items/a/meta.json", enc.encode(v));
+      await sync(mac!.d);
+    }
+    const list = await restorable(mac!.d);
+    expect(list.map(({ path, version, deleted }) => ({ path, version, deleted }))).toEqual([
+      { path: "items/a/meta.json", version: 2, deleted: false },
+      { path: "items/a/meta.json", version: 1, deleted: false },
+    ]);
+    await restore(mac!.d, list[1]!.blob);
+    expect(mac!.text()["items/a/meta.json"]).toBe("v1");
+    await sync(mac!.d);
+    expect((await restorable(mac!.d))[0]).toMatchObject({ version: 3 });
+  });
+
+  test("only a version the server lists for this library is restored, and never over an edit made meanwhile", async () => {
+    const s = standIn();
+    const [mac] = await devices(1, s.remote, [{ "skills.yaml": "x: 1", "n.md": "v1" }]);
+    await sync(mac!.d);
+    mac!.map.set("n.md", enc.encode("v2"));
+    await sync(mac!.d);
+    await expect(restore(mac!.d, "nope")).rejects.toThrow("no longer kept");
+    const [v1] = await restorable(mac!.d);
+    const racing: Files = { ...mac!.files, write: async () => { throw new Changed("n.md"); } };
+    await expect(restore({ ...mac!.d, files: racing }, v1!.blob)).rejects.toThrow("changed");
+    expect(mac!.text()["n.md"]).toBe("v2");
+  });
+});
+
+test("an Ore Cloud from before it listed versions is said in words, not as a failed request", async () => {
+  const s = standIn();
+  const [mac] = await devices(1, s.remote, [{ "skills.yaml": "x: 1" }]);
+  s.remote.versions = async () => { throw new SyncError("not found", 404); };
+  await expect(restorable(mac!.d)).rejects.toThrow("can’t list earlier versions yet");
 });
