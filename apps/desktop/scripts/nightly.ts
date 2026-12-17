@@ -14,7 +14,8 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import pixelmatch from "pixelmatch";
 import { PNG } from "pngjs";
-import { loaded } from "./auto-update";
+import { check } from "./mac-load";
+import { withLock } from "../../../packages/core/src/lock";
 import { MAC_WALK, stepBody } from "./nightly-walk";
 import { testSyncEnv } from "./mock/sync-env";
 
@@ -57,38 +58,29 @@ function seed(name: string): string {
   return lib;
 }
 
-/** Builds "Ore Nightly" unless this commit's is already there. Holds the installer's lock: both write apps/desktop/dist. */
+/** Only one Nightly at a time writes this target. A killed build's lock is reclaimed by core (F662). */
 async function build(): Promise<string> {
+  return withLock(join(root, "build.lock"), buildNightly, 20 * 60_000);
+}
+
+async function buildNightly(): Promise<string> {
   const app = join(target, "release/bundle/macos/Ore Nightly.app");
   const stamp = join(root, "built");
   const head = spawnSync("git", ["-C", repo, "rev-parse", "HEAD"], { encoding: "utf8" }).stdout.trim();
   if (existsSync(app) && existsSync(stamp) && readFileSync(stamp, "utf8") === head) return app;
-  const lock = join(cache, "app-install.lock");
-  for (let i = 0; ; i++) {
-    try {
-      mkdirSync(lock);
-      break;
-    } catch {
-      if (i > 120) throw new Error("the app installer held its lock for 20 minutes");
-      await Bun.sleep(10_000);
-    }
-  }
-  // Stopped part-way (Ctrl-C, a logout), the lock must not stay: the installer skips while it is there.
   // The build runs in its own process group, so a stop reaches cargo and rustc under `bun run tauri` too (killing
   // only the child left them building, 2026-11-29).
   let child: ReturnType<typeof spawn> | undefined;
-  const free = () => rmSync(lock, { recursive: true, force: true });
   const stop = () => {
     try {
       if (child?.pid) process.kill(-child.pid, "SIGTERM");
     } catch {}
-    free();
     process.exit(130);
   };
   process.on("SIGINT", stop).on("SIGTERM", stop);
   try {
     log("building Ore Nightly");
-    const c = (child = spawn("bun", ["run", "tauri", "build", "--features", "webdriver", "--config", "src-tauri/tauri.release.json", "--config", "src-tauri/tauri.nightly.json", "--bundles", "app"], {
+    const c = (child = spawn("/bin/sh", ["scripts/build-mac.sh", "--nightly"], {
       cwd: desktop, env: { ...process.env, CARGO_TARGET_DIR: target }, stdio: ["ignore", "pipe", "pipe"], detached: true,
     }));
     let said = "";
@@ -96,15 +88,10 @@ async function build(): Promise<string> {
     c.stderr!.on("data", (d) => (said = (said + d).slice(-20_000)));
     const code = await new Promise<number | null>((done) => c.on("close", done));
     if (code !== 0) throw new Error(`the build failed:\n${said.trim().split("\n").slice(-20).join("\n")}`);
+    // Report both first executions as well as the first window's launch time.
+    for (const check of said.match(/Checked bundled (?:helper|app) in [0-9]+ ms\./g) ?? []) log(check);
   } finally {
-    free();
     process.off("SIGINT", stop).off("SIGTERM", stop);
-    // A pull that landed during the build found the lock and skipped its install (the hook counts on the lock's
-    // holder to install the latest): run it now, as the auto-update's retry does.
-    const built = existsSync(join(cache, "app-built")) ? readFileSync(join(cache, "app-built"), "utf8").trim() : "";
-    const at = (...a: string[]) => spawnSync("git", ["-C", repo, ...a], { encoding: "utf8" }).stdout.trim();
-    if (at("rev-parse", "--abbrev-ref", "HEAD") === "master" && built && built !== at("rev-parse", "HEAD"))
-      spawnSync("/bin/sh", [join(repo, ".githooks/post-commit")], { cwd: repo, env: { ...process.env, ORE_INSTALL_RETRY: "1" } });
   }
   writeFileSync(stamp, head);
   return app;
@@ -306,7 +293,7 @@ ${changed.map((r) => `<h2>${esc(r.name.slice(0, -4))} · ${r.pct!.toFixed(1)}% d
 }
 
 async function pass(sides: { mac: boolean; phone: boolean }) {
-  const why = loaded();
+  const why = check(true);
   if (why) return log(`skipped: ${why}`);
   const d = new Date();
   const night = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

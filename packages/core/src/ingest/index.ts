@@ -10,13 +10,13 @@ import { parseFrontmatter, stringifyFrontmatter } from "../frontmatter.ts";
 import { deviceName, latestRevs, realNow, sha256, subdirs, writeAtomic } from "../fsutil.ts";
 import { isUlid, nowIso, ulid } from "../ids.ts";
 import { THEIRS_FIRST_MS, importQueued } from "../inbox.ts";
-import { allItems, createItem, findItem, keepPreview, ItemMetaSchema, readItemDir, setItemArchived, sourceFile, updateItemMeta, writeSource, type Asset, type Item, type ItemMeta, type ItemType, type NewItem } from "../items.ts";
+import { allItems, clearLaterAfterKeep, findItem, ItemMetaSchema, readItemDir, sourceFile, updateItemMeta, writeSource, type Asset, type Item, type ItemMeta, type ItemType, type NewItem } from "../items.ts";
 import { audiobookWords, type BookAudio } from "../audiobook.ts";
 import { paths, type Library } from "../library.ts";
 import { proseLines } from "../links.ts";
 import { withLock } from "../lock.ts";
 import { keepOriginalView, savedHtmlView, VIEW_HTML, VIEW_MANIFEST } from "../original-view.ts";
-import { loadSkills, setItemSkills, unarchiveFiled } from "../skills.ts";
+import { createFiledItem, fileItemSkills, type ImportFiling } from "../skills.ts";
 import { localImageSaves, saveImages, withImages } from "./assets.ts";
 import { recordEnd } from "../cut.ts";
 import { chapterLines } from "../ai/recall.ts";
@@ -39,6 +39,8 @@ const epubToDoc = async (bytes: Uint8Array) => (await import("./epub.ts")).epubT
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
 
 export interface AddOptions {
+  /** An inbox entry may be retried independently on the phone and Mac. */
+  capture?: NewItem["capture"];
   type?: ItemType;
   skills?: string[];
   /** Long steps (transcribing audio) report 0..1, and a line to show when there is one. */
@@ -684,21 +686,31 @@ async function prepareSource(input: string, opts: AddOptions, isUrl: boolean) {
   return withImages(draft, opts.imagesIn);
 }
 
+/** What one source actually changed, for Add and for shares read from the inbox. */
+export function importedSource(item: Item & Partial<Kept>) {
+  return {
+    // An open Feed preview reused its file, but this is the first time it was saved.
+    id: item.meta.id, title: item.meta.title, kept: !!item.kept && !item.fromFeed,
+    ...(item.fromFeed && { fromFeed: true, previewVersion: item.previewVersion }),
+    ...(item.revived?.length && { revived: item.revived }),
+    ...(item.kept && { filed: item.filed, preserved: item.preserved, topicSkills: item.topicSkills, restored: item.restored, status: item.meta.status, skills: item.meta.skills }),
+  };
+}
+
 /** In-process imports on iPhone. Snapshot a shared file under the same lock as
  *  removal. Fetch remote images from the snapshot before taking another turn. */
 export async function importOnPhone(lib: Library, turn: Turn) {
-  const describe = (i: Item & Partial<Kept>) => ({ id: i.meta.id, title: i.meta.title, kept: !!i.kept });
-  const add = async (path: string, skills: string[]) => describe(await addSource(lib, path, { skills, owe: true }));
+  const add = async (path: string, skills: string[]) => importedSource(await addSource(lib, path, { skills, owe: true }));
   const result = await importQueued(lib, add, Date.now(), {
     turn,
-    async prepare(url, skills, file) {
-      const opts = { skills, owe: true };
-      if (file) {
+    async prepare(url, capture) {
+      const opts = { skills: capture.skills, owe: true, capture };
+      if (capture.file) {
         const draft = await turn(() => fromFile(resolve(url), opts, url));
         if (!draft.body.trim() && !draft.owed?.length) throw new Error("Found no text to read in that. Copy the text and paste it here instead.");
         const ready = await withImages(draft);
         const picture = await prepareWebPicture(ready);
-        return async () => describe(await saveSource(lib, url, opts, false, ready, picture));
+        return async () => importedSource(await saveSource(lib, url, opts, false, ready, picture));
       }
       if (!/^https?:\/\//i.test(url) || !URL.canParse(url)) throw new Error("That link looks cut off. Copy it again from the address bar.");
       const input = untracked(url);
@@ -706,12 +718,12 @@ export async function importOnPhone(lib: Library, turn: Turn) {
         return async () => {
           const had = byLink(lib, input, true);
           if (!had) throw new Error("The saved source changed. Try adding it again.");
-          return describe(await keep(lib, had, opts));
+          return importedSource(await keep(lib, had, opts));
         };
       }
       const ready = await prepareSource(input, opts, true);
       const picture = await prepareWebPicture(ready);
-      return async () => describe(await saveSource(lib, input, opts, true, ready, picture));
+      return async () => importedSource(await saveSource(lib, input, opts, true, ready, picture));
     },
   });
   return { ...result, filled: [] };
@@ -721,17 +733,16 @@ async function saveSource(lib: Library, input: string, opts: AddOptions, isUrl: 
   // The same file added again (dropped twice, or a copy) is the source already here.
   let same = !isUrl && sameFile(lib, ready);
   // Looked for again under the write lock: the same link or file added at once by another add (F572).
-  const made = same ? undefined : await createItem(lib, { ...ready, skills: opts.skills, preview: opts.preview }, () => (isUrl ? byLink(lib, input, true) : sameFile(lib, ready)));
+  const made = same ? undefined : await createFiledItem(lib, { ...ready, skills: opts.skills, preview: opts.preview, capture: opts.capture }, () => (isUrl ? byLink(lib, input, true) : sameFile(lib, ready)));
   if (made?.already && opts.preview) return made; // a Feed post opened twice at once is still only being read
   if (made?.already) same = made;
-  const item = same ? await keep(lib, same, opts, ready) : made!;
+  const item: Item & Partial<Kept> = same ? await keep(lib, same, opts, ready) : made!;
   if (!isUrl && resolve(input).startsWith(paths.inbox(lib) + sep)) unlinkSync(resolve(input));
   if (!same && ready.owed?.length) {
     mkdirSync(paths.inbox(lib), { recursive: true });
     writeAtomic(owedNote(lib, item.meta.id), JSON.stringify({ id: item.meta.id, owed: ready.owed, device: deviceName(), added: nowIso(), ...((await canFill(item)) ? { self: true } : {}), ...(ready.listen ? { audio: ready.listen } : {}) }) + "\n");
   }
   if (!same) await makeThumbnail(item, { from: ready.picture, prepared });
-  if (!opts.preview) await unarchive(lib, opts.skills); // a Feed post read as a preview isn't filed
   return item;
 }
 
@@ -781,11 +792,6 @@ export async function peekLink(input: string): Promise<Peek | null> {
   return why ? { refused: why } : { title: w.title, author: w.author, words: wordCount(w.markdown), type: "article" };
 }
 
-/** A new source filed under an archived skill brings the skill back (D173). */
-export async function unarchive(lib: Library, skills: string[] | undefined): Promise<void> {
-  if (skills?.length && loadSkills(lib).skills.some((s) => s.archived && skills.includes(s.id))) await withLock(paths.lock(lib), () => unarchiveFiled(lib, skills));
-}
-
 /** A reader upgrade can change the extracted text of the very same book. For self-contained
  *  documents also compare the original, checking size before reading any bytes. A saved page
  *  or Markdown file may depend on neighbouring files, so its bytes alone aren't its content. */
@@ -821,7 +827,7 @@ function sameText(lib: Library, body: string): Item | undefined {
 }
 
 /** Kept sources: what adding one again did, so the app can say it ("Added to AI", "back from Archived"). */
-export type Kept = { kept: true; filed: string[]; restored: boolean; fromFeed: boolean };
+export type Kept = ImportFiling & { kept: true; revived?: string[]; restored: boolean; fromFeed: boolean; previewVersion?: string };
 
 /** A source already in the library, added again: filed under the new skills too, and back from the
  *  archive if it was there, since adding it again means he wants it. */
@@ -841,12 +847,11 @@ async function keep(lib: Library, had: Item, opts: AddOptions, draft?: NewItem):
     if (draft.originalView && original && bytes && Buffer.from(bytes).equals(readFileSync(original))) keepOriginalView(current.dir, draft.originalView);
   });
   // A post he was previewing from the Feed, added on purpose: it is a source now.
-  const fromFeed = await keepPreview(lib, had.meta.id);
-  const filed = (opts.skills ?? []).filter((k) => !had.meta.skills.includes(k));
-  if (filed.length) await setItemSkills(lib, had.meta.id, [...had.meta.skills, ...filed]);
-  const restored = !!had.meta.archived_at;
-  if (restored) await setItemArchived(lib, had.meta.id, false);
-  return { ...findItem(lib, had.meta.id), kept: true, filed, restored, fromFeed };
+  const { meta, filed, preserved, topicSkills, restored, revived, fromFeed, previewVersion } = await fileItemSkills(lib, had.meta.id, { filed: opts.skills ?? [], restore: true, keepPreview: true });
+  if (fromFeed) await clearLaterAfterKeep(lib);
+  // The receipt needs the skills at the time we held the filing lock. A
+  // second filing may already have landed while clearing Later.
+  return { ...findItem(lib, had.meta.id), meta, kept: true, filed, preserved, topicSkills, restored, revived, fromFeed, previewVersion };
 }
 
 /** Whether a link reads best by fetching it (a video's transcript, a GitHub file, a PDF), not from the
@@ -864,9 +869,8 @@ export async function addTab(lib: Library, opts: AddOptions & { tab?: Tab } = {}
   if (had) return addSource(lib, tab.url, opts);
   const host = new URL(tab.url).host;
   const draft = await tabDraft(tab, host);
-  const item = await createItem(lib, { ...(await withImages(draft)), skills: opts.skills });
+  const item = await createFiledItem(lib, { ...(await withImages(draft)), skills: opts.skills });
   await makeThumbnail(item);
-  await unarchive(lib, opts.skills);
   return item;
 }
 
@@ -913,9 +917,7 @@ export async function addText(lib: Library, text: string, opts: AddOptions & { h
   const same = sameText(lib, body);
   if (same) return keep(lib, same, opts);
   const title = md.title || nameFromLine(firstWords(body));
-  const item = await createItem(lib, { type: "markdown", title, author: md.author, published: md.published, body, source: { ext: draft ? "html" : "md", data: source }, assets, skills: opts.skills });
-  await unarchive(lib, opts.skills);
-  return item;
+  return createFiledItem(lib, { type: "markdown", title, author: md.author, published: md.published, body, source: { ext: draft ? "html" : "md", data: source }, assets, skills: opts.skills });
 }
 
 /** Pasted HTML as a Markdown source, its paste kept whole as the original (source.html), which a
@@ -1062,8 +1064,7 @@ export async function addSnippet(lib: Library, s: SnippetInput): Promise<{ item:
   if (!body.trim()) throw new Error("snippet text is empty");
   // A captured selection is plain text from another app, so its first line is its name as it stands ("#1 in sales").
   const title = nameFromLine(body.split("\n")[0]!);
-  const item = await createItem(lib, { type: "snippet", title, body, url: s.url, source_app: s.app, skills: s.skills });
-  await unarchive(lib, s.skills);
+  const item = await createFiledItem(lib, { type: "snippet", title, body, url: s.url, source_app: s.app, skills: s.skills });
   const annotation = addHighlight(item, { exact: item.body.trim(), intent: s.intent ?? "keep", note: s.note, point: s.point, when: s.when });
   return { item, annotation };
 }

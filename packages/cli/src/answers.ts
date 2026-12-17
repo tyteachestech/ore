@@ -3,10 +3,16 @@
 // Types only. The app (apps/desktop/src/ore.ts) imports these and nothing else from here; before this file it
 // kept its own copies, and one had drifted (a search hit's `item` and `snippet`).
 import type {
-  AnchoredAnnotation, askAboutCard, attachAudiobook, chapterRecallFeedback, cardHistory, DiagramResult, explainTerm, gradeAnswer, importOpml, itemCardSkills, NotesResult, QuestionView, readExerciseChat, recallFeedback, recapAt, research, sourceExcerpt, transcriptOf, TryView,
+  AnchoredAnnotation, archiveSkill, setItemArchived, setItemPinned, askAboutCard, attachAudiobook, chapterRecallFeedback, cardHistory, DiagramResult, explainTerm, gradeAnswer, importOnPhone, importOpml, itemCardSkills, NotesResult, QuestionView, readExerciseChat, recallFeedback, recapAt, research, sourceExcerpt, transcriptOf, TryView,
 } from "@ore/core";
 import type { Highlighted, ListedSource, ShownSource } from "./cmd-items.ts";
-import type { DueRow, ShownCard, SkillStatsRow } from "./cmd-study.ts";
+export type { AddedCourse, AddedSource, AppliedFiling, InboxImports, QuestionList, SavedTry, SourceList, TryList } from "./cmd-items.ts";
+export type { FeedData, KeptPost, ReleasedPost } from "./cmd-feed.ts";
+import type { DueRow, ReviewOpening, ReviewRow, ShownCard, SkillStatsRow } from "./cmd-study.ts";
+
+/** Whether an archive or restore changed the source or skill. */
+export type ArchiveChange = Awaited<ReturnType<typeof archiveSkill | typeof setItemArchived>>;
+export type PinChange = Awaited<ReturnType<typeof setItemPinned>>;
 
 /** `ore peek <url>`: what a link will come in as, or why it would be refused; null when there is nothing quick to read. */
 export type { Peek } from "@ore/core";
@@ -14,10 +20,13 @@ export type { Backlink, CardGem, Evidence, Intent, Prequestion, Priority, Review
 /** One opening passage from `ore excerpt`. */
 export type SourceExcerpt = NonNullable<ReturnType<typeof sourceExcerpt>>;
 export type { SessionEnd } from "./cmd-study.ts";
+export type { BackgroundFailure } from "./background.ts";
+export type BackgroundRetry = ReturnType<typeof import("./background.ts").retryResult>["data"];
 /** `ore feed import`: the feeds an OPML file listed, followed, already followed, or skipped with why. */
 export type FeedImport = Awaited<ReturnType<typeof importOpml>>;
 /** An entry returned by `ore inbox`, whether a link or a shared file. */
 export type { QueuedLink as Waiting } from "@ore/core";
+export type PhoneImports = Awaited<ReturnType<typeof importOnPhone>>;
 
 /** One shape for an answer built in more than one way: what every way holds, and what only some do as it may be there. */
 type Any<U> = Pick<U, keyof U> & { [K in U extends unknown ? keyof U : never]?: U extends unknown ? (K extends keyof U ? U[K] : never) : never };
@@ -56,6 +65,11 @@ export type Feedback = Said<typeof recallFeedback>;
 export type ChapterFeedback = Omit<Said<typeof chapterRecallFeedback>, "item" | "chapter">;
 /** `ore due`: one exercise in queue order. */
 export type DueEntry = DueRow;
+/** `ore due --review`, the session's copy of the queue. */
+export type ReviewEntry = ReviewRow;
+/** `ore due --review --with-today`, with the opening exercise when requested and available. */
+export type { ReviewOpening };
+export type ReviewProgress = NonNullable<ReviewOpening["today"]>;
 /** `ore card show` and `ore card set`. */
 export type CardFull = Any<ShownCard>;
 export type CardHistory = ReturnType<typeof cardHistory>;
@@ -70,5 +84,9 @@ export type Grade = Awaited<ReturnType<typeof gradeAnswer>>;
 export type SyncResult = import("@ore/core/sync/client").Result;
 /** `ore sync history`: earlier versions of synced notes. */
 export type SyncHistory = Awaited<ReturnType<typeof import("@ore/core/sync/mac").noteHistory>>;
+/** `ore sync on`, `ore sync code` and `ore sync join`. */
+export type { SyncCode } from "./cmd-sync.ts";
 /** `ore sync status`. */
 export type SyncStatus = import("@ore/core/sync/mac").SyncStatus;
+/** `ore sync local --confirm`. */
+export type SyncMove = Awaited<ReturnType<typeof import("@ore/core/sync/mac").moveLocal>>;

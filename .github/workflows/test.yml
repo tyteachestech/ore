@@ -36,8 +36,8 @@ jobs:
       - run: bun run typecheck
       # React's rule that hooks run in the same order every render; nothing else, so the bar is bugs, not style.
       - run: bun run lint
-      # The shell scripts that reinstall the app (shellcheck comes with the runner).
-      - run: shellcheck -S warning .githooks/* apps/desktop/scripts/mac-load.sh
+      # The build script and the inert legacy hooks (shellcheck comes with the runner).
+      - run: shellcheck -S warning .githooks/* apps/desktop/scripts/mac-load.sh apps/desktop/scripts/build-mac.sh apps/desktop/scripts/check-dmg.sh
       - run: bun test
       - run: bun run --cwd apps/desktop build
       # The iPhone bundle has its own Vite setup (D78): a core import only Bun understands breaks it and nothing else.

@@ -4,16 +4,15 @@
 // writes is the Mac's own code (`../feed-actions.ts`); only how he asks differs.
 import { opening, useOpening } from "../opening";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { citeSources, copyCited } from "../cite";
 import { PostThumb } from "../Feed";
-import { EMPTY_RECENT, emptyRecent, FEED_VIEWS, feedReads, screenFeedsIo, feedGroups, feedIsStale, markFeedLater, markFeedRead, moveFeed, muteFeedWord, postDay, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost, type FeedShow, type FeedViewId } from "../feed-actions";
+import { EMPTY_RECENT, emptyRecent, FEED_VIEWS, feedGroups, useFeedRead, markFeedLater, markFeedRead, moveFeed, postDay, shownPosts, unfollowFeed, type FeedInfo, type FeedPost, type FeedShow, type FeedViewId } from "../feed-actions";
 import { Plus } from "../icons";
 import { askFirst, MoreButton, WithMenu, type MenuAction } from "../Menu";
-import { ore } from "../ore";
 import { Trap } from "../Trap";
-import { errorText, load, save, singleFlight, useFocusWhileMounted, useLibraryChanges, type Notify } from "../util";
-import { Working } from "../Working";
+import { errorText, load, save, useFocusWhileMounted, type Notify } from "../util";
+import { useLate, Working } from "../Working";
 import { useRowSwipe } from "./row-swipe";
 import { letDown, sheetLayer, useSwipeDown } from "./sheet";
 
@@ -98,11 +97,7 @@ function MuteSheet({ feed, onMute, onClose }: { feed: FeedInfo; /** One word mut
 /** The Feed's list. `tick`: bumped when a post he read was closed, so read marks and kept posts show.
  *  `refresh`: set to the check for new posts, which the list's pull runs (Mail, News). */
 export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: number; notify: Notify; onOpen: (post: FeedPost) => Promise<void>; onFollow: () => void; refresh: MutableRefObject<(() => void) | null> }) {
-  const [data, setData] = useState<FeedData | null>(null);
-  const dataNow = useRef(data);
-  dataNow.current = data;
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [checking, setChecking] = useState(false);
+  const { data, loadError, check, checking, trying, retryRead, feedsIo, marks, setMute } = useFeedRead(tick, notify);
   const [view, setViewState] = useState<FeedViewId>(() => {
     const v = load("ore.feed.view");
     return v === "byfeed" || v === "later" ? v : "recent";
@@ -115,46 +110,12 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
   /** Posts read while he is on the Feed stay in Unread, dimmed, until he leaves it: the list keeps its place (Mail). */
   const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
 
-  // As on the Mac: a read never draws over a mark made while it was out.
-  const reads = useRef(feedReads()).current;
-  const read = useCallback(async () => {
-    try {
-      const d = await reads.read(() => ore<FeedData>("feed"));
-      setData(d);
-      setLoadError(null);
-      return d;
-    } catch (e) {
-      setLoadError(errorText(e));
-      return null;
-    }
-  }, []);
-  const notifyNow = useRef(notify);
-  notifyNow.current = notify;
-  // One check at a time: a pull while one runs gets that one.
-  const check = useRef(
-    singleFlight(async () => {
-      setChecking(true);
-      try {
-        setData(await reads.read((again) => ore<FeedData>("feed", ...(again ? [] : ["--refresh"]))));
-        setLoadError(null);
-      } catch (e) {
-        notifyNow.current(errorText(e), "error");
-      } finally {
-        setChecking(false);
-      }
-    }),
-  ).current;
   useEffect(() => {
     refresh.current = () => void check();
     return () => void (refresh.current = null);
   }, [refresh, check]);
-  // The fetched posts are this iPhone's own (the library's index is kept per device): they are checked when the
-  // Feed opens, at most every half hour, as on the Mac. What he marked, kept for later or muted comes from the
-  // library's files, so the Mac's changes show on the next read.
-  const changes = useLibraryChanges();
-  useEffect(() => {
-    void read().then((d) => d && feedIsStale(d) && void check());
-  }, [read, check, tick, changes]);
+  const slowOpen = useLate(!data && !loadError, 300);
+  const slowRetry = useLate(trying, 300);
 
   const feeds = data?.feeds ?? [];
   // The first feed followed takes the empty Feed's Follow button away with focus on it: the view's button takes
@@ -171,25 +132,6 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
   const shown = useMemo(() => shownPosts(data?.posts ?? [], { view, show, kept }), [data, view, show, kept]);
   const groups = useMemo(() => feedGroups(feeds, shown), [feeds, shown]);
 
-  const marks = { notify, run: reads.run(ore), show: (update: (posts: FeedPost[]) => FeedPost[]) => (reads.marked(), setData((d) => d && { ...d, posts: update(d.posts) })) };
-  const feedsIo = screenFeedsIo(dataNow, setData, { notify, run: ore, read: () => void read() });
-  // A feed's muted words, as the Mac's Feed keeps them: each step touches only its own word (`muteFeedWord`), and
-  // the list as the screen has it is held here by feed, so a write reads it before React has drawn it.
-  const muteNow = useRef(new Map<string, string[]>());
-  const setMute = (f: FeedInfo, word: string, on: boolean) => {
-    const words = () => muteNow.current.get(f.url) ?? dataNow.current?.feeds.find((x) => x.url === f.url)?.mute ?? [];
-    return muteFeedWord(f, word, on, {
-      notify,
-      run: ore,
-      words,
-      show: (update) => {
-        const next = update(words());
-        muteNow.current.set(f.url, next);
-        setData((d) => d && { ...d, feeds: d.feeds.map((x) => (x.url === f.url ? { ...x, mute: next } : x)) });
-      },
-      settled: () => (muteNow.current.delete(f.url), void read()),
-    });
-  };
   const setRead = (p: FeedPost) => void markFeedRead(p, !p.read, marks);
   const setLater = (p: FeedPost) => void markFeedLater(p, !p.later, marks);
   const open = (p: FeedPost) => {
@@ -254,14 +196,16 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
         {/* In Later it stays, even with nothing left there: the way back to the other views, and where focus is. */}
         {(!!feeds.length || laterKept || view === "later") && <MoreButton label={`Feed view: ${viewName}`} className="phone-head-tool" icon={viewName} actions={viewMenu} />}
       </div>
-      {loadError ? (
+      {loadError && (
         <p className="phone-error" role="alert">
           {loadError}{" "}
-          <button className="phone-back" onClick={() => void read()}>
-            Try again
+          <button className="phone-back" aria-busy={trying} aria-label={trying && slowRetry ? "Trying again…" : undefined} onClick={() => void retryRead()}>
+            {trying && slowRetry ? <Working stage="read" label="Trying again…" /> : "Try again"}
           </button>
         </p>
-      ) : !data ? null : !feeds.length && (view !== "later" || !laterKept) ? (
+      )}
+      {!data && !loadError && !checking && slowOpen && <p className="phone-empty"><Working stage="read" label="Opening your feeds…" /></p>}
+      {!data ? null : !feeds.length && (view !== "later" || !laterKept) ? (
         <div className="phone-empty phone-feed-empty">
           <p>Follow a blog, a newsletter or a YouTube channel. Its posts land here, and only one you highlight or write a note on is saved.</p>
           <button className="pill-btn" onClick={onFollow}>

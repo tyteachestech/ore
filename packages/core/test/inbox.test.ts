@@ -275,3 +275,113 @@ test("an image in a queued document never holds a phone write turn", async () =>
     expect(locks).toEqual([false]);
   } finally { globalThis.fetch = before; }
 });
+
+test("retrying a share interrupted after its original was written imports it exactly once (F1723)", async () => {
+  const { importOnPhone } = await import("../src/ingest/index.ts");
+  const { listItems } = await import("../src/items.ts");
+  const { folderFiles } = await import("../src/sync/folder.ts");
+  const lib = await tempLibrary();
+  const path = join(import.meta.dir, "fixtures/intake/files/math-note.md");
+  const q = queueFile(lib, path);
+  // Stop the process at a real write boundary. No catch or cleanup can run.
+  const child = Bun.spawnSync([process.execPath, "-e", `
+    import { mock } from "bun:test";
+    import * as fs from "node:fs";
+    const rename = fs.renameSync;
+    mock.module("node:fs", () => ({ ...fs,
+      renameSync(a, b) { rename(a,b); if (b.endsWith("/source.md")) process.exit(42); }
+    }));
+    const { importOnPhone } = await import(${JSON.stringify(join(import.meta.dir, "../src/ingest/index.ts"))});
+    await importOnPhone(${JSON.stringify(lib)}, f => f());
+  `], { env: { ...process.env, ORE_LIBRARY: lib.root, ORE_NO_ENRICH: "1" } });
+  expect(child.exitCode).toBe(42);
+  expect(readFileSync(join(paths.inbox(lib), q.file!))).toEqual(readFileSync(path));
+  const visible = (await folderFiles(lib).list()).filter((p) => p.includes("source.md"));
+  const next = await importOnPhone(lib, (f) => f());
+  expect({ visible, errors: next.errors }).toEqual({ visible: [], errors: [] });
+  expect(listItems(lib).map(i => i.meta.id)).toEqual([q.id]);
+  expect(readFileSync(join(listItems(lib)[0]!.dir, "source.md"))).toEqual(readFileSync(path));
+  expect(queuedLinks(lib)).toEqual([]);
+  expect((await importOnPhone(lib, (f) => f())).added).toEqual([]);
+});
+
+test("a repeated share ID cannot overwrite an unrelated file or consume the new capture", async () => {
+  const { importOnPhone } = await import("../src/ingest/index.ts");
+  const { createItem, listItems } = await import("../src/items.ts");
+  const { renameSync } = await import("node:fs");
+  const lib = await tempLibrary();
+  const saved = await createItem(lib, { type: "markdown", title: "Old", body: "This source must remain." });
+  const path = join(lib.root, "new.md");
+  writeFileSync(path, "# New\n\nA different file was shared.\n");
+  const waiting = queueFile(lib, path);
+  renameSync(join(paths.inbox(lib), waiting.id + ".file.json"), join(paths.inbox(lib), saved.meta.id + ".file.json"));
+  const attempt = await importOnPhone(lib, async (run) => run());
+  expect(attempt.errors[0]?.error).toContain("ID");
+  expect(listItems(lib).map(i => i.body)).toEqual(["This source must remain."]);
+  expect(readFileSync(join(paths.inbox(lib), queuedLinks(lib)[0]!.file!), "utf8")).toContain("A different file was shared.");
+});
+
+// F1772. The file and its request are one retry even when skills.yaml is still readable.
+for (const shared of [true, false]) test(`an unavailable archived skill leaves a new ${shared ? "share" : "direct add"} intact for retry`, async () => {
+  const { addSource, importOnPhone } = await import("../src/ingest/index.ts");
+  const { archiveSkill, loadSkills } = await import("../src/skills.ts");
+  const { allItems } = await import("../src/items.ts");
+  const lib = await tempLibrary();
+  const path = join(import.meta.dir, "fixtures/intake/files/math-note.md");
+  const file = shared ? queueFile(lib, path, ["learning"]) : undefined;
+  const waiting = file ? join(paths.inbox(lib), file.file!) : path;
+  const original = readFileSync(path);
+  await archiveSkill(lib, "learning", true);
+  const blocked = join(lib.root, ".skills.yaml.icloud");
+  writeFileSync(blocked, "unavailable");
+  const add = () => addSource(lib, path, { skills: ["learning"] });
+  const receive = () => importOnPhone(lib, f => f());
+  if (file) expect(await receive()).toMatchObject({ added: [], errors: [{ id: file.id, error: expect.stringContaining("iCloud") }] });
+  else await expect(add()).rejects.toThrow(/iCloud/);
+  const ids = () => allItems(lib, { preview: true }).map(i => i.meta.id);
+  expect({ published: ids(), waiting: queuedLinks(lib).map(l => l.id), intact: existsSync(waiting) })
+    .toEqual({ published: [], waiting: file ? [file.id] : [], intact: true });
+  expect(readFileSync(waiting)).toEqual(original);
+  expect(loadSkills(lib).skills.find(s => s.id === "learning")!.archived).toBe(true);
+  unlinkSync(blocked);
+  const item = file ? (await receive()).added[0]! : await add();
+  expect(item.revived).toEqual(["learning"]);
+  expect(ids()).toEqual(["meta" in item ? item.meta.id : item.id]);
+  if (file) expect(ids()).toEqual([file.id]);
+  expect(queuedLinks(lib)).toEqual([]);
+  expect(loadSkills(lib).skills.find(s => s.id === "learning")!.archived).toBeUndefined();
+});
+
+test("a repeated share under its existing archived skill still revives it and keeps the attachment on failure (F1774)", async () => {
+  const { addSource, importOnPhone } = await import("../src/ingest/index.ts");
+  const { archiveSkill, loadSkills } = await import("../src/skills.ts");
+  const lib = await tempLibrary();
+  const path = join(import.meta.dir, "fixtures/intake/files/math-note.md");
+  const existing = await addSource(lib, path, { skills: ["learning"] });
+  const file = queueFile(lib, path, ["learning"]);
+  await archiveSkill(lib, "learning", true);
+  const blocked = join(lib.root, ".skills.yaml.icloud");
+  writeFileSync(blocked, "unavailable");
+  const receive = () => importOnPhone(lib, f => f());
+  expect(await receive()).toMatchObject({ added: [], errors: [{ id: file.id, error: expect.stringContaining("iCloud") }] });
+  expect(queuedLinks(lib).map(q => q.id)).toEqual([file.id]);
+  unlinkSync(blocked);
+  expect(await receive()).toMatchObject({ added: [{ id: existing.meta.id, kept: true, revived: ["learning"] }] });
+  expect(loadSkills(lib).skills.find(s => s.id === "learning")!.archived).toBeUndefined();
+  expect(queuedLinks(lib)).toEqual([]);
+});
+
+test("a failed source write leaves its skill archived byte for byte", async () => {
+  const { addSource } = await import("../src/ingest/index.ts");
+  const { archiveSkill } = await import("../src/skills.ts");
+  const lib = await tempLibrary();
+  await archiveSkill(lib, "learning", true);
+  const archived = readFileSync(paths.skills(lib));
+  // A file where the year's source folder should go blocks a new source.
+  const blocker = join(paths.items(lib), String(new Date().getUTCFullYear()));
+  writeFileSync(blocker, "occupied");
+  const path = join(import.meta.dir, "fixtures/intake/files/math-note.md");
+  await expect(addSource(lib, path, { skills: ["learning"] })).rejects.toThrow();
+  expect(readFileSync(paths.skills(lib))).toEqual(archived);
+  expect(readFileSync(blocker, "utf8")).toBe("occupied");
+});

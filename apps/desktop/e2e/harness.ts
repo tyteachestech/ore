@@ -4,6 +4,7 @@ import { newMutedPage } from "./test-page";
 import { controlsScript, KNOWN } from "./controls";
 import { middayZone } from "./midday";
 import { chromium, devices, webkit, type Browser, type Locator, type Page } from "playwright";
+import type { CardFull, ReviewOpening } from "../src/ore";
 import { appendFileSync, chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -182,11 +183,11 @@ async function phoneApp(): Promise<string> {
  *  both apps do on his iCloud library. iCloud's own delay isn't stood in for: the phone reads the Mac's changes when
  *  it scans, as it does when it comes back and every 30 s. */
 let shell: ReturnType<typeof serveShell> | undefined;
-export const phoneOnMacLibrary = () => openPhone((shell ??= serveShell(() => LIB)).port!);
+export const phoneOnMacLibrary = (afterShell = "") => openPhone((shell ??= serveShell(() => LIB)).port!, afterShell);
 
 /** The phone app as he holds it: WebKit at 390×844 with touch, dark (D78). Journeys tap with `tap()`, a real touch.
  *  `shellPort`: a stand-in for the shell's library commands, so the phone mounts a folder instead of the snapshot. */
-async function openPhone(shellPort?: number): Promise<Page> {
+async function openPhone(shellPort?: number, afterShell = ""): Promise<Page> {
   const url = await phoneApp();
   const page = await newMutedPage(await safariBrowser(), { ...devices["iPhone 14"], viewport: { width: 390, height: 844 }, colorScheme: "dark" });
   page.setDefaultTimeout(8000);
@@ -197,7 +198,7 @@ async function openPhone(shellPort?: number): Promise<Page> {
   // What the app's Tauri shell gives the page and a browser lacks: an image saved with a source loads through it.
   // A source's own files come from the phone build's dev server (vite.config.ts `/library-file`), as the shell's
   // asset protocol serves them from the folder.
-  if (shellPort) await page.addInitScript(phoneShell(shellPort));
+  if (shellPort) await page.addInitScript(phoneShell(shellPort) + "\n" + afterShell);
   await page.addInitScript(`window.__TAURI_INTERNALS__ ??= { convertFileSrc: (p) => "/library-file" + p, transformCallback: () => 0, invoke: () => Promise.reject(new Error("no Tauri here")) }`);
   await page.addInitScript(HYGIENE);
   await page.addInitScript(controlsScript(true));
@@ -660,6 +661,24 @@ export const ore = (...args: string[]) =>
     return r.json();
   });
 
+/** The first exercise can travel with the queue. Reads after that (including Undo)
+ *  need the same fixture. Leave the order and the rest of the library alone. */
+export async function withReviewExercise(page: Page, edit: (exercise: CardFull) => void) {
+  await page.route(/\/ore$/, async (route) => {
+    const args = (route.request().postDataJSON() as { args?: string[] }).args ?? [];
+    const opening = args[0] === "due" && args.includes("--with-first");
+    const separate = args[0] === "card" && args[1] === "show" && args.includes("--review");
+    if (!opening && !separate) return route.fallback();
+    const response = await route.fetch();
+    if (!response.ok()) return route.fulfill({ response });
+    const json = await response.json();
+    const reply = json.data ?? json;
+    const exercise = opening ? (reply as ReviewOpening).first : reply as CardFull;
+    if (exercise) edit(exercise);
+    await route.fulfill({ response, json });
+  });
+}
+
 /** Starts a review of the skills whose row in "What to review" matches `only` (null: every skill). */
 export async function startReview(page: Page, only: RegExp | null, keys = false, first: "question" | "check-in" = "question") {
   const pick = page.getByRole("dialog", { name: "What to review" });
@@ -804,6 +823,19 @@ export const release = (page: Page, key: string) => page.evaluate((k) => (window
 
 /** Whether an `ore <key>` is waiting on its hold right now. */
 export const isHeld = (page: Page, key: string) => page.evaluate((k) => (window as unknown as { __ORE_HELD: string[] }).__ORE_HELD.includes(k), key);
+
+/** Hold an answer after the command has run, so another edit can happen before the reply. */
+export async function duringReply(page: Page, command: string, start: () => Promise<void>, edit: () => Promise<void>) {
+  await page.evaluate(cmd => { Object.assign(window, { __ORE_SLOW: { [cmd]: 60000 } }); }, command);
+  try {
+    await start();
+    await until("the command ran and its reply is held", () => isHeld(page, command));
+    await edit();
+  } finally {
+    await page.evaluate(() => { Object.assign(window, { __ORE_SLOW: {} }); });
+    await release(page, command);
+  }
+}
 
 /** Resolves once the page's next `ore <cmd>` has answered. */
 export const answered = (page: Page, cmd: string) => page.waitForResponse((r) => r.url().endsWith("/ore") && (JSON.parse(r.request().postData() ?? "{}") as { args?: string[] }).args?.[0] === cmd);

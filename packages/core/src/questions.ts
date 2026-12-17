@@ -19,11 +19,20 @@ export interface QuestionView extends Annotation {
   here?: "match" | "from" | "skill";
 }
 
+export function questionsIn(item: Item, marks = readAnnotations(item)) {
+  return marks.filter((a) => hasMark(a, "question")).map((a) => ({
+    ...markView(a, "question"),
+    typed: item.meta.type === "snippet" && onlyQuestion(a) && !a.point && a.exact === item.body.trim(),
+  }));
+}
+
+type QuestionSource = { meta: Item["meta"]; questions: ReturnType<typeof questionsIn> };
+
 /** Questions filed under `skill`, or the ones a source is reading for (`item`: questions of its skills,
  *  asked in it, or matched to it). Open first, then newest asked. */
-export function listQuestions(lib: Library, opts: { skill?: string; item?: string } = {}): QuestionView[] {
+export function listQuestions(lib: Library, opts: { skill?: string; item?: string } = {}, catalog?: QuestionSource[]): QuestionView[] {
   // Saved answer links can go back to archived sources. Questions and reading leads still come from active sources.
-  const sources = allItems(lib);
+  const sources = catalog ?? allItems(lib).map((item) => ({ meta: item.meta, questions: item.meta.archived_at ? [] : questionsIn(item) }));
   const title = new Map(sources.map((i) => [i.meta.id, i.meta.title]));
   const items = sources.filter((i) => !i.meta.archived_at);
   const matchedBy = new Map<string, QuestionView["matches"]>();
@@ -33,14 +42,12 @@ export function listQuestions(lib: Library, opts: { skill?: string; item?: strin
       list.push({ item: i.meta.id, title: i.meta.title, quote: m.quote, start: m.start });
       matchedBy.set(m.question, list);
     }
-  const source = opts.item ? findItem(lib, opts.item) : null;
+  const source = opts.item ? findItem(lib, opts.item, { readOnly: true }) : null;
   const all = items.flatMap((i) =>
-    readAnnotations(i)
-      .filter((a) => hasMark(a, "question"))
+    i.questions
       .map((a): QuestionView & { skills: string[] } => ({
-        ...markView(a, "question"),
+        ...a,
         item_title: i.meta.title,
-        typed: i.meta.type === "snippet" && onlyQuestion(a) && !a.point && a.exact === i.body.trim(),
         skills: i.meta.skills,
         answers: (a.answers ?? []).map((c) => ({ ...c, item_title: c.item ? title.get(c.item) : undefined })),
         matches: matchedBy.get(a.id) ?? [],

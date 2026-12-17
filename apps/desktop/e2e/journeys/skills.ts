@@ -1,5 +1,105 @@
+import { existsSync, renameSync } from "node:fs";
+import { join } from "node:path";
 import { type Page } from "playwright";
-import { AGENTS, answered, awayAndBack, BRIDGE, failNext, hold, isHeld, journey, openSource, ore, oreCalls, release, type Rigged, settled, TESTING, until } from "../harness";
+import { AGENTS, answered, awayAndBack, BRIDGE, duringReply, failNext, hold, isHeld, journey, openSource, ore, oreCalls, release, type Rigged, settled, TESTING, unhold, until } from "../harness";
+
+// F1621, F1734, F1927
+journey("All sources and a skill: a slow first read shows which lists are still loading (F1615)", async (page) => {
+  await page.addInitScript('window.__ORE_HOLD = { ls: Array(8).fill("manual"), questions: Array(8).fill("manual"), "tries --skill=learning": Array(8).fill("manual") }');
+  const sources = page.locator(".list").getByRole("status");
+  const side = page.locator(".skill-col.side");
+  const questions = side.getByRole("status").filter({ hasText: "questions" });
+  try {
+    await page.reload();
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await sources.waitFor();
+
+    await page.getByRole("button", { name: /^Learning/ }).first().click();
+    await side.locator(".list").getByRole("status").waitFor();
+    await questions.waitFor();
+    // F1926: an unread skill cannot say the learner has no plans.
+    const count = await page.evaluate(() => (window as unknown as { __ORE_HELD: string[] }).__ORE_HELD.filter(k => k === "tries --skill=learning").length);
+    if (count !== 1) throw new Error(`One skill started ${count} reads of the same techniques`);
+    const empty = page.getByText(/Mark a technique with Try it|Nothing in the works/);
+    if (await empty.isVisible()) throw new Error("Trying now claimed to be empty before the read finished");
+    await page.getByRole("status").filter({ hasText: "Loading techniques" }).waitFor({ timeout: 2000 });
+    await unhold(page, "tries --skill=learning");
+    await empty.waitFor();
+    const waiting = await page.evaluate(() => (window as unknown as { __ORE_HELD: string[] }).__ORE_HELD.filter((k) => k === "questions").length);
+    if (waiting !== 1) throw new Error(`One skill opened ${waiting} question reads for the list and its source hints`);
+    await page.getByRole("button", { name: "Search questions" }).click();
+    await page.getByLabel("Search questions").fill("zzzz");
+    if (await side.getByText(/No questions match/).isVisible()) throw new Error("Reported a missing question before reading it");
+    await unhold(page, "ls");
+    await side.locator(".list .row").first().waitFor();
+    if (await sources.isVisible() || !(await questions.isVisible())) throw new Error("Only Questions should still be loading");
+  } finally {
+    await unhold(page, "tries --skill=learning");
+    await unhold(page, "ls");
+    await unhold(page, "questions");
+  }
+  await questions.waitFor({ state: "detached" });
+  await side.getByText("No questions match “zzzz”.").waitFor();
+
+  await page.getByRole("button", { name: /^All sources/ }).click();
+  await failNext(page, "tries --skill=learning", "The techniques are downloading.");
+  await page.getByRole("button", { name: /^Learning/ }).first().click();
+  const issue = page.getByRole("alert").filter({ hasText: "The techniques are downloading." });
+  await issue.waitFor({ timeout: 3500 });
+  if (await page.getByText(/Mark a technique with Try it/).isVisible()) throw new Error("An error cleared Trying now");
+  await page.locator(".forge-door").click();
+  await failNext(page, "tries --skill=learning", null);
+  await page.locator(".forge").getByRole("button", { name: "Try again" }).click();
+  await page.locator(".forge").getByText("Nothing here yet.", { exact: false }).waitFor();
+  await failNext(page, "questions", "Could not read the questions.");
+  await page.locator(".forge").getByRole("button", { name: "Learning", exact: true }).click();
+  const retry = side.getByRole("button", { name: "Try again" });
+  await retry.waitFor();
+  await failNext(page, "questions", null);
+  await retry.click();
+  const question = side.locator(".question-quote").first();
+  await question.waitFor();
+  await failNext(page, "questions", "Could not refresh the questions.");
+  await awayAndBack(page);
+  await retry.waitFor();
+  await failNext(page, "questions", null);
+  await hold(page, "questions");
+  try {
+    await retry.click();
+    await questions.waitFor({ timeout: 1800 });
+    if (!(await question.isVisible())) throw new Error("Retry hid the questions already read");
+    await page.getByRole("button", { name: "Search questions" }).click();
+    await page.getByLabel("Search questions").fill("zzzz");
+    if (await side.getByText(/No questions match/).isVisible()) throw new Error("Retry showed a stale empty search");
+  } finally {
+    await unhold(page, "questions");
+  }
+  await questions.waitFor({ state: "detached" });
+  await side.getByText("No questions match “zzzz”.").waitFor();
+});
+
+journey("All sources: a slow first read after Try again keeps the wait visible through search (F1617)", async (page) => {
+  await page.addInitScript('window.__ORE_FAIL = { ls: "Library unavailable" }');
+  await page.reload();
+  await page.getByRole("button", { name: /^All sources/ }).click();
+  const list = page.locator(".list");
+  const sources = list.getByRole("status");
+  await list.getByRole("alert").waitFor();
+  await hold(page, "ls", 8);
+  await failNext(page, "ls", null);
+  await hold(page, "search");
+  try {
+    await list.getByRole("button", { name: "Try again" }).click();
+    await sources.waitFor();
+    await page.getByRole("textbox", { name: "Search sources" }).fill("zzzz");
+    await unhold(page, "ls");
+    await sources.filter({ hasText: "Searching" }).waitFor();
+  } finally {
+    await unhold(page, "ls");
+    await unhold(page, "search");
+  }
+  await list.getByText(/Nothing in To read matches/).waitFor();
+});
 
 journey("skill page: To read's and Questions' heads line up, caret over caret and icon over icon", async (page) => {
   await page.getByRole("button", { name: /^Learning/ }).first().click();
@@ -939,4 +1039,329 @@ journey("a skill's menu in the sidebar has Review this skill, which starts a rev
   await page.keyboard.type("Review this skill");
   await page.getByRole("option", { name: "Review Learning" }).waitFor();
   await page.keyboard.press("Escape");
+});
+
+// F1632, F1739
+journey("All sources: an unavailable document keeps its name, the rest open during refresh and a download can be retried", async (page) => {
+  const { items } = await ore("ls", "--all") as { items: { id: string; title: string }[] };
+  const { dir } = await ore("show", items.find((i) => i.title === TESTING)!.id) as { dir: string };
+  const path = join(dir, "doc.md"), placeholder = join(dir, ".doc.md.icloud");
+  renameSync(path, placeholder);
+  try {
+    await page.addInitScript('window.__ORE_HOLD = { "ls --all": Array(8).fill("manual") }');
+    await page.reload();
+    await until("fresh list still checking the folder", () => isHeld(page, "ls --all"));
+    await openSource(page, AGENTS);
+    if (!(await isHeld(page, "ls --all"))) throw new Error("the Reader waited for the whole library");
+    await page.keyboard.press("Escape");
+    await unhold(page, "ls --all");
+    const row = page.locator(".list .row").filter({ hasText: TESTING }).first();
+    await row.getByText("Unavailable", { exact: true }).waitFor({ timeout: 4000 });
+    await row.click();
+    const alert = page.locator(".reader [role=alert]");
+    await alert.filter({ hasText: "in iCloud" }).waitFor();
+    const extra = await alert.evaluate((el) =>
+      el.getBoundingClientRect().bottom - el.querySelector(".empty-out")!.getBoundingClientRect().bottom);
+    if (extra > 30) throw new Error(`The focused download alert includes ${Math.round(extra)}px of empty space below the controls`);
+    renameSync(placeholder, path);
+    await alert.getByRole("button", { name: "Try again" }).click();
+    await page.locator(".doc-head").filter({ hasText: TESTING }).waitFor();
+    await page.keyboard.press("Escape");
+    await row.waitFor();
+    await row.getByText("Unavailable", { exact: true }).waitFor({ state: "detached" });
+  } finally {
+    if (existsSync(placeholder)) renameSync(placeholder, path);
+    await unhold(page, "ls --all");
+  }
+});
+
+journey("Trying now and Forge keep a readable plan beside a download warning and retry", async (page) => {
+  const plan = "Practice my outline before recording";
+  const { id } = await ore("try", "--skill=learning", "--plan", plan) as { id: string };
+  await ore("try", id, "--pick");
+  const { items } = await ore("ls", "--all") as { items: { title: string; dir: string }[] };
+  const dir = items.find(i => i.title === TESTING)!.dir;
+  const path = join(dir, "doc.md"), placeholder = join(dir, ".doc.md.icloud");
+  renameSync(path, placeholder);
+  try {
+    await page.getByRole("button", { name: /^Learning/ }).first().click();
+    const warning = page.getByRole("alert").filter({ hasText: /techniques.*iCloud/ });
+    await page.locator(".try-now .try-do").filter({ hasText: plan }).waitFor();
+    await warning.waitFor({ timeout: 2000 });
+    await page.locator(".forge-door").click();
+    const row = page.locator(".forge .try-do").filter({ hasText: plan });
+    await row.waitFor();
+    renameSync(placeholder, path);
+    await warning.getByRole("button", { name: "Try again" }).click();
+    await warning.waitFor({ state: "detached" });
+    await row.waitFor();
+  } finally {
+    if (existsSync(placeholder)) renameSync(placeholder, path);
+    await ore("annotate", id, "--status=deleted");
+  }
+});
+
+/** Pick two techniques in order. While the second downloads the first is the best available choice. */
+async function withPickedPlan(run: (first: string, picked: string, path: string, placeholder: string) => Promise<void>) {
+  const add = async (plan: string) => await ore("try", "--skill=learning", "--plan", plan) as { id: string; item: string };
+  const a = await add("Sketch the outline");
+  const b = await add("Read the draft aloud");
+  const { dir } = await ore("show", b.item) as { dir: string };
+  const path = join(dir, "doc.md"), placeholder = join(dir, ".doc.md.icloud");
+  try {
+    await ore("try", a.id, "--pick");
+    await ore("try", b.id, "--pick");
+    await run(a.id, b.id, path, placeholder);
+  } finally {
+    if (existsSync(placeholder)) renameSync(placeholder, path);
+    await ore("annotate", a.id, "--status=deleted");
+    await ore("annotate", b.id, "--status=deleted");
+  }
+}
+
+// F1950
+journey("Trying now keeps a reflection with its plan when another choice arrives", async (page) => {
+  await withPickedPlan(async (first, picked, path, placeholder) => {
+    renameSync(path, placeholder);
+    await page.getByRole("button", { name: /^Learning/ }).first().click();
+    const warning = page.getByRole("alert").filter({ hasText: /techniques.*iCloud/ });
+    const now = (id: string) => page.locator(`.try-now[data-try="${id}"]`);
+    const field = page.getByLabel("How did it go?");
+    const words = "One sketch made the structure clearer.";
+    await now(first).getByRole("checkbox").click();
+    await field.fill(words);
+    renameSync(placeholder, path);
+    await warning.getByRole("button", { name: "Try again" }).click();
+    await now(picked).waitFor();
+    if (await field.isVisible()) throw new Error("The reflection stayed open under a different plan");
+    await now(picked).getByRole("checkbox").click();
+    if (await field.inputValue()) throw new Error("The other plan inherited the reflection");
+    await field.press("Escape");
+    await page.getByRole("button", { name: "Waiting: Sketch the outline" }).click();
+    await page.getByRole("button", { name: "Try this now" }).click();
+    if (!(await field.isVisible())) await page.getByRole("button", { name: "I did it" }).click();
+    if ((await field.inputValue()) !== words) throw new Error("The outline lost its reflection");
+    await field.press("Enter");
+    await page.locator(".try-use").filter({ hasText: words }).waitFor();
+    const plans = await ore("tries", "--skill=learning") as { id: string; uses?: { reflection?: string }[] }[];
+    if (plans.find(t => t.id === first)?.uses?.[0]?.reflection !== words || plans.find(t => t.id === picked)?.uses?.length)
+      throw new Error("The reflection was saved against the wrong plan");
+  });
+});
+
+// F1951, F2010, F2011
+journey("Forge keeps an unsubmitted plan through a partial refresh", async (page) => {
+  await withPickedPlan(async (first, picked, path, placeholder) => {
+    await page.getByRole("button", { name: /^Learning/ }).first().click();
+    await page.locator(`.try-now[data-try="${picked}"] .try-line`).click();
+    const field = page.locator(".plan-line").filter({ hasText: "I’ll" }).locator("textarea");
+    const words = "Read the first paragraph to a friend";
+    await field.fill(words);
+    await field.evaluate(el => (el as HTMLTextAreaElement).setSelectionRange(4, 4));
+    renameSync(path, placeholder);
+    await awayAndBack(page);
+    const warning = page.getByRole("alert").filter({ hasText: /techniques.*iCloud/ });
+    await warning.waitFor();
+    if (!(await field.evaluate(el => document.activeElement === el))) throw new Error("The partial refresh dropped keyboard focus");
+    renameSync(placeholder, path);
+    await warning.getByRole("button", { name: "Try again" }).click();
+    await warning.waitFor({ state: "detached" });
+    if ((await field.inputValue()) !== words) throw new Error("The refresh discarded an unsubmitted plan");
+    const plan = async (id: string) => (await ore("tries", "--skill=learning") as { id: string; note: string }[]).find(t => t.id === id)?.note;
+    if ((await plan(picked)) !== "Read the draft aloud") throw new Error("The refresh submitted the draft");
+    // Typing at the old insertion point must still reach this field.
+    await page.keyboard.type(" back");
+    const edited = "Read back the first paragraph to a friend";
+    if ((await field.inputValue()) !== edited) throw new Error("Retry lost the plan’s caret");
+    await page.keyboard.press("Enter");
+    await until("the restored plan saves under its original ID", async () => (await plan(picked)) === edited);
+    if ((await plan(first)) !== "Sketch the outline") throw new Error("The draft changed the wrong plan");
+    // Finder has finished downloading the file, but the partial list still
+    // omits this plan. Enter and the next keystroke can beat the refresh.
+    await settled(page);
+    renameSync(path, placeholder);
+    await awayAndBack(page);
+    await warning.waitFor();
+    renameSync(placeholder, path);
+    const read = "tries --skill=learning";
+    await hold(page, read);
+    try {
+      await field.fill("Read the last paragraph");
+      await field.press("Enter");
+      await until("the refreshed list is waiting", () => isHeld(page, read));
+      await field.fill("Read both paragraphs");
+    } finally {
+      await unhold(page, read);
+    }
+    await warning.waitFor({ state: "detached" });
+    if ((await field.inputValue()) !== "Read both paragraphs") throw new Error("The returning plan erased the next draft");
+    if ((await plan(picked)) !== "Read the last paragraph") throw new Error("The save while the plan was missing did not land");
+    await field.press("Escape");
+  });
+});
+
+// F2024
+journey("Forge keeps another window’s edit when a plan returns during typing", async (page) => {
+  await withPickedPlan(async (_, picked, path, placeholder) => {
+    await page.getByRole("button", { name: /^Learning/ }).first().click();
+    await page.locator(`.try-now[data-try="${picked}"] .try-line`).click();
+    const field = page.locator(".plan-line").filter({ hasText: "I’ll" }).locator("textarea");
+    const draft = "Read both paragraphs";
+    const remote = "Record a practice take";
+    await field.fill(draft);
+    renameSync(path, placeholder);
+    await awayAndBack(page);
+    const warning = page.getByRole("alert").filter({ hasText: /techniques.*iCloud/ });
+    await warning.waitFor();
+    renameSync(placeholder, path);
+    await ore("try", picked, "--plan", remote);
+    await field.press("Enter");
+    await settled(page);
+    const plans = await ore("tries", "--skill=learning") as { id: string; note: string }[];
+    if (plans.find(t => t.id === picked)?.note !== remote) throw new Error("Saving a stale draft replaced the other window's plan");
+    await page.getByRole("alert").filter({ hasText: "This plan changed" }).waitFor();
+    if (await field.inputValue() !== draft) throw new Error("The refused save discarded the draft");
+    await warning.getByRole("button", { name: "Try again" }).click();
+    await until("the latest plan is available to edit", async () => await field.inputValue() === remote);
+  });
+});
+
+// F1952
+journey("Forge Undo restores a choice that was still downloading when another plan was picked", async (page) => {
+  await withPickedPlan(async (first, picked, path, placeholder) => {
+    const plan = "Try the outline on paper";
+    const { id } = await ore("try", "--skill=learning", "--plan", plan) as { id: string };
+    try {
+      renameSync(path, placeholder);
+      await page.getByRole("button", { name: /^Learning/ }).first().click();
+      await page.locator(".forge-door").click();
+      const warning = page.getByRole("alert").filter({ hasText: /techniques.*iCloud/ });
+      await warning.waitFor();
+      const current = page.locator('.forge-row[data-state="now"]');
+      await current.filter({ hasText: "Sketch the outline" }).waitFor();
+      const row = page.locator(".forge-row").filter({ hasText: plan });
+      await row.hover();
+      await row.getByRole("button", { name: "Try this now" }).click();
+      await current.filter({ hasText: plan }).waitFor();
+      await page.keyboard.press("Meta+z");
+      await current.filter({ hasText: "Sketch the outline" }).waitFor();
+      renameSync(placeholder, path);
+      await warning.getByRole("button", { name: "Try again" }).click();
+      await warning.waitFor({ state: "detached" });
+      const plans = await ore("tries", "--skill=learning") as { id: string; active?: boolean; picked?: string }[];
+      if (plans.find(t => t.active)?.id !== picked || plans.find(t => t.id === id)?.picked)
+        throw new Error(`Undo left the ${plans.find(t => t.active)?.id === first ? "temporary" : "wrong"} plan picked`);
+      await current.filter({ hasText: "Read the draft aloud" }).waitFor();
+      await page.keyboard.press("Meta+Shift+z");
+      await current.filter({ hasText: plan }).waitFor();
+      await page.keyboard.press("Meta+z");
+      await current.filter({ hasText: "Read the draft aloud" }).waitFor();
+    } finally {
+      await ore("annotate", id, "--status=deleted");
+    }
+  });
+});
+
+// F1958, F1963, F1965
+journey("Questions stay readable on the skill and in Collected beside a download warning", async (page) => {
+  const text = "When should I check recall?";
+  const q = await ore("snippet", "--no-enrich", "--text", text, "--intent=question", "--skill=learning") as { id: string; annotation: { id: string } };
+  const { dir } = await ore("show", q.id) as { dir: string };
+  const path = join(dir, "doc.md"), placeholder = join(dir, ".doc.md.icloud");
+  const warning = page.getByRole("alert").filter({ hasText: /questions.*iCloud/ });
+  try {
+    renameSync(path, placeholder);
+    await page.getByRole("button", { name: /^Learning/ }).first().click();
+    const side = page.locator(".skill-col.side");
+    const local = side.locator(".question-quote").filter({ hasText: "Does this hold for kids?" });
+    await local.waitFor();
+    await warning.waitFor({ timeout: 2000 });
+    renameSync(placeholder, path);
+    await warning.getByRole("button", { name: "Try again" }).click();
+    await side.locator(".question-quote").filter({ hasText: text }).waitFor();
+    await warning.waitFor({ state: "detached" });
+
+    renameSync(path, placeholder);
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await openSource(page, TESTING);
+    await page.getByRole("tab", { name: "Collected" }).click();
+    const row = page.locator(".qp-row").filter({ hasText: "Does this hold for kids?" });
+    await row.waitFor();
+    await warning.waitFor({ timeout: 2000 });
+    const gap = await warning.evaluate(el => el.getBoundingClientRect().top - el.closest(".qp")!.getBoundingClientRect().top);
+    if (gap > 32) throw new Error(`${Math.ceil(gap)} px of empty space above the warning pushed down the readable questions`);
+    renameSync(placeholder, path);
+    await hold(page, "questions");
+    try {
+      await warning.getByRole("button", { name: "Try again" }).click();
+      await page.getByRole("status").filter({ hasText: "Loading questions" }).waitFor({ timeout: 2000 });
+      if (!await row.isVisible()) throw new Error("Retry hid the source's question");
+    } finally {
+      await unhold(page, "questions");
+    }
+    await warning.waitFor({ state: "detached" });
+    await row.waitFor();
+  } finally {
+    if (existsSync(placeholder)) renameSync(placeholder, path);
+    await ore("annotate", q.annotation.id, "--status=deleted");
+  }
+});
+
+// Try again has already read the old list when a local edit lands.
+for (const [skill, name] of [
+  // F1988
+  [true, "Questions: a delayed retry keeps the answered status on the skill"],
+  // F1989
+  [false, "Questions: a delayed retry keeps the saved answer in Collected"],
+] as const) journey(name, async (page) => {
+  const title = "Does this hold for kids?";
+  const answer = "Yes, for younger readers too.";
+  const warning = page.getByRole("alert").filter({ hasText: "Waiting for questions" });
+  await page.evaluate(() => { Object.assign(window, {
+    __ORE_EDIT: { questions: (q: object) => ({ ...q, warning: "Waiting for questions" }) },
+  }); });
+  if (skill) await page.getByRole("button", { name: /^Learning/ }).first().click();
+  else {
+    await openSource(page, TESTING);
+    await page.getByRole("tab", { name: "Collected" }).click();
+  }
+  await warning.waitFor();
+  await page.evaluate(() => { Object.assign(window, { __ORE_EDIT: {} }); });
+  const row = page.locator(skill ? ".skill-col.side .question-quote" : ".qp-row").filter({ hasText: title });
+  const piece = page.getByRole("button", { name: "Edit: " + answer });
+  await duringReply(page, "questions", () => warning.getByRole("button", { name: "Try again" }).click(), async () => {
+    if (skill) {
+      await row.click({ button: "right" });
+      const changed = answered(page, "annotate");
+      await page.getByRole("menuitem", { name: "Mark answered" }).click();
+      await changed;
+      await row.waitFor({ state: "hidden" });
+    } else {
+      await row.click();
+      const field = page.getByLabel("Your answer to " + title);
+      await field.fill(answer);
+      await field.press("Enter");
+      await piece.waitFor();
+    }
+  });
+  await settled(page);
+  await warning.waitFor({ state: "detached" });
+  await page.getByRole("status").filter({ hasText: "Loading questions" }).waitFor({ state: "hidden" });
+  const stale = skill ? await row.isVisible() : !await piece.isVisible();
+  if (skill && !stale) {
+    const tabs = page.getByRole("tablist", { name: "Questions shown" });
+    await tabs.getByRole("tab", { name: "Answered" }).click();
+    await row.waitFor();
+    await tabs.getByRole("tab", { name: "Questions" }).click();
+  }
+  if (!skill) await page.keyboard.press("Escape");
+  await page.keyboard.press("Meta+z");
+  await settled(page);
+  if (stale) throw new Error("The reply replaced a saved edit with the older question");
+  if (skill) await row.waitFor();
+  else {
+    await row.click();
+    await page.getByLabel("Your answer to " + title).waitFor();
+    await piece.waitFor({ state: "hidden" });
+  }
 });

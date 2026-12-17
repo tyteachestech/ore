@@ -4,6 +4,16 @@ import { tmpdir } from "node:os";
 import { type Locator, type Page } from "playwright";
 import { AGENTS, BRIDGE, FIXTURES, journey, LIB, openSource, ore, reveal, select, settled, startReview, TESTING, unchip, until } from "../harness";
 
+// Quiz me starts Review for exactly the requested skills, independent of other flags (F1838).
+function quizRequest(page: Page, ...skills: string[]) {
+  return page.waitForRequest((r) => {
+    if (r.method() !== "POST" || !r.url().endsWith("/ore")) return false;
+    const args = r.postDataJSON().args as string[];
+    const scope = args.filter((a) => a.startsWith("--skill=") || a.startsWith("--source="));
+    return args[0] === "due" && args.includes("--start") && scope.length === skills.length && skills.every((s) => scope.includes(`--skill=${s}`));
+  });
+}
+
 journey("tutor mole: it sits at the bottom right on every screen, pages keep room to scroll clear of it, and a quiz panel hides it (D160, D168)", async (page) => {
   const button = page.getByRole("button", { name: "Open the tutor" });
   const vp = page.viewportSize()!;
@@ -607,7 +617,7 @@ journey("tutor skill page: opened on a skill's page it is scoped to that skill, 
     await skillChip("Learning").waitFor();
     if ((await chips.count()) !== 1) throw new Error(`want one chip, the skill's: ${await chips.allTextContents()}`);
     // Quiz me with no @ in effect takes the page's skill.
-    const quiz = page.waitForRequest((r) => /"due","--start","--skill=learning"\]/.test(r.postData() ?? ""));
+    const quiz = quizRequest(page, "learning");
     await tutor.getByRole("button", { name: "Quiz me" }).click();
     await quiz;
     await page.locator(".review").waitFor();
@@ -1254,7 +1264,7 @@ journey("tutor Quiz me: opens Review on the due cards of the source's skills, an
   await openSource(page, TESTING);
   await page.keyboard.press("Meta+j");
   const tutor = page.getByRole("complementary", { name: "Tutor" });
-  const sent = page.waitForRequest((r) => /"due","--start","--skill=learning","--skill=teaching"/.test(r.postData() ?? ""));
+  const sent = quizRequest(page, "learning", "teaching");
   await tutor.getByRole("button", { name: "Quiz me" }).click();
   await sent;
   await page.locator(".review").waitFor();

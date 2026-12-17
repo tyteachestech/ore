@@ -6,13 +6,14 @@ import { siteOf } from "./details";
 import { wakeOpenScreens } from "./util";
 // What each `ore` command answers is described once, where it is built (packages/cli/src/answers.ts): a field
 // renamed there is a type error here, never a value that silently reads as empty.
-import type { Annotation, CardFull, DueEntry, Intent, Item, SearchHit, Skill, SkillColor, Status, Strength } from "../../../packages/cli/src/answers";
+import type { Annotation, BackgroundFailure, CardFull, ReviewEntry, Intent, Item, SearchHit, Skill, SkillColor, Status, Strength } from "../../../packages/cli/src/answers";
 export type * from "../../../packages/cli/src/answers";
 
 /** The iPhone build (`ORE_PHONE=1 vite build`, apps/phone). */
 export const PHONE = import.meta.env.VITE_PHONE === "1";
 
-/** On iPhone, reads in what the Mac changed (through iCloud) since; true if anything did. Never on the Mac. */
+/** Early labels from the phone folder while the complete list is still loading. */
+export const previewSkills = async (): Promise<Skill[] | undefined> => PHONE ? (await import("./phone/core")).previewSkills() : undefined;
 /** The share card's skill chips (phone/core.ts `shareSkills`); nothing on the Mac. */
 export const shareSkills = async (skills: { id: string; name: string; icon?: string; color?: string }[]): Promise<void> => {
   if (PHONE) (await import("./phone/core")).shareSkills(skills);
@@ -27,6 +28,11 @@ export const queuePicked = async (name: string, bytes: Uint8Array, skill?: strin
 export const fillOwed = async (landed: () => void): Promise<void> => {
   if (PHONE) await (await import("./phone/core")).fill(landed);
 };
+/** Retry pending local files without waiting for a sync. The command table only exists in the phone build. */
+export const rereadLocal = async (): Promise<void> => {
+  if (PHONE) await (await import("./phone/core")).rereadLocal();
+};
+/** Pick up changes since the last read, including changes from the Mac. */
 export const pullFromMac = async (): Promise<boolean> => (PHONE ? (await import("./phone/core")).pull() : false);
 
 // Every library read and write goes through the `ore` CLI (D30). Errors are the CLI's one-line message.
@@ -52,7 +58,7 @@ export function wakesScreens(args: string[]): boolean {
   const has = (flag: string) => args.some((a) => a === flag || a.startsWith(`${flag}=`));
   if (args[0] === "skills") return ["rm", "restore", "archive"].includes(args[1]!) || (args[1] === "set" && has("--name"));
   // A source filed into or out of a skill: that skill's open page counts its questions and exercises again.
-  if (args[0] === "edit") return has("--title") || has("--skills");
+  if (args[0] === "edit") return has("--title") || has("--skills") || has("--filing");
   if (args[0] === "course") return args[1] === "archive" || (args[1] === "set" && (has("--title") || has("--skills")));
   return args[0] === "archive" || args[0] === "goal" || (args[0] === "card" && (args[1] === "retire" || args[1] === "restore"));
 }
@@ -63,9 +69,18 @@ export function wakesScreens(args: string[]): boolean {
  *  read on null throwing where no catch sees it, inside a React state updater (Codex sweep 6). */
 export const mustAnswer = answersWithAi;
 
+/** A separate warning must never turn a saved rating or a session into a failed write. */
+export const backgroundFailed = new Set<(failure: BackgroundFailure) => void>();
+const studyCommands = new Set(["today", "remind", "session", "goal", "review", "variant"]);
+
 /** A run's result, or a TypeError (so errorText says "got an unexpected reply") when a command that must answer didn't. */
 export function answered<T>(args: string[], r: T): T {
   if (r == null && mustAnswer(args)) throw new TypeError(`ore ${args[0]} gave no answer`);
+  if (studyCommands.has(args[0]!) && r && typeof r === "object" && "background_failures" in r && Array.isArray(r.background_failures)) {
+    const { background_failures, ...receipt } = r;
+    for (const failure of background_failures) backgroundFailed.forEach((show) => show(failure));
+    return receipt as T;
+  }
   return r;
 }
 
@@ -181,7 +196,7 @@ export function removeEntry(id: string, field: "question" | "apply") {
 
 /** The two source tabs (D28): To read holds inbox (not opened yet) and reading (started) sources. */
 export type Tab = "toread" | "done" | "archived";
-/** Archived sources come from `ore ls --archived`, never from the main list, so no status is in that tab. */
+/** The combined catalog is split by archived_at before filtering by status. */
 export const inTab = (s: Status, tab: Tab) => tab !== "archived" && (tab === "done") === (s === "done");
 export const INTENTS: Intent[] = ["keep", "card", "question", "apply"];
 
@@ -256,7 +271,7 @@ const LAST_WIN_AT = 0.6;
  *  last raise quitting (Kang 2022). One more card first: the likeliest recall of the next ten, moved to the
  *  front. Null when none is likely enough, and the session ends as it did. Never the card just missed or a
  *  new one. Order only: every card keeps its own schedule (D22). */
-export function lastWin(queue: DueEntry[]): DueEntry[] | null {
+export function lastWin(queue: ReviewEntry[]): ReviewEntry[] | null {
   let best = -1;
   queue.slice(0, LAST_WIN_WINDOW).forEach((e, i) => {
     if (!e.relearn && e.due && (e.retrievability ?? 0) >= LAST_WIN_AT && (best < 0 || e.retrievability! > queue[best]!.retrievability!)) best = i;
@@ -268,7 +283,7 @@ export function lastWin(queue: DueEntry[]): DueEntry[] | null {
 export const AGAIN_GAP = 3;
 /** The queue once its first card is answered. A miss comes back once (D59), a few cards later; a second
  *  miss waits for its next FSRS date. Answered, a new card is live: it comes back as one he has seen. */
-export function afterAnswer(q: DueEntry[], again: boolean, retryDue?: string): DueEntry[] {
+export function afterAnswer(q: ReviewEntry[], again: boolean, retryDue?: string): ReviewEntry[] {
   if (!q.length) return q;
   const [head, ...rest] = q;
   if (!again || head!.relearn) return rest;
@@ -287,7 +302,7 @@ export function cardQuotes(c: Pick<CardFull, "annotation" | "also">, annotations
 /** Later (D192, Anki's Bury for one session): the exercise on screen goes to the end of the session, nothing
  *  recorded. `off` is what he has put off this session before. Null when every exercise left, this one too,
  *  has been put off: the session ends and they stay due, so Laters in a row can never go round forever. */
-export function putOff(queue: DueEntry[], off: ReadonlySet<string>): DueEntry[] | null {
+export function putOff(queue: ReviewEntry[], off: ReadonlySet<string>): ReviewEntry[] | null {
   const [head, ...rest] = queue;
   if (!head || rest.every((e) => off.has(e.id))) return null;
   return [...rest, head];

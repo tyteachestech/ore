@@ -155,6 +155,14 @@ const PICTURE = /\.(jpe?g|png|gif|webp|avif)$/i;
 
 export const UNREADABLE_HISTORY = "Couldn’t read sync history on this device. Sync is paused. Keep your local files and report this problem.";
 
+/** A present but damaged history must never start a new library on either device. */
+export function checkedState(state: State): State {
+  if (!state?.files || typeof state.files !== "object" || Array.isArray(state.files) || !Number.isSafeInteger(state.seq) || state.seq < 0
+    || Object.values(state.files).some((f) => !f || typeof f.path !== "string" || !Number.isSafeInteger(f.version)
+      || (f.hash !== null && typeof f.hash !== "string") || (f.blob !== null && typeof f.blob !== "string"))) throw new Error(UNREADABLE_HISTORY);
+  return state;
+}
+
 export const emptyState = (): State => ({ seq: 0, files: {} });
 
 /** What stays on each device and never syncs (D78.6): the index, the device's own settings and logs, git. */
@@ -182,7 +190,7 @@ export interface Device {
   remote: Remote;
   files: Files;
   state: State;
-  /** Persist the expected merge fingerprint before the file can land, without advancing the cursor. */
+  /** Save a merge fingerprint before a replacement lands, or its conflicting version before uploading. */
   checkpoint?: () => Promise<void> | void;
   /** After each file a pull took: how many of how many. The state then already holds it (save it there, and a sync
    *  cut off after resumes from that file on). */
@@ -201,6 +209,9 @@ export async function sync(device: Device): Promise<Result> {
   const result: Result = { conflicts: [], changed: 0 };
   for (let round = 0; round < ROUNDS; round++) {
     await pull(device, result);
+    // The next upload can replace the server's only current pointer to the other note. Keep it locally
+    // before that PUT: after a lost reply, a fresh pull would see only our own edit (F1640).
+    if (result.conflicts.some(notePath)) await device.checkpoint?.();
     const again = await push(device, result);
     if (!again) break;
     if (round === ROUNDS - 1) result.pending = true;
@@ -372,6 +383,12 @@ async function push(d: Device, result: Result): Promise<boolean> {
       bytes = path ? await d.files.read(path) : null;
     } catch (e) {
       if (!(e instanceof Away)) throw e;
+      result.pending = true;
+      continue;
+    }
+    // A listed file can disappear during an earlier upload. The same edit can
+    // also create a source this list misses. Only a fresh listing confirms a deletion.
+    if (path && bytes === null) {
       result.pending = true;
       continue;
     }

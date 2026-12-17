@@ -1,8 +1,11 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { courseLessons, renameCourse, setCourseArchived, setCourseSkills } from "../src/courses.ts";
 import { academyLessons, addCourse, isCourseUrl, type CoursePlan } from "../src/ingest/course.ts";
 import { addSource, courseCoverFile } from "../src/ingest/index.ts";
 import { createItem, findItem, listItems, setItemArchived, setItemStatus } from "../src/items.ts";
+import { archiveSkill, setItemSkills } from "../src/skills.ts";
 import { tempLibrary } from "./helpers.ts";
 
 const COURSE = `<html><head><title>AI Fluency: Framework and foundations · Claude Academy</title></head><body>
@@ -57,6 +60,25 @@ describe("course links", () => {
 });
 
 describe("adding a course", () => {
+  test("a new course waits for its archived skill before publishing any lessons (F1773)", async () => {
+    const lib = await tempLibrary();
+    serve(new Set());
+    await archiveSkill(lib, "learning", true);
+    const blocked = join(lib.root, ".skills.yaml.icloud");
+    writeFileSync(blocked, "unavailable");
+    const add = () => addCourse(lib, plan, { skills: ["learning"] });
+    const first = await add();
+    expect(first.added).toEqual([]);
+    expect(first.failed.map(f => f.part)).toEqual([1, 2, 3]);
+    expect(first.failed[0]!.error).toContain("iCloud");
+    expect(listItems(lib)).toEqual([]);
+    rmSync(blocked);
+    const next = await add();
+    expect(next.added.map(i => i.meta.course!.part)).toEqual([1, 2, 3]);
+    expect(next.revived).toEqual(["learning"]);
+    expect(next.failed).toEqual([]);
+  });
+
   test("each lesson becomes a source in course order; a retry adds only the lessons that failed", async () => {
     const lib = await tempLibrary();
     serve(new Set(["delegation"]));
@@ -79,6 +101,28 @@ describe("adding a course", () => {
     expect(again.added.map((i) => i.meta.course!.part)).toEqual([2]);
     expect(courseLessons(lib, id).map((l) => l.meta.title)).toEqual(["intro", "delegation", "description"]);
     expect((await addCourse(lib, plan)).added).toEqual([]);
+  });
+
+  // F1712
+  test("a retry records its new, restored and differently filed lessons separately", async () => {
+    const lib = await tempLibrary();
+    serve(new Set(["delegation"]));
+    const { added } = await addCourse(lib, plan, { skills: ["ai"] });
+    const archived = added[0]!.meta.id;
+    const active = added[1]!.meta.id;
+    await setItemSkills(lib, active, ["teaching"]);
+    await setItemArchived(lib, archived, true);
+    serve(new Set());
+    await archiveSkill(lib, "learning", true);
+    const retry = await addCourse(lib, plan, { skills: ["learning"] });
+    expect(retry).toMatchObject({ revived: ["learning"] });
+    expect(retry.restored).toEqual([archived]);
+    expect(retry.added).toHaveLength(1);
+    expect(Object.fromEntries(retry.filings.map((f) => [f.id, f.filed]))).toEqual({
+      [archived]: ["teaching", "learning"],
+      [active]: ["ai", "learning"],
+      [retry.added[0]!.meta.id]: ["learning"],
+    });
   });
 
   test("skills belong to the whole course: a retried lesson joins them, skills picked on a re-add file every lesson", async () => {
@@ -159,6 +203,18 @@ test("Undo of Archive course brings back only the lessons it archived, not one a
   expect(findItem(lib, kept!.meta.id).meta.archived_at).toBeUndefined();
 });
 
+test("Undo Archive Course can restore its lessons during an unrelated download (F1890)", async () => {
+  const lib = await tempLibrary();
+  const course = { id: "practice", title: "Practice", part: 1 };
+  const lesson = await createItem(lib, { type: "markdown", title: "Lesson", course, body: "Recall." });
+  const other = await createItem(lib, { type: "markdown", title: "Article", body: "Another subject." });
+  const changed = await setCourseArchived(lib, course.id, true);
+  renameSync(other.docPath, join(other.dir, ".doc.md.icloud"));
+  expect(await setCourseArchived(lib, course.id, false, changed)).toEqual([lesson.meta.id]);
+  expect(findItem(lib, lesson.meta.id).meta.archived_at).toBeUndefined();
+  expect(await setCourseArchived(lib, course.id, true, changed)).toEqual(changed);
+});
+
 describe("adding a link again", () => {
   test("gives back the source already here, filed under the new skills too, instead of a second copy", async () => {
     const lib = await tempLibrary();
@@ -214,4 +270,67 @@ test("a saved video lesson is the plan's by its video, however its link is writt
   const again = await addCourse(lib, { title: "List", url, lessons: [{ title: "One", url: "https://www.youtube.com/watch?v=abcdefghijk" }] });
   expect([again.added, again.failed, again.kept]).toEqual([[], [], 1]);
   expect(listItems(lib).map((i) => i.meta.id)).toEqual([saved.meta.id]);
+});
+
+// F1628
+test("overlapping adds claim one restoration and only their own filings", async () => {
+  const lib = await tempLibrary();
+  const url = "https://example.com/previously-archived";
+  const item = await createItem(lib, { type: "article", title: "Practice", body: "Compare outcomes.", url });
+  await setItemArchived(lib, item.meta.id, true);
+  const receipts = await Promise.all(["learning", "teaching", "learning"].map((id) => addSource(lib, url, { skills: [id] })));
+  expect(receipts.filter((r) => r.restored)).toHaveLength(1);
+  expect(receipts.flatMap((r) => r.filed!).sort()).toEqual(["learning", "teaching"]);
+  expect(findItem(lib, item.meta.id).meta.skills.toSorted()).toEqual(["learning", "teaching"]);
+});
+
+// F1629
+test("when missing lessons fail a course add still reports the lessons restored and filed", async () => {
+  const { commands } = await import("../../cli/src/commands.ts");
+  const lib = await tempLibrary();
+  const course = { id: "fluency", title: "AI Fluency", url: plan.url };
+  const saved = await createItem(lib, { type: "article", title: "Intro", body: "Practice.", url: plan.url + "/intro", course: { ...course, part: 1 }, skills: ["learning"] });
+  await setItemArchived(lib, saved.meta.id, true);
+  const before = process.env.ORE_LIBRARY;
+  globalThis.fetch = Object.assign(async (url: unknown) => String(url) === plan.url ? new Response(COURSE) : new Response("Offline", { status: 503 }), { preconnect: realFetch.preconnect });
+  try {
+    process.env.ORE_LIBRARY = lib.root;
+    const result = await commands.add!.run([plan.url], { course: true, skill: ["teaching"], "no-enrich": true, json: true });
+    expect(result.exitCode).toBe(0); // A nonzero exit hides the receipt from the Mac.
+    expect(result.data).toMatchObject({
+      lessons: [], failed: [expect.anything(), expect.anything(), expect.anything()],
+      restored: [saved.meta.id], filings: [{ id: saved.meta.id, filed: ["teaching"] }],
+    });
+    const nothing = await commands.add!.run([plan.url], { course: true, "no-enrich": true, json: true });
+    expect(nothing.exitCode).toBe(1);
+  } finally {
+    if (before === undefined) delete process.env.ORE_LIBRARY;
+    else process.env.ORE_LIBRARY = before;
+  }
+});
+
+// F1710, F2062
+for (const reordered of [false, true]) test(`a failed existing lesson preserves Undo for the others and retries only its changes (${reordered ? "new order" : "same order"})`, async () => {
+  const lib = await tempLibrary();
+  serve(new Set());
+  const { added } = await addCourse(lib, plan, { skills: ["ai"] });
+  const [first, second, last] = added;
+  await setItemArchived(lib, first!.meta.id, true);
+  await setItemArchived(lib, second!.meta.id, true);
+  const blocked = join(second!.dir, ".doc.md.icloud");
+  const saved = readFileSync(second!.docPath, "utf8");
+  writeFileSync(blocked, "unavailable");
+  const next = reordered ? { ...plan, lessons: [plan.lessons[0]!, plan.lessons[2]!, plan.lessons[1]!] } : plan;
+  const partial = await addCourse(lib, next, { skills: ["learning"] });
+  expect(partial.failed).toMatchObject([{ part: reordered ? 3 : 2, error: expect.stringMatching(/iCloud/) }]);
+  expect(partial.restored).toEqual([first!.meta.id]);
+  expect(partial.filings.map((f) => f.id).sort()).toEqual([first!.meta.id, last!.meta.id].sort());
+  expect(readFileSync(second!.docPath, "utf8")).toBe(saved);
+  expect(findItem(lib, second!.meta.id, { readOnly: true }).meta).toMatchObject({ skills: ["ai"], archived_at: expect.any(String) });
+  rmSync(blocked);
+  const retry = await addCourse(lib, next, { skills: ["learning"] });
+  expect(retry.failed).toEqual([]);
+  expect(retry.restored).toEqual([second!.meta.id]);
+  expect(retry.filings).toMatchObject([{ id: second!.meta.id, filed: ["learning"] }]);
+  expect(findItem(lib, second!.meta.id).meta.course?.part).toBe(reordered ? 3 : 2);
 });

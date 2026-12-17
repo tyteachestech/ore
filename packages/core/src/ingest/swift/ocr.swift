@@ -15,15 +15,18 @@ func fail(_ msg: String) -> Never {
   exit(1)
 }
 
-func recognize(_ image: CGImage) -> [Line] {
+func recognize(_ image: CGImage) -> [Line]? {
   let request = VNRecognizeTextRequest()
   request.recognitionLevel = .accurate
   request.usesLanguageCorrection = true
   if #available(macOS 13.0, *) {
     request.automaticallyDetectsLanguage = true
   }
-  do { try VNImageRequestHandler(cgImage: image).perform([request]) } catch { return [] }
-  return (request.results ?? []).compactMap { o in
+  // An empty array is a blank area. A failed request or missing result must
+  // stop the entire read, even if earlier bands already yielded text.
+  let handler = VNImageRequestHandler(cgImage: image)
+  guard (try? handler.perform([request])) != nil, let results = request.results else { return nil }
+  return results.compactMap { o in
     guard let c = o.topCandidates(1).first else { return nil }
     let b = o.boundingBox
     return Line(t: c.string, confidence: c.confidence, x: b.minX, y: 1 - b.maxY, w: b.width, h: b.height)
@@ -42,7 +45,7 @@ func same(_ a: Line, _ b: Line) -> Bool {
   return iw > 0 && ih > 0 && iw * ih > 0.5 * min(a.w * a.h, b.w * b.h)
 }
 
-func lines(_ image: CGImage) -> [Line] {
+func lines(_ image: CGImage) -> [Line]? {
   let w = Double(image.width), h = Double(image.height)
   let long = max(w, h), short = min(w, h)
   guard long > 4096, long / short > 2 else { return recognize(image) }
@@ -59,7 +62,8 @@ func lines(_ image: CGImage) -> [Line] {
     let lo = start == 0 ? 0 : start + band / 4 - margin
     let hi = end >= long ? long + 1 : start + band * 3 / 4 + margin
     let size = end - start
-    for l in recognize(tile) {
+    guard let found = recognize(tile) else { return nil }
+    for l in found {
       // Back to fractions of the whole image, y still from the top.
       let line = tall
         ? Line(t: l.t, confidence: l.confidence, x: l.x, y: (start + l.y * size) / h, w: l.w, h: l.h * size / h)
@@ -73,27 +77,36 @@ func lines(_ image: CGImage) -> [Line] {
   return out
 }
 
+// Mixed PDFs ask for specific pages. Keep each slot so pdf.ts can mark only
+// the unread page. For a screenshot or a whole scan, refuse an incomplete read.
+func readPage(_ image: CGImage?, selected: Bool) -> Page {
+  if let found = image.flatMap(lines) { return Page(lines: found) }
+  if selected { return Page(lines: []) }
+  fail("macOS stopped before it finished reading the file")
+}
+
 let args = CommandLine.arguments
 guard args.count >= 2 else { fail("usage: ocr <file> [page ...]") }
 let url = URL(fileURLWithPath: args[1])
 var pages: [Page] = []
 if url.pathExtension.lowercased() == "pdf" {
   guard let doc = PDFDocument(url: url) else { fail("can't open the PDF") }
-  let indices = args.count == 2 ? Array(0..<doc.pageCount) : args.dropFirst(2).map { arg in
+  let selected = args.count > 2
+  let indices = !selected ? Array(0..<doc.pageCount) : args.dropFirst(2).map { arg in
     guard let n = Int(arg), n > 0, n <= doc.pageCount else { fail("invalid PDF page: \(arg)") }
     return n - 1
   }
   for i in indices {
-    guard let page = doc.page(at: i) else { pages.append(Page(lines: [])); continue }
+    guard let page = doc.page(at: i) else { pages.append(readPage(nil, selected: selected)); continue }
     // About 2,000 px across: small print stays legible without slowing a long scan down.
     let box = page.bounds(for: .mediaBox)
     let scale = 2000 / max(box.width, 1)
     let thumb = page.thumbnail(of: CGSize(width: box.width * scale, height: box.height * scale), for: .mediaBox)
     let cg = thumb.cgImage(forProposedRect: nil, context: nil, hints: nil)
-    pages.append(Page(lines: cg.map(lines) ?? []))
+    pages.append(readPage(cg, selected: selected))
   }
 } else {
   guard let image = NSImage(contentsOf: url), let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { fail("can't open the image") }
-  pages.append(Page(lines: lines(cg)))
+  pages.append(readPage(cg, selected: false))
 }
 FileHandle.standardOutput.write(try! JSONEncoder().encode(Out(pages: pages)))

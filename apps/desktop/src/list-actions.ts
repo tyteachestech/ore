@@ -1,6 +1,7 @@
 import { allOrNone, keepNewer, valueChange, type Change } from "./change";
 import { LEVELS } from "./importance";
-import { opt, pinBetween, type CardSkills, type Doc, type Item, type Priority, type Skill } from "./ore";
+import { SavedPin } from "./source-rows";
+import { opt, pinBetween, type CardSkills, type Doc, type Item, type PinChange, type Priority, type Skill } from "./ore";
 import { layoutOf, skillGroups, unfile, type SkillLayout } from "./Skills";
 import { isOther, tidyCollection } from "../../../packages/core/src/collection-name";
 import { count } from "./util";
@@ -89,6 +90,10 @@ export function sourceActions(env: SourceLists) {
       write: (on) => ore("status", item.id, ...statusArgs(item, on ? to : item.status)),
     });
 
+  const savePin = async (id: string, ...flags: string[]) => {
+    const saved = await ore<PinChange>("pin", id, ...flags);
+    return saved && new SavedPin(saved.id, saved.pinned_at);
+  };
   /** Pins a source to the top of its lists, or unpins it. Undoing an unpin puts it back where it was among the pinned. */
   const pin = (item: Item) => {
     const was = item.pinned_at;
@@ -98,7 +103,7 @@ export function sourceActions(env: SourceLists) {
       kind: "quiet",
       key: item.id,
       show: (on) => patch(item.id, (i) => ({ ...i, pinned_at: on ? now : was })),
-      write: (on) => ore("pin", item.id, ...(on ? (now ? [] : ["--undo"]) : was ? ["--at", was] : ["--undo"])),
+      write: (on) => savePin(item.id, ...(on ? (now ? [] : ["--undo"]) : was ? ["--at", was] : ["--undo"])),
     });
   };
   /** A pinned source moved to `to` among `pinned`, the pinned of its list in their order. */
@@ -112,7 +117,7 @@ export function sourceActions(env: SourceLists) {
       kind: "quiet",
       key: item.id,
       show: (on) => patch(item.id, (i) => ({ ...i, pinned_at: on ? at : item.pinned_at })),
-      write: (on) => ore("pin", item.id, "--at", on ? at : item.pinned_at!),
+      write: (on) => savePin(item.id, "--at", on ? at : item.pinned_at!),
     });
   };
   /** Move up and Move down among the pinned: a menu's way to the drag. */
@@ -254,6 +259,24 @@ export function sourceActions(env: SourceLists) {
   };
   const fileMany = (sel: Item[], k: Skill, on: boolean) => fileItems(sel, count(sel.length, "source"), k, on);
 
+  /** Course titles live on every lesson, including archived ones. Verify the
+   *  same rows before trusting a cached name as the inverse of Rename. */
+  const renameCourse = (c: { id: string; title: string }, lessons: Item[], typed: string) => {
+    const title = typed.trim();
+    if (!title || title === c.title) return Promise.resolve(true);
+    const sources = lessons.map((i) => i.id);
+    return change(valueChange({
+      message: `Renamed to “${title}”`, kind: "quiet", key: [`course ${c.id}`, ...sources], sources,
+      field: `course ${c.id} title`, before: c.title, after: title,
+      show: (name) => {
+        const rename = (all: Item[]) => all.map((i) => i.course?.id === c.id ? { ...i, course: { ...i.course, title: name } } : i);
+        env.items(rename);
+        env.archived(rename);
+      },
+      write: (name) => ore("course", "set", c.id, opt("title", name)),
+    }));
+  };
+
   /** Archives a course's listed lessons (files and exercises kept), in one write. Undo brings back the lessons
    *  this Archive put away, not one he archived before it (F573): the write's answer names them. */
   const archiveCourse = (c: { id: string; title: string }, lessons: Item[]) => {
@@ -271,7 +294,7 @@ export function sourceActions(env: SourceLists) {
     });
   };
 
-  return { archive, restore, moveTo, pin, movePinned, pinMoves, retitle, setImportance, refile, fileUnder, archiveMany, restoreMany, moveMany, fileItems, fileMany, importanceMany, pinMany, archiveCourse, rearchive };
+  return { archive, restore, moveTo, pin, movePinned, pinMoves, retitle, setImportance, refile, fileUnder, archiveMany, restoreMany, moveMany, fileItems, fileMany, importanceMany, pinMany, renameCourse, archiveCourse, rearchive };
 }
 
 /** A layout from an earlier step, under the names its collections have now: a collection of `to` that no longer

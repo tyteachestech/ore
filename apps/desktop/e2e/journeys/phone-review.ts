@@ -1,6 +1,28 @@
 import { join } from "node:path";
 import { doubleTap, journey, keyboardUp, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press, settled, slid, swipe, tap, TESTING, until, tapFact, phoneTab } from "../harness";
 
+// F2059. The phone's commands share a runtime. Confirm
+// that a pending answer leaves the actual queue usable and the buttons reachable.
+journey("phone: a slow check-in does not block starting the exercises", async (page) => {
+  await page.evaluate(() => localStorage.setItem("e2e.check-in", "1"));
+  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await settled(page);
+  await page.evaluate(() => { Object.assign(window, { __ORE_SLOW: { tries: 60000 } }); });
+  await tap(page, page.locator(".review-pick").getByRole("button", { name: "Start review" }));
+  await page.locator(".review").getByRole("status").filter({ hasText: "Checking your plans…" }).waitFor();
+  const skip = page.getByRole("button", { name: "Skip check-in" });
+  await skip.waitFor();
+  // F2061. Read the real tap target at the phone's text size.
+  const target = await skip.boundingBox();
+  const status = await page.locator(".review").getByRole("status").boundingBox();
+  if (!target || !status || target.height < 44 || target.y - status.y - status.height < 8 || Math.abs(target.x - status.x) > 1)
+    throw new Error(`Review's wait and Skip overlap or drift apart: ${JSON.stringify({ status, target })}`);
+  await tap(page, skip);
+  await page.locator(".review-q").waitFor();
+  if (await page.evaluate(() => localStorage.getItem("ore.try-checkin"))) throw new Error("the phone counted an unseen check-in");
+  await page.reload(); // drop the deliberately held answer
+}, "phone");
+
 journey("phone: the check-in before a session asks about what he is trying, its buttons are 44 pt taps, and Not yet goes on to the first exercise (D324)", async (page) => {
   // The seed's library has something he is trying, last touched before today.
   await page.evaluate(() => localStorage.setItem("e2e.check-in", "1"));
@@ -74,6 +96,7 @@ journey("phone: a skill's header is one line of its rocks in the order they grow
   await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
   const line = page.locator(".phone-skill .strength-line");
   await line.waitFor();
+  await slid(page);
   const got = await line.evaluate((el) => {
     const x = (q: string) => [...el.querySelectorAll(q)].map((e) => Math.round(e.getBoundingClientRect().left));
     const kinds = [...el.querySelectorAll(".strength-step svg.gem")].map((g) => (g as HTMLElement).dataset.kind);
@@ -90,6 +113,39 @@ journey("phone: a skill's header is one line of its rocks in the order they grow
   const note = (await page.locator(".phone-skill .phone-note-row").boundingBox())!.y;
   // 200 pt since the name and goal line became 44 pt rows of their own (Tyler 2026-11-29, F941); it was under 190.
   if (note > 204) throw new Error(`Your note starts at ${Math.round(note)} pt: the header takes too much room`);
+  // The 10,000-exercise library on the Simulator wrapped "Lv 4" off the edge
+  // without widening the document. Put its counts into the same layout (F1855).
+  const clipped = await line.evaluate(async (el) => {
+    await document.fonts.ready;
+    const copy = el.cloneNode(true) as HTMLElement;
+    // Earlier reviews can leave a stage at zero and take it off the line.
+    const steps = copy.querySelectorAll(".strength-step");
+    for (let n = steps.length; n < 3; n++) copy.prepend(steps[0]!.cloneNode(true));
+    const level = copy.querySelector(".strength-lv")!;
+    el.replaceWith(copy);
+    try {
+      // A second busy skill has large counts at every stage (F1876).
+      for (const counts of [["19", "24", "1868", "79", "Lv 4"], ["1900", "240", "1868", "790", "Lv 12"], ["3000", "2000", "1800", "2400", "Lv 21"]]) {
+        copy.querySelectorAll(".strength-step, .strength-end").forEach((node, i) => node.lastChild!.textContent = counts[i]!);
+        level.textContent = counts[4]!;
+        const range = document.createRange();
+        range.selectNodeContents(level);
+        for (const size of [1, 19 / 17, 21 / 17, 23 / 17, 28 / 17]) {
+          copy.style.setProperty("--type", String(size));
+          const right = Math.min(innerWidth, copy.getBoundingClientRect().right);
+          const edge = range.getBoundingClientRect().right;
+          if (range.getClientRects().length !== 1 || edge > right + 1) return { counts, size, edge, right };
+        }
+      }
+    } finally {
+      copy.replaceWith(el);
+    }
+  });
+  if (clipped) throw new Error(`The level wraps or runs outside a busy skill: ${JSON.stringify(clipped)}`);
+  const button = page.locator(".phone-skill .hero-strength");
+  if ((await button.boundingBox())!.height < 44) throw new Error("The breakdown tap is under 44 pt");
+  await tap(page, button);
+  await page.locator(".strength-pop").waitFor();
 }, "phone");
 
 journey("phone: Review's confidence labels stay in their buttons at the largest text, and Open in source is a 44 pt tap (F100, F101)", async (page) => {

@@ -19,6 +19,31 @@ journey("Home: a slow first read shows progress until today is ready (F1320)", a
   if (await status.isVisible()) throw new Error("Home still says it is opening after today arrived");
 });
 
+// F1934
+journey("Home: a failed Skills read keeps Today's choices for Start review and ⌘R", async (page) => {
+  await page.addInitScript(`
+    localStorage.removeItem("ore.skills.last");
+    window.__ORE_FAIL = { skills: "Skills are downloading." };
+  `);
+  await page.reload();
+  await page.locator(".toast").filter({ hasText: "Skills are downloading." }).waitFor();
+  await page.locator(".home-goal").waitFor();
+  const start = page.getByRole("button", { name: "Start review" });
+  const available = await start.isVisible();
+  const pick = page.getByRole("dialog", { name: "What to review" });
+  await page.keyboard.press("Meta+r");
+  await until("⌘R offered a choice or began Review", async () => await pick.isVisible() || await page.locator(".review").isVisible());
+  if (!available || !await pick.isVisible()) throw new Error(`Start review visible: ${available}. ⌘R showed the picker: ${await pick.isVisible()}.`);
+  const choices = pick.locator(".pick-row");
+  await choices.nth(1).waitFor();
+  const names = await choices.allInnerTexts();
+  await page.keyboard.press("Escape");
+  await pick.waitFor({ state: "detached" });
+  await start.click();
+  await choices.nth(1).waitFor();
+  if ((await choices.allInnerTexts()).join() !== names.join()) throw new Error("Start review and ⌘R offered different skills");
+});
+
 // F901
 journey("Home: focus starts at Start review, returns there from a palette-opened source, and has a fallback (run 7)", async (page) => {
   const home = page.locator(".home");

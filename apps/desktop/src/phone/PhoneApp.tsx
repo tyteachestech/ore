@@ -1,4 +1,5 @@
-import { mergeSourceRows } from "../source-rows";
+import { addedAgain, importHistory } from "../import-actions";
+import { sourceLists } from "../source-rows";
 // The iPhone shell: the main destinations at the foot, with a source and Review pushed over them.
 // Archive and No skill open over Sources and Skills, keeping the list underneath for Back.
 // Everything inside the screens is the Mac app's own code.
@@ -6,10 +7,10 @@ import { settleOpenNotes } from "../open-notes";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { Archive, ArrowClockwise, BookOpen, CaretLeft, CaretRight, Check, FileText, GearSix, GraduationCap, House, MagnifyingGlass, Plus, Rss, XSmall } from "../icons";
 import { flushSync } from "react-dom";
-import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, memo, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Boundary } from "../Boundary";
 import { FillingLine, useFilling } from "../Filling";
-import { AddLink, WaitingLinks, macOnly, type AddedText, type Followed, type Waiting } from "./AddLink";
+import { AddLink, WaitingLinks, macOnly, retryMessage, type Followed, type Waiting } from "./AddLink";
 import { PhoneFeed } from "./Feed";
 import { closeFeedPost, feedProof, type FeedPost } from "../feed-actions";
 import { useHorizontalDrag, useRowSwipe } from "./row-swipe";
@@ -21,6 +22,8 @@ import type { Sub } from "../Forge";
 import { ranked } from "../match";
 import { SkillPage } from "../SkillPage";
 import { PhoneSettings } from "./Settings";
+import { useSyncJob } from "../Settings";
+import { isTauri, libraryDir } from "./tauri-core";
 import { planReminders } from "./reminder";
 import { followAppearance } from "./appearance";
 import { useNativeUndo } from "./native-undo";
@@ -38,7 +41,7 @@ import { TitleField } from "../TitleField";
 import { skillMenu } from "./skill-menu";
 import { Exercises } from "../Exercises";
 import { manyImportanceActions, sourceImportanceActions } from "../importance";
-import { courseThumb, fillOwed, lessonsOf, opt, ore, pullFromMac, searchFieldsOf, shareOpen, shareSkills, type Item, type Skill, touched, whileOut } from "../ore";
+import { courseThumb, fillOwed, lessonsOf, opt, ore, previewSkills, pullFromMac, rereadLocal, searchFieldsOf, shareOpen, shareSkills, type AddedSource, type PhoneImports, type Item, type Skill, touched, whileOut } from "../ore";
 import { Reader } from "../Reader";
 import { Review } from "../Review";
 import { Thumb } from "../Thumb";
@@ -47,7 +50,6 @@ import { useToast } from "../Toast";
 import { Working } from "../Working";
 import { change, type Change } from "../change";
 import { skillActions, sourceActions, type Lists } from "../list-actions";
-import { readGuard } from "../reads";
 import { count, errorText, load, stepLanded, usable, useKeptScroll, wakeScreens, type Notify } from "../util";
 
 // The reading page's Auto follows the iPhone's Light or Dark mode (D311).
@@ -55,14 +57,19 @@ followAppearance();
 
 /** How far left the screen underneath sits while another covers it, as a share of its width (iOS's push). */
 const UNDER = -30;
-/** He has touched the screen since launch: a screen that opens after that slides in; the one a relaunch puts back is just there. */
-let inHand = false;
-addEventListener("pointerdown", () => (inHand = true), { capture: true, once: true });
-const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+/** Start animating pushes after the first touch. A screen restored at launch appears in place. */
+let touchSlide: KeyframeAnimationOptions | undefined;
+function slideOptions() {
+  const style = getComputedStyle(document.documentElement);
+  return { duration: parseFloat(style.getPropertyValue("--t-4")) || 300, easing: style.getPropertyValue("--ease-out").trim() || "ease-out" };
+}
+// Read the fixed tokens before a push changes the list to inert. A style read during the push
+// makes WebKit lay out the whole list before the Reader can ask for its text.
+addEventListener("pointerdown", () => (touchSlide = slideOptions()), { capture: true, once: true });
 /** One slide on the motion tokens (DESIGN.md "Motion": what slides in). Nothing under Reduce Motion. */
 function slide(el: Element | null | undefined, from: string, to: string) {
   if (!el?.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
-  return el.animate([{ transform: from }, { transform: to }], { duration: parseFloat(token("--t-4")) || 300, easing: token("--ease-out") || "ease-out" });
+  return el.animate([{ transform: from }, { transform: to }], touchSlide ?? slideOptions());
 }
 /** Slides a pushed screen away, then runs what closes it: Back does (and Review's Done), as the edge swipe does. */
 const Pop = createContext<(done: () => void) => void>((done) => done());
@@ -73,7 +80,7 @@ const Pop = createContext<(done: () => void) => void>((done) => done());
  *  the way (or with a flick) and it slides off and goes back, otherwise it springs back. A screen
  *  with a second page (a source and its note, `.reader`) pages instead: from the right edge to the
  *  note, and from the left edge back to the source, each keeping its scroll. */
-function Screen({ onBack, onForward, stay, className, children, covered }: { covered?: boolean; onBack: () => void; onForward?: (open: boolean) => void; /** Back is a step inside this screen (a skill's Forge back to the skill): the screen stays. */ stay?: boolean; className: string; children: ReactNode }) {
+function Screen({ onBack, onForward, stay, className, children, covered, locked }: { covered?: boolean; locked?: boolean; onBack: () => void; onForward?: (open: boolean) => void; /** Back is a step inside this screen (a skill's Forge back to the skill): the screen stays. */ stay?: boolean; className: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const edge = useRef<"left" | "right">("left");
   const strip = useRef<HTMLElement | null>(null);
@@ -85,9 +92,9 @@ function Screen({ onBack, onForward, stay, className, children, covered }: { cov
     return el as HTMLElement | null | undefined;
   };
   /** Where the screen under sits when this one has come `dx` px back off it. */
-  const underAt = (dx: number) => `translateX(${UNDER * (1 - dx / (ref.current?.clientWidth || 1))}%)`;
+  const underAt = (dx: number) => `translateX(${dx ? UNDER * (1 - dx / (ref.current?.clientWidth || 1)) : UNDER}%)`;
   useLayoutEffect(() => {
-    if (!inHand) return;
+    if (!touchSlide) return;
     slide(ref.current, "translateX(100%)", "none");
     slide(under(), "none", underAt(0));
   }, []);
@@ -115,6 +122,7 @@ function Screen({ onBack, onForward, stay, className, children, covered }: { cov
   }, []);
   useHorizontalDrag(ref, {
     accept: (t) => {
+      if (locked) return false;
       const pages = onForward ? ref.current?.querySelector<HTMLElement>(".reader") : null;
       const noting = !!pages?.classList.contains("noting");
       if (t.clientX <= 24) edge.current = "left";
@@ -140,7 +148,7 @@ function Screen({ onBack, onForward, stay, className, children, covered }: { cov
     end: (raw, flick, cancelled) => {
       const el = ref.current!;
       const dx = clamp(raw);
-      const go = !cancelled && (Math.abs(dx) > el.clientWidth / 3 || Math.abs(flick) > 0.5);
+      const go = !locked && !cancelled && (Math.abs(dx) > el.clientWidth / 3 || Math.abs(flick) > 0.5);
       if (strip.current) {
         // Set the page at once so it slides on from where the finger let go; React agrees after.
         if (go) strip.current.classList.toggle("noting", edge.current === "right");
@@ -216,6 +224,7 @@ function loadPlace(): Place {
 
 /** What a source row does, shared by its swipes and its long-press menu. `retitle` is false when the write failed. */
 type RowActions = {
+  behindReader: boolean;
   archive: (item: Item) => void;
   toggle: (item: Item) => void;
   menu: (item: Item) => MenuAction[];
@@ -239,7 +248,7 @@ function SwipeRow({ id, item, row, onOpen }: { id: string; item: Item; row: RowA
   picking.current = !!row.picked;
   const on = !!row.picked?.includes(item.id);
   const at = Number(load(`ore.pos.${item.id}`) ?? 0) || 0;
-  const line = rowLine(item, at);
+  const line = item.unavailable ? "Unavailable" : rowLine(item, at);
   const mine = item.skills.flatMap((id) => row.skills.find((k) => k.id === id) ?? []);
   const { side, swiped } = useRowSwipe(ref, {
     // While he picks, a row only takes taps, as Mail's do in Select.
@@ -322,8 +331,9 @@ function CourseRow({ id, line, onCourse, menu }: { id: string; line: Extract<Lin
   );
 }
 
-/** The rows of one list: sources with their swipes, courses as one row each. */
-function Rows({ lines, row, onOpen }: { lines: Line[]; row: RowActions; onOpen: (id: string) => void }) {
+/** The list stays mounted behind the Reader for its Back swipe. Avoid rebuilding hundreds
+ *  of inert rows while reading. Back always renders with current data and handlers. */
+const Rows = memo(function Rows({ lines, row, onOpen }: { lines: Line[]; row: RowActions; onOpen: (id: string) => void }) {
   // Keep every title, selection and button available to VoiceOver and scroll restoration.
   // As on the Mac, only build the heavy context menus as their rows approach the screen.
   const list = useId();
@@ -340,7 +350,7 @@ function Rows({ lines, row, onOpen }: { lines: Line[]; row: RowActions; onOpen: 
       })}
     </ul>
   );
-}
+}, (_prev, next) => next.row.behindReader);
 
 /** Sources by To read and Done, as one list; `flat`: as given, no sections or courses (Archive, a course's lessons). */
 function SourceList({ title, items, onOpen, row, head, tools, flat, filters = [], empty = "Nothing here yet. Add one with +." }: { title?: string; items: Item[] | null; onOpen: (id: string) => void; row: RowActions; head?: ReactNode; /** At the title's right: Filter and Select. */ tools?: ReactNode; flat?: boolean; filters?: Filter[]; empty?: ReactNode }) {
@@ -491,7 +501,7 @@ function NewSkill({ skills, refused, notify, onEdit, onDone, onFailed }: {
 
 /** Back slides its screen away, then closes it. `stay`: this Back is a step inside the screen (the note back to its source).
  *  `title`: the screen's name, shown small in the bar once its big title has scrolled up under it (iOS's large title). */
-function Back({ label, onClick, stay, title, children }: { children?: ReactNode; label: string; onClick: () => void; stay?: boolean; title?: string }) {
+function Back({ label, onClick, stay, title, children, disabled }: { children?: ReactNode; disabled?: boolean; label: string; onClick: () => void; stay?: boolean; title?: string }) {
   const pop = useContext(Pop);
   const bar = useRef<HTMLElement>(null);
   const [small, setSmall] = useState(false);
@@ -505,7 +515,7 @@ function Back({ label, onClick, stay, title, children }: { children?: ReactNode;
   }, [title]);
   return (
     <header className="phone-bar" ref={bar}>
-      <button className="phone-back" onClick={() => (stay ? onClick() : pop(onClick))}>
+      <button className="phone-back" disabled={disabled} onClick={() => (stay ? onClick() : pop(onClick))}>
         <CaretLeft size={16} aria-hidden="true" /> {label}
       </button>
       {title && (
@@ -519,12 +529,48 @@ function Back({ label, onClick, stay, title, children }: { children?: ReactNode;
 }
 
 export function PhoneApp() {
+  const [ready, setReady] = useState(() => !isTauri());
+  const [choose, setChoose] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const open = useCallback((local?: boolean) => {
+    setBusy(true);
+    setError("");
+    void libraryDir(local).then((folder) => folder ? setReady(true) : setChoose(true), (e) => setError(errorText(e)))
+      .finally(() => setBusy(false));
+  }, []);
+  useEffect(() => { if (isTauri()) open(); }, [open]);
+  if (ready) return <LibraryApp />;
+  if (!choose && !error) return <div className="phone-root"><p className="phone-empty phone-opening"><Working label="Opening library" stage="read" /></p></div>;
+  // An older version could have returned to iCloud after switching off sync. Never write
+  // a share or restore an open source into either copy until the owner has chosen.
+  return (
+    <div className="phone-app">
+      <div className="phone-root">
+        <main className="phone-page phone-settings phone-library-choice">
+          <h1>{choose ? "Choose a library" : "Couldn’t open Ore"}</h1>
+          {choose && <p>Ore found a library on this iPhone. If you switched back to iCloud Drive, open that copy. Neither library will move.</p>}
+          <div className="settings-card phone-settings-found">
+            {choose ? (
+              <>
+                <button className="phone-settings-result" disabled={busy} onClick={() => open(true)}>On this iPhone<CaretRight size={16} aria-hidden="true" /></button>
+                <button className="phone-settings-result" disabled={busy} onClick={() => open(false)}>iCloud Drive<CaretRight size={16} aria-hidden="true" /></button>
+              </>
+            ) : <button className="phone-settings-result" disabled={busy} onClick={() => open()}>Try again</button>}
+          </div>
+          {busy && <Working label="Opening library" stage="read" />}
+          {error && <p className="phone-error" role="alert">{error}</p>}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+function LibraryApp() {
   const [start] = useState(loadPlace);
   const [tab, setTab] = useState<TabId>(start.tab);
   const rootTab = tab === "archive" ? "sources" : tab === "loose" ? "skills" : tab;
   const child = tab === "archive" || tab === "loose" ? tab : null;
-  const tabNow = useRef(tab);
-  tabNow.current = tab;
   /** Feed posts open as previews; leaving one keeps it if he highlighted or wrote in it, else drops it (as on the Mac). */
   const previews = useRef(new Map<string, string>(start.openId && start.preview ? [[start.openId, start.preview]] : []));
   const [feedTick, setFeedTick] = useState(0);
@@ -532,12 +578,20 @@ export function PhoneApp() {
   const [archived, setArchived] = useState<Item[] | null>(null);
   /** Live sources filed under no skill, as the Mac's No skill row counts them. */
   const loose = useMemo(() => items?.filter((i) => !i.archived_at && !i.preview && !i.skills.length) ?? null, [items]);
-  const [skills, setSkills] = useState<Skill[]>([]);
+  // The preview includes the entire layout. Edits start from the rows on
+  // screen, even if their writes must wait for the library to finish reading.
+  const [skillRows, setSkills] = useState<Skill[] | null>(null);
+  const skills = skillRows ?? [];
+  const editSkills = (change: (all: Skill[]) => Skill[]) => setSkills(all => change(all ?? []));
+  const [skillsKnown, setSkillsKnown] = useState(false);
   const [skill, setSkill] = useState<string | null>(start.skill);
   const skillNow = useRef(skill);
   skillNow.current = skill;
   const [skillNote, setSkillNote] = useState(!!start.skillNote);
-  const [error, setError] = useState<string | null>(null);
+  const [sourceError, setSourceError] = useState<string | null>(null);
+  const [skillError, setSkillError] = useState<string | null>(null);
+  const [inboxError, setInboxError] = useState<string | null>(null);
+  const error = sourceError ?? skillError ?? inboxError;
   const [openId, setOpenId] = useState<string | null>(start.openId);
   // Back may blur before its tap in WebKit. On closing a source or skill (Back, Archive, Undo),
   // return focus to the screen revealed, including a note a link took him away from (F399, F1195).
@@ -603,6 +657,8 @@ export function PhoneApp() {
   const [skillAll, setSkillAll] = useState(false);
   useEffect(() => (setSkillTab("toread"), setSkillQuery(""), setSkillAll(false)), [skill]);
   const [settings, setSettings] = useState(!!start.settings);
+  // Join and Off restart the app. Don't open another editor while the last writes drain.
+  const switching = !!useSyncJob();
   /** The New skill field at the end of the Skills list. */
   const [naming, setNaming] = useState(false);
   // A refusal belongs to the attempt that made it. A newer name, or Esc, retires that attempt
@@ -613,7 +669,7 @@ export function PhoneApp() {
   /** Add a link from a skill's page files it there. */
   const [adding, setAdding] = useState<{ skill?: string; fileError?: string } | null>(null);
   const [tick, setTick] = useState(0);
-  const { notify, progress, view: toast, history, undo, redo } = useToast();
+  const { notify, progress, clear: clearProgress, view: toast, history, undo, redo } = useToast();
   useNativeUndo(history, undo, redo);
   const actions = useRef([]);
   const [searching, setSearching] = useState(false);
@@ -658,61 +714,59 @@ export function PhoneApp() {
   };
   // Whether the library has answered for the source the saved place opens on (below, F120).
   const [startKnown, setStartKnown] = useState(!start.openId);
-  // Which list reads land, against the writes around them (reads.ts), as on the Mac: a read that began before a
-  // change's write settled would put the row back where it was (F622).
-  const guard = useRef(readGuard()).current;
-  /** A change to the lists he can take back (change.ts): its writes count against the lists' reads, and the lists
-   *  are read again once its newest write settles. */
-  const listChange = (c: Change) => change(notify, { out: guard.writing, settled: () => void refresh(c.sources), ...c }).then((ok) => (ok || reread(), ok));
-  /** A read let go for a write that then failed: that change reads nothing again (change.ts), so this does. */
-  const missed = useRef(false);
-  const reread = () => void (missed.current && refresh());
-  const refresh = useCallback(async (sources?: readonly string[]) => {
-    // An overlapping or rejected read may cover other rows: finish with a full read in that case.
-    const ids = sources?.length && !missed.current ? sources : undefined;
-    missed.current = true;
-    const read = guard.begin();
-    try {
-      const [all, sk, w, gone] = await Promise.all([
-        ore<Item[]>("ls", ...(ids ? ["--ids", ids.join(",")] : [])), ore<Skill[]>("skills"), ore<Waiting[]>("inbox"),
-        !ids && tabNow.current === "archive" ? ore<Item[]>("ls", "--archived") : undefined,
-      ]);
-      // The links waiting are no list a change shows ahead of its write: the newest read of them lands.
-      if (read.newest()) setWaiting(w.filter((l) => !removing.current.has(l.id)));
-      if (!read.newest()) return;
-      if ((missed.current = !read.lands())) return;
-      if (ids) {
-        setItems((before) => mergeSourceRows(before, all, ids, false));
-        setArchived((before) => before && mergeSourceRows(before, all, ids, true)); // Archive unread yet stays unread
-      } else setItems(all);
-      setSkills(sk);
-      void shareSkills(sk.filter((k) => !k.archived));
-      setError(null);
-      // A full read loads Archive only while it shows; targeted rows update either list above.
-      if (gone) setArchived(gone);
-    } catch (e) {
-      if (read.newest()) setError(errorText(e));
-      // A library that can't be listed can't say the saved source is gone: its reader opens and says what is
-      // wrong itself, as before F120, instead of staying shut for good (F128).
-      setStartKnown(true);
-    }
-  }, []);
-  useEffect(() => void (tab === "archive" && refresh()), [tab, refresh]);
+  // A partial list can open a source, but only the first complete one can dismiss a saved place.
+  const [confirmed, setConfirmed] = useState(false);
+  const [{ refresh, listChange: changeList, preview }] = useState(() => sourceLists({
+    ore, items: setItems, archived: setArchived,
+    // Only the lists need a preview at launch. Today checks the current ratings first.
+    cached: start.tab === "sources" || start.tab === "archive",
+    error: (reason) => {
+      setSourceError(reason);
+      // A failed read cannot tell us the saved source is gone. Let the Reader explain (F128).
+      if (reason) setStartKnown(true);
+      else setConfirmed(true);
+    },
+    alongside: () => [
+      {
+        error: setSkillError,
+        read: ore<Skill[]>("skills").then((skills) => () => {
+          setSkills(skills);
+          setSkillsKnown(true);
+          void shareSkills(skills.filter((k) => !k.archived));
+        }),
+      },
+      {
+        error: setInboxError,
+        read: ore<Waiting[]>("inbox").then((inbox) => () => setWaiting(inbox.filter((l) => !removing.current.has(l.id)))),
+      },
+    ],
+  }));
+  const listChange = (c: Change) => changeList(notify, c);
   // A place saved for a source that has since left the library (deleted on the Mac, or a new build) opens on
   // where he was before it, not on an error with the source's id.
   const loaded = items !== null;
+  const needsList = rootTab === "sources" || rootTab === "skills" || searching || !!skill || !!course;
+  useEffect(() => {
+    if (!needsList) return;
+    preview();
+    if (skillRows !== null || !isTauri()) return;
+    // A current answer (even an empty list) or an edit beats a late preview.
+    void previewSkills().then(early => {
+      if (early) setSkills(shown => shown ?? early);
+    }).catch(() => { /* The full skills request reports a failure. */ });
+  }, [needsList, preview, skillRows]);
   // The same for a Review this source he left open: it goes back to Today, not to an error.
   useEffect(() => {
-    if (loaded && reviewing?.source && !items!.some((i) => i.id === reviewing.source)) setReviewing(null);
-  }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (confirmed && reviewing?.source && !items!.some((i) => i.id === reviewing.source)) setReviewing(null);
+  }, [confirmed]); // eslint-disable-line react-hooks/exhaustive-deps
   // Until the library has said the saved source is still there, its reader stays shut over Today: opened at
   // once, it showed `no item matches "01M4…"` for as long as the two lists took to load (F120).
   useEffect(() => {
     const id = start.openId;
-    if (!loaded || !id) return;
+    if (!confirmed || !id) return;
     if (items!.some((i) => i.id === id)) return setStartKnown(true);
     // A Feed post he was reading is in no list: it is still there unless it was cleared meanwhile (a day on).
-    void (start.preview ? ore("show", id).then(() => [{ id }], () => []) : ore<Item[]>("ls", "--archived"))
+    void (start.preview ? ore("show", id).then(() => [{ id }], () => []) : Promise.resolve(archived ?? []))
       .then((archived) => {
         if (archived.some((i) => i.id === id)) return;
         previews.current.delete(id);
@@ -727,7 +781,7 @@ export function PhoneApp() {
       .finally(() => setStartKnown(true));
     // Once, on the first list: later a missing source is one he just archived from inside it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded]);
+  }, [confirmed]);
   // Links waiting in the inbox (added with +, or shared from another app) are imported here, by the Mac's
   // own importer (D235). One this phone can't read keeps its reason, and the Mac tries it.
   const [reading, setReading] = useState(false);
@@ -751,6 +805,15 @@ export function PhoneApp() {
   // Asked for while one is running (a share that arrived after it listed the inbox): it runs once more after.
   const readAgain = useRef(false);
   const bringInRef = useRef<() => Promise<void>>(async () => {});
+  // Skills load after launch. Reading their names must not start another pass over the inbox.
+  const importSkills = useRef(skills);
+  importSkills.current = skills;
+  const reportAdded = useCallback((t: AddedSource | PhoneImports["added"][number]) => {
+    const { undo, redo } = importHistory([t], ore, refresh, (at) => setOpenId((id) => id === at ? null : id));
+    if (!t.kept) notify(`Added “${t.title}”`, "made", undo, redo);
+    else if (undo) notify(addedAgain(t.title, t.filed ?? [], !!t.restored, importSkills.current), "made", undo, redo);
+    else notify(`Already here: “${t.title}”`, "info");
+  }, [refresh, notify]);
   const bringIn = useCallback(async () => {
     if (readingNow.current) return void (readAgain.current = true);
     readingNow.current = true;
@@ -761,17 +824,14 @@ export function PhoneApp() {
       if (!(await ore<Waiting[]>("inbox")).length) return;
       tried = true;
       setReading(true);
-      const r = await ore<{ added: { id: string; inbox: string; title: string; kept: boolean }[]; failed: { url: string; error: string }[] }>("inbox", "--import", "--owe");
-      for (const a of r.added) came.current.set(a.inbox, a.id);
-      // A new one is a step, as on the Mac: Undo archives it (F160).
-      const archive = (id: string, on: boolean) => () => ore("archive", id, ...(on ? [] : ["--undo"])).finally(() => void refresh());
+      const r = await ore<PhoneImports>("inbox", "--import", "--owe");
       for (const a of r.added) {
-        if (a.kept) notify(`Already here: “${a.title}”`, "info");
-        else notify(`Added “${a.title}”`, "made", archive(a.id, true), archive(a.id, false));
+        came.current.set(a.inbox, a.id);
+        reportAdded(a);
       }
       for (const f of r.failed) {
         const mac = macOnly(f.error);
-        notify(mac ?? `Couldn’t read ${f.url.replace(/^https?:\/\/(www\.)?/, "").split("/")[0]} here. Your Mac will try it.`, mac ? "info" : "error");
+        notify(mac ?? retryMessage(`Couldn’t read ${f.url.replace(/^https?:\/\/(www\.)?/, "").split("/")[0]} here.`), mac ? "info" : "error");
       }
     } catch {
       // The list says what is still waiting.
@@ -785,7 +845,7 @@ export function PhoneApp() {
         void bringInRef.current();
       });
     }
-  }, [refresh, notify, fill]);
+  }, [refresh, notify, fill, reportAdded]);
   bringInRef.current = bringIn;
   jumping.current = () => refresh().then(bringIn);
   useEffect(() => void (jump(), refresh().then(bringIn), planReminders()), [jump, refresh, bringIn]);
@@ -796,7 +856,7 @@ export function PhoneApp() {
     // Leaving the screen plans the reminders again: today's goes once the goal is met (the Mac's changes, in `pulled`).
     const seen = () => (document.hidden ? void planReminders() : check());
     const every = setInterval(back, 30_000);
-    const failed = (e: Event) => notify(`Couldn’t save to iCloud: ${(e as CustomEvent<string>).detail}`, "error");
+    const failed = (e: Event) => notify(`Couldn’t save changes: ${(e as CustomEvent<string>).detail}`, "error");
     // Ore Sync's news (phone/sync.ts): a conflict, a refusal, a sync that failed.
     const synced = (e: Event) => notify((e as CustomEvent<{ text: string; kind: "info" | "error" }>).detail.text, (e as CustomEvent<{ text: string; kind: "info" | "error" }>).detail.kind);
     addEventListener("visibilitychange", seen);
@@ -809,11 +869,13 @@ export function PhoneApp() {
       progress(`Bringing in your library: ${done.toLocaleString()} of ${of.toLocaleString()} files`, done / of, undefined, "You can close Ore. It carries on from here next time.", "sync");
     };
     const came = () => notify("Your library is up to date with your Mac.", "info", undefined, undefined, undefined, undefined, "sync");
+    const stopped = () => clearProgress("sync");
     addEventListener("ore:sync-progress", coming);
     addEventListener("ore:sync-done", came);
+    addEventListener("ore:sync-clear", stopped);
     // A command read the Mac's changes in before it ran (phone/core.ts `freshen`): the screens show them now.
     addEventListener("ore:folder-changed", back);
-    return () => (clearInterval(every), removeEventListener("visibilitychange", seen), removeEventListener("ore:save-failed", failed), removeEventListener("ore:sync-said", synced), removeEventListener("ore:sync-progress", coming), removeEventListener("ore:sync-done", came), removeEventListener("ore:folder-changed", back));
+    return () => (clearInterval(every), removeEventListener("visibilitychange", seen), removeEventListener("ore:save-failed", failed), removeEventListener("ore:sync-said", synced), removeEventListener("ore:sync-progress", coming), removeEventListener("ore:sync-done", came), removeEventListener("ore:sync-clear", stopped), removeEventListener("ore:folder-changed", back));
   }, [refresh, notify, bringIn]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The on-screen keyboard covers fixed screens (Review) instead of shrinking them: lift them by its
@@ -1007,29 +1069,16 @@ export function PhoneApp() {
   }, [wanted, items, reading]);
   /** Text pasted into Add is a source at once: it opens when its sheet was still up, as on the Mac (D109), and the
    *  toast says what happened, each with Undo: new (archived again), filed under a skill too, or back from Archived. */
-  const added = (text: AddedText | undefined, show: boolean) => {
+  const added = (text: AddedSource | undefined, show: boolean) => {
     if (!text) return refresh().then(bringIn);
     const here = destination.current;
     // The refresh can finish after he leaves. Keep the new source and its Undo in either case.
-    void whileOut(refresh().then(() => addedText(text, show && destination.current === here)));
-  };
-  const addedText = (t: AddedText, show: boolean) => {
-    const archived = (on: boolean) => () => {
-      // Undo takes back the page the add opened too, as the Mac's does.
-      if (on) setOpenId((id) => (id === t.id ? null : id));
-      return ore("archive", t.id, ...(on ? [] : ["--undo"])).finally(() => void refresh());
-    };
-    const skillsTo = (ids: string[]) => () => ore("edit", t.id, "--skills", ids.join(",")).finally(() => void refresh());
-    const filed = t.filed ?? [];
-    const now = t.skills ?? [];
-    const names = filed.map((k) => skills.find((s) => s.id === k)?.name ?? k).join(", ");
-    if (!t.kept) notify(`Added “${t.title}”`, "made", archived(true), archived(false));
-    else if (t.restored) notify(`“${t.title}” is back from Archived`, "made", archived(true), archived(false));
-    else if (filed.length) notify(`Added “${t.title}” to ${names}`, "made", skillsTo(now.filter((k) => !filed.includes(k))), skillsTo(now));
-    else notify(`Already here: “${t.title}”`, "info");
-    if (!show) return;
-    setReviewing(null);
-    open(t.id);
+    void whileOut(refresh().then(() => {
+      reportAdded(text);
+      if (!show || destination.current !== here) return;
+      setReviewing(null);
+      open(text.id);
+    }));
   };
   // What the lists do is written once for the Mac and the iPhone (list-actions.ts); here, how he asks for it.
   const lists: Lists = {
@@ -1037,7 +1086,7 @@ export function PhoneApp() {
     skills,
     items: (f) => setItems((all) => all && f(all)),
     archived: (f) => setArchived((all) => all && f(all)),
-    setSkills,
+    setSkills: editSkills,
     change: listChange,
     skillChange: listChange,
     // The lists' one read brings the skills too.
@@ -1122,7 +1171,9 @@ export function PhoneApp() {
   const select = (list: Item[] | null) => !picking && !!list?.length && (
     <button className="phone-head-tool" onClick={() => setPicking([])}>Select</button>
   );
+  const readerOpen = !!openId && (startKnown || openId !== start.openId);
   const row: RowActions = {
+    behindReader: readerOpen,
     skills,
     picked: picking,
     pick: (id) => setPicking((p) => (!p ? [id] : p.includes(id) ? p.filter((x) => x !== id) : [...p, id])),
@@ -1164,7 +1215,7 @@ export function PhoneApp() {
   };
 
   // A full screen opens over the tabs, which stay underneath for the swipe back to reveal.
-  const over = reviewing && (!reviewing.source || loaded) ? (
+  const over = reviewing && (!reviewing.source || confirmed || items?.some((i) => i.id === reviewing.source && !i.unavailable)) ? (
       <Screen className="phone-full" onBack={endReview}>
         <Boundary onBack={endReview}>
           <Review
@@ -1187,7 +1238,7 @@ export function PhoneApp() {
           />
         </Boundary>
       </Screen>
-    ) : openId && (startKnown || openId !== start.openId) ? (
+    ) : readerOpen ? (
       <Screen className="phone-full phone-reader phone-source" onBack={backFromSource} onForward={setNoting} stay={backTo.current.length > 0}>
         {/* From the note, Back returns to the source, as the left-edge swipe does. */}
         <Back label={noting ? "Source" : "Back"} title={noting && side === "questions" ? "Collected" : undefined} stay={noting || backTo.current.length > 0} onClick={() => (noting ? setNoting(false) : backFromSource())} />
@@ -1223,7 +1274,7 @@ export function PhoneApp() {
             targets={targets}
             onOpenLink={openLink}
             onBack={backFromSource}
-            onChanged={() => void refresh(openId ? [openId] : undefined)}
+            onChanged={() => void refresh(openId && !error ? [openId] : undefined)}
             onSkillsChanged={() => void refresh()}
             onDone={() => {
               // Only the source he finished closes: one he opened during the moment's second stays, and so does a
@@ -1245,7 +1296,7 @@ export function PhoneApp() {
   const skillName = skillOf?.name;
   const courseOf = course ? lessonsOf(items ?? [], course) : [];
   // A skill gone from the library (deleted on the Mac) closes its page and note, as a gone source does.
-  const skillGone = loaded && !!skill && !skillOf;
+  const skillGone = skillsKnown && !!skill && !skillOf;
   useEffect(() => void (skillGone && (setSkill(null), setSkillNote(false))), [skillGone]);
   // However a source was left (Back, archived or deleted from its menu, an error's way out): no note waits behind
   // the next one he opens.
@@ -1253,7 +1304,7 @@ export function PhoneApp() {
     if (!openId) (backTo.current = []), (backToSkillNote.current = null);
   }, [openId]);
   // A course archived or gone (on the Mac) closes its screen.
-  const courseGone = loaded && !!course && !courseOf.length;
+  const courseGone = confirmed && !error && !!course && !courseOf.length;
   useEffect(() => void (courseGone && setCourse(null)), [courseGone]);
   const removeWaiting = (l: Waiting) => {
     // Keep the descriptor and attachment in core; Undo restores the same entry, including shared files.
@@ -1274,8 +1325,29 @@ export function PhoneApp() {
   const pushed = !!(skillOf || courseOf.length || settings || over);
   const covered = !!child || pushed;
   const childItems = child === "archive" ? archived : loose;
-  // Only the page in front can announce the read. Archive loads separately on its first visit.
-  const readStatus = error ? <p className="phone-error">{error}</p> : (child ? childItems === null : !loaded) && (
+  // Only the page in front can announce the read.
+  const [checking, setChecking] = useState(false);
+  const tryAgain = async () => {
+    setChecking(true);
+    try {
+      await rereadLocal();
+      await refresh(undefined, { retry: true });
+    } catch (e) {
+      setSourceError(errorText(e));
+    } finally {
+      setChecking(false);
+    }
+  };
+  const waitingForSkills = !skillsKnown && (rootTab === "skills" || rootTab === "today");
+  const readError = error && (
+    <div className="phone-error">
+      <p role="alert">{error}</p>
+      <button className="pill-btn" disabled={checking} aria-label={checking ? "Checking…" : undefined} onClick={tryAgain}>
+        {checking ? <Working stage="read" label="Checking…" /> : "Try again"}
+      </button>
+    </div>
+  );
+  const readStatus = error ? !searching && readError : (child ? childItems === null : !loaded || waitingForSkills) && (
     <p className="phone-empty phone-opening">
       <Working label="Opening your library" stage="read" />
     </p>
@@ -1306,7 +1378,7 @@ export function PhoneApp() {
             {add}
           </header>
           <LibraryPage tab={rootTab} onPull={rootTab === "feed" ? () => feedRefresh.current?.() : search}>
-            {!child && readStatus}
+            {!child && !skillOf && readStatus}
             {/* A share's Open lands here: what is still downloading or being heard shows where he is looking. */}
             {rootTab === "today" && waiting.length > 0 && (
               <div className="phone-sources phone-coming">
@@ -1320,7 +1392,7 @@ export function PhoneApp() {
                 items={items ?? []}
                 empty={items?.length === 0 && !waiting.length}
                 skills={skills}
-                skillsLoading={!loaded}
+                skillsLoading={!skillsKnown}
                 recent={[]}
                 reload={tick}
                 onReview={(pick, short) => setReviewing({ pick, short, run: 0 })}
@@ -1395,7 +1467,7 @@ export function PhoneApp() {
                       if (here) setNaming(false);
                       setAttempt((current) => current === attempt ? {} : current);
                       if (!made) return;
-                      setSkills((all) => all.some((s) => s.id === made.id) ? all : [...all, made]);
+                      editSkills((all) => all.some((s) => s.id === made.id) ? all : [...all, made]);
                       if (here) setSkill(made.id);
                     });
                     if (!made) return newSkillRef.current?.focus({ preventScroll: true });
@@ -1529,8 +1601,9 @@ export function PhoneApp() {
                 return (
                   <div className="phone-sources">
                     <WaitingLinks links={coming} reading={reading} onRemove={removeWaiting} onRetry={() => void bringIn()} />
+                    {readStatus}
                     {!lines.length ? (
-                      coming.length > 0 ? null : <p className="quiet">{q ? `No sources match “${q}”.` : skillTab === "done" ? "Nothing done yet." : "Nothing to read. Add one with +."}</p>
+                      readStatus || coming.length > 0 ? null : <p className="quiet">{q ? `No sources match “${q}”.` : skillTab === "done" ? "Nothing done yet." : "Nothing to read. Add one with +."}</p>
                     ) : (
                       <Rows lines={shown} row={row} onOpen={open} />
                     )}
@@ -1562,9 +1635,9 @@ export function PhoneApp() {
         </Screen>
       )}
       {settings && (
-        <Screen className="phone-full" onBack={() => setSettings(false)}>
-          <Back label={TAB_NAMES[tab]} title="Settings" onClick={() => setSettings(false)} />
-          <PhoneSettings reload={tick} onPulled={pulled} notify={notify} />
+        <Screen className="phone-full" locked={switching} onBack={() => setSettings(false)}>
+          <Back label={TAB_NAMES[tab]} title="Settings" disabled={switching} onClick={() => setSettings(false)} />
+          <PhoneSettings switching={switching} reload={tick} onPulled={pulled} notify={notify} />
         </Screen>
       )}
       {over}
@@ -1581,7 +1654,9 @@ export function PhoneApp() {
           ]}
           recent={[...(items ?? [])].sort((a, b) => touched(b).localeCompare(touched(a))).slice(0, 8)}
           items={items ?? []}
-          loading={!items}
+          loading={!confirmed && !sourceError}
+          sourceError={sourceError}
+          retrySources={refresh}
           skills={skills}
           skill={null}
           onSkill={(id) => setSkill(id)}

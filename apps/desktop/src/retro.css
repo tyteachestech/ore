@@ -360,6 +360,7 @@
   :root[data-page="light"] .reader-pane,
   :root[data-page="light"] .settings-sample,
   :root[data-page="light"].phone .phone-source:not(:has(.reader.noting)) > .phone-bar,
+  :root[data-page="light"].phone .phone-source .reader > .empty-state.err,
   :root[data-page="light"].phone .looks-sheet {
     --text: #000000;
     --text-read: #17181b;

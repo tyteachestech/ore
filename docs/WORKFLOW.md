@@ -1,19 +1,54 @@
-# How threads ship to Tyler's Mac
+# Merging changes and updating Ore
 
-The one home for merging, reinstalling and parallel work. Project instructions and memory point here.
+A merge updates the source checkout. The everyday Mac app changes only on deliberate promotion or rollback. Physical iPhone installs are paused while Ore stabilizes (D433).
 
 ## Merge as you go
 - Tyler has standing approval for a thread to merge its own PR once CI is green (typecheck, tests, build, e2e), without waiting for his review. Flag anything risky first, such as a change to the library's file format.
 - Before merging, run `/code-review` on the PR's diff and fix what it confirms. Self-merge has no other reviewer.
 - Then merge with `bun run ship --reviewed` from the PR's worktree (`packages/core/scripts/ship.ts`). It brings master in, pushes, refuses while master's last *completed* test run, or bench run (its stress job runs on master and nightly, not on PRs), is red (a run cancelled by the next push shows no red, which is how #174's break went unseen until #186), waits for the PR's checks, starts again if master moved meanwhile, then numbers new decisions and findings, fails on any placeholder left, pushes the numbers, squash-merges and pulls `~/Developer/ore`. Merge by hand only when it can't run, and then do those same steps.
 - Stacked PRs merge in order, each with master brought in first.
-- In a cloud thread `bun run ship` can't run: `gh pr` and `gh run` are refused there, and only `gh api` answers. Its steps by hand: master's last finished runs are green (`gh api "repos/tyteachestech/ore/actions/workflows/test.yml/runs?branch=master&status=completed"`, and `bench.yml` the same, leaving out cancelled ones); the PR's head has every check green (`gh api repos/tyteachestech/ore/commits/<sha>/check-runs`) and its `mergeable_state` is `clean`; `bun packages/core/scripts/ids.ts --check` finds no placeholder (run `bun run ids`, commit and push first if it does); then `gh api -X PUT repos/tyteachestech/ore/pulls/<n>/merge -f merge_method=squash -f sha=<head sha>`. The Mac pulls by itself within 15 minutes (Automatic updates, below).
+- In a cloud thread `bun run ship` can't run: `gh pr` and `gh run` are refused there, and only `gh api` answers. Its steps by hand: master's last finished runs are green (`gh api "repos/tyteachestech/ore/actions/workflows/test.yml/runs?branch=master&status=completed"`, and `bench.yml` the same, leaving out cancelled ones); the PR's head has every check green (`gh api repos/tyteachestech/ore/commits/<sha>/check-runs`) and its `mergeable_state` is `clean`; `bun packages/core/scripts/ids.ts --check` finds no placeholder (run `bun run ids`, commit and push first if it does); then `gh api -X PUT repos/tyteachestech/ore/pulls/<n>/merge -f merge_method=squash -f sha=<head sha>`. On the Mac, update the source checkout with `git -C ~/Developer/ore pull --ff-only`.
 
-## After a merge: pull, and the app reinstalls
-- On the Mac (Remote Control): `git -C ~/Developer/ore pull --ff-only`. With `core.hooksPath .githooks` set, the `post-merge` hook reinstalls /Applications/Ore.app in the background when the pulled commits touch `apps/desktop/`, `packages/` or the root package files, since the app carries an `ore` compiled from them (D30) (log: `~/Library/Caches/ore/app-install.log`). Check the log says `installed`. If Ore is open but not the frontmost app, it is then quit as ⌘Q does and reopened in the background on the new build (`relaunched`); if he is using it (frontmost), it is left alone and runs the old build until he quits it.
-- The hooks install only from `master`: commits in a branch worktree never replace the installed app.
-- Pause pulls while Tyler or an AI tester is using the app.
-- Automatic updates (Tyler, 2026-11-17): a launchd job (`com.tylerpoelking.ore.auto-update`, `apps/desktop/scripts/auto-update.ts`) does the pull above every 15 minutes and at login, so the Mac app follows master without a thread pulling. Each pass skips while the checkout is off master, memory is below 25% or any Codex tester runs; then it fetches, pulls with `--ff-only` (the post-merge hook reinstalls), and, when the iPhone answers over Wi-Fi and the pulled commits touched `apps/`, `packages/` or the root package files, runs `bun run phone:install`. A phone that is away is caught up on a later pass; the commit last built for it is in `~/Library/Caches/ore/phone-built`. Log: `~/Library/Caches/ore/auto-update.log`. `bun run auto-update install` (re)loads it, `uninstall` removes it, `run` does one pass. A phone install quits Ore on the phone if it is open there.
+## Development and Nightly
+
+- Use a branch worktree and a disposable library. `bun run app:build` builds and verifies a Mac bundle in the Cargo target. The former `app:install` shortcut is retired. Pause pulls while Tyler or a tester is using the checkout.
+- [Ore Nightly](guides/nightly.md) has its own bundle identifier, WebDriver, build folder and scratch library. Use it for development checks. Its success or failure leaves the everyday app alone.
+- Commits, pulls and merges leave both devices alone. The old Git hooks are inert. Existing launch agents calling `bun run auto-update run` do nothing. The `install` subcommand refuses to schedule an updater. `bun run auto-update uninstall` removes an old job and its plist if needed.
+
+## Publish Ore Cloud
+
+Merging does not change the live service. Use Actions → cloud-deploy → Run workflow on master only when publishing is intended. Enter the full master commit SHA. The deployment checks the latest test, benchmark including stress, and cloud image jobs on that revision. A missing run blocks publication. Run the benchmark or cloud image workflow on master first if the commit did not trigger it. Recheck that the clients already in use support the change. See the [cloud deployment guide](../packages/cloud/README.md#deploy).
+
+## Promote the everyday Mac build
+
+Only promote a chosen, integrated revision. Run from a clean `~/Developer/ore` on master, on an idle Mac with the display unlocked. Use the pinned Bun, Xcode command line tools, Rust, GitHub CLI with read access to this repo, and Playwright WebKit. Quit Ore and keep the Nightly window visible while it measures the session. The command prints the full commit ID and the rollback command on success.
+
+```bash
+cd ~/Developer/ore
+candidate="$(git rev-parse HEAD)"
+bun run app:promote "$candidate"
+```
+
+To check a candidate without changing the installed app, append `--check`. A later promotion always performs the checks again. There is no flag to skip a check.
+
+1. The [promotion command](../apps/desktop/scripts/promote.ts) checks the exact SHA against local HEAD and GitHub master. It requires the latest master push's `test.yml` jobs, including both time zones and all 16 journey shards, plus both `bench.yml` jobs, including stress, for that same SHA. A missing, skipped, pending, cancelled or failed check stops it. For a docs-only commit, the scheduled benchmark or a manual `bench.yml` run on that same master revision supplies the missing benchmark.
+2. It builds from a fresh, shallow local clone with a disposable home, library, sync settings, cloud address on loopback and Cargo targets. It installs the frozen dependencies without install scripts, audits them and signs the Mac app locally. The [bundle check](../apps/desktop/scripts/check-bundle.ts) creates a temporary library, imports a note and finds it with the signed helper. The signed app must then find the same skill in Today through its own command bridge. The release WebKit check uses that bundle’s CLI. The [five-round native speed check](guides/bench.md) uses a separate Nightly built from the same revision and the same candidate CLI. A single missed target stops promotion.
+3. It stages the complete bundle, verifies its signature, app identifier and both executable hashes, then runs the same helper check on the staged copy. It checks master and CI again and verifies the staged signatures and hashes once more. The installed copy must also be a valid Ore bundle and closed. Both copies must be on a volume that supports atomic exchange. macOS then exchanges the two directories in one operation. The previous app and its CLI remain together under `~/Library/Application Support/Ore/releases/<promoted-sha>/Ore.app`.
+4. Open `/Applications/Ore.app` when ready. The release always runs its own `Contents/MacOS/ore-cli`. Development and Nightly can still select a test CLI with `ORE_BIN`. A terminal's `bun link` continues to follow its checkout.
+
+## Roll back the Mac app
+
+Quit Ore. From the repo root, give the ID of the build being **removed**. Reuse the saved `candidate` value or set it to the full SHA in the release folder’s `receipt.json`.
+
+```bash
+bun run app:rollback "$candidate"
+```
+
+Rollback works offline. It checks both signatures and both pairs of hashes against the receipt before exchanging the directories. A missing, changed or unrelated backup is refused. It verifies both directories exchanged places before removing the rejected candidate. The library, its history and the Git checkout stay as they are. If a process was interrupted, keep the release folder intact. A completed exchange can be rolled back. An attempt interrupted before the exchange can be promoted again with fresh checks.
+
+## iPhone during stabilization
+
+Use the Simulator for testing. `bun run phone:install --status` only reads a paired phone's build number. `--build-only` prepares a local archive without contacting a phone. The bare command refuses. A build number counts commits and can match several branches. The old installer kept no verified rollback archive. The status alone cannot establish which signed copy would restore the phone app. Keep physical installs off until a signed copy matching the installed revision is retained and recovery has been verified.
 
 ## What the iPhone holds: look, don't ask
 
@@ -24,11 +59,11 @@ To see Ore's library on Tyler's iPhone, run `bun run phone:pull` on the Mac (Tyl
 - Computer use on the Mac: on 2026-11-13 its approval prompt never reached Tyler (denied twice, no prompt shown). Threads now link to his computer with its own computer-use tools (2026-11-20), so ask once when a hands-on pass needs it; if the prompt doesn't reach him, write the pass to `/mnt/project-files/ai-user-testing/` and he runs it himself in Codex or ChatGPT.
 
 ## Parallel threads
-- `~/Developer/ore` stays on `master`: the installed app carries a CLI compiled from it at install (D30), run against his real library. Build branches in a worktree (`git worktree add ../ore-<topic>`), never by checking one out there.
+- `~/Developer/ore` stays on `master`. The installed app and its compiled CLI stay on the selected build (D30). Build branches in a worktree (`git worktree add ../ore-<topic>`), never by checking one out there.
 - Bring `origin/master` in before pushing; `bun run ship` does it again before merging, since another thread may have landed.
 - After each push, check the PR's checks started. GitHub runs none while a PR conflicts with master, and no event says so: #608 waited 2.5 hours on checks that never ran (2026-11-28).
 - New decisions and findings carry placeholders, `D-new-<slug>` in `docs/DECISIONS.md` and `F-new-<slug>` in `docs/reviews/findings.md`, mentioned by those names everywhere in the branch. `bun run ship` runs `bun run ids` once the checks are green and master hasn't moved, and commits (numbered earlier, a master that moved during the checks brought in rows with the same numbers, #562): each placeholder becomes the next free number. Open PRs never claim the same number, and `.gitattributes` (`merge=union`) keeps both sides' new rows in a rebase; the decisions and findings tests catch a duplicate. A run on master fails on any placeholder left there (`bun packages/core/scripts/ids.ts --check`), since one breaks `bun run ids` for every other branch: whoever sees it red names it first.
-- Git housekeeping is the thread's job, never Tyler's: do resets, rebases, branch cleanup and reinstalls yourself on the Mac, and never ask him to run a git command. Never rewrite master's history; if it ever must be, the thread that does it also resets `~/Developer/ore`, rebases open PRs and deletes the old branches.
+- Git housekeeping is the thread's job, never Tyler's: do resets, rebases and branch cleanup yourself on the Mac, and never ask him to run a git command. Never rewrite master's history; if it ever must be, the thread that does it also resets `~/Developer/ore`, rebases open PRs and deletes the old branches.
 - Name files in NFC Unicode (macOS shows NFD names as untracked).
 
 ## Mac load

@@ -1,6 +1,5 @@
-import { existsSync, readFileSync, unlinkSync } from "node:fs";
-import { join } from "node:path";
-import { appendJsonl, deviceLog, readJsonl, visible, writeAtomic } from "./fsutil.ts";
+import { readFileSync, unlinkSync } from "node:fs";
+import { appendJsonl, deviceLog, historyFiles, readJsonl, requireLocal, writeAtomic } from "./fsutil.ts";
 import { localDay, nowIso, ulid } from "./ids.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
@@ -9,7 +8,7 @@ import { findCard } from "./cards.ts";
 import { findVariant } from "./remix.ts";
 import { loadParams, merged, retrievability } from "./scheduler.ts";
 import { desiredRetention, loadSkills, reviewSettings, sourcePriority } from "./skills.ts";
-import { ACTIVE_CAP_MS, isCaughtUp } from "./study.ts";
+import { ACTIVE_CAP_MS, sessionQueue } from "./study.ts";
 import { gemGrade, type GemGrade } from "./today.ts";
 
 export interface SessionReceipt {
@@ -67,12 +66,8 @@ export const rescuedAt = (target: number) => Math.min(RESCUE_BELOW, target - 0.0
 type SessionEvent = SessionReceipt | { type: "reopen"; id: string; ts: string };
 
 function sessionEvents(lib: Library): SessionEvent[] {
-  const dir = paths.sessions(lib);
-  if (!existsSync(dir)) return [];
-  // Every device's month logs (`2026-10.<device>.jsonl`); a receipt read twice (a conflicted copy) counts once.
-  return visible(dir)
-    .filter((f) => f.endsWith(".jsonl"))
-    .flatMap((f) => readJsonl<SessionEvent>(join(dir, f)))
+  return historyFiles(paths.sessions(lib), "session")
+    .flatMap((f) => readJsonl<SessionEvent>(f))
     .filter((s) => typeof s.ts === "string" && typeof s.id === "string");
 }
 
@@ -141,9 +136,11 @@ export function openSessionId(lib: Library): string | null {
 // at the next start. `stack` (the quick quiz, D76) keeps the sessions open beneath it, so the main window's stays open.
 export function startSession(lib: Library, now = new Date(), opts: { stack?: boolean } = {}): Promise<SessionReceipt> {
   return withLock(paths.lock(lib), () => {
+    requireLocal(paths.sessions(lib));
+    const stack = opts.stack ? openSessionIds(lib) : [];
     const r: SessionReceipt = { type: "start", id: ulid(now.getTime()), ts: nowIso(now) };
     appendJsonl(deviceLog(paths.sessionLog(lib, now)), r);
-    writeAtomic(paths.openSession(lib), [...(opts.stack ? openSessionIds(lib) : []), r.id].join("\n"));
+    writeAtomic(paths.openSession(lib), [...stack, r.id].join("\n"));
     return r;
   });
 }
@@ -165,8 +162,8 @@ export const DEPTH_CAP_DAYS = 30;
 export function endSession(lib: Library, now = new Date(), caughtUp: boolean | "check" = false, which?: string): Promise<EndReceipt> {
   return withLock(paths.lock(lib), () => {
     // A rating or Undo from another window cannot slip between checking the queue and writing the receipt.
-    const empty = caughtUp === "check" ? isCaughtUp(lib, now) : caughtUp;
-    return receipt(lib, now, empty, which ?? openSessionId(lib));
+    const checked = caughtUp === "check" ? sessionQueue(lib, now) : { caughtUp, items: undefined };
+    return receipt(lib, now, checked.caughtUp, which ?? openSessionId(lib), checked.items);
   });
 }
 
@@ -193,7 +190,7 @@ export function sessionMissed(lib: Library, id: string): { card: string; questio
   });
 }
 
-function receipt(lib: Library, now: Date, caughtUp: boolean, id: string | null): EndReceipt {
+function receipt(lib: Library, now: Date, caughtUp: boolean, id: string | null, items?: ReturnType<typeof sessionQueue>["items"]): EndReceipt {
   if (!id) throw new Error("no open session (ore session start)");
   if (!readSessions(lib).some((r) => r.type === "start" && r.id === id)) throw new Error(`no session ${id}`);
   const w = loadParams(lib);
@@ -204,7 +201,7 @@ function receipt(lib: Library, now: Date, caughtUp: boolean, id: string | null):
     let k: number | undefined;
     try {
       const { skills: own, item } = findCard(lib, card).meta;
-      k = desiredRetention(own, skills, sourcePriority(lib, item));
+      k = desiredRetention(own, skills, items ? items.get(item)?.priority : sourcePriority(lib, item));
     } catch {
       k = undefined;
     }

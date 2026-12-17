@@ -70,6 +70,24 @@ describe("mac load", () => {
     expect(refusal(80, 0, true)).toBeNull();
   });
 
+  test("clean leaves a status check from another worktree running when it only mentions the test folder (F1969)", () => {
+    const dir = "/u/test run/ore";
+    const ps = [
+      proc(10, 1, `bun mac-load.ts clean ${dir}`, dir, 10),
+      proc(21, 1, `/bin/zsh -lc tail -3 /tmp/report; git -C '${dir}' status`, "/u/other"),
+      proc(22, 1, `git -C ${dir} log -1`, "/u/other"),
+      proc(23, 1, `bun /u/other/check.ts ${dir}/log`, "/u/other"),
+      proc(24, 1, `/opt/homebrew/bin/bun ${dir}/serve.ts`, "/u/other"),
+      proc(25, 1, `${dir}/app/ore-cli ls`, "/u/other"),
+      proc(26, 1, `bun ${dir}-next/serve.ts`, "/u/other"),
+      proc(27, 1, `bun ${dir}/../other/check.ts`, "/u/other"),
+      proc(28, 1, `bun -e 'console.log("${dir}")'`, "/u/other"),
+      proc(29, 1, `bun run ${dir}/test.ts`, "/u/other"),
+    ];
+    expect(toStop(ps, dir, 10)).toEqual([24, 25, 29]);
+  });
+
+  // F1618
   test("clean stops what a worktree started, never itself, its shells, a Claude session or a sibling folder", () => {
     const dir = "/u/Developer/ore-wt/sweep4";
     const ps = [
@@ -79,6 +97,8 @@ describe("mac load", () => {
       proc(200, 1, "bunx vite --port 1763", `${dir}/apps/desktop`),
       proc(201, 1, `bun ${dir}/codex-out/serve.ts`, "/u"),
       proc(202, 1, "claude --resume", dir),
+      proc(207, 1, "/Applications/ChatGPT.app/Contents/Resources/cua_node/bin/node --experimental-vm-modules", dir),
+      proc(208, 1, "/u/.local/share/uv/tools/activitywatch-mcp-server-py/bin/python /u/.local/bin/activitywatch-mcp-server", dir),
       proc(203, 1, "bun serve.ts", `${dir}2`),
       proc(204, 101, `sh -c pgrep -f ${dir}`, dir, 101),
       proc(205, 1, `bun ${dir}-retry/codex-out/serve.ts`, "/u"),

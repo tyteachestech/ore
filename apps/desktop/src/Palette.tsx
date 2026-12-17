@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { SkillIcon } from "./IconPicker";
 import { isOther } from "../../../packages/core/src/collection-name";
 import { LABEL } from "./Collected";
-import { courseThumb, landing, lessonsOf, nextLesson, ore, opt, PHONE, searchFieldsOf, touched, type Intent, type Item, type SearchHit, type Skill, type SourceExcerpt } from "./ore";
+import { courseThumb, landing, lessonsOf, nextLesson, ore, opt, PHONE, rereadLocal, searchFieldsOf, touched, type Intent, type Item, type SearchHit, type Skill, type SourceExcerpt } from "./ore";
 import { Thumb } from "./Thumb";
 import { stampBefore } from "./transcript";
 import { kindLabel, kindOf } from "./filters";
@@ -27,6 +27,9 @@ type Props = {
   items: Item[];
   /** The sources are not in yet (just launched): a title he typed can't be matched, so Enter must not fall to Ask (F993). */
   loading?: boolean;
+  /** Titles and the passage search can fail independently. */
+  sourceError?: string | null;
+  retrySources: () => Promise<void>;
   skills: Skill[];
   skill: string | null;
   onSkill: (id: string) => void;
@@ -235,7 +238,7 @@ export const textHits = <H extends Pick<Hit, "item">>(hits: H[], listed: Pick<It
 
 /** ⌘K: recent sources, actions, skills, sources and courses by title, then sources whose text matches
  *  (`ore search`, SQLite FTS5) in their own group below. */
-export function Palette({ actions, recent, items, loading, skills, skill, onSkill, onSkillNote, onOpen, onAsk, onLink, sourceActions, onCreated, onNewSkill, onCollection, onClose, giveBack, leave }: Props) {
+export function Palette({ actions, recent, items, loading, sourceError, retrySources, skills, skill, onSkill, onSkillNote, onOpen, onAsk, onLink, sourceActions, onCreated, onNewSkill, onCollection, onClose, giveBack, leave }: Props) {
   const [q, setQ] = useState("");
   const [page, setPage] = useState<Page | null>(null);
   const query = q.trim();
@@ -286,11 +289,15 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
     if (unfolded.size) setUnfolded(new Set());
   }
   const [error, setError] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState(false);
+  const [searchAttempt, setSearchAttempt] = useState(0);
+  const searchError = !page && [sourceError, error].filter(Boolean).join(" ");
   const [busy, setBusy] = useState(false);
   /** ⌘ held: the first nine rows show ⌘1–⌘9 and that key runs the row (Raycast). Set only by a ⌘ press
    *  after the palette opened, so the ⌘ still held from ⌘K does not flash the numbers. */
   const [numbers, setNumbers] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const retryRef = useRef<HTMLButtonElement>(null);
   useFocusWhileMounted(inputRef, giveBack);
   const sheet = useRef<HTMLDivElement>(null);
   useSwipeDown(sheet, onClose, PHONE);
@@ -339,8 +346,30 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
       live = false;
       clearTimeout(t);
     };
-  }, [q, page]);
+  }, [q, page, searchAttempt]);
 
+  const retry = async () => {
+    inputRef.current?.focus();
+    setRetrying(true);
+    try {
+      await rereadLocal();
+      // The field stays editable while the phone checks for downloads.
+      // A new query already has its own read and must keep its results.
+      if (error && inputRef.current?.value === q) {
+        // Leave the retry visible until this passage search settles or the query changes.
+        if (query.length < 2) setError(null);
+        else {
+          setMatches(null);
+          setSearchAttempt(n => n + 1);
+        }
+      }
+      if (sourceError) await retrySources();
+    } catch (e) {
+      if (inputRef.current?.value === q) setError(errorText(e));
+    } finally {
+      setRetrying(false);
+    }
+  };
   /** The query is one link: the rows are what to do with it. */
   useEffect(() => {
     if (!link) return;
@@ -541,7 +570,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
         0.5,
       ),
       // Ask your library (Notion's "Ask AI" in search): first when the query reads as a question, else last.
-      group("Ask", onAsk && !link && query.length > 1 && (!(loading || searching) || asksQuestion(query)) ? [{ value: "ask", label: <>Ask your library: “{query}”</>, run: () => onAsk(query) }] : [], asksQuestion(query) ? ASK_QUESTION : 0.25),
+      group("Ask", onAsk && !link && query.length > 1 && (!(loading || searching || searchError) || asksQuestion(query)) ? [{ value: "ask", label: <>Ask your library: “{query}”</>, run: () => onAsk(query) }] : [], asksQuestion(query) ? ASK_QUESTION : 0.25),
     ];
   }
   groups = orderGroups(groups);
@@ -570,6 +599,12 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
   const pick = (r: Row) => (page?.kind !== "source" && (r.value === "create" || /^New (skill|collection)…$/.test(r.value)) ? r.run() : run(r.run));
   /** The source under the highlight, when its row has an action page to step into. */
   const stepInto = !page && sourceActions ? byId.get(sourceOf(selected, hits) ?? "") : undefined;
+  const checking = retrying || (!!error && searching);
+  const retryButton = (
+    <button ref={retryRef} className="pill-btn" disabled={checking} aria-keyshortcuts={PHONE ? undefined : "Shift+Tab"} aria-label={checking ? "Checking…" : undefined} onClick={retry}>
+      {checking ? <Working stage="read" label="Checking…" /> : <>Try again{stepInto && <kbd aria-hidden="true">⇧Tab</kbd>}</>}
+    </button>
+  );
   const quick = groups.flatMap((g) => g.rows).slice(0, 9);
 
   useEffect(() => {
@@ -595,6 +630,11 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
         shouldFilter={false}
         value={selected}
         onValueChange={setSelected}
+        onKeyDownCapture={(e) => {
+          // A button owns Return. Otherwise cmdk activates the selected
+          // result before the browser can click Try again, Clear or Cancel.
+          if (e.key === "Enter" && (e.target as HTMLElement).closest("button")) e.stopPropagation();
+        }}
         onKeyDown={(e) => {
           if (e.key === "Meta") setNumbers(true);
           if (PHONE && ["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) setArrowing(true);
@@ -605,10 +645,14 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
             e.stopPropagation();
             setNumbers(false);
             pick(n);
-          } else if (e.key === "Tab") {
-            e.preventDefault(); // one input; arrows move through the list
-            // Tab on a source steps into what can be done with it (Raycast's ⌘K on a result, Linear's Tab).
-            if (!e.shiftKey && stepInto) open({ kind: "source", id: stepInto.id, title: stepInto.title });
+          } else if (e.key === "Tab" && (!searchError || (!PHONE && !e.altKey && !e.metaKey && !e.ctrlKey))) {
+            // Tab on a source always opens its actions (D302). ⇧Tab reaches Try again,
+            // as does Tab with no source. WebKit skips buttons unless we focus them.
+            e.preventDefault();
+            e.stopPropagation(); // Radix would loop back to the field on the same key.
+            if (e.target === retryRef.current) inputRef.current?.focus();
+            else if (!e.shiftKey && stepInto) open({ kind: "source", id: stepInto.id, title: stepInto.title });
+            else retryRef.current?.focus();
           }
           // Esc clears what he typed first, then goes back a page, then closes (Raycast).
           else if (e.key === "Escape" && q) {
@@ -664,7 +708,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
           )}
         </div>
         <Command.List ref={more} className={!PHONE && !page && !query ? "palette-tasks" : undefined}>
-          {(!page || page.kind === "source") && <Command.Empty>{loading ? "Loading sources…" : searching ? "Searching…" : "No matches"}</Command.Empty>}
+          {!searchError && (!page || page.kind === "source") && <Command.Empty>{loading ? "Loading sources…" : searching ? "Searching…" : "No matches"}</Command.Empty>}
           {groups.map((g, i) => (
             // Its heading and which showing of it this is, so a group keeps its items while groups move.
             <Command.Group key={`${g.heading} ${groups.slice(0, i).filter((h) => h.heading === g.heading).length}`} heading={g.heading || undefined}>
@@ -680,9 +724,11 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
             </Command.Group>
           ))}
         </Command.List>
+        {PHONE && searchError && <div className="phone-error"><p role="alert">{searchError}</p>{retryButton}</div>}
         {!PHONE && query && stepInto && <SourcePreview key={stepInto.id + stepInto.text_sha256} item={stepInto} skills={names} />}
         <div className="panel-foot">
-          {error && <span className="err">{error}</span>}
+          {page && error && <span className="err">{error}</span>}
+          {!PHONE && searchError && <><span className="err" role="alert">{searchError}</span>{retryButton}</>}
           <span className="right">
             {page ? (
               <>

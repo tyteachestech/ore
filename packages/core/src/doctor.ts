@@ -7,7 +7,7 @@ import { strays } from "./inbox.ts";
 import { cardFiles, readCardFile } from "./cards.ts";
 import { syncIndex } from "./db.ts";
 import { errorLine, logFiles, readJsonlLines, realNow, sha256, subdirs, visible } from "./fsutil.ts";
-import { ID_END, itemDirs, readItemDir, sourceFile, type Item } from "./items.ts";
+import { ID_END, itemDirs, missingDocument, readItemDir, sourceFile, type Item } from "./items.ts";
 import { brokenLinks } from "./links.ts";
 import { recoverReimport, reimportRecovery } from "./ingest/index.ts";
 import { lockStale, tryWithLock, withLock } from "./lock.ts";
@@ -22,6 +22,8 @@ const CUT = "cut off or not JSON (a crash mid-write leaves this), so it is skipp
 
 export interface Issue {
   level: "error" | "warn";
+  /** The library is usable, but a verified move still needs this material. */
+  code?: "incomplete";
   path: string;
   message: string;
 }
@@ -42,6 +44,7 @@ export async function doctor(lib: Library, opts: { fix?: boolean } = {}): Promis
   const fixed: string[] = [];
   const rel = (p: string) => relative(lib.root, p);
   const add = (level: Issue["level"], path: string, message: string) => issues.push({ level, path: rel(path), message });
+  const incomplete = (path: string, message: string) => issues.push({ level: "warn", code: "incomplete", path: rel(path), message });
   // Loaded here, not at the top: every `ore` call loads this file, and the Markdown converter behind this is an importer's.
   const { rewriteImageUrls } = await import("./ingest/markdown.ts");
 
@@ -77,17 +80,17 @@ export async function doctor(lib: Library, opts: { fix?: boolean } = {}): Promis
   const root = paths.items(lib);
   for (const y of subdirs(root))
     for (const d of subdirs(join(root, y)))
-      if (!existsSync(join(root, y, d, "doc.md"))) {
+      if (missingDocument(join(root, y, d))) {
         const dir = join(root, y, d);
         if (reimportRecovery(lib, dir)) {
           if (opts.fix) {
             await withLock(paths.lock(lib), () => recoverReimport(lib, dir));
             fixed.push(`${rel(dir)}: restored doc.md from an interrupted reimport`);
-          } else add("warn", dir, "an interrupted reimport left doc.md missing; run ore doctor --fix to restore its saved copy");
+          } else incomplete(dir, "an interrupted reimport left doc.md missing; run ore doctor --fix to restore its saved copy");
         } else if (existsSync(join(dir, ".doc.md.icloud")))
           // Evicted, not lost: deleting the folder would take his highlights and notes with it (F1232).
-          add("warn", dir, "iCloud hasn't downloaded this source's doc.md yet, so it isn't listed: open the folder in Finder, or wait, and it comes back");
-        else add("warn", dir, "an add that stopped before it finished (no doc.md), so it is not in the library; delete this folder, then add the source again");
+          incomplete(dir, "iCloud hasn't downloaded this source's doc.md yet, so it isn't listed: open the folder in Finder, or wait, and it comes back");
+        else incomplete(dir, "doc.md is missing, possibly from an add that stopped before it finished. Keep this folder and restore the document from history or a backup.");
       }
 
   const items = new Map<string, Item>();
@@ -98,7 +101,8 @@ export async function doctor(lib: Library, opts: { fix?: boolean } = {}): Promis
     try {
       item = readItemDir(dir);
     } catch (e) {
-      add("error", doc, `doc.md frontmatter invalid: ${errorLine(e)}`);
+      // Doctor already names the file. Report the bad field from the parser.
+      add("error", doc, `doc.md frontmatter invalid: ${errorLine(e instanceof Error ? e.cause ?? e : e)}`);
       continue;
     }
     const twin = items.get(item.meta.id);
@@ -113,7 +117,7 @@ export async function doctor(lib: Library, opts: { fix?: boolean } = {}): Promis
     checkRefs(doc, item.meta.skills, item.meta.topics);
     // Plain text and snippets need no original to read again; a deferred transcript has not kept one yet.
     if (item.meta.type !== "markdown" && item.meta.type !== "snippet" && !item.meta.owed?.length && !sourceFile(item))
-      add("warn", dir, "no kept original; add the file again to restore it, or reimport from its link if it has one");
+      incomplete(dir, "no kept original; add the file again to restore it, or reimport from its link if it has one");
     // Use the Markdown parser shared with import: code examples are not images, references are.
     const images = new Set<string>();
     rewriteImageUrls(item.body, (url) => { images.add(url); return undefined; });
@@ -121,7 +125,7 @@ export async function doctor(lib: Library, opts: { fix?: boolean } = {}): Promis
       if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(url)) continue;
       let local = url.split(/[?#]/)[0]!;
       try { local = decodeURIComponent(local); } catch { /* Older hand edits may contain a literal %. */ }
-      if (local && !existsSync(resolve(dir, local))) add("warn", doc, `image "${url}" is missing; wait for sync, or restore the image from the original or a backup`);
+      if (local && !existsSync(resolve(dir, local))) incomplete(doc, `image "${url}" is missing; wait for sync, or restore the image from the original or a backup`);
     }
     const annPath = annotationsPath(dir);
     for (const f of logFiles(annPath))
@@ -183,7 +187,7 @@ export async function doctor(lib: Library, opts: { fix?: boolean } = {}): Promis
     try {
       Chat.parse(JSON.parse(readFileSync(file, "utf8")));
     } catch (e) {
-      add("warn", file, `chat cannot be read: ${errorLine(e)}; wait for sync, or restore the chat from a backup`);
+      incomplete(file, `chat cannot be read: ${errorLine(e)}; wait for sync, or restore the chat from a backup`);
     }
   }
   for (const name of visible(paths.inbox(lib)).filter((f) => /\.(link|file)\.json$/.test(f))) {
@@ -196,7 +200,7 @@ export async function doctor(lib: Library, opts: { fix?: boolean } = {}): Promis
         if (!existsSync(join(paths.inbox(lib), entry.file))) throw new Error(`attachment "${entry.file}" is missing`);
       } else if (typeof entry?.url !== "string") throw new Error("missing link");
     } catch (e) {
-      add("warn", file, `inbox entry cannot be read: ${errorLine(e)}; wait for sync, or restore the entry and its attachment from the capture device or a backup`);
+      incomplete(file, `inbox entry cannot be read: ${errorLine(e)}; wait for sync, or restore the entry and its attachment from the capture device or a backup`);
     }
   }
 
@@ -217,7 +221,7 @@ export async function doctor(lib: Library, opts: { fix?: boolean } = {}): Promis
       else if (!valid(l.value)) add("warn", f, `line ${l.line}: not a valid ${what}, so it is skipped; fix or delete that line`);
       else if (f.endsWith(".variants.jsonl")) {
         const variant = VariantSchema.parse(l.value);
-        if (!cardIds.has(variant.card)) add("warn", f, `line ${l.line}: variant's exercise ${variant.card} is missing; wait for sync, or restore the exercise from a backup`);
+        if (!cardIds.has(variant.card)) incomplete(f, `line ${l.line}: variant's exercise ${variant.card} is missing; wait for sync, or restore the exercise from a backup`);
       }
     }
 
@@ -232,7 +236,7 @@ export async function doctor(lib: Library, opts: { fix?: boolean } = {}): Promis
   const gitLock = join(lib.root, ".git", "index.lock");
   if (existsSync(gitLock) && realNow() - statSync(gitLock).mtimeMs > 60_000) {
     if (opts.fix) { unlinkSync(gitLock); fixed.push(".git/index.lock: removed stale lock, so library history saves again"); }
-    else add("warn", gitLock, "library history has stopped saving: a git run was cut off and left this lock — run ore doctor --fix");
+    else incomplete(gitLock, "library history has stopped saving: a git run was cut off and left this lock — run ore doctor --fix");
   }
 
   // A restore left half done holds history back until it is finished (history recovery pass): say so, and how.

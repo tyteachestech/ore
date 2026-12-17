@@ -2,7 +2,7 @@
 // and exits non-zero, `--json` stays JSON, and what doctor suggests clears what it found.
 import { describe, expect, test } from "bun:test";
 import { addHighlight, reviseAnnotation } from "../src/annotations.ts";
-import { appendFileSync, chmodSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { findCard, writeNewCard } from "../src/cards.ts";
 import { doctor } from "../src/doctor.ts";
@@ -23,6 +23,70 @@ async function ore(root: string, args: string[], opts: { stdin?: string; env?: R
 }
 
 describe("the CLI as an agent drives it", () => {
+  test("a saved Sources list can be read while the library is arriving, with live commands still blocked", async () => {
+    const lib = await tempLibrary();
+    const item = await addText(lib, "# Spacing\n\nSpaced practice beats massed practice.");
+    const live = ["ls", "--all", "--json"];
+    const preview = [...live, "--cached"];
+    expect(JSON.parse((await ore(lib.root, live)).out).items[0].id).toBe(item.meta.id);
+    renameSync(join(lib.root, "skills.yaml"), join(lib.root, ".skills.yaml.icloud"));
+    const last = await ore(lib.root, preview);
+    expect(last.err).toBe("");
+    expect(JSON.parse(last.out).items[0].id).toBe(item.meta.id);
+    expect((await ore(lib.root, live)).code).not.toBe(0);
+    expect(() => readFileSync(join(lib.root, "skills.yaml"))).toThrow();
+  });
+
+  // F1836
+  test("starting Review keeps the ordered queue without sending every question to the screen", async () => {
+    const lib = await tempLibrary();
+    const item = await addText(lib, "# Spacing\n\nSpaced practice beats massed practice.");
+    const exercise = (question: string) => writeNewCard(lib, { kind: "card", item: item.meta.id, skills: ["learning"], topics: [],
+      content_type: "fact", question, answer: "A", rubric: [] });
+    const live = exercise("Which practice?");
+    exercise("When to practise?");
+    await recordReview(lib, live.meta.id, { confidence: 2, rating: 3, now: new Date(Date.now() - 30.5 * 86400_000) });
+    const args = ["due", "--start", "--source", item.meta.id, "--json"];
+    const full = await ore(lib.root, args);
+    expect(full.err).toBe("");
+    const rows = JSON.parse(full.out) as import("../../cli/src/answers").DueEntry[];
+    expect(rows.map((e) => e.question)).toEqual(["Which practice?", "When to practise?"]);
+    const review = await ore(lib.root, [...args, "--review"]);
+    expect(review.err).toBe("");
+    const keep = rows.map(({ id, state, skills, due, retrievability, relearn }) => ({ id, state, skills, due, retrievability, relearn }));
+    expect(JSON.parse(review.out)).toEqual(keep);
+    const terminal = await ore(lib.root, ["due", "--start", "--source", item.meta.id, "--review"]);
+    expect(terminal.out).toContain("Which practice?");
+    // Review this source includes its unseen draft. The day’s total still follows the daily limit.
+    const opening = await ore(lib.root, [...args, "--review", "--with-today"]);
+    expect(opening.err).toBe("");
+    const start = JSON.parse(opening.out) as import("../../cli/src/answers").ReviewOpening;
+    expect(start.queue).toEqual(keep);
+    expect(start.today?.due).toBe(1);
+    // F2075
+    expect(start).not.toHaveProperty("first");
+    const openingFirst = await ore(lib.root, [...args, "--review", "--with-today", "--with-first"]);
+    expect(openingFirst.err).toBe("");
+    const shown = await ore(lib.root, ["card", "show", live.meta.id, "--review", "--json"]);
+    expect(shown.err).toBe("");
+    const { first, ...rest } = JSON.parse(openingFirst.out);
+    const ordinary = JSON.parse(shown.out);
+    expect(rest).toEqual(start);
+    // Forecast dates use each command's wall clock.
+    expect(first).toEqual({ ...ordinary, history: { ...ordinary.history, next: expect.any(Object) } });
+    const empty = await ore(lib.root, [...args, "--limit", "0", "--review", "--with-today", "--with-first"]);
+    expect(JSON.parse(empty.out)).toEqual({ today: start.today, queue: [] });
+    const missing = await ore(lib.root, [...args, "--with-first"]);
+    expect(missing.err).toContain("--with-first needs --with-today");
+    const other = await ore(lib.root, ["due", "--skill", "other", "--review", "--with-today", "--json"]);
+    expect(JSON.parse(other.out)).toEqual({ today: start.today, queue: [] });
+    const limited = await ore(lib.root, ["due", "--review", "--with-today", "--limit", "0", "--json"]);
+    expect(JSON.parse(limited.out)).toEqual({ today: start.today, queue: [] });
+    const invalid = await ore(lib.root, ["due", "--with-today", "--json"]);
+    expect(invalid.code).toBe(1);
+    expect(invalid.err).toContain("--review --json");
+  });
+
   test("excerpt returns only the opening words from a listed path, without refreshing or indexing the library", async () => {
     const lib = await tempLibrary();
     const item = await addText(lib, "# Spacing\n\n## How to learn\n\nSpace **practice** over [days](https://example.org/).\n\nAnother paragraph.");
@@ -77,6 +141,46 @@ describe("the CLI as an agent drives it", () => {
     } finally {
       server.stop(true);
     }
+  });
+
+  test("card edit checks history before opening the editor (F1850)", async () => {
+    const lib = await tempLibrary();
+    const item = await addText(lib, "# Spacing\n\nSpaced practice beats massed practice.");
+    const card = writeNewCard(lib, { kind: "card", item: item.meta.id, skills: [], topics: [], content_type: "fact", question: "Q?", answer: "A", rubric: [] });
+    await recordReview(lib, card.meta.id, { rating: 3, confidence: 2 });
+    const editor = join(lib.root, "test-editor");
+    writeFileSync(editor, '#!/bin/sh\necho "Edited" >> "$1"\n', { mode: 0o700 });
+    const edit = () => ore(lib.root, ["card", "edit", card.meta.id, "--json"], { env: { VISUAL: editor, EDITOR: editor } });
+    const before = readFileSync(card.path);
+    const away = join(lib.root, ".reviews.icloud");
+    renameSync(paths.reviews(lib), away);
+    expect((await edit()).code).toBe(1);
+    expect(readFileSync(card.path)).toEqual(before);
+    renameSync(away, paths.reviews(lib));
+    const saved = await edit();
+    expect(saved.code).toBe(0);
+    expect(JSON.parse(saved.out)).toMatchObject({ answer: "A\nEdited", state: "live" });
+    // Losing the history during the edit cannot turn an already saved edit into a failure.
+    writeFileSync(editor, '#!/bin/sh\necho "Again" >> "$1"\nmv "$ORE_LIBRARY/reviews" "$ORE_LIBRARY/.reviews.icloud"\n');
+    const again = await edit();
+    expect(again.code).toBe(0);
+    expect(JSON.parse(again.out)).toMatchObject({ answer: "A\nEdited\nAgain", state: "live" });
+  });
+
+  test("card edit reports a first rating saved while the editor was open (F1869)", async () => {
+    const lib = await tempLibrary();
+    const item = await addText(lib, "# Spacing\n\nSpaced practice beats massed practice.");
+    const card = writeNewCard(lib, { kind: "card", item: item.meta.id, skills: [], topics: [], content_type: "fact", question: "Q?", answer: "A", rubric: [] });
+    const editor = join(lib.root, "test-editor");
+    writeFileSync(editor, `#!/bin/sh
+set -e
+bun "${CLI}" review ${card.meta.id} --rating 3 --confidence 2 >/dev/null
+echo "Edited" >> "$1"
+`, { mode: 0o700 });
+    const result = await ore(lib.root, ["card", "edit", card.meta.id, "--json"], { env: { VISUAL: editor } });
+    expect(result.code).toBe(0);
+    expect(readReviews(lib)).toHaveLength(1);
+    expect(JSON.parse(result.out)).toMatchObject({ answer: "A\nEdited", state: "live" });
   });
 
   test("card edit with an editor that fails exits non-zero, and --json stays JSON", async () => {

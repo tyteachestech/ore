@@ -1,8 +1,11 @@
-import { allOrNone, change } from "./change";
-import { count, errorText, type Notify } from "./util";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { allOrNone, change, type Change } from "./change";
+import { ore, rereadLocal, type FeedData } from "./ore";
+import { count, errorText, singleFlight, useLibraryChanges, type Notify } from "./util";
 
 type Io<T> = {
   notify: Notify;
+  out?: Change["out"];
   run: (...args: string[]) => Promise<unknown>;
   show: (update: (posts: T[]) => T[]) => void;
 };
@@ -22,6 +25,7 @@ function mark<T extends { url: string }>(post: T | T[], on: boolean, io: Io<T>, 
   const field = (url: string) => `feed ${m.name} ${url}`;
   const values = [...urls].map((url) => ({ field: field(url), before: !on, after: on }));
   return change(io.notify, {
+    out: io.out,
     values,
     key: [...urls].map(field),
     message: m.message(on, urls.size > 1 ? ` ${urls.size} posts` : ""),
@@ -49,7 +53,7 @@ export const markFeedRead = <T extends { url: string; read: boolean }>(post: T |
 export const markFeedLater = <T extends { url: string; later?: boolean }>(post: T | T[], on: boolean, io: Io<T>): Promise<boolean> => mark(post, on, io, {
   name: "later",
   is: (p) => !!p.later,
-  set: (p, later) => ({ ...p, later }),
+  set: (p, later) => ({ ...p, later: later || undefined }),
   message: (later, what) => (later ? `Kept${what || " it"} for later` : `Took${what || " it"} off Later`),
   args: (later) => (later ? ["later"] : ["later", "--undo"]),
 });
@@ -60,6 +64,7 @@ export const markFeedLater = <T extends { url: string; later?: boolean }>(post: 
  *  has at that moment (`words`), never a list remembered from when the step was made. */
 export function muteFeedWord(feed: { url: string; title: string }, word: string, on: boolean, io: {
   notify: Notify;
+  out?: Change["out"];
   run: (...args: string[]) => Promise<unknown>;
   /** The feed's muted words as the screen has them now. */
   words: () => string[];
@@ -77,6 +82,7 @@ export function muteFeedWord(feed: { url: string; title: string }, word: string,
     return on || at < 0 ? [...now, word] : [...now.slice(0, at), word, ...now.slice(at)];
   });
   return change(io.notify, {
+    out: io.out,
     message: on ? `Muted “${word}” in ${feed.title}` : `Unmuted “${word}” in ${feed.title}`,
     key: feed.url,
     show: (v) => put(v === on),
@@ -88,26 +94,61 @@ export function muteFeedWord(feed: { url: string; title: string }, word: string,
 
 /** Keeps a read of the Feed from drawing over a mark made while it was out (read, Later): a read set off by closing
  *  a post answered after "Remove from Later" was shown and put the post back for good (real-use round 13, a row in findings.md).
- *  A mark tells it when it is shown (`marked`) and written (`run`); `read` waits for the writes, asks, and asks
- *  again if a mark came meanwhile, so what it gives back is never older than what is on screen. */
+ *  change() reports every write as soon as it shows, even Undo and a move still waiting its turn.
+ *  A read waits for those writes and asks again if another came meanwhile. */
 export function feedReads() {
-  let stamp = 0;
+  let writeVersion = 0;
   let writes: Promise<unknown> = Promise.resolve();
+  let readVersion = 0;
+  let haveCurrent = false;
+  /** A mark can join the queue while a previous one is still being saved. Check the tail after waiting, too. */
+  async function read<T>(fetch: (again: boolean) => Promise<T>, accept?: (value: T) => void, checking = false): Promise<T> {
+    for (let again = false; ; again = true) {
+      let tail;
+      do {
+        tail = writes;
+        await tail;
+      } while (tail !== writes);
+      const writesAtStart = writeVersion, readsAtStart = readVersion;
+      const d = await fetch(again);
+      // A library change can keep a post while a site check is out. Read the
+      // downloaded posts against that library once more without checking the sites again.
+      if (writeVersion === writesAtStart && (!checking || readsAtStart === readVersion)) {
+        accept?.(d);
+        return d;
+      }
+    }
+  }
   return {
-    marked: () => void stamp++,
-    run: <A extends unknown[], R>(run: (...args: A) => Promise<R>) => (...args: A): Promise<R> => {
-      stamp++;
-      const p = run(...args);
-      writes = Promise.allSettled([writes, p]);
-      return p;
+    writing: (write: Promise<unknown>) => {
+      writeVersion++;
+      writes = Promise.allSettled([writes, write]);
     },
-    /** `again`: asked a second time, where a plain read does (a check of the sites is made once). */
-    read: async <T,>(fetch: (again: boolean) => Promise<T>): Promise<T> => {
-      for (let again = false; ; again = true) {
-        await writes;
-        const at = stamp;
-        const d = await fetch(again);
-        if (stamp === at) return d;
+    read,
+    /** On opening, already downloaded posts can show before the check for newly kept sources.
+     *  A missing or damaged catalog can wait for the real answer. A successful check of the sites
+     *  also supersedes any local read started before those new posts were saved. */
+    async load(run: (...args: string[]) => Promise<FeedData | null>, show: (d: FeedData) => void, check?: () => Promise<FeedData>) {
+      const id = check ? readVersion : ++readVersion;
+      if (!check && id === 1 && !writeVersion) {
+        void run("feed", "--cached").then((d) => {
+          if (!haveCurrent && !writeVersion && id === readVersion && d?.posts.length) show(d);
+        }).catch(() => {});
+      }
+      let shown: FeedData | undefined;
+      try {
+        await read((again) => check && !again ? check() : run("feed"), (d) => {
+          if (!check && id !== readVersion) return;
+          if (!d) throw new Error("Couldn’t read the Feed.");
+          if (check) readVersion++;
+          haveCurrent = true;
+          show(d);
+          shown = d;
+        }, !!check);
+        return shown;
+      } catch (e) {
+        if (check || id === readVersion) throw e;
+        return undefined;
       }
     },
   };
@@ -116,9 +157,9 @@ export function feedReads() {
 // ---- The Feed's data and what it does, once for the Mac (`Feed.tsx`) and the iPhone (`phone/Feed.tsx`,
 // D387). A device keeps how he asks (keys, hover and right-click; swipes, long presses and sheets).
 
-export type FeedPost = { feed: string; url: string; title: string; author?: string; published?: string; image?: string; read: boolean; feed_title: string; preview?: string; later?: boolean; /** The AI's one line on what it would teach him (D384). */ teach?: string };
-export type FeedInfo = { url: string; title: string; site?: string; skills: string[]; mute?: string[]; followed_at: string; checked_at?: string; error?: string };
-export type FeedData = { feeds: FeedInfo[]; posts: FeedPost[]; /** Posts of the last two weeks he kept as sources. */ kept?: number; /** A refresh began writing the posts' lines in the background. */ teaching?: boolean };
+export type { FeedData };
+export type FeedPost = FeedData["posts"][number];
+export type FeedInfo = FeedData["feeds"][number];
 
 /** Later (Readwise Reader's Later): the posts he kept to read when he has the time. They leave Recent and By feed,
  *  and stay here past the two weeks until he keeps one as a source or takes it off (D385). */
@@ -130,6 +171,80 @@ export const PER_GROUP = 5;
 /** Feeds are checked when the Feed opens, at most this often (and every few hours from the Mac's App). */
 export const FEED_STALE_MS = 30 * 60_000;
 export const feedIsStale = (d: FeedData, now = Date.now()) => d.feeds.some((f) => !f.checked_at || now - Date.parse(f.checked_at) > FEED_STALE_MS);
+
+/** Read this device’s posts on open or wake. Only a screen still here can
+ *  start a check of the sites. Repeated taps share one retry and its feedback. */
+export function useFeedRead(tick: number, notify: Notify, mac?: { teaching: () => void; checkError: (error: string | null) => void }) {
+  const [data, setData] = useState<FeedData | null>(null);
+  const now = useRef(data);
+  now.current = data;
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [reads] = useState(feedReads);
+  const screen = useRef({ notify, mac });
+  screen.current = { notify, mac };
+  const read = useCallback(async () => {
+    try {
+      const d = await reads.load(ore, setData);
+      if (!d) return null;
+      setLoadError(null);
+      if (d.teaching) screen.current.mac?.teaching();
+      return d;
+    } catch (e) {
+      setLoadError(errorText(e));
+      return null;
+    }
+  }, [reads]);
+  // A pull, wake or Check for new posts joins the same request. On the Mac a
+  // failed check keeps its inline retry. On the phone it appears in a toast.
+  const check = useMemo(() => singleFlight(async () => {
+    setChecking(true);
+    try {
+      const d = await reads.load(ore, setData, () => ore<FeedData>("feed", "--refresh"));
+      setLoadError(null);
+      screen.current.mac?.checkError(null);
+      if (d?.teaching) screen.current.mac?.teaching();
+    } catch (e) {
+      if (screen.current.mac) screen.current.mac.checkError(errorText(e));
+      else screen.current.notify(errorText(e), "error");
+    } finally {
+      setChecking(false);
+    }
+  }), [reads]);
+  const changes = useLibraryChanges();
+  useEffect(() => {
+    let here = true;
+    queueMicrotask(() => {
+      if (here) void read().then((d) => {
+        if (here && d && feedIsStale(d)) void check();
+      });
+    });
+    return () => { here = false; };
+  }, [read, check, tick, changes]);
+  const [trying, setTrying] = useState(false);
+  const retryRead = useMemo(() => singleFlight(async () => {
+    setTrying(true);
+    try {
+      // The phone stops automatically retrying files with an unchanged stamp.
+      await rereadLocal();
+      await read();
+    } catch (e) {
+      setLoadError((error) => error && errorText(e));
+    } finally {
+      setTrying(false);
+    }
+  }), [read]);
+  // Every optimistic edit belongs to the same read guard, including its Undo.
+  const io = screenFeedsIo(now, setData, { notify, run: ore, out: reads.writing, read: () => void read() });
+  const marks: Io<FeedPost> = { ...io, show: (update) => io.set((d) => ({ ...d, posts: update(d.posts) })) };
+  const setMute = (f: FeedInfo, word: string, on: boolean) => muteFeedWord(f, word, on, {
+    ...io,
+    words: () => io.get()?.feeds.find((x) => x.url === f.url)?.mute ?? [],
+    show: (update) => io.set((d) => ({ ...d, feeds: d.feeds.map((x) => x.url === f.url ? { ...x, mute: update(x.mute ?? []) } : x) })),
+    settled: io.read,
+  });
+  return { data, setData, loadError, check, checking, trying, retryRead, feedsIo: io, marks, setMute };
+}
 
 /** A post's day, as its row says it: calendar days where he is, so last night's post is Yesterday this morning (F988). */
 export const postDay = (iso?: string, now = Date.now()) => {
@@ -174,7 +289,7 @@ export async function closeFeedPost(previews: Map<string, string>, id: string, i
 }
 
 /** What a change to the feeds themselves needs of its screen: the data it shows, and a read of it again. */
-type FeedsIo = { notify: Notify; run: (...args: string[]) => Promise<unknown>; get: () => FeedData | null; set: (update: (d: FeedData) => FeedData) => void; read: () => void };
+type FeedsIo = { notify: Notify; out?: Change["out"]; run: (...args: string[]) => Promise<unknown>; get: () => FeedData | null; set: (update: (d: FeedData) => FeedData) => void; read: () => void };
 
 /** Unfollow, with Undo: back, it is only this feed and its posts that return, where they were; what he has marked
  *  read, renamed or reordered since stays as it is. */
@@ -183,6 +298,7 @@ export function unfollowFeed(f: FeedInfo, io: FeedsIo): Promise<boolean> {
   if (!before) return Promise.resolve(false);
   let was: { feed: FeedInfo; at: number } | undefined;
   return change(io.notify, {
+    out: io.out,
     message: `Unfollowed ${f.title}`,
     show: (on) =>
       io.set((d) => {
@@ -199,7 +315,7 @@ export function unfollowFeed(f: FeedInfo, io: FeedsIo): Promise<boolean> {
 
 /** A screen's FeedsIo. A change shows in what get() reads at once, before React draws it, so a second step
  *  pressed before the next draw starts from the first (Move up twice moves two places). */
-export function screenFeedsIo(now: { current: FeedData | null }, setData: (update: (d: FeedData | null) => FeedData | null) => void, io: Pick<FeedsIo, "notify" | "run" | "read">): FeedsIo {
+export function screenFeedsIo(now: { current: FeedData | null }, setData: (update: (d: FeedData | null) => FeedData | null) => void, io: Required<Pick<FeedsIo, "notify" | "run" | "read" | "out">>): FeedsIo {
   return {
     ...io,
     get: () => now.current,
@@ -214,6 +330,7 @@ export function screenFeedsIo(now: { current: FeedData | null }, setData: (updat
 export function arrangeFeeds(next: FeedInfo[], io: FeedsIo): Promise<boolean> {
   const before = io.get()?.feeds ?? [];
   return change(io.notify, {
+    out: io.out,
     message: "Reordered feeds",
     kind: "quiet",
     key: "feeds order",

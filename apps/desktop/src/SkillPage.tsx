@@ -4,7 +4,7 @@ import { HeadSearch } from "./HeadSearch";
 import { ImportanceIcon, levelOf } from "./importance";
 import { PixelBook, PixelNote, PixelQuestion, PixelTry } from "./PixelIcon";
 import { HeadTab, HeadTabs } from "./HeadTabs";
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { Grow } from "./Grow";
 import { useSplit } from "./split";
 import type { LinkTarget, NoteEditorHandle } from "./editor/NoteEditor";
@@ -14,13 +14,14 @@ import { is, isNotes, label, useKeymap, keepKeysIn } from "./keys";
 import { clickBelow, LinkedFrom, NoteBody, useNotes } from "./Notes";
 import { FindBar, onceFound } from "./Find";
 import { escTaken, Hint } from "./Hint";
-import { Working } from "./Working";
+import { useLate, Working } from "./Working";
 import { askFirst, MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { DotRing } from "./Ring";
 import { Gem, GEM_WORD, gemHint, GemRing, levelRing, NearGoal, type GemKind } from "./Gem";
 import { change, valueChange } from "./change";
-import { depthText, levelProgress, ore, opt, PHONE, type Question, type Research, type Skill, type SkillStats } from "./ore";
-import { AnswerBox, AskQuestion, announce, questionText, typedQuestion, useQuestionEdits } from "./Questions";
+import { addedAgain, importHistory } from "./import-actions";
+import { depthText, levelProgress, ore, opt, PHONE, type AddedSource, type Question, type Research, type Skill, type SkillStats } from "./ore";
+import { AnswerBox, AskQuestion, announce, questionText, typedQuestion, useQuestionEdits, useQuestions } from "./Questions";
 import { SkillChip, SkillName } from "./Skills";
 import { Roll } from "./Roll";
 import { errorText, focusQuietly, kept, load, save, usable, useFocusBack, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
@@ -39,6 +40,8 @@ type Props = {
   targets: LinkTarget[];
   blocked: boolean;
   onOpen: (t: Omit<LinkTarget, "title">) => void;
+  /** Hints on source rows come from the questions currently on this page. */
+  onMatches?: (matches: Map<string, string[]>) => void;
   /** Opens a question's source at its passage. */
   onQuestion: (q: Pick<Question, "item" | "id">) => void;
   /** Review this source: only its exercises. */
@@ -70,8 +73,8 @@ type Props = {
 
 /** A skill's page (D46): the D23 stats as chips in the header, then two equal columns that each
  *  scroll on their own, so a long note (D41) never buries his questions (D47) and sources. */
-export function SkillPage({ skill, view, search, targets, blocked, onOpen, onQuestion, onReview, onOpenSource, onAdded, onAddSource, onSkillChanged, importance, onBringBack, notify, findInNote, onFound, children, noteRow, sub, onSub }: Props) {
-  const tries = useTries(skill.id, notify);
+export function SkillPage({ skill, view, search, targets, blocked, onOpen, onQuestion, onMatches, onReview, onOpenSource, onAdded, onAddSource, onSkillChanged, importance, onBringBack, notify, findInNote, onFound, children, noteRow, sub, onSub }: Props) {
+  const tries = useTries(skill.id, notify, typeof sub === "string" && sub.startsWith("try:") ? sub.slice(4) : undefined);
   const ref = useMemo(() => ({ skill: skill.id }), [skill.id]);
   const notes = useNotes(ref, notify);
   const keys = useKeymap();
@@ -147,12 +150,13 @@ export function SkillPage({ skill, view, search, targets, blocked, onOpen, onQue
   const split = useSplit("ore.skill-rail", 0.34);
   const stats = useStats(skill.id);
   const pageRef = useRef<HTMLDivElement>(null);
-  // A Forge or try he reopens the app on takes the keys: the list that held them is not on this page.
+  // A Forge or try he reopens the app on takes the keys. The same wrapper
+  // stays mounted when another device removes the plan under the caret.
   const subRef = useRef<HTMLDivElement>(null);
   const onSubPage = !!sub && (sub === "forge" || !!tries.ts);
   useEffect(() => {
     if (onSubPage && document.activeElement === document.body) subRef.current?.focus({ preventScroll: true });
-  }, [onSubPage]);
+  }, [onSubPage, tries.open?.id]);
   /** `note`: opened by ⌘K on a match in the skill note, so it searches only there. */
   const [find, setFind] = useState({ open: false, query: "", focus: 0, note: false });
   useEffect(() => {
@@ -199,10 +203,10 @@ export function SkillPage({ skill, view, search, targets, blocked, onOpen, onQue
       >
         {children}
       </Fold>
-      <Questions skill={skill.id} onQuestion={onQuestion} onOpenSource={onOpenSource} onAdded={onAdded} notify={notify} />
+      <Questions skill={skill} onMatches={onMatches} onQuestion={onQuestion} onOpenSource={onOpenSource} onAdded={onAdded} notify={notify} />
     </div>
   );
-  const shown = typeof sub === "string" && sub.startsWith("try:") ? tries.ts?.find((t) => t.id === sub.slice(4)) : undefined;
+  const shown = tries.open;
   // A try's page, or the Forge: also for a try that is gone (removed, or a link from before), once the tries are read.
   if (onSubPage)
     return (
@@ -636,40 +640,26 @@ function Growth({ points }: { points: SkillStats["growth"] }) {
 /** Questions (D47, D75): his questions under this skill. Answer writes toward the answer in place;
  *  Begin research runs D17 research, and a source added from it is linked to the question. Nothing
  *  counts or badges them (D23). */
-function Questions({ skill, onQuestion, onOpenSource, onAdded, notify }: { skill: string; onQuestion: (q: Question) => void; onOpenSource: (id: string) => void; onAdded: () => void; notify: Notify }) {
-  const [qs, setQs] = useState<Question[] | null>(null);
+function Questions({ skill, onMatches, onQuestion, onOpenSource, onAdded, notify }: { skill: Skill; onMatches: Props["onMatches"]; onQuestion: (q: Question) => void; onOpenSource: (id: string) => void; onAdded: () => void; notify: Notify }) {
+  const { qs, setQs, failed: loadError, retrying, reload, retry, writing } = useQuestions("skill", skill.id);
+  const loading = !loadError && (qs === null || retrying);
+  const opening = useLate(loading, 300);
   const [showAnswered, setShowAnswered] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [asking, setAsking] = useState(false);
   const askRef = useRef<HTMLButtonElement>(null);
   useFocusBack(asking, askRef);
-  const [version, setVersion] = useState(0);
-  const changes = useLibraryChanges();
-  const reload = () => setVersion((v) => v + 1);
-  /** Goes up when a write to an answer's pieces starts or ends (AnswerBox `onWriting`): a read out across one is made again. */
-  const writes = useRef(0);
-  /** A read landed while a write was out: it is made again once, when that write ends (odd = one is out). */
-  const owed = useRef(false);
-  const writing = useCallback(() => {
-    if (++writes.current % 2 === 0 && owed.current) {
-      owed.current = false;
-      setVersion((v) => v + 1);
+
+  useLayoutEffect(() => {
+    if (!onMatches) return;
+    const matches = new Map<string, string[]>();
+    for (const q of qs ?? []) if (q.status === "open") for (const x of q.matches) {
+      matches.set(x.item, [...(matches.get(x.item) ?? []), questionText(q)]);
     }
-  }, []);
+    onMatches(matches);
+  }, [qs, onMatches]);
 
-  useEffect(() => {
-    let live = true;
-    const at = writes.current;
-    ore<Question[]>("questions", opt("skill", skill)).then(
-      (r) => live && (writes.current === at ? setQs(r) : writes.current % 2 ? (owed.current = true) : reload()),
-      (e) => live && notify(errorText(e), "error"),
-    );
-    return () => {
-      live = false;
-    };
-  }, [skill, notify, version, changes]);
-
-  const { setStatus, remove } = useQuestionEdits(setQs, notify);
+  const { setStatus, remove } = useQuestionEdits(setQs, notify, writing);
 
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState("");
@@ -712,7 +702,7 @@ function Questions({ skill, onQuestion, onOpenSource, onAdded, notify }: { skill
     >
       {asking && (
         <AskQuestion
-          skills={[skill]}
+          skills={[skill.id]}
           notify={notify}
           onDone={(added) => {
             setAsking(false);
@@ -723,8 +713,13 @@ function Questions({ skill, onQuestion, onOpenSource, onAdded, notify }: { skill
           }}
         />
       )}
-      {qs && !qs.length && !asking && <p className="quiet">No questions yet. Add one with +, or highlight a passage as a question while you read.</p>}
-      {find && !found.length && <p className="quiet">No questions match “{find}”.</p>}
+      {loading && opening && <p className="quiet"><Working stage="read" label="Loading questions…" /></p>}
+      {loadError && <div className="empty-state err" role="alert">
+        <p>{loadError}</p>
+        <button className="pill-btn" onClick={retry}>Try again</button>
+      </div>}
+      {!retrying && !loadError && qs && !qs.length && !asking && !find && <p className="quiet">No questions yet. Add one with +, or highlight a passage as a question while you read.</p>}
+      {!retrying && !loadError && qs && find && !found.length && <p className="quiet">No questions match “{find}”.</p>}
       {/* Open and Answered are the header's tabs (D226); a search looks through both. */}
       {!(byStatus && showAnswered) && (showAll || find ? open : open.slice(0, QUESTION_CAP)).map((q) => (
         <QuestionRow key={q.id} q={q} skill={skill} onQuestion={onQuestion} onOpenSource={onOpenSource} onAdded={onAdded} onStatus={setStatus} onRemove={remove} onChanged={reload} onWriting={writing} notify={notify} />
@@ -759,7 +754,7 @@ function moveRow(e: ReactKeyboardEvent<HTMLButtonElement>) {
 
 function QuestionRow({ q, skill, onQuestion, onOpenSource, onAdded, onStatus, onRemove, onChanged, onWriting, notify }: {
   q: Question;
-  skill: string;
+  skill: Skill;
   onQuestion: (q: Question) => void;
   onOpenSource: (id: string) => void;
   onAdded: () => void;
@@ -767,7 +762,7 @@ function QuestionRow({ q, skill, onQuestion, onOpenSource, onAdded, onStatus, on
   onRemove: (q: Question) => void;
   /** After his answer changed: the list reloads. */
   onChanged: () => void;
-  onWriting: () => void;
+  onWriting: (write: Promise<unknown>) => void;
   notify: Notify;
 }) {
   const [found, setFound] = useState<Research["sources"] | null>(null);
@@ -799,17 +794,15 @@ function QuestionRow({ q, skill, onQuestion, onOpenSource, onAdded, onStatus, on
     if (adding.includes(url)) return;
     setAdding((a) => [...a, url]);
     try {
-      const r = await ore<{ id: string; title: string; kept?: boolean }>("add", url, opt("skill", skill), opt("for", q.id));
-      setAdded((a) => [...a, url]);
-      // As adding from the bar: Undo archives what was just added, ⇧⌘Z brings it back.
-      const keep = (on: boolean) =>
-        ore("archive", r.id, ...(on ? ["--undo"] : [])).then(() => (setAdded((a) => (on ? [...a, url] : a.filter((u) => u !== url))), onAdded(), onChanged()));
-      // One already in the library stays: only what this added can be taken back.
-      if (r.kept) notify(`“${r.title}” is already in your library`);
-      // An import can take a minute: ⌘Z meanwhile acts on the steps already made, and this one goes on once it lands.
-      else notify(`Added “${r.title}”`, "info", () => keep(false), () => keep(true));
-      onAdded();
-      onChanged();
+      const r = await ore<AddedSource>("add", url, opt("skill", skill.id), opt("for", q.id));
+      const show = (on: boolean) => setAdded((a) => on ? [...a, url] : a.filter((u) => u !== url));
+      const refresh = async () => { onAdded(); onChanged(); };
+      const { undo, redo } = importHistory([r], ore, refresh);
+      show(true);
+      // Keep the question linked. Only change the Add button once Undo or Redo has succeeded.
+      const message = r.kept ? addedAgain(r.title, r.filed ?? [], !!r.restored, [skill], [skill.id]) : `Added “${r.title}”`;
+      notify(message, "info", undo && (() => undo().then(() => show(false))), redo && (() => redo().then(() => show(true))));
+      await refresh();
     } catch (e) {
       notify(errorText(e), "error");
     }

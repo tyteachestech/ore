@@ -5,11 +5,21 @@ import { AGENTS, fits44, itemFile, journey, keyboardUp, macChanges, NOTED, NOTED
 
 // The iPhone's notes, links, Add and skill pages; split from phone-reader.ts (2026-12-07), which set CI's pace at 365 s.
 // iPhone sizes, not the Mac's (Tyler 2026-11-13, option A): list titles 17 pt, every tap 44 pt, the bar's buttons round.
+// F1827
 journey("phone: every tap on a skill page is at least 44 pt (F89)", async (page) => {
   await phoneTab(page, "Skills");
+  await page.evaluate(() => { Object.assign(window, { __ORE_FAIL: { questions: "Questions are downloading." } }); });
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
   await page.locator(".phone-skill .head-tab-btn").first().waitFor();
   await slid(page); // Mid-slide WebKit reported a 44 pt button as 43.999992 pt at a fractional x.
+  const skill = page.locator(".phone-skill");
+  const alert = skill.getByRole("alert").filter({ hasText: "Questions are downloading." });
+  await alert.waitFor();
+  await page.evaluate(() => { Object.assign(window, { __ORE_FAIL: {} }); });
+  await fits44(page, ".phone-skill .empty-state.err button", "Retry loading questions");
+  await tap(page, alert.getByRole("button", { name: "Try again" }));
+  await skill.locator(".question-quote").first().waitFor();
+  if (await alert.isVisible()) throw new Error("Question error stayed after a successful retry");
   // What a finger hits: the control, grown by an unseen ::before or ::after laid over it (the question circles' way).
   const small = () => page.locator(".phone-skill").evaluate((root) => [...root.querySelectorAll<HTMLElement>("button, [role=button], [role=tab]")].flatMap((e) => {
     const r = e.getBoundingClientRect();
@@ -131,8 +141,8 @@ journey("phone: a text add finishing after its sheet was closed leaves the next 
 
 journey("phone: text added, undone and added again says it is back from Archived, with Undo, as on the Mac (F555)", async (page) => {
   // Codex test of #519 (E3): the phone said only "Already here", with no Undo for bringing it back.
-  const add = async () => {
-    await tap(page, page.getByRole("button", { name: "Add a source", exact: true }));
+  const add = async (name = "Add a source") => {
+    await tap(page, page.getByRole("button", { name, exact: true }));
     await page.locator(".add-link .field").fill("Interleaving notes\n\nMix problem kinds in one sitting.");
     await page.locator(".add-link .field").press("Enter");
     await page.locator(".add-link").waitFor({ state: "detached" });
@@ -149,6 +159,25 @@ journey("phone: text added, undone and added again says it is back from Archived
   if (await back.locator("button").filter({ hasText: "Undo" }).count()) throw new Error("a toast on the iPhone has an Undo button");
   await page.keyboard.press("Meta+z");
   await page.locator(".phone-reader").waitFor({ state: "detached" });
+
+  // F1626: the same add from a skill both restores the source and files it.
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
+  await slid(page);
+  await add("Add a source to Learning");
+  await phoneReaderReady(page);
+  const filing = (archived: boolean) => page.evaluate(async (archived) => {
+    const core = await import("/src/phone/core.ts" as string) as typeof import("../../src/phone/core");
+    const rows = await core.run<{ title: string; skills: string[] }[]>(["ls", ...(archived ? ["--archived"] : [])], null);
+    return rows.find((row) => row.title === "Interleaving notes")?.skills.join();
+  }, archived);
+  if (await filing(false) !== "learning") throw new Error("adding from Learning did not file the restored source");
+  await page.keyboard.press("Meta+z");
+  await page.locator(".phone-reader").waitFor({ state: "detached" });
+  await settled(page);
+  if (await filing(true) !== "") throw new Error("Undo left the restored source filed under Learning");
+  await page.keyboard.press("Meta+Shift+z");
+  await until("Redo restores the source and files it under Learning again", async () => await filing(false) === "learning");
 }, "phone");
 
 journey("phone: a skill's page is the Mac's in one column, and a course is one row that opens its lessons (D228)", async (page) => {
@@ -450,8 +479,19 @@ journey("phone: a source added on the phone and a new skill each take ⌘Z (F160
   await phoneTab(page, "Sources");
   await page.locator(".phone-sources").waitFor();
   await until("Undo takes the source out of Sources", async () => !(await page.locator(".phone-sources").getByText("Spacing on the phone").count()));
-  const name = `Phone skill ${Date.now()}`;
+  // An inbox link, unlike pasted text, is read after the Add sheet closes.
   await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
+  await slid(page);
+  await tap(page, page.getByRole("button", { name: "Add a source to Learning", exact: true }));
+  await page.locator(".add-link .field").fill("https://example.com/articles/spacing-phone");
+  await tap(page, page.locator(".add-link").getByRole("button", { name: "Add", exact: true }));
+  await page.locator(".toast").filter({ hasText: "Added “Spacing on the phone” to Learning, back from Archived" }).waitFor();
+  await page.keyboard.press("Meta+z");
+  await page.locator(".toast").filter({ hasText: "Undone: Added “Spacing on the phone” to Learning" }).waitFor();
+  await tap(page, page.locator(".phone-back").filter({ hasText: "Skills" }));
+  await slid(page);
+  const name = `Phone skill ${Date.now()}`;
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "New skill" }));
   await page.getByRole("textbox", { name: "New skill name" }).fill(name);
   await page.keyboard.press("Enter");

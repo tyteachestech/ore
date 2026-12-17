@@ -1,4 +1,5 @@
-import { armGood, failNext, hold, loaded, unhold, isFact, showAnswer, typeFact, journey, openSource, ore, oreCalls, reveal, startReview, TESTING, until } from "../harness";
+import type { Page } from "playwright";
+import { withReviewExercise, armGood, failNext, hold, loaded, unhold, isFact, showAnswer, typeFact, journey, openSource, ore, oreCalls, reveal, startReview, TESTING, until } from "../harness";
 
 journey("Add, Settings and What to review: Tab and ⇧Tab stay inside the panel, as a Mac sheet's do", async (page) => {
   const inside = (sel: string) => page.evaluate((sel) => !!document.activeElement?.closest(sel), sel);
@@ -606,20 +607,16 @@ journey("review: the screen reader's summary counts the key points as he has mar
   await page.locator(".review").waitFor({ state: "detached" });
 });
 
-journey("review: Good over a miss takes a second press, and a cut gem he misses comes loose with the mole's line; ⌘Z takes both back (D237)", async (page) => {
-  // The exercise's gem is cut, whatever the seed's schedule says: its history comes back with that gem.
-  await page.route(/\/ore$/, async (route) => {
-    const args = (JSON.parse(route.request().postData() ?? "{}") as { args?: string[] }).args ?? [];
-    if (args[0] !== "card" || !args.includes("--review")) return route.continue();
-    const r = await route.fetch();
-    const j = JSON.parse(await r.text()) as { history?: Record<string, unknown>; data?: { history?: Record<string, unknown> } };
-    const h = (j.data ?? j).history;
-    if (h) {
-      h.reviews = [{ ts: new Date(Date.now() - 38 * 86_400_000).toISOString(), rating: 3 }];
-      h.gem = { kind: "cut", after: { 1: { kind: "dull", days: 0 }, 2: { kind: "cut", days: 2 }, 3: { kind: "cut", days: 9 }, 4: { kind: "cut", days: 14 } } };
-    }
-    await route.fulfill({ response: r, body: JSON.stringify(j) });
+// F2084. A cut gem last seen 38 days ago.
+async function cutGem(page: Page, good: number, easy: number) {
+  await withReviewExercise(page, ({ history }) => {
+    history.reviews = [{ ts: new Date(Date.now() - 38 * 86_400_000).toISOString(), rating: 3 }];
+    history.gem = { kind: "cut", after: { 1: { kind: "dull", days: 0 }, 2: { kind: "cut", days: 2 }, 3: { kind: "cut", days: good }, 4: { kind: "cut", days: easy } } };
   });
+}
+
+journey("review: Good over a miss takes a second press, and a cut gem he misses comes loose with the mole's line; ⌘Z takes both back (D237)", async (page) => {
+  await cutGem(page, 9, 14);
   await page.evaluate(() => ((window as unknown as { __ORE_REPLY: unknown }).__ORE_REPLY = { grade: { rating: 1, gaps: [], feedback: "", covered: [false, false] } }));
   await startReview(page, /Teaching/);
   const q = page.locator(".review-q");
@@ -672,19 +669,7 @@ journey("review: Good over a miss takes a second press, and a cut gem he misses 
 });
 
 journey("what a rating won shows as a chip in the head bar, its days in dots (F140)", async (page) => {
-  // A cut gem last seen 38 days ago, and a Good worth 61 more days: the biggest reward a rating has.
-  await page.route(/\/ore$/, async (route) => {
-    const args = (JSON.parse(route.request().postData() ?? "{}") as { args?: string[] }).args ?? [];
-    if (args[0] !== "card" || !args.includes("--review")) return route.fallback();
-    const r = await route.fetch();
-    const j = JSON.parse(await r.text()) as { history?: Record<string, unknown>; data?: { history?: Record<string, unknown> } };
-    const h = (j.data ?? j).history;
-    if (h) {
-      h.reviews = [{ ts: new Date(Date.now() - 38 * 86_400_000).toISOString(), rating: 3 }];
-      h.gem = { kind: "cut", after: { 1: { kind: "dull", days: 0 }, 2: { kind: "cut", days: 2 }, 3: { kind: "cut", days: 61 }, 4: { kind: "cut", days: 80 } } };
-    }
-    await route.fulfill({ response: r, body: JSON.stringify(j) });
-  });
+  await cutGem(page, 61, 80);
   try {
     await page.evaluate(() => ((window as unknown as { __ORE_REPLY: unknown }).__ORE_REPLY = { grade: { rating: 3, gaps: [], feedback: "", covered: [true, true] } }));
     await startReview(page, /Teaching/);
@@ -901,10 +886,34 @@ journey("review: rate a card, the session moves on, and Undo brings the card bac
   const session = page.locator(".review");
   const done = async () => Number(await session.getAttribute("data-done"));
   const before = await done();
-  // A card asks how sure he is, then shows the answer; a question asks for his answer first.
+  // F1904: keep the real rating receipt. Only preparing a new version failed.
+  const { calls, rated } = oreCalls(page);
+  await page.evaluate(() => {
+    let first = true;
+    (window as unknown as { __ORE_EDIT: object }).__ORE_EDIT = {
+      review(r: { card: string }) {
+        if (!first) return r;
+        first = false;
+        return { ...r, background_failures: [{ job: "remix", card: r.card, message: "Couldn’t prepare new exercise versions. Check the logs folder." }] };
+      },
+      remix: () => ({ started: true }),
+    };
+  });
   await reveal(page);
   await page.getByRole("button", { name: "Good", exact: true }).click();
   await until("the session counts the rating", async () => (await done()) === before + 1);
+  const retry = (why: string) => page.locator(".toast[role=alert]", { hasText: why }).getByRole("button", { name: "Try again" });
+  await failNext(page, "remix", "The folder is still read-only.");
+  await retry("Check the logs folder").click();
+  await failNext(page, "remix", null);
+  await hold(page, "remix");
+  await retry("The folder is still read-only").click();
+  await page.locator('.toast[data-kind="progress"]', { hasText: "Preparing new exercise versions" }).waitFor();
+  await unhold(page, "remix");
+  await page.locator(".toast", { hasText: "Started preparing new exercise versions" }).waitFor();
+  const retried = calls.filter(([cmd]) => cmd === "remix");
+  if (rated.length !== 1 || retried.length !== 1 || retried[0]!.join(" ") !== `remix ${rated[0]!.card} --background`)
+    throw new Error("Try again should prepare a version of just that exercise, once, without repeating its rating");
   await page.getByRole("button", { name: "Undo last rating" }).click();
   await until("Undo puts the first card back", async () => (await done()) === before && (await q.innerText()) === first);
   // The button is the same step as ⌘Z: ⇧⌘Z gives the rating again, and ⌘Z takes it back once more.

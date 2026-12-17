@@ -1,6 +1,8 @@
+import { mock } from "bun:test";
 import { strict as assert } from "node:assert";
 import { Window } from "happy-dom";
 import { act, useRef } from "react";
+import type { QuestionList } from "../../src/ore";
 
 const w = new Window({ width: 390, height: 844 });
 w.document.write("<!doctype html><html><body></body></html>");
@@ -191,6 +193,83 @@ async function rowSwipe() {
   assert.deepEqual(ticks, ["plugin:haptics|impact_feedback:light", "plugin:haptics|impact_feedback:light"]);
 }
 
+async function localRetry(mode: string) {
+  const fs = await import("../../src/phone/fs");
+  let reads = 0, interrupted = false;
+  let pause: Promise<void> | undefined;
+  const path = mode === "feed" ? "feeds.yaml" : "items/2026/one/" + (mode === "questions" ? "annotations.mac.jsonl" : "notes.md");
+  await fs.mountDisk("/lib", "/folder", async <T,>(cmd: string) => {
+    if (cmd === "library_scan") {
+      if (pause) await pause;
+      if (interrupted) throw new Error("Unlock your iPhone.");
+      return { files: [[path, 1, "same"]], waiting: [] } as T;
+    }
+    if (cmd === "library_read") return [++reads <= 3 ? null : "Available again"] as T;
+    throw new Error(cmd);
+  }, { local: true, syncing: false });
+  for (let n = 0; n < 3; n++) await fs.rescan();
+  assert.equal(reads, 3);
+  mock.module("../../src/phone/core", () => ({
+    rereadLocal: () => fs.rescan({ retryFailed: true }),
+    run: async (args: string[]) => {
+      if (mode !== "feed") {
+        if (args[0] === "notes") return { text: "", dir: "/lib/skills/ai" };
+        if (args[0] !== "questions") return [];
+        assert.ok(args.includes("--with-status"));
+        const exact = args.includes("--skill=ai") ? fs.readFileSync("/lib/" + path, "utf8") : "Other skill";
+        return {
+          questions: [{
+            id: "one", rev: 1, item: "source", item_title: "Source", ts: "2026-12-16T10:00:00Z",
+            typed: true, intent: "question", exact, prefix: "", suffix: "", start: 0, end: exact.length,
+            status: "open", answers: [], matches: [],
+          }],
+          warning: null,
+        } satisfies QuestionList;
+      }
+      assert.deepEqual(args, args.includes("--cached") ? ["feed", "--cached"] : ["feed"]);
+      const title = fs.readFileSync("/lib/feeds.yaml", "utf8");
+      return { feeds: [{ url: "example", title: "News", skills: [] }], posts: [{ title, url: "post", feed: "example", feed_title: "News", read: false }] };
+    },
+  }));
+  const skillPage = async (id: string) => {
+    const { SkillPage } = await import("../../src/SkillPage");
+    const { HintProvider } = await import("../../src/Hint");
+    const noop = () => {};
+    await act(async () => root.render(<HintProvider><SkillPage skill={{ id, name: id, priority: "P1" }} view="To read"
+      search={{ value: "", set: noop, keys: noop }} targets={[]} blocked={false} noteRow={<span>Note</span>}
+      onOpen={noop} onQuestion={noop} onReview={noop} onOpenSource={noop} onAdded={noop} onAddSource={noop}
+      onSkillChanged={noop} importance={[]} onBringBack={noop} notify={() => assert.fail()} onFound={noop} sub={null} onSub={noop}>
+      Sources
+    </SkillPage></HintProvider>));
+  };
+  if (mode === "feed") {
+    const { PhoneFeed } = await import("../../src/phone/Feed");
+    await act(async () => root.render(<PhoneFeed tick={0} notify={() => assert.fail()} onOpen={async () => {}} onFollow={() => assert.fail()} refresh={{ current: null }} />));
+  } else await skillPage("ai");
+  const again = () => host.querySelector<HTMLButtonElement>('[role="alert"] button')!;
+  assert.equal(again().textContent, "Try again");
+  interrupted = true;
+  await act(async () => again().click());
+  assert.match(host.textContent!, /Unlock your iPhone/);
+  if (mode === "questions-note") {
+    let release!: () => void;
+    pause = new Promise<void>(done => { release = done; });
+    await act(async () => again().click());
+    await act(async () => { await Bun.sleep(350); });
+    assert.match(host.querySelector('[data-tone="question"] [role="status"]')!.textContent!, /Loading questions/);
+    await skillPage("other");
+    await act(async () => release());
+    assert.match(host.textContent!, /Other skill/);
+    assert.equal(again(), null);
+    await skillPage("ai");
+  }
+  interrupted = false;
+  await act(async () => { again().click(); again().click(); });
+  assert.match(host.textContent!, /Available again/);
+  assert.equal(again(), null);
+  assert.equal(reads, 4);
+}
+
 async function tab() {
   const { Trap } = await import("../../src/Trap");
   await act(async () => root.render(
@@ -217,7 +296,8 @@ async function tab() {
 }
 
 try {
-  if (process.argv[2] === "pull") await pullSearch();
+  if (["feed", "questions", "questions-note"].includes(process.argv[2]!)) await localRetry(process.argv[2]!);
+  else if (process.argv[2] === "pull") await pullSearch();
   else if (process.argv[2] === "deferred") await deferredSwipe();
   else if (process.argv[2] === "tab") await tab();
   else if (process.argv[2] === "sections") await sections();

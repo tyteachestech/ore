@@ -1,10 +1,10 @@
-import { hasMark, markStatus, markText, markView } from "./marks.ts";
+import { hasMark, markStatus, markText, markView, PICK_CHANGED, PLAN_CHANGED } from "./marks.ts";
 import { findAnnotation, readAnnotations, reviseAnnotation, type Annotation, type AnnotationPatch } from "./annotations.ts";
 import { addSnippet } from "./ingest/index.ts";
 import { listItems, type Item } from "./items.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
-import { nowIso, ulid } from "./ids.ts";
+import { isUlid, nowIso, ulid } from "./ids.ts";
 import { loadSkills } from "./skills.ts";
 
 // D127: techniques he plans to try on his own work (Apply-intent highlights). His plan is the note;
@@ -46,19 +46,23 @@ export function tryView(item: Item, annotation: Annotation): TryView {
   return { ...markView(annotation, "apply"), item_title: item.meta.title, ...(annotation.point ? {} : { section: sectionAt(item.body, annotation.start) }) };
 }
 
-/** Tries filed under `skill` (the skills of the source they were highlighted in): to try first, then
- *  tried; newest first in each. With a skill, one open try is `active`. */
-export function listTries(lib: Library, opts: { skill?: string } = {}): TryView[] {
-  return activeTry(collectTries(listItems(lib).filter((i) => !opts.skill || i.meta.skills.includes(opts.skill))).map((t) => t.tried), opts.skill);
+export function triesIn(item: Item, marks = readAnnotations(item)): TryView[] {
+  return marks.filter((a) => hasMark(a, "apply")).map((a) => tryView(item, a));
 }
 
-function collectTries(items: Item[]): { tried: TryView; skills: string[] }[] {
+type TrySource = { meta: Item["meta"]; tries: TryView[] };
+
+/** Tries filed under `skill` (the skills of the source they were highlighted in): to try first, then
+ *  tried; newest first in each. With a skill, one open try is `active`. */
+export function listTries(lib: Library, opts: { skill?: string } = {}, catalog?: TrySource[]): TryView[] {
+  return activeTry(collectTries(lib, catalog, opts.skill).map((t) => t.tried), opts.skill);
+}
+
+function collectTries(lib: Library, catalog?: TrySource[], skill?: string): { tried: TryView; skills: string[] }[] {
+  const items = catalog ?? listItems(lib);
   return items
-    .flatMap((i) =>
-      readAnnotations(i)
-        .filter((a) => hasMark(a, "apply"))
-        .map((a) => ({ skills: i.meta.skills, tried: tryView(i, a) })),
-    )
+    .filter((i) => !skill || i.meta.skills.includes(skill))
+    .flatMap((i) => ("tries" in i ? i.tries : triesIn(i)).map((tried) => ({ skills: i.meta.skills, tried })))
     .sort(({ tried: a }, { tried: b }) => (a.status === b.status ? b.id.localeCompare(a.id) : a.status === "open" ? -1 : 1));
 }
 
@@ -71,13 +75,14 @@ function activeTry(all: TryView[], withSkill?: string): TryView[] {
 }
 
 /** The one try he is trying now in each skill (D322), each once however many skills its source is filed under. */
-export function tryingNow(lib: Library): TryView[] {
-  // Prefer a visible route for Home, retaining archived-only tries for Review.
-  const skills = loadSkills(lib).skills.slice().sort((a, b) => Number(!!a.archived) - Number(!!b.archived));
+export function tryingNow(lib: Library, catalog?: TrySource[], pick?: string[]): TryView[] {
+  // Filter before deduplicating. A plan active in two skills still belongs to
+  // the one he picked. Home prefers a visible route for a shared plan.
+  const skills = pick ?? loadSkills(lib).skills.slice().sort((a, b) => Number(!!a.archived) - Number(!!b.archived)).map(s => s.id);
   if (!skills.length) return [];
-  const tries = collectTries(listItems(lib));
+  const tries = collectTries(lib, catalog);
   const seen = new Set<string>();
-  return skills.flatMap((s) => activeTry(tries.filter((t) => t.skills.includes(s.id)).map((t) => t.tried), s.id)
+  return skills.flatMap((id) => activeTry(tries.filter((t) => t.skills.includes(id)).map((t) => t.tried), id)
     .filter((t) => t.active && !seen.has(t.id) && !!seen.add(t.id)));
 }
 
@@ -87,6 +92,8 @@ export const reflections = (a: Annotation): string[] => [...(a.uses ?? []).map((
 export interface PlanInput {
   /** A rehearsal must still be looking at the same open plan when its write takes the lock. */
   ifVersion?: string;
+  /** Saved values of just the lines being edited, including empty ones. */
+  ifFields?: Pick<PlanInput, "plan" | "when" | "obstacle">;
   /** "I'll…": what he will do. Empty clears it, except on a try he typed, which is its plan. */
   plan?: string;
   /** "When…": the moment that cues it. Empty clears it. */
@@ -95,17 +102,37 @@ export interface PlanInput {
   obstacle?: string;
   /** Makes it the one he is trying now (an open try only). */
   pick?: boolean;
+  /** Restore this try's previous pick only while our own pick still stands. */
+  undoPick?: string;
 }
 
 /** Writes a try's plan, or picks it as the one he is trying now (D322). */
-export async function planTry(lib: Library, ref: string, input: PlanInput): Promise<{ tried: Annotation; item: Item }> {
+export async function planTry(lib: Library, ref: string, input: PlanInput): Promise<{ tried: Annotation; item: Item; undoPick?: string }> {
   return withLock(paths.lock(lib), () => {
     const { item, annotation } = findAnnotation(lib, ref);
     if (annotation.status === "deleted" || !hasMark(annotation, "apply")) throw new Error(`${annotation.id} is a ${annotation.intent} highlight, not a try`);
     if (input.ifVersion !== undefined && (markStatus(annotation, "apply") !== "open" || input.ifVersion !== `${annotation.rev}/${annotation.ts}`)) {
-      throw new Error("This plan changed. Check the latest version before saving.");
+      throw new Error(PLAN_CHANGED);
+    }
+    const before = input.ifFields;
+    if (before !== undefined) {
+      const lines = (["plan", "when", "obstacle"] as const).filter(k => input[k] !== undefined);
+      if (!before || typeof before !== "object" || input.pick || input.undoPick !== undefined ||
+        !lines.length || Object.keys(before).length !== lines.length || lines.some(k => typeof before[k] !== "string"))
+        throw new Error("--if-fields needs the previous text of exactly the plan lines being edited.");
+      const saved = { plan: markText(annotation, "apply"), when: annotation.when ?? "", obstacle: annotation.obstacle ?? "" };
+      if (lines.some(k => saved[k] !== before[k])) throw new Error(PLAN_CHANGED);
     }
     if (input.pick && markStatus(annotation, "apply") !== "open") throw new Error("this one is already yours; put it back to try it again");
+    if (input.undoPick !== undefined) {
+      const [picked, prior, ...extra] = input.undoPick.split("/");
+      if (!picked || !isUlid(picked) || prior === undefined || (prior && !isUlid(prior)) || extra.length)
+        throw new Error("invalid Undo value for this pick");
+      if (input.pick || input.plan !== undefined || input.when !== undefined || input.obstacle !== undefined)
+        throw new Error("--undo-pick goes alone");
+      if (picked !== annotation.picked) throw new Error(PICK_CHANGED);
+      return { tried: reviseAnnotation(item, annotation, { picked: prior || undefined }), item };
+    }
     const text = (v: string) => v.trim() || undefined;
     if (annotation.point && input.plan !== undefined && !input.plan.trim()) throw new Error("a try needs what you'll do");
     const patch = {
@@ -114,7 +141,9 @@ export async function planTry(lib: Library, ref: string, input: PlanInput): Prom
       ...(input.obstacle !== undefined ? { obstacle: text(input.obstacle) } : {}),
       ...(input.pick ? { picked: ulid() } : {}),
     };
-    return { tried: Object.keys(patch).length ? reviseAnnotation(item, annotation, patch, annotation.marks ? "apply" : undefined) : annotation, item };
+    const tried = Object.keys(patch).length ? reviseAnnotation(item, annotation, patch, annotation.marks ? "apply" : undefined) : annotation;
+    // The visible list may be incomplete. Capture the exact previous value under the write lock.
+    return { tried, item, ...(patch.picked && { undoPick: `${patch.picked}/${annotation.picked ?? ""}` }) };
   });
 }
 

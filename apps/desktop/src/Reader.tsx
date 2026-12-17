@@ -1,4 +1,4 @@
-import { readGuard } from "./reads";
+import { readerSource } from "./reader-source";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { citedRange } from "./cite-pills";
 import { Copy, Eraser, Trash, ArrowLeft, CaretDown, CaretLeft, CaretRight, CaretUp, Check, Eye, EyeSlash, MagnifyingGlass, NotePencil, Pause, Play, Question, SidebarRight, Stack, Subtitles, X } from "./icons";
@@ -59,7 +59,8 @@ import { awayOf, onHisScroll, pull, third } from "./follow";
 import { draftKey, FIELDS, highlights, type Field } from "./highlights";
 import { hasMark, marksOf, markText, withMarks, withMarkText } from "../../../packages/core/src/marks";
 import { headingFor } from "./heading-link";
-import { INTENTS, ore, opt, PHONE, visible, whileOut, type Annotation, type CardFull, type ChapterFeedback, type Doc, type Intent, type Item, type Priority, type Skill } from "./ore";
+import { keptPostHistory } from "./import-actions";
+import { INTENTS, ore, opt, PHONE, rereadLocal, visible, whileOut, type Annotation, type CardFull, type ChapterFeedback, type Doc, type Intent, type Item, type KeptPost, type Priority, type Skill } from "./ore";
 import { SkillChip, skillMade, SkillPicker } from "./Skills";
 import { sourceImportanceActions } from "./importance";
 import { chunks, passagesIn, pageChunks, pageOf, footnotes, noteRuns, rehypeNotes, shownLength, hitTest, holderOf as holding, indexText, rangeFor, skeletonOffset, sourceHint, sourceQuote, sourceSkeleton, wholeMath, type TextIndex } from "./text";
@@ -84,8 +85,6 @@ import { tick } from "./phone/haptics";
 import { Trap } from "./Trap";
 import { edgeTurn } from "./edge-turn";
 
-/** Background enrich gets this long after capture before the reader stops waiting for it. */
-const ENRICH_GIVE_UP_MS = 20 * 60_000;
 /** Enrichment runs he started with Try again, by source, so leaving and opening it again never starts a second. */
 const enriching = new Map<string, Promise<unknown>>();
 /** Listening speed, kept apart from a video's (D50): a voice and a speaker don't match at 1x. */
@@ -1014,12 +1013,18 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** Keep as source on a Feed post (D107 as amended): saved without a highlight or a note, for one he wants whole.
    *  Undo lets it go unsaved again, which the library allows only while nothing of his is in it. */
   const keepPost = () => {
-    const unkeep = async () => {
-      const r = await ore<{ preview: boolean }>("feed", "unkeep", p.id);
-      if (r.preview) (setDoc((cur) => cur && { ...cur, preview: new Date().toISOString() }), p.onChanged());
-    };
-    const keep = () => ore("feed", "keep", p.id).then(markKept);
-    void keep().then(() => p.notify(`Kept “${doc?.title ?? "this post"}” as a source`, "made", unkeep, keep), (e) => p.notify(errorText(e), "error"));
+    void whileOut(ore<KeptPost>("feed", "keep", p.id)).then(({ previewVersion }) => {
+      markKept();
+      if (!previewVersion) return; // Already kept on another device.
+      const replay = keptPostHistory(p.id, previewVersion, ore);
+      const undo = async () => {
+        await replay(false);
+        setDoc((cur) => cur && { ...cur, preview: new Date().toISOString() });
+        p.onChanged();
+      };
+      const redo = async () => { await replay(true); markKept(); };
+      p.notify(`Kept “${doc?.title ?? "this post"}” as a source`, "made", undo, redo);
+    }, (e) => p.notify(errorText(e), "error"));
   };
   // D34.4: the finish step hides the text, highlights, notes and the source note.
   const closedBook = p.finishing;
@@ -1383,75 +1388,28 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // Leaving the source, or opening another, stops the voice.
   useEffect(() => () => stopListening(), [p.id]);
 
-  // Read again when a ⌘Z lands. `opened` keeps that from counting as opening it again, and a text that
-  // changed (a cut or a reimport undone) starts the reader over, since every highlight is placed on the text.
   const changes = useLibraryChanges();
   const filling = useFilling(p.id);
-  const opened = useRef<string | null>(null);
-  /** Back after a break (comeback-due.ts): where he had read to, while the question of where he stopped shows. */
   const [comeback, setComeback] = useState<{ to: number } | null>(null);
-  /** The unreadable-file error already said for the open source, so each look back doesn't say it again. */
-  const unreadSaid = useRef("");
-  const shownBodyOf = useRef<string | null>(null);
-  /** Goes up on "Try again" after a failed open: the read runs once more (F299). */
   const [tries, setTries] = useState(0);
-  /** Preserve skills across reads begun before or during any queued filing (F474, F631). */
-  const filings = useRef(readGuard()).current;
-  useEffect(() => {
-    let live = true;
-    const filedAt = filings.begin();
-    const since = hl.reading();
-    ore<Doc>("show", p.id, "--annotations").then(
-      (d) => {
-        if (!live) return;
-        if (opened.current === p.id && shownBodyOf.current !== null && shownBodyOf.current !== d.body) return p.reload();
-        shownBodyOf.current = d.body;
-        setDoc((cur) => (cur?.id === d.id && !filedAt.unchanged() ? { ...d, skills: cur.skills } : d));
-        // Enrich runs once, right after `ore add`: long after that with nothing to show, it failed.
-        if (!d.enriched_at && !d.prequestions?.length && (d.enrich_error || d.enrich_skipped || Date.now() - Date.parse(d.captured_at) > ENRICH_GIVE_UP_MS)) setGaveUp(true);
-        // Read again (a wake), what he made or changed here that is still saving stays as he has it.
-        const server = (d.annotations ?? []).filter(visible);
-        hl.read(server, opened.current === p.id, since);
-        // A note typed and never saved (the app closed with its popup open, or the save failed) is saved as the
-        // source opens, so Collected and the page show his latest words; one whose saved note changed since waits
-        // in its popup instead (real-use round 8).
-        if (opened.current !== p.id) for (const a of server) for (const field of FIELDS) {
-          const mine = unsavedNotes.get(draftKey(a.id, field));
-          if (mine && mine.was === markText(a, field) && mine.note.trim() !== mine.was) void hl.setNote(a.id, mine.note.trim(), field, false).catch(() => {});
-        }
-        // Opened after a week or more away, it asks where he stopped before he reads on; the last time it was opened
-        // is read before this opening stamps the new one.
-        if (opened.current !== p.id) {
-          const to = Number(load(`ore.read.${p.id}`)) || d.reached;
-          if (comebackDue(d, to) && to) comebacks.set(p.id, { to, at: Date.now() });
-          // A text read again remounts the reader after the stamp: the question asked a moment ago stays.
-          const kept = comebacks.get(p.id);
-          setComeback(kept && Date.now() - kept.at < COMEBACK_KEEP_MS ? { to: kept.to } : null);
-        }
-        // Opening starts it and moves it up To read (D110); a preview isn't listed, so it's left alone.
-        if (!d.preview && opened.current !== p.id) ore("opened", p.id).then(p.onChanged, (e) => p.notify(errorText(e), "error"));
-        opened.current = p.id;
-        unreadSaid.current = "";
-      },
-      // A read again after ⌘Z that fails leaves the page as it is: nothing about the open source failed.
-      // One gone from the library meanwhile (deleted or moved outside Ore) says so instead of staying on screen.
-      // One whose file was broken outside Ore keeps the text last read, and says which file to mend, once.
-      (e) => {
-        if (!live) return;
-        const why = errorText(e);
-        if (opened.current !== p.id) return setError(why);
-        if (/^no item matches/.test(why)) return setError("This source is no longer in your library: it was moved or deleted outside Ore.");
-        if (/doc\.md can’t be read/.test(why) && unreadSaid.current !== why) p.notify(`${why}. This is the text Ore last read.`, "error");
-        unreadSaid.current = /doc\.md can’t be read/.test(why) ? why : "";
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, [p.id, changes, tries]);
+  const [readingSource] = useState(() => readerSource({
+    // The note was requested alongside the source, so retry it after the same local scan.
+    recheck: async () => { await rereadLocal(); notes.retry(); },
+    run: ore, show: setDoc, error: setError, highlights: hl, drafts: unsavedNotes,
+    giveUp: () => setGaveUp(true),
+    first: (d) => {
+      // Read the last visit before opening stamps it. A remount after a text change keeps the question.
+      const to = Number(load(`ore.read.${d.id}`)) || d.reached;
+      if (comebackDue(d, to) && to) comebacks.set(d.id, { to, at: Date.now() });
+      const kept = comebacks.get(d.id);
+      setComeback(kept && Date.now() - kept.at < COMEBACK_KEEP_MS ? { to: kept.to } : null);
+    },
+  }));
+  const { filings } = readingSource;
+  useEffect(() => readingSource.open(p.id, {
+    reload: p.reload, changed: p.onChanged, warn: (why) => p.notify(why, "error"),
+  }, tries), [readingSource, p.id, changes, tries]);
 
-  // Enrichment runs in the background after `ore add`; poll for prequestions for up to ~3 minutes
-  // (`ore ls` carries the frontmatter without the body, which can be megabytes for a book).
   // A Feed post being read is not enriched until he keeps it.
   const waiting = !!doc && !doc.preview && !doc.enriched_at && !doc.prequestions?.length && !gaveUp;
   /** His first highlight kept a Feed post: it is a source now, and its prequestions are on the way. */
@@ -1466,20 +1424,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     let n = 0;
     const t = setInterval(() => {
       if (++n > 45) return setGaveUp(true);
-      const filedAt = filings.begin();
-      ore<Item[]>("ls").then(
-        (all) => {
-          const d = all.find((i) => i.id === p.id);
-          if (d && (d.enriched_at || d.prequestions?.length))
-            setDoc((cur) => cur && { ...cur, prequestions: d.prequestions ?? [], skills: filedAt.unchanged() ? d.skills : cur.skills, suggested_skill: d.suggested_skill, enriched_at: d.enriched_at });
-          else if (d?.enrich_error) {
-            // The background run died: say why now, not after the wait runs out.
-            setDoc((cur) => cur && { ...cur, enrich_error: d.enrich_error });
-            setGaveUp(true);
-          }
-        },
-        () => {},
-      );
+      void readingSource.check(p.id);
     }, 4000);
     return () => clearInterval(t);
   }, [waiting, p.id]);
@@ -1666,8 +1611,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // that takes focus itself, and the text under it can't.
   const openingRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (!PHONE && (!document.activeElement || document.activeElement === document.body) && !document.querySelector('[aria-modal="true"]')) (doc ? scrollRef.current : openingRef.current)?.focus({ preventScroll: true });
-  }, [!doc]);
+    if (!PHONE && (!document.activeElement || document.activeElement === document.body) && !document.querySelector('[aria-modal="true"]')) (doc && !error ? scrollRef.current : openingRef.current)?.focus({ preventScroll: true });
+  }, [!doc, !!error]);
 
   const beside = (t: EventTarget | null) => t instanceof Element && !!readerRef.current?.contains(t) && !!t.closest(".mynotes");
   // A field taken off the page with the keyboard still in it (its page closed) sends no focusout in WebKit.
@@ -4138,14 +4083,14 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     return (
       <div className="reader">
         {/* The same block as Home's and the list's failure: what went wrong, Try again, and the way out. */}
-        <div className="empty-state err" role="alert">
+        <div className="empty-state err" role="alert" ref={openingRef} tabIndex={-1}>
           <p>{error}</p>
           {!/no longer in your library/.test(error) && (
             <button className="pill-btn" onClick={() => (setError(null), setTries((n) => n + 1))}>
               Try again
             </button>
           )}
-          <p className="empty-out"><kbd>Esc</kbd> back to sources</p>
+          {!PHONE && <p className="empty-out"><kbd>Esc</kbd> back to sources</p>}
         </div>
       </div>
     );

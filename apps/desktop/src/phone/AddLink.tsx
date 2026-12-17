@@ -9,12 +9,13 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Grow } from "../Grow";
 import { Camera, CaretRight, FileText, Image, X } from "../icons";
 import { Trap } from "../Trap";
-import { ore, oreWith, queuePicked, type Waiting } from "../ore";
+import { ore, oreWith, queuePicked, type AddedSource, type Waiting } from "../ore";
 import { addArgs, entries, FILE_TYPES, pastedHtml, withHtml, type Pasted } from "../paste";
 import { peekLine, usePeek } from "../link-peek";
 import { errorText, kept, type Notify, useFocusWhileMounted } from "../util";
 import type { FoundFeed } from "../feed-actions";
 import { letDown, sheetLayer, useSwipeDown } from "./sheet";
+import { localOnly } from "./fs";
 
 /** Files also holds pictures. Use their extensions there and reserve the image picker for Photos.
  *  Video needs the Mac's tools to hear, and OPML belongs to Follow. */
@@ -47,10 +48,6 @@ const leftLinks = kept<{ text: string; pasted: Pasted | null }>("ore.phone-add-d
 /** The Follow sheet's own place among them (no skill is named so). */
 const FOLLOW = "\0follow";
 
-/** A text source the sheet added (`ore add --stdin`), as core reports it: here already, it says what adding it
- *  again did (filed under a new skill, back from Archived). */
-export type AddedText = { id: string; title: string; kept?: boolean; filed?: string[]; restored?: boolean; skills?: string[] };
-
 /** What the field holds: links (a pasted list too) are queued; anything else is the whole text, one source. */
 export function phoneEntries(raw: string, pasted: Pasted | null) {
   const list = entries(raw);
@@ -76,7 +73,7 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
   follow?: boolean;
   start?: string;
   onClose: () => void;
-  onAdded: (text: AddedText | undefined, open: boolean) => void | Promise<void>;
+  onAdded: (text: AddedSource | undefined, open: boolean) => void | Promise<void>;
   onFollowed?: (r: Followed, link: string) => void;
   fileError?: string;
   onRetryFiles?: (message: string) => void;
@@ -162,14 +159,14 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
         done();
         return;
       }
-      let text: AddedText | undefined;
+      let text: AddedSource | undefined;
       for (const e of only) {
         if (e.kind === "link") {
           await ore("inbox", "--add", e.url, ...to);
           queued++;
         } else if (e.kind === "text") {
           const { args, stdin } = addArgs(e);
-          text = await oreWith<AddedText>(stdin, ...args, ...to);
+          text = await oreWith<AddedSource>(stdin, ...args, ...to);
         }
       }
       // Only what went in leaves: words typed into a sheet opened since stay.
@@ -286,7 +283,7 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
             onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && (e.preventDefault(), void add())}
           />
           {error ? <p className="phone-error" id="add-link-error" role="alert">{error.message}</p> : peek && (
-            <p className="add-link-peek">{"refused" in peek ? `${phoneReason(peek.refused)} Your Mac will try it.` : peekLine(peek)}</p>
+            <p className="add-link-peek">{"refused" in peek ? retryMessage(phoneReason(peek.refused)) : peekLine(peek)}</p>
           )}
           {follow ? (
             <button className="pill-btn" type="submit" disabled={!url.trim() || busy}>
@@ -351,8 +348,10 @@ export function phoneReason(error: string): string {
   return kept || "Ore couldn’t read this page here.";
 }
 
-/** Links on their way in: one this phone is reading says so, and one it couldn't read says why and that
- *  the Mac tries it. */
+/** Only a shared library sends a failed import on to the Mac. */
+export const retryMessage = (reason: string) => localOnly() ? reason : `${reason} Your Mac will try it.`;
+
+/** Links on their way in, including those that need another try. */
 export function WaitingLinks({ links, reading, onRemove, onRetry }: { links: Waiting[]; reading: boolean; onRemove: (l: Waiting) => void; onRetry: () => void }) {
   if (!links.length) return null;
   return (
@@ -363,10 +362,10 @@ export function WaitingLinks({ links, reading, onRemove, onRetry }: { links: Wai
           <li key={l.id} className="phone-waiting">
             <span className="phone-title">{l.url.replace(/^https?:\/\/(www\.)?/, "")}</span>
             {l.error && macOnly(l.error) ? (
-              <span className="phone-waiting-note phone-waiting-why">{macOnly(l.error)}</span>
+              <span className="phone-waiting-note phone-waiting-why">{macOnly(l.error)}{localOnly() && " Turn on Ore Sync in Settings to send it."}</span>
             ) : l.error && !reading ? (
               <>
-                <span className="phone-error">{phoneReason(l.error)} Your Mac will try it.</span>
+                <span className="phone-error">{retryMessage(phoneReason(l.error))}</span>
                 {/* An import tries every one that failed again, so one tap does (a train's tunnel, a site that was down). */}
                 <button className="phone-back" onClick={onRetry}>
                   Try again

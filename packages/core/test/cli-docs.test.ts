@@ -63,3 +63,13 @@ describe("agent guides send every write through ore", () => {
       expect(text).not.toMatch(/\b(edit|write|change)\w*\b[^.\n]{0,80}\bdirectly\b|\bEdit tool\b|one exception|Plain edits/i);
     });
 });
+
+// F1775. An entire lesson entry includes id, which --filing rejects.
+test("the CLI guide gives valid filing examples for existing topics and reordered lessons", async () => {
+  const { ImportFilingSchema } = await import("../src/skills.ts");
+  const spec = readFileSync(join(root, "docs/SPEC.md"), "utf8");
+  const filings = [...spec.matchAll(/ore edit \S+ --filing '([^']+)'/g)]
+    .map(([, json]) => ImportFilingSchema.parse(JSON.parse(json!)));
+  expect(filings.some(f => f.filed.length && f.preserved && Object.keys(f.topicSkills ?? {}).length)).toBe(true);
+  expect(filings.some(f => f.move && !f.filed.length && f.topicSkills && !Object.keys(f.topicSkills).length)).toBe(true);
+});

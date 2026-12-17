@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
 import { z } from "zod";
 import { visible, writeAtomic } from "./fsutil.ts";
@@ -227,5 +227,10 @@ export function chatFilePath(lib: Library, path: string): string {
   const dir = join(paths.chats(lib), "files");
   const abs = resolve(lib.root, path);
   if (!abs.startsWith(dir + sep) || !existsSync(abs)) throw new Error(`no attached file "${path}"`);
-  return abs;
+  // The library root may itself be a link. Match the path the adapter gives the reader,
+  // and never resolve an attachment outside this library's own chats/files directory.
+  const file = realpathSync(abs);
+  if (!file.startsWith(join(realpathSync(lib.root), "chats", "files") + sep) || !statSync(file).isFile())
+    throw new Error(`no attached file "${path}"`);
+  return file;
 }

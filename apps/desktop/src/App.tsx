@@ -1,6 +1,8 @@
 import { lastKey } from "./input-mode";
+import { useLate, Working } from "./Working";
 import { isDrafting } from "./drafting";
-import { mergeSourceRows } from "./source-rows";
+import { addedAgain, importHistory } from "./import-actions";
+import { sourceLists } from "./source-rows";
 import { ranked } from "./match";
 import { Archive, ArrowLeft, ArrowRight, CaretDown, CaretRight, Check, Folder, GraduationCap, Tick, MagnifyingGlass, QuestionMark, SidebarSimple, X } from "./icons";
 import { ThumbLine } from "./Ring";
@@ -20,7 +22,7 @@ import { flushSync } from "react-dom";
 import { inTextField, is, isNotes, label, useKeymap, type KeyId } from "./keys";
 import { AddBox, DropOverlay, type Dropping } from "./Add";
 import { copiedFiles, pastesFiles, watchCopies } from "./copied";
-import { cancelOre, courseThumb, landing, lessonsOf, loadSkills, ore, oreWith, searchFieldsOf, oreJob, opt, PHONE, type FeedImport, type Item, type Priority, type Question as QuestionView, type SearchHit, type Skill, type Tab, type Today, inTab, touched } from "./ore";
+import { cancelOre, courseThumb, landing, lessonsOf, loadSkills, ore, oreWith, searchFieldsOf, oreJob, opt, PHONE, type AddedCourse, type AddedSource, type InboxImports, type FeedImport, type Item, type Priority, type SearchHit, type Skill, type Tab, type Today, inTab, touched } from "./ore";
 import { openOriginal, pathOf, revealInFinder } from "./original";
 import { Palette, snippet, type Action } from "./Palette";
 import { Tutor, TutorBubble, useTutorChat, useUnheard } from "./Tutor";
@@ -45,7 +47,7 @@ import { comingBackHome, Home } from "./Home";
 import { Feed, feedProof, useFirstFollow, type FeedPost, type FoundFeed } from "./Feed";
 import { closeFeedPost } from "./feed-actions";
 import { Exercises } from "./Exercises";
-import { dueSkills, lastToday, rememberToday, ReviewPick } from "./ReviewPick";
+import { dueSkills, lastToday, pickerSkills, rememberToday, ReviewPick } from "./ReviewPick";
 import { Review } from "./Review";
 import { useAskChats } from "./Ask";
 import { useToast } from "./Toast";
@@ -68,11 +70,13 @@ import { CHIP_LOOKS, chipLook, DeleteSkill, setChipLook, SkillChips, SkillEditor
 import type { Sub } from "./Forge";
 import { addArgs, dropPoint, entries, entryName, FILE_TYPES, fileKind, isFeedList, manyAdded, noteImage, pastedHtml, withHtml, type Entry, type FileKind } from "./paste";
 import { keepInSync } from "./sync";
-import { count, errorText, focusQuietly, keepScroll, keptScrolls, load, save, usable, wakeOpenScreens, wakeScreens, useNarrow } from "./util";
-import { questionText } from "./Questions";
+import { count, errorText, focusQuietly, inOrder, keepScroll, keptScrolls, load, save, usable, wakeOpenScreens, wakeScreens, useNarrow } from "./util";
 import { byline, DETAILS, loadDetails, saveDetails, siteOf, type Detail } from "./details";
 import { bigger, DEFAULT_SIZE, FONTS, PAGES, setFont, setPage, setSize, setSpacing, setWidth, smaller, SPACINGS, useReading, WIDTHS } from "./reading";
 
+// dnd-kit rebuilds the listeners for every source when this object changes. Moving the
+// keyboard cursor has no effect on what starts a drag.
+const ROW_DRAG = { activationConstraint: { distance: 6 } };
 /** wry on macOS reports file-drop positions in CSS points (see dropPoint). */
 const MAC = navigator.userAgent.includes("Mac");
 
@@ -94,21 +98,6 @@ const TABS: { id: Tab; label: string; key: KeyId }[] = [
 
 /** Sources a skill page lists before "Show all". */
 const SKILL_CAP = 8;
-
-/** `ore add <course link> --course` (D79). */
-type CourseAdd = {
-  course: { id: string; title: string };
-  lessons: { id: string; title: string; part: number }[];
-  filled?: { id: string }[];
-  failed: { part: number; title: string; error: string }[];
-  /** Adding it again: skills it was newly filed under, archived lessons brought back, its skills now, its first lesson. */
-  filed: string[];
-  restored: string[];
-  skills: string[];
-  first?: { id: string; title: string; status: Item["status"] };
-};
-/** A source that was in the library already: what adding it again did. */
-type Kept = { kept: true; filed: string[]; restored: boolean };
 
 const lessonFirst = (l: Extract<Line, { kind: "course" }>) => l.next ?? l.lessons[0]!;
 
@@ -197,9 +186,12 @@ export function App() {
   useReminderAgent();
   const [items, setItems] = useState<Item[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
+  const [sourcesReady, setSourcesReady] = useState(false);
   // The skills as last seen stand in until this launch's answer comes (D299): the sidebar opens
   // whole, where it used to open as three bare words and jump when the icons arrived (F300).
   const [skills, setSkills] = useState<Skill[]>(lastSkills);
+  const importSkills = useRef(skills);
+  importSkills.current = skills;
   const [skillsLoading, setSkillsLoading] = useState(true);
   const [status, setStatus] = useState<Tab>(() => lastView().status);
   /** Archived sources, for the Archived tab. */
@@ -354,45 +346,17 @@ export function App() {
   const [pinDrop, setPinDrop] = useState<PinGap | null>(null);
   /** The sidebar skill under a Continue reading row dragged from Home (F10), lit as the lists light theirs. */
   const [homeDrop, setHomeDrop] = useState<string | null>(null);
-  const rowSensors = useSensors(useSensor(RowSensor, { activationConstraint: { distance: 6 } }));
+  const rowSensors = useSensors(useSensor(RowSensor, ROW_DRAG));
   const { notify, progress, clear: clearToast, view: toast } = useToast();
   const tutor = useTutorChat(notify);
   const asks = useAskChats(notify);
   const unheard = useUnheard(tutor.turns, tutorOpen);
   const listRef = useRef<HTMLDivElement>(null);
 
-  // Which list reads land, against the writes around them (reads.ts).
-  const guard = useRef(readGuard()).current;
-  const writing = guard.writing;
-  /** A change to the lists he can take back (change.ts): its writes count against the list's reads, and the list
-   *  is read again once the newest of them settles. */
-  const listChange = (c: Change) => change(notify, { out: writing, settled: () => void refresh(c.sources), ...c }).then((ok) => (ok || reread(), ok));
-  /** A read let go for a write that then failed: that change reads nothing again (change.ts), so this does. */
-  const missed = useRef(false);
-  const reread = () => void (missed.current && refresh());
-  const refresh = useCallback(async (sources?: readonly string[]) => {
-    // An overlapping or rejected read may cover other rows: finish with a full read in that case.
-    const ids = sources?.length && !missed.current ? sources : undefined;
-    missed.current = true;
-    const read = guard.begin();
-    try {
-      const [all, gone]: [Item[], Item[]] = ids
-        ? [await ore<Item[]>("ls", "--ids", ids.join(",")), []]
-        : await Promise.all([ore<Item[]>("ls"), ore<Item[]>("ls", "--archived")]);
-      if (!read.newest()) return;
-      if ((missed.current = !read.lands())) return;
-      if (ids) {
-        setItems((before) => mergeSourceRows(before, all, ids, false));
-        setArchived((before) => mergeSourceRows(before, all, ids, true));
-      } else {
-        setItems(all);
-        setArchived(gone);
-      }
-      setListError(null);
-    } catch (e) {
-      if (read.newest()) setListError(errorText(e));
-    }
-  }, []);
+  const [{ refresh, listChange: changeList }] = useState(() => sourceLists({
+    ore, items: setItems, archived: setArchived, error: setListError, cached: true, confirmed: () => setSourcesReady(true),
+  }));
+  const listChange = (c: Change) => changeList(notify, c);
 
   // Which reads of the skills land, against the sidebar's layout writes (reads.ts).
   const skillReads = useRef(readGuard()).current;
@@ -408,9 +372,10 @@ export function App() {
         save(LAST_SKILLS, JSON.stringify(all));
         setSkill((k) => (k && !all.some((s) => s.id === k) ? null : k));
       },
-      // Try again while `ore` is still down says so again in the same toast.
+      // Only a successful list, including an empty one, supersedes the
+      // skills Today verified for the picker (D80).
       (e) => {
-        if (read.newest()) setSkillsLoading(false);
+        if (!read.newest()) return;
         notify(errorText(e), "error", undefined, undefined, undefined, undefined, "skills");
       },
     );
@@ -418,10 +383,16 @@ export function App() {
 
   /** Loads the sources and the skills, at launch, on return and on a Try again after `ore` failed. */
   const reload = useCallback(() => {
-    void refresh();
+    const lists = refresh();
     reloadSkills();
+    return lists;
   }, [refresh, reloadSkills]);
-  useEffect(reload, [reload]);
+  useEffect(() => {
+    // A discarded development mount must not consume the launch snapshot.
+    let live = true;
+    queueMicrotask(() => { if (live) reload(); });
+    return () => { live = false; };
+  }, [reload]);
   // Links added on the iPhone wait in the library's inbox (D223): the Mac imports them when it opens or comes
   // back to the front, and the lists read in whatever else the phone changed meanwhile.
   useEffect(() => {
@@ -430,11 +401,25 @@ export function App() {
       if (busy) return;
       busy = true;
       try {
-        const r = await ore<{ added: { title: string; kept: boolean }[]; failed: { url: string; error: string }[]; filled?: unknown[] }>("inbox", "--import");
-        const fresh = r.added.filter((a) => !a.kept);
-        if (fresh.length) notify(fresh.length === 1 ? `Added “${fresh[0]!.title}” from your iPhone` : `Added ${fresh.length} sources from your iPhone`, "info");
-        for (const a of r.added.filter((a) => a.kept)) notify(`Already here: “${a.title}”, from your iPhone`, "info");
-        for (const f of r.failed) notify(`Couldn’t add ${f.url} from your iPhone: ${f.error}`, "error");
+        const r = await inOrder("inbox", () => ore<InboxImports>("inbox", "--import"));
+        const waiting = new Map(r.errors.map((e) => [e.id, e.error]));
+        const fresh = r.added.filter((a) => !a.kept && !waiting.has(a.inbox));
+        if (fresh.length) {
+          const { undo, redo } = importHistory(fresh, ore, reload);
+          notify(fresh.length === 1 ? `Added “${fresh[0]!.title}” from your iPhone` : `Added ${fresh.length} sources from your iPhone`, "info", undo, redo);
+        }
+        for (const a of r.added.filter((a) => a.kept || waiting.has(a.inbox))) {
+          const { undo, redo } = importHistory([a], ore, reload);
+          const reason = waiting.get(a.inbox);
+          if (reason) {
+            notify(`“${a.title}” from your iPhone is incomplete. ${reason}`, "error", undo, redo);
+            continue;
+          }
+          const restored = "lessons" in a ? a.restored.length > 0 : !!a.restored;
+          const message = undo ? addedAgain(a.title, a.filed ?? [], restored, importSkills.current, [], false, "lessons" in a ? a.filings : undefined) : `Already here: “${a.title}”`;
+          notify(`${message} (from your iPhone)`, "info", undo, redo);
+        }
+        for (const f of r.failed) if (!r.added.some((a) => a.inbox === f.id)) notify(`Couldn’t add ${f.url} from your iPhone: ${f.error}`, "error");
         if (r.added.length || r.filled?.length) reload();
       } catch (e) {
         notify(`Couldn’t bring in links from your iPhone: ${errorText(e)}`, "error");
@@ -503,7 +488,7 @@ export function App() {
       }
       const list = all.filter((e) => !isFeedList(e));
       if (!list.length) return { failure: listFailure, failed: listFailed, first: null, cancelled: false };
-      let last: Item | null = null;
+      let last: Pick<AddedSource, "id" | "title" | "status"> | null = null;
       // Cancel on the toast stops the entry being added (`ore` takes out what it wrote) and skips the
       // rest; the entries already in stay, as Finder keeps the files a cancelled copy finished.
       const job = `add-${Date.now()}-${Math.random()}`;
@@ -515,32 +500,9 @@ export function App() {
       const from = viewRef.current;
       let failure: string | null = null;
       const failed: Entry[] = [];
-      const fresh: string[] = [];
+      const results: (AddedSource | AddedCourse)[] = [];
       let added = "";
-      /** Entries of a list that were in the library already (the same file dropped twice, a link added before). */
       let here = 0;
-      /** Steps that take back what adding something already here did (a skill filed, a restore). */
-      const revert: (() => Promise<unknown>)[] = [];
-      const redo: (() => Promise<unknown>)[] = [];
-      const names = (ids: string[]) => ids.map((k) => skills.find((s) => s.id === k)?.name ?? k).join(", ");
-      /** Says what adding something already here did, and how to take it back. */
-      const again = (title: string, done: boolean, filed: string[], restored: boolean, setSkills: (ids: string[]) => Promise<unknown>, setArchived: (on: boolean) => Promise<unknown>, now: string[]) => {
-        if (filed.length) {
-          revert.push(() => setSkills(now.filter((k) => !filed.includes(k))));
-          redo.push(() => setSkills(now));
-        }
-        if (restored) {
-          revert.push(() => setArchived(true));
-          redo.push(() => setArchived(false));
-        }
-        // A finished source sits under Done, not To read: say so, or he looks for it in the wrong list.
-        const where = done ? ", under Done" : "";
-        return filed.length
-          ? `Added “${title}” to ${names(filed)}${restored ? ", back from Archived" : where}`
-          : restored
-            ? `“${title}” is back from Archived`
-            : `“${title}” is already ${to.length ? `in ${names(to)}` : "here"}${where}`;
-      };
       for (const [i, e] of list.entries()) {
         if (cancelled) {
           stopped.push(e);
@@ -556,37 +518,31 @@ export function App() {
           cancelled || typeof p.done !== "number" || p.label === AUDIOBOOK_LABEL || progress(course ? `Adding “${p.label}”` : `${p.label}…`, p.done / p.of, cancel, course ? `Lesson ${p.done + 1} of ${p.of}` : undefined),
         ).catch(() => () => {});
         try {
-          const r = await oreJob<Item | CourseAdd>(job, stdin, ...args, ...to.map((k) => opt("skill", k)), ...(forQuestion ? [opt("for", forQuestion)] : [])).finally(stop);
-          if ("course" in r && "lessons" in r) {
+          const r = await oreJob<AddedSource | AddedCourse>(job, stdin, ...args, ...to.map((k) => opt("skill", k)), ...(forQuestion ? [opt("for", forQuestion)] : [])).finally(stop);
+          results.push(r);
+          if ("lessons" in r) {
             // A course (D79): every lesson it could add, in order; a lesson that failed says why, and adding
             // the link again adds only the lessons still missing.
-            const lesson = r.lessons[0];
-            if (lesson) last = { id: lesson.id, title: lesson.title } as Item;
-            fresh.push(...r.lessons.map((l) => l.id));
+            last = r.lessons[0] ?? r.first ?? last;
             // Lessons added before D92 as bare videos get their page's text when the link is added again.
             const filled = r.filled?.length ? `added the page text to ${r.filled.length} lesson${r.filled.length > 1 ? "s" : ""}` : "";
-            const id = r.course.id;
-            // Record every effect of re-adding, even when the receipt also has new or filled lessons.
-            const already = again(r.course.title, r.first?.status === "done", r.filed, r.restored.length > 0, (ids) => ore("course", "set", id, opt("skills", ids.join(","))), (on) => ore("course", "archive", id, ...(on ? [] : ["--undo"]), opt("lessons", r.restored.join(","))), r.skills);
             added = r.lessons.length
               ? `Added ${count(r.lessons.length, "lesson")} of “${r.course.title}”${filled ? `; ${filled}` : ""}`
               : filled
                 ? `“${r.course.title}”: ${filled}`
-                : already;
+                : addedAgain(r.course.title, r.filed, r.restored.length > 0, skills, to, r.first?.status === "done", r.filings);
             if (!r.lessons.length && !filled) here++;
-            if (!r.lessons.length && r.first) last = { ...r.first } as Item;
             if (r.failed.length) {
               failure ??= `${added}. Lesson ${r.failed[0]!.part}${r.failed.length > 1 ? ` and ${r.failed.length - 1} more` : ""} failed: ${r.failed[0]!.error} Add the link again to retry just those.`;
               failed.push(e);
-            } else if (!r.lessons.length && !r.first) last = null;
+            }
           } else {
             last = r;
             first ??= r.id;
-            // Here already (core keeps one copy): say what adding it again did.
-            const k = r as Item & Partial<Kept>;
-            if (k.kept) here++;
-            if (k.kept) added = again(r.title, r.status === "done", k.filed ?? [], !!k.restored, (ids) => ore("edit", r.id, "--skills", ids.join(",")), (on) => ore("archive", r.id, ...(on ? [] : ["--undo"])), r.skills);
-            else fresh.push(r.id);
+            if (r.kept) {
+              here++;
+              added = addedAgain(r.title, r.filed ?? [], !!r.restored, skills, to, r.status === "done");
+            }
           }
         } catch (err) {
           if (cancelled) {
@@ -599,10 +555,10 @@ export function App() {
       }
       await refresh();
       // Filed under an archived skill, it brought the skill back (D173).
-      if (to.some((id) => skills.some((s) => s.id === id && s.archived))) reloadSkills();
+      if (results.some((r) => r.revived?.length)) reloadSkills();
       const at = last?.id;
       // Show opens the tab it is in: a source he finished is under Done.
-      const done = (last as Item | null)?.status === "done";
+      const done = last?.status === "done";
       const show = () => {
         if (!at) return;
         setStatus(done ? "done" : "toread");
@@ -613,31 +569,21 @@ export function App() {
         setFinishing(false);
       };
       // One source added by hand, while not reading and still where he was: it opens (D109).
-      const opens = !!at && !failure && !forQuestion && list.length === 1 && !!first && first === at && !from.openId && viewRef.current === from;
+      const stillHere = !from.openId && viewRef.current === from;
+      const opens = !!at && !failure && !forQuestion && list.length === 1 && !!first && first === at && stillHere;
       if (opens) openSource(at);
-      else if (at && failure) show();
-      // Undo archives only what this add made (files and cards kept), never a source that was here already.
-      // Run only from the history, which puts a failed step back and says why.
-      const archive = (on: boolean) => Promise.all(fresh.map((id) => ore("archive", id, ...(on ? [] : ["--undo"])))).finally(refresh);
-      const message = added && list.length === 1 ? added : last ? (list.length > 1 ? manyAdded(list.length - stopped.length - failed.length, here) : `Added “${last.title}”`) : "";
-      const run = (steps: (() => Promise<unknown>)[]) => Promise.all(steps.map((f) => f())).finally(refresh);
-      // A list can hold both new sources and ones here already: Undo takes back both.
-      const undo = fresh.length || revert.length
-        ? () => {
-            if (opens && fresh.length) setOpenId((id) => (id === at ? null : id));
-            return Promise.all([fresh.length && archive(true), revert.length && run(revert)]);
-          }
-        : undefined;
-      const redoAll = fresh.length || redo.length ? () => Promise.all([fresh.length && archive(false), redo.length && run(redo)]) : undefined;
+      else if (at && failure && stillHere) show();
+      const message = list.length > 1 ? manyAdded(results.length, here) : added || (last ? `Added “${last.title}”` : "");
+      const { undo, redo } = importHistory(results, ore, reload, opens ? (source) => setOpenId((id) => id === source ? null : id) : undefined);
       if (failure) {
         if (toastError) notify(failure, "error");
         else clearToast();
         // What did go in before one failed is still his to take back with ⌘Z.
-        if (message && undo) notify(message, "quiet", undo, redoAll);
-      } else if (message) notify(message, "info", undo, redoAll, opens ? undefined : show);
+        if (message && undo) notify(message, "quiet", undo, redo);
+      } else if (message) notify(message, "info", undo, redo, opens ? undefined : show);
       return { failure, failed: [...failed, ...stopped], first, cancelled };
     },
-    [notify, progress, refresh, skills, openSource, reloadSkills],
+    [notify, progress, refresh, skills, openSource, reloadSkills, reload],
   );
 
   /** New sources go to the skill whose page is open, else no skill. */
@@ -897,13 +843,13 @@ export function App() {
   }, [openId]);
   // The source it reopened in is gone (archived or deleted elsewhere since): Home.
   useEffect(() => {
-    if (!items || !reopened.current) return;
+    if (!items || !sourcesReady || listError || !reopened.current) return;
     if (openId === reopened.current) {
       if (items.some((i) => i.id === openId)) setCursor(openId);
       else if (!archived.some((i) => i.id === openId)) setOpenId(null); // both lists land together; an archived source is one he can write in too
     }
     reopened.current = null;
-  }, [items, archived, openId]);
+  }, [items, archived, openId, sourcesReady, listError]);
   const lastOpen = useRef<string | null>(null);
   useEffect(() => {
     const left = lastOpen.current;
@@ -937,7 +883,7 @@ export function App() {
   /** ⌘R: ask what to review when more than one skill has cards due, else start. Home's last numbers
    *  open the picker at once; fresh ones replace them when they land. */
   const askReview = useCallback(() => {
-    const show = (t: Today) => (dueSkills(t, skills).length > 1 ? setAsking(t) : startReview(null));
+    const show = (t: Today) => (dueSkills(t, pickerSkills(t, skills, skillsLoading)).length > 1 ? setAsking(t) : startReview(null));
     const seen = lastToday();
     if (seen) show(seen);
     ore<Today>("today").then(
@@ -948,7 +894,7 @@ export function App() {
       },
       () => !seen && startReview(null),
     );
-  }, [skills, startReview]);
+  }, [skills, skillsLoading, startReview]);
 
   const endReview = useCallback(
     (again?: boolean) => {
@@ -962,6 +908,9 @@ export function App() {
     },
     [refresh],
   );
+
+  // A check-in has no exercise session to finish, even while it is waiting on a read.
+  const leaveForPalette = async () => leaveReview.current ? leaveReview.current() : endReview();
 
   // Review closed, by any way out: the screens left open under it read again. A rating changes a skill's gems and
   // depth, and its page showed the old ones until he left it and came back (real-use round 7). Once, as it closes,
@@ -984,12 +933,12 @@ export function App() {
   const openLink = useCallback(
     (t: Omit<LinkTarget, "title">) => {
       // A link outlives what it points at (a skill deleted, a source folder removed in Finder).
-      const there = t.kind === "skill" ? skills.some((s) => s.id === t.id) : !items || [...items, ...archived].some((i) => i.id === t.id);
+      const there = t.kind === "skill" ? skills.some((s) => s.id === t.id) : !sourcesReady || !!listError || !items || [...items, ...archived].some((i) => i.id === t.id);
       if (!there) return notify(`That ${t.kind === "skill" ? "skill" : "source"} is no longer in your library. Edit the link to point somewhere else, or remove it.`, "error");
       if (t.kind === "item") openSource(t.id, t.highlight && `ann:${t.highlight}`);
       else openSkill(t.id);
     },
-    [openSource, openSkill, skills, items, archived, notify],
+    [openSource, openSkill, skills, items, archived, notify, sourcesReady, listError],
   );
 
   const targets: LinkTarget[] = useMemo(
@@ -1316,7 +1265,7 @@ export function App() {
   const wanted = useRef(new Set<string>());
   const flushWanted = useRef(0);
   useEffect(() => {
-    if (!q) return;
+    if (!q || !sourcesReady) return;
     let live = true;
     const t = setTimeout(() => {
       oreWith<SearchHit[]>(rest, "search", opt("query", q), "--sources", "--within").then(
@@ -1335,7 +1284,7 @@ export function App() {
       live = false;
       clearTimeout(t);
     };
-  }, [q, rest]);
+  }, [q, rest, sourcesReady]);
   const wantSnippet = useCallback(
     (id: string) => {
       if (asked.current.has(id)) return;
@@ -1366,19 +1315,6 @@ export function App() {
   /** On a skill page, the open questions each source may answer (D75's matches), so picking what to read
    *  next and chasing a question are one act (D130): a question mark on the row, the questions in its hint. */
   const [mayAnswer, setMayAnswer] = useState<Map<string, string[]>>(new Map());
-  useEffect(() => {
-    if (!onSkillPage) return;
-    let live = true;
-    ore<QuestionView[]>("questions", opt("skill", skill!)).then((qs) => {
-      if (!live) return;
-      const m = new Map<string, string[]>();
-      for (const q of qs) if (q.status === "open") for (const x of q.matches) m.set(x.item, [...(m.get(x.item) ?? []), questionText(q)]);
-      setMayAnswer(m);
-    }, () => live && setMayAnswer(new Map()));
-    return () => {
-      live = false;
-    };
-  }, [onSkillPage, skill, items]);
   /** On a skill page the first few, so Questions below stays in sight; "Show all" lists the rest. */
   const [showAll, setShowAll] = useState(false);
   useEffect(() => setShowAll(false), [skill, status]);
@@ -1720,18 +1656,13 @@ export function App() {
   ];
 
   type CourseLine = Extract<Line, { kind: "course" }>;
-  /** Renames a course on every lesson: optimistic, put back if the write fails. On the history, as a source's rename is. */
-  const recourse = (id: string, before: string, t: string) => {
-    if (!t || t === before) return Promise.resolve(true);
-    const show = (title: string) => setItems((all) => all?.map((i) => (i.course?.id === id ? { ...i, course: { ...i.course, title } } : i)) ?? all);
-    return listChange({ message: `Renamed to “${t}”`, kind: "quiet", key: `course ${id}`, show: (on) => show(on ? t : before), write: (on) => ore("course", "set", id, opt("title", on ? t : before)) });
-  };
   const courseSkills = (c: CourseLine) => [...new Set(c.lessons.flatMap((l) => l.skills))];
   /** Files every lesson of a course under a skill, or takes them all off it. Lesson by lesson, as for a
    *  selection: each keeps its other skills, and Undo gives each back exactly what it had. */
   const fileCourse = (c: CourseLine, k: Skill, on = !c.lessons.every((l) => l.skills.includes(k.id))) => void sourceList.fileItems(wholeCourse(c), `“${c.title}”`, k, on);
   /** Every listed lesson of the course, whatever the page shows: a skill's page rows hold only that skill's. */
   const wholeCourse = (c: CourseLine) => (items ?? []).filter((i) => i.course?.id === c.id);
+  const renameCourse = (c: CourseLine, title: string) => sourceList.renameCourse(c, [...wholeCourse(c), ...archived.filter((i) => i.course?.id === c.id)], title);
   const archiveCourse = (c: CourseLine) => {
     const lessons = wholeCourse(c);
     if (openId && lessons.some((l) => l.id === openId)) setOpenId(null);
@@ -2069,7 +2000,9 @@ export function App() {
             <span className="row-line">
               <span className="title">{r.title}</span>
             </span>
-            {snip ? (
+            {r.unavailable ? (
+              <span className="snip">Unavailable</span>
+            ) : snip ? (
               <span className="snip">{snippet(snip, q)}</span>
             ) : !lesson && (() => {
               const by = authorOf(r);
@@ -2145,7 +2078,7 @@ export function App() {
           </span>
         )}
         {renamingRow === key ? (
-          <TitleField value={c.title} label="Course title" onSave={(t) => recourse(c.id, c.title, t.trim())} onClose={doneRenaming} />
+          <TitleField value={c.title} label="Course title" onSave={(t) => renameCourse(c, t)} onClose={doneRenaming} />
         ) : (
           <span className="row-main">
             <span className="row-line">
@@ -2168,6 +2101,8 @@ export function App() {
       </WithMenu>
     );
   };
+  const waitingForList = !listError && !rows.length && (!sourcesReady || (!!q && hits.q !== q));
+  const listLate = useLate(waitingForList, 300);
   const line = (l: Line) => (l.kind === "course" ? courseRow(l) : row(l.item, l.lesson));
   const list = (
     // Right-click between or below the rows offers the list's create action (Finder's New Folder).
@@ -2192,22 +2127,23 @@ export function App() {
       onKeyDown={onListKey}
       onPointerMove={() => keyed && setKeyed(false)}
     >
+      {waitingForList && listLate && <div className="empty-state"><Working stage={sourcesReady ? "search" : "read"} label={sourcesReady ? "Searching sources…" : "Loading sources…"} /></div>}
       {listError && (
         <div className="empty-state err" role="alert">
           <p>{listError}</p>
           {/* After he fixes it in Terminal, the list comes back without a relaunch. */}
-          <button className="pill-btn" onClick={reload}>
+          <button className="pill-btn" onClick={() => { setSourcesReady(false); setListError(null); reload(); }}>
             Try again
           </button>
         </div>
       )}
-      {!listError && items && !q && rows.length === 0 && (filters.length ? (
+      {!listError && sourcesReady && !q && rows.length === 0 && (filters.length ? (
         <div className="empty-state">
           Nothing in {TABS.find((s) => s.id === status)?.label ?? "Archived"} matches these filters. <button className="link" onClick={() => setFilters([])}>Clear them</button>
         </div>
       ) : <div className="empty-state">{empty(status, keys)}</div>)}
       {q && hits.q === q && hits.error && <div className="empty-state err" role="alert">Couldn’t search the text: {hits.error} Titles still filter.</div>}
-      {q && hits.q === q && !hits.error && rows.length === 0 && (
+      {!listError && sourcesReady && q && hits.q === q && !hits.error && rows.length === 0 && (
         <div className="empty-state">
           Nothing in {TABS.find((s) => s.id === status)?.label ?? "Archived"} matches “{q}”.{" "}
           {elsewhere.map((t) => <Fragment key={t.id}><button className="link" onClick={() => go(t.id)}>{t.n} in {t.label}</button>{" "}</Fragment>)}
@@ -2508,8 +2444,9 @@ export function App() {
             blocked={overlay}
             onOpen={openLink}
             onQuestion={(q) => openSource(q.item, q.id)}
+            onMatches={setMayAnswer}
             onOpenSource={(id) => openSource(id)}
-            onAdded={() => void refresh()}
+            onAdded={reload}
             onAddSource={() => setAdding(true)}
             onSkillChanged={reloadSkills}
             importance={importanceActions(skillOf(skill), setImportance)}
@@ -2525,7 +2462,7 @@ export function App() {
         ) : onHome ? (
           <Home
             items={items ?? []}
-            empty={items?.length === 0}
+            empty={sourcesReady && !listError && items?.length === 0}
             skills={skills}
             skillsLoading={skillsLoading}
             recent={recent}
@@ -2622,7 +2559,7 @@ export function App() {
       {asking && (
         <ReviewPick
           today={asking}
-          skills={skills}
+          skills={pickerSkills(asking, skills, skillsLoading)}
           onClose={() => setAsking(null)}
           onStart={(pick) => {
             setAsking(null);
@@ -2634,11 +2571,13 @@ export function App() {
       {palette && (
         <Palette
           giveBack={screenFocus}
-          leave={reviewing && !reviewing.paused ? () => leaveReview.current?.() : undefined}
+          leave={reviewing && !reviewing.paused ? leaveForPalette : undefined}
           actions={actions}
           recent={recent.flatMap((id) => (id === openId ? [] : (items ?? []).filter((i) => i.id === id)))}
           items={items ?? []}
-          loading={!items}
+          loading={!sourcesReady && !listError}
+          sourceError={listError}
+          retrySources={refresh}
           skills={skills}
           skill={skill}
           onSkill={openSkill}

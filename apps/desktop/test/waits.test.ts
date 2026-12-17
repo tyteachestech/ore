@@ -6,8 +6,10 @@ import { join, relative } from "node:path";
 // it is working at once, through <Working label=…> (or the Matrix it draws), never a blank or a
 // still line. Each slow `ore` call is listed here as the label its screen shows while it runs, or as
 // "background: <why>" when nothing waits on it ("Other.tsx: <label>" when another file draws it). A new slow call fails this test until it is listed.
-const WAITS: Record<string, string> = {
+const WAITS: Record<string, string | string[]> = {
   "Review.tsx grade": "Checking your answer…",
+  "Toast.tsx catch-up": "toast: Starting the daily catch-up…",
+  "Toast.tsx remix": "toast: Preparing new exercise versions…",
   "Finish.tsx key-points": "Finding the key points…",
   "Finish.tsx check": "Checking your answer…",
   "Finish.tsx scope": "Leaving that out…",
@@ -25,13 +27,13 @@ const WAITS: Record<string, string> = {
   "App.tsx feed follow": "Add.tsx: Adding…",
   "App.tsx feed open": "Feed.tsx: Opening…",
   "App.tsx feed --refresh": "background: the timer's refresh; nothing waits on it",
-  "Feed.tsx feed --refresh": "Checking your feeds…",
-  "phone/Feed.tsx feed --refresh": "Checking…",
+  "feed-actions.ts feed --refresh": ["Feed.tsx: Checking your feeds…", "phone/Feed.tsx: Checking…"],
   "phone/PhoneApp.tsx feed open": "phone/Feed.tsx: Opening…",
   "phone/AddLink.tsx feed follow": "Finding its feed…",
   "Add.tsx feed find": "background: only offers Follow once a feed is found",
   "Palette.tsx feed find": "background: Follow is named by its site until the feed answers",
   "Settings.tsx models": "background: the saved model shows until the list arrives",
+  "sync.ts sync local": "Settings.tsx: Copying and checking…",
   // The page reader reads a PDF's headings, tables and formulas (D125); its download (oreJob) shows "Downloading the PDF page reader".
   "Tables.tsx tables": "Reading the ",
   // A wait of minutes, wherever he goes meanwhile: the toast at the foot of the window (`progress`), not a line on one screen.
@@ -46,7 +48,7 @@ const WAITS: Record<string, string> = {
 // audiobook heard, a source imported again). Audited 2026-12-05 for the status rule (apps/desktop/CLAUDE.md, "Every
 // slow action shows its status"): `chat`, `snippet`, `match`, `variant`, `prequestion`, `tutor-card` and `diagram`
 // are local reads and writes that answer at once, so they are not listed.
-const SLOW = new Set(["enrich", "catch-up", "ask", "ask-library", "tutor", "grade", "key-points", "check", "research", "explain", "recap", "scope", "add", "models", "tables", "audiobook", "reimport", "page-text", "dig"]);
+const SLOW = new Set(["enrich", "catch-up", "remix", "ask", "ask-library", "tutor", "grade", "key-points", "check", "research", "explain", "recap", "scope", "add", "models", "tables", "audiobook", "reimport", "page-text", "dig"]);
 const SLOW_FEED = new Set(["follow", "open", "find", "--refresh"]);
 
 const src = join(import.meta.dir, "../src");
@@ -62,6 +64,7 @@ for (const path of files(src)) {
     const [, cmd, sub, rest] = m as unknown as [string, string, string | undefined, string];
     let key: string | null = null;
     if (cmd === "feed") key = sub && SLOW_FEED.has(sub) ? `feed ${sub}` : !sub && rest.includes('"--refresh"') ? "feed --refresh" : null;
+    else if (cmd === "sync" && sub === "local") key = "sync local";
     else if (cmd === "recall") key = `${sub ?? ""}${rest}`.includes("--feedback") ? "recall --feedback" : null;
     else if (cmd === "check") key = rest.includes('"covered"') ? null : "check"; // --covered stores his own marks
     else if (SLOW.has(cmd)) key = cmd;
@@ -78,8 +81,10 @@ describe("waits show they are working", () => {
     expect(Object.keys(WAITS).filter((k) => !found.has(k))).toEqual([]);
   });
 
+  // F1635
   test("each listed label is drawn with the working spinner on its screen", () => {
-    const bad = Object.entries(WAITS).filter(([k, label]: [string, string]) => {
+    const labels = Object.entries(WAITS).flatMap(([k, v]) => [v].flat().map((label) => [k, label] as const));
+    const bad = labels.filter(([k, label]) => {
       if (label.startsWith("background: ")) return false;
       // A toast's wait: the label goes to `progress(…)` or `notify(…, "progress")`, whose toast draws the spinner.
       if (label.startsWith("toast: ")) {

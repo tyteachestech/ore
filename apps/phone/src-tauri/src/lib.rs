@@ -1,136 +1,131 @@
 // The iPhone app is a web view: the core runs inside it (apps/desktop/src/phone/core.ts). This shell
-// gives it the library's files in Ore's iCloud Drive folder, which the Mac's library is (D78.6, D222).
+// gives it this phone's local library, or the original iCloud Drive folder on an iCloud-only phone.
+mod handoff;
+mod scan;
+use scan::{inside, land, picture, stamp, Scan};
 use std::fs;
-use std::path::{Component, Path, PathBuf};
-use std::time::UNIX_EPOCH;
+use std::path::{Path, PathBuf};
 
 use base64::Engine;
 use serde::Serialize;
 use tauri::Manager;
 
-/// What the phone loads: the text files, and a source's small picture as a data URL (as the snapshot did).
-fn wanted(name: &str) -> bool {
-    let lower = name.to_ascii_lowercase();
-    [".md", ".yaml", ".yml", ".json", ".jsonl", ".excalidraw", ".vtt"].iter().any(|e| lower.ends_with(e)) || picture(&lower).is_some()
-}
-fn picture(name: &str) -> Option<&'static str> {
-    let (stem, ext) = name.rsplit_once('.')?;
-    if stem != "thumbnail" && stem != "course-cover" {
-        return None;
-    }
-    Some(match ext {
-        "jpg" | "jpeg" => "jpeg",
-        "png" => "png",
-        "webp" => "webp",
-        "gif" => "gif",
-        _ => return None,
-    })
-}
-
-/// A path the web view names inside the library, never outside it.
-fn inside(root: &str, rel: &str) -> Result<PathBuf, String> {
-    let p = Path::new(rel);
-    if p.components().all(|c| matches!(c, Component::Normal(_))) {
-        Ok(Path::new(root).join(p))
-    } else {
-        Err(format!("not a library path: {rel}"))
-    }
-}
-
-/// "mtime:size", which tells the web view a file changed on the Mac since it last read it.
-fn stamp(p: &Path) -> Option<(f64, String)> {
-    let m = fs::metadata(p).ok()?;
-    let ms = m.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_millis() as f64;
-    Some((ms, format!("{ms}:{}", m.len())))
-}
-
 #[derive(Serialize)]
-struct Scan {
-    /// [path, mtime ms, stamp] for every file the phone loads.
-    files: Vec<(String, f64, String)>,
-    /// Files iCloud hasn't downloaded yet; each has been asked for.
-    waiting: Vec<String>,
-    /// Every other file (a source's audio, PDF, images): listed, so the core sees it, but not read.
-    other: Vec<String>,
+struct Location {
+    root: Option<String>,
+    // iOS moves the app container on update. Only the app-relative name survives.
+    relative: Option<&'static str>,
+    local: bool,
+    syncing: bool,
 }
 
-/// Ore's folder in iCloud Drive, or None when iCloud Drive is off for Ore.
+// Share always targets the folder the app mounted. A command from the page can't redirect
+// it to a path of its choosing, and two foreground notifications can't take one share twice.
+struct Mount {
+    root: PathBuf,
+    local: bool,
+}
+type ActiveLibrary = std::sync::Mutex<Option<Mount>>;
+
+/// Choose once for this launch, independently of whether Ore Sync can run. Never consult iCloud
+/// for a local library, even when this phone can't open its folder.
 #[tauri::command]
-async fn library_dir(app: tauri::AppHandle) -> Option<String> {
-    let dir = container()?.join("Documents");
-    fs::create_dir_all(&dir).ok()?;
-    // A source's saved images, audio and PDF load from the folder through the asset protocol: only this folder.
-    let _ = app.asset_protocol_scope().allow_directory(&dir, true);
-    Some(dir.to_string_lossy().into_owned())
-}
-
-#[tauri::command]
-async fn library_scan(root: String) -> Scan {
-    let mut out = Scan { files: vec![], waiting: vec![], other: vec![] };
-    // Asks iCloud for the folder itself too, so new files the Mac added come down.
-    download(Path::new(&root));
-    walk(Path::new(&root), "", &mut out);
-    out
-}
-
-fn walk(dir: &Path, rel: &str, out: &mut Scan) {
-    let Ok(entries) = fs::read_dir(dir) else { return };
-    for e in entries.flatten() {
-        let name = e.file_name().to_string_lossy().into_owned();
-        let path = e.path();
-        let is_dir = e.file_type().map(|t| t.is_dir()).unwrap_or(false);
-        // A file iCloud hasn't downloaded shows as ".<name>.icloud": ask for it.
-        if !is_dir && name.starts_with('.') && name.ends_with(".icloud") {
-            let real = &name[1..name.len() - ".icloud".len()];
-            if wanted(real) {
-                download(&dir.join(real));
-                out.waiting.push(if rel.is_empty() { real.to_string() } else { format!("{rel}/{real}") });
-            }
-            continue;
+async fn library_dir(app: tauri::AppHandle, choice: Option<bool>) -> Result<Option<Location>, String> {
+    let syncing = sync_key().is_some();
+    const LIBRARY: &str = "library";
+    let private = app.path().app_data_dir().map_err(|_| "Ore couldn’t open this iPhone’s storage.")?.join(LIBRARY);
+    let group = group().ok_or("Ore couldn’t open its shared folder. Unlock this iPhone and try again.")?;
+    let mode = handoff::library(&group, &private, syncing)
+        .map_err(|_| "Ore couldn’t tell which library to open. Unlock this iPhone and try again.")?;
+    let local = match mode {
+        handoff::Library::Local => true,
+        handoff::Library::Cloud => false,
+        handoff::Library::Choose => match choice {
+            Some(local) => local,
+            None => return Ok(None),
+        },
+    };
+    let dir = if local {
+        Some(private)
+    } else {
+        container().map(|d| d.join("Documents"))
+    };
+    if mode == handoff::Library::Choose {
+        // Never commit an unavailable choice over a working library.
+        if !local && !dir.as_ref().is_some_and(|d| d.join("skills.yaml").is_file() || d.join(".skills.yaml.icloud").is_file()) {
+            return Err("No library in iCloud Drive. Check iCloud and try again.".into());
         }
-        // Dot folders are per device (.index, .ore, .git: the Mac keeps them out of iCloud).
-        if name.starts_with('.') {
-            continue;
-        }
-        let r = if rel.is_empty() { name.clone() } else { format!("{rel}/{name}") };
-        if is_dir {
-            walk(&path, &r, out);
-        } else if wanted(&name) {
-            if let Some((ms, s)) = stamp(&path) {
-                out.files.push((r, ms, s));
-            }
-        } else {
-            out.other.push(r);
-        }
+        handoff::choose(&group, local).map_err(|_| "Ore couldn’t save your choice. Try again.")?;
     }
+    let root = dir.and_then(|dir| {
+        fs::create_dir_all(&dir).ok()?;
+        let _ = app.asset_protocol_scope().allow_directory(&dir, true);
+        Some(dir.to_string_lossy().into_owned())
+    });
+    *app.state::<ActiveLibrary>().lock().map_err(|_| "Restart Ore to open this library.")? =
+        root.as_ref().map(|path| Mount { root: PathBuf::from(path), local });
+    Ok(Some(Location { root, relative: local.then_some(LIBRARY), local, syncing }))
+}
+
+#[tauri::command]
+async fn library_scan(root: String, local: bool) -> Scan {
+    scan::scan(Path::new(&root), local, download)
 }
 
 /// Each file's text (a picture as a data URL), or None if it went away.
 #[tauri::command]
-async fn library_read(root: String, paths: Vec<String>) -> Vec<Option<String>> {
-    paths
-        .iter()
-        .map(|rel| {
-            let p = inside(&root, rel).ok()?;
-            let name = p.file_name()?.to_string_lossy().to_ascii_lowercase();
-            match picture(&name) {
-                Some(kind) => Some(format!("data:image/{kind};base64,{}", base64::engine::general_purpose::STANDARD.encode(fs::read(&p).ok()?))),
-                None => fs::read_to_string(&p).ok(),
-            }
-        })
-        .collect()
+async fn library_read(root: String, paths: Vec<String>) -> Result<Vec<Option<String>>, String> {
+    // A provider can block inside a single file. Keep the command workers free
+    // to open a selected article while the launch batches are still reading.
+    tauri::async_runtime::spawn_blocking(move || {
+        paths
+            .iter()
+            .map(|rel| {
+                let p = inside(&root, rel).ok()?;
+                let name = p.file_name()?.to_string_lossy().to_ascii_lowercase();
+                match picture(&name) {
+                    Some(kind) => Some(format!("data:image/{kind};base64,{}", base64::engine::general_purpose::STANDARD.encode(fs::read(&p).ok()?))),
+                    None => fs::read_to_string(&p).ok(),
+                }
+            })
+            .collect()
+    })
+    .await
+    .map_err(|_| "Ore couldn’t finish reading these files. Try again.".into())
 }
 
-/// A write lands whole: written beside the app, then moved in (straight in when the move can't be made).
-fn land(p: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    if let Some(d) = p.parent() {
-        fs::create_dir_all(d)?;
-    }
-    let tmp = std::env::temp_dir().join(format!("ore-{}", std::process::id()));
-    if fs::write(&tmp, bytes).and_then(|_| fs::rename(&tmp, p)).is_err() {
-        fs::write(p, bytes)?;
-    }
-    Ok(())
+// A pipe stands in for a file provider stalled inside read(). Poll both commands
+// on the same executor thread, as when the other threads are already busy.
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+// F2013
+fn another_article_can_open_while_a_file_read_waits() {
+    use std::future::{poll_fn, Future};
+    use std::task::Poll;
+
+    let folder = tempfile::tempdir().unwrap();
+    let slow = folder.path().join("slow.md");
+    assert!(std::process::Command::new("mkfifo").arg(&slow).status().unwrap().success());
+    fs::write(folder.path().join("ready.md"), "article").unwrap();
+    let root = folder.path().to_str().unwrap().to_string();
+    let (release, opened) = std::sync::mpsc::channel();
+    let provider = std::thread::spawn(move || {
+        let _writer = fs::OpenOptions::new().write(true).open(slow).unwrap();
+        opened.recv_timeout(std::time::Duration::from_secs(4)).is_ok()
+    });
+    tauri::async_runtime::block_on(async {
+        let mut waiting = std::pin::pin!(library_read(root.clone(), vec!["slow.md".into()]));
+        let first = poll_fn(|cx| Poll::Ready(waiting.as_mut().poll(cx))).await;
+        let article = library_read(root, vec!["ready.md".into()]).await.unwrap();
+        let _ = release.send(());
+        let reply = match first {
+            Poll::Ready(value) => value,
+            Poll::Pending => waiting.await,
+        };
+        assert_eq!(reply.unwrap(), [Some(String::new())]);
+        assert_eq!(article, [Some("article".into())]);
+    });
+    assert!(provider.join().unwrap(), "the second article needed the first file to finish");
 }
 
 /// A header's value as the web view percent-encoded it (a header holds ASCII only; a path need not be).
@@ -164,8 +159,19 @@ async fn library_write(request: tauri::ipc::Request<'_>) -> Result<(String, f64,
     Ok((rel, ms, s))
 }
 
+/// Only publish into this launch's selected library.
+#[tauri::command]
+async fn library_publish(app: tauri::AppHandle, root: String, stage: String, target: String) -> Result<(), String> {
+    let active = app.state::<ActiveLibrary>();
+    let library = active.lock().map_err(|_| "Restart Ore to open this library.")?;
+    if library.as_ref().map(|m| m.root.as_path()) != Some(Path::new(&root)) {
+        return Err("The library changed. Restart Ore and try again.".into());
+    }
+    scan::publish(&root, &stage, &target)
+}
+
 /// Writes (text, or base64 for a picture) and deletes (None; a folder goes whole) in order; returns
-/// each written file's new stamp. A write lands whole: written beside the app, then moved in.
+/// each written file's new stamp. Each file replaces the old one only after its complete write.
 #[tauri::command]
 async fn library_apply(root: String, ops: Vec<(String, Option<String>, bool)>) -> Result<Vec<(String, f64, String)>, String> {
     let mut stamps = vec![];
@@ -543,27 +549,25 @@ fn sync_key() -> Option<String> {
 
 /// Keeps the library key ("" forgets it: Ore Sync off). Whether it was kept.
 #[tauri::command]
-fn sync_set_key(code: String) -> bool {
+fn sync_set_key(app: tauri::AppHandle, code: String) -> bool {
     #[cfg(target_os = "ios")]
     {
         let Ok(value) = std::ffi::CString::new(code) else { return false };
-        unsafe { ore_keychain_set(c"sync-key".as_ptr(), value.as_ptr()) }
+        let save = || unsafe { ore_keychain_set(c"sync-key".as_ptr(), value.as_ptr()) };
+        if value.as_bytes().is_empty() {
+            save()
+        } else {
+            // No share may cross the mode check while Join is changing it.
+            let active = app.state::<ActiveLibrary>();
+            let Ok(_mount) = active.lock() else { return false };
+            group().is_some_and(|g| handoff::join(&g, save))
+        }
     }
     #[cfg(not(target_os = "ios"))]
     {
-        let _ = code;
+        let _ = (app, code);
         false
     }
-}
-
-/// The library's folder under Ore Sync: in the app's own space on this iPhone, not iCloud Drive, so iOS never takes a
-/// file away to save room and nothing but Ore moves its files. Its saved images and audio load through the asset protocol.
-#[tauri::command]
-async fn sync_dir(app: tauri::AppHandle) -> Option<String> {
-    let dir = app.path().app_data_dir().ok()?.join("library");
-    fs::create_dir_all(&dir).ok()?;
-    let _ = app.asset_protocol_scope().allow_directory(&dir, true);
-    Some(dir.to_string_lossy().into_owned())
 }
 
 /// One call to Ore Sync's routes (/sync/...) with the Keychain's session, which the page never sees: the method and
@@ -710,21 +714,12 @@ async fn picked_bytes(webview: tauri::Webview, rid: u32, index: usize) -> Result
 /// Links the Share Extension (apps/phone/share) left in the App Group move into the library's inbox
 /// (D223), where the app shows them. Returns how many came in.
 #[tauri::command]
-async fn share_inbox(root: String) -> usize {
-    let Some(from) = group().map(|g| g.join("inbox")) else { return 0 };
-    let to = Path::new(&root).join("inbox");
-    let Ok(entries) = fs::read_dir(&from) else { return 0 };
-    let _ = fs::create_dir_all(&to);
-    let entries: Vec<_> = entries.flatten().collect();
-    // A shared file's folder goes before its item, so the item never arrives without its file.
-    for e in entries.iter().filter(|e| e.path().is_dir()) {
-        let _ = fs::rename(e.path(), to.join(e.file_name()));
-    }
-    let item = |e: &&fs::DirEntry| {
-        let n = e.file_name().to_string_lossy().to_string();
-        n.ends_with(".link.json") || (n.ends_with(".file.json") && !from.join(n.trim_end_matches(".file.json")).exists())
-    };
-    entries.iter().filter(item).filter(|e| fs::rename(e.path(), to.join(e.file_name())).is_ok()).count()
+async fn share_inbox(app: tauri::AppHandle) -> usize {
+    let Some(group) = group() else { return 0 };
+    let active = app.state::<ActiveLibrary>();
+    let Ok(root) = active.lock() else { return 0 };
+    let Some(mount) = root.as_ref() else { return 0 };
+    handoff::deliver_mounted(&group, &mount.root, mount.local)
 }
 
 /// One file's bytes as base64: a file the share sheet saved to the inbox, read when the phone imports it.
@@ -848,6 +843,7 @@ fn hide_keyboard_accessory() {}
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .manage(ActiveLibrary::default())
         // Links and "Open original" open in Safari.
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
@@ -864,7 +860,7 @@ pub fn run() {
             app.handle().plugin(tauri_plugin_haptics::init())?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![library_dir, library_scan, library_read, library_bytes, library_apply, library_write, pick_sources, picked_bytes, http_fetch, can_transcribe, transcribe, undo_state, system_dark, light_bars, bold_text, share_inbox, share_skills, share_open, player_port, cloud_signed_in, cloud_sign_in, cloud_sign_out, cloud_delete_account, sync_key, sync_set_key, sync_dir, sync_call, push_token])
+        .invoke_handler(tauri::generate_handler![library_dir, library_scan, library_read, library_bytes, library_apply, library_write, library_publish, pick_sources, picked_bytes, http_fetch, can_transcribe, transcribe, undo_state, system_dark, light_bars, bold_text, share_inbox, share_skills, share_open, player_port, cloud_signed_in, cloud_sign_in, cloud_sign_out, cloud_delete_account, sync_key, sync_set_key, sync_call, push_token])
         .run(tauri::generate_context!())
         .expect("error while running Ore");
 }

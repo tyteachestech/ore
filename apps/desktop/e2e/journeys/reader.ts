@@ -1222,7 +1222,9 @@ journey("a source that fails to open says why and offers Try again, which opens 
   await row.waitFor();
   await page.evaluate(() => ((window as Fail).__ORE_FAIL = { show: "The library is busy." }));
   await row.click();
-  await page.locator(".reader [role=alert]").filter({ hasText: "The library is busy." }).waitFor();
+  const alert = page.locator(".reader [role=alert]").filter({ hasText: "The library is busy." });
+  await alert.waitFor();
+  if (!await alert.evaluate((box) => box.contains(document.activeElement))) throw new Error("The failed source left the keyboard on the page.");
   await page.evaluate(() => ((window as Fail).__ORE_FAIL = {}));
   await page.locator(".reader").getByRole("button", { name: "Try again" }).click();
   await page.locator(".doc-head").filter({ hasText: TESTING }).waitFor();
@@ -1551,6 +1553,7 @@ journey("reader: an open source whose doc.md is broken outside Ore says so, keep
   }
 });
 
+// F1705
 journey("the app reopens in the source whose note he was writing, and on Home once he has left it (real-use round 19)", async (page) => {
   // A relaunch mid-note opened Home: his words were saved, but he had to find the source again to go on (D58 amended, Tyler 2026-12-01).
   const id = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === AGENTS)!.id;
@@ -1561,9 +1564,34 @@ journey("the app reopens in the source whose note he was writing, and on Home on
     await page.locator(".mynotes .note-editor .ProseMirror").first().click();
     await page.keyboard.type("Back where I was. ");
     await until("the note is saved", async () => (await note()).includes("Back where I was."));
-    await page.reload();
-    await page.locator(".doc-head").filter({ hasText: AGENTS }).waitFor();
-    await page.locator(".mynotes .note-editor").getByText("Back where I was.").first().waitFor();
+    // Last launch's list predates the source being written in. Its absence
+    // there must not close the Reader while the full list is still loading.
+    const others = ((await ore("ls")) as { id: string }[]).filter((row) => row.id !== id);
+    const path = /\/ore$/;
+    let showCurrent!: () => void;
+    const current = new Promise<void>((resolve) => { showCurrent = resolve; });
+    let preview!: () => void;
+    const last = new Promise<void>((resolve) => { preview = resolve; });
+    await page.route(path, async (route) => {
+      const args = route.request().postDataJSON().args as string[];
+      if (args[0] === "ls" && args.includes("--cached")) {
+        await route.fulfill({ json: { items: others, unavailable: [] } });
+        return preview();
+      }
+      if (args[0] === "show" && args[1] === id) await last;
+      if (args[0] === "ls" && args.includes("--all")) await current;
+      return route.fallback();
+    });
+    try {
+      await page.reload();
+      await page.locator(".doc-head, .home-today").first().waitFor();
+      if (await page.locator(".home-today").isVisible()) throw new Error("a stale preview closed the source being written in");
+      await page.locator(".mynotes .note-editor").getByText("Back where I was.").first().waitFor();
+    } finally {
+      preview();
+      showCurrent();
+      await page.unroute(path);
+    }
     // A source he only read, or one he left, is not reopened: the app opens on Home.
     await page.keyboard.press("Escape");
     await page.locator(".doc-head").waitFor({ state: "detached" });
@@ -1631,4 +1659,21 @@ journey("coming back after a week: the source asks where he stopped, ↵ shows t
   await openSource(page, TESTING);
   await page.waitForTimeout(600);
   if (await page.getByRole("dialog", { name: "Where you stopped" }).count()) throw new Error("it asked again the same day");
+});
+
+// F1633, F1681
+journey("Reader: a source that became available while away opens when the library answers again", async (page) => {
+  await page.getByRole("button", { name: /^All sources/ }).click();
+  await page.evaluate(() => ((window as unknown as { __ORE_FAIL: object }).__ORE_FAIL = { show: "The library is busy." }));
+  await page.locator(".row").filter({ hasText: TESTING }).first().click();
+  const alert = page.locator(".reader [role=alert]").filter({ hasText: "The library is busy." });
+  await alert.waitFor();
+  if (!await alert.evaluate((box) => box.contains(document.activeElement))) throw new Error("The failed source left the keyboard on the page.");
+  await page.evaluate(() => ((window as unknown as { __ORE_FAIL: object }).__ORE_FAIL = {}));
+  await hold(page, "show", 4);
+  await awayAndBack(page);
+  await until("Reader requested the document again", () => isHeld(page, "show"));
+  await release(page, "show");
+  await page.locator(".doc-head").filter({ hasText: TESTING }).waitFor({ timeout: 3500 });
+  if (await page.locator(".reader [role=alert]").count()) throw new Error("the old error still covers the article");
 });

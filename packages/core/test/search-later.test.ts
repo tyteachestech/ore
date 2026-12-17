@@ -1,11 +1,159 @@
 import { afterEach, expect, test } from "bun:test";
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { createItem, wordCount } from "../src/items.ts";
-import { openIndex, rebuildIndex } from "../src/db.ts";
+import { renameSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { addHighlight } from "../src/annotations.ts";
+import { createItem, keepPreview, renameItem, wordCount } from "../src/items.ts";
+import { setNotes } from "../src/notes.ts";
+import { setSkillLook } from "../src/skills.ts";
+import { today } from "../src/today.ts";
+import { openDb, openIndex, rebuildIndex, withIndex } from "../src/db.ts";
 import { tempLibrary } from "./helpers.ts";
+import { readProbe } from "./helpers/read-probe.ts";
 
 afterEach(() => void delete process.env.ORE_SEARCH_LATER);
+
+// F2090
+for (const open of [true, false]) for (const later of [false, true])
+test(`a current search after Today needs no write lock (${open ? "already open" : "fresh"}, ${later ? "deferred" : "full"})`, async () => {
+  if (later) process.env.ORE_SEARCH_LATER = "1";
+  const lib = await tempLibrary();
+  const book = await createItem(lib, { type: "article", title: "Map", body: "A route." });
+  const first = openIndex(lib, 2), writer = openDb(lib);
+  try {
+    expect(first.search("route")).toMatchObject([{ title: "Map" }]);
+    await renameItem(lib, book.meta.id, "Atlas");
+    today(lib);
+    writer.exec("begin immediate");
+    try {
+      withIndex(lib, open ? first : undefined, index => {
+        expect(index.search("route")).toMatchObject([{ title: "Atlas" }]);
+        expect(index.sourcesMatching(["Atlas"], 1)).toEqual([book.meta.id]);
+      }, lib => openIndex(lib, 2));
+    } finally { writer.exec("rollback"); }
+  } finally {
+    writer.close();
+    first.close();
+  }
+});
+
+// F2091
+for (const later of [false, true]) test(`an open search can retry a blocked note update after a separate source moves (${later ? "deferred" : "full"})`, async () => {
+  if (later) process.env.ORE_SEARCH_LATER = "1";
+  const lib = await tempLibrary();
+  const book = await createItem(lib, { type: "article", title: "Map", body: "A route." });
+  const other = await createItem(lib, { type: "article", title: "Stones", body: "A sample." });
+  const note = join(other.dir, "notes.md");
+  writeFileSync(note, "Obsidian");
+  const index = openIndex(lib, 2), writer = openDb(lib);
+  try {
+    // The first request needed a scan but no writes. Today then sees a
+    // second change while the other article's document stays untouched.
+    await renameItem(lib, book.meta.id, "Atlas");
+    today(lib);
+    expect(index.search("Obsidian")).toMatchObject([{ title: "My notes: Stones" }]);
+    const moved = join(dirname(book.dir), "Moved");
+    renameSync(book.dir, moved);
+    writeFileSync(join(moved, "notes.md"), "Quartz");
+    writeFileSync(note, "Quartz and mica");
+    today(lib);
+    writer.exec("begin immediate");
+    try { expect(() => index.search("Quartz")).toThrow(/locked/); }
+    finally { writer.exec("rollback"); }
+    expect(index.search("Quartz").map(hit => hit.title).sort()).toEqual(["My notes: Atlas", "My notes: Stones"]);
+    expect(index.search("Obsidian")).toEqual([]);
+  } finally {
+    writer.close();
+    index.close();
+  }
+});
+
+// F2082
+for (const review of [false, true]) test(`a filtered search uses the files current when its source IDs arrive (${review ? "with Today" : "without Today"})`, async () => {
+  const lib = await tempLibrary();
+  const book = await createItem(lib, { type: "article", title: "Map", body: "A route." });
+  writeFileSync(join(book.dir, "notes.md"), "Obsidian");
+  const { result } = readProbe(lib, `
+    const { studyCommands } = await import(core + "../../cli/src/cmd-study.ts");
+    const { renameItem } = await import(core + "items.ts");
+    const { today } = await import(core + "today.ts");
+    let send;
+    Bun.stdin.stream = () => new ReadableStream({ start(controller) {
+      send = id => { controller.enqueue(new TextEncoder().encode(id)); controller.close(); };
+    }});
+    const id = "${book.meta.id}";
+    const searching = studyCommands.search.run(["Obsidian"], { sources: true, within: true });
+    await renameItem(lib, id, "Atlas");
+    if (${review}) today(lib);
+    send(id);
+    const result = (await searching).data;
+  `);
+  expect(result).toMatchObject([{ item: book.meta.id, title: "My notes: Atlas" }]);
+});
+
+// F2082
+for (const later of [false, true]) for (const move of [false, true])
+test(`open searches keep the current notes and highlights after Today sees a rename (${later ? "deferred" : "full"}, ${move ? "moved" : "in place"})`, async () => {
+  if (later) process.env.ORE_SEARCH_LATER = "1";
+  const lib = await tempLibrary();
+  const book = await createItem(lib, { type: "article", title: "Map", body: "A route." });
+  const id = book.meta.id;
+  addHighlight(book, { exact: book.body, intent: "keep", note: "Obsidian passage" });
+  await setNotes(lib, id, "Obsidian note");
+  const skill = await setNotes(lib, { skill: "learning" }, "Obsidian lesson");
+  const first = openIndex(lib), second = openIndex(lib);
+  const titles = (index: typeof first) => index.search("Obsidian").map(h => h.title).sort();
+  try {
+    if (!later) expect(titles(first)).toEqual(["My notes: Map", "Notes: Learning", "keep: Map"]);
+    await renameItem(lib, id, "Atlas");
+    await setSkillLook(lib, "learning", { name: "Geography" });
+    const dir = move ? join(dirname(book.dir), "My book") : book.dir;
+    const skillDir = move ? join(dirname(skill.dir), "My skill") : skill.dir;
+    if (move) {
+      renameSync(book.dir, dir);
+      renameSync(skill.dir, skillDir);
+    }
+    today(lib);
+    expect(first.notesMatching(["Obsidian"], 10).map(r => r.kind).sort()).toEqual(["annotation", "notes", "skill-notes"]);
+    for (const index of [first, second]) {
+      expect(titles(index)).toEqual(["My notes: Atlas", "Notes: Geography", "keep: Atlas"]);
+      expect(index.search("Map")).toEqual([]);
+      expect(index.search("Learning")).toEqual([]);
+      expect(index.search("passage", 1, true, [id])).toMatchObject([{ item: id, title: "keep: Atlas" }]);
+    }
+    // The same open handles must also see a second refresh, including removals.
+    rmSync(dir, { recursive: true });
+    await setSkillLook(lib, "learning", { name: "Minerals" });
+    writeFileSync(join(skillDir, "notes.md"), "Quartz");
+    today(lib);
+    expect(second.search("Quartz")).toMatchObject([{ ref: "learning", title: "Notes: Minerals" }]);
+    expect(titles(first)).toEqual([]);
+    expect(first.sourcesMatching(["Atlas"], 10)).toEqual([]);
+    expect(withIndex(lib, undefined, titles)).toEqual([]);
+  } finally {
+    first.close();
+    second.close();
+  }
+});
+
+for (const later of [false, true]) test(`an unsaved Feed post stays out of search and library retrieval until kept (${later ? "deferred" : "full"}, F1819)`, async () => {
+  if (later) process.env.ORE_SEARCH_LATER = "1";
+  const lib = await tempLibrary();
+  const post = await createItem(lib, { type: "article", title: "Spaced practice", body: "Garnet", preview: true });
+  // A note can arrive before the other device's Keep.
+  writeFileSync(join(post.dir, "notes.md"), "Garnet");
+  const read = () => withIndex(lib, undefined, (index) => ({
+    titles: index.items().map((i) => i.title),
+    hits: index.search("Garnet").map((r) => r.kind).sort(),
+    sources: index.sourcesMatching(["Garnet"], 1),
+    notes: index.notesMatching(["Garnet"], 1).map((r) => r.item),
+    broken: index.unindexedDocs(),
+  }));
+  expect(read()).toEqual({ titles: [], hits: [], sources: [], notes: [], broken: [] });
+  await keepPreview(lib, post.meta.id);
+  expect(read()).toEqual({
+    titles: ["Spaced practice"], hits: ["item", "notes"], sources: [post.meta.id], notes: [post.meta.id], broken: [],
+  });
+});
 
 // The iPhone builds its index at every launch, and the search rows were half of a 5 s launch at 1,900 sources
 // (F931): with ORE_SEARCH_LATER a first build leaves them for the first search.

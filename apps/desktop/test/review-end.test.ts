@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { depthText, lastWin, longGapText, rescuedWorthSaying, type DueEntry } from "../src/ore";
+import { depthText, lastWin, longGapText, rescuedWorthSaying, type ReviewEntry } from "../src/ore";
 
 test("the end screen's rescued line only when rescues are a minority of the session: over a backlog it would be every card (daily-session doc)", () => {
   expect(rescuedWorthSaying({ reviews: 20, rescued: 13 })).toBe(false);
@@ -9,8 +9,8 @@ test("the end screen's rescued line only when rescues are a minority of the sess
   expect(rescuedWorthSaying({ reviews: 20, rescued: 0 })).toBe(false);
 });
 
-const due = (id: string, retrievability: number, over: Partial<DueEntry> = {}): DueEntry => ({ id, kind: "card", state: "live", item: "I", skills: [], question: "q", relearn: false, due: "2026-10-01T00:00:00Z", retrievability, ...over }) as DueEntry;
-const ids = (q: DueEntry[] | null) => q?.map((e) => e.id) ?? null;
+const due = (id: string, retrievability: number, over: Partial<ReviewEntry> = {}): ReviewEntry => ({ id, state: "live", skills: [], relearn: false, due: "2026-10-01T00:00:00Z", retrievability, ...over });
+const ids = (q: ReviewEntry[] | null) => q?.map((e) => e.id) ?? null;
 
 test("a goal that closes on a miss gets one more card first, the likeliest recall of the next ten (D177)", () => {
   expect(ids(lastWin([due("a", 0.4), due("b", 0.9), due("c", 0.7)]))).toEqual(["b", "a", "c"]);

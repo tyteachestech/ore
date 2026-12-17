@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { readFileSync } from "node:fs";
 import { type Locator, type Page } from "playwright";
 import { $ } from "bun";
-import { AGENTS, doubleTap, askFieldIsPlain, fits44, itemFile, journey, longPassages, macChanges, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press as hold, swipe, tap, TESTING, until, phoneTab } from "../harness";
+import { AGENTS, doubleTap, askFieldIsPlain, fits44, itemFile, journey, keyboardUp, layout, longPassages, macChanges, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press as hold, slid, swipe, tap, TESTING, until, phoneTab } from "../harness";
 
 // iPhone sizes, not the Mac's (Tyler 2026-11-13, option A): list titles 17 pt, every tap 44 pt, the bar's buttons round.
 journey("phone: Finish comes straight after a source's text, with the room for the bars under it (F88)", async (page) => {
@@ -85,6 +85,7 @@ journey("phone: a quote in a long recording lands above the player and Collected
   });
 }, "phone");
 
+// F1682
 journey("phone: Source actions puts study first, keeps the file tools and opens Review", async (page) => {
   await phoneSource(page, TESTING);
   await tap(page, page.getByRole("button", { name: "Source actions" }));
@@ -111,7 +112,8 @@ journey("phone: Source actions puts study first, keeps the file tools and opens 
       throw new Error("Archive is cut off on a screen with room for the whole sheet");
     const buttons = await study.getByRole("button").evaluateAll((buttons) => buttons.map((b) => {
       const r = b.getBoundingClientRect(), label = b.querySelector(".name")!;
-      return { top: r.top, fits: r.width >= 44 && r.height >= 44 && label.scrollWidth <= label.clientWidth + 1 &&
+      // Layout rows share an offset. WebKit advances the sheet's translation between rect reads.
+      return { top: (b as HTMLElement).offsetTop, fits: r.width >= 44 && r.height >= 44 && label.scrollWidth <= label.clientWidth + 1 &&
         !!b.querySelector("svg") && b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) };
     }));
     if (buttons.length !== 4 || buttons.some((b) => !b.fits) || new Set(buttons.map((b) => b.top)).size !== (large ? 2 : 1))
@@ -246,6 +248,7 @@ journey("phone: reopening on a source that left the library lands on Today, not 
   if (await page.locator(".phone-reader").count() || await page.getByText(/no item matches/).count()) throw new Error("the missing source's error is on screen");
 }, "phone");
 
+// F1731
 journey("phone: reopening on a source while the library can't be listed still opens it", async (page) => {
   // Code review of #395 (F128): the saved source's reader waited for the first list, so a list that
   // failed left it shut for good, and a tap on that source did nothing.
@@ -258,6 +261,17 @@ journey("phone: reopening on a source while the library can't be listed still op
   } finally {
     await page.evaluate(() => (sessionStorage.removeItem("ore-e2e-fail-ls"), ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = {})));
   }
+  await tap(page, page.locator(".phone-back").first());
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
+  const skill = page.locator(".phone-skill h1").filter({ hasText: "Learning" });
+  await skill.waitFor();
+  await page.addInitScript('window.__ORE_FAIL = { skills: "Skills are downloading." }');
+  await page.reload();
+  await page.getByText("Skills are downloading.").first().waitFor();
+  await page.evaluate(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = {}));
+  await tap(page, page.getByRole("button", { name: "Try again", exact: true }));
+  await skill.waitFor({ timeout: 3000 });
 }, "phone");
 
 journey("phone: Add goes straight to Files or Photos and keeps its draft on cancel", async (page) => {
@@ -944,6 +958,7 @@ journey("phone: a new question in Collected is typed in place, with no line over
   await page.keyboard.press("Escape");
 }, "phone");
 
+// F2012
 journey("phone: a correction to a saved answer shows when its question folds and opens, and one left typing is saved by the fold (Codex UX sweep 2)", async (page) => {
   const q = `Bus question ${Date.now() % 100000}`;
   await phoneTab(page, "Skills");
@@ -970,6 +985,10 @@ journey("phone: a correction to a saved answer shows when its question folds and
   await tap(page, head);
   await tap(page, head);
   await page.getByRole("button", { name: "Edit: Folded correction" }).waitFor({ timeout: 3000 });
+  // A scroll to the answer puts the right edge under WebKit's scroll bar.
+  await head.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  await fits44(page, '.phone-skill [aria-label="Add a question"]', "Add a question after scrolling");
+  await fits44(page, '.phone-skill [aria-label="Add a source to Learning"]', "Add a source after scrolling");
 }, "phone");
 
 journey("phone: a long press on a Collected row opens its actions (Codex UX sweep 3)", async (page) => {
@@ -1132,4 +1151,163 @@ journey("phone: Finish's card sits inside the screen, the source keeps its width
   await card.waitFor({ state: "detached" });
   await Bun.sleep(500);
   if (Math.abs((await at()) - was) > 2) throw new Error(`he was ${was} pt down the source; after Finish was closed he is at ${await at()}`);
+}, "phone");
+
+async function searchWithoutTitles(page: Page, query: string) {
+  await page.addInitScript('window.__ORE_FAIL = { ls: "Titles unavailable.", search: "Index unavailable." }');
+  await page.reload();
+  await phoneTab(page, "Sources");
+  await page.getByText("Titles unavailable.").first().waitFor();
+  await tap(page, page.getByRole("button", { name: "Search", exact: true }));
+  const search = page.getByRole("dialog", { name: "Search" });
+  const input = search.locator("input");
+  await input.fill(query);
+  return { search, input, retry: search.getByRole("button", { name: "Try again", exact: true }) };
+}
+
+const recoverSearch = (page: Page) => page.evaluate(() => { Object.assign(window, { __ORE_FAIL: {}, __ORE_SLOW: { inbox: 60000 } }); });
+
+// F1937
+journey("phone: Return on the focused Search retry checks titles instead of opening a result", async (page) => {
+  const { search, input, retry } = await searchWithoutTitles(page, "B");
+  await recoverSearch(page);
+  await retry.focus();
+  await page.keyboard.press("Enter");
+  await search.locator("[cmdk-item]").filter({ hasText: AGENTS }).waitFor({ timeout: 3000 });
+  if (await search.getByRole("alert").count() || await input.inputValue() !== "B") throw new Error("The search kept an error or lost the query");
+  await page.reload();
+}, "phone");
+
+// F1938
+journey("phone: Search retries a failed passage and titles together while the inbox is still loading", async (page) => {
+  const { search, input, retry } = await searchWithoutTitles(page, "plausible"); // In a passage only.
+  await keyboardUp(page, 320);
+  await search.getByText(/Index unavailable/).waitFor();
+  await recoverSearch(page);
+  await tap(page, retry);
+  await search.getByText(/Titles unavailable/).waitFor({ state: "detached", timeout: 2500 });
+  if (await search.getByText("No matches").isVisible()) throw new Error("A failed passage was reported as an empty search");
+  await search.locator("[cmdk-item]").filter({ hasText: TESTING }).first().waitFor({ timeout: 3000 });
+  if (await input.inputValue() !== "plausible" || await search.getByText(/unavailable/).count()) throw new Error("Search lost the passage or retained the warning");
+  await page.reload();
+}, "phone");
+
+// F1817, F1920
+journey("phone: a delayed skills list and a failed source list each keep their own status and retry", async (page) => {
+  // These reads land independently. Keep one pending until navigation discards its page.
+  await page.addInitScript(`
+    if (sessionStorage.heldSkills) window.__ORE_SLOW = { skills: 60000 };
+    if (sessionStorage.failedSources) window.__ORE_FAIL = { ls: "Sources are downloading." };
+    if (sessionStorage.failedInbox) window.__ORE_FAIL = { inbox: "Cannot read inbox." };
+  `);
+  const issues: string[] = [];
+  await page.evaluate(() => sessionStorage.setItem("heldSkills", "1"));
+  await page.reload();
+  await phoneTab(page, "Sources");
+  await page.locator(".phone-sources li button").first().waitFor();
+  await phoneTab(page, "Skills");
+  if (!await page.locator(".phone-root").getByRole("status").filter({ hasText: /Opening|Loading/ }).first().isVisible()) {
+    issues.push("Skills stopped showing progress as soon as Sources arrived");
+  }
+  // The queue already read the names. Keep the separate Skills request
+  // pending and check that the picker can offer the complete choice.
+  await phoneTab(page, "Today");
+  const start = page.locator(".home .home-go");
+  await start.waitFor({ timeout: 5000 });
+  await tap(page, start);
+  const choices = page.locator(".review-pick .pick-row");
+  await choices.nth(1).waitFor();
+  if (!await choices.filter({ hasText: "Learning" }).isVisible()) issues.push("What to review lost Learning before Skills arrived");
+
+  await page.evaluate(() => {
+    sessionStorage.removeItem("heldSkills");
+    sessionStorage.setItem("failedSources", "1");
+  });
+  await page.reload();
+  await phoneTab(page, "Skills");
+  await page.getByText("Sources are downloading.").first().waitFor();
+  await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
+  const skill = page.locator(".phone-skill");
+  await skill.locator("h1").filter({ hasText: "Learning" }).waitFor();
+  const retry = skill.getByRole("button", { name: "Try again", exact: true });
+  if (await skill.getByText(/Nothing to read|No sources match/).isVisible()) issues.push("an unread skill claimed to be empty");
+  if (!await skill.getByText("Sources are downloading.").isVisible() || !await retry.isVisible()) {
+    issues.push("the skill hid the read failure or its retry");
+  }
+  await page.evaluate(() => {
+    sessionStorage.removeItem("failedSources");
+    Object.assign(window, { __ORE_FAIL: {} });
+  });
+  if (issues.length) throw new Error(issues.join(", "));
+  await slid(page);
+  await fits44(page, ".phone-skill .phone-error button", "Retry reading this skill’s sources");
+  await tap(page, retry);
+  await skill.locator(".phone-sources li button").first().waitFor();
+  if (await retry.isVisible()) throw new Error("the error remained after a successful retry");
+
+  await tap(page, page.locator(".phone-full:has(.phone-skill) .phone-back"));
+  await skill.waitFor({ state: "detached" });
+  await page.evaluate(() => { Object.assign(window, { __ORE_FAIL: { tries: "Your techniques are downloading." } }); });
+  await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
+  await skill.getByText("Your techniques are downloading.").waitFor();
+  await slid(page);
+  await fits44(page, ".phone-skill .empty-state.err button", "Retry reading this skill’s techniques");
+  await page.evaluate(() => { Object.assign(window, { __ORE_FAIL: {} }); });
+  await tap(page, retry);
+  await skill.getByText(/Mark a technique with Try it/).waitFor();
+  await tap(page, page.locator(".phone-full:has(.phone-skill) .phone-back"));
+  await skill.waitFor({ state: "detached" });
+  await phoneTab(page, "Sources");
+  // F1918: one letter checks titles without a text search.
+  await page.evaluate(() => sessionStorage.setItem("failedSources", "1"));
+  await page.reload();
+  await page.getByText("Sources are downloading.").first().waitFor();
+  await tap(page, page.getByRole("button", { name: "Search", exact: true }));
+  const search = page.getByRole("dialog", { name: "Search" });
+  await search.locator("input").fill("Ж");
+  await keyboardUp(page, 320);
+  const empty = search.locator("[cmdk-empty]");
+  if (await empty.filter({ hasText: "No matches" }).isVisible()) throw new Error("Search reported no matches after the list failed");
+  await search.getByRole("alert").filter({ hasText: "Sources are downloading." }).waitFor();
+  await fits44(page, ".overlay .phone-error button", "Retry reading sources in Search");
+  await layout(page, "recovery-search-error");
+  await page.evaluate(() => {
+    sessionStorage.removeItem("failedSources");
+    Object.assign(window, { __ORE_FAIL: {}, __ORE_SLOW: { ls: 800 } });
+  });
+  await tap(page, search.getByRole("button", { name: "Try again", exact: true }));
+  const checking = search.getByRole("button", { name: "Checking…" });
+  await checking.getByRole("status").waitFor();
+  if (await checking.isEnabled()) throw new Error("Search can retry twice");
+  await empty.filter({ hasText: "No matches" }).waitFor();
+  if (await search.locator("input").inputValue() !== "Ж" || await search.getByRole("alert").count()) throw new Error("Search lost the query or kept the failure");
+  await search.locator("input").fill("B");
+  await search.locator("[cmdk-item]").filter({ hasText: AGENTS }).waitFor();
+  await keyboardUp(page, 0);
+  await tap(page, search.locator(".palette-close"));
+
+  // The capture queue has its own error. Search can still check titles.
+  await page.evaluate(() => sessionStorage.setItem("failedInbox", "1"));
+  await page.reload();
+  await phoneTab(page, "Sources");
+  const sources = page.locator(".phone-root");
+  await sources.getByRole("alert").filter({ hasText: "Cannot read inbox." }).waitFor();
+  await tap(page, page.getByRole("button", { name: "Search", exact: true }));
+  await search.locator("input").fill("Ж");
+  if (await search.getByRole("alert").count()) throw new Error("An inbox failure hid the title search result");
+  await empty.filter({ hasText: "No matches" }).waitFor();
+  await tap(page, search.locator(".palette-close"));
+  // A successful list can show its rows while the capture queue is still being checked.
+  await page.evaluate(() => {
+    sessionStorage.removeItem("failedInbox");
+    Object.assign(window, { __ORE_FAIL: {}, __ORE_SLOW: { inbox: 60000 } });
+  });
+  await tap(page, sources.getByRole("button", { name: "Try again", exact: true }));
+  await page.waitForFunction(() => (window as unknown as { __ORE_PENDING?: number }).__ORE_PENDING === 1);
+  await sources.locator(".phone-sources li button").first().waitFor();
+  if (!await sources.getByRole("status").filter({ hasText: "Checking" }).isVisible()) {
+    throw new Error("Sources stopped reporting progress before the inbox retry answered");
+  }
+  await page.reload();
+  await sources.locator(".phone-sources li button").first().waitFor();
 }, "phone");

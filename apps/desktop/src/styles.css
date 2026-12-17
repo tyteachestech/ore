@@ -400,6 +400,7 @@ img.thumb { filter: brightness(0.86); }
 .empty-state b { color: var(--text); font-weight: 600; }
 .empty-state .empty-out { color: var(--muted); }
 .empty-state.err .pill-btn { margin: 8px 0; }
+.reader > .empty-state.err { align-self: flex-start; max-height: calc(100% - 18vh - 8px); overflow: auto; }
 
 /* Overlays: palette, add panel */
 .overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); z-index: 20; display: flex; justify-content: center; align-items: flex-start; padding-top: 14vh; padding-bottom: 16px; }
@@ -953,6 +954,7 @@ img.doc-thumb { cursor: zoom-in; }
 :root[data-page="light"] .reader-pane,
 :root[data-page="light"] .settings-sample,
 :root[data-page="light"].phone .phone-source:not(:has(.reader.noting)) > .phone-bar,
+:root[data-page="light"].phone .phone-source .reader > .empty-state.err,
 :root[data-page="light"].phone .looks-sheet {
   color-scheme: light;
   --bg: #fbfbfa;
@@ -1388,6 +1390,7 @@ body.resizing iframe { pointer-events: none; }
 .qp-link:hover { text-decoration: underline; }
 .qp-link.quiet { color: var(--faint); }
 .qp-empty { padding: 4px 8px; }
+.qp .empty-state.err { margin: 8px; text-align: left; }
 .qp-selection { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 8px; font-size: 12px; color: var(--muted); background: color-mix(in srgb, var(--question-solid) 8%, transparent); }
 .qp-selection q { color: var(--text); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .qp-x { flex: none; margin-left: auto; padding: 2px; border-radius: 4px; color: var(--faint); display: grid; }
@@ -1955,6 +1958,7 @@ button.try-stone:hover .stone { opacity: 1; }
 .try-stone:active .stone, .tool-btn:active .tool { transform: scale(0.92); }
 /* The check-in before a session (D324): one question, the plan, how it went. */
 .checkin { max-width: 560px; margin: 8vh auto 0; }
+.checkin-wait { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 .checkin-ask { margin: 0 0 10px; font: 12px var(--label); color: var(--muted); }
 .checkin-plan { display: flex; align-items: flex-start; gap: 10px; margin: 0; font-size: 24px; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; }
 .checkin-plan .stone { flex: none; margin-top: 7px; }
@@ -2580,6 +2584,8 @@ button.home-plan:hover { color: var(--text); }
 .review-elsewhere { margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
 .review-elsewhere .link { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
 .phone .review-elsewhere .link { min-height: 44px; }
+.phone .review-body > .err { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; color: var(--text); font-size: calc(17px * var(--type, 1)); }
+.phone .review-body > .err .pill-btn { min-height: 44px; height: auto; font-size: inherit; }
 .review-q { font-family: var(--round); margin: 0; font-size: 24px; line-height: 1.35; font-weight: 650; user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; }
 .review-card .quiz-answer { min-height: 160px; }
 .quiz-label.ask { color: var(--c-orange); animation: nudge var(--t-4) ease-out; }
@@ -3272,7 +3278,7 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .apple-btn:active:not(:disabled) { background: #d4d4d6; }
 .apple-btn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus); }
 .apple-btn:disabled { opacity: 0.5; }
-.cloud-error { margin: 0; font-size: 12px; line-height: 1.4; }
+.cloud-error { margin: 0; font-size: 12px; line-height: 1.4; scroll-margin-block: 12px; }
 .sync-code { font-family: var(--mono); font-size: 12px; user-select: text; -webkit-user-select: text; letter-spacing: 0.02em; }
 input.sync-code { min-width: 0; flex: 1; }
 .cloud-wait { color: var(--muted); }
@@ -3423,7 +3429,9 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone-sources h1 { font-size: 30px; margin: 8px 0 12px; }
 .phone-sources h2 { font: 600 13px var(--label); color: var(--muted); margin: 36px 0 0; }
 .phone-sources ul { list-style: none; margin: 0; padding: 0; }
-.phone-sources li { position: relative; overflow: hidden; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+/* Each row already clips its contents. Isolate its paint and layout while the Reader slides over
+   a long list, keeping every row mounted at its measured height for Back and VoiceOver. */
+.phone-sources li { position: relative; overflow: hidden; contain: content; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 /* A source being renamed in place: the row's own shape, the title a field (Finder's Rename). */
 .phone-sources .phone-row-rename { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 0; }
 .phone-sources .phone-row-rename input { flex: 1; min-width: 0; height: 32px; margin: 0 -6px; padding: 0 6px; border: 0; border-radius: 6px; background: var(--bg-hover); box-shadow: inset 0 0 0 1px var(--accent); /* edge: focus */ font: 16px var(--font); color: var(--text); }
@@ -3452,6 +3460,7 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone-thumb.none svg { width: 16px; height: 16px; }
 .phone-empty, .phone-error { color: var(--muted); padding: 16px; }
 .phone-error { color: var(--error); }
+.phone-error > .pill-btn { min-height: 44px; margin-top: 8px; }
 /* Shown only once the wait is felt (a slide's time): a library that opens at once never flashes it. */
 .phone-opening { animation: hint-in var(--t-4) var(--t-4) both; }
 /* No hardware keyboard on the phone: the key hints have nothing to point at. */
@@ -3470,6 +3479,7 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
    rows, so a screen shows the day's work and every skill. No line under a label or a row (D329):
    each row's picture or icon marks it, rows sit close and sections far, as Spotify and Books lay out picture lists. */
 .phone .home-today { border: 0; padding: 12px 0 0; }
+.phone .home-today > [role="alert"] .pill-btn { min-height: 44px; height: auto; font-size: inherit; }
 /* Let the button take the rest of the row, or a full line if the text needs it. */
 .phone .home-routine { display: block; width: 100%; }
 .phone .home-goal-text > .home-go { flex: 1 0 auto; justify-content: center; padding-inline: 12px; }
@@ -3855,6 +3865,8 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 /* Sticky offsets count from inside the scroller's padding, which already clears the top bar. */
 .phone-source .player-pin { top: 0; }
 .phone .phone-source :is(.mynotes-text, .side-tabs-root, .reader > .empty-state, .reader-loading) { padding-top: 48px; }
+.phone .phone-source .empty-state.err { color: var(--text); padding-inline: 16px; font-size: calc(17px * var(--type, 1)); }
+.phone .empty-state.err .pill-btn { min-height: 44px; height: auto; font-size: inherit; }
 .phone-source:has(.reader.bars-hidden:not(.noting)) > .phone-bar { transform: translateY(-100%); }
 .phone .reader.bars-hidden:not(.noting) .reader-tools { transform: translateY(-44px); opacity: 0; pointer-events: none; }
 /* Progress and actions share the same edge. Let the longer labels claim a little more of the row.
@@ -4031,14 +4043,23 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .phone .phone-skill { padding: 8px 20px 40px; }
 .phone .phone-skill .skill-page { display: block; overflow: visible; }
 .phone .phone-skill .skill-hero { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 12px; padding: 4px 0 20px; }
-/* The rocks in the order they grow, a dotted path between, ending in the level ring and the cut count (D272). */
-.phone .phone-skill .skill-hero .hero-strength { grid-column: 2; margin: -14px -12px -10px -12px; min-height: 44px; }
+/* The rocks in the order they grow (D272). Give them the full row and let the dotted lines shrink
+   before a four-digit count pushes the level past the edge (F1855). */
+.phone .phone-skill .skill-hero .hero-strength { grid-column: 1 / -1; margin: -14px -12px -10px -12px; min-height: 44px; }
 .phone .phone-skill .hero-strength > :is(.gem-ring, .strength-side) { display: none; }
-.phone .phone-skill .strength-line { flex: 1; min-width: 0; display: flex; align-items: center; color: var(--muted); font-family: var(--mono); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.phone .phone-skill .strength-step { flex: 1; display: flex; align-items: center; gap: 5px; }
-.phone .phone-skill .strength-step::after { content: ""; flex: 1; min-width: 8px; height: 2px; margin: 0 8px; background: radial-gradient(circle, var(--faint) 1px, transparent 1.2px) 0 0 / 7px 2px repeat-x; opacity: 0.7; }
+.phone .phone-skill .strength-line { container: strength / inline-size; flex: 1; min-width: 0; display: flex; align-items: center; color: var(--muted); font-family: var(--mono); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.phone .phone-skill .strength-step { flex: 1 0 auto; display: flex; align-items: center; gap: 4px; }
+.phone .phone-skill .strength-step::after { content: ""; flex: 1; min-width: 8px; height: 2px; margin-right: 4px; background: radial-gradient(circle, var(--faint) 1px, transparent 1.2px) 0 0 / 7px 2px repeat-x; opacity: 0.7; }
 .phone .phone-skill .strength-end { display: flex; align-items: center; gap: 7px; color: var(--text); font-size: 17px; font-weight: 600; }
-.phone .phone-skill .strength-lv { margin-left: 8px; font-size: 11px; }
+.phone .phone-skill .strength-lv { margin-left: 8px; font-size: 11px; white-space: nowrap; }
+/* At larger text sizes, keep the whole progression visible and the 28 pt level ring intact. */
+@container strength (width < 24em) {
+  .phone .phone-skill .strength-line > span { letter-spacing: -0.03em; }
+  .phone .phone-skill .strength-step { gap: 2px; font-size: 11px; }
+  .phone .phone-skill .strength-step::after { min-width: 4px; margin-right: 2px; }
+  .phone .phone-skill .strength-end { gap: 4px; font-size: 14px; }
+  .phone .phone-skill .strength-lv { margin-left: 4px; }
+}
 .phone .phone-skill .skill-name-row .skill-importance { margin-left: auto; z-index: 1; /* its 44 pt of touch lies over the goal line's, which has the rest of its width */ }
 .phone .phone-skill .skill-goal span { white-space: normal; }
 .phone .phone-skill .skill-col { padding-inline: 0; margin-inline: 0; }
@@ -4049,8 +4070,8 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .phone .phone-skill .answered-toggle { min-height: 44px; }
 /* No folding on the phone: one scrolling page, as Notes' folder is. */
 .phone .phone-skill .fold-head.caret-only { display: none; }
-.phone .phone-skill .card-head .icon-btn { width: 44px; height: 44px; margin: -9px -9px -9px 0; }
-.phone .phone-skill .card-head .icon-btn + .icon-btn { margin-left: 4px; /* side by side, neither over the other's 44 pt */ }
+/* Keep the entire Add target inside the page padding, clear of the scroll bar. */
+.phone .phone-skill .card-head .icon-btn { width: 44px; height: 44px; margin: -9px 0; }
 .phone .phone-skill :is(.q-check, .try-check) { position: relative; }
 /* A question's and a try's actions are their long press on the phone (Mail's rows): the hover buttons never show. */
 .phone .phone-skill .question .question-actions { display: none; }
@@ -4110,6 +4131,8 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 /* The new try's fields are 44 pt taps too (Codex UX sweep 5). */
 .phone .forge-add .field { min-height: 44px; }
 .phone .checkin { margin-top: 2vh; }
+.phone .checkin-wait { font-size: calc(17px * var(--type, 1)); }
+.phone .checkin-wait .settings-btn { min-height: 44px; height: auto; padding: 0 16px; font-size: inherit; }
 .phone .phone-settings .phone-time { height: 44px; padding: 0 10px; color: var(--text); }
 /* iOS's switch size. */
 .phone .switch { width: 51px; height: 31px; }
@@ -4856,6 +4879,9 @@ div.exercises-none { display: flex; align-items: center; gap: 12px; flex-wrap: w
 .phone .phone-settings-result + .phone-settings-result { border-top: 1px solid var(--border); /* edge: divider */ }
 .phone .phone-settings-result small { font-size: 13px; color: var(--faint); }
 .phone .phone-settings-result:active { background: var(--bg-active); }
+.phone .phone-library-choice p { font-size: 16px; line-height: 1.45; padding: 0; }
+.phone .phone-library-choice .phone-settings-result { flex-direction: row; align-items: center; justify-content: space-between; padding-inline: 0; }
+.phone .phone-library-choice .phone-settings-result svg { color: var(--faint); }
 
 /* Note history stays selectable while the surrounding settings behave like controls. */
 textarea.field.note-version { display: block; width: 100%; min-height: 160px; margin: 8px 0; padding: 12px; white-space: pre-wrap; user-select: text; resize: vertical; }

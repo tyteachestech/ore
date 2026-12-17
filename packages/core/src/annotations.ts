@@ -1,10 +1,10 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { MARKS, hasMark, marksOf, markText, withMarks, withMarkText, type MarkField } from "./marks.ts";
 import { z } from "zod";
-import { appendJsonl, deviceLog, latestRevs, logFiles, readLog, sha256 } from "./fsutil.ts";
-import { nowIso, ulid } from "./ids.ts";
-import { AiStamp, findItem, itemDirs, updateItemMeta, type Item } from "./items.ts";
+import { appendJsonl, deviceLog, latestRevs, localStat, logFiles, readJsonl, readLog, revisionKey, sha256, waitingForHighlights } from "./fsutil.ts";
+import { isUlid, nowIso, ulid } from "./ids.ts";
+import { AiStamp, findItem, itemFolders, readItemDir, sourceWaiting, updateItemMeta, type Item } from "./items.ts";
 import type { Library } from "./library.ts";
 import { anchor, locate, quoteSelector, type Anchor } from "./anchoring.ts";
 
@@ -20,8 +20,9 @@ export type AnnotationStatus = z.infer<typeof AnnotationStatus>;
 export const Contribution = z.object({ ts: z.string(), text: z.string().min(1), item: z.string().optional(), quote: z.string().optional() });
 export type Contribution = z.infer<typeof Contribution>;
 
-/** The mole's one line on how a use of a try went (AI, with its stamp). */
-export const TryLine = z.object({ text: z.string(), ai: AiStamp });
+/** The mole's one line on how a use of a try went. Source lookup also validates
+ *  these records, so resolve the AI stamp after both modules have loaded. */
+export const TryLine = z.object({ text: z.string(), ai: z.lazy(() => AiStamp) });
 export type TryLine = z.infer<typeof TryLine>;
 
 export const AnnotationSchema = z.object({
@@ -65,6 +66,7 @@ export const AnnotationSchema = z.object({
   looked_up: z.boolean().optional(),
 });
 export type Annotation = z.infer<typeof AnnotationSchema>;
+export const validRevision = (row: Annotation) => AnnotationSchema.safeParse(row).success;
 
 // D91: Research folded into Question (research starts from a question). Logs are append-only and
 // shared across devices, so older "research" revisions are read as questions rather than rewritten.
@@ -74,11 +76,17 @@ function fromResearch(intent: unknown) {
 
 /** A source's highlight log, read across devices (`annotations.jsonl` and `annotations.<device>.jsonl`). */
 export const annotationsPath = (dir: string) => join(dir, "annotations.jsonl");
+export { waitingForHighlights };
+
 /** Every revision of every highlight in the source folder `dir`, deleted ones included. */
 export function annotationRevs(dir: string): Annotation[] {
-  const rows = readLog<Annotation>(annotationsPath(dir))
+  return annotationRows(readLog<Annotation>(annotationsPath(dir)));
+}
+
+function annotationRows(records: Annotation[]) {
+  const rows = records
     // Every line was written through the schema; one that no longer fits (a hand edit) is skipped, not fatal.
-    .filter((a) => AnnotationSchema.safeParse(a).success)
+    .filter(validRevision)
     .map((a) => ({ ...a, intent: fromResearch(a.intent) as Intent }));
   // An older client strips unknown fields on every save. Carry them forward from the
   // most recent explicit marks, across device logs read in filename order. Only its
@@ -99,11 +107,21 @@ export function annotationRevs(dir: string): Annotation[] {
   return rows;
 }
 
-const append = (item: Item, a: Annotation) => appendJsonl(deviceLog(annotationsPath(item.dir)), AnnotationSchema.parse(a));
+function checkOwner(item: Item, a: Annotation) {
+  if (item.meta.id !== a.item) throw new Error("This highlight belongs to a different source. Check the document and its highlight files in Finder.");
+}
+
+function append(item: Item, a: Annotation) {
+  checkOwner(item, a);
+  // Read-only uses like statistics can still use local logs. Never write a
+  // revision against a partial history, even to a different device's file.
+  if (readdirSync(item.dir).some(waitingForHighlights)) throw new Error(sourceWaiting(item.dir));
+  appendJsonl(deviceLog(annotationsPath(item.dir)), AnnotationSchema.parse(a));
+}
 
 // Latest rev of each live annotation (deleted ones omitted).
-export function readAnnotations(item: Item): Annotation[] {
-  return latestRevs(annotationRevs(item.dir)).filter((a) => a.status !== "deleted").sort((a, b) => a.start - b.start);
+export function readAnnotations(item: Item, latest = latestRevs(annotationRevs(item.dir))): Annotation[] {
+  return latest.filter((a) => a.status !== "deleted").sort((a, b) => a.start - b.start);
 }
 
 export interface HighlightInput {
@@ -122,7 +140,7 @@ export interface HighlightInput {
 // already highlighted, exactly, gives back that highlight. Selecting past the edge of one highlight
 // gives back that one, grown to cover both, instead of a second on top of it (Readwise Reader). A
 // passage inside a bigger highlight (a snippet's whole text) is its own; over two, no note is merged away.
-export function addHighlight(item: Item, input: HighlightInput): Annotation {
+export function addHighlight(item: Item, input: HighlightInput, lib?: Library): Annotation {
   const span = locate(item.body, input.exact, input.start);
   if (!span) throw new Error(`text not found in item ${item.meta.id}: "${input.exact.slice(0, 60)}"`);
   const live = readAnnotations(item).filter((a) => !a.point);
@@ -136,7 +154,16 @@ export function addHighlight(item: Item, input: HighlightInput): Annotation {
     if (input.looked_up && !existing.looked_up) patch.looked_up = true;
     if (input.note?.trim()) patch.note = input.note.trim();
     const field = input.intent === "card" ? "keep" : input.intent;
-    return Object.keys(patch).length ? reviseAnnotation(item, existing, patch, patch.note ? field : undefined) : existing;
+    if (!Object.keys(patch).length) return existing;
+    checkOwner(item, existing);
+    // The command holds the lock. A reselected passage is an edit, so
+    // validate the same history as a command naming the highlight directly.
+    if (lib) {
+      const current = findAnnotation(lib, existing.id);
+      if (current.item.dir !== item.dir || revisionKey(current.annotation) !== revisionKey(existing))
+        throw new Error("This highlight changed. Reopen the source and try again.");
+    }
+    return reviseAnnotation(item, existing, patch, patch.note ? field : undefined);
   }
   const ann: Annotation = {
     id: ulid(),
@@ -186,16 +213,50 @@ export function addPoint(item: Item, input: { at: number; note: string; intent: 
 export function findAnnotation(lib: Library, ref: string): { item: Item; annotation: Annotation } {
   const key = ref.toUpperCase();
   const hits: { dir: string; annotation: Annotation }[] = [];
-  for (const dir of itemDirs(lib)) {
-    const files = logFiles(annotationsPath(dir));
-    if (!files.some((f) => readFileSync(f, "utf8").includes(key.slice(0, 8)))) continue;
-    const anns = latestRevs(annotationRevs(dir));
-    for (const a of anns) if (a.id === key || a.id.startsWith(key) || a.id.endsWith(key)) hits.push({ dir, annotation: a });
+  const waiting: { dir: string; error: unknown }[] = [];
+  for (const dir of itemFolders(lib)) {
+    const busy = (error: unknown) => {
+      // A partial ID could match any missing highlight. For a full ID,
+      // check which document owns the downloading log after finding a hit.
+      if (!isUlid(key) || (error as { code?: string })?.code !== "EBUSY") throw error;
+      waiting.push({ dir, error });
+    };
+    let files;
+    try { files = logFiles(annotationsPath(dir)); }
+    catch (error) { busy(error); continue; }
+    // Keep every readable device's revisions, even when another file
+    // in the same folder is waiting or the document has changed owners.
+    const records = files.flatMap(file => {
+      try { return readJsonl<Annotation>(file, key.slice(0, 8)); }
+      catch (error) { busy(error); return []; }
+    });
+    if (!records.length) continue;
+    for (const a of latestRevs(annotationRows(records)))
+      if (a.id === key || a.id.startsWith(key) || a.id.endsWith(key)) hits.push({ dir, annotation: a });
   }
+  if (!hits.length && waiting.length) throw waiting[0]!.error;
   if (hits.length === 0) throw new Error(`no annotation matches "${ref}"`);
-  if (hits.length > 1) throw new Error(`"${ref}" matches ${hits.length} annotations; use more of the id`);
   const hit = hits[0]!;
-  return { item: findItem(lib, hit.dir.slice(-26)), annotation: hit.annotation };
+  if (hits.some(h => h.annotation.id !== hit.annotation.id || h.annotation.item !== hit.annotation.item))
+    throw new Error(`"${ref}" matches ${hits.length} annotations; use more of the id`);
+  for (const { dir, error } of waiting) {
+    if (!localStat(join(dir, "doc.md"))) throw error;
+    const owner = readItemDir(dir).meta.id;
+    if (!isUlid(owner) || owner === hit.annotation.item) throw error;
+  }
+  // Finder can leave a different source's ID on the folder. Only this log's own document can own it.
+  if (hits.length === 1 && existsSync(join(hit.dir, "doc.md"))) checkOwner(readItemDir(hit.dir), hit.annotation);
+  // A copied log repeats the same ID. Only the selected document's own
+  // history can supply the revision to edit, including after a rename.
+  const item = findItem(lib, hit.annotation.item, { logDirs: new Set(hits.map(h => h.dir)) });
+  const own = hits.find(h => h.dir === item.dir);
+  // A recovered file can make both copies readable. Never append to a
+  // stale revision, or choose between independent edits at the same revision.
+  if (!own || hits.some(({ annotation: a }) => a.rev > own.annotation.rev
+    || (a.rev === own.annotation.rev && a !== own.annotation && revisionKey(a) !== revisionKey(own.annotation))))
+    throw new Error("This highlight is in a copy of the source. Check the two folders in Finder.");
+  checkOwner(item, own.annotation);
+  return { item, annotation: own.annotation };
 }
 
 export function onlyQuestion(a: Annotation): boolean {
@@ -205,9 +266,9 @@ export function onlyQuestion(a: Annotation): boolean {
 /** A snippet that only carries a question (typed on a skill page, or captured with Question intent) or
  *  a try he typed in the Forge (D322): nothing to read, so it lives under Questions or in the Forge
  *  and stays out of the source lists, also once it is deleted (else it would turn up under To read). */
-export function isQuestionOnly(item: Item): boolean {
+export function isQuestionOnly(item: Item, latest?: Annotation[]): boolean {
   if (item.meta.type !== "snippet") return false;
-  const all = latestRevs(annotationRevs(item.dir));
+  const all = latest ?? latestRevs(annotationRevs(item.dir));
   return all.length > 0 && all.every((a) => onlyQuestion(a) || (a.point && marksOf(a).length === 1 && hasMark(a, "apply") && !markText(a, "keep")));
 }
 

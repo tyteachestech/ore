@@ -14,7 +14,7 @@ import { createItem, findItem, listItems, setItemArchived } from "../src/items.t
 import { originalViewFile } from "../src/original-view.ts";
 import { doctor } from "../src/doctor.ts";
 import { frontTab } from "../src/ingest/tab.ts";
-import { ocrMarkdown, UNSURE } from "../src/ingest/ocr.ts";
+import { ocrMarkdown, recognizedPages, UNSURE } from "../src/ingest/ocr.ts";
 import { openPdf, pageViews } from "../src/ingest/pdf.ts";
 import { regionsFrom, type PaddlePage } from "../src/ingest/paddle.ts";
 import { rtfToDoc } from "../src/ingest/rtf.ts";
@@ -2682,6 +2682,41 @@ describe("import coverage: text recognition", () => {
       process.env.ORE_OCR = helper(file("screenshot.ocr.json"));
     }
   });
+
+  // F2144. The first band contains enough text to pass the normal length check.
+  test("a failed screenshot band refuses the partial text and saves no source", async () => {
+    const lib = await tempLibrary();
+    const dir = mkdtempSync(join(tmpdir(), "ore-ocr-band-"));
+    const bin = join(dir, "ocr");
+    const ocr = process.env.ORE_OCR;
+    try {
+      if (process.platform === "darwin") {
+        const main = join(dir, "main.swift");
+        writeFileSync(main, readFileSync(join(import.meta.dir, "../src/ingest/swift/ocr.swift")));
+        const build = Bun.spawnSync(["swiftc", main, join(FIX, "failed-band.swift"), "-o", bin]);
+        if (build.exitCode !== 0) throw new Error(build.stderr.toString());
+      } else {
+        // Replay the failed helper on systems without Vision, with output already in its pipe.
+        writeFileSync(bin, `#!/bin/sh\ncat '${file("screenshot.ocr.json")}'\necho 'macOS stopped before it finished reading the file' >&2\nexit 1\n`, { mode: 0o755 });
+      }
+      process.env.ORE_OCR = bin;
+      for (const [name, first] of [["wide.png", "Column 1"], ["tall.png", "TALL START"]] as const) {
+        await expect(addSource(lib, file(name))).rejects.toThrow(/stopped before it finished reading.*paste/i);
+        expect(listItems(lib)).toHaveLength(0);
+        if (process.platform === "darwin") expect(readFileSync(bin + ".first", "utf8")).toContain(first);
+      }
+      // F2145. Mixed PDFs request specific pages and show SCAN_UNREAD
+      // at each empty slot. A whole scan cannot use that fallback.
+      if (process.platform === "darwin") {
+        const pdf = readFileSync(file("mixed-scan.pdf"));
+        expect(await recognizedPages(pdf, "pdf", [2, 3])).toEqual([expect.stringContaining("Retrieving a memory"), ""]);
+        await expect(recognizedPages(pdf, "pdf")).rejects.toThrow(/stopped before it finished reading.*paste/i);
+      }
+    } finally {
+      process.env.ORE_OCR = ocr;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 120_000);
 
   // F188: the Mac's own Vision, not the stand-in, on a full-page capture's shape and a wide one
   // (make-long-screenshots.py). Mac only: Vision is a macOS API.

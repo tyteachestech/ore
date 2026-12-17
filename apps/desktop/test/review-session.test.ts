@@ -1,7 +1,7 @@
 import { History } from "../src/history";
 import { expect, setSystemTime, test } from "bun:test";
 import fc from "fast-check";
-import type { CardFull, DueEntry, SessionEnd, Today } from "../src/ore";
+import type { CardFull, ReviewEntry, SessionEnd, Today } from "../src/ore";
 import type { Forget } from "../src/util";
 
 // A review session (review-session.ts) through what the screen calls, with no screen: when one rating becomes the
@@ -14,7 +14,7 @@ const { ReviewSession } = await import("../src/review-session");
 const { setPlayer } = await import("../src/sfx");
 setPlayer(() => {});
 
-const due = (id: string, over: Partial<DueEntry> = {}): DueEntry => ({ id, kind: "card", state: "live", item: "I", skills: [], question: "q", relearn: false, due: "2026-10-01T00:00:00Z", retrievability: 0.8, ...over }) as DueEntry;
+const due = (id: string, over: Partial<ReviewEntry> = {}): ReviewEntry => ({ id, state: "live", skills: [], relearn: false, due: "2026-10-01T00:00:00Z", retrievability: 0.8, ...over });
 const card = (id: string): CardFull => ({ id, kind: "card", state: "live", item: "I", question: "q", answer: "a", rubric: [] }) as unknown as CardFull;
 const today = (over: Partial<Today> = {}): Today => ({ goal_minutes: 10, goal_ms: 600_000, active_ms: 0, counts: true, met: false, due: 3, exercises: 3, new_waiting: 0, skills: [], ...over }) as Today;
 const receipt = { id: "S1", reviews: 1, kept: 1, rescued: 0 } as SessionEnd;
@@ -24,12 +24,14 @@ const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 type Route = (args: string[], canned: () => unknown) => Promise<unknown>;
 type Call = { args: string[]; land: (v?: unknown) => void; fail: (why: string) => void };
 /** A session on a fake library and a fake history. Commands in `slow` wait until the test lands or fails them. */
-async function open(o: { queue?: DueEntry[]; quick?: boolean; slow?: string[]; today?: Today; begin?: boolean; failReopen?: boolean; retired?: string[]; deleted?: string[]; dueNext?: string; shown?: unknown; enrich?: () => unknown; failEnd?: number } = {}) {
+async function open(o: { queue?: ReviewEntry[]; first?: CardFull; quick?: boolean; slow?: string[]; today?: Today; begin?: boolean; failReopen?: boolean; retired?: string[]; deleted?: string[]; dueNext?: string; shown?: unknown; enrich?: () => unknown; failEnd?: number } = {}) {
   const calls: string[] = [];
   const waiting: Call[] = [];
   const slow = new Set(o.slow ?? []);
   let n = 0;
-  const answer = (args: string[]): unknown => {
+  const answer = (args: string[], override?: unknown): unknown => {
+    if (args.includes("--with-today")) return { first: o.first, queue: override ?? o.queue ?? [due("a"), due("b"), due("c")], today: o.today ?? today() };
+    if (override != null) return override;
     const [a, b] = args;
     if (a === "session" && b === "start") return { id: "S1" };
     if (a === "session" && b === "end") return receipt;
@@ -49,7 +51,7 @@ async function open(o: { queue?: DueEntry[]; quick?: boolean; slow?: string[]; t
     if (o.failReopen && args[0] === "session" && args[1] === "reopen") return Promise.reject(new Error("reopen refused"));
     if (args[0] === "card" && args[1] === "show" && o.deleted?.includes(args[2]!)) return Promise.reject(new Error(`no card matches "${args[2]}"`));
     if (!slow.has(args[0]!)) return Promise.resolve(answer(args));
-    return new Promise((ok, no) => waiting.push({ args, land: (v) => ok(v ?? answer(args)), fail: (why) => no(new Error(why)) }));
+    return new Promise((ok, no) => waiting.push({ args, land: (v) => ok(answer(args, v)), fail: (why) => no(new Error(why)) }));
   }) as never;
   /** Every step put on the app history, oldest first: what ⌘Z and ⇧⌘Z would run. `gone`: taken off it. */
   const steps: { name: string; undo?: () => Promise<unknown>; redo?: () => Promise<unknown>; gone?: boolean }[] = [];
@@ -91,13 +93,40 @@ async function open(o: { queue?: DueEntry[]; quick?: boolean; slow?: string[]; t
 
 test("it starts a session, reads today and what is due, and names the session in every rating", async () => {
   const t = await open();
-  expect(t.calls).toEqual(["session start", "today", "due --start"]);
+  expect(t.calls).toEqual(["session start", "due --review --start --with-today --with-first"]);
   expect(t.ids()).toEqual(["a", "b", "c"]);
   await t.rate("a");
   expect(t.wrote("review a")[0]).toContain("--session=S1");
   expect(t.ids()).toEqual(["b", "c"]);
   expect([t.s.done, t.s.reviewed, t.s.canUndo, t.s.busy]).toEqual([1, 1, true, false]);
   expect(t.steps.map((x) => x.name)).toEqual(["Rating"]);
+});
+
+// F2075
+test("a session uses only the first exercise returned for this queue, once", async () => {
+  for (const quick of [false, true]) {
+    const first = { ...card("a"), question: "A variant", variant: "v" };
+    const t = await open({ first, quick });
+    expect(t.calls[1]).toContain("--with-first");
+    expect(await t.s.takeAhead("a")).toEqual(first);
+    expect(t.s.takeAhead("a")).toBeUndefined();
+    expect(t.wrote("card show")).toEqual([]);
+  }
+  const changed = await open({ first: card("b") });
+  expect(changed.s.takeAhead("a")).toBeUndefined();
+  const empty = await open({ first: card("a"), queue: [] });
+  expect(empty.s.takeAhead("a")).toBeUndefined();
+  const fallback = await open();
+  expect(fallback.s.takeAhead("a")).toBeUndefined();
+  expect((await fallback.s.load("a")).id).toBe("a");
+});
+
+// F2076
+test("a replaced exercise cannot be shown under the ID in the queue", async () => {
+  const t = await open();
+  t.route(async () => card("b"));
+  await expect(t.s.load("a")).rejects.toThrow(/exercise changed/i);
+  expect(t.wrote("review ")).toEqual([]);
 });
 
 test("a failed lookup for early reviews still says nothing from the source is due", async () => {
@@ -126,7 +155,7 @@ test("one skill with nothing due offers Practise anyway, as a source does; a pic
     t.waiting[1]?.land([due("a")]);
     await tick();
     expect(t.s.canPractise).toBe(offered);
-    if (offered) expect(t.calls.at(-1)).toBe("due --skill=s --early");
+    if (offered) expect(t.calls.at(-1)).toBe("due --review --skill=s --early");
     stop();
   }
 });
@@ -147,7 +176,7 @@ test("practice reads the same source and skill filters before and after it start
   await tick();
   t.waiting[3]!.land([due("a")]);
   expect(await available).toEqual(new Set(["a"]));
-  expect(t.calls.filter((c) => c.endsWith("--early"))).toEqual(Array(2).fill("due --skill=s --source=I --early"));
+  expect(t.calls.filter((c) => c.endsWith("--early"))).toEqual(Array(2).fill("due --review --skill=s --source=I --early"));
   stop();
 });
 
@@ -1014,7 +1043,7 @@ for (const fails of [false, true]) test(`F660: closing during a ${fails ? "faile
       }
       if (args[0] === "today") return today();
       if (args[0] === "card" && args[1] === "show") return { state: "active" };
-      if (args[0] === "due") { began(); return [due(c.meta.id)]; }
+      if (args[0] === "due") { began(); const queue = [due(c.meta.id)]; return args.includes("--with-today") ? { today: today(), queue } : queue; }
       if (args[0] === "review") {
         writing(); await held;
         if (fails) throw new Error("save failed");
@@ -1176,7 +1205,12 @@ test("Later given again (⇧⌘Z) keeps the exercise as the step held it while a
 // each pin one order someone thought of; this looks for the ones nobody did, and a failure prints the shortest.
 // The library here keeps a log as core does: a rating adds a line, its undo takes that line off, or is refused
 // when it isn't that exercise's newest.
-test("in any order of presses and saves, the session and the log agree once all is still", async () => {
+// The deep run asks for fifty times the normal number of schedules. Keep each test under
+// the same 30-second hang guard, including a failed property and its shrinking.
+const orders = Number(process.env.ORE_ORDERS ?? 300);
+if (!Number.isSafeInteger(orders) || orders < 1) throw new Error("ORE_ORDERS must be a positive whole number");
+// F1737
+for (let from = 0; from < orders; from += 300) test("in any order of presses and saves, the session and the log agree once all is still" + (orders > 300 ? ` (batch ${1 + from / 300})` : ""), async () => {
   const press = fc.oneof(
     fc.record({ do: fc.constant("rate" as const), rating: fc.integer({ min: 1, max: 4 }) }),
     fc.constant({ do: "later" as const }),
@@ -1255,6 +1289,6 @@ test("in any order of presses and saves, the session and the log agree once all 
       t.stop();
       t.s.gone();
     }),
-    { numRuns: Number(process.env.ORE_ORDERS ?? 300) },
+    { numRuns: Math.min(300, orders - from) },
   );
 });

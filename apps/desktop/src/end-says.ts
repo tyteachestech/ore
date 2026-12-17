@@ -1,6 +1,6 @@
 import type { Mood } from "./Mole";
 import { VOICE, type MoleLine } from "./sfx";
-import { depthParts, depthText, longGapText, rescuedWorthSaying, type SessionEnd, type Today } from "./ore";
+import { depthParts, depthText, longGapText, rescuedWorthSaying, type ReviewProgress, type SessionEnd, type Today } from "./ore";
 
 /** One of the end screen's results (D252): a number, what it counts, and for a rare one what kind. */
 export type Tile = { key: "kept" | "depth"; value: string; label: string; hint?: string };
@@ -11,7 +11,7 @@ export type Said = { text: string; hint?: string; verdict?: true; rare?: { kind:
 /** The skills that reached a new level in this session. Only skills it moved: a level synced in from another
  *  device while it ran isn't this session's. A level counts an exercise in every skill it is filed under, so
  *  the receipt's `other_skills` count as moved beside each exercise's first. */
-export function levelUps(s: SessionEnd, t: Today, b: Today | null): Today["skills"] {
+export function levelUps(s: SessionEnd, t: Today, b: ReviewProgress | null): Today["skills"] {
   const moved = new Set([...(s.cut ?? []), ...(s.polished ?? []), ...(s.kept_skills ?? []).map((k) => k.skill), ...(s.other_skills ?? [])]);
   return t.skills.filter((k) => moved.has(k.skill) && k.level > (b?.skills.find((x) => x.skill === k.skill)?.level ?? k.level));
 }

@@ -6,12 +6,12 @@ import { Hint } from "./Hint";
 import { inTextField, is, label, useKeymap } from "./keys";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { hasIcon, SkillIcon } from "./IconPicker";
-import { lessonsOf, levelProgress, nextLesson, opt, ore, PHONE, touched, type DueEntry, type Item, type Skill, type Today, type Try } from "./ore";
+import { lessonsOf, levelProgress, nextLesson, opt, ore, PHONE, rereadLocal, touched, type DueEntry, type Item, type Skill, type Today, type Try } from "./ore";
 import * as HoverCard from "@radix-ui/react-hover-card";
 import { flushSync } from "react-dom";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { DotBar, ThumbLine, minutes, minutesText, Ring } from "./Ring";
-import { dueSkills, knowsDue, lastToday, rememberToday, ReviewPick } from "./ReviewPick";
+import { dueSkills, knowsDue, lastToday, pickerSkills, rememberToday, ReviewPick } from "./ReviewPick";
 import { archivedOnly, SkillChips, skillGroups, SkillPicker } from "./Skills";
 import { useSplit } from "./split";
 import { Thumb, thumbSrc } from "./Thumb";
@@ -159,9 +159,10 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
   /** Try again was pressed and its read is still out: the button says so, where the old error would sit
    *  unchanged for as long as the library takes (real-use round 5). */
   const [trying, setTrying] = useState(false);
-  const refresh = useCallback(() => {
+  const refresh = useCallback((retry = false) => {
     const read = todayReads.begin();
-    ore<Today>("today").then(
+    const load = () => ore<Today>("today");
+    (retry ? rereadLocal().then(load) : load()).then(
       (t) => {
         if (!read.newest()) return;
         rememberToday(t);
@@ -186,10 +187,11 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
   }, [refresh, reload, changes, day]);
 
   const [picking, setPicking] = useState(false);
-  /** Start review shows once the skill list has loaded too: a click before it would start every skill unasked. */
-  const canStart = !!today && today.due > 0 && knowsDue(today, skills);
+  /** Never start every skill unasked if any due skill still lacks its name. */
+  const choices = pickerSkills(today, skills, skillsLoading);
+  const canStart = !!today && today.due > 0 && knowsDue(today, choices);
   /** Start review asks what to review (D80) when there is a choice; with one skill due, it just starts. */
-  const ask = useCallback(() => (today && dueSkills(today, skills).length > 1 ? setPicking(true) : onReview(null)), [today, skills, onReview]);
+  const ask = useCallback(() => (today && dueSkills(today, choices).length > 1 ? setPicking(true) : onReview(null)), [today, choices, onReview]);
 
   // ↵ starts review (D58, D80) unless focus is on something that takes Enter itself.
   useEffect(() => {
@@ -450,8 +452,8 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
           <div role="alert">
             <p className="err">{error}</p>
             {/* The first screen: once he fixes what it names (the `ore` command, Bun), it comes back without a relaunch. */}
-            <button className="pill-btn" aria-busy={trying} onClick={() => (setTrying(true), refresh(), onRetry?.())}>
-              {trying ? "Trying again…" : "Try again"}
+            <button className="pill-btn" disabled={trying} aria-busy={trying} aria-label={trying ? "Trying again…" : undefined} onClick={() => (setTrying(true), refresh(true), onRetry?.())}>
+              {trying ? <Working stage="read" label="Trying again…" /> : "Try again"}
             </button>
           </div>
         )}
@@ -515,7 +517,7 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
         {picking && today && (
           <ReviewPick
             today={today}
-            skills={skills}
+            skills={choices}
             onClose={() => setPicking(false)}
             onStart={(pick) => {
               setPicking(false);
@@ -663,7 +665,9 @@ function SkillTile({ skill: s, strength: k, onOpen, onStart, more, ...trigger }:
   const lv = k?.level ?? 0;
   const p = levelProgress({ solid: k?.solid ?? 0, level: lv, next_level_at: k?.next_level_at ?? 5 });
   // Its next due questions fan out under the tile while he hovers or focuses it (D154), read once per visit.
-  const [fan, setFan] = useState<DueEntry[] | null>(null);
+  const [fan, setFan] = useState<DueEntry[]>([]);
+  const requested = useRef(false);
+  const [showFan, setShowFan] = useState(false);
   const due = k?.due ?? 0;
   const tile = (
     <div {...trigger} className="home-skill" data-id={s.id} data-color={s.color} onClick={(e) => !(e.target as Element).closest("button, a, input") && onOpen()}>
@@ -693,12 +697,21 @@ function SkillTile({ skill: s, strength: k, onOpen, onStart, more, ...trigger }:
     </div>
   );
   if (!due || PHONE) return tile;
+  function preview(open: boolean) {
+    // F2149. The hover delay can end after a menu opens. A preview on top would take Escape.
+    if (open && document.querySelector('[role="menu"][data-state="open"]')) return;
+    setShowFan(open);
+    // Focus and pointer entry can both finish their delays before the first read answers.
+    if (!open || requested.current) return;
+    requested.current = true;
+    void ore<DueEntry[]>("due", opt("skill", s.id), opt("limit", "3")).then(setFan, () => setFan([]));
+  }
   return (
-    <HoverCard.Root openDelay={300} closeDelay={150} onOpenChange={(open) => open && fan === null && ore<DueEntry[]>("due", opt("skill", s.id), opt("limit", "3")).then(setFan, () => setFan([]))}>
+    <HoverCard.Root open={showFan} onOpenChange={preview} openDelay={300} closeDelay={150}>
       <HoverCard.Trigger asChild>{tile}</HoverCard.Trigger>
       <HoverCard.Portal>
         <HoverCard.Content className="skill-fan" side="bottom" align="start" sideOffset={6} collisionPadding={8} aria-label={`Next due in ${s.name}`}>
-          {(fan ?? []).map((c, i) => (
+          {fan.map((c, i) => (
             <button key={c.id} className="skill-fan-q" style={{ "--i": i } as CSSProperties} onClick={onStart}>
               <ExerciseText text={c.question} inline />
             </button>
@@ -781,7 +794,7 @@ function subline(t: Today, empty?: boolean): string {
 }
 
 /** New cards the daily limits held back (D65), so "caught up" never reads as "there's nothing left". */
-export function waiting(t: Today): string {
+export function waiting(t: Pick<Today, "new_waiting" | "new_per_day">): string {
   const n = t.new_waiting;
   const cards = count(n, "new exercise");
   if (!t.new_per_day) return `${cards} wait. New exercises are off in Settings.`;

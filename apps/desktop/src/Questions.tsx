@@ -6,9 +6,10 @@ import { askFirst, MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { Hint } from "./Hint";
 import { is, label, useKeymap, keepKeysIn } from "./keys";
 import { change } from "./change";
-import { ore, opt, removeEntry, PHONE, whileOut, type Annotation, type CardFull, type Question } from "./ore";
+import { Working } from "./Working";
+import { ore, opt, removeEntry, rereadLocal, PHONE, whileOut, type Annotation, type CardFull, type Question, type QuestionList } from "./ore";
 import { rankScore } from "./match";
-import { errorText, focusQuietly, usable, useFocusBack, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
+import { errorText, focusQuietly, usable, useFocusBack, useFocusWhileMounted, useLibraryChanges, wakeOnLanding, type Notify } from "./util";
 import { passageText } from "./text";
 
 // D75: answering a question where the answer turns up. One answer model on the skill page and in the
@@ -41,9 +42,8 @@ export function AnswerBox({ q, item, quote, onSaved, onRewrite, onWriting, onClo
   onSaved: (s: Saved, how: "contribution" | "done" | "card") => void;
   /** A piece of his answer rewritten or removed and saved: the page reads the question again (Codex UX sweep 2). */
   onRewrite?: () => void;
-  /** A write to his answer's pieces starts or ends: a read of the questions that was out across either is older
-   *  than what he sees, and the page makes it again instead of showing it. */
-  onWriting?: () => void;
+  /** Invalidate list reads made before this answer or correction lands. */
+  onWriting?: (write: Promise<unknown>) => void;
   onClose: () => void;
   notify: Notify;
 }) {
@@ -104,13 +104,11 @@ export function AnswerBox({ q, item, quote, onSaved, onRewrite, onWriting, onClo
           if (!refused || l.some((c) => c.ts === at)) return l;
           return [...l.slice(0, index), { ...was, ts: at }, ...l.slice(index)];
         }),
-      // Out from when it is asked, behind another write or not, and the page is told at both ends: a read of the
-      // questions still on its way from before this write is older than it, and would show the answer as it was
-      // (F476). The page makes it again.
+      // Count queued writes too so an older list cannot replace the edit (F476).
       out: (write) => {
-        const done = () => (out.current--, onWriting?.());
+        const done = () => { out.current--; };
         out.current++;
-        onWriting?.();
+        onWriting?.(write);
         void write.then(done, done);
       },
       write: async (on) => {
@@ -169,7 +167,9 @@ export function AnswerBox({ q, item, quote, onSaved, onRewrite, onWriting, onClo
     if (how === "done") args.push("--done");
     if (how === "card") args.push("--card");
     try {
-      const question = await ore<Saved["question"]>(...args);
+      const write = ore<Saved["question"]>(...args);
+      onWriting?.(write);
+      const question = await write;
       drafts.delete(q.id);
       setTextState("");
       setBusy(false);
@@ -324,10 +324,69 @@ export function announce(q: Question, s: Saved, how: "contribution" | "done" | "
   notify(how === "contribution" ? "Added to your answer" : how === "card" ? "Answered. Exercise requested" : "Answered", "info", undo, s.again ? redo : undefined);
 }
 
+/** The skill and Collected share one list request and retry. A write immediately
+ *  invalidates an older read. Wait for overlapping edits before reading again,
+ *  including a write whose original screen closed while it was out. */
+export function useQuestions(scope: "skill" | "item", id: string, marked?: string) {
+  const [qs, setQs] = useState<Question[] | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState(false);
+  const [version, setVersion] = useState(0);
+  const changes = useLibraryChanges();
+  const reload = useCallback(() => setVersion(v => v + 1), []);
+  const checkLocal = useRef(false);
+  const retry = () => {
+    checkLocal.current = true;
+    setRetrying(true);
+    reload();
+  };
+  const writes = useRef(Promise.resolve());
+  const writing = useCallback((write: Promise<unknown>) => {
+    wakeOnLanding()(write);
+    writes.current = Promise.allSettled([writes.current, write]).then(() => {});
+  }, []);
+
+  useEffect(() => {
+    let live = true;
+    if (scope === "skill") setFailed(null);
+    queueMicrotask(async () => {
+      if (!live) return;
+      const before = writes.current;
+      const stale = () => {
+        if (!live) return true;
+        if (before === writes.current) return false;
+        reload();
+        return true;
+      };
+      try {
+        // Only an explicit retry reopens files the phone stopped asking for.
+        if (checkLocal.current) {
+          checkLocal.current = false;
+          await rereadLocal();
+        }
+        await before;
+        if (stale()) return;
+        const { questions, warning } = await ore<QuestionList>("questions", opt(scope, id), "--with-status");
+        if (stale()) return;
+        // Collected keeps just-answered questions in place until the next visit.
+        if (scope === "item") setQs(cur => questions.filter(q => q.status !== "done" || cur?.some(c => c.id === q.id)));
+        else setQs(questions);
+        setFailed(warning);
+      } catch (e) {
+        if (stale()) return;
+        setFailed(scope === "item" ? `Couldn’t load your questions: ${errorText(e)}` : errorText(e));
+      }
+      setRetrying(false);
+    });
+    return () => { live = false; };
+  }, [scope, id, version, changes, marked, reload]);
+  return { qs, setQs, failed, retrying, reload, retry, writing };
+}
+
 /** Mark answered / Reopen and Delete on a list of questions, the same on the skill page and in the
  *  reader. Status goes on the history quietly (Things: completing a to-do is undoable); delete shows
  *  its toast with Undo, and Undo puts it back where it was. */
-export function useQuestionEdits(setQs: Dispatch<SetStateAction<Question[] | null>>, notify: Notify) {
+export function useQuestionEdits(setQs: Dispatch<SetStateAction<Question[] | null>>, notify: Notify, writing: (write: Promise<unknown>) => void) {
   const setStatus = useCallback(
     (q: Question, status: "open" | "done") => {
       const was = q.status === "done" ? "done" : "open";
@@ -335,11 +394,12 @@ export function useQuestionEdits(setQs: Dispatch<SetStateAction<Question[] | nul
         message: status === "done" ? "Marked answered" : "Reopened",
         kind: "quiet",
         key: q.id,
+        out: writing,
         show: (on) => setQs((l) => l && l.map((x) => (x.id === q.id ? { ...x, status: on ? status : q.status } : x))),
         write: (on) => ore("annotate", q.id, "--field=question", "--status", on ? status : was),
       });
     },
-    [notify, setQs],
+    [notify, setQs, writing],
   );
   const remove = useCallback(
     (q: Question) => {
@@ -347,6 +407,7 @@ export function useQuestionEdits(setQs: Dispatch<SetStateAction<Question[] | nul
       return change(notify, {
         message: "Question deleted",
         key: q.id,
+        out: writing,
         // Undo puts it back where it was.
         show: (on) =>
           setQs((l) => {
@@ -359,7 +420,7 @@ export function useQuestionEdits(setQs: Dispatch<SetStateAction<Question[] | nul
         write: removeEntry(q.id, "question"),
       });
     },
-    [notify, setQs],
+    [notify, setQs, writing],
   );
   return { setStatus, remove };
 }
@@ -501,19 +562,14 @@ type CollectedQuestions = QuestionsProps & {
 /** Questions for this source (D75), including matches and their own answer boxes. */
 export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote, onJumpHighlight, quoteAction, notify, ask, marked, filter, annotations, context, read }: CollectedQuestions) {
   const grouped = ask !== undefined;
-  const [qs, setQs] = useState<Question[] | null>(null);
+  const { qs, setQs, failed, retrying, reload, retry, writing } = useQuestions("item", item, marked);
   const [open, setOpen] = useState<string | null>(null);
   const [all, setAll] = useState(false);
   const local = useQuestionDraft();
   const editor = ask ?? local;
   const asking = !!editor.draft;
-  const [version, setVersion] = useState(0);
-  const changes = useLibraryChanges();
-  const reload = useCallback(() => setVersion((v) => v + 1), []);
-  /** Why the list didn't load; Try again reloads it. */
-  const [failed, setFailed] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const { setStatus, remove } = useQuestionEdits(setQs, notify);
+  const { setStatus, remove } = useQuestionEdits(setQs, notify, writing);
   /** A question put back by ⌘Z: once drawn, it takes focus if focus fell to the page meanwhile. It stays owed for a
    *  moment, not one draw: the list read again after the undo draws the row anew, so focus put on the first row fell
    *  to the page with it (F355, CI on #731). He moving focus elsewhere ends it. */
@@ -528,22 +584,10 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
     if (el && lost) focusQuietly(el);
   }, [qs]);
 
-  useEffect(() => {
-    let live = true;
-    setFailed(null);
-    ore<Question[]>("questions", opt("item", item)).then(
-      // Answered ones stay out, except those answered just now (kept in place, struck through).
-      (r) => live && (setFailed(null), setQs((cur) => r.filter((q) => q.status !== "done" || cur?.some((c) => c.id === q.id)))),
-      (e) => live && setFailed(`Couldn’t load your questions: ${errorText(e)}`),
-    );
-    return () => {
-      live = false;
-    };
-  }, [item, version, changes, marked]);
-
   const dismiss = (q: Question) =>
     change(notify, {
       message: "Not answered here",
+      out: writing,
       show: (on) => {
         if (on) return void setQs((l) => l && l.map((x) => (x.id === q.id ? { ...x, here: "skill", matches: x.matches.filter((m) => m.item !== item) } : x)));
         // Taken back: the question is put back as it was, and focus that fell to the page as it came (the empty
@@ -634,6 +678,7 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
             quote={quote}
             notify={notify}
             onRewrite={reload}
+            onWriting={writing}
             onClose={() => {
               setOpen(null);
               requestAnimationFrame(() => listRef.current?.querySelector<HTMLButtonElement>(`[data-q="${q.id}"]`)?.focus());
@@ -694,12 +739,12 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
         {show && failed && (
           <div className="empty-state err" role="alert">
             <p>{failed}</p>
-            <button className="pill-btn" onClick={reload}>
-              Try again
+            <button className="pill-btn" disabled={retrying} onClick={retry}>
+              {retrying ? <Working stage="read" label="Loading questions…" /> : "Try again"}
             </button>
           </div>
         )}
-        {show && (!context || context.empty) && qs && !order.length && !asking && !find && (
+        {show && !failed && (!context || context.empty) && qs && !order.length && !asking && !find && (
           <p className="quiet qp-empty">
             {grouped ? "No open questions from this source." : `No open questions${skills.length ? ` for ${skills.map((s) => s.name).join(" or ")}` : ""}.`}{" "}
             <button className="qp-link" onClick={(e) => {

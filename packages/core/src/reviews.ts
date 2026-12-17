@@ -1,8 +1,7 @@
 import { createHash } from "node:crypto";
-import { existsSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { statSync } from "node:fs";
 import { z } from "zod";
-import { appendJsonl, deviceLog, readJsonl, visible } from "./fsutil.ts";
+import { appendJsonl, deviceLog, fileStamp, historyFiles, readJsonl } from "./fsutil.ts";
 import { AiStamp } from "./items.ts";
 import { paths, type Library } from "./library.ts";
 
@@ -67,9 +66,7 @@ const replayable = (l: Record<string, unknown>): l is Review =>
 /** The month logs: `2026-10.jsonl` from before, one per device (`2026-10.<device>.jsonl`), and any
  *  conflicted copy a synced folder made. */
 export function reviewLogFiles(lib: Library): string[] {
-  const dir = paths.reviews(lib);
-  if (!existsSync(dir)) return [];
-  return visible(dir).filter((f) => /^\d{4}-\d{2}\b.*\.jsonl$/.test(f)).sort().map((f) => join(dir, f));
+  return historyFiles(paths.reviews(lib), "review");
 }
 
 // All reviews, oldest first, without the ones taken back. The log is the source of truth for
@@ -102,7 +99,7 @@ function reviewLog(lib: Library) {
     // A file a sync removes after the listing (a conflicted copy) reads as empty, as it did before.
     try {
       const s = statSync(f);
-      return `${f}|${s.mtimeMs}|${s.size}`;
+      return `${f}|${fileStamp(s)}`;
     } catch {
       return `${f}|gone`;
     }

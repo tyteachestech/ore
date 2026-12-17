@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { putOff, type DueEntry } from "../src/ore";
+import { putOff, type ReviewEntry } from "../src/ore";
 
-const due = (id: string, over: Partial<DueEntry> = {}): DueEntry => ({ id, kind: "card", state: "live", item: "I", skills: [], question: "q", relearn: false, due: "2026-10-01T00:00:00Z", retrievability: 0.8, ...over }) as DueEntry;
-const ids = (q: DueEntry[] | null) => q?.map((e) => e.id) ?? null;
+const due = (id: string, over: Partial<ReviewEntry> = {}): ReviewEntry => ({ id, state: "live", skills: [], relearn: false, due: "2026-10-01T00:00:00Z", retrievability: 0.8, ...over });
+const ids = (q: ReviewEntry[] | null) => q?.map((e) => e.id) ?? null;
 
 test("Later sends the exercise on screen to the end of the session, the rest in their order", () => {
   expect(ids(putOff([due("a"), due("b"), due("c")], new Set()))).toEqual(["b", "c", "a"]);
@@ -23,7 +23,7 @@ test("one put off before can be put off again while one he hasn't put off is sti
 });
 
 test("Laters in a row always reach the end: each one either meets a new exercise or ends the session", () => {
-  let q: DueEntry[] | null = [due("a"), due("b"), due("c"), due("d")];
+  let q: ReviewEntry[] | null = [due("a"), due("b"), due("c"), due("d")];
   const off = new Set<string>();
   let n = 0;
   while (q) {

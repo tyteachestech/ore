@@ -19,6 +19,7 @@ export const SETTINGS: readonly SettingItem[] = [
   { title: "Mole’s voice", section: "general", group: "Sound", terms: "moles mole voice speech talk spoken mute" },
   { title: "Ore Cloud", section: "general", terms: "account sign in apple log out sign out delete" },
   { title: "Ore Sync", section: "general", group: "Ore Cloud", terms: "iphone phone devices recovery code sync" },
+  { title: "Local library", section: "general", group: "Ore Cloud", terms: "icloud drive copy switch move sync" },
   { title: "Sync status", section: "general", group: "Ore Cloud", terms: "sync now last completed pending" },
   { title: "Note history", section: "general", group: "Ore Cloud", terms: "sync earlier versions restore recover conflicts" },
   { title: "Reading width", section: "reading", terms: "column line length narrow wide" },
