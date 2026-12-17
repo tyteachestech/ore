@@ -48,7 +48,7 @@ Rollback works offline. It checks both signatures and both pairs of hashes again
 
 ## iPhone during stabilization
 
-Use the Simulator for testing. `bun run phone:install --status` only reads a paired phone's build number. `--build-only` prepares a local archive without contacting a phone. The bare command refuses. A build number counts commits and can match several branches. The old installer kept no verified rollback archive. The status alone cannot establish which signed copy would restore the phone app. Tyler lifted the pause on 2026-12-16 (D433, amended): a physical install happens when he asks for one. Until the installer gets its install step back, build with `bun run phone:install --build-only` in `~/Developer/ore` on master, then `xcrun devicectl device install app --device <udid> apps/phone/src-tauri/gen/apple/build/arm64/Ore.ipa`, and read the result with `--status`. No way back is kept: he said he does not need one.
+Use the Simulator for testing. `bun run phone:install --status` only reads a paired phone's build number. `--build-only` prepares a local archive without contacting a phone. `--install` builds, puts the build on the paired iPhone and prints what the phone then runs. The bare command refuses. A build number counts commits and can match several branches. The old installer kept no verified rollback archive. The status alone cannot establish which signed copy would restore the phone app. Tyler lifted the pause on 2026-12-16 (D433, amended): a physical install happens when he asks for one. Run `bun run phone:install --install` in `~/Developer/ore` on master. No way back is kept: he said he does not need one.
 
 ## What the iPhone holds: look, don't ask
 
