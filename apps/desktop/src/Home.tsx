@@ -665,7 +665,9 @@ function SkillTile({ skill: s, strength: k, onOpen, onStart, more, ...trigger }:
   const lv = k?.level ?? 0;
   const p = levelProgress({ solid: k?.solid ?? 0, level: lv, next_level_at: k?.next_level_at ?? 5 });
   // Its next due questions fan out under the tile while he hovers or focuses it (D154), read once per visit.
-  const [fan, setFan] = useState<DueEntry[] | null>(null);
+  const [fan, setFan] = useState<DueEntry[]>([]);
+  const requested = useRef(false);
+  const [showFan, setShowFan] = useState(false);
   const due = k?.due ?? 0;
   const tile = (
     <div {...trigger} className="home-skill" data-id={s.id} data-color={s.color} onClick={(e) => !(e.target as Element).closest("button, a, input") && onOpen()}>
@@ -695,12 +697,21 @@ function SkillTile({ skill: s, strength: k, onOpen, onStart, more, ...trigger }:
     </div>
   );
   if (!due || PHONE) return tile;
+  function preview(open: boolean) {
+    // F-new-skill-menu. The hover delay can end after a menu opens. A preview on top would take Escape.
+    if (open && document.querySelector('[role="menu"][data-state="open"]')) return;
+    setShowFan(open);
+    // Focus and pointer entry can both finish their delays before the first read answers.
+    if (!open || requested.current) return;
+    requested.current = true;
+    void ore<DueEntry[]>("due", opt("skill", s.id), opt("limit", "3")).then(setFan, () => setFan([]));
+  }
   return (
-    <HoverCard.Root openDelay={300} closeDelay={150} onOpenChange={(open) => open && fan === null && ore<DueEntry[]>("due", opt("skill", s.id), opt("limit", "3")).then(setFan, () => setFan([]))}>
+    <HoverCard.Root open={showFan} onOpenChange={preview} openDelay={300} closeDelay={150}>
       <HoverCard.Trigger asChild>{tile}</HoverCard.Trigger>
       <HoverCard.Portal>
         <HoverCard.Content className="skill-fan" side="bottom" align="start" sideOffset={6} collisionPadding={8} aria-label={`Next due in ${s.name}`}>
-          {(fan ?? []).map((c, i) => (
+          {fan.map((c, i) => (
             <button key={c.id} className="skill-fan-q" style={{ "--i": i } as CSSProperties} onClick={onStart}>
               <ExerciseText text={c.question} inline />
             </button>

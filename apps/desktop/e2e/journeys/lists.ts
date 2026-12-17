@@ -794,13 +794,26 @@ journey("sidebar: closing a hover-only ⋯ or + gives focus to its row, and ⇧�
   await page.locator(".sidebar .side-item").first().waitFor();
   // Every hover-only ⋯ does the same, not only the sidebar's: Home's skill tiles.
   await page.getByRole("button", { name: /^Home/ }).click();
-  const tile = page.locator(".home-skill").first();
+  const tile = page.locator(".home-skill[data-id=ai]");
+  // F-new-skill-preview-read. Restored focus and a returning pointer should share one slow preview read.
+  const { calls } = oreCalls(page);
+  await page.evaluate(() => void ((window as { __ORE_SLOW?: Record<string, number> }).__ORE_SLOW = { due: 450 }));
   await tile.hover();
   await tile.locator(".more").click();
   await page.getByRole("menu").waitFor();
+  // F-new-skill-menu. Move back across the skill while its menu is open.
+  // A preview that opens after the menu takes Escape and strands focus in the menu.
+  await page.mouse.move(0, 0);
+  await tile.locator(".home-open").hover();
+  await page.waitForTimeout(400); // deliberately hold the pointer past the 300 ms preview delay
+  if (await page.locator(".skill-fan").isVisible()) throw new Error("The upcoming exercises opened over the skill menu");
   await page.mouse.move(0, 0);
   await page.keyboard.press("Escape");
   await until("Home's tile ⋯ gives focus to its tile's name", () => tile.locator(".home-open").evaluate((el) => el === document.activeElement));
+  await tile.hover();
+  await page.locator('.skill-fan[aria-label="Next due in AI"] .skill-fan-q').first().waitFor();
+  const reads = calls.filter((args) => args[0] === "due" && args.includes("--skill=ai")).length;
+  if (reads !== 1) throw new Error(`One visit read the upcoming exercises ${reads} times`);
 });
 
 journey("sidebar: a header's New skill and toggle are enabled buttons, not dimmed by the drag handle", async (page) => {
