@@ -8,7 +8,7 @@ journey("highlight popup: on a recording, each type's name stays on one line, an
   await openSource(page, "Lecture 4");
   await page.locator(".page.video").waitFor();
   await select(page, "testing yourself");
-  // F-new-recording-labels: right-click closes the popup. Measure the words while all three buttons are still in it.
+  // F2152: right-click closes the popup. Measure the words while all three buttons are still in it.
   const types = page.locator(".popup .intents .intent");
   await types.first().waitFor();
   const names = await types.allTextContents();
@@ -160,7 +160,7 @@ journey("a recording whose file is slow says it is loading, and one that never c
   await openSource(page, "Lecture 4");
   const player = page.locator(".player.audio");
   await player.getByText("Loading the recording…").waitFor();
-  // F-new-recording-jump: when the wait moved the transcript a line, a drag across these words saved the ones below.
+  // F2151: when the wait moved the transcript a line, a drag across these words saved the ones below.
   const at = async () => (await pointAt(page, "testing yourself")).y;
   const loading = await at();
   await player.getByText("The recording hasn’t loaded. Its transcript is below.").waitFor({ timeout: 20_000 });
@@ -504,7 +504,7 @@ journey("a book with its audiobook plays with each word lit as it is read, and s
     // And it is the second file that plays, from his place in it: the clock moves on from 0:15.
     await until("the second part plays on", async () => /^0:(1[7-9]|2)/.test(((await player.locator(".time").textContent()) ?? "").trim()), 15_000);
     await player.getByRole("button", { name: "Pause" }).click().catch(() => {});
-    // F-new-recording-part: the clock is already known when he goes back to a part that can't be read.
+    // F2155: the clock is already known when he goes back to a part that can't be read.
     const height = async () => (await player.boundingBox())!.height;
     const ready = await height();
     const part = /\/file\?p=.*audiobook-01\.wav/;
@@ -515,7 +515,7 @@ journey("a book with its audiobook plays with each word lit as it is read, and s
     const failed = await height();
     const retryBox = (await retry.boundingBox())!;
     if (!(await player.locator(".scrub").isVisible())) throw new Error("he can't seek back to a working part");
-    // F-new-recording-still-missing: a second failure must not take away his way back to a working part.
+    // F2158: a second failure must not take away his way back to a working part.
     const missing = page.waitForEvent("requestfailed", (r) => part.test(r.url()));
     await retry.click();
     await missing;
@@ -525,7 +525,7 @@ journey("a book with its audiobook plays with each word lit as it is read, and s
     await retry.click();
     await retry.waitFor({ state: "detached" });
     await until("the book’s sound is back", async () => !(await player.locator(".ctl.play").isDisabled()));
-    // F-new-recording-book: a book has a smaller margin than a transcript.
+    // F2156: a book has a smaller margin than a transcript.
     const left = (await page.locator(".reader-scroll").boundingBox())!.x;
     const clock = (await player.locator(".time").boundingBox())!;
     if (clock.x < left || retryBox.x < left) throw new Error("the book’s margin cut off the clock or Try again");
@@ -649,7 +649,7 @@ journey("Add audiobook… is its own step: ⌘Z takes the audiobook away, never 
 journey("a recording whose file can't be read says so with Try again, and it plays once the file is back (F1023)", async (page) => {
   // The file fails outright (a drive asleep, a sync still bringing it), unlike the stalled one above.
   await page.route(/\/file\?p=.*\.wav/, (route) => route.abort());
-  // F-new-recording-wrap: he left a wide note beside the transcript, with little room for the player.
+  // F2153: he left a wide note beside the transcript, with little room for the player.
   await wideNote(page);
   await openSource(page, "Lecture 4");
   const player = page.locator(".player.audio");
@@ -659,7 +659,7 @@ journey("a recording whose file can't be read says so with Try again, and it pla
   await page.unroute(/\/file\?p=.*\.wav/);
   await player.getByRole("button", { name: "Try again" }).click();
   await until("the player's buttons work again", async () => (await player.getByRole("button", { name: "Play", exact: true }).isEnabled()));
-  // F-new-recording-speed: the note mustn't cover any of the controls once the recording comes back.
+  // F2154: the note mustn't cover any of the controls once the recording comes back.
   const speed = player.getByRole("button", { name: /Playback speed/ });
   const covered = await speed.evaluate((el) => {
     const b = el.getBoundingClientRect();

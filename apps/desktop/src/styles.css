@@ -1118,7 +1118,7 @@ body.resizing iframe { pointer-events: none; }
 .player.audio .video-error { position: static; padding: 8px 0; background: none; place-content: start; }
 .player.audio .video-error { text-align: start; }
 .player.audio .video-error button { justify-self: start; }
-/* F-new-recording-jump: keep the transcript under the pointer. The wait and Try again take the
+/* F2151: keep the transcript under the pointer. The wait and Try again take the
    transport's place, leaving speed available and a working timeline free to seek to another part. */
 :root:not(.phone) .player.audio .video-error { position: absolute; inset: 0 64px 0 0; padding: 0; align-content: center; gap: 2px; }
 :root:not(.phone) .player.audio .video-error + .scrub[data-disabled] { visibility: hidden; }
