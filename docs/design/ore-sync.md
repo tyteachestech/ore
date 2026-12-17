@@ -55,8 +55,18 @@ Ore merges on the device, where the words can be read, from three versions: the 
 - For edits to the same lines, the device doing the merge keeps its own version. For source and skill notes it records the other version in Note history before uploading. A lost reply after upload still leaves that version available.
 - A `.json` file Ore writes (a source's metadata) merges key by key, and the later write wins a key both changed. A `.yaml` file merges line by line, as text: its keys sit one to a line.
 - Delete against edit: the edit wins, and the file comes back.
+- No version in common, on a device that has never finished a sync with the history it holds (it lost its sync history, or is joining with its own copy of a file) or whose base is older than the server's 30 days: the server's copy stands whole, and the device's copy is set aside in `.ore/conflicts/<time of the sync>/` under the file's own path, which never syncs. Nothing says such a device's copy is the later one, and the server's is what every other device already agrees on; a phone whose history was cleared used to send its old files over newer ones everywhere [F2163]. Sync says how many files it set aside. Review and session logs still merge by their lines. Two devices in step that each made the same new file keep the rule above: the later sync's stands. The copy on an iPhone sits in the app's own folder (`bun run phone:pull` reads it) until a restore command lists it.
 
 To reconcile a note, open Settings › Ore Cloud › Note history on the device that reported the conflict. Show the earlier version, copy the lines you want into the current note, then use Sync now. The same history is available through `ore sync history` and `ore sync history <blob>`. Do this promptly, while the server still keeps the version.
+
+### Restore
+The server keeps every replaced or deleted version for 30 days, so a sync that deleted or replaced the wrong thing is put right from the Mac:
+- `ore sync restore` lists what a sync replaced or deleted, newest first: when, the file's path and the version's name. The path comes from this Mac's own sync history, since the server holds no names; a file this Mac never synced is not listed.
+- `ore sync restore <name>` writes that version back into the library. `ore sync restore --deleted` brings back the newest version of every file that is gone, and never writes over a file that is there.
+- A restore is an ordinary edit: the next sync sends it to the other devices. It holds sync's lock, refuses a version the server no longer lists and one whose sealed path is another file's, and leaves a file that changed meanwhile.
+- A copy a device set aside (Conflicts) is not on the server: it is in that device's `.ore/conflicts/`.
+
+There is no screen for this yet (`GET /sync/versions` is the route a screen would read). The command needs an Ore Cloud that has the route: until it is deployed, the command says so.
 
 ### Keeping in step
 - An open app holds a WebSocket to its library's object, so a change shows on the other device within a second. The object sleeps between messages (Cloudflare's WebSocket hibernation), so idle costs nothing.

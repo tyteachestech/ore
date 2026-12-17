@@ -7,8 +7,8 @@ export type SyncCode = ReturnType<typeof codeAnswer>;
 
 export const syncCommands: Record<string, Command> = {
   sync: {
-    usage: `[on | code | join <recovery code> | off | status | local --confirm | history [blob] | watch]   Ore Sync (docs/design/ore-sync.md). With no subcommand, sync once and return { changed, conflicts, refused?, pending? }. local --confirm copies and verifies the iCloud library on this Mac, then switches ~/Ore and keeps the original. on enables sync and prints the recovery code. code shows it without changing the key. join takes another device’s code. off pauses sync here and keeps the key and files. status shows { on, signedIn, folder? }. history opens earlier note versions. watch writes one \`{"watch":"changed"}\` line to stderr after a local or remote change until the parent quits, sync stops or the folder changes.`,
-    options: { confirm: { type: "boolean" } },
+    usage: `[on | code | join <recovery code> | off | status | local --confirm | history [blob] | restore [blob | --deleted] | watch]   Ore Sync (docs/design/ore-sync.md). With no subcommand, sync once and return { changed, conflicts, replaced?, refused?, pending? }. local --confirm copies and verifies the iCloud library on this Mac, then switches ~/Ore and keeps the original. on enables sync and prints the recovery code. code shows it without changing the key. join takes another device’s code. off pauses sync here and keeps the key and files. status shows { on, signedIn, folder? }. history opens earlier note versions. watch writes one \`{"watch":"changed"}\` line to stderr after a local or remote change until the parent quits, sync stops or the folder changes.`,
+    options: { confirm: { type: "boolean" }, deleted: { type: "boolean" } },
     async run([sub, ...args], flags) {
       // Loaded here: the Mac's files and folders, which the iPhone's in-app commands never reach.
       const { joinLibrary, syncNow, syncStatus, turnOff, turnOn } = await import("@ore/core/sync/mac");
@@ -22,6 +22,17 @@ export const syncCommands: Record<string, Command> = {
         const { noteHistory } = await import("@ore/core/sync/mac");
         const data = await noteHistory(openLibrary(), args[0]);
         return { data, text: typeof data === "string" ? data : JSON.stringify(data, null, 2) };
+      }
+      if (sub === "restore") {
+        const { restoreList, restoreNow } = await import("@ore/core/sync/mac");
+        const lib = openLibrary();
+        if (!args[0] && !flags.deleted) {
+          const list = await restoreList(lib);
+          const day = (s: number) => new Date(s * 1000).toISOString().slice(0, 16).replace("T", " ");
+          return { data: list, text: list.length ? list.map((v) => `${day(v.replaced)}  ${v.deleted ? "deleted " : "replaced"}  ${v.path}  ${v.blob}`).join("\n") + "\n\nPut one back: ore sync restore <the last column>. Every deleted file: ore sync restore --deleted." : "Nothing was deleted or replaced by a sync in the last 30 days." };
+        }
+        const done = await restoreNow(lib, flags.deleted ? undefined : args[0]);
+        return { data: done, text: done.restored.length ? `Restored:\n${done.restored.map((p) => `  ${p}`).join("\n")}\nThe next sync sends ${done.restored.length === 1 ? "it" : "them"} to your other devices.` : "No deleted file to restore." };
       }
       if (sub === "watch") {
         if (!syncStatus().on) throw new Error("Ore Sync is off for this library.");
@@ -66,9 +77,9 @@ export const syncCommands: Record<string, Command> = {
         await turnOff();
         return { data: { on: false }, text: "Ore Sync is off on this Mac. Your library stays as it is." };
       }
-      if (sub) throw new Error(`unknown subcommand "${sub}" (on|code|join|off|status|local|history|watch)`);
+      if (sub) throw new Error(`unknown subcommand "${sub}" (on|code|join|off|status|local|history|restore|watch)`);
       const r = await syncNow(openLibrary());
-      const lines = [`Synced: ${r.changed} file${r.changed === 1 ? "" : "s"} changed here`, ...r.conflicts.map((p) => `  Changed on both devices (yours kept, the other is a version): ${p}`), ...(r.refused ? [`  ${r.refused}`] : []), ...(r.pending ? ["  Some changes wait for the next sync."] : [])];
+      const lines = [`Synced: ${r.changed} file${r.changed === 1 ? "" : "s"} changed here`, ...r.conflicts.map((p) => `  Changed on both devices (yours kept, the other is a version): ${p}`), ...(r.replaced ?? []).map((p) => `  No shared history (the synced copy is in the file, this Mac's is set aside in .ore/conflicts): ${p}`), ...(r.refused ? [`  ${r.refused}`] : []), ...(r.pending ? ["  Some changes wait for the next sync."] : [])];
       return { data: r, text: lines.join("\n") };
     },
   },

@@ -1,4 +1,4 @@
-import { SyncError, TOO_BIG, type Entry, type Put, type Remote } from "./client.ts";
+import { SyncError, TOO_BIG, type Entry, type Old, type Put, type Remote } from "./client.ts";
 
 // The library's log on Ore Sync over HTTPS (packages/cloud/src/library.ts has the routes), signed in with the
 // session from Sign in with Apple. Anything but the server's own answers throws, and the sync tries again later.
@@ -22,6 +22,11 @@ export function httpRemote(server: string, session: string, go: typeof fetch = f
       const res = await call(`/sync/changes?since=${since}`);
       if (!res.ok) return fail(res);
       return (await res.json()) as { entries: Entry[]; seq: number; log?: string };
+    },
+    async versions() {
+      const res = await call("/sync/versions");
+      if (!res.ok) return fail(res);
+      return ((await res.json()) as { versions: Old[] }).versions;
     },
     async blob(name) {
       const res = await call(`/sync/blobs/${name}`);

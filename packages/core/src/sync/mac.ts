@@ -9,6 +9,7 @@ import { fromRecoveryCode, keysFrom, newLibraryKey, recoveryCode } from "./crypt
 import { folderFiles } from "./folder.ts";
 import { httpRemote } from "./http.ts";
 import { listenLive, type Had } from "./live.ts";
+import { restorable, restore } from "./restore.ts";
 import { copyLocal, linkedFolder } from "./local.ts";
 
 // Ore Sync on the Mac (docs/design/ore-sync.md): the library key, this Mac's sync state and the Ore Cloud session,
@@ -149,6 +150,26 @@ export async function noteHistory(lib: Library, blob?: string) {
   if (!blob) return { notes: state.notes ?? [], lastComplete: state.lastComplete };
   return recoverNote({ keys: await keysFrom(fromRecoveryCode(code)), remote: httpRemote(server(), session), state }, blob);
 }
+
+/** What a restore can bring back: versions a sync replaced or deleted in the server's last 30 days, by path. */
+export async function restoreList(lib: Library) {
+  const { session, state } = context(lib);
+  return restorable({ remote: httpRemote(server(), session), state });
+}
+
+/** Writes earlier versions back into the library: the one named, or with none the newest of every file that is
+ *  gone. Holds sync's own lock, so no sync reads the folder half restored; the next sync sends them on. */
+export const restoreNow = (lib: Library, blob?: string) => exclusive(async () => {
+  const { code, session, state } = context(lib);
+  const d = { keys: await keysFrom(fromRecoveryCode(code)), remote: httpRemote(server(), session), state, files: folderFiles({ root: realpathSync(lib.root) }, knownFiles(state)) };
+  if (blob) return { restored: [await restore(d, blob)] };
+  const newest = new Map<string, string>();
+  // Only a file that isn't in the folder now: one already put back, or made again since, is never written over.
+  for (const v of await restorable(d)) if (v.deleted && !newest.has(v.path) && !(await d.files.read(v.path))) newest.set(v.path, v.blob);
+  const restored: string[] = [];
+  for (const b of newest.values()) restored.push(await restore(d, b));
+  return { restored: restored.sort() };
+});
 
 /** One sync of the library with Ore Sync. Throws when it's off or he isn't signed in, in words to show. */
 function context(lib: Library) {

@@ -1,5 +1,5 @@
 import { fileId, hashOf, open, seal, type Keys } from "./crypto.ts";
-import { merge } from "./merge.ts";
+import { appendOnly, merge } from "./merge.ts";
 
 // One device's side of Ore Sync (docs/design/ore-sync.md): pull what the other devices synced, merge it with what
 // changed here, then send what changed here. Plain TypeScript over three seams (the server, the device's files and
@@ -12,6 +12,15 @@ export interface Entry {
   version: number;
   blob: string | null;
   size: number;
+}
+
+/** A version the server still keeps after it was replaced or deleted (30 days). `replaced`: when, in seconds. */
+export interface Old {
+  id: string;
+  version: number;
+  blob: string;
+  size: number;
+  replaced: number;
 }
 
 export type Put =
@@ -39,6 +48,9 @@ export interface Remote {
   blob(name: string): Promise<Uint8Array>;
   /** A new version of a file made from version `base` (0 for a file the device never saw), or its delete. */
   put(id: string, base: number, sealed: Uint8Array | null, size: number): Promise<Put>;
+  /** The replaced and deleted versions the server still keeps, newest replaced first: what a restore can bring
+   *  back (restore.ts). Absent on a server from before it listed them. */
+  versions?(): Promise<Old[]>;
 }
 
 /** The library's files on this device, by path from the library's root. A write or remove passes the file as sync
@@ -49,6 +61,9 @@ export interface Files {
   read(path: string): Promise<Uint8Array | null>;
   write(path: string, bytes: Uint8Array, before: Uint8Array | null): Promise<void>;
   remove(path: string, before: Uint8Array | null): Promise<void>;
+  /** Sets aside this device's copy of a file the server's copy is about to replace, where nothing syncs (`.ore/`),
+   *  so it can be brought back by hand. Must land before it resolves. */
+  keep(path: string, bytes: Uint8Array): Promise<void>;
 }
 
 /** A file changed on this device while sync was writing it: left as it is, for the next sync. */
@@ -184,6 +199,9 @@ export const plain = (path: string) => !path.includes("\0") && path.split("/").e
 export interface Result {
   /** Files both devices changed in the same place: this device's edit is in the file, the other is a version. */
   conflicts: string[];
+  /** Files this device held with no version in common with the server's: the server's copy is in the file, this
+   *  device's was set aside (`Files.keep`). */
+  replaced?: string[];
   /** Why some changes could not be sent or received. */
   refused?: string;
   /** Other devices kept writing first, round after round: some changes here wait for the next sync. */
@@ -243,8 +261,8 @@ export async function sync(device: Device): Promise<Result> {
 
 async function pull(d: Device, result: Result) {
   const { entries, seq, log } = await d.remote.changes(d.state.seq);
-  // The server's log started again (it was emptied): take its whole log with no versions in common, so this
-  // device's files stand, any of theirs that differ stay versions, and everything here is sent again.
+  // The server's log started again (it was emptied): take its whole log with no versions in common. A file another
+  // device already sent again stands, this device's copy of it is set aside if it differs, and the rest is sent.
   // A state from before logs had ids, or a log behind this device's, counts as one that started again too.
   if ((log && log !== d.state.log && (d.state.log || d.state.seq > 0)) || seq < d.state.seq) {
     d.state.seq = 0;
@@ -348,10 +366,18 @@ async function takeFile(d: Device, entry: Entry, result: Result): Promise<boolea
       return false;
     }
     const base = prior ? (await open(d.keys, entry.id, prior)).bytes : null;
-    const merged = merge(path, base, local, bytes);
+    // No version in common, on a device with no finished sync behind this history (it lost it, or is joining with
+    // its own copy) or one away past the server's 30 days: nothing says this device's file is the later one, and
+    // the server's is what every other device already agrees on. The server's stands whole and this device's is
+    // set aside (F2163: a phone whose history was cleared sent its old files over newer ones everywhere). Two
+    // devices in step that each made the same new file keep the rule below: the later sync's stands.
+    const stale = !base && !!local && !!bytes && !appendOnly(path) && (!!was?.blob || !d.state.lastComplete);
+    const merged = stale ? { bytes, conflict: false } : merge(path, base, local, bytes);
     // Only checkpoint additions. A shorter result could already be a prefix of
     // the old file, so matching it would not prove the replacement landed.
-    if (was && local && merged.bytes && merged.bytes.length > local.length) {
+    // Set aside first: a crash after it only sets the same copy aside again.
+    if (stale) await d.files.keep(path, local);
+    if (!stale && was && local && merged.bytes && merged.bytes.length > local.length) {
       was.replacing = { next, size: merged.bytes.length, hash: await hashOf(merged.bytes), conflict: merged.conflict };
       await d.checkpoint?.();
     }
@@ -360,6 +386,7 @@ async function takeFile(d: Device, entry: Entry, result: Result): Promise<boolea
       return false;
     }
     accept(next, merged.conflict);
+    if (stale) (result.replaced ??= []).push(path);
   } else {
     if (localHash !== theirHash && !(await put(d, path, bytes, local, result))) return false;
     accept(next);

@@ -47,3 +47,16 @@ test("no way to Ore Cloud says nothing in a toast; Settings still has it, and a 
   tell({ changed: 0, conflicts: [] });
   expect(syncProblem()).toBe("");
 });
+
+test("a copy this device held with no shared history is said once, with where it was set aside (F2163)", () => {
+  const said: string[] = [];
+  const tell = syncTeller("this Mac", (t) => said.push(t));
+  tell({ changed: 1, conflicts: [], replaced: ["items/a/meta.json"] });
+  expect(said).toEqual(["The synced copy of meta.json replaced the one on this Mac. This Mac’s copy is set aside in the library’s .ore/conflicts folder."]);
+  said.length = 0;
+  tell({ changed: 3, conflicts: [], replaced: ["items/a/meta.json", "items/b/doc.md", "skills.yaml"] });
+  expect(said).toEqual(["The synced copies of 3 files replaced the ones on this Mac. This Mac’s copies are set aside in the library’s .ore/conflicts folder."]);
+  said.length = 0;
+  syncTeller("this iPhone", (t) => said.push(t))({ changed: 1, conflicts: [], replaced: ["n.md"] });
+  expect(said).toEqual(["The synced copy of n.md replaced the one on this iPhone. This iPhone’s copy is set aside on this iPhone."]);
+});

@@ -737,7 +737,15 @@ export function syncFiles(prefix: string, turn: <T>(f: () => Promise<T>) => Prom
     return url ? Uint8Array.from(atob(e.text.slice(url[0].length)), (c) => c.charCodeAt(0)) : new TextEncoder().encode(e.text);
   };
   const changed = () => new Changed("changed here meanwhile");
+  const aside = `${prefix}/.ore/conflicts/${new Date().toISOString().replace(/[:.]/g, "-")}`;
   return {
+    // Straight to the folder: what is under .ore is otherwise kept in memory only, and this copy must outlast the app.
+    keep: (r, bytes) => turn(async () => {
+      const p = `${aside}/${r}`;
+      if (!disk || !p.startsWith(disk.prefix + "/")) return put(p, "", undefined, bytes);
+      queue(p, { bytes });
+      await saveToDisk();
+    }),
     list: () => turn(async () => {
       // Anything missing from this list that was synced before would be sent as a deletion.
       await saveToDisk();

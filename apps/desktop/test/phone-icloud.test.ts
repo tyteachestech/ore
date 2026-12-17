@@ -415,6 +415,18 @@ test("Ore Sync reads a thumbnail as the bytes on disk, not the data URL the fold
   expect(sent.at(-1)).toEqual(["items/pic-09/course-cover.png", Buffer.from(plain).toString("base64"), true]);
 });
 
+// F2163
+test("a copy Ore Sync sets aside is written to the phone's disk, where nothing syncs", async () => {
+  const synced = syncFiles(P, (f) => f());
+  sent.length = 0;
+  await synced.keep("items/b-01/meta.json", new TextEncoder().encode('{"title":"Old"}'));
+  expect(sent).toHaveLength(1);
+  const [path, body] = sent[0]!;
+  expect(path).toMatch(/^\.ore\/conflicts\/[^/]+\/items\/b-01\/meta\.json$/);
+  expect(Buffer.from(body as string, "base64").toString()).toBe('{"title":"Old"}');
+  expect((await synced.list()).some((p) => p.startsWith(".ore/"))).toBe(false);
+});
+
 // F1656
 test("a local phone uses its own disk even with sync disabled and never requests an iCloud download", async () => {
   const scans: unknown[] = [];
