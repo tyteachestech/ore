@@ -1118,6 +1118,21 @@ body.resizing iframe { pointer-events: none; }
 .player.audio .video-error { position: static; padding: 8px 0; background: none; place-content: start; }
 .player.audio .video-error { text-align: start; }
 .player.audio .video-error button { justify-self: start; }
+/* F2151: keep the transcript under the pointer. The wait and Try again take the
+   transport's place, leaving speed available and a working timeline free to seek to another part. */
+:root:not(.phone) .player.audio .video-error { position: absolute; inset: 0 64px 0 0; padding: 0; align-content: center; gap: 2px; }
+:root:not(.phone) .player.audio .video-error + .scrub[data-disabled] { visibility: hidden; }
+:root:not(.phone) .player.audio .video-error ~ .controls { display: flex; justify-content: end; }
+:root:not(.phone) .player.audio .video-error ~ .controls :is(.time, .transport) { display: none; }
+/* Beside a wide note, use the page margin. A book has less of it than a transcript. */
+@container (max-width: 260px) {
+  :root:not(.phone) .player.audio .video-error { inset: 0 0 0 calc(16px - var(--lead)); font-size: 12px; align-content: start; }
+  :root:not(.phone) .player.audio .video-error ~ .controls { align-items: end; }
+  :root:not(.phone) .player.audio .controls { margin-left: calc(16px - var(--lead)); }
+  :root:not(.phone) .player.audio .transport { gap: 4px; }
+  :root:not(.phone) .player.audio .ctl.skip { padding: 0 4px; }
+}
+:root:not(.phone) .player.audio .video-error:has(+ .scrub:not([data-disabled])) { top: 18px; font-size: 12px; line-height: 1.2; gap: 0; }
 .scrub-tick { position: absolute; top: 50%; width: 2px; height: 8px; margin-left: -1px; transform: translateY(-50%); background: var(--muted); pointer-events: none; }
 /* Sections on the bar: a gap of the page's colour where each starts, and the time and heading under the pointer. */
 .scrub-cut { position: absolute; top: 50%; width: 3px; height: 7px; margin-left: -1.5px; transform: translateY(-50%); background: var(--bg); pointer-events: none; }
