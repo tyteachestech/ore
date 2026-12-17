@@ -93,6 +93,10 @@ let n = await audit(page, "home");
 await page.locator(".sidebar .side-item:not(.side-main)", { hasText: "Learning" }).first().click();
 await page.waitForTimeout(1200);
 n += await audit(page, "skill");
+// Its sources are the To read tab beside the note (D-new-skill-note-first).
+await page.locator(".skill-tabs [role=tab]", { hasText: "To read" }).click();
+await page.waitForTimeout(800);
+n += await audit(page, "skill sources");
 await page.locator(".skill-page .list .row").first().click();
 await page.waitForTimeout(1500);
 n += await audit(page, "reader");
