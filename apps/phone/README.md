@@ -19,7 +19,7 @@ on Ore Cloud for someone signed in to it (D355, `packages/cloud/README.md`).
 
 ## Build locally on a Mac
 
-Physical installs are paused during stabilization. Use the [Simulator](../../docs/guides/nightly.md) for testing and a disposable library for development. The [release workflow](../../docs/WORKFLOW.md#iphone-during-stabilization) explains what recovery needs before device installs can resume.
+Use the [Simulator](../../docs/guides/nightly.md) for testing and a disposable library for development. A physical install happens only when Tyler asks for one (D433): `bun run phone:install --install` builds and puts the build on the paired iPhone. The [release workflow](../../docs/WORKFLOW.md#iphone-during-stabilization) says what it keeps and what it doesn't.
 
 ```bash
 rustup target add aarch64-apple-ios aarch64-apple-ios-sim

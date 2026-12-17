@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
-// The old installer is paused. Keep the paired device status and the local build separate.
-// A build number can match another branch's commit count. It cannot prove what's safe to restore.
+// Reads the paired iPhone's build, builds locally, or installs that build when Tyler asks for one (D433, amended).
+// A build number can match another branch's commit count. It cannot prove what's safe to restore, and no way back is kept.
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -55,17 +55,24 @@ function installedVersion(udid: string): string | undefined {
   return r.result.apps[0]?.bundleVersion;
 }
 
+/** What one run does. An install is never the default: it replaces the app on his phone, so it is asked for by name. */
+export function mode(args: string[]): "status" | "build" | "install" {
+  const m = args.length === 1 ? ({ "--status": "status", "--build-only": "build", "--install": "install" } as const)[args[0]!] : undefined;
+  if (!m) throw new Error("Say which: --status reads the phone's build, --build-only builds locally, --install builds and puts it on the paired iPhone (only when Tyler asks for it).");
+  return m;
+}
+
 function main() {
-  const args = process.argv.slice(2);
-  if (args.length === 1 && args[0] === "--status") {
+  const what = mode(process.argv.slice(2));
+  if (what === "status") {
     const iphone = pickIphone(devicectl(["list", "devices"]));
     if (!iphone) throw new Error("No paired iPhone: pair it once in Xcode › Devices and Simulators.");
     console.log(describe(installedVersion(iphone.udid), Number(sh(["git", "rev-list", "--count", "HEAD"]))));
     return;
   }
-  if (args.length !== 1 || args[0] !== "--build-only") {
-    throw new Error("iPhone installs are paused. Use --status to read the build or --build-only to build locally.");
-  }
+  // Found before the build, so a missing phone costs seconds and not a whole build.
+  const iphone = what === "install" ? pickIphone(devicectl(["list", "devices"])) : undefined;
+  if (what === "install" && !iphone) throw new Error("No paired iPhone: pair it once in Xcode › Devices and Simulators.");
 
   const why = check(true);
   if (why) throw new Error(why);
@@ -84,7 +91,9 @@ function main() {
     writeFileSync(stampFile, stamp);
   }
   sh(["bun", "run", "tauri", "ios", "build", "--debug", "--build-number", String(build)], phone, true);
-  console.log(`Built ${build} locally. The iPhone has not changed.`);
+  if (!iphone) return console.log(`Built ${build} locally. The iPhone has not changed.`);
+  sh(["xcrun", "devicectl", "device", "install", "app", "--device", iphone.udid, join(gen, "build/arm64/Ore.ipa")], phone, true);
+  console.log(describe(installedVersion(iphone.udid), build));
 }
 
 if (import.meta.main) {

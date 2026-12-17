@@ -1,7 +1,7 @@
 // `bun run phone:install` (apps/phone/scripts/install.ts). Retro 2026-11-15: a stale Xcode project broke a phone
 // build, and version 0.1.0 never said which build the phone ran.
 import { expect, test } from "bun:test";
-import { describe as say, inputsStamp, pickIphone } from "../../phone/scripts/install";
+import { describe as say, inputsStamp, mode, pickIphone } from "../../phone/scripts/install";
 
 test("the Xcode project is rewritten when a Swift file is added or what ios:init reads changes", () => {
   const files: Record<string, string> = { "scripts/share-target.ts": "a", "src-tauri/Entitlements.ios.plist": "b", "src-tauri/tauri.conf.json": "c", "src-tauri/Cargo.toml": "d", "package.json": "e" };
@@ -31,4 +31,12 @@ test("says which build the phone runs and how far behind it is", () => {
   expect(say("0.1.0.2510", 2510)).toContain("does not verify the commit");
   expect(say("0.1.0", 2510)).toContain("assume it's old");
   expect(say(undefined, 2510)).toContain("isn't on the phone");
+});
+
+test("an install is asked for by name, and the bare command still refuses", () => {
+  expect(mode(["--status"])).toBe("status");
+  expect(mode(["--build-only"])).toBe("build");
+  expect(mode(["--install"])).toBe("install");
+  expect(() => mode([])).toThrow("--install");
+  expect(() => mode(["--install", "--status"])).toThrow();
 });
