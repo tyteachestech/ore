@@ -88,7 +88,7 @@ test("Apple's page signs the Mac in: the app gets a code on 127.0.0.1, and only 
   expect(await s.auth.accounts.open(got.session)).toMatchObject({ id: "apple:001.mac", plan: "free" });
   // Same person as the iPhone's sign-in (Apple's id for them is the team's), and none of Apple's tokens kept.
   expect(s.db.all("SELECT * FROM account").length).toBe(1);
-  // A signed token has a dot between two parts that start "eyJ". A bare "eyJ" also turns up by chance in a random id (F-new-apple-test-chance-id).
+  // A signed token has a dot between two parts that start "eyJ". A bare "eyJ" also turns up by chance in a random id (F2173).
   expect(JSON.stringify(s.db.all("SELECT * FROM account"))).not.toMatch(/eyJ[\w-]+\.eyJ|"r"|"a"/);
   expect(s.db.all("SELECT * FROM account")[0]).toMatchObject({ accessToken: null, refreshToken: null, idToken: null });
   // The client secret Apple was sent is Ore's key's, for this Services ID.
