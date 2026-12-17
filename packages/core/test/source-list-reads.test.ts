@@ -605,3 +605,24 @@ test("an older scan cannot remove a source a second command just indexed", async
   `);
   expect(result).toEqual({ restored: true, titles: ["Returned"], hits: [item.meta.id] });
 });
+
+// F2167
+test("a library whose items folder has gone missing lists its sources as not available, never as an empty library", async () => {
+  const lib = await tempLibrary();
+  const a = await createItem(lib, { type: "markdown", title: "Kept", body: "Still his." });
+  expect(sourceCatalog(lib).map((r) => r.meta.id)).toEqual([a.meta.id]);
+  renameSync(paths.items(lib), paths.items(lib) + "-elsewhere");
+  const why: string[] = [];
+  const rows = sourceCatalog(lib, why);
+  expect(rows.map((r) => [r.meta.id, !!r.unavailable])).toEqual([[a.meta.id, true]]);
+  expect(why.join(" ")).toContain("items folder is missing");
+  // Back in place, the saved list was not overwritten with nothing: the source reads as before.
+  renameSync(paths.items(lib) + "-elsewhere", paths.items(lib));
+  expect(sourceCatalog(lib).map((r) => [r.meta.id, !!r.unavailable])).toEqual([[a.meta.id, false]]);
+  // A new library has no sources and nothing to warn about.
+  const fresh = await tempLibrary();
+  rmSync(paths.items(fresh), { recursive: true, force: true });
+  const none: string[] = [];
+  expect(sourceCatalog(fresh, none)).toEqual([]);
+  expect(none).toEqual([]);
+});

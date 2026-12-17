@@ -10,7 +10,7 @@ import { openDb } from "./db.ts";
 import { diskStampOf, errorLine, latestRevs } from "./fsutil.ts";
 import { courseCoverFile, thumbnailFile } from "./ingest/thumbnail.ts";
 import { findItem, itemFolders, oncePerId, readItemDir, sourceFile, sourceWaiting, unavailableOriginals, wordCount, type Item } from "./items.ts";
-import type { Library } from "./library.ts";
+import { paths, type Library } from "./library.ts";
 import { readNotes } from "./notes.ts";
 import { linkLines } from "./links.ts";
 import { originalViewFile } from "./original-view.ts";
@@ -126,7 +126,7 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
     // otherwise matched its stamp, or one we just read for the first time.
     const changed = new Map<SourceRow, string>();
     let complete = true;
-    for (const dir of itemFolders(lib, (error, folder) => {
+    const lost = (error: unknown, folder: string) => {
       complete = false;
       const reason = errorLine(error);
       unavailable.push(reason);
@@ -138,7 +138,11 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
         const row = decode(lib, stored, "partial");
         if (row) rows.push({ ...row, unavailable: reason });
       }
-    })) {
+    };
+    // A library that had sources and has no items folder has lost it (moved, a restore half done, a disk not there):
+    // its sources are not available, which is not the same as none. Saved as none, the list said so (F2167).
+    if (before?.rows.size && !existsSync(paths.items(lib))) lost(new Error("The items folder is missing from your library. Put it back, or restore it from the library’s history."), paths.items(lib));
+    for (const dir of itemFolders(lib, lost)) {
       const known = before?.rows.get(dir);
       let item: Item | undefined;
       let names: string[] = [];
