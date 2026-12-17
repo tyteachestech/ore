@@ -234,7 +234,7 @@ journey("reader: after a jump or a long scroll a chip goes back to where he was,
   await section(30);
   await chip.click();
   // Says where it ended up when it does not: the timeout alone could not tell a page that never moved from one
-  // put back a few lines off (F-new-chip-back-flake).
+  // put back a few lines off (F2172).
   await until("the chip goes back to where he was", async () => Math.abs((await top()) - from) < 4).catch(async (e) => {
     throw new Error(`${(e as Error).message}: the page is at ${await top()}, he left ${from}, the chip is ${(await chip.count()) ? "still up" : "gone"}`);
   });
