@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { writeFileSync } from "node:fs";
 import { type Locator, type Page } from "playwright";
-import { AGENTS, answered, BRIDGE, failNext, foundOnScreen, hasCaret, hold, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, oreCalls, pickWithKeys, release, settled, TESTING, textFile, unhold, until } from "../harness";
+import { AGENTS, answered, BRIDGE, failNext, foundOnScreen, hasCaret, hold, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, oreCalls, pickWithKeys, release, settled, TESTING, textFile, toRead, unhold, until } from "../harness";
 
 /** The text of the focused control, or null with focus on <body>. */
 const focusedOn = (page: Page) => page.evaluate(() => (document.activeElement === document.body ? null : (document.activeElement?.textContent ?? "").trim()));
@@ -625,6 +625,7 @@ journey("list drag to select survives a refresh of the same list landing mid-dra
 
 journey("list drag to select on a skill page: a drag from the margin beside its sources selects the ones it crosses; a click there clears (D194)", async (page) => {
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+  await toRead(page);
   const rows = page.locator(".skill-page .list .row");
   await rows.nth(1).waitFor();
   await loaded(page);
@@ -657,29 +658,15 @@ journey("list drag to select in WebKit: the box selects the rows it crosses with
   await until("⇧↓ goes on from the row the box reached, as after a ⇧-click", async () => (await pickedRows(page)).join() === (await rowTitles(page, 0, 1, 2)).join());
   await page.keyboard.press("Escape");
   await until("Esc clears it", async () => !(await pickedRows(page)).length);
-  // Words selected in a skill's note let go on a press on blank space beside its sources, as any click lets them go.
-  await page.locator(".sidebar .side-item", { hasText: "Teaching" }).first().click();
-  const srow = page.locator(".skill-page .list .row").first();
-  await srow.waitFor();
-  await loaded(page);
-  const note = page.locator(".skill-page .note-editor [contenteditable=true]").first();
-  await until("the note takes the caret", async () => (await note.click(), await note.evaluate((e) => e.contains(document.activeElement))));
-  await page.keyboard.press("Meta+End");
-  await page.keyboard.press("Enter");
-  await page.keyboard.type("Words to let go");
-  await page.keyboard.press(process.platform === "darwin" ? "Meta+Shift+ArrowLeft" : "Shift+Home"); // to the line's start
-  await until("words selected in the note", async () => (await page.evaluate(() => getSelection()!.toString())) === "Words to let go");
-  const sl = (await page.locator(".skill-page .list").boundingBox())!;
-  await page.mouse.click(sl.x - 6, (await srow.boundingBox())!.y + 8); // the margin left of the rows
-  await until("the press on blank space let the words go", async () => !(await page.evaluate(() => getSelection()!.toString())));
-  // That press blurred the note, which saves it: the page closes only once the save has answered (WebKit reports
-  // a request cut off by a closing page as a page error, which fails the run).
-  await loaded(page);
+  // (Words selected in a skill's note used to share the page with its sources, so a press on the list's blank space
+  // had to let them go. Since D437 the note and the sources are separate tabs: no list's blank
+  // space sits beside a note on any screen.)
 }, "webkit");
 
 journey("list drag to select on a narrow skill page (one column, the sources under the note): one box, the list's, and the list keeps the keys (D194)", async (page) => {
   await page.setViewportSize({ width: 900, height: 800 });
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+  await toRead(page);
   const rows = page.locator(".skill-page .list .row");
   await rows.nth(1).waitFor();
   // The note and stats above load after the rows and push them down: measure once they have.
@@ -1099,6 +1086,7 @@ journey("course: ⌘Z of a skill filed on it gives each lesson back its own skil
     await until("⌘Z gives each lesson back its own skills", async () => (await skillsOf()) === "learning / teaching");
     // From a skill's page, where the row lists only that skill's lessons, the course is still the whole course.
     await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+    await toRead(page);
     await page.locator(".row.course").filter({ hasText: "Mixed course" }).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Skills" }).focus();
     await page.keyboard.press("ArrowRight");

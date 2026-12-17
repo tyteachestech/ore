@@ -1,7 +1,7 @@
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Locator } from "playwright";
-import { BRIDGE, FIXTURES, journey, LIB, openSource, ore, type Rigged, settled, TESTING, until } from "../harness";
+import { BRIDGE, FIXTURES, journey, LIB, openSource, ore, type Rigged, settled, TESTING, until, toRead } from "../harness";
 
 journey("add pasted text: it opens in the reader", async (page) => {
   await page.getByRole("button", { name: "+ Add" }).click();
@@ -181,6 +181,7 @@ journey("Add: Esc puts focus back on the + Add or Add a source that opened it, o
   await roundTrip("Feed", page.getByRole("button", { name: "+ Add" }));
   await page.locator(".sidebar div.side-item .side-main").first().click();
   await page.locator(".skill-page").waitFor();
+  await toRead(page);
   await roundTrip("a skill page", page.getByRole("button", { name: /Add a source/ }).first());
 });
 

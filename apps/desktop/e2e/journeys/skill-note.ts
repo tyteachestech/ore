@@ -1,0 +1,161 @@
+import { type Page } from "playwright";
+import { journey, ore, until } from "../harness";
+
+// The Mac's skill page with the note as the page (D437): its tab row, the one scroll, the side column.
+
+const PARTS = ["Spacing", "Retrieval", "Interleaving", "Desirable difficulty", "What I still mix up"];
+const LONG = PARTS.map((h, i) => `## ${h}\n\n${Array.from({ length: 9 }, (_, n) => `Paragraph ${n + 1} of part ${i + 1}: what I know about ${h.toLowerCase()}, in my own words, long enough to wrap onto a second line of the column.`).join("\n\n")}`).join("\n\n");
+
+/** Learning with a note of five parts, put back as it was afterwards. */
+async function withLongNote(page: Page, body: () => Promise<void>) {
+  const was = ((await ore("notes", "--skill", "learning")) as { text: string }).text;
+  await ore("notes", "--skill", "learning", "--set", LONG);
+  try {
+    await page.reload();
+    await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+    await page.locator(".note-page .ProseMirror h2").first().waitFor();
+    await body();
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await ore("notes", "--skill", "learning", "--set", was);
+  }
+}
+
+const tabs = (page: Page) => page.getByRole("tablist", { name: "Learning views" });
+const open = (page: Page) => tabs(page).locator("[aria-selected='true']").innerText();
+const top = (page: Page) => page.locator(".skill-page").evaluate((e) => e.scrollTop);
+const scrollTo = (page: Page, y: number) => page.locator(".skill-page").evaluate((e, y) => void (e.scrollTop = y), y);
+const barY = async (page: Page) => Math.round((await page.locator(".skill-bar").boundingBox())!.y);
+
+journey("skill page: it opens on the note; ⌘1, ⌘2 and N change the tab, and a skill reopens on the tab he left", async (page) => {
+  await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+  await until("a skill opens on its note", async () => (await open(page)) === "Note");
+  if (await page.locator(".skill-page .list").count()) throw new Error("the sources show under the note's tab");
+  await page.keyboard.press("Meta+2");
+  await until("⌘2 opens Done", async () => (await open(page)) === "Done");
+  await page.keyboard.press("Meta+1");
+  await until("⌘1 opens To read", async () => (await open(page)) === "To read");
+  await page.locator(".skill-page .list .row").first().waitFor();
+  await page.keyboard.press("n");
+  await until("N opens the note with the caret in it", async () => (await open(page)) === "Note" && (await page.evaluate(() => !!document.activeElement?.closest(".note-editor"))));
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await until("Esc leaves the note for its tab", () => page.evaluate(() => document.activeElement?.getAttribute("role") === "tab"));
+  // Kept per skill: Learning on Done, Teaching still on its note, through a reload.
+  await page.keyboard.press("Meta+2");
+  await until("Done again", async () => (await open(page)) === "Done");
+  await page.locator(".sidebar .side-item", { hasText: "Teaching" }).first().click();
+  await until("another skill opens on its own note", async () => (await page.getByRole("tablist", { name: "Teaching views" }).locator("[aria-selected='true']").innerText()) === "Note");
+  await page.reload();
+  await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+  await until("Learning reopens on Done", async () => (await open(page)) === "Done");
+  await tabs(page).getByRole("tab", { name: "Note" }).click();
+});
+
+journey("skill page: the header scrolls away and the tab row stays, also when a short list replaces a long note", async (page) => {
+  await withLongNote(page, async () => {
+    const page0 = (await page.locator(".skill-page").boundingBox())!.y;
+    await scrollTo(page, 900);
+    await until("the tab row sticks under the window's top", async () => (await barY(page)) === Math.round(page0));
+    if (await page.locator("h1.skill-name").evaluate((e) => e.getBoundingClientRect().bottom > 0 && e.getBoundingClientRect().top >= 38)) throw new Error("the header stayed over the note");
+    const y = await barY(page);
+    await page.keyboard.press("Meta+1");
+    await until("To read is open", async () => (await open(page)) === "To read");
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    if ((await barY(page)) !== y) throw new Error(`the tab row moved from ${y} to ${await barY(page)} when a short list took the note's place`);
+    await page.getByRole("button", { name: "Search sources" }).click();
+    await page.keyboard.type("retrieval");
+    await page.waitForTimeout(300);
+    if ((await barY(page)) !== y) throw new Error("typing in the search moved the tab row");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    // Back on the note, it is where he left it.
+    await page.keyboard.press("n");
+    await until("the note is back at its place", async () => Math.abs((await top(page)) - 900) <= 1);
+  });
+});
+
+journey("skill page: keys go into the note without moving it, and F6 walks the tab row, the note and the side column", async (page) => {
+  await withLongNote(page, async () => {
+    await scrollTo(page, 900);
+    await tabs(page).getByRole("tab", { name: "Note" }).focus();
+    await page.keyboard.press("Tab");
+    await until("Tab from the tab row puts the caret in the note", () => page.evaluate(() => !!document.activeElement?.closest(".note-editor")));
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 200)));
+    if (Math.abs((await top(page)) - 900) > 1) throw new Error(`Tab into the note scrolled it to ${await top(page)}`);
+    const at = () => page.evaluate(() => { const a = document.activeElement; return a?.closest(".skill-rail") ? "side" : a?.closest(".skill-bar") ? "tabs" : a?.closest(".note-editor") ? "note" : "elsewhere"; });
+    await page.keyboard.press("F6");
+    await until("F6 goes to the side column", async () => (await at()) === "side");
+    await page.keyboard.press("F6");
+    await until("then the tab row", async () => (await at()) === "tabs");
+    await page.keyboard.press("F6");
+    await until("then the note", async () => (await at()) === "note");
+    await page.keyboard.press("Shift+F6");
+    await until("⇧F6 goes back", async () => (await at()) === "tabs");
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 200)));
+    if (Math.abs((await top(page)) - 900) > 1) throw new Error(`F6 scrolled the note to ${await top(page)}`);
+  });
+});
+
+journey("skill note outline: In this note lists the headings, a click brings one under the tab row, and the dot follows the scroll", async (page) => {
+  await withLongNote(page, async () => {
+    const outline = page.getByRole("navigation", { name: "In this note" });
+    const rows = outline.locator(".skill-part");
+    await until("every heading is listed", async () => (await rows.allInnerTexts()).join("|") === PARTS.join("|"));
+    const current = () => outline.locator("[aria-current]").innerText();
+    if ((await current()) !== PARTS[0]) throw new Error(`at the top the dot is on “${await current()}”`);
+    await rows.nth(2).click();
+    const bar = (await page.locator(".skill-bar").boundingBox())!;
+    await until("the heading sits just under the tab row", async () => {
+      const h = (await page.locator(".note-page h2", { hasText: PARTS[2] }).boundingBox())!;
+      return h.y >= bar.y + 38 && h.y < bar.y + bar.height + 30;
+    });
+    if ((await current()) !== PARTS[2]) throw new Error(`after a click on ${PARTS[2]} the dot is on “${await current()}”`);
+    await page.locator(".note-page h2", { hasText: PARTS[4] }).evaluate((h) => h.scrollIntoView({ block: "start" }));
+    await page.mouse.move(600, 500);
+    await page.mouse.wheel(0, 2);
+    await until("scrolling to the last part moves the dot there", async () => (await current()) === PARTS[4]);
+    await rows.nth(4).focus();
+    await page.keyboard.press("ArrowUp");
+    await until("↑ moves through the outline", async () => (await page.evaluate(() => document.activeElement?.textContent)) === PARTS[3]);
+    // On a list of sources there is no note to outline.
+    await page.keyboard.press("Meta+1");
+    await until("the outline leaves with the note", async () => (await outline.count()) === 0);
+    await page.keyboard.press("n");
+  });
+});
+
+journey("skill page side panel: its button and ⌥⌘S hide it and the note keeps its place; in a narrow window it floats, takes focus, and Esc gives focus back", async (page) => {
+  await withLongNote(page, async () => {
+    const side = page.locator(".skill-rail");
+    await page.locator(".note-page h2", { hasText: PARTS[2] }).evaluate((h) => h.scrollIntoView({ block: "start" }));
+    await page.mouse.move(600, 500);
+    await page.mouse.wheel(0, 2);
+    const headY = async () => Math.round((await page.locator(".note-page h2", { hasText: PARTS[2] }).boundingBox())!.y);
+    await page.waitForTimeout(200);
+    const y = await headY();
+    await page.keyboard.press("Alt+Meta+s");
+    await until("⌥⌘S hides the side column", async () => !(await side.isVisible()));
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 200)));
+    if (Math.abs((await headY()) - y) > 2) throw new Error(`hiding the side column moved the heading he was reading from ${y} to ${await headY()}`);
+    await page.reload();
+    await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+    await page.locator(".note-page .ProseMirror h2").first().waitFor();
+    if (await side.isVisible()) throw new Error("the side column came back after a reload");
+    await page.getByRole("button", { name: "Show side panel" }).click();
+    await side.waitFor();
+    // Narrow: no room beside a readable note, so the same button opens it over the page.
+    await page.setViewportSize({ width: 1000, height: 700 });
+    await until("the side column leaves a narrow window", async () => !(await side.isVisible()));
+    const button = page.getByRole("button", { name: "Show side panel" });
+    await button.focus();
+    await page.keyboard.press("Enter");
+    await until("it opens as a dialog holding the focus", async () => (await side.getAttribute("role")) === "dialog" && (await side.evaluate((e) => e.contains(document.activeElement))));
+    await page.keyboard.press("Escape");
+    await until("one Esc closes it, focus back on its button", async () => !(await side.isVisible()) && (await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))) === "Show side panel");
+    await button.click();
+    await side.waitFor();
+    await page.mouse.click(500, 400);
+    await until("a click outside closes it", async () => !(await side.isVisible()));
+  });
+});

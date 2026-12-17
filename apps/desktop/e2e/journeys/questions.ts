@@ -545,8 +545,9 @@ journey("adding a research result again can be undone and retried from the quest
   try {
     await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
     const question = page.locator(".skill-col .question-quote").first();
-    await question.hover();
-    await page.getByRole("button", { name: "Begin research", exact: true }).first().click();
+    // In the skill page's side column a question's actions are in its menu (D437).
+    await question.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Begin research" }).click();
     const result = page.locator(".found");
     await result.getByRole("button", { name: "Add", exact: true }).click();
     await result.getByRole("button", { name: "Added", exact: true }).waitFor();
