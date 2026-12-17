@@ -116,7 +116,7 @@ test("the speed fixture counts existing exercises and fills the gap with real ov
 
 // The WebDriver script runs on a controlled frame clock here. A title alone isn't reading,
 // and the first question can stay up for several frames after Hard, then repeat on a new id.
-async function timeScreens(hide?: "before" | "rating") {
+async function timeScreens(hide?: "before" | "rating", audioNode?: unknown) {
   const w = new Window();
   const doc = w.document;
   function hideWindow() {
@@ -188,10 +188,10 @@ async function timeScreens(hide?: "before" | "rating") {
       ready.set(now + 40, () => doc.querySelector(".review-card")!.setAttribute("data-id", "b"));
     }
   });
-  const run = new Function("document", "performance", "requestAnimationFrame", "innerWidth", "innerHeight", "setTimeout",
+  const run = new Function("document", "performance", "requestAnimationFrame", "innerWidth", "innerHeight", "setTimeout", "AudioNode",
     `return (async () => { ${walk} })()`);
   if (hide === "before") hideWindow();
-  return run(doc, { now: () => now }, frame, 1000, 800, (f: () => void, ms = 0) => { if (ms) throw new Error("missing control"); f(); });
+  return run(doc, { now: () => now }, frame, 1000, 800, (f: () => void, ms = 0) => { if (ms) throw new Error("missing control"); f(); }, audioNode);
 }
 
 // F1613
@@ -202,4 +202,27 @@ test("timings wait for unobscured, interactive content and a new exercise even w
 test("the speed check rejects a hidden window before or during a measurement (F1328)", async () => {
   await expect(timeScreens("rating")).rejects.toThrow("Keep Ore Nightly visible");
   await expect(timeScreens("before")).rejects.toThrow("Keep Ore Nightly visible");
+});
+
+test("the Mac speed walk mutes only the connection to the speakers", async () => {
+  class Node {
+    gain = { value: 1 };
+    output?: Node;
+    constructor(readonly context: { destination?: Node; createGain(): Node }) {}
+    connect(output: Node) {
+      this.output = output;
+      return output;
+    }
+  }
+  const context = { createGain: (): Node => new Node(context) };
+  const destination = new Node(context);
+  Object.assign(context, { destination });
+  const effect = new Node(context), volume = context.createGain();
+  await timeScreens(undefined, Node);
+  expect(effect.connect(volume)).toBe(volume);
+  expect(effect.output).toBe(volume);
+  expect(volume.connect(destination)).toBe(destination);
+  expect(volume.gain.value).toBe(1);
+  expect(volume.output?.gain.value).toBe(0);
+  expect(volume.output?.output).toBe(destination);
 });

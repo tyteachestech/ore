@@ -106,6 +106,23 @@ export const homeProbe = stepBody(`${visibility}
 // The same in-page click and wait helpers as the nightly walk. Time the click itself through a frame
 // with the requested content, including synchronous work in the handler, excluding WebDriver latency.
 export const walk = stepBody(`${visibility}
+// This driver joins the signed test app after launch. Mute only the last link,
+// even if the app already created its AudioContext. Keep decoding and timing effects.
+if (typeof AudioNode !== "undefined") {
+  const connect = AudioNode.prototype.connect;
+  const outputs = new WeakMap();
+  AudioNode.prototype.connect = function (out, ...ports) {
+    if (out !== this.context.destination) return connect.call(this, out, ...ports);
+    if (!outputs.has(out)) {
+      const silent = this.context.createGain();
+      silent.gain.value = 0;
+      connect.call(silent, out);
+      outputs.set(out, silent);
+    }
+    connect.call(this, outputs.get(out), ...ports);
+    return out;
+  };
+}
 const time = async (button, what, ready) => {
   // When another window covers the app WebKit may stop delivering frames, including the one checking the deadline.
   const interrupted = new Error("Keep Ore Nightly visible throughout the speed check.");
