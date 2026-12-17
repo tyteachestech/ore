@@ -3,6 +3,7 @@ import "./clock.ts";
 import { readSync, writeSync } from "node:fs";
 import { parseArgs, type ParseArgsConfig } from "node:util";
 import { cancelRun, openLibrary, refreshAgents, snapshot } from "@ore/core";
+import { workerPath } from "./background.ts";
 import { commands } from "./commands.ts";
 import { errorLine } from "./util.ts";
 
@@ -22,6 +23,7 @@ async function main(argv: string[]): Promise<number> {
     const go = Buffer.alloc(1);
     if (readSync(0, go, 0, 1, null) !== 1 || go.toString() !== "G") throw new Error("No command was sent. Reopen Ore and try again.");
   }
+  workerPath();
   const [name, ...rest] = argv;
   if (!name || name === "--help" || name === "-h" || name === "help") {
     console.log(usage());

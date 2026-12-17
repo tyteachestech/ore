@@ -92,6 +92,22 @@ export async function startTeach(lib: Library): Promise<"started" | "running" | 
   return startBackground(lib, ["feed", "teach", "--run", run], "feed-teach");
 }
 
+/** The Mac app runs Home, Start review and a rating with a bare PATH, so they answer before his shell's startup
+ *  files have run (cli.rs), and the work they start in the background inherited it: with `claude` or `codex`
+ *  installed through nvm, fnm, volta or mise, that work failed where nobody saw it (F2165). The worker has the
+ *  time the app does not: it asks his login shell once, only when a tool is missing. */
+export function workerPath(env: Record<string, string | undefined> = process.env, wait = 5000): void {
+  if (!env.ORE_BACKGROUND) return;
+  delete env.ORE_BACKGROUND; // asked once: the commands this worker runs keep its answer
+  const PATH = env.PATH ?? "";
+  if (Bun.which("claude", { PATH }) && Bun.which("codex", { PATH })) return;
+  try {
+    const out = Bun.spawnSync([env.SHELL || "/bin/zsh", "-ilc", 'printf "__ORE_PATH__%s" "$PATH"'], { env, stdin: "ignore", stderr: "ignore", timeout: wait }).stdout.toString();
+    const login = out.split("__ORE_PATH__")[1]?.trim();
+    if (login) env.PATH = PATH ? `${login}:${PATH}` : login;
+  } catch { /* no shell to ask: the worker says which tool it could not find */ }
+}
+
 function startBackground(lib: Library, args: string[], logName: string, started?: (pid: number) => void): "started" | "skipped" {
   if (process.env.ORE_NO_ENRICH) return "skipped";
   mkdirSync(paths.logs(lib), { recursive: true });
@@ -103,7 +119,7 @@ function startBackground(lib: Library, args: string[], logName: string, started?
   try {
     const proc = Bun.spawn([...self, ...args], {
       cwd: lib.root,
-      env: { ...process.env, ORE_LIBRARY: lib.root },
+      env: { ...process.env, ORE_LIBRARY: lib.root, ORE_BACKGROUND: "1" },
       stdio: ["ignore", log, log],
       detached: true,
     });
