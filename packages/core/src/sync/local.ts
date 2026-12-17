@@ -25,13 +25,32 @@ export function linkedFolder(root: string, receipt: string): "icloud" | "local" 
     try {
       const saved = JSON.parse(readFileSync(receipt, "utf8"));
       if (target === original() && identity(root) === saved.before) return "icloud";
-      if (target && dirname(target) === copies() && target === saved.local && realpathSync(root) === target && identity(target) === saved.directory
-        && (!saved.before || identity(root) === saved.pending)) return "local";
+      // A restore (Time Machine, a new Mac) gives the same folder a new inode (F2166): once the move is complete,
+      // the id written inside it then, at the receipt's own path, proves it as well. Never while a move is pending.
+      if (target && dirname(target) === copies() && target === saved.local && realpathSync(root) === target
+        && (identity(target) === saved.directory ? !saved.before || identity(root) === saved.pending : !saved.before && !!saved.id && idOf(target) === saved.id)) return "local";
     } catch { /* A bad receipt never authorizes a different folder. */ }
     throw new Error("Ore can’t find the verified local library. Restore the ~/Ore link to its original local folder before syncing.");
   }
   if (target === original()) return "icloud";
   if (target?.startsWith(copies() + "/")) throw new Error("Ore can’t verify this local folder. Restore its sync settings and try again.");
+}
+
+const idFile = (local: string) => join(local, ".ore", "library-id");
+function idOf(local: string) {
+  try { return readFileSync(idFile(local), "utf8"); } catch { return undefined; }
+}
+/** Gives a completed move its id, in the library's own unsynced folder and in the receipt, while the proof it
+ *  was made with still holds. A refused write changes nothing: the next move or sync tries again. */
+export function adopt(root: string, receipt: string) {
+  try {
+    const saved = JSON.parse(readFileSync(receipt, "utf8"));
+    if (saved.before || linkedFolder(root, receipt) !== "local") return;
+    const id = idOf(saved.local) ?? crypto.randomUUID();
+    if (saved.id === id && identity(saved.local) === saved.directory) return;
+    writeAtomic(idFile(saved.local), id);
+    writeAtomic(receipt, JSON.stringify({ local: saved.local, directory: identity(saved.local), id }));
+  } catch { /* no receipt, or nothing to prove */ }
 }
 
 function downloaded(root: string) {
@@ -115,6 +134,7 @@ export async function copyLocal(root: string, known: string[], receipt: string) 
     const saved = JSON.parse(readFileSync(receipt, "utf8"));
     if (saved.before) finishReceipt(root, receipt, saved.local, saved.directory);
     retire(saved.local);
+    adopt(root, receipt);
     return { local: saved.local as string, original: original() };
   }
   if (folder !== "icloud" || realpathSync(root) !== original()) {
@@ -162,6 +182,7 @@ export async function copyLocal(root: string, known: string[], receipt: string) 
     }
     finishReceipt(root, receipt, local, directory);
     retire(local);
+    adopt(root, receipt);
     return { local, original: lib.root, files: before.files.size };
   }));
 }
