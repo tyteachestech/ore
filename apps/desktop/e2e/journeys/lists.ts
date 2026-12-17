@@ -795,13 +795,13 @@ journey("sidebar: closing a hover-only ⋯ or + gives focus to its row, and ⇧�
   // Every hover-only ⋯ does the same, not only the sidebar's: Home's skill tiles.
   await page.getByRole("button", { name: /^Home/ }).click();
   const tile = page.locator(".home-skill[data-id=ai]");
-  // F-new-skill-preview-read. Restored focus and a returning pointer should share one slow preview read.
+  // F2150. Restored focus and a returning pointer should share one slow preview read.
   const { calls } = oreCalls(page);
   await page.evaluate(() => void ((window as { __ORE_SLOW?: Record<string, number> }).__ORE_SLOW = { due: 450 }));
   await tile.hover();
   await tile.locator(".more").click();
   await page.getByRole("menu").waitFor();
-  // F-new-skill-menu. Move back across the skill while its menu is open.
+  // F2149. Move back across the skill while its menu is open.
   // A preview that opens after the menu takes Escape and strands focus in the menu.
   await page.mouse.move(0, 0);
   await tile.locator(".home-open").hover();

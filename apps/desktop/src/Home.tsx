@@ -698,7 +698,7 @@ function SkillTile({ skill: s, strength: k, onOpen, onStart, more, ...trigger }:
   );
   if (!due || PHONE) return tile;
   function preview(open: boolean) {
-    // F-new-skill-menu. The hover delay can end after a menu opens. A preview on top would take Escape.
+    // F2149. The hover delay can end after a menu opens. A preview on top would take Escape.
     if (open && document.querySelector('[role="menu"][data-state="open"]')) return;
     setShowFan(open);
     // Focus and pointer entry can both finish their delays before the first read answers.
