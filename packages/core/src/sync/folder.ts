@@ -109,7 +109,13 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
       else if (e.isFile()) out.push(rel);
     }
   };
+  // One folder per sync, named by when it ran, in what never syncs.
+  const aside = join(lib.root, ".ore", "conflicts", new Date().toISOString().replace(/[:.]/g, "-"));
   return {
+    keep: async (p, bytes) => {
+      at(p);
+      onDisk(p, () => writeAtomic(join(aside, p), bytes));
+    },
     async list() {
       const out: string[] = [];
       walk(lib.root, out);

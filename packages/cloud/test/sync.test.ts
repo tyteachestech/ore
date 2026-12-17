@@ -35,7 +35,7 @@ function memSync(opts: { room?: number; history?: number; now?: () => number } =
 
 function memFiles(start: Record<string, string> = {}) {
   const map = new Map<string, Uint8Array>(Object.entries(start).map(([k, v]) => [k, enc.encode(v)]));
-  const files: Files = { list: async () => [...map.keys()], read: async (p) => map.get(p) ?? null, write: async (p, b) => void map.set(p, b), remove: async (p) => void map.delete(p) };
+  const files: Files = { list: async () => [...map.keys()], read: async (p) => map.get(p) ?? null, write: async (p, b) => void map.set(p, b), remove: async (p) => void map.delete(p), keep: async () => {} };
   return { files, map };
 }
 

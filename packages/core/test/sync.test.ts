@@ -56,9 +56,11 @@ function memFiles(start: Record<string, string> = {}) {
     read: async (p) => map.get(p) ?? null,
     write: async (p, b) => void map.set(p, b),
     remove: async (p) => void map.delete(p),
+    keep: async (p, b) => void kept.set(p, dec.decode(b)),
   };
+  const kept = new Map<string, string>();
   const text = () => Object.fromEntries([...map].sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, dec.decode(v)]));
-  return { files, map, text };
+  return { files, map, text, kept };
 }
 
 async function devices(n: number, remote: Remote, start: Record<string, string>[] = []) {
@@ -607,7 +609,45 @@ describe("devices in step", () => {
     expect(phone!.text()).toEqual(mac!.text());
   });
 
-  test("a base the server no longer keeps (offline past its 30 days): the merge goes on as a conflict, and sync doesn't stall", async () => {
+  test("a device that lost its sync history never overwrites newer work: the server's copy stands and its own is set aside (F2163)", async () => {
+    const s = standIn();
+    const [mac, phone] = await devices(2, s.remote, [{ "skills.yaml": "x: 1", "items/a/meta.json": '{"title":"Old"}', "items/a/doc.md": "same" }]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    mac!.map.set("items/a/meta.json", enc.encode('{"title":"New"}'));
+    await sync(mac!.d);
+    // The phone's page storage was cleared: its files are as they last synced, its history is gone.
+    phone!.d.state = emptyState();
+    const r = await sync(phone!.d);
+    expect(r.replaced).toEqual(["items/a/meta.json"]);
+    expect(r.conflicts).toEqual([]);
+    expect(Object.fromEntries(phone!.kept)).toEqual({ "items/a/meta.json": '{"title":"Old"}' });
+    await sync(mac!.d);
+    expect(mac!.text()["items/a/meta.json"]).toBe('{"title":"New"}');
+    expect(phone!.text()).toEqual(mac!.text());
+    expect(mac!.kept.size).toBe(0);
+    // Nothing more to say or set aside on the next sync.
+    expect((await sync(phone!.d)).replaced).toBeUndefined();
+    expect(phone!.kept.size).toBe(1);
+  });
+
+  test("two devices in step that each made the same new note: the later sync's stands and the other is a version, as before (F2163)", async () => {
+    const s = standIn();
+    const [mac, phone] = await devices(2, s.remote, [{ "skills.yaml": "x: 1" }]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    mac!.map.set("items/a/notes.md", enc.encode("mac's first note"));
+    phone!.map.set("items/a/notes.md", enc.encode("phone's first note"));
+    await sync(mac!.d);
+    const r = await sync(phone!.d);
+    expect(r.conflicts).toEqual(["items/a/notes.md"]);
+    expect(r.replaced).toBeUndefined();
+    expect(phone!.kept.size).toBe(0);
+    await sync(mac!.d);
+    expect(mac!.text()["items/a/notes.md"]).toBe("phone's first note");
+  });
+
+  test("a base the server no longer keeps (offline past its 30 days): the server's copy stands, this device's is set aside, and sync doesn't stall", async () => {
     const s = standIn();
     const [mac, phone] = await devices(2, s.remote, [{ "n.md": "a" }]);
     await sync(mac!.d);
@@ -616,9 +656,11 @@ describe("devices in step", () => {
     phone!.map.set("n.md", enc.encode("phone"));
     await sync(mac!.d);
     s.blobs.delete(phone!.d.state.files[Object.keys(phone!.d.state.files)[0]!]!.blob!);
-    expect((await sync(phone!.d)).conflicts).toEqual(["n.md"]);
+    expect((await sync(phone!.d)).replaced).toEqual(["n.md"]);
     await sync(mac!.d);
-    expect(mac!.text()).toEqual({ "n.md": "phone" });
+    expect(mac!.text()).toEqual({ "n.md": "mac" });
+    expect(phone!.text()).toEqual({ "n.md": "mac" });
+    expect(Object.fromEntries(phone!.kept)).toEqual({ "n.md": "phone" });
   });
 
   test("another device winning every round: the sync says changes still wait", async () => {
@@ -991,4 +1033,22 @@ describe("a library that lost its files", () => {
     await sync(phone!.d);
     expect(Object.keys(phone!.text())).toEqual(["cards/c0.md", "skills.yaml"]);
   });
+});
+
+test("the Mac sets a replaced copy aside in .ore/conflicts, which never syncs (F2163)", async () => {
+  const { readdirSync, readFileSync, writeFileSync, mkdirSync } = await import("node:fs");
+  const { remote } = standIn();
+  const keys = await keysFrom(newLibraryKey());
+  const mac = await tempLibrary(), other = await tempLibrary();
+  for (const [lib, title] of [[mac, "Mine"], [other, "Synced"]] as const) {
+    mkdirSync(join(lib.root, "items/a"), { recursive: true });
+    writeFileSync(join(lib.root, "items/a/meta.json"), `{"title":"${title}"}`);
+  }
+  await sync({ keys, remote, files: folderFiles(other), state: emptyState() });
+  const r = await sync({ keys, remote, files: folderFiles(mac), state: emptyState() });
+  expect(r.replaced).toContain("items/a/meta.json");
+  expect(readFileSync(join(mac.root, "items/a/meta.json"), "utf8")).toBe('{"title":"Synced"}');
+  const [stamp] = readdirSync(join(mac.root, ".ore/conflicts"));
+  expect(readFileSync(join(mac.root, ".ore/conflicts", stamp!, "items/a/meta.json"), "utf8")).toBe('{"title":"Mine"}');
+  expect((await folderFiles(mac).list()).some((p) => p.startsWith(".ore"))).toBe(false);
 });
