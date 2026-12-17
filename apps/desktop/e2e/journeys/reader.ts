@@ -233,7 +233,11 @@ journey("reader: after a jump or a long scroll a chip goes back to where he was,
   if (!lifted[0] || lifted[1] === "none") throw new Error(`a toast with the chip up does not stand above it (${lifted})`);
   await section(30);
   await chip.click();
-  await until("the chip goes back to where he was", async () => Math.abs((await top()) - from) < 4);
+  // Says where it ended up when it does not: the timeout alone could not tell a page that never moved from one
+  // put back a few lines off (F-new-chip-back-flake).
+  await until("the chip goes back to where he was", async () => Math.abs((await top()) - from) < 4).catch(async (e) => {
+    throw new Error(`${(e as Error).message}: the page is at ${await top()}, he left ${from}, the chip is ${(await chip.count()) ? "still up" : "gone"}`);
+  });
   await until("and is gone", async () => !(await chip.count()));
   await page.waitForTimeout(500);
   if (await chip.count()) throw new Error("the scroll back brought the chip up again");
