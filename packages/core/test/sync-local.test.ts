@@ -393,7 +393,7 @@ test("a CLI watch on the previous folder ends after another command switches the
   }
 }, 20_000);
 
-// F-new-retired-original
+// F2171
 test("after the move the old iCloud folder is closed: opening it names where the library lives now, and it opens again only if that copy is gone", async () => {
   const { root, cloud, ore, env } = await mac();
   ore("local", "--confirm");
