@@ -1,4 +1,4 @@
-// F-new-ocr-band. Compile alongside the real Mac helper. Vision reads the first band of
+// F2144. Compile alongside the real Mac helper. Vision reads the first band of
 // a screenshot or the first selected PDF page, then stops. No test switch in Ore.
 import Vision
 import Foundation

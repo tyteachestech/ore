@@ -2683,7 +2683,7 @@ describe("import coverage: text recognition", () => {
     }
   });
 
-  // F-new-ocr-band. The first band contains enough text to pass the normal length check.
+  // F2144. The first band contains enough text to pass the normal length check.
   test("a failed screenshot band refuses the partial text and saves no source", async () => {
     const lib = await tempLibrary();
     const dir = mkdtempSync(join(tmpdir(), "ore-ocr-band-"));
@@ -2705,7 +2705,7 @@ describe("import coverage: text recognition", () => {
         expect(listItems(lib)).toHaveLength(0);
         if (process.platform === "darwin") expect(readFileSync(bin + ".first", "utf8")).toContain(first);
       }
-      // F-new-ocr-selected. Mixed PDFs request specific pages and show SCAN_UNREAD
+      // F2145. Mixed PDFs request specific pages and show SCAN_UNREAD
       // at each empty slot. A whole scan cannot use that fallback.
       if (process.platform === "darwin") {
         const pdf = readFileSync(file("mixed-scan.pdf"));
