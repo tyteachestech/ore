@@ -1,27 +1,35 @@
 import { join } from "node:path";
 import { copyFileSync, rmSync, writeFileSync } from "node:fs";
-import { AGENTS, FIXTURES, highlightMenu, hold, journey, LIB, openSource, ore, release, reveal, select, settled, TESTING, until } from "../harness";
+import { AGENTS, FIXTURES, highlightMenu, hold, journey, LIB, openSource, ore, pointAt, release, reveal, select, settled, TESTING, until } from "../harness";
 
 // F129
 journey("highlight popup: on a recording, each type's name stays on one line, and Play from here is on the highlight's right-click menu", async (page) => {
   await openSource(page, "Lecture 4");
   await page.locator(".page.video").waitFor();
   await select(page, "testing yourself");
-  // F130: a recording has no video, so its Play says only "Play from here".
-  await highlightMenu(page, "testing yourself", "Play from here");
-  const tall = await page.locator(".popup .intents .intent").evaluateAll((els) =>
+  // F-new-recording-labels: right-click closes the popup. Measure the words while all three buttons are still in it.
+  const types = page.locator(".popup .intents .intent");
+  await types.first().waitFor();
+  const names = await types.allTextContents();
+  const tall = await types.evaluateAll((els) =>
     els
       .filter((el) => {
-        // The button keeps its height, so a wrapped name shows only as a second line of text.
+        // The button keeps its height. Measure its label between the icon and checkmark.
+        const text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode();
+        if (!text) return true;
         const r = document.createRange();
-        r.selectNodeContents(el.lastChild!);
+        r.selectNodeContents(text);
         return new Set([...r.getClientRects()].map((c) => Math.round(c.top))).size > 1 || el.scrollWidth > el.clientWidth;
       })
       .map((el) => el.textContent),
   );
+  // F130: a recording has no video, so its Play says only "Play from here".
+  await highlightMenu(page, "testing yourself", "Play from here");
   // Leaves the recording with the highlights it came with: a later journey counts its ticks.
   await highlightMenu(page, "testing yourself", "Remove highlight");
   await page.locator(".popup").waitFor({ state: "detached" });
+  await settled(page);
+  if (names.join(", ") !== "Key point, Question, Try it") throw new Error(`missing highlight types: ${JSON.stringify(names)}`);
   if (tall.length) throw new Error(`wrapped or cut: ${tall.join(", ")}`);
 });
 
@@ -151,7 +159,11 @@ journey("a recording whose file is slow says it is loading, and one that never c
   await openSource(page, "Lecture 4");
   const player = page.locator(".player.audio");
   await player.getByText("Loading the recording…").waitFor();
+  // F-new-recording-jump: when the wait moved the transcript a line, a drag across these words saved the ones below.
+  const at = async () => (await pointAt(page, "testing yourself")).y;
+  const loading = await at();
   await player.getByText("The recording hasn’t loaded. Its transcript is below.").waitFor({ timeout: 20_000 });
+  const failed = await at();
   if (await player.getByText("Loading the recording…").count()) throw new Error("the loading line stayed beside the message");
   // Try again asks for it once more, and waits again.
   const asked = held.length;
@@ -163,6 +175,8 @@ journey("a recording whose file is slow says it is loading, and one that never c
   for (const go of held.splice(0)) await go().catch(() => {});
   await until("the recording loads and its length shows", async () => (await player.locator(".time").innerText()).includes("1:00"));
   if (await player.locator(".video-error").count()) throw new Error("a message stayed once the recording loaded");
+  const ready = await at();
+  if (loading !== ready || failed !== ready) throw new Error(`the transcript moved from ${loading} to ${failed} to ${ready}`);
 });
 
 journey("a recording: a finger's scroll away from the spoken line stops following it, as the wheel does, and Back to current shows (D49)", async (page) => {
@@ -599,11 +613,28 @@ journey("Add audiobook… is its own step: ⌘Z takes the audiobook away, never 
 journey("a recording whose file can't be read says so with Try again, and it plays once the file is back (F1023)", async (page) => {
   // The file fails outright (a drive asleep, a sync still bringing it), unlike the stalled one above.
   await page.route(/\/file\?p=.*\.wav/, (route) => route.abort());
+  // F-new-recording-wrap: he left a wide note beside the transcript, with little room for the player.
+  await page.setViewportSize({ width: 1102, height: 800 }); // just wide enough to leave the sidebar open
+  await page.evaluate(() => localStorage.setItem("ore.notewidth", "740"));
   await openSource(page, "Lecture 4");
   const player = page.locator(".player.audio");
   await player.getByText("This recording won’t play here. Its transcript is below.").waitFor({ timeout: 20_000 });
+  const fits = await player.locator(".video-error").evaluate((el) => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth);
+  if (!fits) throw new Error("the recording error spills out of the player beside a wide note");
   await page.unroute(/\/file\?p=.*\.wav/);
   await player.getByRole("button", { name: "Try again" }).click();
+  await until("the player's buttons work again", async () => (await player.getByRole("button", { name: "Play", exact: true }).isEnabled()));
+  // F-new-recording-speed: the note mustn't cover any of the controls once the recording comes back.
+  const speed = player.getByRole("button", { name: /Playback speed/ });
+  const covered = await speed.evaluate((el) => {
+    const b = el.getBoundingClientRect();
+    return !el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
+  });
+  if (covered) throw new Error("the note covers playback speed after Try again");
+  await speed.click();
+  await page.locator(".popover.speed").waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Hide side panel" }).click(); // The length shows in the wider player.
   await until("the recording loads and its length shows", async () => (await player.locator(".time").innerText()).includes("1:00"));
   if (await player.locator(".video-error").count()) throw new Error("a message stayed once the recording loaded");
 });
