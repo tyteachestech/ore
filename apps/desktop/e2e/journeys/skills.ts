@@ -322,7 +322,7 @@ journey("skill page: the sources' folder tabs show To read, Done and the row det
   await page.keyboard.press("Escape");
   await tabs.getByRole("tab", { name: "To read" }).click();
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
-  // The skill page's one tab row: its note beside the lists of sources (D-new-skill-note-first).
+  // The skill page's one tab row: its note beside the lists of sources (D437).
   tabs = page.getByRole("tablist", { name: "Learning views" });
   const on = (name: string) => tabs.getByRole("tab", { name }).getAttribute("aria-selected");
   await until("a skill opens on its note", async () => (await on("Note")) === "true");

@@ -4907,7 +4907,7 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .popup .intents .intent:focus-visible { outline-offset: 1px; }
 .phone .popup .intents .intent { gap: 3px; }
 
-/* The skill page on the Mac (D-new-skill-note-first): the note is the page. */
+/* The skill page on the Mac (D437): the note is the page. */
 .mac .skill-hero { display: grid; grid-template-columns: var(--cols); justify-content: center; align-items: start; gap: 0; padding: 22px 40px 28px; }
 .mac .skill-hero > .skill-badge { grid-column: 1; }
 .mac .skill-hero > .skill-title { grid-column: 3; }

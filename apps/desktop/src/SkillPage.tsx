@@ -35,7 +35,7 @@ type Props = {
   skill: Skill;
   /** The list's title: which sources it shows (To read, Done, Archived). */
   view: ReactNode;
-  /** The Mac's page tabs beside Note (D-new-skill-note-first): which list of sources shows, whether Archived has any, how to change it, and the rows' details menu. */
+  /** The Mac's page tabs beside Note (D437): which list of sources shows, whether Archived has any, how to change it, and the rows' details menu. */
   sources?: { status: string; archived: boolean; go: (s: never, focusList?: boolean) => void; details: ReactNode };
   /** The sources' search (D203): what is typed narrows the list below; `keys` moves from the field into the rows. */
   search: { value: string; set: (v: string) => void; keys: (e: ReactKeyboardEvent<HTMLInputElement>) => void };
@@ -73,7 +73,7 @@ type Props = {
 };
 
 
-/** A skill's page (D46). On the Mac the note is the page (D-new-skill-note-first): one tab row, Note beside the
+/** A skill's page (D46). On the Mac the note is the page (D437): one tab row, Note beside the
  *  lists of sources, over a single scroll; his try, his questions (D47) and the note's outline sit in a quiet side
  *  column he can hide. The iPhone keeps its one column, the note behind its own row. */
 export function SkillPage({ skill, view, sources, search, targets, blocked, onOpen, onQuestion, onMatches, onReview, onOpenSource, onAdded, onAddSource, onSkillChanged, importance, onBringBack, notify, findInNote, onFound, children, noteRow, sub, onSub }: Props) {

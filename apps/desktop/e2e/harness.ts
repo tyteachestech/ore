@@ -553,7 +553,7 @@ export async function noteSaved(page: Page) {
   await settled(page);
 }
 
-/** A Mac skill page opens on its note (D-new-skill-note-first): this shows its To read list. */
+/** A Mac skill page opens on its note (D437): this shows its To read list. */
 export async function toRead(page: Page) {
   await page.locator(".skill-tabs").getByRole("tab", { name: "To read" }).click();
 }

@@ -659,7 +659,7 @@ journey("list drag to select in WebKit: the box selects the rows it crosses with
   await page.keyboard.press("Escape");
   await until("Esc clears it", async () => !(await pickedRows(page)).length);
   // (Words selected in a skill's note used to share the page with its sources, so a press on the list's blank space
-  // had to let them go. Since D-new-skill-note-first the note and the sources are separate tabs: no list's blank
+  // had to let them go. Since D437 the note and the sources are separate tabs: no list's blank
   // space sits beside a note on any screen.)
 }, "webkit");
 
