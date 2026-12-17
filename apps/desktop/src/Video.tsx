@@ -358,7 +358,7 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
         coming.current = null;
         loaded = true;
         setReady(true);
-        setError((e) => (e === -3 ? null : e));
+        setError(null); // A late file or a seek back to a readable part replaces the failed one.
         if (play) void a.play().catch(() => setPlaying(false));
       },
       play: () => (setPlaying(true), setStarted(true), setEnded(false)),

@@ -170,6 +170,23 @@ test("Pause pressed while a book's next part is still on its way keeps it paused
   act(() => root.unmount());
 });
 
+test("seeking away from an unreadable audiobook part brings back the player once the chosen part loads", () => {
+  let player: ReturnType<typeof useAudio> | undefined;
+  const Probe = () => ((player = useAudio(PARTS.files[0]!.file, "parts-recover", PARTS)), null);
+  const root = createRoot(document.createElement("div"));
+  act(() => root.render(<Probe />));
+  const a = FakeAudio.last;
+  act(() => a.loaded(120));
+  act(() => player!.seek(150));
+  act(() => void a.dispatchEvent(new Event("error")));
+  expect(player!.error).toBe(-2);
+  act(() => player!.seek(10));
+  act(() => a.loaded(120));
+  expect(player!.time()).toBe(10);
+  expect(player!.error).toBeNull();
+  act(() => root.unmount());
+});
+
 test("a part of a book that fails says so, and Try again asks for that part at his place, not where the book was opened", () => {
   localStorage.setItem("ore.video.parts4", "10");
   let player: ReturnType<typeof useAudio> | undefined;
