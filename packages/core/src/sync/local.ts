@@ -1,7 +1,7 @@
 import { closeSync, constants, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, readlinkSync, realpathSync, renameSync, symlinkSync, unlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { openLibrary, paths } from "../library.ts";
+import { openLibrary, paths, retiredMark } from "../library.ts";
 import { missingDocument } from "../items.ts";
 import { withLock } from "../lock.ts";
 import { writeAtomic } from "../fsutil.ts";
@@ -98,12 +98,23 @@ function finishReceipt(root: string, receipt: string, local: string, directory: 
   catch (e) { if (linkedFolder(root, receipt) !== "local") throw e; }
 }
 
+// Once ~/Ore is the verified local copy, the iCloud original says so, so nothing opens it as the live library
+// again (D435). Written last and only there; a refused write (iCloud gone, read-only) changes nothing else.
+export function retire(local: string) {
+  try {
+    if (existsSync(join(original(), ".ore")) && !existsSync(retiredMark(original()))) {
+      writeAtomic(retiredMark(original()), JSON.stringify({ movedTo: local, at: new Date().toISOString() }));
+    }
+  } catch { /* the next move or sync tries again */ }
+}
+
 export async function copyLocal(root: string, known: string[], receipt: string) {
   const folder = linkedFolder(root, receipt);
   if (folder === "local") {
     // The switch may have completed just before the process died. Finish the receipt without copying again.
     const saved = JSON.parse(readFileSync(receipt, "utf8"));
     if (saved.before) finishReceipt(root, receipt, saved.local, saved.directory);
+    retire(saved.local);
     return { local: saved.local as string, original: original() };
   }
   if (folder !== "icloud" || realpathSync(root) !== original()) {
@@ -150,6 +161,7 @@ export async function copyLocal(root: string, known: string[], receipt: string) 
       throw e;
     }
     finishReceipt(root, receipt, local, directory);
+    retire(local);
     return { local, original: lib.root, files: before.files.size };
   }));
 }
