@@ -814,14 +814,15 @@ function copyReviewRows(db: Database, path: string) {
   // one second to clear rather than losing the end of a rated session.
   db.exec("pragma busy_timeout = 1000");
   const attach = (suffix = "") => db.run("attach database ? as previous", [Bun.pathToFileURL(path).href + "?mode=ro" + suffix]);
-  // SQLite still wants to create WAL sidecars in a read-only folder.
-  // Only a closed, unchanged file can be read without them. Never bypass a WAL.
-  const closedStamp = () => ["-wal", "-shm", "-journal"].some((s) => existsSync(path + s)) ? undefined : fileStamp(statSync(path));
+  // SQLite may leave -shm behind when an exclusive writer closes. It indexes
+  // the WAL but holds no transactions itself. Never bypass a journal or WAL,
+  // and discard the read if either appears or the checkpoint changes.
+  const checkpointStamp = () => ["-wal", "-journal"].some(s => statSync(path + s, { throwIfNoEntry: false })) ? undefined : fileStamp(statSync(path));
   let stamp: string | undefined;
   try { attach(); }
   catch (e) {
     if (!["SQLITE_READONLY_DIRECTORY", "SQLITE_CANTOPEN"].includes((e as { code: string }).code)) throw e;
-    stamp = closedStamp();
+    stamp = checkpointStamp();
     if (!stamp) throw e;
     attach("&immutable=1");
   }
@@ -834,7 +835,7 @@ function copyReviewRows(db: Database, path: string) {
       db.run("insert into meta values ('fts', ?)", [SEARCH_LATER]);
     })();
   } finally { db.exec("detach database previous"); }
-  if (stamp && stamp !== closedStamp()) throw new Error("The read-only index changed while opening Review. Try again.");
+  if (stamp && stamp !== checkpointStamp()) throw new Error("The read-only index changed while opening Review. Try again.");
 }
 
 /** Pin the exercise states to the same index read as their log stamps. A quick quiz or sync

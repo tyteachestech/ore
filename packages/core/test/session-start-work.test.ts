@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
-import { chmodSync, existsSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { writeNewCard } from "../src/cards.ts";
 import { addHighlight } from "../src/annotations.ts";
@@ -8,7 +8,7 @@ import { withIndex } from "../src/db.ts";
 import { renameItem, setItemPriority } from "../src/items.ts";
 import { paths } from "../src/library.ts";
 import { setNotes } from "../src/notes.ts";
-import { readSessions, startSession } from "../src/sessions.ts";
+import { endSession, readSessions, startSession } from "../src/sessions.ts";
 import { setSkillLook } from "../src/skills.ts";
 import { addText } from "../src/ingest/index.ts";
 import { dueQueue, recordReview } from "../src/study.ts";
@@ -101,7 +101,7 @@ test("a busy index keeps a downloading source’s importance and refuses missing
 });
 
 // F1909, F1910
-for (const state of ["an old index", "a checkpoint without sidecars", "a damaged index", "no index", "no folder"]) test(`a read-only index directory still shows current progress with ${state}`, async () => {
+for (const state of ["an old index", "a checkpoint without sidecars", "a checkpoint with only shared memory left", "a damaged index", "no index", "no folder"]) test(`a read-only index directory still shows current progress with ${state}`, async () => {
   const lib = await tempLibrary();
   const item = await addText(lib, "# Cooking\n\nTaste as you go.");
   await setItemPriority(lib, item.meta.id, "P3");
@@ -110,14 +110,21 @@ for (const state of ["an old index", "a checkpoint without sidecars", "a damaged
   expect(today(lib, now).due).toBe(1);
   const file = paths.index(lib);
   const present = !state.startsWith("no ");
-  if (state === "a checkpoint without sidecars") {
+  if (state.startsWith("a checkpoint")) {
     const db = new Database(file);
-    try { db.exec("pragma wal_checkpoint(truncate)"); }
-    finally { db.close(); }
+    const shm = file + "-shm";
+    let shared: Buffer;
+    try {
+      db.exec("pragma wal_checkpoint(truncate)");
+      shared = readFileSync(shm);
+    } finally { db.close(); }
     for (const suffix of ["-wal", "-shm"]) rmSync(file + suffix, { force: true });
+    // F-new-finish-shm: the Mac writer can close after checkpointing and leave just this file.
+    if (state === "a checkpoint with only shared memory left") writeFileSync(shm, shared);
   }
   if (!present) rmSync(file);
-  await recordReview(lib, card.meta.id, { confidence: 2, rating: 3, now });
+  const session = await startSession(lib, now);
+  await recordReview(lib, card.meta.id, { confidence: 2, rating: 3, now, session: session.id });
   if (state === "a damaged index") writeFileSync(file, "incomplete download"); // F1911
   else if (present) renameSync(item.docPath, join(item.dir, ".doc.md.icloud"));
   if (state === "no folder") rmSync(dirname(file), { recursive: true });
@@ -127,6 +134,8 @@ for (const state of ["an old index", "a checkpoint without sidecars", "a damaged
   try {
     if (original) chmodSync(file, 0o444);
     chmodSync(folder, 0o555);
+    expect(await endSession(lib, now, "check", session.id)).toMatchObject({ id: session.id, kept: 1, reviews: 1 });
+    expect(readSessions(lib).filter(r => r.type === "end" && r.id === session.id)).toHaveLength(1);
     expect(today(lib, now).due).toBe(0);
     expect(dueQueue(lib, now)).toEqual([]);
     expect(dueQueue(lib, new Date("2027-01-15T12:00:00"))[0]?.priority).toBe("P3");
