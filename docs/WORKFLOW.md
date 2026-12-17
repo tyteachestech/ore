@@ -1,6 +1,6 @@
 # Merging changes and updating Ore
 
-A merge updates the source checkout. The everyday Mac app changes only on deliberate promotion or rollback. Physical iPhone installs are paused while Ore stabilizes (D433).
+A merge updates the source checkout. The everyday Mac app changes only on deliberate promotion or rollback. The iPhone app changes only when Tyler asks for an install (D433).
 
 ## Merge as you go
 - Tyler has standing approval for a thread to merge its own PR once CI is green (typecheck, tests, build, e2e), without waiting for his review. Flag anything risky first, such as a change to the library's file format.
@@ -48,7 +48,7 @@ Rollback works offline. It checks both signatures and both pairs of hashes again
 
 ## iPhone during stabilization
 
-Use the Simulator for testing. `bun run phone:install --status` only reads a paired phone's build number. `--build-only` prepares a local archive without contacting a phone. The bare command refuses. A build number counts commits and can match several branches. The old installer kept no verified rollback archive. The status alone cannot establish which signed copy would restore the phone app. Tyler lifted the pause on 2026-12-16 (D433, amended): a physical install happens when he asks for one. Until the installer gets its install step back, build with `bun run phone:install --build-only` in `~/Developer/ore` on master, then `xcrun devicectl device install app --device <udid> apps/phone/src-tauri/gen/apple/build/arm64/Ore.ipa`, and read the result with `--status`. No way back is kept: he said he does not need one.
+Use the Simulator for testing. `bun run phone:install --status` only reads a paired phone's build number. `--build-only` prepares a local archive without contacting a phone. `--install` builds, puts the build on the paired iPhone and prints what the phone then runs. The bare command refuses. A build number counts commits and can match several branches. The old installer kept no verified rollback archive. The status alone cannot establish which signed copy would restore the phone app. Tyler lifted the pause on 2026-12-16 (D433, amended): a physical install happens when he asks for one. Run `bun run phone:install --install` in `~/Developer/ore` on master. No way back is kept: he said he does not need one.
 
 ## What the iPhone holds: look, don't ask
 

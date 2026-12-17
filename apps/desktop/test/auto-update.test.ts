@@ -67,9 +67,9 @@ test("a failed Nightly build on master cannot retry the everyday install", () =>
   expect(existsSync(join(home, "retry"))).toBe(false);
 });
 
-test("the legacy phone installer refuses before reaching any device", () => {
+test("the phone installer run bare refuses before reaching any device", () => {
   const result = run("../../phone/scripts/install.ts");
   expect(result.exitCode).not.toBe(0);
-  expect(result.stderr.toString()).toContain("paused");
+  expect(result.stderr.toString()).toContain("--install");
   expect(existsSync(attempts)).toBe(false);
 });
