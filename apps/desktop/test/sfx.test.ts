@@ -168,7 +168,7 @@ describe("review sounds", () => {
   });
 });
 
-// F-new-review-audio. Opening an output device can block the WebKit thread for half a second.
+// F2146. Opening an output device can block the WebKit thread for half a second.
 // Exercise the real warm-up and first play, supplying only the web APIs and one bundled sound.
 test("Review prepares the first tick without opening the speakers", async () => {
   const calls: string[] = [];
@@ -205,7 +205,7 @@ test("Review prepares the first tick without opening the speakers", async () => 
     sounds.warm();
     await Bun.sleep(0);
     expect(calls).toEqual(["decode"]);
-    // F-new-review-speakers. A missing output must not abort showing the answer.
+    // F2147. A missing output must not abort showing the answer.
     expect(() => sounds.sfx("tap")).not.toThrow();
     expect(calls).toEqual(["decode", "open"]);
     unavailable = false;
@@ -213,7 +213,7 @@ test("Review prepares the first tick without opening the speakers", async () => 
     await Bun.sleep(0);
     expect(calls).toEqual(["decode", "open", "open", "play"]);
 
-    // F-new-review-decoder. If WebKit rejects offline decoding, play through
+    // F2148. If WebKit rejects offline decoding, play through
     // the output opened on the first tap as on a device without that API.
     calls.length = 0;
     g.OfflineAudioContext = class {

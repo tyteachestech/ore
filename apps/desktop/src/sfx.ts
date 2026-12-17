@@ -61,12 +61,12 @@ function audio() {
     if (ctx.state !== "running") void ctx.resume().catch(() => {});
     return ctx;
   } catch {
-    // F-new-review-speakers. Show the answer even if the device is unavailable.
+    // F2147. Show the answer even if the device is unavailable.
     return null;
   }
 }
 
-// F-new-review-audio. WebKit can block for hundreds of milliseconds opening the output.
+// F2146. WebKit can block for hundreds of milliseconds opening the output.
 // Decode the short clips offline until a gesture actually needs sound.
 let decoder: OfflineAudioContext | undefined;
 function buffer(id: Sound): Promise<AudioBuffer | null> {
@@ -80,7 +80,7 @@ function buffer(id: Sound): Promise<AudioBuffer | null> {
         return reader.decodeAudioData(a);
       })
       .catch(() => {
-        // F-new-review-decoder. If the first tap arrived during a failed warm-up,
+        // F2148. If the first tap arrived during a failed warm-up,
         // it is already waiting on this promise. Try the live decoder once.
         if (preparing) {
           buffers.delete(id);
