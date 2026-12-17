@@ -126,7 +126,7 @@ for (const [state, label] of [
       shared = readFileSync(shm);
     } finally { db.close(); }
     for (const suffix of ["-wal", "-shm"]) rmSync(file + suffix, { force: true });
-    // F-new-finish-shm: the Mac writer can close after checkpointing and leave just this file.
+    // F2141: the Mac writer can close after checkpointing and leave just this file.
     if (state === "shm") writeFileSync(shm, shared);
   }
   if (!present) rmSync(file);
