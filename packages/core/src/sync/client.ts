@@ -61,6 +61,13 @@ export class Away extends Error {}
 /** A file this disk cannot store until a name on one device changes (F1387). */
 export class BlockedPath extends Error {}
 
+/** Said when the library's own settings file, which every library has and sync has seen here, is gone from the folder. */
+export const LIBRARY_GONE = "This library’s folder is missing its files. Ore Sync is paused so nothing is deleted on your other devices. Put the folder back, then sync again.";
+
+const SETTINGS = "skills.yaml";
+/** Files in folders that, all gone at once, mean the folder was lost and not that he deleted them. */
+const MANY = 10;
+
 export const WRONG_KEY = "This device's recovery code doesn't open your synced library. Turn Ore Sync off here, then join with the code from your other device.";
 
 /** What a device keeps between runs, per device (in `.ore/`, which never syncs): the last log entry it took, and
@@ -207,6 +214,16 @@ const ROUNDS = 5;
 /** Brings this device and the server into step. `state` is changed in place: save it after, even on a throw. */
 export async function sync(device: Device): Promise<Result> {
   const result: Result = { conflicts: [], changed: 0 };
+  // A file that synced and is no longer listed is sent as a delete. A folder that lost everything (a volume not
+  // mounted, a restore cut off, a folder made again by `ore init`) would delete the library on every device, so it
+  // stops here, before a pull can write into it and make it look alive. Every library has skills.yaml and nothing
+  // in Ore removes it; `ore init` writes only top-level files, so a fresh folder holds none of the rest.
+  const known = Object.values(device.state.files).filter((f) => f.hash !== null);
+  const inFolders = known.filter((f) => f.path.includes("/"));
+  if (known.some((f) => f.path === SETTINGS) || inFolders.length >= MANY) {
+    const listed = new Set(await device.files.list());
+    if ((known.some((f) => f.path === SETTINGS) && !listed.has(SETTINGS)) || (inFolders.length >= MANY && !inFolders.some((f) => listed.has(f.path)))) throw new Error(LIBRARY_GONE);
+  }
   for (let round = 0; round < ROUNDS; round++) {
     await pull(device, result);
     // The next upload can replace the server's only current pointer to the other note. Keep it locally

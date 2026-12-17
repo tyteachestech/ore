@@ -127,7 +127,8 @@ export async function promote(args: string[], machine: Machine) {
   const valid = args.length === 2 || (action === "promote" && flag === "--check" && args.length === 3);
   if (!valid || (action !== "promote" && action !== "rollback") || !sha || !/^[a-f0-9]{40}$/.test(sha))
     throw new Error("Use bun run app:promote <full master SHA> [--check] or bun run app:rollback <full promoted SHA>.");
-  machine.run(["bun", "apps/desktop/scripts/mac-load.ts", "check", "--alone"], { cwd: machine.repo, live: true });
+  // The load check keeps the timing honest. Going back times nothing and must work when the Mac is at its worst.
+  if (action === "promote") machine.run(["bun", "apps/desktop/scripts/mac-load.ts", "check", "--alone"], { cwd: machine.repo, live: true });
   const { state } = machine;
   mkdirSync(state, { recursive: true, mode: 0o700 });
   if (realpathSync(state) !== state || lstatSync(state).uid !== process.getuid?.() || (lstatSync(state).mode & 0o077))

@@ -258,6 +258,9 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 
 const rel = (p: string) => p.slice(disk!.prefix.length + 1);
 function queue(p: string, op: Op) {
+  // The newest write of a path goes to the end of the line. Left in an older write's place, a file put back after
+  // its folder's delete was sent before that delete, and the folder lost it.
+  unsent.delete(rel(p));
   unsent.set(rel(p), op);
   timer ??= setTimeout(flush, 0);
 }
