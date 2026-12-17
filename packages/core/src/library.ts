@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -26,7 +26,19 @@ export function openLibrary(explicit?: string): Library {
     }
     throw new Error(`no library at ${root} (run \`ore init\`, or set ORE_LIBRARY)`);
   }
+  const moved = movedTo(root);
+  if (moved) throw new Error(`This folder is the old iCloud copy of your library. Your library now lives at ${moved}: open ~/Ore instead.`);
   return { root };
+}
+
+/** Where a library went when it left this folder (the iCloud original after `ore sync local`, D435). The mark
+ *  only counts while that copy is there, so it never locks him out of the one copy left. */
+export const retiredMark = (root: string) => join(root, ".ore", "retired.json");
+function movedTo(root: string): string | undefined {
+  try {
+    const to = JSON.parse(readFileSync(retiredMark(root), "utf8")).movedTo;
+    if (typeof to === "string" && existsSync(join(to, "skills.yaml")) && realpathSync(to) !== realpathSync(root)) return to;
+  } catch { /* no mark, or one nobody can read: the folder opens */ }
 }
 
 export const paths = {

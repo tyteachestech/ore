@@ -392,3 +392,25 @@ test("a CLI watch on the previous folder ends after another command switches the
     await child.exited;
   }
 }, 20_000);
+
+// F-new-retired-original
+test("after the move the old iCloud folder is closed: opening it names where the library lives now, and it opens again only if that copy is gone", async () => {
+  const { root, cloud, ore, env } = await mac();
+  ore("local", "--confirm");
+  const local = realpathSync(root);
+  expect(JSON.parse(readFileSync(join(cloud, ".ore/retired.json"), "utf8")).movedTo).toBe(local);
+  expect(existsSync(join(local, ".ore/retired.json"))).toBe(false);
+  const open = (library: string) => Bun.spawnSync([process.execPath, cli, "doctor", "--json"], { env: { ...env, ORE_LIBRARY: library } });
+  const refused = open(cloud);
+  expect(refused.exitCode).not.toBe(0);
+  expect(refused.stderr.toString()).toContain(local);
+  expect(open(root).exitCode).toBe(0);
+  // A Mac moved by an older Ore has no mark yet: the next look at its sync puts it there.
+  rmSync(join(cloud, ".ore/retired.json"));
+  expect(open(cloud).exitCode).toBe(0);
+  expect(ore("local", "--confirm").local).toBe(local);
+  expect(open(cloud).exitCode).not.toBe(0);
+  // The mark never locks him out of the only copy left.
+  renameSync(local, local + "-gone");
+  expect(open(cloud).exitCode).toBe(0);
+});
