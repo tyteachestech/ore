@@ -62,6 +62,7 @@ test("Mac launch starts the login path lookup alongside the window after the rem
   const rust = readFileSync(new URL("../src-tauri/src/main.rs", import.meta.url), "utf8");
   const launch = rust.slice(rust.indexOf("fn main()"), rust.indexOf("tauri::Builder::default()"));
   expect(launch).toMatch(/return remind\(\);[\s\S]*spawn\(login_path\)/);
+  expect(launch).toMatch(/return remind\(\);[\s\S]*spawn\(prepare_today\)/);
 });
 
 test("a lost reply neither clears nor confirms the first usable Home in the surviving document (F1331)", () => {

@@ -3,7 +3,7 @@ use std::env;
 use std::io::{Read, Write};
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::{Path, PathBuf};
-use std::process::{ChildStderr, Command, Output, Stdio};
+use std::process::{Child, ChildStderr, Command, Output, Stdio};
 use std::sync::{Mutex, OnceLock};
 
 /// A release must keep the same command code through a pull or a rollback (D30).
@@ -53,6 +53,36 @@ pub fn command(bin: &Path, args: &[String]) -> (Command, bool) {
     if bundled { cmd.arg("--from-app"); }
     cmd.args(args).arg("--json");
     (cmd, bundled)
+}
+
+// Start the bundled runtime while WebKit is loading. It cannot read the library
+// until execute sends G, so even an edit during startup is in the first answer.
+static FIRST_TODAY: Mutex<Option<(PathBuf, Child)>> = Mutex::new(None);
+
+fn plain_today(cmd: &Command) -> bool {
+    cmd.get_args().eq(["--from-app", "today", "--json"])
+}
+
+fn pipes(cmd: &mut Command, input: bool) -> &mut Command {
+    cmd.stdin(if input { Stdio::piped() } else { Stdio::null() })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+}
+
+/// Called once at launch. Failure leaves the usual on-demand start intact.
+pub fn start_today(cmd: &mut Command) -> bool {
+    if !plain_today(cmd) { return false; }
+    let Ok(child) = pipes(cmd, true).spawn() else { return false };
+    *FIRST_TODAY.lock().unwrap() = Some((cmd.get_program().into(), child));
+    true
+}
+
+pub fn discard_today() {
+    let unused = FIRST_TODAY.lock().unwrap().take();
+    if let Some((_, mut child)) = unused {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
 }
 
 #[derive(PartialEq)]
@@ -129,14 +159,19 @@ pub fn execute(
     job: &Job,
     read_errors: impl Fn(ChildStderr) -> String + Sync,
 ) -> Result<(Output, String), String> {
-    cmd.stdin(if bundled || input.is_some() { Stdio::piped() } else { Stdio::null() })
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+    pipes(cmd, bundled || input.is_some());
+    let mut waiting = if bundled && input.is_none() && job.0.is_none() && plain_today(cmd) {
+        FIRST_TODAY.lock().unwrap()
+            .take_if(|(bin, _)| bin.as_os_str() == cmd.get_program())
+            .map(|(_, child)| child)
+    } else { None };
     // Its own group, so Cancel stops the tools it runs too (yt-dlp, the transcriber).
     if job.0.is_some() { cmd.process_group(0); }
     let mut replaced = false;
     loop {
-        let mut child = job.active(|state| cmd.spawn().inspect(|child| *state = State::Running(child.id())))?
+        let mut child = job.active(|state| {
+            waiting.take().map_or_else(|| cmd.spawn(), Ok).inspect(|child| *state = State::Running(child.id()))
+        })?
             .map_err(|e| format!("could not run ore: {e}"))?;
         let pipe = child.stderr.take().unwrap();
         let (start, sent, output, errors) = std::thread::scope(|scope| {
@@ -233,6 +268,70 @@ mod tests {
         printf saved >>saved
         cat
     "#;
+
+    #[test]
+    // F-new-start-helper
+    fn only_the_first_plain_today_uses_the_waiting_helper_and_reads_the_current_goal() {
+        use std::fs;
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("ore-first-today-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let bin = dir.join("ore-cli");
+        fs::write(&bin, r#"#!/bin/sh
+            printf R
+            printf r >&2
+            test "$(dd bs=1 count=1 2>/dev/null)" = G || exit 2
+            printf '%s ' "$$"
+            cat goal
+        "#).unwrap();
+        fs::set_permissions(&bin, fs::Permissions::from_mode(0o700)).unwrap();
+        let command = || {
+            let mut cmd = Command::new(&bin);
+            cmd.current_dir(&dir).args(["--from-app", "today", "--json"]);
+            cmd
+        };
+        let run = |mut cmd: Command, input: Option<&str>, job: &Job| {
+            let (out, _) = super::execute(&mut cmd, true, input, job, |mut err| {
+                let mut text = String::new();
+                err.read_to_string(&mut text).unwrap();
+                text
+            }).unwrap();
+            assert!(out.status.success());
+            String::from_utf8(out.stdout).unwrap()
+        };
+        fs::write(dir.join("goal"), "10").unwrap();
+        assert!(super::start_today(&mut command()));
+        let pid = {
+            let mut pending = super::FIRST_TODAY.lock().unwrap();
+            let child = &mut pending.as_mut().unwrap().1;
+            child.stderr.as_mut().unwrap().read_exact(&mut [0]).unwrap();
+            child.id()
+        };
+        fs::write(dir.join("goal"), "30").unwrap();
+        let expected = format!("{pid} 30");
+        let mut other = command();
+        other.arg("--skill");
+        assert!(!super::start_today(&mut other));
+        assert_ne!(run(other, None, &Job::default()), expected);
+        let other_bin = dir.join("another-cli");
+        fs::copy(&bin, &other_bin).unwrap();
+        let mut different = Command::new(other_bin);
+        different.current_dir(&dir).args(command().get_args());
+        assert_ne!(run(different, None, &Job::default()), expected);
+        assert_ne!(run(command(), Some("paste"), &Job::default()), expected);
+        assert_ne!(run(command(), None, &Job::new(Some("today".into())).unwrap()), expected);
+        assert_eq!(run(command(), None, &Job::default()), expected);
+        super::discard_today(); // no longer ours to kill
+        assert_ne!(run(command(), None, &Job::default()), expected);
+
+        assert!(super::start_today(&mut command()));
+        let unused = super::FIRST_TODAY.lock().unwrap().as_ref().unwrap().1.id();
+        super::discard_today();
+        assert!(super::FIRST_TODAY.lock().unwrap().is_none());
+        let status = Command::new("kill").args(["-0", &unused.to_string()]).output().unwrap();
+        assert!(!status.status.success(), "the unused child is still present");
+        fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn the_mac_crash_signal_is_a_trap_but_cancel_is_not() {

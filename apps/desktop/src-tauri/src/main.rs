@@ -64,7 +64,7 @@ fn login_path() -> &'static str {
 }
 
 /// The CLI and the PATH it needs for optional tools.
-fn resolve(args: &[String]) -> Result<(PathBuf, String), String> {
+fn library_command(args: &[String]) -> Result<(Command, bool), String> {
     let home = home();
     let (bin, path) = cli::for_command(&home, args, login_path)?;
     // The CLI's folder goes first on the child's PATH, so an AI the CLI starts finds the same `ore`;
@@ -86,15 +86,24 @@ fn resolve(args: &[String]) -> Result<(PathBuf, String), String> {
     .filter(|s| !s.is_empty())
     .collect::<Vec<_>>()
     .join(":");
-    Ok((bin, child_path))
+    let (mut cmd, bundled) = cli::command(&bin, args);
+    cmd.env("PATH", child_path);
+    Ok((cmd, bundled))
+}
+
+fn prepare_today() {
+    let Ok((mut cmd, true)) = library_command(&["today".into()]) else { return };
+    if cli::start_today(&mut cmd) {
+        // If the window never asks for Home, stop and reap the idle helper.
+        thread::sleep(Duration::from_secs(5));
+        cli::discard_today();
+    }
 }
 
 /// Runs `ore <args> --json`. A long step's `{"progress":…}` lines on stderr (`ore add --course`) go to
 /// the window as `ore-progress` events while it runs; the rest of stderr is kept for the error line.
 fn run(args: Vec<String>, stdin: Option<String>, app: Option<AppHandle>, job: cli::Job) -> Result<Value, String> {
-    let (bin, path) = resolve(&args)?;
-    let (mut cmd, bundled) = cli::command(&bin, &args);
-    cmd.env("PATH", path);
+    let (mut cmd, bundled) = library_command(&args)?;
     let (out, err) = cli::execute(&mut cmd, bundled, stdin.as_deref(), &job, |pipe| {
         let mut rest = String::new();
         for line in BufReader::new(pipe).lines().map_while(Result::ok) {
@@ -721,6 +730,7 @@ fn main() {
     // Read the login shell's PATH while WebKit starts. The first command shares the OnceLock and
     // still does the lookup itself if this thread could not start.
     let _ = thread::Builder::new().spawn(login_path);
+    let _ = thread::Builder::new().spawn(prepare_today);
     #[cfg(target_os = "macos")]
     spelling_on();
     #[cfg(not(feature = "webdriver"))]
