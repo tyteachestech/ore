@@ -658,23 +658,9 @@ journey("list drag to select in WebKit: the box selects the rows it crosses with
   await until("⇧↓ goes on from the row the box reached, as after a ⇧-click", async () => (await pickedRows(page)).join() === (await rowTitles(page, 0, 1, 2)).join());
   await page.keyboard.press("Escape");
   await until("Esc clears it", async () => !(await pickedRows(page)).length);
-  // Words selected in a skill's note let go on a press on blank space beside it, as any click lets them go.
-  await page.locator(".sidebar .side-item", { hasText: "Teaching" }).first().click();
-  await loaded(page);
-  const note = page.locator(".skill-page .note-editor [contenteditable=true]").first();
-  await until("the note takes the caret", async () => (await note.click(), await note.evaluate((e) => e.contains(document.activeElement))));
-  await page.keyboard.press("Meta+End");
-  await page.keyboard.press("Enter");
-  await page.keyboard.type("Words to let go");
-  await page.keyboard.press(process.platform === "darwin" ? "Meta+Shift+ArrowLeft" : "Shift+Home"); // to the line's start
-  await until("words selected in the note", async () => (await page.evaluate(() => getSelection()!.toString())) === "Words to let go");
-  const sl = (await page.locator(".skill-page .note-page").boundingBox())!;
-  const line = (await page.locator(".skill-page .note-editor p", { hasText: "Words to let go" }).boundingBox())!;
-  await page.mouse.click(sl.x - 6, line.y + 8); // the margin left of the note
-  await until("the press on blank space let the words go", async () => !(await page.evaluate(() => getSelection()!.toString())));
-  // That press blurred the note, which saves it: the page closes only once the save has answered (WebKit reports
-  // a request cut off by a closing page as a page error, which fails the run).
-  await loaded(page);
+  // (Words selected in a skill's note used to share the page with its sources, so a press on the list's blank space
+  // had to let them go. Since D-new-skill-note-first the note and the sources are separate tabs: no list's blank
+  // space sits beside a note on any screen.)
 }, "webkit");
 
 journey("list drag to select on a narrow skill page (one column, the sources under the note): one box, the list's, and the list keeps the keys (D194)", async (page) => {
