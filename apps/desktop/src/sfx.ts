@@ -55,18 +55,39 @@ const HAVE = typeof __ORE_FX__ === "undefined" || typeof AudioContext !== "funct
 let ctx: AudioContext | null = null;
 const buffers = new Map<Sound, Promise<AudioBuffer | null>>();
 function audio() {
-  ctx ??= new AudioContext();
-  // Not only "suspended": iOS leaves it "interrupted" after a call or a trip to another app.
-  if (ctx.state !== "running") void ctx.resume();
-  return ctx;
+  try {
+    ctx ??= new AudioContext();
+    // iOS can also leave it "interrupted" after a call or a trip to another app.
+    if (ctx.state !== "running") void ctx.resume().catch(() => {});
+    return ctx;
+  } catch {
+    // F-new-review-speakers. Show the answer even if the device is unavailable.
+    return null;
+  }
 }
-function buffer(id: Sound) {
+
+// F-new-review-audio. WebKit can block for hundreds of milliseconds opening the output.
+// Decode the short clips offline until a gesture actually needs sound.
+let decoder: OfflineAudioContext | undefined;
+function buffer(id: Sound): Promise<AudioBuffer | null> {
   let b = buffers.get(id);
   if (!b) {
+    const preparing = !ctx;
     b = fetch(`/sounds/${file(id)}.mp3`)
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
-      .then((a) => audio().decodeAudioData(a))
-      .catch(() => null);
+      .then((a) => {
+        const reader = ctx ?? (decoder ??= new OfflineAudioContext(1, 1, 44_100));
+        return reader.decodeAudioData(a);
+      })
+      .catch(() => {
+        // F-new-review-decoder. If the first tap arrived during a failed warm-up,
+        // it is already waiting on this promise. Try the live decoder once.
+        if (preparing) {
+          buffers.delete(id);
+          if (ctx) return buffer(id);
+        }
+        return null;
+      });
     buffers.set(id, b);
   }
   return b;
@@ -74,13 +95,14 @@ function buffer(id: Sound) {
 const webAudio: Player = (id, { rate, after, level, over }) => {
   if (!HAVE.includes(id)) return;
   // Made and woken here, inside his key or click: WebKit leaves a context asleep that was woken outside one.
-  audio();
+  const c = audio();
+  if (!c) return;
   const due = performance.now() + after * 1000, turns = feedback(id) && !over;
   const play = (buf: AudioBuffer | null) => {
     // A sound that loaded too late for its moment is dropped: late, it would land on something else.
     const wait = (due - performance.now()) / 1000;
     if (!buf || !allowed(id) || hidden() || wait < -0.3) return;
-    const c = audio(), src = c.createBufferSource(), gain = c.createGain();
+    const src = c.createBufferSource(), gain = c.createGain();
     src.buffer = buf;
     src.playbackRate.value = rate;
     gain.gain.value = LEVEL * level;
@@ -132,6 +154,7 @@ export const setPlayer = (p: Player | null) => void (player = p ?? webAudio);
 
 /** Reads the files ahead of the first moment, so the first tick isn't late. */
 export function warm() {
+  if (!ctx && typeof OfflineAudioContext !== "function") return;
   for (const id of HAVE as Sound[]) if (allowed(id)) void buffer(id);
 }
 
