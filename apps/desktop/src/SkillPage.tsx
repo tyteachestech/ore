@@ -490,7 +490,8 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
       )}
       <header className="skill-hero">
         <BadgePicker skill={skill} k={stats?.strength} onChanged={onSkillChanged} notify={notify} />
-        <div className="skill-head-main">
+        {/* The Mac lays the title and gems over the note's column; the iPhone keeps them children of the header. */}
+        <div className={noteRow ? "skill-head-phone" : "skill-head-main"}>
         <div className="skill-title">
           <div className="skill-name-row">
             <SkillName skill={skill} onRenamed={onSkillChanged} notify={notify} />

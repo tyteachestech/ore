@@ -5009,3 +5009,4 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
   .mac.solo .skill-part-list { padding-bottom: 0; }
 }
 .mac .skill-rail .question-actions > button:not(:disabled):not(.more) { display: none; } /* the side column is too narrow for words over the question: its ⋯ and right-click hold them */
+.skill-head-phone { display: contents; }
