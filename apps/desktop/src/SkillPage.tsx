@@ -1,14 +1,14 @@
-import { Archive, CaretRight, Check, Collapse, Expand, Plus, Target, X } from "./icons";
+import { Archive, CaretRight, Check, Plus, SidebarRight, Target, X } from "./icons";
 import { ranked } from "./match";
 import { HeadSearch } from "./HeadSearch";
 import { ImportanceIcon, levelOf } from "./importance";
-import { PixelBook, PixelNote, PixelQuestion, PixelTry } from "./PixelIcon";
-import { HeadTab, HeadTabs } from "./HeadTabs";
+import { PixelBook, PixelQuestion, PixelTry } from "./PixelIcon";
+import { HeadTab, HeadTabs, toOpenTab } from "./HeadTabs";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { Grow } from "./Grow";
-import { useSplit } from "./split";
 import type { LinkTarget, NoteEditorHandle } from "./editor/NoteEditor";
 import * as Popover from "@radix-ui/react-popover";
+import * as Tabs from "@radix-ui/react-tabs";
 import { focusFilter, hasIcon, IconPicker, SkillIcon } from "./IconPicker";
 import { is, isNotes, label, useKeymap, keepKeysIn } from "./keys";
 import { clickBelow, LinkedFrom, NoteBody, useNotes } from "./Notes";
@@ -35,6 +35,8 @@ type Props = {
   skill: Skill;
   /** The list's title: which sources it shows (To read, Done, Archived). */
   view: ReactNode;
+  /** The Mac's page tabs beside Note (D-new-skill-note-first): which list of sources shows, whether Archived has any, how to change it, and the rows' details menu. */
+  sources?: { status: string; archived: boolean; go: (s: never, focusList?: boolean) => void; details: ReactNode };
   /** The sources' search (D203): what is typed narrows the list below; `keys` moves from the field into the rows. */
   search: { value: string; set: (v: string) => void; keys: (e: ReactKeyboardEvent<HTMLInputElement>) => void };
   targets: LinkTarget[];
@@ -71,9 +73,10 @@ type Props = {
 };
 
 
-/** A skill's page (D46): the D23 stats as chips in the header, then two equal columns that each
- *  scroll on their own, so a long note (D41) never buries his questions (D47) and sources. */
-export function SkillPage({ skill, view, search, targets, blocked, onOpen, onQuestion, onMatches, onReview, onOpenSource, onAdded, onAddSource, onSkillChanged, importance, onBringBack, notify, findInNote, onFound, children, noteRow, sub, onSub }: Props) {
+/** A skill's page (D46). On the Mac the note is the page (D-new-skill-note-first): one tab row, Note beside the
+ *  lists of sources, over a single scroll; his try, his questions (D47) and the note's outline sit in a quiet side
+ *  column he can hide. The iPhone keeps its one column, the note behind its own row. */
+export function SkillPage({ skill, view, sources, search, targets, blocked, onOpen, onQuestion, onMatches, onReview, onOpenSource, onAdded, onAddSource, onSkillChanged, importance, onBringBack, notify, findInNote, onFound, children, noteRow, sub, onSub }: Props) {
   const tries = useTries(skill.id, notify, typeof sub === "string" && sub.startsWith("try:") ? sub.slice(4) : undefined);
   const ref = useMemo(() => ({ skill: skill.id }), [skill.id]);
   const notes = useNotes(ref, notify);
@@ -82,13 +85,21 @@ export function SkillPage({ skill, view, search, targets, blocked, onOpen, onQue
   const noteCol = useRef<HTMLDivElement>(null);
   const noteScroll = `ore.skillnote.scroll.${skill.id}`;
   const loaded = notes.text !== null;
+  // The Mac's page: the note, or one list of sources. Kept per skill.
+  const tabKey = `ore.skill-tab.${skill.id}`;
+  const [tab, setTabState] = useState<"read" | "note">(() => ((load(tabKey) ?? "note") === "note" ? "note" : "read"));
+  const setTab = (t: "read" | "note") => {
+    if (t === "note") save(tabKey, "note");
+    else if ((load(tabKey) ?? "note") === "note") save(tabKey, sources?.status ?? "toread");
+    setTabState(t);
+  };
   /** True while the saved place is being put back: those scrolls aren't his. */
   const restoring = useRef(false);
   useEffect(() => {
-    const el = noteCol.current;
+    const el = noteRow ? null : pageRef.current;
     const want = Number(load(noteScroll) ?? 0);
     // A ⌘K match decides where the note is instead.
-    if (!loaded || !el || !(want > 0) || findInNote) return;
+    if (!loaded || !el || !(want > 0) || findInNote || tab !== "note") return;
     // The editor lays out over a few frames: set it until the column is tall enough to hold it.
     let n = 0;
     let raf = 0;
@@ -146,8 +157,6 @@ export function SkillPage({ skill, view, search, targets, blocked, onOpen, onQue
   });
 
   const [searching, setSearching] = useState(false);
-  // The right column is the rail, Trying now over the note (D415): a third of the page at first.
-  const split = useSplit("ore.skill-rail", 0.34);
   const stats = useStats(skill.id);
   const pageRef = useRef<HTMLDivElement>(null);
   // A Forge or try he reopens the app on takes the keys. The same wrapper
@@ -161,14 +170,14 @@ export function SkillPage({ skill, view, search, targets, blocked, onOpen, onQue
   const [find, setFind] = useState({ open: false, query: "", focus: 0, note: false });
   useEffect(() => {
     if (!loaded || !findInNote) return;
+    // The match is in the note, whichever tab this skill was left on.
+    if (tab !== "note") return void setTab("note");
     const query = findInNote;
     return onceFound(() => noteCol.current?.querySelector<HTMLElement>(".skill-note"), query, () => {
       setFind((f) => ({ open: true, query, focus: f.focus + 1, note: true }));
       onFound();
     });
-  }, [loaded, findInNote]);
-  // The note across the whole page for a wide table, until he clicks again; not kept (Tyler, option C).
-  const [wide, setWide] = useState(false);
+  }, [loaded, findInNote, tab]);
   const trying = (
     <TryingNow
       tries={tries}
@@ -180,32 +189,263 @@ export function SkillPage({ skill, view, search, targets, blocked, onOpen, onQue
       )}
     />
   );
-  // The lists he works through take the main column on the Mac; on the iPhone, where the note row comes first,
-  // Trying now leads them as before.
-  const side = (
-    <div className="skill-col side" aria-label={`${skill.name} questions and sources`}>
-      {noteRow && trying}
-      <Fold
-        id="sources"
-        title="Sources"
-        icon={PixelBook}
-        tone="read"
-        menu={view}
-        actions={[{ id: "search", label: "Search sources", run: () => setSearching(true) }, { id: "add", label: "Add source", hint: label(keys.add), run: onAddSource }]}
-        action={<>
-          <HeadSearch label="Search sources" value={search.value} onChange={search.set} open={searching} setOpen={setSearching} onKeys={search.keys} />
-          <Hint text={`Add a source to ${skill.name}`} keys="add">
-            <button className="icon-btn" aria-label={`Add a source to ${skill.name}`} onClick={onAddSource}>
-              <Plus size={14} weight="bold" aria-hidden="true" />
-            </button>
-          </Hint>
-        </>}
-      >
-        {children}
-      </Fold>
-      <Questions skill={skill} onMatches={onMatches} onQuestion={onQuestion} onOpenSource={onOpenSource} onAdded={onAdded} notify={notify} />
-    </div>
+  const questions = <Questions skill={skill} onMatches={onMatches} onQuestion={onQuestion} onOpenSource={onOpenSource} onAdded={onAdded} notify={notify} />;
+  const tabRead = useRef(false);
+  useEffect(() => {
+    if (!sources || tab !== "read") return;
+    const kept = load(tabKey);
+    if (!tabRead.current && (kept === "toread" || kept === "done") && kept !== sources.status) sources.go(kept as never, false);
+    else save(tabKey, sources.status);
+    tabRead.current = true;
+  }, [tab, sources?.status]);
+  // Back on the note, it is where he left it.
+  useLayoutEffect(() => {
+    const el = noteRow ? null : pageRef.current;
+    if (!el) return;
+    const want = tab === "note" ? Number(load(noteScroll) ?? 0) : 0;
+    // A list starts at its top, under the tab row if that was stuck.
+    if (!(want > 0)) return void (el.scrollTop = Math.min(el.scrollTop, headH(el)));
+    let n = 0;
+    let raf = 0;
+    restoring.current = true;
+    const put = () => {
+      el.scrollTop = want;
+      if (Math.abs(el.scrollTop - want) > 1 && ++n < 30) raf = requestAnimationFrame(put);
+      else raf = requestAnimationFrame(() => void (restoring.current = false));
+    };
+    put();
+    return () => (cancelAnimationFrame(raf), void (restoring.current = false));
+  }, [tab]);
+  const cur = tab === "note" ? "note" : (sources?.status ?? "toread");
+  const pick = (v: string) => {
+    // A search belongs to the list it was typed over.
+    if (v !== cur) (search.set(""), setSearching(false));
+    if (v === "note") return void setTab("note");
+    save(tabKey, v);
+    setTabState("read");
+    if (v !== sources?.status) sources?.go(v as never, false);
+  };
+  const tabList: [string, string, string, "notes" | "go-toread" | "go-done" | undefined][] = [
+    ["note", "Note", "What you know, in your words", "notes"],
+    ["toread", "To read", "Sources to read", "go-toread"],
+    ["done", "Done", "Sources you finished", "go-done"],
+    ...(sources?.archived || sources?.status === "archived" ? [["archived", "Archived", "Archived sources", undefined] as [string, string, string, undefined]] : []),
+  ];
+  const tabs = sources && (
+    <Tabs.Root value={cur} onValueChange={pick}>
+      <Tabs.List className="side-tabs skill-tabs" aria-label={`${skill.name} views`} onFocus={toOpenTab}>
+        {tabList.map(([id, name, hint, k]) => (
+          <span key={id} style={{ display: "contents" }} onFocusCapture={(e) => id !== cur && e.target instanceof HTMLElement && e.target.matches("[role=tab]") && pick(id)}>
+            <Hint text={hint} keys={k}>
+              <Tabs.Trigger value={id} tabIndex={id === cur ? 0 : -1}>{name}</Tabs.Trigger>
+            </Hint>
+          </span>
+        ))}
+      </Tabs.List>
+    </Tabs.Root>
   );
+  // The side column needs room beside a readable note: under that it floats, opened by its toggle.
+  const [narrow, setNarrow] = useState(false);
+  useLayoutEffect(() => {
+    const el = pageRef.current;
+    if (noteRow || !el || typeof ResizeObserver === "undefined") return;
+    const fit = () => {
+      const now = el.clientWidth < 930;
+      if (now && railRef.current?.contains(document.activeElement)) railBtn.current?.focus();
+      setNarrow(now);
+      fitRail();
+    };
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    fit();
+    return () => ro.disconnect();
+  }, [onSubPage]);
+  /** The side column fills what the window shows under the header, and all of it once the header has scrolled away. */
+  const fitRail = () => {
+    const el = pageRef.current;
+    if (noteRow || !el) return;
+    const head = headH(el);
+    el.style.setProperty("--rail-h", `${Math.round(el.clientHeight - Math.max(6, head - el.scrollTop))}px`);
+    // Once the tab row is stuck it stays stuck, whatever tab or search makes the column shorter; back at the top, a short list has no empty scroll.
+    // The lists end on a whole row when they can't all show: the next row's first line fades as the sign of more.
+    const box = el.querySelector<HTMLElement>(".skill-rail .skill-rail-lists");
+    if (box && box.scrollTop === 0) {
+      box.style.maxHeight = "";
+      delete box.dataset.cut;
+      if (box.scrollHeight > box.clientHeight + 6) {
+        box.dataset.cut = "1";
+        const top = box.getBoundingClientRect().top;
+        const limit = box.getBoundingClientRect().bottom - 34;
+        const ends = [...box.querySelectorAll<HTMLElement>(".question, .try-now, p.quiet")].map((r) => r.getBoundingClientRect().bottom).filter((b) => b <= limit + 2);
+        if (ends.length) box.style.maxHeight = `${Math.round(Math.max(...ends) - top + 34)}px`;
+      }
+    }
+    // The outline too: whole rows, the next one fading.
+    const list = el.querySelector<HTMLElement>(".skill-part-list");
+    const row = list?.querySelector<HTMLElement>(".skill-part")?.offsetHeight ?? 0;
+    if (list && row) {
+      list.style.maxHeight = "";
+      if (list.scrollHeight > list.clientHeight + 6) list.style.maxHeight = `${Math.floor((list.clientHeight - 22) / row) * row + 22}px`;
+    }
+    if (el.scrollTop >= head - 1) el.style.setProperty("--col-min", `${el.clientHeight - 32}px`);
+    else if (el.scrollTop <= 0) el.style.setProperty("--col-min", "0px");
+  };
+  useLayoutEffect(fitRail);
+  /** The block at the top of the note and how far under the tab row it sits: kept there when the column's width changes (the side column hides, the window resizes). */
+  const anchor = useRef<{ el: HTMLElement; off: number } | null>(null);
+  const markAnchor = (el: HTMLElement) => {
+    const line = el.querySelector(".skill-bar")?.getBoundingClientRect().bottom ?? 0;
+    const first = [...el.querySelectorAll<HTMLElement>(".note-page .ProseMirror > *")].find((b) => b.getBoundingClientRect().bottom > line);
+    anchor.current = first && el.scrollTop > 0 ? { el: first, off: first.getBoundingClientRect().top - line } : null;
+  };
+  useLayoutEffect(() => {
+    const col = noteCol.current, page = pageRef.current;
+    if (noteRow || !col || !page || typeof ResizeObserver === "undefined") return;
+    let w = col.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (col.clientWidth === w) return;
+      w = col.clientWidth;
+      const a = anchor.current;
+      const line = page.querySelector(".skill-bar")?.getBoundingClientRect().bottom ?? 0;
+      if (a?.el.isConnected) page.scrollTop += a.el.getBoundingClientRect().top - line - a.off;
+      fitRail();
+    });
+    ro.observe(col);
+    return () => ro.disconnect();
+  }, [tab, loaded]);
+  /** What opened the floating panel from the keyboard: closing it goes back there. */
+  const opener = useRef<HTMLElement | null>(null);
+  const wantRail = useRef(false);
+  const [railPref, setRailPref] = useState(() => load("ore.skill-rail-shown") !== "0");
+  const [railPeek, setRailPeek] = useState(false);
+  const railShown = narrow ? railPeek : railPref;
+  const toggleRail = (byKey = false) => {
+    const open = narrow ? railPeek : railPref;
+    if (open && railRef.current?.contains(document.activeElement)) (opener.current?.isConnected ? opener.current : railBtn.current)?.focus({ preventScroll: true });
+    if (!open) opener.current = byKey && document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+    if (narrow) setRailPeek((v) => !v);
+    else (save("ore.skill-rail-shown", railPref ? "0" : "1"), setRailPref(!railPref));
+  };
+  useEffect(() => setRailPeek(false), [narrow]);
+  const railRef = useRef<HTMLElement>(null);
+  const railBtn = useRef<HTMLButtonElement>(null);
+  const floating = narrow && railPeek;
+  useEffect(() => {
+    if (!floating) return;
+    railRef.current?.querySelector<HTMLElement>("button, [tabindex='0']")?.focus({ preventScroll: true });
+    const close = () => (setRailPeek(false), (opener.current?.isConnected ? opener.current : railBtn.current)?.focus({ preventScroll: true }));
+    // One Esc closes it, also with a hint showing (a hint is not a layer he sees).
+    const key = (e: KeyboardEvent) => e.key === "Escape" && !escTaken(e) && (e.preventDefault(), close());
+    const inside = (t: EventTarget | null) => t instanceof Node && (railRef.current?.contains(t) || railBtn.current?.contains(t) || (t instanceof Element && !!t.closest("[data-radix-popper-content-wrapper], .hint, .popover")));
+    const down = (e: MouseEvent) => !inside(e.target) && setRailPeek(false);
+    const focus = (e: FocusEvent) => !inside(e.target) && setRailPeek(false);
+    window.addEventListener("focusin", focus);
+    window.addEventListener("keydown", key);
+    window.addEventListener("mousedown", down);
+    return () => (window.removeEventListener("keydown", key), window.removeEventListener("mousedown", down), window.removeEventListener("focusin", focus));
+  }, [floating]);
+  useEffect(() => {
+    if (noteRow) return;
+    const regions = () => [pageRef.current?.querySelector<HTMLElement>(".skill-tabs [aria-selected='true']"), pageRef.current?.querySelector<HTMLElement>(".skill-main [contenteditable='true'], .skill-main .list"), railRef.current?.querySelector<HTMLElement>("button:not([tabindex='-1'])")].filter((x): x is HTMLElement => !!x);
+    const onKey = (e: KeyboardEvent) => {
+      if (blocked || recalling || onSubPage) return;
+      if (is(e, "go-toread")) pick("toread");
+      else if (is(e, "go-done")) pick("done");
+      else if (is(e, "side-panel")) (e.preventDefault(), e.stopPropagation(), toggleRail(true));
+      else if (e.key === "F6") {
+        e.preventDefault();
+        const rs = regions();
+        const el = document.activeElement as HTMLElement | null;
+        const at = el?.closest(".skill-rail") ? 2 : el?.closest(".skill-bar") ? 0 : el?.closest(".skill-main") ? 1 : -1;
+        // Narrow, the side panel is a region too: F6 past the main column opens it.
+        if (!railShown && ((at === 1 && !e.shiftKey) || (at === 0 && e.shiftKey))) return void ((wantRail.current = !narrow), toggleRail(true));
+        const to = rs[(at + (e.shiftKey ? rs.length - 1 : 1) + rs.length) % rs.length];
+        if (to?.isContentEditable) enterNote(to);
+        else to?.focus({ preventScroll: true });
+      } else if (e.key === "Tab" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && tab === "note" && (e.target as HTMLElement | null)?.closest?.(".skill-tabs")) {
+        // Tab from the tab row goes into the note, and the page stays where it is.
+        const ed = pageRef.current?.querySelector<HTMLElement>(".skill-main [contenteditable='true']");
+        if (ed) (e.preventDefault(), enterNote(ed));
+      } else if (isNotes(e) && tab !== "note") {
+        e.preventDefault();
+        e.stopPropagation();
+        setTab("note");
+        focusNote();
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  });
+  useEffect(() => {
+    if (railShown && wantRail.current) railRef.current?.querySelector<HTMLElement>("button:not([tabindex='-1'])")?.focus({ preventScroll: true });
+    wantRail.current = false;
+  }, [railShown]);
+  /** The caret into the note once its editor is drawn: on a tab just switched to Note it mounts a few frames later. */
+  const focusNote = () => {
+    let n = 0;
+    const go = () => {
+      const ed = pageRef.current?.querySelector<HTMLElement>(".note-page [contenteditable='true']");
+      if (ed && editor.current) editor.current.focus();
+      else if (++n < 120) requestAnimationFrame(go);
+    };
+    requestAnimationFrame(go);
+  };
+  /** Focus into the note by key: the editor would scroll to its caret, and the reading place is his. */
+  const enterNote = (ed: HTMLElement) => {
+    const page = pageRef.current;
+    const y = page?.scrollTop ?? 0;
+    restoring.current = true;
+    ed.focus({ preventScroll: true });
+    // The caret starts in the first block he can see, so the first arrow key moves from where he is reading.
+    const line = page?.querySelector(".skill-bar")?.getBoundingClientRect().bottom ?? 0;
+    const first = y > 0 ? [...ed.querySelectorAll<HTMLElement>(":scope > :is(p, h1, h2, h3, h4)")].find((b) => b.getBoundingClientRect().top >= line) : null;
+    if (first) window.getSelection()?.collapse(first, 0);
+    let n = 0;
+    const hold = () => {
+      if (page && page.scrollTop !== y) page.scrollTop = y;
+      if (++n < 4) requestAnimationFrame(hold);
+      else restoring.current = false;
+    };
+    hold();
+  };
+  const pinned = useRef(0);
+  const [part, setPart] = useState(0);
+  // The current part stays in sight in a side column scrolled or too short to show it.
+  useEffect(() => {
+    const r = railRef.current;
+    const row = r?.querySelector<HTMLElement>(".skill-part[aria-current]");
+    const box = r?.querySelector<HTMLElement>(".skill-part-list");
+    if (!row || !box || box.matches(":hover")) return;
+    // Only the outline's own list moves: his try and questions stay where he put them.
+    const a = row.getBoundingClientRect(), b = box.getBoundingClientRect();
+    if (a.bottom > b.bottom) box.scrollTop += a.bottom - b.bottom + 28;
+    else if (a.top < b.top) box.scrollTop -= b.top - a.top + 28;
+  }, [part, railShown, narrow, tab]);
+  const spy = (el: HTMLElement) => {
+    if (pinned.current && Date.now() - pinned.current < 400) return;
+    pinned.current = 0;
+    const hs = [...el.querySelectorAll<HTMLElement>(".note-editor :is(h1, h2, h3)")];
+    const top = (el.querySelector(".skill-bar")?.getBoundingClientRect().bottom ?? 0) + 86;
+    let at = 0;
+    hs.forEach((h, i) => { if (h.getBoundingClientRect().top <= top) at = i; });
+    setPart(at);
+  };
+  const parts = useMemo(() => (notes.text ?? "").split("\n").filter((l) => /^#{1,3} /.test(l)).map((l) => ({ depth: l.match(/^#+/)![0].length, text: l.replace(/^#+ /, "") })), [notes.text]);
+  const toPart = (i: number) => {
+    pinned.current = Date.now();
+    setPart(i);
+    if (narrow) (setRailPeek(false), railBtn.current?.focus());
+    if (i === 0) pageRef.current?.scrollTo({ top: 0 });
+    else noteCol.current?.querySelectorAll<HTMLElement>(".note-editor :is(h1, h2, h3)")[i]?.scrollIntoView({ block: "start" });
+  };
+  const partKeys = (e: ReactKeyboardEvent<HTMLButtonElement>) => {
+    const all = [...(e.currentTarget.parentElement?.children ?? [])] as HTMLElement[];
+    const i = all.indexOf(e.currentTarget);
+    const to = e.key === "ArrowDown" ? all[i + 1] : e.key === "ArrowUp" ? all[i - 1] : e.key === "Home" ? all[0] : e.key === "End" ? all[all.length - 1] : undefined;
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+    e.preventDefault();
+    to?.focus();
+  };
   const shown = tries.open;
   // A try's page, or the Forge: also for a try that is gone (removed, or a link from before), once the tries are read.
   if (onSubPage)
@@ -215,7 +455,20 @@ export function SkillPage({ skill, view, search, targets, blocked, onOpen, onQue
       </div>
     );
   return (
-    <div className="skill-page" data-color={skill.color} ref={pageRef}>
+    <div
+      className={`skill-page${noteRow ? "" : " mac"}${!noteRow && (narrow || !railShown) ? " solo" : ""}`}
+      data-color={skill.color}
+      ref={pageRef}
+      onScroll={noteRow ? undefined : (e) => {
+        const el = e.currentTarget;
+        if (e.target !== el) return;
+        fitRail();
+        if (tab !== "note") return;
+        spy(el);
+        markAnchor(el);
+        if (!restoring.current) save(noteScroll, String(Math.round(el.scrollTop)));
+      }}
+    >
       {find.open && (
         <FindBar
           roots={() => [find.note ? noteCol.current?.querySelector<HTMLElement>(".skill-note") : pageRef.current]}
@@ -224,19 +477,20 @@ export function SkillPage({ skill, view, search, targets, blocked, onOpen, onQue
           query={find.query}
           onQuery={(query) => setFind((f) => ({ ...f, query }))}
           focus={find.focus}
-          // Closed, focus goes back to what it searched: the skill note (from a ⌘K match in it), else the page's
-          // sources list, its keyboard home, as the reader's goes to its text; else the skill's name. The place stays.
+          // Closed, focus goes back to what it searched: the skill note (from a ⌘K match in it, or with the note as
+          // the page), else the sources list, its keyboard home, as the reader's goes to its text; else the skill's name. The place stays.
           onClose={() => {
             const note = find.note;
             setFind((f) => ({ ...f, open: false }));
             const page = pageRef.current;
-            const to = [note ? noteCol.current?.querySelector<HTMLElement>(".skill-note [contenteditable='true']") : null, page?.querySelector<HTMLElement>(".list"), page?.querySelector<HTMLElement>("h1.skill-name button")].find(usable);
+            const to = [note || (!noteRow && tab === "note") ? noteCol.current?.querySelector<HTMLElement>(".skill-note [contenteditable='true']") : null, page?.querySelector<HTMLElement>(".list"), page?.querySelector<HTMLElement>("h1.skill-name button")].find(usable);
             if (to) focusQuietly(to);
           }}
         />
       )}
       <header className="skill-hero">
         <BadgePicker skill={skill} k={stats?.strength} onChanged={onSkillChanged} notify={notify} />
+        <div className="skill-head-main">
         <div className="skill-title">
           <div className="skill-name-row">
             <SkillName skill={skill} onRenamed={onSkillChanged} notify={notify} />
@@ -253,50 +507,109 @@ export function SkillPage({ skill, view, search, targets, blocked, onOpen, onQue
           <Goal skill={skill} lastTry={lastGoalTry(notes.text)} onTry={() => setRecalling("goal")} onChanged={onSkillChanged} notify={notify} tools={<Tools tries={tries} onSub={onSub} />} />
         </div>
         {stats && stats.strength.solid + stats.strength.growing + stats.strength.new > 0 && <Strength s={stats} color={skill.color} />}
+        </div>
       </header>
+      {!noteRow && (
+          <Hint text={railShown ? "Hide side panel" : "Show side panel: your try, questions and outline"} keys="side-panel" side="left">
+            <button ref={railBtn} className={`icon-btn skill-rail-toggle${floating ? " open" : ""}`} aria-label={railShown ? "Hide side panel" : "Show side panel"} aria-expanded={railShown} onClick={() => toggleRail()}>
+              <SidebarRight size={15} aria-hidden="true" />
+            </button>
+          </Hint>
+      )}
 
       {noteRow ? (
         <div className="skill-cols one">
           {noteRow}
-          {side}
+          <div className="skill-col side" aria-label={`${skill.name} questions and sources`}>
+            {trying}
+            <Fold
+              id="sources"
+              title="Sources"
+              icon={PixelBook}
+              tone="read"
+              menu={view}
+              actions={[{ id: "search", label: "Search sources", run: () => setSearching(true) }, { id: "add", label: "Add source", hint: label(keys.add), run: onAddSource }]}
+              action={<>
+                <HeadSearch label="Search sources" value={search.value} onChange={search.set} open={searching} setOpen={setSearching} onKeys={search.keys} />
+                <Hint text={`Add a source to ${skill.name}`} keys="add">
+                  <button className="icon-btn" aria-label={`Add a source to ${skill.name}`} onClick={onAddSource}>
+                    <Plus size={14} weight="bold" aria-hidden="true" />
+                  </button>
+                </Hint>
+              </>}
+            >
+              {children}
+            </Fold>
+            {questions}
+          </div>
         </div>
       ) : (
-      <div className={`skill-cols${split.dragging ? " dragging" : ""}${wide ? " wide" : ""}`} style={{ gridTemplateColumns: wide ? "minmax(0, 1fr)" : `minmax(0, ${1 - split.side}fr) 20px minmax(0, ${split.side}fr)` }}>
-        {side}
-
-        <Hint text="Drag to resize · double-click to reset">
-          <div className="col-divider" role="separator" aria-orientation="vertical" aria-label="Resize columns" {...split.divider} />
-        </Hint>
-
-        <div className="skill-col rail" ref={noteCol} onMouseDown={clickBelow(editor)} onScroll={(e) => !restoring.current && save(noteScroll, String(Math.round(e.currentTarget.scrollTop)))}>
-          {trying}
-          <section className="skill-card skill-note" data-tone="note" onMouseDown={clickBelow(editor)}>
-            <div className="card-head">
-              <span className="card-title"><HeadTab icon={PixelNote} tone="note">Your note</HeadTab></span>
-              <Hint text={wide ? "Back beside sources and questions" : "Widen the note, for wide tables"}>
-                <button className="icon-btn note-widen" aria-label={wide ? "Narrow your note" : "Widen your note"} aria-pressed={wide} onClick={() => setWide((w) => !w)}>
-                  {wide ? <Collapse size={14} aria-hidden="true" /> : <Expand size={14} aria-hidden="true" />}
-                </button>
-              </Hint>
-              <Hint text="Add a block">
-                <button className="icon-btn" aria-label="Add a block to your note" onClick={() => editor.current?.addBlock()}>
-                  <Plus size={14} weight="bold" aria-hidden="true" />
-                </button>
-              </Hint>
+        <div className={`skill-grid${railShown ? "" : " no-rail"}${narrow ? " narrow" : ""}`}>
+          <div className="skill-main">
+            <div className="skill-bar">
+              {tabs}
+              <span className="fold-fill" />
+              {tab === "read" && (
+                <>
+                  <HeadSearch label="Search sources" value={search.value} onChange={search.set} open={searching} setOpen={setSearching} onKeys={search.keys} />
+                  {sources?.details}
+                  <Hint text={`Add a source to ${skill.name}`} keys="add">
+                    <button className="icon-btn" aria-label={`Add a source to ${skill.name}`} onClick={onAddSource}>
+                      <Plus size={14} weight="bold" aria-hidden="true" />
+                    </button>
+                  </Hint>
+                </>
+              )}
             </div>
-            {warmUp && (
-              <div className="warm-up">
-                <b>What do you already know about {skill.name}?</b>
-                <Hint text="Without looking. It becomes your note’s first draft, and recalling first makes it stick.">
-                  <button className="warm-start" onClick={() => setRecalling("warm")}>Start</button>
-                </Hint>
+            {tab === "read" ? (
+              <div className="skill-col side skill-sources" data-tone="read"><div className="fold-body">{children}</div></div>
+            ) : (
+              <div
+                className={`skill-col note-page${parts.length > 1 ? " long" : ""}`}
+                ref={noteCol}
+                onMouseDown={clickBelow(editor)}
+                onWheel={() => void (pinned.current = 0)}
+                onKeyDownCapture={(e) => {
+                  pinned.current = 0;
+                  // Esc leaves the note for its tab, once nothing of the editor's own is open to close first.
+                  if (e.key === "Escape" && !document.querySelector("[data-radix-popper-content-wrapper], .slash-menu"))
+                    requestAnimationFrame(() => pageRef.current?.querySelector<HTMLElement>(".skill-tabs [aria-selected='true']")?.focus({ preventScroll: true }));
+                }}
+              >
+                <section className="skill-card skill-note" data-tone="note" onMouseDown={clickBelow(editor)}>
+                  {warmUp && (
+                    <div className="warm-up">
+                      <b>What do you already know about {skill.name}?</b>
+                      <Hint text="Without looking. It becomes your note’s first draft, and recalling first makes it stick.">
+                        <button className="warm-start" onClick={() => setRecalling("warm")}>Start</button>
+                      </Hint>
+                    </div>
+                  )}
+                  <NoteBody notes={notes} editorRef={editor} targets={targets} onOpen={onOpen} folds={`skill:${skill.id}`} label="Skill note" placeholder={notes.text === "" ? "Or just start writing. Type / for blocks." : "Type / for blocks, [[ to link."} />
+                  <LinkedFrom target={ref} onOpen={onOpen} />
+                </section>
               </div>
             )}
-            <NoteBody notes={notes} editorRef={editor} targets={targets} onOpen={onOpen} folds={`skill:${skill.id}`} label="Skill note" placeholder={notes.text === "" ? "Or just start writing. Type / for blocks." : "Type / for blocks, [[ to link."} />
-            <LinkedFrom target={ref} onOpen={onOpen} />
-          </section>
+          </div>
+          {railShown && (
+            <aside className="skill-rail" ref={railRef} role={floating ? "dialog" : undefined} aria-label={`${skill.name} side panel`}>
+              <div className="skill-col side skill-rail-lists">
+                {trying}
+                {questions}
+              </div>
+              {tab === "note" && parts.length > 1 && (
+                <nav className="skill-card skill-parts" data-tone="note" aria-label="In this note">
+                  <h2 className="rail-label">In this note</h2>
+                  <div className="skill-part-list">
+                    {parts.map((h, i) => (
+                      <button key={i} className="skill-part" data-depth={h.depth} tabIndex={i === part ? 0 : -1} aria-current={i === part ? "location" : undefined} onClick={() => toPart(i)} onKeyDown={partKeys}>{h.text}</button>
+                    ))}
+                  </div>
+                </nav>
+              )}
+            </aside>
+          )}
         </div>
-      </div>
       )}
       {recalling === "warm" && <SkillRecall skill={skill} blocked={blocked} append={append} notify={notify} onClose={() => setRecalling(null)} />}
       {recalling === "goal" && skill.goal && <DigPopup skill={skill} blocked={blocked} append={append} notify={notify} onPassage={onQuestion} onClose={() => setRecalling(null)} />}
@@ -435,7 +748,7 @@ const GOAL_MAX = 140;
 
 function Goal({ skill, lastTry, onTry, onChanged, notify, tools }: { skill: Skill; lastTry: string | null; onTry: () => void; onChanged: () => void; notify: Notify; tools: ReactNode }) {
   const [draft, setDraft] = useState<string | null>(null);
-  const goalRef = useRef<HTMLButtonElement>(null);
+  const goalRef = useRef<HTMLElement>(null);
   useFocusBack(draft !== null, goalRef);
   // The goal as last saved here, so a second edit before the first's re-read undoes to the first.
   const shownGoal = useRef(skill.goal ?? "");
@@ -492,11 +805,13 @@ function Goal({ skill, lastTry, onTry, onChanged, notify, tools }: { skill: Skil
   return (
     <div className="skill-goal-row">
       <Hint text={skill.goal ? "Edit your goal" : "A goal you could show gives this skill a target"}>
-        <button ref={goalRef} className={`skill-goal${skill.goal ? "" : " empty"}`} onClick={() => setDraft(skill.goal ?? "")}>
+        {/* A span, not a button: a button is always a box, and the goal's lines must wrap as text so Dig stays on its last word. */}
+        <span ref={goalRef} role="button" tabIndex={0} className={`skill-goal${skill.goal ? "" : " empty"}`} onClick={() => setDraft(skill.goal ?? "")} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setDraft(skill.goal ?? ""))}>
           <Target size={15} weight="bold" aria-hidden="true" />
           <span>{skill.goal || "What could you show you can do?"}</span>
-        </button>
+        </span>
       </Hint>
+      {skill.goal && "\u00a0"}
       {skill.goal && (
         <Hint text={lastTry ? `Do it from memory · last dig ${shortDate(lastTry)}` : "Do it from memory; the mole checks it against your key points"}>
           <button className="pill-btn small" onClick={onTry}>
@@ -508,6 +823,12 @@ function Goal({ skill, lastTry, onTry, onChanged, notify, tools }: { skill: Skil
       {tools}
     </div>
   );
+}
+
+/** How far the page scrolls before its tab row is at the top: the header's height. */
+function headH(page: HTMLElement): number {
+  const main = page.querySelector<HTMLElement>(".skill-main");
+  return main ? Math.round(main.getBoundingClientRect().top - page.getBoundingClientRect().top + page.scrollTop) : 0;
 }
 
 const GOAL_TRY = /^## (?:Goal try|Dig), (\d{4}-\d{2}-\d{2})\s*$/gm;

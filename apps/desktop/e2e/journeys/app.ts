@@ -1,6 +1,6 @@
 import { type Locator } from "playwright";
 import { join } from "node:path";
-import { AGENTS, BRIDGE, failNext, foundOnScreen, hasCaret, highlightMenu, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, pickWithKeys, release, searchPick, select, settled, startReview, TESTING, textFile, until, typeFact } from "../harness";
+import { AGENTS, BRIDGE, failNext, foundOnScreen, hasCaret, highlightMenu, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, pickWithKeys, release, searchPick, select, settled, startReview, TESTING, textFile, until, typeFact, toRead } from "../harness";
 import { MAC_WALK, stepBody } from "../../scripts/nightly-walk";
 
 journey("a sheet opened in the same moment as All sources keeps the keys: the list behind never takes them (F64)", async (page) => {
@@ -339,7 +339,7 @@ journey("⌘K: a match in a skill note opens the skill's note scrolled to the wo
   await searchPick(page, "first coffee", "Habits · skill note");
   await page.locator(".skill-page").waitFor();
   await foundOnScreen(page, "first coffee", ".skill-note");
-  if (!(await page.locator(".skill-col.rail").evaluate((el) => el.scrollTop > 0))) throw new Error("the note didn't scroll to its end");
+  if (!(await page.locator(".skill-page").evaluate((el) => el.scrollTop > 0))) throw new Error("the note didn't scroll to its end");
   await page.locator(".find-bar input").waitFor();
   await page.keyboard.press("Escape");
   await until("Esc gives focus back to the note it searched", () => page.evaluate(() => !!document.activeElement?.closest(".skill-note")));
@@ -386,7 +386,7 @@ journey("in-place editors give focus back on Esc: the author, a skill's goal, a 
   await page.getByRole("textbox", { name: "Source note" }).waitFor({ state: "attached" });
   await page.keyboard.press("Escape");
   await page.locator(".sidebar .side-item:not(.side-main)").first().click();
-  const goal = page.locator("button.skill-goal");
+  const goal = page.locator(".skill-goal[role=button]");
   await goal.focus();
   const was = (await goal.innerText()).trim();
   await page.keyboard.press("Enter");
@@ -851,6 +851,7 @@ journey("a11y: tutor citations and hovered secondary text meet AA contrast (F116
     }));
   };
   await page.getByRole("button", { name: "Learning", exact: true }).first().click();
+  await toRead(page);
   const row = page.locator(".row").filter({ hasText: TESTING }).first();
   await row.hover();
   await measure(row.locator(".kind-line"));

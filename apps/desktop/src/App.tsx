@@ -4,7 +4,7 @@ import { isDrafting } from "./drafting";
 import { addedAgain, importHistory } from "./import-actions";
 import { sourceLists } from "./source-rows";
 import { ranked } from "./match";
-import { Archive, ArrowLeft, ArrowRight, CaretDown, CaretRight, Check, Folder, GraduationCap, Tick, MagnifyingGlass, QuestionMark, SidebarSimple, X } from "./icons";
+import { Eye, Archive, ArrowLeft, ArrowRight, CaretDown, CaretRight, Check, Folder, GraduationCap, Tick, MagnifyingGlass, QuestionMark, SidebarSimple, X } from "./icons";
 import { ThumbLine } from "./Ring";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { HeadTabs, type HeadTab } from "./HeadTabs";
@@ -124,7 +124,7 @@ function RowDetails({ details, toggle, compact }: { details: Detail[]; toggle: (
         <DropdownMenu.Trigger asChild>
           <button className="view-menu" aria-label="Row details">
             {!compact && "Row details"}
-            <CaretDown size={11} weight="bold" aria-hidden="true" />
+            {compact ? <Eye size={14} aria-hidden="true" /> : <CaretDown size={11} weight="bold" aria-hidden="true" />}
           </button>
         </DropdownMenu.Trigger>
       </Hint>
@@ -2439,6 +2439,7 @@ export function App() {
             skill={skillOf(skill)}
             onReview={(item) => startReview(null, item)}
             view={view}
+            sources={{ status, archived: archivedInSkill.length > 0, go, details: rowDetails }}
             search={{ value: query, set: (v) => (setQuery(v), setCursor(null)), keys: searchKeys }}
             targets={targets}
             blocked={overlay}

@@ -1714,12 +1714,10 @@ body.resizing iframe { pointer-events: none; }
 .skill-unarchive { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 6px; color: var(--muted); font-size: 13px; }
 .skill-unarchive:hover { color: var(--text); background: var(--bg-hover); }
 .skill-cols { flex: 1; min-height: 0; display: grid; padding: 0 32px; }
-.skill-cols.dragging { user-select: none; -webkit-user-select: none; cursor: col-resize; }
 /* The bar between the columns, like the source note's divider (D44): a line shows on hover. */
 .col-divider { position: relative; cursor: col-resize; }
 .col-divider::after { content: ""; position: absolute; top: 0; bottom: 40px; left: 9px; width: 2px; border-radius: 999px; background: transparent; transition: background var(--t-1) ease-out; }
 .col-divider:hover::after, .skill-cols.dragging .col-divider::after { background: var(--accent); }
-.skill-cols.wide > :is(.col-divider, .skill-col.side) { display: none; }
 .skill-col { min-height: 0; overflow-y: auto; overscroll-behavior: none; padding-bottom: var(--mole-room); display: flex; flex-direction: column; }
 /* Room for the rows' 6px hover bleed (.fold-body), which would otherwise give the column a horizontal scrollbar. */
 .skill-col { padding-inline: 6px; margin-inline: -6px; }
@@ -1893,8 +1891,7 @@ textarea.skill-goal.editing:focus-visible { border-color: var(--focus); }
   .skill-page { display: block; overflow-y: auto; }
   .skill-hero { padding: 20px 20px 16px; }
   .skill-cols { display: flex; flex-direction: column; gap: 20px; padding: 0 20px var(--mole-room); }
-  .col-divider, .note-widen { display: none; }
-  .skill-cols.wide > .skill-col.side { display: flex; }
+  .col-divider { display: none; }
   .skill-col { overflow: visible; padding-bottom: 0; }
 }
 .question { padding: 2px 0; }
@@ -4909,3 +4906,106 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .popup .intents .intent:not(.on) .mark-tick { visibility: hidden; }
 .popup .intents .intent:focus-visible { outline-offset: 1px; }
 .phone .popup .intents .intent { gap: 3px; }
+
+/* The skill page on the Mac (D-new-skill-note-first): the note is the page. */
+.mac .skill-hero { display: grid; grid-template-columns: var(--cols); justify-content: center; align-items: start; gap: 0; padding: 22px 40px 28px; }
+.mac .skill-hero > .skill-badge { grid-column: 1; }
+.mac .skill-hero > .skill-title { grid-column: 3; }
+.mac .skill-hero > .hero-strength { grid-column: 5; justify-self: end; margin: -9px -14px -9px 0; }
+.mac.solo .skill-hero > .skill-badge { justify-self: end; margin-right: 14px; }
+.mac.solo .skill-hero > .skill-title { grid-column: 2; }
+.mac .skill-main { grid-column: 3; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.mac .skill-bar > .icon-btn:last-child { margin-right: -6px; }
+.mac .skill-bar .view-menu { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 6px; color: var(--faint); }
+.mac .skill-bar .view-menu:hover { background: var(--bg-hover); color: var(--text); }
+.mac .skill-col.note-page > .skill-note { width: 100%; max-width: var(--note); }
+.mac .skill-col.note-page .note-editor { --note-size: 16px; }
+.mac .skill-col.note-page .ProseMirror > :first-child { margin-top: 0; }
+.skill-rail-toggle { position: fixed; z-index: 6; top: 6px; right: 12px; color: var(--muted); }
+.mac.solo .skill-rail .skill-rail-lists { padding-bottom: 28px; }
+.mac .skill-rail .fold-head.caret-only { display: none; }
+.mac .skill-rail .forge-door { margin-right: -14px; }
+.mac .skill-rail .skill-card:is(:hover, :focus-within) .card-head :is(.icon-btn, .head-search) { opacity: 1; }
+.mac .skill-part:hover { color: var(--text); background: var(--bg-hover); }
+.mac .skill-part[aria-current] { color: var(--text); }
+.mac .skill-part:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--focus); }
+.mac .skill-rail .try-now { position: relative; align-items: start; }
+.mac .skill-rail .try-now .try-check { margin-top: 10px; }
+.mac .skill-rail :is(.try-check, .q-check) { translate: 3px 0; }
+.mac .skill-rail .try-line { flex-direction: column; align-items: flex-start; gap: 2px; grid-column: 2 / -1; padding-left: 9px; padding-right: 32px; }
+.mac .skill-rail .try-do, .mac .skill-rail .try-when { white-space: normal; overflow: visible; max-width: none; }
+.mac .skill-rail .try-do, .mac .skill-rail .question-quote .note { color: var(--text-read); }
+.mac .skill-col.side.skill-rail-lists .question-quote .note { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 19px; }
+.mac.solo .skill-hero > .hero-strength { grid-column: 3; justify-self: start; margin: -9px 0 -9px 24px; margin-left: 2px; }
+.mac .skill-tabs button { padding: 0 12px; font-size: 13px; white-space: nowrap; }
+.mac .skill-tabs > span:first-child button { margin-right: 6px; }
+.skill-rail-toggle[aria-expanded="true"] { color: var(--text); }
+.mac .skill-col.side.skill-rail-lists .question-quote { padding-left: 9px; padding-right: 12px; }
+.mac .skill-goal > span { display: inline; white-space: normal; text-wrap: pretty; }
+.skill-page.mac.solo { --cols: minmax(78px, 1fr) minmax(0, var(--note)) minmax(0, 1fr); }
+.mac .skill-hero > .skill-head-main { grid-column: 3 / -1; min-width: 0; display: flex; align-items: flex-start; gap: 24px; }
+.mac.solo .skill-hero > .skill-head-main { grid-column: 2; }
+.mac .skill-head-main > .skill-title { flex: 1 1 0; min-width: 0; }
+.mac .skill-head-main > .hero-strength { flex: none; margin: -9px -14px -9px 0; }
+.mac.solo .skill-main { width: 100%; grid-column: 2; max-width: none; }
+.mac .skill-grid { position: relative; display: grid; grid-template-columns: var(--cols); justify-content: center; padding: 0 40px; flex: none; min-height: 0; }
+.mac .skill-bar::before { content: ""; position: absolute; z-index: -1; inset: 0 -8px 0 -30px; background: var(--bg); }
+.mac.solo .skill-parts, .mac.solo .skill-rail .skill-rail-lists:last-child { padding-bottom: 0; }
+.mac.solo .skill-rail-lists { padding-inline: 16px; }
+.mac .skill-goal-row > :not(.skill-goal) { vertical-align: 1px; margin-left: 2px; }
+.skill-rail-toggle[aria-expanded="true"]:not(.open):not(:hover) { background: none; }
+.mac .skill-bar .head-search { margin: 0; flex: 0 1 200px; width: auto; min-width: 90px; }
+.mac .skill-goal:hover { background: var(--bg-hover); }
+.mac .skill-goal:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.mac .skill-goal-row .pill-btn { vertical-align: 1px; }
+.mac .skill-col.note-page .note-editor :is(h1, h2, h3) { scroll-margin-top: 0; }
+.skill-page.mac { --note: 640px; --cols: 64px 14px minmax(0, var(--note)) var(--gut) var(--rail); --rail: clamp(240px, calc(23vw - 32px), 300px); --gut: clamp(40px, calc(9vw - 60px), 72px); }
+.mac .skill-bar { flex: none; display: flex; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 5; box-sizing: border-box; margin-top: -6px; padding-top: 6px; height: 48px; padding-bottom: 10px; margin-bottom: -10px; }
+.mac .skill-main > .skill-col { overflow-y: auto; padding-bottom: var(--mole-room); flex: none; overflow: visible; -webkit-mask-image: none; mask-image: none; padding-top: 26px; min-height: var(--col-min, 0px); }
+.mac .skill-main > .skill-col.skill-sources { padding-top: 22px; }
+.mac .skill-rail { grid-column: 5; min-height: 0; display: flex; flex-direction: column; position: sticky; top: 6px; align-self: start; height: var(--rail-h, 400px); margin-top: -2px; }
+.mac .skill-part[data-depth="3"] { padding-left: 43px; }
+.mac .skill-part[aria-current]::before { content: ""; position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--text); left: 8px; top: 10px; }
+.mac.solo .skill-rail { position: fixed; z-index: 60; top: 44px; right: 12px; width: 340px; border-radius: 12px; background: var(--bg-float); box-shadow: var(--float); padding: 12px 16px 12px 12px; height: auto; bottom: auto; max-height: calc(100vh - 56px); }
+.mac.solo .skill-part { max-width: none; }
+.mac .skill-goal { flex: 0 1 auto; align-items: flex-start; display: inline; padding: 3px 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone; padding-left: 0; cursor: default; }
+.mac .skill-rail .q-check { translate: 3px -3px; }
+.mac .skill-rail .try-now > .try-stone { position: absolute; right: -4px; top: 5px; }
+.mac .skill-goal svg { margin-top: 3px; display: inline; margin: 0 7px 0 0; vertical-align: -4px; margin-left: -27px; }
+.mac .skill-rail .skill-card:has(p.quiet) .card-head :is(.icon-btn, .head-search) { opacity: 1; }
+.mac .skill-rail .fold-body > p.quiet { padding-right: 8px; padding-left: 29px; }
+.skill-page.mac:not(.sub) { overflow: visible; display: block; overflow-y: auto; overscroll-behavior: none; scroll-padding-top: 0; }
+.mac .skill-col.note-page .note-editor :is(h1, h2, h3), .mac .skill-sources .row { scroll-margin-top: 54px; }
+.mac .skill-main > .skill-col.note-page.long { padding-bottom: calc(100vh - 220px); }
+.mac .skill-bar::after { content: ""; position: absolute; left: -30px; right: -8px; top: 100%; background: linear-gradient(var(--bg), transparent); pointer-events: none; height: 24px; }
+.mac .skill-part-list { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; overflow-y: auto; margin-inline: 0; overscroll-behavior: auto; padding-bottom: 26px; -webkit-mask-image: linear-gradient(to top, transparent 0, transparent 6px, #000 26px); mask-image: linear-gradient(to top, transparent 0, transparent 6px, #000 26px); }
+.mac .skill-part { flex: none; position: relative; text-align: left; border-radius: 6px; font-size: 13px; line-height: 18px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 34px; padding-right: 8px; padding: 4px 8px 4px 31px; cursor: default; max-width: calc(100% - 30px); }
+.mac .skill-tabs { height: 32px; margin-left: 1px; }
+.mac .skill-sources .row .thumb { margin-left: -3px; }
+.mac .skill-name-row { margin-left: -8px; }
+.mac .skill-goal-row { align-items: flex-start; display: block; margin-top: 4px; line-height: 24px; padding-left: 27px; margin-left: -1px; }
+.mac .skill-rail .card-head :is(.icon-btn, .head-search) { opacity: 1; color: var(--faint); }
+.mac .skill-rail .skill-rail-lists[data-cut] { padding-bottom: 34px; -webkit-mask-image: linear-gradient(to top, transparent 0, transparent 6px, #000 34px); mask-image: linear-gradient(to top, transparent 0, transparent 6px, #000 34px); }
+.mac .skill-rail .skill-rail-lists:last-child { padding-bottom: var(--mole-room); }
+.mac .skill-parts { display: flex; flex-direction: column; max-height: none; padding-bottom: 12px; flex: 0 1000 auto; overflow: hidden; margin-top: 20px; min-height: 162px; }
+.mac .skill-rail .skill-rail-lists[data-cut] + .skill-parts { margin-top: 4px; }
+.mac .rail-label { flex: none; margin: 0 0 7px; height: 33px; display: flex; align-items: center; font-size: 13px; font-weight: 600; color: var(--muted); padding-left: 31px; margin-bottom: 8px; }
+.mac.solo .skill-parts { padding-bottom: 0; }
+.mac.solo .skill-rail .skill-rail-lists:last-child { padding-bottom: 0; }
+.mac .skill-rail .card-head > .icon-btn:last-child { margin-right: -6px; }
+.mac .skill-rail .skill-rail-lists { gap: 20px; padding-inline: 16px; margin-inline: -16px; flex: 0 1 auto; min-height: 120px; padding-bottom: 0; -webkit-mask-image: none; mask-image: none; overscroll-behavior: auto; }
+@media (max-width: 880px) {
+  .mac.solo .hero-strength .strength-side { display: none; }
+  .skill-page.mac.solo { --cols: minmax(78px, 1fr) minmax(0, var(--note)) minmax(0, 1fr); }
+  .mac .skill-bar:has(.head-search) .skill-tabs { display: none; }
+  .mac .skill-bar:has(.head-search) .head-search { flex: 1; }
+  .mac .skill-bar:has(.head-search) .fold-fill { display: none; }
+}
+@media (max-height: 600px) {
+  .mac.solo .skill-rail { overflow-y: auto; overscroll-behavior: contain; }
+  .mac.solo .skill-rail .skill-rail-lists, .mac.solo .skill-parts, .mac.solo .skill-part-list { flex: none; max-height: none !important; overflow: visible; min-height: 0; -webkit-mask-image: none !important; mask-image: none !important; }
+  .mac.solo .skill-rail .skill-rail-lists[data-cut] { padding-bottom: 0; }
+  .mac.solo .skill-rail .skill-rail-lists[data-cut] + .skill-parts { margin-top: 20px; }
+  .mac.solo .skill-part-list { padding-bottom: 0; }
+}
+.mac .skill-rail .question-actions > button:not(:disabled):not(.more) { display: none; } /* the side column is too narrow for words over the question: its ⋯ and right-click hold them */

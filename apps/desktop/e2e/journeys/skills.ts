@@ -1,7 +1,7 @@
 import { existsSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { type Page } from "playwright";
-import { AGENTS, answered, awayAndBack, BRIDGE, duringReply, failNext, hold, isHeld, journey, openSource, ore, oreCalls, release, type Rigged, settled, TESTING, unhold, until } from "../harness";
+import { AGENTS, answered, awayAndBack, BRIDGE, duringReply, failNext, hold, isHeld, journey, openSource, ore, oreCalls, release, type Rigged, settled, TESTING, toRead, unhold, until } from "../harness";
 
 // F1621, F1734, F1927
 journey("All sources and a skill: a slow first read shows which lists are still loading (F1615)", async (page) => {
@@ -15,6 +15,7 @@ journey("All sources and a skill: a slow first read shows which lists are still 
     await sources.waitFor();
 
     await page.getByRole("button", { name: /^Learning/ }).first().click();
+    await toRead(page);
     await side.locator(".list").getByRole("status").waitFor();
     await questions.waitFor();
     // F1926: an unread skill cannot say the learner has no plans.
@@ -115,6 +116,7 @@ journey("skill page: To read's and Questions' heads line up, caret over caret an
 
 journey("skill page search: the magnifying glass in To read and Questions opens a field; a typo still finds the row, ↓ moves into it, Esc clears then closes (D203)", async (page) => {
   await page.getByRole("button", { name: /^Learning/ }).first().click();
+  await toRead(page);
   const side = page.locator(".skill-col.side");
   const titles = () => side.locator(".list .row").allInnerTexts();
   await until("the sources are listed", async () => (await titles()).length > 1);
@@ -192,6 +194,7 @@ journey("archiving a skill's last source takes its questions off the open skill 
   try {
     await page.reload();
     await page.getByRole("button", { name: /^Ropework/ }).first().click();
+    await toRead(page);
     const question = page.locator(".skill-col .question-quote", { hasText: "A taut-line hitch" });
     await question.waitFor();
     await page.locator(".skill-col .row", { hasText: title }).first().click({ button: "right" });
@@ -298,7 +301,7 @@ journey("skill page: Mark answered on a question, ⌘Z reopens it", async (page)
 });
 
 journey("skill page: the sources' folder tabs show To read, Done and the row details menu", async (page) => {
-  const tabs = page.getByRole("tablist", { name: "Sources shown" });
+  let tabs = page.getByRole("tablist", { name: "Sources shown" });
   await page.getByRole("button", { name: /^All sources/ }).click();
   const both = async () => {
     for (const name of ["To read", "Done"]) {
@@ -319,8 +322,12 @@ journey("skill page: the sources' folder tabs show To read, Done and the row det
   await page.keyboard.press("Escape");
   await tabs.getByRole("tab", { name: "To read" }).click();
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+  // The skill page's one tab row: its note beside the lists of sources (D-new-skill-note-first).
+  tabs = page.getByRole("tablist", { name: "Learning views" });
   const on = (name: string) => tabs.getByRole("tab", { name }).getAttribute("aria-selected");
-  await until("To read is the open tab", async () => (await on("To read")) === "true");
+  await until("a skill opens on its note", async () => (await on("Note")) === "true");
+  await page.keyboard.press("Meta+1");
+  await until("⌘1 opens To read", async () => (await on("To read")) === "true");
   // F36: the header's gems load after the page; the tabs under it stay where they were when they land.
   const tabY = async () => (await tabs.getByRole("tab", { name: "To read" }).boundingBox())!.y;
   const y0 = await tabY();
@@ -328,7 +335,7 @@ journey("skill page: the sources' folder tabs show To read, Done and the row det
   if (await page.locator(".hero-strength .strength-line").isVisible()) throw new Error("the iPhone's rock line shows on the Mac's skill page");
   if ((await tabY()) !== y0) throw new Error(`the tabs moved from ${y0} to ${await tabY()} when the header's gems loaded`);
   await tabs.getByRole("tab", { name: "Done" }).hover();
-  await page.getByRole("tooltip").filter({ hasText: "Done" }).waitFor();
+  await page.getByRole("tooltip").filter({ hasText: "Sources you finished" }).waitFor();
   await tabs.getByRole("tab", { name: "Done" }).click();
   await until("a click opens Done", async () => (await on("Done")) === "true" && (await on("To read")) === "false");
   await page.getByRole("button", { name: "Row details" }).click();
@@ -372,11 +379,11 @@ journey("skill page: ⌘Z while a goal or colour change is still being written t
   };
   try {
     await page.locator(".sidebar .side-item", { hasText: /^Habits$/ }).first().click();
-    await page.locator("button.skill-goal").click();
+    await page.locator(".skill-goal[role=button]").click();
     await page.locator("textarea.skill-goal").fill("First goal");
     await page.keyboard.press("Enter");
     await until("the first goal is saved", async () => (await get()).goal === "First goal");
-    await page.locator("button.skill-goal").click();
+    await page.locator(".skill-goal[role=button]").click();
     await page.locator("textarea.skill-goal").fill("Second goal");
     await hold(page, "skills set");
     await page.keyboard.press("Enter");
@@ -458,6 +465,7 @@ journey("skill page Find: a question's words are found, though the question is a
     await page.reload();
     await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
     await page.getByText("Does interleaving help with watercolour washes?").first().waitFor();
+    await toRead(page);
     await page.keyboard.press("Meta+f");
     await page.locator(".find-bar input").fill("watercolour");
     await page.waitForTimeout(400);
@@ -847,7 +855,7 @@ journey("skill rename: pending Undo preserves the preceding source (F146)", asyn
     await page.getByRole("heading", { name, exact: true }).getByRole("button").click();
     await page.getByRole("textbox", { name: `Rename ${name}` }).fill(`${name} renamed`);
     await hold(page, "skills set");
-    await page.getByRole("heading", { name: "Your note", exact: true }).click();
+    await page.getByRole("heading", { name: "Trying now", exact: true }).click();
     await until("the rename is held", () => isHeld(page, "skills set"));
     await page.keyboard.press("Meta+z");
     await release(page, "skills set");
@@ -980,7 +988,7 @@ journey("no skill: a pasted source opens with no picker, the sidebar's No skill 
 
 journey("skill goal: a long goal wraps in its field, the letters left show near 140, and Enter saves it on one line (F437)", async (page) => {
   await page.locator(".sidebar .side-main", { hasText: "Teaching" }).click();
-  await page.locator("button.skill-goal").click();
+  await page.locator(".skill-goal[role=button]").click();
   const goal = page.locator("textarea.skill-goal");
   const left = page.locator(".skill-goal-left");
   await goal.fill("Explain spacing");
@@ -993,7 +1001,7 @@ journey("skill goal: a long goal wraps in its field, the letters left show near 
   if (!((await goal.boundingBox())!.height > one + 10)) throw new Error("the long goal stayed on one line");
   if ((await goal.evaluate((e) => e.scrollWidth - e.clientWidth)) > 1) throw new Error("the long goal scrolls sideways");
   await page.keyboard.press("Enter");
-  await page.locator("button.skill-goal").filter({ hasText: long.slice(0, 140).trim() }).waitFor();
+  await page.locator(".skill-goal[role=button]").filter({ hasText: long.slice(0, 140).trim() }).waitFor();
   await page.keyboard.press("Meta+z");
 });
 

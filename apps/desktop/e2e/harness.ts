@@ -553,6 +553,11 @@ export async function noteSaved(page: Page) {
   await settled(page);
 }
 
+/** A Mac skill page opens on its note (D-new-skill-note-first): this shows its To read list. */
+export async function toRead(page: Page) {
+  await page.locator(".skill-tabs").getByRole("tab", { name: "To read" }).click();
+}
+
 /** Waits until a check holds, for a step that saves in the background. */
 export async function until(what: string, ok: () => Promise<boolean>, ms = 5000) {
   for (const end = Date.now() + ms; Date.now() < end; await Bun.sleep(100)) if (await ok()) return;

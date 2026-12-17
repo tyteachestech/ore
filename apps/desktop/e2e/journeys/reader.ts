@@ -902,11 +902,11 @@ journey("click away saves what he typed: the author, a source's title, a skill's
   await page.keyboard.press("Meta+z");
   await page.locator(".doc-head h1").filter({ hasText: TESTING }).filter({ hasNotText: "(clicked away)" }).waitFor();
   await page.locator(".sidebar .side-item:not(.side-main)").first().click();
-  await page.locator("button.skill-goal").click();
+  await page.locator(".skill-goal[role=button]").click();
   const goal = page.locator("textarea.skill-goal");
   await goal.fill("Explain it to a friend, from memory");
   await page.mouse.click(640, 10); // a click on nothing in particular: the title bar
-  await page.locator("button.skill-goal").filter({ hasText: "Explain it to a friend, from memory" }).waitFor();
+  await page.locator(".skill-goal[role=button]").filter({ hasText: "Explain it to a friend, from memory" }).waitFor();
   // Esc in a list row, whose list takes focus back at once: that blur must not save it.
   await page.getByRole("button", { name: /^All sources/ }).click();
   const row = page.locator(".row").filter({ hasText: AGENTS }).first();
