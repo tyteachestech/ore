@@ -212,9 +212,32 @@ journey("reader: after a jump or a long scroll a chip goes back to where he was,
   };
   await page.mouse.move(420, 300); // over the text, clear of the outline
   await read(3);
-  const from = await top();
+  // Where he is once the page has stopped: on a busy runner the last wheel was still landing when this was read,
+  // so the chip rightly went back to 919 and the journey had noted 900 (F2172).
+  let from = await top();
+  await until("the page rests after reading down", async () => {
+    await page.waitForTimeout(150);
+    const now = await top();
+    const still = now === from;
+    from = now;
+    return still;
+  });
   if (from < 600) throw new Error(`reading on scrolled to ${from}`);
   if (await chip.count()) throw new Error("reading down the page brought up Back to where you were");
+  // His place is a passage, not a distance (F444): the words at the top of the view and how far they sit from it.
+  const passage = () => page.evaluate(() => {
+    const view = document.querySelector(".reader-scroll")!.getBoundingClientRect().top;
+    for (const el of document.querySelectorAll(".doc h1, .doc h2, .doc p")) {
+      const r = el.getBoundingClientRect();
+      if (r.height && r.bottom > view) return { words: el.textContent!.slice(0, 40), at: Math.round(r.top - view) };
+    }
+    return { words: "", at: 0 };
+  });
+  const left = await passage();
+  const isBack = async () => {
+    const now = await passage();
+    return now.words === left.words && Math.abs(now.at - left.at) < 4;
+  };
 
   // Two stops are one trip: the chip goes back to where it started.
   await section(20);
@@ -235,8 +258,8 @@ journey("reader: after a jump or a long scroll a chip goes back to where he was,
   await chip.click();
   // Says where it ended up when it does not: the timeout alone could not tell a page that never moved from one
   // put back a few lines off (F2172).
-  await until("the chip goes back to where he was", async () => Math.abs((await top()) - from) < 4).catch(async (e) => {
-    throw new Error(`${(e as Error).message}: the page is at ${await top()}, he left ${from}, the chip is ${(await chip.count()) ? "still up" : "gone"}`);
+  await until("the chip goes back to where he was", isBack).catch(async (e) => {
+    throw new Error(`${(e as Error).message}: the page is at ${await top()} (${JSON.stringify(await passage())}), he left ${from} (${JSON.stringify(left)}), the chip is ${(await chip.count()) ? "still up" : "gone"}`);
   });
   await until("and is gone", async () => !(await chip.count()));
   await page.waitForTimeout(500);
@@ -246,7 +269,7 @@ journey("reader: after a jump or a long scroll a chip goes back to where he was,
   await page.keyboard.press("Meta+BracketRight");
   await chip.waitFor();
   await page.keyboard.press("Meta+BracketLeft");
-  await until("⌘[ goes back to where he was", async () => Math.abs((await top()) - from) < 4);
+  await until("⌘[ goes back to where he was", isBack);
   if (!(await page.locator(".doc").isVisible())) throw new Error("⌘[ left the source");
   await until("and the chip is gone", async () => !(await chip.count()));
 
