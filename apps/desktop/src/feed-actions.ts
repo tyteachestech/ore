@@ -1,3 +1,4 @@
+import { HUNG, writesLanded } from "./reads";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { allOrNone, change, type Change } from "./change";
 import { ore, rereadLocal, type FeedData } from "./ore";
@@ -96,7 +97,7 @@ export function muteFeedWord(feed: { url: string; title: string }, word: string,
  *  a post answered after "Remove from Later" was shown and put the post back for good (real-use round 13, a row in findings.md).
  *  change() reports every write as soon as it shows, even Undo and a move still waiting its turn.
  *  A read waits for those writes and asks again if another came meanwhile. */
-export function feedReads() {
+export function feedReads(wait = HUNG) {
   let writeVersion = 0;
   let writes: Promise<unknown> = Promise.resolve();
   let readVersion = 0;
@@ -107,7 +108,7 @@ export function feedReads() {
       let tail;
       do {
         tail = writes;
-        await tail;
+        await writesLanded(tail, wait);
       } while (tail !== writes);
       const writesAtStart = writeVersion, readsAtStart = readVersion;
       const d = await fetch(again);
