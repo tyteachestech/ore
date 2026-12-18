@@ -18,9 +18,12 @@ test("command and passage groups use the quiet section label", () => {
 });
 
 const RADII = new Set(["0", "2px", "4px", "6px", "8px", "10px", "12px", "14px", "999px", "50%", "inherit", "var(--radius)"]);
+const OWN_RADII: Record<string, string> = {
+  "38px": "an iPhone sheet's corners, which follow the screen's own as iOS 26 draws them (D439)",
+};
 test("every corner is one of the steps: 2 4 6 8 10 12 14, a pill or a circle", () => {
   const off = rules.flatMap(({ sel, body }) =>
-    [...body.matchAll(/border-radius:\s*([^;]+)/g)].flatMap((m) => m[1]!.trim().split(/\s+/).filter((v) => !RADII.has(v)).map((v) => `${sel}: ${v}`)),
+    [...body.matchAll(/border-radius:\s*([^;]+)/g)].flatMap((m) => m[1]!.trim().split(/\s+/).filter((v) => !RADII.has(v) && !OWN_RADII[v]).map((v) => `${sel}: ${v}`)),
   );
   expect(off).toEqual([]);
 });
@@ -32,6 +35,7 @@ const OWN: Record<string, string> = {
   "19px": "Sign in with Apple's label, at Apple's own size for a 44pt button",
   "22px": "a skill's initial and icon, drawn to fill their badge",
   "26px": "the iPhone's source title while he edits it, the size it reads at",
+  "34px": "iOS's large title: a skill's name at the top of its iPhone page (D438)",
 };
 test("every text size is on the ramp, or named with why it differs", () => {
   const off = rules.flatMap(({ sel, body }) =>

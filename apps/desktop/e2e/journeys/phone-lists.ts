@@ -2,7 +2,7 @@ import { type Locator, type Page, type Route } from "playwright";
 import { join } from "node:path";
 import { readdirSync, readFileSync } from "node:fs";
 import { addHighlight, createItem, openLibrary, setNotes } from "../../../../packages/core/src/index";
-import { AGENTS, fits44, itemFile, journey, keyboardUp, macChanges, pasteInto, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, press, settled, swipe, tap, TESTING, until, tapFact, phoneTab } from "../harness";
+import { AGENTS, fits44, itemFile, journey, keyboardUp, macChanges, pasteInto, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, press, settled, swipe, tap, TESTING, until, tapFact, phoneTab, skillSheet } from "../harness";
 
 journey("phone: Today still shows progress when the lists load before the goal (F1324)", async (page) => {
   await page.addInitScript("window.__ORE_SLOW = { today: 1800 }");
@@ -317,7 +317,8 @@ journey("phone: a held row in a skill's list opens its own menu only; Return in 
   // On a skill's page a held row is under the section's own menu: a finger's pointer opens only the row's (F46).
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
-  const row = page.locator(".phone-skill .phone-sources li button").first();
+  await skillSheet(page, "Sources");
+  const row = page.locator(".phone-sheet .phone-shelf li button").first();
   await row.waitFor();
   const b = (await row.boundingBox())!;
   await row.evaluate((el, [x, y]) => el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerType: "touch", isPrimary: true, clientX: x, clientY: y })), [b.x + b.width / 2, b.y + b.height / 2]);
@@ -1198,13 +1199,10 @@ journey("phone: every field on every screen stays in sight when the keyboard com
   await tap(page, page.getByRole("button", { name: "Leave review" }));
   await tap(page, page.locator(".review-end button").filter({ hasText: /^Done/ }));
   await page.locator(".phone-full").waitFor({ state: "detached" });
-  // A skill and its note.
+  // A skill: its page is its note (D438).
   await tap(page, page.locator(".home-skill").first());
   await Bun.sleep(600);
-  note(...(await coveredFields(page, "skill")));
-  await tap(page, page.locator(".phone-skill .phone-note-row"));
-  await Bun.sleep(600);
-  note(...(await coveredFields(page, "skill note")));
+  note(...(await coveredFields(page, "skill and its note")));
   if (bad.length) throw new Error(`fields out of sight with the keyboard up:\n${bad.join("\n")}`);
 }, "phone");
 
@@ -1426,6 +1424,7 @@ journey("phone: a link typed into Add a link and left with a tap outside is ther
   await page.locator(".add-link").waitFor({ state: "detached" });
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
+  await skillSheet(page, "Sources");
   await tap(page, page.getByRole("button", { name: "Add a source to Learning" }));
   const there = await page.locator(".add-link .field").inputValue();
   if (there) throw new Error(`a link typed on Today came back on a skill's page, to be filed there: "${there}"`);

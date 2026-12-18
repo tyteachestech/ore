@@ -6,7 +6,7 @@ import type { QuestionList } from "../../src/ore";
 
 const w = new Window({ width: 390, height: 844 });
 w.document.write("<!doctype html><html><body></body></html>");
-for (const k of ["window", "document", "HTMLElement", "HTMLInputElement", "Node", "Element", "Range", "NodeFilter", "MutationObserver", "getComputedStyle", "navigator", "CustomEvent", "requestAnimationFrame", "cancelAnimationFrame"]) {
+for (const k of ["window", "document", "HTMLElement", "HTMLInputElement", "Node", "Element", "Range", "NodeFilter", "MutationObserver", "getComputedStyle", "navigator", "CustomEvent", "requestAnimationFrame", "cancelAnimationFrame", "dispatchEvent", "addEventListener", "removeEventListener"]) {
   const v = (w as unknown as Record<string, unknown>)[k];
   (globalThis as Record<string, unknown>)[k] = typeof v === "function" && /^[a-z]/.test(k) ? v.bind(w) : v;
 }
@@ -236,36 +236,39 @@ async function localRetry(mode: string) {
     const { HintProvider } = await import("../../src/Hint");
     const noop = () => {};
     await act(async () => root.render(<HintProvider><SkillPage skill={{ id, name: id, priority: "P1" }} view="To read"
-      search={{ value: "", set: noop, keys: noop }} targets={[]} blocked={false} noteRow={<span>Note</span>}
+      search={{ value: "", set: noop, keys: noop }} targets={[]} blocked={false} phone={{ bar: null }}
       onOpen={noop} onQuestion={noop} onReview={noop} onOpenSource={noop} onAdded={noop} onAddSource={noop}
       onSkillChanged={noop} importance={[]} onBringBack={noop} notify={() => assert.fail()} onFound={noop} sub={null} onSub={noop}>
       Sources
     </SkillPage></HintProvider>));
+    // On the iPhone the questions are a sheet from the page's toolbar (D438); it opens on the body.
+    const open = [...host.querySelectorAll<HTMLButtonElement>(".phone-skill-tools button")].find((b) => b.textContent === "Questions");
+    if (open && !document.querySelector(".phone-sheet")) await act(async () => open.click());
   };
   if (mode === "feed") {
     const { PhoneFeed } = await import("../../src/phone/Feed");
     await act(async () => root.render(<PhoneFeed tick={0} notify={() => assert.fail()} onOpen={async () => {}} onFollow={() => assert.fail()} refresh={{ current: null }} />));
   } else await skillPage("ai");
-  const again = () => host.querySelector<HTMLButtonElement>('[role="alert"] button')!;
+  const again = () => document.body.querySelector<HTMLButtonElement>('[role="alert"] button')!;
   assert.equal(again().textContent, "Try again");
   interrupted = true;
   await act(async () => again().click());
-  assert.match(host.textContent!, /Unlock your iPhone/);
+  assert.match(document.body.textContent!, /Unlock your iPhone/);
   if (mode === "questions-note") {
     let release!: () => void;
     pause = new Promise<void>(done => { release = done; });
     await act(async () => again().click());
     await act(async () => { await Bun.sleep(350); });
-    assert.match(host.querySelector('[data-tone="question"] [role="status"]')!.textContent!, /Loading questions/);
+    assert.match(document.body.querySelector('[data-tone="question"] [role="status"]')!.textContent!, /Loading questions/);
     await skillPage("other");
     await act(async () => release());
-    assert.match(host.textContent!, /Other skill/);
+    assert.match(document.body.textContent!, /Other skill/);
     assert.equal(again(), null);
     await skillPage("ai");
   }
   interrupted = false;
   await act(async () => { again().click(); again().click(); });
-  assert.match(host.textContent!, /Available again/);
+  assert.match(document.body.textContent!, /Available again/);
   assert.equal(again(), null);
   assert.equal(reads, 4);
 }

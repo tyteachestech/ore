@@ -1,4 +1,6 @@
-import { Archive, CaretRight, Check, Plus, SidebarRight, Target, X } from "./icons";
+import { Archive, BookOpen, CaretRight, Check, ListBullets, Pickaxe, Plus, Question as QuestionIcon, SidebarRight, Target, X } from "./icons";
+import { createPortal } from "react-dom";
+import { PhoneSheet } from "./phone/PhoneSheet";
 import { ranked } from "./match";
 import { HeadSearch } from "./HeadSearch";
 import { ImportanceIcon, levelOf } from "./importance";
@@ -68,19 +70,21 @@ type Props = {
   /** Where the page is (D322): itself, its Forge, or one try's page. */
   sub: Sub;
   onSub: (s: Sub) => void;
-  /** The iPhone: its note is a screen of its own (Tyler 2026-11-06, B), so the page is one column with this row in the note's place. */
-  noteRow?: ReactNode;
+  /** The iPhone (D438): the note is the page, under the title and his try; Sources,
+   *  Questions and the note's parts open as sheets from a floating toolbar and the bar's Contents. `bar` is
+   *  the slot in the screen's top bar where Contents goes; `covered`, another screen or sheet is over the page
+   *  (a source opened from Sources, Add): its sheet goes while it is, and is back with Back. */
+  phone?: { bar: HTMLElement | null; covered?: boolean };
 };
 
 
 /** A skill's page (D46). On the Mac the note is the page (D437): one tab row, Note beside the
  *  lists of sources, over a single scroll; his try, his questions (D47) and the note's outline sit in a quiet side
  *  column he can hide. The iPhone keeps its one column, the note behind its own row. */
-export function SkillPage({ skill, view, sources, search, targets, blocked, onOpen, onQuestion, onMatches, onReview, onOpenSource, onAdded, onAddSource, onSkillChanged, importance, onBringBack, notify, findInNote, onFound, children, noteRow, sub, onSub }: Props) {
+export function SkillPage({ skill, view, sources, search, targets, blocked, onOpen, onQuestion, onMatches, onReview, onOpenSource, onAdded, onAddSource, onSkillChanged, importance, onBringBack, notify, findInNote, onFound, children, phone, sub, onSub }: Props) {
   const tries = useTries(skill.id, notify, typeof sub === "string" && sub.startsWith("try:") ? sub.slice(4) : undefined);
   const ref = useMemo(() => ({ skill: skill.id }), [skill.id]);
   const notes = useNotes(ref, notify);
-  const keys = useKeymap();
   // The note column keeps where it was scrolled, like the reader (back from a source, or a relaunch).
   const noteCol = useRef<HTMLDivElement>(null);
   const noteScroll = `ore.skillnote.scroll.${skill.id}`;
@@ -91,15 +95,19 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
   const setTab = (t: "read" | "note") => {
     if (t === "note") save(tabKey, "note");
     else if ((load(tabKey) ?? "note") === "note") save(tabKey, sources?.status ?? "toread");
+    // Measured now, while the old tab is still there: a scroll the page has not heard of yet (a jump just made, a slow
+    // machine) must still hold the column tall, or the short list lets the page fall to its top (F2177).
+    fitRail();
     setTabState(t);
   };
   /** True while the saved place is being put back: those scrolls aren't his. */
   const restoring = useRef(false);
   useEffect(() => {
-    const el = noteRow ? null : pageRef.current;
+    // On the iPhone the page is the note, and the screen scrolls it (D438).
+    const el = phone ? pageRef.current?.closest<HTMLElement>(".phone-page") : pageRef.current;
     const want = Number(load(noteScroll) ?? 0);
     // A ⌘K match decides where the note is instead.
-    if (!loaded || !el || !(want > 0) || findInNote || tab !== "note") return;
+    if (!loaded || !el || !(want > 0) || findInNote || (!phone && tab !== "note")) return;
     // The editor lays out over a few frames: set it until the column is tall enough to hold it.
     let n = 0;
     let raf = 0;
@@ -111,13 +119,19 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
     };
     restoring.current = true;
     // He scrolls first: his place wins.
-    el.addEventListener("wheel", () => (cancelAnimationFrame(raf), stop()), { once: true });
+    el.addEventListener(phone ? "touchstart" : "wheel", () => (cancelAnimationFrame(raf), stop()), { once: true });
     put();
     return () => (cancelAnimationFrame(raf), stop());
   }, [loaded, noteScroll]);
   const editor = useRef<NoteEditorHandle>(null);
   // The closed-book popup: the D41 warm-up, or the Dig at his goal (D325).
   const [recalling, setRecalling] = useState<"warm" | "goal" | null>(null);
+  // The iPhone's sheets: one open at a time, at its medium height first.
+  const [sheet, setSheetState] = useState<"sources" | "questions" | "contents" | null>(null);
+  const [large, setLarge] = useState(false);
+  const setSheet = (s: typeof sheet) => (setLarge(false), setSheetState(s));
+  /** The sheet on screen: none while a screen it led to is over the page; back with Back, as he left it. */
+  const onTop = phone?.covered ? null : sheet;
   // A session that ended by offering this skill's dig opens it here.
   const digAsked = useDigAsked();
   useEffect(() => {
@@ -200,7 +214,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
   }, [tab, sources?.status]);
   // Back on the note, it is where he left it.
   useLayoutEffect(() => {
-    const el = noteRow ? null : pageRef.current;
+    const el = phone ? null : pageRef.current;
     if (!el) return;
     const want = tab === "note" ? Number(load(noteScroll) ?? 0) : 0;
     // A list starts at its top, under the tab row if that was stuck.
@@ -222,6 +236,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
     if (v !== cur) (search.set(""), setSearching(false));
     if (v === "note") return void setTab("note");
     save(tabKey, v);
+    fitRail(); // as in setTab (F2177)
     setTabState("read");
     if (v !== sources?.status) sources?.go(v as never, false);
   };
@@ -248,7 +263,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
   const [narrow, setNarrow] = useState(false);
   useLayoutEffect(() => {
     const el = pageRef.current;
-    if (noteRow || !el || typeof ResizeObserver === "undefined") return;
+    if (phone || !el || typeof ResizeObserver === "undefined") return;
     const fit = () => {
       const now = el.clientWidth < 930;
       if (now && railRef.current?.contains(document.activeElement)) railBtn.current?.focus();
@@ -263,7 +278,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
   /** The side column fills what the window shows under the header, and all of it once the header has scrolled away. */
   const fitRail = () => {
     const el = pageRef.current;
-    if (noteRow || !el) return;
+    if (phone || !el) return;
     const head = headH(el);
     el.style.setProperty("--rail-h", `${Math.round(el.clientHeight - Math.max(6, head - el.scrollTop))}px`);
     // Once the tab row is stuck it stays stuck, whatever tab or search makes the column shorter; back at the top, a short list has no empty scroll.
@@ -300,7 +315,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
   };
   useLayoutEffect(() => {
     const col = noteCol.current, page = pageRef.current;
-    if (noteRow || !col || !page || typeof ResizeObserver === "undefined") return;
+    if (phone || !col || !page || typeof ResizeObserver === "undefined") return;
     let w = col.clientWidth;
     const ro = new ResizeObserver(() => {
       if (col.clientWidth === w) return;
@@ -345,7 +360,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
     return () => (window.removeEventListener("keydown", key), window.removeEventListener("mousedown", down), window.removeEventListener("focusin", focus));
   }, [floating]);
   useEffect(() => {
-    if (noteRow) return;
+    if (phone) return;
     const regions = () => [pageRef.current?.querySelector<HTMLElement>(".skill-tabs [aria-selected='true']"), pageRef.current?.querySelector<HTMLElement>(".skill-main [contenteditable='true'], .skill-main .list"), railRef.current?.querySelector<HTMLElement>("button:not([tabindex='-1'])")].filter((x): x is HTMLElement => !!x);
     const onKey = (e: KeyboardEvent) => {
       if (blocked || recalling || onSubPage) return;
@@ -428,15 +443,27 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
     const top = (el.querySelector(".skill-bar")?.getBoundingClientRect().bottom ?? 0) + 86;
     let at = 0;
     hs.forEach((h, i) => { if (h.getBoundingClientRect().top <= top) at = i; });
+    // At the foot of the page the last parts can't scroll up to the line: the last one in sight is where he is.
+    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 4) hs.forEach((h, i) => { if (h.getBoundingClientRect().top < el.getBoundingClientRect().bottom) at = Math.max(at, i); });
     setPart(at);
   };
+  useEffect(() => {
+    const el = phone ? pageRef.current?.closest<HTMLElement>(".phone-page") : null;
+    if (!el) return;
+    const on = () => {
+      spy(el);
+      if (!restoring.current) save(noteScroll, String(Math.round(el.scrollTop)));
+    };
+    el.addEventListener("scroll", on, { passive: true });
+    return () => el.removeEventListener("scroll", on);
+  }, [!!phone, noteScroll]);
   const parts = useMemo(() => (notes.text ?? "").split("\n").filter((l) => /^#{1,3} /.test(l)).map((l) => ({ depth: l.match(/^#+/)![0].length, text: l.replace(/^#+ /, "") })), [notes.text]);
   const toPart = (i: number) => {
     pinned.current = Date.now();
     setPart(i);
     if (narrow) (setRailPeek(false), railBtn.current?.focus());
-    if (i === 0) pageRef.current?.scrollTo({ top: 0 });
-    else noteCol.current?.querySelectorAll<HTMLElement>(".note-editor :is(h1, h2, h3)")[i]?.scrollIntoView({ block: "start" });
+    if (i === 0 && !phone) pageRef.current?.scrollTo({ top: 0 });
+    else (phone ? pageRef.current : noteCol.current)?.querySelectorAll<HTMLElement>(".note-editor :is(h1, h2, h3)")[i]?.scrollIntoView({ block: "start" });
   };
   const partKeys = (e: ReactKeyboardEvent<HTMLButtonElement>) => {
     const all = [...(e.currentTarget.parentElement?.children ?? [])] as HTMLElement[];
@@ -456,10 +483,10 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
     );
   return (
     <div
-      className={`skill-page${noteRow ? "" : " mac"}${!noteRow && (narrow || !railShown) ? " solo" : ""}`}
+      className={`skill-page${phone ? "" : " mac"}${!phone && (narrow || !railShown) ? " solo" : ""}`}
       data-color={skill.color}
       ref={pageRef}
-      onScroll={noteRow ? undefined : (e) => {
+      onScroll={phone ? undefined : (e) => {
         const el = e.currentTarget;
         if (e.target !== el) return;
         fitRail();
@@ -483,7 +510,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
             const note = find.note;
             setFind((f) => ({ ...f, open: false }));
             const page = pageRef.current;
-            const to = [note || (!noteRow && tab === "note") ? noteCol.current?.querySelector<HTMLElement>(".skill-note [contenteditable='true']") : null, page?.querySelector<HTMLElement>(".list"), page?.querySelector<HTMLElement>("h1.skill-name button")].find(usable);
+            const to = [note || (!phone && tab === "note") ? noteCol.current?.querySelector<HTMLElement>(".skill-note [contenteditable='true']") : null, page?.querySelector<HTMLElement>(".list"), page?.querySelector<HTMLElement>("h1.skill-name button")].find(usable);
             if (to) focusQuietly(to);
           }}
         />
@@ -491,7 +518,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
       <header className="skill-hero">
         <BadgePicker skill={skill} k={stats?.strength} onChanged={onSkillChanged} notify={notify} />
         {/* The Mac lays the title and gems over the note's column; the iPhone keeps them children of the header. */}
-        <div className={noteRow ? "skill-head-phone" : "skill-head-main"}>
+        <div className={phone ? "skill-head-phone" : "skill-head-main"}>
         <div className="skill-title">
           <div className="skill-name-row">
             <SkillName skill={skill} onRenamed={onSkillChanged} notify={notify} />
@@ -510,7 +537,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
         {stats && stats.strength.solid + stats.strength.growing + stats.strength.new > 0 && <Strength s={stats} color={skill.color} />}
         </div>
       </header>
-      {!noteRow && (
+      {!phone && (
           <Hint text={railShown ? "Hide side panel" : "Show side panel: your try, questions and outline"} keys="side-panel" side="left">
             <button ref={railBtn} className={`icon-btn skill-rail-toggle${floating ? " open" : ""}`} aria-label={railShown ? "Hide side panel" : "Show side panel"} aria-expanded={railShown} onClick={() => toggleRail()}>
               <SidebarRight size={15} aria-hidden="true" />
@@ -518,32 +545,58 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
           </Hint>
       )}
 
-      {noteRow ? (
-        <div className="skill-cols one">
-          {noteRow}
-          <div className="skill-col side" aria-label={`${skill.name} questions and sources`}>
-            {trying}
-            <Fold
-              id="sources"
-              title="Sources"
-              icon={PixelBook}
-              tone="read"
-              menu={view}
-              actions={[{ id: "search", label: "Search sources", run: () => setSearching(true) }, { id: "add", label: "Add source", hint: label(keys.add), run: onAddSource }]}
-              action={<>
-                <HeadSearch label="Search sources" value={search.value} onChange={search.set} open={searching} setOpen={setSearching} onKeys={search.keys} />
-                <Hint text={`Add a source to ${skill.name}`} keys="add">
-                  <button className="icon-btn" aria-label={`Add a source to ${skill.name}`} onClick={onAddSource}>
-                    <Plus size={14} weight="bold" aria-hidden="true" />
-                  </button>
-                </Hint>
-              </>}
-            >
+      {phone ? (
+        <>
+          {trying}
+          {/* The note is the page (D438): read and written in place, as in Apple Notes. */}
+          <section className="skill-note phone-skill-note" data-tone="note" ref={noteCol}>
+            {warmUp && (
+              <div className="warm-up">
+                <b>What do you already know about {skill.name}?</b>
+                <button className="warm-start" onClick={() => setRecalling("warm")}>Start</button>
+              </div>
+            )}
+            <NoteBody notes={notes} editorRef={editor} targets={targets} onOpen={onOpen} folds={`skill:${skill.id}`} label="Skill note" placeholder={notes.text === "" ? "Or just start writing. Type / for blocks." : "Type / for blocks, [[ to link."} />
+            <LinkedFrom target={ref} onOpen={onOpen} />
+          </section>
+          {phone.bar && parts.length > 1 && createPortal(
+            <button className="phone-icon" aria-label="Contents" onClick={() => setSheet("contents")}>
+              <ListBullets size={18} aria-hidden="true" />
+            </button>,
+            phone.bar,
+          )}
+          {/* Liquid Glass's floating toolbar: what sits beside the note, one tap away. */}
+          <nav className="phone-skill-tools" aria-label={`${skill.name} tools`}>
+            <button onClick={() => setSheet("sources")}><BookOpen size={20} aria-hidden="true" />Sources</button>
+            <button className="lav" onClick={() => setSheet("questions")}><QuestionIcon size={20} aria-hidden="true" />Questions</button>
+            {skill.goal && <button onClick={() => setRecalling("goal")}><Pickaxe size={20} aria-hidden="true" />{digLeft(skill.id) ? "Continue Dig" : "Dig"}</button>}
+          </nav>
+          {onTop === "sources" && (
+            <PhoneSheet className="phone-skill-sheet" color={skill.color} label="Sources" large={large} onLarge={setLarge} onClose={() => setSheet(null)} head={<>
+              <h2>Sources</h2>
+              <HeadSearch label="Search sources" value={search.value} onChange={search.set} open={searching} setOpen={setSearching} onKeys={search.keys} />
+              <button className="phone-icon" aria-label={`Add a source to ${skill.name}`} onClick={onAddSource}><Plus size={18} aria-hidden="true" /></button>
+            </>}>
               {children}
-            </Fold>
-            {questions}
-          </div>
-        </div>
+            </PhoneSheet>
+          )}
+          {onTop === "questions" && (
+            <PhoneSheet className="phone-skill-sheet" color={skill.color} label="Questions" large={large} onLarge={setLarge} onClose={() => setSheet(null)}>
+              <div className="skill-col side">{questions}</div>
+            </PhoneSheet>
+          )}
+          {onTop === "contents" && (
+            <PhoneSheet className="phone-skill-sheet" color={skill.color} label="Contents" large={large} onLarge={setLarge} onClose={() => setSheet(null)}>
+              <div className="phone-parts">
+                {parts.map((h, i) => (
+                  <button key={i} className="skill-part" data-depth={h.depth} aria-current={i === part ? "location" : undefined} onClick={() => (setSheet(null), toPart(i))}>
+                    <span className="num">{i + 1}</span>{h.text}
+                  </button>
+                ))}
+              </div>
+            </PhoneSheet>
+          )}
+        </>
       ) : (
         <div className={`skill-grid${railShown ? "" : " no-rail"}${narrow ? " narrow" : ""}`}>
           <div className="skill-main">
@@ -689,7 +742,8 @@ function foldedIds(): string[] {
  *  stays in the header so a folded section still says what is in it. `actions`: its right-click menu (its
  *  create action), which unfolds it first, as its + does. */
 function Fold({ id, title, icon: I, tone, summary, summaryFolded = false, menu, action, actions = [], children }: { id: string; title: string; icon: typeof PixelBook; tone: string; summary?: ReactNode; summaryFolded?: boolean; menu?: ReactNode; action?: ReactNode; actions?: MenuAction[]; children: ReactNode }) {
-  const [open, setOpen] = useState(() => !foldedIds().includes(id));
+  // On the iPhone a section is a sheet's or the page's, always open (D438).
+  const [open, setOpen] = useState(() => PHONE || !foldedIds().includes(id));
   const toggle = () => {
     const next = !open;
     setOpen(next);
@@ -708,11 +762,11 @@ function Fold({ id, title, icon: I, tone, summary, summaryFolded = false, menu, 
         {/* Its + adds into the body, so a folded card opens first, or the new row would be hidden. */}
         {action && <span className="fold-action" onClickCapture={() => !open && toggle()}>{action}</span>}
         {/* At the far right, past the section's actions (D226, Tyler 2026-11-12): beside the tabs it read as one more view. */}
-        <Hint text={open ? "Fold" : "Unfold"}>
+        {!PHONE && <Hint text={open ? "Fold" : "Unfold"}>
           <button className="fold-head caret-only" aria-expanded={open} aria-label={`${open ? "Fold" : "Unfold"} ${title}`} onClick={toggle}>
             <CaretRight className="caret" size={10} weight="bold" aria-hidden="true" />
           </button>
-        </Hint>
+        </Hint>}
       </div>
       {open && <div className="fold-body">{children}</div>}
     </section>

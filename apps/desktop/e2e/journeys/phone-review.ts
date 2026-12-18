@@ -110,9 +110,10 @@ journey("phone: a skill's header is one line of its rocks in the order they grow
   if (got.big) throw new Error("the Mac's big ring or count still shows under the line");
   if (!/^\d+$/.test(got.end ?? "")) throw new Error(`the line ends in "${got.end}", not the cut count`);
   if (got.wide > 390) throw new Error(`the page scrolls sideways: ${got.wide}`);
-  const note = (await page.locator(".phone-skill .phone-note-row").boundingBox())!.y;
-  // 200 pt since the name and goal line became 44 pt rows of their own (Tyler 2026-11-29, F941); it was under 190.
-  if (note > 204) throw new Error(`Your note starts at ${Math.round(note)} pt: the header takes too much room`);
+  // The header ends by 200 pt, so what is under it (Trying now, then the note) starts in sight (F941;
+  // D438 gave the name iOS's 34 pt large title).
+  const head = (await line.boundingBox())!;
+  if (head.y + head.height > 200) throw new Error(`the header ends at ${Math.round(head.y + head.height)} pt: it takes too much room`);
   // The 10,000-exercise library on the Simulator wrapped "Lv 4" off the edge
   // without widening the document. Put its counts into the same layout (F1855).
   const clipped = await line.evaluate(async (el) => {
@@ -789,19 +790,21 @@ journey("phone: a try typed and left with Back is there when the Forge's + opens
 
 journey("phone: a skill's note opens again where he was in it, and the Dig's buttons are 44 pt taps (Codex UX sweep 8)", async (page) => {
   await phoneTab(page, "Skills");
-  await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
-  await tap(page, page.getByRole("button", { name: "Your note" }));
+  const learning = page.locator(".phone-skills button").filter({ hasText: "Learning" });
+  await tap(page, learning);
+  // The skill's page is its note (D438): the page's place is the note's.
   const editor = page.getByRole("textbox", { name: "Skill note" });
   await editor.click();
   await page.keyboard.insertText(Array.from({ length: 40 }, (_, i) => `Line ${i + 1} of a long note about spacing and recall.`).join("\n"));
-  const note = page.locator(".phone-note").first();
-  await until("the note is long enough to scroll", () => note.evaluate((e) => e.scrollHeight > e.clientHeight + 300));
+  const note = page.locator(".phone-full .phone-page:has(.phone-skill-note)").first();
+  await until("the note is long enough to scroll", () => note.evaluate((e) => e.scrollHeight > e.clientHeight + 600));
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await note.evaluate((e) => { e.scrollTop = 400; e.dispatchEvent(new Event("scroll")); });
+  await note.evaluate((e) => { e.scrollTop = 600; e.dispatchEvent(new Event("scroll")); });
   await tap(page, page.locator(".phone-full .phone-back").first());
-  await tap(page, page.getByRole("button", { name: "Your note" }));
-  await until("it opens where he was", () => page.locator(".phone-note").first().evaluate((e) => e.scrollTop > 300));
-  await tap(page, page.locator(".phone-full .phone-back").first());
+  await note.waitFor({ state: "detached" });
+  await tap(page, learning);
+  await until("it opens where he was", () => note.evaluate((e) => e.scrollTop > 500));
+  await note.evaluate((e) => (e.scrollTop = 0));
   // The Dig, from the skill's goal (the seed sets none: he writes one first).
   await tap(page, page.getByRole("button", { name: /What could you show you can do\?/ }).first());
   await page.keyboard.insertText("Explain retrieval practice to a beginner");
@@ -824,7 +827,7 @@ journey("phone: ⌘Z pressed while a skill's note slides away undoes the note, n
   await page.keyboard.press("Enter");
   await until("the rename shows", async () => (await h1.innerText()).trim() === "Learning two");
   await settled(page);
-  await tap(page, page.getByRole("button", { name: "Your note" }));
+  // The note is the skill's page (D438): it slides away with the page.
   const editor = page.getByRole("textbox", { name: "Skill note" });
   await editor.click();
   await page.keyboard.insertText("Typed just before Back.");
@@ -832,10 +835,10 @@ journey("phone: ⌘Z pressed while a skill's note slides away undoes the note, n
   await page.keyboard.press("Meta+z");
   await page.waitForTimeout(800);
   await settled(page);
-  if ((await h1.innerText()).trim() !== "Learning two") throw new Error(`⌘Z during the slide took back the rename: the skill is “${(await h1.innerText()).trim()}”`);
-  await tap(page, page.getByRole("button", { name: "Your note" }));
+  const row = page.locator(".phone-skills button").filter({ hasText: /^Learning/ });
+  if (!(await row.filter({ hasText: "Learning two" }).count())) throw new Error("⌘Z during the slide took back the rename");
+  await tap(page, row.filter({ hasText: "Learning two" }));
   await until("the note's words are taken back out", async () => !(await editor.innerText()).includes("Typed just before Back."));
-  await tap(page, page.locator(".phone-full .phone-back").first());
   // The rename is the next step back, which leaves the skill as the journeys below expect it.
   await page.waitForTimeout(600);
   await page.keyboard.press("Meta+z");
@@ -845,7 +848,6 @@ journey("phone: ⌘Z pressed while a skill's note slides away undoes the note, n
 journey("phone: a toggle's arrow in a note answers a tap anywhere in 44 pt, not only on its glyph (real-use round 9)", async (page) => {
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
-  await tap(page, page.getByRole("button", { name: "Your note" }));
   const editor = page.getByRole("textbox", { name: "Skill note" });
   await editor.click();
   await page.keyboard.press("Meta+a");
@@ -854,7 +856,7 @@ journey("phone: a toggle's arrow in a note answers a tap anywhere in 44 pt, not 
   await page.keyboard.insertText("A summary line");
   await page.keyboard.press("Enter");
   await page.keyboard.insertText("The hidden body.");
-  const toggle = page.locator(".phone-note .toggle").first();
+  const toggle = page.locator(".phone-skill-note .toggle").first();
   await toggle.waitFor();
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   const caret = toggle.locator(".toggle-caret");

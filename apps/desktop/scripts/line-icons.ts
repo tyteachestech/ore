@@ -79,6 +79,7 @@ const NAMES: Record<string, string> = {
   Stack: "layers_line",
   Subtitles: "subtitle_line",
   Table: "table_line",
+  Pickaxe: "pickax_line",
   Target: "target_line",
   TextAlignLeft: "align_left_line",
   TextT: "text_line",
