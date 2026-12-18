@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { $ } from "bun";
 import { phoneFeedSite } from "../../scripts/mock/phone-shell";
 import { testSyncEnv } from "../../scripts/mock/sync-env";
-import { AGENTS, TESTING, FIXTURES, journey, LIB, ore, openSource, phoneOnMacLibrary, phoneReaderReady, phoneSource, phoneTab, press, tap, until } from "../harness";
+import { AGENTS, TESTING, FIXTURES, journey, LIB, ore, openSource, phoneOnMacLibrary, phoneReaderReady, phoneSource, phoneTab, press, skillSheet, tap, until } from "../harness";
 
 const STORY = "The Story Spine";
 const idOf = async (title: string) => ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === title)!.id;
@@ -437,7 +437,11 @@ journey("two devices: the phone shows the last Sources list during a slow read, 
     const learning = phone.locator(".phone-skills button").filter({ hasText: "Learning" });
     await learning.waitFor({ timeout: 3500 });
     await tap(phone, learning);
-    await phone.locator(".phone-skill .phone-sources button").filter({ hasText: TESTING }).waitFor({ timeout: 3500 });
+    // Its sources are a sheet from the page's toolbar (D-new-phone-skill-note-page).
+    const sources = await skillSheet(phone, "Sources");
+    await sources.locator(".shelf-card, .phone-sources button").filter({ hasText: TESTING }).first().waitFor({ timeout: 3500 });
+    await phone.keyboard.press("Escape");
+    await sources.waitFor({ state: "detached" });
     await tap(phone, phone.locator(".phone-full:has(.phone-skill) .phone-back"));
     await phoneTab(phone, "Sources");
     await tap(phone, row(TESTING));
