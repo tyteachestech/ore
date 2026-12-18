@@ -182,6 +182,9 @@ function lastView(): { status: Tab; skill: string | null; sub: Sub } {
 }
 
 
+/** A list of sources' order: pinned first, in the order he pinned them (Raycast), then last touched (added or opened) first, D110. */
+const listOrder = (a: Item, b: Item) => Number(!a.pinned_at) - Number(!b.pinned_at) || (a.pinned_at ?? "").localeCompare(b.pinned_at ?? "") || touched(b).localeCompare(touched(a));
+
 export function App() {
   useReminderAgent();
   const [items, setItems] = useState<Item[] | null>(null);
@@ -1230,10 +1233,16 @@ export function App() {
         ? [...archivedInSkill].sort((a, b) => (b.archived_at ?? "").localeCompare(a.archived_at ?? ""))
         : inSkill
             .filter((i) => inTab(i.status, status))
-            // Pinned first, in the order he pinned them (Raycast).
-            .sort((a, b) => Number(!a.pinned_at) - Number(!b.pinned_at) || (a.pinned_at ?? "").localeCompare(b.pinned_at ?? "") || touched(b).localeCompare(touched(a))),
+            .sort(listOrder),
     [inSkill, archivedInSkill, status],
   );
+  /** A skill page's side column (D-new-skill-page-list): its sources to read, in the To read list's order, and how many are finished and archived. */
+  const shelf = useMemo(() => {
+    const toread = inSkill
+      .filter((i) => inTab(i.status, "toread"))
+      .sort(listOrder);
+    return { toread, finished: inSkill.filter((i) => i.status === "done").length, archived: archivedInSkill.length };
+  }, [inSkill, archivedInSkill]);
   const tabRows = useMemo(() => (filters.length ? tabAll.filter((i) => passes(i, filters)) : tabAll), [tabAll, filters]);
   /** A list's search (⌘F on All sources, the magnifying glass on a skill page, D203): sources known by
    *  the words first, best match first (title, then course, author, site, skill, type; a typo still
@@ -2440,6 +2449,8 @@ export function App() {
             onReview={(item) => startReview(null, item)}
             view={view}
             sources={{ status, archived: archivedInSkill.length > 0, go, details: rowDetails }}
+            shelf={shelf}
+            onReviewSkill={() => startReview([skill])}
             search={{ value: query, set: (v) => (setQuery(v), setCursor(null)), keys: searchKeys }}
             targets={targets}
             blocked={overlay}

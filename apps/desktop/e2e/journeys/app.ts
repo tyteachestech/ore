@@ -790,25 +790,18 @@ journey("a11y: gem counts say their meaning and reveal hints by keyboard (F114)"
   if (!(await home.evaluate((e) => e === document.activeElement))) throw new Error("Home count cannot be reached by Tab");
   await page.getByRole("tooltip").filter({ hasText: "recall" }).waitFor();
   await page.getByRole("button", { name: "Learning", exact: true }).first().click();
-  const trigger = page.locator(".hero-strength");
-  await trigger.click();
-  const pop = page.locator(".strength-pop");
-  if (!(await pop.getAttribute("aria-label"))) throw new Error("Gem breakdown dialog is unnamed");
-  const entries = pop.locator(".strength-legend > span");
-  if (!(await entries.count())) throw new Error("No gem states to check");
-  await pop.focus();
-  for (const entry of await entries.all()) {
-    const tree = await entry.ariaSnapshot();
-    if (!/Polished|Won back|Cut:|Nearly cut|Missed:|Rough:|Not reviewed/.test(tree)) throw new Error(`Gem state has no meaning: ${tree}`);
-    if ((await entry.getAttribute("tabindex")) !== "0") throw new Error("Gem meaning cannot be reached by keyboard");
-    await page.keyboard.press("Tab");
-    if (!(await entry.evaluate((e) => e === document.activeElement))) throw new Error(`Tab missed gem state: ${await entry.getAttribute("aria-label")}; focused ${await page.locator(":focus").evaluate((e) => e.outerHTML)}`);
-    await page.locator('.hint[data-state$="open"]').filter({ hasText: (await entry.getAttribute("aria-label"))!.split(" · ").slice(1).join(" · ") }).first().waitFor();
-  }
+  // The Mac's strength is one line at the foot of the side column (D-new-skill-page-list); what each gem means is written out in its popover.
+  const trigger = page.locator(".skill-strength-line");
+  if (!/cut gems?/.test((await trigger.getAttribute("aria-label")) ?? "")) throw new Error(`the strength line has no meaning: ${await trigger.getAttribute("aria-label")}`);
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  const pop = page.getByRole("dialog", { name: "How strong Learning is" });
+  await pop.waitFor();
+  const states = await pop.locator(".states li").allInnerTexts();
+  if (!states.length || states.some((t) => !/Polished|Won back|Cut|Nearly cut|Came loose|Rough|New/.test(t) || t.split("\n").length < 2)) throw new Error(`a gem state has no words: ${JSON.stringify(states)}`);
   await page.keyboard.press("Escape");
   await pop.waitFor({ state: "hidden" });
-  // Focus goes back to the gem once the breakdown has finished leaving.
-  await until("closing the breakdown puts focus back on its gem", async () => await trigger.evaluate((e) => e === document.activeElement));
+  await until("closing it puts focus back on the line", async () => await trigger.evaluate((e) => e === document.activeElement));
 });
 
 journey("a11y: the suggested rating has a keyboard focus ring (F115)", async (page) => {
@@ -856,10 +849,10 @@ journey("a11y: tutor citations and hovered secondary text meet AA contrast (F116
   const row = page.locator(".row").filter({ hasText: TESTING }).first();
   await row.hover();
   await measure(row.locator(".kind-line"));
-  await page.locator(".hero-strength").hover();
-  const loose = page.locator(".hero-strength .near-goal > span:not(.near-glow)");
-  await loose.waitFor();
-  await measure(loose);
+  await page.keyboard.press("Escape");
+  const strength = page.locator(".skill-strength-line");
+  await strength.hover();
+  await measure(strength.locator(".lv"));
   await openSource(page, TESTING);
   await page.keyboard.press("Meta+j");
   await page.getByRole("textbox", { name: "Message the tutor" }).fill("Why does this work?");
