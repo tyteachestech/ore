@@ -1595,6 +1595,10 @@ journey("highlight: three marks on one passage keep their own words in the popup
   await page.getByLabel("Link, file path or text").fill(`# ${title}\n\nFor a useful demonstration, ${phrase}. The audience can then see why the tool matters.`);
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("For a useful demonstration").waitFor();
+  // The prequestions above the text turn from "Writing…" (one line) to their result (here two lines: Couldn't write
+  // them, and why) at the Reader's next 4 s check, pushing the text down a line: a drag or a click on the popup at
+  // that moment landed a line off (F2176). Wait for the block to have its result before touching the text.
+  await until("the prequestions have their result", async () => (await page.locator(".preq").count()) > 0 && !(await page.locator(".preq .working").count()));
   const popup = page.getByRole("dialog", { name: "Highlight" });
   const marks = popup.locator('.intents [aria-pressed="true"]');
   const note = popup.getByRole("textbox", { name: "Note", exact: true });
