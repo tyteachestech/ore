@@ -128,7 +128,7 @@ test("Move to Done shows at once; taken back, a finished source keeps the day it
   expect(d.calls).toEqual(["status a reading", "status a done --at=2026-11-03T00:00:00Z"]);
 });
 
-test("a pin writes the time it shows, so a pin saved late still lists where it showed, and Move up's ⌘Z puts it back (F2177)", async () => {
+test("a pin writes the time it shows, so a pin saved late still lists where it showed, and Move up's ⌘Z puts it back (F2179)", async () => {
   const d = await device({ items: [item("a"), item("b")] });
   await act(async () => void d.sources().pin(d.state.items[0]!));
   await tick();

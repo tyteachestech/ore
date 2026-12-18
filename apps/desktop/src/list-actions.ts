@@ -104,7 +104,7 @@ export function sourceActions(env: SourceLists) {
       key: item.id,
       show: (on) => patch(item.id, (i) => ({ ...i, pinned_at: on ? now : was })),
       // The time it shows is the time it saves: stamped when the write ran (a write can wait behind a check of the
-      // list), a pin listed after one pinned later, and a move's ⌘Z, which puts back the shown time, misplaced it (F2177).
+      // list), a pin listed after one pinned later, and a move's ⌘Z, which puts back the shown time, misplaced it (F2179).
       write: (on) => savePin(item.id, ...(on ? (now ? ["--at", now] : ["--undo"]) : was ? ["--at", was] : ["--undo"])),
     });
   };
