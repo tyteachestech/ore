@@ -437,7 +437,7 @@ journey("two devices: the phone shows the last Sources list during a slow read, 
     const learning = phone.locator(".phone-skills button").filter({ hasText: "Learning" });
     await learning.waitFor({ timeout: 3500 });
     await tap(phone, learning);
-    // Its sources are a sheet from the page's toolbar (D-new-phone-skill-note-page).
+    // Its sources are a sheet from the page's toolbar (D438).
     const sources = await skillSheet(phone, "Sources");
     await sources.locator(".shelf-card, .phone-sources button").filter({ hasText: TESTING }).first().waitFor({ timeout: 3500 });
     await phone.keyboard.press("Escape");

@@ -13,7 +13,7 @@ journey("phone: every tap on a skill page is at least 44 pt (F89)", async (page)
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
   await page.locator(".phone-skill-tools").waitFor();
   await slid(page); // Mid-slide WebKit reported a 44 pt button as 43.999992 pt at a fractional x.
-  // The questions are a sheet (D-new-phone-skill-note-page): their error and retry are there.
+  // The questions are a sheet (D438): their error and retry are there.
   const sheet = await skillSheet(page, "Questions");
   const alert = sheet.getByRole("alert").filter({ hasText: "Questions are downloading." });
   await alert.waitFor();
@@ -193,7 +193,7 @@ journey("phone: text added, undone and added again says it is back from Archived
 
 journey("phone: a skill's page is its note, its questions and sources a sheet each, and a course is one card on the shelf that opens its lessons (D228)", async (page) => {
   // Tyler 2026-11-12, iPhone parity phase 4: the phone's skill page listed only sources and a note row.
-  // D-new-phone-skill-note-page: the note is the page; Sources and Questions open as sheets from its toolbar.
+  // D438: the note is the page; Sources and Questions open as sheets from its toolbar.
   const lesson = (part: number) => `topics: []\ncourse:\n  id: memory-101\n  title: Memory 101\n  part: ${part}\n`;
   await macChanges((lib) => itemFile(lib, "lecture-4-the-testing-effect", "doc.md"), "topics: []\n", lesson(1), () =>
     macChanges((lib) => itemFile(lib, "the-testing-effect", "doc.md"), "topics: []\n", lesson(2), async () => {
@@ -237,7 +237,7 @@ journey("phone: a skill's page is its note, its questions and sources a sheet ea
   );
 }, "phone");
 
-journey("phone: a skill's sheet keeps the page behind out of reach, closes by Escape, Close or a tap above it with focus back on its button, comes back after a source it opened, and Contents goes to a part (D-new-phone-skill-note-page)", async (page) => {
+journey("phone: a skill's sheet keeps the page behind out of reach, closes by Escape, Close or a tap above it with focus back on its button, comes back after a source it opened, and Contents goes to a part (D438)", async (page) => {
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
   const sheet = await skillSheet(page, "Sources");
@@ -413,8 +413,8 @@ journey("phone: typing a long note keeps the line being typed above the keyboard
   await typesAboveTheBar(page, page.locator(".phone-reader [contenteditable=true]").first());
 }, "phone");
 
-// F-new-skill-note-caret, found in the Simulator on PR 848: the skill's note, now its page, was left out of the caret's keeping.
-journey("phone: typing low in a skill's note keeps the line being typed above the keyboard bar (D-new-phone-skill-note-page)", async (page) => {
+// F2175, found in the Simulator on PR 848: the skill's note, now its page, was left out of the caret's keeping.
+journey("phone: typing low in a skill's note keeps the line being typed above the keyboard bar (D438)", async (page) => {
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
   const note = page.locator(".phone-skill-note [contenteditable=true]");
@@ -459,7 +459,7 @@ journey("phone: a note's [[ link finds the library's sources", async (page) => {
 journey("phone: a skill note's link results stay above the keyboard bar and insert on tap (F876)", async (page) => {
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
-  // The note is the skill's page (D-new-phone-skill-note-page).
+  // The note is the skill's page (D438).
   const note = page.locator(".phone-skill-note [contenteditable=true]");
   await tap(page, note);
   await page.keyboard.type("Sources for this skill");

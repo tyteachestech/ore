@@ -241,7 +241,7 @@ async function localRetry(mode: string) {
       onSkillChanged={noop} importance={[]} onBringBack={noop} notify={() => assert.fail()} onFound={noop} sub={null} onSub={noop}>
       Sources
     </SkillPage></HintProvider>));
-    // On the iPhone the questions are a sheet from the page's toolbar (D-new-phone-skill-note-page); it opens on the body.
+    // On the iPhone the questions are a sheet from the page's toolbar (D438); it opens on the body.
     const open = [...host.querySelectorAll<HTMLButtonElement>(".phone-skill-tools button")].find((b) => b.textContent === "Questions");
     if (open && !document.querySelector(".phone-sheet")) await act(async () => open.click());
   };

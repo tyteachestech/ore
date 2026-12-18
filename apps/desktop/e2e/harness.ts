@@ -886,7 +886,7 @@ export async function phoneTab(page: Page, name: "Today" | "Feed" | "Sources" | 
   if (await button.getAttribute("aria-current") !== "page") await tap(page, button);
 }
 
-/** On a skill's page, opens one of its sheets from the floating toolbar (D-new-phone-skill-note-page): its
+/** On a skill's page, opens one of its sheets from the floating toolbar (D438): its
  *  sources or its questions. Answers the sheet, once it has slid up. */
 export async function skillSheet(page: Page, name: "Sources" | "Questions") {
   await slid(page);

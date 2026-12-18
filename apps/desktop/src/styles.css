@@ -4044,7 +4044,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 /* At the largest text a row's words are taller than 44 pt: the row grows with them (F1376). */
 .phone .note-menu-row { height: auto; min-height: 44px; flex: none; font-size: 17px; }
 .phone .mynotes-text { scroll-padding-bottom: 52px; }
-/* The skill's note on the phone is its page (D-new-phone-skill-note-page): it makes room for the keyboard bar as the
+/* The skill's note on the phone is its page (D438): it makes room for the keyboard bar as the
    reader's note does, its menus dock above the bar, and the floating toolbar steps aside while he writes. */
 .phone .phone-skill-note .note-editor { --note-size: 17px; }
 .phone .phone-page.phone-skill { scroll-padding-bottom: 96px; }
@@ -5009,10 +5009,10 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .mac .skill-rail .question-actions > button:not(:disabled):not(.more) { display: none; } /* the side column is too narrow for words over the question: its ⋯ and right-click hold them */
 .skill-head-phone { display: contents; }
 
-/* The iPhone's skill page, the note is the page (D-new-phone-skill-note-page; Apple Notes and Books, iOS 26):
+/* The iPhone's skill page, the note is the page (D438; Apple Notes and Books, iOS 26):
    a large title, the goal and his try, then the note at reading size; a floating glass toolbar opens Sources and
    Questions as sheets. Sheets float inset on glass at their medium height and go full width and opaque at full
-   height (D-new-phone-inset-sheets, Apple's WWDC25 "Build a UIKit app with the new design"). */
+   height (D439, Apple's WWDC25 "Build a UIKit app with the new design"). */
 .phone :is(.phone-skill, .phone-skill-sheet) { padding-bottom: 132px; }
 .phone :is(.phone-skill, .phone-skill-sheet) .skill-name { font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: -0.4px; }
 .phone :is(.phone-skill, .phone-skill-sheet) .skill-goal-row .pill-btn { display: none; /* Dig is on the toolbar */ }

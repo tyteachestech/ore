@@ -1199,7 +1199,7 @@ journey("phone: every field on every screen stays in sight when the keyboard com
   await tap(page, page.getByRole("button", { name: "Leave review" }));
   await tap(page, page.locator(".review-end button").filter({ hasText: /^Done/ }));
   await page.locator(".phone-full").waitFor({ state: "detached" });
-  // A skill: its page is its note (D-new-phone-skill-note-page).
+  // A skill: its page is its note (D438).
   await tap(page, page.locator(".home-skill").first());
   await Bun.sleep(600);
   note(...(await coveredFields(page, "skill and its note")));

@@ -350,7 +350,7 @@ const Rows = memo(function Rows({ lines, row, onOpen }: { lines: Line[]; row: Ro
   );
 }, (_prev, next) => next.row.behindReader);
 
-/** A source on a skill's Up next shelf (D-new-phone-skill-note-page): its picture large, 16:10, the title on two
+/** A source on a skill's Up next shelf (D438): its picture large, 16:10, the title on two
  *  lines and where he is in it. A tap opens it; held, the row's own menu (Archive, Done, Rename…). */
 function ShelfCard({ line, row, onOpen }: { line: Line; row: RowActions; onOpen: (id: string) => void }) {
   if (line.kind === "course") {

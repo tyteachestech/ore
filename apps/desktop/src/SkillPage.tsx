@@ -70,7 +70,7 @@ type Props = {
   /** Where the page is (D322): itself, its Forge, or one try's page. */
   sub: Sub;
   onSub: (s: Sub) => void;
-  /** The iPhone (D-new-phone-skill-note-page): the note is the page, under the title and his try; Sources,
+  /** The iPhone (D438): the note is the page, under the title and his try; Sources,
    *  Questions and the note's parts open as sheets from a floating toolbar and the bar's Contents. `bar` is
    *  the slot in the screen's top bar where Contents goes; `covered`, another screen or sheet is over the page
    *  (a source opened from Sources, Add): its sheet goes while it is, and is back with Back. */
@@ -100,7 +100,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
   /** True while the saved place is being put back: those scrolls aren't his. */
   const restoring = useRef(false);
   useEffect(() => {
-    // On the iPhone the page is the note, and the screen scrolls it (D-new-phone-skill-note-page).
+    // On the iPhone the page is the note, and the screen scrolls it (D438).
     const el = phone ? pageRef.current?.closest<HTMLElement>(".phone-page") : pageRef.current;
     const want = Number(load(noteScroll) ?? 0);
     // A ⌘K match decides where the note is instead.
@@ -544,7 +544,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
       {phone ? (
         <>
           {trying}
-          {/* The note is the page (D-new-phone-skill-note-page): read and written in place, as in Apple Notes. */}
+          {/* The note is the page (D438): read and written in place, as in Apple Notes. */}
           <section className="skill-note phone-skill-note" data-tone="note" ref={noteCol}>
             {warmUp && (
               <div className="warm-up">
@@ -738,7 +738,7 @@ function foldedIds(): string[] {
  *  stays in the header so a folded section still says what is in it. `actions`: its right-click menu (its
  *  create action), which unfolds it first, as its + does. */
 function Fold({ id, title, icon: I, tone, summary, summaryFolded = false, menu, action, actions = [], children }: { id: string; title: string; icon: typeof PixelBook; tone: string; summary?: ReactNode; summaryFolded?: boolean; menu?: ReactNode; action?: ReactNode; actions?: MenuAction[]; children: ReactNode }) {
-  // On the iPhone a section is a sheet's or the page's, always open (D-new-phone-skill-note-page).
+  // On the iPhone a section is a sheet's or the page's, always open (D438).
   const [open, setOpen] = useState(() => PHONE || !foldedIds().includes(id));
   const toggle = () => {
     const next = !open;

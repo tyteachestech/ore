@@ -111,7 +111,7 @@ journey("phone: a skill's header is one line of its rocks in the order they grow
   if (!/^\d+$/.test(got.end ?? "")) throw new Error(`the line ends in "${got.end}", not the cut count`);
   if (got.wide > 390) throw new Error(`the page scrolls sideways: ${got.wide}`);
   // The header ends by 200 pt, so what is under it (Trying now, then the note) starts in sight (F941;
-  // D-new-phone-skill-note-page gave the name iOS's 34 pt large title).
+  // D438 gave the name iOS's 34 pt large title).
   const head = (await line.boundingBox())!;
   if (head.y + head.height > 200) throw new Error(`the header ends at ${Math.round(head.y + head.height)} pt: it takes too much room`);
   // The 10,000-exercise library on the Simulator wrapped "Lv 4" off the edge
@@ -792,7 +792,7 @@ journey("phone: a skill's note opens again where he was in it, and the Dig's but
   await phoneTab(page, "Skills");
   const learning = page.locator(".phone-skills button").filter({ hasText: "Learning" });
   await tap(page, learning);
-  // The skill's page is its note (D-new-phone-skill-note-page): the page's place is the note's.
+  // The skill's page is its note (D438): the page's place is the note's.
   const editor = page.getByRole("textbox", { name: "Skill note" });
   await editor.click();
   await page.keyboard.insertText(Array.from({ length: 40 }, (_, i) => `Line ${i + 1} of a long note about spacing and recall.`).join("\n"));
@@ -827,7 +827,7 @@ journey("phone: ⌘Z pressed while a skill's note slides away undoes the note, n
   await page.keyboard.press("Enter");
   await until("the rename shows", async () => (await h1.innerText()).trim() === "Learning two");
   await settled(page);
-  // The note is the skill's page (D-new-phone-skill-note-page): it slides away with the page.
+  // The note is the skill's page (D438): it slides away with the page.
   const editor = page.getByRole("textbox", { name: "Skill note" });
   await editor.click();
   await page.keyboard.insertText("Typed just before Back.");

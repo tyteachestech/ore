@@ -3,7 +3,7 @@ import { X } from "../icons";
 import { letDown, sheetLayer } from "./sheet";
 import { Trap } from "../Trap";
 
-/** iOS 26's sheet (D-new-phone-inset-sheets): at its medium height it floats inset from the screen's edges
+/** iOS 26's sheet (D439): at its medium height it floats inset from the screen's edges
  *  on glass, over the page it opened from; pulled up, or scrolled, it takes the full height, full width and
  *  opaque. A grabber and a close at its top; Escape, the close, a tap above it or a pull down close it.
  *  While it is open the page behind is out of reach (inert) and focus is in the sheet; it goes back to
