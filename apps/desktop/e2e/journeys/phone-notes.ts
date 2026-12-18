@@ -14,7 +14,7 @@ journey("phone: the skill page is ready by the measure the speed check waits for
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
   await until("the speed check sees the skill page ready", () => page.evaluate(`(() => { ${stepBody(visibility)}; return !!(${phoneSkillReady}); })()`) as Promise<boolean>);
-});
+}, "phone");
 
 // F1827
 journey("phone: every tap on a skill page is at least 44 pt (F89)", async (page) => {
