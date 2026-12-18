@@ -72,6 +72,18 @@ journey("skill page: the header scrolls away and the tab row stays, also when a 
     // Back on the note, it is where he left it.
     await page.keyboard.press("n");
     await until("the note is back at its place", async () => Math.abs((await top(page)) - 900) <= 1);
+    // A tab picked before the page has heard of its last scroll (a slow machine, a jump just made) still keeps the row
+    // stuck: the short list must not let the page fall back to its top (F2177).
+    await scrollTo(page, 0);
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 100)));
+    await page.locator(".skill-page").evaluate((e) => {
+      e.scrollTop = 900;
+      // Radix picks a tab on mouse down.
+      [...e.querySelectorAll<HTMLElement>("[role=tab]")].find((t) => t.textContent?.trim().startsWith("To read"))!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+    });
+    await until("To read is open again", async () => (await open(page)) === "To read");
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    if ((await barY(page)) !== y) throw new Error(`a tab picked right after a scroll let the tab row move from ${y} to ${await barY(page)}`);
   });
 });
 

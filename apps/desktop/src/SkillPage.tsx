@@ -95,6 +95,9 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
   const setTab = (t: "read" | "note") => {
     if (t === "note") save(tabKey, "note");
     else if ((load(tabKey) ?? "note") === "note") save(tabKey, sources?.status ?? "toread");
+    // Measured now, while the old tab is still there: a scroll the page has not heard of yet (a jump just made, a slow
+    // machine) must still hold the column tall, or the short list lets the page fall to its top (F2177).
+    fitRail();
     setTabState(t);
   };
   /** True while the saved place is being put back: those scrolls aren't his. */
@@ -233,6 +236,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
     if (v !== cur) (search.set(""), setSearching(false));
     if (v === "note") return void setTab("note");
     save(tabKey, v);
+    fitRail(); // as in setTab (F2177)
     setTabState("read");
     if (v !== sources?.status) sources?.go(v as never, false);
   };
