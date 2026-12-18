@@ -154,6 +154,10 @@ export function sourceLists(io: Lists) {
       if (result instanceof SavedPin) {
         for (const row of pending) if (row.id === result.id) row.pinned_at = result.at;
       }
+      // Checked and written: the row on screen is his saved row now. A change he makes next starts from it, so it
+      // is no longer the saved list's to check; checked against that list it was refused as changed (F2169). An
+      // edit queued before this one landed keeps its own check, so an outside edit made meanwhile still stops it.
+      for (const row of pending) if (unconfirmed.get(row.id) === row) unconfirmed.delete(row.id);
       return result;
     };
     return change(notify, { out: guard.writing, settled: () => void refresh(c.sources), ...c, write }).then((ok) => {
