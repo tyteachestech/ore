@@ -33,7 +33,8 @@ import { Forge, Tools, TryingNow, TryPage, useTries, type Sub } from "./Forge";
 import { passageText } from "./text";
 import { ExerciseText } from "./ExerciseText";
 import { askDig, digLeft, DigPopup, useDigAsked } from "./Dig";
-import { partHeads, proseLines } from "../../../packages/core/src/note-parts";
+import { PartRecall } from "./PartRecall";
+import { noteParts, type NotePart } from "../../../packages/core/src/note-parts";
 
 type Props = {
   skill: Skill;
@@ -117,6 +118,8 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
   const editor = useRef<NoteEditorHandle>(null);
   // The closed-book popup: the D41 warm-up, or the Dig at his goal (D325).
   const [recalling, setRecalling] = useState<"warm" | "goal" | null>(null);
+  /** The part of the note he is writing from memory (D440), by its place among the parts. */
+  const [partAt, setPartAt] = useState<number | null>(null);
   // The iPhone's sheets: one open at a time, at its medium height first.
   const [sheet, setSheetState] = useState<"sources" | "questions" | "contents" | null>(null);
   const [large, setLarge] = useState(false);
@@ -147,7 +150,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (blocked || recalling) return;
+      if (blocked || recalling || partAt !== null) return;
       if (isNotes(e)) {
         e.preventDefault();
         editor.current?.focus();
@@ -338,7 +341,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
     if (phone) return;
     const regions = () => [pageRef.current?.querySelector<HTMLElement>(".skill-bar :is([aria-selected='true'], .skill-back, .skill-contents)"), pageRef.current?.querySelector<HTMLElement>(".skill-main [contenteditable='true'], .skill-main .list"), railRef.current?.querySelector<HTMLElement>("button:not([tabindex='-1'])")];
     const onKey = (e: KeyboardEvent) => {
-      if (blocked || recalling || onSubPage) return;
+      if (blocked || recalling || partAt !== null || onSubPage) return;
       if (is(e, "go-toread")) pick("toread");
       else if (is(e, "go-done")) pick("done");
       else if (is(e, "side-panel")) (e.preventDefault(), e.stopPropagation(), toggleRail(true));
@@ -449,7 +452,23 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
     return () => el.removeEventListener("scroll", on);
   }, [!!phone, noteScroll]);
   // A `# comment` in a code block is code, as the editor draws it: counted, Contents landed a heading off (F2183).
-  const parts = useMemo(() => partHeads(proseLines(notes.text ?? "")).map((h) => ({ depth: h.depth, text: h.heading })), [notes.text]);
+  const noteParts_ = useMemo(() => noteParts(notes.text ?? ""), [notes.text]);
+  const parts = useMemo(() => noteParts_.map((p) => ({ depth: p.depth, text: p.heading })), [noteParts_]);
+  /** The part after `i` with lines under it, for "Next: recall …". */
+  const nextPart = (i: number) => noteParts_.findIndex((p, j) => j > i && p.lines.length > 0);
+  const endRecall = (i: number) => {
+    setPartAt(null);
+    // Back beside the part he recalled, once the note is drawn again (its editor is made over some frames): its Recall
+    // knows which drawn heading is that part.
+    let n = 0;
+    const back = () => {
+      const mark = noteCol.current?.querySelector<HTMLElement>(`.part-recall-mark[data-part="${i}"]`);
+      if (!mark) return void (++n < 120 ? requestAnimationFrame(back) : toPart(i));
+      mark.scrollIntoView({ block: "center" });
+      mark.focus({ preventScroll: true });
+    };
+    requestAnimationFrame(back);
+  };
   const toPart = (i: number) => {
     pinned.current = Date.now();
     setPart(i);
@@ -582,6 +601,21 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
           )}
         </>
       ) : (
+        partAt !== null && noteParts_[partAt] ? (
+          <div className="skill-grid"><div className="skill-main recall-main">
+          <PartRecall
+            key={partAt}
+            skill={skill}
+            part={noteParts_[partAt]!.heading}
+            at={partAt}
+            blocked={blocked}
+            next={nextPart(partAt) >= 0 ? noteParts_[nextPart(partAt)]!.heading : undefined}
+            add={(t, h, at) => notes.append(t, h, at)}
+            onNext={() => setPartAt(nextPart(partAt))}
+            onClose={() => endRecall(partAt)}
+          />
+          </div></div>
+        ) : (
         <div className={`skill-grid${railShown ? "" : " no-rail"}${narrow ? " narrow" : ""}`}>
           <div className="skill-main">
             <div className="skill-bar">
@@ -630,6 +664,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
                   )}
                   <NoteBody notes={notes} editorRef={editor} targets={targets} onOpen={onOpen} folds={`skill:${skill.id}`} label="Skill note" placeholder={notes.text === "" ? "Or just start writing. Type / for blocks." : "Type / for blocks, [[ to link."} />
                   <LinkedFrom target={ref} onOpen={onOpen} />
+                  <RecallMarks host={noteCol} parts={noteParts_} onRecall={setPartAt} />
                 </section>
               </div>
             )}
@@ -646,6 +681,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
             </aside>
           )}
         </div>
+        )
       )}
       {recalling === "warm" && <SkillRecall skill={skill} blocked={blocked} append={append} notify={notify} onClose={() => setRecalling(null)} />}
       {recalling === "goal" && skill.goal && <DigPopup skill={skill} blocked={blocked} append={append} notify={notify} onPassage={onQuestion} onClose={() => setRecalling(null)} />}
@@ -995,6 +1031,60 @@ function Strength({ s, color }: { s: SkillStats; color?: string }) {
 
 /** The note's headings, from a Contents button over the note (D440, as the iPhone's D438): the one he is in marked, a click goes there.
  *  It took the place of the side column's "In this note". */
+/** Recall beside each heading of the note that has lines under it (D440): write that part from memory.
+ *  Laid over the editor, not in it, so the note's Markdown stays his: placed from the headings' own boxes and placed
+ *  again when the note grows, shrinks or reflows. */
+/** A heading's words as drawn: its Markdown marks and link targets off. */
+const plain = (t: string) => t.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`~]/g, "").replace(/\s+/g, " ").trim();
+
+function RecallMarks({ host, parts, onRecall }: { host: { current: HTMLElement | null }; parts: NotePart[]; onRecall: (i: number) => void }) {
+  const [at, setAt] = useState<{ i: number; top: number; left: number }[]>([]);
+  useEffect(() => {
+    const box = host.current?.querySelector<HTMLElement>(".skill-note");
+    if (!box) return;
+    let raf = 0;
+    const place = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const o = box.getBoundingClientRect();
+        // Each part is paired with the drawn heading of its name and level, in order: the editor draws headings the
+        // parts don't count (a toggle's, one in a quote) and a heading folded away has no box to sit beside.
+        let k = 0;
+        const next = [...box.querySelectorAll<HTMLElement>(".note-editor :is(h1, h2, h3)")].flatMap((h) => {
+          const depth = Number(h.tagName[1]);
+          const i = parts.findIndex((p, j) => j >= k && p.depth === depth && plain(p.heading) === plain(h.textContent ?? ""));
+          if (i < 0) return [];
+          k = i + 1;
+          const r = h.getBoundingClientRect();
+          if (!parts[i]!.lines.length || !r.width || !r.height) return [];
+          const words = document.createRange();
+          words.selectNodeContents(h);
+          const end = Math.max(...[...words.getClientRects()].map((x) => x.right), r.left);
+          return [{ i, top: r.top - o.top + r.height / 2, left: Math.min(end - o.left + 12, o.width - 76) }];
+        });
+        setAt((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
+      });
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(box);
+    const mo = new MutationObserver(place);
+    mo.observe(box, { subtree: true, childList: true, characterData: true });
+    return () => (cancelAnimationFrame(raf), ro.disconnect(), mo.disconnect());
+  }, [host, parts]);
+  return (
+    <>
+      {at.map(({ i, top, left }) => (
+        <Hint key={i} text={`Write “${parts[i]!.heading}” from memory, then compare`}>
+          <button className="part-recall-mark" data-part={i} style={{ top, left }} aria-label={`Recall ${parts[i]!.heading} from memory`} onMouseDown={(e) => e.stopPropagation()} onClick={() => onRecall(i)}>
+            Recall
+          </button>
+        </Hint>
+      ))}
+    </>
+  );
+}
+
 function Contents({ parts, part, onPick }: { parts: { depth: number; text: string }[]; part: number; onPick: (i: number) => void }) {
   const [open, setOpen] = useState(false);
   return (

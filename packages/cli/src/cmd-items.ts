@@ -4,6 +4,7 @@ import { NO_SKILL } from "@ore/core/no-skill";
 import { MARKS, hasMark, marksOf, markStatus, markText, markView } from "@ore/core/marks";
 import { markSkillFolders, originalViewFile, paths, sourceExcerpt, withLock } from "@ore/core";
 import {
+  readPartRecalls, recallPart,
   digAnswer, digAsk, digReady, digState, dropDig, endDig, startDig, type Dig,
   reimportSource,
   checkItemSkills, ImportFilingSchema,
@@ -40,7 +41,7 @@ function afterAdd(lib: Library, item: Awaited<ReturnType<typeof addSource>>, noE
   if (!kept && item.meta.type === "pdf" && paddlePath()) startTables(lib, item.meta.id);
   return enrich;
 }
-import { fromBase64, int, need, oneOf, progress, readStdin, str, strs, table } from "./util.ts";
+import { fromBase64, int, need, oneOf, place, progress, readStdin, str, strs, table } from "./util.ts";
 import { startEnrich, startEnrichMany, startTables } from "./background.ts";
 import { canFill, fillOwed, importedSource, importQueued, moveQueuedRetry, queueFile, queueLink, queuedLinks, removeQueuedLink, restoreQueuedLink } from "@ore/core";
 
@@ -625,6 +626,21 @@ export const itemCommands: Record<string, Command> = {
     },
   },
 
+  "recall-part": {
+    usage: '<skill> --part "<heading>" [--at <n>] --text "<the part from memory>" | <skill> --list   one part of the skill note written from memory (D440): the AI (job grade) marks which of the part\'s lines came and at most two central ones left out; kept in the skill\'s part-recalls.json with the lines as they stood. --at: the part\'s place among the note\'s headings (levels 1 to 3, from 1), for two parts of one name. --list: the part recalls kept. Never a grade, never due',
+    options: { part: { type: "string" }, at: { type: "string" }, text: { type: "string" }, list: { type: "boolean" } },
+    async run([skill], f) {
+      const lib = openLibrary();
+      const id = need(skill, "<skill>");
+      if (f.list) {
+        const all = readPartRecalls(lib, id);
+        return { data: all, text: all.map((r) => `${r.at.slice(0, 10)} ${r.part}: ${r.came.length} of ${r.lines.length} came`).join("\n") || "No part recalled yet." };
+      }
+      const r = await recallPart(lib, id, need(f.part as string | undefined, "--part"), need(f.text as string | undefined, "--text"), place(f.at));
+      return { data: r, text: [`${r.came.length} of ${r.lines.length} lines came`, ...r.left_out.map((n) => `Left out: ${r.lines[n - 1]}`)].join("\n") };
+    },
+  },
+
   match: {
     usage: "<source> <question> [--drop]   mark a source as one that may answer a question (D75); --drop: not answered here",
     options: { drop: { type: "boolean" } },
@@ -636,8 +652,8 @@ export const itemCommands: Record<string, Command> = {
   },
 
   notes: {
-    usage: '<item> | --skill <s>  [--set "<text>" [--base "<text it was edited from>"] | --stdin | --append "<text>" --heading "<h>" | --attach <image> | --attach - --ext <png|jpg|…>]   Source note (notes.md) or a skill note: print, replace (with --base, merges changes made to the file since), append under a heading (skipped if already present), or copy an image into images/ beside it (--attach -: the image bytes in base64 on stdin, as pasted); --stdin: --set and --base as JSON on stdin ({"set":…,"base":…}), for a note too long for the command line (the app saves this way)',
-    options: { stdin: { type: "boolean" }, skill: { type: "string" }, set: { type: "string" }, append: { type: "string" }, heading: { type: "string" }, attach: { type: "string" }, ext: { type: "string" }, base: { type: "string" } },
+    usage: '<item> | --skill <s>  [--set "<text>" [--base "<text it was edited from>"] | --stdin | --append "<text>" --heading "<h>" [--at <n>] | --attach <image> | --attach - --ext <png|jpg|…>]   Source note (notes.md) or a skill note: print, replace (with --base, merges changes made to the file since), append under a heading (skipped if already present; --at: at the end of the note\'s n-th heading of levels 1 to 3, which must have that name), or copy an image into images/ beside it (--attach -: the image bytes in base64 on stdin, as pasted); --stdin: --set and --base as JSON on stdin ({"set":…,"base":…}), for a note too long for the command line (the app saves this way)',
+    options: { stdin: { type: "boolean" }, skill: { type: "string" }, set: { type: "string" }, append: { type: "string" }, heading: { type: "string" }, at: { type: "string" }, attach: { type: "string" }, ext: { type: "string" }, base: { type: "string" } },
     async run([ref], f) {
       const lib = openLibrary();
       const skill = str(f.skill);
@@ -665,7 +681,7 @@ export const itemCommands: Record<string, Command> = {
       }
       const r0 =
         f.set !== undefined ? await setNotes(lib, note, str(f.set) ?? "", f.base === undefined ? undefined : (str(f.base) ?? ""))
-        : f.append !== undefined ? await appendNote(lib, note, str(f.append) ?? "", str(f.heading) ?? "")
+        : f.append !== undefined ? await appendNote(lib, note, str(f.append) ?? "", str(f.heading) ?? "", undefined, place(f.at))
         : getNotes(lib, note);
       // A line in a Feed post's note keeps the post (an emptied note doesn't).
       const kept = typeof note === "string" && (f.set !== undefined || f.append !== undefined) && r0.text.trim() !== "" && (await keptFromFeed(lib, findItem(lib, note)));

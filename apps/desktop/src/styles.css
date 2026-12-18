@@ -5159,3 +5159,29 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .skill-strength-pop .states b { font-weight: 600; }
 .skill-strength-pop .states .why { display: block; color: var(--muted); }
 .skill-strength-pop .pill-btn { align-self: flex-start; }
+/* Recall one part of the skill note (D440): a quiet word beside each heading; the recall takes the page. */
+.mac .skill-note { position: relative; }
+.part-recall-mark { position: absolute; transform: translateY(-50%); height: 24px; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 500; color: var(--faint); }
+.part-recall-mark:hover, .part-recall-mark:focus-visible { color: var(--text); background: color-mix(in srgb, var(--skill, var(--accent)) 18%, transparent); }
+.part-recall { max-width: var(--note); padding-bottom: 48px; }
+.part-recall.compared { max-width: 960px; }
+.part-recall .skill-bar { margin-bottom: 20px; }
+.part-recall .eyebrow { margin: 0 0 4px; font-size: 13px; font-weight: 500; color: var(--skill, var(--accent)); }
+.part-recall h2 { margin: 0 0 6px; font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.part-recall > .quiet { margin: 0 0 16px; color: var(--muted); }
+.part-recall .field { width: 100%; min-height: 180px; max-height: 50vh; padding: 12px 14px; border-radius: 8px; line-height: 1.55; }
+.part-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.part-acts button:not(.pill-btn) { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 6px; background: var(--bg-hover); font-size: 13px; }
+.part-acts button:not(.pill-btn):disabled { opacity: 0.6; }
+.part-error { color: var(--error); font-size: 13px; }
+.part-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 14px; }
+.part-compare .pane { min-width: 0; padding: 14px 16px; border-radius: 10px; background: var(--bg-hover); }
+.part-compare h3 { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--muted); }
+.part-compare p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+.part-compare ul { margin: 0; padding-left: 18px; line-height: 1.55; }
+.part-compare li { overflow-wrap: anywhere; }
+.part-compare li + li { margin-top: 6px; }
+.part-compare li.left-out { margin-left: -6px; padding: 2px 6px; border-radius: 6px; background: color-mix(in srgb, var(--skill, var(--accent)) 26%, transparent); }
+.part-verdict { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
+.mac .skill-main.recall-main { grid-column: 3 / -1; }
+.mac.solo .skill-main.recall-main { grid-column: 2; }

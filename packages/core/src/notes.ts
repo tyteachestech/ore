@@ -7,6 +7,7 @@ import { slugify } from "./ids.ts";
 import { nowIso } from "./ids.ts";
 import { findItem, updateItemMeta, type Item } from "./items.ts";
 import { proseLines } from "./links.ts";
+import { partHeads } from "./note-parts.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
 import { loadSkills } from "./skills.ts";
@@ -32,16 +33,21 @@ export function pendingNotes(item: Item): string | null {
 // `grows`: the text this one was written from (his earlier recall, which the quiz opens holding). When
 // the new text still holds it and the `## <heading>` block has it as a paragraph of its own, the new text
 // takes its place there (never in his other sections).
-export function appendNoteText(current: string, text: string, heading: string, grows?: string): string {
+export function appendNoteText(current: string, text: string, heading: string, grows?: string, part?: number): string {
   const t = text.trim();
   if (current.includes(t)) return current;
   const h = `## ${heading.trim()}`;
   const lines = current.split("\n");
   // Headings in fenced code are code: a recall never lands inside a code block.
   const prose = proseLines(current);
-  const at = prose.findIndex((l) => l.trimEnd() === h);
+  // A part of the skill note he recalled (D-new-part-recall): the part-th part heading, at its own level, if it still
+  // has that name; its end is the next heading of its level or above.
+  const p = part === undefined ? undefined : partHeads(prose)[part];
+  if (part !== undefined && p?.heading !== heading.trim()) throw new Error(`the note's part ${part + 1} is no longer "${heading.trim()}"`);
+  const at = p ? p.i : prose.findIndex((l) => l.trimEnd() === h);
   if (at === -1) return current.trim() ? `${current.trimEnd()}\n\n${h}\n\n${t}` : `${h}\n\n${t}`;
-  const next = prose.findIndex((l, i) => i > at && l.startsWith("## "));
+  const ends = p ? (l: string) => (l.match(/^(#{1,6}) /)?.[1]!.length ?? 99) <= p.depth : (l: string) => l.startsWith("## ");
+  const next = prose.findIndex((l, i) => i > at && ends(l));
   // The block from the start of the note to the next heading: a prefix of `current`, so its offsets are current's.
   const whole = lines.slice(0, next === -1 ? lines.length : next).join("\n");
   const was = grows?.trim();
@@ -158,7 +164,7 @@ export async function setNotes(lib: Library, ref: NoteRef, text: string, base?: 
   });
 }
 
-export async function appendNote(lib: Library, ref: NoteRef, text: string, heading: string, grows?: string): Promise<NotesResult> {
+export async function appendNote(lib: Library, ref: NoteRef, text: string, heading: string, grows?: string, part?: number): Promise<NotesResult> {
   if (!text.trim()) throw new Error("note text is empty");
   // An agent may pass the heading as Markdown ("## Recall"); it is written as one.
   heading = heading.trim().replace(/^#+\s*/, "");
@@ -166,7 +172,7 @@ export async function appendNote(lib: Library, ref: NoteRef, text: string, headi
   return withLock(paths.lock(lib), () => {
     const f = noteFile(lib, ref);
     const current = read(f.path);
-    const next = appendNoteText(current, text, heading, grows);
+    const next = appendNoteText(current, text, heading, grows, part);
     if (next !== current) writeAtomic(f.path, next);
     marked(lib, f);
     return result(lib, f, next);

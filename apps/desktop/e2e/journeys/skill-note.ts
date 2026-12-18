@@ -1,5 +1,5 @@
 import { type Page } from "playwright";
-import { journey, ore, until } from "../harness";
+import { failNext, journey, ore, until } from "../harness";
 
 // The Mac's skill page with the note as the page (D437, D440): one list beside it, the one scroll, the side column.
 
@@ -202,4 +202,80 @@ journey("skill page side panel: its button and ⌥⌘S hide it and the note keep
     await page.mouse.click(500, 400);
     await until("a click outside closes it", async () => !(await side.isVisible()));
   });
+});
+
+// The canned AI's answer (e2e/ai/recall-part.json) marks the last of these four lines as left out.
+const RECALL_NOTE = "## Retrieval\n\nPulling an answer out of memory changes the memory.\n\nRereading only makes the page feel familiar.\n\n- A failed attempt still helps, as long as the answer follows.\n- Confident mistakes get corrected hardest once you see the answer.\n\n## Nothing yet\n\n## Spacing\n\nThe same minutes work harder when they are spread out.\n";
+
+journey("skill note Recall (D-new-part-recall): beside each part with lines, it hides the note and the list while he writes, keeps his draft through Esc, says a failed compare in place, then marks what he left out; his wording goes into that part with ⌘Z, and Next recalls the next part", async (page) => {
+  const was = ((await ore("notes", "--skill", "learning")) as { text: string }).text;
+  await ore("notes", "--skill", "learning", "--set", RECALL_NOTE);
+  try {
+    await page.reload();
+    await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+    await page.locator(".note-page .ProseMirror h2").first().waitFor();
+    const marks = page.locator(".part-recall-mark");
+    await until("Recall sits beside each part with lines, none beside an empty one", async () => (await marks.allInnerTexts()).length === 2);
+    const names = await marks.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+    if (names.join("|") !== "Recall Retrieval from memory|Recall Spacing from memory") throw new Error(`Recall marks: ${names.join("|")}`);
+    // Beside its heading, on its line.
+    const h = (await page.locator(".note-page .ProseMirror h2").first().boundingBox())!;
+    const m = (await marks.first().boundingBox())!;
+    if (Math.abs(m.y + m.height / 2 - (h.y + h.height / 2)) > 4) throw new Error(`Recall is ${m.y} beside a heading at ${h.y}`);
+
+    await marks.first().click();
+    const field = page.getByRole("textbox", { name: "Retrieval" });
+    await until("the field takes the keys", () => field.evaluate((e) => e === document.activeElement));
+    if ((await page.locator(".skill-note").count()) || (await page.locator(".skill-rail").count())) throw new Error("the note or the side column shows while he recalls");
+    const compare = page.getByRole("button", { name: /Compare with my note/ });
+    if (await compare.isEnabled()) throw new Error("Compare works on an empty recall");
+    await page.keyboard.type("Pulling it out of memory is what makes it stick.");
+    // Esc keeps the draft; Recall again brings it back.
+    await page.keyboard.press("Escape");
+    await page.locator(".skill-note").waitFor();
+    await until("focus is back on that part's Recall", () => marks.first().evaluate((e) => e === document.activeElement));
+    await marks.first().click();
+    if ((await field.inputValue()) !== "Pulling it out of memory is what makes it stick.") throw new Error("Esc lost what he wrote");
+
+    // A compare that fails says so where he is, his words kept.
+    await failNext(page, "recall-part", "The AI is busy. Try again in a moment.");
+    await page.keyboard.press("Meta+Enter");
+    await page.getByRole("alert").filter({ hasText: "The AI is busy" }).waitFor();
+    await failNext(page, "recall-part", null);
+    if (!(await field.inputValue())) throw new Error("a failed compare emptied his recall");
+
+    await page.keyboard.press("Meta+Enter");
+    await page.getByText("Comparing with your note").waitFor();
+    const out = page.locator(".part-compare li.left-out");
+    await out.waitFor();
+    if (!(await out.innerText()).startsWith("Confident mistakes get corrected hardest")) throw new Error(`marked as left out: ${await out.innerText()}`);
+    const next = page.getByRole("button", { name: "Next: recall Spacing" });
+    await until("Next takes the keys", () => next.evaluate((e) => e === document.activeElement));
+
+    // His wording goes at the end of that part, before the next heading, and ⌘Z takes it back.
+    await page.getByRole("button", { name: "Add my wording to the note" }).click();
+    await page.getByRole("button", { name: "Added to the note" }).waitFor();
+    const note = async () => ((await ore("notes", "--skill", "learning")) as { text: string }).text;
+    await until("the wording is in Retrieval", async () => /see the answer\.\n\nPulling it out of memory is what makes it stick\.[\s\S]*\n## Nothing yet/.test(await note()));
+    await until("the button that was pressed hands the keys to Next", () => next.evaluate((e) => e === document.activeElement));
+    await page.keyboard.press("Meta+z");
+    await until("⌘Z takes the wording back out", async () => !(await note()).includes("what makes it stick"));
+
+    await next.focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("textbox", { name: "Spacing" }).waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator(".skill-note").waitFor();
+    await until("focus is back on Spacing's Recall", () => marks.nth(1).evaluate((e) => e === document.activeElement));
+    // In a window too narrow for the side column the recall keeps the note's column, not a gutter.
+    await page.setViewportSize({ width: 900, height: 760 });
+    await marks.first().click();
+    const w = (await page.getByRole("textbox", { name: "Retrieval" }).boundingBox())!.width;
+    if (w < 400) throw new Error(`in a narrow window the recall field is ${w}px wide`);
+    await page.keyboard.press("Escape");
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await failNext(page, "recall-part", null);
+    await ore("notes", "--skill", "learning", "--set", was);
+  }
 });

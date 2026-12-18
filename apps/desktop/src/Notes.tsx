@@ -32,8 +32,9 @@ type MyNotes = {
   /** Writes a pending edit now; false when the save failed (already reported). Every other write
    *  to notes.md waits for it. */
   flush: () => Promise<boolean>;
-  /** `ore notes --append` under `heading`; resolves false when it failed (already reported). */
-  append: (text: string, heading: string) => Promise<boolean>;
+  /** `ore notes --append` under `heading` (`at`: the note's part of that place, from 0, D-new-part-recall); resolves
+   *  false when it failed (already reported). */
+  append: (text: string, heading: string, at?: number) => Promise<boolean>;
   /** Takes the full text a CLI call returned (recall, chapter recall, append). */
   apply: (text: string) => void;
   /** Picks an image and copies it into images/ beside the note; its relative path, or null. */
@@ -210,14 +211,14 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
   );
 
   const append = useCallback(
-    async (t: string, heading: string) => {
+    async (t: string, heading: string, at?: number) => {
       // An append returns the file's text; over a draft that isn't on disk it would replace his words.
       if (!(await flush())) return false;
       try {
         // The file as it is now (not what this editor last based a save on, which a merge can leave behind).
         const before = (await queue(() => ore<Notes>("notes", ...key.split(" "))).catch(() => undefined))?.text;
         const add = async () => {
-          const r = await queue(() => ore<Notes>("notes", ...key.split(" "), opt("append", t), opt("heading", heading)));
+          const r = await queue(() => ore<Notes>("notes", ...key.split(" "), opt("append", t), opt("heading", heading), ...(at === undefined ? [] : [opt("at", String(at + 1))])));
           if (r.kept_from_feed) kept.current?.();
           if (owner.current === key) apply(r.text);
           return r.text;
