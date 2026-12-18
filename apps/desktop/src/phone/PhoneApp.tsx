@@ -888,7 +888,7 @@ function LibraryApp() {
       // New skill keeps its refusal under it in sight too.
       if (field.closest(".phone-skills")) return (field.closest("form") ?? field).scrollIntoView({ block: "nearest" });
       // The source note is one tall editor: bring the caret, not the editor, into view, once the screen has shrunk.
-      if (field.isContentEditable) return void (field.closest(".phone-reader") && requestAnimationFrame(keepCaret));
+      if (field.isContentEditable) return void (field.closest(".phone-reader, .phone-skill") && requestAnimationFrame(keepCaret));
       // Every other field, wherever it is (Settings' daily plan sat under the keyboard while a list of screens was kept
       // here): the page gives the keyboard room at its foot (styles.css), sheets and Review lift themselves by it.
       field.scrollIntoView({ block: "nearest" });
@@ -897,7 +897,7 @@ function LibraryApp() {
     // types past it, scroll the note so the line he is writing stays above the bar (Notes keeps it in sight).
     const keepCaret = () => {
       const field = document.activeElement;
-      if (!(field instanceof HTMLElement) || !field.isContentEditable || !field.closest(".phone-reader")) return;
+      if (!(field instanceof HTMLElement) || !field.isContentEditable || !field.closest(".phone-reader, .phone-skill")) return;
       const sel = getSelection();
       // A caret, not a selection he is dragging out: moving the page under his finger would fight the handle.
       if (!sel?.rangeCount || !sel.isCollapsed) return;

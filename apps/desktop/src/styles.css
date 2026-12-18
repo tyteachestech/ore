@@ -5107,6 +5107,9 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .phone .phone-sources .phone-shelf li { overflow: visible; contain: none; }
 .phone .phone-sources .phone-shelf li button.shelf-card { display: block; min-height: 0; padding: 0; gap: 0; background: none; font-size: 17px; }
 .phone .phone-sources .phone-shelf li button.shelf-card:active { background: none; opacity: .7; }
+/* The shelf runs to the sheet's edges, its first card on the text margin (as App Store's shelves do); a Done row sits on the sheet, not on a box of the page's colour. */
+.phone .phone-sheet .phone-sources ul.phone-shelf { margin: 0 -22px; padding: 0 22px 6px; }
+.phone .phone-sheet .phone-sources li button:not(.shelf-card) { background: none; }
 /* Questions in their sheet: each a lavender card (questions are lavender), the question at reading size, its source under it. */
 .phone .phone-skill-sheet .skill-col.side .question { margin-bottom: 12px; padding: 6px 4px; border-radius: 14px; background: color-mix(in srgb, var(--question) 50%, transparent); }
 .phone .phone-skill-sheet .skill-col.side .question-quote { padding: 8px 36px 8px 8px; gap: 4px; }
@@ -5116,5 +5119,13 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .phone .phone-skill-sheet .skill-col.side .q-lead { top: 13px; }
 /* One tab says only what the sheet's title says: it gives its place to search and +. Open | Answered stay as tabs. */
 .phone .phone-skill-sheet .card-head .card-title:not(:has(.head-tab + .head-tab)) { visibility: hidden; }
+/* Its search and + sit in the sheet's head, beside Close, as the Sources sheet's do: the card's own head row leaves the list. The sheet, not the scrolling body, places it, so it stays put as the list scrolls. */
+.phone .phone-skill-sheet .sheet-body > .skill-col.side > .skill-card > .card-head:not(:has(.head-tab + .head-tab)) { position: absolute; z-index: 1; top: 24px; right: 62px; display: flex; align-items: center; gap: 4px; height: 44px; min-height: 0; margin: 0; padding: 0; border: 0; box-shadow: none; }
+.phone .phone-skill-sheet .sheet-body > .skill-col.side > .skill-card > .card-head .icon-btn { margin: 0; }
+/* While he searches, the field takes the title's place in the head. */
+.phone .phone-skill-sheet .sheet-body > .skill-col.side > .skill-card > .card-head:has(.head-search input) { left: 22px; }
+.phone .phone-skill-sheet .phone-sheet:has(.card-head .head-search input) .sheet-head h2 { visibility: hidden; }
+.phone .phone-skill-sheet .card-head .head-search:has(input) { flex: 1; }
+.phone .phone-skill-sheet .sheet-body > .skill-col.side > .skill-card > .card-head:not(:has(.head-tab + .head-tab)) > :is(.card-title, .fold-fill) { display: none; }
 .phone .phone-skill .warm-start { min-height: 44px; padding: 0 16px; }
 .phone .sheet-head :is(.icon-btn, .head-search > button) { width: 44px; height: 44px; }

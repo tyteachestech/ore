@@ -439,6 +439,8 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
     const top = (el.querySelector(".skill-bar")?.getBoundingClientRect().bottom ?? 0) + 86;
     let at = 0;
     hs.forEach((h, i) => { if (h.getBoundingClientRect().top <= top) at = i; });
+    // At the foot of the page the last parts can't scroll up to the line: the last one in sight is where he is.
+    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 4) hs.forEach((h, i) => { if (h.getBoundingClientRect().top < el.getBoundingClientRect().bottom) at = Math.max(at, i); });
     setPart(at);
   };
   useEffect(() => {

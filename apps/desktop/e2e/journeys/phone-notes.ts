@@ -1,6 +1,7 @@
 import { dirname, join } from "node:path";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { $ } from "bun";
+import type { Locator, Page } from "playwright";
 import { AGENTS, fits44, itemFile, journey, keyboardUp, macChanges, NOTED, NOTED_TEXT, pasteInto, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, skillSheet, press as hold, settled, slid, tap, TESTING, textFile, until, phoneTab } from "../harness";
 
 // The iPhone's notes, links, Add and skill pages; split from phone-reader.ts (2026-12-07), which set CI's pace at 365 s.
@@ -368,12 +369,9 @@ const noteFrame = async (note: import("playwright").Locator) => {
     throw new Error(`the note moved when the keyboard opened: ${JSON.stringify(room)}`);
 };
 
-journey("phone: typing a long note keeps the line being typed above the keyboard bar", async (page) => {
-  // Found in the Simulator: iOS reveals the caret just above its own keyboard, under the note's bar, so as a
-  // note grew its last line and the caret went under the bar and he typed blind.
-  await phoneSource(page, TESTING);
-  await tap(page, page.locator(".phone-tools button").filter({ hasText: "Note" }));
-  const note = page.locator(".phone-reader [contenteditable=true]").first();
+/** Found in the Simulator: iOS reveals the caret just above its own keyboard, under the note's bar, so as a
+ *  note grew its last line and the caret went under the bar and he typed blind. */
+async function typesAboveTheBar(page: Page, note: Locator) {
   await tap(page, note);
   // A browser has no on-screen keyboard: stand one in, as the app's own measure of it sets.
   await page.evaluate(() => document.documentElement.style.setProperty("--keyboard", "300px"));
@@ -407,6 +405,24 @@ journey("phone: typing a long note keeps the line being typed above the keyboard
   await page.keyboard.press("Enter");
   await underBar();
   await until("a new empty line sits above the keyboard bar", above);
+}
+
+journey("phone: typing a long note keeps the line being typed above the keyboard bar", async (page) => {
+  await phoneSource(page, TESTING);
+  await tap(page, page.locator(".phone-tools button").filter({ hasText: "Note" }));
+  await typesAboveTheBar(page, page.locator(".phone-reader [contenteditable=true]").first());
+}, "phone");
+
+// F-new-skill-note-caret, found in the Simulator on PR 848: the skill's note, now its page, was left out of the caret's keeping.
+journey("phone: typing low in a skill's note keeps the line being typed above the keyboard bar (D-new-phone-skill-note-page)", async (page) => {
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
+  const note = page.locator(".phone-skill-note [contenteditable=true]");
+  await typesAboveTheBar(page, note);
+  // The note is empty again for the journeys below.
+  await page.keyboard.press("Meta+a");
+  await page.keyboard.press("Backspace");
+  await settled(page);
 }, "phone");
 
 journey("phone: a tap opens Source actions and works the note's keyboard bar", async (page) => {
