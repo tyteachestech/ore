@@ -21,7 +21,7 @@
     "music-metadata": "11.16.1",
     "node-diff3": "3.1.2",
     "pdfjs-dist": "^6.4.299",
-    "ts-fsrs": "^5.4.2",
+    "ts-fsrs": "^6.0.1",
     "turndown": "^7.2.4",
     "vega": "^6.4.0",
     "vega-interpreter": "^2.3.2",
