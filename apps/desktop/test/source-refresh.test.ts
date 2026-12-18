@@ -255,6 +255,29 @@ for (const phone of [false, true]) {
     expect(s.state().items[0]!.skills).toEqual(["outside"]);
   });
 
+  // F2169
+  test(`${device}: a change made from the saved list, once saved, does not refuse his next change to that row`, async () => {
+    const s = screen(phone);
+    s.control.cache = structuredClone(s.disk);
+    s.control.hold = true;
+    const launch = s.refresh();
+    await settle();
+    // Reads stay out (a slow launch): each change's own check of its row is let through by hand.
+    const answer = async <T>(done: Promise<T>) => {
+      await settle();
+      s.held.at(-1)!();
+      return done;
+    };
+    // The row on screen is the saved list's.
+    expect(await answer(s.actions.refile(s.state().items[0]!, ["learning"], [], { id: "learning", name: "Learning" } as never))).toBe(true);
+    await settle();
+    expect(await answer(s.actions.archive(s.state().items.find((i) => i.id === "a")!))).toBe(true);
+    expect(s.disk[0]).toMatchObject({ skills: ["learning"], archived_at: "2026-11-27" });
+    s.control.hold = false;
+    for (const land of s.held) land();
+    await launch;
+  });
+
   // F1620
   test(`${device}: filing from a saved list cannot overwrite a change made while Ore was closed`, async () => {
     const s = screen(phone);
