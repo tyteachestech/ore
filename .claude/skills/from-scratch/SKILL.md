@@ -1,15 +1,17 @@
 ---
 name: from-scratch
-description: Make wild designs for an Ore screen from its job, never from the current screen, one of them dropping or merging the screen. Use before redesigning a screen, when quality-review's baseline challenge needs directions, or when a screen has plateaued or feels wrong. PROPOSAL until Tyler adopts it.
+description: Make wild designs for Ore from scratch, whole learning loops first (designed and trialled as hypotheses), then screens inside the loop Tyler picks, from the screen's job, one dropping or merging it. Use before redesigning a screen, when quality-review's baseline challenge needs directions, or when a screen has plateaued or feels wrong. PROPOSAL until Tyler adopts it.
 ---
 
 # From scratch
 
 **Proposal, not adopted.** Until Tyler says yes (a D-number), use it only when asked.
 
-Polishing a screen finds the best version of that screen, a local maximum. This skill looks for a different screen. It only makes directions; `quality-review` grades them, blind. Why each rule is here: `docs/research/brief-from-scratch-design.md`.
+Polishing a screen finds the best version of that screen, a local maximum. A screen can also be the best version of the wrong loop. So this skill works in two stages: **loops first**, then **screens inside the loop Tyler picks**. It only makes designs; `quality-review` grades them, blind. Why each rule is here: `docs/research/brief-from-scratch-design.md`; the loop parts and their evidence: `docs/research/brief-learning-loop-parts.md`.
 
-A run lives in `/mnt/project-files/from-scratch/<surface>-<yyyy-mm-dd>/` (pictures never go in git): `job.md`, `content/`, `concepts.md`, one folder per direction (`a/`, `b/`, …), `board.html`, `board.png`.
+A run lives in `/mnt/project-files/from-scratch/<name>-<yyyy-mm-dd>/` (pictures never go in git). A loop run holds `loops.md`, `task.md`, `content/`, one folder per loop and `trial.md`; a screen run holds `job.md`, `content/`, `concepts.md`, one folder per direction (`a/`, `b/`, …), `board.html`, `board.png`.
+
+**Which stage.** If no loop is picked for the work this screen serves (none saved in project memory, or Tyler asks to rethink it), run the loop stage first. Screen runs happen only inside a picked loop, and Home and feeds come after the loop's own screens, since what they point to depends on it. A screen run started before a loop is picked says so in its report.
 
 ## Rules
 
@@ -20,7 +22,18 @@ A run lives in `/mnt/project-files/from-scratch/<surface>-<yyyy-mm-dd>/` (pictur
 - **Same content.** Every direction shows the same real items, worst cases included. A builder never invents a count, a title or a feature.
 - **Binding rules.** A direction may bend a style or layout decision (rules are defaults) if its rationale names the decision and why. It keeps the purpose rule, the core promise (D122), D21 to D23 and the words in `apps/desktop/test/names.test.ts`.
 
-## Steps
+## Loop first
+
+The learning loop (how a source becomes a skill he can use) is a hypothesis, not a given. Ore's current loop is one candidate.
+
+- **L1. Loop parts.** Copy the table from `docs/research/brief-learning-loop-parts.md` into `loops.md`: each candidate part (sources side by side, synthesis away from the source, closed-book recall, notes while reading, highlighting, mapping, …) with the research for and against it. Add any part the task raises, with a source; check anything marked *to verify* (`docs/guidebooks/learning-science/` first, then Consensus or PubMed). Done when every part has evidence on both sides or says none was found.
+- **L2. Task.** Write `task.md`: one full task in his words, start to finish, on real content ("read a chapter of a book and add it to your skill"), and the moment a week later when it pays off. Every loop is designed and graded on this task.
+- **L3. Loops that disagree.** In `loops.md`, pick 2 to 4 loops that disagree on purpose: each takes a different stand on at least two contested parts (for example, A keeps sources side by side while he writes; B closes the source and has him write from memory, then checks against it). One is Ore's current loop as it stands, so the others are compared with it. Each loop gets one sentence, the parts it keeps and drops, and the bet it makes ("writing away from the source costs effort now and pays at a week").
+- **L4. Build loops blind.** One subagent per loop, all in one message, with `LOOP-BRIEF.md` filled in. Each builds the task as a short storyboard of static screens (`frames/1.html`, …), one per step he takes, with the same content, plus shots and `RATIONALE.md`. Screens stay rough: the loop is under test, not the look. Done when each loop folder has its frames, shots and a clean `scripts/check.ts` on every frame.
+- **L5. Grade on the task.** Hand the loop run to `quality-review`, which grades each loop on the whole task (its learning-science and motivation axes on the full storyboard, then blind pairwise between loops) before any single screen is graded. Done when the grades are in the run folder.
+- **L6. Real-use trial.** AI grades rank how a loop reads, not what he remembers. Fill in `TRIAL.md` as `trial.md` for the two loops Tyler shortlists, and give it to him: about a week of real reading in each, then a closed-book check. Tyler picks the loop from the trial (and the grades); save the pick, the trial's numbers and why to project memory. Then screen runs start, inside that loop.
+
+## Screens inside the picked loop
 
 1. **Scope.** The surface, the device (iPhone 390×844, Mac 1280×800 or both), and why now. If Tyler gave his own idea, copy his words into `job.md` under "Tyler's idea" now, before anything else shapes them.
 2. **Job.** A fresh subagent writes `job.md` from `docs/design/north-star.md`, `daily-session.md`, `learning-system.md` and the decisions about what the learner does there, never the UI code: who arrives, from where, at what moment of the day; the one thing they come to do; what else they come for, ranked; what they must see and reach; where they go next; what they can do better afterwards; and the neighbouring screens that already carry part of the job (Drop needs them). Done when it fits in 30 lines and names no current control, tab or layout.
@@ -34,4 +47,4 @@ A run lives in `/mnt/project-files/from-scratch/<surface>-<yyyy-mm-dd>/` (pictur
 
 ## Report
 
-Open with the board and one line per direction (its sentence, its anchor). Then what each drops or bends, and what waits on Tyler.
+A loop run opens with the loops (one sentence and one bet each), their grades on the task, and the trial plan waiting on Tyler. A screen run opens with the board and one line per direction (its sentence, its anchor). Then what each drops or bends, and what waits on Tyler.
