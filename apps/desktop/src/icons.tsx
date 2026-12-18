@@ -331,6 +331,7 @@ export const Subtitles = line("Subtitles");
 
 export const Table = line("Table");
 
+export const Pickaxe = line("Pickaxe");
 export const Target = line("Target");
 
 export const TextAlignLeft = line("TextAlignLeft");

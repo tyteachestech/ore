@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { readFileSync } from "node:fs";
 import { type Locator, type Page } from "playwright";
 import { $ } from "bun";
-import { AGENTS, doubleTap, askFieldIsPlain, fits44, itemFile, journey, keyboardUp, layout, longPassages, macChanges, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press as hold, slid, swipe, tap, TESTING, until, phoneTab } from "../harness";
+import { AGENTS, doubleTap, askFieldIsPlain, fits44, itemFile, journey, keyboardUp, layout, longPassages, macChanges, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press as hold, slid, swipe, tap, TESTING, until, phoneTab, skillSheet } from "../harness";
 
 // iPhone sizes, not the Mac's (Tyler 2026-11-13, option A): list titles 17 pt, every tap 44 pt, the bar's buttons round.
 journey("phone: Finish comes straight after a source's text, with the room for the bars under it (F88)", async (page) => {
@@ -963,6 +963,7 @@ journey("phone: a correction to a saved answer shows when its question folds and
   const q = `Bus question ${Date.now() % 100000}`;
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
+  await skillSheet(page, "Questions");
   await tap(page, page.getByRole("button", { name: "Add a question" }));
   await page.getByRole("textbox", { name: "New question" }).fill(q);
   await page.keyboard.press("Enter");
@@ -987,8 +988,11 @@ journey("phone: a correction to a saved answer shows when its question folds and
   await page.getByRole("button", { name: "Edit: Folded correction" }).waitFor({ timeout: 3000 });
   // A scroll to the answer puts the right edge under WebKit's scroll bar.
   await head.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
-  await fits44(page, '.phone-skill [aria-label="Add a question"]', "Add a question after scrolling");
-  await fits44(page, '.phone-skill [aria-label="Add a source to Learning"]', "Add a source after scrolling");
+  await fits44(page, '.phone-sheet [aria-label="Add a question"]', "Add a question after scrolling");
+  await tap(page, page.locator(".phone-sheet").getByRole("button", { name: "Close" }));
+  await page.locator(".phone-sheet").waitFor({ state: "detached" });
+  await skillSheet(page, "Sources");
+  await fits44(page, '.phone-sheet [aria-label="Add a source to Learning"]', "Add a source");
 }, "phone");
 
 journey("phone: a long press on a Collected row opens its actions (Codex UX sweep 3)", async (page) => {
@@ -1229,9 +1233,11 @@ journey("phone: a delayed skills list and a failed source list each keep their o
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
   const skill = page.locator(".phone-skill");
   await skill.locator("h1").filter({ hasText: "Learning" }).waitFor();
-  const retry = skill.getByRole("button", { name: "Try again", exact: true });
-  if (await skill.getByText(/Nothing to read|No sources match/).isVisible()) issues.push("an unread skill claimed to be empty");
-  if (!await skill.getByText("Sources are downloading.").isVisible() || !await retry.isVisible()) {
+  // Its sources are in their own sheet (D-new-phone-skill-note-page).
+  const sheet = await skillSheet(page, "Sources");
+  const again = sheet.getByRole("button", { name: "Try again", exact: true });
+  if (await sheet.getByText(/Nothing to read|No sources match/).isVisible()) issues.push("an unread skill claimed to be empty");
+  if (!await sheet.getByText("Sources are downloading.").isVisible() || !await again.isVisible()) {
     issues.push("the skill hid the read failure or its retry");
   }
   await page.evaluate(() => {
@@ -1239,11 +1245,13 @@ journey("phone: a delayed skills list and a failed source list each keep their o
     Object.assign(window, { __ORE_FAIL: {} });
   });
   if (issues.length) throw new Error(issues.join(", "));
-  await slid(page);
-  await fits44(page, ".phone-skill .phone-error button", "Retry reading this skill’s sources");
-  await tap(page, retry);
-  await skill.locator(".phone-sources li button").first().waitFor();
-  if (await retry.isVisible()) throw new Error("the error remained after a successful retry");
+  await fits44(page, ".phone-sheet .phone-error button", "Retry reading this skill’s sources");
+  await tap(page, again);
+  await sheet.locator(".phone-shelf button").first().waitFor();
+  if (await again.isVisible()) throw new Error("the error remained after a successful retry");
+  await page.keyboard.press("Escape");
+  await sheet.waitFor({ state: "detached" });
+  const retry = skill.getByRole("button", { name: "Try again", exact: true });
 
   await tap(page, page.locator(".phone-full:has(.phone-skill) .phone-back"));
   await skill.waitFor({ state: "detached" });

@@ -886,6 +886,17 @@ export async function phoneTab(page: Page, name: "Today" | "Feed" | "Sources" | 
   if (await button.getAttribute("aria-current") !== "page") await tap(page, button);
 }
 
+/** On a skill's page, opens one of its sheets from the floating toolbar (D-new-phone-skill-note-page): its
+ *  sources or its questions. Answers the sheet, once it has slid up. */
+export async function skillSheet(page: Page, name: "Sources" | "Questions") {
+  await slid(page);
+  await tap(page, page.locator(".phone-skill-tools button").filter({ hasText: name }));
+  const sheet = page.locator(".phone-sheet");
+  await sheet.waitFor();
+  await page.waitForTimeout(350);
+  return sheet;
+}
+
 /** Opens a source from the Sources tab, by its title. */
 export async function phoneSource(page: Page, title: string) {
   await phoneTab(page, "Sources");
