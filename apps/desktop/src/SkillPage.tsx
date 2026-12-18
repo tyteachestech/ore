@@ -335,7 +335,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
   }, [floating]);
   useEffect(() => {
     if (phone) return;
-    const regions = () => [pageRef.current?.querySelector<HTMLElement>(".skill-bar :is([aria-selected='true'], .skill-back, .skill-contents)"), pageRef.current?.querySelector<HTMLElement>(".skill-main [contenteditable='true'], .skill-main .list"), railRef.current?.querySelector<HTMLElement>("button:not([tabindex='-1'])")].filter((x): x is HTMLElement => !!x);
+    const regions = () => [pageRef.current?.querySelector<HTMLElement>(".skill-bar :is([aria-selected='true'], .skill-back, .skill-contents)"), pageRef.current?.querySelector<HTMLElement>(".skill-main [contenteditable='true'], .skill-main .list"), railRef.current?.querySelector<HTMLElement>("button:not([tabindex='-1'])")];
     const onKey = (e: KeyboardEvent) => {
       if (blocked || recalling || onSubPage) return;
       if (is(e, "go-toread")) pick("toread");
@@ -348,7 +348,10 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
         const at = el?.closest(".skill-rail") ? 2 : el?.closest(".skill-bar") ? 0 : el?.closest(".skill-main") ? 1 : -1;
         // Narrow, the side panel is a region too: F6 past the main column opens it.
         if (!railShown && ((at === 1 && !e.shiftKey) || (at === 0 && e.shiftKey))) return void ((wantRail.current = !narrow), toggleRail(true));
-        const to = rs[(at + (e.shiftKey ? rs.length - 1 : 1) + rs.length) % rs.length];
+        // The bar has nothing to hold the keys on a note of one part (no Contents): skip a region that isn't there.
+        let i = at;
+        for (let n = 0; n < 3; n++) if (rs[(i = (i + (e.shiftKey ? 2 : 1)) % 3)]) break;
+        const to = rs[i];
         if (to?.isContentEditable) enterNote(to);
         else to?.focus({ preventScroll: true });
       } else if (e.key === "Tab" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && tab === "note" && (e.target as HTMLElement | null)?.closest?.(".skill-bar")) {
@@ -1269,10 +1272,10 @@ const QUESTION_TABS: HeadTab<"open" | "answered">[] = [
 /** Open questions shown before "Show all", so Sources stays in view below them. */
 const QUESTION_CAP = 5;
 
-/** ↑ ↓ move between the questions in this section, as in any list here; Enter or a click opens one. */
+/** ↑ ↓ move between the questions (or the sources to read) in this section, as in any list here; Enter or a click opens one. */
 function moveRow(e: ReactKeyboardEvent<HTMLButtonElement>) {
   if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-  const rows = [...(e.currentTarget.closest(".fold-body")?.querySelectorAll<HTMLButtonElement>(".question-quote") ?? [])];
+  const rows = [...(e.currentTarget.closest(".fold-body")?.querySelectorAll<HTMLButtonElement>(".question-quote, .read-next-row") ?? [])];
   const next = rows[rows.indexOf(e.currentTarget) + (e.key === "ArrowDown" ? 1 : -1)];
   e.preventDefault();
   next?.focus();

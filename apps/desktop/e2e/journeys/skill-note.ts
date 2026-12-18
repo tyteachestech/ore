@@ -59,6 +59,14 @@ journey("skill page (D-new-skill-page-list): it opens on the note beside one lis
   await until("the list takes the keys from the note", () => page.evaluate(() => !!document.activeElement?.closest(".list")));
   await page.keyboard.press("Escape");
   await until("Esc from the list goes back to the note", async () => (await page.locator(".skill-grid .skill-note").count()) > 0);
+  // On a note with no Contents, F6 still goes on from the note to the side column, and ↓ walks Read next.
+  if (await page.getByRole("button", { name: "Contents" }).count()) throw new Error("the seeded note has parts: this step needs one without");
+  await until("the caret is in the note", () => page.evaluate(() => !!document.activeElement?.closest(".note-editor")));
+  await page.keyboard.press("F6");
+  await until("F6 goes from the note to the side column", () => page.evaluate(() => !!document.activeElement?.closest(".skill-rail")));
+  await read.first().focus();
+  await page.keyboard.press("ArrowDown");
+  await until("↓ moves to the next Read next row", () => page.evaluate(() => document.activeElement?.matches(".read-next-row") === true && document.activeElement !== document.querySelector(".read-next-row")));
   await page.keyboard.press("Meta+1");
   await page.getByRole("button", { name: "Note", exact: true }).click();
   await until("Back goes to the note", async () => (await page.locator(".skill-grid .skill-note").count()) > 0);
