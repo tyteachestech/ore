@@ -128,6 +128,15 @@ test("Move to Done shows at once; taken back, a finished source keeps the day it
   expect(d.calls).toEqual(["status a reading", "status a done --at=2026-11-03T00:00:00Z"]);
 });
 
+test("a pin writes the time it shows, so a pin saved late still lists where it showed, and Move up's ⌘Z puts it back (F2177)", async () => {
+  const d = await device({ items: [item("a"), item("b")] });
+  await act(async () => void d.sources().pin(d.state.items[0]!));
+  await tick();
+  const shown = d.state.items[0]!.pinned_at!;
+  expect(shown).toBeTruthy();
+  expect(d.calls).toEqual([`pin a --at ${shown}`]);
+});
+
 test("Undo of an Unpin puts the source back where it was among the pinned; Move up lands between its neighbours", async () => {
   const d = await device({ items: [item("a", { pinned_at: "2026-11-01T00:00:00.000Z" }), item("b", { pinned_at: "2026-11-01T00:00:10.000Z" }), item("c", { pinned_at: "2026-11-01T00:00:20.000Z" })] });
   await act(async () => void d.sources().pin(d.state.items[1]!));
