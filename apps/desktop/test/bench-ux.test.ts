@@ -165,8 +165,8 @@ async function timeScreens(hide?: "before" | "rating", audioNode?: unknown) {
   doc.addEventListener("click", (event) => {
     const label = (event.target as { textContent?: string }).textContent;
     if (label === "Learning") {
-      show('<div class="skill-hero">Learning</div><div class="skill-col side"><div class="row">A source</div></div>');
-      ready.set(now + 40, () => show('<button class="question-quote">Why?</button>'));
+      show('<div class="skill-grid"><section class="skill-note">My note</section><aside class="skill-rail"></aside></div>');
+      ready.set(now + 40, () => doc.querySelector(".skill-rail")!.insertAdjacentHTML("beforeend", '<button class="question-quote">Why?</button>'));
     }
     if (label === "Feed") {
       show('<div class="feed-list">Opening your feeds…</div>');

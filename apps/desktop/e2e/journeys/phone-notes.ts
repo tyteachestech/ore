@@ -3,9 +3,19 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { $ } from "bun";
 import type { Locator, Page } from "playwright";
 import { AGENTS, fits44, itemFile, journey, keyboardUp, macChanges, NOTED, NOTED_TEXT, pasteInto, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, skillSheet, press as hold, settled, slid, tap, TESTING, textFile, until, phoneTab } from "../harness";
+import { phoneSkillReady } from "../../scripts/bench-phone-ux";
+import { visibility } from "../../scripts/bench-ux";
+import { stepBody } from "../../scripts/nightly-walk";
 
 // The iPhone's notes, links, Add and skill pages; split from phone-reader.ts (2026-12-07), which set CI's pace at 365 s.
 // iPhone sizes, not the Mac's (Tyler 2026-11-13, option A): list titles 17 pt, every tap 44 pt, the bar's buttons round.
+// F-new-bench-skill-page
+journey("phone: the skill page is ready by the measure the speed check waits for", async (page) => {
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
+  await until("the speed check sees the skill page ready", () => page.evaluate(`(() => { ${stepBody(visibility)}; return !!(${phoneSkillReady}); })()`) as Promise<boolean>);
+});
+
 // F1827
 journey("phone: every tap on a skill page is at least 44 pt (F89)", async (page) => {
   await phoneTab(page, "Skills");

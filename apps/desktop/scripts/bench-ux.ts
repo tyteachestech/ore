@@ -86,7 +86,7 @@ async function seed(lib: Library) {
 
 // A modal can leave the page underneath laid out. Check the centre of the visible box,
 // accepting a hit on a child (the question's paragraph or a row's title).
-const visibility = `
+export const visibility = `
 const shown = (selector, text) => {
   const el = seen(selector, text);
   if (!el || el.matches(":disabled, [disabled]") || el.closest('[inert], [aria-disabled="true"]')) return;
@@ -99,6 +99,10 @@ const shown = (selector, text) => {
   return hit && el.contains(hit) ? el : undefined;
 };
 `;
+/** A Mac skill page he can use, as the speed check waits for it (in the page, with `visibility`): it opens on its note
+ *  (D437), with its questions in the side panel when that is shown. `e2e/journeys/app.ts` runs it on the real page, so
+ *  a redesign that leaves it waiting for what is gone fails its PR, not the next promote (F-new-bench-skill-page). */
+export const skillReady = `shown(".skill-grid .skill-note") && (seen(".skill-rail .question-quote") || !seen(".skill-rail"))`;
 export const homeProbe = stepBody(`${visibility}
   return shown(".home .home-go") ? String(performance.timeOrigin) : "";
 `);
@@ -142,7 +146,7 @@ const time = async (button, what, ready) => {
   }).finally(() => document.removeEventListener("visibilitychange", onHide));
 };
 const skill = await time(await until("Learning", () => shown(".sidebar .side-main", /^Learning/)),
-  "the skill's sources and questions", () => shown(".skill-col.side .row") && seen(".question-quote"));
+  "the skill's note and questions", () => ${skillReady});
 const feed = await time(await until("Feed", () => shown(".sidebar .side-main", /^Feed/)),
   "the cached post", () => shown(".row.post", /${post}/));
 await click(".sidebar .side-main", /^All sources/);

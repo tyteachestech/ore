@@ -2,6 +2,7 @@ import { type Locator } from "playwright";
 import { join } from "node:path";
 import { AGENTS, BRIDGE, failNext, foundOnScreen, hasCaret, highlightMenu, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, pickWithKeys, release, searchPick, select, settled, startReview, TESTING, textFile, until, typeFact, toRead } from "../harness";
 import { MAC_WALK, stepBody } from "../../scripts/nightly-walk";
+import { skillReady, visibility } from "../../scripts/bench-ux";
 
 journey("a sheet opened in the same moment as All sources keeps the keys: the list behind never takes them (F64)", async (page) => {
   // F64: the list takes the keys a frame after All sources is chosen. ⌘R inside that frame opened What to review, then
@@ -1062,6 +1063,12 @@ journey("nightly walk: every screen the nightly pass pictures is reached", async
   }
   await page.keyboard.press("Escape");
   await page.locator(".settings-sheet").waitFor({ state: "detached" });
+});
+
+// F-new-bench-skill-page
+journey("speed check: the Mac skill page is ready by the measure app:promote waits for", async (page) => {
+  await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+  await until("the speed check sees the skill page ready", () => page.evaluate(`(() => { ${stepBody(visibility)}; return !!(${skillReady}); })()`) as Promise<boolean>);
 });
 
 journey("⌘K right after launch: a title typed and Enter before the sources are in never asks the tutor; the source opens once they are (F993)", async (page) => {
