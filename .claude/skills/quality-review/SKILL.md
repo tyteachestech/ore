@@ -1,6 +1,6 @@
 ---
 name: quality-review
-description: Grade an Ore screen on learning science, motivation, UX and UI with three AI families, receipts and a deterministic score; challenge the baseline with fresh designs before polishing. Use when asked to assess, score or review a screen's quality, or before a redesign loop. PROPOSAL until Tyler adopts it.
+description: Grade an Ore screen on learning science, motivation, UX and UI with three AI families, receipts and a deterministic score. Use when asked to assess, score or review a screen's quality, or to grade designs side by side. It only grades; new designs come from the from-scratch skill. PROPOSAL until Tyler adopts it.
 ---
 
 # Quality review
@@ -22,7 +22,7 @@ The rubric, its anchors and the reasons are in `docs/guides/quality-rubric.md`. 
 ## Steps
 
 1. **Scope.** Surfaces, devices (Mac 1280, iPhone 390) and each surface's states (empty, one, many, a 200-character title, loading, failure, dark, largest text).
-2. **Baseline challenge** (first run on a surface, or any axis below 8): follow "Challenge the baseline" in the guide before any polishing. Fresh directions are built by agents that never see the current screen.
+2. **Grading designs from the from-scratch skill:** treat each design and the current screen as a surface of its own, with the same packet shape and the same checks, then add the blind pairwise round-robin between them (step 7). Report the results back to that skill; the pick is Tyler's.
 3. **Capture.** One agent that will not grade builds `<run>/packet/`: screenshots at 2× (crops at 4×) on a seeded mock library (`apps/desktop/scripts/mock/seed.ts`; iPhone in the Simulator, `apps/phone/scripts/sim.ts`), a step log or recording for each F check, the words and prompts for each C check, and `job.txt` (one factual line). Keep pictures in `/mnt/project-files/quality-rubric/runs/<date>-<surface>/`, never in git.
 4. **Code checks** into `<run>/code.json`: `[{"check": "V4", "level": 0, "receipt": {"tool": "axe", "output": "2.8:1 on the Done row"}}]`.
 5. **Grade.** For each family and each axis, one fresh session with the prompt below. Save its answer as `<run>/verdicts/<family>-<axis>-<n>.json`:
@@ -31,7 +31,7 @@ The rubric, its anchors and the reasons are in `docs/guides/quality-rubric.md`. 
 6. **Score:** `bun .claude/skills/quality-review/score.ts <run>`. For each disputed check (one family 0, another 2), run all three again on that check only (`-2.json`); if still split, a fresh reviewer sees only the opposing receipts and the anchors, and its decision goes in `adjudication.json`; if that is unclear, it goes on Tyler's list. An axis whose families differ by more than 2 stays "unsettled".
 7. **Compare** (when there is a previous version or anchors): each family judges old against new per axis, once in each order, into `pairs.json` (`{"family","axis","order":"old-first"|"new-first","prefers":"old"|"new"|"tie"}`); and the screen against the axis anchors into `brackets.json`. Re-run `score.ts`.
 8. **Report** to Tyler: the table `score.ts` prints, every check below 1 with its receipt, the T checks waiting on him, and the fix list. Bugs go into `docs/reviews/findings.md` (`triage-report`).
-9. **Improve:** one fix per round, a written fix history, fresh reviewers, keep the best version. After three rounds with no pairwise win, go back to step 2.
+9. **Improve:** one fix per round, a written fix history, fresh reviewers, keep the best version. After three rounds with no pairwise win, hand the screen to the from-scratch skill (`.claude/skills/from-scratch/`).
 
 ## Reviewer prompt (one axis)
 

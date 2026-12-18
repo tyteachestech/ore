@@ -183,24 +183,16 @@ Anchors make "partly" mean the same thing to every grader and every month.
 
 The rule: for each axis, every family judges old against new blind, in both orders. **A change counts as better only if at least two of the three families prefer it in both orders.** Anything else is a tie, and a tie that cost something is reverted. A score that rises without a pairwise win is not progress.
 
-## Challenge the baseline before polishing it
+## Before polishing: the from-scratch step (a separate skill)
 
-A score says how close a screen is to the bar. It cannot say whether a different screen would be far better: polishing the current design finds the best version of that design, a local maximum. So before any refine loop, and whenever a surface first scores below 8 on any axis, the run challenges the baseline:
-
-1. **Start from the job, not the screen.** Write who opens it, the one thing they do there, and what it must show, without looking at the current design. Ask first whether the screen should exist at all, or merge with another.
-2. **Build three or four directions from scratch,** each by a separate agent that never sees the current screen or the others, with the same real content. Each is anchored to a different real app chosen for the job (named, with what to take from it) and differs on a named axis: structure, density or what comes first. One is a wildcard that removes or merges the screen.
-3. **Grade them all the same way.** Every direction and the current screen get the rubric's code checks and a blind round-robin of pairwise comparisons per axis (three families, both orders). Far-apart designs are where AI judges are reliable, so this is where their votes count most.
-4. **Tyler picks or remixes,** at full size on the device, with the rubric results beside each. The pick becomes the new baseline; only then does the refine loop start. If the current screen wins, it is kept, now with evidence that it is not just the first idea.
-5. **Run it again on a schedule:** for each main surface, once every few months or when Tyler says a screen feels wrong though it scores well.
-
-No process guarantees the best possible design. This one widens the search before narrowing it, which is the part the skill page loop skipped until its round 17.
+A score says how close a screen is to the bar, not whether a different screen would be far better. Making fresh designs from the screen's job and comparing them with the current one is its own skill, `.claude/skills/from-scratch/` (built in its own PR). This rubric grades what that skill makes: run the same checks and the blind pairwise comparisons on each design and on the current screen, and hand the results back to it.
 
 ## Using it to improve a screen
 
 1. Fix the 0s first (blockers before anything), then the 1s by what they cost the learner.
 2. **One fix per round,** with a written history of fixes so a reviewer cannot undo last round's change.
 3. Fresh reviewers every round; keep the best version, not the latest.
-4. **Stop after three rounds with no pairwise win** and challenge the baseline again (above). Never 16 rounds of polish again.
+4. **Stop after three rounds with no pairwise win** and hand the screen to the from-scratch skill. Never 16 rounds of polish again.
 5. Feel is checked last, on the device, by Tyler: screenshots and AI cannot pass X11, V9 or the swipe half of X6.
 
 ## Keeping graders honest
@@ -214,5 +206,5 @@ No process guarantees the best possible design. This one widens the search befor
 
 - **Four axes or three.** Tyler named gamification and satisfying UX separately; they are kept apart because they fail differently (a reward can be well made and still be pressure). Merging G into X is the alternative.
 - **"Limiting goals across life domains" (L6).** Read here as: few goals in focus at once across everything he is learning, with easy parking. If he meant a per-domain cap (work, health, …), L6 changes.
-- **This is packaged as a skill,** `.claude/skills/quality-review/`, so any thread runs the same steps.
+- **This is packaged as a skill,** `.claude/skills/quality-review/`, so any thread runs the same steps. It only grades; making new designs is the from-scratch skill's job.
 - **The anchor set** has to be gathered and ranked by Tyler before the first official run. A pilot on the iPhone skill page, whose rounds are already saved, would show whether three families land within a point of each other.
