@@ -1065,7 +1065,7 @@ journey("nightly walk: every screen the nightly pass pictures is reached", async
   await page.locator(".settings-sheet").waitFor({ state: "detached" });
 });
 
-// F-new-bench-skill-page
+// F2180
 journey("speed check: the Mac skill page is ready by the measure app:promote waits for", async (page) => {
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
   await until("the speed check sees the skill page ready", () => page.evaluate(`(() => { ${stepBody(visibility)}; return !!(${skillReady}); })()`) as Promise<boolean>);
