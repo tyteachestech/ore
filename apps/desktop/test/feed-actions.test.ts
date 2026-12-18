@@ -495,3 +495,16 @@ test("a delayed Feed check cannot bring back a post kept during the check", asyn
   expect(shown).toEqual([[], ["new"]]);
   expect([checks, rereads]).toEqual([1, 1]);
 });
+
+// F2170
+test("a save that never answers holds the Feed's next read only so long, then the read goes ahead; one that answers is still waited for", async () => {
+  const reads = feedReads(30);
+  reads.writing(new Promise(() => {}));
+  const order: string[] = [];
+  let answer!: () => void;
+  reads.writing(new Promise<void>((r) => (answer = r)).then(() => void order.push("saved")));
+  const read = reads.read(async () => (order.push("read"), "posts"));
+  answer();
+  expect(await Promise.race([read, new Promise((r) => setTimeout(() => r("held"), 1000))])).toBe("posts");
+  expect(order).toEqual(["saved", "read"]);
+});

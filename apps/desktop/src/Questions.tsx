@@ -1,3 +1,4 @@
+import { writesLanded } from "./reads";
 import { Plus, X } from "./icons";
 import { PixelQuestion } from "./PixelIcon";
 import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type KeyboardEvent as ReactKeyboardEvent, type SetStateAction } from "react";
@@ -364,7 +365,7 @@ export function useQuestions(scope: "skill" | "item", id: string, marked?: strin
           checkLocal.current = false;
           await rereadLocal();
         }
-        await before;
+        await writesLanded(before);
         if (stale()) return;
         const { questions, warning } = await ore<QuestionList>("questions", opt(scope, id), "--with-status");
         if (stale()) return;
