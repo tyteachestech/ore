@@ -1,0 +1,53 @@
+---
+name: quality-review
+description: Grade an Ore screen on learning science, motivation, UX and UI with three AI families, receipts and a deterministic score; challenge the baseline with fresh designs before polishing. Use when asked to assess, score or review a screen's quality, or before a redesign loop. PROPOSAL until Tyler adopts it.
+---
+
+# Quality review
+
+**Proposal, not adopted.** Until Tyler says yes (a D-number), use it only when asked.
+
+The rubric, its anchors and the reasons are in `docs/guides/quality-rubric.md`. Read it first. This file is the procedure. The check ids live in `checks.json`; `score.ts` turns a run's files into scores with no AI, so a run can be re-scored and always gives the same answer.
+
+## Rules that make it trustworthy
+
+- **No number without a receipt.** Every verdict names a file and a place in it (where, a quote, or a step). `score.ts` throws away a vote without one.
+- **Three families, fresh sessions, one axis each:** Opus (Claude, a subagent), Astra (`codex exec -m gpt-6.3-astra --sandbox read-only`), Neon (`agy --model gemini-4-neon-high --sandbox`). Astra and Neon run on Tyler's Mac through Remote Control in `~/tmp`, as in the skill page loop (memory: `iphone-skill-page-redesign`).
+- **Blind.** Reviewers never see which version is newer, round numbers, earlier scores or adjectives about intent. Files are `screen-01.png`, … They list what they see before reading the screen's one-line job.
+- **The builder never grades** its own change.
+- **Code before opinion.** A check a tool can measure (contrast, target size, text size, overflow, `tokens.test.ts`, `names.test.ts`, the bench) is graded by the tool.
+- **Feel and identity (T checks) are Tyler's,** on the device; real use (U) comes from his logs and his weekly answer. The AI grades neither.
+- **"Better" means a pairwise win,** never a higher score: two of three families prefer the new version in both orders.
+
+## Steps
+
+1. **Scope.** Surfaces, devices (Mac 1280, iPhone 390) and each surface's states (empty, one, many, a 200-character title, loading, failure, dark, largest text).
+2. **Baseline challenge** (first run on a surface, or any axis below 8): follow "Challenge the baseline" in the guide before any polishing. Fresh directions are built by agents that never see the current screen.
+3. **Capture.** One agent that will not grade builds `<run>/packet/`: screenshots at 2× (crops at 4×) on a seeded mock library (`apps/desktop/scripts/mock/seed.ts`; iPhone in the Simulator, `apps/phone/scripts/sim.ts`), a step log or recording for each F check, the words and prompts for each C check, and `job.txt` (one factual line). Keep pictures in `/mnt/project-files/quality-rubric/runs/<date>-<surface>/`, never in git.
+4. **Code checks** into `<run>/code.json`: `[{"check": "V4", "level": 0, "receipt": {"tool": "axe", "output": "2.8:1 on the Done row"}}]`.
+5. **Grade.** For each family and each axis, one fresh session with the prompt below. Save its answer as `<run>/verdicts/<family>-<axis>-<n>.json`:
+   `{"family": "astra", "run": 1, "axis": "L", "verdicts": [{"check": "L1", "level": 1, "receipt": {"file": "screen-04.png", "where": "under the answer box", "quote": "Show answer"}, "why": "…"}]}`
+   Levels are 0, 1, 2, `"na"` or `"cant"` (can't tell from this packet).
+6. **Score:** `bun .claude/skills/quality-review/score.ts <run>`. For each disputed check (one family 0, another 2), run all three again on that check only (`-2.json`); if still split, a fresh reviewer sees only the opposing receipts and the anchors, and its decision goes in `adjudication.json`; if that is unclear, it goes on Tyler's list. An axis whose families differ by more than 2 stays "unsettled".
+7. **Compare** (when there is a previous version or anchors): each family judges old against new per axis, once in each order, into `pairs.json` (`{"family","axis","order":"old-first"|"new-first","prefers":"old"|"new"|"tie"}`); and the screen against the axis anchors into `brackets.json`. Re-run `score.ts`.
+8. **Report** to Tyler: the table `score.ts` prints, every check below 1 with its receipt, the T checks waiting on him, and the fix list. Bugs go into `docs/reviews/findings.md` (`triage-report`).
+9. **Improve:** one fix per round, a written fix history, fresh reviewers, keep the best version. After three rounds with no pairwise win, go back to step 2.
+
+## Reviewer prompt (one axis)
+
+```
+You grade one screen of Ore, a learning app, on one axis: <axis name>.
+1. Look at every picture first. List what you see, screen by screen, before reading anything else in this packet.
+2. Then read job.txt and the checks below, each with its anchors for 2, 1 and 0, and the anchor pictures.
+3. Grade each check 0, 1 or 2, "na" if it does not apply, or "cant" if this packet cannot show it.
+   Every grade needs a receipt: the file, and where in it, a quote of its words, or the step in the log.
+   A grade without a receipt is discarded. Judge only what the files show; do not guess how it might work.
+4. Answer with JSON only: {"family": "<you>", "run": <n>, "axis": "<axis>", "verdicts": [...]}.
+<the axis's table from docs/guides/quality-rubric.md>
+```
+
+## Keeping it honest
+
+- After about 30 of Tyler's own A/B picks, measure each family's agreement with him as Cohen's kappa; a family near chance on an axis stops voting on it.
+- Name each model's version in the report; re-check a new version against the anchors first.
+- A check added or changed goes in `checks.json` and the guide together; `apps/desktop/test/quality-review.test.ts` fails if they differ.
