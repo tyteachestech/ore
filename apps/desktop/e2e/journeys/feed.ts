@@ -1,4 +1,4 @@
-import { AGENTS, failNext, hold, isHeld, journey, LIB, loaded, openSource, ore, release, type Rigged, select, startReview, until, oreCalls } from "../harness";
+import { AGENTS, failNext, hold, isHeld, journey, LIB, loaded, openSource, ore, release, type Rigged, select, startReview, toRead, until, oreCalls } from "../harness";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -377,7 +377,7 @@ journey("feed: a note keeps the reader and skill list current (F144)", async (pa
     await until("the reader shows that the post is saved", async () => !(await page.getByText("Not saved", { exact: true }).count()) && !!(await page.getByRole("button", { name: "Finish", exact: true }).count()));
     await page.getByRole("button", { name: "Show sidebar" }).click(); // a post beside the Feed folds it away (D289)
     await page.getByRole("navigation", { name: "Skills" }).getByRole("button", { name: "Teaching", exact: true }).click();
-    await page.getByRole("tab", { name: "To read", exact: true }).click();
+    await toRead(page);
     await page.getByRole("row").filter({ hasText: feed.title }).waitFor();
   } finally {
     await ore("feed", "unfollow", feed.url);
