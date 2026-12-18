@@ -22,7 +22,7 @@ base64 = "0.22"
 # The native picker holds an isolated copy until the core has imported it. MIT/Apache.
 tempfile = "3"
 # The phone's fetch of other sites (a web view can't: CORS and the CSP). MIT/Apache, rustls.
-ureq = { version = "2", features = ["json"] }
+ureq = { version = "3", features = ["json"] }
 
 [target.'cfg(target_os = "ios")'.dependencies]
 objc2 = "0.6"
