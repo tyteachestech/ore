@@ -4,7 +4,8 @@ import { journey, ore, until } from "../harness";
 // The Mac's skill page with the note as the page (D437, D-new-skill-page-list): one list beside it, the one scroll, the side column.
 
 const PARTS = ["Spacing", "Retrieval", "Interleaving", "Desirable difficulty", "What I still mix up"];
-const LONG = PARTS.map((h, i) => `## ${h}\n\n${Array.from({ length: 9 }, (_, n) => `Paragraph ${n + 1} of part ${i + 1}: what I know about ${h.toLowerCase()}, in my own words, long enough to wrap onto a second line of the column.`).join("\n\n")}`).join("\n\n");
+// The first part holds a code block with a `# comment`: code, not a heading (F-new-skill-contents-code).
+const LONG = PARTS.map((h, i) => `## ${h}\n\n${i === 0 ? "```sh\n# not a heading\n```\n\n" : ""}${Array.from({ length: 9 }, (_, n) => `Paragraph ${n + 1} of part ${i + 1}: what I know about ${h.toLowerCase()}, in my own words, long enough to wrap onto a second line of the column.`).join("\n\n")}`).join("\n\n");
 
 /** Learning with a note of five parts, put back as it was afterwards. */
 async function withLongNote(page: Page, body: () => Promise<void>) {

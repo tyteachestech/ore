@@ -33,6 +33,7 @@ import { Forge, Tools, TryingNow, TryPage, useTries, type Sub } from "./Forge";
 import { passageText } from "./text";
 import { ExerciseText } from "./ExerciseText";
 import { askDig, digLeft, DigPopup, useDigAsked } from "./Dig";
+import { partHeads, proseLines } from "../../../packages/core/src/note-parts";
 
 type Props = {
   skill: Skill;
@@ -447,7 +448,8 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
     el.addEventListener("scroll", on, { passive: true });
     return () => el.removeEventListener("scroll", on);
   }, [!!phone, noteScroll]);
-  const parts = useMemo(() => (notes.text ?? "").split("\n").filter((l) => /^#{1,3} /.test(l)).map((l) => ({ depth: l.match(/^#+/)![0].length, text: l.replace(/^#+ /, "") })), [notes.text]);
+  // A `# comment` in a code block is code, as the editor draws it: counted, Contents landed a heading off (F-new-skill-contents-code).
+  const parts = useMemo(() => partHeads(proseLines(notes.text ?? "")).map((h) => ({ depth: h.depth, text: h.heading })), [notes.text]);
   const toPart = (i: number) => {
     pinned.current = Date.now();
     setPart(i);
