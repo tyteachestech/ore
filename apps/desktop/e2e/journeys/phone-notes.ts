@@ -413,7 +413,7 @@ journey("phone: typing a long note keeps the line being typed above the keyboard
   await typesAboveTheBar(page, page.locator(".phone-reader [contenteditable=true]").first());
 }, "phone");
 
-// F2175, found in the Simulator on PR 848: the skill's note, now its page, was left out of the caret's keeping.
+// F2176, found in the Simulator on PR 848: the skill's note, now its page, was left out of the caret's keeping.
 journey("phone: typing low in a skill's note keeps the line being typed above the keyboard bar (D438)", async (page) => {
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
