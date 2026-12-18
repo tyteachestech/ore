@@ -33,6 +33,15 @@ The rubric, its anchors and the reasons are in `docs/guides/quality-rubric.md`. 
 8. **Report** to Tyler: the table `score.ts` prints, every check below 1 with its receipt, the T checks waiting on him, and the fix list. Bugs go into `docs/reviews/findings.md` (`triage-report`).
 9. **Improve:** one fix per round, a written fix history, fresh reviewers, keep the best version. After three rounds with no pairwise win, hand the screen to the from-scratch skill (`.claude/skills/from-scratch/`).
 
+## Loop mode (grading whole loops before screens)
+
+Use it when the from-scratch skill hands over a loop run: `<run>/task.md` (one full task, such as "read a chapter of a book and add it to your skill") and 2 to 4 loops, each `<run>/<loop>/frames/*.html`, `shots/` and `RATIONALE.md`, one of them Ore's current loop. Loops are graded before any single screen.
+
+1. **Packet per loop.** Copy each loop's shots, in task order, into its own run folder under a neutral name (`loop-1`, `loop-2`…); keep the key outside the packet. `job.txt` is the task from `task.md`, and the frames' order is the step log.
+2. **Grade L and G** on the whole storyboard: every L and G check, judged across the task, not on one frame. X and V are graded only for one question, "can he get through the task": X2, X3, X4, X5 and V7; every other X and V check is "na" in this mode. Same families, fresh sessions, same JSON, then `score.ts` per loop folder.
+3. **Blind pairwise between loops**, each pair in both orders, per axis L and G (and X for "gets through"), into `pairs.json` of a folder for that pair: the loop listed first in the folder name is "old", the other "new". Better = 2 of 3 families in both orders, as for screens.
+4. **Report** back to the from-scratch skill: each loop's L and G table and the pairwise wins. AI grades can't say which loop he learns more from, so that skill hands Tyler a week-each real-use trial (`TRIAL.md`); a loop's U checks fill in from that trial's logs.
+
 ## Reviewer prompt (one axis)
 
 ```

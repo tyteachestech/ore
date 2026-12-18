@@ -187,6 +187,10 @@ The rule: for each axis, every family judges old against new blind, in both orde
 
 A score says how close a screen is to the bar, not whether a different screen would be far better. Making fresh designs from the screen's job and comparing them with the current one is its own skill, `.claude/skills/from-scratch/` (built in its own PR). This rubric grades what that skill makes: run the same checks and the blind pairwise comparisons on each design and on the current screen, and hand the results back to it.
 
+## Grading loops before screens
+
+The from-scratch skill now builds whole loops first: 2 to 4 storyboards of one full task, Ore's current loop among them. Quality-review grades them in loop mode (`.claude/skills/quality-review/SKILL.md`, "Loop mode"): L and G on the whole task, X and V only for whether he can get through it, then blind pairwise between loops in both orders. Screens are graded only inside the loop that wins, and a week-each real-use trial settles what the AI can't (which loop he learns more from).
+
 ## Using it to improve a screen
 
 1. Fix the 0s first (blockers before anything), then the 1s by what they cost the learner.
