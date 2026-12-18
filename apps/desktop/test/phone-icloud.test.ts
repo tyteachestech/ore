@@ -639,7 +639,7 @@ test("a file put back after its folder was deleted is sent after the delete, so 
   expect(fs.readFileSync(`${P}/skills/one/notes.md`, "utf8")).toBe("Put back by Undo.");
 });
 
-// F-new-phone-answer-before-disk
+// F2174
 test("a command's writes are in the folder before it answers, and a command that wrote nothing waits on no one's", async () => {
   await flush();
   let release!: () => void;
