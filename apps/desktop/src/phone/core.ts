@@ -13,7 +13,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { deliverPendingShares, libraryDir, setLibraryRoot } from "./tauri-core";
 import { syncProblem } from "../sync-said";
 import { forgetPush, registerPush, syncNow } from "./sync";
-import { existsSync, folderKey, fresh, load, mkdirSync, mount, mountDisk, mountingDisk, openingFeed, openingSkills, openingSource, readdirSync, readFileSync, rescan, rmSync, saved, syncState, writeFileSync } from "./fs";
+import { existsSync, folderKey, fresh, landed, load, mkdirSync, mount, mountDisk, mountingDisk, openingFeed, openingSkills, openingSource, readdirSync, readFileSync, rescan, rmSync, saved, syncState, writeFileSync, wrote } from "./fs";
 import { paths } from "../../../../packages/core/src/library";
 import { openStore, stored } from "./device-store";
 import { ready, restoreIndex, snapshotIndex } from "./sqlite";
@@ -333,6 +333,7 @@ export async function run<T>(args: string[], input: string | null): Promise<T> {
   // saved, so a journey can wait for a write before it reloads the page (F477).
   const w = globalThis as { __ORE_PENDING?: number };
   w.__ORE_PENDING = (w.__ORE_PENDING ?? 0) + 1;
+  const mark = wrote();
   try {
     // Only the preview can run before any files arrive. Never open an
     // empty database here, which would prevent a late saved index from landing.
@@ -387,6 +388,8 @@ export async function run<T>(args: string[], input: string | null): Promise<T> {
     // Delay the answer, even a refusal, outside the exclusive write (a user can leave before it lands).
     const slow = import.meta.env.DEV && (globalThis as { __ORE_SLOW?: Record<string, number> }).__ORE_SLOW?.[args[0]!];
     if (slow) await new Promise((ok) => setTimeout(ok, slow));
+    // What this command wrote is in the folder before it answers, a refusal too (fs.ts `landed`).
+    await landed(mark);
     void saved().finally(() => w.__ORE_PENDING!--);
   }
 }

@@ -3,7 +3,7 @@
 // phone shell's file commands (apps/phone/src-tauri/src/lib.rs).
 import { expect, test } from "bun:test";
 import { Away } from "../../../packages/core/src/sync/client";
-import fs, { fresh, flush, load, mountDisk, rescan, syncFiles, syncState } from "../src/phone/fs";
+import fs, { fresh, flush, landed, load, mountDisk, rescan, syncFiles, syncState, wrote } from "../src/phone/fs";
 
 const P = "/icloud";
 let clock = 1000;
@@ -637,4 +637,27 @@ test("a file put back after its folder was deleted is sent after the delete, so 
   expect(folder.get("skills/one/notes.md")?.text).toBe("Put back by Undo.");
   await rescan();
   expect(fs.readFileSync(`${P}/skills/one/notes.md`, "utf8")).toBe("Put back by Undo.");
+});
+
+// F2174
+test("a command's writes are in the folder before it answers, and a command that wrote nothing waits on no one's", async () => {
+  await flush();
+  let release!: () => void;
+  applyHook = () => new Promise<void>((ok) => (release = ok));
+  try {
+    const mark = wrote();
+    fs.appendFileSync(`${P}/reviews/2026-12.iphone.jsonl`, '{"rating":3}\n');
+    let answered = false;
+    const answer = landed(mark).then(() => (answered = true));
+    // A reader's command made meanwhile wrote nothing: it answers while the save is still out.
+    await landed(wrote());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(answered).toBe(false);
+    expect(folder.has("reviews/2026-12.iphone.jsonl")).toBe(false);
+    release();
+    await answer;
+    expect(folder.get("reviews/2026-12.iphone.jsonl")!.text).toBe('{"rating":3}\n');
+  } finally {
+    applyHook = null;
+  }
 });
