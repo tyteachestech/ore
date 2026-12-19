@@ -49,6 +49,17 @@ journey("diagram: opens in a sheet centred over the window, ⇧⌘↵ gives it t
   });
   await page.mouse.up();
   await sheet.waitFor();
+  // A press whose preview is pushed out from under the pointer before the release (the previews above it
+  // drawn as their reads land, after the app opens again) still opens it (F2214).
+  await page.keyboard.press("Escape");
+  await until("Esc closes it", async () => (await page.locator(".diagram").count()) === 0);
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await page.mouse.down();
+  await page.evaluate(() => void (document.querySelector<HTMLElement>(".note-editor .note-diagram")!.style.marginTop = `${innerHeight}px`));
+  await page.mouse.up();
+  await page.evaluate(() => void (document.querySelector<HTMLElement>(".note-editor .note-diagram")!.style.marginTop = ""));
+  await sheet.waitFor({ timeout: 3000 });
+  await until("the sheet takes the keys", () => page.evaluate(() => !!document.activeElement?.closest(".diagram")));
   await page.keyboard.press("Shift+Meta+Enter");
   const full = page.locator(".diagram-scrim.full .diagram");
   await full.waitFor();

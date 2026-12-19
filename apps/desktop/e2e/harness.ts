@@ -471,14 +471,22 @@ export const AGENTS = "Building Effective Agents";
 export async function openSource(page: Page, title: string) {
   await page.getByRole("button", { name: /^All sources/ }).click();
   // Once its row has stopped moving, as he sees it: the list reads itself again and the source just read moves up,
-  // and a click begun before that landed on whatever row had moved under it (CI, WebKit). Not `loaded`: a journey
-  // may hold a write while it opens a source.
+  // and a click begun before that landed on whatever row had moved under it (CI, WebKit). The move waits for the
+  // last source's `opened` write and the list's read after it (558 ms on a slow runner, F2227), so
+  // neither may be out, unless the journey holds a call on purpose (it opens a source during a held refresh).
+  // Not `loaded`, for the same reason.
   const row = page.locator(".row").filter({ hasText: title }).first();
+  const reading = () => page.evaluate(() => {
+    const w = window as unknown as { __ORE_INFLIGHT?: string[]; __ORE_HOLD?: object };
+    if (Object.keys(w.__ORE_HOLD ?? {}).length) return false;
+    return (w.__ORE_INFLIGHT ?? []).some((c) => /^(ls|opened)\b/.test(c));
+  });
   await until(`“${title}” stays put in the list`, async () => {
     const a = await row.boundingBox();
+    if (await reading()) return false;
     await page.waitForTimeout(80);
     const b = await row.boundingBox();
-    return !!a && !!b && a.y === b.y;
+    return !!a && !!b && a.y === b.y && !(await reading());
   });
   await row.click();
   await page.locator(".doc-head").filter({ hasText: title }).waitFor();
