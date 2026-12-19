@@ -110,6 +110,14 @@ export async function startMacSession(call: (method: string, path: string, body:
   return { path: s, useStepTimeout: () => timeout(5_000) };
 }
 
+/** Ore Nightly's web storage, left by the run before, goes: the app reopens the page it last showed ahead of Home
+ *  (`lastView` in App.tsx), so a walk that failed on a skill page made every later launch open there, and the speed
+ *  check waited for Home until it gave up (two promotes failed, 2026-12-18 and 19). It holds only this test build's
+ *  conveniences; the everyday app's own storage is under its own bundle id. */
+export function freshWebState(home = homedir()) {
+  rmSync(join(home, "Library/WebKit", LABEL), { recursive: true, force: true });
+}
+
 /** One fresh process of the test build, shared with the native speed bench. */
 export async function withNightlyMac<T>(lib: string, work: (driver: {
   started: number;
@@ -124,6 +132,7 @@ export async function withNightlyMac<T>(lib: string, work: (driver: {
   const probe = Bun.serve({ port: 0, fetch: () => new Response() });
   const port = probe.port!;
   probe.stop(true);
+  freshWebState();
   const started = performance.now();
   const proc = spawn(join(app, "Contents/MacOS", bin), [], { stdio: "ignore", env: { ...process.env, ...testSyncEnv(lib), ORE_LIBRARY: lib, ORE_NO_ENRICH: "1", TAURI_WEBDRIVER_PORT: String(port) } });
   const base = `http://127.0.0.1:${port}`;
