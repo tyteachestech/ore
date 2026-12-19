@@ -1,5 +1,5 @@
 import { type Page } from "playwright";
-import { failNext, journey, ore, until } from "../harness";
+import { failNext, journey, ore, textFile, until } from "../harness";
 
 // The Mac's skill page with the note as the page (D437, D440): one list beside it, the one scroll, the side column.
 
@@ -394,4 +394,39 @@ journey("skill page Ten minutes (D-new-ten-minutes): a button, never the opening
   } finally {
     await ore("notes", "--skill", "learning", "--set", was);
   }
+});
+
+journey("skill page at its worst (D440, D-new-ten-minutes): an empty skill opens on Start with nothing broken; a title that never breaks wraps in Read next and the recall; every row says its kind", async (page) => {
+  const empty = (await ore("skills", "add", "Worst Case Skill")) as { id: string };
+  await page.reload();
+  await page.locator(".sidebar .side-item", { hasText: "Worst Case Skill" }).first().click();
+  await page.getByRole("button", { name: "Start" }).waitFor();
+  if (await page.getByRole("button", { name: "Ten minutes" }).count()) throw new Error("Ten minutes on a skill with nothing in it");
+  if (await page.locator(".skill-strength-line").count()) throw new Error("a strength line on a skill with no exercises");
+
+  const long = "Retrieval" + "practice".repeat(30);
+  const made = (await ore("add", await textFile("worst-case.md", `# ${long}\n\nConfident mistakes get corrected hardest once you see the answer, the hypercorrection effect.\n`), "--no-enrich", `--skill=${empty.id}`)) as { id: string };
+  await ore("notes", "--skill", empty.id, "--set", `## ${long}\n\n- Confident mistakes get corrected hardest once you see the answer.\n`);
+  await page.reload();
+  await page.locator(".sidebar .side-item", { hasText: "Worst Case Skill" }).first().click();
+  const row = page.locator(".read-next-row", { hasText: "Retrieval" });
+  await row.waitFor();
+  const kind = await row.locator(".p").innerText();
+  if (!/Not started · \w/.test(kind) || /undefined/.test(kind)) throw new Error(`its kind: ${kind}`);
+  const wide = (sel: string) => page.locator(sel).first().evaluate((e) => e.scrollWidth - e.clientWidth);
+  if (await row.evaluate((e) => { const t = e.querySelector(".t")!; return t.scrollWidth > t.clientWidth + 1 || e.getBoundingClientRect().right > e.closest(".skill-rail-lists")!.getBoundingClientRect().right; })) throw new Error("a title that never breaks runs out of its Read next row");
+  // Recall sits after the heading's words, not on them, even when they fill every line.
+  const over = await page.locator(".part-recall-mark").first().evaluate((m) => {
+    const b = m.getBoundingClientRect();
+    const h = m.closest(".skill-note")!.querySelector(".ProseMirror h2")!;
+    const words = document.createRange();
+    words.selectNodeContents(h);
+    return [...words.getClientRects()].some((r) => r.width > 0 && b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top);
+  });
+  if (over) throw new Error("Recall is drawn over the heading's words");
+  await page.locator(".part-recall-mark").first().click();
+  await page.locator(".part-recall h2").waitFor();
+  if ((await wide(".skill-main.recall-main")) > 1) throw new Error("a part name that never breaks runs out of the recall");
+  await page.keyboard.press("Escape");
+  await ore("edit", made.id, "--skills", "");
 });

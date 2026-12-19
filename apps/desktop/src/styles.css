@@ -5162,6 +5162,7 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 /* Recall one part of the skill note (D440): a quiet word beside each heading; the recall takes the page. */
 .mac .skill-note { position: relative; }
 .part-recall-mark { position: absolute; transform: translateY(-50%); height: 24px; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 500; color: var(--faint); }
+.mac .note-page .skill-note .ProseMirror :is(h1, h2, h3) { padding-right: 76px; /* room for Recall after a heading that fills its lines */ }
 .part-recall-mark:hover, .part-recall-mark:focus-visible { color: var(--text); background: color-mix(in srgb, var(--skill, var(--accent)) 18%, transparent); }
 .part-recall { max-width: var(--note); padding-bottom: 48px; }
 .part-recall.compared { max-width: 960px; }

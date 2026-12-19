@@ -1180,8 +1180,13 @@ function RecallMarks({ host, parts, onRecall }: { host: { current: HTMLElement |
           if (!parts[i]!.lines.length || !r.width || !r.height) return [];
           const words = document.createRange();
           words.selectNodeContents(h);
-          const end = Math.max(...[...words.getClientRects()].map((x) => x.right), r.left);
-          return [{ i, top: r.top - o.top + r.height / 2, left: Math.min(end - o.left + 12, o.width - 76) }];
+          // After the last line's words: a heading that wraps has its Recall at its end, in the room headings keep
+          // free at their right (F-new-recall-long-heading).
+          const lines = [...words.getClientRects()].filter((x) => x.width > 0);
+          const last = lines.filter((x) => x.bottom >= Math.max(...lines.map((y) => y.bottom)) - 2);
+          const end = Math.max(...last.map((x) => x.right), r.left);
+          const mid = last.length ? (last[0]!.top + last[0]!.bottom) / 2 : r.top + r.height / 2;
+          return [{ i, top: mid - o.top, left: Math.min(end - o.left + 12, o.width - 76) }];
         });
         setAt((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
       });
