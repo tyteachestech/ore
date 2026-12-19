@@ -94,11 +94,41 @@ journey("skill page: the header scrolls away and the bar over the note stays, al
     await page.keyboard.type("retrieval");
     await page.waitForTimeout(300);
     if ((await barY(page)) !== y) throw new Error("typing in the search moved the tab row");
+    // Esc clears the search, then closes it: the list stays.
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
+    await until("the search is closed", async () => (await page.getByRole("textbox", { name: "Search sources" }).count()) === 0);
+    if ((await open(page)) !== "To read") throw new Error("Esc in the search left the list");
+    // What moves the page from here on, for the message if its place is lost (it was, on slow CI runners only).
+    await page.evaluate(() => {
+      const el = document.querySelector<HTMLElement>(".skill-page")!;
+      const trail: string[] = ((window as unknown as { __trail: string[] }).__trail = []);
+      const st = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop")!;
+      Object.defineProperty(el, "scrollTop", {
+        configurable: true,
+        get() { return st.get!.call(this); },
+        set(v: number) {
+          trail.push(`set ${Math.round(v)} by ${new Error().stack?.split("\n").slice(2, 4).map((l) => l.trim().replace(/\(.*\//, "(")).join(" < ")}`);
+          st.set!.call(this, v);
+          trail.push(`  now ${Math.round(st.get!.call(this))} of ${this.scrollHeight}`);
+        },
+      });
+      el.addEventListener("scroll", () => trail.push(`at ${Math.round(st.get!.call(el))} of ${el.scrollHeight}, focus ${document.activeElement?.className || document.activeElement?.tagName}`));
+    });
     // Back on the note, it is where he left it.
     await page.keyboard.press("n");
-    await until("the note is back at its place", async () => Math.abs((await top(page)) - 900) <= 1);
+    await until("the note is back at its place", async () => Math.abs((await top(page)) - 900) <= 1).catch(async (e) => {
+      throw new Error(`${e}: ` + (await page.evaluate(() => {
+        const el = document.querySelector(".skill-page")!;
+        return JSON.stringify({ top: el.scrollTop, saved: Object.entries(localStorage).filter(([k]) => k.startsWith("ore.skillnote.scroll.")), trail: (window as unknown as { __trail: string[] }).__trail.slice(-30) });
+      })));
+    });
+    // N again, on the note, puts the caret in it where he is reading, without taking the page to the caret at its top.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press("n");
+    await until("N on the note puts the caret in it", () => page.evaluate(() => !!document.activeElement?.closest(".note-editor")));
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 300)));
+    if (Math.abs((await top(page)) - 900) > 1) throw new Error(`N on the note moved it from 900 to ${await top(page)}`);
     // A list opened before the page has heard of its last scroll (a slow machine, a jump just made) still keeps the bar
     // stuck: the short list must not let the page fall back to its top (F2177).
     await scrollTo(page, 0);
