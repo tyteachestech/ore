@@ -920,7 +920,7 @@ journey("no skill: a pasted source opens with no picker, the sidebar's No skill 
   await side.getByRole("button", { name: /^All sources/ }).click();
   await page.locator(".list .row").first().waitFor();
   // The first rows can be the last-seen list (`ls --cached`, drawn before the library answers, D299), which still
-  // has the sources archived above; the sidebar is judged on the fresh one (F-new-no-skill-last-seen).
+  // has the sources archived above; the sidebar is judged on the fresh one (F2230).
   await settled(page);
   if (await noSkill.count()) throw new Error("the sidebar has a No skill row with every source under a skill");
   // Pasted outside a field, it is added under no skill and opens; nothing asks for a skill.
