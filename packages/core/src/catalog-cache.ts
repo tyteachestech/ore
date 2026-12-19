@@ -1,16 +1,18 @@
 import { Database } from "bun:sqlite";
-import { realpathSync, statSync } from "node:fs";
+import { statSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
+import { bumpGeneration, generation, LISTING, realRoot } from "./index-meta.ts";
 import { validRevision, type Annotation } from "./annotations.ts";
 import type { SourceRow } from "./catalog.ts";
 import { fileStamp, logFiles, sha256 } from "./fsutil.ts";
-import { ulid } from "./ids.ts";
 import { oncePerId, parseItemMeta, type Item } from "./items.ts";
 import { paths, type Library } from "./library.ts";
 
-// Display data only. No body, review state or write goes through this table. A new version
-// invalidates just the catalog, leaving search and the review queue alone.
-export const VERSION = "7/";
+// A source's display row, beside its queue columns in the index's `sources` table. No body, review state or
+// write goes through it. A new format invalidates just the display rows, leaving search and the review queue alone.
+// 8: one table with the queue, keyed by the folder's place in the library, the row's paths relative to its folder.
+export const FORMAT = "8";
+/** `dir` is the folder as this process spells it; `data` the row as saved, its paths relative (`encode`). */
 export type Stored = { dir: string; stamp: string; data: string };
 
 // Include the names themselves: a second device can supply a new highlight log whose
@@ -79,10 +81,17 @@ const validIdentity = (r: Revision) => !!r && typeof r.id === "string" && Number
 type SavedRow = SourceRow & { history?: { id: string; hash: string } };
 // The folder's place in the library, not the library's own path: the same library is reached as ~/Ore and by its real path.
 const historyHash = (dir: string, id: string, revisions: Revision[]) => sha256(JSON.stringify([join(basename(dirname(dirname(dir))), basename(dirname(dir)), basename(dir)), id, revisions]));
-export function encode(row: SourceRow) {
-  if (!row.revisions.length) return JSON.stringify(row);
+/** The row as saved: its folder relative to the library and its files by name, so the same library read through
+ *  another path (~/Ore is a link to it) reads it as it is (F2168), and a copied index names no folder of another. */
+export function encode(lib: Library, row: SourceRow) {
+  const { dir } = row;
+  const name = (file: string | undefined) => file === undefined ? undefined : basename(file);
+  const details = { ...row.details, source_file: name(row.details.source_file), thumbnail: name(row.details.thumbnail),
+    course_cover: name(row.details.course_cover), ...(row.details.original_view !== undefined && { original_view: name(row.details.original_view) }) };
+  const saved = { ...row, dir: relative(lib.root, dir), details };
+  if (!row.revisions.length) return JSON.stringify(saved);
   const id = row.meta.id;
-  return JSON.stringify({ ...row, history: { id, hash: historyHash(row.dir, id, row.revisions) } });
+  return JSON.stringify({ ...saved, history: { id, hash: historyHash(dir, id, row.revisions) } });
 }
 
 function checkedHistory(dir: string, { history, revisions }: SavedRow) {
@@ -110,7 +119,9 @@ export function decode(lib: Library, stored: Stored, mode: ReadMode = "complete"
 function readRow(lib: Library, stored: Stored, mode: ReadMode) {
   try {
     const row: SavedRow = JSON.parse(stored.data);
-    if (row.dir !== stored.dir || resolve(row.dir) !== row.dir || dirname(dirname(row.dir)) !== paths.items(lib)) return;
+    if (typeof row.dir !== "string" || join(lib.root, row.dir) !== stored.dir) return;
+    row.dir = stored.dir;
+    if (resolve(row.dir) !== row.dir || dirname(dirname(row.dir)) !== paths.items(lib)) return;
     if (row.details.path !== relative(lib.root, join(row.dir, "doc.md"))) return;
     let missingMarks = false;
     let checkLogs: ListedFolder["checkLogs"];
@@ -153,20 +164,22 @@ function readRow(lib: Library, stored: Stored, mode: ReadMode) {
       }
     }
     delete row.history;
-    for (const file of [row.details.source_file, row.details.thumbnail, row.details.course_cover, row.details.original_view])
-      if (file !== undefined && (resolve(file) !== file || dirname(file) !== row.dir)) return;
+    for (const key of ["source_file", "thumbnail", "course_cover", "original_view"] as const) {
+      const file = row.details[key];
+      if (file === undefined) continue;
+      if (typeof file !== "string" || !file || basename(file) !== file || file === ".." || file === ".") return;
+      row.details[key] = join(row.dir, file);
+    }
     row.meta = parseItemMeta(row.meta);
     return { row, checkLogs };
   } catch { return; }
 }
 
-export const revision = (db: Database) => db.query<{ value: string }, []>("select value from meta where key = 'catalog'").get()?.value;
-
 // A targeted read can confirm a rename or archive in a different folder
 // since the last list. Remember only the exact details to display during
 // a download. The choice never authorizes edits or clears a warning.
-export const choice = ({ dir, meta }: Pick<Item, "dir" | "meta">) => sha256(JSON.stringify([dir, meta]));
-const choicePrefix = "catalog-choice/";
+// By the folder's place in the library, so the choice holds through either spelling of its path (second review of #860).
+export const choice = (lib: Library, { dir, meta }: Pick<Item, "dir" | "meta">) => sha256(JSON.stringify([relative(lib.root, dir), meta]));
 
 function readCatalog<T>(lib: Library, read: (db: Database) => T): T | undefined {
   let db: Database | undefined;
@@ -178,79 +191,83 @@ function readCatalog<T>(lib: Library, read: (db: Database) => T): T | undefined 
   finally { db?.close(); }
 }
 
+const meta = (db: Database, key: string) => db.query<{ value: string }, [string]>("select value from meta where key = ?").get(key)?.value;
+/** A saved list this library can read: a complete walk saved it, for this library, in this row format. */
+const listed = (db: Database, lib: Library) => meta(db, LISTING.format) === FORMAT && meta(db, LISTING.library) === realRoot(lib) ? meta(db, LISTING.listed) : undefined;
+/** What a save checks it still follows: no complete walk or targeted read committed since. */
+const lists = (db: Database) => `${meta(db, LISTING.listed) ?? ""}/${meta(db, LISTING.confirmed) ?? ""}`;
+
 /** Observe just the generation before opening the first requested file.
  *  No lock is held while we wait on a source. */
-export const catalogRevision = (lib: Library) => readCatalog(lib, revision);
+export const catalogRevision = (lib: Library) => readCatalog(lib, (db) => {
+  const walk = listed(db, lib);
+  return walk === undefined ? undefined : { walk, generation: generation(db) };
+});
 
-// A complete listing starts a new generation. Within it, number successful
-// batches in commit order, including selections that were cleared. Older
-// generation IDs and choice hashes have no suffix and start at zero.
-function confirmation(value: string | undefined) {
-  const [key, order = "0"] = typeof value === "string" ? value.split(":") : [];
-  return { key, order: Number(order) };
-}
+// A targeted batch saves each choice with the generation it committed in. A later batch that began before an
+// earlier one committed for the same source can't overwrite it, and a complete walk since retires them all.
+const order = (value: string | undefined) => Number(value?.slice(value.lastIndexOf(":") + 1));
 
-export function rememberChoices(lib: Library, observed: string | undefined, choices: ReadonlyMap<string, string | undefined>) {
-  if (!observed?.startsWith(VERSION) || !choices.size) return;
+export function rememberChoices(lib: Library, observed: ReturnType<typeof catalogRevision>, choices: ReadonlyMap<string, string | undefined>) {
+  if (!observed || !choices.size) return;
   let db: Database;
   try { db = new Database(paths.index(lib), { readwrite: true, create: false }); }
   catch { return; }
   try {
     db.exec("pragma busy_timeout = 0");
     db.transaction(() => {
-      const start = confirmation(observed), current = confirmation(revision(db));
-      const next = current.order + 1;
-      if (start.key !== current.key || start.order > current.order) return;
-      if (!Number.isSafeInteger(start.order) || !Number.isSafeInteger(next)) return;
-      if (current.order !== start.order) {
-        // Check the whole batch before writing. A newer confirmation of
-        // another article is independent, even if it finished mid-read.
-        const last = db.query<{ value: string }, [string]>("select value from meta where key = ?");
-        for (const id of choices.keys()) {
-          const saved = last.get(choicePrefix + id);
-          if (saved && confirmation(saved.value).order > start.order) return;
-        }
-      }
-      for (const [id, value] of choices) {
-        db.run("insert or replace into meta values (?,?)", [choicePrefix + id, `${value ?? ""}:${next}`]);
-      }
+      if (listed(db, lib) !== observed.walk) return;
+      // Check the whole batch before writing. A newer confirmation of
+      // another article is independent, even if it finished mid-read.
+      for (const id of choices.keys()) if (order(meta(db, LISTING.choice + id)) > observed.generation) return;
+      const next = bumpGeneration(db);
+      for (const [id, value] of choices) db.run("insert or replace into meta values (?,?)", [LISTING.choice + id, `${value ?? ""}:${next}`]);
       // A full refresh that began before this read cannot retire its choice.
-      db.run("update meta set value = ? where key = 'catalog'", [`${current.key}:${next}`]);
+      db.run("insert or replace into meta values (?, ?)", [LISTING.confirmed, String(next)]);
     })();
   } catch { /* A read can succeed without the index. */ }
   finally { db.close(); }
 }
 
-export function replaceListing(db: Database) {
-  db.run("delete from meta where key glob ?", [choicePrefix + "*"]);
-  db.run("insert or replace into meta values ('catalog', ?)", [VERSION + ulid()]);
+/** A complete walk: a new generation that retires every choice, saved with the folders it saw. */
+export function replaceListing(db: Database, folders: number) {
+  db.run("delete from meta where key glob ?", [LISTING.choice + "*"]);
+  const next = bumpGeneration(db);
+  for (const [key, value] of [[LISTING.listed, next], [LISTING.folders, folders], [LISTING.format, FORMAT]] as const)
+    db.run("insert or replace into meta values (?, ?)", [key, String(value)]);
 }
 
-/** The list is saved under the spelling of the library's path that wrote it. The same folder reached another way
- *  (~/Ore is a link to it) reads those rows under its own spelling. Read as another library's, they were dropped and
- *  every source was read again, at each change of spelling (F2168). */
-function respell(lib: Library, rows: Stored[]): Stored[] | undefined {
-  const here = paths.items(lib), first = rows[0];
-  if (!first || rows.some((r) => dirname(dirname(r.dir)) === here)) return;
-  const there = dirname(dirname(first.dir));
-  try { if (realpathSync(there) !== realpathSync(here)) return; } catch { return; }
-  if (rows.some((r) => dirname(dirname(r.dir)) !== there)) return;
-  const [from, to] = [there, here].map((p) => JSON.stringify(dirname(p) + "/").slice(1, -1)) as [string, string];
-  return rows.map((r) => ({ dir: here + r.dir.slice(there.length), stamp: r.stamp, data: r.data.replaceAll(from, to) }));
+/** Write a walk's rows. `all`: no list this library can read was saved before, so every display row goes first. */
+export function saveListing(db: Database, lib: Library, rev: string, changed: (Stored & { id: string })[], removed: string[], all: boolean, folders: number) {
+  db.transaction(() => {
+    // Take the write lock only after reading files. A concurrent refresh or reindex
+    // that finished during the scan owns the next snapshot.
+    db.run("delete from meta where key = ''");
+    if (lists(db) !== rev) return;
+    if (all) db.run("update sources set stamp = null, row = null");
+    else for (const dir of removed) db.run("update sources set stamp = null, row = null where path = ?", [relative(lib.root, dir)]);
+    // The queue's id on a row is the one the index read from the folder; only the index changes it.
+    const write = db.query(`insert into sources (path, id, stamp, row) values (?,?,?,?) on conflict (path) do update set stamp = excluded.stamp,
+      row = excluded.row, id = case when indexed = 1 then id else excluded.id end`);
+    for (const row of changed) write.run(relative(lib.root, row.dir), row.id, row.stamp, row.data);
+    // A folder neither the list nor the queue has a use for.
+    db.run("delete from sources where indexed = 0 and row is null");
+    replaceListing(db, folders);
+  })();
 }
 
-export function previous(db: Database, lib?: Library) {
+export function previous(db: Database, lib: Library) {
   return db.transaction(() => {
-    const rev = revision(db);
-    const saved = rev?.startsWith(VERSION) ? db.query<Stored, []>("select * from catalog order by dir").all() : [];
-    const respelled = lib && respell(lib, saved), rows = respelled ?? saved;
-    const pending = db.query<{ key: string; value: string }, [string]>("select key, value from meta where key glob ?").all(choicePrefix + "*");
+    const walk = listed(db, lib), rev = lists(db);
+    const saved = walk === undefined ? [] : db.query<{ path: string; stamp: string; row: string }, []>("select path, stamp, row from sources where row is not null order by path").all();
+    const pending = walk === undefined ? [] : db.query<{ key: string; value: string }, [string]>("select key, value from meta where key glob ?").all(LISTING.choice + "*");
     const choices = new Map<string, string>();
     for (const row of pending) {
-      const hash = confirmation(row.value).key;
-      if (hash) choices.set(row.key.slice(choicePrefix.length), hash);
+      const hash = row.value.slice(0, row.value.lastIndexOf(":"));
+      if (hash) choices.set(row.key.slice(LISTING.choice.length), hash);
     }
-    return { rev, choices, rows: new Map(rows.map((r) => [r.dir, r])), respelled: !!respelled };
+    const rows = new Map(saved.map((r) => [join(lib.root, r.path), { dir: join(lib.root, r.path), stamp: r.stamp, data: r.row }]));
+    return { rev, saved: walk !== undefined, folders: Number(walk === undefined ? 0 : meta(db, LISTING.folders) ?? 0), choices, rows };
   })();
 }
 
@@ -308,5 +325,5 @@ export function cachedDocuments(lib: Library) {
 
 function cachedRows(lib: Library) {
   const saved = readCatalog(lib, (db) => previous(db, lib));
-  return saved?.rev?.startsWith(VERSION) ? saved.rows : null;
+  return saved?.saved ? saved.rows : null;
 }
