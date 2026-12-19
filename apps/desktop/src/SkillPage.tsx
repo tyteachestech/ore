@@ -401,12 +401,14 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
     wantRail.current = false;
   }, [railShown]);
   /** The caret into the note once its editor is drawn: on a tab just switched to Note it mounts a few frames later. */
+  /** Back on the note, the caret goes into it where he was reading, once his place is back: the editor's own focus
+   *  scrolled to its caret at the top, and on a slow machine it landed after the place was put back (F-new-note-focus-scroll). */
   const focusNote = () => {
     let n = 0;
     const go = () => {
       const ed = pageRef.current?.querySelector<HTMLElement>(".note-page [contenteditable='true']");
-      if (ed && editor.current) editor.current.focus();
-      else if (++n < 120) requestAnimationFrame(go);
+      if (ed && !restoring.current) enterNote(ed);
+      else if (++n < 300) requestAnimationFrame(go);
     };
     requestAnimationFrame(go);
   };
