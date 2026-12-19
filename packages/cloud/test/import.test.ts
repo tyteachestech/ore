@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import { CASES } from "../../core/test/golden-cases.ts";
+import { goldenPlayer, CASES } from "../../core/test/golden-cases.ts";
 import { importJob } from "../src/import.ts";
 import { testAuth } from "./apple.ts";
 import { inProcess, makeHandler } from "../src/server.ts";
@@ -33,7 +33,7 @@ beforeAll(() => {
   // yt-dlp prints the saved video's info, as in golden.test.ts: a page with a video in it comes in whole
   // where yt-dlp is installed, the same as on the Mac.
   const bin = mkdtempSync(join(tmpdir(), "ore-ytdlp-"));
-  writeFileSync(join(bin, "yt-dlp"), `#!/bin/sh\ncat '${join(FIX, "video/talk.info.json")}'\n`);
+  writeFileSync(join(bin, "yt-dlp"), goldenPlayer);
   chmodSync(join(bin, "yt-dlp"), 0o755);
   process.env.PATH = `${bin}:${realPath}`;
   // No speech here, as on the server: an episode comes in owed, and the server refuses it.

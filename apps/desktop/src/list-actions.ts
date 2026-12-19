@@ -1,7 +1,8 @@
 import { allOrNone, keepNewer, valueChange, type Change } from "./change";
 import { LEVELS } from "./importance";
-import { opt, pinBetween, type CardSkills, type Doc, type Item, type Priority, type Skill } from "./ore";
-import { layoutOf, skillGroups, type SkillLayout } from "./Skills";
+import { SavedPin } from "./source-rows";
+import { opt, pinBetween, type CardSkills, type Doc, type Item, type PinChange, type Priority, type Skill } from "./ore";
+import { layoutOf, skillGroups, unfile, type SkillLayout } from "./Skills";
 import { isOther, tidyCollection } from "../../../packages/core/src/collection-name";
 import { count } from "./util";
 
@@ -11,6 +12,8 @@ import { count } from "./util";
 // twice, the two drifted (F442, F486, F492 to F494, F573, F620, F621, F622); here a fix reaches both.
 // Reopen it if a device needs an action to behave differently on purpose: that one takes the difference as an
 // argument here, and says why.
+// The Reader renames and files the open source through the same code, its one source as the list (`here`): its own
+// copies had drifted too (a rename's Undo after a failed save, a revived skill left unarchived on the iPhone).
 
 type Up<T> = (f: (all: T[]) => T[]) => void;
 
@@ -30,12 +33,17 @@ export type Lists = {
   reloadSkills: () => void;
   /** The selected row, where there is one (the Mac): Undo selects what it puts back, as Finder does. */
   cursor?: { now: string | null; set: (id: string | null) => void };
+  /** The Reader: the page is the source, so a toast about it needn't name it. */
+  here?: boolean;
 };
 
 /** `ore status` arguments: a source going back to Done (an Undo) keeps the day it was finished. */
 export const statusArgs = (i: Item, to: Item["status"]) => (to === "done" && i.status === "done" && i.finished_at ? [to, opt("at", i.finished_at)] : [to]);
 
-export function sourceActions(env: Lists) {
+/** What the sources' actions need of it: the Reader has no skills of its own to lay out. */
+type SourceLists = Omit<Lists, "setSkills" | "skillChange"> & Partial<Lists>;
+
+export function sourceActions(env: SourceLists) {
   const { ore } = env;
   const change = (c: Change) => env.change({ sources: typeof c.key === "string" ? [c.key] : c.key, ...c });
   const patch = (id: string, to: (i: Item) => Item) => env.items((all) => all.map((i) => (i.id === id ? to(i) : i)));
@@ -82,6 +90,10 @@ export function sourceActions(env: Lists) {
       write: (on) => ore("status", item.id, ...statusArgs(item, on ? to : item.status)),
     });
 
+  const savePin = async (id: string, ...flags: string[]) => {
+    const saved = await ore<PinChange>("pin", id, ...flags);
+    return saved && new SavedPin(saved.id, saved.pinned_at);
+  };
   /** Pins a source to the top of its lists, or unpins it. Undoing an unpin puts it back where it was among the pinned. */
   const pin = (item: Item) => {
     const was = item.pinned_at;
@@ -91,7 +103,9 @@ export function sourceActions(env: Lists) {
       kind: "quiet",
       key: item.id,
       show: (on) => patch(item.id, (i) => ({ ...i, pinned_at: on ? now : was })),
-      write: (on) => ore("pin", item.id, ...(on ? (now ? [] : ["--undo"]) : was ? ["--at", was] : ["--undo"])),
+      // The time it shows is the time it saves: stamped when the write ran (a write can wait behind a check of the
+      // list), a pin listed after one pinned later, and a move's ⌘Z, which puts back the shown time, misplaced it (F2179).
+      write: (on) => savePin(item.id, ...(on ? (now ? ["--at", now] : ["--undo"]) : was ? ["--at", was] : ["--undo"])),
     });
   };
   /** A pinned source moved to `to` among `pinned`, the pinned of its list in their order. */
@@ -105,7 +119,7 @@ export function sourceActions(env: Lists) {
       kind: "quiet",
       key: item.id,
       show: (on) => patch(item.id, (i) => ({ ...i, pinned_at: on ? at : item.pinned_at })),
-      write: (on) => ore("pin", item.id, "--at", on ? at : item.pinned_at!),
+      write: (on) => savePin(item.id, "--at", on ? at : item.pinned_at!),
     });
   };
   /** Move up and Move down among the pinned: a menu's way to the drag. */
@@ -154,16 +168,27 @@ export function sourceActions(env: Lists) {
     const edit = (skills: string[], cards?: CardSkills) => ore<{ cards_before?: CardSkills } | undefined>("edit", item.id, "--skills", skills.join(","), ...(cards ? [opt("cards", JSON.stringify(cards))] : []));
     // Each exercise gets back its own skills, not every skill the source had (Codex sweep 3): the write says which.
     let cards: CardSkills | undefined;
+    let refused = false;
+    const what = env.here ? "" : `“${item.title}” `;
     return change({
-      message: next.includes(changed.id) ? `Filed “${item.title}” under ${changed.name}` : `Removed “${item.title}” from ${changed.name}`,
+      message: next.includes(changed.id) ? `Filed ${what}under ${changed.name}` : `Removed ${what}from ${changed.name}`,
       slot: `refile:${item.id}`,
       // One source's filings are written in the order he ticked them.
       key: item.id,
-      show: (on) => patch(item.id, (i) => ({ ...i, skills: on ? next : before })),
+      // Undo and Redo show the list their write saves. A write that failed takes only its own skill back:
+      // another filing he made meanwhile stays.
+      show: (on) => {
+        const [to, from] = on ? [next, before] : [before, next];
+        const back = refused;
+        refused = false;
+        patch(item.id, (i) => ({ ...i, skills: back ? unfile(i.skills, from, to) : to }));
+      },
       write: (on) =>
-        (on ? edit(next).then((r) => void (cards = r?.cards_before)) : edit(before, cards).then(() => (revived.length ? rearchive(revived) : undefined))).finally(() => {
-          if (archivedOne) env.reloadSkills();
-        }),
+        (on ? edit(next).then((r) => void (cards ??= r?.cards_before)) : edit(before, cards).then(() => (revived.length ? rearchive(revived) : undefined)))
+          .catch((e) => ((refused = true), Promise.reject(e)))
+          .finally(() => {
+            if (archivedOne) env.reloadSkills();
+          }),
     });
   };
   /** Files a source under a skill, or takes it off one. */
@@ -236,6 +261,24 @@ export function sourceActions(env: Lists) {
   };
   const fileMany = (sel: Item[], k: Skill, on: boolean) => fileItems(sel, count(sel.length, "source"), k, on);
 
+  /** Course titles live on every lesson, including archived ones. Verify the
+   *  same rows before trusting a cached name as the inverse of Rename. */
+  const renameCourse = (c: { id: string; title: string }, lessons: Item[], typed: string) => {
+    const title = typed.trim();
+    if (!title || title === c.title) return Promise.resolve(true);
+    const sources = lessons.map((i) => i.id);
+    return change(valueChange({
+      message: `Renamed to “${title}”`, kind: "quiet", key: [`course ${c.id}`, ...sources], sources,
+      field: `course ${c.id} title`, before: c.title, after: title,
+      show: (name) => {
+        const rename = (all: Item[]) => all.map((i) => i.course?.id === c.id ? { ...i, course: { ...i.course, title: name } } : i);
+        env.items(rename);
+        env.archived(rename);
+      },
+      write: (name) => ore("course", "set", c.id, opt("title", name)),
+    }));
+  };
+
   /** Archives a course's listed lessons (files and exercises kept), in one write. Undo brings back the lessons
    *  this Archive put away, not one he archived before it (F573): the write's answer names them. */
   const archiveCourse = (c: { id: string; title: string }, lessons: Item[]) => {
@@ -253,7 +296,7 @@ export function sourceActions(env: Lists) {
     });
   };
 
-  return { archive, restore, moveTo, pin, movePinned, pinMoves, retitle, setImportance, refile, fileUnder, archiveMany, restoreMany, moveMany, fileItems, fileMany, importanceMany, pinMany, archiveCourse, rearchive };
+  return { archive, restore, moveTo, pin, movePinned, pinMoves, retitle, setImportance, refile, fileUnder, archiveMany, restoreMany, moveMany, fileItems, fileMany, importanceMany, pinMany, renameCourse, archiveCourse, rearchive };
 }
 
 /** A layout from an earlier step, under the names its collections have now: a collection of `to` that no longer

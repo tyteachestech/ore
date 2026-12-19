@@ -6,8 +6,10 @@ on:
   push:
     branches: [master]
 concurrency:
-  group: test-${{ github.ref }}
+  group: test-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   # A PR's stale run is cancelled by the next push; a master run always completes, so a red master never hides behind "cancelled" (docs/WORKFLOW.md).
+  # Each master run is alone in its group (its commit): GitHub keeps only one waiting run per group, so one group for all of
+  # master let the next push cancel the run waiting behind a running one (8 of 11 on 2026-12-14).
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 # Read only: nothing here writes to the repo or uses a secret.
 permissions:
@@ -34,8 +36,8 @@ jobs:
       - run: bun run typecheck
       # React's rule that hooks run in the same order every render; nothing else, so the bar is bugs, not style.
       - run: bun run lint
-      # The shell scripts that reinstall the app (shellcheck comes with the runner).
-      - run: shellcheck -S warning .githooks/* apps/desktop/scripts/mac-load.sh
+      # The build script and the inert legacy hooks (shellcheck comes with the runner).
+      - run: shellcheck -S warning .githooks/* apps/desktop/scripts/mac-load.sh apps/desktop/scripts/build-mac.sh apps/desktop/scripts/check-dmg.sh
       - run: bun test
       - run: bun run --cwd apps/desktop build
       # The iPhone bundle has its own Vite setup (D78): a core import only Bun understands breaks it and nothing else.

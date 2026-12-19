@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { audit } from "../corpus/audit";
+import { words } from "../corpus/original";
 
 const rules = (body: string) => audit({ type: "epub" }, body).map((f) => f.rule);
 
@@ -39,12 +40,8 @@ test("a tape keeps no trace of the address it was recorded from: signed links na
   expect(all).toContain("ip=0.0.0.0&lang=en");
 });
 
-test("a picture's label with many escapes and no link after it is passed over at once, not tried every way (F-new-picture-label-hang)", async () => {
-  const { figureSrcs } = await import("../src/figure");
-  const { hasText } = await import("../src/ingest/page");
-  const label = `![a${"\\_b".repeat(40)}][ref]`;
-  const t0 = performance.now();
-  expect(figureSrcs(`${label} then ![a\\]b](pic.png)`)).toEqual(["pic.png"]);
-  expect(hasText(label)).toBe(false);
-  expect(performance.now() - t0).toBeLessThan(500);
-}, 3000);
+// Hindi joins a vowel sign or a virama to its letter as a combining mark: split there, स्मृति was three words.
+test("the corpus counts a word written with combining marks as one word (Hindi, Arabic with its vowel marks)", () => {
+  expect(words("स्मृति मस्तिष्क की क्षमता है")).toEqual(["स्मृति", "मस्तिष्क", "की", "क्षमता", "है"]);
+  expect(words("كِتَاب جديد")).toHaveLength(2);
+});

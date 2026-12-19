@@ -1,4 +1,5 @@
-import { findAnnotation, readAnnotations, reviseAnnotation, type Annotation, type Contribution } from "./annotations.ts";
+import { hasMark, markView } from "./marks.ts";
+import { findAnnotation, onlyQuestion, readAnnotations, reviseAnnotation, type Annotation, type Contribution } from "./annotations.ts";
 import { nowIso } from "./ids.ts";
 import { allItems, findItem, updateItemMeta, type Item, type QuestionMatch } from "./items.ts";
 import { paths, type Library } from "./library.ts";
@@ -18,11 +19,20 @@ export interface QuestionView extends Annotation {
   here?: "match" | "from" | "skill";
 }
 
+export function questionsIn(item: Item, marks = readAnnotations(item)) {
+  return marks.filter((a) => hasMark(a, "question")).map((a) => ({
+    ...markView(a, "question"),
+    typed: item.meta.type === "snippet" && onlyQuestion(a) && !a.point && a.exact === item.body.trim(),
+  }));
+}
+
+type QuestionSource = { meta: Item["meta"]; questions: ReturnType<typeof questionsIn> };
+
 /** Questions filed under `skill`, or the ones a source is reading for (`item`: questions of its skills,
  *  asked in it, or matched to it). Open first, then newest asked. */
-export function listQuestions(lib: Library, opts: { skill?: string; item?: string } = {}): QuestionView[] {
+export function listQuestions(lib: Library, opts: { skill?: string; item?: string } = {}, catalog?: QuestionSource[]): QuestionView[] {
   // Saved answer links can go back to archived sources. Questions and reading leads still come from active sources.
-  const sources = allItems(lib);
+  const sources = catalog ?? allItems(lib).map((item) => ({ meta: item.meta, questions: item.meta.archived_at ? [] : questionsIn(item) }));
   const title = new Map(sources.map((i) => [i.meta.id, i.meta.title]));
   const items = sources.filter((i) => !i.meta.archived_at);
   const matchedBy = new Map<string, QuestionView["matches"]>();
@@ -32,14 +42,12 @@ export function listQuestions(lib: Library, opts: { skill?: string; item?: strin
       list.push({ item: i.meta.id, title: i.meta.title, quote: m.quote, start: m.start });
       matchedBy.set(m.question, list);
     }
-  const source = opts.item ? findItem(lib, opts.item) : null;
+  const source = opts.item ? findItem(lib, opts.item, { readOnly: true }) : null;
   const all = items.flatMap((i) =>
-    readAnnotations(i)
-      .filter((a) => a.intent === "question")
+    i.questions
       .map((a): QuestionView & { skills: string[] } => ({
         ...a,
         item_title: i.meta.title,
-        typed: i.meta.type === "snippet" && !a.point && a.exact === i.body.trim(),
         skills: i.meta.skills,
         answers: (a.answers ?? []).map((c) => ({ ...c, item_title: c.item ? title.get(c.item) : undefined })),
         matches: matchedBy.get(a.id) ?? [],
@@ -78,7 +86,7 @@ export async function answerQuestion(lib: Library, ref: string, input: AnswerInp
   if (input.item) findItem(lib, input.item);
   return withLock(paths.lock(lib), () => {
     const { item, annotation } = findAnnotation(lib, ref);
-    if (annotation.intent !== "question") throw new Error(`${annotation.id} is a ${annotation.intent} highlight, not a question`);
+    if (annotation.status === "deleted" || !hasMark(annotation, "question")) throw new Error(`${annotation.id} is a ${annotation.intent} highlight, not a question`);
     let answers = annotation.answers ?? [];
     if (input.remove) {
       // Older contributions can share a ts; keep their first-match removal behavior.
@@ -104,7 +112,7 @@ export async function answerQuestion(lib: Library, ref: string, input: AnswerInp
       ...(input.done || input.card ? { status: "done" as const } : {}),
       // Plain Answered after an undone "Answered + card" asks for no card.
       ...(input.card ? { card: true } : input.done ? { card: undefined } : {}),
-    });
+    }, annotation.marks ? "question" : undefined);
     return { question, item };
   });
 }
@@ -112,7 +120,7 @@ export async function answerQuestion(lib: Library, ref: string, input: AnswerInp
 /** The question annotation `ref` names; throws when there is none, or it isn't a question. */
 export function questionFor(lib: Library, ref: string) {
   const { annotation } = findAnnotation(lib, ref);
-  if (annotation.intent !== "question") throw new Error(`${annotation.id} is not a question`);
+  if (annotation.status === "deleted" || !hasMark(annotation, "question")) throw new Error(`${annotation.id} is not a question`);
   return annotation;
 }
 

@@ -1,10 +1,10 @@
 import { spawn } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, rmSync, unlinkSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, rmdirSync, unlinkSync } from "node:fs";
 import { basename, dirname, join, relative, sep } from "node:path";
 import { writeAtomic } from "../fsutil.ts";
 import { paths, type Library } from "../library.ts";
 import { withLock } from "../lock.ts";
-import { Away, Changed, synced, type Files } from "./client.ts";
+import { Away, BlockedPath, Changed, synced, type Files } from "./client.ts";
 
 // The Mac's library folder as Ore Sync sees it. Each write takes the library's lock, as every core write does, and
 // lands only if the file is still what sync read: the app or an agent may have written it in between.
@@ -14,7 +14,44 @@ const now = (path: string): Uint8Array | null => (existsSync(path) ? new Uint8Ar
 /** Where iCloud Drive leaves a stand-in for a file it took off the disk to save room: `.name.icloud`. */
 const standIn = (full: string) => join(dirname(full), `.${basename(full)}.icloud`);
 
-export function folderFiles(lib: Library): Files {
+// Newer macOS keeps the name and size of an evicted file. Bun's Stats doesn't expose st_flags.
+// Check the tree with the system find, pruning offloaded directories before reading inside.
+export function dataless(root: string, scope: "copy" | "sync" = "copy"): Set<string> {
+  if (process.platform !== "darwin") return new Set();
+  const real = realpathSync(root);
+  // Git can repack a snapshot while sync runs. A disappearing object directory isn't a missing
+  // download. Prune only the local roots excluded by synced(). A Mac move copies those too.
+  const local = scope === "sync"
+    ? ["-depth", "1", "(", "-iname", ".git", "-o", "-iname", ".index", "-o", "-iname", ".ore", ")", "-prune", "-o"]
+    : [];
+  const check = Bun.spawnSync(["/usr/bin/find", "-P", real, ...local, "-flags", "+dataless", "-print0", "-prune"]);
+  if (check.exitCode !== 0) throw new Error("Ore couldn’t check your iCloud downloads. Check the folder in Finder and try again.");
+  return new Set(check.stdout.toString().split("\0").filter(Boolean).map((p) => relative(real, p)));
+}
+
+// Classify only the file operation, never a lock, connection or library-wide failure.
+function onDisk<T>(path: string, operation: () => T): T {
+  try {
+    return operation();
+  } catch (e) {
+    const { code, syscall } = e as NodeJS.ErrnoException;
+    if (code === "ENAMETOOLONG") throw new BlockedPath(`Ore Sync is waiting for “${path}”. Shorten its name or path on the other device.`);
+    if (code === "EISDIR" || code === "ENOTDIR" || (code === "EEXIST" && syscall === "mkdir")) {
+      throw new BlockedPath(`Ore Sync is waiting for “${path}”. A file and folder share a name. Rename one of them to sync both.`);
+    }
+    throw e;
+  }
+}
+
+export function folderFiles(lib: Library, known: string[] = []): Files {
+  if (lstatSync(join(lib.root, ".ore"), { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error("Check the .ore folder in your library. Ore Sync can’t use a link for its lock.");
+  const offloaded = dataless(lib.root, "sync");
+  if (offloaded.has("")) throw new Error("Download your library folder in Finder, then try syncing again.");
+  const away = (path: string) => {
+    if (!offloaded.size) return false;
+    for (let p = path; dirname(p) !== p; p = dirname(p)) if (offloaded.has(p)) return true;
+    return false;
+  };
   const at = (p: string) => {
     const full = join(lib.root, p);
     // Judged as the disk will read it (`a/../.git` is `.git`), not as it was spelled.
@@ -22,15 +59,48 @@ export function folderFiles(lib: Library): Files {
     if (!rel || rel === ".." || rel.startsWith("../") || !synced(rel)) throw new Error(`Ore Sync won't write outside the library: ${p}`);
     return full;
   };
+  // A pull may precede the walk, and a path can change after we read it. Stop at the first link or placeholder.
+  const unavailable = (path: string, ask = false) => {
+    if (away(path)) return true;
+    let full = lib.root;
+    for (const part of path.split("/")) {
+      full = join(full, part);
+      const entry = lstatSync(full, { throwIfNoEntry: false });
+      if (entry?.isSymbolicLink()) return true;
+      if (!entry) {
+        if (!existsSync(standIn(full))) return false;
+        if (ask && process.platform === "darwin") spawn("brctl", ["download", full], { stdio: "ignore", detached: true }).on("error", () => {}).unref();
+        return true;
+      }
+    }
+    return false;
+  };
+  const unchanged = (p: string, before: Uint8Array | null) => {
+    const full = at(p);
+    if (onDisk(p, () => unavailable(p) || !same(now(full), before))) throw new Changed(p);
+    return full;
+  };
   const walk = (dir: string, out: string[]) => {
     for (const e of readdirSync(dir, { withFileTypes: true })) {
       const full = join(dir, e.name);
       const rel = relative(lib.root, full).split(sep).join("/");
-      if (!synced(rel) || e.isSymbolicLink()) continue;
+      if (!synced(rel)) continue;
+      if (e.isSymbolicLink()) {
+        offloaded.add(rel);
+        continue;
+      }
+      if (offloaded.has(rel)) {
+        out.push(rel);
+        continue;
+      }
       // A file iCloud took off the disk is still his: listed under its own name, so it is never sent as a delete.
-      const away = /^\.(.+)\.icloud$/.exec(e.name);
-      if (away) {
-        if (!existsSync(join(dir, away[1]!))) out.push(rel.slice(0, rel.length - e.name.length) + away[1]);
+      const placeholder = /^\.(.+)\.icloud$/.exec(e.name);
+      if (placeholder) {
+        if (!existsSync(join(dir, placeholder[1]!))) {
+          const path = rel.slice(0, rel.length - e.name.length) + placeholder[1];
+          offloaded.add(path);
+          out.push(path);
+        }
         continue;
       }
       // A write cut off midway isn't a file of the library.
@@ -39,34 +109,35 @@ export function folderFiles(lib: Library): Files {
       else if (e.isFile()) out.push(rel);
     }
   };
+  // One folder per sync, named by when it ran, in what never syncs.
+  const aside = join(lib.root, ".ore", "conflicts", new Date().toISOString().replace(/[:.]/g, "-"));
   return {
+    keep: async (p, bytes) => {
+      at(p);
+      onDisk(p, () => writeAtomic(join(aside, p), bytes));
+    },
     async list() {
       const out: string[] = [];
       walk(lib.root, out);
-      return out;
+      // An offloaded directory hides its children. They did not disappear from the other device.
+      return offloaded.size ? [...new Set([...out, ...known.filter(away)])] : out;
     },
     read: async (p) => {
       const full = at(p);
-      if (!existsSync(full) && existsSync(standIn(full))) {
-        // Asks iCloud to bring it back, for the next sync; until then it is left as it is.
-        if (process.platform === "darwin") spawn("brctl", ["download", full], { stdio: "ignore", detached: true }).on("error", () => {}).unref();
-        throw new Away(p);
-      }
-      return now(full);
+      if (onDisk(p, () => unavailable(p, true))) throw new Away(p);
+      return onDisk(p, () => now(full));
     },
     write: (p, bytes, before) =>
       withLock(paths.lock(lib), () => {
-        const full = at(p);
-        if (!same(now(full), before)) throw new Changed(p);
-        writeAtomic(full, bytes);
+        const full = unchanged(p, before);
+        onDisk(p, () => writeAtomic(full, bytes));
       }),
     remove: (p, before) =>
       withLock(paths.lock(lib), () => {
-        const full = at(p);
-        if (!same(now(full), before)) throw new Changed(p);
-        if (existsSync(full)) unlinkSync(full);
+        const full = unchanged(p, before);
+        if (existsSync(full)) onDisk(p, () => unlinkSync(full));
         // Folders the delete left empty go too, as on the device it came from.
-        for (let d = dirname(full); d !== lib.root && d.startsWith(lib.root) && existsSync(d) && !readdirSync(d).length; d = dirname(d)) rmSync(d, { recursive: false });
+        for (let d = dirname(full); d !== lib.root && d.startsWith(lib.root) && existsSync(d) && !readdirSync(d).length; d = dirname(d)) rmdirSync(d);
       }),
   };
 }

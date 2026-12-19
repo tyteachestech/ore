@@ -2,7 +2,7 @@ import { draftAgain, isDrafting } from "./drafting";
 import { rememberToday } from "./ReviewPick";
 import { waiting } from "./Home";
 import { newSession, rated, sfx, warm } from "./sfx";
-import { afterAnswer, lastWin, opt, ore, PHONE, putOff, type CardFull, type DueEntry, type Grade, type ReviewResult, type SessionEnd, type Today } from "./ore";
+import { afterAnswer, lastWin, opt, ore, PHONE, putOff, type CardFull, type ReviewEntry, type ReviewOpening, type ReviewProgress, type Grade, type ReviewResult, type SessionEnd, type Today } from "./ore";
 import { Stale } from "./history";
 import { errorText, type Forget, type Notify } from "./util";
 
@@ -19,7 +19,7 @@ const ACTIVE_CAP_MS = 3 * 60_000;
 
 /** The session receipt, and today before and after it (for the ring and level-ups). `dig`: a skill ready to be
  *  explained whole (D325), offered once on the end screen; null when none. */
-export type End = { session: SessionEnd; today: Today; before: Today | null; dig?: { skill: string; goal: string } | null; /** It crossed midnight: the ring's minutes are the new day's alone, and say so. */ turned?: boolean };
+export type End = { session: SessionEnd; today: Today; before: ReviewProgress | null; dig?: { skill: string; goal: string } | null; /** It crossed midnight: the ring's minutes are the new day's alone, and say so. */ turned?: boolean };
 
 /** A rating as he gave it: the exercise, his answer and how sure he was, and the AI's grade if it gave one (D21). */
 export type Answer = {
@@ -57,9 +57,9 @@ export type Screen<S> = {
 
 /** One Later on the history: the session after it (null: it ended the session), and what it changed.
  *  `elapsed`: the exercise's clock so far. */
-type Put<S> = { id: string; after: DueEntry[] | null; off: Set<string>; won: boolean; shown: S; elapsed: number; forget?: Forget };
+type Put<S> = { id: string; after: ReviewEntry[] | null; off: Set<string>; won: boolean; shown: S; elapsed: number; forget?: Forget };
 /** A rating of this session, with the session as it was before it. */
-type Rated<S> = { card: string; ts: string; queue: DueEntry[]; done: number; activeMs: number; off: Set<string>; won: boolean; told: boolean; forget: Forget; day: string; ms: number; answered?: { shown: S; elapsed: number } };
+type Rated<S> = { card: string; ts: string; queue: ReviewEntry[]; done: number; activeMs: number; off: Set<string>; won: boolean; told: boolean; forget: Forget; day: string; ms: number; answered?: { shown: S; elapsed: number } };
 type Again = { forget: Forget; setTs: (ts: string) => void };
 
 /** What `ore due` is asked for: the picked skills, or one source. */
@@ -70,7 +70,7 @@ export const variantOpt = (c: CardFull) => (c.variant ? [opt("variant", c.varian
 
 /** Why a session has no cards, honestly: the pick leaves out skills with cards due, or the daily limits hold
  *  new cards back (D65), and only then "nothing is due". */
-export function nothingDue(t: Today | null, pick: string[] | null, source?: string, none = false): string {
+export function nothingDue(t: ReviewProgress | null, pick: string[] | null, source?: string, none = false): string {
   if (source && isDrafting(source)) return "This source’s exercises are still being drafted.";
   // No exercises at all is not "none due": waiting won't bring one, so it says what does (real-use round 5, iPhone).
   if (source && none) return `This source has no exercises yet. ${PHONE ? "AI runs on your Mac for now: it drafts them after you Finish the source." : "Mark Key points in it and Finish it: they start the next day."}`;
@@ -94,7 +94,7 @@ export class ReviewSession<S> {
   source?: string;
 
   // What the screen draws.
-  queue: DueEntry[] | null = null;
+  queue: ReviewEntry[] | null = null;
   /** Goes up each time another exercise comes to the front. The screen starts an exercise afresh on this, not only
    *  on a new first entry: a rating and its ⌘Z can both land between two draws, and the entry is then the same one. */
   turn = 0;
@@ -106,14 +106,14 @@ export class ReviewSession<S> {
   /** Why the session could not start. */
   error: string | null = null;
   /** Today as the session started, for the quick quiz's ring. */
-  start: Today | null = null;
+  start: ReviewProgress | null = null;
   /** D246: the day's goal closed during this session. The mole says so once, over the next exercise, and the
    *  session goes on: everything after is extra, and Esc (his Done) ends it on the end screen. */
   goalSaid = false;
   /** Active time in this session, to tell when today's goal closes (D65). */
   activeMs = 0;
   reviewed = 0;
-  private practiceQueue: DueEntry[] = [];
+  private practiceQueue: ReviewEntry[] = [];
   /** The source he asked to review has no exercises at all. */
   private none = false;
   private practising = false;
@@ -148,7 +148,7 @@ export class ReviewSession<S> {
   /** The goal closed on a miss and one more card was served first (D177): the next answer ends the session. */
   private wonLast = false;
   private goalTold = false;
-  private before: Today | null = null;
+  private before: ReviewProgress | null = null;
   /** The local day `before` was read on. */
   private beforeDay = "";
   /** What was rated since midnight that no new day's start has counted yet (its Today read failed): the next
@@ -164,8 +164,8 @@ export class ReviewSession<S> {
   private laterSteps = new Set<Forget>();
   /** An exercise ⌘Z brought back from Later: it shows again as he had it, not loaded afresh. */
   private restore: { id: string; shown: S; elapsed: number } | null = null;
-  /** The next card, loaded while he answers this one, so a rating moves on without waiting for it. Only
-   *  a rating or a Later arms it; anything else that moves the queue or changes a card (an undo, an edit,
+  /** The opening exercise arrives armed. After that, load the next one while he answers.
+   *  A rating or Later arms it. Anything else that moves the queue or changes a card (an undo, an edit,
    *  a retire, a version dropped, Try again) drops it, and that card loads afresh. */
   private ahead: { id: string; card: Promise<CardFull>; armed: boolean } | null = null;
   /** When the exercise on screen showed. */
@@ -226,7 +226,7 @@ export class ReviewSession<S> {
     }
   }
 
-  private setQueue(q: DueEntry[] | null) {
+  private setQueue(q: ReviewEntry[] | null) {
     if (q?.[0] !== this.queue?.[0]) this.turn++;
     this.queue = q;
     this.changed();
@@ -257,30 +257,34 @@ export class ReviewSession<S> {
           if (!live) return void run("session", "end", s.id).catch(() => {});
           this.session = { id: s.id, open: true };
         }
-        const t = run<Today>("today").then((t) => {
-          this.before = t;
-          this.beforeDay = localDay();
-          this.start = t;
-          this.changed();
-        }, () => {});
         // --start: a session opens on a likely recall (D176); the quick quiz asks the card that is next.
+        // Ask for progress with the queue so the ring and first question see the same ratings.
         const args = pickArgs(this.pick, this.source);
-        const q = await run<DueEntry[]>("due", ...(quick ? [] : ["--start"]), ...args);
+        const { today, queue: q, first } = await run<ReviewOpening>("due", "--review", ...(quick ? [] : ["--start"]), "--with-today", "--with-first", ...args);
         if (!live) return;
+        if (today) {
+          this.before = today;
+          this.beforeDay = localDay();
+          this.start = today;
+          this.changed();
+        }
         if (!q.length) {
           // Let Today explain an empty queue. A source with future reviews can offer those in place.
-          await t;
           // One skill asked for (its page's Review) can offer them too: with nothing due it only said so, where a
           // source offered practice (real-use round 13). A pick of several is the day's choice, not a wish to practise.
           if ((this.source ? !isDrafting(this.source) : this.pick?.length === 1) && !quick) {
-            const future = await run<DueEntry[]>("due", ...args, "--early").catch(() => null);
+            const future = await run<ReviewEntry[]>("due", "--review", ...args, "--early").catch(() => null);
             if (!live || this.closing) return;
             this.practiceQueue = future ?? [];
             // Asked by source, the two queues hold every exercise it has: both empty, it has none.
             this.none = !!this.source && future?.length === 0;
           }
         }
-        if (live && !this.closing) this.setQueue(q);
+        if (!live || this.closing) return;
+        // The first question can travel with the queue. Only its own head
+        // can consume it, once, just like the following questions.
+        this.ahead = first && first.id === q[0]?.id ? { id: first.id, card: Promise.resolve(first), armed: true } : null;
+        this.setQueue(q);
       } catch (e) {
         if (!live || this.closing) return;
         this.error = errorText(e);
@@ -383,7 +387,7 @@ export class ReviewSession<S> {
     }, () => {});
     // A source's own review is past the limits on purpose; otherwise new exercises the limit no longer lets in go.
     if (this.source) return;
-    void this.run<DueEntry[]>("due", ...pickArgs(this.pick, this.source)).then((capped) => {
+    void this.run<ReviewEntry[]>("due", "--review", ...pickArgs(this.pick, this.source)).then((capped) => {
       const keep = new Set(capped.map((e) => e.id));
       // The card on screen stays: he is in the middle of it.
       this.setQueue(this.queue && this.queue.filter((e, i) => i === 0 || e.due || e.relearn || keep.has(e.id)));
@@ -393,10 +397,10 @@ export class ReviewSession<S> {
   /** Which exercises still belong in this session after another window or device changed the library. */
   async availableExercises(): Promise<Set<string>> {
     const args = pickArgs(this.pick, this.source);
-    const due = await this.run<DueEntry[]>("due", "--all", ...args);
+    const due = await this.run<ReviewEntry[]>("due", "--review", "--all", ...args);
     if (!this.practising) return new Set(due.map((e) => e.id));
 
-    const future = await this.run<DueEntry[]>("due", ...args, "--early");
+    const future = await this.run<ReviewEntry[]>("due", "--review", ...args, "--early");
     const current = new Map([...future, ...due].map((e) => [e.id, e]));
     return new Set(this.queue?.filter((e) => {
       const fresh = current.get(e.id);
@@ -426,7 +430,11 @@ export class ReviewSession<S> {
 
   // The exercise on screen: its card and its clock.
 
-  load = (id: string) => this.run<CardFull>("card", "show", id, "--review");
+  load = async (id: string) => {
+    const card = await this.run<CardFull>("card", "show", id, "--review");
+    if (card.id !== id) throw new Error("This exercise changed. Close Review and start again.");
+    return card;
+  };
   dropAhead = () => void (this.ahead = null);
   /** Once this card is on screen, the one after it loads. */
   loadAhead(id: string) {
@@ -435,7 +443,7 @@ export class ReviewSession<S> {
     slot.card.catch(() => this.ahead === slot && this.dropAhead());
     this.ahead = slot;
   }
-  /** The card loaded ahead, if a rating or Later just moved on to it. */
+  /** The first exercise, or the one a rating or Later just moved on to. */
   takeAhead(id: string): Promise<CardFull> | undefined {
     const early = this.ahead?.armed && this.ahead.id === id ? this.ahead.card : undefined;
     this.dropAhead();
@@ -741,7 +749,7 @@ export class ReviewSession<S> {
     }
   }
   /** The queue after a rating that looked like the session's last, not yet shown. */
-  private held: DueEntry[] | null | undefined;
+  private held: ReviewEntry[] | null | undefined;
   private endsHere(): boolean {
     if (this.end || this.dayTurned()) return false;
     const b = this.before;

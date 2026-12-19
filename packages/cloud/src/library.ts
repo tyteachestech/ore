@@ -1,4 +1,4 @@
-import { MAX_FILE, TOO_BIG, type Entry, type Put } from "@ore/core/sync/client";
+import { MAX_FILE, TOO_BIG, type Entry, type Old, type Put } from "@ore/core/sync/client";
 
 export { MAX_FILE, TOO_BIG };
 import type { Sql } from "./sql.ts";
@@ -24,6 +24,9 @@ export const KEEP_DAYS = 30;
  *  writing one file over and over can't pile up storage (D405 leaves old versions out of the 1 GB). */
 export const HISTORY = ROOM;
 
+/** Old versions one list answers with: the newest replaced. A library's whole history can run to tens of thousands. */
+export const LISTED = 5000;
+
 export const GONE = "This library was just deleted from Ore Sync.";
 export const OVER_ROOM = "Your library is past Ore Sync's free 1 GB, so this change waits on this device. Remove a big file (a video or an audiobook) to make room.";
 
@@ -32,6 +35,8 @@ export interface Library {
   /** The sealed bytes of a version this library still keeps, or null. */
   blob(name: string): Promise<Uint8Array | null>;
   put(id: string, base: number, sealed: Uint8Array | null): Promise<Put>;
+  /** Replaced and deleted versions still kept, newest replaced first: ids and sizes, never a name. */
+  versions(): Old[];
   /** Drops what was replaced more than KEEP_DAYS ago; answers how many versions went. */
   prune(): Promise<number>;
   /** Old versions still waiting for their days to pass, which want a later prune. */
@@ -122,6 +127,7 @@ export function library(db: Sql, blobs: Blobs, opts: { room?: number; history?: 
       await trim();
       return { ok: true, entry };
     },
+    versions: () => db.all<Old>("SELECT id, version, blob, size, replaced FROM sync_versions WHERE replaced IS NOT NULL ORDER BY replaced DESC, rowid DESC LIMIT ?", LISTED),
     async prune() {
       const old = db.all<{ blob: string }>("SELECT blob FROM sync_versions WHERE replaced IS NOT NULL AND replaced < ?", now() - KEEP_DAYS * 86400).map((r) => r.blob);
       await drop(old);
@@ -161,6 +167,10 @@ export async function syncRoute(lib: Library, req: Request, url: URL): Promise<R
     const since = Number(url.searchParams.get("since") ?? 0);
     if (!Number.isSafeInteger(since) || since < 0) return json({ error: "since is a whole number" }, 400);
     return json(lib.changes(since));
+  }
+  if (path === "/sync/versions") {
+    if (req.method !== "GET") return json({ error: "use GET" }, 405);
+    return json({ versions: lib.versions() });
   }
   const blob = path.match(/^\/sync\/blobs\/([^/]+)$/)?.[1];
   if (blob !== undefined) {

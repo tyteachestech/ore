@@ -1,20 +1,20 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { cleanAuthor, cleanDate, cleanTitle, refusal, wordCount } from "../src/ingest/check.ts";
-import { addPageText, addSource, addTab, addText, arxivListing, audioOf, fillOwed, hasPageText, redoPageText, reimportSource, undoPageText, undoReimport } from "../src/ingest/index.ts";
+import { addPageText, addSource, addTab, addText, arxivListing, audioOf, fillOwed, hasPageText, peekLink, redoPageText, reimportSource, undoPageText, undoReimport } from "../src/ingest/index.ts";
 import { addCourse, planCourse } from "../src/ingest/course.ts";
 import { courseLessons } from "../src/courses.ts";
 import { setChapterRecall } from "../src/notes.ts";
 import { addHighlight, readAnnotations } from "../src/annotations.ts";
 import { cutText } from "../src/cut.ts";
-import { findItem, listItems } from "../src/items.ts";
+import { createItem, findItem, listItems, setItemArchived } from "../src/items.ts";
 import { originalViewFile } from "../src/original-view.ts";
 import { doctor } from "../src/doctor.ts";
 import { frontTab } from "../src/ingest/tab.ts";
-import { ocrMarkdown, UNSURE } from "../src/ingest/ocr.ts";
+import { ocrMarkdown, recognizedPages, UNSURE } from "../src/ingest/ocr.ts";
 import { openPdf, pageViews } from "../src/ingest/pdf.ts";
 import { regionsFrom, type PaddlePage } from "../src/ingest/paddle.ts";
 import { rtfToDoc } from "../src/ingest/rtf.ts";
@@ -22,7 +22,10 @@ import { xlsxToDoc } from "../src/ingest/sheets.ts";
 import { episode, pageAudio, transcribe, transcribeFile } from "../src/ingest/audio.ts";
 import { attachAudiobook } from "../src/audiobook.ts";
 import { absolutize, rewrite } from "../src/ingest/links.ts";
-import { episodeHeading, htmlToDoc, inlineMath, shownDate } from "../src/ingest/web.ts";
+import { cellBreaks, episodeHeading, htmlToDoc, inlineMath, shownDate } from "../src/ingest/web.ts";
+import { hasText } from "../src/ingest/page.ts";
+import { faceOf } from "../src/ingest/pdf.ts";
+import { plainText } from "../src/ingest/plain.ts";
 import { mathmlToTex } from "../src/ingest/mathml.ts";
 import { ommlToTex } from "../src/ingest/omml.ts";
 import { pdfToDoc, SCAN_UNREAD } from "../src/ingest/pdf.ts";
@@ -166,6 +169,70 @@ describe("import coverage: web pages", () => {
     expect(d.markdown.match(/^#+ .*$/gm)).toEqual(["### Dry it slowly", "### Heat it slowly"]);
     expect(d.markdown.match(/A pot cracks in the kiln/g)).toHaveLength(1);
     expect(d.markdown).not.toContain("my own clay cracked twice");
+  });
+
+  // Five kinds of site in the corpus kept their site or book in the title (F1368).
+  test("a title drops its site or book however the site writes it: after two spaces, in brackets, as the page's top heading, by its address", async () => {
+    const para = "Clay shrinks as it dries, and it shrinks most where it is thickest, so a thick foot pulls at a thin wall. ".repeat(4);
+    const page = (title: string, body: string, head = "") => `<html><head><title>${title}</title>${head}</head><body>${body}<article><p>${para}</p><p>${para}</p></article></body></html>`;
+    const cases: [string, string, string, string][] = [
+      // A Quarto book: two spaces after the chapter's number in the title, one in the heading.
+      ["https://kiln.example/drying.html", page("1.3  Drying a pot – The Kiln Book", "<h1>1.3 Drying a pot</h1>"), "1.3 Drying a pot", "Quarto"],
+      // An encyclopedia: the site in brackets.
+      ["https://kiln.example/entries/clay/", page("Clay (Kiln Encyclopedia of Pottery)", "<h1>Clay</h1>"), "Clay", "brackets"],
+      // An mdBook: the top heading is the book, the chapter's own is the next one down.
+      ["https://kiln.example/book/ch04.html", page("What is slip? - The Kiln Book", '<h1 class="menu-title">The Kiln Book</h1><h2>What Is Slip?</h2>'), "What is slip?", "mdBook"],
+      // The site is named by the page's address or by the page itself.
+      ["https://www.kilnpress.org/files/12/12-h.htm", page("Drying a pot | Project Kilnpress", "<h1>DRYING. A POT</h1>"), "Drying a pot", "address"],
+      ["https://kiln.example/drying", page("Drying a pot | The Potter's Weekly", "", `<meta property="og:site_name" content="The Potter's Weekly">`), "Drying a pot", "site name"],
+      // Sphinx: the heading ends with its link mark.
+      ["https://kiln.example/doc/drying.html", page("Drying: the basics — Kiln v2 Manual", '<h1>Drying: the basics<a class="headerlink" href="#d">#</a></h1>'), "Drying: the basics", "Sphinx"],
+      // A wiki that writes "page in Site" above a heading "Site page".
+      ["https://kiln.example/show/slip", page("slip in kLab", "<h1>kLab slip</h1>"), "slip", "wiki"],
+      // A title's own dash stays: nothing on the page or in its address says the last part is the site.
+      ["https://kiln.example/a", page("Drying a pot - the slow way", "<h1>Notes</h1>"), "Drying a pot - the slow way", "own dash"],
+      // The title's own second half names the site in passing: the page's heading says the whole of it is the title.
+      ["https://peps.kilnpress.org/pep-8/", page("PEP 8 – Style Guide for Kilnpress Code", "<h1>PEP 8 – Style Guide for Kilnpress Code</h1>"), "PEP 8 – Style Guide for Kilnpress Code", "site in passing"],
+      ["https://kilnpress.org/docs/billing", page("Billing - Create a Kilnpress customer", ""), "Billing - Create a Kilnpress customer", "site inside the last part"],
+      // A year or a kind in brackets is the title's own.
+      ["https://kiln.example/films/1", page("Slip (2019)", "<h1>Slip</h1>"), "Slip (2019)", "own brackets"],
+    ];
+    for (const [url, html, title, kind] of cases) expect([kind, (await htmlToDoc(html, url)).title]).toEqual([kind, title]);
+  });
+
+  // Also found with the titles: Project Gutenberg's printed page numbers stood in the text and as headings
+  // ("## {ix}"), and the Stanford Encyclopedia's note marks, which link to its notes page, stayed raw HTML.
+  test("a book page's printed page numbers stay out of the text, and a note mark that links to another page is a link", async () => {
+    const para = "Clay shrinks as it dries, and it shrinks most where it is thickest, so a thick foot pulls at a thin wall. ".repeat(3);
+    const html = `<html><head><title>Drying a pot</title></head><body><article><h1>Drying a pot</h1><h2><a id="PREFACE"></a><span class="pagenum"><a id="page_ix">{ix}</a></span>Preface</h2><p>${para}A pot dried too fast<span class="pagenum"><a id="page_x">{x}</a></span> cracks at the foot.<sup>&#91;<a href="https://kiln.example/entries/drying/notes.html#note-3">3</a>&#93;</sup></p><p>${para}</p></article></body></html>`;
+    const d = await htmlToDoc(html, "https://kiln.example/entries/drying/");
+    expect(d.markdown).toContain("## Preface");
+    expect(d.markdown).toContain("A pot dried too fast cracks at the foot.[\\[3\\]](https://kiln.example/entries/drying/notes.html#note-3)");
+    expect(d.markdown).not.toMatch(/\{ix\}|\{x\}|<sup>|&#91;/);
+  });
+
+  // rfc-editor.org's RFC pages are sixteen <pre> blocks and nothing else: refused as "almost no text" (F1363).
+  test("a page that is all preformatted text (an RFC) is read as the text it is, with its sections as headings", async () => {
+    const pages = readFileSync(file("standard-paged.txt"), "utf8").split("\f\n").map((p) => `<pre>${p.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</pre>`);
+    const d = await htmlToDoc(`<html><head><title>KC 12: The Kiln Firing Schedule for Stoneware</title></head><body>${pages.join("<hr>")}</body></html>`, "https://kiln.example/kc/kc12.html");
+    expect(d.title).toBe("The Kiln Firing Schedule for Stoneware");
+    expect(d.markdown.match(/^#+ .*$/gm)).toHaveLength(7);
+    expect(d.markdown).toContain("A firing has four stages: candling, the climb, the soak and the");
+    expect(d.markdown).toContain("```\nschedule = stage *( \";\" stage )");
+    expect(d.markdown).not.toMatch(/\[Page \d\]/);
+    expect(d.markdown.trimEnd().endsWith("R. Hale\nHale Pottery")).toBe(true);
+    // Its words are text, not markup: a token in angle brackets and a name with underscores stay as written.
+    const tokens = await htmlToDoc(`<html><body><pre>${"   The &lt;addr-spec&gt; token follows &lt;CRLF&gt;, and max_retry_count and min_retry_count\n   bound the retries; the kiln is not opened until the last one has failed.\n\n".repeat(12)}</pre></body></html>`, "https://kiln.example/kc/kc13.html");
+    expect(tokens.markdown).toContain("The \\<addr-spec\\> token follows \\<CRLF\\>, and max\\_retry\\_count");
+    // Unrelated listings are not pages: each keeps its last line, a bare number too.
+    const lists = await htmlToDoc(`<html><body>${[1, 2, 3, 4, 5].map((n) => `<pre>${`   Firing ${n} began at dawn and the kiln climbed slowly through the morning.\n`.repeat(8)}${n === 2 ? "\n   42\n" : ""}</pre>`).join("")}</body></html>`, "https://kiln.example/log");
+    expect(lists.markdown).toContain("\n42\n");
+    for (const n of [2, 3, 4, 5]) expect(lists.markdown.match(new RegExp(`Firing ${n} began`, "g"))).toHaveLength(8);
+    // A page of prose with long code listings is still read as a page: its prose is not in the listings.
+    const para = "The kiln is loaded from the back, the largest pots first, with a finger's width between them. ".repeat(3);
+    const docs = await htmlToDoc(`<html><head><title>Loading</title></head><body><article><h1>Loading</h1><p>${para}</p><pre><code>${"load(shelf)\n".repeat(200)}</code></pre><h2>After</h2><p>${para}</p></article></body></html>`, "https://kiln.example/loading");
+    expect(docs.markdown).toContain("## After");
+    expect(docs.markdown).toContain("the largest pots first");
   });
 
   test("a small script template beside an article's own text (a share box) is not read as text, and the article's no-script pictures stay", async () => {
@@ -346,6 +413,16 @@ describe("import coverage: web pages", () => {
     expect(wordCount(thai)).toBeGreaterThanOrEqual(50);
     expect(refusal("เรียนภาษาไทย", thai, "th.example.org")).toBeNull();
     expect(wordCount("ภาษาไทย")).toBe(2);
+  });
+
+  // A "![" that opens no picture read every word up to the next picture's link as that picture's description,
+  // so a page of text counted as a few words: refused as "almost no text", or its video kept without its text.
+  test("a stray \"![\" does not swallow the words up to the next picture", () => {
+    const text = `A shell prints ![ when a pattern has no match.\n\n${"The kiln cools for a day before it is opened. ".repeat(20)}\n\n![A cooled kiln](assets/kiln.png)\n`;
+    expect(wordCount(text)).toBeGreaterThan(180);
+    expect(hasText(text)).toBe(true);
+    // A picture's description still counts for nothing, over a line break too.
+    expect(wordCount("One ![a picture\nof a kiln](assets/k.png) two")).toBe(2);
   });
 
   test("arXiv abstract link reads the full paper from its HTML version", async () => {
@@ -624,6 +701,13 @@ describe("import coverage: web pages", () => {
     expect(b).toContain("| A cell that names \\<br> itself keeps the name | 5\\` wide and 6\\` tall |"); // the tag's name is words, a lone backtick opens no code
     expect(b).toContain("> | one two |"); // a table in a quote (every forum reply is one)
     expect(b).toContain("## A heading on two lines"); // the extractor joined a heading's two lines as one word
+  });
+
+  test("a table row shown inside a code block keeps its line-break tag, also after a line that opens a block in the code", () => {
+    // A page teaching Markdown: "```js" inside an open block is a line of its code, not the block's end. Read as the
+    // end, the rows after it were taken for the page's own table and their tag became a space.
+    const code = "```\nWrite a block:\n```js\n| one<br>two |\n```\n";
+    expect(cellBreaks(code + "\n| a<br>b |\n")).toBe(code + "\n| a b |\n");
   });
 
   test("a figure's picture that links to its larger file is a picture a click opens, its caption kept", async () => {
@@ -935,6 +1019,33 @@ describe("import coverage: files", () => {
     expect(b.replace(/```[\s\S]*?```/g, "").match(/^#+ .*$/gm)).toEqual(["## Spacing in Code"]); // the only heading
   });
 
+  // Lecture slides from MIT OCW were titled "MIT6_0001F16_Welcome", the name in the PDF's own title field
+  // (F1365). The first slide's heading names them, as it does a PDF with no title at all.
+  test("PDF: a file's name left in the title field (one word with an underscore and a number) is no title", () => {
+    for (const junk of ["MIT6_0001F16_Welcome", "lec_03", "hw2_solutions_v3"]) expect(cleanTitle(junk)).toBeUndefined();
+    for (const real of ["__init__", "snake_case", "GPT-4", "Fahrenheit 451", "C_3 symmetry in 2D"]) expect(cleanTitle(real)).toBe(real);
+  });
+
+  // The Chinese Pro Git is more code than prose by the letter (46%), so all its typewriter text was read as a
+  // paper typed in Courier and its listings came in as sentences (F1364).
+  test("PDF: a book that is more code than prose keeps its code; a paper typed in Courier throughout is prose", async () => {
+    const lib = await tempLibrary();
+    const book = (await addSource(lib, file("code-heavy.pdf"))).body;
+    expect(book).toContain("```\nschedule = load_schedule(\"stoneware.json\")\nfor stage in schedule.stages:\n    kiln.climb(rate=stage.rate, target=stage.target)\n    kiln.hold(minutes=stage.soak)\n```");
+    expect(book).toContain("To cool slowly, close the damper first:\n\n```\nkiln.damper.close()\nwhile kiln.temperature() > 200:");
+    const typed = (await addSource(lib, file("typed.pdf"))).body;
+    expect(typed).not.toContain("```");
+    expect(typed).toContain("so a thick foot pulls at a thin wall. A pot that is dried slowly, under sacking, shrinks evenly and does not crack.");
+  });
+
+  // Pro Git's PDFs (Asciidoctor) set code in M+ 1mn, whose name says "mono" nowhere: 500 pages came in with two
+  // code blocks, the rest as prose with its lines joined (F1364). The fixture's Courier is the one
+  // typewriter face a test can draw without shipping a font, so the names are checked here.
+  test("PDF: code is known by its typewriter face under the names book tools use (Asciidoctor's M+ 1mn, Source Code Pro, Fira Code)", () => {
+    for (const mono of ["ab480e+mplus1mn-regular", "ABCDEF+mplus-1m-bold", "MPLUS1Code-Regular", "SourceCodePro-Regular", "FiraCode-Retina", "CascadiaCode", "Iosevka-Term", "LucidaConsole", "LetterGothicStd", "Hack-Regular", "Courier", "DejaVuSansMono", "CMTT10"]) expect([mono, faceOf(mono).mono]).toEqual([mono, true]);
+    for (const prose of ["40a64e+NotoSerif", "NotoSerif-Bold", "Monotype-Corsiva", "Hackney-Regular", "MPlusRounded1c", "TimesNewRoman", "CodeNext-Bold"]) expect([prose, faceOf(prose).mono]).toEqual([prose, undefined]);
+  });
+
   test("PDF: footnotes, bold and italic, powers, hyphens at line and page ends, running heads written last", async () => {
     // Each line of hazards.pdf (make-hazards-pdf.py) is one hazard found reading 15 real PDFs (D121).
     const b = (await addSource(await tempLibrary(), file("hazards.pdf"))).body;
@@ -986,6 +1097,20 @@ describe("import coverage: files", () => {
     expect(item.body).toStartWith('````python\n# Load the survey\nimport pandas as pd\nfence = "```"\n````');
     expect(item.body).toContain("## Cleaning the columns\nRename first, then drop the empty ones.");
     expect(item.body).toEndWith("````text\n```md\n# Report\n```\n````\n");
+  });
+
+  // TensorFlow's tutorials open with a table of "Run in Google Colab" buttons written in HTML: it came in as 22
+  // pieces of raw HTML, which the reader does not show, and its icons as missing pictures (F1366, F1422).
+  test("notebook: HTML in a Markdown cell (Colab's row of buttons, a boxed note) comes in as links and text, not raw HTML", async () => {
+    const item = await addSource(await tempLibrary(), file("colab-buttons.ipynb"));
+    expect(item.meta.title).toBe("Firing a kiln, step by step");
+    expect(item.body).toContain("[View on kiln.example](https://kiln.example/tutorials/firing)");
+    expect(item.body).toContain("[Run in Google Colab](https://colab.research.google.com/github/kiln/docs/blob/main/firing.ipynb)");
+    expect(item.body).toContain("Never open a kiln above 200 degrees.");
+    // A button's icon is not a picture of the notebook's.
+    expect(item.body.split("```html")[0]).not.toMatch(/logo_32px|<\/?(?:table|td|div|p|a)\b/);
+    // HTML shown as code stays as written.
+    expect(item.body).toContain('```html\n<table class="kept"><td>as written</td></table>\n```');
   });
 
   test("notebook: inline $ math in its Markdown becomes the reader's own form, and a result that is a table comes in as one", async () => {
@@ -1212,6 +1337,34 @@ describe("import coverage: awkward files", () => {
     await expect(addSource(lib, "notes.md")).rejects.toThrow("Check the path");
   });
 
+  test("the same EPUB after extraction changes keeps its active copy and highlights", async () => {
+    const lib = await tempLibrary();
+    const book = file("book.epub");
+    const data = readFileSync(book);
+    const other = Buffer.from(data);
+    other[10] = other[10]! ^ 1;
+    await createItem(lib, { type: "epub", title: "Other edition", body: "Different text.", source: { ext: "epub", data: other } });
+    const original = await createItem(lib, { type: "epub", title: "My copy", body: "An older extraction.", source: { ext: "epub", data } });
+    addHighlight(original, { exact: "older extraction", intent: "keep" });
+    const again = await addSource(lib, book);
+    expect(again.meta.id).toBe(original.meta.id);
+    expect(again.meta.title).toBe("My copy");
+    expect(readAnnotations(again)).toHaveLength(1);
+    const otherLib = await tempLibrary();
+    const latest = await addSource(otherLib, book);
+    const archived = await createItem(lib, { type: "epub", title: "Archived copy", body: latest.body, source: { ext: "epub", data } });
+    await setItemArchived(lib, archived.meta.id, true);
+    expect((await addSource(lib, book)).meta.id).toBe(original.meta.id);
+    expect(listItems(lib)).toHaveLength(2);
+  });
+
+  test("a broken original elsewhere cannot block adding a book", async () => {
+    const lib = await tempLibrary();
+    const bad = await createItem(lib, { type: "epub", title: "Broken original", body: "An unrelated book." });
+    symlinkSync("source.epub", join(bad.dir, "source.epub"));
+    expect((await addSource(lib, file("book.epub"))).meta.id).not.toBe(bad.meta.id);
+  });
+
   test("the same file added twice is the source already here, filed under the new skill too", async () => {
     const lib = await tempLibrary();
     const f = put("notes.md", "# Same\n\nThe same text, dropped twice.");
@@ -1240,6 +1393,61 @@ describe("import coverage: awkward files", () => {
     // The heading stays in the text as its author wrote it.
     expect(item.body).toContain("# [Kiln](https://kiln.example/)");
     expect(item.body).toContain("This README was written for Ore's tests.");
+  });
+
+  // Project Gutenberg's Frankenstein came in as 78,000 words with no headings, licence and all (F1367).
+  test("a book as plain text has its chapters as its outline, its own title and author, and no licence around it", async () => {
+    const item = await addSource(await tempLibrary(), file("book-plain.txt"));
+    expect(item.meta.title).toBe("The Kiln Year or A Potter's Seasons");
+    expect(item.meta.author).toBe("Ore Sample");
+    expect(item.body.match(/^#+ .*$/gm)).toEqual(["## Letter 1", "## Chapter 1", "## Chapter 2", "## Chapter the Last"]);
+    expect(item.body).toContain("You will be glad to hear that the first firing of the year");
+    expect(item.body).toContain("the last of the wood stacked for spring.");
+    expect(item.body).not.toMatch(/anyone anywhere at no cost|licence text is not part|\*\*\*/);
+  });
+
+  // An RFC's .txt came in with its page header and footer on every page and no headings (F1363).
+  test("a standard as paged plain text has its sections as its outline, no page heads or feet, and its grammar and drawing as written", async () => {
+    const item = await addSource(await tempLibrary(), file("standard-paged.txt"));
+    expect(item.meta.title).toBe("The Kiln Firing Schedule for Stoneware");
+    expect(item.body.match(/^#+ .*$/gm)).toEqual(["## Abstract", "## Status of This Memo", "## 1. Introduction", "### 1.1. Words Used in This Document", "## 2. The Schedule", "## 3. Cooling", "## Author's Address"]);
+    expect(item.body).not.toMatch(/\[Page \d\]|KC 12 +Kiln Firing|\f/);
+    // A paragraph the page break cut in two is one again.
+    expect(item.body).toContain("because the water in a thick wall\ntakes longest to leave it.");
+    expect(item.body).toContain("```\nschedule = stage *( \";\" stage )\nstage    = rate \"/\" target\nrate     = 1*3DIGIT\n```");
+    expect(item.body).toContain("| candle  | ---> | climb | ---> | soak |\n+---------+      +-------+      +------+\n```");
+    expect(item.body).toContain("A day is\nthe least it takes; two is better for large pots.");
+  });
+
+  test("plain text: only layout that says so is read (code review of #803)", () => {
+    const body = (t: string) => plainText(t).body;
+    // Four pages with nothing repeated at their tops or ends lose no line.
+    // (A number alone ends one page: where half the pages end so, they are page numbers.)
+    const pages = [1, 2, 3, 4].map((n) => `Chapter ${n}\n\nThe kiln was lit for the ${["first", "second", "third", "fourth"][n - 1]} time.\n${n === 2 ? "\nIt reached\n\n1280\n" : ""}`).join("\f\n");
+    const four = body(pages);
+    for (const n of [1, 2, 3, 4]) expect(four).toContain(`## Chapter ${n}\n`);
+    expect(four).toContain("\n1280\n");
+    // A numbered step set in with the body is a step; a sentence that opens with "Letter" or "Book" is a sentence.
+    const steps = body(`Firing\n\n   The steps are these, each done in its turn and never hurried.\n\n   1.  Remove the pot from the kiln.\n\n   2.  Close the damper.\n\n   The kiln then cools for a day before anything else is done to it.\n`);
+    expect(steps.match(/^#+ .*$/gm)).toEqual(["## Firing"]);
+    const novel = body("Chapter 1\n\nShe sat down.\n\nLetter I shall write tomorrow.\n\nBook did not arrive.\n\nChapter 2\n\nPart IV: The Shore\n\nShe rose.\n");
+    expect(novel.match(/^#+ .*$/gm)).toEqual(["## Chapter 1", "## Chapter 2", "## Part IV: The Shore"]);
+  });
+
+  test("a linked picture in a table cell stays a picture; an icon in a notebook's code sample stays as written", async () => {
+    const { td } = await import("../src/ingest/markdown.ts");
+    expect(td.turndown('<table><tr><td><a href="https://kiln.example/x"><img src="assets/badge.png" alt="Open the kiln"></a></td><td>two</td></tr></table>')).toContain("| ![Open the kiln](assets/badge.png) | two |");
+    const { notebookToDoc } = await import("../src/ingest/notebook.ts");
+    const cell = '<div class="note">\n<p>A note.</p>\n</div>\n\n```html\n<a href="#"><img src="logo.png"> Home</a>\n```';
+    expect(notebookToDoc(JSON.stringify({ cells: [{ cell_type: "markdown", source: cell }] })).body).toContain('```html\n<a href="#"><img src="logo.png"> Home</a>\n```');
+  });
+
+  test("Markdown saved as .txt is left as written", async () => {
+    const lib = await tempLibrary();
+    const path = join(lib.root, "..", `notes-${Date.now()}.txt`);
+    const text = "# Glazes\n\nChapter 1\n\n  An indented line.\n\nChapter 2\n\n```\ncode\n```\n";
+    writeFileSync(path, text);
+    expect((await addSource(lib, path)).body).toBe(text);
   });
 
   test("a Markdown heading's own number, dash and colon stay in its title; a logo alone names it by its description", async () => {
@@ -1430,6 +1638,51 @@ describe("import coverage: video", () => {
     const item = await addSource(await tempLibrary(), "https://www.ted.com/talks/sir_ken_robinson_do_schools_kill_creativity");
     expect(item.meta).toMatchObject({ type: "article", title: "Do schools kill creativity?", author: "Sir Ken Robinson", published: "2006-06-27" });
     expect(item.body).toBe("[00:02] Good morning. Creativity is as important as literacy.\n");
+  });
+
+  test("a lesson with a VideoObject keeps the transcript and the written exercise", async () => {
+    ytdlp({ title: "Drawing a leaf", webpage_url: "https://www.youtube.com/watch?v=oreGolden02", subtitles: { en: [{ ext: "vtt", url: "https://captions.test/en.vtt" }] } });
+    const url = "https://example.com/notebook";
+    serve({ [url]: { body: web("lesson-video.html"), type: HTML }, "https://captions.test/en.vtt": { body: VTT, type: "text/vtt" } });
+    const item = await addSource(await tempLibrary(), url);
+    expect(item.meta).toMatchObject({ type: "article", title: "A field notebook", author: "Maya Reed", published: "2026-11-28T09:00:00+00:00", video: "https://www.youtube.com/watch?v=oreGolden02" });
+    expect(item.body).toStartWith("## Video transcript\n\n[00:00] Welcome to the talk.");
+    expect(item.body).toContain("[01:00] Then we train the model.");
+    expect(item.body).toContain("Take a pencil");
+    expect(item.body).toContain("## Back at home");
+    expect(item.body).toContain("mark your corrections in blue.");
+  });
+
+  test("Open edX: read every tab in order, without the player controls or raw markup", async () => {
+    ytdlp({ title: "Reading the scale", webpage_url: "https://www.youtube.com/watch?v=oreGolden03", subtitles: { en: [{ ext: "vtt", url: "https://captions.test/en.vtt" }] } });
+    const url = "https://example.com/courseware/cup";
+    serve({ [url]: { body: web("sequence.html"), type: HTML }, "https://captions.test/en.vtt": { body: VTT, type: "text/vtt" } });
+    const item = await addSource(await tempLibrary(), url);
+    expect(item.meta).toMatchObject({ type: "article", title: "Reading a measuring cup", video: "https://www.youtube.com/watch?v=oreGolden03" });
+    expect(item.body).toContain("[00:00] Welcome to the talk.");
+    expect(item.body).toMatch(/## The first mark[\s\S]*Place the cup[\s\S]*## A second reading[\s\S]*empty the cup/);
+    expect(item.body).toContain(`[Exercise](${url})`);
+    expect(item.body).not.toContain("learner_id");
+    expect(item.body).toContain("## Share your learning");
+    expect(item.body).toContain("https://example.org/discuss");
+    expect(item.body).not.toMatch(/data-block|<div|Hide captions|seq_contents/);
+    expect(readFileSync(join(item.dir, "source.html"), "utf8")).toContain("seq_contents_1");
+  });
+
+  test("Open edX refuses an unreadable tab, missing video or failed player", async () => {
+    const url = "https://example.com/courseware/cup";
+    const lib = await tempLibrary();
+    const page = web("sequence.html");
+    const read = (body: string) => {
+      serve({ [url]: { body, type: HTML } });
+      return addSource(lib, url);
+    };
+    await expect(read(page.replace("vertical", "unknown"))).rejects.toThrow(/course tab/);
+    await expect(read(page.replace("oreGolden03", "missing"))).rejects.toThrow(/lesson video/);
+    writeFileSync(join(bin, "yt-dlp"), '#!/bin/sh\necho "video unavailable" >&2\nexit 1\n');
+    chmodSync(join(bin, "yt-dlp"), 0o755);
+    await expect(read(page)).rejects.toThrow(/video unavailable/i);
+    expect(listItems(lib)).toHaveLength(0);
   });
 
   test("a Claude Academy lesson: its page's text and its video's transcript, the video named in the lesson's own script (Codex sweep 8)", async () => {
@@ -2443,6 +2696,41 @@ describe("import coverage: text recognition", () => {
     }
   });
 
+  // F2144. The first band contains enough text to pass the normal length check.
+  test("a failed screenshot band refuses the partial text and saves no source", async () => {
+    const lib = await tempLibrary();
+    const dir = mkdtempSync(join(tmpdir(), "ore-ocr-band-"));
+    const bin = join(dir, "ocr");
+    const ocr = process.env.ORE_OCR;
+    try {
+      if (process.platform === "darwin") {
+        const main = join(dir, "main.swift");
+        writeFileSync(main, readFileSync(join(import.meta.dir, "../src/ingest/swift/ocr.swift")));
+        const build = Bun.spawnSync(["swiftc", main, join(FIX, "failed-band.swift"), "-o", bin]);
+        if (build.exitCode !== 0) throw new Error(build.stderr.toString());
+      } else {
+        // Replay the failed helper on systems without Vision, with output already in its pipe.
+        writeFileSync(bin, `#!/bin/sh\ncat '${file("screenshot.ocr.json")}'\necho 'macOS stopped before it finished reading the file' >&2\nexit 1\n`, { mode: 0o755 });
+      }
+      process.env.ORE_OCR = bin;
+      for (const [name, first] of [["wide.png", "Column 1"], ["tall.png", "TALL START"]] as const) {
+        await expect(addSource(lib, file(name))).rejects.toThrow(/stopped before it finished reading.*paste/i);
+        expect(listItems(lib)).toHaveLength(0);
+        if (process.platform === "darwin") expect(readFileSync(bin + ".first", "utf8")).toContain(first);
+      }
+      // F2145. Mixed PDFs request specific pages and show SCAN_UNREAD
+      // at each empty slot. A whole scan cannot use that fallback.
+      if (process.platform === "darwin") {
+        const pdf = readFileSync(file("mixed-scan.pdf"));
+        expect(await recognizedPages(pdf, "pdf", [2, 3])).toEqual([expect.stringContaining("Retrieving a memory"), ""]);
+        await expect(recognizedPages(pdf, "pdf")).rejects.toThrow(/stopped before it finished reading.*paste/i);
+      }
+    } finally {
+      process.env.ORE_OCR = ocr;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 120_000);
+
   // F188: the Mac's own Vision, not the stand-in, on a full-page capture's shape and a wide one
   // (make-long-screenshots.py). Mac only: Vision is a macOS API.
   test.skipIf(process.platform !== "darwin")("a very tall or very wide screenshot is read whole, each line once (F188)", async () => {
@@ -3374,11 +3662,30 @@ describe("import coverage: PDF, deep import pass", () => {
     expect(odd.body).not.toMatch(/^#+ \d\.\d Part/m);
   });
 
-  test("PDF: figures past the 80 it keeps are marked where they were, not lost unsaid", async () => {
+  test("PDF: a detailed figure over 5 MB counts against the book budget", async () => {
+    const doc = await pdfToDoc(new Uint8Array(readFileSync(file("large-figure.pdf"))));
+    expect(doc.body).toContain("the river in flood");
+    expect(images(doc.body)).toHaveLength(1);
+    expect(doc.assets![0]!.data.length).toBeGreaterThan(5 * 1024 * 1024);
+  });
+
+  // Ore kept a PDF's first 80 figures and marked where each later one was: Pro Git lost 109 of its 189 (F1569).
+  // The count was never the cost; the bytes are, so a PDF keeps every figure until together they pass the size the
+  // old limit allowed at most, and only what a runaway file holds past that is marked (F791).
+  test("PDF: a book with more than 80 figures keeps every one; figures past the size a PDF may hold are marked where they were, not lost unsaid", async () => {
     const item = await addSource(await tempLibrary(), file("many-figures.pdf"));
-    expect(images(item.body)).toHaveLength(80);
-    expect(item.body.match(/\[missing figure: [^\]]+\]/g)).toHaveLength(2);
-    expect(item.body.indexOf("Figure 82 shows")).toBeLessThan(item.body.lastIndexOf("[missing figure"));
+    expect(images(item.body)).toHaveLength(82);
+    expect(item.body).not.toContain("[missing figure");
+    const whole = await pdfToDoc(new Uint8Array(readFileSync(file("many-figures.pdf"))));
+    const size = whole.assets!.reduce((n, a) => n + a.data.length, 0);
+    const cut = await pdfToDoc(new Uint8Array(readFileSync(file("many-figures.pdf"))), [], Math.floor(size * 0.6));
+    const keptN = cut.assets!.length;
+    const bytes = cut.assets!.reduce((n, a) => n + a.data.length, 0);
+    expect(bytes).toBeLessThanOrEqual(Math.floor(size * 0.6));
+    expect(bytes + whole.assets![keptN]!.data.length).toBeGreaterThan(Math.floor(size * 0.6));
+    expect(cut.body.match(/\[missing figure: [^\]]+\]/g)).toHaveLength(82 - keptN);
+    expect(cut.body.indexOf("Figure 82 shows")).toBeLessThan(cut.body.lastIndexOf("[missing figure"));
+    expect(cut.body.indexOf("[missing figure")).toBeGreaterThan(cut.body.lastIndexOf("](assets/"));
   });
 
   test("PDF: a metadata title that is a figure's file name (.eps) or arXiv's stamp loses to the page's own", async () => {
@@ -4216,4 +4523,81 @@ test("PowerPoint: a large figure that comes again on three slides is kept on eac
   writeFileSync(join(dir, "steps.pptx"), zipSync(deck));
   const item = await addSource(await tempLibrary(), join(dir, "steps.pptx"));
   expect(item.body.split(/<!-- slide \d+ -->/).slice(1).map((s) => images(s).length)).toEqual([2, 2, 1]);
+});
+
+// F1563: Notion makes a link of any name that ends like a web address, so "CLAUDE.md" comes in
+// as [CLAUDE.md](http://CLAUDE.md), a link to a site that isn't there.
+describe("a file's name that Notion turned into a link", () => {
+  const body = async (md: string, html = false) => (await addText(await tempLibrary(), md, { html })).body;
+
+  test("is the plain name again, in a list, a table and bold text", async () => {
+    const md = await body('# Notes\n\nKeep [CLAUDE.md](http://CLAUDE.md) short. See **[learn-ai-sources.md](http://learn-ai-sources.md/)**, [`notes.v2.md`](http://notes.v2.md) and [**TODO.md**](http://TODO.md), in [__init__.py](http://__init__.py).\n\n| File | Job |\n| --- | --- |\n| [run_all.sh](http://run_all.sh) | runs [main.py](http://main.py) |\n');
+    expect(md).toContain("Keep CLAUDE.md short. See **learn-ai-sources.md**, `notes.v2.md` and **TODO.md**, in \\_\\_init\\_\\_.py.");
+    expect(md).toContain("| run_all.sh | runs main.py |");
+  });
+
+  test("is the plain name again in a paste that carries its HTML", async () => {
+    const md = await body('<h1>Notes</h1><p>Keep <a href="http://CLAUDE.md">CLAUDE.md</a> short, and read <a href="https://agents.md">AGENTS.md</a> for the format other tools share.</p>', true);
+    expect(md).toContain("Keep CLAUDE.md short");
+    expect(md).toContain("[AGENTS.md](https://agents.md");
+  });
+
+  test("is the plain name again in a saved HTML file (Notion's export)", async () => {
+    const path = join(mkdtempSync(join(tmpdir(), "ore-export-")), "notes.html");
+    writeFileSync(path, `<html><head><title>Notes</title></head><body><article><h1>Notes</h1><p>Keep <a href="http://CLAUDE.md">CLAUDE.md</a> short.</p>${"<p>A short file is read whole every time, so each line in it has to earn its place there.</p>".repeat(6)}</article></body></html>`);
+    expect((await addSource(await tempLibrary(), path)).body).toContain("Keep CLAUDE.md short.");
+  });
+
+  test("is the plain name again on a Notion page added from the browser", async () => {
+    serve({});
+    const html = web("notion-page.html").replace("To memory step", 'Keep <a href="http://CLAUDE.md">CLAUDE.md</a> short. To memory step');
+    expect(html).toContain("http://CLAUDE.md");
+    const item = await addTab(await tempLibrary(), { tab: { browser: "Chrome", url: "https://samheckle.notion.site/Notes-64ca302e57af4021840c045bfd750a39", title: "Notes", html, text: "Notes\nKeep CLAUDE.md short. To memory step" } });
+    expect(item.body).toContain("Keep CLAUDE.md short");
+  });
+
+  test("a real link stays: another name, https, a path, a site, and an example in code", async () => {
+    const kept = ["[AGENTS.md](https://agents.md)", "[the guide](http://CLAUDE.md)", "[README.md](http://example.com/README.md)", "[obsidian.md](http://obsidian.md)", "[agents.md](http://agents.md)", "[Obsidian.md](http://obsidian.md)", "[Brew.sh](http://brew.sh)", "[999.md](http://999.md)", "[www.abc.com.py](http://www.abc.com.py)", "[abc.com.py](http://abc.com.py)", "[brew.sh](http://brew.sh)", "[docs.rs](http://docs.rs)", "[example.com](http://example.com)", "`[CLAUDE.md](http://CLAUDE.md)`"];
+    const md = await body(`# Links\n\n${kept.join("\n\n")}\n\n\`\`\`\n[CLAUDE.md](http://CLAUDE.md)\n\`\`\`\n`);
+    for (const k of kept) expect(md).toContain(k);
+    expect(md).toContain("```\n[CLAUDE.md](http://CLAUDE.md)\n```");
+  });
+});
+
+// F1564: a Hugging Face Space's page is only a frame around the article, which sits at an address of its own.
+describe("a Hugging Face Space that is an article", () => {
+  const link = "https://huggingface.co/spaces/acme/blogpost-demo";
+  const inner = "https://acme-blogpost-demo.static.hf.space/index.html";
+  const frame = web("hf-space.html");
+  const picture = { body: readFileSync(file("screenshot.png")), type: "image/png" };
+  const pages = { [link]: { body: frame, type: HTML }, [inner]: { body: web("hf-space-article.html"), type: HTML }, "https://acme-blogpost-demo.static.hf.space/assets/chart.png": picture, "https://acme-blogpost-demo.static.hf.space/assets/cover.png": picture };
+
+  test("comes in as its article, under the link he added", async () => {
+    serve(pages);
+    expect(await peekLink(link)).toMatchObject({ title: "Cleaning web text", type: "article" });
+    const lib = await tempLibrary();
+    const item = await addSource(lib, link);
+    expect(item.meta).toMatchObject({ title: "Cleaning web text", url: link });
+    expect(item.body).toContain("Duplicate pages teach a model");
+    expect(item.body.match(/^## .+/gm)).toEqual(["## Why duplicates go first", "## A filter to try"]);
+    expect(item.body).toMatch(/!\[Pages kept at each step\]\(assets\/[^)]+\.png\)/);
+    // Its share picture, named from the article's own address, is its thumbnail.
+    expect(readdirSync(item.dir).some((f) => f.startsWith("thumb"))).toBe(true);
+    expect(item.body).toContain("def keep(page):\n    return page.words > 50");
+    expect(item.body).toContain("a person reading a hundred pages by eye");
+    // Reimport follows the same link to the same article.
+    expect((await reimportSource(lib, item.meta.id)).changed).toBe(false);
+  });
+
+  test("a Space added from the browser tab is read by its link: the tab holds only the frame", async () => {
+    serve(pages);
+    const item = await addTab(await tempLibrary(), { tab: { browser: "Chrome", url: link, title: "Demo", html: frame, text: "Spaces" } });
+    expect(item.meta).toMatchObject({ title: "Cleaning web text", url: link });
+  });
+
+  test("a frame that leads anywhere else is not followed", async () => {
+    // Any other address is refused by this file's own fetch, which fails the test.
+    serve({ [link]: { body: frame.replace(inner, "https://evil.example/static.hf.space/index.html"), type: HTML } });
+    expect(await peekLink(link)).toMatchObject({ refused: expect.stringContaining("huggingface.co") });
+  });
 });

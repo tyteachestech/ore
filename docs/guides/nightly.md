@@ -27,7 +27,7 @@ report's path; a quiet night says nothing.
    Review, ⌘K, Settings) and saves a picture after each. The same steps run as a journey on CI ("nightly walk" in
    `e2e/journeys/app.ts`), so a renamed control fails the PR, not the night.
 4. **iPhone**: `apps/phone/scripts/sim.ts` builds and opens the phone app in the Simulator on the same library and
-   pictures Today, the menu and Sources, with the status bar's clock held at 9:41.
+   pictures Today, Skills and Sources, with the status bar's clock held at 9:41.
 5. Compares each picture with the last night that has it. A screen counts as changed when 0.3% of its pixels differ
    (a date stays under that); the report shows before, after and where.
 
@@ -43,5 +43,5 @@ Add a step to `MAC_WALK` (JavaScript run in the page; it leans on the step befor
 
 - The Mac must be on and logged in. Asleep at 3:30, the pass runs when it wakes, and "Ore Nightly" shows its window
   for about half a minute.
-- It skips a night while the Mac is loaded (`mac-load.ts`), as the auto-update does.
+- It skips a night while the Mac is loaded (`mac-load.ts`). Nightly has its own build lock and never starts an install or retries one.
 - Reopen the 0.3% line if nights report changes nobody made, or miss one he sees.

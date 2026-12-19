@@ -45,19 +45,28 @@ iCloud Drive stays a way to sync. Ore Sync is free up to 1 GB of library per per
 
 ### Encryption
 - One random 256-bit library key, made on the first device that turns Ore Sync on.
-- It reaches the other device through iCloud Keychain, which syncs between his Apple devices with no typing.
-- A recovery code is shown once, to keep on paper or in a password manager. Without the code and without a device, the library can't be decrypted by anyone, Ore included.
+- On the Mac, Settings › Ore Cloud › Recovery code › Show displays the active key. Keep it on paper or in a password manager. Type or paste it on the iPhone, which saves it in the device's Keychain. Losing both the code and every device holding a copy makes the synced library unreadable.
 - Each file is encrypted with AES-256-GCM through WebCrypto (in WebKit on both devices and in Bun), with no new dependency.
 - The file id is an HMAC of its path under the library key, so the server never sees names. A rename is a delete and an add.
 
 ### Conflicts
 Ore merges on the device, where the words can be read, from three versions: the base both devices started from (fetched from the server, which keeps old versions, so a device keeps only each file's version number and fingerprint), and the two edits.
 - Edits to different lines of a text file merge on their own, line by line, as git merges. Lines both added at the same place (two notes appended at the end) both stay.
-- Edits to the same lines: the later edit keeps the file, and the other is kept as a version. A notice says the note was changed on both devices, with Compare to see the other and take it back. Nothing is ever lost.
+- For edits to the same lines, the device doing the merge keeps its own version. For source and skill notes it records the other version in Note history before uploading. A lost reply after upload still leaves that version available.
 - A `.json` file Ore writes (a source's metadata) merges key by key, and the later write wins a key both changed. A `.yaml` file merges line by line, as text: its keys sit one to a line.
 - Delete against edit: the edit wins, and the file comes back.
+- No version in common, on a device that has never finished a sync with the history it holds (it lost its sync history, or is joining with its own copy of a file) or whose base is older than the server's 30 days: the server's copy stands whole, and the device's copy is set aside in `.ore/conflicts/<time of the sync>/` under the file's own path, which never syncs. Nothing says such a device's copy is the later one, and the server's is what every other device already agrees on; a phone whose history was cleared used to send its old files over newer ones everywhere [F2163]. Sync says how many files it set aside. Review and session logs still merge by their lines. Two devices in step that each made the same new file keep the rule above: the later sync's stands. The copy on an iPhone sits in the app's own folder (`bun run phone:pull` reads it) until a restore command lists it.
 
-Open: whether Compare is a new screen or the version list (below) is enough. Decide with the first real conflict.
+To reconcile a note, open Settings › Ore Cloud › Note history on the device that reported the conflict. Show the earlier version, copy the lines you want into the current note, then use Sync now. The same history is available through `ore sync history` and `ore sync history <blob>`. Do this promptly, while the server still keeps the version.
+
+### Restore
+The server keeps every replaced or deleted version for 30 days, so a sync that deleted or replaced the wrong thing is put right from the Mac:
+- `ore sync restore` lists what a sync replaced or deleted, newest first: when, the file's path and the version's name. The path comes from this Mac's own sync history, since the server holds no names; a file this Mac never synced is not listed.
+- `ore sync restore <name>` writes that version back into the library. `ore sync restore --deleted` brings back the newest version of every file that is gone, and never writes over a file that is there.
+- A restore is an ordinary edit: the next sync sends it to the other devices. It holds sync's lock, refuses a version the server no longer lists and one whose sealed path is another file's, and leaves a file that changed meanwhile.
+- A copy a device set aside (Conflicts) is not on the server: it is in that device's `.ore/conflicts/`.
+
+There is no screen for this yet (`GET /sync/versions` is the route a screen would read). The command needs an Ore Cloud that has the route: until it is deployed, the command says so.
 
 ### Keeping in step
 - An open app holds a WebSocket to its library's object, so a change shows on the other device within a second. The object sleeps between messages (Cloudflare's WebSocket hibernation), so idle costs nothing.
@@ -69,15 +78,26 @@ Open: whether Compare is a new screen or the version list (below) is enough. Dec
 - **Mac:** a sync loop beside the app, using core's writes, so a pulled file goes through the same path as any other write (CLAUDE.md: only core writes the library).
 - **Protocol:** the merge, the encryption, the client's change log and the retry rules live in `packages/core`, as plain TypeScript the tests run headless. The Durable Object is a thin shell over the same code.
 
-### Turning it on, and back
-Settings › Sync has one choice: iCloud or Ore Sync.
+### Choosing Ore Sync
 
-Choosing Ore Sync:
-1. The Mac moves the library out of iCloud Drive to a plain `~/Ore` (today's link becomes the folder) and uploads it.
-2. The phone moves its copy into its own container and pulls what differs.
-3. The iCloud copy is left in place, untouched, as a backup until he deletes it.
+An iCloud-only library stays where it is until you confirm a switch. Before switching, let both devices finish sending their changes. In Finder, select the Ore folder in iCloud Drive and choose Download Now. Wait for downloads and imports to finish. Leave room for a full copy, and pause editing on both devices during the switch.
 
-Choosing iCloud again reverses this, so the step can always be undone.
+1. On the Mac, open Settings › General › Ore Cloud. Sign in if needed. Choose **Turn on…** and **Copy, switch and turn on**. If Ore Sync is already on and this Mac still uses iCloud Drive, choose **Use local copy…** and **Copy and switch**. Your account and recovery code stay the same. A library already in a regular local folder needs only Turn on.
+2. Keep the recovery code somewhere safe. Check Sync status on the Mac. When the first sync completes, open Settings › Ore Cloud › Ore Sync › Turn on on the iPhone, paste the code and choose Join. A phone already using this key stays joined.
+3. After joining, Share › Ore saves a link or file on this iPhone. Open Ore to collect it, or let the running app collect it. Ore Sync delivers it when connected. An iCloud-only iPhone continues to use iCloud Drive, with a local fallback while offline.
+
+For a command-line switch, quit the Mac app and other writers first. Check `ore sync status`, then run `ore sync local --confirm`. That command changes the folder only. If sync was off, `ore sync on` enables it and prints the code. When sync is on, `ore sync code` displays the code without changing anything. Treat its output as a secret. After signing in through Settings, `ore sync` runs one transfer. Use `ore sync status` to check which folder is active.
+
+**Turn off** on each device stops syncing there. Both keep working from their active local files, including edits made offline. The Mac keeps the key for next time. The phone saves its changes and forgets the key, so use the Mac code again to rejoin. Neither device switches back to an older iCloud copy.
+
+### What the Mac checks and how to recover
+
+The switch accepts the D222 link from `~/Ore` to `~/Library/Mobile Documents/iCloud~com~tylerpoelking~ore/Documents`. It leaves that original available in Finder. Each attempt creates a new private directory under `~/Ore Libraries/Mac-…`. Ore copies hidden files too, including `.ore`, `.git` and Feed data. It rebuilds the disposable SQLite index and leaves out its own active locks. Ore checks file names and SHA-256 hashes against both trees, runs `ore doctor` on the copy and refuses an incomplete or changing library. It records the verified directory beside the Mac's sync settings, then replaces the `~/Ore` link in one rename. The app, agents and CLI keep using `~/Ore`.
+
+- **Before the switch**, a failed check or an interruption leaves the iCloud folder active. Finish any downloads or writes and retry the same command. If a file from the last sync is missing, restore it first. If you deleted it intentionally, sync that change before retrying. A busy transfer owns its folder and history until it finishes.
+- **After the switch**, `ore sync status` says the library is on this Mac. Repeating the move returns the same verified directory and leaves newer local edits alone. If enabling sync failed, retry Turn on. If a transfer stopped, retry Sync now or `ore sync`. A missing or changed link pauses sync. Verify its target with `readlink ~/Ore` and compare it with the recorded local path in `~/Library/Application Support/com.tylerpoelking.ore/sync-local.json` before restoring the link.
+- **A folder that lost its files** pauses sync on that device: when `skills.yaml` is gone, or ten or more synced files in folders are all gone at once, nothing is sent and sync says to put the folder back. A file missing from a listing is otherwise a delete, and an empty folder would delete the library everywhere. A folder that lost only some of its files is still sent as deletes [F2162].
+- **For recovery**, quit Ore and keep both copies. A failed or interrupted attempt can leave an unused directory under `~/Ore Libraries`. Check the active link before removing anything. The iCloud original records the state at the switch and may lack newer edits. Copy any needed files aside for comparison, then restore just the missing material in the active library. Reopen Ore and check the restored work before resuming sync.
 
 ## Cost
 
@@ -96,7 +116,7 @@ Each slice is test-first (`/tdd`), and logins, keys and outside input also run `
 3. The library's Durable Object and R2 behind the Worker, tested in Cloudflare's own runtime (workerd, through Miniflare; to confirm it runs under `bun test`, else a small Node step in CI). Built: `packages/cloud/src/library.ts`, a real-workerd test through `test/library-worker/`.
 4. The Mac's sync loop and folder watch. Built: `ore sync` (`packages/core/src/sync/mac.ts`, `folder.ts`), which the app runs a few seconds after it opens, every minute, when its window gains or loses focus, and 2 s after the library folder goes quiet following a change to a synced file (`apps/desktop/src/sync.ts`). The watch is `ore sync watch` (`watch.ts`, Bun's recursive `fs.watch`, FSEvents on the Mac; no new dependency, since the Rust `notify` crate is CC0, which D120's list doesn't name): it only asks, and the app runs the sync, one at a time. It runs while the app does, so what an agent writes with Ore closed goes at its next open. The same process holds the live line (`live.ts`): a WebSocket to the library's object at `/sync/live`, which says the log's newest sequence when it opens and after each write (hibernated, its pings answered without waking the object), so a change from the iPhone asks the open Mac to sync within a second. The iPhone has no line yet: a WebKit WebSocket can't carry the session's header, and the phone syncs on open and a minute apart. The key, state and session are files only he can read beside the app's data, not the Keychain (D404's reason).
 5. The phone's fs layer on Ore Sync, then the silent push. The push: the phone tells Ore Cloud its push token at each launch (`POST /sync/devices`, `phone/sync.ts`), sends its id with its writes, and is woken after another device's write (`packages/cloud/src/push.ts`: one wake at once, the last of a burst no sooner than 20 minutes after, Apple's two or three an hour; the APNs key's `.p8` is the secret `ORE_APNS_KEY`). `apps/phone/ios/Push.swift` adds the push methods to Tauri's app delegate and runs the page's sync in the wake's 30 seconds. A phone he swiped away isn't woken (iOS). Built first without the push: under Ore Sync the iPhone's library is a folder in the app's own space (not iCloud Drive), synced when the app opens, on pull to refresh and when it leaves (`apps/desktop/src/phone/sync.ts`); its state lives in the page's storage, since the phone's `.ore/` isn't kept. The key is the Mac's recovery code, pasted once, kept in the Keychain on this device only.
-6. Settings › Sync, the move out of iCloud and back, and the version list with Compare. Built: Settings › Ore Cloud › Ore Sync on both (on, off, the code). The Mac library stays where it is for now: the iPhone alone switches folders, so turning it off goes back to iCloud Drive unharmed. Still to do: the move, versions and Compare.
+6. Settings › Ore Cloud on both devices includes on, off, the recovery code and Note history. The Mac offers a verified local copy for an iCloud library, including one already using Ore Sync. Turning off leaves the active files in place on both devices.
 7. Security audit of the whole (#556), before anyone but Tyler turns it on.
 
 Proposed, his to change: this comes right after sign-in, ahead of the phone sending imports to the server (#552). His pain today is sync, and the Mac still does phone imports.

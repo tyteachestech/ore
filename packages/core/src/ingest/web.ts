@@ -7,9 +7,11 @@ import type { Asset } from "../items.ts";
 import { assetName, MAX_IMAGE, MAX_TOTAL } from "./assets.ts";
 import { chartLinks, drawCharts, HELD } from "./charts.ts";
 import { cleanAuthor, cleanDate, escapeMarkdown, flattenRuby, FROM_TAB } from "./check.ts";
-import { td } from "./markdown.ts";
+import { td, unlinkFileNames } from "./markdown.ts";
+import { plainText } from "./plain.ts";
 import { joinMatrixTables } from "./mathml.ts";
 import { chatMarkdown, notionMarkdown } from "./rendered.ts";
+import { courseSequence } from "./sequence.ts";
 import { youtubeId } from "./youtube.ts";
 
 export interface WebDoc {
@@ -17,6 +19,8 @@ export interface WebDoc {
   author?: string;
   published?: string;
   markdown: string;
+  /** A course player whose transcript is required for this page (D92). */
+  lessonVideo?: string;
   /** A chat he had with an AI, shared from its app: whose it is. */
   chat?: "claude";
   /** Pictures the page draws itself (its Vega charts), which the Markdown shows as `assets/<name>`. */
@@ -102,11 +106,12 @@ function videoLinks(document: Document, url: string) {
 
 /** A line break inside a table cell arrives as `<br>` (the extractor, since 0.19.13). The Reader shows no raw HTML,
  *  so the cell's two lines ran together as one word: the break is a space. Code keeps what it shows. */
-const cellBreaks = (md: string) => {
+export const cellBreaks = (md: string) => {
   let fence: string | undefined;
   return md.split("\n").map((line) => {
-    const mark = line.match(/^[\s>]*(`{3,}|~{3,})/)?.[1];
-    if (mark && (!fence || mark.startsWith(fence))) fence = fence ? undefined : mark;
+    const [, mark, rest] = line.match(/^[\s>]*(`{3,}|~{3,})(.*)$/) ?? [];
+    // Only a bare line of marks closes a block: "```js" inside one is a line of the code it shows (F1410).
+    if (mark && (fence ? mark.startsWith(fence) && !rest!.trim() : true)) fence = fence ? undefined : mark;
     // A row, also inside a quote (a forum reply). `\<br>` is the tag's name as words, and `\`` opens no code.
     if (fence || mark || !/^\s*(?:>\s*)*\|.*(?<!\\)<br\s*\/?>/i.test(line)) return line;
     return line.replace(/(?<!\\)(`+)(?!`)[\s\S]+?(?<!`)\1(?!`)|\s*(?<!\\)<br\s*\/?>\s*/gi, (all, code: string | undefined) => (code ? all : " "));
@@ -117,7 +122,10 @@ const cellBreaks = (md: string) => {
 const strayMarks = (md: string) =>
   md.replace(/(?:^|\n)(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n\1[^\S\n]*(?=\n|$)|`[^`\n]+`|<sup\b[^>]*>\s*(?:<span\b[^>]*>\s*)?<a\s[^>]*href="#[^"]*"[^>]*>\s*(\[|&#91;)?(\d{1,4})(\]|&#93;)?\s*<\/a>\s*(?:<\/span>\s*)?<\/sup>/g,
     (all: string, _fence: string | undefined, open: string | undefined, n: string | undefined, close: string | undefined) =>
-      n === undefined ? all : new RegExp(`^\\[\\^${n}\\]:`, "m").test(md) ? `[^${n}]` : `<sup>${open ? "[" : ""}${n}${close ? "]" : ""}</sup>`);
+      n === undefined ? all : new RegExp(`^\\[\\^${n}\\]:`, "m").test(md) ? `[^${n}]` : `<sup>${open ? "[" : ""}${n}${close ? "]" : ""}</sup>`)
+    // A mark whose note is on another page (the Stanford Encyclopedia's notes.html) is a link to it.
+    .replace(/(?:^|\n)(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n\1[^\S\n]*(?=\n|$)|`[^`\n]+`|<sup\b[^>]*>\s*(?:\[|&#91;)?\s*<a\s[^>]*href="((?!#)[^"\s)]+)"[^>]*>\s*(\d{1,4})\s*<\/a>\s*(?:\]|&#93;)?\s*<\/sup>/g,
+      (all: string, _fence: string | undefined, href: string | undefined, n: string | undefined) => (n === undefined ? all : `[\\[${n}\\]](${href})`));
 
 /** Footnotes in a list Defuddle doesn't know (Wait But Why's second, "footnotes2" list): marked the
  *  way it reads them, so they become Markdown footnotes and their markers jump to them. A list is
@@ -407,12 +415,45 @@ async function quiet<T>(f: () => Promise<T>): Promise<T> {
   }
 }
 
-/** A title as the page's own heading shows it: "Интервальные повторения — Википедия" is "Интервальные повторения".
- *  Defuddle drops a site name it can match to the link ("- Wikipedia"), which misses one in another language. */
-function siteless(title: string, h1: string | undefined): string {
-  const h = h1?.replace(/\s+/g, " ").trim();
-  const rest = h && title.startsWith(h) ? title.slice(h.length) : "";
-  return rest.length <= 60 && /^\s+[-–—|·]\s+\S/.test(rest) ? h! : title;
+/** A title without its site or book. A page says which part is which in four ways: its own heading is the
+ *  title's start, with the rest after a dash or in brackets ("Интервальные повторения — Википедия", "Memory
+ *  (Stanford Encyclopedia of Philosophy)"); its top heading is the book and a heading under it the chapter
+ *  (an mdBook's "What is Ownership? - The Rust Programming Language"); it names its site (og:site_name); or its
+ *  address does (gutenberg.org's "| Project Gutenberg"). A dash none of them explains is the title's own.
+ *  Defuddle drops a site name it can match to the link ("- Wikipedia"), which misses these. */
+function siteless(title: string, page: { h1: string[]; h2: string[]; site?: string; url: string }): string {
+  // A docs heading ends with its link mark (Sphinx's "#", "¶").
+  const flat = (s: string) => s.replace(/\s+/g, " ").trim().replace(/\s*[¶#]$/, "");
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+  const t = flat(title);
+  const h1 = page.h1.map(flat).filter(Boolean);
+  for (const h of h1) {
+    const rest = same(t.slice(0, h.length), h) ? t.slice(h.length) : "";
+    // The heading is the whole title: a dash in it is the title's own ("PEP 8 – Style Guide for Python Code").
+    if (!rest && same(t, h)) return t;
+    // In brackets a site is a name of several words; a year or a kind ("(2019)", "(planet)") is the title's own.
+    if (rest.length <= 60 && (/^\s+[-–—|·]\s+\S/.test(rest) || /^ \((?:[^()\s]+\s+){2,}[^()\s]+\)$/.test(rest))) return t.slice(0, h.length);
+    // A wiki titled "page in Site" over a heading "Site page" (nLab).
+    const wiki = t.match(/^(.+) in (\S+)$/);
+    if (wiki && same(h, `${wiki[2]} ${wiki[1]}`)) return wiki[1]!;
+  }
+  const cut = t.match(/^(.+)\s+[-–—|·]\s+(.+)$/);
+  if (!cut) return t;
+  const [, first, last] = cut as unknown as [string, string, string];
+  if (h1.some((h) => same(h, last)) && page.h2.map(flat).some((h) => same(h, first))) return first;
+  const letters = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const name = letters(last);
+  const host = (URL.parse(page.url)?.hostname ?? "").split(".").slice(0, -1).filter((l) => l.length >= 5 && l !== "www");
+  // The address names the site when the last part is that name, a word or two around it at most ("Project
+  // Gutenberg" at gutenberg.org): a part that only mentions it ("Create a Stripe customer") is the title's.
+  const named = (l: string) => name === l || ((name.startsWith(l) || name.endsWith(l)) && name.length <= l.length + 12) || (name.length >= 5 && (l.startsWith(name) || l.endsWith(name)));
+  return name && ((page.site && letters(page.site) === name) || host.some(named)) ? first : t;
+}
+
+/** What a page shows and says of itself that tells a title from its site: read before the reader changes the page. */
+function names(document: Document, url: string) {
+  const texts = (tag: string) => [...document.querySelectorAll(tag)].map((h) => h.textContent ?? "");
+  return { h1: texts("h1"), h2: texts("h2"), site: document.querySelector('meta[property="og:site_name"]')?.getAttribute("content") ?? undefined, url };
 }
 
 /** Some episode pages put the linked homepage masthead in the title. Use the nearest heading
@@ -879,6 +920,24 @@ function drawings(document: Document, url: string, spent: number): Asset[] {
   return assets;
 }
 
+/** A page that is plain text in `<pre>` (an RFC at rfc-editor.org, a mailing list's archive, an old manual): no
+ *  reader finds prose in it, so it was refused as "almost no text". It is read as the plain text it is. */
+function prePage(html: string, url: string): WebDoc | undefined {
+  if (!/<pre\b/i.test(html)) return undefined;
+  const { document } = parseHTML(html);
+  const pres = [...document.querySelectorAll("pre")].filter((p) => !p.parentElement?.closest("pre"));
+  const inPre = pres.reduce((n, p) => n + (p.textContent ?? "").trim().length, 0);
+  // The whole page's text: a page whose markup the parser reads oddly has a body with none of it (react.dev).
+  const all = Math.max(document.body?.textContent?.trim().length ?? 0, document.documentElement?.textContent?.trim().length ?? 0);
+  if (inPre < 1500 || inPre < all * 0.9) return undefined;
+  // Each block is a page where the text is paged: its running head and foot go as a text file's do.
+  const plain = plainText(pres.map((p) => p.textContent ?? "").join(pres.length >= 4 ? "\f\n" : "\n\n"), escapeMarkdown);
+  // Markdown shown as it is typed (a README in a <pre>) is for the page's own reader, as before.
+  if (plain.markdown) return undefined;
+  const title = document.querySelector("pre .h1")?.textContent ?? plain.title ?? document.querySelector("title")?.textContent;
+  return { title: title?.replace(/\s+/g, " ").trim() || url, markdown: plain.body };
+}
+
 async function readHtml(html: string, url: string, min: number): Promise<WebDoc> {
   if (!html.trim()) throw new Error("This HTML file is empty. Open the page in your browser and save a fresh copy, or paste its text here.");
   // A chat shared from Claude, as the browser drew it.
@@ -888,11 +947,14 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
   const notion = notionMarkdown(html, url);
   if (notion) {
     const title = parseHTML(html).document.querySelector("title")?.textContent?.trim();
-    return { title: title || url, markdown: notion };
+    return { title: title || url, markdown: unlinkFileNames(notion) };
   }
   const deck = speakerDeck(html, url);
+  const pre = prePage(html, url);
+  if (pre) return pre;
   if (deck) return deck;
   const { document } = parseHTML(html);
+  const sequence = html.includes("seq_contents") && courseSequence(document as unknown as Document, url);
   templatePost(document as unknown as Document);
   headingNumbers(document as unknown as Document);
   // A forum's thread, rebuilt for the reader; a link partway into one is refused, not read as the page.
@@ -900,6 +962,9 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
   // A byline only in the head's `<link rel="author" content="…">` (jaykmody.com), which the readers don't read (F162).
   const linked = document.querySelector('link[rel~="author"][content]')?.getAttribute("content") ?? undefined;
   try {
+    // A printed book's page numbers set in its text (Project Gutenberg's `<span class="pagenum">{ix}</span>`): they
+    // read as words mid-sentence and, where a chapter starts a page, as its heading.
+    for (const n of document.querySelectorAll(".pagenum, .pageno, .page-number")) if (/^[[{(]?\s*(?:p(?:age|g)?\.?\s*)?[\divxlc]+\s*[\]})]?$/i.test(n.textContent?.trim() ?? "")) n.remove();
     videoLinks(document as unknown as Document, url);
     videoCards(document as unknown as Document);
     embeddedTweets(document as unknown as Document);
@@ -920,7 +985,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     const shown = shownDate(document as unknown as Document);
     const charts = await drawCharts(document as unknown as Document, html);
     charts.push(...drawings(document as unknown as Document, url, charts.reduce((n, a) => n + a.data.length, 0)));
-    const h1 = document.querySelector("h1")?.textContent ?? undefined;
+    const named = names(document as unknown as Document, url);
     const paper = paperAuthors(document as unknown as Document);
     // linkedom's window is the real one where there is one (the iPhone's web view), and its
     // getComputedStyle throws on a parsed element: without a window Defuddle reads styles as it does on the Mac.
@@ -931,21 +996,26 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     for (const m of document.querySelectorAll('meta[property="og:image"], meta[name="twitter:image"], meta[name="sailthru.image.full"]')) m.remove();
     document.head?.insertAdjacentHTML("afterbegin", '<meta property="og:image" content="https://ore.invalid/none">');
     Object.defineProperty(document, "defaultView", { value: null });
-    const r = await quiet(() => Defuddle(document as unknown as Document, url, { markdown: true }));
+    // Every tab is part of a lesson, even short tabs that look like related links or a share footer.
+    const keepTabs = sequence ? { contentSelector: "article", removeExactSelectors: false, removePartialSelectors: false, removeLowScoring: false, removeContentPatterns: false } : {};
+    const r = await quiet(() => Defuddle(document as unknown as Document, url, { markdown: true, ...keepTabs }));
     const markdown = strayMarks(chartLinks(inlineMath(cellBreaks(htmlTables(r.content.trim())))));
-    if (markdown.length > min) {
+    if (markdown.length > (sequence ? 0 : min)) {
       // Only the charts the article kept (one in a sidebar is gone with it).
       const assets = charts.filter((a) => markdown.includes(`assets/${a.name}`));
-      return { title: siteless(r.title, h1) || url, author: paper ?? poster ?? cleanAuthor(r.author) ?? cleanAuthor(linked), published: cleanDate(r.published) ?? shown, markdown: markdown + "\n", ...(assets.length ? { assets } : {}) };
+      return { ...(sequence && sequence.video ? { lessonVideo: sequence.video } : {}), title: siteless(r.title, named) || url, author: paper ?? poster ?? cleanAuthor(r.author) ?? cleanAuthor(linked), published: cleanDate(r.published) ?? shown, markdown: markdown + "\n", ...(assets.length ? { assets } : {}) };
     }
   } catch {
     // fall through to Readability
   }
+  if (sequence) throw new Error("This course tab couldn’t be read. Open the lesson and add it from your browser.");
+  let named: ReturnType<typeof names> | undefined;
   const r = (() => {
     try {
       const plain = parseHTML(html).document as unknown as Document;
       templatePost(plain);
       headingNumbers(plain);
+      named = names(plain, url);
       return new Readability(plain).parse();
     }
     catch { return null; } // malformed input follows the same actionable no-text refusal
@@ -955,5 +1025,5 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     .split(/\n\s*\n/)
     .map((p) => p.replace(/\s+/g, " ").trim())
     .filter(Boolean);
-  return { title: r.title || url, author: cleanAuthor(r.byline ?? undefined) ?? cleanAuthor(linked), markdown: paragraphs.join("\n\n") + "\n" };
+  return { title: (r.title && named ? siteless(r.title, named) : r.title) || url, author: cleanAuthor(r.byline ?? undefined) ?? cleanAuthor(linked), markdown: paragraphs.join("\n\n") + "\n" };
 }

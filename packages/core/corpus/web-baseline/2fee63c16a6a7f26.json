@@ -4,12 +4,10 @@
  "note": "Project Gutenberg HTML book, a whole novel on one page (public domain)",
  "fp": {
   "type": "article",
-  "title": "Pride and prejudice | Project Gutenberg",
-  "words": 128879,
+  "title": "Pride and prejudice",
+  "words": 128374,
   "headings": [
    "## PRIDE. and PREJUDICE",
-   "## {ix}",
-   "## {xxv}",
    "## Chapter I.",
    "## I hope Mr. Bingley will like it. CHAPTER II.",
    "## He rode a black horse. CHAPTER III.",
@@ -80,10 +78,6 @@
   "last": "tooks court chancery lane london end of the project gutenberg ebook 1342"
  },
  "flags": [
-  {
-   "rule": "heading-looks-like-code",
-   "detail": "2: “{ix}”, “{xxv}”"
-  },
   {
    "rule": "line-repeated",
    "detail": "1, most “\\[*Copyright 1894 by George Allen.*\\]” ×10"

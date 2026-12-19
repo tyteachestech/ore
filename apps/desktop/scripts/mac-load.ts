@@ -49,7 +49,11 @@ export function isTylers(dir: string, home = homedir()): boolean {
 export const isClaude = (command: string) =>
   /^(\S*\/)?claude(\s|$)|\/claude\.app\/Contents\/MacOS\/claude(\s|$)|^\/Applications\/Claude\.app\/|\/Contents\/Helpers\/disclaimer\s|\.claude\/shell-snapshots\//i.test(command);
 
-/** Processes started from `dir` (its path in their command or their working folder inside it), never `self`,
+// Codex starts these tools in the checkout too. Their working directory is not evidence of a test run.
+const isConnector = (command: string) =>
+  /^\S*\/cua_node\/bin\/node(?:_repl)?(?:\s|$)|^\S*\/activitywatch-mcp-server-py\/bin\/python(?:\s|$)/.test(command);
+
+/** Processes started from `dir` (working folder, executable or script), never `self`,
  *  its ancestors or its process group, and never a Claude session. */
 export function toStop(procs: Proc[], dir: string, self: number, spareGroup = true): number[] {
   const byPid = new Map(procs.map((p) => [p.pid, p]));
@@ -57,10 +61,18 @@ export function toStop(procs: Proc[], dir: string, self: number, spareGroup = tr
   for (let p = byPid.get(self); p && !keep.has(p.pid); p = byPid.get(p.ppid)) keep.add(p.pid);
   const group = spareGroup ? byPid.get(self)?.pgid : undefined;
   const inside = (path?: string) => !!path && (path === dir || path.startsWith(dir + "/"));
-  const named = (command: string) => command.split(dir).slice(1).some((after) => after === "" || /^[\/\s"']/.test(after));
+  // A neighbouring run can inspect this checkout with git -C or mention it in
+  // a shell command. Only a program or script launched here belongs to us.
+  const launchedHere = (command: string) => {
+    // ps flattens arguments. Leave an ambiguous path to another checkout alone.
+    if (command.includes("/../")) return false;
+    if (inside(command)) return true;
+    const script = command.match(/^(?:\S*\/)?(?:bun(?:\s+run)?|node|sh|bash|zsh|python3?)\s+(.+)$/)?.[1];
+    return inside(script);
+  };
   return procs
-    .filter((p) => !keep.has(p.pid) && p.pgid !== group && !isClaude(p.command))
-    .filter((p) => named(p.command) || inside(p.cwd))
+    .filter((p) => !keep.has(p.pid) && p.pgid !== group && !isClaude(p.command) && !isConnector(p.command))
+    .filter((p) => inside(p.cwd) || launchedHere(p.command))
     .map((p) => p.pid);
 }
 

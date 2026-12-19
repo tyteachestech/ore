@@ -2,6 +2,7 @@
 # image sat unbuildable after the patched defuddle (F1214). Only when what the image is built from changes.
 name: cloud
 on:
+  workflow_dispatch:
   pull_request:
     paths: [packages/cloud/**, packages/core/**, patches/**, package.json, bun.lock, .bun-version, .dockerignore, .github/workflows/cloud.yml]
   push:
@@ -22,7 +23,12 @@ jobs:
         with:
           # Only the files checked out are fetched: history holds 1.4 GB of old review pictures (CLAUDE.md, "Review pictures stay out of git").
           filter: blob:none
-      - run: docker build -f packages/cloud/deploy/Dockerfile -t ore-cloud .
+      # The pinned base is public. A runner's saved registry login can be
+      # rejected before Docker even reads the image metadata.
+      - name: Build the import image
+        run: |
+          config=$(mktemp -d "$RUNNER_TEMP/ore-docker.XXXXXX")
+          DOCKER_CONFIG="$config" docker build -f packages/cloud/deploy/Dockerfile -t ore-cloud .
       # The import server starts in the image, with no secrets, and answers the check Cloudflare makes.
       - run: |
           docker run -d --name ore-cloud -p 8080:8080 ore-cloud

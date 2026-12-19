@@ -29,7 +29,7 @@ export function syncAttempt(report: ReturnType<typeof syncTeller>): typeof repor
 
 export function syncTeller(device: string, say: SyncSay) {
   const told = new Set<string>();
-  return (r: Pick<Result, "changed" | "conflicts" | "refused" | "pending"> | Error) => {
+  return (r: Pick<Result, "changed" | "conflicts" | "replaced" | "refused" | "pending"> | Error) => {
     problem = r instanceof Error ? r.message : r.refused || (r.pending ? "Some changes are waiting. Ore will retry automatically." : "");
     if (typeof window !== "undefined") window.dispatchEvent(new window.Event(SYNC_UPDATED));
     if (r instanceof Error) {
@@ -42,6 +42,14 @@ export function syncTeller(device: string, say: SyncSay) {
     for (const p of r.conflicts) say(/^(?:items|skills)\/.+\/notes\.md$/.test(p)
       ? "Both devices edited this note. See Note history in Settings › Ore Cloud."
       : `Changed on both devices: kept ${device}’s, the other is a version. ${p.split("/").pop()}`, "info");
+    // One line however many: a device that lost its history can hold hundreds.
+    if (r.replaced?.length) {
+      const [n, own] = [r.replaced.length, device[0]!.toUpperCase() + device.slice(1)];
+      const where = /Mac/.test(device) ? "in the library’s .ore/conflicts folder" : `on ${device}`;
+      say(n === 1
+        ? `The synced copy of ${r.replaced[0]!.split("/").pop()} replaced the one on ${device}. ${own}’s copy is set aside ${where}.`
+        : `The synced copies of ${n} files replaced the ones on ${device}. ${own}’s copies are set aside ${where}.`, "info");
+    }
     if (!r.pending) told.delete("pending");
     else if (!r.refused && !told.has("pending")) (told.add("pending"), say(problem, "info"));
     if (!r.refused) told.delete("refused");

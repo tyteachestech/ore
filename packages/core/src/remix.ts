@@ -1,3 +1,4 @@
+import { visibleWords } from "./marks.ts";
 import { z } from "zod";
 import { findAnnotation } from "./annotations.ts";
 import { findCard, hasBlank, rubricProblem, type Card, type CardEdit } from "./cards.ts";
@@ -191,7 +192,7 @@ export async function remixCard(lib: Library, ref: string): Promise<{ card: stri
   if (card.meta.annotation) {
     try {
       const { annotation } = findAnnotation(lib, card.meta.annotation);
-      passage = { text: annotation.exact, note: annotation.note?.trim() || undefined };
+      if (annotation.status !== "deleted") passage = { text: annotation.exact, note: visibleWords(annotation).trim() || undefined };
     } catch {
       // the highlight is gone; the card alone bounds the variant
     }
@@ -308,19 +309,22 @@ export async function restoreVariant(lib: Library, cardRef: string, variantRef: 
 
 /** E in review on a variant edits the variant, not the original (D66). */
 export async function setVariant(lib: Library, cardRef: string, variantRef: string, edit: CardEdit): Promise<Variant> {
-  return withLock(paths.lock(lib), () => {
-    const v = findVariant(lib, cardRef, variantRef);
-    if (edit.rubric) {
-      const problem = rubricProblem("prompt", edit.rubric);
-      if (problem) throw new Error(problem);
-      // Each point stands for one of the original's (maps): reword them, don't add or drop one.
-      if (edit.rubric.length !== v.rubric.length) throw new Error(`This version keeps its ${v.rubric.length} key points: reword them, or drop the version for the original.`);
-    }
-    // A version is always the AI's: an Undo back to "no stamp" (null) keeps the one it has.
-    const next = { ...v, ...(edit.ai ? { ai: AiStamp.parse(edit.ai) } : {}), rev: v.rev + 1, question: edit.question?.trim() || v.question, answer: edit.answer?.trim() || v.answer, rubric: edit.rubric?.map((p) => p.trim()) ?? v.rubric };
-    appendJsonl(paths.variants(lib, v.card), VariantSchema.parse(next));
-    return next;
-  });
+  return withLock(paths.lock(lib), () => writeVariantContent(lib, cardRef, variantRef, edit));
+}
+
+/** Like writeCardContent, the caller holds the lock through the read and the write. */
+export function writeVariantContent(lib: Library, cardRef: string, variantRef: string, edit: CardEdit): Variant {
+  const v = findVariant(lib, cardRef, variantRef);
+  if (edit.rubric) {
+    const problem = rubricProblem("prompt", edit.rubric);
+    if (problem) throw new Error(problem);
+    // Each point stands for one of the original's (maps): reword them, don't add or drop one.
+    if (edit.rubric.length !== v.rubric.length) throw new Error(`This version keeps its ${v.rubric.length} key points: reword them, or drop the version for the original.`);
+  }
+  // A version is always the AI's: an Undo back to "no stamp" (null) keeps the one it has.
+  const next = { ...v, ...(edit.ai ? { ai: AiStamp.parse(edit.ai) } : {}), rev: v.rev + 1, question: edit.question?.trim() || v.question, answer: edit.answer?.trim() || v.answer, rubric: edit.rubric?.map((p) => p.trim()) ?? v.rubric };
+  appendJsonl(paths.variants(lib, v.card), VariantSchema.parse(next));
+  return next;
 }
 
 /** For us, never shown to him (D66): pass rates (Good or Easy) on variants vs the original, over

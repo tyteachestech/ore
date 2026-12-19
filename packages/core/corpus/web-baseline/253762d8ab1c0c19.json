@@ -4,7 +4,7 @@
  "note": "mdBook, The Rust Book (MIT or Apache-2.0)",
  "fp": {
   "type": "article",
-  "title": "What is Ownership? - The Rust Programming Language",
+  "title": "What is Ownership?",
   "words": 3837,
   "headings": [
    "## What Is Ownership?",

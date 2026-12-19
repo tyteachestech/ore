@@ -99,11 +99,11 @@ test("a type and a note given before the save lands are kept through it, and wri
   await tick();
   // The library's copy has neither yet: his stay on screen.
   expect(t.hl.list()[0]).toMatchObject({ id: "b", intent: "card", note: "why it matters" });
-  (await t.last("annotate b --intent card")).ok();
+  (await t.last("annotate b --mark card --enabled true")).ok();
   await tick();
-  (await t.last("annotate b --note=why it matters --note-was=")).ok();
+  (await t.last("annotate b --field keep --note=why it matters --note-was=")).ok();
   await tick();
-  expect(t.said()).toEqual(["Highlighted", "Changed to Key point", "Highlight note saved"]);
+  expect(t.said()).toEqual(["Highlighted", "Added Key point", "Highlight note saved"]);
   expect(t.landed()).toBe(2);
 });
 
@@ -124,21 +124,21 @@ test("⌘Z right after a drag takes the new highlight back once its save is in, 
   await tick();
   expect(t.ids()).toEqual(["b"]);
   expect(t.page).toEqual(["off b", "on b"]);
-  (await t.last("annotate b --status open --intent keep --note=")).fail("offline");
+  (await t.last("annotate b --status open --marks= --field keep --note=")).fail("offline");
   await expect(redo).rejects.toThrow("offline");
   await tick();
   // A Redo that fails leaves it gone again; the history says why.
   expect(t.ids()).toEqual([]);
 });
 
-test("a passage already highlighted gives that highlight back: no second one, no step, its new span taken", async () => {
+test("a passage already highlighted gives that highlight back: no second one, its step resizes the original", async () => {
   const t = open([ann("a", { intent: "question", note: "why?", start: 10, end: 20 })]);
   const { seen, save } = making(t);
   save.ok(ann("a", { start: 5, end: 20, exact: "longer", rev: 2 }));
   await tick();
   expect(seen).toEqual(["saved a (was there), the list says a,pending-1", "shown a existing, the list says a"]);
   expect(t.hl.list()[0]).toMatchObject({ id: "a", intent: "question", note: "why?", start: 5, exact: "longer", rev: 2 });
-  expect(t.steps[0]!.forgotten).toBe(true);
+  expect(t.steps[0]!.forgotten).toBe(false);
 });
 
 test("a highlight whose save fails leaves the list and the history", async () => {
@@ -158,10 +158,10 @@ test("a type that fails to save goes back to what it was, off the history, and s
   const done = t.hl.setIntent("a", "card", true, (b) => (back = b));
   expect(t.hl.list()[0]!.intent).toBe("card");
   expect(back).toBeDefined();
-  (await t.last("annotate a --intent card")).fail("offline");
+  (await t.last("annotate a --mark card --enabled true")).fail("offline");
   await done;
   expect(t.hl.list()[0]!.intent).toBe("keep");
-  expect(t.steps[0]).toMatchObject({ message: "Changed to Key point", forgotten: true });
+  expect(t.steps[0]).toMatchObject({ message: "Added Key point", forgotten: true });
   expect(t.steps[1]).toMatchObject({ kind: "error" });
 });
 
@@ -171,27 +171,27 @@ test("a type's Undo writes the old type after it, and one that fails is the hist
   const undo = t.steps[0]!.undo!();
   await tick();
   expect(t.hl.list()[0]!.intent).toBe("keep");
-  (await t.last("annotate a --intent question")).ok(); // the Undo's write waits its turn
+  (await t.last("annotate a --mark question --enabled true")).ok(); // the Undo's write waits its turn
   await tick();
-  (await t.last("annotate a --intent keep")).fail("offline");
+  (await t.last("annotate a --mark question --enabled false")).fail("offline");
   await expect(undo).rejects.toThrow("offline");
   await tick();
   expect(t.hl.list()[0]!.intent).toBe("question");
-  expect(t.said()).toEqual(["Changed to Question"]); // no second step, no toast of its own
+  expect(t.said()).toEqual(["Added Question"]); // no second step, no toast of its own
 });
 
 test("the same type again changes nothing on the history", async () => {
   const t = open([ann("a", { intent: "card" })]);
   void t.hl.setIntent("a", "card");
   expect(t.steps).toEqual([]);
-  (await t.last("annotate a --intent card")).ok();
+  (await t.last("annotate a --mark card --enabled true")).ok();
 });
 
 test("a note that fails to save is kept for the next time its highlight opens", async () => {
   const t = open([ann("a", { note: "old" })]);
   const done = t.hl.setNote("a", "new words");
   expect(t.hl.list()[0]!.note).toBe("new words");
-  (await t.last("annotate a --note=new words --note-was=old")).fail("offline");
+  (await t.last("annotate a --field keep --note=new words --note-was=old")).fail("offline");
   await done;
   expect(t.hl.list()[0]!.note).toBe("old");
   expect(t.unsaved.get("a")).toEqual({ note: "new words", was: "old" });
@@ -203,7 +203,7 @@ test("a note that fails to save is kept for the next time its highlight opens", 
   expect(t.steps[0]!.forgotten).toBe(true);
   expect(t.steps.filter((s) => s.undo && !s.forgotten)).toHaveLength(1);
   expect(t.steps.at(-1)!.held).toBeInstanceOf(Promise);
-  (await t.last("annotate a --note=new words --note-was=old")).ok();
+  (await t.last("annotate a --field keep --note=new words --note-was=old")).ok();
   await again;
   expect(t.unsaved.has("a")).toBe(false);
   expect(t.steps.at(-1)!.message).toBe("Highlight note saved");
@@ -232,7 +232,7 @@ test("a removed highlight goes at once with its step held for the write, and com
   void t.steps[2]!.undo!();
   expect(t.hl.find("a")).toMatchObject({ intent: "card", note: "why" });
   await tick();
-  (await t.last("annotate a --status open --intent card --note=why")).ok();
+  (await t.last("annotate a --status open --marks=card --field keep --note=why")).ok();
 });
 
 test("a fresh highlight he drops leaves no step behind", async () => {
@@ -369,7 +369,7 @@ test("a highlight he removed stays gone, and one ⌘Z brought back stays, when t
   expect(t.ids()).toEqual(["b", "a"]);
   t.hl.read([ann("b")], true, t.hl.reading()); // the library still has it deleted
   expect(t.ids()).toEqual(["b", "a"]);
-  (await t.last("annotate a --status open --intent card --note=")).ok();
+  (await t.last("annotate a --status open --marks=card --field keep --note=")).ok();
   await tick();
   t.hl.read([ann("b"), ann("a", { intent: "card", rev: 3 })], true, t.hl.reading());
   expect(t.hl.find("a")!.rev).toBe(3);
@@ -412,9 +412,9 @@ test("a typed key point still saving takes a change under its saved id", async (
   expect(closed).toBe(false); // the closing count waits for the key point's save
   save.ok(ann("b", { point: true, intent: "card", note: "a line" }));
   await made;
-  (await t.last("annotate b --intent question")).ok();
+  (await t.last("annotate b --mark question --enabled true")).ok();
   await tick();
-  expect(t.hl.list()[0]).toMatchObject({ id: "b", intent: "question" });
+  expect(t.hl.list()[0]).toMatchObject({ id: "b", marks: ["card", "question"], note: "a line" });
   expect(t.steps.filter((s) => s.kind === "error")).toEqual([]);
 });
 
@@ -463,14 +463,14 @@ test("a type set on a new highlight while it saves stays when the save gives bac
   save.ok(ann("a", { rev: 2 }));
   await tick();
   expect(t.hl.list()).toMatchObject([{ id: "a", intent: "question" }]);
-  (await t.last("annotate a --intent question")).ok();
+  (await t.last("annotate a --mark question --enabled true")).ok();
 });
 
 test("a change or a removal that landed while an older read was out stays when that read arrives", async () => {
   const t = open([ann("a"), ann("b")]);
   const since = t.hl.reading();
   void t.hl.setIntent("a", "question");
-  (await t.last("annotate a --intent question")).ok();
+  (await t.last("annotate a --mark question --enabled true")).ok();
   const gone = t.hl.remove("b");
   (await t.last("annotate b --status deleted")).ok();
   await gone;
@@ -499,7 +499,7 @@ test("the closing count waits for every change still saving, the ones begun mean
   t.sent[0]!.ok();
   await tick();
   expect(done).toBe(false);
-  (await t.last("annotate a --note=why --note-was=")).fail("offline"); // a failed write has settled too
+  (await t.last("annotate a --field keep --note=why --note-was=")).fail("offline"); // a failed write has settled too
   await tick();
   await tick();
   expect(done).toBe(true);
@@ -516,7 +516,7 @@ test("Undo after removing a highlight restores it with the note that was still s
   const newest = t.steps.filter((s) => s.undo && !s.forgotten).at(-1)!;
   expect(newest.message).toBe("Highlight removed");
   const undo = newest.undo!();
-  (await t.last("annotate a --status open --intent keep --note=valuable note")).ok();
+  (await t.last("annotate a --status open --marks= --field keep --note=valuable note")).ok();
   await undo;
   expect(t.hl.find("a")?.note).toBe("valuable note");
 });
@@ -564,7 +564,7 @@ test("an older note failure on a stand-in cannot hide an edit under its saved id
 test("Undo of a note change leaves a note restored since, and says so", async () => {
   const t = open([ann("a", { note: "B" })]);
   const done = t.hl.setNote("a", "C");
-  (await t.last("annotate a --note=C --note-was=B")).ok(ann("a", { rev: 2, note: "C" }));
+  (await t.last("annotate a --field keep --note=C --note-was=B")).ok(ann("a", { rev: 2, note: "C" }));
   await done;
   t.hl.read([ann("a", { rev: 1, note: "A" })], false); // git checkout <sha> -- annotations, then the window comes back
   expect(t.hl.list()[0]!.note).toBe("A");
@@ -580,7 +580,7 @@ test("Undo of a note change leaves a note restored since, and says so", async ()
 test("a note the library kept above another window's shows as stored, and its Undo leaves both and says so", async () => {
   const t = open([ann("a", { note: "old" })]);
   const done = t.hl.setNote("a", "mine");
-  (await t.last("annotate a --note=mine --note-was=old")).ok({ ...ann("a", { rev: 3, note: "theirs\n\nmine" }), merged: true });
+  (await t.last("annotate a --field keep --note=mine --note-was=old")).ok({ ...ann("a", { rev: 3, note: "theirs\n\nmine" }), merged: true });
   await done;
   expect(t.hl.list()[0]!.note).toBe("theirs\n\nmine");
   expect(t.steps.some((s) => s.message.includes("Both are kept"))).toBe(true);
@@ -589,4 +589,76 @@ test("a note the library kept above another window's shows as stored, and its Un
   await tick();
   expect(t.sent.length).toBe(sentBefore);
   expect(t.hl.list()[0]!.note).toBe("theirs\n\nmine");
+});
+
+test("one passage can request practice, ask a question and plan a try before its first save lands", async () => {
+  const t = open();
+  const { save } = making(t);
+  void t.hl.setIntent("pending-1", "card");
+  void t.hl.setIntent("pending-1", "apply");
+  void t.hl.setIntent("pending-1", "question");
+  save.ok(ann("b"));
+  await tick();
+  expect(t.hl.list()).toHaveLength(1);
+  expect(t.hl.find("b")).toMatchObject({ intent: "card", marks: ["card", "question", "apply"] });
+  for (const mark of ["card", "apply", "question"]) (await t.last(`annotate b --mark ${mark} --enabled true`)).ok();
+  await t.hl.allSaved();
+  const undo = t.steps[3]!.undo!();
+  (await t.last("annotate b --mark question --enabled false")).ok();
+  await undo;
+  expect(t.hl.find("b")!.marks).toEqual(["card", "apply"]);
+});
+
+test("a failed plan save and a merged question leave the note and each other alone, even after hiding the fields", async () => {
+  const t = open([ann("a", { intent: "question", note: "What?", status: "done" })]);
+  void t.hl.setIntent("a", "apply");
+  void t.hl.setNote("a", "Remember this");
+  void t.hl.setNote("a", "When?", "question");
+  void t.hl.setNote("a", "On Friday", "apply");
+  void t.hl.setIntent("a", "keep");
+  expect(t.hl.find("a")).toMatchObject({ marks: [], note: "Remember this", questionText: "When?", plan: "On Friday", questionStatus: "done" });
+  (await t.last("annotate a --mark apply --enabled true")).ok();
+  (await t.last("annotate a --field keep --note=Remember this --note-was=")).ok();
+  (await t.last("annotate a --field question --note=When? --note-was=What?")).ok({ ...t.hl.find("a"), questionText: "Where?\n\nWhen?", merged: true });
+  (await t.last("annotate a --field apply --note=On Friday --note-was=")).fail("offline");
+  (await t.last("annotate a --marks=")).ok();
+  await t.hl.allSaved();
+  const undo = t.steps[4]!.undo!();
+  (await t.last("annotate a --marks=question,apply")).ok();
+  await undo;
+  expect(t.hl.find("a")).toMatchObject({ marks: ["question", "apply"], note: "Remember this", questionText: "Where?\n\nWhen?", status: "done" });
+  expect(t.hl.find("a")?.plan).toBeUndefined();
+  expect(t.unsaved.get("a:apply")).toEqual({ note: "On Friday", was: "" });
+});
+
+test("extending a try with a key point keeps the plan and shows the new mark from the save", async () => {
+  const t = open([ann("older", { intent: "apply", note: "Try this today" })]);
+  t.hl.create(["highlight", "src", "--intent", "card"], ann("pending-2", { intent: "card" }), {
+    saved: () => {}, shown: () => {}, failed: () => {},
+  });
+  t.sent[0]!.ok(ann("older", { intent: "card", marks: ["card", "apply"], plan: "Try this today", rev: 2 }));
+  await t.hl.allSaved();
+  expect(t.hl.list()).toMatchObject([{ id: "older", marks: ["card", "apply"], plan: "Try this today" }]);
+});
+
+test("undoing an extension by shortcut takes back its new Try it in the same step and preserves a later Question", async () => {
+  const t = open([ann("a", { intent: "card", exact: "one", end: 3 })]);
+  const ranges: boolean[] = [];
+  t.hl.create(["highlight", "src", "--intent", "apply"], ann("pending-2", { intent: "apply" }), {
+    saved: () => {}, shown: () => {}, failed: () => {}, moved: (on: boolean) => ranges.push(on),
+  });
+  t.sent[0]!.ok(ann("a", { intent: "card", exact: "one two", end: 7, marks: ["card", "apply"], rev: 2 }));
+  await t.hl.allSaved();
+  t.hl.read([ann("a", { intent: "card", exact: "one two", end: 7, marks: ["card", "question", "apply"], rev: 3 })], true, t.hl.reading());
+  const steps = t.steps.filter((s) => !s.forgotten);
+  expect(steps).toHaveLength(1);
+  const back = steps[0]!.undo!();
+  (await t.last("annotate a --exact=one --start 0 --mark apply --enabled false")).ok();
+  await back;
+  expect(t.hl.find("a")).toMatchObject({ exact: "one", marks: ["card", "question"] });
+  const again = steps[0]!.redo!();
+  (await t.last("annotate a --exact=one two --start 0 --mark apply --enabled true")).ok();
+  await again;
+  expect(t.hl.find("a")).toMatchObject({ exact: "one two", marks: ["card", "question", "apply"] });
+  expect(ranges).toEqual([false, true]);
 });

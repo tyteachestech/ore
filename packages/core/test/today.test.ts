@@ -1,5 +1,7 @@
-import { describe, expect, test } from "bun:test";
-import { copyFileSync, cpSync, readFileSync, writeFileSync } from "node:fs";
+import { describe, expect, spyOn, test } from "bun:test";
+import * as db from "../src/db.ts";
+import * as reviews from "../src/reviews.ts";
+import { copyFileSync, cpSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { findCard, writeCardContent, writeCardMeta, writeNewCard } from "../src/cards.ts";
 import { addSnippet } from "../src/ingest/index.ts";
@@ -13,8 +15,9 @@ import { calibration, raterStats } from "../src/stats.ts";
 import { addSkill, archiveSkill, loadSkills, reviewSettings, setAiVendor, setReviewSettings, setSkillLook } from "../src/skills.ts";
 import { NO_SKILL } from "../src/no-skill.ts";
 import { cardHistory, dueQueue, libraryStats, recordReview, undoReview } from "../src/study.ts";
-import { level, nextLevelAt, reminderNote, skillGrowth, skillStrength, SOLID_DAYS, today } from "../src/today.ts";
+import { level, nextLevelAt, reminderNote, reviewOpening, skillGrowth, skillStrength, SOLID_DAYS, today } from "../src/today.ts";
 import { tempLibrary } from "./helpers.ts";
+import { readProbe } from "./helpers/read-probe.ts";
 
 /** Drafts wait until the day after they were written (D65), so queue checks run a day later. */
 // Tomorrow at midday, not at this minute: a test that steps a few minutes on must stay in the same day. Run at
@@ -28,6 +31,20 @@ async function library(n: number, skills = ["learning"]) {
     writeNewCard(lib, { kind: "card", item: item.meta.id, skills, topics: ["spacing"], content_type: "fact", question: `Q${i}?`, answer: "A", rubric: [] }));
   return { lib, item, cards };
 }
+
+test("Today carries the current picker labels only for skills with exercises due", async () => {
+  const { lib } = await library(1, ["learning", "teaching"]);
+  await setSkillLook(lib, "learning", { hook: "Don't send this to the picker.", color: "red" });
+  const names = loadSkills(lib).skills.filter((k) => ["learning", "teaching"].includes(k.id));
+  expect(names).toHaveLength(2);
+  const now = T();
+  const choices = () => today(lib, now).review_skills;
+  expect(choices()).toEqual(names.map(({ id, name, icon, color, priority }) => ({ id, name, icon, color, priority })));
+  await archiveSkill(lib, "teaching", true);
+  expect(choices()?.map((s) => s.id)).toEqual(["learning"]);
+  await setReviewSettings(lib, { new_per_day: 0 });
+  expect(choices()).toEqual([]);
+});
 
 /** A second device: a copy of the library that hasn't seen the first's reviews since. Its logs come back with `merge`. */
 function offline(lib: { root: string }) {
@@ -132,6 +149,73 @@ describe("AI vendor setting", () => {
 });
 
 describe("new-card limit and skill filter (D58, D60)", () => {
+  test("Home includes a quick quiz miss that arrives as the index opens (F1567)", async () => {
+    const { lib, cards } = await library(1);
+    const now = T();
+    const card = cards[0]!.meta.id;
+    await recordReview(lib, card, { rating: 1, confidence: 1, now });
+    const file = reviewLogFiles(lib)[0]!;
+    renameSync(file, file + ".held");
+    // Both the full search index and the focused scheduling read open the
+    // database here. Make the file arrive before either can scan the logs.
+    const open = db.openDb;
+    const opening = spyOn(db, "openDb").mockImplementationOnce((lib, waitMs) => {
+      renameSync(file + ".held", file);
+      return open(lib, waitMs);
+    });
+    try {
+      expect(today(lib, now)).toMatchObject({ due: 1, caught_up: false, new_today: 1 });
+    } finally {
+      opening.mockRestore();
+    }
+  });
+
+  for (const view of ["Home", "Review"]) test(`${view} counts a Good that arrives after the index opens without queuing it again (F1878)`, async () => {
+    const { lib, cards } = await library(1);
+    const now = T();
+    const card = cards[0]!.meta.id;
+    await recordReview(lib, card, { rating: 3, confidence: 2, now: new Date(now.getTime() - 90 * 864e5) });
+    await recordReview(lib, card, { rating: 3, confidence: 2, elapsed_ms: 60_000, now });
+    const file = reviewLogFiles(lib).at(-1)!;
+    renameSync(file, file + ".held");
+    // One new file, one replacement with the same name.
+    if (view === "Review") writeFileSync(file, "");
+    expect(today(lib, now).due).toBe(1);
+    const read = reviews.reviewHistory;
+    const arrival = spyOn(reviews, "reviewHistory").mockImplementationOnce((lib) => {
+      renameSync(file + ".held", file);
+      return read(lib);
+    });
+    try {
+      if (view === "Home") expect(today(lib, now)).toMatchObject({ active_ms: 60_000, due: 0 });
+      else {
+        const start = reviewOpening(lib, now, { start: true });
+        expect(start.today).toMatchObject({ active_ms: 60_000, due: 0 });
+        expect(start.queue).toEqual([]);
+      }
+    } finally {
+      arrival.mockRestore();
+    }
+  });
+
+  test("Home counts the same due exercise, retry and selected draft as Start review", async () => {
+    const { lib, cards, item } = await library(4);
+    const now = T();
+    const past = new Date(now.getTime() - 30 * 864e5);
+    await recordReview(lib, cards[0]!.meta.id, { rating: 3, confidence: 2, now: past });
+    await recordReview(lib, cards[1]!.meta.id, { rating: 1, confidence: 1, now });
+    await setReviewSettings(lib, { new_per_day: 2 });
+    const prompt = writeNewCard(lib, {
+      kind: "prompt", item: item.meta.id, skills: [], topics: [], content_type: "fact",
+      question: "Explain spacing", answer: "Leave time between attempts.", rubric: [], from: "notes",
+    });
+    const queue = dueQueue(lib, now, { start: true });
+    expect(queue.map((e) => e.id)).toEqual([cards[0]!.meta.id, prompt.meta.id, cards[1]!.meta.id]);
+    const home = today(lib, now);
+    expect(home).toMatchObject({ due: 3, no_skill_due: 1, new_today: 1, new_waiting: 2, estimate_ms: 130_000 });
+    expect(home.skills.find((s) => s.skill === "learning")?.due).toBe(2);
+  });
+
   test("at most new_per_day unseen drafts a day, counting drafts already finished today", async () => {
     const { lib, cards } = await library(14);
     const at = T();
@@ -941,4 +1025,48 @@ test("Then and now never puts earlier words under a rewritten question", async (
   await startSession(lib, now);
   await recordReview(lib, card, { rating: 3, confidence: 2, answer: "The scope", now });
   expect((await endSession(lib, now)).then_now).toBeUndefined();
+});
+
+// F1742
+test("Home checks each indexed exercise once and still sees a file removed between launches", async () => {
+  const { lib, cards } = await library(3);
+  expect(today(lib).exercises).toBe(3);
+  const pathsSeen = cards.map((c) => paths.card(lib, c.meta.id));
+  const read = () => readProbe(lib, `
+    const { today } = await import(core + "today.ts");
+    active = true;
+    const result = today(lib);
+  `);
+  const before = read();
+  expect(before.result.exercises).toBe(3);
+  expect(before.checks.filter((p) => pathsSeen.includes(p)).sort()).toEqual(pathsSeen.sort());
+  renameSync(pathsSeen[0]!, pathsSeen[0]! + ".removed");
+  expect(read().result.exercises).toBe(2);
+});
+
+// F1716
+test("one skill command reads its exercises once for stats, strength and growth, and the next sees a new rating", async () => {
+  const { lib, cards: [c] } = await library(2);
+  const read = () => readProbe(lib, `
+    const { setSystemTime } = await import("bun:test");
+    setSystemTime(new Date("2026-06-01T12:00:00Z"));
+    const { skillStrength, skillGrowth } = await import(core + "today.ts");
+    const { LibraryIndex } = await import(core + "db.ts");
+    const { studyCommands } = await import(core + "../../cli/src/cmd-study.ts");
+    const cards = LibraryIndex.prototype.cards;
+    let lookups = 0;
+    LibraryIndex.prototype.cards = function() { lookups++; return cards.call(this); };
+    const { data } = await studyCommands.stats.run([], { skill: "learning" });
+    const result = { lookups, skill: data[0], growth: skillGrowth(lib, "learning"), strength: skillStrength(lib, "learning") };
+  `).result;
+  const before = read();
+  expect(before.skill).toMatchObject({ reviews: 0, strength: { new: 2 } });
+  expect(before.lookups).toBe(1);
+  await recordReview(lib, c!.meta.id, { rating: 3, confidence: 2, now: new Date("2026-05-31T12:00:00Z") });
+  const after = read();
+  expect(after.skill.reviews).toBe(1);
+  expect(after.skill.growth).toEqual(after.growth);
+  expect(after.skill.strength).toEqual(after.strength);
+  expect(after.skill.strength.new).toBe(1);
+  expect(after.lookups).toBe(1);
 });

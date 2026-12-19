@@ -35,7 +35,7 @@ function memSync(opts: { room?: number; history?: number; now?: () => number } =
 
 function memFiles(start: Record<string, string> = {}) {
   const map = new Map<string, Uint8Array>(Object.entries(start).map(([k, v]) => [k, enc.encode(v)]));
-  const files: Files = { list: async () => [...map.keys()], read: async (p) => map.get(p) ?? null, write: async (p, b) => void map.set(p, b), remove: async (p) => void map.delete(p) };
+  const files: Files = { list: async () => [...map.keys()], read: async (p) => map.get(p) ?? null, write: async (p, b) => void map.set(p, b), remove: async (p) => void map.delete(p), keep: async () => {} };
   return { files, map };
 }
 
@@ -150,6 +150,27 @@ describe("Ore Sync's routes", () => {
     const phone = t.device();
     await sync(phone.d);
     expect(dec.decode(phone.map.get("a.md")!)).toBe("v2");
+  });
+
+  test("replaced and deleted versions are listed for a restore, newest first, never a file's current one, and only to their owner", async () => {
+    let now = 1_000_000;
+    const t = await setup({ now: () => now });
+    const mac = t.device({ "a.md": "v1", "b.md": "b" });
+    await sync(mac.d);
+    now += 10;
+    mac.map.set("a.md", enc.encode("v2"));
+    await sync(mac.d);
+    now += 10;
+    mac.map.delete("b.md");
+    await sync(mac.d);
+    const list = await mac.d.remote.versions!();
+    expect(list.map((v) => [v.version, v.replaced])).toEqual([[1, 1_000_020], [1, 1_000_010]]);
+    expect(list.every((v) => /^[\w-]{43}$/.test(v.id) && v.size > 0)).toBe(true);
+    for (const v of list) expect((await mac.d.remote.blob(v.blob)).byteLength).toBe(v.size);
+    expect((await t.go("http://x/sync/versions")).status).toBe(401);
+    expect((await t.go("http://x/sync/versions", { method: "POST", headers: { authorization: `Bearer ${t.session}` } })).status).toBe(405);
+    const other = await t.as("002.someone");
+    expect(await (await t.go("http://x/sync/versions", { headers: { authorization: `Bearer ${other}` } })).json()).toEqual({ versions: [] });
   });
 
   test("deleting the account deletes the library, every version, and a device that syncs after starts it again", async () => {

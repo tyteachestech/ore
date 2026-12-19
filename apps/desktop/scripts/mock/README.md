@@ -4,6 +4,7 @@ Runs the desktop UI in a plain browser against a scratch library, through the re
 
 ```bash
 bun apps/desktop/scripts/mock/seed.ts /tmp/ore-mock          # realistic library: skills, sources, highlights, cards, due reviews
+bun apps/desktop/scripts/mock/seed-intl.ts /tmp/ore-intl     # the seed plus Arabic, Hebrew, CJK, Thai, Hindi, emoji, very long words, a podcast, a photo
 bun apps/desktop/scripts/mock/seed-big.ts /tmp/ore-big       # a year of use: ~240 sources, 14 skills, ~1000 reviews (views at scale)
 bun apps/desktop/scripts/mock/seed-demo.ts ~/OreDemo         # the library the product video is filmed on (below)
 ORE_LIBRARY=/tmp/ore-mock bun apps/desktop/scripts/mock/bridge.ts &   # :1421 (PORT= for another)

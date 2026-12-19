@@ -20,6 +20,17 @@ export function popupPlace(first: Box, last: Box, view: { top: number; bottom: n
   return { y, x: aim.x ?? near.left + near.width / 2, below: pinned || below };
 }
 
+/** A clear margin to the right of the page. Keep the pointer level with the selected line,
+ *  sliding the editor up near the foot. If either would be clipped, use the usual popup. */
+export function marginPlace(line: Box, gap: { left: number; right: number; top: number; bottom: number }, size: { width: number; height: number }) {
+  if (size.width > gap.right - gap.left || size.height > gap.bottom - gap.top) return null;
+  const mid = (line.top + line.bottom) / 2;
+  const top = Math.max(gap.top, Math.min(mid - 24, gap.bottom - size.height));
+  const pointer = mid - top;
+  if (pointer < GAP || pointer > size.height - GAP) return null;
+  return { left: gap.left + size.width / 2, top, pointer };
+}
+
 export type Side = "below" | "above";
 
 /** Where a menu opened at the caret goes (the note's / and [[ menus), in window coordinates, as Notion's

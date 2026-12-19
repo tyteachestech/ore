@@ -6,6 +6,7 @@ import { useSteady } from "./steady";
 import { aiMath, reply as math, wholeFormulas } from "./math-md";
 import { Grow } from "./Grow";
 import { Hint } from "./Hint";
+import { still } from "./SideCursor";
 import { listen } from "@tauri-apps/api/event";
 import { cancelOre, ore, oreJob, oreWith, opt, type CardFull, type AskReply, type SavedExerciseChat } from "./ore";
 import { is } from "./keys";
@@ -130,7 +131,7 @@ function AskThread({ card, answer, mole, missed, chat, setChat, save, onApply, o
   }, []);
   useEffect(() => {
     // Braces: newer engines return a promise from a smooth scrollIntoView, which an effect must not return.
-    end.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    end.current?.scrollIntoView({ block: "nearest", behavior: still() ? "auto" : "smooth" });
   }, [turns, busy]);
 
   /** `again`: Try again on a message that failed; it is in the thread already, and what he has typed since stays. */

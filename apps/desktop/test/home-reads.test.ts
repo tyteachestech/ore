@@ -5,7 +5,7 @@ import { readGuard } from "../src/reads";
 // SOAK-01: the home-race red script's held replies, without its browser/CLI.
 // Execute Home's actual read callbacks (as settings-saves.test.ts does), with local
 // state/cache sinks and deferred ore replies. No copied refresh implementation.
-function home() {
+function home(rereadLocal = async () => {}) {
   const source = readFileSync(new URL("../src/Home.tsx", import.meta.url), "utf8");
   const start = source.indexOf("  const [today, setToday]");
   const end = source.indexOf("  const [picking, setPicking]", start);
@@ -27,13 +27,13 @@ function home() {
     useEffect(fn: () => void | (() => void)) { const cleanup = fn(); if (cleanup) cleanups.push(cleanup); },
     useLayoutEffect(fn: () => void) { fn(); },
     useLibraryChanges: () => 0, useDay: () => "2026-11-24", reload: 0,
-    readGuard,
+    readGuard, rereadLocal,
     ore: () => new Promise<Snapshot>((resolve, reject) => replies.push({ resolve, reject })),
     lastToday: () => cached,
     rememberToday: (t: Snapshot) => { cached = t; },
     errorText: (e: Error) => e.message,
   };
-  const refresh: () => void = new Function(...Object.keys(deps), code + "; return refresh;")(...Object.values(deps));
+  const refresh: (retry?: boolean) => void = new Function(...Object.keys(deps), code + "; return refresh;")(...Object.values(deps));
   return {
     refresh,
     reply: async (n: number, minutes: number) => { replies[n]!.resolve({ goal_minutes: minutes }); await Promise.resolve(); },
@@ -94,4 +94,18 @@ test("SOAK-01: a Today reply after Home unmounts cannot update the shared cache"
   h.unmount();
   await h.reply(0, 10);
   expect(h.cached()).toBeNull();
+});
+
+test("Home's Try again first rechecks an unavailable local review file", async () => {
+  let scans = 0;
+  const h = home(async () => { scans++; });
+  await h.fail(0);
+  expect(scans).toBe(0);
+  h.refresh(true);
+  await Promise.resolve();
+  expect(scans).toBe(1);
+  await h.reply(1, 22);
+  await new Promise((r) => setTimeout(r, 0));
+  expect(h.shown()).toEqual({ goal_minutes: 22 });
+  expect(h.error()).toBeNull();
 });

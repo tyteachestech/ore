@@ -1,7 +1,8 @@
 import { type Locator } from "playwright";
 import { join } from "node:path";
-import { AGENTS, BRIDGE, failNext, foundOnScreen, hasCaret, highlightMenu, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, pickWithKeys, release, searchPick, select, settled, startReview, TESTING, textFile, until, typeFact } from "../harness";
+import { AGENTS, BRIDGE, failNext, foundOnScreen, hasCaret, highlightMenu, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, pickWithKeys, release, searchPick, select, settled, startReview, TESTING, textFile, until, typeFact, toRead } from "../harness";
 import { MAC_WALK, stepBody } from "../../scripts/nightly-walk";
+import { skillReady, visibility } from "../../scripts/bench-ux";
 
 journey("a sheet opened in the same moment as All sources keeps the keys: the list behind never takes them (F64)", async (page) => {
   // F64: the list takes the keys a frame after All sources is chosen. ⌘R inside that frame opened What to review, then
@@ -29,9 +30,21 @@ journey("Tab shows a focus ring on a control whose hover is a fill (Home's gear)
   if (ring !== "solid") throw new Error(`the focused gear shows outline ${ring}`);
 });
 
-journey("⌘K ↵ on Home starts review, never flips a display setting", async (page) => {
+journey("⌘K groups commands by task before typing and ↵ on Home starts review, never flips a display setting", async (page) => {
   await page.keyboard.press("Meta+k");
   await page.locator("[cmdk-item]").first().waitFor();
+  const tasks = await page.locator("[cmdk-group]").evaluateAll((groups) =>
+    groups.map((g) => [g.querySelector("[cmdk-group-heading]")?.textContent, ...[...g.querySelectorAll("[cmdk-item]")].map((r) => r.firstChild?.textContent)]),
+  );
+  for (const [heading, ...commands] of [
+    ["Practice", "Start review", "Tutor chat…"],
+    ["Capture", "Add source", "Open file", "Add page from browser tab"],
+    ["Go to", "All sources", "Feed", "To read", "Done"],
+    ["Preferences", "Ambience…", "Settings"],
+  ]) {
+    const rows = tasks.find(([name]) => name === heading);
+    if (!rows || commands.some((c) => !rows.includes(c))) throw new Error(`Expected ${heading} to include ${commands}. Got ${JSON.stringify(tasks)}`);
+  }
   await page.keyboard.press("Enter");
   // The picker, or straight into review when he picked "everything" before.
   await page.getByRole("dialog", { name: "What to review" }).or(page.locator(".review")).first().waitFor();
@@ -315,8 +328,8 @@ journey("⌘K: a match in the text opens the source at that place, the find bar 
 
 journey("⌘K: a match in a highlight's note opens that highlight; one in the source note opens the note on it", async (page) => {
   await searchPick(page, "hold for kids", `${TESTING} · question`);
-  const note = page.getByRole("dialog", { name: "Highlight" }).getByLabel("Note");
-  await until("the highlight's popup is open on its note", async () => (await note.isVisible()) && (await note.inputValue()) === "Does this hold for kids?");
+  const note = page.getByRole("dialog", { name: "Highlight" }).getByRole("textbox", { name: "Question", exact: true });
+  await until("the highlight's popup is open on its question", async () => (await note.isVisible()) && (await note.inputValue()) === "Does this hold for kids?");
   await page.keyboard.press("Escape");
   await searchPick(page, "just a measurement", `${TESTING} · source note`);
   await foundOnScreen(page, "just a measurement", ".mynotes-text");
@@ -327,7 +340,7 @@ journey("⌘K: a match in a skill note opens the skill's note scrolled to the wo
   await searchPick(page, "first coffee", "Habits · skill note");
   await page.locator(".skill-page").waitFor();
   await foundOnScreen(page, "first coffee", ".skill-note");
-  if (!(await page.locator(".skill-col.rail").evaluate((el) => el.scrollTop > 0))) throw new Error("the note didn't scroll to its end");
+  if (!(await page.locator(".skill-page").evaluate((el) => el.scrollTop > 0))) throw new Error("the note didn't scroll to its end");
   await page.locator(".find-bar input").waitFor();
   await page.keyboard.press("Escape");
   await until("Esc gives focus back to the note it searched", () => page.evaluate(() => !!document.activeElement?.closest(".skill-note")));
@@ -374,7 +387,7 @@ journey("in-place editors give focus back on Esc: the author, a skill's goal, a 
   await page.getByRole("textbox", { name: "Source note" }).waitFor({ state: "attached" });
   await page.keyboard.press("Escape");
   await page.locator(".sidebar .side-item:not(.side-main)").first().click();
-  const goal = page.locator("button.skill-goal");
+  const goal = page.locator(".skill-goal[role=button]");
   await goal.focus();
   const was = (await goal.innerText()).trim();
   await page.keyboard.press("Enter");
@@ -696,6 +709,19 @@ journey("a11y: a row is one control with its actions beside it (axe nested-inter
   if ((await focused()).inSide) throw new Error(`Tab inside the sidebar stopped on another of its items: ${(await focused()).label}`);
   await page.keyboard.press("Shift+Tab");
   await until("⇧Tab comes back to the item he left", async () => (await focused()).label === "Home");
+  const search = page.locator(".sidebar").getByRole("button", { name: "Search", exact: true });
+  if (!await search.count() || await search.locator("kbd").textContent() !== "⌘K") throw new Error("No Search with its shortcut above Home");
+  await page.keyboard.press("ArrowUp");
+  await until("↑ from Home reaches Search", () => search.evaluate((b) => document.activeElement === b));
+  for (const open of [() => page.keyboard.press("Enter"), () => search.click()]) {
+    await open();
+    const input = page.getByRole("dialog", { name: "Command palette" }).locator("input");
+    await until("Search opens the command field with the caret", () => input.evaluate((i) => document.activeElement === i));
+    await page.keyboard.press("Escape");
+    await until("Esc gives the keys back to Search", () => search.evaluate((b) => document.activeElement === b));
+  }
+  await page.keyboard.press("ArrowDown");
+  await until("↓ from Search reaches Home", async () => (await focused()).label === "Home");
   await page.keyboard.press("ArrowDown");
   await until("↓ moves to the next item", async () => (await focused()).label === "Feed");
   // Down to a skill's row, then → to its ⋯.
@@ -764,25 +790,18 @@ journey("a11y: gem counts say their meaning and reveal hints by keyboard (F114)"
   if (!(await home.evaluate((e) => e === document.activeElement))) throw new Error("Home count cannot be reached by Tab");
   await page.getByRole("tooltip").filter({ hasText: "recall" }).waitFor();
   await page.getByRole("button", { name: "Learning", exact: true }).first().click();
-  const trigger = page.locator(".hero-strength");
-  await trigger.click();
-  const pop = page.locator(".strength-pop");
-  if (!(await pop.getAttribute("aria-label"))) throw new Error("Gem breakdown dialog is unnamed");
-  const entries = pop.locator(".strength-legend > span");
-  if (!(await entries.count())) throw new Error("No gem states to check");
-  await pop.focus();
-  for (const entry of await entries.all()) {
-    const tree = await entry.ariaSnapshot();
-    if (!/Polished|Won back|Cut:|Nearly cut|Missed:|Rough:|Not reviewed/.test(tree)) throw new Error(`Gem state has no meaning: ${tree}`);
-    if ((await entry.getAttribute("tabindex")) !== "0") throw new Error("Gem meaning cannot be reached by keyboard");
-    await page.keyboard.press("Tab");
-    if (!(await entry.evaluate((e) => e === document.activeElement))) throw new Error(`Tab missed gem state: ${await entry.getAttribute("aria-label")}; focused ${await page.locator(":focus").evaluate((e) => e.outerHTML)}`);
-    await page.locator('.hint[data-state$="open"]').filter({ hasText: (await entry.getAttribute("aria-label"))!.split(" · ").slice(1).join(" · ") }).first().waitFor();
-  }
+  // The Mac's strength is one line at the foot of the side column (D440); what each gem means is written out in its popover.
+  const trigger = page.locator(".skill-strength-line");
+  if (!/cut gems?/.test((await trigger.getAttribute("aria-label")) ?? "")) throw new Error(`the strength line has no meaning: ${await trigger.getAttribute("aria-label")}`);
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  const pop = page.getByRole("dialog", { name: "How strong Learning is" });
+  await pop.waitFor();
+  const states = await pop.locator(".states li").allInnerTexts();
+  if (!states.length || states.some((t) => !/Polished|Won back|Cut|Nearly cut|Came loose|Rough|New/.test(t) || t.split("\n").length < 2)) throw new Error(`a gem state has no words: ${JSON.stringify(states)}`);
   await page.keyboard.press("Escape");
   await pop.waitFor({ state: "hidden" });
-  // Focus goes back to the gem once the breakdown has finished leaving.
-  await until("closing the breakdown puts focus back on its gem", async () => await trigger.evaluate((e) => e === document.activeElement));
+  await until("closing it puts focus back on the line", async () => await trigger.evaluate((e) => e === document.activeElement));
 });
 
 journey("a11y: the suggested rating has a keyboard focus ring (F115)", async (page) => {
@@ -826,13 +845,14 @@ journey("a11y: tutor citations and hovered secondary text meet AA contrast (F116
     }));
   };
   await page.getByRole("button", { name: "Learning", exact: true }).first().click();
+  await toRead(page);
   const row = page.locator(".row").filter({ hasText: TESTING }).first();
   await row.hover();
   await measure(row.locator(".kind-line"));
-  await page.locator(".hero-strength").hover();
-  const loose = page.locator(".hero-strength .near-goal > span:not(.near-glow)");
-  await loose.waitFor();
-  await measure(loose);
+  await page.keyboard.press("Escape");
+  const strength = page.locator(".skill-strength-line");
+  await strength.hover();
+  await measure(strength.locator(".lv"));
   await openSource(page, TESTING);
   await page.keyboard.press("Meta+j");
   await page.getByRole("textbox", { name: "Message the tutor" }).fill("Why does this work?");
@@ -882,10 +902,23 @@ journey("⌘K: Tab on a source steps into what can be done with it, typing narro
   await page.keyboard.press("Meta+k");
   const input = page.getByPlaceholder("Search sources or run a command…");
   await input.waitFor();
-  await page.keyboard.type("Testing Effect");
+  await page.keyboard.type("The Testing");
   await page.locator("[cmdk-item][data-selected=true]").filter({ hasText: TESTING }).waitFor();
+  // Both titles contain “Testing Effect”. Use the article's first words so it leads even on a
+  // fresh library where the lecture was touched more recently. ↓ previews it without a second query.
+  const preview = page.getByRole("complementary", { name: "Source preview" });
+  await preview.getByText("Text · Learning, Teaching").waitFor();
+  await preview.getByText(/^Retrieval practice is the act/).waitFor();
+  await page.keyboard.press("ArrowDown");
+  await page.locator("[cmdk-item][data-selected=true]").filter({ hasText: "Lecture 4" }).waitFor();
+  await preview.getByText(/Today we look at why testing yourself/).waitFor();
+  if (!await preview.getByText("Audio · Learning · 00:00", { exact: true }).count()) throw new Error("The transcript needs its recording time beside the skill");
+  if (await input.inputValue() !== "The Testing") throw new Error("Previewing the lecture lost the query");
+  await page.keyboard.press("ArrowUp");
+  await preview.getByText(/^Retrieval practice is the act/).waitFor();
   await page.locator(".panel-foot").getByText("Actions").waitFor();
   await page.keyboard.press("Tab");
+  await preview.waitFor({ state: "detached" });
   await page.getByPlaceholder(`Do what with “${TESTING}”?`).waitFor();
   const rows = page.locator("[cmdk-item]");
   await rows.filter({ hasText: "Move to Done" }).waitFor();
@@ -893,7 +926,7 @@ journey("⌘K: Tab on a source steps into what can be done with it, typing narro
   // Esc steps back to the search, which is empty again; Esc once more closes.
   await page.keyboard.press("Escape");
   await input.waitFor();
-  await page.keyboard.type("Testing Effect");
+  await page.keyboard.type("The Testing");
   await page.locator("[cmdk-item][data-selected=true]").filter({ hasText: TESTING }).waitFor();
   await page.keyboard.press("Tab");
   await page.keyboard.type("done");
@@ -1025,6 +1058,12 @@ journey("nightly walk: every screen the nightly pass pictures is reached", async
   await page.locator(".settings-sheet").waitFor({ state: "detached" });
 });
 
+// F2180
+journey("speed check: the Mac skill page is ready by the measure app:promote waits for", async (page) => {
+  await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+  await until("the speed check sees the skill page ready", () => page.evaluate(`(() => { ${stepBody(visibility)}; return !!(${skillReady}); })()`) as Promise<boolean>);
+});
+
 journey("⌘K right after launch: a title typed and Enter before the sources are in never asks the tutor; the source opens once they are (F993)", async (page) => {
   // Once, for this reload only: the sources' list and the search of their text wait until the journey lets them in.
   await page.addInitScript(() => {
@@ -1088,5 +1127,15 @@ journey("⌘K: All sources is a row wherever it isn't already open, the Feed too
   await page.keyboard.press("Enter");
   await page.locator(".tutor").waitFor({ state: "detached", timeout: 500 }).catch(() => {});
   if (await page.locator(".tutor").count()) throw new Error("All sources asked the tutor");
+  await page.locator('.sidebar .side-main[aria-pressed="true"]').filter({ hasText: "All sources" }).waitFor();
+  // On a skill page the destination belongs in Go to, not a second time under Skills.
+  await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+  await page.keyboard.press("Meta+k");
+  await palette.waitFor();
+  const all = palette.getByRole("option", { name: "All sources", exact: true });
+  if (await all.count() !== 1) throw new Error(`On a skill page the palette lists All sources ${await all.count()} times`);
+  await palette.locator("input").fill("All sources");
+  if (await all.count() !== 1) throw new Error("Searching on a skill page no longer has one All sources row");
+  await page.keyboard.press("Enter");
   await page.locator('.sidebar .side-main[aria-pressed="true"]').filter({ hasText: "All sources" }).waitFor();
 });

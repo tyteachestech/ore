@@ -31,6 +31,11 @@ let seen: Today | null = null;
 export const rememberToday = (t: Today) => void (seen = t);
 export const lastToday = () => seen;
 
+/** Until the first Skills response, use the labels the queue actually read.
+ *  A loaded list takes precedence, including deletions and archived skills. */
+export const pickerSkills = (today: Today | null, skills: Skill[], loading: boolean) =>
+  loading && today?.review_skills ? today.review_skills : skills;
+
 /** Skills with cards due, Focus first, then most due first: the ones a session would help most. Last, "No skill"
  *  for the exercises filed under none, so every row ticked is the whole session and unticking it is his call (D80, D204). */
 export const dueSkills = (today: Today, skills: Skill[]) => [
@@ -128,13 +133,17 @@ export function ReviewPick({ today, skills, onStart, onClose }: {
         <div className="pick-list" ref={more}>
           {rows.map(({ skill: s, due, near, loose }) => (
             <button key={s.id} className="pick-row" role="checkbox" aria-checked={on.has(s.id)} onClick={(e) => toggle(s.id, e.altKey)}>
-              <span className="pick-box" aria-hidden="true">
-                {on.has(s.id) && <Check size={14} weight="bold" />}
-              </span>
-              <span className="pick-icon">
-                <SkillIcon icon={s.icon} color={s.color} dot />
-              </span>
-              <span className="name">{s.name}</span>
+              <Hint through side="left" off={PHONE || rows.length < 2} text={on.size === 1 && on.has(s.id) ? "Option-click to select all" : "Option-click to select only this skill"}>
+                <span className="pick-choice">
+                  <span className="pick-box" aria-hidden="true">
+                    {on.has(s.id) && <Check size={14} weight="bold" />}
+                  </span>
+                  <span className="pick-icon">
+                    <SkillIcon icon={s.icon} color={s.color} dot />
+                  </span>
+                  <span className="name">{s.name}</span>
+                </span>
+              </Hint>
               {/* D249: what a session here could win, never the size of the pile: gems one Good from cut
                   today, and cut ones that came loose, as a gem and a number with the words on hover (Tyler's pick). The count of what is due is for a screen reader only. */}
               {(near > 0 || loose > 0) && (

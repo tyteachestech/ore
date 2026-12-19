@@ -52,10 +52,11 @@ ore --help                      # every command accepts --json
 The desktop app, against that scratch library:
 
 ```bash
-cd apps/desktop && ORE_LIBRARY=/tmp/lib bun run tauri dev
+cd apps/desktop
+ORE_LIBRARY=/tmp/lib ORE_SYNC_HOME=/tmp/lib/.ore/sync-home ORE_CLOUD_URL=http://127.0.0.1:9 bun run tauri dev
 ```
 
-`bun run app:install` builds the app and installs it to `/Applications/Ore.app`. Without `ORE_LIBRARY` it uses `~/Ore`.
+`bun run app:build` builds and verifies the Mac bundle locally. Commits, pulls and Nightly leave the everyday apps unchanged. See [promotion and rollback](docs/WORKFLOW.md#promote-the-everyday-mac-build) for the maintainer’s Mac and the pause on physical iPhone installs.
 
 No Mac or no Rust? The UI also runs in a plain browser against a seeded fake library: see [`apps/desktop/scripts/mock/README.md`](apps/desktop/scripts/mock/README.md).
 
@@ -63,9 +64,11 @@ Pick the AI vendor with `ai: claude` or `ai: codex` in the library's `skills.yam
 
 ## Releasing
 
-Push a version tag and GitHub builds the app and attaches `Ore-<version>.dmg` to a release (`.github/workflows/release.yml`): set `version` in `apps/desktop/src-tauri/tauri.conf.json`, then `git tag v0.1.0 && git push origin v0.1.0`. **Actions › release › Run workflow** builds one to try without releasing. The release app carries its own `ore` (a compiled single file, `apps/desktop/scripts/bundle-cli.ts`), so it needs no Bun or checkout. `app:install` builds the same way, so an installed app runs its compiled `ore` too; `tauri dev` runs the linked checkout's.
+Push a version tag and GitHub builds the app and attaches `Ore-<version>.dmg` to a release (`.github/workflows/release.yml`): set `version` in `apps/desktop/src-tauri/tauri.conf.json`, then `git tag v0.1.0 && git push origin v0.1.0`. **Actions › release › Run workflow** builds one to try without releasing. The release app carries its own `ore` (a compiled single file, `apps/desktop/scripts/bundle-cli.ts`), so it needs no Bun or checkout. The everyday app requires its own compiled CLI. `tauri dev` can use the linked checkout.
 
-Without Apple secrets the build is signed ad hoc, and each friend clicks Open Anyway once (step 2 above). To sign and notarize it so it opens with no warning, add these repository secrets (Settings › Secrets and variables › Actions); the next tag uses them:
+The workflow signs the app and its helper separately, then mounts the disk image read-only and runs the packaged helper against a temporary library. Pull requests use local signatures. Without Apple secrets, a download needs the extra confirmation in step 2.
+
+For Developer ID signing and notarization, configure all six repository secrets in Settings › Secrets and variables › Actions. A partial configuration blocks the release. A version tag or a manual release build with these settings sends the signed disk image to Apple for notarization.
 
 | Secret | What it is |
 | --- | --- |
@@ -101,7 +104,7 @@ Start with **DECISIONS** (what was decided and why) and **SPEC** (how it's built
 | [`PRODUCT.md`](PRODUCT.md) · [`DESIGN.md`](DESIGN.md) | Product brief and design system (tokens, components, states) |
 | [`AGENTS.md`](AGENTS.md) | Working agreement for AI coding agents: rules, commands, where things are; the UI quality bar and interaction checklist are in [`apps/desktop/AGENTS.md`](apps/desktop/AGENTS.md) |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Reporting a broken import, setting up, and what a pull request needs |
-| [`docs/WORKFLOW.md`](docs/WORKFLOW.md) | How the maintainer's threads merge and reinstall the app |
+| [`docs/WORKFLOW.md`](docs/WORKFLOW.md) | How the maintainer merges, promotes and rolls back a build |
 | [`docs/references.md`](docs/references.md) | Projects worth reading before a major build, with their licenses |
 
 **Research** ([`docs/research/`](docs/research/)): the evidence behind the decisions.

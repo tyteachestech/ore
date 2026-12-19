@@ -3,7 +3,7 @@
 // the library folder is quiet after a change (`ore sync watch`: the app's writes, the CLI's, an agent's). What it
 // wrote here is read again by the screens; a note changed on both devices, or a change past the free 1 GB, is said.
 import { listen } from "@tauri-apps/api/event";
-import { cancelOre, ore, oreJob, type SyncResult, type SyncStatus } from "./ore";
+import { cancelOre, ore, oreJob, type SyncCode, type SyncMove, type SyncResult, type SyncStatus } from "./ore";
 import { syncAttempt, syncTeller, type SyncSay } from "./sync-said";
 
 const EVERY = 60_000;
@@ -79,6 +79,13 @@ export function keepInSync(changed: () => void, say: SyncSay): () => void {
   const heard = listen("ore-sync-watch", () => void run(true)).catch(() => () => {});
   const now = () => void run(true);
   const check = () => void run(true, true);
+  // FSEvents follows the directory it opened. Once ~/Ore points to another folder, reopen the watch too.
+  const switched = () => {
+    unwatch();
+    restAt = 0;
+    void run(true);
+  };
+  addEventListener("ore:sync-folder", switched);
   addEventListener("ore:sync-request", check);
   addEventListener("blur", now);
   addEventListener("focus", now);
@@ -88,6 +95,7 @@ export function keepInSync(changed: () => void, say: SyncSay): () => void {
     clearInterval(timer);
     void heard.then((off) => off());
     unwatch();
+    removeEventListener("ore:sync-folder", switched);
     removeEventListener("ore:sync-request", check);
     removeEventListener("blur", now);
     removeEventListener("focus", now);
@@ -97,6 +105,15 @@ export function keepInSync(changed: () => void, say: SyncSay): () => void {
 /** Settings › Ore Sync on the Mac: on, off, and the recovery code to give the iPhone. */
 export const syncSettings = {
   status: () => ore<SyncStatus>("sync", "status"),
-  turnOn: () => ore<{ code: string }>("sync", "on").then((r) => r.code),
-  turnOff: () => ore<{ on: false }>("sync", "off").then(() => {}),
+  useLocal: async () => {
+    const copy = await ore<SyncMove>("sync", "local", "--confirm");
+    // Status verifies the live link and its directory identity against the
+    // receipt. A stale answer must never send Turn on to a different folder.
+    const status = await ore<SyncStatus>("sync", "status");
+    if (status.folder !== "local") throw new Error("Ore couldn’t find the verified local library. Check your library folder and try again.");
+    return copy;
+  },
+  turnOn: () => ore<SyncCode>("sync", "on").then((r) => r.code),
+  showCode: () => ore<SyncCode>("sync", "code").then((r) => r.code),
+  turnOff: () => ore("sync", "off").then(() => {}),
 };

@@ -51,6 +51,12 @@ describe("a page's video", () => {
     expect(embeddedVideo(article(TEXT + embed("abcdefghijk") + embed("zyxwvutsrqp")))).toBeUndefined();
     expect(embeddedVideo(article(TEXT + `<iframe src="https://player.vimeo.com/video/1"></iframe>`))).toBeUndefined();
     expect(embeddedVideo(article(TEXT))).toBeUndefined();
+    const ld = (data: unknown) => `<script type="application/ld+json">${JSON.stringify(data)}</script>`;
+    const video = { "@type": "VideoObject", embedUrl: "https://www.youtube.com/embed/abcdefghijk" };
+    expect(embeddedVideo(ld({ "@graph": [null, video] }))).toBe("https://www.youtube.com/watch?v=abcdefghijk");
+    expect(embeddedVideo(ld(video) + embed("zyxwvutsrqp"))).toBeUndefined();
+    expect(embeddedVideo(ld({ "@type": "ItemList", itemListElement: [video] }))).toBeUndefined();
+    expect(embeddedVideo(ld({ ...video, embedUrl: "https://elsewhere.test/embed/abcdefghijk" }))).toBeUndefined();
   });
 });
 

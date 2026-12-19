@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
@@ -24,7 +24,8 @@ import { setSkillLook } from "../src/skills.ts";
 import { findCard, listCards, writeNewCard } from "../src/cards.ts";
 import { addSnippet, addText } from "../src/ingest/index.ts";
 import { sha256 } from "../src/fsutil.ts";
-import { createItem, findItem, setItemStatus, setPrequestionAttempt, updateItemMeta, updatePrequestion } from "../src/items.ts";
+import { createItem, findItem, keepPreviewVersion, markOpened, setItemStatus, setPrequestionAttempt, updateItemMeta, updatePrequestion } from "../src/items.ts";
+import { restoreFeed, unkeepPost } from "../src/feeds.ts";
 import { appendNote, setChapterRecall, setNotes, setRecall } from "../src/notes.ts";
 import { acceptSuggestedSkill, addSkill, archiveSkill, dismissSuggestedSkill, loadSkills, setItemSkills, undoSuggestedSkill } from "../src/skills.ts";
 import { readTopic } from "../src/topics.ts";
@@ -35,7 +36,7 @@ import { paths } from "../src/library.ts";
 // A fake `claude` on PATH that replays canned structured outputs in order.
 let binDir = "";
 const savedPath = process.env.PATH;
-function fakeClaude(outputs: unknown[]) {
+function fakeClaude(outputs: unknown[], denied: string[] = []) {
   const queue = join(binDir, "queue.json");
   writeFileSync(queue, JSON.stringify(outputs));
   writeFileSync(join(binDir, "count"), "0");
@@ -47,7 +48,7 @@ fs.writeFileSync(dir + "/count", String(n + 1));
 fs.appendFileSync(dir + "/args.jsonl", JSON.stringify(process.argv.slice(2)) + "\\n");
 const out = JSON.parse(fs.readFileSync(dir + "/queue.json", "utf8"))[n];
 if (fs.existsSync(dir + "/while.js")) require(dir + "/while.js"); // what happens in the library while the AI runs
-console.log(JSON.stringify({ type: "result", is_error: false, structured_output: out, modelUsage: { "claude-fake-1": { outputTokens: 10 } } }));
+console.log(JSON.stringify({ type: "result", is_error: false, structured_output: out, permission_denials: ${JSON.stringify(denied.map((file_path) => ({ tool_name: "Read", tool_input: { file_path } })))}, modelUsage: { "claude-fake-1": { outputTokens: 10 } } }));
 `;
   writeFileSync(join(binDir, "claude"), script);
   chmodSync(join(binDir, "claude"), 0o755);
@@ -330,6 +331,91 @@ describe("AI adapter", () => {
     await expect(runAgent(lib, { prompt: "grade", cwd: lib.root, schema: Schema, input: {} })).rejects.toThrow(/claude returned invalid grade output twice/);
   });
 
+  // F1562: Claude turns back a reply that breaks a size limit; out of its own corrections, it ends the run with an error.
+  test("Claude running out of its own corrections still gets Ore's second try, and its cost is counted", async () => {
+    const lib = await tempLibrary();
+    fakeClaude([{ rating: 3 }]);
+    const ok = readFileSync(join(binDir, "claude"), "utf8");
+    writeFileSync(join(binDir, "claude"), ok.replace("console.log(", `if (n === 0) { console.log(JSON.stringify({ type: "result", subtype: "error_max_structured_output_retries", is_error: true, usage: { input_tokens: 7, output_tokens: 1 } })); process.exit(1); }\nfs.writeFileSync(dir + "/queue.json", "[]");\nconsole.log(`).replace("[n];", "[0];"));
+    const r = await runAgent(lib, { prompt: "grade", cwd: lib.root, schema: Schema, input: {} });
+    expect(r).toMatchObject({ data: { rating: 3 }, runs: 2 });
+    expect(r.usage.input_tokens).toBeGreaterThanOrEqual(7);
+  });
+
+  test("Claude sees the permitted real file on both attempts through a library symlink", async () => {
+    const lib = await tempLibrary();
+    const alias = join(binDir, "My library");
+    symlinkSync(lib.root, alias);
+    const file = join(alias, "example.md");
+    writeFileSync(file, "An example.");
+    fakeClaude([{}, { rating: 3 }], [join(alias, "other.md")]);
+    await runAgent(lib, { prompt: "grade", cwd: lib.root, files: [file], schema: Schema, input: {} });
+    expect(calls()).toBe(2);
+    for (const line of readFileSync(join(binDir, "args.jsonl"), "utf8").trim().split("\n")) {
+      const args = JSON.parse(line);
+      expect(args[1]).toContain(realpathSync(file));
+      expect(args).toContain(`Read(/${realpathSync(lib.root)}/**)`);
+    }
+  });
+
+  const spaced = { prequestions: ["Why space?", "Why not mass?"], skills: [], suggested_skill: { name: "Learning", hook: "" }, topics: [{ slug: "spacing", name: "Spacing", summary: "s" }], drafts: [] };
+
+  // F1807
+  test("generated questions, topics and skills allow Feed Undo only on an untouched post", async () => {
+    const lib = await tempLibrary();
+    const feed = "https://example.com/feed", url = "https://example.com/spacing", title = "Spacing";
+    await restoreFeed(lib, { url: feed, title, followed_at: new Date().toISOString(), skills: [] }, 0);
+    await Bun.write(join(lib.root, ".index", "feeds.json"), JSON.stringify({
+      feeds: { [feed]: { checked_at: new Date().toISOString(), posts: [{ feed, url, title }] } },
+    }));
+    fakeClaude([spaced, spaced]);
+    for (const edited of [true, false]) {
+      const { meta: { id } } = await createItem(lib, { type: "article", title, url, body: "Spacing beats massing.", preview: true });
+      const version = await keepPreviewVersion(lib, id);
+      expect(version).toBeDefined();
+      if (edited) await updateItemMeta(lib, id, (m) => ({ ...m, title: "My title" }));
+      await enrichItem(lib, id);
+      await markOpened(lib, id);
+      expect(findItem(lib, id).meta).toMatchObject({ skills: ["learning"], topics: ["spacing"], prequestions: spaced.prequestions.map((q) => ({ q })) });
+      expect(await unkeepPost(lib, id, version)).toBe(!edited);
+    }
+  });
+
+  test("a denied source read fails even with valid structured output", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "Spacing beats massing." });
+    fakeClaude([spaced], [item.docPath]);
+    await expect(enrichItem(lib, item.meta.id)).rejects.toThrow(/couldn’t read/);
+    expect(enrichError(lib, item.meta.id)).toMatch(/couldn’t read/);
+    expect(findItem(lib, item.meta.id).meta.enriched_at).toBeUndefined();
+    expect(calls()).toBe(1);
+  });
+
+  test("enrich replaces untouched inbox placeholders and refuses fresh ones", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "Spacing beats massing." });
+    const prequestions = ["[Placeholder: file permission denied]", "[Placeholder 2: allow read access]"];
+    await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, enriched_at: m.captured_at, prequestions: prequestions.map((q) => ({ q })) }));
+    expect(needsEnrich(findItem(lib, item.meta.id), [])).toBe(true);
+    fakeClaude([{ ...spaced, prequestions }, spaced]);
+    expect((await enrichItem(lib, item.meta.id)).prequestions).toEqual(spaced.prequestions);
+    expect(calls()).toBe(2);
+    expect(needsEnrich(findItem(lib, item.meta.id), [])).toBe(false);
+  });
+
+  test("opening a source still lets it repair placeholders until an answer or skip", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "Spacing beats massing." });
+    const id = item.meta.id;
+    await updateItemMeta(lib, id, (m) => ({ ...m, enriched_at: m.captured_at, prequestions: [{ q: "[Placeholder: file permission denied]" }, { q: "[Placeholder 2: allow read access]" }] }));
+    await setItemStatus(lib, id, "reading");
+    expect(needsEnrich(findItem(lib, id), [])).toBe(true);
+    await setPrequestionAttempt(lib, id, 1, { before: "no idea" });
+    expect(needsEnrich(findItem(lib, id), [])).toBe(false);
+    await updateItemMeta(lib, id, (m) => ({ ...m, prequestions: m.prequestions!.map(({ q }) => ({ q, skipped: "left_out" as const })) }));
+    expect(needsEnrich(findItem(lib, id), [])).toBe(false);
+  });
+
   test("a failed enrich leaves its reason for the reader until one succeeds", async () => {
     const lib = await tempLibrary();
     const { item } = await addSnippet(lib, { text: "Spacing beats massing." });
@@ -582,6 +668,58 @@ describe("AI adapter", () => {
     expect(c!.meta.annotation).toBe(p.id);
     expect(c!.meta.evidence!.map((e) => e.exact)).toEqual(["The first reason is security.", "The second reason is modularity."]);
     expect(text.slice(c!.meta.evidence![1]!.start, c!.meta.evidence![1]!.end)).toBe("The second reason is modularity.");
+  });
+
+  test("one combined passage sends the requested answer, without turning a plan into an answer or adding a second exercise", async () => {
+    const lib = await tempLibrary();
+    const item = await addText(lib, "# Agents\n\nAgents direct their own tool use.");
+    const a = addHighlight(item, { exact: "Agents direct their own tool use.", intent: "card" });
+    const changed = reviseAnnotation(item, a, {
+      marks: ["card", "question", "apply"], questionStatus: "done", questionText: "Who chooses the tool?",
+      card: true, answers: [{ ts: a.ts, text: "The model makes the choice." }],
+      plan: "Try a secret demo.", note: "Different thought.", reflection: "Worked in rehearsal.",
+    });
+    fakeClaude([enrichOut(["Q1?", "Q2?"], [draft(a.id)])]);
+    expect((await enrichItem(lib, item.meta.id)).cards).toHaveLength(1);
+    const input = readFileSync(join(binDir, "args.jsonl"), "utf8");
+    expect(input).toContain("Who chooses the tool?");
+    expect(input).toContain("The model makes the choice.");
+    expect(input).not.toContain("secret demo");
+    reviseAnnotation(item, changed, { marks: ["question", "apply"], intent: "question", card: false });
+    const fresh = findItem(lib, item.meta.id);
+    expect(pendingHighlights(fresh, []).map((x) => x.id)).toEqual([a.id]); // still eligible through the try
+    expect(pendingHighlights(fresh, listCards(lib))).toEqual([]);
+  });
+
+  test.each(["timestamp", "content"])("a synced revision with the same number and different %s invalidates a late exercise", async (change) => {
+    const lib = await tempLibrary();
+    const item = await addText(lib, "# Agents\n\nAgents direct their own tool use.");
+    const a = addHighlight(item, { exact: "Agents direct their own tool use.", intent: "card" });
+    fakeClaude([enrichOut(["Q1?", "Q2?"], [draft(a.id)])]);
+    const winner = change === "timestamp" ? { ...a, ts: "2099-01-01T00:00:00Z" } : { ...a, note: "Different emphasis" };
+    writeFileSync(join(binDir, "while.js"), `
+      const { deviceLog, appendJsonl } = require(${JSON.stringify(join(import.meta.dir, "../src/fsutil.ts"))});
+      appendJsonl(deviceLog(${JSON.stringify(join(item.dir, "annotations.jsonl"))}), ${JSON.stringify(winner)});
+    `);
+    await enrichItem(lib, item.meta.id);
+    expect(readAnnotations(item)[0]?.ts).toBe(winner.ts);
+    expect(readAnnotations(item)[0]?.note).toBe(winner.note);
+    expect(listCards(lib)).toHaveLength(0);
+  });
+
+  test("turning off Key point while drafting drops the late exercise, keeping the passage", async () => {
+    const lib = await tempLibrary();
+    const item = await addText(lib, "# Agents\n\nAgents direct their own tool use.");
+    const a = addHighlight(item, { exact: "Agents direct their own tool use.", intent: "card" });
+    fakeClaude([enrichOut(["Q1?", "Q2?"], [draft(a.id)])]);
+    writeFileSync(join(binDir, "while.js"), `
+      const { findItem } = require(${JSON.stringify(join(import.meta.dir, "../src/items.ts"))});
+      const { reviseAnnotation } = require(${JSON.stringify(join(import.meta.dir, "../src/annotations.ts"))});
+      reviseAnnotation(findItem(${JSON.stringify(lib)}, ${JSON.stringify(item.meta.id)}), ${JSON.stringify(a)}, { intent: "question", marks: ["question"] });
+    `);
+    await enrichItem(lib, item.meta.id);
+    expect(readAnnotations(findItem(lib, item.meta.id))[0]?.intent).toBe("question");
+    expect(listCards(lib)).toHaveLength(0);
   });
 
   for (const deleted of ["primary", "grouped"]) test(`enrich skips a draft whose ${deleted} highlight was deleted while AI replied`, async () => {

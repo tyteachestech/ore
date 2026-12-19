@@ -1,9 +1,10 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { MARKS, hasMark, marksOf, markText, withMarks, withMarkText, type MarkField } from "./marks.ts";
 import { z } from "zod";
-import { appendJsonl, deviceLog, latestRevs, logFiles, readLog, sha256 } from "./fsutil.ts";
-import { nowIso, ulid } from "./ids.ts";
-import { AiStamp, findItem, itemDirs, updateItemMeta, type Item } from "./items.ts";
+import { appendJsonl, deviceLog, latestRevs, localStat, logFiles, readJsonl, readLog, revisionKey, sha256, waitingForHighlights } from "./fsutil.ts";
+import { isUlid, nowIso, ulid } from "./ids.ts";
+import { AiStamp, findItem, itemFolders, readItemDir, sourceWaiting, updateItemMeta, type Item } from "./items.ts";
 import type { Library } from "./library.ts";
 import { anchor, locate, quoteSelector, type Anchor } from "./anchoring.ts";
 
@@ -19,8 +20,9 @@ export type AnnotationStatus = z.infer<typeof AnnotationStatus>;
 export const Contribution = z.object({ ts: z.string(), text: z.string().min(1), item: z.string().optional(), quote: z.string().optional() });
 export type Contribution = z.infer<typeof Contribution>;
 
-/** The mole's one line on how a use of a try went (AI, with its stamp). */
-export const TryLine = z.object({ text: z.string(), ai: AiStamp });
+/** The mole's one line on how a use of a try went. Source lookup also validates
+ *  these records, so resolve the AI stamp after both modules have loaded. */
+export const TryLine = z.object({ text: z.string(), ai: z.lazy(() => AiStamp) });
 export type TryLine = z.infer<typeof TryLine>;
 
 export const AnnotationSchema = z.object({
@@ -29,6 +31,12 @@ export const AnnotationSchema = z.object({
   item: z.string(),
   ts: z.string(),
   intent: z.preprocess(fromResearch, Intent),
+  // Absent on old single-intent rows. An explicit [] means a plain highlight with its other fields kept.
+  marks: z.array(z.enum(MARKS)).optional(),
+  questionText: z.string().optional(),
+  plan: z.string().optional(),
+  questionStatus: z.enum(["open", "done"]).optional(),
+  tryStatus: z.enum(["open", "done"]).optional(),
   exact: z.string(),
   prefix: z.string(),
   suffix: z.string(),
@@ -58,6 +66,7 @@ export const AnnotationSchema = z.object({
   looked_up: z.boolean().optional(),
 });
 export type Annotation = z.infer<typeof AnnotationSchema>;
+export const validRevision = (row: Annotation) => AnnotationSchema.safeParse(row).success;
 
 // D91: Research folded into Question (research starts from a question). Logs are append-only and
 // shared across devices, so older "research" revisions are read as questions rather than rewritten.
@@ -67,17 +76,52 @@ function fromResearch(intent: unknown) {
 
 /** A source's highlight log, read across devices (`annotations.jsonl` and `annotations.<device>.jsonl`). */
 export const annotationsPath = (dir: string) => join(dir, "annotations.jsonl");
+export { waitingForHighlights };
+
 /** Every revision of every highlight in the source folder `dir`, deleted ones included. */
-export const annotationRevs = (dir: string): Annotation[] =>
-  readLog<Annotation>(annotationsPath(dir))
+export function annotationRevs(dir: string): Annotation[] {
+  return annotationRows(readLog<Annotation>(annotationsPath(dir)));
+}
+
+function annotationRows(records: Annotation[]) {
+  const rows = records
     // Every line was written through the schema; one that no longer fits (a hand edit) is skipped, not fatal.
-    .filter((a) => AnnotationSchema.safeParse(a).success)
+    .filter(validRevision)
     .map((a) => ({ ...a, intent: fromResearch(a.intent) as Intent }));
-const append = (item: Item, a: Annotation) => appendJsonl(deviceLog(annotationsPath(item.dir)), AnnotationSchema.parse(a));
+  // An older client strips unknown fields on every save. Carry them forward from the
+  // most recent explicit marks, across device logs read in filename order. Only its
+  // visible mark can have changed completion. Never rewrite a line on disk.
+  const known = new Map(latestRevs(rows.filter((a) => a.marks)).map((a) => [a.id, a]));
+  if (!known.size) return rows;
+  const older = rows.filter((a) => !a.marks && a.rev >= (known.get(a.id)?.rev ?? Infinity));
+  for (const a of older.sort((a, b) => a.rev - b.rev || a.ts.localeCompare(b.ts))) {
+    const prior = known.get(a.id)!;
+    const lifted = {
+      ...a, marks: prior.marks, questionText: prior.questionText, plan: prior.plan,
+      questionStatus: a.intent === "question" && a.status !== "deleted" ? a.status : prior.questionStatus,
+      tryStatus: a.intent === "apply" && a.status !== "deleted" ? a.status : prior.tryStatus,
+    };
+    Object.assign(a, withMarks(lifted, [...marksOf(prior), ...marksOf(a)]));
+    known.set(a.id, a);
+  }
+  return rows;
+}
+
+function checkOwner(item: Item, a: Annotation) {
+  if (item.meta.id !== a.item) throw new Error("This highlight belongs to a different source. Check the document and its highlight files in Finder.");
+}
+
+function append(item: Item, a: Annotation) {
+  checkOwner(item, a);
+  // Read-only uses like statistics can still use local logs. Never write a
+  // revision against a partial history, even to a different device's file.
+  if (readdirSync(item.dir).some(waitingForHighlights)) throw new Error(sourceWaiting(item.dir));
+  appendJsonl(deviceLog(annotationsPath(item.dir)), AnnotationSchema.parse(a));
+}
 
 // Latest rev of each live annotation (deleted ones omitted).
-export function readAnnotations(item: Item): Annotation[] {
-  return latestRevs(annotationRevs(item.dir)).filter((a) => a.status !== "deleted").sort((a, b) => a.start - b.start);
+export function readAnnotations(item: Item, latest = latestRevs(annotationRevs(item.dir))): Annotation[] {
+  return latest.filter((a) => a.status !== "deleted").sort((a, b) => a.start - b.start);
 }
 
 export interface HighlightInput {
@@ -96,21 +140,30 @@ export interface HighlightInput {
 // already highlighted, exactly, gives back that highlight. Selecting past the edge of one highlight
 // gives back that one, grown to cover both, instead of a second on top of it (Readwise Reader). A
 // passage inside a bigger highlight (a snippet's whole text) is its own; over two, no note is merged away.
-export function addHighlight(item: Item, input: HighlightInput): Annotation {
+export function addHighlight(item: Item, input: HighlightInput, lib?: Library): Annotation {
   const span = locate(item.body, input.exact, input.start);
   if (!span) throw new Error(`text not found in item ${item.meta.id}: "${input.exact.slice(0, 60)}"`);
   const live = readAnnotations(item).filter((a) => !a.point);
   const same = live.find((a) => a.start === span.start && a.end === span.end);
-  // With a note (a plan, a question) it is that one highlight, revised: the words he typed never vanish.
-  if (same) {
-    const patch: AnnotationPatch = input.note?.trim() ? { intent: input.intent, note: input.note.trim() } : {};
-    if (input.looked_up && !same.looked_up) patch.looked_up = true;
-    return Object.keys(patch).length ? reviseAnnotation(item, same, patch) : same;
-  }
   const edge = live.filter((a) => a.start < span.end && a.end > span.start && !(a.start <= span.start && a.end >= span.end));
-  if (edge.length === 1) {
-    const a = edge[0]!;
-    return reviseAnnotation(item, a, { ...quoteSelector(item.body, Math.min(a.start, span.start), Math.max(a.end, span.end)), ...(input.looked_up && { looked_up: true }) });
+  const existing = same ?? (edge.length === 1 ? edge[0] : undefined);
+  if (existing) {
+    // Reselecting with a plan or question adds to this one passage, even if it grew at the same time.
+    const patch: AnnotationPatch = same ? {} : quoteSelector(item.body, Math.min(existing.start, span.start), Math.max(existing.end, span.end));
+    if (input.intent !== "keep" && !hasMark(existing, input.intent)) patch.marks = [...marksOf(existing), input.intent];
+    if (input.looked_up && !existing.looked_up) patch.looked_up = true;
+    if (input.note?.trim()) patch.note = input.note.trim();
+    const field = input.intent === "card" ? "keep" : input.intent;
+    if (!Object.keys(patch).length) return existing;
+    checkOwner(item, existing);
+    // The command holds the lock. A reselected passage is an edit, so
+    // validate the same history as a command naming the highlight directly.
+    if (lib) {
+      const current = findAnnotation(lib, existing.id);
+      if (current.item.dir !== item.dir || revisionKey(current.annotation) !== revisionKey(existing))
+        throw new Error("This highlight changed. Reopen the source and try again.");
+    }
+    return reviseAnnotation(item, existing, patch, patch.note ? field : undefined);
   }
   const ann: Annotation = {
     id: ulid(),
@@ -160,43 +213,117 @@ export function addPoint(item: Item, input: { at: number; note: string; intent: 
 export function findAnnotation(lib: Library, ref: string): { item: Item; annotation: Annotation } {
   const key = ref.toUpperCase();
   const hits: { dir: string; annotation: Annotation }[] = [];
-  for (const dir of itemDirs(lib)) {
-    const files = logFiles(annotationsPath(dir));
-    if (!files.some((f) => readFileSync(f, "utf8").includes(key.slice(0, 8)))) continue;
-    const anns = latestRevs(annotationRevs(dir));
-    for (const a of anns) if (a.id === key || a.id.startsWith(key) || a.id.endsWith(key)) hits.push({ dir, annotation: a });
+  const waiting: { dir: string; error: unknown }[] = [];
+  for (const dir of itemFolders(lib)) {
+    const busy = (error: unknown) => {
+      // A partial ID could match any missing highlight. For a full ID,
+      // check which document owns the downloading log after finding a hit.
+      if (!isUlid(key) || (error as { code?: string })?.code !== "EBUSY") throw error;
+      waiting.push({ dir, error });
+    };
+    let files;
+    try { files = logFiles(annotationsPath(dir)); }
+    catch (error) { busy(error); continue; }
+    // Keep every readable device's revisions, even when another file
+    // in the same folder is waiting or the document has changed owners.
+    const records = files.flatMap(file => {
+      try { return readJsonl<Annotation>(file, key.slice(0, 8)); }
+      catch (error) { busy(error); return []; }
+    });
+    if (!records.length) continue;
+    for (const a of latestRevs(annotationRows(records)))
+      if (a.id === key || a.id.startsWith(key) || a.id.endsWith(key)) hits.push({ dir, annotation: a });
   }
+  if (!hits.length && waiting.length) throw waiting[0]!.error;
   if (hits.length === 0) throw new Error(`no annotation matches "${ref}"`);
-  if (hits.length > 1) throw new Error(`"${ref}" matches ${hits.length} annotations; use more of the id`);
   const hit = hits[0]!;
-  return { item: findItem(lib, hit.dir.slice(-26)), annotation: hit.annotation };
+  if (hits.some(h => h.annotation.id !== hit.annotation.id || h.annotation.item !== hit.annotation.item))
+    throw new Error(`"${ref}" matches ${hits.length} annotations; use more of the id`);
+  for (const { dir, error } of waiting) {
+    if (!localStat(join(dir, "doc.md"))) throw error;
+    const owner = readItemDir(dir).meta.id;
+    if (!isUlid(owner) || owner === hit.annotation.item) throw error;
+  }
+  // Finder can leave a different source's ID on the folder. Only this log's own document can own it.
+  if (hits.length === 1 && existsSync(join(hit.dir, "doc.md"))) checkOwner(readItemDir(hit.dir), hit.annotation);
+  // A copied log repeats the same ID. Only the selected document's own
+  // history can supply the revision to edit, including after a rename.
+  const item = findItem(lib, hit.annotation.item, { logDirs: new Set(hits.map(h => h.dir)) });
+  const own = hits.find(h => h.dir === item.dir);
+  // A recovered file can make both copies readable. Never append to a
+  // stale revision, or choose between independent edits at the same revision.
+  if (!own || hits.some(({ annotation: a }) => a.rev > own.annotation.rev
+    || (a.rev === own.annotation.rev && a !== own.annotation && revisionKey(a) !== revisionKey(own.annotation))))
+    throw new Error("This highlight is in a copy of the source. Check the two folders in Finder.");
+  checkOwner(item, own.annotation);
+  return { item, annotation: own.annotation };
+}
+
+export function onlyQuestion(a: Annotation): boolean {
+  return marksOf(a).length === 1 && hasMark(a, "question") && !markText(a, "keep");
 }
 
 /** A snippet that only carries a question (typed on a skill page, or captured with Question intent) or
  *  a try he typed in the Forge (D322): nothing to read, so it lives under Questions or in the Forge
  *  and stays out of the source lists, also once it is deleted (else it would turn up under To read). */
-export function isQuestionOnly(item: Item): boolean {
+export function isQuestionOnly(item: Item, latest?: Annotation[]): boolean {
   if (item.meta.type !== "snippet") return false;
-  const all = latestRevs(annotationRevs(item.dir));
-  return all.length > 0 && all.every((a) => a.intent === "question" || (a.intent === "apply" && !!a.point));
+  const all = latest ?? latestRevs(annotationRevs(item.dir));
+  return all.length > 0 && all.every((a) => onlyQuestion(a) || (a.point && marksOf(a).length === 1 && hasMark(a, "apply") && !markText(a, "keep")));
 }
 
-export type AnnotationPatch = Partial<Pick<Annotation, "note" | "intent" | "status" | "exact" | "prefix" | "suffix" | "start" | "end" | "answers" | "card" | "reflection" | "uses" | "looked_up" | "when" | "obstacle" | "picked" | "done_at" | "line">>;
+export type AnnotationPatch = Partial<Pick<Annotation, "marks" | "note" | "questionText" | "questionStatus" | "plan" | "tryStatus" | "intent" | "status" | "exact" | "prefix" | "suffix" | "start" | "end" | "answers" | "card" | "reflection" | "uses" | "looked_up" | "when" | "obstacle" | "picked" | "done_at" | "line">>;
 
 // Edits never rewrite history: they append the same id with rev + 1.
-export function reviseAnnotation(item: Item, current: Annotation, patch: AnnotationPatch): Annotation {
-  const next = AnnotationSchema.parse({ ...current, ...patch, rev: current.rev + 1, ts: nowIso() });
+export function reviseAnnotation(item: Item, current: Annotation, patch: AnnotationPatch, field?: MarkField): Annotation {
+  // A list acts on one live mark, never on the whole passage it saw earlier.
+  // Only a typed entry with no other mark or note has nothing left to keep.
+  if (patch.status && (field === "question" || field === "apply")) {
+    if (current.status === "deleted" || !hasMark(current, field)) throw new Error("This entry was removed. Reopen the list to see the latest changes.");
+    if (patch.status === "deleted") {
+      const typed = current.point || (field === "question" && item.meta.type === "snippet" && current.exact === item.body.trim());
+      const remaining = marksOf(current).filter((m) => m !== field);
+      if (!typed || remaining.length || markText(current, "keep")) patch = { ...patch, status: undefined, marks: remaining };
+    }
+  }
+  const { intent, marks, status, ...rest } = patch;
+  let updated = { ...current, ...patch };
+  // Keep the old shape for a single-intent writer. Snapshot completion before a deletion
+  // so even undoing a delete that formerly had only one status can restore it.
+  const separate = "questionText" in patch || "questionStatus" in patch || "plan" in patch || "tryStatus" in patch;
+  if (current.marks || marks || field || separate || (intent && intent !== current.intent) || (status === "deleted" && current.status === "done")) {
+    const selected = marks ?? (intent ? (intent === "keep" ? [] : [intent]) : marksOf(current));
+    let a = withMarks(current, selected);
+    if ("note" in patch) {
+      const target = field ?? (!marks && (intent === "question" || intent === "apply") ? intent : "keep");
+      a = withMarkText(a, target, patch.note ?? "");
+      delete rest.note;
+    }
+    if (status) {
+      const target = field ?? a.intent;
+      if (status === "deleted" || a.status === "deleted") a.status = status;
+      else if (target === "question") a.questionStatus = status;
+      else if (target === "apply") a.tryStatus = status;
+    }
+    updated = withMarks({ ...a, ...rest }, selected);
+  }
+  const next = AnnotationSchema.parse({ ...updated, rev: current.rev + 1, ts: nowIso() });
   append(item, next);
   return next;
 }
 
 /** A highlight's passage moved (its edges dragged): `exact` located nearest `start`, as a new highlight is. */
-export function moveHighlight(item: Item, current: Annotation, exact: string, start?: number): Annotation {
+export function highlightMove(item: Item, current: Annotation, exact: string, start?: number): AnnotationPatch | undefined {
   if (current.point) throw new Error("a card typed with nothing selected has no passage to move");
   const span = locate(item.body, exact, start);
   if (!span) throw new Error(`text not found in item ${item.meta.id}: "${exact.slice(0, 60)}"`);
-  if (span.start === current.start && span.end === current.end) return current;
-  return reviseAnnotation(item, current, quoteSelector(item.body, span.start, span.end));
+  if (span.start === current.start && span.end === current.end) return;
+  return quoteSelector(item.body, span.start, span.end);
+}
+
+export function moveHighlight(item: Item, current: Annotation, exact: string, start?: number): Annotation {
+  const patch = highlightMove(item, current, exact, start);
+  return patch ? reviseAnnotation(item, current, patch) : current;
 }
 
 export interface AnchoredAnnotation extends Annotation {

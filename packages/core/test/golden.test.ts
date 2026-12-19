@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { REWRITTEN } from "../eval/ask.ts";
 import { addSource, addText } from "../src/ingest/index.ts";
 import { tempLibrary } from "./helpers.ts";
-import { CASES, FIX } from "./golden-cases.ts";
+import { goldenPlayer, CASES, FIX } from "./golden-cases.ts";
 
 // Golden imports (D122): one saved example of each kind of source, and the whole doc.md Ore makes
 // from it, kept in test/golden/. intake.test.ts checks the parts a learner needs; this catches any
@@ -26,7 +26,7 @@ beforeAll(() => {
   delete g.getComputedStyle;
   // yt-dlp prints the saved video's info; its captions are served below.
   const bin = mkdtempSync(join(tmpdir(), "ore-ytdlp-"));
-  writeFileSync(join(bin, "yt-dlp"), `#!/bin/sh\ncat '${join(FIX, "video/talk.info.json")}'\n`);
+  writeFileSync(join(bin, "yt-dlp"), goldenPlayer);
   chmodSync(join(bin, "yt-dlp"), 0o755);
   // A deterministic stand-in for the OS speech boundary; the saved WAV is silence, not speech.
   writeFileSync(join(bin, "transcribe"), `#!/bin/sh\ncat '${join(FIX, "audio/sundial.vtt")}'\n`);

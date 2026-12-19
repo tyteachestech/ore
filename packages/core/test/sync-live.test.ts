@@ -6,6 +6,10 @@ import type { Server, ServerWebSocket } from "bun";
 import { listenLive } from "../src/sync/live.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+// News that must come is waited for until it has, not for a fixed 50 ms: a busy runner took longer once (F1406).
+const until = async (ok: () => boolean) => {
+  for (let i = 0; i < 400 && !ok(); i++) await wait(10);
+};
 let server: Server<unknown> | null = null;
 let stop = () => {};
 afterEach(() => {
@@ -42,7 +46,8 @@ test("news past what this device has asks for a sync; what it already has asks f
   expect(s.auth).toEqual(["Bearer the-session"]);
   expect(asked).toEqual([]);
   s.tell(6);
-  await wait(50);
+  await until(() => asked.length > 0);
+  await wait(30);
   expect(asked).toEqual([5]);
   have = 7;
   s.tell(7);
@@ -61,7 +66,8 @@ test("a line that drops comes back, and a change made meanwhile asks for a sync"
   server!.stop(true);
   await wait(30);
   server = Bun.serve({ port, fetch: (req, srv) => (srv.upgrade(req, { data: null }) ? undefined : new Response("", { status: 426 })), websocket: { open: (ws) => void ws.send(JSON.stringify({ seq: 2 })), message() {} } });
-  await wait(400);
+  await until(() => asked.length > 0);
+  await wait(50);
   expect(asked).toEqual(["sync"]);
 });
 
@@ -95,7 +101,8 @@ test("a log that started again (another account, a wipe) is news even at a lower
   await wait(150);
   expect(asked).toEqual(["sync"]);
   s.open.forEach((ws) => ws.send(JSON.stringify({ seq: 3, log: "new" })));
-  await wait(60);
+  await until(() => asked.length > 1);
+  await wait(30);
   expect(asked).toEqual(["sync", "sync"]);
 });
 

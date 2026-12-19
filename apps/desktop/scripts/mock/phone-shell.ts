@@ -4,11 +4,11 @@
 // D222 has them; iCloud's own transport (its delay, `.icloud` placeholders) is not stood in for.
 // PORT, ORE_PHONE_DISK=<folder>. POST /<command> with the command's args as JSON (library_write: the raw bytes,
 // its place in x-path). `phoneShell(port)` is the page's side: an init script that routes the commands here.
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
-
-const PICTURE = /^(thumbnail|course-cover)\.(jpe?g|png|webp|gif)$/i;
-const wanted = (name: string) => /\.(md|ya?ml|json|jsonl|excalidraw|vtt)$/i.test(name) || PICTURE.test(name);
+import { fileStamp } from "../../../../packages/core/src/fsutil";
+import { synced } from "../../../../packages/core/src/sync/client";
+import { listed, PICTURE } from "../../src/phone/scan-files";
 
 function inside(root: string, rel: string): string {
   if (!rel || rel.split("/").some((c) => !c || c === "." || c === "..") || normalize(rel) !== rel) throw new Error(`not a library path: ${rel}`);
@@ -16,15 +16,19 @@ function inside(root: string, rel: string): string {
 }
 const stamp = (p: string): [number, string] => {
   const s = statSync(p);
-  const ms = Math.floor(s.mtimeMs);
-  return [ms, `${ms}:${s.size}`];
+  return [Math.floor(s.mtimeMs), fileStamp(s)];
 };
-function walk(root: string, rel: string, out: { files: [string, number, string][]; waiting: string[]; other: string[] }) {
+function walk(root: string, rel: string, out: { files: [string, number, string][]; waiting: string[]; other: string[]; blocked: string[]; agentLink?: boolean }) {
   for (const e of readdirSync(join(root, rel), { withFileTypes: true })) {
-    if (e.name.startsWith(".")) continue;
     const r = rel ? `${rel}/${e.name}` : e.name;
+    if (!synced(r) || /^\..*\.tmp$/.test(e.name)) continue;
     if (e.isDirectory()) walk(root, r, out);
-    else if (wanted(e.name)) out.files.push([r, ...stamp(join(root, r))]);
+    else if (!e.isFile()) {
+      if (r === "CLAUDE.md" && e.isSymbolicLink()) {
+        try { out.agentLink = readlinkSync(join(root, r)) === "AGENTS.md"; } catch { /* keep it blocked */ }
+      }
+      out.blocked.push(r);
+    } else if (listed(e.name)) out.files.push([r, ...stamp(join(root, r))]);
     else out.other.push(r);
   }
 }
@@ -39,16 +43,16 @@ function land(p: string, bytes: Uint8Array | string) {
 export function command(root: string, cmd: string, args: any, body?: Uint8Array, path?: string): unknown {
   switch (cmd) {
     case "library_dir":
-      return root;
+      return { root, local: false, syncing: false };
     case "library_scan": {
-      const out = { files: [] as [string, number, string][], waiting: [] as string[], other: [] as string[] };
+      const out = { files: [] as [string, number, string][], waiting: [] as string[], other: [] as string[], blocked: [] as string[] };
       walk(root, "", out);
       return out;
     }
     case "library_read":
       return (args.paths as string[]).map((rel) => {
         try {
-          const p = inside(root, rel), m = PICTURE.exec(rel.split("/").pop()!);
+          const p = inside(root, rel), m = PICTURE.exec(rel);
           return m ? `data:image/${m[2]!.toLowerCase().replace("jpg", "jpeg")};base64,${readFileSync(p).toString("base64")}` : readFileSync(p, "utf8");
         } catch {
           return null;
@@ -58,6 +62,14 @@ export function command(root: string, cmd: string, args: any, body?: Uint8Array,
       const p = inside(root, path!);
       land(p, body!);
       return [path, ...stamp(p)];
+    }
+    case "library_publish": {
+      const source = inside(root, args.stage), dest = inside(root, args.target);
+      if (!/^\.ore\/share-[a-z0-9]+$/i.test(args.stage) || !/^items\/\d{4}\/[\w-]+$/.test(args.target) ||
+        existsSync(dest) || !existsSync(join(source, "doc.md"))) throw new Error("Cannot publish this share.");
+      mkdirSync(dirname(dest), { recursive: true });
+      renameSync(source, dest);
+      return null;
     }
     case "library_apply": {
       const stamps: [string, number, string][] = [];
@@ -110,6 +122,24 @@ export const phoneShell = (port: number) => `
       return j;
     },
   };`;
+
+/** One feed reachable through the phone's native fetch until it goes offline. */
+export const phoneFeedSite = (sample: { url: string; publication: string }) => `
+  (() => {
+    const invoke = window.__TAURI_INTERNALS__.invoke;
+    window.__TAURI_INTERNALS__.invoke = async (cmd, args, options) => {
+      if (cmd !== "http_fetch") return invoke(cmd, args, options);
+      if (sessionStorage.offline || args.url !== ${JSON.stringify(sample.url)}) throw new Error("Offline");
+      const encode = (s) => new TextEncoder().encode(s);
+      const header = encode(JSON.stringify({ status: 200, url: args.url, headers: [["Content-Type","application/rss+xml"]] }));
+      const body = encode(${JSON.stringify(sample.publication)});
+      const reply = new Uint8Array(4 + header.length + body.length);
+      new DataView(reply.buffer).setUint32(0, header.length);
+      reply.set(header, 4);
+      reply.set(body, 4 + header.length);
+      return reply.buffer;
+    };
+  })();`;
 
 /** Serves the commands for the folder `root()` names now (a journey's library changes from file to file); port 0 picks one. */
 export function serveShell(root: () => string, port = 0) {

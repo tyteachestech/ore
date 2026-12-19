@@ -19,6 +19,31 @@ journey("Home: a slow first read shows progress until today is ready (F1320)", a
   if (await status.isVisible()) throw new Error("Home still says it is opening after today arrived");
 });
 
+// F1934
+journey("Home: a failed Skills read keeps Today's choices for Start review and ⌘R", async (page) => {
+  await page.addInitScript(`
+    localStorage.removeItem("ore.skills.last");
+    window.__ORE_FAIL = { skills: "Skills are downloading." };
+  `);
+  await page.reload();
+  await page.locator(".toast").filter({ hasText: "Skills are downloading." }).waitFor();
+  await page.locator(".home-goal").waitFor();
+  const start = page.getByRole("button", { name: "Start review" });
+  const available = await start.isVisible();
+  const pick = page.getByRole("dialog", { name: "What to review" });
+  await page.keyboard.press("Meta+r");
+  await until("⌘R offered a choice or began Review", async () => await pick.isVisible() || await page.locator(".review").isVisible());
+  if (!available || !await pick.isVisible()) throw new Error(`Start review visible: ${available}. ⌘R showed the picker: ${await pick.isVisible()}.`);
+  const choices = pick.locator(".pick-row");
+  await choices.nth(1).waitFor();
+  const names = await choices.allInnerTexts();
+  await page.keyboard.press("Escape");
+  await pick.waitFor({ state: "detached" });
+  await start.click();
+  await choices.nth(1).waitFor();
+  if ((await choices.allInnerTexts()).join() !== names.join()) throw new Error("Start review and ⌘R offered different skills");
+});
+
 // F901
 journey("Home: focus starts at Start review, returns there from a palette-opened source, and has a fallback (run 7)", async (page) => {
   const home = page.locator(".home");
@@ -181,11 +206,23 @@ journey("Home: every Continue reading picture sits in one wide box, a page from 
     if (!(m.y >= t.y + t.height - 1 && t.x + t.width <= r.x + r.width - 24)) throw new Error("the detail line is not under the title, or a long title runs under the row's ⋯");
     // In a narrow column what doesn't fit drops whole: nothing on the line is cut to a stub.
     await page.addStyleTag({ content: ".home-cont { max-width: 300px !important; flex: none !important; }" });
+    const long = await box("A very long title about", ".title");
+    if (long.height < 32 || long.height > 46) throw new Error(`the long title needs two lines, got ${long.height}px`);
     const stub = await row("Building Effective Agents").locator(".home-meta").evaluate((el) => {
       const line = el.getBoundingClientRect();
       return [...el.children].filter((c) => { const b = c.getBoundingClientRect(); return b.top < line.bottom - 2 && b.right > line.right + 1; }).map((c) => c.textContent);
     });
     if (stub.length) throw new Error(`in a narrow column these run off the line instead of dropping: ${stub.join(", ")}`);
+    // A missing cover gives the title room even beside real artwork (F1501).
+    rmSync(files[2]!);
+    await page.reload();
+    const plain = "A very long title about";
+    await row(plain).locator(".thumb.none").waitFor();
+    const icon = await box(plain, ".thumb-at");
+    const title = await box(plain, ".title");
+    if (!near(icon.width, 30) || !near((await box(TESTING, "img.thumb")).width, 96) || !near(title.x + 66, (await box(TESTING, ".title")).x)) {
+      throw new Error(`the missing cover takes ${icon.width}px beside a real one`);
+    }
   } finally {
     for (const f of files) rmSync(f, { force: true });
   }

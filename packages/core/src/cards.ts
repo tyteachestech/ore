@@ -2,8 +2,8 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { z } from "zod";
 import { parseFrontmatter, stringifyFrontmatter } from "./frontmatter.ts";
-import { visible, writeAtomic } from "./fsutil.ts";
-import { nowIso, ulid } from "./ids.ts";
+import { localMarkdownNames, requireLocal, visible, writeAtomic } from "./fsutil.ts";
+import { isUlid, nowIso, ulid } from "./ids.ts";
 import { AiStamp, Evidence, readable } from "./items.ts";
 import { paths, type Library } from "./library.ts";
 import { readReviews } from "./reviews.ts";
@@ -114,6 +114,7 @@ export function readCardFile(path: string): Card {
 
 export function cardFiles(lib: Library): string[] {
   const dir = paths.cards(lib);
+  requireLocal(dir);
   if (!existsSync(dir)) return [];
   return visible(dir).filter((f) => f.endsWith(".md")).sort().map((f) => join(dir, f));
 }
@@ -126,11 +127,35 @@ export function listCards(lib: Library, item?: string): Card[] {
   return uniqueCards(readable(cardFiles(lib), readCardFile));
 }
 
-function uniqueCards<T extends { path: string; meta: { id: string } }>(cards: T[]): T[] {
-  const own = new Set(cards.filter((c) => basename(c.path) === `${c.meta.id}.md`).map((c) => c.meta.id));
+/** Unlike a list, deleting a skill must not skip even one unreadable exercise. */
+export function cardsForChange(lib: Library): Card[] {
+  const dir = paths.cards(lib);
+  return uniqueCards(localMarkdownNames(dir).map((name) => readCardFile(join(dir, name))));
+}
+
+type CardFile = { path: string; meta: { id: string } };
+const preferredCardFile = (c: CardFile) => basename(c.path) === `${c.meta.id}.md`;
+
+/** Lists skip unreadable exercises. Only the preferred file can clear its id
+ *  straight away. Otherwise a renamed file might still be waiting behind a
+ *  readable copy, and only its contents can distinguish that from a deletion. */
+export function checkReceiptExercises(lib: Library, ids: Iterable<string>, exercises: Card[]) {
+  const missing = new Set(ids);
+  for (const c of exercises) if (missing.has(c.meta.id) && preferredCardFile(c)) missing.delete(c.meta.id);
+  if (!missing.size) return;
+  const dir = paths.cards(lib);
+  const candidates = localMarkdownNames(dir, (name) => {
+    const id = name.slice(0, -3).toUpperCase();
+    return !isUlid(id) || missing.has(id);
+  });
+  for (const name of candidates) readCardFile(join(dir, name));
+}
+
+function uniqueCards<T extends CardFile>(cards: T[]): T[] {
+  const own = new Set(cards.filter(preferredCardFile).map((c) => c.meta.id));
   const seen = new Set<string>();
   return cards.filter((c) => {
-    if (seen.has(c.meta.id) || (own.has(c.meta.id) && basename(c.path) !== `${c.meta.id}.md`)) return false;
+    if (seen.has(c.meta.id) || (own.has(c.meta.id) && !preferredCardFile(c))) return false;
     seen.add(c.meta.id);
     return true;
   });
@@ -171,14 +196,17 @@ function sourceCards(lib: Library, item: string): Card[] {
 export function findCard(lib: Library, ref: string): Card {
   const key = ref.toUpperCase();
   const exact = paths.card(lib, key);
-  if (existsSync(exact)) return readCardFile(exact);
-  const hits = cardFiles(lib).filter((p) => {
+  const hits = existsSync(exact) ? [exact] : cardFiles(lib).filter((p) => {
     const id = p.slice(-29, -3);
     return id.startsWith(key) || id.endsWith(key);
   });
   if (hits.length === 0) throw new Error(`no card matches "${ref}"`);
   if (hits.length > 1) throw new Error(`"${ref}" matches ${hits.length} cards; use more of the id`);
-  return readCardFile(hits[0]!);
+  // A short reference identifies the file. Its full ID must still match the
+  // exercise inside before a caller can change it or any of its variants.
+  const card = readCardFile(hits[0]!);
+  if (!preferredCardFile(card)) throw new Error(`The file for "${ref}" contains a different exercise. Check the ID in ${basename(card.path)}.`);
+  return card;
 }
 
 export interface NewCard extends CardContent {
@@ -199,6 +227,7 @@ export interface NewCard extends CardContent {
 
 // Caller holds the library lock when writing several files together.
 export function writeNewCard(lib: Library, c: NewCard): Card {
+  requireLocal(paths.cards(lib));
   const meta: CardMeta = {
     id: ulid(),
     kind: c.kind,
@@ -223,10 +252,12 @@ export function writeNewCard(lib: Library, c: NewCard): Card {
   return { meta, path, ...content };
 }
 
-// Rewrites only the frontmatter; the body is kept byte-exact.
-export function writeCardMeta(card: Card, meta: CardMeta): void {
-  const { body } = parseFrontmatter(readFileSync(card.path, "utf8"));
+// Rewrites only the frontmatter. Return the original bytes for a filing that may need to roll back.
+export function writeCardMeta(card: Card, meta: CardMeta): string {
+  const text = readFileSync(card.path, "utf8");
+  const { body } = parseFrontmatter(text);
   writeAtomic(card.path, stringifyFrontmatter(CardMetaSchema.parse(meta), body));
+  return text;
 }
 
 /** Why these key points can't be an Explain card's rubric (D59: the grader marks one per point), or null.

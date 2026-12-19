@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { AGENTS, FIXTURES, journey, loaded, openSource, ore, type Rigged, select, TESTING, until } from "../harness";
+import { AGENTS, FIXTURES, journey, loaded, noteSaved, openSource, ore, hold, isHeld, unhold, select, TESTING, until } from "../harness";
 
 journey("notebook: a cell's output is folded until he opens it, a click or Enter shows it, and a highlight on the text around it still lands (D199)", async (page) => {
   const made = (await ore("add", join(FIXTURES, "numpy.ipynb"), "--no-enrich")) as { id: string };
@@ -47,9 +47,11 @@ journey("notes: a click on the empty space under a note puts the caret at its en
   await typedAtEnd(".mynotes", a);
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
   await page.locator(".skill-note .ProseMirror").waitFor();
-  const col = page.locator(".skill-col.rail");
-  const c = (await col.boundingBox())!;
-  await page.mouse.click(c.x + c.width / 2, c.y + c.height - 20);
+  // The note is the page (D437): at the page's end, the space under the note's last line.
+  await page.locator(".skill-page").evaluate((el) => void (el.scrollTop = el.scrollHeight));
+  await page.waitForTimeout(100);
+  const end = (await page.locator(".skill-note .ProseMirror").boundingBox())!;
+  await page.mouse.click(end.x + end.width / 2, end.y + end.height + 24);
   const b = `Clicked below the skill note (${Date.now() % 100000})`;
   await page.keyboard.type(b);
   await typedAtEnd(".skill-note", b);
@@ -94,7 +96,7 @@ journey("note: / makes a toggle heading and @ writes a date; both are still ther
     (await page.locator('.note-editor .toggle[data-level="2"] .toggle-summary', { hasText: "Why agents" }).isVisible()) &&
     (await page.locator(".note-editor .toggle p", { hasText: `Plan first, ${tomorrow}` }).isVisible());
   await until("a toggle heading with the date under it", kept);
-  await page.waitForTimeout(600); // the note saves after a pause
+  await noteSaved(page);
   await page.reload();
   await openSource(page, AGENTS);
   await until("both survive a reload", kept);
@@ -262,7 +264,7 @@ journey("note equations: /equation opens a TeX field that draws as he types; ↵
   await page.keyboard.type(" here");
   // The line's text, not its last DOM node: under load the typed words can land as more than one text node.
   await until("the field closes and he types after it", async () => !(await page.getByLabel("Equation (TeX)").count()) && / here$/.test((await pm.locator("p", { has: page.locator(".note-math") }).last().textContent()) ?? ""));
-  await page.waitForTimeout(600); // the note saves after a pause
+  await noteSaved(page);
   await page.reload();
   await openSource(page, AGENTS);
   await until("still drawn after a reload", async () => (await pm.locator(".note-math .katex annotation").last().textContent().catch(() => "")) === "\\pi r^2");
@@ -472,18 +474,22 @@ journey("note tables: / makes one, Tab adds a row, the column grip deletes a col
   await page.locator(".note-editor .note-table td", { hasText: "Memory" }).hover();
   await page.locator(".table-add.rows").click();
   await until("+ added a row", async () => (await cells()).length === 5);
-  await page.waitForTimeout(600); // the note saves after a pause
+  await noteSaved(page);
   await page.reload();
   await openSource(page, AGENTS);
   await until("the table survives a reload", async () => (await cells()).length === 5 && (await cells())[3]!.join() === ",Memory");
-  // The skill page's widen button gives the note the whole page, and back.
+  // The skill page's side panel button leaves the note alone on the page, and back; ⌥⌘S does the same.
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
-  const side = page.locator(".skill-col.side");
+  const side = page.locator(".skill-rail");
   await side.waitFor();
-  await page.getByRole("button", { name: "Widen your note" }).click();
+  await page.getByRole("button", { name: "Hide side panel" }).click();
   await until("the side column hides", async () => !(await side.isVisible()));
-  await page.getByRole("button", { name: "Narrow your note" }).click();
+  await page.getByRole("button", { name: "Show side panel" }).click();
   await until("and comes back", () => side.isVisible());
+  await page.keyboard.press("Alt+Meta+s");
+  await until("⌥⌘S hides it", async () => !(await side.isVisible()));
+  await page.keyboard.press("Alt+Meta+s");
+  await until("and shows it again", () => side.isVisible());
 });
 
 journey("skill note: Esc selects the block, a second Esc leaves the note so the page's keys work", async (page) => {
@@ -556,7 +562,8 @@ journey("skill note: coming back to a long note puts it where he left it", async
   await ore(["notes", "--skill=learning", `--set=${Array.from({ length: 80 }, (_, i) => `Line ${i + 1} of a long note.`).join("\n\n")}`]);
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
   await page.locator(".skill-note .ProseMirror").waitFor();
-  const col = page.locator(".skill-col.rail");
+  // The note is the page (D437): the page is what scrolls.
+  const col = page.locator(".skill-page");
   await page.getByText("Line 80 of a long note.").waitFor();
   await col.evaluate((el) => (el.scrollTop = 900));
   await page.waitForTimeout(100);
@@ -642,7 +649,7 @@ journey("note blocks: drag one by its ⋮⋮ handle, it stays moved after a relo
   await page.locator(".block-drop").waitFor();
   await page.mouse.up();
   await until("the dragged item is first", async () => (await items())[0]?.startsWith("Confidence") ?? false);
-  await page.waitForTimeout(600); // the note saves after a pause
+  await noteSaved(page);
   await page.reload();
   await openSource(page, TESTING);
   await until("the order survives a reload", async () => (await items())[0]?.startsWith("Confidence") ?? false);
@@ -786,7 +793,7 @@ journey("note format bar: select words, highlight them blue from the bar, and it
   await page.getByRole("button", { name: "Highlight: Blue" }).click();
   const marked = () => page.locator('.note-editor mark[data-color="blue"]', { hasText: "learning event" }).isVisible();
   await until("the words are highlighted", marked);
-  await page.waitForTimeout(600); // the note saves after a pause
+  await noteSaved(page);
   await page.reload();
   await openSource(page, TESTING);
   await until("the highlight survives a reload", marked);
@@ -803,9 +810,7 @@ journey("typing with an input method: Enter that picks a word neither sends an a
   // A question of its own, so nothing that ran before changes what it finds.
   await openSource(page, TESTING);
   await page.getByRole("tab", { name: "Collected" }).click();
-  const head = page.locator(".cp-head", { hasText: "Questions" });
-  const toggle = head.locator(".cp-toggle");
-  if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
+  const head = page.locator(".cp-tools");
   const ask = "Does this work in kana?";
   await head.getByRole("button", { name: "Ask a question" }).click();
   const fresh = page.getByLabel("New question");
@@ -1227,14 +1232,19 @@ journey("source note: N pressed while the note is still loading puts the caret i
   await page.getByRole("button", { name: "Home", exact: true }).click();
   await page.locator(".home").waitFor();
   try {
-    await page.evaluate(() => void ((window as unknown as Rigged).__ORE_SLOW = { notes: 1500 }));
+    await hold(page, "notes");
     await openSource(page, TESTING);
+    await page.keyboard.press("c");
+    const tab = page.getByRole("tab", { name: "Collected" });
+    await tab.focus();
+    await until("the note is still loading from Collected", () => isHeld(page, "notes"));
     await page.keyboard.press("n");
+    await page.locator(".mynotes-text .note-editor:empty").waitFor({ state: "attached" });
+    await unhold(page, "notes");
     await editor.waitFor();
-    await page.evaluate(() => void ((window as unknown as Rigged).__ORE_SLOW = undefined));
     await until("the caret is in the note once it has loaded", () => editor.evaluate((e) => e.contains(document.activeElement)), 4000);
   } finally {
-    await page.evaluate(() => void ((window as unknown as Rigged).__ORE_SLOW = undefined));
+    await unhold(page, "notes");
     if (!(await page.locator(".note-editor").count())) await page.keyboard.press("n");
   }
 });
