@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
-import { wakesScreens } from "../src/ore";
+import { touches } from "../../../packages/cli/src/answers";
+import { wakes } from "../src/ore";
+
+const wakesScreens = (args: string[]) => wakes(touches(args));
 
 // Codex sweep 5: a note's Linked from names the skills and sources that link to it, so renaming one,
 // deleting it or putting it back reads every open screen again; a skill's goal, colour or icon doesn't.
@@ -31,4 +34,14 @@ test("course Archive, Restore, filing and rename wake dependent screens; course 
     ["course", "set", "course-id", "--title=Renamed"],
   ]) expect(wakesScreens(args)).toBe(true);
   expect(wakesScreens(["course", "show", "course-id"])).toBe(false);
+});
+
+// Move 6: a write says which rows it changes, so the lists read only those once it settles.
+test("a source's write touches its row; a course's every row; reads nothing", () => {
+  expect(touches(["status", "01ABC", "done"])).toEqual(["sources/01ABC"]);
+  expect(touches(["pin", "01ABC", "--undo"])).toEqual(["sources/01ABC"]);
+  expect(touches(["edit", "01ABC", "--author", "Ann"])).toEqual(["sources/01ABC"]);
+  expect(touches(["archive", "01ABC"])).toContain("sources/01ABC");
+  expect(touches(["course", "archive", "c1"])).toContain("sources");
+  for (const read of [["ls", "--all"], ["ls", "--ids", "a"], ["show", "01ABC"], ["today"]]) expect(touches(read)).toEqual([]);
 });

@@ -1,0 +1,110 @@
+import { HUNG } from "./reads";
+
+/** One landing rule behind the screens (spec #835, move 6): which answer may land, and what is read again after a
+ *  write, by the key of what it shows. Before it each screen kept its own guard (`readGuard`), so a write from one
+ *  screen (the Reader's rename) never stopped another screen's read (the lists) from landing over it.
+ *
+ *  Keys name what a screen shows: `sources` (both lists), `sources/<id>` (one source's row), and the answers other
+ *  screens still read for themselves (`names`, `questions`, `today`). A write to `sources/<id>` also touches
+ *  `sources`, as one row is part of the lists. Commands say what they touch in `touches` (packages/cli/src/answers.ts).
+ *
+ *  The rule: an answer lands only if it is the newest of its reader and no write touching its key started or
+ *  settled since it was asked; `unchanged` is stricter, for one field shown as he set it, and also asks that none
+ *  was out when it began. A write that settled without failing reads its keys again, once no other write to them is
+ *  out: never between an action and an Undo pressed during its save, whose read would show the action standing. A
+ *  write that hangs holds that read back only `HUNG` ms. Reopen it if a screen needs a rule this can't say. */
+export type Key = string;
+type Count = { started: number; settled: number; pending: number };
+type Reread = (keys: Key[]) => void;
+
+/** `sources/a` is part of `sources`. */
+const within = (key: Key): Key[] => {
+  const at = key.indexOf("/");
+  return at < 0 ? [key] : [key, key.slice(0, at)];
+};
+
+export function createStore() {
+  const counts = new Map<Key, Count>();
+  const followers = new Map<Key, Set<Reread>>();
+  const owed = new Map<Reread, Set<Key>>();
+  const count = (k: Key) => {
+    let c = counts.get(k);
+    if (!c) counts.set(k, (c = { started: 0, settled: 0, pending: 0 }));
+    return c;
+  };
+  const flush = (reread: Reread, late = false) => {
+    const keys = owed.get(reread);
+    if (!keys || (!late && [...keys].some((k) => count(k).pending))) return;
+    owed.delete(reread);
+    reread([...keys]);
+  };
+  const owe = (written: Key[]) => {
+    for (const k of written) for (const parent of within(k)) for (const reread of followers.get(parent) ?? []) {
+      const keys = owed.get(reread) ?? new Set();
+      keys.add(k);
+      owed.set(reread, keys);
+    }
+    for (const reread of [...owed.keys()]) {
+      flush(reread);
+      // Held by a write still out: that one reads again when it settles, or this one does after `HUNG`.
+      if (owed.has(reread)) setTimeout(() => flush(reread, true), HUNG);
+    }
+  };
+  return {
+    /** Counts a write against the keys it touches, from when it is asked (before its turn in a queue comes) until
+     *  it settles; returns the same promise. */
+    writing<T>(keys: readonly Key[], p: Promise<T>): Promise<T> {
+      const all = [...new Set(keys.flatMap(within))];
+      for (const k of all) {
+        const c = count(k);
+        c.started++;
+        c.pending++;
+      }
+      const settled = (ok: boolean) => {
+        for (const k of all) {
+          const c = count(k);
+          c.settled++;
+          c.pending--;
+        }
+        if (ok) owe([...keys]);
+        else owe([]);
+      };
+      p.then(() => settled(true), () => settled(false));
+      return p;
+    },
+    /** A reader of these keys: each `begin` starts a read. */
+    reader(keys: readonly Key[]) {
+      let reads = 0;
+      const now = () => keys.map((k) => count(k).started + count(k).settled).join();
+      return {
+        begin() {
+          const n = ++reads;
+          const at = now();
+          const out = keys.some((k) => count(k).pending);
+          const newest = () => n === reads;
+          return { newest, lands: () => newest() && at === now(), unchanged: () => !out && at === now() };
+        },
+      };
+    },
+    /** `reread(keys)` once a write to `key` (or a part of it) settles: the keys written. */
+    follow(key: Key, reread: Reread): () => void {
+      const set = followers.get(key) ?? new Set();
+      set.add(reread);
+      followers.set(key, set);
+      return () => {
+        set.delete(reread);
+        owed.delete(reread);
+      };
+    },
+  };
+}
+export type Store = ReturnType<typeof createStore>;
+
+/** The window's one store. */
+export const store = createStore();
+
+/** A source's row as a key; no ids is every source. */
+export const sourceKeys = (ids?: readonly string[]): Key[] => (ids?.length ? ids.map((id) => `sources/${id}`) : ["sources"]);
+/** The sources a list should read again for these keys; undefined is every source. */
+export const sourcesOf = (keys: readonly Key[]): string[] | undefined =>
+  keys.includes("sources") ? undefined : keys.flatMap((k) => (k.startsWith("sources/") ? [k.slice(8)] : []));

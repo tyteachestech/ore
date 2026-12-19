@@ -4,6 +4,8 @@ import { foundIn } from "./search-landing";
 import { answersWithAi } from "./ai-commands";
 import { siteOf } from "./details";
 import { wakeOpenScreens } from "./util";
+import { store } from "./store";
+import { touches } from "../../../packages/cli/src/answers";
 // What each `ore` command answers is described once, where it is built (packages/cli/src/answers.ts): a field
 // renamed there is a type error here, never a value that silently reads as empty.
 import type { Annotation, BackgroundFailure, CardFull, ReviewEntry, Intent, Item, SearchHit, Skill, SkillColor, Status, Strength } from "../../../packages/cli/src/answers";
@@ -40,28 +42,23 @@ export const pullFromMac = async (): Promise<boolean> => (PHONE ? (await import(
 /** Runs `ore <args> --json` and returns the parsed output. */
 export const ore = <T,>(...args: string[]): Promise<T> => oreWith<T>(null, ...args);
 
-/** `ore` with `stdin` piped in (`ore diagram <item> <name> --set`). Once a write lands that takes something out of
- *  what other screens count, or puts it back (a source archived, an exercise retired), every open screen reads again,
- *  or changes the daily goal, every open screen reads again, whichever screen made it: a skill page left open under
+/** `ore` with `stdin` piped in (`ore diagram <item> <name> --set`). A write counts against the keys it touches
+ *  (`touches`, beside the answer types) in the window's store, whichever screen made it: a list read begun before
+ *  the Reader's rename landed never puts the old title back, and the lists read the renamed row once it settles.
+ *  The screens that still read for themselves read again once it lands, when it takes something out of what they
+ *  count or puts it back, renames what they name, or changes the daily goal (`wakes`): a skill page left open under
  *  Review or a list keeps no stale row or number (Codex sweeps 3 and 4). */
-export const oreWith = <T,>(stdin: string | null, ...args: string[]): Promise<T> =>
-  oreJob<T>(null, stdin, ...args).then((r) => {
-    if (wakesScreens(args)) wakeOpenScreens();
+export const oreWith = <T,>(stdin: string | null, ...args: string[]): Promise<T> => {
+  const keys = touches(args);
+  const run = oreJob<T>(null, stdin, ...args).then((r) => {
+    if (wakes(keys)) wakeOpenScreens();
     return r;
   });
+  return keys.length ? store.writing(keys, run) : run;
+};
 
-/** Whether a write's `ore` arguments change what other open screens show, so they read again. */
-export function wakesScreens(args: string[]): boolean {
-  // A goal setting too (Codex sweep 4): Home, Today and an open Review count toward the new one, and so does its Undo.
-  // And a skill or source renamed, a skill deleted or put back (Codex sweep 5): a note's Linked from names what links
-  // to it. A skill's other settings (goal, colour, icon, priority) leave the names alone, so they wake nothing more.
-  const has = (flag: string) => args.some((a) => a === flag || a.startsWith(`${flag}=`));
-  if (args[0] === "skills") return ["rm", "restore", "archive"].includes(args[1]!) || (args[1] === "set" && has("--name"));
-  // A source filed into or out of a skill: that skill's open page counts its questions and exercises again.
-  if (args[0] === "edit") return has("--title") || has("--skills") || has("--filing");
-  if (args[0] === "course") return args[1] === "archive" || (args[1] === "set" && (has("--title") || has("--skills")));
-  return args[0] === "archive" || args[0] === "goal" || (args[0] === "card" && (args[1] === "retire" || args[1] === "restore"));
-}
+/** Whether a write's keys name an answer read by a screen not yet on the store, so every one reads again. */
+export const wakes = (keys: readonly string[]) => keys.some((k) => k === "names" || k === "questions" || k === "today");
 
 /** Whether a command's answer is one the app reads (an AI reply, a grade, a check), which the CLI always prints as
  *  an object. Empty output, from a run that ended without printing (or the mock's AI-off null), comes back as
