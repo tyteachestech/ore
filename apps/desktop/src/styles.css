@@ -5203,7 +5203,6 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 
 /* Ten minutes (D-new-ten-minutes): the strip says where he is; Stop replaces the steps' own way back to the note. */
 .mac .skill-ten { margin-left: 10px; background: var(--bg-hover); vertical-align: 1px; }
-.mac .skill-ten[aria-pressed="true"] { color: var(--skill, var(--accent)); }
 .ten-strip { display: flex; align-items: flex-start; gap: 12px; max-width: var(--note); margin: 0 0 24px; }
 .ten-segs { flex: 1; display: grid; gap: 6px; min-width: 0; }
 .ten-seg { display: flex; flex-direction: column; gap: 7px; padding: 4px 0 2px; border-radius: 6px; min-width: 0; text-align: left; }
