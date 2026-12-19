@@ -42,3 +42,11 @@ export function progress(done: number, of: number, label: string, line: string):
 
 /** Pasted bytes sent as base64 on stdin. Not Buffer: the iPhone runs these commands in its web view, which has none. */
 export const fromBase64 = (s: string): Uint8Array => Uint8Array.from(atob(s.trim()), (c) => c.charCodeAt(0));
+
+/** `--at <n>`: a place from 1, as he counts; the library counts from 0. */
+export function place(v: unknown): number | undefined {
+  if (v === undefined) return undefined;
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 1) throw new Error(`--at takes a whole number from 1, not "${String(v)}"`);
+  return n - 1;
+}
