@@ -16,7 +16,7 @@ export type PinChange = Awaited<ReturnType<typeof setItemPinned>>;
 
 /** `ore peek <url>`: what a link will come in as, or why it would be refused; null when there is nothing quick to read. */
 export type { Peek } from "@ore/core";
-export type { Backlink, CardGem, Evidence, Intent, Prequestion, Priority, ReviewResult, SearchHit, Skill, SkillColor, Strength, Today, TryLine } from "@ore/core";
+export type { Backlink, CardGem, PartRecall, Passage, Evidence, Intent, Prequestion, Priority, ReviewResult, SearchHit, Skill, SkillColor, Strength, Today, TryLine } from "@ore/core";
 /** One opening passage from `ore excerpt`. */
 export type SourceExcerpt = NonNullable<ReturnType<typeof sourceExcerpt>>;
 export type { SessionEnd } from "./cmd-study.ts";

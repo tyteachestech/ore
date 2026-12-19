@@ -42,13 +42,14 @@ const WAITS: Record<string, string | string[]> = {
   "Reader.tsx reimport": "toast: Reimporting",
   "Reader.tsx page-text": "Adding the page’s text…",
   "Dig.tsx dig": "The mole is reading",
+  "PartRecall.tsx recall-part": "Comparing with your note",
 };
 
 // AI calls (the mock bridge's list), the ones that go out to the network, and the long ones on the Mac itself (an
 // audiobook heard, a source imported again). Audited 2026-12-05 for the status rule (apps/desktop/CLAUDE.md, "Every
 // slow action shows its status"): `chat`, `snippet`, `match`, `variant`, `prequestion`, `tutor-card` and `diagram`
 // are local reads and writes that answer at once, so they are not listed.
-const SLOW = new Set(["enrich", "catch-up", "remix", "ask", "ask-library", "tutor", "grade", "key-points", "check", "research", "explain", "recap", "scope", "add", "models", "tables", "audiobook", "reimport", "page-text", "dig"]);
+const SLOW = new Set(["enrich", "catch-up", "remix", "ask", "ask-library", "tutor", "grade", "key-points", "check", "research", "explain", "recap", "scope", "add", "models", "tables", "audiobook", "reimport", "page-text", "dig", "recall-part"]);
 const SLOW_FEED = new Set(["follow", "open", "find", "--refresh"]);
 
 const src = join(import.meta.dir, "../src");
@@ -67,6 +68,7 @@ for (const path of files(src)) {
     else if (cmd === "sync" && sub === "local") key = "sync local";
     else if (cmd === "recall") key = `${sub ?? ""}${rest}`.includes("--feedback") ? "recall --feedback" : null;
     else if (cmd === "check") key = rest.includes('"covered"') ? null : "check"; // --covered stores his own marks
+    else if (cmd === "recall-part" && /"--list"|opt\("missed"/.test(rest)) key = null; // reads what is kept, or searches: no AI
     else if (SLOW.has(cmd)) key = cmd;
     if (key) found.set(`${name} ${key}`, code);
   }
