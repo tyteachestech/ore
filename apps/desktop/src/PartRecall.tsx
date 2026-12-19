@@ -74,6 +74,9 @@ export function PartRecall({ skill, part, at, next, blocked, add, onRun, onOpenA
   const live = useRef(true);
   useEffect(() => ((live.current = true), () => void (live.current = false)), []);
   useEffect(() => ten?.onPhase(state.at === "read"), [state.at === "read"]);
+  // Each result hands the keys to its way on once it is drawn: a frame after the answer, it sometimes wasn't yet.
+  const shown = state.at === "compared" ? "compared" : state.at === "read" && state.found ? "read" : null;
+  useEffect(() => void (shown && after.current?.focus()), [shown]);
 
   const compare = async () => {
     const t = text.trim();
@@ -86,7 +89,6 @@ export function PartRecall({ skill, part, at, next, blocked, add, onRun, onOpenA
       drafts.delete(key);
       onRun((run) => ({ ...run, recalled: [...run.recalled, part], missed: [...run.missed, ...r.left_out.map((n) => r.lines[n - 1]!).filter(Boolean)] }));
       setState({ at: "compared", r });
-      requestAnimationFrame(() => after.current?.focus());
     } catch (e) {
       if (live.current) setState({ at: "failed", why: errorText(e) });
     }
@@ -113,7 +115,6 @@ export function PartRecall({ skill, part, at, next, blocked, add, onRun, onOpenA
       if (!live.current) return;
       setState({ at: "read", r, found });
       onRun((run) => ({ ...run, read: [...run.read, ...found.flatMap((f) => (f.p ? [{ line: f.line, title: f.p.title }] : []))] }));
-      requestAnimationFrame(() => after.current?.focus());
     } catch (e) {
       if (live.current) setState({ at: "read", r, found: [], why: errorText(e) });
     }

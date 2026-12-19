@@ -129,6 +129,8 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
   /** Ten minutes on this skill, while it runs (D-new-ten-minutes), and whether its recall is at Read what you missed. */
   const [ten, setTen] = useHeld<Ten | null>(`${skill.id} ten`, null);
   const [reading, setReading] = useState(false);
+  /** Bumped when the strip goes back to Recall: the recall starts again from its field, not where it was. */
+  const [round, setRound] = useState(0);
   // The iPhone's sheets: one open at a time, at its medium height first.
   const [sheet, setSheetState] = useState<"sources" | "questions" | "contents" | null>(null);
   const [large, setLarge] = useState(false);
@@ -490,7 +492,10 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
     const recalls = await ore<Recalled[]>("recall-part", skill.id, "--list").catch(() => []);
     const plan = planTen(pickPart(noteParts_, recalls), !!nowTry);
     if (!plan) return;
+    // A recall or recap he started it from ends: Stop comes back to the note, not to that.
     dropHeld(`${skill.id} `);
+    setPartAt(null);
+    setRecap(false);
     setRun(newRun());
     setTen(plan);
   };
@@ -504,6 +509,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
   const tenTo = (at: TenStep) => {
     if (ten?.part != null && at !== "read") leavePart(ten.part);
     setReading(false);
+    if (at === "recall") setRound((r) => r + 1);
     setTen((t) => t && { ...t, at });
   };
   const toPart = (i: number) => {
@@ -649,7 +655,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
           <TenStrip skill={skill} ten={ten} at={ten.at === "recall" && reading ? "read" : ten.at} onStep={tenTo} onStop={stopTen} />
           {ten.at === "recall" && ten.part !== null && noteParts_[ten.part] ? (
             <PartRecall
-              key={`ten ${ten.part}`}
+              key={`ten ${ten.part} ${round}`}
               skill={skill}
               part={noteParts_[ten.part]!.heading}
               at={ten.part}

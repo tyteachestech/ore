@@ -349,6 +349,12 @@ journey("skill page Ten minutes (D-new-ten-minutes): a button, never the opening
     await read.press("Enter");
     await page.locator(".part-passage", { hasText: "hypercorrection effect" }).waitFor();
     await until("the strip is on Read", async () => (await now()) === "Read what you missed");
+    // Back to Recall from the strip is back on the field, not the passages under a strip that says Recall.
+    await strip.getByRole("button", { name: "Back to Recall a part" }).click();
+    await field.fill("Pulling it out of memory is what makes it stick.");
+    await page.keyboard.press("Meta+Enter");
+    await read.click();
+    await page.locator(".part-passage", { hasText: "hypercorrection effect" }).waitFor();
     const onward = page.getByRole("button", { name: "Next: your try" });
     await until("Next: your try takes the keys", () => onward.evaluate((e) => e === document.activeElement));
     await page.keyboard.press("Enter");
@@ -370,6 +376,12 @@ journey("skill page Ten minutes (D-new-ten-minutes): a button, never the opening
     await ten.click();
     await strip.getByRole("button", { name: "Skip to Recap" }).click();
     await page.getByText("Ten minutes done").waitFor();
+    await page.getByRole("button", { name: "Stop" }).click();
+    await page.locator(".skill-note").waitFor();
+    // Started from inside a recall, Stop is back on the note, not on that recall.
+    await page.locator(".part-recall-mark").first().click();
+    await field.waitFor();
+    await ten.click();
     await page.getByRole("button", { name: "Stop" }).click();
     await page.locator(".skill-note").waitFor();
     // Esc in the try's box ends it too, not only the box.
