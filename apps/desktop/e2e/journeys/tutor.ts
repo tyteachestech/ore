@@ -352,7 +352,7 @@ journey("tutor citation: a pill for two passages opens its list on a press, by k
     if (!(await page.locator(".doc-head").filter({ hasText: TESTING }).count())) throw new Error("the Esc that closed the list also left the source");
     if (!(await pill.evaluate((e) => e === document.activeElement))) throw new Error("the keys left the pill after the list closed");
     // An Esc before the list has taken the keys (a quick Enter, Esc) still leaves them on the pill (once on CI's WebKit
-    // they dropped to the field, F2190).
+    // they dropped to the field, F2201).
     await pill.focus();
     await page.keyboard.press("Enter");
     await page.keyboard.press("Escape");

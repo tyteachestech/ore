@@ -231,7 +231,7 @@ export function sweep(phone: boolean) {
       if (at && !(at === el || el.contains(at) || at.contains(el)) && getComputedStyle(el).pointerEvents !== "none") continue;
       const low = faint(el);
       // Dimmed by an opacity, it may be a fade that WebKit no longer lists as running (a popover's pop-in seen at 0.74,
-      // F-new-sweep-fade): a finding only if it is still faint once any fade has had time to end, as `stillCut` waits.
+      // F2217): a finding only if it is still faint once any fade has had time to end, as `stillCut` waits.
       if (low && low.o < 1) {
         if (!dim.has(el)) dim.set(el, later(400).then(() => {
           const again = el.isConnected && el.getClientRects().length ? faint(el) : null;

@@ -59,7 +59,7 @@ journey("skill page (D440): it opens on the note beside one list; Read next open
   await side.locator(".read-next-row.more").dispatchEvent("click");
   await until("the list takes the keys from the note", () => page.evaluate(() => !!document.activeElement?.closest(".list")));
   // F6 the moment the editor takes the caret back: the page's own wait to put the caret in the note must not take
-  // the keys back from the side column a few frames later (F-new-skill-note-f6).
+  // the keys back from the side column a few frames later (F2216).
   const f6 = page.evaluate(() => new Promise<void>((done) => {
     const watch = () => {
       const at = document.activeElement;

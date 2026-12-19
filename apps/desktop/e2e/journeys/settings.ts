@@ -55,7 +55,7 @@ journey("Settings: a first open lands on General, the first section in its list"
   if (on.trim() !== "General") throw new Error(`a first open of Settings lands on ${on.trim()}, not General`);
 });
 
-journey("Settings: General's switches hold their place while the library's settings load, so a click as it opens lands (F2188)", async (page) => {
+journey("Settings: General's switches hold their place while the library's settings load, so a click as it opens lands (F2199)", async (page) => {
   const sw = page.getByRole("switch", { name: "Sound effects" });
   await page.evaluate(() => void ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = { settings: 1500 }));
   try {
@@ -711,7 +711,7 @@ journey("Settings: the Ore Cloud account signs in with Apple, says nothing on a 
     const del = account.getByRole("button", { name: "Delete account" });
     const sure = page.getByRole("menuitem", { name: "Delete my Ore Cloud account" });
     await account.getByText("Deletes everything Ore Cloud keeps about you, your synced library too. Your library on this Mac stays.").waitFor();
-    // Its red words stay readable under the pointer, on the key's lighter hover fill (CI in WebKit, F2202).
+    // Its red words stay readable under the pointer, on the key's lighter hover fill (CI in WebKit, F2213).
     // WebKit keeps the hover where the pointer landed while the page scrolled Delete into view: point at it again once it is still.
     await del.scrollIntoViewIfNeeded();
     await until("the pointer is over Delete", async () => (await del.hover(), await del.evaluate((b) => b.matches(":hover"))));

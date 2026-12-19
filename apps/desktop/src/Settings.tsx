@@ -394,7 +394,7 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
             <div className="settings-title">
               <h1>{title}</h1>
               {/* Beside the title, where it takes no height: on a line of its own it pushed the page down as it came
-                  and up as it went, under a click (F2188). */}
+                  and up as it went, under a click (F2199). */}
               {!data && !error && slow && <p className="loading" role="status">Loading your settings…</p>}
             </div>
             {error && (
@@ -499,7 +499,7 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
                   <Seg label="Skill tags" value={chips} options={CHIP_LOOKS} onChange={(v) => { setChipLook(v as ChipLook); setChips(v as ChipLook); }} />
                 </Row>
                 {/* Drawn before the library's settings are in, so the rows under it don't move as they land and a
-                    click on a switch as Settings opens isn't lost (F2188). */}
+                    click on a switch as Settings opens isn't lost (F2199). */}
                 <Row title="Library folder" text="Your sources, notes and exercises, kept as plain files.">
                   {data && (
                     <Hint text={data.library}>

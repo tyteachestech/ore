@@ -827,7 +827,7 @@ journey("delete skill: a delete whose save fails can be tried again from the sam
   try {
     await page.reload();
     const item = page.locator(".sidebar .side-item", { hasText: "Empty for now" }).first();
-    // The app reads its skills as it starts: a failure planted before that read failed the read, not the delete (F2204).
+    // The app reads its skills as it starts: a failure planted before that read failed the read, not the delete (F2215).
     await item.waitFor();
     await loaded(page);
     await failNext(page, "skills", "The library is read-only.");

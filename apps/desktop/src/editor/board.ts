@@ -122,7 +122,7 @@ export function board(
     };
     const up = (u: PointerEvent) => {
       // The drawing redrawn under the press (its save just landed): what he pressed is gone, so the browser
-      // sends no click, and the press would open nothing (F2199).
+      // sends no click, and the press would open nothing (F2210).
       if (u.type === "pointerup" && !dragged && e.button === 0 && !(e.target as Node).isConnected) dom.click();
       dom.removeEventListener("pointermove", move);
       dom.removeEventListener("pointerup", up);
