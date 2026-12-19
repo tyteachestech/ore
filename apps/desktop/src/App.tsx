@@ -695,8 +695,16 @@ export function App() {
   }, [notify]);
 
   /** The list takes the keys on the next frame, once it is on screen; never from a sheet opened in that
-   *  frame (⌘R right after All sources: What to review was left without the keys, F64). */
-  const listTakesKeys = () => requestAnimationFrame(() => document.querySelector('[aria-modal="true"]') || listRef.current?.focus({ preventScroll: true }));
+   *  frame (⌘R right after All sources: What to review was left without the keys, F64), nor from a field he
+   *  went to meanwhile: on a slow frame the search he clicked into lost the words he typed (F-new-list-keys). */
+  const listTakesKeys = () => {
+    const from = document.activeElement;
+    requestAnimationFrame(() => {
+      const now = document.activeElement;
+      if (now && now !== from && now !== document.body) return;
+      if (!document.querySelector('[aria-modal="true"]')) listRef.current?.focus({ preventScroll: true });
+    });
+  };
   /** `focusList`: off for a folder tab chosen by click or arrow, which keeps focus so the next arrow moves on (F44). */
   const go = useCallback((s: Tab, focusList = true) => {
     setStatus(s);
