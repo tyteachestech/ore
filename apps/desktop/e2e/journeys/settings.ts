@@ -712,16 +712,26 @@ journey("Settings: the Ore Cloud account signs in with Apple, says nothing on a 
     const sure = page.getByRole("menuitem", { name: "Delete my Ore Cloud account" });
     await account.getByText("Deletes everything Ore Cloud keeps about you, your synced library too. Your library on this Mac stays.").waitFor();
     // Its red words stay readable under the pointer, on the key's lighter hover fill (CI in WebKit, F2202).
-    await del.hover();
-    await until("Delete's words read on its hover fill", () => del.evaluate((b) => {
-      const lum = (c: string) => {
-        const [r, g, bl] = c.match(/\d+/g)!.slice(0, 3).map((v) => Number(v) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    // WebKit keeps the hover where the pointer landed while the page scrolled Delete into view: point at it again once it is still.
+    await del.scrollIntoViewIfNeeded();
+    await until("the pointer is over Delete", async () => (await del.hover(), await del.evaluate((b) => b.matches(":hover"))));
+    const read = () => del.evaluate((b) => {
+      // Painted and read back: WebKit writes a mixed colour as color(srgb …), not rgb().
+      const cx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true })!;
+      const lum = (css: string) => {
+        cx.clearRect(0, 0, 1, 1);
+        cx.fillStyle = css;
+        cx.fillRect(0, 0, 1, 1);
+        const [r, g, bl] = [...cx.getImageData(0, 0, 1, 1).data].slice(0, 3).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
         return 0.2126 * r! + 0.7152 * g! + 0.0722 * bl!;
       };
       const css = getComputedStyle(b);
       const [hi, lo] = [lum(css.color), lum(css.backgroundColor)].sort((x, y) => y - x);
-      return (hi! + 0.05) / (lo! + 0.05) >= 4.5;
-    }), 2000);
+      return { ratio: (hi! + 0.05) / (lo! + 0.05), color: css.color, fill: css.backgroundColor };
+    });
+    let fill = await read();
+    for (const end = Date.now() + 2000; fill.ratio < 4.5 && Date.now() < end; fill = await read()) await page.waitForTimeout(100);
+    if (fill.ratio < 4.5) throw new Error(`Delete's words don't read on its hover fill: ${JSON.stringify(fill)}`);
     await del.click();
     await sure.waitFor();
     await page.keyboard.press("Escape");

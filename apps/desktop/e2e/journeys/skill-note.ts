@@ -58,7 +58,22 @@ journey("skill page (D440): it opens on the note beside one list; Read next open
   // rather than letting them fall to the window with the note (F2182).
   await side.locator(".read-next-row.more").dispatchEvent("click");
   await until("the list takes the keys from the note", () => page.evaluate(() => !!document.activeElement?.closest(".list")));
+  // F6 the moment the editor takes the caret back: the page's own wait to put the caret in the note must not take
+  // the keys back from the side column a few frames later (F-new-skill-note-f6).
+  const f6 = page.evaluate(() => new Promise<void>((done) => {
+    const watch = () => {
+      const at = document.activeElement;
+      if (!at?.closest(".note-editor")) return void requestAnimationFrame(watch);
+      at.dispatchEvent(new KeyboardEvent("keydown", { key: "F6", bubbles: true, cancelable: true }));
+      done();
+    };
+    requestAnimationFrame(watch);
+  }));
   await page.keyboard.press("Escape");
+  await f6;
+  await page.waitForTimeout(300); // a few frames, where the late focus landed
+  if (!(await page.evaluate(() => !!document.activeElement?.closest(".skill-rail")))) throw new Error("F6 the moment the note took the caret was taken back to the note");
+  await page.keyboard.press("Shift+F6");
   await until("Esc from the list goes back to the note", async () => (await page.locator(".skill-grid .skill-note").count()) > 0);
   // On a note with no Contents, F6 still goes on from the note to the side column, and ↓ walks Read next.
   if (await page.getByRole("button", { name: "Contents" }).count()) throw new Error("the seeded note has parts: this step needs one without");

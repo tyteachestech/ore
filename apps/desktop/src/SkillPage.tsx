@@ -405,7 +405,11 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
    *  scrolled to its caret at the top, and on a slow machine it landed after the place was put back (F2186). */
   const focusNote = () => {
     let n = 0;
+    // Focus he moves himself while it waits (F6 to the side column the moment the editor took the caret) stays his.
+    const from = document.activeElement;
     const go = () => {
+      const now = document.activeElement;
+      if (now && now !== from && now !== document.body && !now.closest(".note-page")) return;
       const ed = pageRef.current?.querySelector<HTMLElement>(".note-page [contenteditable='true']");
       if (ed && !restoring.current) enterNote(ed);
       else if (++n < 300) requestAnimationFrame(go);
