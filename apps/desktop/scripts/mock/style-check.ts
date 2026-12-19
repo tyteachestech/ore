@@ -93,7 +93,7 @@ let n = await audit(page, "home");
 await page.locator(".sidebar .side-item:not(.side-main)", { hasText: "Learning" }).first().click();
 await page.waitForTimeout(1200);
 n += await audit(page, "skill");
-// Its sources are the list in the note's place (D-new-skill-page-list): ⌘1.
+// Its sources are the list in the note's place (D440): ⌘1.
 await page.keyboard.press("Meta+1");
 await page.locator(".skill-tabs [role=tab]", { hasText: "To read" }).waitFor();
 await page.waitForTimeout(800);

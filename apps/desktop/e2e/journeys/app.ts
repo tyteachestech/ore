@@ -790,7 +790,7 @@ journey("a11y: gem counts say their meaning and reveal hints by keyboard (F114)"
   if (!(await home.evaluate((e) => e === document.activeElement))) throw new Error("Home count cannot be reached by Tab");
   await page.getByRole("tooltip").filter({ hasText: "recall" }).waitFor();
   await page.getByRole("button", { name: "Learning", exact: true }).first().click();
-  // The Mac's strength is one line at the foot of the side column (D-new-skill-page-list); what each gem means is written out in its popover.
+  // The Mac's strength is one line at the foot of the side column (D440); what each gem means is written out in its popover.
   const trigger = page.locator(".skill-strength-line");
   if (!/cut gems?/.test((await trigger.getAttribute("aria-label")) ?? "")) throw new Error(`the strength line has no meaning: ${await trigger.getAttribute("aria-label")}`);
   await trigger.focus();

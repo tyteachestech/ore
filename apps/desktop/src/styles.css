@@ -5130,7 +5130,7 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .phone .phone-skill .warm-start { min-height: 44px; padding: 0 16px; }
 .phone .sheet-head :is(.icon-btn, .head-search > button) { width: 44px; height: 44px; }
 
-/* The Mac skill page as one note and one list (D-new-skill-page-list). */
+/* The Mac skill page as one note and one list (D440). */
 .mac .skill-back { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 8px; margin-left: -8px; border-radius: 6px; font-size: 13px; color: var(--muted); }
 .mac .skill-back:hover { background: var(--bg-hover); color: var(--text); }
 .mac .skill-contents { margin-left: -6px; color: var(--faint); }

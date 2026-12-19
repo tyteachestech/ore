@@ -1236,7 +1236,7 @@ export function App() {
             .sort(listOrder),
     [inSkill, archivedInSkill, status],
   );
-  /** A skill page's side column (D-new-skill-page-list): its sources to read, in the To read list's order, and how many are finished and archived. */
+  /** A skill page's side column (D440): its sources to read, in the To read list's order, and how many are finished and archived. */
   const shelf = useMemo(() => {
     const toread = inSkill
       .filter((i) => inTab(i.status, "toread"))

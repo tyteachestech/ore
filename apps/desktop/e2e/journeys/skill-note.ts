@@ -1,10 +1,10 @@
 import { type Page } from "playwright";
 import { journey, ore, until } from "../harness";
 
-// The Mac's skill page with the note as the page (D437, D-new-skill-page-list): one list beside it, the one scroll, the side column.
+// The Mac's skill page with the note as the page (D437, D440): one list beside it, the one scroll, the side column.
 
 const PARTS = ["Spacing", "Retrieval", "Interleaving", "Desirable difficulty", "What I still mix up"];
-// The first part holds a code block with a `# comment`: code, not a heading (F-new-skill-contents-code).
+// The first part holds a code block with a `# comment`: code, not a heading (F2183).
 const LONG = PARTS.map((h, i) => `## ${h}\n\n${i === 0 ? "```sh\n# not a heading\n```\n\n" : ""}${Array.from({ length: 9 }, (_, n) => `Paragraph ${n + 1} of part ${i + 1}: what I know about ${h.toLowerCase()}, in my own words, long enough to wrap onto a second line of the column.`).join("\n\n")}`).join("\n\n");
 
 /** Learning with a note of five parts, put back as it was afterwards. */
@@ -28,7 +28,7 @@ const top = (page: Page) => page.locator(".skill-page").evaluate((e) => e.scroll
 const scrollTo = (page: Page, y: number) => page.locator(".skill-page").evaluate((e, y) => void (e.scrollTop = y), y);
 const barY = async (page: Page) => Math.round((await page.locator(".skill-bar").boundingBox())!.y);
 
-journey("skill page (D-new-skill-page-list): it opens on the note beside one list; Read next opens a source, its last row the whole list in the note's place; Esc and N go back, and a skill always reopens on its note", async (page) => {
+journey("skill page (D440): it opens on the note beside one list; Read next opens a source, its last row the whole list in the note's place; Esc and N go back, and a skill always reopens on its note", async (page) => {
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
   await page.locator(".skill-grid .skill-note").waitFor();
   if ((await tabs(page).count()) || (await page.locator(".skill-page .list").count())) throw new Error("a tab row or the sources show over the note");
@@ -55,7 +55,7 @@ journey("skill page (D-new-skill-page-list): it opens on the note beside one lis
   await page.keyboard.press("n");
   await until("N opens the note with the caret in it", async () => (await page.locator(".skill-grid .skill-note").count()) > 0 && (await page.evaluate(() => !!document.activeElement?.closest(".note-editor"))));
   // Opened from the note by a click that gives the row no focus (WebKit's buttons), the list still takes the keys
-  // rather than letting them fall to the window with the note (F-new-skill-list-focus).
+  // rather than letting them fall to the window with the note (F2182).
   await side.locator(".read-next-row.more").dispatchEvent("click");
   await until("the list takes the keys from the note", () => page.evaluate(() => !!document.activeElement?.closest(".list")));
   await page.keyboard.press("Escape");
@@ -135,7 +135,7 @@ journey("skill page: keys go into the note without moving it, and F6 walks the b
   });
 });
 
-journey("skill note Contents (D-new-skill-page-list): it lists the headings with a dot on the one he is in, a pick brings one under the bar, and arrows walk it", async (page) => {
+journey("skill note Contents (D440): it lists the headings with a dot on the one he is in, a pick brings one under the bar, and arrows walk it", async (page) => {
   await withLongNote(page, async () => {
     const button = page.getByRole("button", { name: "Contents" });
     const outline = page.getByRole("navigation", { name: "In this note" });

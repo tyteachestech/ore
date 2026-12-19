@@ -553,7 +553,7 @@ export async function noteSaved(page: Page) {
   await settled(page);
 }
 
-/** A Mac skill page opens on its note (D-new-skill-page-list): this shows its whole To read list in the note's place (⌘1, as the side column's last Read next row does). */
+/** A Mac skill page opens on its note (D440): this shows its whole To read list in the note's place (⌘1, as the side column's last Read next row does). */
 export async function toRead(page: Page) {
   await page.locator(".skill-note").first().waitFor();
   await page.keyboard.press("Meta+1");

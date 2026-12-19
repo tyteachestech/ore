@@ -69,7 +69,7 @@ type Props = {
   onFound: () => void;
   /** The skill's sources, in the view the title names. */
   children: ReactNode;
-  /** The Mac's side column (D-new-skill-page-list): the sources to read, in the list's order (its first few are Read next), and how many are finished and archived. */
+  /** The Mac's side column (D440): the sources to read, in the list's order (its first few are Read next), and how many are finished and archived. */
   shelf?: { toread: Item[]; finished: number; archived: number };
   /** Review only this skill's exercises (the strength popover). */
   onReviewSkill?: () => void;
@@ -95,7 +95,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
   const noteCol = useRef<HTMLDivElement>(null);
   const noteScroll = `ore.skillnote.scroll.${skill.id}`;
   const loaded = notes.text !== null;
-  // The Mac's page (D-new-skill-page-list): the note, or in its place the whole list of sources, opened from the side column's Read next.
+  // The Mac's page (D440): the note, or in its place the whole list of sources, opened from the side column's Read next.
   // A skill always opens on its note.
   const [tab, setTabState] = useState<"read" | "note">("note");
   const setTab = (t: "read" | "note") => {
@@ -212,7 +212,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
     fitRail(); // as in setTab (F2177)
     setTabState("read");
     // From the note, the list takes the keys: the note is leaving the page, and focus in it would fall to the window
-    // (in WebKit a click gives the row he clicked no focus) (F-new-skill-list-focus).
+    // (in WebKit a click gives the row he clicked no focus) (F2182).
     const fromNote = !!noteCol.current?.contains(document.activeElement) || document.activeElement === document.body;
     if (v !== sources?.status || fromNote) sources?.go(v as never, fromNote);
   };
@@ -369,7 +369,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   });
-  // Esc from the list goes back to the note (D-new-skill-page-list), as Back does: after the list has had it (a selection, a search clears first).
+  // Esc from the list goes back to the note (D440), as Back does: after the list has had it (a selection, a search clears first).
   useEffect(() => {
     if (phone || tab !== "read") return;
     const onKey = (e: KeyboardEvent) => {
@@ -448,7 +448,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
     el.addEventListener("scroll", on, { passive: true });
     return () => el.removeEventListener("scroll", on);
   }, [!!phone, noteScroll]);
-  // A `# comment` in a code block is code, as the editor draws it: counted, Contents landed a heading off (F-new-skill-contents-code).
+  // A `# comment` in a code block is code, as the editor draws it: counted, Contents landed a heading off (F2183).
   const parts = useMemo(() => partHeads(proseLines(notes.text ?? "")).map((h) => ({ depth: h.depth, text: h.heading })), [notes.text]);
   const toPart = (i: number) => {
     pinned.current = Date.now();
@@ -636,7 +636,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
           </div>
           {railShown && (
             <aside className="skill-rail" ref={railRef} role={floating ? "dialog" : undefined} aria-label={`${skill.name} side panel`}>
-              {/* One list, in the order it needs him (D-new-skill-page-list): his try, his open questions, what to read next. */}
+              {/* One list, in the order it needs him (D440): his try, his open questions, what to read next. */}
               <div className="skill-col side skill-rail-lists">
                 {trying}
                 {questions}
@@ -655,7 +655,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
 
 /** Puts a page back at a saved place. The note's editor is made and laid out over some frames, a second or more on a
  *  slow machine, so the place is set again each frame until the page is tall enough to hold it: given up after 30
- *  frames, a slow machine left the note at the top it had while the editor was still empty (F-new-skill-note-place).
+ *  frames, a slow machine left the note at the top it had while the editor was still empty (F2181).
  *  His own scroll, key or click first ends it: his place wins. `restoring` is set meanwhile: those scrolls aren't his to save. */
 function holdScroll(el: HTMLElement, want: number, restoring: { current: boolean }, his: "wheel" | "touchstart"): () => void {
   const end = performance.now() + 3000;
@@ -993,7 +993,7 @@ function Strength({ s, color }: { s: SkillStats; color?: string }) {
   );
 }
 
-/** The note's headings, from a Contents button over the note (D-new-skill-page-list, as the iPhone's D438): the one he is in marked, a click goes there.
+/** The note's headings, from a Contents button over the note (D440, as the iPhone's D438): the one he is in marked, a click goes there.
  *  It took the place of the side column's "In this note". */
 function Contents({ parts, part, onPick }: { parts: { depth: number; text: string }[]; part: number; onPick: (i: number) => void }) {
   const [open, setOpen] = useState(false);
@@ -1040,7 +1040,7 @@ function Contents({ parts, part, onPick }: { parts: { depth: number; text: strin
 /** Sources shown under Read next before the row that opens the whole list. */
 const READ_SHOWN = 3;
 
-/** Read next (D-new-skill-page-list): the first sources to read, one line each and a line on where he is in it; a click opens it in the
+/** Read next (D440): the first sources to read, one line each and a line on where he is in it; a click opens it in the
  *  Reader. The rest of the list, what he finished and what he archived open in place of the note. */
 function ReadNext({ skill, shelf, onOpenSource, onAddSource, onMore }: { skill: Skill; shelf: NonNullable<Props["shelf"]>; onOpenSource: (id: string) => void; onAddSource: () => void; onMore: (status: string) => void }) {
   const first = shelf.toread.slice(0, READ_SHOWN);
@@ -1082,7 +1082,7 @@ export function readLine(i: Pick<Item, "status" | "type" | "author">): string {
   return [i.status === "reading" ? "Reading" : "Not started", kindLabel(i.type), i.author].filter(Boolean).join(" · ");
 }
 
-/** The skill's strength as one quiet line at the foot of the side column (D-new-skill-page-list): its gems and the level. It opens what
+/** The skill's strength as one quiet line at the foot of the side column (D440): its gems and the level. It opens what
  *  they mean, in the words Review and Home use (D249), with a review of only this skill. */
 function StrengthLine({ s, skill, onReview }: { s: SkillStats; skill: Skill; onReview?: () => void }) {
   const k = s.strength;
