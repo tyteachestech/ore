@@ -1,16 +1,19 @@
 import { expect, test } from "bun:test";
 import { copyFileSync, cpSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
+import { Database } from "bun:sqlite";
 import { rebuildIndex, syncIndex } from "../src/db";
 import { documentDiskStamp, sourceCatalog } from "../src/catalog";
+import { choice } from "../src/catalog-cache";
 import { paths } from "../src/library";
 import { answerQuestion } from "../src/questions";
-import { libraryStats } from "../src/study";
+import { dueQueue, libraryStats } from "../src/study";
 import { addHighlight, reviseAnnotation } from "../src/annotations";
 import { addSnippet } from "../src/ingest";
-import { createItem, findItem, renameItem, setItemArchived } from "../src/items";
+import { createItem, findItem, readItemDir, renameItem, setItemArchived } from "../src/items";
 import type { Library } from "../src/library";
 import { tempLibrary } from "./helpers";
+import { ulid } from "../src/ids";
 import { readProbe } from "./helpers/read-probe";
 
 // F1962
@@ -646,4 +649,142 @@ test("the saved list serves the library reached through a link (~/Ore) and by it
       expect(skillList(way, "questions").result).toMatchObject([{ status: "open" }]);
     }
   } finally { rmSync(link.root); }
+});
+
+// Spec #835, move 4: one index. The list and the queue read one row per source folder, and the saved list is
+// that table read as it is, with one generation that moves with any write to it.
+test("one sources table holds each source's list row and its queue columns, under one generation", async () => {
+  const lib = await tempLibrary();
+  const a = await createItem(lib, { type: "markdown", title: "First", body: "My text.", skills: ["learning"] });
+  sourceCatalog(lib);
+  syncIndex(lib).index.close();
+  const read = () => {
+    const db = new Database(paths.index(lib), { readonly: true });
+    try {
+      const tables = db.query<{ name: string }, []>("select name from sqlite_master where type = 'table' and name in ('items', 'catalog', 'sources')").all().map((t) => t.name);
+      const rows = db.query<{ path: string; indexed: number; title: string; listed: number }, []>("select path, indexed, title, row is not null as listed from sources").all();
+      const meta = Object.fromEntries(db.query<{ key: string; value: string }, []>("select key, value from meta where key in ('generation', 'folders')").all().map((m) => [m.key, Number(m.value)]));
+      return { tables, rows, meta };
+    } finally { db.close(); }
+  };
+  const first = read();
+  expect(first.tables).toEqual(["sources"]);
+  expect(first.rows).toEqual([{ path: relative(lib.root, a.dir), indexed: 1, title: "First", listed: 1 }]);
+  expect(first.meta.folders).toBe(1);
+  // A Finder copy is listed (as a copy) but never counts twice in the queue.
+  cpSync(a.dir, a.dir + " copy", { recursive: true });
+  sourceCatalog(lib);
+  syncIndex(lib).index.close();
+  const second = read();
+  expect(second.rows.map((r) => [r.path, r.indexed, r.listed])).toEqual([[relative(lib.root, a.dir), 1, 1], [relative(lib.root, a.dir) + " copy", 0, 1]]);
+  expect(second.meta.folders).toBe(2);
+  expect(second.meta.generation).toBeGreaterThan(first.meta.generation!);
+  // Gone from disk, the copy's row goes with the next walk: the table never keeps a folder for nothing.
+  rmSync(a.dir + " copy", { recursive: true });
+  sourceCatalog(lib);
+  expect(read().rows.map((r) => r.path)).toEqual([relative(lib.root, a.dir)]);
+});
+
+// Spec #835, move 4. Ore Sync removes a year folder once its last source is gone on the other device: those sources
+// were deleted, not lost, so they drop out of the list and the queue. Only a missing items folder means "not available" (F2167).
+test("a year folder emptied and removed by sync takes its sources out of the list and the queue", async () => {
+  const lib = await tempLibrary();
+  const a = await createItem(lib, { type: "markdown", title: "Stays", body: "Kept." });
+  const id = "01J00000000000000000ABCDEF";
+  const old = join(paths.items(lib), "2019", "gone-" + id);
+  cpSync(a.dir, old, { recursive: true });
+  writeFileSync(join(old, "doc.md"), readFileSync(a.docPath, "utf8").replace(a.meta.id, id).replace("Stays", "Gone"));
+  expect(sourceCatalog(lib).map((r) => r.meta.title).sort()).toEqual(["Gone", "Stays"]);
+  rmSync(dirname(old), { recursive: true });
+  const why: string[] = [];
+  expect(sourceCatalog(lib, why).map((r) => [r.meta.title, !!r.unavailable])).toEqual([["Stays", false]]);
+  expect(why).toEqual([]);
+  const { index } = syncIndex(lib);
+  try { expect(index.items().map((i) => i.title)).toEqual(["Stays"]); } finally { index.close(); }
+});
+
+// The list reads a folder's doc.md on its own walk; the queue's id on that row is the index's until the index reads it.
+test("a list walk between an id edit and the next index read leaves no stale search hit when the folder goes", async () => {
+  const lib = await tempLibrary();
+  const a = await createItem(lib, { type: "markdown", title: "Zebrafish notes", body: "Stripes." });
+  syncIndex(lib).index.close();
+  writeFileSync(a.docPath, readFileSync(a.docPath, "utf8").replace(a.meta.id, ulid()));
+  sourceCatalog(lib);
+  rmSync(a.dir, { recursive: true });
+  const { index } = syncIndex(lib);
+  try { expect(index.search("Zebrafish")).toEqual([]); } finally { index.close(); }
+});
+
+// Second review of #860 (S1): an index copied in from another library is rebuilt for this one, so a folder here that
+// can't be read yet never keeps the other library's text in search or its importance in the queue.
+test("an index copied from another library never serves its search or queue rows", async () => {
+  const lib = await tempLibrary();
+  const other = await tempLibrary();
+  const a = await createItem(lib, { type: "markdown", title: "Okapi field notes", body: "Striped legs." });
+  syncIndex(lib).index.close();
+  const here = join(other.root, relative(lib.root, a.dir));
+  mkdirSync(here, { recursive: true });
+  writeFileSync(join(here, ".doc.md.icloud"), "");
+  mkdirSync(join(other.root, ".index"), { recursive: true });
+  copyFileSync(paths.index(lib), paths.index(other));
+  const { index } = syncIndex(other);
+  try {
+    expect(index.search("Okapi")).toEqual([]);
+    expect(index.items()).toEqual([]);
+  } finally { index.close(); }
+});
+
+// Second review of #860 (S5): which copy a targeted read chose holds through either spelling of the library's path.
+test("a copy chosen by a targeted read is the same choice through the library's link and its real path", async () => {
+  const lib = await tempLibrary();
+  const a = await createItem(lib, { type: "markdown", title: "Chosen", body: "Text." });
+  const link = { root: lib.root + "-link" };
+  symlinkSync(lib.root, link.root);
+  try {
+    expect(choice(link, { dir: join(link.root, relative(lib.root, a.dir)), meta: a.meta })).toBe(choice(lib, a));
+  } finally { rmSync(link.root); }
+});
+
+// Second review of #860 (S4, S6): a folder renamed in Finder whose doc.md is replaced by another source's takes the old
+// source's search hits with it (its text, notes and highlights), archived or not, so they never come back once nothing
+// hides them: whether Review reads the folder first, and whether an empty folder still carries the old id.
+for (const way of ["search first", "review first", "empty folder with the old id"] as const) test(`a renamed folder whose document is replaced by another source leaves none of the old one's search hits (${way})`, async () => {
+  const lib = await tempLibrary();
+  const old = await createItem(lib, { type: "markdown", title: "Quokka habits", body: "Small marsupials." });
+  addHighlight(old, { exact: "Small marsupials.", intent: "question", note: "Quokka teeth?" });
+  writeFileSync(join(old.dir, "notes.md"), "Quokka notes.");
+  await setItemArchived(lib, old.meta.id, true);
+  const renamed = join(dirname(old.dir), "Renamed in Finder");
+  renameSync(old.dir, renamed);
+  syncIndex(lib).index.close();
+  if (way === "empty folder with the old id") mkdirSync(old.dir);
+  const elsewhere = await tempLibrary();
+  const other = await createItem(elsewhere, { type: "markdown", title: "Tapir tracks", body: "Long noses." });
+  copyFileSync(other.docPath, join(renamed, "doc.md"));
+  if (way === "review first") dueQueue(lib);
+  const search = (q: string) => { const { index } = syncIndex(lib); try { return index.search(q); } finally { index.close(); } };
+  expect(search("Tapir").filter((h) => h.kind === "item").map((h) => h.ref)).toEqual([other.meta.id]);
+  // The folder's notes and highlights are the new source's now; nothing is left under the old one.
+  expect(search("Quokka").filter((h) => h.item === old.meta.id)).toEqual([]);
+  rmSync(renamed, { recursive: true });
+  rmSync(old.dir, { recursive: true, force: true });
+  expect(search("Quokka")).toEqual([]);
+});
+
+// Second review of #860 (S7): in a folder whose name ends in another source's id, editing the notes leaves the
+// highlights in search, and editing a highlight leaves the notes.
+test("a folder named for another id keeps its highlight hits through a note edit and its note hits through a highlight edit", async () => {
+  const lib = await tempLibrary();
+  const a = await createItem(lib, { type: "markdown", title: "Walrus guide", body: "Tusks are teeth." });
+  const elsewhere = await tempLibrary();
+  const other = await createItem(elsewhere, { type: "markdown", title: "Narwhal guide", body: "Tusks are teeth." });
+  copyFileSync(other.docPath, a.docPath);
+  const mark = addHighlight(readItemDir(a.dir), { exact: "Tusks are teeth.", intent: "question", note: "Ivory origin?" });
+  writeFileSync(join(a.dir, "notes.md"), "Seaborne mammals.");
+  const search = (q: string) => { const { index } = syncIndex(lib); try { return index.search(q).map((h) => h.kind); } finally { index.close(); } };
+  expect(search("Ivory")).toEqual(["annotation"]);
+  writeFileSync(join(a.dir, "notes.md"), "Seaborne mammals, edited.");
+  expect(search("Ivory")).toEqual(["annotation"]);
+  reviseAnnotation(readItemDir(a.dir), mark, { note: "Ivory origin, edited?" });
+  expect(search("Seaborne")).toEqual(["notes"]);
 });

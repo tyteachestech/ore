@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { cpSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import { addHighlight, findAnnotation, reviseAnnotation } from "../src/annotations.ts";
 import { cachedCatalog, listedItem, sourceCatalog } from "../src/catalog.ts";
 import { ulid } from "../src/ids.ts";
@@ -266,8 +266,9 @@ for (const [intent, damage, folder] of [
 function damageCachedMark(lib: Library, dir: string, field: string, replace?: string | number) {
   const db = new Database(paths.index(lib));
   try {
-    if (replace === undefined) db.run("update catalog set data = json_remove(data, ?) where dir = ?", [field, dir]);
-    else db.run("update catalog set data = json_replace(data, ?, ?) where dir = ?", [field, replace, dir]);
+    const path = relative(lib.root, dir);
+    if (replace === undefined) db.run("update sources set row = json_remove(row, ?) where path = ?", [field, path]);
+    else db.run("update sources set row = json_replace(row, ?, ?) where path = ?", [field, replace, path]);
   }
   finally { db.close(); }
 }

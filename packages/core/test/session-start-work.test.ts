@@ -85,7 +85,7 @@ test("a busy index keeps a downloading source’s importance and refuses missing
     expect(dueQueue(lib, now)[0]?.priority).toBe("P3");
     expect(statSync(paths.index(lib) + "-wal").size).toBeGreaterThan(0);
     renameSync(item.docPath, join(item.dir, ".doc.md.icloud"));
-    writer.exec("begin immediate; update items set priority = 'P2'");
+    writer.exec("begin immediate; update sources set priority = 'P2'");
     // Add a second exercise while the first source is still on its way.
     const extra = await addText(lib, "# Models\n\nCheck assumptions.");
     writeNewCard(lib, { kind: "card", item: extra.meta.id, skills: ["learning"], topics: [], content_type: "fact", question: "Check what?", answer: "Assumptions.", rubric: [] });
