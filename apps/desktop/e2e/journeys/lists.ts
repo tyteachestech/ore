@@ -1389,7 +1389,7 @@ journey("list search: every row found in its text shows its line, past the first
 
 journey("list search: a match in a highlight's note opens that highlight; ↵ on one in the source note opens the note on it, as ⌘K does (F336)", async (page) => {
   // Into the search before the list's next frame (a slow one, on CI) and before its start-up reads land: neither
-  // may take the keys from it, or the words he types go nowhere (F2231).
+  // may take the keys from it, or the words he types go nowhere (F2226).
   await page.evaluate(async () => {
     [...document.querySelectorAll<HTMLElement>(".sidebar button, .sidebar [role=button]")].find((b) => /^All sources/.test(b.textContent ?? ""))!.click();
     // React draws the list in a microtask after the click; the list's own focus waits for the next frame.

@@ -696,7 +696,7 @@ export function App() {
 
   /** The list takes the keys on the next frame, once it is on screen; never from a sheet opened in that
    *  frame (⌘R right after All sources: What to review was left without the keys, F64), nor from a field he
-   *  went to meanwhile: on a slow frame the search he clicked into lost the words he typed (F2231). */
+   *  went to meanwhile: on a slow frame the search he clicked into lost the words he typed (F2226). */
   const listTakesKeys = () => {
     const from = document.activeElement;
     requestAnimationFrame(() => {
@@ -1473,7 +1473,7 @@ export function App() {
   // Keep keyboard focus on the list whenever it is the whole view (a skill page also has its note),
   // but not out of an open popover (a row's skill picker refiles it and stays open) or a row's rename
   // field (Rename from ⌘K opens it as the palette closes), or Search when Esc hands the keys back,
-  // or any field he is typing in: the list's own search lost its words when the list re-read (F2231).
+  // or any field he is typing in: the list's own search lost its words when the list re-read (F2226).
   useEffect(() => {
     if (!openId && !overlay && !onSkillPage && !document.activeElement?.closest(".popover, .row-rename, .side-search, input, textarea, [contenteditable='true']")) listRef.current?.focus({ preventScroll: true });
   }, [openId, overlay, onSkillPage, items]);
