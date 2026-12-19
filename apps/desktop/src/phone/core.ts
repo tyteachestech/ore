@@ -172,10 +172,10 @@ function boot() {
   booted ??= (async () => {
     if (isTauri()) {
       const folder = await libraryDir();
-      if (!folder) throw new Error("Choose a library to open first.");
-      const { root, local } = folder;
+      if (!folder) throw new Error("Ore couldn’t open its folder on this iPhone. Unlock it and restart Ore.");
+      const { root } = folder;
       syncing = folder.syncing;
-      if (!root) throw new Error(local ? "Ore couldn’t open its folder on this iPhone. Unlock it and restart Ore." : "Turn on iCloud Drive for Ore: Settings › your name › iCloud › Drive.");
+      if (!root) throw new Error("Ore couldn’t open its folder on this iPhone. Unlock it and restart Ore.");
       // Images in an article opened during launch already need the real folder.
       setLibraryRoot(ROOT, root);
       const [commands] = await Promise.all([prepareIndex(folder).commands, mountDisk(ROOT, root, invoke, folder, folder.firstScan())]);
@@ -196,7 +196,7 @@ function boot() {
     }
     return await import("ore-commands");
   })();
-  // A failed start (iCloud Drive off) tries again on the next command, once he has turned it on.
+  // A failed start (a locked iPhone) tries again on the next command.
   booted.catch(() => (booted = null));
   return booted;
 }

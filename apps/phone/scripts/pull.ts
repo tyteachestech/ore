@@ -1,8 +1,7 @@
 // `bun run phone:pull`: copies Ore's library off Tyler's iPhone (the dev build, over Wi-Fi with `devicectl`) and
 // compares it with the Mac's, so a thread can see what the phone holds without asking him for screenshots.
 // Read only: it copies from the phone and reads the Mac's library, and writes only its own folder in the cache.
-// Works on a phone that has joined Ore Sync, with the library in the app's own container (lib.rs `library_dir`);
-// with iCloud Drive the library is in iCloud, not the container, and this says so.
+// The library is in the app's own container (lib.rs `library_dir`, D435).
 import { Database } from "bun:sqlite";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
@@ -108,7 +107,7 @@ async function main() {
   }
   try {
     if (!copyFrom(iphone.udid, LIBRARY, join(tmp, "library")))
-      throw new Error(`Couldn't copy Ore's library off ${iphone.name}. With Ore Sync off, the phone's library is in iCloud Drive, not in the app.`);
+      throw new Error(`Couldn't copy Ore's library off ${iphone.name}. Open Ore on it once, then try again.`);
     // The sync state is a nice-to-have: the library alone still compares.
     copyFrom(iphone.udid, WEBSITE_DATA, join(tmp, "website-data"));
     rmSync(OUT, { recursive: true, force: true });

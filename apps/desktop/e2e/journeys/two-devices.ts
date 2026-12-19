@@ -73,33 +73,6 @@ journey("two devices: a rename and an archive made on the Mac aren't undone by t
   }
 });
 
-// F1667
-journey("two devices: an upgrade with an uncertain library waits for a choice before importing shares", async () => {
-  const phone = await phoneOnMacLibrary(`
-    const shell = window.__TAURI_INTERNALS__, native = shell.invoke;
-    shell.invoke = async (cmd, args, opts) => {
-      if (cmd === "library_dir") {
-        if (args?.choice === false) throw new Error("No library in iCloud Drive. Check iCloud and try again.");
-        if (args?.choice === true) sessionStorage.setItem("local", "yes");
-        return sessionStorage.getItem("local") ? { ...await native(cmd), local: true } : null;
-      }
-      if (cmd === "share_inbox" && !sessionStorage.getItem("local")) sessionStorage.setItem("early", "yes");
-      return native(cmd, args, opts);
-    };
-  `);
-  try {
-    const choose = phone.getByRole("heading", { name: "Choose a library" });
-    await choose.waitFor();
-    await tap(phone, phone.getByRole("button", { name: "iCloud Drive" }));
-    await phone.getByRole("alert").filter({ hasText: "No library in iCloud Drive" }).waitFor();
-    await tap(phone, phone.getByRole("button", { name: "On this iPhone" }));
-    await phoneSource(phone, AGENTS);
-    if (await phone.evaluate(() => sessionStorage.getItem("early"))) throw new Error("Share went to a library before the choice");
-  } finally {
-    await phone.close();
-  }
-});
-
 // F1661, F1662, F1666
 // F1733
 journey("two devices: a shared file opens on the iPhone before a stalled sync returns and survives turning sync off", async () => {
