@@ -3245,6 +3245,7 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .settings-page [role="tabpanel"]:focus-visible { outline: none; }
 .settings-title { display: flex; align-items: center; margin-bottom: 20px; }
 .settings-title h1 { margin: 0; font-size: 24px; font-weight: 650; }
+.settings-title .loading { margin: 0 0 0 auto; }
 /* The reader's text above its settings: each choice shows here as it is made. It takes the reading page's colours. */
 .settings-sample { margin-bottom: 20px; padding: 20px 14px; border-radius: 10px; background: var(--bg); background: var(--bg-card); overflow: hidden; }
 .settings-sample .doc { margin: 0 auto; cursor: default; }
@@ -3295,6 +3296,8 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 input.sync-code { min-width: 0; flex: 1; }
 .cloud-wait { color: var(--muted); }
 .settings-btn.danger:not(:disabled) { color: var(--error); }
+/* On the key's lighter hover fill the red fell to 4.33:1; a touch lighter keeps it readable (F2213). */
+@media (hover: hover) { .settings-btn.danger:hover:not(:disabled) { color: color-mix(in srgb, var(--error), #fff 15%); } }
 .settings-select { display: inline-flex; align-items: center; gap: 8px; min-width: 104px; justify-content: space-between; font-variant-numeric: tabular-nums; }
 .settings-select svg { flex: none; color: var(--faint); }
 .settings-select-label { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -4973,6 +4976,10 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .mac .skill-rail .skill-card:has(p.quiet) .card-head :is(.icon-btn, .head-search) { opacity: 1; }
 .mac .skill-rail .fold-body > p.quiet { padding-right: 8px; padding-left: 29px; }
 .skill-page.mac:not(.sub) { overflow: visible; display: block; overflow-y: auto; overscroll-behavior: none; scroll-padding-top: 0; }
+/* The page is its own scroller, so the find bar stays at its top right as it scrolls to a match: placed in the scroll, it went
+   off the top with the page, and WebKit, giving its field the keys, scrolled back up to it (F2212). Its
+   room is given back below it, so nothing under it moves. */
+.skill-page.mac:not(.sub) > .find-bar { position: sticky; top: 8px; margin: 0 16px -36px auto; }
 .mac .skill-col.note-page .note-editor :is(h1, h2, h3), .mac .skill-sources .row { scroll-margin-top: 54px; }
 .mac .skill-main > .skill-col.note-page.long { padding-bottom: calc(100vh - 220px); }
 .mac .skill-bar::after { content: ""; position: absolute; left: -30px; right: -8px; top: 100%; background: linear-gradient(var(--bg), transparent); pointer-events: none; height: 24px; }

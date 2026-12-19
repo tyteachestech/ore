@@ -290,6 +290,16 @@ describe("import coverage: web pages", () => {
     expect(none.markdown).not.toContain("interactive figure");
   });
 
+  test("a heading's number set tight against its words keeps a space after it (Feynman Lectures, F2189)", async () => {
+    const para = "<p>This two-year course is presented from the point of view that the reader is going to be a physicist, and so on for a while.</p>";
+    const d = await htmlToDoc(`<html><head><title>Atoms in Motion</title></head><body><article><h1>Atoms in Motion</h1>${para}<h3 class="section-title"><span class="tag">1–1</span>Introduction</h3>${para}<h3><span class="tag">1–2</span>Matter is made of atoms</h3>${para}<h3><span>3D</span>printing at home</h3>${para}<h3><code>x</code>y is a name</h3>${para}</article></body></html>`, "https://lectures.example/I_01.html");
+    expect(d.markdown).toContain("### 1–1 Introduction");
+    expect(d.markdown).toContain("### 1–2 Matter is made of atoms");
+    // Only a section number is set apart: other tight spans are the word's own.
+    expect(d.markdown).toContain("### 3Dprinting at home");
+    expect(d.markdown).toContain("### xy is a name");
+  });
+
   test("a date shown under the title is read in the ways sites write it, and never from the text or the menu", () => {
     const page = (top: string, nav = "") => parseHTML(`<html><body><nav>${nav}</nav><article><h1>A title</h1>${top}<p>The first paragraph of the text is long enough to be prose, and it mentions March 3, 1999 along the way.</p></article></body></html>`).document as unknown as Document;
     const shown: [string, string][] = [["<p>July 2023</p>", "2023-07"], ["<div>by Daniel Kokotajlo <span>6th Aug 2021</span></div>", "2021-08-06"], ["<p>May 21, 2015</p>", "2015-05-21"], ["<p>31st December 2024</p>", "2024-12-31"], ["<span>2020-05-28</span>", "2020-05-28"], ["<p>Published April 3rd 2025 PDF Listen Watch</p>", "2025-04-03"], ['<time datetime="2019-02-01">Feb 1</time>', "2019-02-01"]];
@@ -297,6 +307,9 @@ describe("import coverage: web pages", () => {
     expect(shownDate(page(""))).toBeUndefined();
     expect(shownDate(page("", "<a>Archive: June 2020</a>"))).toBeUndefined();
     expect(shownDate(page("<p>Published December 1st 2099</p>"))).toBeUndefined();
+    // A journal's own tag writes the year first (PubMed Central's "2023 Aug 24", F2188).
+    const tagged = parseHTML(`<html><head><meta name="citation_publication_date" content="2023 Aug 24"></head><body><article><h1>A title</h1><p>The first paragraph of the text is long enough to be prose, and it goes on a little.</p></article></body></html>`).document as unknown as Document;
+    expect(shownDate(tagged)).toBe("2023-08-24");
     expect(shownDate(page("<p>February 31, 2024</p>"))).toBeUndefined();
     const doc = (html: string) => parseHTML(`<html><body>${html}</body></html>`).document as unknown as Document;
     const prose = "<p>The first paragraph of the text is long enough to be prose, and it says nothing of when.</p>";
@@ -3348,6 +3361,16 @@ describe("import coverage: audio and podcasts", () => {
     expect(item.body).toContain("`revenue / slots`");
     expect(item.body).toContain("Producers expect bookings to recover in January.");
     expect(readFileSync(join(item.dir, "source.html"), "utf8")).toBe(html);
+  });
+
+  test("a page whose share card is a player for one sound file is that episode (Buzzsprout, Transistor: F2190)", () => {
+    const card = (type: string, stream: string) => `<meta name="twitter:card" content="player"><meta name="twitter:player" content="https://host.test/e/1"><meta content="${stream}" name="twitter:player:stream"><meta name="twitter:player:stream:content_type" content="${type}">`;
+    expect(pageAudio(page(card("audio/mpeg", "https://media.host.test/2113/55e6.mp3")), "https://share.host.test/s/2113")).toBe("https://media.host.test/2113/55e6.mp3");
+    // Behind redirectors that count plays, the file is still the episode's.
+    expect(pageAudio(page(card("audio/mp3", "https://op3.dev/e/https://dts.podtrac.com/redirect.mp3/www.host.test/231452/episodes/20255644-a-title.mp3")), "https://www.host.test/231452/episodes/20255644")).toBe("https://op3.dev/e/https://dts.podtrac.com/redirect.mp3/www.host.test/231452/episodes/20255644-a-title.mp3");
+    // A video's player card, or a stream that says no type, is not an episode's recording.
+    expect(pageAudio(page(card("video/mp4", "https://media.host.test/talk.mp4")), "https://share.host.test/s/2113")).toBeUndefined();
+    expect(pageAudio(page(`<meta name="twitter:player:stream" content="https://media.host.test/a.mp3">`), "https://news.test/story")).toBeUndefined();
   });
 
   test("a compound episode path needs a named episode and one audio player", () => {

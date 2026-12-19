@@ -160,7 +160,8 @@ const MEGAPHONE_ID = /^[A-Z]{2,}\d{6,}$/;
 /** The audio a web page is the episode of, or undefined when the page is only an article (D92,
  *  D122, D167). The page is an episode when its JSON-LD's page-level node (or one in its @graph) is a
  *  PodcastEpisode or RadioEpisode whose media is audio, or its `og:type` says episode and `og:audio`
- *  names the file; otherwise only when an episode path or a page on a podcast host offers one audio.
+ *  names the file, or its share card is a player whose stream is audio (`twitter:player:stream`);
+ *  otherwise only when an episode path or a page on a podcast host offers one audio.
  *  Compound paths also need a named episode and a single native audio player as the page's only media.
  *  Look for `og:audio`, an `<audio>` file or a Megaphone player first, then for audio download links.
  *  So a news story that plays a clip, or offers a read-aloud of itself (a bare `og:audio`, an
@@ -178,7 +179,9 @@ export function pageAudio(html: string, url: string, player = false): string | u
   const meta = metaOf(html);
   const og = abs(meta("og:audio") ?? meta("og:audio:url") ?? meta("og:audio:secure_url"));
   const episode = ldEpisode(html);
-  const declared = episode?.audio ?? (og && /episode/i.test(meta("og:type") ?? "") && AUDIO_FILE.test(og) ? og : undefined);
+  // A share card that is a player for one sound file (Buzzsprout's and Transistor's episode pages) says the same.
+  const stream = /^audio\//i.test(meta("twitter:player:stream:content_type") ?? "") ? abs(meta("twitter:player:stream")) : undefined;
+  const declared = episode?.audio ?? (og && /episode/i.test(meta("og:type") ?? "") && AUDIO_FILE.test(og) ? og : undefined) ?? stream;
   if (declared) return abs(declared);
   // A player's own og:audio is its episode, whatever its address looks like (as before D215).
   if (player && og) return og;

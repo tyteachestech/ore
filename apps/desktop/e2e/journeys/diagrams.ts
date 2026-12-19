@@ -39,7 +39,15 @@ journey("diagram: opens in a sheet centred over the window, ⇧⌘↵ gives it t
   await until("the drawing goes with its note", async () => (await page.locator(".diagram").count()) === 0);
   await page.getByRole("tab", { name: "Source note" }).click();
   await until("the link is still in the note", async () => (await page.locator(".note-editor .note-diagram-view > svg").count()) === 1);
-  await page.locator(".note-editor .note-diagram").click();
+  // A press whose drawing is redrawn before the release (the save landing) still opens it (F2210).
+  const at = (await page.locator(".note-editor .note-diagram").boundingBox())!;
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await page.mouse.down();
+  await page.evaluate(() => {
+    const v = document.querySelector(".note-editor .note-diagram-view")!;
+    v.innerHTML = v.innerHTML;
+  });
+  await page.mouse.up();
   await sheet.waitFor();
   await page.keyboard.press("Shift+Meta+Enter");
   const full = page.locator(".diagram-scrim.full .diagram");
@@ -258,9 +266,22 @@ journey("diagram: S styles at the pointer, keys stay on the canvas, Space never 
     // S opens the style picker by the pointer; its keys restyle the selection and Esc closes only it.
     const rect = page.locator(".diagram .draw-canvas > g rect").first();
     await page.mouse.move(c.x + 640, c.y + 420);
+    // A tap is a tap even when the app is busy as he presses it: here it is busy 400 ms before the key-up is read, as a
+    // busy CI runner was, and a key-up read late counted as a hold that closed the picker (F2202).
+    await page.evaluate(() => {
+      const stall = (e: KeyboardEvent) => {
+        if (e.key !== "s") return;
+        removeEventListener("keyup", stall, true);
+        const until = performance.now() + 400;
+        while (performance.now() < until);
+      };
+      addEventListener("keyup", stall, true);
+    });
     await page.keyboard.press("s");
     const quick = page.locator(".draw-quick");
     await quick.waitFor();
+    await page.waitForTimeout(200);
+    if (!(await quick.count())) throw new Error("a tap of S, read late, closed the picker it opened as a hold does");
     const qb = (await quick.boundingBox())!;
     if (Math.hypot(qb.x - (c.x + 640), qb.y + qb.height - (c.y + 420)) > 60) throw new Error(`the picker opened at ${qb.x},${qb.y}, not by the pointer`);
     await page.keyboard.press("2");
@@ -271,6 +292,12 @@ journey("diagram: S styles at the pointer, keys stay on the canvas, Space never 
     await until("Esc closes the picker, the box stays picked", async () => (await quick.count()) === 0 && (await page.locator(".diagram .sr-only[aria-live]").textContent()) === "Selected: Memory");
     await page.keyboard.press("Meta+z");
     await until("⌘Z takes back the last change", async () => (await rect.getAttribute("stroke-width")) === "2");
+    // Held down, S closes its picker as it is let go (Blender's pie).
+    await page.keyboard.down("s");
+    await quick.waitFor();
+    await page.waitForTimeout(450);
+    await page.keyboard.up("s");
+    await until("a held S closes its picker on release", async () => (await quick.count()) === 0);
     // Picking a colour by click must not take the keys away from the drawing (Excalidraw).
     await page.keyboard.press("s");
     await quick.locator(".draw-swatch").nth(1).click();

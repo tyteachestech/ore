@@ -88,3 +88,31 @@ export function keptInfo(json: string): string {
   for (const k of ["formats", "requested_formats", "thumbnails", "http_headers", "requested_downloads", "heatmap"]) delete info[k];
   return JSON.stringify(info);
 }
+
+/** A signed media link names the address that asked for it (`/ip/203.0.113.7/`, `ip=…`, and the same inside an
+ *  encoded link or a page's script, where the `&` before it is written `\u0026`). */
+const ASKER = /(?:\/ip\/|(?:[?&]|\\u0026|&amp;)ip=|ip%(?:25)?3D)((?:[0-9a-fA-F.:]|%(?:25)?3A)+)/g;
+
+/** The tape without the address it was recorded from (F2187): tapes are shared, and YouTube's signed
+ *  links put the recording machine's public address in the keys, the page bodies and yt-dlp's answer. Every copy of
+ *  it, plain or encoded, becomes 0.0.0.0, the same everywhere, so a link read from one answer still finds the next. */
+export function withoutAsker(tape: Tape): Tape {
+  const text = (a: Answer) => (a.body ? Buffer.from(a.body, "base64").toString("latin1") : "");
+  const seen = new Set<string>();
+  const look = (s: string) => {
+    for (const m of s.matchAll(ASKER)) {
+      const addr = m[1]!.replace(/%(?:25)?3A/gi, ":");
+      if (addr !== "0.0.0.0" && (/^\d+(\.\d+){3}$/.test(addr) || addr.split(":").length > 2)) seen.add(addr);
+    }
+  };
+  for (const [key, a] of Object.entries(tape.answers)) (look(key), look(a.url), look(text(a)));
+  if (tape.ytdlp) look(tape.ytdlp);
+  if (!seen.size) return tape;
+  const forms = [...seen].flatMap((a) => [a, encodeURIComponent(a), encodeURIComponent(encodeURIComponent(a))]).sort((a, b) => b.length - a.length);
+  const clean = (s: string) => forms.reduce((t, f) => t.replaceAll(f, "0.0.0.0").replaceAll(f.toLowerCase(), "0.0.0.0"), s);
+  return {
+    ...tape,
+    answers: Object.fromEntries(Object.entries(tape.answers).map(([key, a]) => [clean(key), { ...a, url: clean(a.url), ...(a.body ? { body: Buffer.from(clean(text(a)), "latin1").toString("base64") } : {}) }])),
+    ...(tape.ytdlp ? { ytdlp: clean(tape.ytdlp) } : {}),
+  };
+}
