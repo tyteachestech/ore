@@ -44,7 +44,8 @@ reads the same bytes while the sites change. Sound is never kept: an episode's a
 a run checks finding the episode (its audio, title, show, date), not hearing it. A feed's run lists its posts and opens
 the newest as Ore opens one, and flags what the posts get wrong (no title, markup in a title, no date or a date that
 can't be, a link twice). `bun run corpus packages/core/corpus/media.json --record` saves the tapes a link is missing,
-live; YouTube refuses the cloud, so videos are taped on the Mac. Open tapes are in `media/` with their run in
+live; YouTube refuses the cloud, so videos are taped on the Mac. A tape never keeps the address it was recorded from
+(`withoutAsker`: signed video links name it). Open tapes are in `media/` with their run in
 `media-baseline/`; the rest in `.corpus/media/` (the project's shared files hold them, under `corpus/media/`).
 
 ## What it reports
@@ -58,17 +59,20 @@ chapter titles, a math paper's formulas counted as lost text, a figure's word la
 A bug it finds is fixed like any other: a small fixture and a failing test first, a `findings.md` row.
 
 ## What it holds, and what it does not yet (2026-12-14)
-Web pages: 56, in English, Chinese, Japanese, German, French, Russian, Arabic, Hebrew and Hindi; blogs, news, docs
+Web pages: 66, in English, Chinese, Japanese, German, French, Russian, Arabic, Hebrew and Hindi; blogs, news, docs
 sites (Sphinx, MkDocs, Docusaurus, mdBook, Quarto, Writerside), open textbooks, health and reference pages, a
-whole book on one page. Files: 65. Feeds, videos and episodes: 40.
+whole book on one page; and, saved from a browser on the Mac because they refuse a plain fetch, Medium, Stack
+Overflow, Reddit, X, PubMed Central, the Feynman Lectures, dev.to, Coursera, Khan Academy and Quora (the last two
+are refused from their saved HTML: their words are only in the tab's shown text). X and Reddit were saved from a
+signed-out window, so no copy holds an account. Files: 65. Feeds, videos and episodes: 53, with Vimeo, Bilibili, a
+YouTube Short, a finished live stream, a playlist, a video with no speech, a German video, Spotify, Pocket Casts,
+Apple Podcasts in German and Japanese, and episode pages on Buzzsprout and Transistor.
 
-Not held, because the cloud can't fetch or hear them; each needs the Mac or his browser:
-- Pages that refuse a plain fetch: Medium, Stack Overflow, Reddit, X, Khan Academy, PubMed Central, the Feynman
-  Lectures. Save them from a signed-in browser tab.
+Not held:
 - Scanned PDFs and photos (Vision reads them) and sound files (speech): Mac only.
-- Videos off YouTube (Vimeo, Bilibili, a course platform's player), Shorts, a live stream, a playlist; a Spotify
-  or Pocket Casts episode link; a podcast in a language other than English or Spanish. YouTube refuses the cloud,
-  so these are taped on the Mac.
+- A tab's shown text, which the app falls back to when a page's HTML has no words (Khan Academy, Quora): the corpus
+  passes only the HTML.
+- A course platform's own video player; an episode whose show feed carries `podcast:transcript` is heard, the
+  feed's transcript is not used.
 - Real Word and PowerPoint files (a thesis, a lecture deck): the open ones are Apache POI's test files. His own
   folders cover these in the private run.
-

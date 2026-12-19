@@ -319,6 +319,110 @@
    "note": "Overcast show link",
    "saved": "2026-12-05",
    "private": true
+  },
+  {
+   "tape": "video-player-vimeo-com-video-3531977.json.gz",
+   "url": "https://player.vimeo.com/video/3531977",
+   "kind": "video",
+   "note": "Vimeo player link (vimeo.com/3531977 itself asks for a sign-in)",
+   "saved": "2026-12-14",
+   "private": true
+  },
+  {
+   "tape": "video-youtube-com-shorts-frxrnyyanuc.json.gz",
+   "url": "https://www.youtube.com/shorts/FRxrnyYaNuc",
+   "kind": "video",
+   "note": "YouTube Short (3Blue1Brown)",
+   "saved": "2026-12-14",
+   "private": true
+  },
+  {
+   "tape": "video-youtube-com-playlist-list-plzhqobowtqdnpojrt6kvlfjuktytftqh6.json.gz",
+   "url": "https://www.youtube.com/playlist?list=PLZHQObOWTQDNPOjrT6KVlfJuKtYTftqH6",
+   "kind": "video",
+   "note": "YouTube playlist, an 8-video course (3Blue1Brown, differential equations)",
+   "saved": "2026-12-14",
+   "private": true
+  },
+  {
+   "tape": "video-youtube-com-watch-v-ddqdmsqwflu.json.gz",
+   "url": "https://www.youtube.com/watch?v=DDqDmsQwfLU",
+   "kind": "video",
+   "note": "no captions at all, 31 s of mitosis under a microscope",
+   "saved": "2026-12-14",
+   "private": true
+  },
+  {
+   "tape": "video-youtube-com-watch-v-coza-jf8fka.json.gz",
+   "url": "https://www.youtube.com/watch?v=CoZA-JF8fkA",
+   "kind": "video",
+   "note": "finished live stream, automatic captions only (MIT OCW)",
+   "saved": "2026-12-14",
+   "private": true
+  },
+  {
+   "tape": "video-youtube-com-watch-v-rtbqkdy-umg.json.gz",
+   "url": "https://www.youtube.com/watch?v=RTbQKDy-umg",
+   "kind": "video",
+   "note": "German (Dinge Erklärt – Kurzgesagt)",
+   "saved": "2026-12-14",
+   "private": true
+  },
+  {
+   "tape": "video-bilibili-com-video-bv1bx411m7zx.json.gz",
+   "url": "https://www.bilibili.com/video/BV1bx411M7Zx",
+   "kind": "video",
+   "note": "Bilibili, Chinese and English (3Blue1Brown)",
+   "saved": "2026-12-14",
+   "private": true
+  },
+  {
+   "tape": "podcast-open-spotify-com-episode-3h0qsxo8yji4hr6lwyspua.json.gz",
+   "url": "https://open.spotify.com/episode/3h0QsxO8yJi4HR6lWySPua",
+   "kind": "podcast",
+   "note": "Spotify episode, show has a public feed (99% Invisible)",
+   "saved": "2026-12-14",
+   "private": true
+  },
+  {
+   "tape": "podcast-pca-st-episode-186ac9d7-2562-4293-aa38-d56360adbe98.json.gz",
+   "url": "https://pca.st/episode/186ac9d7-2562-4293-aa38-d56360adbe98",
+   "kind": "podcast",
+   "note": "Pocket Casts episode (Science Talks, BIO5 Institute)",
+   "saved": "2026-12-14",
+   "private": true
+  },
+  {
+   "tape": "podcast-podcasts-apple-com-de-podcast-sternengeschichten-folge-732-die-tschere.json.gz",
+   "url": "https://podcasts.apple.com/de/podcast/sternengeschichten-folge-732-die-tscherenkow-strahlung/id583344780?i=1000805628901",
+   "kind": "podcast",
+   "note": "Apple Podcasts, German (Sternengeschichten)",
+   "saved": "2026-12-14",
+   "private": true
+  },
+  {
+   "tape": "podcast-podcasts-apple-com-jp-podcast-id1450522865-i-1000806056662.json.gz",
+   "url": "https://podcasts.apple.com/jp/podcast/id1450522865?i=1000806056662",
+   "kind": "podcast",
+   "note": "Apple Podcasts, Japanese (COTEN RADIO)",
+   "saved": "2026-12-14",
+   "private": true
+  },
+  {
+   "tape": "podcast-share-transistor-fm-s-2113f6a6.json.gz",
+   "url": "https://share.transistor.fm/s/2113f6a6",
+   "kind": "podcast",
+   "note": "episode page with its YouTube video beside the player, feed has podcast:transcript (BioScience Talks); the video is not on the tape",
+   "saved": "2026-12-14",
+   "private": true
+  },
+  {
+   "tape": "podcast-buzzsprout-com-231452-episodes-20255644.json.gz",
+   "url": "https://www.buzzsprout.com/231452/episodes/20255644",
+   "kind": "podcast",
+   "note": "show's own episode page on its host, feed has podcast:transcript (Buzzcast)",
+   "saved": "2026-12-14",
+   "private": true
   }
  ]
 }
