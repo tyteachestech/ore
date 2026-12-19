@@ -3296,6 +3296,8 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 input.sync-code { min-width: 0; flex: 1; }
 .cloud-wait { color: var(--muted); }
 .settings-btn.danger:not(:disabled) { color: var(--error); }
+/* On the key's lighter hover fill the red fell to 4.33:1; a touch lighter keeps it readable (F2199). */
+@media (hover: hover) { .settings-btn.danger:hover:not(:disabled) { color: color-mix(in srgb, var(--error), #fff 15%); } }
 .settings-select { display: inline-flex; align-items: center; gap: 8px; min-width: 104px; justify-content: space-between; font-variant-numeric: tabular-nums; }
 .settings-select svg { flex: none; color: var(--faint); }
 .settings-select-label { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -711,6 +711,17 @@ journey("Settings: the Ore Cloud account signs in with Apple, says nothing on a 
     const del = account.getByRole("button", { name: "Delete account" });
     const sure = page.getByRole("menuitem", { name: "Delete my Ore Cloud account" });
     await account.getByText("Deletes everything Ore Cloud keeps about you, your synced library too. Your library on this Mac stays.").waitFor();
+    // Its red words stay readable under the pointer, on the key's lighter hover fill (CI in WebKit, F2199).
+    await del.hover();
+    await until("Delete's words read on its hover fill", () => del.evaluate((b) => {
+      const lum = (c: string) => {
+        const [r, g, bl] = c.match(/\d+/g)!.slice(0, 3).map((v) => Number(v) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r! + 0.7152 * g! + 0.0722 * bl!;
+      };
+      const css = getComputedStyle(b);
+      const [hi, lo] = [lum(css.color), lum(css.backgroundColor)].sort((x, y) => y - x);
+      return (hi! + 0.05) / (lo! + 0.05) >= 4.5;
+    }), 2000);
     await del.click();
     await sure.waitFor();
     await page.keyboard.press("Escape");
