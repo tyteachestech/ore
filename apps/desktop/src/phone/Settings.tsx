@@ -2,17 +2,14 @@
 // rows, a switch, the system's time wheel). The Mac's other settings (AI, shortcuts, the menu bar) have no
 // phone twin; reading looks are set in the reader's Aa. Every change saves at once, with Undo.
 import * as Switch from "@radix-ui/react-switch";
-import { isTauri } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState } from "react";
 import { PHONE_SETTINGS, searchSettings, settingId, type SettingItem } from "../settings-search";
 import { MagnifyingGlass, X } from "../icons";
 import { CloudAccount, goalOptions, Group, newOptions, PlanField, REMINDER_TEXT, Row, Seg, VOICE_TEXT } from "../Settings";
 import { setSounds, setVoice, useSounds, useVoice } from "../sfx";
 import { change, valueChange } from "../change";
-import { ore, opt, pullFromMac } from "../ore";
+import { ore, opt } from "../ore";
 import { errorText, type Notify } from "../util";
-import { syncState } from "./fs";
-import { syncKey } from "./sync";
 import { allowReminders, planReminders } from "./reminder";
 
 type Review = { goal_minutes: number; weekdays_only: boolean; new_per_day: number; plan: string; reminder: string };
@@ -105,12 +102,7 @@ export function PhoneSettings({ reload, onPulled, notify, switching }: { switchi
   // A search atop the page, as iOS Settings has: what it finds takes the page's place; a tap goes back to the
   // page at that row, which glows twice (the Mac's, settings-search.ts).
   const [query, setQuery] = useState("");
-  // On restart the folder may still be opening. Until we know it belongs to iCloud,
-  // neither show a status for it nor let a search point at a missing row.
-  const [viaCloud, setViaCloud] = useState<boolean | null>(null);
-  useEffect(() => void syncKey().then((k) => setViaCloud(!!k)), []);
-  const iCloud = viaCloud === false && (!isTauri() || syncState().icloud);
-  const found = searchSettings(query, PHONE_SETTINGS).filter((s) => iCloud || s.group !== "iCloud");
+  const found = searchSettings(query, PHONE_SETTINGS);
   const page = useRef<HTMLDivElement>(null);
   const go = (item: SettingItem) => {
     setQuery("");
@@ -192,7 +184,6 @@ export function PhoneSettings({ reload, onPulled, notify, switching }: { switchi
       <Group title="Undo">
         <Row title="Take a change back" text="Shake the iPhone, or swipe left with three fingers. Swipe right to do it again." />
       </Group>
-      {iCloud && <Sync onPulled={onPulled} />}
       </div>
       <div hidden={searching}><CloudAccount /></div>
     </div>
@@ -211,43 +202,3 @@ function ReminderTime({ value, onSave }: { value: string; onSave: (t: string) =>
   );
 }
 
-/** Whether the library on this phone is the one in iCloud: what is still on its way, or why it isn't. */
-function Sync({ onPulled }: { onPulled: () => void }) {
-  const [s, setS] = useState(syncState);
-  const [checking, setChecking] = useState(false);
-  useEffect(() => {
-    const t = setInterval(() => setS(syncState()), 2000);
-    return () => clearInterval(t);
-  }, []);
-  const check = async () => {
-    setChecking(true);
-    if (await pullFromMac().catch(() => false)) onPulled();
-    setS(syncState());
-    setChecking(false);
-  };
-  const line = !s.icloud
-    ? "This copy of the library isn’t in iCloud."
-    : s.error
-      ? `Couldn’t save to iCloud: ${s.error}`
-      : s.downloading
-        ? `${s.downloading} ${s.downloading === 1 ? "file" : "files"} still coming from iCloud.`
-        : s.unsent
-          ? `Sending ${s.unsent} ${s.unsent === 1 ? "change" : "changes"} to iCloud.`
-          : `Up to date${s.at ? `, checked ${ago(s.at)}` : ""}.`;
-  return (
-    <Group title="iCloud">
-      <Row title="Library" text={line}>
-        {s.icloud && (
-          <button className="settings-btn" disabled={checking} onClick={() => void check()}>
-            {checking ? "Checking…" : "Check now"}
-          </button>
-        )}
-      </Row>
-    </Group>
-  );
-}
-
-function ago(at: number): string {
-  const min = Math.round((Date.now() - at) / 60_000);
-  return min < 1 ? "just now" : min < 60 ? `${min} min ago` : new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-}
