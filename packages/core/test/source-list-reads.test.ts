@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { copyFileSync, cpSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
+import { Database } from "bun:sqlite";
 import { rebuildIndex, syncIndex } from "../src/db";
 import { documentDiskStamp, sourceCatalog } from "../src/catalog";
 import { paths } from "../src/library";
@@ -646,4 +647,56 @@ test("the saved list serves the library reached through a link (~/Ore) and by it
       expect(skillList(way, "questions").result).toMatchObject([{ status: "open" }]);
     }
   } finally { rmSync(link.root); }
+});
+
+// Spec #835, move 4: one index. The list and the queue read one row per source folder, and the saved list is
+// that table read as it is, with one generation that moves with any write to it.
+test("one sources table holds each source's list row and its queue columns, under one generation", async () => {
+  const lib = await tempLibrary();
+  const a = await createItem(lib, { type: "markdown", title: "First", body: "My text.", skills: ["learning"] });
+  sourceCatalog(lib);
+  syncIndex(lib).index.close();
+  const read = () => {
+    const db = new Database(paths.index(lib), { readonly: true });
+    try {
+      const tables = db.query<{ name: string }, []>("select name from sqlite_master where type = 'table' and name in ('items', 'catalog', 'sources')").all().map((t) => t.name);
+      const rows = db.query<{ path: string; indexed: number; title: string; listed: number }, []>("select path, indexed, title, row is not null as listed from sources").all();
+      const meta = Object.fromEntries(db.query<{ key: string; value: string }, []>("select key, value from meta where key in ('generation', 'folders')").all().map((m) => [m.key, Number(m.value)]));
+      return { tables, rows, meta };
+    } finally { db.close(); }
+  };
+  const first = read();
+  expect(first.tables).toEqual(["sources"]);
+  expect(first.rows).toEqual([{ path: relative(lib.root, a.dir), indexed: 1, title: "First", listed: 1 }]);
+  expect(first.meta.folders).toBe(1);
+  // A Finder copy is listed (as a copy) but never counts twice in the queue.
+  cpSync(a.dir, a.dir + " copy", { recursive: true });
+  sourceCatalog(lib);
+  syncIndex(lib).index.close();
+  const second = read();
+  expect(second.rows.map((r) => [r.path, r.indexed, r.listed])).toEqual([[relative(lib.root, a.dir), 1, 1], [relative(lib.root, a.dir) + " copy", 0, 1]]);
+  expect(second.meta.folders).toBe(2);
+  expect(second.meta.generation).toBeGreaterThan(first.meta.generation!);
+  // Gone from disk, the copy's row goes with the next walk: the table never keeps a folder for nothing.
+  rmSync(a.dir + " copy", { recursive: true });
+  sourceCatalog(lib);
+  expect(read().rows.map((r) => r.path)).toEqual([relative(lib.root, a.dir)]);
+});
+
+// Spec #835, move 4. Ore Sync removes a year folder once its last source is gone on the other device: those sources
+// were deleted, not lost, so they drop out of the list and the queue. Only a missing items folder means "not available" (F2167).
+test("a year folder emptied and removed by sync takes its sources out of the list and the queue", async () => {
+  const lib = await tempLibrary();
+  const a = await createItem(lib, { type: "markdown", title: "Stays", body: "Kept." });
+  const id = "01J00000000000000000ABCDEF";
+  const old = join(paths.items(lib), "2019", "gone-" + id);
+  cpSync(a.dir, old, { recursive: true });
+  writeFileSync(join(old, "doc.md"), readFileSync(a.docPath, "utf8").replace(a.meta.id, id).replace("Stays", "Gone"));
+  expect(sourceCatalog(lib).map((r) => r.meta.title).sort()).toEqual(["Gone", "Stays"]);
+  rmSync(dirname(old), { recursive: true });
+  const why: string[] = [];
+  expect(sourceCatalog(lib, why).map((r) => [r.meta.title, !!r.unavailable])).toEqual([["Stays", false]]);
+  expect(why).toEqual([]);
+  const { index } = syncIndex(lib);
+  try { expect(index.items().map((i) => i.title)).toEqual(["Stays"]); } finally { index.close(); }
 });

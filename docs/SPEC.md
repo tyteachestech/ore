@@ -36,7 +36,7 @@ chats/<id>.json                # Tutor (D172) and Review Ask chats (D61): {id, t
 inbox/                         # dropped watcher (D95): a file added from here with `ore add` is removed after ingest; `<id>.link.json` is a link added on the iPhone, waiting for the Mac (D223)
 .index/feeds.json              # fetched Feed posts (D107), rebuilt by `ore feed --refresh`
 .index/feed-teach.json         # the AI's line per Feed post on what it would teach him (D384), by post link; disposable, rewritten by `ore feed teach`
-.index/library.sqlite          # FTS5 index + materialized card states; gitignored; `ore reindex` rebuilds
+.index/library.sqlite          # FTS5 index, materialized card states and one `sources` row per source folder (its list row and queue columns, one generation); gitignored; `ore reindex` rebuilds
 .ore/                          # lock, open-session marker, last-snapshot marker, background enrich logs (gitignored)
 ```
 

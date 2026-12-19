@@ -4,7 +4,7 @@ import { dirname, join, relative } from "node:path";
 import { annotationRevs, isQuestionOnly, readAnnotations, waitingForHighlights } from "./annotations.ts";
 import {
   catalogRevision, catalogStamp, choice, combineRevisions, decode, decodeCatalogStamp, encode, lastListing, previous,
-  recoveredHistory, rememberChoices, replaceListing, revision, revisionsOf, VERSION, type Stored,
+  recoveredHistory, rememberChoices, revisionsOf, saveListing, type Stored,
 } from "./catalog-cache.ts";
 import { openDb } from "./db.ts";
 import { diskStampOf, errorLine, latestRevs } from "./fsutil.ts";
@@ -90,24 +90,6 @@ export function documentDiskStamp(stamp: string): string | undefined {
   return diskStampOf(decodeCatalogStamp(stamp)?.document);
 }
 
-function save(db: Database, rev: string | undefined, changed: Stored[], removed: string[], all = false) {
-  db.transaction(() => {
-    // Take the write lock only after reading files. A concurrent refresh or reindex
-    // that finished during the scan owns the next snapshot.
-    db.run("delete from meta where key = ''");
-    if (revision(db) !== rev) return;
-    if (!rev?.startsWith(VERSION)) {
-      db.run("drop table if exists catalog");
-      db.run("create table catalog(dir text primary key, stamp text, data text)");
-    }
-    if (all) db.run("delete from catalog");
-    else for (const dir of removed) db.run("delete from catalog where dir = ?", [dir]);
-    const write = db.query("insert or replace into catalog values (?,?,?)");
-    for (const row of changed) write.run(row.dir, row.stamp, row.data);
-    replaceListing(db);
-  })();
-}
-
 /** Both lists use one walk. A missing, busy or damaged index never makes the files inaccessible. */
 export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceRow[] {
   let db: Database | undefined;
@@ -142,8 +124,9 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
     };
     // A library that had sources and has no items folder has lost it (moved, a restore half done, a disk not there):
     // its sources are not available, which is not the same as none. Saved as none, the list said so (F2167).
-    if (before?.rows.size && !existsSync(paths.items(lib))) lost(new Error("The items folder is missing from your library. Put it back, or restore it from the library’s history."), paths.items(lib));
-    for (const dir of itemFolders(lib, lost)) {
+    if ((before?.folders || before?.rows.size) && !existsSync(paths.items(lib))) lost(new Error("The items folder is missing from your library. Put it back, or restore it from the library’s history."), paths.items(lib));
+    const folders = itemFolders(lib, lost);
+    for (const dir of folders) {
       const known = before?.rows.get(dir);
       let item: Item | undefined;
       let names: string[] = [];
@@ -270,19 +253,14 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
       }
     });
     if (complete && db && before) {
-      const writes: Stored[] = [];
+      const writes: (Stored & { id: string })[] = [];
       for (const [row, stamp] of changed) {
-        const known = before.rows.get(row.dir), data = encode(row);
-        if (known?.stamp !== stamp || known.data !== data) writes.push({ dir: row.dir, stamp, data });
+        const known = before.rows.get(row.dir), data = encode(lib, row);
+        if (known?.stamp !== stamp || known.data !== data) writes.push({ dir: row.dir, id: row.meta.id, stamp, data });
       }
       // Even an unchanged complete list supersedes a targeted read still
       // in flight. Only the generation changes on that path.
-      // Rows read under the library's other spelling are saved under this one, all at once: no table of both.
-      if (before.respelled) {
-        const written = new Set(writes.map((w) => w.dir));
-        for (const [dir, stored] of before.rows) if (!remaining.has(dir) && !written.has(dir)) writes.push(stored);
-      }
-      try { save(db, before.rev, writes, [...remaining], before.respelled); } catch { /* a later read can cache it */ }
+      try { saveListing(db, lib, before.rev, writes, [...remaining], !before.saved, folders.length); } catch { /* a later read can cache it */ }
     }
     return selected;
   } finally { db?.close(); }
