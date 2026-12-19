@@ -23,13 +23,14 @@ import { DotRing } from "./Ring";
 import { Gem, GEM_WORD, gemHint, GemRing, levelRing, NearGoal, type GemKind } from "./Gem";
 import { change, valueChange } from "./change";
 import { addedAgain, importHistory } from "./import-actions";
-import { depthText, levelProgress, ore, opt, PHONE, type AddedSource, type Item, type Question, type Research, type Skill, type SkillStats } from "./ore";
+import { depthText, levelProgress, ore, opt, PHONE, type AddedSource, type Item, type PartRecall as Recalled, type Question, type Research, type Skill, type SkillStats } from "./ore";
 import { AnswerBox, AskQuestion, announce, questionText, typedQuestion, useQuestionEdits, useQuestions } from "./Questions";
 import { SkillChip, SkillName } from "./Skills";
 import { Roll } from "./Roll";
 import { errorText, focusQuietly, kept, load, save, usable, useFocusBack, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
 import { Trap } from "./Trap";
-import { Forge, Tools, TryingNow, TryPage, useTries, type Sub } from "./Forge";
+import { Did, Forge, Tools, TryingNow, TryPage, tryLabel, useTries, type Sub } from "./Forge";
+import { afterStep, MINUTES, pickPart, planTen, type Ten, type TenStep } from "./ten-minutes";
 import { passageText } from "./text";
 import { ExerciseText } from "./ExerciseText";
 import { askDig, digLeft, DigPopup, useDigAsked } from "./Dig";
@@ -125,6 +126,9 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
   /** One run of recalls, part after part, and whether its recap shows. */
   const [run, setRun] = useHeld<RecallRun>(`${skill.id} run`, newRun);
   const [recap, setRecap] = useHeld(`${skill.id} recap`, false);
+  /** Ten minutes on this skill, while it runs (D-new-ten-minutes), and whether its recall is at Read what you missed. */
+  const [ten, setTen] = useHeld<Ten | null>(`${skill.id} ten`, null);
+  const [reading, setReading] = useState(false);
   // The iPhone's sheets: one open at a time, at its medium height first.
   const [sheet, setSheetState] = useState<"sources" | "questions" | "contents" | null>(null);
   const [large, setLarge] = useState(false);
@@ -155,7 +159,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (blocked || recalling || partAt !== null || recap) return;
+      if (blocked || recalling || partAt !== null || recap || ten) return;
       if (isNotes(e)) {
         e.preventDefault();
         editor.current?.focus();
@@ -346,7 +350,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
     if (phone) return;
     const regions = () => [pageRef.current?.querySelector<HTMLElement>(".skill-bar :is([aria-selected='true'], .skill-back, .skill-contents)"), pageRef.current?.querySelector<HTMLElement>(".skill-main [contenteditable='true'], .skill-main .list"), railRef.current?.querySelector<HTMLElement>("button:not([tabindex='-1'])")];
     const onKey = (e: KeyboardEvent) => {
-      if (blocked || recalling || partAt !== null || recap || onSubPage) return;
+      if (blocked || recalling || partAt !== null || recap || ten || onSubPage) return;
       if (is(e, "go-toread")) pick("toread");
       else if (is(e, "go-done")) pick("done");
       else if (is(e, "side-panel")) (e.preventDefault(), e.stopPropagation(), toggleRail(true));
@@ -477,6 +481,31 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
     };
     requestAnimationFrame(back);
   };
+  const tenBtn = useRef<HTMLButtonElement>(null);
+  const nowTry = tries.ts?.find((t) => t.active);
+  /** Something to do in it: a part to recall or a try to check in on. */
+  const canTen = !skill.archived && (pickPart(noteParts_, []) !== null || !!nowTry);
+  /** Starts Ten minutes on the part he has gone longest without recalling. */
+  const startTen = async () => {
+    const recalls = await ore<Recalled[]>("recall-part", skill.id, "--list").catch(() => []);
+    const plan = planTen(pickPart(noteParts_, recalls), !!nowTry);
+    if (!plan) return;
+    dropHeld(`${skill.id} `);
+    setRun(newRun());
+    setTen(plan);
+  };
+  /** Stop or Esc: back on the note, at the button that started it. What he wrote in a recall stays a draft. */
+  const stopTen = () => {
+    if (ten?.part != null) leavePart(ten.part);
+    setTen(null);
+    setReading(false);
+    requestAnimationFrame(() => tenBtn.current?.focus());
+  };
+  const tenTo = (at: TenStep) => {
+    if (ten?.part != null && at !== "read") leavePart(ten.part);
+    setReading(false);
+    setTen((t) => t && { ...t, at });
+  };
   const toPart = (i: number) => {
     pinned.current = Date.now();
     setPart(i);
@@ -542,8 +571,15 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
             ) : (
               <MoreButton className="skill-importance" label={`Importance: ${levelOf(skill).label}`} hint={`Importance: ${levelOf(skill).label}`} icon={<ImportanceIcon skill={skill} />} actions={importance} align="start" />
             )}
+
           </div>
-          <Goal skill={skill} lastTry={lastGoalTry(notes.text)} onTry={() => setRecalling("goal")} onChanged={onSkillChanged} notify={notify} tools={<Tools tries={tries} onSub={onSub} />} />
+          <Goal skill={skill} lastTry={lastGoalTry(notes.text)} onTry={() => setRecalling("goal")} onChanged={onSkillChanged} notify={notify} tools={<Tools tries={tries} onSub={onSub} />} ten={!phone && canTen && (
+            <Hint text="A guided ten minutes: recall a part, read what you missed, your try, a recap">
+              <button ref={tenBtn} className="settings-btn skill-ten" aria-pressed={!!ten} onClick={() => (ten ? stopTen() : void startTen())}>
+                Ten minutes
+              </button>
+            </Hint>
+          )} />
         </div>
         {phone && stats && stats.strength.solid + stats.strength.growing + stats.strength.new > 0 && <Strength s={stats} color={skill.color} />}
         </div>
@@ -608,6 +644,61 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
             </PhoneSheet>
           )}
         </>
+      ) : ten ? (
+        <div className="skill-grid"><div className="skill-main recall-main">
+          <TenStrip skill={skill} ten={ten} at={ten.at === "recall" && reading ? "read" : ten.at} onStep={tenTo} onStop={stopTen} />
+          {ten.at === "recall" && ten.part !== null && noteParts_[ten.part] ? (
+            <PartRecall
+              key={`ten ${ten.part}`}
+              skill={skill}
+              part={noteParts_[ten.part]!.heading}
+              at={ten.part}
+              blocked={blocked}
+              add={(t, h, at) => notes.append(t, h, at)}
+              onRun={setRun}
+              onOpenAt={onOpenAt ?? ((id) => onOpenSource(id))}
+              onNext={() => {}}
+              onRecap={() => tenTo("recap")}
+              onClose={stopTen}
+              ten={{
+                step: (s) => `Step ${ten.steps.indexOf(s) + 1} of ${ten.steps.length} · `,
+                onward: afterStep(ten, "recall") === "try" ? "Next: your try" : "Next: the recap",
+                go: () => tenTo(afterStep(ten, "recall")),
+                onPhase: setReading,
+              }}
+            />
+          ) : ten.at === "try" && nowTry ? (
+            <section className="part-recall ten-try" aria-labelledby="part-recall-title">
+              <p className="eyebrow">Step {ten.steps.indexOf("try") + 1} of {ten.steps.length} · Your try</p>
+              <h2 id="part-recall-title">{tryLabel(nowTry)}</h2>
+              {nowTry.when && <p className="quiet">{nowTry.when}</p>}
+              <p className="part-ask">Did you try it since last time? How did it go?</p>
+              <Did
+                key={nowTry.id}
+                t={nowTry}
+                skip="Not yet, go on"
+                onSave={async (text, mine) => {
+                  const ok = await tries.did(nowTry, text, mine);
+                  if (ok) setRun((r) => ({ ...r, tried: text }));
+                  return ok;
+                }}
+                onClose={() => tenTo("recap")}
+                onEscape={stopTen}
+              />
+            </section>
+          ) : (
+            <RecallRecap
+              ten
+              skill={skill}
+              run={run}
+              readNext={shelf?.toread[0]}
+              onDig={skill.goal ? () => (setTen(null), setRecalling("goal")) : undefined}
+              onReview={onReviewSkill && (() => (setTen(null), onReviewSkill()))}
+              onOpenSource={(id) => (setTen(null), onOpenSource(id))}
+              onClose={stopTen}
+            />
+          )}
+        </div></div>
       ) : (
         recap ? (
           <div className="skill-grid"><div className="skill-main recall-main">
@@ -631,7 +722,6 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
             blocked={blocked}
             next={nextPart(partAt) >= 0 ? noteParts_[nextPart(partAt)]!.heading : undefined}
             add={(t, h, at) => notes.append(t, h, at)}
-            run={run}
             onRun={setRun}
             onOpenAt={onOpenAt ?? ((id) => onOpenSource(id))}
             onRecap={() => (leavePart(partAt), setPartAt(null), setRecap(true))}
@@ -867,7 +957,7 @@ function useStats(skill: string): SkillStats | null {
 /** A goal's longest (D102; core checks it on write). */
 const GOAL_MAX = 140;
 
-function Goal({ skill, lastTry, onTry, onChanged, notify, tools }: { skill: Skill; lastTry: string | null; onTry: () => void; onChanged: () => void; notify: Notify; tools: ReactNode }) {
+function Goal({ skill, lastTry, onTry, onChanged, notify, tools, ten }: { skill: Skill; lastTry: string | null; onTry: () => void; onChanged: () => void; notify: Notify; tools: ReactNode; /** Ten minutes, beside Dig (D-new-ten-minutes). */ ten?: ReactNode }) {
   const [draft, setDraft] = useState<string | null>(null);
   const goalRef = useRef<HTMLElement>(null);
   useFocusBack(draft !== null, goalRef);
@@ -941,6 +1031,7 @@ function Goal({ skill, lastTry, onTry, onChanged, notify, tools }: { skill: Skil
           </button>
         </Hint>
       )}
+      {ten}
       {tools}
     </div>
   );
@@ -1635,5 +1726,48 @@ function SkillRecall({ skill, blocked, append, onClose }: { skill: Skill; blocke
       </section>
     </div>
     </Trap>
+  );
+}
+
+/** Where Ten minutes is (D-new-ten-minutes): one segment per step with its planned minutes, the one he is on lit.
+ *  A segment takes him to that step, so any step can be skipped; Read is reached from the compare. Stop or Esc ends it. */
+function TenStrip({ skill, ten, at, onStep, onStop }: { skill: Skill; ten: Ten; at: TenStep; onStep: (s: TenStep) => void; onStop: () => void }) {
+  const name: Record<TenStep, string> = { recall: "Recall a part", read: "Read what you missed", try: "Your try", recap: "Recap" };
+  const here = ten.steps.indexOf(at);
+  useEffect(() => {
+    // Recall, its compare and the recap end it with their own Esc; the try's box marks its Esc as taken.
+    const onKey = (e: KeyboardEvent) => {
+      if (at !== "try" || e.key !== "Escape" || e.defaultPrevented || escTaken(e) || e.metaKey || e.ctrlKey || e.altKey) return;
+      e.preventDefault();
+      onStop();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+  return (
+    <div className="ten-strip">
+      <nav className="ten-segs" aria-label={`Ten minutes on ${skill.name}`} style={{ gridTemplateColumns: ten.steps.map((s) => `${MINUTES[s]}fr`).join(" ") }}>
+        {ten.steps.map((s, i) => {
+          const body = (
+            <>
+              <span className="ln" />
+              <span className="lb">
+                {name[s]}
+                <em>{s === "recap" || s === "try" ? `${MINUTES[s]} min` : `about ${MINUTES[s]} min`}</em>
+              </span>
+            </>
+          );
+          const cls = `ten-seg${i === here ? " now" : i < here ? " done" : ""}`;
+          return s === "read" || i === here ? (
+            <span key={s} className={cls} aria-current={i === here ? "step" : undefined}>{body}</span>
+          ) : (
+            <button key={s} className={cls} onClick={() => onStep(s)} aria-label={`${i < here ? "Back to" : "Skip to"} ${name[s]}`}>{body}</button>
+          );
+        })}
+      </nav>
+      <Hint text={<>Stop the ten minutes; what you wrote is kept <kbd>Esc</kbd></>}>
+        <button className="btn ghost" onClick={onStop}>Stop</button>
+      </Hint>
+    </div>
   );
 }

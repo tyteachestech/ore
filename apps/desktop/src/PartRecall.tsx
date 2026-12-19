@@ -9,7 +9,7 @@ import { passageText } from "./text";
 import { Working } from "./Working";
 
 /** What one run of recalls did, part after part, for the recap at its end. */
-export type RecallRun = { recalled: string[]; missed: string[]; read: { line: string; title: string }[]; added: string[] };
+export type RecallRun = { recalled: string[]; missed: string[]; read: { line: string; title: string }[]; added: string[]; /** How his try went, in Ten minutes. */ tried?: string };
 export const newRun = (): RecallRun => ({ recalled: [], missed: [], read: [], added: [] });
 
 /** A recall in progress outlives its page: a passage opened in the Reader and Back return to it as he left it. In
@@ -36,7 +36,7 @@ const drafts = kept<string>("ore.part-recall-drafts", 30 * 24 * 3600_000);
 /** One part of the skill note written from memory, then compared with the note (D440). It takes the
  *  page: the note and the list stay out of sight until he compares, since a glance at them is the answer. The AI marks
  *  which lines came and at most two central ones he left out; never a grade (D21), never an exercise. */
-export function PartRecall({ skill, part, at, next, blocked, add, run, onRun, onOpenAt, onNext, onRecap, onClose }: {
+export function PartRecall({ skill, part, at, next, blocked, add, onRun, onOpenAt, onNext, onRecap, onClose, ten }: {
   skill: Skill;
   part: string;
   /** Its place among the note's parts, from 0: two parts may share a name. */
@@ -47,8 +47,7 @@ export function PartRecall({ skill, part, at, next, blocked, add, run, onRun, on
   next?: string;
   /** Puts his wording at the end of the part in the note; false when it failed (already said). */
   add: (text: string, part: string, at: number) => Promise<boolean>;
-  /** This run so far, and how a step is added to it. */
-  run: RecallRun;
+  /** How a step is added to this run. */
   onRun: (step: (r: RecallRun) => RecallRun) => void;
   /** Opens a source in the Reader at a passage (`q:start:end` and its words). */
   onOpenAt: (item: string, at: string) => void;
@@ -56,6 +55,8 @@ export function PartRecall({ skill, part, at, next, blocked, add, run, onRun, on
   /** Ends the run with what it did and what might come next. */
   onRecap: () => void;
   onClose: () => void;
+  /** Inside Ten minutes (D-new-ten-minutes): each view says its step, and the way on is the session's next step. */
+  ten?: { step: (s: "recall" | "read") => string; onward: string; go: () => void; onPhase: (read: boolean) => void };
 }) {
   const keys = useKeymap();
   const key = `${skill.id} ${at} ${part}`;
@@ -72,6 +73,7 @@ export function PartRecall({ skill, part, at, next, blocked, add, run, onRun, on
   useFocusWhileMounted(field);
   const live = useRef(true);
   useEffect(() => ((live.current = true), () => void (live.current = false)), []);
+  useEffect(() => ten?.onPhase(state.at === "read"), [state.at === "read"]);
 
   const compare = async () => {
     const t = text.trim();
@@ -148,12 +150,16 @@ export function PartRecall({ skill, part, at, next, blocked, add, run, onRun, on
     </button>
   );
   // Each step's way on: the next part, or the recap once there is none.
-  const onward = (
+  const onward = ten ? (
+    <button ref={after} className="pill-btn" onClick={ten.go}>
+      {ten.onward}
+    </button>
+  ) : (
     <button ref={after} className="pill-btn" onClick={next ? onNext : onRecap}>
       {next ? `Next: recall ${next}` : "End with a recap"}
     </button>
   );
-  const recapButton = (
+  const recapButton = !ten && (
     <button className="btn ghost" onClick={onRecap}>
       End with a recap
     </button>
@@ -164,6 +170,7 @@ export function PartRecall({ skill, part, at, next, blocked, add, run, onRun, on
     return (
       <section className="part-recall compared" aria-labelledby="part-recall-title">
         {back}
+        {ten && <p className="eyebrow">{ten.step("recall")}Compare</p>}
         <h2 id="part-recall-title">{part}: what came, and what you left out</h2>
         <div className="part-compare">
           <div className="pane mine">
@@ -193,6 +200,11 @@ export function PartRecall({ skill, part, at, next, blocked, add, run, onRun, on
             onward
           )}
           <span className="fold-fill" />
+          {ten && r.left_out.length > 0 && (
+            <button className="btn ghost" onClick={ten.go}>
+              Skip: {ten.onward.replace(/^Next: /, "")}
+            </button>
+          )}
           {(next || r.left_out.length > 0) && recapButton}
         </div>
       </section>
@@ -203,7 +215,7 @@ export function PartRecall({ skill, part, at, next, blocked, add, run, onRun, on
     return (
       <section className="part-recall read" aria-labelledby="part-recall-title">
         {back}
-        <p className="eyebrow">Read about what you missed</p>
+        <p className="eyebrow">{ten?.step("read")}Read about what you missed</p>
         <h2 id="part-recall-title" className="sr-only">{part}: what your sources say about what you left out</h2>
         {!found ? (
           <Working label={`Looking in ${skill.name}’s sources`} />
@@ -241,7 +253,7 @@ export function PartRecall({ skill, part, at, next, blocked, add, run, onRun, on
   return (
     <section className="part-recall" aria-labelledby="part-recall-title">
       {back}
-      <p className="eyebrow">Recall</p>
+      <p className="eyebrow">{ten?.step("recall")}Recall</p>
       <h2 id="part-recall-title">{part}</h2>
       <p className="quiet">In your own words. Your note and the list stay hidden until you compare.</p>
       <Grow ref={field} className="field" aria-labelledby="part-recall-title" placeholder="Start anywhere. A half-remembered line counts." value={text} onChange={(e) => setText(e.target.value)} readOnly={state.at === "comparing"} spellCheck />
@@ -264,8 +276,10 @@ export function PartRecall({ skill, part, at, next, blocked, add, run, onRun, on
 }
 
 /** The end of a run of recalls: what it did, in his words, and what might come next, each one press away. */
-export function RecallRecap({ skill, run, readNext, onDig, onReview, onOpenSource, onClose }: {
+export function RecallRecap({ skill, run, readNext, onDig, onReview, onOpenSource, onClose, ten }: {
   skill: Skill;
+  /** The end of Ten minutes, not of a run of recalls he started himself. */
+  ten?: boolean;
   run: RecallRun;
   /** The first source to read, when there is one. */
   readNext?: Item;
@@ -278,11 +292,13 @@ export function RecallRecap({ skill, run, readNext, onDig, onReview, onOpenSourc
   useFocusWhileMounted(first);
   const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
   const did = [
-    ...(run.recalled.length ? [`Recalled ${list([...new Set(run.recalled)])} from memory, then compared with your note`] : ["Nothing recalled this time. Your note is as you left it."]),
+    ...(run.recalled.length ? [`Recalled ${list([...new Set(run.recalled)])} from memory, then compared with your note`] : ten ? [] : ["Nothing recalled this time. Your note is as you left it."]),
     ...run.missed.slice(0, 3).map((l) => `Left out: “${l}”`),
     ...[...new Set(run.read.map((r) => r.title))].map((t) => `Read about it in “${t}”`),
     ...(run.added.length ? [`Added your wording to ${list([...new Set(run.added)])}`] : []),
+    ...(run.tried !== undefined ? [run.tried ? `Your try: “${run.tried}”` : "Logged a use of your try"] : []),
   ];
+  if (!did.length) did.push("Nothing done this time. Your note is as you left it.");
   const choices = [
     onDig && skill.goal && { label: "Dig: write the whole skill from memory", why: "Against your goal. The AI marks which ideas came and asks about the rest. Never a grade.", go: onDig },
     readNext && { label: `Read next: ${readNext.title}`, why: [readNext.status === "reading" ? "Reading" : "Not started", readNext.author].filter(Boolean).join(" · "), go: () => onOpenSource(readNext.id) },
@@ -306,7 +322,7 @@ export function RecallRecap({ skill, run, readNext, onDig, onReview, onOpenSourc
           </button>
         </Hint>
       </div>
-      <p className="eyebrow">Recall done</p>
+      <p className="eyebrow">{ten ? "Ten minutes done" : "Recall done"}</p>
       <h2 id="part-recall-title">What next for {skill.name}?</h2>
       <ul className="recap-did">
         {did.map((d) => (

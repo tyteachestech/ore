@@ -5200,3 +5200,21 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .recap-choice:hover { filter: brightness(1.12); }
 .recap-choice .t { font-weight: 500; overflow-wrap: anywhere; }
 .recap-choice .p { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+
+/* Ten minutes (D-new-ten-minutes): the strip says where he is; Stop replaces the steps' own way back to the note. */
+.mac .skill-ten { margin-left: 10px; background: var(--bg-hover); vertical-align: 1px; }
+.mac .skill-ten[aria-pressed="true"] { color: var(--skill, var(--accent)); }
+.ten-strip { display: flex; align-items: flex-start; gap: 12px; max-width: var(--note); margin: 0 0 24px; }
+.ten-segs { flex: 1; display: grid; gap: 6px; min-width: 0; }
+.ten-seg { display: flex; flex-direction: column; gap: 7px; padding: 4px 0 2px; border-radius: 6px; min-width: 0; text-align: left; }
+.ten-seg .ln { height: 4px; border-radius: 2px; background: var(--bg-hover); }
+.ten-seg.done .ln { background: color-mix(in srgb, var(--skill, var(--accent)) 45%, transparent); }
+.ten-seg.now .ln { background: var(--skill, var(--accent)); }
+.ten-seg .lb { display: flex; flex-direction: column; font-size: 13px; line-height: 1.3; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ten-seg .lb em { font-style: normal; }
+.ten-seg.now .lb { color: var(--text); }
+.ten-seg.now .lb em, .ten-seg.done .lb { color: var(--muted); }
+button.ten-seg:hover .lb { color: var(--text); }
+button.ten-seg:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ten-strip ~ .part-recall .skill-bar { display: none; }
+.ten-try .part-ask { margin: 16px 0 8px; }
