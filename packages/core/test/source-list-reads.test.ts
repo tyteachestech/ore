@@ -7,7 +7,7 @@ import { documentDiskStamp, sourceCatalog } from "../src/catalog";
 import { choice } from "../src/catalog-cache";
 import { paths } from "../src/library";
 import { answerQuestion } from "../src/questions";
-import { libraryStats } from "../src/study";
+import { dueQueue, libraryStats } from "../src/study";
 import { addHighlight, reviseAnnotation } from "../src/annotations";
 import { addSnippet } from "../src/ingest";
 import { createItem, findItem, renameItem, setItemArchived } from "../src/items";
@@ -745,21 +745,28 @@ test("a copy chosen by a targeted read is the same choice through the library's 
   } finally { rmSync(link.root); }
 });
 
-// Second review of #860 (S4): a folder renamed in Finder whose doc.md is replaced by another source's takes the old
-// source's search hits with it, archived or not, so they never come back once nothing hides them.
-test("a renamed folder whose document is replaced by another source leaves none of the old one's search hits", async () => {
+// Second review of #860 (S4, S6): a folder renamed in Finder whose doc.md is replaced by another source's takes the old
+// source's search hits with it (its text, notes and highlights), archived or not, so they never come back once nothing
+// hides them: whether Review reads the folder first, and whether an empty folder still carries the old id.
+for (const way of ["search first", "review first", "empty folder with the old id"] as const) test(`a renamed folder whose document is replaced by another source leaves none of the old one's search hits (${way})`, async () => {
   const lib = await tempLibrary();
   const old = await createItem(lib, { type: "markdown", title: "Quokka habits", body: "Small marsupials." });
+  addHighlight(old, { exact: "Small marsupials.", intent: "question", note: "Quokka teeth?" });
+  writeFileSync(join(old.dir, "notes.md"), "Quokka notes.");
   await setItemArchived(lib, old.meta.id, true);
   const renamed = join(dirname(old.dir), "Renamed in Finder");
   renameSync(old.dir, renamed);
   syncIndex(lib).index.close();
+  if (way === "empty folder with the old id") mkdirSync(old.dir);
   const elsewhere = await tempLibrary();
   const other = await createItem(elsewhere, { type: "markdown", title: "Tapir tracks", body: "Long noses." });
   copyFileSync(other.docPath, join(renamed, "doc.md"));
+  if (way === "review first") dueQueue(lib);
   const search = (q: string) => { const { index } = syncIndex(lib); try { return index.search(q); } finally { index.close(); } };
-  expect(search("Tapir").map((h) => h.ref)).toEqual([other.meta.id]);
-  expect(search("Quokka")).toEqual([]);
+  expect(search("Tapir").filter((h) => h.kind === "item").map((h) => h.ref)).toEqual([other.meta.id]);
+  // The folder's notes and highlights are the new source's now; nothing is left under the old one.
+  expect(search("Quokka").filter((h) => h.item === old.meta.id)).toEqual([]);
   rmSync(renamed, { recursive: true });
+  rmSync(old.dir, { recursive: true, force: true });
   expect(search("Quokka")).toEqual([]);
 });

@@ -570,7 +570,10 @@ function searchRemovals(db: Database, count: number): DropHits {
 /** `idsOf`: a source folder's id, from its name or, for a folder renamed in Finder, from its doc.md, and the id it was
  *  indexed under when that source is nowhere else now (its doc.md replaced by another source's). */
 function dropFile(db: Database, dropHits: DropHits, path: string, kind: FileKind, idsOf: (dir: string) => string[]): void {
-  if (kind === "doc" || kind === "ann" || kind === "notes") for (const id of idsOf(dirname(path))) {
+  if (kind === "doc" || kind === "ann" || kind === "notes") for (const [n, id] of idsOf(dirname(path)).entries()) {
+    // A source no folder holds now goes whole, its notes and highlights too: Review reads only the document, and the
+    // next full read knows the folder only by its new id.
+    if (n > 0) for (const gone of ["notes", "annotation"] as const) dropHits(gone, id);
     if (kind === "doc") {
       // Its row stays for the list, which keeps a folder it can't read as not available.
       db.run("update sources set indexed = 0 where id = ?", [id]);
@@ -641,7 +644,7 @@ function indexChanges(db: Database, lib: Library, scope: Scope) {
   const was = new Map(db.query<{ id: string; path: string }, []>("select id, path from sources where indexed = 1").all().map((r) => [join(lib.root, r.path), r.id]));
   // The id it was indexed under goes too when no folder holds that source now: on master the old row hid its
   // hits by chance (an archived source's), here nothing would (second review of #860, S4).
-  const ids = new Set(dirs.values());
+  const ids = new Set(current.filter((f) => f.kind === "doc").map((f) => dirs.get(dirname(f.path))));
   const idOf = (dir: string) => {
     const now = dirs.get(dir), before = was.get(dir);
     if (now === undefined) return [before ?? dir.slice(-26)];
