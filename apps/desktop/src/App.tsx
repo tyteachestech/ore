@@ -1472,9 +1472,10 @@ export function App() {
 
   // Keep keyboard focus on the list whenever it is the whole view (a skill page also has its note),
   // but not out of an open popover (a row's skill picker refiles it and stays open) or a row's rename
-  // field (Rename from ⌘K opens it as the palette closes), or Search when Esc hands the keys back.
+  // field (Rename from ⌘K opens it as the palette closes), or Search when Esc hands the keys back,
+  // or any field he is typing in: the list's own search lost its words when the list re-read (F-new-list-keys).
   useEffect(() => {
-    if (!openId && !overlay && !onSkillPage && !document.activeElement?.closest(".popover, .row-rename, .side-search")) listRef.current?.focus({ preventScroll: true });
+    if (!openId && !overlay && !onSkillPage && !document.activeElement?.closest(".popover, .row-rename, .side-search, input, textarea, [contenteditable='true']")) listRef.current?.focus({ preventScroll: true });
   }, [openId, overlay, onSkillPage, items]);
   const skillPageShown = useRef<string | null>(null);
   useEffect(() => {

@@ -1388,8 +1388,8 @@ journey("list search: every row found in its text shows its line, past the first
 });
 
 journey("list search: a match in a highlight's note opens that highlight; ↵ on one in the source note opens the note on it, as ⌘K does (F336)", async (page) => {
-  // Into the search before the list's next frame (a slow one, on CI): the list must not take the keys from it
-  // then, or the words he types go nowhere (F-new-list-keys).
+  // Into the search before the list's next frame (a slow one, on CI) and before its start-up reads land: neither
+  // may take the keys from it, or the words he types go nowhere (F-new-list-keys).
   await page.evaluate(async () => {
     [...document.querySelectorAll<HTMLElement>(".sidebar button, .sidebar [role=button]")].find((b) => /^All sources/.test(b.textContent ?? ""))!.click();
     // React draws the list in a microtask after the click; the list's own focus waits for the next frame.
@@ -1397,8 +1397,9 @@ journey("list search: a match in a highlight's note opens that highlight; ↵ on
     for (let n = 0; n < 20 && !(field = document.querySelector<HTMLInputElement>('input[aria-label="Search sources"]')); n++) await Promise.resolve();
     field!.focus();
   });
-  await page.waitForTimeout(100);
-  if (!(await page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Search sources"))) throw new Error("the list took the keys from the search he went to");
+  await loaded(page);
+  const keys = await page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? `${document.activeElement?.tagName}.${document.activeElement?.className}`);
+  if (keys !== "Search sources") throw new Error(`the list took the keys from the search he went to (${keys})`);
   const search = page.getByLabel("Search sources");
   await search.fill("hold for kids");
   await page.locator(".row.hit").filter({ hasText: TESTING }).click();
