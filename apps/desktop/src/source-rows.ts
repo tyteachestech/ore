@@ -170,8 +170,14 @@ export function sourceLists(io: Lists) {
       return result;
     };
     // Counted from when it is asked, so a read begun while it waits its turn never lands; the store reads its rows
-    // again once it settles (store.ts).
-    return change(notify, { out: (p) => store.writing(sourceKeys(c.sources), p), ...c, write }).then((ok) => {
+    // again once it settles (store.ts). An Undo or Redo that fails after a write of this change saved reads them
+    // too: what `show` put back is checked against the library. A first write that fails changed nothing.
+    let saved = false;
+    const out = (p: Promise<unknown>) => {
+      store.writing(sourceKeys(c.sources), p, () => saved);
+      void p.then(() => (saved = true), () => {});
+    };
+    return change(notify, { out, ...c, write }).then((ok) => {
       if (!ok && (missed || !verified)) void refresh();
       return ok;
     });

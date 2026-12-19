@@ -122,3 +122,63 @@ describe("the store's rule", () => {
     expect(asked).toEqual([["sources/a"]]);
   });
 });
+
+describe("the lists' own changes", () => {
+  test("an Undo that fails after its archive saved reads the row again; a first write that fails reads nothing", async () => {
+    const store = createStore();
+    const reads: string[][] = [];
+    let fail = false;
+    const run = async (...args: string[]): Promise<unknown> => {
+      if (args[0] === "ls") return reads.push(args), args.includes("--ids") ? [] : { items: [], unavailable: [] };
+      if (fail) throw new Error("offline");
+    };
+    const io = {
+      store,
+      ore: run as never,
+      items: () => {}, archived: () => {}, error: () => {},
+    };
+    const l = sourceLists(io);
+    let undo!: () => Promise<unknown>;
+    const notify = ((_: string, _k: unknown, inverse?: () => Promise<unknown>) => ((inverse && (undo = inverse)), () => {})) as never;
+    await l.listChange(notify, { message: "Archived", key: "a", sources: ["a"], write: (on) => run("archive", "a", ...(on ? [] : ["--undo"])) });
+    await settle();
+    expect(reads).toEqual([["ls", "--ids", "a"]]);
+    fail = true;
+    await undo().catch(() => {});
+    await settle();
+    expect(reads).toEqual([["ls", "--ids", "a"], ["ls", "--ids", "a"]]);
+    reads.length = 0;
+    expect(await l.listChange(notify, { message: "Archived", key: "b", sources: ["b"], write: () => run("archive", "b") })).toBe(false);
+    await settle();
+    expect(reads).toEqual([]);
+  });
+});
+
+test("a write out a moment holds a read back; only one out past HUNG lets it go", async () => {
+  const { HUNG } = await import("../src/reads");
+  const store = createStore();
+  const asked: string[][] = [];
+  store.follow("sources", (keys) => asked.push(keys));
+  const realNow = Date.now;
+  let now = realNow();
+  Date.now = () => now;
+  try {
+    const undo = later<void>();
+    void store.writing(["sources/a"], undo.p);
+    now += HUNG - 1000;
+    await store.writing(["sources/a"], Promise.resolve());
+    await settle();
+    expect(asked).toEqual([]);
+    undo.done();
+    await settle();
+    expect(asked).toEqual([["sources/a"]]);
+    // A write that never answers: once it has been out `HUNG`, a later one's read goes ahead.
+    void store.writing(["sources/b"], new Promise(() => {}));
+    now += HUNG;
+    await store.writing(["sources/b"], Promise.resolve());
+    await settle();
+    expect(asked).toEqual([["sources/a"], ["sources/b"]]);
+  } finally {
+    Date.now = realNow;
+  }
+});

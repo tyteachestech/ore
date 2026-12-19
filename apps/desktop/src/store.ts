@@ -27,14 +27,23 @@ export function createStore() {
   const counts = new Map<Key, Count>();
   const followers = new Map<Key, Set<Reread>>();
   const owed = new Map<Reread, Set<Key>>();
+  const timers = new Map<Reread, ReturnType<typeof setTimeout>>();
+  /** When each write still out on a key started: one out past `HUNG` holds no read back. */
+  const since = new Map<Key, number[]>();
   const count = (k: Key) => {
     let c = counts.get(k);
     if (!c) counts.set(k, (c = { started: 0, settled: 0, pending: 0 }));
     return c;
   };
-  const flush = (reread: Reread, late = false) => {
+  const flush = (reread: Reread) => {
     const keys = owed.get(reread);
-    if (!keys || (!late && [...keys].some((k) => count(k).pending))) return;
+    if (!keys) return;
+    const out = [...keys].flatMap((k) => since.get(k) ?? []);
+    const wait = out.length ? Math.min(...out) + HUNG - Date.now() : 0;
+    clearTimeout(timers.get(reread));
+    timers.delete(reread);
+    // Held by a write still out: that one reads again when it settles, or this one does once it is `HUNG`.
+    if (wait > 0) return void timers.set(reread, setTimeout(() => flush(reread), wait));
     owed.delete(reread);
     reread([...keys]);
   };
@@ -44,30 +53,31 @@ export function createStore() {
       keys.add(k);
       owed.set(reread, keys);
     }
-    for (const reread of [...owed.keys()]) {
-      flush(reread);
-      // Held by a write still out: that one reads again when it settles, or this one does after `HUNG`.
-      if (owed.has(reread)) setTimeout(() => flush(reread, true), HUNG);
-    }
+    for (const reread of [...owed.keys()]) flush(reread);
   };
   return {
     /** Counts a write against the keys it touches, from when it is asked (before its turn in a queue comes) until
-     *  it settles; returns the same promise. */
-    writing<T>(keys: readonly Key[], p: Promise<T>): Promise<T> {
+     *  it settles; returns the same promise. `failed()`, asked when it settles, says to read its keys again even
+     *  though it failed (an Undo that failed after its action saved: what the screen put back is checked). */
+    writing<T>(keys: readonly Key[], p: Promise<T>, failed?: () => boolean): Promise<T> {
       const all = [...new Set(keys.flatMap(within))];
+      const at = Date.now();
       for (const k of all) {
         const c = count(k);
         c.started++;
         c.pending++;
+        since.set(k, [...(since.get(k) ?? []), at]);
       }
       const settled = (ok: boolean) => {
         for (const k of all) {
           const c = count(k);
           c.settled++;
           c.pending--;
+          const left = since.get(k)!;
+          left.splice(left.indexOf(at), 1);
+          if (!left.length) since.delete(k);
         }
-        if (ok) owe([...keys]);
-        else owe([]);
+        owe(ok || failed?.() ? [...keys] : []);
       };
       p.then(() => settled(true), () => settled(false));
       return p;
@@ -94,6 +104,8 @@ export function createStore() {
       return () => {
         set.delete(reread);
         owed.delete(reread);
+        clearTimeout(timers.get(reread));
+        timers.delete(reread);
       };
     },
   };

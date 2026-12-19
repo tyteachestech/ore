@@ -106,9 +106,22 @@ export function touches(args: readonly string[]): string[] {
   switch (command) {
     case "archive":
       return [...row(args[1]), "questions", "today"];
+    // Each writes what a list row shows of its source (packages/core/src/catalog.ts `rowFor`): its status, when it
+    // was opened (To read's order), its text's words, its recording or tables. A highlight's count, a note and its
+    // links are left out for now: saved as he reads and types, and the Reader asks for its row to be read again
+    // after them itself (`onChanged`), until the Reader's slice moves those onto the store.
     case "status":
     case "pin":
+    case "opened":
+    case "reimport":
+    case "audiobook":
+    case "cut":
+    case "page-text":
       return row(args[1]);
+    case "tables":
+      return args.includes("--status") ? [] : row(args[1]);
+    case "suggested-skill":
+      return [...row(args[1]), "questions"];
     case "edit":
       return [...row(args[1]), ...(has("--title") ? ["names"] : []), ...(has("--skills") || has("--filing") ? ["questions"] : [])];
     case "course":
