@@ -285,7 +285,7 @@ journey("try it: a plan written while its highlight is still being made shows on
   await until("the try shows with its plan once both save", async () => (await tryRows(page, "Check stability before each exam").count()) === 1);
 });
 
-journey("a key typed on a highlight that has a note goes in after its words, not in front of them (F1403)", async (page) => {
+journey("a key typed on a highlight that has a note goes in after its words, not in front of them (F1505)", async (page) => {
   const PLAN = "Outline Thursday's video on the spine before writing"; // the seeded try's plan
   const { id, item } = ((await ore("tries")) as { id: string; item: string; note?: string }[]).find((t) => t.note === PLAN)!;
   await searchPick(page, "Story Spine", "The Story Spine");

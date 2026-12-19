@@ -433,7 +433,7 @@ journey("review: once an Explain exercise is checked, the bottom bar is the four
     });
     // F134: Retire is a tool under the answer like Ask, Edit and Later, and names its key too.
     // In steps, as a hand moves: a hint lets its neighbour open on the second move, not a jump's one. Many small
-    // steps, so the pointer crosses Edit and Later on its way: Later's wide hint must not stay over Retire (F1404).
+    // steps, so the pointer crosses Edit and Later on its way: Later's wide hint must not stay over Retire (F1506).
     const retire = (await page.getByRole("button", { name: "Retire exercise" }).boundingBox())!;
     await page.mouse.move(retire.x + retire.width / 2, retire.y + retire.height / 2, { steps: 40 });
     await until("Retire's hint names ⇧⌘⌫", async () => /⇧⌘⌫/.test((await tip.allInnerTexts()).join(" "))).catch(async () => {
