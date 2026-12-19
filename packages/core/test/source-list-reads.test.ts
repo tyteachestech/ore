@@ -744,3 +744,22 @@ test("a copy chosen by a targeted read is the same choice through the library's 
     expect(choice(link, { dir: join(link.root, relative(lib.root, a.dir)), meta: a.meta })).toBe(choice(lib, a));
   } finally { rmSync(link.root); }
 });
+
+// Second review of #860 (S4): a folder renamed in Finder whose doc.md is replaced by another source's takes the old
+// source's search hits with it, archived or not, so they never come back once nothing hides them.
+test("a renamed folder whose document is replaced by another source leaves none of the old one's search hits", async () => {
+  const lib = await tempLibrary();
+  const old = await createItem(lib, { type: "markdown", title: "Quokka habits", body: "Small marsupials." });
+  await setItemArchived(lib, old.meta.id, true);
+  const renamed = join(dirname(old.dir), "Renamed in Finder");
+  renameSync(old.dir, renamed);
+  syncIndex(lib).index.close();
+  const elsewhere = await tempLibrary();
+  const other = await createItem(elsewhere, { type: "markdown", title: "Tapir tracks", body: "Long noses." });
+  copyFileSync(other.docPath, join(renamed, "doc.md"));
+  const search = (q: string) => { const { index } = syncIndex(lib); try { return index.search(q); } finally { index.close(); } };
+  expect(search("Tapir").map((h) => h.ref)).toEqual([other.meta.id]);
+  expect(search("Quokka")).toEqual([]);
+  rmSync(renamed, { recursive: true });
+  expect(search("Quokka")).toEqual([]);
+});

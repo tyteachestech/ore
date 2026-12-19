@@ -567,10 +567,10 @@ function searchRemovals(db: Database, count: number): DropHits {
   };
 }
 
-/** `idOf`: a source folder's id, from its name or, for a folder renamed in Finder, from its doc.md. */
-function dropFile(db: Database, dropHits: DropHits, path: string, kind: FileKind, idOf: (dir: string) => string): void {
-  if (kind === "doc" || kind === "ann" || kind === "notes") {
-    const id = idOf(dirname(path));
+/** `idsOf`: a source folder's id, from its name or, for a folder renamed in Finder, from its doc.md, and the id it was
+ *  indexed under when that source is nowhere else now (its doc.md replaced by another source's). */
+function dropFile(db: Database, dropHits: DropHits, path: string, kind: FileKind, idsOf: (dir: string) => string[]): void {
+  if (kind === "doc" || kind === "ann" || kind === "notes") for (const id of idsOf(dirname(path))) {
     if (kind === "doc") {
       // Its row stays for the list, which keeps a folder it can't read as not available.
       db.run("update sources set indexed = 0 where id = ?", [id]);
@@ -639,7 +639,14 @@ function indexChanges(db: Database, lib: Library, scope: Scope) {
   const { dirs, files: current } = scan(lib, errors, scope);
   // A folder gone or renamed away is known by the id it was indexed under.
   const was = new Map(db.query<{ id: string; path: string }, []>("select id, path from sources where indexed = 1").all().map((r) => [join(lib.root, r.path), r.id]));
-  const idOf = (dir: string) => dirs.get(dir) ?? was.get(dir) ?? dir.slice(-26);
+  // The id it was indexed under goes too when no folder holds that source now: on master the old row hid its
+  // hits by chance (an archived source's), here nothing would (second review of #860, S4).
+  const ids = new Set(dirs.values());
+  const idOf = (dir: string) => {
+    const now = dirs.get(dir), before = was.get(dir);
+    if (now === undefined) return [before ?? dir.slice(-26)];
+    return before !== undefined && before !== now && !ids.has(before) ? [now, before] : [now];
+  };
   const own = current.filter((f) => {
     const k = known.get(f.path);
     return !k || k.stamp !== f.stamp;
