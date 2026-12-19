@@ -401,7 +401,7 @@ export async function mountDisk(prefix: string, root: string, invoke: Invoke, mo
   // ages it from the scan request, even when React started after that request.
   const startedAt = Date.now();
   const opening = mounting = (async () => {
-    const scan = listing ? await listing : { ...await invoke<Scan>("library_scan", { root, local }), startedAt };
+    const scan = listing ? await listing : { ...await invoke<Scan>("library_scan", { root }), startedAt };
     // Another launch attempt may already be using a newer listing.
     if (disk !== here) return;
     reconcileListing(scan);
@@ -679,7 +679,7 @@ async function scan(retryFailed = false): Promise<boolean> {
   await flush();
   let scan: Scan;
   try {
-    scan = await disk.invoke<Scan>("library_scan", { root: disk.root, local: disk.local });
+    scan = await disk.invoke<Scan>("library_scan", { root: disk.root });
   } catch (e) {
     // No reply is the same as an unreadable root. Keep the open document and
     // guard edits and sync until the next command has checked the folder.

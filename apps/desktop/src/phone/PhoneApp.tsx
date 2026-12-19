@@ -517,36 +517,27 @@ function Back({ label, onClick, stay, title, children, disabled }: { children?: 
 
 export function PhoneApp() {
   const [ready, setReady] = useState(() => !isTauri());
-  const [choose, setChoose] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const open = useCallback((local?: boolean) => {
+  const open = useCallback(() => {
     setBusy(true);
     setError("");
-    void libraryDir(local).then((folder) => folder ? setReady(true) : setChoose(true), (e) => setError(errorText(e)))
+    void libraryDir().then((folder) => folder ? setReady(true) : setError("Ore couldn’t open its folder on this iPhone. Unlock it and try again."), (e) => setError(errorText(e)))
       .finally(() => setBusy(false));
   }, []);
   useEffect(() => { if (isTauri()) open(); }, [open]);
   if (ready) return <LibraryApp />;
-  if (!choose && !error) return <div className="phone-root"><p className="phone-empty phone-opening"><Working label="Opening library" stage="read" /></p></div>;
-  // An older version could have returned to iCloud after switching off sync. Never write
-  // a share or restore an open source into either copy until the owner has chosen.
+  if (!error) return <div className="phone-root"><p className="phone-empty phone-opening"><Working label="Opening library" stage="read" /></p></div>;
   return (
     <div className="phone-app">
       <div className="phone-root">
         <main className="phone-page phone-settings phone-library-choice">
-          <h1>{choose ? "Choose a library" : "Couldn’t open Ore"}</h1>
-          {choose && <p>Ore found a library on this iPhone. If you switched back to iCloud Drive, open that copy. Neither library will move.</p>}
+          <h1>Couldn’t open Ore</h1>
           <div className="settings-card phone-settings-found">
-            {choose ? (
-              <>
-                <button className="phone-settings-result" disabled={busy} onClick={() => open(true)}>On this iPhone<CaretRight size={16} aria-hidden="true" /></button>
-                <button className="phone-settings-result" disabled={busy} onClick={() => open(false)}>iCloud Drive<CaretRight size={16} aria-hidden="true" /></button>
-              </>
-            ) : <button className="phone-settings-result" disabled={busy} onClick={() => open()}>Try again</button>}
+            <button className="phone-settings-result" disabled={busy} onClick={() => open()}>Try again</button>
           </div>
           {busy && <Working label="Opening library" stage="read" />}
-          {error && <p className="phone-error" role="alert">{error}</p>}
+          <p className="phone-error" role="alert">{error}</p>
         </main>
       </div>
     </div>

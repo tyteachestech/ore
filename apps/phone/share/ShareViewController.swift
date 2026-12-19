@@ -1,6 +1,6 @@
 // Ore's Share Extension: a link or page shared from Safari or any app becomes one inbox item,
 // `inbox/<ulid>.link.json` (packages/core/src/inbox.ts, D223, D227), in the App Group the app reads when
-// it opens, or directly in a legacy iCloud library. A file (a PDF from Files, a photo) goes to `inbox/<ulid>/<name>`
+// it opens. A file (a PDF from Files, a photo) goes to `inbox/<ulid>/<name>`
 // with `inbox/<ulid>.file.json` written after it. It is saved the moment the card appears; the card then offers his skills to file it under,
 // one tap each, under a preview of what was shared (its picture in its own wide shape, then its title and site: the title Safari
 // hands over at once, the picture when Apple's LinkPresentation has fetched it). Everything sits at the foot of the sheet iOS gives it,
@@ -12,7 +12,6 @@ import UIKit
 import UniformTypeIdentifiers
 
 let group = "group.com.tylerpoelking.ore"
-let cloudId = "iCloud.com.tylerpoelking.ore"
 
 func ulid() -> String {
   let a = Array("0123456789ABCDEFGHJKMNPQRSTVWXYZ")
@@ -289,7 +288,7 @@ class ShareViewController: UIViewController {
   }
 
   private func inboxes() -> [URL] {
-    shareInboxes(group: groupDir()) { FileManager.default.url(forUbiquityContainerIdentifier: cloudId) }
+    shareInboxes(group: groupDir())
   }
 
   private func stamp() -> String {
