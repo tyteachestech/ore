@@ -341,6 +341,10 @@ journey("⌘K: a match in a skill note opens the skill's note scrolled to the wo
   await page.locator(".skill-page").waitFor();
   await foundOnScreen(page, "first coffee", ".skill-note");
   if (!(await page.locator(".skill-page").evaluate((el) => el.scrollTop > 0))) throw new Error("the note didn't scroll to its end");
+  // The find bar stays in view as the page scrolls to the match: in the page's scroll it went off the top, and WebKit,
+  // giving its field the keys, scrolled the page back up to it, away from the match (F2212).
+  const bar = (await page.locator(".find-bar").boundingBox())!;
+  if (bar.y < 0) throw new Error(`the find bar scrolled off the top with the page (y ${Math.round(bar.y)})`);
   await page.locator(".find-bar input").waitFor();
   await page.keyboard.press("Escape");
   await until("Esc gives focus back to the note it searched", () => page.evaluate(() => !!document.activeElement?.closest(".skill-note")));

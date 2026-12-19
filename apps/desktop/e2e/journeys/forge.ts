@@ -15,7 +15,7 @@ journey("try it: 4 marks a technique, the Forge makes it the one he is trying, e
   await page.keyboard.type("Quiz myself before each edit session");
   await page.keyboard.press("Enter");
   await page.locator(".collected-chip.apply").waitFor();
-  await until("the plan is saved", async () => JSON.stringify(await ore("tries")).includes("Quiz myself before each edit session"));
+  await until("the plan is saved", async () => JSON.stringify(await ore("tries")).includes("Quiz myself before each edit session")).catch(async (e) => { throw new Error(`${(e as Error).message}: ${JSON.stringify(await ore("tries"))}`); });
   const PLAN = "Quiz myself before each edit session";
   /** Its page, from the skill page through the Forge. */
   const openTry = async () => {
@@ -255,7 +255,10 @@ journey("try it: a plan written just before the skill page opens shows there onc
   await page.keyboard.press("4");
   await until("the plan field has the caret", async () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Plan"));
   await page.keyboard.type("Explain it aloud on the walk home");
-  await loaded(page); // Try it has saved; only the plan's write is left
+  // Try it has saved, in the library, not only no read left in flight: on a slow runner its write was still to come, the
+  // hold below took it, and the plan's own write went out after the page had read its tries.
+  await until("Try it has saved", async () => JSON.stringify(await ore("tries")).includes("explaining an idea aloud all count"));
+  await loaded(page); // only the plan's write is left
   // The plan's write waits until the skill page has read its tries, as on a busy Mac.
   await hold(page, "annotate");
   await page.keyboard.press("Enter");
@@ -283,6 +286,24 @@ journey("try it: a plan written while its highlight is still being made shows on
   if (!(await isHeld(page, "highlight")) || (await tryRows(page, "Check stability before each exam").count())) throw new Error("the skill page did not read its tries before the highlight was made");
   await release(page, "highlight");
   await until("the try shows with its plan once both save", async () => (await tryRows(page, "Check stability before each exam").count()) === 1);
+});
+
+journey("a key typed on a highlight that has a note goes in after its words, not in front of them (F2203)", async (page) => {
+  await searchPick(page, "Story Spine", "The Story Spine");
+  await page.locator(".doc-head").filter({ hasText: "The Story Spine" }).waitFor();
+  const popup = page.getByRole("dialog", { name: "Highlight" });
+  const note = popup.getByLabel("Note");
+  await select(page, "The spine forces cause and effect");
+  await popup.waitFor();
+  await page.keyboard.type("Why this order");
+  await page.keyboard.press("Escape");
+  await popup.waitFor({ state: "hidden" });
+  await select(page, "The spine forces cause and effect");
+  await until("the popup shows its note", async () => (await note.inputValue()) === "Why this order");
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  // A digit is text once the note has words (D133): at the end, where he sees it.
+  await page.keyboard.type("z4");
+  if ((await note.inputValue()) !== "Why this orderz4") throw new Error(`what he typed went in at the start: “${await note.inputValue()}”`);
 });
 
 journey("try it: a plan typed and left unsent (he clicks away) shows on the skill page he went to, once it saves", async (page) => {

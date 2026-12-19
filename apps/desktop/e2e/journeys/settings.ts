@@ -55,6 +55,25 @@ journey("Settings: a first open lands on General, the first section in its list"
   if (on.trim() !== "General") throw new Error(`a first open of Settings lands on ${on.trim()}, not General`);
 });
 
+journey("Settings: General's switches hold their place while the library's settings load, so a click as it opens lands (F2199)", async (page) => {
+  const sw = page.getByRole("switch", { name: "Sound effects" });
+  await page.evaluate(() => void ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = { settings: 1500 }));
+  try {
+    await page.keyboard.press("Meta+Comma");
+    await page.getByRole("tab", { name: "General" }).click();
+    // Measured once it says it is loading: that line came and went too.
+    await page.getByText("Loading your settings").waitFor();
+    const before = (await sw.boundingBox())!.y;
+    await page.locator(".settings-path").waitFor();
+    const after = (await sw.boundingBox())!.y;
+    if (Math.abs(after - before) > 1) throw new Error(`Sound effects moved ${Math.round(after - before)} px as the settings came in: a click there as Settings opened missed it`);
+  } finally {
+    await page.evaluate(() => void ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = undefined));
+  }
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog", { name: "Settings" }).waitFor({ state: "detached" });
+});
+
 // Tyler's ultrawide, 2026-12-11: the sheet grew with the window, 3,100px wide around a 680px page.
 journey("Settings: on an ultrawide window the sheet stays the size of its page, in the middle", async (page) => {
   await page.setViewportSize({ width: 3337, height: 1367 });
@@ -692,6 +711,27 @@ journey("Settings: the Ore Cloud account signs in with Apple, says nothing on a 
     const del = account.getByRole("button", { name: "Delete account" });
     const sure = page.getByRole("menuitem", { name: "Delete my Ore Cloud account" });
     await account.getByText("Deletes everything Ore Cloud keeps about you, your synced library too. Your library on this Mac stays.").waitFor();
+    // Its red words stay readable under the pointer, on the key's lighter hover fill (CI in WebKit, F2213).
+    // WebKit keeps the hover where the pointer landed while the page scrolled Delete into view: point at it again once it is still.
+    await del.scrollIntoViewIfNeeded();
+    await until("the pointer is over Delete", async () => (await del.hover(), await del.evaluate((b) => b.matches(":hover"))));
+    const read = () => del.evaluate((b) => {
+      // Painted and read back: WebKit writes a mixed colour as color(srgb …), not rgb().
+      const cx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true })!;
+      const lum = (css: string) => {
+        cx.clearRect(0, 0, 1, 1);
+        cx.fillStyle = css;
+        cx.fillRect(0, 0, 1, 1);
+        const [r, g, bl] = [...cx.getImageData(0, 0, 1, 1).data].slice(0, 3).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r! + 0.7152 * g! + 0.0722 * bl!;
+      };
+      const css = getComputedStyle(b);
+      const [hi, lo] = [lum(css.color), lum(css.backgroundColor)].sort((x, y) => y - x);
+      return { ratio: (hi! + 0.05) / (lo! + 0.05), color: css.color, fill: css.backgroundColor };
+    });
+    let fill = await read();
+    for (const end = Date.now() + 2000; fill.ratio < 4.5 && Date.now() < end; fill = await read()) await page.waitForTimeout(100);
+    if (fill.ratio < 4.5) throw new Error(`Delete's words don't read on its hover fill: ${JSON.stringify(fill)}`);
     await del.click();
     await sure.waitFor();
     await page.keyboard.press("Escape");

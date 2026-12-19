@@ -323,6 +323,11 @@ journey("tutor citation: a pill for two passages opens its list on a press, by k
     const active = () => page.evaluate(() => [...(CSS.highlights.get("hl-active") ?? [])].map((r) => r.toString()).join("|"));
     await until("the second passage is marked", async () => (await active()) === quote2);
     await until("the list is put away", async () => (await rows.count()) === 0);
+    // Back on the pill by keyboard, the keys stay there once the source's text is drawn (on CI's WebKit it took them).
+    await pill.focus();
+    await until("the source's text is drawn", () => page.locator(".reader-scroll[data-whole]").isVisible());
+    await page.waitForTimeout(300);
+    if (!(await pill.evaluate((e) => e === document.activeElement))) throw new Error("the source took the keys from the pill as its text was drawn");
     // Esc puts the list away and the keys are back on the pill; the source behind stays open: that Esc was the
     // list's alone (it also left the source, and the tutor's field took the keys once Home was drawn).
     await pill.focus();
@@ -346,6 +351,14 @@ journey("tutor citation: a pill for two passages opens its list on a press, by k
     await page.waitForTimeout(300); // long enough for a second taker of that Esc to have drawn
     if (!(await page.locator(".doc-head").filter({ hasText: TESTING }).count())) throw new Error("the Esc that closed the list also left the source");
     if (!(await pill.evaluate((e) => e === document.activeElement))) throw new Error("the keys left the pill after the list closed");
+    // An Esc before the list has taken the keys (a quick Enter, Esc) still leaves them on the pill (once on CI's WebKit
+    // they dropped to the field, F2201).
+    await pill.focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Escape");
+    await until("a quick Esc closes the list", async () => (await rows.count()) === 0);
+    await page.waitForTimeout(300);
+    if (!(await pill.evaluate((e) => e === document.activeElement))) throw new Error(`a quick Enter, Esc left the keys on ${await page.evaluate(() => document.activeElement?.className || document.activeElement?.tagName)}, not the pill`);
   } finally {
     await page.unroute(/\/ore$/);
   }
@@ -1463,13 +1476,30 @@ journey("tutor versions: Try another reply keeps the first under ‹ 1 / 2 ›, 
   await ore("chat", id, "--delete");
 });
 
+// The end of a note: ⌘↓ on a Mac; WebKit and Chromium on Linux (CI) move nowhere on it, and take Ctrl+End.
+const END = process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End";
+
 journey("tutor: put away with ⌘J while he types in the note, the words stay in the note; Esc gives focus back to the mole that opened it, or opened from nothing", async (page) => {
   await openSource(page, TESTING);
   await page.keyboard.press("Meta+j");
   await page.getByLabel("Message the tutor").waitFor();
   const note = page.locator(".note-editor [contenteditable=true]").first();
-  await until("the note takes the caret", async () => (await note.click(), await note.evaluate((e) => e.contains(document.activeElement))));
-  await page.keyboard.press("Meta+ArrowDown");
+  // To the note's end, seen there before he types: a key pressed in the same moment as the click was once taken back
+  // by the click's own placing of the caret (CI's WebKit), and the words went in where he had clicked.
+  const toEnd = () => until("the caret is at the note's end", async () => {
+    await page.keyboard.press(END);
+    return note.evaluate((e) => {
+      const sel = getSelection();
+      if (!sel?.focusNode || !e.contains(sel.focusNode)) return false;
+      const rest = document.createRange();
+      rest.selectNodeContents(e);
+      rest.setStart(sel.focusNode, sel.focusOffset);
+      return !rest.toString().trim();
+    });
+  });
+  // On its first line: the floating tutor covers the note's lower half, its middle with it.
+  await until("the note takes the caret", async () => (await note.click({ position: { x: 24, y: 8 } }), await note.evaluate((e) => e.contains(document.activeElement))));
+  await toEnd();
   await page.keyboard.type("Typed before ");
   await page.keyboard.press("Meta+j");
   await page.locator("aside.tutor").waitFor({ state: "detached" });
@@ -1488,7 +1518,7 @@ journey("tutor: put away with ⌘J while he types in the note, the words stay in
   await until("opened from nothing, Esc gives focus to the mole", () => mole.evaluate((el) => el === document.activeElement));
   // Leave the note as it was.
   await note.click();
-  await page.keyboard.press("Meta+ArrowDown");
+  await toEnd();
   await page.keyboard.press("Backspace", { delay: 0 });
   for (let n = 1; n < "Typed before and after.".length; n++) await page.keyboard.press("Backspace");
   await until("the note is as it was", async () => !(await note.innerText()).includes("Typed before"));

@@ -544,19 +544,22 @@ journey("Home: Done after meeting the goal keeps Continue reading still from its
       const frame = () => {
         const row = document.querySelector(".home-read");
         if (!document.querySelector(".review") && row) w.homeFrames.push(row.getBoundingClientRect().y);
-        if (!w.stopHomeFrames) requestAnimationFrame(frame);
+        if (!w.stopHomeFrames) setTimeout(frame, 10);
       };
-      requestAnimationFrame(frame);
+      // Sampled on a timer, not each frame: WebKit headless on CI ran one animation frame for a still Home and no more.
+      setTimeout(frame, 10);
     });
     await page.locator(".review-foot").getByRole("button", { name: "Done", exact: true }).click();
     await page.locator(".home-goal-text p").filter({ hasText: "Goal met" }).waitFor();
-    await page.waitForTimeout(250);
+    // Once Review has gone, then past the slowed refresh of Today (500 ms), which is what could move the rows.
+    await page.locator(".review").waitFor({ state: "detached" });
+    await page.waitForTimeout(800);
     const frames = await page.evaluate(() => {
       const w = window as unknown as { homeFrames: number[]; stopHomeFrames: boolean };
       w.stopHomeFrames = true;
       return w.homeFrames;
     });
-    if (frames.length < 2) throw new Error("no first and settled Home paints measured");
+    if (frames.length < 2) throw new Error(`no first and settled Home paints measured (${frames.length} frames; Continue reading rows: ${await page.locator(".home-read").count()}, hidden: ${await page.evaluate(() => document.hidden)})`);
     console.log(`      Continue reading first=${frames[0]}, settled=${frames.at(-1)}, range=${Math.max(...frames) - Math.min(...frames)}px (${frames.length} frames)`);
     if (Math.max(...frames) - Math.min(...frames) > 0.5) throw new Error(`Continue reading moved after Done: ${JSON.stringify(frames)}`);
     if (process.env.ORE_E2E_SHOT) await page.screenshot({ path: process.env.ORE_E2E_SHOT });

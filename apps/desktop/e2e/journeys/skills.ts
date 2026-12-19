@@ -1,7 +1,7 @@
 import { existsSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { type Page } from "playwright";
-import { AGENTS, answered, awayAndBack, BRIDGE, duringReply, failNext, hold, isHeld, journey, openSource, ore, oreCalls, release, type Rigged, settled, TESTING, toRead, unhold, until } from "../harness";
+import { AGENTS, answered, awayAndBack, BRIDGE, duringReply, failNext, hold, isHeld, journey, loaded, openSource, ore, oreCalls, release, type Rigged, settled, TESTING, toRead, unhold, until } from "../harness";
 
 // F1621, F1734, F1927
 journey("All sources and a skill: a slow first read shows which lists are still loading (F1615)", async (page) => {
@@ -383,7 +383,11 @@ journey("skill page: ⌘Z while a goal or colour change is still being written t
     await page.locator(".sidebar .side-item", { hasText: /^Habits$/ }).first().click();
     await page.locator(".skill-goal[role=button]").click();
     await page.locator("textarea.skill-goal").fill("First goal");
+    // On a slow library the goal he saved shows at once, not the old one until the library is read again (F2218).
+    await page.evaluate(() => Object.assign(window, { __ORE_SLOW: { skills: 3000 } }));
     await page.keyboard.press("Enter");
+    await until("the saved goal shows while the library is read again", async () => (await page.locator(".skill-goal[role=button]").innerText()).trim() === "First goal", 1500);
+    await page.evaluate(() => Object.assign(window, { __ORE_SLOW: {} }));
     await until("the first goal is saved", async () => (await get()).goal === "First goal");
     await page.locator(".skill-goal[role=button]").click();
     await page.locator("textarea.skill-goal").fill("Second goal");
@@ -827,6 +831,9 @@ journey("delete skill: a delete whose save fails can be tried again from the sam
   try {
     await page.reload();
     const item = page.locator(".sidebar .side-item", { hasText: "Empty for now" }).first();
+    // The app reads its skills as it starts: a failure planted before that read failed the read, not the delete (F2215).
+    await item.waitFor();
+    await loaded(page);
     await failNext(page, "skills", "The library is read-only.");
     await item.click({ button: "right" });
     await page.getByRole("menuitem", { name: "Delete skill…" }).click();
