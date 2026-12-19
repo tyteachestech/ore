@@ -5188,7 +5188,7 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .part-acts .btn.ghost { background: none; color: var(--muted); }
 .part-acts .btn.ghost:hover { background: var(--bg-hover); color: var(--text); }
 .part-missed + .part-missed { margin-top: 28px; }
-.part-missed blockquote { margin: 0 0 14px; padding-left: 14px; border-left: 3px solid var(--skill, var(--accent)); font-size: 18px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.part-missed blockquote { margin: 0 0 14px; padding-left: 14px; border-left: 3px solid var(--skill, var(--accent)); font-size: 17px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
 .part-missed-source { display: block; max-width: 100%; margin: 0 0 8px -6px; padding: 3px 6px; border-radius: 6px; text-align: left; font-weight: 500; overflow-wrap: anywhere; }
 .part-missed-source:hover { background: var(--bg-hover); }
 .part-passage { margin: 0; padding: 14px 16px; border-radius: 10px; background: var(--bg-hover); font-family: var(--font-read); font-size: 15px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
