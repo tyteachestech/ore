@@ -213,7 +213,9 @@ journey("question panel: ⌘Z after Not answered here on its last question puts 
     await row.getByText(passage, { exact: false }).waitFor();
     const inBookFace = await row.locator(".cp-quote").evaluate((el) => {
       const css = getComputedStyle(el);
-      return css.fontFamily === css.getPropertyValue("--font-serif").trim();
+      // WebKit writes the computed names without their quotes ("Bitstream Charter" becomes Bitstream Charter).
+      const names = (v: string) => v.replace(/["']/g, "").trim();
+      return names(css.fontFamily) === names(css.getPropertyValue("--font-serif"));
     });
     if (!inBookFace) throw new Error("the question’s quoted passage lost the book face");
     await page.getByRole("button", { name: "Filter collected" }).click();
@@ -310,6 +312,9 @@ journey("reader questions: ask one, ⌘Z takes it back; its ⋯ menu marks it an
   await until("it is gone", async () => (await rows()) === 0);
   // A ⌘Z whose save fails shows no row that isn't there, and the next ⌘Z brings back one, not two.
   await page.locator(".toast", { hasText: "Question deleted" }).waitFor();
+  // The delete is shown before it is written, and its write waits for the reopen before it: a failure planted
+  // now would fail the delete itself (F2209).
+  await settled(page);
   await page.evaluate(() => void ((window as unknown as { __ORE_FAIL?: object }).__ORE_FAIL = { annotate: "The library is read-only." }));
   await page.keyboard.press("Meta+z");
   await page.locator(".toast").filter({ hasText: "Couldn’t undo" }).waitFor();

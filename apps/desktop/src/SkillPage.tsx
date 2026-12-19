@@ -405,7 +405,11 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
    *  scrolled to its caret at the top, and on a slow machine it landed after the place was put back (F2186). */
   const focusNote = () => {
     let n = 0;
+    // Focus he moves himself while it waits (F6 to the side column the moment the editor took the caret) stays his.
+    const from = document.activeElement;
     const go = () => {
+      const now = document.activeElement;
+      if (now && now !== from && now !== document.body && !now.closest(".note-page")) return;
       const ed = pageRef.current?.querySelector<HTMLElement>(".note-page [contenteditable='true']");
       if (ed && !restoring.current) enterNote(ed);
       else if (++n < 300) requestAnimationFrame(go);
@@ -972,6 +976,12 @@ function Goal({ skill, lastTry, onTry, onChanged, notify, tools, ten }: { skill:
   // The goal as last saved here, so a second edit before the first's re-read undoes to the first.
   const shownGoal = useRef(skill.goal ?? "");
   useEffect(() => void (shownGoal.current = skill.goal ?? ""), [skill.goal]);
+  // The goal as he saved it, shown at once until the library is read again: on a slow library the old goal stood
+  // there after Enter, and a click meant for the new one fell beside it (F2218).
+  const [saved, setSaved] = useState<string | null>(null);
+  useEffect(() => setSaved((v) => (v === (skill.goal ?? "") ? null : v)), [skill.goal]);
+  useEffect(() => setSaved(null), [skill.id]);
+  const goal = saved ?? skill.goal ?? "";
   const save = async () => {
     const v = (draft ?? "").trim();
     setDraft(null);
@@ -984,7 +994,7 @@ function Goal({ skill, lastTry, onTry, onChanged, notify, tools, ten }: { skill:
       kind: v ? "quiet" : "info",
       key: `skill ${skill.id}`,
       // One that fails leaves the goal as it was, so typing this goal again still saves it.
-      show: (value) => void (shownGoal.current = value),
+      show: (value) => void ((shownGoal.current = value), setSaved(value)),
       write: (value) => ore("skills", "set", skill.id, opt("goal", value)),
       settled: onChanged,
     }));
@@ -1023,15 +1033,15 @@ function Goal({ skill, lastTry, onTry, onChanged, notify, tools, ten }: { skill:
     );
   return (
     <div className="skill-goal-row">
-      <Hint text={skill.goal ? "Edit your goal" : "A goal you could show gives this skill a target"}>
+      <Hint text={goal ? "Edit your goal" : "A goal you could show gives this skill a target"}>
         {/* A span, not a button: a button is always a box, and the goal's lines must wrap as text so Dig stays on its last word. */}
-        <span ref={goalRef} role="button" tabIndex={0} className={`skill-goal${skill.goal ? "" : " empty"}`} onClick={() => setDraft(skill.goal ?? "")} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setDraft(skill.goal ?? ""))}>
+        <span ref={goalRef} role="button" tabIndex={0} className={`skill-goal${goal ? "" : " empty"}`} onClick={() => setDraft(goal)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setDraft(goal))}>
           <Target size={15} weight="bold" aria-hidden="true" />
-          <span>{skill.goal || "What could you show you can do?"}</span>
+          <span>{goal || "What could you show you can do?"}</span>
         </span>
       </Hint>
-      {skill.goal && "\u00a0"}
-      {skill.goal && (
+      {goal && "\u00a0"}
+      {goal && (
         <Hint text={lastTry ? `Do it from memory · last dig ${shortDate(lastTry)}` : "Do it from memory; the mole checks it against your key points"}>
           <button className="pill-btn small" onClick={onTry}>
             {/* One he left half done says so: nothing else told him his words were waiting (real-use round 16). */}

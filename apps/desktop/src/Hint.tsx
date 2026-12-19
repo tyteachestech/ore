@@ -47,7 +47,9 @@ export function Hint({ text, keys, side = "bottom", align, alignOffset, through,
 }
 
 export const HintProvider = ({ children }: { children: ReactNode }) => (
-  <Tooltip.Provider delayDuration={400} skipDelayDuration={250}>
+  // A hint is a label, never a thing to reach for: left hoverable, Radix kept one open while the pointer was "on its
+  // way" to it, so a wide hint stayed over the next button in a row and that button's own never showed (F2204).
+  <Tooltip.Provider delayDuration={400} skipDelayDuration={250} disableHoverableContent>
     {children}
   </Tooltip.Provider>
 );
