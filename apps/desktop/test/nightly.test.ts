@@ -1,6 +1,9 @@
 import { expect, test } from "bun:test";
 import { PNG } from "pngjs";
-import { centre, compare, startMacSession } from "../scripts/nightly";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { centre, compare, freshWebState, startMacSession } from "../scripts/nightly";
 
 test("nightly: the Mac driver requests Home even when Quick quiz comes first (F1327)", async () => {
   // The plugin takes the first window in its unordered list when no label is requested.
@@ -48,4 +51,20 @@ test("nightly: a label in the Simulator's tree gives the middle of its element",
   expect(centre(tree, "Skills")).toEqual([278, 809]);
   expect(centre(tree, "Sources")).toEqual([200, 809]); // the one with a size
   expect(centre(tree, "Archive")).toBeNull();
+});
+
+test("each Ore Nightly launch starts on Home, not on the page a failed run left open", () => {
+  // A speed walk that failed on a skill page left `ore.view` on that skill in Ore Nightly's WebKit storage, so every
+  // later launch reopened the skill and the speed check waited for Home until it gave up: two promotes failed.
+  const home = mkdtempSync(join(tmpdir(), "ore-nightly-home-"));
+  const nightly = join(home, "Library/WebKit/com.tylerpoelking.ore.nightly/WebsiteData/LocalStorage");
+  const everyday = join(home, "Library/WebKit/com.tylerpoelking.ore/WebsiteData/LocalStorage");
+  for (const dir of [nightly, everyday]) {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "localstorage.sqlite3"), "ore.view = learning");
+  }
+  freshWebState(home);
+  expect(existsSync(join(home, "Library/WebKit/com.tylerpoelking.ore.nightly"))).toBe(false);
+  expect(existsSync(join(everyday, "localstorage.sqlite3"))).toBe(true);
+  freshWebState(home);
 });
