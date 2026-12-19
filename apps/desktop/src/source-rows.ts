@@ -1,4 +1,7 @@
-import type { Item } from "./ore";
+import { change, type Change } from "./change";
+import { readGuard } from "./reads";
+import type { Item, SourceList, ore } from "./ore";
+import { errorText, type Notify } from "./util";
 
 /** Replace just the requested rows, including moves between the live and Archive lists. */
 export function mergeSourceRows(before: Item[] | null, rows: Item[], ids: readonly string[], archived: boolean): Item[] {
@@ -12,3 +15,157 @@ export function mergeSourceRows(before: Item[] | null, rows: Item[], ids: readon
   });
   return [...result, ...incoming.values()];
 }
+
+/** Only the saved pin belongs to this edit. The rest of the command's answer
+ *  may include a concurrent change from another device. */
+export class SavedPin {
+  constructor(readonly id: string, readonly at: Item["pinned_at"]) {}
+}
+
+type SetRows = (rows: Item[] | ((before: Item[] | null) => Item[])) => void;
+type Lists = {
+  ore: typeof ore;
+  items: SetRows;
+  archived: SetRows;
+  error: (message: string | null) => void;
+  /** Offer prior rows while checking the current files. */
+  cached?: boolean;
+  /** A preview can show rows, but only a full read can confirm an absence. */
+  confirmed?: () => void;
+  /** A phone refreshes its skills and capture queue independently of the titles. */
+  alongside?: () => { read: Promise<() => void>; error: (message: string | null) => void }[];
+};
+
+/** One reader on both devices. A change settling across a full read owes a full
+ *  read, even if that change only wrote one row. A launch preview never pays it. */
+export function sourceLists(io: Lists) {
+  const guard = readGuard();
+  let missed = false;
+  let opening: "first" | "waiting" | "current" = "first";
+  let requested = io.cached;
+  let previewRead: ReturnType<typeof guard.begin> | undefined;
+  let unavailable: string | null = null;
+  const unconfirmed = new Map<string, Item>();
+  const show = (rows: Item[], ids?: readonly string[], preview = false) => {
+    if (ids) for (const id of ids) unconfirmed.delete(id);
+    else unconfirmed.clear();
+    for (const row of rows) if (preview || row.unavailable) unconfirmed.set(row.id, { ...row });
+    if (ids) {
+      io.items((before) => mergeSourceRows(before, rows, ids, false));
+      io.archived((before) => mergeSourceRows(before, rows, ids, true));
+    } else {
+      const active = rows.filter((i) => !i.archived_at);
+      const archived = rows.filter((i) => i.archived_at);
+      // Neither half of the preview can establish that a list is empty.
+      if (!preview || active.length) io.items(active);
+      if (!preview || archived.length) io.archived(archived);
+    }
+  };
+
+  // A phone can start on Today and need the list later, before the first
+  // read has finished. The same guard covers either order and repeated taps.
+  const preview = () => {
+    requested = true;
+    const read = previewRead;
+    if (!read || opening !== "waiting") return;
+    previewRead = undefined;
+    if (!read.unchanged()) return;
+    void io.ore<SourceList | null>("ls", "--cached", "--all").then((last) => {
+      // A later pending read still needs this preview. A write or a current
+      // answer (including an empty folder) makes it obsolete.
+      if (last?.items.length && opening === "waiting" && read.unchanged()) show(last.items, undefined, true);
+    }, () => { /* only the fresh read can report a failure */ });
+  };
+
+  // Only Try again waits for the inbox and skills. If another refresh takes
+  // over, its results finish the retry, even if the old read never answers.
+  const retries: (() => void)[] = [];
+  const refresh = (sources?: readonly string[], options?: { retry: boolean }) => {
+    if (!options?.retry) return load(sources);
+    return new Promise<void>((done) => {
+      retries.push(done);
+      if (retries.length === 1) void load(sources);
+    });
+  };
+
+  const load = async (sources?: readonly string[]) => {
+    const ids = sources?.length && !missed ? sources : undefined;
+    const read = guard.begin();
+    missed = true;
+    if (opening === "first") {
+      opening = "waiting";
+      if (!ids) previewRead = read;
+      if (requested) preview();
+    }
+    let alongside: Promise<void>[] = [];
+    try {
+      const list = ids ? io.ore<Item[]>("ls", "--ids", ids.join(",")).then((items) => ({ items, unavailable: [] })) : io.ore<SourceList>("ls", "--all");
+      // Each part can appear as soon as it is read. A stalled inbox must not stall the sources or skills.
+      alongside = (io.alongside?.() ?? []).map(({ read: part, error }) =>
+        part.then((apply) => {
+          if (!read.lands()) return;
+          apply();
+          error(null);
+        }).catch((e) => {
+          if (read.lands()) error(errorText(e));
+        }));
+      const rows = await list;
+      if (!read.newest()) return;
+      if ((missed = !read.lands())) return;
+      opening = "current";
+      previewRead = undefined;
+      show(rows.items, ids);
+      // A targeted read knows nothing about the other files that failed.
+      if (!ids) {
+        unavailable = rows.unavailable[0] ?? null;
+        io.confirmed?.();
+      }
+      io.error(unavailable);
+    } catch (e) {
+      if (read.newest()) io.error(errorText(e));
+    } finally {
+      const finish = () => {
+        if (!read.newest()) return;
+        for (const done of retries.splice(0)) done();
+      };
+      if (retries.length) void Promise.all(alongside).then(finish);
+      else finish();
+    }
+  };
+
+  const listChange = (notify: Notify, c: Change) => {
+    const pending = c.sources?.flatMap((id) => unconfirmed.get(id) ?? []) ?? [];
+    // A preview may predate a rename or filing on the other device. Verify only the
+    // affected rows, in write order, without waiting for the rest of the library.
+    let verified = !pending.length;
+    const write = async (on: boolean) => {
+      if (!verified) {
+        const now = await io.ore<Item[]>("ls", "--ids", pending.map((i) => i.id).join(","));
+        const index = new Map(now.map((i) => [i.id, i]));
+        for (const displayed of pending) {
+          const saved = index.get(displayed.id);
+          if (!saved || editable(saved) !== editable(displayed)) throw new Error("This source changed. Check the updated list and try again.");
+        }
+        verified = true;
+      }
+      const result = await c.write(on);
+      // A second edit queued on this preview must recheck it against the
+      // actual saved pin. Never accept a changed filing or mutate a visible row.
+      if (result instanceof SavedPin) {
+        for (const row of pending) if (row.id === result.id) row.pinned_at = result.at;
+      }
+      // Checked and written: the row on screen is his saved row now. A change he makes next starts from it, so it
+      // is no longer the saved list's to check; checked against that list it was refused as changed (F2169). An
+      // edit queued before this one landed keeps its own check, so an outside edit made meanwhile still stops it.
+      for (const row of pending) if (unconfirmed.get(row.id) === row) unconfirmed.delete(row.id);
+      return result;
+    };
+    return change(notify, { out: guard.writing, settled: () => void refresh(c.sources), ...c, write }).then((ok) => {
+      if (!ok && (missed || !verified)) void refresh();
+      return ok;
+    });
+  };
+  return { refresh, listChange, preview };
+}
+
+const editable = (i: Item) => JSON.stringify([i.title, i.author, i.status, i.skills, i.priority, i.pinned_at, i.archived_at, i.course]);

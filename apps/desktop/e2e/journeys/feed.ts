@@ -1,4 +1,4 @@
-import { AGENTS, failNext, hold, isHeld, journey, LIB, loaded, openSource, ore, release, type Rigged, select, startReview, until, oreCalls } from "../harness";
+import { AGENTS, failNext, hold, isHeld, journey, LIB, loaded, openSource, ore, release, type Rigged, select, startReview, toRead, until, oreCalls } from "../harness";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -200,11 +200,13 @@ journey("feed: a post that opens slowly never takes him away from where he went 
 
 // —— run ——
 
-/** Original local articles: a fresh feed per journey, never a live publisher or a shared preview. */
+/** Original local articles: a fresh feed per journey, never a live publisher or a shared preview. The post's address holds the
+ *  stamp too: a port handed out twice gave a later journey a post an earlier one had read, so its row never showed (F1407). */
 function noteFeed() {
-  const title = `Note persistence ${Date.now()}`;
+  const stamp = Date.now();
+  const title = `Note persistence ${stamp}`;
   const server: ReturnType<typeof Bun.serve> = Bun.serve({ port: 0, fetch: (r: Request): Response => new URL(r.url).pathname === "/feed.xml"
-    ? new Response(`<?xml version="1.0"?><rss version="2.0"><channel><title>${title}</title><link>http://localhost/</link><item><title>${title}</title><link>http://localhost:${server.port}/post.html</link><pubDate>${new Date().toUTCString()}</pubDate></item></channel></rss>`, { headers: { "content-type": "application/rss+xml" } })
+    ? new Response(`<?xml version="1.0"?><rss version="2.0"><channel><title>${title}</title><link>http://localhost/</link><item><title>${title}</title><link>http://localhost:${server.port}/post-${stamp}.html</link><pubDate>${new Date().toUTCString()}</pubDate></item></channel></rss>`, { headers: { "content-type": "application/rss+xml" } })
     : new Response(`<html><head><title>${title}</title></head><body><article><h1>${title}</h1>${"<p>Explain the principle before looking at the answer. Compare your prediction with the evidence, then try another example after a delay. Write what changed in your understanding.</p>".repeat(6)}</article></body></html>`, { headers: { "content-type": "text/html" } }) });
   return { title, server, url: `http://localhost:${server.port}/feed.xml` };
 }
@@ -349,6 +351,13 @@ journey("feed: Keep as source saves a post with no highlight or note, Undo lets 
     await page.getByRole("button", { name: /^All sources/ }).click();
     await page.waitForTimeout(800);
     if (!(await listed())) throw new Error("leaving dropped a post he had kept");
+    // A pin from another device keeps the post. Undo must tell him it stayed.
+    const id = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === feed.title)!.id;
+    await ore("pin", id);
+    await page.keyboard.press("Meta+z");
+    await page.locator(".toast").filter({ hasText: /Couldn’t undo.*post changed/ }).waitFor();
+    // F1808
+    if (!(await listed())) throw new Error("Undo dropped a post pinned after Keep");
   } finally {
     const id = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === feed.title)?.id;
     if (id) await ore("archive", id).catch(() => {});
@@ -368,7 +377,7 @@ journey("feed: a note keeps the reader and skill list current (F144)", async (pa
     await until("the reader shows that the post is saved", async () => !(await page.getByText("Not saved", { exact: true }).count()) && !!(await page.getByRole("button", { name: "Finish", exact: true }).count()));
     await page.getByRole("button", { name: "Show sidebar" }).click(); // a post beside the Feed folds it away (D289)
     await page.getByRole("navigation", { name: "Skills" }).getByRole("button", { name: "Teaching", exact: true }).click();
-    await page.getByRole("tab", { name: "To read", exact: true }).click();
+    await toRead(page);
     await page.getByRole("row").filter({ hasText: feed.title }).waitFor();
   } finally {
     await ore("feed", "unfollow", feed.url);
@@ -535,11 +544,13 @@ journey("feed: Esc back from a post low in a long list keeps that post in view (
 });
 
 journey("Feed: Follow opens a box that takes a link only, and never saves what is typed as a source (F385)", async (page) => {
-  // The empty Feed is where Follow sits: this journey unfollows what an earlier one left.
+  // The command keeps its own sheet even after the empty Feed gained a link field.
   for (const f of ((await ore("feed")) as { feeds: { url: string }[] }).feeds) await ore("feed", "unfollow", f.url);
   await page.reload();
   await page.getByRole("button", { name: "Feed", exact: true }).click();
-  await page.locator(".empty-state").getByRole("button", { name: "Follow" }).click();
+  await page.keyboard.press("Meta+k");
+  await page.locator("[cmdk-input]").fill("Follow a feed");
+  await page.locator("[cmdk-item]", { hasText: "Follow a feed…" }).click();
   const box = page.getByRole("dialog", { name: "Follow a feed" });
   const field = box.getByLabel("Link", { exact: true });
   // ⌘O picks no file into a box that takes a link.
@@ -567,17 +578,47 @@ journey("Feed: following the first feed by keyboard gives the post list focus (r
     : new Response(`<html><head><title>${title}</title></head><body><article>${"<p>Spacing beats cramming for anything kept past a week.</p>".repeat(8)}</article></body></html>`, { headers: { "content-type": "text/html" } }) });
   const url = `http://localhost:${server.port}/feed.xml`;
   try {
+    // Later stays saved even after its last post and subscription are gone (F1500).
+    await page.evaluate(() => localStorage.setItem("ore.feed.view", "later"));
     await page.keyboard.press("Meta+3");
-    const follow = page.locator(".empty-state").getByRole("button", { name: "Follow" });
-    await follow.focus();
-    await page.keyboard.press("Enter");
-    const box = page.getByRole("dialog", { name: "Follow a feed" });
+    await page.locator(".view-menu h2", { hasText: "Later" }).waitFor();
+    const box = page.getByRole("form", { name: "Follow a publication" });
     const field = box.getByRole("textbox", { name: "Link", exact: true });
-    await field.fill(url);
+    await field.fill("not a blog URL");
+    await box.getByRole("button", { name: "Follow", exact: true }).click();
+    await box.getByRole("alert").filter({ hasText: "one link" }).waitFor();
+    if ((await field.inputValue()) !== "not a blog URL") throw new Error("a refused link was lost");
+    if (await page.getByRole("dialog", { name: "Follow a feed" }).count()) throw new Error("following on the page opened another box");
+    await field.fill(url + "\n" + url);
     await page.keyboard.press("Enter");
+    await box.getByRole("alert").filter({ hasText: "one link" }).waitFor();
+    await field.fill(url);
+    await failNext(page, "feed follow", "That publication could not be reached");
+    await page.keyboard.press("Enter");
+    await box.getByRole("alert").filter({ hasText: "could not be reached" }).waitFor();
+    if ((await field.inputValue()) !== url) throw new Error("the request failed and lost the link");
+    if ((await page.locator(".view-menu h2").innerText()) !== "Later") throw new Error("a failed follow changed the view");
+    await failNext(page, "feed follow", null);
+    const { calls } = oreCalls(page);
+    await hold(page, "feed follow");
+    await page.keyboard.press("Enter");
+    await until("the follow is on the way", () => isHeld(page, "feed follow"));
+    await box.getByText("Following…", { exact: true }).waitFor();
+    await page.keyboard.press("Enter");
+    // The Feed unmounts on Home. Return before the publication answers and try Enter again.
+    await page.getByRole("button", { name: /^Home/ }).click();
+    await page.locator(".home-goal").waitFor();
+    if (!(await page.locator(".toast[data-kind=progress]", { hasText: "Following" }).isVisible())) throw new Error("going Home hid the pending follow");
+    await page.keyboard.press("Meta+3");
+    await box.getByText("Following…", { exact: true }).waitFor();
+    if ((await field.inputValue()) !== url || await field.isEditable()) throw new Error("the pending link can be replaced on return");
+    await field.press("Enter");
+    await release(page, "feed follow");
     await box.waitFor({ state: "detached" });
     const list = page.getByRole("group", { name: "Feed", exact: true });
+    if ((await page.locator(".view-menu h2").innerText()) !== "Recent") throw new Error("the new posts are hidden in Later");
     await list.getByText(title).waitFor();
+    if (calls.filter((a) => a[0] === "feed" && a[1] === "follow").length !== 1) throw new Error("returning to Feed followed the same link twice");
     const focus = await list.evaluate((el) => el === document.activeElement ? "Feed list" : document.activeElement?.tagName);
     if (focus !== "Feed list") throw new Error(`After following, focus is on ${focus}`);
     await page.keyboard.press("ArrowDown");
@@ -585,7 +626,9 @@ journey("Feed: following the first feed by keyboard gives the post list focus (r
     await page.locator(".reader .doc").getByText("Spacing beats cramming", { exact: false }).first().waitFor();
     await page.keyboard.press("Escape");
   } finally {
-    await ore("feed", "unfollow", url);
+    // An early failure can leave nothing to unfollow. Keep the failure that explains why.
+    await release(page, "feed follow");
+    if (((await ore("feed")) as { feeds: { url: string }[] }).feeds.some((f) => f.url === url)) await ore("feed", "unfollow", url);
     server.stop();
   }
 }, "webkit");
@@ -636,7 +679,8 @@ journey("Feed: Read later takes a post out of Recent into the Later view, on a p
     await page.locator(".view-menu").click();
     await page.getByRole("menuitemradio", { name, exact: true }).click();
     await until(`the list is ${name}`, async () => (await page.locator(".view-menu h2").innerText()) === name);
-    await page.keyboard.press("Escape");
+    // F1481: the menu's delayed focus return stole the very next ↓ from Recent.
+    await until("changing view gives the keys to the posts", () => page.locator(".feed-list").evaluate((el) => document.activeElement === el));
   };
   const onLater = async () => ((await ore("feed")) as { posts: { url: string; later?: boolean }[] }).posts.filter((p) => p.later).map((p) => links.indexOf(p.url)).sort();
   try {
@@ -663,6 +707,7 @@ journey("Feed: Read later takes a post out of Recent into the Later view, on a p
     await page.getByRole("menuitemradio", { name: "Recent", exact: true }).waitFor();
     if (await page.getByRole("menuitemradio", { name: "Unread", exact: true }).count()) throw new Error("Later offers Unread / All, which it does not use");
     await page.keyboard.press("Escape");
+    await until("dismissing the menu leaves its button focused", () => page.locator(".view-menu").evaluate((el) => document.activeElement === el));
     // Reading through Later: a post read stays on Later, and J opens the next.
     await post(0).click();
     const open = page.locator(".feed-col .row.post.open");
@@ -683,7 +728,6 @@ journey("Feed: Read later takes a post out of Recent into the Later view, on a p
     await view("Recent");
     // In Recent again, ⇧⌘L puts the selected post on Later.
     await post(2).waitFor();
-    await page.locator(".feed-list").focus();
     for (let n = 0; n < 5 && !(await page.locator(".row.post.on").filter({ hasText: titles[2] }).count()); n++) await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Shift+Meta+KeyL");
     await until("⇧⌘L puts the selected post on Later", async () => (await post(2).count()) === 0 && (await onLater()).join() === "2");
@@ -921,4 +965,37 @@ journey("feed: ⌘K finds the view menu's Check for new posts, and it checks the
   await page.locator("[cmdk-item]", { hasText: "Check for new posts" }).first().waitFor();
   await page.keyboard.press("Enter");
   await until("Check for new posts from ⌘K checks the feeds", async () => checks() === before + 1);
+});
+
+// F1622
+journey("Feed: a saved post stays readable while the library is checked and after a failed check", async (page) => {
+  const site = Bun.serve({ port: 0, fetch: () => new Response(`<rss version="2.0"><channel><title>Offline</title><link>http://localhost/</link><item><title>Read this offline</title><link>http://localhost/held-feed</link><pubDate>${new Date().toUTCString()}</pubDate></item></channel></rss>`, { headers: { "content-type": "application/rss+xml" } }) });
+  const url = `http://localhost:${site.port}/feed.xml`;
+  type W = { __ORE_HOLD?: Record<string, string[]>; __ORE_FAIL?: Record<string, string> };
+  try {
+    await ore("feed", "follow", url);
+    await ore("ls", "--all");
+    await page.keyboard.press("Meta+1");
+    await page.evaluate(() => void ((window as unknown as W).__ORE_HOLD = { feed: Array(8).fill("manual"), "feed --cached": [] }));
+    await page.keyboard.press("Meta+3");
+    await until("checking which posts are already sources", () => isHeld(page, "feed"));
+    const row = page.locator(".row.post", { hasText: "Read this offline" });
+    await row.waitFor({ timeout: 3500 });
+    await page.evaluate(() => void delete (window as unknown as W).__ORE_HOLD);
+    await release(page, "feed");
+    await page.keyboard.press("Meta+1");
+    await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = { feed: "Library read failed.", "feed --cached": "" }));
+    await page.keyboard.press("Meta+3");
+    await page.getByRole("alert").filter({ hasText: "Library read failed." }).waitFor();
+    await row.waitFor({ timeout: 3500 });
+    await page.evaluate(() => void delete (window as unknown as W).__ORE_FAIL);
+    await page.getByRole("button", { name: "Try again" }).click();
+    await page.getByRole("alert").filter({ hasText: "Library read failed." }).waitFor({ state: "detached" });
+    await row.waitFor();
+  } finally {
+    await page.evaluate(() => { delete (window as unknown as W).__ORE_HOLD; delete (window as unknown as W).__ORE_FAIL; });
+    await release(page, "feed");
+    await ore("feed", "unfollow", url).catch(() => {});
+    site.stop(true);
+  }
 });

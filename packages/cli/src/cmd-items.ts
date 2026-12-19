@@ -1,9 +1,12 @@
+import { cachedCatalog, listedItem, listedSourceRows, sourceCatalog, type SourceRow } from "@ore/core/catalog";
 import { relative, resolve } from "node:path";
-import { markSkillFolders, originalViewFile } from "@ore/core";
+import { NO_SKILL } from "@ore/core/no-skill";
+import { MARKS, hasMark, marksOf, markStatus, markText, markView } from "@ore/core/marks";
+import { markSkillFolders, originalViewFile, paths, sourceExcerpt, withLock } from "@ore/core";
 import {
   digAnswer, digAsk, digReady, digState, dropDig, endDig, startDig, type Dig,
   reimportSource,
-  checkItemSkills,
+  checkItemSkills, ImportFilingSchema,
   tryView,
   undoReimport,
   readTables,
@@ -21,10 +24,10 @@ import {
   undoPageText,
   redoPageText,
   enrichLogs, markEnrichSkipped, type Item, type Library,
-  acceptSuggestedSkill, keepPreview, addHighlight, addPoint, backfillSource, courseCoverFile, makeCourseCover, thumbnailFile, wordCount, addSnippet, addSource, addTab, addText, anchorAnnotations, AnnotationStatus, dismissSuggestedSkill, findAnnotation, findItem, Intent, isQuestionOnly, ItemStatus, ItemType, undoSuggestedSkill,
-  addCourse, courseLessons, isCourseUrl, peekLink, planCourse, renameCourse, setCourseArchived, setCourseSkills,
-  appendNote, attachToNote, backlinks, getDiagram, getNotes, linkDiagram, movedDiagram, newDiagram, renameDiagram, setDiagram, listItems, answerQuestion, matchQuestion, questionFor, checkSkills, listQuestions, listTries, tryingNow, tryLine, markTried, planTry, addTry, useCount, loadSkills, readNotes, openLibrary, setSkillLook, archiveSkill, addSkill, arrangeSkills, SkillLayoutSchema, removeSkill, restoreSkill, renameItem, setItemAuthor, setItemPriority, checkPriority, setItemArchived, setItemPinned, fileItemSkills, SkillColor, sourceFile, reviseAnnotation, moveHighlight, setItemStatus, markOpened, transcriptOf, attachAudiobook, removeAudiobook, restoreAudiobook, setNotes, setPrequestionAttempt, stringifyFrontmatter, audioOf,
-  type AnchoredAnnotation, type Annotation, type AnnotationPatch,
+  acceptSuggestedSkill, keepPreview, addHighlight, addPoint, backfillSource, courseCoverFile, makeCourseCover, thumbnailFile, addSnippet, addSource, addTab, addText, anchorAnnotations, AnnotationStatus, dismissSuggestedSkill, findAnnotation, findItem, Intent, ItemStatus, ItemType, undoSuggestedSkill,
+  addCourse, type CourseAdded, courseLessons, isCourseUrl, peekLink, planCourse, renameCourse, setCourseArchived, setCourseSkills,
+  appendNote, attachToNote, backlinks, getDiagram, getNotes, linkDiagram, movedDiagram, newDiagram, renameDiagram, setDiagram, listItems, answerQuestion, matchQuestion, questionFor, checkSkills, listQuestions, listTries, tryingNow, tryLine, markTried, planTry, addTry, useCount, loadSkills, libraryRoot, openLibrary, setSkillLook, archiveSkill, addSkill, arrangeSkills, SkillLayoutSchema, removeSkill, restoreSkill, renameItem, setItemAuthor, setItemPriority, checkPriority, setItemArchived, setItemPinned, fileItemSkills, SkillColor, sourceFile, reviseAnnotation, highlightMove, setItemStatus, markOpened, transcriptOf, attachAudiobook, removeAudiobook, restoreAudiobook, setNotes, setPrequestionAttempt, stringifyFrontmatter, audioOf,
+  type AnchoredAnnotation, type Annotation, type AnnotationPatch, type PlanInput,
 } from "@ore/core";
 import type { Command } from "./types.ts";
 
@@ -39,13 +42,13 @@ function afterAdd(lib: Library, item: Awaited<ReturnType<typeof addSource>>, noE
 }
 import { fromBase64, int, need, oneOf, progress, readStdin, str, strs, table } from "./util.ts";
 import { startEnrich, startEnrichMany, startTables } from "./background.ts";
-import { canFill, fillOwed, importQueued, queueFile, queueLink, queuedLinks, removeQueuedLink, restoreQueuedLink } from "@ore/core";
+import { canFill, fillOwed, importedSource, importQueued, moveQueuedRetry, queueFile, queueLink, queuedLinks, removeQueuedLink, restoreQueuedLink } from "@ore/core";
 
 const INTENTS = Intent.options;
 
 /** `enrich_error`: why background enrich failed, for a source it never enriched (the reader shows it at once);
  *  `enrich_skipped`: it was added with no enrich on its way, so nothing is writing its prequestions. */
-const enrichFailure = (logs: ReturnType<typeof enrichLogs>, i: Item) => (i.meta.enriched_at ? {} : logs(i.meta.id));
+const enrichFailure = (logs: ReturnType<typeof enrichLogs>, i: Pick<Item, "meta">) => (i.meta.enriched_at ? {} : logs(i.meta.id));
 
 const originalView = (item: Item) => {
   const original_view = originalViewFile(item);
@@ -55,7 +58,17 @@ const originalView = (item: Item) => {
 function annotationLine(a: AnchoredAnnotation): string {
   const where = a.anchor ? `${a.anchor.start}-${a.anchor.end}${a.anchor.method === "position" ? "" : ` (${a.anchor.method})`}` : "ORPHANED";
   const quote = a.exact.replace(/\s+/g, " ");
-  return `${a.id}  ${a.intent.padEnd(8)} ${a.status.padEnd(4)} ${where}\n    "${quote.length > 100 ? quote.slice(0, 97) + "…" : quote}"${a.note ? `\n    note: ${a.note}` : ""}`;
+  const marks = marksOf(a).map((m) => m === "card" ? m : `${m} (${markStatus(a, m)})`).join(", ") || "keep";
+  const note = markText(a, "keep");
+  const question = hasMark(a, "question") && markText(a, "question");
+  const plan = hasMark(a, "apply") && markText(a, "apply");
+  return [
+    `${a.id}  ${marks}  ${where}`,
+    `    "${quote.length > 100 ? quote.slice(0, 97) + "…" : quote}"`,
+    note && `    note: ${note}`,
+    question && `    question: ${question}`,
+    plan && `    plan: ${plan}`,
+  ].filter(Boolean).join("\n");
 }
 
 /** A course's skills and the lesson to show: the first one not done (done only when all are). */
@@ -65,6 +78,17 @@ function courseNow(lib: Library, id: string) {
   return { skills: first?.meta.skills ?? [], first: first && { id: first.meta.id, title: first.meta.title, status: first.meta.status } };
 }
 
+/** Include every completed change, even on a course whose remaining lessons failed. */
+function addedCourse(lib: Library, r: CourseAdded, enrich: string) {
+  const lessons = r.added.map((i) => ({ id: i.meta.id, title: i.meta.title, type: i.meta.type, part: i.meta.course!.part }));
+  const filled = r.filled.map((i) => ({ id: i.meta.id, title: i.meta.title, part: i.meta.course!.part }));
+  return {
+    course: r.course, lessons, kept: r.kept, filled, failed: r.failed, filed: r.filed, filings: r.filings,
+    restored: r.restored, revived: r.revived, enrich, ...courseNow(lib, r.course.id),
+  };
+}
+export type AddedCourse = ReturnType<typeof addedCourse>;
+
 /** His first highlight or note line in a Feed post keeps it as a source, and starts its enrich. */
 async function keptFromFeed(lib: Library, item: Item): Promise<boolean> {
   if (!item.meta.preview || !(await keepPreview(lib, item.meta.id))) return false;
@@ -72,12 +96,71 @@ async function keptFromFeed(lib: Library, item: Item): Promise<boolean> {
   return true;
 }
 
+/** The source returned by `ore add`. A duplicate can be both restored and newly filed. */
+function addedSource(item: Awaited<ReturnType<typeof addSource>>, path: string, enrich: string) {
+  const { kept, ...source } = importedSource(item);
+  return { ...source, ...(kept && { kept }), type: item.meta.type, path, enrich };
+}
+export type AddedSource = ReturnType<typeof addedSource>;
+
+function appliedFiling({ meta, filed, preserved, topicSkills, move }: Awaited<ReturnType<typeof fileItemSkills>>) {
+  return { ...meta, filed, preserved, topicSkills: topicSkills ?? {}, moved: !!move };
+}
+export type AppliedFiling = ReturnType<typeof appliedFiling>;
+
+/** Only a complete read of a skill can say it has no questions or techniques. */
+function markedSources(lib: Library, pick?: string[]) {
+  if (pick && !pick.length) return { rows: [], missing: undefined };
+  const unavailable: string[] = [];
+  const rows = sourceCatalog(lib, unavailable).filter(row => !row.meta.preview);
+  // Without a cached row we cannot tell which skill this source belongs to.
+  const missing = unavailable[0] ?? rows.find(r => r.unavailable && !r.meta.archived_at && (!pick || pick.some(s => r.meta.skills.includes(s))))?.unavailable;
+  return { rows: rows.filter(r => !r.unavailable), missing };
+}
+
+const questionList = (questions: ReturnType<typeof listQuestions>, warning: string | null) => ({ questions, warning });
+export type QuestionList = ReturnType<typeof questionList>;
+
+const tryList = (tries: ReturnType<typeof listTries>, warning: string | null) => ({ tries, warning });
+export type TryList = ReturnType<typeof tryList>;
+
+const savedTry = ({ tried, item, undoPick }: Awaited<ReturnType<typeof planTry>>) => ({ ...tryView(item, tried), undoPick });
+export type SavedTry = ReturnType<typeof savedTry>;
+
+async function importedInbox(lib: Library, owe: boolean) {
+  const r = await importQueued(lib, async (url, skills, capture) => {
+    // A playlist or a course the phone queued comes in here as a course, a lesson per video (D79): its own
+    // add refuses one, which the phone says the Mac does (Codex UX sweep 8). The phone (--owe) can't.
+    // A playlist only: an Academy lesson's own link stays one source, as the phone adds it.
+    if (!owe && isCourseUrl(url) && /youtube\.com\/playlist\?/i.test(url)) {
+      const c = await addCourse(lib, await planCourse(url), { skills });
+      const missing = c.failed[0];
+      const retry = missing && `Lesson ${missing.part}${c.failed.length > 1 ? ` and ${c.failed.length - 1} more` : ""} failed. ${missing.error} Ore will retry the missing lessons.`;
+      if (retry && !c.added.length && !c.filled.length && !c.filings.length && !c.restored.length) throw new Error(retry);
+      const enrich = startEnrichMany(lib, c.added.map((i) => i.meta.id));
+      const first = c.added[0] ?? courseLessons(lib, c.course.id)[0];
+      return { ...addedCourse(lib, c, enrich), ...(retry && { retry }), id: first?.meta.id ?? c.course.id, title: c.course.title, kept: !c.added.length };
+    }
+    const item = await addSource(lib, url, { skills, owe, capture });
+    afterAdd(lib, item, false);
+    return importedSource(item);
+  });
+  // What a phone added with a part owed (a video's transcript) is filled here, then enriched.
+  // --owe (the iPhone): an episode is in at once, and the app fills it after, showing how far it is.
+  const filled = owe ? [] : (await fillOwed(lib)).map((i) => ({ id: i.meta.id, title: i.meta.title }));
+  for (const i of filled) startEnrich(lib, i.id);
+  return { ...r, filled };
+}
+export type InboxImports = Awaited<ReturnType<typeof importedInbox>>;
+
 /** `ore ls`: one source as a list row. */
-const listedJson = (lib: Library, logs: ReturnType<typeof enrichLogs>, i: Item) => ({
-  ...originalView(i),
-  ...i.meta, path: relative(lib.root, i.docPath), dir: i.dir, source_file: sourceFile(i), thumbnail: thumbnailFile(i), course_cover: i.meta.course ? courseCoverFile(i) : undefined, words: wordCount(i.body), has_notes: readNotes(i).trim() !== "", ...enrichFailure(logs, i),
+const listedJson = (logs: ReturnType<typeof enrichLogs>, row: SourceRow) => ({
+  ...row.meta, ...row.details, dir: row.dir, ...enrichFailure(logs, row),
+  ...(row.unavailable && { unavailable: row.unavailable }),
 });
 export type ListedSource = ReturnType<typeof listedJson>;
+const sourceList = (items: ListedSource[], unavailable: string[]) => ({ items, unavailable });
+export type SourceList = ReturnType<typeof sourceList>;
 
 /** `ore show`: one source with its text and highlights, as the reader opens it. */
 const shownJson = async (lib: Library, item: Item, annotations: AnchoredAnnotation[]) => ({
@@ -99,6 +182,15 @@ export type Highlighted = Annotation & { kept_from_feed?: true };
 const brief = (a: { id: string; exact: string; intent: string }) => ({ id: a.id, exact: a.exact, intent: a.intent });
 
 export const itemCommands: Record<string, Command> = {
+  excerpt: {
+    usage: "<path>…                      opening words for up to eight sources (paths from ls); skips unavailable ones",
+    async run(files) {
+      const lib = openLibrary();
+      const data = files.slice(0, 8).flatMap((path) => sourceExcerpt(lib, path) ?? []);
+      return { data, text: data.map((e) => e.text).join("\n") };
+    },
+  },
+
   add: {
     usage: "<url|path> | --stdin [--html] | --tab [--skill s] [--type t] [--for <question>] [--course] [--no-enrich]   ingest → items/, status inbox (--stdin: pasted text as a Markdown source, --html: the paste is HTML, its headings, tables, math, code and images kept; --tab: the page open in the frontmost Safari or Chrome window, as signed in there, D96; --for: added for a question, D75; --course: every lesson of a Claude Academy course or YouTube playlist as its own source, D79); enrich runs in background",
     options: { skill: { type: "string", multiple: true }, type: { type: "string" }, stdin: { type: "boolean" }, html: { type: "boolean" }, tab: { type: "boolean" }, for: { type: "string" }, course: { type: "boolean" }, "no-enrich": { type: "boolean" } },
@@ -110,14 +202,13 @@ export const itemCommands: Record<string, Command> = {
         // One background run enriches the lessons in course order, so the AI isn't asked 14 things at once.
         const enrich = f["no-enrich"] ? "skipped" : startEnrichMany(lib, r.added.map((i) => i.meta.id));
         if (f["no-enrich"]) for (const i of r.added) markEnrichSkipped(lib, i.meta.id);
-        const lessons = r.added.map((i) => ({ id: i.meta.id, title: i.meta.title, type: i.meta.type, part: i.meta.course!.part }));
-        const filled = r.filled.map((i) => ({ id: i.meta.id, title: i.meta.title, part: i.meta.course!.part }));
+        const data = addedCourse(lib, r, enrich);
+        const { lessons, filled } = data;
         const failed = r.failed.map((x) => `  lesson ${x.part} (${x.title}): ${x.error}`);
         return {
-          // The course as it stands (skills, first lesson), so the app can say what adding it again did.
-          data: { course: r.course, lessons, kept: r.kept, filled, failed: r.failed, filed: r.filed, restored: r.restored, enrich, ...courseNow(lib, r.course.id) },
+          data,
           text: [`Added ${lessons.length} lesson${lessons.length === 1 ? "" : "s"} of ${r.course.title} (${r.course.id})${r.kept ? `; ${r.kept} already here` : ""}${filled.length ? `; added the page text to ${filled.length}` : ""}`, ...(failed.length ? ["Failed (run the same command again to retry just these):", ...failed] : [])].join("\n"),
-          exitCode: r.failed.length && !lessons.length ? 1 : 0,
+          exitCode: r.failed.length && !lessons.length && !filled.length && !r.restored.length && !r.filings.length ? 1 : 0,
         };
       }
       // Transcribing audio takes minutes: it reports how far it has got (the app shows it on the add bar).
@@ -132,19 +223,19 @@ export const itemCommands: Record<string, Command> = {
           ? await addTab(lib, { skills: strs(f.skill), onProgress })
           : await addSource(lib, need(input, "<url|path>"), { type: oneOf(f.type, ItemType.options, "type"), skills: strs(f.skill), onProgress });
       if (f.for) await matchQuestion(lib, item.meta.id, str(f.for)!);
-      const kept = !!item.kept;
       const enrich = afterAdd(lib, item, !!f["no-enrich"]);
       const path = relative(lib.root, item.docPath);
+      const data = addedSource(item, path, enrich);
       return {
-        data: { id: item.meta.id, title: item.meta.title, type: item.meta.type, path, enrich, ...(kept ? { kept, filed: item.filed, restored: item.restored, status: item.meta.status, skills: item.meta.skills } : {}) },
-        text: kept ? `Already here: ${item.meta.title} (${item.meta.id})\n  skills ${item.meta.skills.join(", ") || "none"}` : `Added: ${item.meta.title} (${item.meta.id})\n  ${item.meta.type} → ${path}\n  enrichment ${enrich}`,
+        data,
+        text: data.kept ? `Already here: ${item.meta.title} (${item.meta.id})\n  skills ${item.meta.skills.join(", ") || "none"}` : `Added: ${item.meta.title} (${item.meta.id})\n  ${item.meta.type} → ${path}\n  enrichment ${enrich}`,
       };
     },
   },
 
   inbox: {
-    usage: "[--add <url> | --add-file <path> [--name n]] [--skill s] [--remove <id> [--keep] | --restore <id>] [--import [--owe]]   links and files saved on a device, waiting to be imported (D223, D227): --add saves a link, --add-file a copy of a file (under the name it should be titled by), --import adds each that is this device's to import (its own; another device's after five minutes, or at once when that one couldn't) with the whole import, --remove drops one (--keep retains it for Undo), --restore brings a kept entry back; with none, lists them",
-    options: { add: { type: "string" }, "add-file": { type: "string" }, name: { type: "string" }, skill: { type: "string", multiple: true }, remove: { type: "string" }, keep: { type: "boolean" }, restore: { type: "string" }, import: { type: "boolean" }, owe: { type: "boolean" } },
+    usage: "[--add <url> | --add-file <path> [--name n]] [--skill s] [--remove <id> [--keep] | --restore <id>] [--capture <key>] [--import [--owe]]   links and files saved on a device, waiting to be imported (D223, D227): --add saves a link, --add-file a copy of a file (under the name it should be titled by), --import adds each that is this device's to import (its own; another device's after five minutes, or at once when that one couldn't) with the whole import, --remove drops one (--keep retains it for Undo), --restore brings a kept entry back, --capture guards a playlist retry against replacement; with none, lists them",
+    options: { add: { type: "string" }, "add-file": { type: "string" }, name: { type: "string" }, skill: { type: "string", multiple: true }, remove: { type: "string" }, keep: { type: "boolean" }, restore: { type: "string" }, capture: { type: "string" }, import: { type: "boolean" }, owe: { type: "boolean" } },
     async run(_, f) {
       const lib = openLibrary();
       if (f["add-file"] !== undefined) {
@@ -157,6 +248,11 @@ export const itemCommands: Record<string, Command> = {
         const l = queueLink(lib, str(f.add) ?? "", strs(f.skill));
         return { data: l, text: `Coming in: ${l.url}` };
       }
+      if (f.capture !== undefined) {
+        const id = need(str(f.restore ?? f.remove), "<id>");
+        const moved = await withLock(paths.lock(lib), () => moveQueuedRetry(lib, id, need(str(f.capture), "<key>"), f.restore !== undefined));
+        return { data: moved, text: moved ? "Updated" : "Unchanged" };
+      }
       if (f.remove !== undefined) {
         removeQueuedLink(lib, need(str(f.remove), "<id>"), !!f.keep);
         return { data: queuedLinks(lib), text: "Removed" };
@@ -166,30 +262,12 @@ export const itemCommands: Record<string, Command> = {
         return { data: queuedLinks(lib), text: "Restored" };
       }
       if (f.import) {
-        const r = await importQueued(lib, async (url, skills) => {
-          // A playlist or a course the phone queued comes in here as a course, a lesson per video (D79): its own
-          // add refuses one, which the phone says the Mac does (Codex UX sweep 8). The phone (--owe) can't.
-          // A playlist only: an Academy lesson's own link stays one source, as the phone adds it.
-          if (!f.owe && isCourseUrl(url) && /youtube\.com\/playlist\?/i.test(url)) {
-            const c = await addCourse(lib, await planCourse(url), { skills });
-            // Nothing came in and nothing was here: the link waits with the reason, for a retry.
-            if (!c.added.length && c.failed.length && !c.kept) throw new Error(c.failed[0]!.error);
-            startEnrichMany(lib, c.added.map((i) => i.meta.id));
-            const first = c.added[0] ?? courseLessons(lib, c.course.id)[0];
-            return { id: first?.meta.id ?? c.course.id, title: c.course.title, kept: !c.added.length };
-          }
-          const item = await addSource(lib, url, { skills, owe: !!f.owe });
-          afterAdd(lib, item, false);
-          return { id: item.meta.id, title: item.meta.title, kept: !!item.kept };
-        });
-        // What a phone added with a part owed (a video's transcript) is filled here, then enriched.
-        // --owe (the iPhone): an episode is in at once, and the app fills it after, showing how far it is.
-        const filled = f.owe ? [] : (await fillOwed(lib)).map((i) => ({ id: i.meta.id, title: i.meta.title }));
-        for (const i of filled) startEnrich(lib, i.id);
+        const r = await importedInbox(lib, !!f.owe);
+        const { filled } = r;
         // Every link failing for a new reason is a failure (the links stay for a retry); some failing is reported, not
         // fatal. A retry failing for the same reason exits 0, or the Mac, which imports each time it comes to the front,
         // would say the same failure again each time; `errors` lists every link that failed this time, for an agent.
-        return { data: { ...r, filled }, text: [`Added ${r.added.length} from the iPhone`, ...r.errors.map((l) => `  ${l.url}: ${l.error}`), ...filled.map((i) => `  filled in: ${i.title}`)].join("\n"), exitCode: r.failed.length && !r.added.length && !filled.length ? 1 : 0 };
+        return { data: r, text: [`Added ${r.added.length} from the iPhone`, ...r.errors.map((l) => `  ${l.url}: ${l.error}`), ...filled.map((i) => `  filled in: ${i.title}`)].join("\n"), exitCode: r.failed.length && !r.added.length && !filled.length ? 1 : 0 };
       }
       const all = queuedLinks(lib);
       return { data: all, text: all.length ? table(all.map((l) => [l.id, l.url, l.error ?? "waiting"])) : "Nothing waiting" };
@@ -224,9 +302,9 @@ export const itemCommands: Record<string, Command> = {
       }
       if (sub === "set") {
         if (f.title === undefined && f.skills === undefined) throw new Error("nothing to change (--title or --skills)");
-        if (f.skills !== undefined) checkSkills(lib, strs(f.skills));
-        let lessons = f.title !== undefined ? await renameCourse(lib, id, str(f.title) ?? "") : courseLessons(lib, id, { archived: true });
-        if (f.skills !== undefined) lessons = await setCourseSkills(lib, id, strs(f.skills));
+        const lessons = f.skills !== undefined
+          ? await setCourseSkills(lib, id, strs(f.skills), str(f.title))
+          : await renameCourse(lib, id, str(f.title) ?? "");
         return { data: out(lessons), text: `${lessons[0]!.meta.course!.title}: ${lessons.length} lessons under ${lessons[0]!.meta.skills.join(", ") || "no skill"}` };
       }
       if (sub === "archive") {
@@ -259,26 +337,29 @@ export const itemCommands: Record<string, Command> = {
   },
 
   ls: {
-    usage: "[--status s] [--skill s] [--topic t] [--archived] [--ids id,id]   --archived lists only archived sources; --ids reads named sources, including archived ones",
-    options: { status: { type: "string" }, skill: { type: "string" }, topic: { type: "string" }, archived: { type: "boolean" }, ids: { type: "string" } },
+    usage: "[--status s] [--skill s] [--topic t] [--archived | --all [--cached] | --ids id,id]   --archived lists only archived sources; --all includes both lists; --cached reads the last list or null; --ids reads named sources, including archived ones",
+    options: { status: { type: "string" }, skill: { type: "string" }, topic: { type: "string" }, archived: { type: "boolean" }, all: { type: "boolean" }, cached: { type: "boolean" }, ids: { type: "string" } },
     async run(_, f) {
-      const lib = openLibrary();
+      // The saved list is read-only and may be available before skills.yaml arrives.
+      const lib = f.cached ? { root: libraryRoot() } : openLibrary();
       const status = oneOf(f.status, ItemStatus.options, "status");
-      const selected = f.ids === undefined ? listItems(lib, { archived: !!f.archived }) : [...new Set(strs(f.ids))].flatMap((id) => {
-        // A source gone since (removed, or deleted in Finder) is left out: the app drops its row.
-        try { return [findItem(lib, id)]; } catch { return []; }
-      });
-      const items = selected.filter(
-        (i) => !i.meta.preview && !isQuestionOnly(i) && (!status || i.meta.status === status) && (!f.skill || i.meta.skills.includes(f.skill as string)) && (!f.topic || i.meta.topics.includes(f.topic as string)),
-      );
-      const logs = enrichLogs(lib);
-      const data = items.map((i) => listedJson(lib, logs, i));
+      if (f.all && (f.archived || f.ids !== undefined)) throw new Error("use --all on its own");
+      if (f.cached && !f.all) throw new Error("use --cached with --all");
+      const unavailable: string[] = [];
+      const selected = f.cached ? cachedCatalog(lib) : f.ids === undefined ? sourceCatalog(lib, unavailable) : listedSourceRows(lib, strs(f.ids));
+      if (!selected) return { data: null, text: "No saved list yet." };
+      const listed = selected.filter((i) => !i.meta.preview && !i.hidden && (f.all || !i.unavailable));
+      const logs = f.cached ? () => ({}) : enrichLogs(lib);
+      const items = listed.filter((i) =>
+        (f.all || f.ids !== undefined || !!i.meta.archived_at === !!f.archived) && (!status || i.meta.status === status) &&
+        (!f.skill || i.meta.skills.includes(f.skill as string)) && (!f.topic || i.meta.topics.includes(f.topic as string)),
+      ).map((i) => listedJson(logs, i));
       const text = items.length
-        ? table(items.map((i) => [i.meta.id, i.meta.status, i.meta.type, i.meta.enriched_at ? "enriched" : "-", i.meta.title]))
+        ? table(items.map((i) => [i.id, i.status, i.type, i.enriched_at ? "enriched" : "-", i.title]))
         : f.archived ? "No archived sources." : f.ids !== undefined || status || f.skill || f.topic ? "No sources match."
-          : listItems(lib, { archived: true }).some((i) => !isQuestionOnly(i)) ? "No sources outside the archive. `ore ls --archived` lists them."
+          : listed.length ? "No sources outside the archive. `ore ls --archived` lists them."
           : "No sources yet. Add one with `ore add <url|path>`.";
-      return { data, text };
+      return { data: f.all ? sourceList(items, unavailable) : items, text: f.all && unavailable.length ? [text, ...unavailable].join("\n") : text };
     },
   },
 
@@ -308,7 +389,7 @@ export const itemCommands: Record<string, Command> = {
     options: { annotations: { type: "boolean" } },
     async run([ref], f) {
       const lib = openLibrary();
-      const item = findItem(lib, need(ref, "<item>"));
+      const item = listedItem(lib, need(ref, "<item>"));
       const annotations = anchorAnnotations(item);
       const data = await shownJson(lib, item, annotations);
       const text = f.annotations
@@ -323,59 +404,81 @@ export const itemCommands: Record<string, Command> = {
     options: { exact: { type: "string" }, intent: { type: "string" }, note: { type: "string" }, start: { type: "string" }, at: { type: "string" }, "looked-up": { type: "boolean" } },
     async run([ref], f) {
       const lib = openLibrary();
-      const item = findItem(lib, need(ref, "<item>"));
-      const at = int(f.at, "at");
-      const a = at !== undefined
-        ? addPoint(item, { at, note: need(str(f.note), "--note"), intent: oneOf(f.intent ?? "card", ["card", "question"] as const, "intent")! })
-        : addHighlight(item, {
-          exact: need(str(f.exact), "--exact"),
-          intent: need(oneOf(f.intent, INTENTS, "intent"), "--intent"),
-          note: str(f.note),
-          start: int(f.start, "start"),
-          looked_up: f["looked-up"] === true,
-        });
+      const { item, a } = await withLock(paths.lock(lib), () => {
+        const item = findItem(lib, need(ref, "<item>"));
+        const at = int(f.at, "at");
+        const a = at !== undefined
+          ? addPoint(item, { at, note: need(str(f.note), "--note"), intent: oneOf(f.intent ?? "card", ["card", "question"] as const, "intent")! })
+          : addHighlight(item, {
+            exact: need(str(f.exact), "--exact"),
+            intent: need(oneOf(f.intent, INTENTS, "intent"), "--intent"),
+            note: str(f.note),
+            start: int(f.start, "start"),
+            looked_up: f["looked-up"] === true,
+          }, lib);
+        return { item, a };
+      });
       const kept = await keptFromFeed(lib, item);
-      return { data: { ...a, ...(kept ? { kept_from_feed: true } : {}) }, text: `Highlight ${a.id} (${a.intent}) at ${a.start}-${a.end}${kept ? "\nKept from the Feed as a source" : ""}` };
+      return { data: { ...a, ...(kept ? { kept_from_feed: true } : {}) }, text: `Highlight ${a.id} (${marksOf(a).join(", ") || "keep"}) at ${a.start}-${a.end}${kept ? "\nKept from the Feed as a source" : ""}` };
     },
   },
 
   annotate: {
-    usage: '<annotation> [--note n [--note-was w]] [--intent i] [--status open|done|deleted] [--exact "<text>" [--start N]] [--looked-up]   appends a new rev; deleted hides the highlight; --exact moves its passage (edges dragged); --looked-up: he opened Explain on it; --note-was: the note as the writer last read it, so one changed since is kept above the new one (merged: true), never written over',
-    options: { note: { type: "string" }, "note-was": { type: "string" }, intent: { type: "string" }, status: { type: "string" }, exact: { type: "string" }, start: { type: "string" }, "looked-up": { type: "boolean" } },
+    usage: '<annotation> [--mark card|question|apply --enabled true|false | --marks=card,question,apply | --intent i] [--field keep|question|apply] [--note n [--note-was w]] [--status open|done|deleted] [--exact "<text>" [--start N]] [--looked-up]   toggle one mark or set all (--marks= clears); --field selects the note, question or plan for text and completion; deleted removes that question or plan, or the whole highlight without --field; --note-was keeps a concurrent edit above the new words',
+    options: {
+      mark: { type: "string" }, enabled: { type: "string" }, marks: { type: "string" }, field: { type: "string" },
+      note: { type: "string" }, "note-was": { type: "string" }, intent: { type: "string" }, status: { type: "string" },
+      exact: { type: "string" }, start: { type: "string" }, "looked-up": { type: "boolean" },
+    },
     async run([ref], f) {
       const lib = openLibrary();
-      const found = findAnnotation(lib, need(ref, "<annotation>"));
-      const { item } = found;
-      let annotation = found.annotation;
-      const patch: AnnotationPatch = {};
-      // Two windows on one note (real-use round 9): the app reads the library again only after a while away, so the
-      // writer says what it read, and a note changed since stays, above the new words.
-      let merged = false;
-      if (f.note !== undefined) {
-        const note = (str(f.note) ?? "").trim(), stored = (annotation.note ?? "").trim();
-        merged = f["note-was"] !== undefined && !!stored && stored !== (str(f["note-was"]) ?? "").trim() && stored !== note;
-        patch.note = (merged ? (note ? `${stored}\n\n${note}` : stored) : note) || undefined;
-      }
-      if (f.intent !== undefined) patch.intent = oneOf(f.intent, INTENTS, "intent");
-      if (f.status !== undefined) patch.status = oneOf(f.status, AnnotationStatus.options, "status");
-      if (f.exact !== undefined) annotation = moveHighlight(item, annotation, need(str(f.exact), "--exact"), int(f.start, "start"));
-      if (f["looked-up"] && !annotation.looked_up) patch.looked_up = true;
-      if (!Object.keys(patch).length) {
-        if (f.exact !== undefined || f["looked-up"]) return { data: annotation, text: `Annotation ${annotation.id} rev ${annotation.rev}` };
-        throw new Error("nothing to change (--note, --intent, --status, --exact or --looked-up)");
-      }
-      const next = reviseAnnotation(item, annotation, patch);
-      return { data: merged ? { ...next, merged } : next, text: `Annotation ${next.id} rev ${next.rev}${merged ? "\nThe note had changed since: both are kept" : ""}` };
+      const mark = oneOf(f.mark, MARKS, "mark");
+      const enabled = oneOf(f.enabled, ["true", "false"] as const, "enabled");
+      const field = oneOf(f.field, ["keep", "question", "apply"] as const, "field");
+      if (!!mark !== !!enabled) throw new Error("give --mark and --enabled together");
+      if ([mark, f.marks, f.intent].filter((v) => v !== undefined).length > 1) throw new Error("choose one of --mark, --marks or --intent");
+      return withLock(paths.lock(lib), () => {
+        const { item, annotation } = findAnnotation(lib, need(ref, "<annotation>"));
+        const patch: AnnotationPatch = {};
+        if (mark) {
+          const selected = marksOf(annotation);
+          patch.marks = enabled === "true" ? [...selected, mark] : selected.filter((m) => m !== mark);
+        }
+        if (f.marks !== undefined) patch.marks = strs(f.marks).map((m) => oneOf(m, MARKS, "marks")!);
+        if (f.intent !== undefined) patch.intent = oneOf(f.intent, INTENTS, "intent");
+        if (f.status !== undefined) patch.status = oneOf(f.status, AnnotationStatus.options, "status");
+        // Two windows on one field: keep a concurrent edit above the new words.
+        let merged = false;
+        if (f.note !== undefined) {
+          const target = field ?? patch.intent ?? (annotation.marks || patch.marks ? "keep" : annotation.intent);
+          const note = (str(f.note) ?? "").trim(), stored = markText(annotation, target === "card" ? "keep" : target).trim();
+          merged = f["note-was"] !== undefined && !!stored && stored !== (str(f["note-was"]) ?? "").trim() && stored !== note;
+          patch.note = (merged ? (note ? `${stored}\n\n${note}` : stored) : note) || undefined;
+        }
+        // A shortcut can resize and toggle a mark together. Validate both before appending one revision.
+        if (f.exact !== undefined) Object.assign(patch, highlightMove(item, annotation, need(str(f.exact), "--exact"), int(f.start, "start")));
+        if (f["looked-up"] && !annotation.looked_up) patch.looked_up = true;
+        if (!Object.keys(patch).length) {
+          if (f.exact !== undefined || f["looked-up"]) return { data: annotation, text: `Annotation ${annotation.id} rev ${annotation.rev}` };
+          throw new Error("nothing to change (--note, --mark, --marks, --intent, --status, --exact or --looked-up)");
+        }
+        const next = reviseAnnotation(item, annotation, patch, field);
+        return { data: merged ? { ...next, merged } : next, text: `Annotation ${next.id} rev ${next.rev}${merged ? "\nThe note had changed since: both are kept" : ""}` };
+      });
     },
   },
 
   questions: {
-    usage: "[--skill s | --item <source>]   his questions (D47, D75), open first, with his answer so far and the sources that may answer them; --item: the ones that source is read for",
-    options: { skill: { type: "string" }, item: { type: "string" } },
+    usage: "[--skill s | --item <source>] [--with-status]   his questions (D47, D75), open first, with his answer so far and the sources that may answer them. --item shows the ones that source is read for. --with-status includes a warning for unavailable sources.",
+    options: { skill: { type: "string" }, item: { type: "string" }, "with-status": { type: "boolean" } },
     async run(_, f) {
       const lib = openLibrary();
       if (f.skill && !loadSkills(lib).skills.some((s) => s.id === f.skill)) throw new Error(`unknown skill "${f.skill}"`);
-      const data = listQuestions(lib, { skill: str(f.skill), item: str(f.item) });
+      const skill = str(f.skill);
+      const { rows, missing } = markedSources(lib, skill ? [skill] : undefined);
+      const data = listQuestions(lib, { skill, item: str(f.item) }, rows);
+      const warning = missing ? `Couldn’t load all questions. ${missing}` : null;
+      if (warning && !data.length && !f["with-status"]) throw new Error(warning);
       const text = data.length
         ? data
             .map((q) =>
@@ -388,8 +491,8 @@ export const itemCommands: Record<string, Command> = {
               ].join("\n"),
             )
             .join("\n")
-        : "No questions.";
-      return { data, text };
+        : warning ?? "No questions.";
+      return { data: f["with-status"] ? questionList(data, warning) : data, text: data.length && warning ? `${text}\n${warning}` : text };
     },
   },
 
@@ -400,18 +503,30 @@ export const itemCommands: Record<string, Command> = {
       const lib = openLibrary();
       const { question, item } = await answerQuestion(lib, need(ref, "<question>"), { text: str(f.text), item: str(f.item), quote: str(f.quote), done: !!f.done, card: !!f.card, remove: str(f.remove), edit: str(f.edit) });
       const enrich = f.card ? startEnrich(lib, item.meta.id) : "skipped";
-      return { data: { ...question, enrich }, text: `Question ${question.id}: ${question.status === "done" ? "answered" : "open"}, ${question.answers?.length ?? 0} contribution(s)${f.card ? `; card draft ${enrich}` : ""}` };
+      const view = markView(question, "question");
+      return { data: { ...view, enrich }, text: `Question ${question.id}: ${view.status === "done" ? "answered" : "open"}, ${question.answers?.length ?? 0} contribution(s)${f.card ? `; card draft ${enrich}` : ""}` };
     },
   },
 
   tries: {
-    usage: "[--skill s | --now]   techniques he plans to try on his own work (Apply highlights, D127), to try first, with his plan and, once tried, how it went; --now: only the one he is trying now in each skill",
-    options: { skill: { type: "string" }, now: { type: "boolean" } },
+    usage: "[--now] [--skill s] [--with-status]   techniques he plans to try on his own work (Apply highlights, D127), to try first, with his plan and, once tried, how it went; --now: only the one he is trying now per skill (repeat --skill to select several); --with-status: include a warning for unavailable sources",
+    options: { skill: { type: "string", multiple: true }, now: { type: "boolean" }, "with-status": { type: "boolean" } },
     async run(_, f) {
       const lib = openLibrary();
-      if (f.skill && !loadSkills(lib).skills.some((s) => s.id === f.skill)) throw new Error(`unknown skill "${f.skill}"`);
-      if (f.now && f.skill) throw new Error("give --skill or --now, not both");
-      const data = f.now ? tryingNow(lib) : listTries(lib, { skill: str(f.skill) });
+      const skills = strs(f.skill);
+      if (f.skill !== undefined && !skills.length) throw new Error("give a skill");
+      if (!f.now && skills.length > 1) throw new Error("use --now to select several skills");
+      // No skill has exercises but no plan of its own. It can be checked
+      // alongside real skills without hiding their plans (D204).
+      const pick = skills.length ? skills.filter(s => !f.now || s !== NO_SKILL) : undefined;
+      if (pick) checkSkills(lib, pick);
+      const { rows, missing } = markedSources(lib, pick);
+      const live = rows.filter(row => !row.meta.archived_at);
+      const data = f.now ? tryingNow(lib, live, pick) : listTries(lib, { skill: pick?.[0] }, live);
+      const warning = missing ? `Couldn’t load all techniques. ${missing}` : null;
+      // Preserve the array for existing callers. With no rows, only the
+      // status response can tell an incomplete list from a confirmed empty one.
+      if (warning && !data.length && !f.now && !f["with-status"]) throw new Error(warning);
       const text = data.length
         ? data
             .map((t) =>
@@ -427,24 +542,32 @@ export const itemCommands: Record<string, Command> = {
               ].join("\n"),
             )
             .join("\n")
-        : "Nothing to try.";
-      return { data, text };
+        : warning ?? "Nothing to try.";
+      return { data: f["with-status"] ? tryList(data, warning) : data, text: data.length && warning ? `${text}\n${warning}` : text };
     },
   },
 
   try: {
-    usage: '<try> [--plan "<I\'ll…>"] [--when "<When…>"] [--if "<what might get in the way, and then>"] [--pick] | --skill s --plan "<I\'ll…>" [--when "<When…>"]   write a try\'s plan, or --pick it as the one he is trying now in its skill; with --skill, a new try with no passage behind it (D322)',
-    options: { "if-version": { type: "string" }, plan: { type: "string" }, when: { type: "string" }, if: { type: "string" }, pick: { type: "boolean" }, skill: { type: "string" } },
+    usage: '<try> [--plan "<I\'ll…>"] [--when "<When…>"] [--if "<what might get in the way, and then>"] [--if-fields <json>] [--if-version <version>] [--pick | --undo-pick <undoPick>] | --skill s --plan "<I\'ll…>" [--when "<When…>"]   write a try\'s plan, or --pick it as the one he is trying now in its skill; with --skill, a new try with no passage behind it (D322)',
+    options: { "if-fields": { type: "string" }, "if-version": { type: "string" }, "undo-pick": { type: "string" }, plan: { type: "string" }, when: { type: "string" }, if: { type: "string" }, pick: { type: "boolean" }, skill: { type: "string" } },
     async run([ref], f) {
       const lib = openLibrary();
       if (f.skill !== undefined) {
+        if (f["undo-pick"] !== undefined) throw new Error("--undo-pick goes alone");
+        if (f["if-fields"] !== undefined) throw new Error("--if-fields only applies to an existing plan.");
         if (ref) throw new Error("--skill adds a new try; leave out the try's id");
         if (!loadSkills(lib).skills.some((s) => s.id === f.skill)) throw new Error(`unknown skill "${f.skill}"`);
         const { tried, item } = await addTry(lib, { skill: f.skill as string, plan: need(str(f.plan), "--plan"), when: str(f.when) });
         return { data: tryView(item, tried), text: `Try ${tried.id}: to try` };
       }
-      const { tried, item } = await planTry(lib, need(ref, "<try>"), { ifVersion: str(f["if-version"]), plan: f.plan as string | undefined, when: f.when as string | undefined, obstacle: f.if as string | undefined, pick: !!f.pick });
-      return { data: tryView(item, tried), text: `Try ${tried.id}: ${f.pick ? "trying now" : "plan saved"} · used ${useCount(tried)}×` };
+      let ifFields: PlanInput["ifFields"];
+      if (f["if-fields"] !== undefined) {
+        try { ifFields = JSON.parse(str(f["if-fields"]) ?? ""); }
+        catch { throw new Error("--if-fields needs the previous plan lines as JSON."); }
+      }
+      const saved = await planTry(lib, need(ref, "<try>"), { ifFields, ifVersion: str(f["if-version"]), plan: str(f.plan), when: str(f.when), obstacle: str(f.if), pick: !!f.pick, undoPick: str(f["undo-pick"]) });
+      const { tried } = saved;
+      return { data: savedTry(saved), text: `Try ${tried.id}: ${f.pick ? "trying now" : f["undo-pick"] ? "choice undone" : "plan saved"} · used ${useCount(tried)}×` };
     },
   },
 
@@ -460,7 +583,8 @@ export const itemCommands: Record<string, Command> = {
       }
       const { tried, item, card } = await markTried(lib, need(ref, "<try>"), { reflection: str(f.text), next: str(f.next), again: !!f.again, undo: !!f.undo });
       const enrich = card ? startEnrich(lib, item.meta.id) : "skipped";
-      return { data: { ...tryView(item, tried), enrich }, text: `Try ${tried.id}: ${tried.status === "done" ? "tried" : "to try"}${card ? `; card draft ${enrich}` : ""}` };
+      const view = tryView(item, tried);
+      return { data: { ...view, enrich }, text: `Try ${tried.id}: ${view.status === "done" ? "tried" : "to try"}${card ? `; card draft ${enrich}` : ""}` };
     },
   },
 
@@ -557,7 +681,8 @@ export const itemCommands: Record<string, Command> = {
       const lib = openLibrary();
       const skill = str(f.skill);
       const target = skill ? { kind: "skill" as const, id: skill } : { kind: "item" as const, id: findItem(lib, need(ref, "<item> or --skill")).meta.id };
-      const links = backlinks(lib, target);
+      // A note still downloading keeps its last known links until it can be read again.
+      const links = backlinks(lib, target, sourceCatalog(lib));
       const text = links.length ? links.map((l) => `${l.from.title}${l.heading ? ` › ${l.heading}` : ""}\n    ${l.line}`).join("\n") : "No links here yet.";
       return { data: links, text };
     },
@@ -630,11 +755,20 @@ export const itemCommands: Record<string, Command> = {
   },
 
   edit: {
-    usage: '<item> [--title "<t>"] [--author "<a>"] [--priority P1|P2|P3|""] [--skills a,b [--cards <json>]]   rename a source, set its author ("" clears it), set how much it matters over its skills\' importance (P1 Focus, P2 Normal, P3 Light; "" follows its skills again), or file it under exactly these skills ("" for none; its cards follow; the output\'s cards_before, passed back as --cards, puts each card\'s own skills back for Undo)',
-    options: { title: { type: "string" }, author: { type: "string" }, priority: { type: "string" }, skills: { type: "string" }, cards: { type: "string" } },
+    usage: '<item> [--title "<t>"] [--author "<a>"] [--priority P1|P2|P3|""] [--skills a,b [--cards <json>]] | <item> --filing <JSON from add> [--undo]   replay or undo an import filing, rename a source, set its author ("" clears it), set how much it matters over its skills\' importance (P1 Focus, P2 Normal, P3 Light; "" follows its skills again), or file it under exactly these skills ("" for none; its cards follow; the output\'s cards_before, passed back as --cards, puts each card\'s own skills back for Undo)',
+    options: { title: { type: "string" }, author: { type: "string" }, priority: { type: "string" }, skills: { type: "string" }, cards: { type: "string" }, filing: { type: "string" }, undo: { type: "boolean" } },
     async run([ref], f) {
       const lib = openLibrary();
       const id = findItem(lib, need(ref, "<item>")).meta.id;
+      if (f.filing !== undefined) {
+        if ([f.title, f.author, f.priority, f.skills, f.cards].some((flag) => flag !== undefined)) throw new Error("--filing must be a separate edit");
+        let filing;
+        try { filing = ImportFilingSchema.parse(JSON.parse(str(f.filing)!)); }
+        catch { throw new Error("--filing needs the filing from an import"); }
+        const data = appliedFiling(await fileItemSkills(lib, id, { ...filing, undo: !!f.undo }));
+        return { data, text: data.title };
+      }
+      if (f.undo) throw new Error("--undo needs --filing");
       if (f.title === undefined && f.author === undefined && f.priority === undefined && f.skills === undefined) throw new Error("nothing to change (--title, --author, --priority or --skills)");
       // Every field is checked before the first is written, so a refused edit changes nothing.
       let cards: Record<string, string[]> | undefined;
@@ -646,11 +780,12 @@ export const itemCommands: Record<string, Command> = {
       checkItemSkills(lib, f.skills !== undefined ? strs(f.skills) : [], cards);
       if (f.title !== undefined && !str(f.title)?.trim()) throw new Error("a source needs a title");
       if (f.priority !== undefined) checkPriority(str(f.priority) ?? "");
-      let meta = f.title !== undefined ? await renameItem(lib, id, str(f.title) ?? "") : findItem(lib, id).meta;
+      // Filing reads the exercises and sometimes their history under the lock.
+      // A refusal there must leave even the source's title unchanged.
+      const filing = f.skills !== undefined ? await fileItemSkills(lib, id, strs(f.skills), cards) : undefined;
+      let meta = f.title !== undefined ? await renameItem(lib, id, str(f.title) ?? "") : filing?.meta ?? findItem(lib, id).meta;
       if (f.author !== undefined) meta = await setItemAuthor(lib, id, str(f.author) ?? "");
       if (f.priority !== undefined) meta = await setItemPriority(lib, id, str(f.priority) ?? "");
-      const filing = f.skills !== undefined ? await fileItemSkills(lib, id, strs(f.skills), cards) : undefined;
-      if (filing) meta = filing.meta;
       return { data: filing ? { ...meta, cards_before: filing.cards_before } : meta, text: `${meta.title}${meta.skills.length ? ` (${meta.skills.join(", ")})` : ""}` };
     },
   },

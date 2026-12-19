@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { statSync } from "node:fs";
+import { fileStamp } from "../src/fsutil.ts";
 import { writeNewCard } from "../src/cards.ts";
-import { openIndex } from "../src/db.ts";
+import { openIndex, syncIndex } from "../src/db.ts";
 import { addSnippet } from "../src/ingest/index.ts";
-import { readReviews, type FsrsState, type Review } from "../src/reviews.ts";
+import { appendReview, appendUndo, lineId, readReviews, reviewLogFiles, type FsrsState, type Review } from "../src/reviews.ts";
 import { emptyState, nextState, replay, zoneOf } from "../src/scheduler.ts";
 import { recordReview } from "../src/study.ts";
 import { tempLibrary } from "./helpers.ts";
@@ -16,6 +18,13 @@ afterEach(() => {
   if (was === undefined) delete process.env.TZ;
   else process.env.TZ = was;
 });
+
+async function exercise() {
+  const lib = await tempLibrary();
+  const { item } = await addSnippet(lib, { text: "Spacing beats massing." });
+  const card = writeNewCard(lib, { kind: "card", item: item.meta.id, skills: ["learning"], topics: [], content_type: "fact", question: "Q?", answer: "A", rubric: [] }).meta.id;
+  return { lib, card };
+}
 
 /** A wall time on the clock in `tz`, which becomes the process's zone. */
 function at(tz: string, when: string): Date {
@@ -70,9 +79,7 @@ describe.each([
 
   test("`ore review` saves the zone, and the index replays to what it saved", async () => {
     process.env.TZ = tz;
-    const lib = await tempLibrary();
-    const { item } = await addSnippet(lib, { text: "Spacing beats massing." });
-    const id = writeNewCard(lib, { kind: "card", item: item.meta.id, skills: ["learning"], topics: [], content_type: "fact", question: "Q?", answer: "A", rubric: [] }).meta.id;
+    const { lib, card: id } = await exercise();
     await recordReview(lib, id, { rating: 1, confidence: 2, now: new Date(`2026-01-20T${before}:00`) });
     const retry = await recordReview(lib, id, { rating: 3, confidence: 2, now: new Date(`2026-01-20T${after}:00`) });
     expect(retry.state_after.elapsed_days).toBe(0);
@@ -96,4 +103,57 @@ test("a review saved before zones were (no `tz`) replays as it always did, by UT
   const now = rate(steps);
   expect(now.state.due).toBe(new Date(steps[1]![0].getTime() + now.state.scheduled_days * 86_400_000).toISOString());
   expect(now.state.last_review).toBe(steps[1]![0].toISOString());
+});
+
+// F1948
+for (const change of ["clock", "tie"] as const) test(`an updated review log replays a changed ${change} at the same timestamps`, async () => {
+  const { lib, card } = await exercise();
+  const first = new Date("2026-01-20T23:50:00Z");
+  const second = change === "clock" ? new Date("2026-01-21T00:05:00Z") : first;
+  for (const review of rate([[first, 1], [second, 3]], false).log) appendReview(lib, { ...review, card });
+  function current() {
+    const index = openIndex(lib);
+    try { return index.cards().find((c) => c.id === card)!; }
+    finally { index.close(); }
+  }
+  const before = current();
+  const original = readReviews(lib)[change === "clock" ? 1 : 0]!;
+  // Sync takes back one particular line. Its replacement has the same time and
+  // rating, but the recorded UTC offset or its position among tied ratings differs.
+  appendUndo(lib, { card, ts: "2026-01-22T12:00:00Z", undo: original.ts, of: lineId(original) });
+  appendReview(lib, { ...original, session: "phone", ...(change === "clock" ? { tz: -480 } : {}) });
+  const history = readReviews(lib);
+  expect(history).toHaveLength(2);
+  const expected = replay(history, before.retention);
+  expect(expected).not.toEqual(before.fsrs);
+  expect(current().fsrs).toEqual(expected);
+});
+
+// F1947
+test("an older index with a stale review day repairs itself without rereading the whole library", async () => {
+  const { lib, card } = await exercise();
+  const steps: [Date, 1 | 2 | 3 | 4][] = [[at("America/Los_Angeles", "2026-01-20T15:50:00"), 1], [at("America/Los_Angeles", "2026-01-20T16:05:00"), 3]];
+  const { log } = rate(steps);
+  for (const r of log) appendReview(lib, { ...r, card });
+
+  // The files are already current. The old index stamped the log when it missed
+  // the offset correction, leaving the earlier schedule in place.
+  const old = openIndex(lib);
+  const files = reviewLogFiles(lib);
+  expect(files).toHaveLength(1);
+  const { retention } = old.cards()[0]!;
+  const utc = replay(rate(steps, false).log, retention)!;
+  const legacy = Bun.hash(`${retention}||${log.map((r) => `${r.ts}:${r.rating}`).join(",")}`).toString(36);
+  old.db.run("update files set stamp = ? where kind = 'review'", [fileStamp(statSync(files[0]!))]);
+  old.db.run("update card_state set fsrs = ?, due = ?, sig = ? where id = ?", [JSON.stringify(utc), utc.due, legacy, card]);
+  old.close();
+
+  const fixed = syncIndex(lib);
+  try {
+    expect(fixed.index.cards()[0]!.fsrs).toEqual(replay(log, retention));
+    expect(fixed.report.changed).toBe(1);
+  } finally { fixed.index.close(); }
+  const next = syncIndex(lib);
+  try { expect(next.report.changed).toBe(0); }
+  finally { next.index.close(); }
 });

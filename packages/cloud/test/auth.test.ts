@@ -75,7 +75,8 @@ test("signing in makes the account once, on the free plan, and nothing else is k
   // Nothing else: not Apple's email or token, not the caller's address or browser.
   const kept = JSON.stringify(["user", "account", "session"].map((t) => db.all(`SELECT * FROM "${t}"`)));
   expect(kept).not.toContain("privaterelay");
-  expect(kept).not.toContain("eyJ");
+  // A token's shape, not the three letters "eyJ": a session's random token held them by chance once (F1584).
+  expect(kept).not.toMatch(/eyJ[\w-]+\.eyJ/);
   expect((await signedIn(handle, { exp: NOW - 1 })).res.status).toBe(401);
   expect((await post(handle, "/auth/apple", {})).status).toBe(400);
   expect((await post(handle, "/auth/apple", { identityToken: await apple() })).status).toBe(400);

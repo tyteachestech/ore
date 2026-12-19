@@ -1,7 +1,8 @@
 // Search on the iPhone runs the core's own SQL over sql.js, whose stock build has FTS4, not FTS5
-// (src/phone/sqlite.ts rewrites it). The statements are read from db.ts, so a change there is tested here.
-import { beforeAll, expect, test } from "bun:test";
+// (src/phone/sqlite.ts rewrites it). Run the real search so its SQL and bindings change together.
+import { beforeAll, expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { LibraryIndex } from "../../../packages/core/src/db";
 import { Database, ready } from "../src/phone/sqlite";
 
 const core = readFileSync(new URL("../../../packages/core/src/db.ts", import.meta.url), "utf8");
@@ -11,29 +12,38 @@ const statement = (re: RegExp) => {
   return m[0];
 };
 
-let db: Database;
+let index: LibraryIndex;
 beforeAll(async () => {
   await ready(Bun.resolveSync("sql.js/dist/sql-wasm.wasm", import.meta.dir));
-  db = new Database("phone-search-test");
+  const db = new Database("phone-search-test");
+  // The phone build substitutes this adapter for bun:sqlite.
+  index = new LibraryIndex(db as unknown as LibraryIndex["db"], { root: "phone-search-test" });
+  db.exec(statement(/create table meta[^;]*;/));
   db.exec(statement(/create virtual table fts using fts5\([^)]*\);/));
-  db.exec("create table items (id text, archived int); create table cards (id text, annotation text);");
+  db.exec(statement(/create table items\([^;]*;/));
+  db.exec(statement(/create table cards\([^;]*;/));
   const add = "insert into fts (kind, ref, item, title, body) values (?, ?, ?, ?, ?)";
+  db.run(add, ["item", "d", "d", "Study tips", "Spaced repetition helps."]);
   db.run(add, ["item", "a", "a", "Spaced repetition", "Reviewing at growing intervals beats cramming."]);
   db.run(add, ["card", "c1", "b", "How the web works", "A browser asks a server for a page."]);
   db.run(add, ["item", "u", "u", "Unicode", "We met at a café. ΜΝΗΜΗ. Привет."]);
   db.run("insert into fts (kind, ref, item, title, body, chars) values (?, ?, ?, ?, ?, ?)", ["item", "j", "j", "日本語", "毎朝勉強する。", "日 本 語 毎 朝 勉 強 す る"]);
 });
 
-/** The two statements of `search`: the matches, then the snippets of those it keeps. */
-const MATCHES = statement(/select rowid as id, kind, ref, item, title[^`]*/).replace('${needBody ? ", body" : ""}', ", body");
-// Up to where it leaves out the long rows, whose snippet is cut in JS (`snippetIn`, F926).
-const SNIPPETS = statement(/select rowid as id, snippet\(fts[^`]*/).replace("${unspaced.length ? 4 : -1}", "-1").replace(/\$\{long\.size \? $/, "");
-const search = (q: string) => {
-  const hits = db.query<{ id: number; kind: string; ref: string }>(MATCHES).all(q.startsWith('"') ? q : `"${q}"*`, 10);
-  if (!hits.length) return [];
-  const snips = db.query<{ id: number; snippet: string }>(SNIPPETS.replace("(${shown})", `(${hits.map((h) => h.id).join(",")})`)).all(q.startsWith('"') ? q : `"${q}"*`);
-  return hits.map(({ id: _, ...h }) => ({ ...h, snippet: snips.find((s) => s.id === _)?.snippet ?? "" }));
-};
+const search = (q: string) => index.search(q);
+
+// F1826
+test("iPhone search excludes the contents of unsaved previews and archived sources", () => {
+  for (const [id, archived, preview] of [["open", 0, 0], ["saved", 1, 0], ["preview", 0, 1]] as const) {
+    index.db.run("insert into items (id, archived, preview) values (?, ?, ?)", [id, archived, preview]);
+    index.db.run("insert into fts (kind, ref, item, title, body) values ('notes', ?, ?, 'Notes', 'Metacognition')", [id, id]);
+  }
+  expect(search("Metacognition").map((hit) => hit.item)).toEqual(["open"]);
+});
+
+test("an exact title comes before an earlier body match on the phone", () => {
+  expect(index.search("spaced repetition", 1).map((h) => h.ref)).toEqual(["a"]);
+});
 
 test("finds a word in a source's text, marked in its snippet", () => {
   const hits = search("cramming");
@@ -50,10 +60,68 @@ test("the kind, ref and item columns aren't searched", () => {
 });
 
 test("a word inside Japanese is found from its letters side by side, as on the Mac (Codex sweep 4)", () => {
-  expect(search('"勉 強"').map((h) => h.ref)).toEqual(["j"]);
-  expect(search('"勉 朝"')).toEqual([]);
+  expect(search("勉強").map((h) => h.ref)).toEqual(["j"]);
+  expect(search("勉朝")).toEqual([]);
 });
 
 test("a word is found without its accent or in another letter case, Greek and Cyrillic too, as on the Mac (F590)", () => {
   for (const q of ["café", "cafe", "ΜΝΗΜΗ", "μνημη", "Привет", "привет"]) expect([q, search(q).map((h) => h.ref)]).toEqual([q, ["u"]]);
+});
+
+test("the phone preserves literal quote and star characters in an exact title", () => {
+  const title = 'Study "tips"*';
+  index.db.run("insert into fts (kind, ref, item, title, body) values (?, ?, ?, ?, ?)", ["item", "literal", "literal", title, ""]);
+  expect(index.search(title, 1).map((h) => h.ref)).toEqual(["literal"]);
+});
+
+// F1994
+test("reading exercises on the phone asks SQLite for column names once and keeps the reviewed state", () => {
+  const db = new Database("phone-exercise-rows");
+  db.exec(statement(/create table cards\([^;]*;/));
+  db.exec(statement(/create table card_state\([^;]*;/));
+  db.exec("insert into cards(id, state, skills, topics) values ('a', 'draft', '[]', '[]'), ('b', 'draft', '[\"learning\"]', '[]')");
+  db.exec("insert into card_state(id, reps, retention) values ('b', 1, 0.85)");
+  const lib = new LibraryIndex(db as unknown as LibraryIndex["db"], { root: "phone-exercise-rows" });
+  const probe = db["db"].prepare("select 1");
+  const names = spyOn(Object.getPrototypeOf(probe) as typeof probe, "getColumnNames");
+  probe.free();
+  try {
+    const rows = lib.cards();
+    expect(rows).toHaveLength(2);
+    expect(rows.find(row => row.id === "a")).toMatchObject({ state: "draft", retention: 0.9, fsrs: null });
+    expect(rows.find(row => row.id === "b")).toMatchObject({ state: "live", retention: 0.85, skills: ["learning"] });
+    expect(names).toHaveBeenCalledTimes(1);
+  } finally {
+    names.mockRestore();
+  }
+});
+
+// F1717
+test("a phone index rebuild prepares each batch write once and releases it even if the batch fails", () => {
+  const db = new Database("phone-index-batch");
+  db.exec("create table sources (id text primary key, title text, done int)");
+  const sql = "insert into sources values (?,?,?)";
+  const write = db.query(sql);
+  const prepare = spyOn(db["db"], "prepare");
+  const writes = () => prepare.mock.calls.filter(([s]) => s === sql).length;
+  try {
+    db.transaction(() => {
+      for (let i = 0; i < 10; i++) db.run(sql, [String(i), "Title " + i, true]);
+      write.run("x", undefined, false);
+    })();
+    expect(writes()).toBe(1);
+    expect(db.query("select * from sources where id=?").get("x")).toEqual({ id: "x", title: null, done: 0 });
+    expect(() => db.transaction(() => {
+      write.run("y", "Transient", false);
+      write.run("x", "Duplicate", true);
+    })()).toThrow(/unique/i);
+    expect(writes()).toBe(2);
+    expect(db.query("select * from sources where id=?").get("y")).toBeNull();
+    db.transaction(() => write.run(["y", "Retried", true]))();
+    expect(writes()).toBe(3);
+    expect(db.query("select * from sources where id=?").get("y")).toEqual({ id: "y", title: "Retried", done: 1 });
+    db.exec("drop table sources");
+  } finally {
+    prepare.mockRestore();
+  }
 });

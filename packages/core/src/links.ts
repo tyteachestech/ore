@@ -4,25 +4,18 @@ import { skillFolders } from "./skill-path.ts";
 import { ID_END, itemDirs, readable, readItemDir } from "./items.ts";
 import { type Library } from "./library.ts";
 import { loadSkills } from "./skills.ts";
+import { parseLinkUrl, type LinkTarget } from "./note-link.ts";
+import { proseLines } from "./note-parts.ts";
+export { proseLines };
+export { linkUrl, type LinkTarget } from "./note-link.ts";
 
-// Links between notes (D39): a plain Markdown link whose URL names the target by ID,
-// `[Make It Stick](ore:item/01J…)` or `[Learning](ore:skill/learning)`. The text is
-// what he sees; the ID keeps the link working when a title changes. A skill link opens
-// that skill's note (D41).
-export type LinkTarget = { kind: "item" | "skill"; id: string };
-
-const LINK = /\[((?:[^\]\\]|\\.)*)\]\(ore:(item|skill)\/([^)\s]+)\)/g;
-
-export const linkUrl = (t: LinkTarget) => `ore:${t.kind}/${t.id}`;
+const LINK = /\[((?:[^\]\\]|\\.)*)\]\((ore:(?:item|skill)\/[^)\s]+)\)/g;
 
 export function parseLinks(text: string): { text: string; target: LinkTarget; index: number }[] {
-  return [...text.matchAll(LINK)].map((m) => ({ text: m[1]!, target: { kind: m[2] as LinkTarget["kind"], id: m[3]! }, index: m.index! }));
+  return [...text.matchAll(LINK)].map((m) => ({ text: m[1]!, target: parseLinkUrl(m[2]!)!, index: m.index! }));
 }
 
 type MdNode = { type: string; url?: string; identifier?: string; value?: string; children?: MdNode[]; position?: { start: { line: number } } };
-// Markdown has already parsed the destination (including <...> around spaces). Keep the ID
-// verbatim: hand-written skill IDs may contain spaces, and trimming would change the target.
-const ORE_URL = /^ore:(item|skill)\/(.+)$/;
 const textOf = (n: MdNode): string => n.value ?? (n.children ?? []).map(textOf).join("");
 
 /** The Ore links a note shows as links, as Markdown renders it: none in code or after an escaped bracket,
@@ -41,28 +34,11 @@ export function renderedLinks(text: string): { text: string; target: LinkTarget;
   for (const n of nodes) if (n.type === "definition" && !defs.has(n.identifier!)) defs.set(n.identifier!, n.url!);
   return nodes.flatMap((n) => {
     const url = n.type === "link" ? n.url : n.type === "linkReference" ? defs.get(n.identifier!) : undefined;
-    const m = url?.match(ORE_URL);
-    return m ? [{ text: textOf(n), target: { kind: m[1] as LinkTarget["kind"], id: m[2]! }, line: n.position!.start.line - 1 }] : [];
+    const target = url && parseLinkUrl(url);
+    return target ? [{ text: textOf(n), target, line: n.position!.start.line - 1 }] : [];
   });
 }
 
-// The note's lines, with those inside fenced code blocks emptied: a `# comment` or a link
-// written there is code, not a heading or a link (the editor shows it as text).
-export function proseLines(text: string): string[] {
-  let fence: string | null = null;
-  return text.split("\n").map((line) => {
-    const f = line.match(/^ {0,3}(`{3,}|~{3,})/);
-    if (fence) {
-      if (f && f[1]![0] === fence[0] && f[1]!.length >= fence.length && !line.slice(f[0].length).trim()) fence = null;
-      return "";
-    }
-    if (f && !(f[1]![0] === "`" && line.slice(f[0].length).includes("`"))) {
-      fence = f[1]!;
-      return "";
-    }
-    return line;
-  });
-}
 
 // A line as he reads it: links, reference-style ones too, shown as their text.
 const plainLine = (line: string) => line.replace(LINK, "$1").replace(/\[((?:[^\]\\]|\\.)*)\]\[[^\]]*\]/g, "$1").trim();
@@ -82,6 +58,11 @@ export function noteFiles(lib: Library): NoteFile[] {
     const item = readItemDir(dir);
     out.push({ from: { kind: "item", id: item.meta.id, title: item.meta.title }, path });
   }
+  return [...out, ...skillNotes(lib)];
+}
+
+function skillNotes(lib: Library): NoteFile[] {
+  const out: NoteFile[] = [];
   const names = new Map(loadSkills(lib).skills.map((s) => [s.id, s.name]));
   for (const { id, dir } of skillFolders(lib)) {
     const path = join(dir, "notes.md");
@@ -97,21 +78,38 @@ export interface Backlink {
   line: string; // the line holding the link, links shown as text
 }
 
+type LinkLine = { targets: LinkTarget[]; heading: string | null; line: string };
+
+/** A link may appear twice on a line. Keep the visible line once, with all its targets. */
+export function linkLines(text: string): LinkLine[] {
+  const at = new Map<number, LinkTarget[]>();
+  for (const { target, line } of renderedLinks(text)) {
+    if (!at.has(line)) at.set(line, []);
+    at.get(line)!.push(target);
+  }
+  if (!at.size) return [];
+  const out: LinkLine[] = [];
+  let heading: string | null = null;
+  for (const [n, line] of proseLines(text).entries()) {
+    const h = line.match(/^#{1,6}\s+(.*)$/);
+    if (h) heading = plainLine(h[1]!);
+    const targets = at.get(n);
+    if (targets) out.push({ targets, heading: h ? null : heading, line: plainLine(line.replace(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?|^\s*>\s?/, "")) });
+  }
+  return out;
+}
+
 // "Linked from" (D39): every line in another note that links to target, in note order.
-export function backlinks(lib: Library, target: LinkTarget): Backlink[] {
+export function backlinks(lib: Library, target: LinkTarget, catalog?: { meta: { id: string; title: string }; links: LinkLine[] }[]): Backlink[] {
   const out: Backlink[] = [];
-  for (const f of noteFiles(lib)) {
-    if (f.from.kind === target.kind && f.from.id === target.id) continue;
-    const text = readFileSync(f.path, "utf8");
-    const at = new Set(renderedLinks(text).filter((l) => l.target.kind === target.kind && l.target.id === target.id).map((l) => l.line));
-    if (!at.size) continue;
-    let heading: string | null = null;
-    for (const [n, line] of proseLines(text).entries()) {
-      const h = line.match(/^#{1,6}\s+(.*)$/);
-      if (h) heading = plainLine(h[1]!);
-      if (at.has(n))
-        out.push({ from: f.from, heading: h ? null : heading, line: plainLine(line.replace(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?|^\s*>\s?/, "")) });
-    }
+  const matches = (to: LinkTarget) => to.kind === target.kind && to.id === target.id;
+  const add = (from: Backlink["from"], lines: LinkLine[]) => {
+    if (matches(from)) return;
+    for (const { targets, heading, line } of lines) if (targets.some(matches)) out.push({ from, heading, line });
+  };
+  if (catalog) for (const { meta, links } of catalog) add({ kind: "item", id: meta.id, title: meta.title }, links);
+  for (const f of catalog ? skillNotes(lib) : noteFiles(lib)) {
+    if (!matches(f.from)) add(f.from, linkLines(readFileSync(f.path, "utf8")));
   }
   return out;
 }

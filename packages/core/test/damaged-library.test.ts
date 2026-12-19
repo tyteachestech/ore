@@ -36,11 +36,14 @@ describe("a damaged library", () => {
     const good = { ts: "2026-11-01T10:00:00.000Z", card: "C1", confidence: 2, rating: 3, state_before: state, state_after: state };
     const log = join(paths.reviews(lib), "2026-11.jsonl");
     mkdirSync(dirname(log), { recursive: true });
-    const lines = [good, { ...good, ts: "2026-11-02T10:00:00.000Z", rating: 5 }, { ...good, ts: "2026-11-03T10:00:00.000Z", rating: 2.5 }, { ...good, ts: "2026-11-04T10:00:00.000Z", state_after: undefined }];
+    // Each way a line can't be replayed (the read checks these by hand, for speed): a rating out of range, not whole
+    // or not a number, a state missing, null or a list, a time or an exercise that isn't text.
+    const bad = [{ rating: 5 }, { rating: 2.5 }, { state_after: undefined }, { rating: 0 }, { rating: "3" }, { rating: null }, { state_before: null }, { state_before: [] }, { state_after: "x" }, { ts: 5 }, { card: 7 }, { card: undefined }];
+    const lines = [good, ...bad.map((b, i) => ({ ...good, ts: `2026-11-${String(i + 2).padStart(2, "0")}T10:00:00.000Z`, ...b }))];
     writeFileSync(log, lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
     expect(readReviews(lib).map((r) => r.ts)).toEqual([good.ts]);
     const report = await doctor(lib);
-    expect(report.issues.filter((i) => i.message.includes("not a valid review")).length).toBe(3);
+    expect(report.issues.filter((i) => i.message.includes("not a valid review")).length).toBe(bad.length);
   });
 
   test("a damaged fsrs-params.json falls back to the default weights", async () => {
@@ -107,6 +110,30 @@ describe("a damaged library", () => {
     writeFileSync(join(dir, ".source.md.123.456.tmp"), "half a source");
     const report = await doctor(lib);
     expect(report.issues.find((i) => i.message.includes("an add that stopped before it finished"))?.path).toBe("items/2026/big-notes-01KX0000000000000000000000");
+  });
+
+  // F1906
+  test("a missing document leaves its notes in place and asks for recovery instead of deletion", async () => {
+    const lib = await tempLibrary();
+    const dir = join(paths.items(lib), "2026", "my reading");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "notes.md"), "My annotations");
+    const report = await doctor(lib, { fix: true });
+    expect(report.issues[0]?.message).not.toContain("delete this folder");
+    expect(report.issues[0]?.message).toContain("restore");
+    expect(readFileSync(join(dir, "notes.md"), "utf8")).toBe("My annotations");
+  });
+
+  test("doctor does not advise deleting an empty Finder folder as an interrupted import", async () => {
+    const lib = await tempLibrary();
+    const year = join(paths.items(lib), "2026");
+    mkdirSync(join(year, "untitled folder"), { recursive: true });
+    const renamed = join(year, "Previously imported");
+    mkdirSync(renamed);
+    writeFileSync(join(renamed, ".DS_Store"), "Finder");
+    expect((await doctor(lib)).issues).toEqual([]);
+    writeFileSync(join(renamed, ".source.md.123.456.tmp"), "half a source");
+    expect((await doctor(lib)).issues).toMatchObject([{ code: "incomplete", path: "items/2026/Previously imported" }]);
   });
 
   test("a source folder renamed in Finder still opens", async () => {

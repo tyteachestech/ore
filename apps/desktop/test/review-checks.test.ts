@@ -1,0 +1,113 @@
+import { expect, test } from "bun:test";
+import { reviewChecks, suggestedRating } from "../src/review-checks";
+import type { Grade } from "../src/ore";
+
+const grade = (rating: number, covered: boolean[] = []): Grade => ({
+  card: "a", rating, covered, gaps: [], feedback: "", evidence: [], ai: { vendor: "test", model: "fixture", prompt_version: "1" },
+});
+const fact = { typed: "same words", expected: "A label", tried: false, show: false };
+const waiting = () => {
+  let reply!: (g: Grade) => void;
+  const result = new Promise<Grade>((resolve) => { reply = resolve; });
+  return { check: () => result, reply };
+};
+
+test("a first try belongs only to this Fact and returning restores only the saved words", async () => {
+  const checks = reviewChecks(() => {});
+  expect((await checks.fact(fact, async () => grade(1)))?.retry).toBe(true);
+  expect(checks.firstTry).toBe(fact.typed);
+  checks.reset();
+  expect(checks.firstTry).toBe("");
+  expect(await checks.fact(fact, async () => grade(3))).toMatchObject({ retry: false, read: { rating: 3 } });
+  checks.restore(fact.typed);
+  let calls = 0;
+  const same = await checks.fact({ ...fact, tried: true }, async () => (calls++, grade(3)));
+  expect(same?.retry).toBe(false);
+  expect(calls).toBe(0);
+});
+
+// F1684
+test("a late Fact cannot hold the next answer, clear its wait or supply its mark", async () => {
+  const states: boolean[] = [];
+  const checks = reviewChecks((v) => states.push(v));
+  const a = waiting(), b = waiting();
+  const old = checks.fact(fact, a.check);
+  let repeated = 0;
+  expect(await checks.fact(fact, async () => (repeated++, grade(1)))).toBeUndefined();
+  expect(repeated).toBe(0);
+  checks.reset();
+  const now = checks.fact(fact, b.check);
+  a.reply(grade(1));
+  expect(await old).toBeUndefined();
+  expect(checks.firstTry).toBe("");
+  expect(states).toEqual([true, false, true]);
+  b.reply(grade(4));
+  expect(await now).toMatchObject({ retry: false, read: { rating: 4 } });
+  expect(states.at(-1)).toBe(false);
+});
+
+test("a manual reveal cancels the outstanding check and an ungraded answer stays his to judge", async () => {
+  const checks = reviewChecks(() => {}, 15);
+  const a = waiting();
+  const old = checks.fact(fact, a.check);
+  checks.cancelFact();
+  a.reply(grade(1));
+  expect(await old).toBeUndefined();
+  expect(await checks.fact(fact, waiting().check)).toMatchObject({ retry: true, unread: true });
+  checks.reset();
+  expect(await checks.fact(fact, async () => { throw new Error("offline"); })).toMatchObject({ retry: true, unread: true });
+  checks.reset();
+  expect((await checks.fact({ ...fact, typed: "A label" }))?.retry).toBe(false);
+  expect((await checks.fact({ ...fact, show: true }))?.retry).toBe(false);
+});
+
+test("Explain accepts only the latest grade for exactly the current key points", async () => {
+  const checks = reviewChecks(() => {});
+  const late = waiting();
+  const wrong = checks.explain(2, late.check);
+  checks.edited();
+  late.reply(grade(4, [true, true]));
+  expect(await wrong).toBeUndefined();
+  const prior = waiting();
+  const first = checks.explain(2, prior.check);
+  const good = await checks.explain(2, async () => grade(2, [true, false]));
+  expect(good).toEqual({ grade: grade(2, [true, false]) });
+  prior.reply(grade(4, [true, true]));
+  expect(await first).toBeUndefined();
+  expect(await checks.explain(2, async () => grade(4, [true]))).toMatchObject({ error: expect.stringContaining("key points") });
+  const pending = waiting();
+  const earlier = checks.explain(2, pending.check);
+  checks.reset();
+  pending.reply(grade(1));
+  expect(await earlier).toBeUndefined();
+});
+
+test("the suggestion follows his marks and hints, never records a rating", () => {
+  const base = { kind: "card" as const, answer: "wrong", expected: "right", tried: false, read: null, inHead: false, failed: false, remark: false, marks: null, grade: null, cued: 0 };
+  expect(suggestedRating(base)).toBeUndefined();
+  expect(suggestedRating({ ...base, answer: "" })).toBe(1);
+  expect(suggestedRating({ ...base, read: grade(4) })).toBe(3);
+  expect(suggestedRating({ ...base, read: grade(4), tried: true })).toBe(2);
+  expect(suggestedRating({ ...base, answer: "right", cued: 2 })).toBe(2);
+  const explain = { ...base, kind: "prompt" as const, grade: grade(4, [true, true]) };
+  expect(suggestedRating({ ...explain, marks: [true, true] })).toBe(4);
+  expect(suggestedRating({ ...explain, marks: [false, true] })).toBe(2);
+  expect(suggestedRating({ ...explain, marks: [false, false] })).toBe(1);
+  expect(suggestedRating({ ...explain, marks: [true, true], inHead: true })).toBe(3);
+  expect(suggestedRating({ ...explain, marks: [true, true], failed: true, remark: true })).toBeUndefined();
+});
+
+test("a failed wording check followed by the same words never suggests a rating (F1106)", async () => {
+  const checks = reviewChecks(() => {});
+  const wording = { ...fact, expected: "Retention", typed: "Memory retention" };
+  let calls = 0;
+  const offline = async () => { calls++; throw new Error("ETIMEDOUT"); };
+  expect(await checks.fact(wording, offline)).toMatchObject({ unread: true, retry: true });
+  const final = await checks.fact({ ...wording, tried: true }, offline);
+  expect(calls).toBe(1);
+  expect(final?.retry).toBe(false);
+  expect(suggestedRating({
+    kind: "card", answer: wording.typed, expected: wording.expected, tried: true, read: final!.read,
+    grade: null, cued: 0, marks: null, inHead: false, failed: false, remark: false,
+  })).toBeUndefined();
+});

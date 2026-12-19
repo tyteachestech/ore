@@ -1,21 +1,22 @@
 import { GearSix } from "./icons";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type HTMLAttributes, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type HTMLAttributes, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref } from "react";
 import { gemHint, GemRing, NearGoal } from "./Gem";
 import { Mole } from "./Mole";
 import { Hint } from "./Hint";
 import { inTextField, is, label, useKeymap } from "./keys";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { hasIcon, SkillIcon } from "./IconPicker";
-import { lessonsOf, levelProgress, nextLesson, opt, ore, PHONE, touched, type DueEntry, type Item, type Skill, type Today } from "./ore";
+import { lessonsOf, levelProgress, nextLesson, opt, ore, PHONE, rereadLocal, touched, type DueEntry, type Item, type Skill, type Today, type Try } from "./ore";
 import * as HoverCard from "@radix-ui/react-hover-card";
 import { flushSync } from "react-dom";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { DotBar, ThumbLine, minutes, minutesText, Ring } from "./Ring";
-import { dueSkills, knowsDue, lastToday, rememberToday, ReviewPick } from "./ReviewPick";
+import { dueSkills, knowsDue, lastToday, pickerSkills, rememberToday, ReviewPick } from "./ReviewPick";
 import { archivedOnly, SkillChips, skillGroups, SkillPicker } from "./Skills";
 import { useSplit } from "./split";
 import { Thumb, thumbSrc } from "./Thumb";
 import { siteOf } from "./details";
+import { kindOf } from "./filters";
 import { localDay } from "../../../packages/core/src/ids";
 import { Roll } from "./Roll";
 import { count, errorText, load, typedLast, useKeptScroll, useDay, useLibraryChanges, type Notify } from "./util";
@@ -27,6 +28,9 @@ import { pickRun, typeSelect } from "./typeahead";
 import { keepFocusNear } from "./focus-near";
 import { ExerciseText } from "./ExerciseText";
 import { PickBar } from "./PickBar";
+import "./home.css";
+import { change } from "./change";
+import { tryLabel, type Sub } from "./Forge";
 import { readGuard } from "./reads";
 import { useLate, Working } from "./Working";
 
@@ -40,15 +44,18 @@ const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
  *  its course (D79): the lesson to read next, once, even when the one he opened is done.
  *  What he added in the last week and hasn't opened joins it by when it was added (Tyler, 2026-11-13:
  *  "favor recently added in home", one list, newest on top), each above the first row older than it; the
- *  older unread stays in To read, so Home never fills with the backlog. */
+ *  older unread stays in To read, so Home never fills with the backlog. On iPhone the same two lists
+ *  stay separate, with the unfinished sources first. */
 const NEW_MS = 7 * 86_400_000;
-const isNew = (i: Item, now = Date.now()) => i.status === "inbox" && !i.opened_at && !i.course && !i.archived_at && now - Date.parse(i.captured_at) < NEW_MS;
-export function continueReading(items: Item[], recent: string[], now = Date.now()): Item[] {
+const isNew = (i: Item, now: number) => i.status === "inbox" && !i.opened_at && !i.course && !i.archived_at && now - Date.parse(i.captured_at) < NEW_MS;
+export function continueReading(items: Item[], recent: string[], now = Date.now(), order: "recent" | "unfinished-first" = "recent"): Item[] {
   const newest = (a: Item, b: Item) => (touched(b) > touched(a) ? 1 : touched(b) < touched(a) ? -1 : 0);
   const byTouch = items.filter((i) => i.status === "reading").sort(newest);
   const list = reading(items, recent, byTouch);
+  const fresh = items.filter((x) => isNew(x, now)).sort(newest);
+  if (order === "unfinished-first") return [...list, ...fresh];
   let from = 0;
-  for (const i of items.filter((x) => isNew(x, now)).sort(newest)) {
+  for (const i of fresh) {
     const at = list.findIndex((x, n) => n >= from && touched(x) < touched(i));
     from = at < 0 ? list.length : at;
     list.splice(from++, 0, i);
@@ -111,11 +118,11 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
   /** `short`: the mole's two minutes after days away (D365). */
   onReview: (pick: string[] | null, short?: boolean) => void;
   onOpenSource: (id: string) => void;
-  onOpenSkill: (id: string) => void;
+  onOpenSkill: (id: string, sub?: Sub) => void;
   /** Files a source under other skills from its chips (the same picker as the source lists). */
   onRefile?: (item: Item, next: string[], before: string[], changed: Skill) => void;
   onCreateSkill?: (name: string) => Promise<Skill | undefined>;
-  /** The Mac has shortcuts to Review settings. The phone keeps Settings in its drawer. */
+  /** The Mac has shortcuts to Review settings. The phone keeps Settings on Today. */
   onSettings?: () => void;
   /** A source's and a skill's actions: the same right-click menus as in the source list and sidebar.
    *  Left out (the phone), a row has no menu at all: a long-press must not open an empty one. */
@@ -152,9 +159,10 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
   /** Try again was pressed and its read is still out: the button says so, where the old error would sit
    *  unchanged for as long as the library takes (real-use round 5). */
   const [trying, setTrying] = useState(false);
-  const refresh = useCallback(() => {
+  const refresh = useCallback((retry = false) => {
     const read = todayReads.begin();
-    ore<Today>("today").then(
+    const load = () => ore<Today>("today");
+    (retry ? rereadLocal().then(load) : load()).then(
       (t) => {
         if (!read.newest()) return;
         rememberToday(t);
@@ -179,10 +187,11 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
   }, [refresh, reload, changes, day]);
 
   const [picking, setPicking] = useState(false);
-  /** Start review shows once the skill list has loaded too: a click before it would start every skill unasked. */
-  const canStart = !!today && today.due > 0 && knowsDue(today, skills);
+  /** Never start every skill unasked if any due skill still lacks its name. */
+  const choices = pickerSkills(today, skills, skillsLoading);
+  const canStart = !!today && today.due > 0 && knowsDue(today, choices);
   /** Start review asks what to review (D80) when there is a choice; with one skill due, it just starts. */
-  const ask = useCallback(() => (today && dueSkills(today, skills).length > 1 ? setPicking(true) : onReview(null)), [today, skills, onReview]);
+  const ask = useCallback(() => (today && dueSkills(today, choices).length > 1 ? setPicking(true) : onReview(null)), [today, choices, onReview]);
 
   // ↵ starts review (D58, D80) unless focus is on something that takes Enter itself.
   useEffect(() => {
@@ -241,7 +250,9 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
   const shown = skills.filter((s) => !s.archived && (items.some((i) => i.skills.includes(s.id)) || today?.skills.some((x) => x.skill === s.id && (x.due || x.solid))));
 
   // An archived skill's sources wait off Home too (D173).
-  const reading = continueReading(items, recent).filter((i) => !archivedOnly(i.skills, skills)).slice(0, 5);
+  const now = Date.now();
+  const reading = continueReading(items, recent, now, PHONE ? "unfinished-first" : "recent").filter((i) => !archivedOnly(i.skills, skills)).slice(0, 5);
+  const firstNew = PHONE ? reading.findIndex((i) => isNew(i, now)) : -1;
 
   // Continue reading rows pick as a source list's do (F9, Finder): ⌘-click adds or drops one, ⇧-click
   // picks the run from the last one clicked, Esc clears; a plain click opens and clears.
@@ -378,7 +389,7 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
   // Once he presses a key or clicks, he has put focus where he wants it: Home stops placing it (a box he opened from
   // Home and closed hands focus back on its own, after Home's own render, CI on #606).
   useEffect(() => {
-    const mine = () => (placingFocus.current = false);
+    const mine = () => { placingFocus.current = false; backTo.current = null; };
     addEventListener("keydown", mine, true);
     addEventListener("pointerdown", mine, true);
     return () => (removeEventListener("keydown", mine, true), removeEventListener("pointerdown", mine, true));
@@ -411,6 +422,14 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
     }
   });
 
+  // Back places focus before the asynchronous plan arrives. Return it only if he hasn't moved since.
+  const restorePlan = (el: HTMLButtonElement | null) => {
+    if (!el || PHONE || blocked || !backTo.current || !el.matches(backTo.current) || document.activeElement !== placed.current) return;
+    backTo.current = null;
+    placed.current = el;
+    focusQuietly(el);
+  };
+
   const split = useSplit("ore.home-split", 1 / 3);
   const two = reading.length > 0 && shown.length > 0 && !!today;
   // The phone already shows a status until the lists arrive. Today's numbers can take longer.
@@ -433,8 +452,8 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
           <div role="alert">
             <p className="err">{error}</p>
             {/* The first screen: once he fixes what it names (the `ore` command, Bun), it comes back without a relaunch. */}
-            <button className="pill-btn" aria-busy={trying} onClick={() => (setTrying(true), refresh(), onRetry?.())}>
-              {trying ? "Trying again…" : "Try again"}
+            <button className="pill-btn" disabled={trying} aria-busy={trying} aria-label={trying ? "Trying again…" : undefined} onClick={() => (setTrying(true), refresh(true), onRetry?.())}>
+              {trying ? <Working stage="read" label="Trying again…" /> : "Try again"}
             </button>
           </div>
         )}
@@ -464,7 +483,9 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
                   </button>
                 </Hint>
               )}
-              {message && <p>{message}</p>}
+              {message === READ_NEW && !error && !skillsLoading && skills.length > 0 && !(PHONE && blocked)
+                ? <HomeTry skills={skills} reload={reload} open={openSkill} notify={notify} restore={restorePlan} />
+                : message && <p>{message}</p>}
               {/* On returning after two or more days away (D365), until the first rating. */}
               {offerShort && (
                 <p className="home-away">
@@ -496,7 +517,7 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
         {picking && today && (
           <ReviewPick
             today={today}
-            skills={skills}
+            skills={choices}
             onClose={() => setPicking(false)}
             onStart={(pick) => {
               setPicking(false);
@@ -518,8 +539,8 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
       {/* Once Today is drawn (or has failed), as the skill tiles: drawn before, the rows jumped down under his
           pointer as Today came in, and a click aimed at one landed beside it. */}
       {reading.length > 0 && (today || error) && (
-        <section className="home-cont" aria-label="Continue reading">
-          <h2 className="home-h">Continue reading</h2>
+        <section className="home-cont" aria-label={PHONE ? "Reading" : "Continue reading"}>
+          {firstNew !== 0 && <h2 className="home-h">Continue reading</h2>}
           <DndContext
             sensors={sensors}
             accessibility={{ container: document.body }}
@@ -542,21 +563,26 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
             onDragCancel={() => (setDrag(null), onDragSkill?.(null))}
           >
           <div className="home-reading">
-            {reading.map((i) => {
+            {reading.map((i, index) => {
               const at = Number(load(`ore.pos.${i.id}`) ?? 0) || 0;
+              const fresh = isNew(i, now);
+              const left = timeLeft(i, at, fresh);
+              const thumb = <Thumb item={i} iconSize={16} format={PHONE ? kindOf(i) : undefined} />;
               return (
-                // The title is the row's one control (a button inside a button reads as one to a screen reader);
-                // the skill chips and ⋯ sit beside it. A click anywhere else on the row still opens it.
-                <WithMenu key={i.id} actions={sourceMenu ? () => actionsFor(i) : []} hold>
+                <Fragment key={i.id}>
+                {index === firstNew && <h2 className="home-h">New to read</h2>}
+                {/* The title is the row's one control (a button inside a button reads as one to a screen reader);
+                    the skill chips and ⋯ sit beside it. A click anywhere else on the row still opens it. */}
+                <WithMenu actions={sourceMenu ? () => actionsFor(i) : []} hold>
                 <HomeRow id={i.id} drags={!!onDropOnSkill && renaming !== i.id} className={`home-read${picked.includes(i.id) ? " sel" : ""}`} aria-selected={picked.length ? picked.includes(i.id) : undefined} onClick={(e) => !(e.target as Element).closest("button, a, input, .chips, .more") && clickRow(e, i)}>
                   {/* One wide box for every picture, so the pictures and the titles line up (D341); a cover
                       shown whole in it stands on a blurred copy of itself. How far he is, as a line on the
                       picture's foot (D327); the hint says it in words. */}
-                  {isNew(i) ? (
-                    <span className="thumb-at" style={backdrop(i)}><Thumb item={i} iconSize={16} /></span>
+                  {fresh ? (
+                    <span className="thumb-at" style={backdrop(i)}>{thumb}</span>
                   ) : (
                     <Hint text={`${Math.round(at * 100)}% read`}>
-                      <span className="thumb-at" style={backdrop(i)}><Thumb item={i} iconSize={16} /><ThumbLine share={at} /></span>
+                      <span className="thumb-at" style={backdrop(i)}>{thumb}<ThumbLine share={at} /></span>
                     </Hint>
                   )}
                   <span className="home-text">
@@ -573,9 +599,8 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
                   {/* Under the title, what he picks a source by (Readwise Reader's row): how long is left of it,
                       where it is from and who made it, then its skills. What doesn't fit drops whole, from the end. */}
                   <span className="home-meta">
-                    {/* Not opened yet: this one says it is new, where the others show how far he is. */}
-                    {isNew(i) && <span className="home-new">New</span>}
-                    {timeLeft(i, at, isNew(i)) && <span className="home-left">{timeLeft(i, at, isNew(i))}</span>}
+                    {!PHONE && fresh && <span className="home-new">New</span>}
+                    {left && <span className="home-left">{left}</span>}
                     {i.course ? <span className="course-of">{i.course.title}</span> : siteOf(i.url) && <span className="home-site">{siteOf(i.url)}</span>}
                     {i.author?.trim() && <span className="home-by">{i.author.trim()}</span>}
                     {onRefile && onCreateSkill && (
@@ -589,6 +614,7 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
                   {sourceMenu && <MoreButton label="Source actions" actions={() => actionsFor(i)} hoverOnly />}
                 </HomeRow>
                 </WithMenu>
+                </Fragment>
               );
             })}
           </div>
@@ -639,7 +665,9 @@ function SkillTile({ skill: s, strength: k, onOpen, onStart, more, ...trigger }:
   const lv = k?.level ?? 0;
   const p = levelProgress({ solid: k?.solid ?? 0, level: lv, next_level_at: k?.next_level_at ?? 5 });
   // Its next due questions fan out under the tile while he hovers or focuses it (D154), read once per visit.
-  const [fan, setFan] = useState<DueEntry[] | null>(null);
+  const [fan, setFan] = useState<DueEntry[]>([]);
+  const requested = useRef(false);
+  const [showFan, setShowFan] = useState(false);
   const due = k?.due ?? 0;
   const tile = (
     <div {...trigger} className="home-skill" data-id={s.id} data-color={s.color} onClick={(e) => !(e.target as Element).closest("button, a, input") && onOpen()}>
@@ -669,12 +697,21 @@ function SkillTile({ skill: s, strength: k, onOpen, onStart, more, ...trigger }:
     </div>
   );
   if (!due || PHONE) return tile;
+  function preview(open: boolean) {
+    // F2149. The hover delay can end after a menu opens. A preview on top would take Escape.
+    if (open && document.querySelector('[role="menu"][data-state="open"]')) return;
+    setShowFan(open);
+    // Focus and pointer entry can both finish their delays before the first read answers.
+    if (!open || requested.current) return;
+    requested.current = true;
+    void ore<DueEntry[]>("due", opt("skill", s.id), opt("limit", "3")).then(setFan, () => setFan([]));
+  }
   return (
-    <HoverCard.Root openDelay={300} closeDelay={150} onOpenChange={(open) => open && fan === null && ore<DueEntry[]>("due", opt("skill", s.id), opt("limit", "3")).then(setFan, () => setFan([]))}>
+    <HoverCard.Root open={showFan} onOpenChange={preview} openDelay={300} closeDelay={150}>
       <HoverCard.Trigger asChild>{tile}</HoverCard.Trigger>
       <HoverCard.Portal>
         <HoverCard.Content className="skill-fan" side="bottom" align="start" sideOffset={6} collisionPadding={8} aria-label={`Next due in ${s.name}`}>
-          {(fan ?? []).map((c, i) => (
+          {fan.map((c, i) => (
             <button key={c.id} className="skill-fan-q" style={{ "--i": i } as CSSProperties} onClick={onStart}>
               <ExerciseText text={c.question} inline />
             </button>
@@ -685,6 +722,67 @@ function SkillTile({ skill: s, strength: k, onOpen, onStart, more, ...trigger }:
   );
 }
 
+const READ_NEW = "All caught up. Read something new.";
+
+/** One route back to the most recently touched active plan. Unlike the Review check-in, this
+ *  includes today. Read only in the generic status slot, including when the iPhone uncovers
+ *  Today after the Reader or Forge closes, so late saves wake this newly mounted view. */
+function HomeTry({ skills, reload, open, notify, restore }: {
+  skills: Skill[];
+  reload: number;
+  open: (skill: string, sub: Sub) => void;
+  notify: Notify;
+  restore: Ref<HTMLButtonElement>;
+}) {
+  const changes = useLibraryChanges();
+  const [tries, setTries] = useState<Try[]>([]);
+  useEffect(() => {
+    let live = true;
+    ore<Try[]>("tries", "--now").then(
+      (all) => live && setTries(Array.isArray(all) ? [...all].sort((a, b) => b.ts.localeCompare(a.ts)) : []),
+      () => live && setTries([]),
+    );
+    return () => { live = false; };
+  }, [changes, reload]);
+  const plan = tries.find((t) => t.active && t.status === "open" && skills.some((s) => s.id === t.activeSkill && !s.archived));
+  const skill = plan && skills.find((s) => s.id === plan.activeSkill);
+  const key = plan ? `ore.home-hide.${plan.id}` : "";
+  const hidden = useSyncExternalStore(watchHidden, () => !!key && load(key) === "1");
+  if (!plan || !skill) return <p className="home-try">{READ_NEW}</p>;
+  const openPlan = () => {
+    focusOnBack = `.home-try[data-try="${CSS.escape(plan.id)}"] .home-try-open`;
+    open(skill.id, `try:${plan.id}`);
+  };
+  const toggle = () => void change(notify, {
+    key,
+    kind: "quiet",
+    message: hidden ? "Plan shown" : "Plan hidden",
+    write: async (on) => {
+      if (on !== hidden) localStorage.setItem(key, "1");
+      else localStorage.removeItem(key);
+      hiddenListeners.forEach((f) => f());
+    },
+  });
+  return (
+    <div className="home-try" data-try={plan.id}>
+      {hidden ? <p>{READ_NEW}</p> : (
+        <button ref={restore} className="home-try-open" onClick={openPlan}>
+          <span>Trying now · {skill.name} · Forge</span>
+          <span>{tryLabel(plan)}</span>
+        </button>
+      )}
+      <button className="home-try-toggle" onClick={toggle}>{hidden ? "Show plan" : "Hide"}</button>
+    </div>
+  );
+}
+
+// An Undo may come from a previous visit to Home. Keep only the id on this device, never the text.
+const hiddenListeners = new Set<() => void>();
+function watchHidden(f: () => void) {
+  hiddenListeners.add(f);
+  return () => void hiddenListeners.delete(f);
+}
+
 /** `empty`: nothing to read, so the empty library's line below says what to do, not "Read something new". */
 function subline(t: Today, empty?: boolean): string {
   if (!t.counts) return t.due ? "Today is off. Exercises are ready if you feel like it." : "Today is off.";
@@ -692,11 +790,11 @@ function subline(t: Today, empty?: boolean): string {
   if (t.met && t.active_ms < t.goal_ms) return t.new_waiting ? `All caught up, so today counts. ${waiting(t)}` : "All caught up, so today counts.";
   if (t.met) return t.caught_up ? (t.new_waiting ? `Goal met. ${waiting(t)}` : "Goal met and all caught up.") : "Goal met. The rest is extra.";
   if (t.due) return "";
-  return t.new_waiting ? `All caught up. ${waiting(t)}` : empty ? "" : "All caught up. Read something new.";
+  return t.new_waiting ? `All caught up. ${waiting(t)}` : empty ? "" : READ_NEW;
 }
 
 /** New cards the daily limits held back (D65), so "caught up" never reads as "there's nothing left". */
-export function waiting(t: Today): string {
+export function waiting(t: Pick<Today, "new_waiting" | "new_per_day">): string {
   const n = t.new_waiting;
   const cards = count(n, "new exercise");
   if (!t.new_per_day) return `${cards} wait. New exercises are off in Settings.`;

@@ -9,13 +9,22 @@ on:
   workflow_dispatch:
   # A PR that changes how the release is built builds one too, so a broken release shows before the tag.
   pull_request:
-    paths: [.github/workflows/release.yml, apps/desktop/src-tauri/**, apps/desktop/scripts/bundle-cli.ts]
+    paths:
+      - .github/workflows/release.yml
+      - apps/desktop/src-tauri/**
+      - apps/desktop/scripts/bundle-cli.ts
+      - apps/desktop/scripts/compile-cli.ts
+      - apps/desktop/scripts/build-mac.sh
+      - apps/desktop/scripts/check-bundle.ts
+      - apps/desktop/scripts/check-dmg.sh
 # Read only: a PR's build runs with a token that can't push. Only the release job below, on a tag, can write.
 permissions:
   contents: read
 jobs:
   mac:
-    runs-on: macos-15
+    # Use the phone build’s ARM runner. Two Mac builds sat unassigned for the
+    # entire queue window on macos-15. The app’s minimum version stays in Tauri.
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -23,11 +32,29 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      # A PR's build is signed ad hoc: the Apple secrets reach only tags and "Run workflow".
-      - name: Ad hoc signing for a PR
-        if: github.event_name == 'pull_request'
-        run: echo "APPLE_SIGNING_IDENTITY=-" >> "$GITHUB_ENV"
-      - name: Signing, if the Apple secrets are set
+      - name: Mac command handling, library access and atomic bundle exchange on a temporary destination
+        run: |
+          bun apps/desktop/test/cli-resolution.ts
+          dir=$(mktemp -d "$RUNNER_TEMP/ore-swap.XXXXXX")
+          for module in cli sync_assets; do
+            rustc --edition=2021 --test "apps/desktop/src-tauri/src/$module.rs" -o "$dir/$module"
+            "$dir/$module"
+          done
+          swiftc apps/desktop/scripts/swap.swift -o "$dir/swap"
+          cd "$dir"
+          mkdir active staged
+          touch active/old staged/new
+          ./swap active staged
+          test -e active/new
+          test -e staged/old
+          if ./swap active missing; then exit 1; fi
+          test -e active/new
+          ./swap active staged
+          test -e active/old
+          test -e staged/new
+      # A PR never receives an Apple credential. No secrets are written to GITHUB_ENV.
+      - name: Check release signing settings
+        id: signing
         if: github.event_name != 'pull_request'
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
@@ -37,38 +64,63 @@ jobs:
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          if [ -n "$APPLE_CERTIFICATE" ]; then
-            for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
-              { echo "$v<<EOV"; printenv "$v"; echo "EOV"; } >> "$GITHUB_ENV"
-            done
-          else
-            echo "APPLE_SIGNING_IDENTITY=-" >> "$GITHUB_ENV"
+          fields=(APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID)
+          count=0
+          for field in "${fields[@]}"; do
+            if [ -n "${!field}" ]; then count=$((count+1)); fi
+          done
+          if [ "$count" -eq 0 ]; then exit 0; fi
+          if [ "$count" -ne "${#fields[@]}" ] || [ "$APPLE_SIGNING_IDENTITY" = "-" ]; then
+            echo 'Incomplete Developer ID settings. Check the six Apple secrets listed in README.md.'
+            exit 1
           fi
-      - run: bun run tauri build --config src-tauri/tauri.release.json
+          echo 'developer=true' >> "$GITHUB_OUTPUT"
+      - name: Import the release certificate into a temporary keychain
+        if: steps.signing.outputs.developer == 'true'
+        uses: apple-actions/import-codesign-certs@288b8ec97b82c66b6f2a6baaf7acc8dfbcbe331c # v7.2.0
+        with:
+          p12-file-base64: ${{ secrets.APPLE_CERTIFICATE }}
+          p12-password: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+      - name: Sign the helper separately and exercise the packaged app
         working-directory: apps/desktop
         env:
+          APPLE_SIGNING_IDENTITY: ${{ steps.signing.outputs.developer == 'true' && secrets.APPLE_SIGNING_IDENTITY || '-' }}
           CARGO_TARGET_DIR: ${{ github.workspace }}/target
+        run: sh scripts/build-mac.sh
       # The Mac shell's Rust, with the macOS-only code a Linux runner never compiles. Warnings fail it: clippy's
       # defaults are likely bugs, not style. After the build, which makes the dist/ and CLI the crate embeds.
       - run: cargo clippy --manifest-path apps/desktop/src-tauri/Cargo.toml --all-targets -- -D warnings
         env:
           CARGO_TARGET_DIR: ${{ github.workspace }}/target
-      - name: The bundled CLI starts and reads a library
+      - name: Put the verified app and Applications shortcut in a read-only image
         run: |
-          cli=$(ls apps/desktop/src-tauri/binaries/ore-cli-*)
-          export ORE_LIBRARY="$RUNNER_TEMP/lib"
-          "$cli" init "$ORE_LIBRARY" --json > /dev/null
-          "$cli" skills add Piano --json > /dev/null
-          "$cli" add --stdin --no-enrich --json <<< "# Notes on recall
-
-          Retrieval beats rereading." > /dev/null
-          "$cli" ls --json | grep -q "Notes on recall"
-          "$cli" search recall --json | grep -q "Notes on recall"
-      - name: Ore.dmg
+          set -eu
+          stage=$(mktemp -d "$RUNNER_TEMP/ore-dmg.XXXXXX")
+          ditto target/release/bundle/macos/Ore.app "$stage/Ore.app"
+          ln -s /Applications "$stage/Applications"
+          version=$(jq -er '.version | select(test("^[0-9]+[.][0-9]+[.][0-9]+([+-][a-zA-Z0-9.-]+)?$"))' apps/desktop/src-tauri/tauri.conf.json)
+          image="Ore-$version.dmg"
+          # Include filesystem overhead. Some macOS versions make an image too small for the CLI.
+          size=$(du -sk "$stage" | cut -f1)
+          hdiutil create -srcfolder "$stage" -size "$((size + 65536))k" -fs HFS+ -volname Ore -format UDZO "$image"
+          echo "DMG=$image" >> "$GITHUB_ENV"
+      - name: Sign and notarize the distribution image
+        if: steps.signing.outputs.developer == 'true'
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          version=$(jq -r .version apps/desktop/src-tauri/tauri.conf.json)
-          cp target/release/bundle/dmg/*.dmg "Ore-$version.dmg"
-          echo "DMG=Ore-$version.dmg" >> "$GITHUB_ENV"
+          codesign --sign "$APPLE_SIGNING_IDENTITY" --timestamp --identifier com.tylerpoelking.ore.dmg "$DMG"
+          xcrun notarytool submit "$DMG" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_PASSWORD" \
+            --wait --timeout 20m --output-format json > "$RUNNER_TEMP/notary.json"
+          jq -e '.status == "Accepted"' "$RUNNER_TEMP/notary.json"
+          xcrun stapler staple "$DMG"
+          xcrun stapler validate "$DMG"
+          codesign --verify --strict "$DMG"
+      - name: Check the downloaded copy before uploading it
+        run: sh apps/desktop/scripts/check-dmg.sh "$DMG" target/release/bundle/macos/Ore.app
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ore-dmg

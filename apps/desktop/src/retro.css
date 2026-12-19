@@ -29,7 +29,7 @@
   --text: #e4e4e2;
   --text-read: #cfcfcc;
   --muted: #acacaa;
-  --faint: #989896; /* At least 4.5:1 even on --float-hover. */
+  --faint: #a0a09e; /* At least 4.5:1 even on --float-active, a picked row in a menu or sheet (#989896 read 4.2:1 there, F1579). */
   --lift: none;
   --paper: #e4e4e2; /* the flat light of buttons and an inverted selection */
   --ink: #1b1b1b;
@@ -104,10 +104,6 @@
 :root.phone .skill-page .skill-card .card-head { margin-bottom: 15px; }
 .skill-page :is(.head-tab, .head-tab.on, .head-tab-after) { border-color: transparent; background: none; }
 .skill-page .head-tab.on .head-tab-btn { padding-left: 0; }
-:where(:root:not(.phone)) .skill-col.rail { gap: 16px; }
-:where(:root:not(.phone)) .skill-col.rail > .skill-card { background: var(--bg-raised); border-radius: 14px; padding: 14px 18px 18px; }
-:where(:root:not(.phone)) .skill-col.rail > .skill-note { padding-left: 30px; }
-:where(:root:not(.phone)) .skill-col.rail:has(.note-editor) { margin-left: 0; padding-left: 0; }
 
 /* Home is an open page (Style rules: one level of boxes): sections are a label set apart by space (D329), skills are rows. */
 .home-today, .home-cont, .home-skill { border-radius: 0; box-shadow: none; background: transparent; border: 0; }
@@ -158,6 +154,17 @@
 .head-tab-after .view-menu { width: 22px; height: 22px; margin: 0; padding: 0; justify-content: center; }
 .list-bar { margin: 0 max(22px, calc((100% - 1120px) / 2)) 6px; padding: 6px 0 0; border-bottom: 1px solid var(--border); /* edge: shelf */ }
 .list-bar > :not(.head-tabs) { margin-bottom: 4px; }
+/* All sources has space to name the reading lists. The check by itself looked like Finish. */
+.source-bar { container: sources / inline-size; flex-wrap: wrap; row-gap: 8px; }
+.source-bar .head-tab-name { grid-template-columns: 1fr; }
+.source-bar .head-tab-name > * { padding-left: 6px; opacity: 1; }
+.source-bar .head-tab:not(.on) .head-tab-name > * { font-weight: 500; color: var(--muted); }
+.source-bar .head-tab.on .head-tab-name > * { color: var(--text); }
+.source-bar .view-menu { flex: none; margin-left: 0; padding-inline: 6px; color: var(--muted); font-size: 13px; }
+@container sources (max-width: 630px) {
+  .source-bar .filter { order: 1; width: 100%; margin-left: 0; }
+  .source-bar .view-menu { margin-left: auto; }
+}
 /* The grow is for a click (the tab list carries data-grow from a pointer press); keys switch at once. */
 @media (prefers-reduced-motion: no-preference) {
   .head-tabs-list[data-grow] .head-tab-name { transition: grid-template-columns var(--t-3) var(--ease-out); }
@@ -349,6 +356,7 @@
   :root[data-page="light"] .reader-pane,
   :root[data-page="light"] .settings-sample,
   :root[data-page="light"].phone .phone-source:not(:has(.reader.noting)) > .phone-bar,
+  :root[data-page="light"].phone .phone-source .reader > .empty-state.err,
   :root[data-page="light"].phone .looks-sheet {
     --text: #000000;
     --text-read: #17181b;

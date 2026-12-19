@@ -1,3 +1,4 @@
+import { hasMark } from "./marks.ts";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { quoteSelector } from "./anchoring.ts";
@@ -140,10 +141,10 @@ function apply(lib: Library, item: Item, c: Omit<Cut, "removed" | "before" | "af
   const len = cut.text.length;
   for (const a of readAnnotations(item)) {
     // A question whose passage is already cut still refers to the old body.
-    if (a.intent === "question" && body.slice(a.start, a.end) !== a.exact) continue;
+    if (hasMark(a, "question") && body.slice(a.start, a.end) !== a.exact) continue;
     if (a.end <= cut.at) continue;
     if (a.start >= end) reviseAnnotation(item, a, quoteSelector(next, a.start - len, a.end - len));
-    else if (a.intent !== "question") {
+    else if (!hasMark(a, "question")) {
       cut.removed.push(a);
       reviseAnnotation(item, a, { status: "deleted" });
     } else cut.retained!.push(a);
@@ -183,7 +184,7 @@ export async function takeEnd(lib: Library, ref: string, id: string, mark: Mark)
     const cut: Cut = { ...was, at: item.body.length - was.text.length, removed: [] };
     const next = item.body.slice(0, cut.at);
     for (const a of readAnnotations(item))
-      if (a.end > cut.at && a.intent !== "question") {
+      if (a.end > cut.at && !hasMark(a, "question")) {
         cut.removed.push(a);
         reviseAnnotation(item, a, { status: "deleted" });
       }
@@ -278,13 +279,13 @@ export async function restoreCut(lib: Library, ref: string, cutId: string): Prom
     const moved = at - cut.at;
     const live = readAnnotations(item);
     // Old receipts did not save the questions: recognize their unchanged quote at its old position.
-    const retained = cut.retained ?? live.filter((a) => a.intent === "question" && a.end > cut.at && a.start < cut.at + len
+    const retained = cut.retained ?? live.filter((a) => hasMark(a, "question") && a.end > cut.at && a.start < cut.at + len
       && next.slice(a.start + moved, a.end + moved) === a.exact && body.slice(a.start, a.end) !== a.exact);
     const kept = new Map(retained.map((a) => [a.id, a]));
     for (const a of live) {
       const was = kept.get(a.id);
       if (was && a.exact === was.exact && a.start === was.start && a.end === was.end) reviseAnnotation(item, a, quoteSelector(next, was.start + moved, was.end + moved));
-      else if (a.start >= at && (a.intent !== "question" || body.slice(a.start, a.end) === a.exact))
+      else if (a.start >= at && (!hasMark(a, "question") || body.slice(a.start, a.end) === a.exact))
         reviseAnnotation(item, a, quoteSelector(next, a.start + len, a.end + len));
     }
     const now = new Map(latestRevs(annotationRevs(item.dir)).map((a) => [a.id, a]));

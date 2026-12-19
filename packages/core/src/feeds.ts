@@ -1,13 +1,15 @@
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
+import { sourceCatalog, waitingForDetails, type SourceRow } from "./catalog.ts";
 import { readAnnotations } from "./annotations.ts";
-import { loadYaml, parseYaml } from "./frontmatter.ts";
-import { appendJsonl, deviceLog, readLog, writeAtomic } from "./fsutil.ts";
+import { loadYaml, parseYaml, stringifyFrontmatter } from "./frontmatter.ts";
+import { forgetPreview, redoVersion, releaseForRedo, sameKeptPost } from "./feed-undo.ts";
+import { appendJsonl, deviceLog, readLog, sha256, writeAtomic } from "./fsutil.ts";
 import { nowIso } from "./ids.ts";
 import { unreachable } from "./ingest/check.ts";
-import { addSource, linkKey } from "./ingest/index.ts";
-import { allItems, findItem, keepPreview, listItems, updateItemMeta, type AiStamp, type Item } from "./items.ts";
+import { addSource, linkKey, type Turn } from "./ingest/index.ts";
+import { findItem, keepPreview, type AiStamp, type Item } from "./items.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
 import { readNotes } from "./notes.ts";
@@ -32,9 +34,17 @@ const FeedsFile = z.object({ feeds: z.array(FeedSchema).default([]) });
 
 /** `summary`: the feed's own first words about the post, as text, cut short. Only the AI's line on what the post
  *  would teach reads it (D384); the Feed is never sent it. */
-export type Post = { feed: string; url: string; title: string; author?: string; published?: string; image?: string; summary?: string };
+const PostSchema = z.object({
+  feed: z.string(), url: z.string(), title: z.string(), author: z.string().optional(), published: z.string().optional(),
+  image: z.string().optional(), summary: z.string().optional(),
+});
+export type Post = z.infer<typeof PostSchema>;
 /** `failing_since`: the first of the failed checks in a row, set when the feed had read fine before them. */
-type Cache = { generation?: number; feeds: Record<string, { generation?: number; checked_at: string; error?: string; failing_since?: string; posts: Post[] }> };
+const CachedFeed = z.object({
+  generation: z.number().int().nonnegative().optional(), checked_at: z.string(), error: z.string().optional(),
+  failing_since: z.string().optional(), posts: z.array(PostSchema),
+});
+type Cache = { generation?: number; feeds: Record<string, z.infer<typeof CachedFeed>> };
 /** A feed that read fine and now fails is given a day before the Feed says so (2026-12-04, F1221): most
  *  failures are the feed's server stumbling, his posts stay, and a red line he can do nothing about is noise. One
  *  that never read says so at once. Reopen if he misses a feed that died because the line came a day late. */
@@ -82,7 +92,13 @@ const writeFeeds = (lib: Library, feeds: Feed[]) => writeAtomic(feedsPath(lib), 
 
 function readCache(lib: Library): Cache {
   try {
-    return JSON.parse(readFileSync(cachePath(lib), "utf8")) as Cache;
+    const { feeds, generation } = JSON.parse(readFileSync(cachePath(lib), "utf8"));
+    // The cache is disposable per subscription. One bad entry should not clear other offline posts.
+    const valid = Object.entries(feeds).flatMap(([url, value]) => {
+      const entry = CachedFeed.safeParse(value);
+      return entry.success ? [[url, entry.data] as const] : [];
+    });
+    return { feeds: Object.fromEntries(valid), generation: Number.isSafeInteger(generation) && generation >= 0 ? generation : 0 };
   } catch {
     return { feeds: {} };
   }
@@ -538,17 +554,17 @@ export async function setFeed(lib: Library, ref: string, patch: { title?: string
 
 /** Fetches every feed (or the named ones) and caches their posts; a feed that fails keeps its last
  *  posts and says why. Also clears previews left behind. */
-export async function refreshFeeds(lib: Library, only?: string[]): Promise<{ checked: number; failed: { feed: string; error: string }[] }> {
+export async function refreshFeeds(lib: Library, only?: string[], turn: Turn = (f) => f()): Promise<{ checked: number; failed: { feed: string; error: string }[] }> {
   // Reserve an order on disk, shared by separate CLI processes. Never hold the
   // library lock over the network; later refreshes and Follow can still finish.
-  const { feeds, generation } = await withLock(paths.lock(lib), () => {
+  const { feeds, generation } = await turn(() => withLock(paths.lock(lib), () => {
     const feeds = listFeeds(lib).filter((f) => !only?.length || only.includes(f.url));
     const cache = readCache(lib);
     const generation = (cache.generation ?? 0) + 1;
     cache.generation = generation;
     writeAtomic(cachePath(lib), JSON.stringify(cache));
     return { feeds, generation };
-  });
+  }));
   const results = await Promise.all(
     feeds.map(async (f) => {
       try {
@@ -559,23 +575,25 @@ export async function refreshFeeds(lib: Library, only?: string[]): Promise<{ che
       }
     }),
   );
-  await withLock(paths.lock(lib), () => {
-    const all = listFeeds(lib);
-    const cache = readCache(lib);
-    const now = nowIso();
-    for (const r of results) {
-      if (!all.some((f) => f.url === r.f.url && f.followed_at === r.f.followed_at)) continue;
-      const prev = cache.feeds[r.f.url];
-      if ((prev?.generation ?? 0) > generation) continue;
-      cache.feeds[r.f.url] = "error" in r
-        ? { generation, checked_at: now, error: r.error, ...(prev && !prev.error ? { failing_since: now } : prev?.failing_since ? { failing_since: prev.failing_since } : {}), posts: prev?.posts ?? [] }
-        : { generation, checked_at: now, posts: r.posts };
-    }
-    for (const url of Object.keys(cache.feeds)) if (!all.some((f) => f.url === url)) delete cache.feeds[url];
-    writeAtomic(cachePath(lib), JSON.stringify(cache));
+  await turn(async () => {
+    await withLock(paths.lock(lib), () => {
+      const all = listFeeds(lib);
+      const cache = readCache(lib);
+      const now = nowIso();
+      for (const r of results) {
+        if (!all.some((f) => f.url === r.f.url && f.followed_at === r.f.followed_at)) continue;
+        const prev = cache.feeds[r.f.url];
+        if ((prev?.generation ?? 0) > generation) continue;
+        cache.feeds[r.f.url] = "error" in r
+          ? { generation, checked_at: now, error: r.error, ...(prev && !prev.error ? { failing_since: now } : prev?.failing_since ? { failing_since: prev.failing_since } : {}), posts: prev?.posts ?? [] }
+          : { generation, checked_at: now, posts: r.posts };
+      }
+      for (const url of Object.keys(cache.feeds)) if (!all.some((f) => f.url === url)) delete cache.feeds[url];
+      writeAtomic(cachePath(lib), JSON.stringify(cache));
+    });
+    await clearPreviews(lib);
+    clearKeptLater(lib);
   });
-  await clearPreviews(lib);
-  clearKeptLater(lib);
   return { checked: feeds.length, failed: results.flatMap((r) => ("error" in r ? [{ feed: r.f.url, error: r.error! }] : [])) };
 }
 
@@ -636,7 +654,14 @@ export function markLater(lib: Library, urls: string[], on = true): void {
 export function clearKeptLater(lib: Library): void {
   const on = [...laterMarks(lib)].filter(([, m]) => m.on);
   if (!on.length) return;
-  const kept = new Set(allItems(lib).flatMap((i) => (i.meta.url ? [linkKey(i.meta.url)] : [])));
+  const kept = new Set<string>();
+  const links = new Set(on.map(([key]) => key));
+  for (const { meta, unavailable } of sourceCatalog(lib)) {
+    if (unavailable || meta.preview || !meta.url || !links.has(linkKey(meta.url))) continue;
+    // Clearing a mark is a write. Check the file, even when the catalog matched.
+    const item = findItem(lib, meta.id);
+    if (!item.meta.preview && item.meta.url) kept.add(linkKey(item.meta.url));
+  }
   const done = on.filter(([key]) => kept.has(key)).map(([key, m]) => m.post?.url ?? key);
   if (done.length) markLater(lib, done, false);
 }
@@ -647,13 +672,10 @@ export type FeedPost = Post & { read: boolean; feed_title: string; preview?: str
 export type FeedView = { feeds: (Feed & { checked_at?: string; error?: string })[]; posts: FeedPost[]; kept: number };
 
 /** The Feed: posts from the last two weeks and the ones he put on Later (`later`), newest first, without the ones he kept as sources. */
-export function feedView(lib: Library, now = new Date(), withSummary = false): FeedView {
+export function feedView(lib: Library, now = new Date(), withSummary = false, catalog?: Pick<SourceRow, "meta">[]): FeedView {
   const feeds = listFeeds(lib);
   const cache = readCache(lib);
   const read = readSet(lib);
-  // The same link written another way (http, www, tags) is the same post, as when adding it.
-  const kept = new Set(allItems(lib).flatMap((i) => (i.meta.url ? [linkKey(i.meta.url)] : [])));
-  const previews = new Map(listItems(lib, { preview: true }).flatMap((i) => (i.meta.url ? [[linkKey(i.meta.url), i.meta.id] as const] : [])));
   const later = new Map([...laterMarks(lib)].filter(([, m]) => m.on));
   const teach = readTeach(lib).lines;
   const seen = new Set<string>();
@@ -666,6 +688,16 @@ export function feedView(lib: Library, now = new Date(), withSummary = false): F
     })
     // After the feeds' own posts, so a Later post still listed shows as its feed has it now.
     .concat([...later.values()].flatMap((m) => (m.post ? [{ ...m.post, feed_title: feeds.find((f) => f.url === m.post!.feed)?.title ?? m.post.feed_title, listed: false }] : [])));
+  // Active and archived sources both count. A preview is still a post. An empty
+  // Feed needs neither a catalog nor a file walk, even on a brand new library.
+  const kept = new Set<string>();
+  const previews = new Map<string, string>();
+  if (all.length) for (const { meta } of catalog ?? sourceCatalog(lib)) {
+    if (!meta.url) continue;
+    const key = linkKey(meta.url);
+    if (meta.preview) previews.set(key, meta.id);
+    else kept.add(key);
+  }
   // The recent posts he kept as sources: they leave the Feed, and an empty Feed says where they went.
   const saved = new Set(all.filter((p) => p.listed && kept.has(linkKey(p.url))).map((p) => linkKey(p.url)));
   const posts = all
@@ -705,42 +737,70 @@ export async function openPost(lib: Library, url: string): Promise<Item> {
   return item;
 }
 
-/** A preview with anything of his in it: a highlight or a line in its source note. */
-const hasHisWork = (item: Item) => readAnnotations(item).some((a) => a.status !== "deleted") || readNotes(item).trim() !== "";
+/** The Undo receipt stays on one device. The captured text digest travels
+ *  with the post, so a Finder edit still counts as his work on another. */
+function hasHisWork(item: Item) {
+  const waiting = readdirSync(item.dir).some(waitingForDetails);
+  if (waiting) throw new Error("This post’s notes or highlights are in iCloud. Download them and try again.");
+  return sha256(item.body) !== item.meta.text_sha256 || readAnnotations(item).some((a) => a.status !== "deleted") || readNotes(item).trim() !== "";
+}
 
-/** Leaving a previewed post: kept if he highlighted or wrote in it, else deleted. Decided under the
- *  lock from the source as it is then, so a note or highlight saved while this waited keeps it. */
-export async function closePost(lib: Library, id: string): Promise<"kept" | "dropped" | "source"> {
+/** Leaving a previewed post keeps his work and drops an untouched preview.
+ *  A guarded Undo leaves the preview available for Redo until normal cleanup.
+ *  Decide under the lock so a note or highlight saved while this waited keeps it. */
+export async function closePost(lib: Library, id: string): Promise<"kept" | "dropped" | "source" | "preview"> {
+  return (await closePreview(lib, id))!;
+}
+
+async function closePreview(lib: Library, id: string, expiredBefore?: number) {
   const r = await withLock(paths.lock(lib), () => {
     const item = findItem(lib, id);
     if (!item.meta.preview) return "source";
+    // Even a damaged catalog cannot authorize deletion. Check age and contents under the lock.
+    if (expiredBefore !== undefined && !(Date.parse(item.meta.preview) <= expiredBefore)) return;
     if (hasHisWork(item)) return "kept";
+    const redo = redoVersion(lib, item);
+    if (redo === "changed") return "kept";
+    if (redo && expiredBefore === undefined) return "preview";
     rmSync(item.dir, { recursive: true, force: true });
+    if (redo) forgetPreview(lib, item);
     return "dropped";
   });
   if (r === "kept") await keepPreview(lib, id);
-  if (r !== "dropped") clearKeptLater(lib);
+  if (r === "kept" || r === "source") clearKeptLater(lib);
   return r;
 }
 
-/** A post his one highlight kept, and he cancelled that highlight (Esc on a fresh selection, D15): an unsaved
- *  preview again, as if he had not selected (D107). Only a post of a feed he follows or has on Later, with nothing
- *  of his left in it and not finished: a source he added himself is never made a preview. */
-export async function unkeepPost(lib: Library, id: string): Promise<boolean> {
-  const posts = new Set([...Object.values(readCache(lib).feeds).flatMap((c) => c.posts).map((p) => linkKey(p.url)), ...laterMarks(lib).keys()]);
-  let done = false;
-  await updateItemMeta(lib, id, (m) => {
+/** Return an open post to a preview when he cancels its only highlight (D15)
+ *  or undoes an import. Only while the feed or Later still lists it, before
+ *  he finishes it and with none of his work left in it (D107). */
+export async function unkeepPost(lib: Library, id: string, expectedVersion?: string): Promise<boolean> {
+  return withLock(paths.lock(lib), () => {
     const item = findItem(lib, id);
-    done = !m.preview && m.status !== "done" && !!m.url && posts.has(linkKey(m.url)) && !hasHisWork(item);
-    return done ? { ...m, preview: nowIso() } : m;
+    const m = item.meta;
+    if (m.preview || m.status === "done" || !m.url) return false;
+    // Ask what Feed would list without the saved source. An old cache or a cleared Later mark offers no way back.
+    const key = linkKey(m.url);
+    if (!feedView(lib, new Date(), false, []).posts.some((p) => linkKey(p.url) === key)) return false;
+    // The receipt covers the entire document, including hand edits to its body.
+    if (expectedVersion !== undefined && !sameKeptPost(lib, item, expectedVersion)) return false;
+    if (hasHisWork(item)) return false;
+    const saved = stringifyFrontmatter({ ...m, preview: nowIso() }, item.body);
+    if (expectedVersion) releaseForRedo(lib, item, expectedVersion, saved);
+    else writeAtomic(item.docPath, saved);
+    return true;
   });
-  return done;
 }
 
 /** Previews the app left behind (it quit with one open): kept if they hold his work, else deleted. */
 export async function clearPreviews(lib: Library, now = Date.now()): Promise<void> {
-  for (const item of listItems(lib, { preview: true })) {
-    if (now - Date.parse(item.meta.preview!) < PREVIEW_MS) continue;
-    await closePost(lib, item.meta.id);
+  const before = now - PREVIEW_MS;
+  for (const { meta, unavailable } of sourceCatalog(lib)) {
+    if (unavailable || !meta.preview || !(Date.parse(meta.preview) <= before)) continue;
+    try {
+      await closePreview(lib, meta.id, before);
+    } catch {
+      // Cleanup is best effort. A missing or unreadable post must not hold up other subscriptions.
+    }
   }
 }

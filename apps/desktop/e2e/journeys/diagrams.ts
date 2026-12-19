@@ -39,7 +39,7 @@ journey("diagram: opens in a sheet centred over the window, ⇧⌘↵ gives it t
   await until("the drawing goes with its note", async () => (await page.locator(".diagram").count()) === 0);
   await page.getByRole("tab", { name: "Source note" }).click();
   await until("the link is still in the note", async () => (await page.locator(".note-editor .note-diagram-view > svg").count()) === 1);
-  // A press whose drawing is redrawn before the release (the save landing) still opens it (F1512).
+  // A press whose drawing is redrawn before the release (the save landing) still opens it (F2196).
   const at = (await page.locator(".note-editor .note-diagram").boundingBox())!;
   await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
   await page.mouse.down();
@@ -267,7 +267,7 @@ journey("diagram: S styles at the pointer, keys stay on the canvas, Space never 
     const rect = page.locator(".diagram .draw-canvas > g rect").first();
     await page.mouse.move(c.x + 640, c.y + 420);
     // A tap is a tap even when the app is busy as he presses it: here it is busy 400 ms before the key-up is read, as a
-    // busy CI runner was, and a key-up read late counted as a hold that closed the picker (F1504).
+    // busy CI runner was, and a key-up read late counted as a hold that closed the picker (F2188).
     await page.evaluate(() => {
       const stall = (e: KeyboardEvent) => {
         if (e.key !== "s") return;

@@ -60,6 +60,7 @@ lists only).
 
 | Surface | Convention | Copied from |
 |---|---|---|
+| Any list | A slow first read shows what is loading until rows, an empty state or an error arrives. Search cannot report no matches before the list arrives. | Mail, Ore Feed |
 | Any list | ⇧-click and ⇧↑↓ extend a selection from its anchor, ⌘-click toggles, ⌘A selects all, Esc clears; ⋯ and right-click act on the whole selection with one Undo (not ⌘K, D178) | Linear, Finder |
 | Any list | Dragging a selection files every item in it | Finder, Things |
 | Any list | A drag let go outside the list (the page beside the sidebar) moves nothing: its collision detection goes through `dropWithin` (`drag.ts`), never a bare `closestCenter` that finds the nearest row wherever the pointer is (`test/drop-outside.test.ts`) | Finder, Linear |

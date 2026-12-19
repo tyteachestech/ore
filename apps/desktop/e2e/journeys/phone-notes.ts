@@ -1,18 +1,41 @@
 import { dirname, join } from "node:path";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { $ } from "bun";
-import { AGENTS, fits44, itemFile, journey, keyboardUp, macChanges, NOTED, NOTED_TEXT, pasteInto, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, press as hold, slid, tap, TESTING, textFile, until } from "../harness";
+import type { Locator, Page } from "playwright";
+import { AGENTS, fits44, itemFile, journey, keyboardUp, macChanges, NOTED, NOTED_TEXT, pasteInto, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, skillSheet, press as hold, settled, slid, tap, TESTING, textFile, until, phoneTab } from "../harness";
+import { phoneSkillReady } from "../../scripts/bench-phone-ux";
+import { visibility } from "../../scripts/bench-ux";
+import { stepBody } from "../../scripts/nightly-walk";
 
 // The iPhone's notes, links, Add and skill pages; split from phone-reader.ts (2026-12-07), which set CI's pace at 365 s.
 // iPhone sizes, not the Mac's (Tyler 2026-11-13, option A): list titles 17 pt, every tap 44 pt, the bar's buttons round.
+// F2180
+journey("phone: the skill page is ready by the measure the speed check waits for", async (page) => {
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
+  await until("the speed check sees the skill page ready", () => page.evaluate(`(() => { ${stepBody(visibility)}; return !!(${phoneSkillReady}); })()`) as Promise<boolean>);
+}, "phone");
+
+// F1827
 journey("phone: every tap on a skill page is at least 44 pt (F89)", async (page) => {
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Learning" }));
-  await page.locator(".phone-skill .head-tab-btn").first().waitFor();
+  await phoneTab(page, "Skills");
+  await page.evaluate(() => { Object.assign(window, { __ORE_FAIL: { questions: "Questions are downloading." } }); });
+  await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
+  await page.locator(".phone-skill-tools").waitFor();
+  await slid(page); // Mid-slide WebKit reported a 44 pt button as 43.999992 pt at a fractional x.
+  // The questions are a sheet (D438): their error and retry are there.
+  const sheet = await skillSheet(page, "Questions");
+  const alert = sheet.getByRole("alert").filter({ hasText: "Questions are downloading." });
+  await alert.waitFor();
+  await page.evaluate(() => { Object.assign(window, { __ORE_FAIL: {} }); });
+  await fits44(page, ".phone-sheet .empty-state.err button", "Retry loading questions");
+  await tap(page, alert.getByRole("button", { name: "Try again" }));
+  await sheet.locator(".question-quote").first().waitFor();
+  if (await alert.isVisible()) throw new Error("Question error stayed after a successful retry");
   // What a finger hits: the control, grown by an unseen ::before or ::after laid over it (the question circles' way).
-  const small = () => page.locator(".phone-skill").evaluate((root) => [...root.querySelectorAll<HTMLElement>("button, [role=button], [role=tab]")].flatMap((e) => {
+  const small = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>(":is(.phone-skill, .phone-sheet) :is(button, [role=button], [role=tab])")].flatMap((e) => {
     const r = e.getBoundingClientRect();
-    if (!r.width || !r.height) return [];
+    if (!r.width || !r.height || getComputedStyle(e).visibility === "hidden") return [];
     let [w, h] = [r.width, r.height];
     for (const at of ["::before", "::after"]) {
       const cs = getComputedStyle(e, at);
@@ -24,6 +47,13 @@ journey("phone: every tap on a skill page is at least 44 pt (F89)", async (page)
     return w < 44 || h < 44 ? [`${e.getAttribute("aria-label") ?? e.textContent?.trim().slice(0, 20)} ${Math.round(w)}×${Math.round(h)}`] : [];
   }));
   const check = async (where: string) => { const s = await small(); if (s.length) throw new Error(`taps under 44 pt on ${where}: ${s.join(", ")}`); };
+  await check("the Questions sheet");
+  await tap(page, page.getByRole("button", { name: "Close" }));
+  await page.locator(".phone-sheet").waitFor({ state: "detached" });
+  await skillSheet(page, "Sources");
+  await check("the Sources sheet");
+  await page.keyboard.press("Escape");
+  await page.locator(".phone-sheet").waitFor({ state: "detached" });
   await check("the skill page");
   // The Forge and a try's own page are skill pages too (D322).
   await tap(page, page.locator(".phone-skill .forge-door"));
@@ -43,9 +73,10 @@ journey("phone: every tap on a skill page is at least 44 pt (F89)", async (page)
 }, "phone");
 
 journey("phone: a long question on a skill page takes two lines before it cuts (F139)", async (page) => {
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer section button").filter({ hasText: "Learning" }));
-  const note = page.locator(".phone-skill .question-quote .note").first();
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
+  await skillSheet(page, "Questions");
+  const note = page.locator(".phone-sheet .question-quote .note").first();
   await note.waitFor();
   const lines = (text: string) => note.evaluate((el, text) => ((el.textContent = text), Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight))), text);
   const two = await lines("Is a nap enough, or does it have to be a full night before it sticks?");
@@ -58,7 +89,7 @@ journey("phone: a long question on a skill page takes two lines before it cuts (
 journey("phone: a highlight's note being typed is still there after the app is quit with it open (F76)", async (page) => {
   // The note saved only when the popup closed: iOS quitting the app with it open lost what he typed.
   await phoneSource(page, TESTING);
-  await tap(page, page.locator(".phone-tools > :first-child"));
+  await tap(page, page.locator(".phone-tools .collected-chip"));
   await tap(page, page.locator("aside.mynotes button").filter({ hasText: "after one week" }));
   const field = page.locator(".popup .field");
   await field.waitFor();
@@ -75,7 +106,7 @@ journey("phone: a highlight's note being typed is still there after the app is q
   await until("the reader is back at his place", () => page.evaluate(() => (document.querySelector(".phone-reader .reader-scroll")?.scrollTop ?? 0) > 0));
   await Bun.sleep(300);
   if (await page.locator(".phone-reader .reader.bars-hidden").count()) throw new Error("the reader came back at his place with its bars hidden");
-  await tap(page, page.locator(".phone-tools > :first-child"));
+  await tap(page, page.locator(".phone-tools .collected-chip"));
   await kept.first().waitFor({ timeout: 6000 });
   await tap(page, kept);
   if ((await field.inputValue()) !== "A note typed on the bus, then the app was quit.") throw new Error(`the note came back as “${await field.inputValue()}”`);
@@ -115,12 +146,23 @@ journey("phone: a text add finishing after its sheet was closed leaves the next 
   if (!(await page.locator(".add-link").count())) throw new Error("the first add's end closed the sheet he was writing in");
   const v = await page.locator(".add-link .field").inputValue();
   if (v !== "My next note, half written") throw new Error(`the next note's words are gone: "${v}"`);
+
+  // This time the sheet closes itself on success. He goes elsewhere during the list refresh.
+  await page.evaluate(() => ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = { ls: 1800 }));
+  await tap(page, page.locator(".add-link").getByRole("button", { name: "Add", exact: true }));
+  await page.locator(".add-link").waitFor({ state: "detached" });
+  await phoneTab(page, "Skills");
+  await page.locator(".toast", { hasText: "My next note" }).waitFor();
+  if (await page.locator(".phone-reader").count()) throw new Error("the new source opened over Skills after Add closed");
+  await page.getByRole("heading", { name: "Skills", level: 1 }).waitFor();
+  await page.keyboard.press("Meta+z");
+  await page.locator(".toast", { hasText: "Undone: Added “My next note" }).waitFor();
 }, "phone");
 
 journey("phone: text added, undone and added again says it is back from Archived, with Undo, as on the Mac (F555)", async (page) => {
   // Codex test of #519 (E3): the phone said only "Already here", with no Undo for bringing it back.
-  const add = async () => {
-    await tap(page, page.getByRole("button", { name: "Add a source", exact: true }));
+  const add = async (name = "Add a source") => {
+    await tap(page, page.getByRole("button", { name, exact: true }));
     await page.locator(".add-link .field").fill("Interleaving notes\n\nMix problem kinds in one sitting.");
     await page.locator(".add-link .field").press("Enter");
     await page.locator(".add-link").waitFor({ state: "detached" });
@@ -137,33 +179,60 @@ journey("phone: text added, undone and added again says it is back from Archived
   if (await back.locator("button").filter({ hasText: "Undo" }).count()) throw new Error("a toast on the iPhone has an Undo button");
   await page.keyboard.press("Meta+z");
   await page.locator(".phone-reader").waitFor({ state: "detached" });
+
+  // F1626: the same add from a skill both restores the source and files it.
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
+  await slid(page);
+  await skillSheet(page, "Sources");
+  await add("Add a source to Learning");
+  await phoneReaderReady(page);
+  const filing = (archived: boolean) => page.evaluate(async (archived) => {
+    const core = await import("/src/phone/core.ts" as string) as typeof import("../../src/phone/core");
+    const rows = await core.run<{ title: string; skills: string[] }[]>(["ls", ...(archived ? ["--archived"] : [])], null);
+    return rows.find((row) => row.title === "Interleaving notes")?.skills.join();
+  }, archived);
+  if (await filing(false) !== "learning") throw new Error("adding from Learning did not file the restored source");
+  await page.keyboard.press("Meta+z");
+  await page.locator(".phone-reader").waitFor({ state: "detached" });
+  await settled(page);
+  if (await filing(true) !== "") throw new Error("Undo left the restored source filed under Learning");
+  await page.keyboard.press("Meta+Shift+z");
+  await until("Redo restores the source and files it under Learning again", async () => await filing(false) === "learning");
 }, "phone");
 
-journey("phone: a skill's page is the Mac's in one column, and a course is one row that opens its lessons (D228)", async (page) => {
+journey("phone: a skill's page is its note, its questions and sources a sheet each, and a course is one card on the shelf that opens its lessons (D228)", async (page) => {
   // Tyler 2026-11-12, iPhone parity phase 4: the phone's skill page listed only sources and a note row.
+  // D438: the note is the page; Sources and Questions open as sheets from its toolbar.
   const lesson = (part: number) => `topics: []\ncourse:\n  id: memory-101\n  title: Memory 101\n  part: ${part}\n`;
   await macChanges((lib) => itemFile(lib, "lecture-4-the-testing-effect", "doc.md"), "topics: []\n", lesson(1), () =>
     macChanges((lib) => itemFile(lib, "the-testing-effect", "doc.md"), "topics: []\n", lesson(2), async () => {
       await page.reload();
-      await tap(page, page.getByRole("button", { name: "Open menu" }));
-      await tap(page, page.locator(".phone-drawer section button").filter({ hasText: "Learning" }));
+      await phoneTab(page, "Skills");
+      await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
       const sk = page.locator(".phone-skill");
       await sk.locator(".skill-goal").waitFor();
       await sk.locator(".hero-strength").waitFor();
-      await sk.getByText("Does this hold for kids?").waitFor();
+      await sk.locator(".phone-skill-note [contenteditable=true]").waitFor();
       await slid(page);
       const wide = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".phone-skill *")].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.className).slice(0, 3));
       if (wide.length) throw new Error(`wider than the screen: ${wide.join(", ")}`);
       // A question's actions are its long press, as a row's are (its hover buttons never show on a phone).
-      await hold(page, sk.locator(".question").first());
+      const questions = await skillSheet(page, "Questions");
+      await questions.getByText("Does this hold for kids?").waitFor();
+      await hold(page, questions.locator(".question").first());
       await page.getByRole("menuitem", { name: "Answer…" }).waitFor();
       await page.keyboard.press("Escape");
-      const course = sk.locator(".phone-course").filter({ hasText: "Memory 101" });
+      await page.getByRole("menuitem", { name: "Answer…" }).waitFor({ state: "detached" });
+      await tap(page, questions.getByRole("button", { name: "Close" }));
+      await questions.waitFor({ state: "detached" });
+      const sources = await skillSheet(page, "Sources");
+      const course = sources.locator(".shelf-card").filter({ hasText: "Memory 101" });
       await course.waitFor();
       await hold(page, course);
       await page.getByRole("menuitem", { name: "Archive course" }).waitFor();
       await page.keyboard.press("Escape");
-      if (await sk.locator("li button:not(.phone-course)").filter({ hasText: "Lecture 4 the testing effect" }).count()) throw new Error("a lesson is listed on its own beside its course");
+      if (await sources.locator(".shelf-card").filter({ hasText: "Lecture 4 the testing effect" }).count()) throw new Error("a lesson is listed on its own beside its course");
       await tap(page, course);
       const lessons = page.locator(".phone-sources").filter({ has: page.locator("h1", { hasText: "Memory 101" }) });
       await lessons.waitFor();
@@ -178,34 +247,146 @@ journey("phone: a skill's page is the Mac's in one column, and a course is one r
   );
 }, "phone");
 
-journey("phone: New skill in the drawer names one in place and opens its page; a name he has is refused there", async (page) => {
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "New skill" }));
+journey("phone: a skill's sheet keeps the page behind out of reach, closes by Escape, Close or a tap above it with focus back on its button, comes back after a source it opened, and Contents goes to a part (D438)", async (page) => {
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
+  const sheet = await skillSheet(page, "Sources");
+  const state = () => page.evaluate(() => ({ inert: !!document.getElementById("root")?.inert, inSheet: !!document.activeElement?.closest(".phone-sheet"), on: document.activeElement?.textContent?.trim() }));
+  let s = await state();
+  if (!s.inert || !s.inSheet) throw new Error(`with the sheet open the page is ${s.inert ? "" : "not "}out of reach and focus is on “${s.on}”`);
+  await page.keyboard.press("Escape");
+  await sheet.waitFor({ state: "detached" });
+  s = await state();
+  if (s.inert || s.on !== "Sources") throw new Error(`after Escape the page is ${s.inert ? "still out of reach" : "back"} and focus is on “${s.on}”, not Sources`);
+  await skillSheet(page, "Sources");
+  await page.mouse.click(195, 120); // the dimmed page above it
+  await sheet.waitFor({ state: "detached" });
+  // A shelf card opens its source over the page; Back is on the page with the sheet open again.
+  await skillSheet(page, "Sources");
+  await tap(page, sheet.locator(".shelf-card").first());
+  await phoneReaderReady(page);
+  if (await sheet.count()) throw new Error("the sheet stayed over the source it opened");
+  await tap(page, page.locator(".phone-source").getByRole("button", { name: "Back" }));
+  await sheet.waitFor();
+  await tap(page, sheet.getByRole("button", { name: "Close" }));
+  await sheet.waitFor({ state: "detached" });
+  if ((await state()).inert) throw new Error("Close left the page out of reach");
+  // With headings in the note, Contents by Back lists them and a tap goes to one.
+  const note = page.locator(".phone-skill-note [contenteditable=true]");
+  await tap(page, note);
+  await page.keyboard.press("Meta+a");
+  await page.keyboard.press("Backspace");
+  // Typed, so "## " turns into a heading as he types it.
+  for (const part of ["First", "Second"]) {
+    await page.keyboard.type(`## ${part} part`);
+    await page.keyboard.press("Enter");
+    for (let i = 1; i <= 24; i++) (await page.keyboard.insertText(`Line ${i} of the ${part.toLowerCase()} part.`), await page.keyboard.press("Enter"));
+  }
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await tap(page, page.getByRole("button", { name: "Contents" }));
+  const parts = page.locator(".phone-sheet[aria-label=Contents]");
+  await parts.waitFor();
+  await tap(page, parts.getByRole("button").filter({ hasText: "Second part" }));
+  await parts.waitFor({ state: "detached" });
+  const head = page.locator(".phone-skill-note h2").filter({ hasText: "Second part" });
+  await until("the part he picked is in sight", async () => { const b = await head.boundingBox(); return !!b && b.y > 0 && b.y < 400; });
+  await tap(page, page.getByRole("button", { name: "Contents" }));
+  await parts.locator('[aria-current="location"]').filter({ hasText: "Second part" }).waitFor();
+  await page.keyboard.press("Escape");
+  await parts.waitFor({ state: "detached" });
+  // The note is empty again for the journeys below.
+  await tap(page, note);
+  await page.keyboard.press("Meta+a");
+  await page.keyboard.press("Backspace");
+  await settled(page);
+}, "phone");
+
+journey("phone: New skill in Skills names one in place and opens its page; a name he has is refused there", async (page) => {
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills button").filter({ hasText: "New skill" }));
   const field = page.getByRole("textbox", { name: "New skill name" });
   await field.fill("learning");
   await field.press("Enter");
   await page.locator(".phone-new-error").filter({ hasText: "is taken" }).waitFor();
-  await field.fill("Juggling");
+  // Leave while a write is out. Its answer must not open a skill over Today or take Search's focus.
+  const saveWhileLeaving = async (name: string, leave: () => Promise<void>, refuse = false) => {
+    if (!await field.isVisible()) await tap(page, page.locator(".phone-new"));
+    await field.fill(name);
+    await page.evaluate((fail) => void Object.assign(window, {
+      __ORE_SLOW: { skills: 1800 }, __ORE_FAIL: fail ? { skills: "The library is read-only." } : {},
+    }), refuse);
+    await field.press("Enter");
+    await page.locator(".phone-new-skill input[readonly]").waitFor();
+    await leave();
+    await page.evaluate(() => void Object.assign(window, { __ORE_SLOW: {}, __ORE_FAIL: {} }));
+    await settled(page);
+    if (await page.locator(".phone-skill").count()) throw new Error(`Saving ${name} opened its page after leaving the field`);
+  };
+  await saveWhileLeaving("Juggling scarves", () => phoneTab(page, "Today"), true);
+  await page.getByRole("heading", { name: "Today", exact: true }).waitFor();
+  const refusal = page.locator(".toast", { hasText: "The library is read-only." });
+  await refusal.waitFor();
+  await phoneTab(page, "Skills");
+  await page.locator(".phone-skills").waitFor();
+  if (!await field.isVisible() || await field.inputValue() !== "Juggling scarves" || !await page.locator(".phone-new-error", { hasText: "The library is read-only." }).isVisible())
+    throw new Error("a new skill refused while on Today lost its name or the reason on return");
+  if (await refusal.count()) throw new Error("the same refusal is still floating over its field");
+  await saveWhileLeaving("Juggling scarves again", async () => {
+    await tap(page, page.getByRole("button", { name: "Search", exact: true }));
+    await page.locator(".palette-field input:focus").waitFor();
+    await tap(page, page.locator(".palette-close"));
+    await tap(page, page.locator(".phone-new"));
+    await field.fill("Juggling");
+  }, true);
+  if (await field.inputValue() !== "Juggling" || await page.locator(".phone-new-error").count())
+    throw new Error("an older refusal replaced the newer skill name");
   await field.press("Enter");
   await page.locator(".phone-skill h1").filter({ hasText: "Juggling" }).waitFor();
-  await tap(page, page.locator(".phone-back").filter({ hasText: "Today" }));
+  await tap(page, page.locator(".phone-back").filter({ hasText: "Skills" }));
   await page.locator(".phone-skill").waitFor({ state: "detached" });
-  // Its Back held focus; closed, focus is on the menu button, not <body>. Checked here, not left to the focus watch,
+  // Back held focus. Now the Skills tab does. Checked here instead of relying on the focus watch,
   // which let it by whenever the next tap came within a quarter second (F399).
-  await until("focus is on the menu button once the new skill's page closes", () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Open menu"));
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await page.locator(".phone-drawer section button").filter({ hasText: "Juggling" }).waitFor();
+  await until("focus is on Skills once the new skill's page closes", () => page.evaluate(() =>
+    !!document.activeElement?.matches(".phone-tabs [aria-current=page]") && document.activeElement.textContent === "Skills"));
+  await page.locator(".phone-skills section button").filter({ hasText: "Juggling" }).waitFor();
+
+  await saveWhileLeaving("Juggling clubs", async () => {
+    await phoneTab(page, "Today");
+    await page.keyboard.press("Meta+z"); // the second creation hasn't answered yet
+  });
+  await page.getByRole("heading", { name: "Today", exact: true }).waitFor();
+  const undone = await page.locator(".toast", { hasText: "Undone: Created skill" }).innerText();
+  if (!undone.includes("Juggling clubs")) throw new Error(`Undo took the previous skill: ${undone}`);
+  await phoneTab(page, "Skills");
+  await saveWhileLeaving("Juggling rings", () => tap(page, page.getByRole("button", { name: "Search", exact: true })));
+  await page.locator(".palette-field input:focus").waitFor();
+  await tap(page, page.locator(".palette-close"));
+  const list = page.locator(".phone-skills section");
+  await list.getByText("Juggling rings", { exact: true }).waitFor();
+  await list.getByText("Juggling", { exact: true }).waitFor();
+  if (await list.getByText("Juggling clubs", { exact: true }).count()) throw new Error("the new skill survived Undo");
 }, "phone");
 
-journey("phone: typing a long note keeps the line being typed above the keyboard bar", async (page) => {
-  // Found in the Simulator: iOS reveals the caret just above its own keyboard, under the note's bar, so as a
-  // note grew its last line and the caret went under the bar and he typed blind.
-  await phoneSource(page, TESTING);
-  await tap(page, page.locator(".phone-tools button").filter({ hasText: "Note" }));
-  const note = page.locator(".phone-reader [contenteditable=true]").first();
+// F1377. Only iOS moves the caret to the wrong paragraph when the editor's scroller shrinks.
+// In WebKit we can still check that opening the keyboard leaves the scroll area at its full height.
+const noteFrame = async (note: import("playwright").Locator) => {
+  const room = await note.evaluate((el) => {
+    const pane = el.closest(".mynotes-text, .phone-note, .phone-skill")!;
+    const bar = document.querySelector(".kb-bar")!.getBoundingClientRect();
+    return { bottom: pane.getBoundingClientRect().bottom, screen: innerHeight, bar: bar.top };
+  });
+  if (room.bar >= room.screen - 300 || room.bottom < room.screen - 1)
+    throw new Error(`the note moved when the keyboard opened: ${JSON.stringify(room)}`);
+};
+
+/** Found in the Simulator: iOS reveals the caret just above its own keyboard, under the note's bar, so as a
+ *  note grew its last line and the caret went under the bar and he typed blind. */
+async function typesAboveTheBar(page: Page, note: Locator) {
   await tap(page, note);
   // A browser has no on-screen keyboard: stand one in, as the app's own measure of it sets.
   await page.evaluate(() => document.documentElement.style.setProperty("--keyboard", "300px"));
+  await page.locator(".kb-bar").waitFor();
+  await noteFrame(note);
   await page.keyboard.press("Meta+ArrowDown");
   for (let i = 0; i < 14; i++) await page.keyboard.type(` line ${i} of a note that keeps growing past the bottom of the screen while he types it.`);
   // Where the caret is: its own box, or on a new empty line (which gives none) its line's.
@@ -234,6 +415,24 @@ journey("phone: typing a long note keeps the line being typed above the keyboard
   await page.keyboard.press("Enter");
   await underBar();
   await until("a new empty line sits above the keyboard bar", above);
+}
+
+journey("phone: typing a long note keeps the line being typed above the keyboard bar", async (page) => {
+  await phoneSource(page, TESTING);
+  await tap(page, page.locator(".phone-tools button").filter({ hasText: "Note" }));
+  await typesAboveTheBar(page, page.locator(".phone-reader [contenteditable=true]").first());
+}, "phone");
+
+// F2178, found in the Simulator on PR 848: the skill's note, now its page, was left out of the caret's keeping.
+journey("phone: typing low in a skill's note keeps the line being typed above the keyboard bar (D438)", async (page) => {
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
+  const note = page.locator(".phone-skill-note [contenteditable=true]");
+  await typesAboveTheBar(page, note);
+  // The note is empty again for the journeys below.
+  await page.keyboard.press("Meta+a");
+  await page.keyboard.press("Backspace");
+  await settled(page);
 }, "phone");
 
 journey("phone: a tap opens Source actions and works the note's keyboard bar", async (page) => {
@@ -268,10 +467,10 @@ journey("phone: a note's [[ link finds the library's sources", async (page) => {
 }, "phone");
 
 journey("phone: a skill note's link results stay above the keyboard bar and insert on tap (F876)", async (page) => {
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Learning" }));
-  await tap(page, page.getByRole("button", { name: "Your note" }));
-  const note = page.locator(".phone-note [contenteditable=true]");
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
+  // The note is the skill's page (D438).
+  const note = page.locator(".phone-skill-note [contenteditable=true]");
   await tap(page, note);
   await page.keyboard.type("Sources for this skill");
   await page.keyboard.press("Enter");
@@ -292,16 +491,16 @@ journey("phone: a skill note's link results stay above the keyboard bar and inse
   };
   await pick("Testing Eff", TESTING);
   await keyboardUp(page, 300);
+  await noteFrame(note);
   await page.keyboard.press("Enter");
   await page.keyboard.type("[[");
   await pick("Building Effective Agents", "Building Effective Agents");
 }, "phone");
 
-journey("phone: Back from a source opened by a link in a skill's note returns to that note, open (F1001)", async (page) => {
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Learning" }));
-  await tap(page, page.getByRole("button", { name: "Your note" }));
-  const note = page.locator(".phone-note [contenteditable=true]");
+journey("phone: Back from a source opened by a link in a skill's note returns to that note (F1001)", async (page) => {
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
+  const note = page.locator(".phone-skill-note [contenteditable=true]");
   await note.waitFor();
   const link = note.getByRole("link", { name: TESTING, exact: true }).first();
   if (!(await link.count())) {
@@ -328,11 +527,8 @@ journey("phone: Back from a source opened by a link in a skill's note returns to
     await page.touchscreen.tap(at.x, at.y);
     await page.locator(".phone-source").waitFor();
     await tap(page, page.locator(".phone-source").getByRole("button", { name: "Back" }));
-    await until(`Back ${round} shows the skill's note again, not the skill with the note shut`, async () => (await note.count()) === 1 && (await page.locator(".phone-source").count()) === 0, 3000);
+    await until(`Back ${round} shows the skill's note again`, async () => (await note.isVisible()) && (await page.locator(".phone-source").count()) === 0, 3000);
   }
-  // Out of the note the usual way: the skill, as before.
-  await tap(page, page.locator(".phone-note").locator("xpath=..").getByRole("button", { name: "Learning" }));
-  await page.locator(".phone-skill .phone-note-row").waitFor();
 }, "phone");
 
 journey("phone: Back from a skill opened by a link in a source's note returns to that note, open (real-use round 13)", async (page) => {
@@ -354,6 +550,8 @@ journey("phone: Back from a skill opened by a link in a source's note returns to
   await page.locator(".phone-skill").waitFor();
   await tap(page, page.locator(".phone-full:has(.phone-skill) .phone-back"));
   await until("Back shows the source's note again", async () => (await note.count()) === 1 && (await note.isVisible()) && (await page.locator(".phone-skill").count()) === 0, 3000);
+  await until("the keyboard has a place to resume in the source", () =>
+    page.evaluate(() => !!document.activeElement?.closest(".phone-source")));
   // Out of the note and the source the usual way: no skill waits behind.
   await tap(page, page.locator(".phone-source .phone-back"));
   await tap(page, page.locator(".phone-source .phone-back"));
@@ -366,40 +564,60 @@ journey("phone: a source added on the phone and a new skill each take ⌘Z (F160
   await page.route("https://example.com/articles/spacing-phone", (r) => r.fulfill({ status: 200, contentType: "text/html; charset=utf-8", headers: { "access-control-allow-origin": "*" }, body: article }));
   await tap(page, page.getByRole("button", { name: "Add a source", exact: true }));
   await page.locator(".add-link .field").fill("https://example.com/articles/spacing-phone");
-  await tap(page, page.locator(".add-link button"));
+  await tap(page, page.locator(".add-link").getByRole("button", { name: "Add", exact: true }));
   const added = page.locator(".toast").filter({ hasText: "Added “Spacing on the phone”" });
   await added.waitFor();
   await page.keyboard.press("Meta+z");
   await page.locator(".toast").filter({ hasText: "Undone: Added “Spacing on the phone”" }).waitFor();
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Sources" }));
+  await phoneTab(page, "Sources");
   await page.locator(".phone-sources").waitFor();
   await until("Undo takes the source out of Sources", async () => !(await page.locator(".phone-sources").getByText("Spacing on the phone").count()));
+  // An inbox link, unlike pasted text, is read after the Add sheet closes.
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
+  await slid(page);
+  await skillSheet(page, "Sources");
+  await tap(page, page.getByRole("button", { name: "Add a source to Learning", exact: true }));
+  await page.locator(".add-link .field").fill("https://example.com/articles/spacing-phone");
+  await tap(page, page.locator(".add-link").getByRole("button", { name: "Add", exact: true }));
+  await page.locator(".toast").filter({ hasText: "Added “Spacing on the phone” to Learning, back from Archived" }).waitFor();
+  await page.keyboard.press("Meta+z");
+  await page.locator(".toast").filter({ hasText: "Undone: Added “Spacing on the phone” to Learning" }).waitFor();
+  // The Sources sheet he added from is back once the Add sheet closes; its Close comes first.
+  await tap(page, page.locator(".phone-sheet").getByRole("button", { name: "Close" }));
+  await page.locator(".phone-sheet").waitFor({ state: "detached" });
+  await tap(page, page.locator(".phone-back").filter({ hasText: "Skills" }));
+  await slid(page);
   const name = `Phone skill ${Date.now()}`;
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "New skill" }));
+  await tap(page, page.locator(".phone-skills button").filter({ hasText: "New skill" }));
   await page.getByRole("textbox", { name: "New skill name" }).fill(name);
   await page.keyboard.press("Enter");
   await page.locator(".phone-skill").getByText(name).first().waitFor();
   await page.keyboard.press("Meta+z");
   await page.locator(".toast").filter({ hasText: `Undone: Created skill ${name}` }).waitFor();
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await until("Undo takes the skill out of the drawer", async () => !(await page.locator(".phone-drawer").getByText(name).count()));
+  await phoneTab(page, "Skills");
+  await until("Undo takes the skill out of Skills", async () => !(await page.locator(".phone-skills").getByText(name).count()));
 }, "phone");
 
 journey("phone: a refused link is read out and focus stays on the field; + Note puts focus on the note, with the source page out of reach (Codex sweep 3, a11y)", async (page) => {
   await tap(page, page.getByRole("button", { name: "Add a source", exact: true }));
   const field = page.locator(".add-link .field");
-  await field.fill("https://notalink");
+  await page.route("https://example.com/first-accepted", (r) => r.abort());
+  await field.fill("https://example.com/first-accepted\nhttps://notalink");
   await tap(page, page.getByRole("button", { name: "Add", exact: true }));
   const error = page.locator(".add-link [role=alert]");
   await error.waitFor();
   const id = await error.getAttribute("id");
   if ((await field.getAttribute("aria-describedby")) !== id || (await field.getAttribute("aria-invalid")) !== "true") throw new Error("the field isn't tied to its error");
   if (!(await field.evaluate((e) => e === document.activeElement))) throw new Error("focus left the field he has to fix");
+  if (await field.inputValue() !== "https://notalink") throw new Error("retrying would queue a link it had already accepted");
   await page.keyboard.press("Escape");
+  const first = page.locator(".phone-waiting").filter({ hasText: "example.com/first-accepted" });
+  await first.getByText("Your Mac will try it.").waitFor();
+  await tap(page, first.getByRole("button", { name: "Remove" }));
+  await first.waitFor({ state: "detached" });
   await phoneSource(page, TESTING);
-  await tap(page, page.locator(".phone-tools > :nth-child(2)"));
+  await tap(page, page.locator(".phone-tools .phone-note-tool"));
   await page.locator(".reader.noting").waitFor();
   await until("focus is on the note's page, on screen", async () => page.evaluate(() => {
     const a = document.activeElement;
@@ -467,6 +685,31 @@ journey("phone: the note's keyboard bar moves a block, edits a table and adds a 
   }
 }, "phone");
 
+// The every-control sweep sees a cut word or a short tap only on a screen a journey reaches at that text size (cut text, small tap).
+journey("phone: at iOS's largest text a filter's chip holds its words whole, and the rows of the note's + menu stay 44 pt apart (F1577)", async (page) => {
+  await page.evaluate(() => document.documentElement.style.setProperty("--type", String(28 / 17)));
+  await phoneTab(page, "Sources");
+  await tap(page, page.getByRole("button", { name: /^Filter by/ }));
+  await tap(page, page.locator(".action-sheet .pick-row").filter({ hasText: "Kind" }));
+  await tap(page, page.locator(".action-sheet").getByRole("checkbox", { name: /^Audio/ }));
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.locator(".action-sheet").waitFor({ state: "detached" });
+  const chip = page.locator(".phone-filter-tag > span").first();
+  await chip.waitFor();
+  const [words, box] = await chip.evaluate((el) => [el.scrollHeight, el.clientHeight]);
+  if (words! > box! + 1) throw new Error(`the chip's words are ${words} px high in a ${box} px chip`);
+  await tap(page, page.locator(".phone-filter-tag").first());
+  await tap(page, page.locator(".phone-sources li").filter({ hasText: "Testing Effect" }).first());
+  await tap(page, page.locator(".phone-tools button").filter({ hasText: "Note" }));
+  await tap(page, page.locator(".phone-reader [contenteditable=true]").first().locator("p").first());
+  await tap(page, page.locator(".kb-bar").getByRole("button", { name: "Add a block" }));
+  await page.locator(".note-menu").waitFor();
+  // Each row's words lie inside the row, so no row's words take the touch meant for the next.
+  const over = await page.locator(".note-menu-row").evaluateAll((rows) => rows.flatMap((r) => { const q = r.getBoundingClientRect(), l = r.querySelector(".label")?.getBoundingClientRect(); return q.height < 44 || (l && (l.top < q.top - 0.5 || l.bottom > q.bottom + 0.5)) ? [`${r.textContent}: row ${q.height} px, words ${l?.height} px`] : []; }));
+  if (over.length) throw new Error(`rows whose words run out of them: ${over.slice(0, 3).join("; ")}`);
+}, "phone");
+
 journey("phone: the note's keyboard bar fits the screen, and the + menu stays under the header with the keyboard up", async (page) => {
   // ten 44pt buttons on a 402pt screen put Hide the keyboard past the edge, with nothing to say the bar scrolls.
   await phoneSource(page, TESTING);
@@ -489,14 +732,17 @@ journey("phone: the note's keyboard bar fits the screen, and the + menu stays un
   const menu = page.locator(".note-menu");
   await menu.waitFor();
   const head = await page.locator(".phone-source > .phone-bar").boundingBox();
-  await until("the + menu starts below the header", async () => ((await menu.boundingBox())?.y ?? 0) >= head!.y + head!.height);
+  await until("the + menu fits between the header and keyboard bar", async () => {
+    const box = await menu.boundingBox();
+    return !!box && box.y >= head!.y + head!.height && box.y + box.height <= (await bar.boundingBox())!.y + 1;
+  });
 }, "phone");
 
 journey("phone: a source's edit fields and the note's keyboard bar answer a 44pt touch", async (page) => {
   await phoneSource(page, TESTING);
   const action = async (name: RegExp) => {
     await tap(page, page.getByRole("button", { name: "Source actions" }));
-    await tap(page, page.locator(".action-sheet button").filter({ hasText: name }));
+    await tap(page, page.locator(".action-sheet").getByRole("button", { name }));
   };
   await action(/^Rename/);
   await fits44(page, ".doc-head .title-edit", "the title field");
@@ -589,7 +835,7 @@ journey("phone: a link to a part of the page that wasn't saved says the next ste
 
 journey("phone: Back from a note's link returns to that note, and a Linked from row opens the note it quotes (Codex UX sweep 9)", async (page) => {
   await phoneSource(page, AGENTS);
-  await tap(page, page.locator(".phone-tools > :nth-child(2)"));
+  await tap(page, page.locator(".phone-tools .phone-note-tool"));
   await page.locator(".reader.noting").waitFor();
   const editor = page.locator(".phone-reader [contenteditable=true]").first();
   await editor.click();
@@ -601,7 +847,7 @@ journey("phone: Back from a note's link returns to that note, and a Linked from 
   await page.locator(".phone-reader [contenteditable] a").filter({ hasText: "The Testing Effect" }).first().click();
   await page.locator(".phone-reader .doc h1, .phone-reader .doc-head h1").filter({ hasText: "Testing" }).first().waitFor();
   // Its note's Linked from opens the note it quotes, not the article.
-  await tap(page, page.locator(".phone-tools > :nth-child(2)"));
+  await tap(page, page.locator(".phone-tools .phone-note-tool"));
   await tap(page, page.locator(".linked-from .backlink").filter({ hasText: AGENTS }).first());
   await page.locator(".reader.noting").waitFor({ timeout: 3000 });
   await page.locator(".mynotes").filter({ hasText: "Bus link:" }).waitFor();
@@ -616,7 +862,7 @@ journey("phone: Back from a note's link returns to that note, and a Linked from 
 journey("phone: a skill's note lists the notes that link to it under Linked from, and a row opens that note (real-use round 9)", async (page) => {
   // The Mac's skill page drew Linked from under its note; the phone's skill note drew the note alone.
   await phoneSource(page, AGENTS);
-  await tap(page, page.locator(".phone-tools > :nth-child(2)"));
+  await tap(page, page.locator(".phone-tools .phone-note-tool"));
   await page.locator(".reader.noting").waitFor();
   const editor = page.locator(".phone-reader [contenteditable=true]").first();
   await editor.click();
@@ -629,10 +875,9 @@ journey("phone: a skill's note lists the notes that link to it under Linked from
   await page.locator(".phone-app").waitFor();
   await tap(page, page.locator(".phone-full .phone-back").first()).catch(() => {});
   await tap(page, page.locator(".phone-full .phone-back").first()).catch(() => {});
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Learning" }));
-  await tap(page, page.getByRole("button", { name: "Your note" }));
-  const row = page.locator(".phone-note .linked-from .backlink").filter({ hasText: AGENTS }).first();
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
+  const row = page.locator(".phone-skill-note .linked-from .backlink").filter({ hasText: AGENTS }).first();
   await row.waitFor({ timeout: 5000 }).catch(() => { throw new Error("the skill's note shows no Linked from row for the note that links to it"); });
   await tap(page, row);
   await page.locator(".reader.noting").waitFor({ timeout: 3000 });
@@ -676,7 +921,7 @@ journey("phone: while he types in the note beside a source, its highlights' tint
   await phoneSource(page, TESTING);
   const tints = () => page.evaluate(() => ["keep", "card", "question", "apply"].reduce((n, k) => n + (CSS.highlights.get(`hl-${k}`)?.size ?? 0), 0));
   await until("the source's highlights are tinted", async () => (await tints()) > 0);
-  await tap(page, page.locator(".phone-tools > :nth-child(2)"));
+  await tap(page, page.locator(".phone-tools .phone-note-tool"));
   await page.locator(".reader.noting").waitFor();
   await until("focus is on the note", () => page.evaluate(() => !!document.activeElement?.closest(".mynotes")));
   await until("no tint is painted while the note has the keyboard", async () => (await tints()) === 0);
@@ -696,7 +941,7 @@ journey("phone: the tints are off before the note takes the focus, so opening it
     if ((e.target as Element).closest?.(".mynotes")) (window as unknown as { tintsAtFocus: number }).tintsAtFocus = ["keep", "card", "question", "apply"].reduce((n, k) => n + (CSS.highlights.get(`hl-${k}`)?.size ?? 0), 0);
   }, { capture: true }));
   await until("the source's highlights are tinted", () => page.evaluate(() => (CSS.highlights.get("hl-keep")?.size ?? 0) + (CSS.highlights.get("hl-card")?.size ?? 0) > 0));
-  await tap(page, page.locator(".phone-tools > :nth-child(2)"));
+  await tap(page, page.locator(".phone-tools .phone-note-tool"));
   await until("focus is on the note", () => page.evaluate(() => !!document.activeElement?.closest(".mynotes")));
   const at = await page.evaluate(() => (window as unknown as { tintsAtFocus?: number }).tintsAtFocus);
   if (at !== 0) throw new Error(`${at} highlights were still painted as the focus came into the note`);
@@ -780,7 +1025,7 @@ journey("phone: words selected inside a highlight he already made open that high
   if ((await field.inputValue()) !== "Morning plan: recall before reading.") throw new Error(`the popup's note is “${await field.inputValue()}”: a second highlight was made inside the first`);
   await page.keyboard.press("Escape");
   // Three in the seed and the one he made: no fifth.
-  await until("Collected counts one new highlight, not two", async () => /Collected 4$/.test((await page.locator(".phone-tools > :first-child").innerText()).trim()));
+  await until("Collected counts one new highlight, not two", async () => /Collected 4$/.test((await page.locator(".phone-tools .collected-chip").innerText()).trim()));
 }, "phone");
 
 journey("phone: the bin on a highlight that has a note asks first, and a shake brings both back (D398)", async (page) => {
@@ -798,7 +1043,7 @@ journey("phone: the bin on a highlight that has a note asks first, and a shake b
       await Bun.sleep(250);
       return false;
     }, 10000);
-    await tap(page, page.locator(".phone-tools > :first-child"));
+    await tap(page, page.locator(".phone-tools .collected-chip"));
     await tap(page, row.first());
     await field.waitFor();
   };
@@ -831,8 +1076,20 @@ journey("phone: over selected words the format bar's Turn into, link field and c
   const line = note.locator("li").filter({ hasText: "Effortful" });
   const pick = async () => {
     await tap(page, line);
+    // F1401: Shift+Home can leave a collapsed caret. Set the same native selection a long press leaves.
+    await until("the tap put the caret in the line", () => line.evaluate((li) => document.activeElement?.closest("[contenteditable=true]") != null && li.contains(getSelection()?.anchorNode ?? null)));
     await page.evaluate(() => document.documentElement.style.setProperty("--keyboard", "300px"));
-    await page.keyboard.press("Shift+Home");
+    await line.evaluate((li) => {
+      const walk = document.createTreeWalker(li, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        const start = n.textContent?.indexOf("Effortful") ?? -1;
+        if (start < 0) continue;
+        getSelection()!.setBaseAndExtent(n, start, n, start + "Effortful".length);
+        return;
+      }
+      throw new Error("the word Effortful is missing from the list line");
+    });
+    await until("the format bar has selected words in the list line", () => page.evaluate(() => getSelection()?.toString() === "Effortful"));
     await bar.waitFor();
   };
   const overBar = (sel: string) =>
@@ -888,4 +1145,39 @@ journey("phone: over selected words the format bar's Turn into, link field and c
   } finally {
     await page.evaluate(() => (document.documentElement.style.removeProperty("--keyboard"), document.documentElement.style.removeProperty("--type")));
   }
+}, "phone");
+
+journey("phone: a quote added on Mac opens the exact highlight from its source note", async (page) => {
+  // F1478. A source can have several marks, and this link points back into the open source.
+  const { addHighlight, createItem, openLibrary, setNotes } = await import("../../../../packages/core/src/index");
+  const title = "Reading the tide tables";
+  const exact = "Check the depth at the harbour mouth.";
+  const question = "How deep is it at low tide?";
+  await phoneWith(page, async () => {
+    const lib = openLibrary(PHONE_LIB);
+    const first = "Watch the tide change.";
+    const source = await createItem(lib, { type: "article", title, body: first + "\n\n" + exact });
+    addHighlight(source, { intent: "keep", exact: first, note: "At the pier" });
+    const mark = addHighlight(source, { intent: "question", exact, note: question });
+    await setNotes(lib, source.meta.id, `[${title} ↗](ore:item/${source.meta.id}#highlight-${mark.id})\n\n“${exact}”`);
+    return source.dir;
+  }, async () => {
+    await phoneSource(page, title);
+    await tap(page, page.locator(".phone-tools").getByRole("button", { name: "Note", exact: true }));
+    const pageId = await page.evaluate(() => performance.timeOrigin);
+    await tap(page, page.locator(".phone-reader [contenteditable] a").filter({ hasText: title }));
+    await page.locator(".reader.noting").waitFor({ state: "detached" });
+    await page.locator(".reader-scroll[data-whole]").waitFor();
+    if (await page.evaluate(() => performance.timeOrigin) !== pageId) throw new Error("the note link reloaded the app");
+    const popup = page.getByRole("dialog", { name: "Highlight", exact: true });
+    await popup.waitFor();
+    if (await popup.getByRole("textbox", { name: "Question" }).inputValue() !== question) throw new Error("the quote opened a different mark");
+    // A touch also sends mouseover. On iOS the half-second Mac preview opened over the mark after the jump.
+    await Bun.sleep(600);
+    if (await page.locator(".peek").isVisible()) throw new Error("the note link's hover preview covered the passage");
+    // F1553. After the source slides back, both edges must be on screen.
+    const { x, width } = (await popup.boundingBox())!;
+    const screen = page.viewportSize()!.width;
+    if (x < 0 || x + width > screen) throw new Error(`the linked highlight runs from ${x} to ${x + width} on a ${screen} pt screen`);
+  });
 }, "phone");

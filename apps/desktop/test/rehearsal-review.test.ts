@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { afterAnswer, cardQuotes, type Annotation, type CardFull, type DueEntry } from "../src/ore";
+import { afterAnswer, cardQuotes, type Annotation, type CardFull, type ReviewEntry } from "../src/ore";
 
-const due = (id: string, over: Partial<DueEntry> = {}): DueEntry => ({ id, kind: "card", state: "live", item: "I", skills: [], question: "q", relearn: false, ...over }) as DueEntry;
+const due = (id: string, over: Partial<ReviewEntry> = {}): ReviewEntry => ({ id, state: "live", skills: [], relearn: false, due: null, retrievability: 0, ...over });
 
 test("a new exercise he missed comes back as one he has seen: Again, not New (rehearsal 2026-11-15)", () => {
   const q = afterAnswer([due("a", { state: "draft" }), due("b"), due("c"), due("d"), due("e")], true);

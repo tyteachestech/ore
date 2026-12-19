@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { callsOut, callsSettled, PHONE } from "./ore";
+import { backgroundFailed, callsOut, callsSettled, ore, PHONE, type BackgroundFailure, type BackgroundRetry } from "./ore";
 import { History, ownsUndo, type Step } from "./history";
 import { CHECK, CROSS, Matrix, Sprite } from "./Working";
 import { Hint } from "./Hint";
@@ -27,8 +27,6 @@ type Toast = {
   settled?: "ok" | "bad";
   /** At most one toast per slot: a new one replaces it. */
   slot?: string;
-  /** Made while the iPhone's drawer was open, so by something done in it: it shows over the drawer, its Undo in reach. */
-  over?: boolean;
 };
 type Shown = Omit<Toast, "id" | "settled">;
 export type Progress = (message: string, done?: number, cancel?: () => void, detail?: string, slot?: string) => void;
@@ -81,10 +79,10 @@ export function useToast() {
       let item: Toast;
       if (i >= 0) {
         const was = ts[i]!;
-        item = { ...t, id: was.id, over: was.over, settled: was.kind === "progress" && t.kind !== "progress" ? (t.kind === "error" ? "bad" : "ok") : was.settled };
+        item = { ...t, id: was.id, settled: was.kind === "progress" && t.kind !== "progress" ? (t.kind === "error" ? "bad" : "ok") : was.settled };
         commit(ts.map((x, j) => (j === i ? item : x)));
       } else {
-        item = { ...t, id: ++next.current, over: PHONE && !!document.querySelector(".phone-shell.open") };
+        item = { ...t, id: ++next.current };
         // The oldest drops off, but never one that stays, nor a long step still running (an audiobook heard for
         // minutes would lose its only status to three quick changes).
         const all = [...ts, item];
@@ -138,8 +136,31 @@ export function useToast() {
   /** A long step's toast. `slot`: a step of its own that runs beside an add (an audiobook heard for minutes), so
    *  neither takes the other's toast; `notify` with the same slot turns it into its result. */
   const progress: Progress = useCallback((message, done, cancel, detail, slot) => show({ message, detail, kind: "progress", done, cancel, slot }, (x) => x.kind === "progress" && x.slot === slot), [show]);
-  // An add's toast only: a slot's long step (an audiobook) runs on and ends itself.
-  const clear = useCallback(() => commit(list.current.filter((t) => t.kind !== "progress" || !!t.slot)), [commit]);
+  // Retry only the work that follows a saved change. Its toast is independent
+  // of the receipt and never takes a step on the Undo history.
+  useEffect(() => {
+    const report = ({ job, card, message }: BackgroundFailure) => {
+      const daily = job === "catch-up";
+      const slot = card ? `remix-${card}` : job;
+      const warn = (why: string) => notify(why, "error", undefined, undefined, retry, true, slot);
+      async function retry() {
+        progress(daily ? "Starting the daily catch-up…" : "Preparing new exercise versions…", undefined, undefined, undefined, slot);
+        try {
+          const result = daily
+            ? await ore<BackgroundRetry>("catch-up", "--background")
+            : await ore<BackgroundRetry>("remix", card ?? "--pending", "--background");
+          const started = daily ? "Started the daily catch-up" : "Started preparing new exercise versions";
+          const skipped = daily ? "No catch-up due" : "No new exercise versions needed";
+          notify(result.started ? started : skipped, "info", undefined, undefined, undefined, false, slot);
+        } catch (e) { warn(errorText(e)); }
+      }
+      warn(message);
+    };
+    backgroundFailed.add(report);
+    return () => { backgroundFailed.delete(report); };
+  }, [notify, progress]);
+  // Only the requested progress toast. A default clear ends an add, leaving other jobs alone.
+  const clear = useCallback((slot?: string) => commit(list.current.filter((t) => t.kind !== "progress" || t.slot !== slot)), [commit]);
   /** The toasts stay while the pointer or focus is on them, then give him a few seconds more. */
   const hold = () => {
     held.current = true;
@@ -347,7 +368,7 @@ export function useToast() {
     >
       <span className="sr-only">{said}</span>
       {toasts.map((t) => (
-        <div key={t.id} className="toast" data-id={t.id} data-kind={t.kind} data-over={t.over || undefined} role={t.kind === "error" ? "alert" : undefined}>
+        <div key={t.id} className="toast" data-id={t.id} data-kind={t.kind} role={t.kind === "error" ? "alert" : undefined}>
           {t.kind === "progress" ? <Matrix /> : t.settled && <Sprite rows={t.settled === "ok" ? CHECK : CROSS} className={`toast-mark ${t.settled}`} />}
           <span className="toast-body">
             <span className={t.done === undefined ? "toast-msg" : "toast-text"}>{t.message}</span>

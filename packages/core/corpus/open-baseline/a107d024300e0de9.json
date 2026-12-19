@@ -5,7 +5,7 @@
  "fp": {
   "type": "article",
   "title": "TensorFlow 2 quickstart for beginners",
-  "words": 807,
+  "words": 680,
   "headings": [
    "##### Copyright 2019 The TensorFlow Authors.",
    "# TensorFlow 2 quickstart for beginners",
@@ -16,17 +16,13 @@
    "## Conclusion"
   ],
   "code": 13,
-  "tables": 0,
+  "tables": 1,
   "math": 0,
   "images": 1,
-  "first": "copyright 2019 the tensorflow authors tensorflow 2 quickstart for beginners table class",
+  "first": "copyright 2019 the tensorflow authors tensorflow 2 quickstart for beginners view on",
   "last": "data see the tutorials on image data loading or csv data loading"
  },
  "flags": [
-  {
-   "rule": "html-left-in",
-   "detail": "22: <table class=\"tfo-notebook-buttons\" align=\"left\"> <td> <a target=\"_blank\" href=\"https://www.tensorflow.org/tutorials/quickstart/beginner\">"
-  },
   {
    "rule": "picture-missing",
    "detail": "1: images/beginner/run_cell_icon.png"

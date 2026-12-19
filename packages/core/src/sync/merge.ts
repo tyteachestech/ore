@@ -14,6 +14,9 @@ export interface Merged {
 
 const enc = new TextEncoder();
 
+/** A review or session log: only ever added to, so two copies merge by their lines whatever their history. */
+export const appendOnly = (path: string) => /^(?:reviews|sessions)\/\d{4}-\d{2}\b[^/]*\.jsonl$/.test(path);
+
 export function merge(path: string, base: Uint8Array | null, mine: Uint8Array | null, theirs: Uint8Array | null): Merged {
   // An edit against a delete: the edit wins and the file comes back.
   if (!mine || !theirs) return { bytes: mine ?? theirs, conflict: false };
@@ -21,7 +24,7 @@ export function merge(path: string, base: Uint8Array | null, mine: Uint8Array | 
   // A restored device can share its predecessor's log name. Ratings, Undo and session receipts are append-only,
   // even without a common version or after an interrupted merge. A line of the common version that one side no
   // longer has was taken out there (a log put back from the library's history) and stays out.
-  if (/^(?:reviews|sessions)\/\d{4}-\d{2}\b[^/]*\.jsonl$/.test(path)) return { bytes: unionLog(mine, theirs, base), conflict: false };
+  if (appendOnly(path)) return { bytes: unionLog(mine, theirs, base), conflict: false };
   const [b, m, t] = [base ? asText(base) : "", asText(mine), asText(theirs)];
   // No version both started from (a device whose copy came some other way, or a base the server no longer keeps):
   // nothing says which lines are whose, so this device's file stands and theirs stays a version.

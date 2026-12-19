@@ -8,17 +8,19 @@ import { TitleField } from "./TitleField";
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { pickRun, typeSelect } from "./typeahead";
 import { Article, CaretDown, Check, Plus, Tick, YoutubeLogo } from "./icons";
 import { Hint } from "./Hint";
+import { Grow } from "./Grow";
+import { entries } from "./paste";
 import { inTextField, is, keepKeysIn, label, useKeymap } from "./keys";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { change } from "./change";
-import { arrangeFeeds, emptyRecent, EMPTY_RECENT, feedReads, screenFeedsIo, feedGroups, feedIsStale, FEED_VIEWS as VIEWS, markFeedLater, markFeedRead, moveFeed, postDay as when, muteFeedWord, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost, type FeedShow as Show, type FeedViewId as View } from "./feed-actions";
+import { arrangeFeeds, emptyRecent, EMPTY_RECENT, feedGroups, useFeedRead, FEED_VIEWS as VIEWS, markFeedLater, markFeedRead, moveFeed, postDay as when, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost, type FeedShow as Show, type FeedViewId as View } from "./feed-actions";
 import { ore, opt, type Skill } from "./ore";
 import { SkillChips, SkillPicker, unfile } from "./Skills";
-import { errorText, load, save, singleFlight, typedLast, useLibraryChanges, type Notify } from "./util";
+import { errorText, load, save, typedLast, type Notify } from "./util";
 import { useLate, Working } from "./Working";
 import { citeSources, copyCited } from "./cite";
 import { focusQuietly } from "./focus-near";
@@ -45,11 +47,85 @@ export function PostThumb({ post, className = "thumb", size = 12 }: { post: Feed
   );
 }
 
+type Follow = (url: string, skills: string[]) => Promise<string | null>;
+
+/** The app holds the first Follow across a trip Home. A newly mounted form gets the
+ *  same request, draft and error, and the toast covers the time away from the form. */
+export function useFirstFollow(follow: Follow, notify: Notify, visible: boolean) {
+  const draft = useRef("");
+  const field = useRef<HTMLTextAreaElement>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const onFollowed = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (!busy || visible) return;
+    notify("Following…", "progress", undefined, undefined, undefined, false, "first-follow");
+    return () => { notify("", "quiet", undefined, undefined, undefined, false, "first-follow"); };
+  }, [busy, visible, notify]);
+  const submit = async () => {
+    const value = draft.current;
+    if (busy || !value.trim()) return;
+    const list = entries(value);
+    if (list.length !== 1 || list[0]?.kind !== "link" || !URL.canParse(list[0].url)) {
+      setError("Paste one link to a blog, newsletter or YouTube channel.");
+      field.current?.focus();
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    const why = await follow(list[0].url, []);
+    const box = field.current?.form;
+    setBusy(false);
+    if (why) {
+      setError(why);
+      if (!box) notify(why, "error");
+      return;
+    }
+    draft.current = "";
+    if (onFollowed.current) onFollowed.current();
+    else if (load("ore.feed.view") === "later") save("ore.feed.view", "recent");
+    if (box?.contains(document.activeElement)) box.closest<HTMLElement>(".feed-list")?.focus({ preventScroll: true });
+  };
+  return { draft, field, busy, error, setError, submit, onFollowed };
+}
+
+/** Feedly's first subscription, in place. */
+function FirstFeed({ follow }: { follow: ReturnType<typeof useFirstFollow> }) {
+  const { draft, field, busy, error, setError, submit } = follow;
+  const [value, setValue] = useState(draft.current);
+  return (
+    <form className="empty-state first-feed" aria-label="Follow a publication" onSubmit={(e) => (e.preventDefault(), void submit())}>
+      <h2>Follow your first publication</h2>
+      <div className="first-feed-line">
+        <Grow ref={field} value={value} aria-label="Link" inputMode="url" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
+          placeholder="Blog, newsletter or YouTube channel link" readOnly={busy} aria-invalid={!!error} aria-describedby={error ? "follow-error" : undefined}
+          onChange={(e) => { draft.current = e.target.value; setValue(draft.current); setError(null); }}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+            if (e.key === "Enter") {
+              e.preventDefault();
+              if (!e.repeat) void submit();
+            } else if (e.key === "Escape") {
+              e.preventDefault();
+              e.currentTarget.closest<HTMLElement>(".feed-list")?.focus();
+            }
+          }}
+        />
+        <Hint text={<>Follow <kbd>↵</kbd></>}>
+          <button className="pill-btn" disabled={!value.trim()} aria-disabled={busy}>{busy ? <Working label="Following…" /> : "Follow"}</button>
+        </Hint>
+      </div>
+      {error && <p id="follow-error" className="err" role="alert">{error}</p>}
+      <p>New posts land here. Highlight a passage or write a note to save a post to your library.</p>
+    </form>
+  );
+}
+
 /** The Feed (Readwise Reader's Feed, Feedly): posts from the blogs, newsletters and channels he
  *  follows. Nothing here is in the library: opening a post reads it, and a highlight or a note line
  *  keeps it as a source. Two views (Recent, By feed) and one Unread / All switch for both, and Later,
  *  in the list title's view menu, as the sources list has. */
-export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, notify, reading = null, stepOut, checkOut }: {
+export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreateSkill, notify, reading = null, stepOut, checkOut }: {
   skills: Skill[];
   /** Bumped when a post he read was closed, so read marks and kept posts show. */
   tick: number;
@@ -57,6 +133,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
   onOpen: (post: FeedPost) => Promise<void> | void;
   /** Opens ⌘N, where a link is followed. */
   onFollow: () => void;
+  follow: ReturnType<typeof useFirstFollow>;
   onCreateSkill: (name: string) => Promise<Skill | undefined>;
   notify: Notify;
   /** The post open beside the list (D289): its row is marked, and posts read while it is open stay. */
@@ -70,20 +147,24 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
   // A post is fetched before it opens: its row says so until the reader shows it.
   const loading = useOpening();
   const open = (p: FeedPost) => void opening(p.url, Promise.resolve(onOpen(p)));
-  const [data, setData] = useState<FeedData | null>(null);
-  /** The first read has taken a moment: only then is it said, so a quick one never flashes. */
-  const slowOpen = useLate(!data, 300);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [checking, setChecking] = useState(false);
   /** Why the last check for new posts failed: said in the Feed with Try again until one works. A toast went
    *  after a few seconds and left no way to try but to wait for the next check (real-use rounds 8 to 13). */
   const [checkError, setCheckError] = useState<string | null>(null);
+  const { data, setData, loadError, check, checking, trying, retryRead, feedsIo, marks, setMute } =
+    useFeedRead(tick, notify, { teaching: awaitLines, checkError: setCheckError });
+  /** The first read has taken a moment: only then is it said, so a quick one never flashes. */
+  const slowOpen = useLate(!data, 300);
   const [view, setViewState] = useState<View>(() => {
     const v = load("ore.feed.view");
     return v === "byfeed" || v === "later" ? v : "recent";
   });
   const [show, setShowState] = useState<Show>(() => (load("ore.feed.show") === "all" ? "all" : "unread"));
   const setView = (v: View) => (setViewState(v), save("ore.feed.view", v));
+  // A first follow can finish on a later visit or after he has picked a different view.
+  useEffect(() => {
+    follow.onFollowed.current = () => { if (view === "later") setView("recent"); };
+    return () => { follow.onFollowed.current = null; };
+  }, [follow.onFollowed, view]);
   const setShow = (v: Show) => (setShowState(v), save("ore.feed.show", v));
   const [cursor, setCursor] = useState<string | null>(null);
   const [keyed, setKeyed] = useState(false);
@@ -93,30 +174,12 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
   const [muting, setMuting] = useState<{ feed: string; at: DOMRect; align: "start" | "end" } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
-  const awaitLinesNow = useRef(() => {});
-  /** Try again was pressed and its read is out: the button says so (the old error stayed, as if nothing was pressed). */
-  const [trying, setTrying] = useState(false);
-  const reads = useRef(feedReads()).current;
-  const read = useCallback(async () => {
-    try {
-      const d = await reads.read(() => ore<FeedData>("feed"));
-      setData(d);
-      setLoadError(null);
-      // A run started by a follow, an import or the app's own check every few hours is writing the lines.
-      if (d.teaching) awaitLinesNow.current();
-      return d;
-    } catch (e) {
-      setLoadError(errorText(e));
-      return null;
-    }
-  }, []);
-  // One refresh at a time: a read again while one runs (a wake, Check for new posts) gets that one, never a second.
   // The lines on what each post would teach are written after the posts are read: while a run is writing them,
   // the Feed is asked again and only the lines are taken from the answer, so a mark he has just made (read, Later,
   // a muted word) is never drawn over by a read that left before it. It stops when the run is over or the time is
   // up. No AI, no lines, nothing said: the hint just isn't there.
   const linesTimer = useRef(0);
-  const awaitLines = () => {
+  function awaitLines() {
     let left = TEACH_POLLS;
     clearInterval(linesTimer.current);
     linesTimer.current = window.setInterval(async () => {
@@ -127,30 +190,8 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
       }
       if (--left <= 0 || (d && !d.teaching)) clearInterval(linesTimer.current);
     }, TEACH_POLL_MS);
-  };
-  awaitLinesNow.current = awaitLines;
+  }
   useEffect(() => () => clearInterval(linesTimer.current), []);
-  const check = useRef(
-    singleFlight(async () => {
-      setChecking(true);
-      try {
-        const d = await reads.read((again) => ore<FeedData>("feed", ...(again ? [] : ["--refresh"])));
-        setData(d);
-        setCheckError(null);
-        if (d.teaching) awaitLines();
-      } catch (e) {
-        setCheckError(errorText(e));
-      } finally {
-        setChecking(false);
-      }
-    }),
-  ).current;
-  const changes = useLibraryChanges();
-  useEffect(() => {
-    void read().then((d) => {
-      if (d && feedIsStale(d)) void check();
-    });
-  }, [read, check, tick, changes]);
   // Not when it mounts beside a post already open (back with ⌘[): the post keeps the keys.
   useEffect(() => void (!reading && listRef.current?.focus({ preventScroll: true })), []);
 
@@ -186,23 +227,8 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
   if (checkOut) checkOut.current = checking ? null : () => void check();
 
   /** Marks one post, or a pick of them at once with one Undo (F9). One write for the whole pick. */
-  const setRead = (post: FeedPost | FeedPost[], on: boolean) => markFeedRead(post, on, {
-    notify,
-    run: reads.run(ore),
-    show: (update) => (reads.marked(), setData((d) => d && { ...d, posts: update(d.posts) })),
-  });
-
-  /** Puts one post, or a pick of them, on Later, or takes them off, with one Undo. */
-  const setLater = (post: FeedPost | FeedPost[], on: boolean) => markFeedLater(post, on, {
-    notify,
-    run: reads.run(ore),
-    show: (update) => (reads.marked(), setData((d) => d && { ...d, posts: update(d.posts) })),
-  });
-
-  // The feeds' own changes are written once for the Mac and the iPhone (feed-actions.ts).
-  const dataNow = useRef(data);
-  dataNow.current = data;
-  const feedsIo = screenFeedsIo(dataNow, setData, { notify, run: ore, read: () => void read() });
+  const setRead = (post: FeedPost | FeedPost[], on: boolean) => markFeedRead(post, on, marks);
+  const setLater = (post: FeedPost | FeedPost[], on: boolean) => markFeedLater(post, on, marks);
   const unfollow = (f: FeedInfo) => unfollowFeed(f, feedsIo);
   const arrange = (next: FeedInfo[]) => arrangeFeeds(next, feedsIo);
   const move = (f: FeedInfo, by: -1 | 1) => void moveFeed(f, by, feedsIo);
@@ -210,15 +236,16 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
   /** False when the write failed (and a toast said why), so the field keeps what he typed. */
   const retitle = async (f: FeedInfo, before: string, t: string): Promise<boolean> => {
     if (!t || t === before) return true;
-    const put = (name: string) => setData((d) => d && { ...d, feeds: d.feeds.map((x) => (x.url === f.url ? { ...x, title: name } : x)), posts: d.posts.map((p) => (p.feed === f.url ? { ...p, feed_title: name } : p)) });
-    return change(notify, { message: `Renamed to “${t}”`, kind: "quiet", key: f.url, show: (on) => put(on ? t : before), write: (on) => ore("feed", "set", f.url, opt("name", on ? t : before)) });
+    const put = (name: string) => feedsIo.set((d) => ({ ...d, feeds: d.feeds.map((x) => (x.url === f.url ? { ...x, title: name } : x)), posts: d.posts.map((p) => (p.feed === f.url ? { ...p, feed_title: name } : p)) }));
+    return change(notify, { out: feedsIo.out, message: `Renamed to “${t}”`, kind: "quiet", key: f.url, show: (on) => put(on ? t : before), write: (on) => ore("feed", "set", f.url, opt("name", on ? t : before)) });
   };
 
   const refile = (f: FeedInfo, next: string[], before = f.skills) => {
-    const put = (s: (now: string[]) => string[]) => setData((d) => d && { ...d, feeds: d.feeds.map((x) => (x.url === f.url ? { ...x, skills: s(x.skills) } : x)) });
+    const put = (s: (now: string[]) => string[]) => feedsIo.set((d) => ({ ...d, feeds: d.feeds.map((x) => (x.url === f.url ? { ...x, skills: s(x.skills) } : x)) }));
     const flags = (to: string[]) => (to.length ? to.map((k) => opt("skill", k)) : [opt("skill", "")]);
     let refused = false;
     return change(notify, {
+      out: feedsIo.out,
       message: `Changed the skills for ${f.title}`,
       kind: "quiet",
       key: f.url,
@@ -234,21 +261,6 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
     });
   };
 
-  /** A feed's muted words (D383): each word muted or taken off is one step he can take back, which
-   *  touches only its own word (`muteFeedWord`). The list as the screen has it is kept here too, by feed, so a
-   *  write reads it at once, before React has drawn it; the library's own takes over once a save has settled. */
-  const muteNow = useRef(new Map<string, string[]>());
-  const setMute = (f: FeedInfo, word: string, on: boolean) => muteFeedWord(f, word, on, {
-    notify,
-    run: ore,
-    words: () => muteNow.current.get(f.url) ?? dataNow.current?.feeds.find((x) => x.url === f.url)?.mute ?? [],
-    show: (update) => {
-      const next = update(muteNow.current.get(f.url) ?? dataNow.current?.feeds.find((x) => x.url === f.url)?.mute ?? []);
-      muteNow.current.set(f.url, next);
-      setData((d) => d && { ...d, feeds: d.feeds.map((x) => (x.url === f.url ? { ...x, mute: next } : x)) });
-    },
-    settled: () => (muteNow.current.delete(f.url), void read()),
-  });
   const openMute = (f: FeedInfo, el: Element | null | undefined, align: "start" | "end") => el && setMuting({ feed: f.url, at: el.getBoundingClientRect(), align });
 
   /** A post as its linked title, as a source row copies (⌘C). */
@@ -326,7 +338,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
   /** Finder's type-select on the posts' titles (D232). */
   const typed = useMemo(typeSelect, []);
   const onKey = (e: React.KeyboardEvent) => {
-    if (blocked || renaming) return;
+    if (blocked || renaming || (e.target as Element).closest(".first-feed")) return;
     const by = reading && (is(e.nativeEvent, "next-post") ? 1 : is(e.nativeEvent, "prev-post") ? -1 : 0);
     if (by) {
       e.preventDefault();
@@ -452,30 +464,20 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
       {rows}
     </div>
   );
-  let body: ReactNode;
-  if (loadError)
-    body = (
-      <div className="empty-state err" role="alert">
+  const retry = loadError && (
+      <div className={data ? "feed-error err" : "empty-state err"} role="alert">
         <p>{loadError}</p>
-        <button className="pill-btn" aria-busy={trying} onClick={() => (setTrying(true), void read().finally(() => setTrying(false)))}>
+        <button className="pill-btn" aria-busy={trying} onClick={() => void retryRead()}>
           {trying ? "Trying again…" : "Try again"}
         </button>
       </div>
     );
   // The first read, when it takes a moment: an empty screen looked as if the Feed had not opened.
-  else if (!data) body = slowOpen ? <div className="empty-state"><Working stage="read" label="Opening your feeds…" /></div> : null;
+  let body: ReactNode;
+  if (!data) body = !loadError && slowOpen ? <div className="empty-state"><Working stage="read" label="Opening your feeds…" /></div> : null;
   // Later outlives every feed (D385): with none followed, Later still lists what he kept; once it holds nothing, the way to follow one comes back (F982).
   else if (!feeds.length && (view !== "later" || !data.posts.some((p) => p.later)))
-    body = (
-      <div className="empty-state">
-        <p>
-          Follow a blog, newsletter or YouTube channel: paste its link with <b>{label(keys.add)}</b>. Posts land here; only one you highlight or write a note on is saved.
-        </p>
-        <button className="pill-btn" onClick={onFollow}>
-          <Plus size={12} weight="bold" aria-hidden="true" /> Follow
-        </button>
-      </div>
-    );
+    body = <FirstFeed follow={follow} />;
   else if (view === "later")
     body = shown.length ? grid(shown.map((p) => row(p, true))) : (
       <div className="empty-state">
@@ -532,7 +534,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
   return (
     <>
       <div className="list-bar">
-        <FeedViewMenu view={view} show={show} setView={setView} setShow={setShow} check={checking ? undefined : () => void check()} />
+        <FeedViewMenu view={view} show={show} setView={setView} setShow={setShow} onPick={() => listRef.current && focusQuietly(listRef.current)} check={checking ? undefined : () => void check()} />
         {checking && !!shown.length && <Working label="Checking…" />}
       </div>
       {checkError && (
@@ -558,6 +560,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
           onPointerDown={(e) => (pressedBlank.current = !(e.target as Element).closest(".row, button, [role=menu]"))}
           onClick={(e) => picked.length && pressedBlank.current && !(e.target as Element).closest(".row, button, [role=menu]") && setPicked([])}
         >
+          {retry}
           {body}
         </div>
       </WithMenu>
@@ -649,7 +652,8 @@ function MuteWords({ feed, at, align, onMute, onClose }: { feed: FeedInfo; at: D
 }
 
 /** Recent or By feed, and Unread or All for both: the list title's menu, as Linear's view menu. */
-function FeedViewMenu({ view, show, setView, setShow, check }: { view: View; show: Show; setView: (v: View) => void; setShow: (s: Show) => void; /** Checks the feeds for new posts now; none while a check runs. */ check?: () => void }) {
+function FeedViewMenu({ view, show, setView, setShow, onPick, check }: { view: View; show: Show; setView: (v: View) => void; setShow: (s: Show) => void; onPick: () => void; /** Checks the feeds for new posts now; none while a check runs. */ check?: () => void }) {
+  const choseView = useRef(false);
   const item = (value: string, text: string) => (
     <DropdownMenu.RadioItem value={value} className="menu-item check">
       <span className="menu-tick">
@@ -672,8 +676,17 @@ function FeedViewMenu({ view, show, setView, setShow, check }: { view: View; sho
         </DropdownMenu.Trigger>
       </Hint>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className="popover menu-list" align="start" sideOffset={4} collisionPadding={8}>
-          <DropdownMenu.RadioGroup value={view} onValueChange={(v) => setView(v as View)}>
+        <DropdownMenu.Content className="popover menu-list" align="start" sideOffset={4} collisionPadding={8}
+          onCloseAutoFocus={(e) => {
+            // A view picks the posts for ↓. Esc still returns to the button. Don't take back
+            // focus if he's already moved it elsewhere before Radix closes (F1481).
+            if (!choseView.current) return;
+            choseView.current = false;
+            e.preventDefault();
+            if (document.activeElement === document.body) onPick();
+          }}
+        >
+          <DropdownMenu.RadioGroup value={view} onValueChange={(v) => (choseView.current = true, setView(v as View))}>
             {item("recent", "Recent")}
             {item("byfeed", "By feed")}
             {item("later", "Later")}

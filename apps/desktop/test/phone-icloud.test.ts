@@ -2,7 +2,8 @@
 // Mac's edits (arriving through iCloud) reach the core. The folder here is a map standing in for the
 // phone shell's file commands (apps/phone/src-tauri/src/lib.rs).
 import { expect, test } from "bun:test";
-import fs, { fresh, flush, load, mountDisk, rescan, syncFiles, syncState } from "../src/phone/fs";
+import { Away } from "../../../packages/core/src/sync/client";
+import fs, { fresh, flush, landed, load, mountDisk, rescan, syncFiles, syncState, wrote } from "../src/phone/fs";
 
 const P = "/icloud";
 let clock = 1000;
@@ -52,7 +53,8 @@ const invoke = async <T,>(cmd: string, args: Record<string, unknown> | Uint8Arra
     const out: [string, number, string][] = [];
     for (const [rel, text, b64] of args.ops as [string, string | null, boolean][]) {
       sent.push(b64 ? [rel, text, true] : [rel, text]);
-      if (text === null) folder.delete(rel);
+      // The delete of a folder takes what is in it, as lib.rs removes a directory.
+      if (text === null) for (const k of [...folder.keys()]) (k === rel || k.startsWith(rel + "/")) && folder.delete(k);
       else {
         folder.set(rel, { text, mtime: ++clock });
         out.push([rel, clock, stamp(rel)]);
@@ -376,6 +378,7 @@ test("a command reads the Mac's newer copy before it writes, so the phone never 
   expect(await rescan()).toBe(false);
 });
 
+// F1724
 test("a command never waits on the phone's own upload to read the folder: the scan waits for the next one", async () => {
   let release!: () => void;
   applyHook = () => new Promise<void>((r) => (release = r));
@@ -410,4 +413,251 @@ test("Ore Sync reads a thumbnail as the bytes on disk, not the data URL the fold
   await synced.write("items/pic-09/course-cover.png", plain, null);
   await flush();
   expect(sent.at(-1)).toEqual(["items/pic-09/course-cover.png", Buffer.from(plain).toString("base64"), true]);
+});
+
+// F2163
+test("a copy Ore Sync sets aside is written to the phone's disk, where nothing syncs", async () => {
+  const synced = syncFiles(P, (f) => f());
+  sent.length = 0;
+  await synced.keep("items/b-01/meta.json", new TextEncoder().encode('{"title":"Old"}'));
+  expect(sent).toHaveLength(1);
+  const [path, body] = sent[0]!;
+  expect(path).toMatch(/^\.ore\/conflicts\/[^/]+\/items\/b-01\/meta\.json$/);
+  expect(Buffer.from(body as string, "base64").toString()).toBe('{"title":"Old"}');
+  expect((await synced.list()).some((p) => p.startsWith(".ore/"))).toBe(false);
+});
+
+// F1656
+test("a local phone uses its own disk even with sync disabled and never requests an iCloud download", async () => {
+  const scans: unknown[] = [];
+  await mountDisk(P, "/phone", async (cmd, args, options) => {
+    if (cmd === "library_scan") scans.push(args);
+    return invoke(cmd, args, options);
+  }, { local: true, syncing: false });
+  await rescan();
+  expect(scans).toEqual([{ root: "/phone", local: true }, { root: "/phone", local: true }]);
+  expect(syncState().icloud).toBe(false);
+});
+
+// F1664
+test("a phone never syncs a failed read as a deletion or as an older in-memory copy", async () => {
+  const path = "items/still-here/doc.md";
+  const library = syncFiles(P, (f) => f());
+  mac(path, "on disk");
+  unreadable.add(path);
+  await rescan();
+  expect(await library.list()).toContain(path);
+  await expect(library.read(path)).rejects.toBeInstanceOf(Away);
+  await rescan();
+  expect(await library.read(path)).toEqual(new TextEncoder().encode("on disk"));
+  mac(path, "newer");
+  unreadable.add(path);
+  await rescan();
+  await expect(library.read(path)).rejects.toBeInstanceOf(Away);
+  await rescan();
+  expect(await library.read(path)).toEqual(new TextEncoder().encode("newer"));
+});
+
+// F1689
+test("a waiting article never holds the rest of the phone library at launch", async () => {
+  mac("skills.yaml", "skills: []\n");
+  mac("items/ready/doc.md", "Already on this iPhone.");
+  const missing = "items/wait/doc.md";
+  const month = "reviews/2026-03.mac.jsonl";
+  waiting = [missing, month];
+  let scans = 0;
+  try {
+    await mountDisk(P, "/root", async (cmd, args, options) => {
+      if (cmd === "library_scan" && ++scans > 1) throw new Error("waited for a single document before returning");
+      return invoke(cmd, args, options);
+    });
+    expect(scans).toBe(1);
+    expect(fs.readFileSync(P + "/items/ready/doc.md", "utf8")).toBe("Already on this iPhone.");
+    expect(fs.readdirSync(P + "/items")).toContain("wait");
+    expect(() => fs.readFileSync(P + "/" + missing, "utf8")).toThrow(/still downloading/);
+    expect(fs.readdirSync(P + "/reviews")).toContain("2026-03.mac.jsonl");
+    expect(() => fs.readFileSync(P + "/" + month, "utf8")).toThrow(/still downloading/);
+  } finally {
+    waiting = [];
+    mac(missing, "Landed.");
+    mac(month, "real history");
+    await mountDisk(P, "/root", invoke);
+  }
+  expect(fs.readFileSync(P + "/" + missing, "utf8")).toBe("Landed.");
+  expect(fs.readFileSync(P + "/" + month, "utf8")).toBe("real history");
+});
+
+// F1690
+test("a waiting note or failed log prevents deleting its whole folder and only its folder", async () => {
+  const prefix = "items/preview-wait";
+  const note = prefix + "/notes.md";
+  const log = prefix + "/annotations.ipad.jsonl";
+  mac(prefix + "/doc.md", "A preview");
+  mac(log, "My highlight");
+  unreadable.add(log);
+  waiting = [note];
+  await rescan();
+  sent.length = 0;
+  try {
+    expect(() => fs.rmSync(P + "/" + prefix, { recursive: true })).toThrow(/(still downloading|could not be read)/);
+    expect(fs.existsSync(P + "/" + prefix + "/doc.md")).toBe(true);
+    expect(fs.existsSync(P + "/" + log)).toBe(true);
+    expect(() => fs.unlinkSync(P + "/" + log)).toThrow(/could not be read/);
+    fs.writeFileSync(P + "/items/ready/notes.md", "A different note");
+    await flush();
+    expect(sent).toEqual([["items/ready/notes.md", "A different note"]]);
+  } finally {
+    waiting = [];
+    mac(note, "Arrived later");
+    await rescan();
+  }
+  expect(fs.readFileSync(P + "/" + note, "utf8")).toBe("Arrived later");
+  expect(fs.readFileSync(P + "/" + log, "utf8")).toBe("My highlight");
+});
+
+// F1691
+test("a review log that went away cannot look current or disappear until the next scan", async () => {
+  const r = "reviews/2026-04.mac.jsonl", path = P + "/" + r;
+  mac(r, "my ratings");
+  await rescan();
+  const stamp = fs.statSync(path).mtimeMs;
+  mac(r, "more ratings");
+  unreadable.add(r);
+  await rescan();
+  expect(fs.statSync(path).mtimeMs).not.toBe(stamp);
+  expect(() => fs.readFileSync(path, "utf8")).toThrow(/could not be read/);
+  await rescan();
+  expect(fs.readFileSync(path, "utf8")).toBe("more ratings");
+  mac(r, null);
+  waiting = [r];
+  await rescan();
+  try {
+    expect(() => fs.readFileSync(path, "utf8")).toThrow(/still downloading/);
+  } finally {
+    waiting = [];
+    await rescan();
+  }
+  expect(fs.existsSync(path)).toBe(false);
+});
+
+// F1696
+test("a lost native read can't turn a waiting month or a changed note into an empty edit or sync", async () => {
+  const month = "reviews/lost-batch.iphone.jsonl", note = "items/changed-batch/notes.md";
+  mac(note, "before");
+  waiting = [month];
+  let interrupt = false;
+  try {
+    await mountDisk(P, "/root", async (cmd, args, options) => {
+      if (interrupt && cmd === "library_read") throw new Error("read interrupted");
+      return invoke(cmd, args, options);
+    });
+    waiting = [];
+    mac(month, "my ratings");
+    mac(note, "after");
+    interrupt = true;
+    await expect(rescan()).rejects.toThrow("read interrupted");
+    const sync = syncFiles(P, (f) => f());
+    for (const r of [month, note]) {
+      const file = `${P}/${r}`;
+      expect(() => fs.readFileSync(file, "utf8")).toThrow(/could not be read|downloading/);
+      expect(() => fs.appendFileSync(file, "new")).toThrow(/could not be read|downloading/);
+      await expect(sync.read(r)).rejects.toBeInstanceOf(Away);
+    }
+    interrupt = false;
+    expect(await rescan()).toBe(true);
+    expect(fs.readFileSync(P + "/" + month, "utf8")).toBe("my ratings");
+    expect(fs.readFileSync(P + "/" + note, "utf8")).toBe("after");
+  } finally {
+    waiting = [];
+    await mountDisk(P, "/root", invoke);
+  }
+});
+
+// F1741
+test("a failed folder scan cannot authorize a stale note write or sync and the next command checks again", async () => {
+  const r = "items/scan-error/notes.md", article = "items/scan-error/doc.md";
+  mac(r, "old");
+  mac(article, "keep reading");
+  let refused = false;
+  try {
+    await mountDisk(P, "/root", async (cmd, args, options) => {
+      if (refused && cmd === "library_scan") throw new Error("scan interrupted");
+      return invoke(cmd, args, options);
+    });
+    mac(r, "new from Mac");
+    refused = true;
+    await expect(fresh(0)).rejects.toThrow("scan interrupted");
+    expect(fs.readFileSync(P + "/" + article, "utf8")).toBe("keep reading");
+    expect(() => fs.appendFileSync(P + "/" + r, "typed on phone")).toThrow(/could not be read/);
+    const sync = syncFiles(P, (f) => f());
+    await expect(sync.read(r)).rejects.toBeInstanceOf(Away);
+    await expect(sync.list()).rejects.toThrow(/check every file/);
+    refused = false;
+    expect(await fresh()).toBe(true);
+    expect(fs.readFileSync(P + "/" + r, "utf8")).toBe("new from Mac");
+    fs.appendFileSync(P + "/" + r, " and phone");
+    await flush();
+    expect(folder.get(r)?.text).toBe("new from Mac and phone");
+  } finally {
+    refused = false;
+    await flush();
+    await mountDisk(P, "/root", invoke);
+  }
+});
+
+// F1697
+test("Try again retries a now-readable file with the same size and date after automatic reads stop", async () => {
+  const r = "items/retry-file/notes.md";
+  mac(r, "still saved");
+  broken.add(r);
+  try {
+    for (let n = 0; n < 4; n++) await rescan();
+    expect(asked.get(r)).toBe(3);
+  } finally {
+    broken.delete(r);
+  }
+  await rescan({ retryFailed: true });
+  expect(asked.get(r)).toBe(4);
+  expect(fs.readFileSync(P + "/" + r, "utf8")).toBe("still saved");
+});
+
+test("a file put back after its folder was deleted is sent after the delete, so the folder keeps it", async () => {
+  // Saves pile up unsent while the disk is full. He deletes a skill, then takes it back: the rewrite of its note
+  // took the first write's place in the line, ahead of the folder's delete, and the folder lost the note.
+  mac("skills/one/notes.md", "Base.");
+  await rescan();
+  applyHook = () => Promise.reject(new Error("out of space"));
+  fs.writeFileSync(`${P}/skills/one/notes.md`, "First.");
+  await flush();
+  fs.rmSync(`${P}/skills/one`, { recursive: true });
+  fs.mkdirSync(`${P}/skills/one`, { recursive: true });
+  fs.writeFileSync(`${P}/skills/one/notes.md`, "Put back by Undo.");
+  applyHook = null;
+  await flush();
+  expect(folder.get("skills/one/notes.md")?.text).toBe("Put back by Undo.");
+  await rescan();
+  expect(fs.readFileSync(`${P}/skills/one/notes.md`, "utf8")).toBe("Put back by Undo.");
+});
+
+// F2174
+test("a command's writes are in the folder before it answers, and a command that wrote nothing waits on no one's", async () => {
+  await flush();
+  let release!: () => void;
+  applyHook = () => new Promise<void>((ok) => (release = ok));
+  try {
+    const mark = wrote();
+    fs.appendFileSync(`${P}/reviews/2026-12.iphone.jsonl`, '{"rating":3}\n');
+    let answered = false;
+    const answer = landed(mark).then(() => (answered = true));
+    // A reader's command made meanwhile wrote nothing: it answers while the save is still out.
+    await landed(wrote());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(answered).toBe(false);
+    expect(folder.has("reviews/2026-12.iphone.jsonl")).toBe(false);
+    release();
+    await answer;
+    expect(folder.get("reviews/2026-12.iphone.jsonl")!.text).toBe('{"rating":3}\n');
+  } finally {
+    applyHook = null;
+  }
 });

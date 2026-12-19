@@ -2,6 +2,7 @@
 // rows, a switch, the system's time wheel). The Mac's other settings (AI, shortcuts, the menu bar) have no
 // phone twin; reading looks are set in the reader's Aa. Every change saves at once, with Undo.
 import * as Switch from "@radix-ui/react-switch";
+import { isTauri } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState } from "react";
 import { PHONE_SETTINGS, searchSettings, settingId, type SettingItem } from "../settings-search";
 import { MagnifyingGlass, X } from "../icons";
@@ -68,7 +69,7 @@ function PhoneSwitch({ id, checked, onCheckedChange }: { id: string; checked: bo
 }
 
 /** `reload`: the Mac's changes came in, read again; `onPulled`: Check now brought some. */
-export function PhoneSettings({ reload, onPulled, notify }: { reload: number; onPulled: () => void; notify: Notify }) {
+export function PhoneSettings({ reload, onPulled, notify, switching }: { switching: boolean; reload: number; onPulled: () => void; notify: Notify }) {
   const [review, setReview] = useState<Review | null>(null);
   const [error, setError] = useState<string | null>(null);
   const sounds = useSounds(), voice = useVoice();
@@ -104,7 +105,12 @@ export function PhoneSettings({ reload, onPulled, notify }: { reload: number; on
   // A search atop the page, as iOS Settings has: what it finds takes the page's place; a tap goes back to the
   // page at that row, which glows twice (the Mac's, settings-search.ts).
   const [query, setQuery] = useState("");
-  const found = searchSettings(query, PHONE_SETTINGS);
+  // On restart the folder may still be opening. Until we know it belongs to iCloud,
+  // neither show a status for it nor let a search point at a missing row.
+  const [viaCloud, setViaCloud] = useState<boolean | null>(null);
+  useEffect(() => void syncKey().then((k) => setViaCloud(!!k)), []);
+  const iCloud = viaCloud === false && (!isTauri() || syncState().icloud);
+  const found = searchSettings(query, PHONE_SETTINGS).filter((s) => iCloud || s.group !== "iCloud");
   const page = useRef<HTMLDivElement>(null);
   const go = (item: SettingItem) => {
     setQuery("");
@@ -129,7 +135,7 @@ export function PhoneSettings({ reload, onPulled, notify }: { reload: number; on
       <h1>Settings</h1>
       <label className="phone-settings-search">
         <MagnifyingGlass size={15} aria-hidden="true" />
-        <input type="search" value={query} placeholder="Search" aria-label="Search settings" spellCheck={false} autoCorrect="off" autoCapitalize="off" enterKeyHint="search" onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && found[0] && go(found[0])} />
+        <input type="search" disabled={switching} value={query} placeholder="Search" aria-label="Search settings" spellCheck={false} autoCorrect="off" autoCapitalize="off" enterKeyHint="search" onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && found[0] && go(found[0])} />
         {query && (
           <button aria-label="Clear search" onClick={() => setQuery("")}>
             <X size={13} aria-hidden="true" />
@@ -148,7 +154,7 @@ export function PhoneSettings({ reload, onPulled, notify }: { reload: number; on
       ) : (
         <p className="settings-none" role="status">No settings found</p>
       ))}
-      <div hidden={searching}>
+      <div hidden={searching} inert={switching}>
       {error && <p className="phone-error">{error}</p>}
       {review && (
         <>
@@ -186,9 +192,9 @@ export function PhoneSettings({ reload, onPulled, notify }: { reload: number; on
       <Group title="Undo">
         <Row title="Take a change back" text="Shake the iPhone, or swipe left with three fingers. Swipe right to do it again." />
       </Group>
-      <Sync onPulled={onPulled} />
-      <CloudAccount />
+      {iCloud && <Sync onPulled={onPulled} />}
       </div>
+      <div hidden={searching}><CloudAccount /></div>
     </div>
   );
 }
@@ -209,9 +215,6 @@ function ReminderTime({ value, onSave }: { value: string; onSave: (t: string) =>
 function Sync({ onPulled }: { onPulled: () => void }) {
   const [s, setS] = useState(syncState);
   const [checking, setChecking] = useState(false);
-  // With Ore Sync on the library isn't the iCloud folder: Ore Cloud's own rows say how it is.
-  const [viaCloud, setViaCloud] = useState<boolean | null>(null);
-  useEffect(() => void syncKey().then((k) => setViaCloud(!!k)), []);
   useEffect(() => {
     const t = setInterval(() => setS(syncState()), 2000);
     return () => clearInterval(t);
@@ -231,8 +234,6 @@ function Sync({ onPulled }: { onPulled: () => void }) {
         : s.unsent
           ? `Sending ${s.unsent} ${s.unsent === 1 ? "change" : "changes"} to iCloud.`
           : `Up to date${s.at ? `, checked ${ago(s.at)}` : ""}.`;
-  // The heading goes with its row: with Ore Sync on, "iCloud" stood over nothing (F1373).
-  if (viaCloud !== false) return null;
   return (
     <Group title="iCloud">
       <Row title="Library" text={line}>

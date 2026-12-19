@@ -6,13 +6,17 @@ import { sha256 } from "@noble/hashes/sha2";
 import { bytesToHex } from "@noble/hashes/utils";
 import { parseArgs } from "@pkgjs/parseargs";
 import * as YAML from "yaml";
+import { parseHeader } from "./headers";
 import * as Mdast from "mdast-util-from-markdown";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { setLibraryRoot } from "./tauri-core";
-import { forgetPush, registerPush, syncKey, syncNow } from "./sync";
-import { existsSync, fresh, load, mkdirSync, mount, mountDisk, readdirSync, readFileSync, rescan, rmSync, saved, writeFileSync } from "./fs";
-import { ready } from "./sqlite";
+import { deliverPendingShares, libraryDir, setLibraryRoot } from "./tauri-core";
+import { syncProblem } from "../sync-said";
+import { forgetPush, registerPush, syncNow } from "./sync";
+import { existsSync, folderKey, fresh, landed, load, mkdirSync, mount, mountDisk, mountingDisk, openingFeed, openingSkills, openingSource, readdirSync, readFileSync, rescan, rmSync, saved, syncState, writeFileSync, wrote } from "./fs";
+import { paths } from "../../../../packages/core/src/library";
+import { openStore, stored } from "./device-store";
+import { ready, restoreIndex, snapshotIndex } from "./sqlite";
 import { iterableStreams } from "./streams";
 import { shareList } from "./share-skills";
 import { setFilling } from "../Filling";
@@ -41,7 +45,7 @@ g.require = (m: string) => {
   throw new Error(`require(${m}) on iPhone`);
 };
 g.Bun = {
-  YAML: { parse: YAML.parse },
+  YAML: { parse: parseHeader },
   sleep: (ms: number) => new Promise((r) => setTimeout(r, ms)),
   hash: (s: string) => {
     let h = 5381n;
@@ -97,10 +101,6 @@ if (isTauri()) {
   }) as typeof fetch;
 }
 
-/** Links the Share Extension saved since (apps/phone/share) come into the library's inbox. */
-let libraryDir: string | null = null;
-const shared = () => (libraryDir ? invoke<number>("share_inbox", { root: libraryDir }).catch(() => 0) : Promise.resolve(0));
-
 /** The share card files a link under a skill with one tap: it shows these, in the sidebar's order. */
 export const shareSkills = (skills: { id: string; name: string; icon?: string; color?: string }[]) =>
   void (isTauri() && invoke("share_skills", { json: JSON.stringify(shareList(skills)) }).catch(() => false));
@@ -129,38 +129,85 @@ let booted: Promise<typeof import("ore-commands")> | null = null;
 let syncing = false;
 /** The first sync into an empty folder: commands wait for it, rather than finding no library. */
 let arriving: Promise<unknown> | null = null;
-/** Loads the library (Ore's iCloud Drive folder on the phone, the snapshot in a browser) and SQLite, then the command table. */
+// Offer the last index while the native folder is loading. A blocked store, lost copy or
+// quota failure never holds up a command. Only the files decide the queue and its counts.
+let rememberIndex: (() => void) | undefined;
+function offerIndex(owner: string, sql: Promise<void>) {
+  const path = paths.index({ root: ROOT });
+  const store = openStore("ore-phone-index");
+  const image = store.then((db) => stored(db, "last"));
+  // sql.js exports synchronously. Do that once after Today has painted, between commands.
+  rememberIndex = () => setTimeout(() => {
+    void store.then(async (db) => {
+      const copy = await snapshotIndex(path, owner);
+      if (copy) db.transaction("files", "readwrite").objectStore("files").put(copy, "last");
+    }).catch(() => {});
+  }, 1000);
+  return Promise.all([sql, image]).then(([, copy]) => restoreIndex(path, owner, copy)).catch(() => false);
+}
+
+// The app reloads to change folders. The file mount and React can start in
+// parallel with SQLite. Only the optional preview waits for the saved copy.
+function openIndex(owner: string) {
+  const sql = ready(wasmUrl);
+  const restored = offerIndex(owner, sql);
+  const commands = Promise.all([import("ore-commands"), sql]).then(([table]) => table);
+  return { owner, commands, restored };
+}
+
+let prepared: ReturnType<typeof openIndex> | undefined;
+export function prepareIndex(folder: NonNullable<Awaited<ReturnType<typeof libraryDir>>>) {
+  if (!folder.root) throw new Error("The library folder is unavailable.");
+  const owner = folderKey(folder.root, folder);
+  const entry = prepared ??= openIndex(owner);
+  if (entry.owner !== owner) throw new Error("Reopen Ore to use the new folder.");
+  void entry.commands.catch(() => {
+    if (entry === prepared) prepared = undefined;
+  });
+  return entry;
+}
+
+/** Loads this phone's chosen folder (a snapshot in a browser) and SQLite, then the command table. */
 function boot() {
   booted ??= (async () => {
     if (isTauri()) {
-      // Ore Sync on: the app's own folder, kept in step by Ore Sync (sync.ts); off: Ore's iCloud Drive folder.
-      syncing = !!(await syncKey());
-      const root = await invoke<string | null>(syncing ? "sync_dir" : "library_dir");
-      if (!root) throw new Error(syncing ? "Ore couldn’t make its folder on this iPhone. Restart Ore, or turn Ore Sync off in Settings › Ore Cloud." : "Turn on iCloud Drive for Ore: Settings › your name › iCloud › Drive.");
-      libraryDir = root;
-      await shared();
-      await mountDisk(ROOT, root, invoke);
+      const folder = await libraryDir();
+      if (!folder) throw new Error("Choose a library to open first.");
+      const { root, local } = folder;
+      syncing = folder.syncing;
+      if (!root) throw new Error(local ? "Ore couldn’t open its folder on this iPhone. Unlock it and restart Ore." : "Turn on iCloud Drive for Ore: Settings › your name › iCloud › Drive.");
+      // Images in an article opened during launch already need the real folder.
+      setLibraryRoot(ROOT, root);
+      const [commands] = await Promise.all([prepareIndex(folder).commands, mountDisk(ROOT, root, invoke, folder, folder.firstScan())]);
       if (syncing && !existsSync(`${ROOT}/skills.yaml`)) arriving = syncNow(ROOT, exclusive).finally(() => (arriving = null));
       if (syncing) keepSyncing();
       else void forgetPush();
-      // A source's own files (its images) load from the folder itself: /lib/... is the folder on disk.
-      setLibraryRoot(ROOT, root);
       // Podcasts and audio are heard here when this iPhone can (D227): the shell runs Apple's on-device speech.
-      if (await invoke<boolean>("can_transcribe").catch(() => false)) await (await import("ore-commands")).setTranscriber(hear);
+      if (await invoke<boolean>("can_transcribe").catch(() => false)) await commands.setTranscriber(hear);
       const { listen } = await import("@tauri-apps/api/event");
       void listen<[number, number]>("hear-progress", (e) => heard?.(...e.payload));
       void listen<[string, number, number]>("download-progress", (e) => downloaded?.(...e.payload));
+      return commands;
     } else {
       const text = await (await fetch("/library.json")).text();
       const snap = JSON.parse(text) as Record<string, string | null>;
       await mount(Object.fromEntries(Object.entries(snap).map(([p, t]) => [`${ROOT}/${p}`, t])), bytesToHex(sha256(new TextEncoder().encode(text))));
+      await ready(wasmUrl);
     }
-    await ready(wasmUrl);
     return await import("ore-commands");
   })();
   // A failed start (iCloud Drive off) tries again on the next command, once he has turned it on.
   booted.catch(() => (booted = null));
   return booted;
+}
+
+/** The regular skills command also marks old folders. During launch read only
+ *  the selected folder's skill file and leave that work to the regular command. */
+export async function previewSkills() {
+  if (!isTauri()) return;
+  void boot();
+  const [, { loadSkills }] = await Promise.all([libraryDir(), import("../../../../packages/core/src/skills")]);
+  if (await openingSkills()) return loadSkills({ root: ROOT }).skills;
 }
 
 /** The folder's changes read in before a write (fs.ts `fresh`); when something came, the screens are told
@@ -224,22 +271,37 @@ export async function fill(landed: () => void): Promise<void> {
   }
 }
 
+/** Try again. Check the local files even when a sync request is still out. */
+export const rereadLocal = async () => {
+  // During launch the Reader asks again for just the selected files. A
+  // second scan would queue its retry behind unrelated downloads.
+  if (!booted || !isTauri() || mountingDisk()) return;
+  await booted;
+  await exclusive(() => rescan({ retryFailed: true }));
+};
+
 /** Reads in what changed on the Mac (through Ore Sync, or iCloud) since; true if anything did. */
 export const pull = () =>
   booted
     ? booted
         .then(async () => {
-          const came = await shared();
-          const synced = await syncNow(ROOT, exclusive);
-          return (await exclusive(rescan)) || came > 0 || !!synced?.changed;
+          const came = isTauri() ? await deliverPendingShares() : 0;
+          // The app can import this file while offline. Waiting for a pull first can hold the
+          // share behind a suspended request for minutes. The import below asks for its own sync.
+          if (came > 0) {
+            await exclusive(rescan);
+            return true;
+          }
+          const synced = syncing ? await syncNow(ROOT, exclusive) : null;
+          return (await exclusive(rescan)) || !!synced?.changed;
         })
         .catch(() => false)
     : Promise.resolve(false);
 
 /** With Ore Sync on: once at launch (the screens read again when something came), and as the app leaves, so what he
  *  did here reaches the Mac. While it shows, PhoneApp's look every 30 s (`pull`) syncs too. */
+const sync = (manual = false) => syncNow(ROOT, exclusive, manual).then((r) => (r?.changed && dispatchEvent(new Event(FOLDER_CHANGED)), r));
 function keepSyncing() {
-  const sync = (manual = false) => syncNow(ROOT, exclusive, manual).then((r) => (r?.changed && dispatchEvent(new Event(FOLDER_CHANGED)), r));
   const run = () => void sync();
   addEventListener("ore:sync-request", () => void sync(true)
     .catch((e) => dispatchEvent(new CustomEvent("ore:sync-said", { detail: { text: e instanceof Error ? e.message : String(e), kind: "error" } })))
@@ -271,51 +333,99 @@ export async function run<T>(args: string[], input: string | null): Promise<T> {
   // saved, so a journey can wait for a write before it reloads the page (F477).
   const w = globalThis as { __ORE_PENDING?: number };
   w.__ORE_PENDING = (w.__ORE_PENDING ?? 0) + 1;
+  const mark = wrote();
   try {
-    const lib = await boot();
+    // Only the preview can run before any files arrive. Never open an
+    // empty database here, which would prevent a late saved index from landing.
+    if (args.length === 3 && args[0] === "ls" && args.includes("--cached") && args.includes("--all")) {
+      const folder = isTauri() && await libraryDir();
+      if (!folder || !folder.root) return null as T;
+      const preview = prepareIndex(folder);
+      if (!await preview.restored) return null as T;
+      const { commands } = await preview.commands;
+      const out = await commands.ls!.run([], { all: true, cached: true, json: true });
+      return answer<T>(out.data);
+    }
+    const opened = boot();
+    // A Feed preview needs the verified catalog, the downloaded posts and the
+    // marks. A refresh or change to a post still waits for the whole library.
+    if (args.length === 2 && args[0] === "feed" && args[1] === "--cached"
+      && prepared && await prepared.restored && await openingFeed()) {
+      await saved();
+      const { previewFeed } = await import("./feed-preview");
+      return answer<T>(await previewFeed({ root: ROOT }));
+    }
+    // Even stamping a source as opened waits for the whole library.
+    const table = prepared?.commands;
+    if (table && args.length === 3 && args[0] === "show" && args[2] === "--annotations" && await openingSource(args[1]!)) {
+      const lib = await table;
+      return await exclusive(() => command<T>(lib, args, input));
+    }
+    const lib = await opened;
     if (arriving) await arriving;
+    if (args[0] === "feed") await saved();
     const importing = args[0] === "inbox" && args.includes("--import");
     if (importing) await loadShared();
     // The Mac's changes first: a command writes whole files, and one run on an older copy saved over them.
     // A peek (the add sheet's line) touches no file: it never waits on, or holds up, a write (a hung page held Add, F79).
-    const out = args[0] === "peek" || (importing && args.includes("--owe")) ? await command<T>(lib, args, input) : await exclusive(async () => (await freshen(), command<T>(lib, args, input)));
-    // window.__ORE_SLOW = { course: 800 }, as the Mac's mock reads it: that command's answer comes back that much
-    // later, its write already made, so a journey can widen a race (an Undo tapped before its step's answer).
-    const slow = (globalThis as { __ORE_SLOW?: Record<string, number> }).__ORE_SLOW?.[args[0]!];
-    if (slow) await new Promise((ok) => setTimeout(ok, slow));
+    const out = args[0] === "peek" || (importing && args.includes("--owe")) || feedCheck(args)
+      ? await command<T>(lib, args, input)
+      : await exclusive(async () => {
+          // Excerpts read the same in-memory files as the list. Wait for any write in progress,
+          // but leave the next scan due for a full search or write instead of scanning per preview.
+          if (args[0] !== "excerpt" && !(args[0] === "feed" && args[1] === "--cached")) await freshen();
+          return command<T>(lib, args, input);
+        });
+    // A pull might already have listed files. Follow it with the newly imported source (or
+    // its still-waiting inbox item) while the app is open, without holding up the reader.
+    if (importing && syncing) void sync(true).catch(() => {});
+    if (args[0] === "today" && rememberIndex) {
+      rememberIndex();
+      rememberIndex = undefined;
+    }
     return out;
   } finally {
+    // Delay the answer, even a refusal, outside the exclusive write (a user can leave before it lands).
+    const slow = import.meta.env.DEV && (globalThis as { __ORE_SLOW?: Record<string, number> }).__ORE_SLOW?.[args[0]!];
+    if (slow) await new Promise((ok) => setTimeout(ok, slow));
+    // What this command wrote is in the folder before it answers, a refusal too (fs.ts `landed`).
+    await landed(mark);
     void saved().finally(() => w.__ORE_PENDING!--);
   }
 }
 
-async function command<T>({ commands, errorLine, importOnPhone }: typeof import("ore-commands"), args: string[], input: string | null): Promise<T> {
+const feedCheck = (args: string[]) => args[0] === "feed" && args.includes("--refresh") && args.slice(1).every((a) => a === "--refresh" || a === "--json");
+
+async function command<T>({ commands, errorLine, importOnPhone, refreshOnPhone }: typeof import("ore-commands"), args: string[], input: string | null): Promise<T> {
   const [name, ...rest] = args;
   // The journeys' failure path, as on the Mac's mock (scripts/mock/tauri.js): `window.__ORE_FAIL = { notes: "why" }`.
   const fail = import.meta.env.DEV && (globalThis as { __ORE_FAIL?: Record<string, string> }).__ORE_FAIL?.[name ?? ""];
   if (fail) throw new Error(fail);
   // Before the library has come down, say so, never "run ore init" (the Mac's library is the one).
   if (isTauri() && !existsSync(`${ROOT}/skills.yaml`))
-    throw new Error(syncing ? "Your library hasn’t come from Ore Cloud yet. It comes the next time this iPhone is online, once your Mac has synced." : "Your library is on its way from iCloud. It shows here once your Mac has uploaded it.");
+    throw new Error(syncing ? syncProblem() || "Your library hasn’t come from Ore Cloud yet. It comes the next time this iPhone is online, once your Mac has synced." : syncState().local ? "The library on this iPhone is incomplete. Turn on Ore Sync in Settings to finish bringing it in." : "Your library is on its way from iCloud. It shows here once your Mac has uploaded it.");
   const cmd = commands[name ?? ""];
   if (!cmd) throw new Error(`unknown command "${name}"`);
   // Said plainly up front instead of failing on a missing prompt file. Storing a recall or his own key-point marks needs no AI.
   if (callsAi(args)) throw new Error("AI runs on your Mac for now.");
   const { values, positionals } = parseArgs({ args: rest.filter((a) => a !== "--json"), options: { json: { type: "boolean" }, ...cmd.options }, allowPositionals: true, strict: true });
-  stdin = input ?? "";
+  // Downloads outside the queue can't replace a concurrent command's input.
+  const download = name === "inbox" && values.import && values.owe ? importOnPhone : feedCheck(args) ? refreshOnPhone : null;
+  if (!download && name !== "peek") stdin = input ?? "";
   try {
-    // Same checks, failure handling and serialized response as any command. The
-    // importer takes its own short turns so no download holds a reader edit.
-    const out = name === "inbox" && values.import && values.owe
-      ? { data: await importOnPhone((f) => exclusive(async () => (await freshen(), f()))) }
-      : await cmd.run(positionals, values);
-    // JSON round trip, as the CLI's stdout would be: the screens expect plain data.
-    // A picture (thumbnail.*, a course cover) ships as a data URL in the file itself (vite.config.ts): hand
-    // the screens the picture, not a path no web view can open.
-    return JSON.parse(JSON.stringify(out.data ?? null, (k, v) => ((k === "thumbnail" || k === "course_cover") && typeof v === "string" ? picture(v) : v))) as T;
+    const out = download
+      ? { data: await download((f) => exclusive(async () => (await freshen(), f()))) }
+      : await cmd.run(positionals, { ...values, json: true }); // Like the Mac bridge, this never uses terminal text.
+    return answer<T>(out.data);
   } catch (e) {
     throw new Error(errorLine(e));
   }
+}
+
+// JSON round trip, as the CLI's stdout would be. A picture ships as a data URL
+// in the file itself. Hand the screens that picture when it is available.
+function answer<T>(data: unknown): T {
+  return JSON.parse(JSON.stringify(data ?? null, (k, v) => ((k === "thumbnail" || k === "course_cover") && typeof v === "string" ? picture(v) : v))) as T;
 }
 
 function picture(path: string): string | undefined {

@@ -2,14 +2,14 @@ import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import {
   checkAiModel, prequestionEvidence,
-  AiStamp, CardState, cardStates, calibration, raterStats, loadParams, addCellCard, addFigureCard, figureFile, findItem, findItemDir, cardsToRemix, firstEndThisWeek, readReviews, doctor, findVariant, inHeadOk, cardHistory, loadSkills, rejectVariant, remixCard, restoreVariant, remixStats, reviewVersion, setVariant, dueQueue, endSession, sessionMissed, findCard, libraryStats, listCards, openIndex, openLibrary, optimize, paths,
-  mergedReviews, readCardFile, rebuildIndex, recordReview, reminderNote, reviewSettings, skillsFileProblems, setAiVendor, setAiModel, setJobAi, jobAi, AI_JOBS, savedModel, listModels, chooseVendor, setReviewSettings, skillGrowth, skillStrength, snapshot, historyPaused, startSession, reopenSession, today, undoReview, withLock, writeCardContent, writeCardMeta, type AiJob, type Card, type Library, type LibraryIndex, type QueueEntry, type EndReceipt, type SkillStats, type Variant,
+  AiStamp, CardState, cardStates, calibration, raterStats, loadParams, addCellCard, addFigureCard, figureFile, findItem, findItemDir, cardsToRemix, firstEndThisWeek, readReviews, doctor, findVariant, inHeadOk, cardHistory, loadSkills, rejectVariant, remixCard, restoreVariant, remixStats, reviewVersion, writeVariantContent, dueQueue, reviewOpening, endSession, sessionMissed, findCard, libraryStats, skillReport, listCards, openIndex, openLibrary, optimize, paths,
+  mergedReviews, readCardFile, rebuildIndex, recordReview, reminderNote, reviewSettings, skillsFileProblems, setAiVendor, setAiModel, setJobAi, jobAi, AI_JOBS, savedModel, listModels, chooseVendor, setReviewSettings, snapshot, historyPaused, startSession, reopenSession, today, undoReview, withLock, writeCardContent, writeCardMeta, type AiJob, type Card, type Library, type QueueEntry, type EndReceipt, type Variant,
 } from "@ore/core";
-import { startCatchUp, startPendingRemix, startRemix } from "./background.ts";
+import { retryResult, startCatchUp, startRemix, studyResult } from "./background.ts";
 import type { Command } from "./types.ts";
 import { int, need, oneOf, readStdin, str, strs, table } from "./util.ts";
 
-const cardJson = (lib: Library, c: Card, state = cardStates(lib)(c)) => ({ ...c.meta, state, question: c.question, answer: c.answer, rubric: c.rubric, path: relative(lib.root, c.path) });
+const cardJson = (lib: Library, c: Card, state: CardState) => ({ ...c.meta, state, question: c.question, answer: c.answer, rubric: c.rubric, path: relative(lib.root, c.path) });
 /** With a figure card (D166), where its image is, so review can show it. */
 const figureJson = (lib: Library, c: Card) => {
   if (!c.meta.figure) return {};
@@ -21,17 +21,21 @@ const figureJson = (lib: Library, c: Card) => {
 };
 // A card as a variant shows it (D66): the variant's question, answer and key points, typed and
 // graded like an Explain card, with the original alongside.
-const variantJson = (lib: Library, c: Card, v: Variant) => ({
-  ...cardJson(lib, c), kind: "prompt" as const, question: v.question, answer: v.answer, rubric: v.rubric,
+const variantJson = (lib: Library, c: Card, v: Variant, state: CardState) => ({
+  ...cardJson(lib, c, state), kind: "prompt" as const, question: v.question, answer: v.answer, rubric: v.rubric,
   ai: v.ai, variant: v.id, original: { question: c.question, answer: c.answer, rubric: c.rubric },
+});
+// Text edits leave the schedule untouched. Read it before committing anything that needs it in the reply.
+const progress = (lib: Library, c: Card, variant: boolean) => ({
+  state: cardStates(lib)(c), history: cardHistory(lib, c), in_head_ok: !variant && inHeadOk(lib, c),
 });
 /** A card, or one of its variants, as review shows it: every `card show` and `card set` answers in this one
  *  shape, so an edit or a bad version keeps what review draws. history: its reviews and where each rating puts
  *  the next (D149); in_head_ok: review may offer "In my head" on this Explain card (D68; never on a variant);
  *  source_dir (below). */
-const shownJson = (lib: Library, c: Card, v?: Variant | null) => ({
-  ...(v ? variantJson(lib, c, v) : { ...cardJson(lib, c), ...figureJson(lib, c), in_head_ok: inHeadOk(lib, c) }),
-  history: cardHistory(lib, c.meta.id),
+const shownJson = (lib: Library, c: Card, v?: Variant | null, { state, history, in_head_ok } = progress(lib, c, !!v)) => ({
+  ...(v ? variantJson(lib, c, v, state) : { ...cardJson(lib, c, state), ...figureJson(lib, c), in_head_ok }),
+  history,
   ...sourceDir(lib, c),
   ...passages(lib, c),
 });
@@ -55,16 +59,33 @@ const sourceDir = (lib: Library, c: Card) => {
     return {}; // its source is gone: the text stands alone
   }
 };
+/** The session needs the order at once and each question only as it opens. */
+const reviewRow = (e: QueueEntry) => ({
+  id: e.id, state: e.state, skills: e.skills, due: e.due,
+  retrievability: Number(e.retrievability.toFixed(4)), relearn: e.relearn,
+});
+export type ReviewRow = ReturnType<typeof reviewRow>;
+function openingJson({ today, queue }: ReturnType<typeof reviewOpening>, limit?: number, lib?: Library) {
+  const rows = queue.slice(0, limit).map(reviewRow);
+  // Save a second command for the first exercise only. If it changed or
+  // couldn't be read, leave the usual card show and its error handling in place.
+  if (lib && rows.length) {
+    try {
+      const card = findCard(lib, rows[0]!.id);
+      if (card.meta.id === rows[0]!.id) return { today, queue: rows, first: shownJson(lib, card, reviewVersion(lib, card)) };
+    } catch { /* The queue itself is still usable. */ }
+  }
+  return { today, queue: rows };
+}
+export type ReviewOpening = ReturnType<typeof openingJson>;
 /** `ore due`: one exercise in queue order. */
 const dueJson = (e: QueueEntry) => ({
-  id: e.id, kind: e.kind, state: e.state, content_type: e.content_type, item: e.item, skills: e.skills, topics: e.topics,
-  priority: e.priority, question: e.question, due: e.due, retrievability: Number(e.retrievability.toFixed(4)),
-  relearn: e.relearn,
+  ...reviewRow(e), kind: e.kind, content_type: e.content_type, item: e.item, topics: e.topics,
+  priority: e.priority, question: e.question,
 });
 export type DueRow = ReturnType<typeof dueJson>;
 /** `ore stats --skill`: a skill's row with its strength and its solid memories at each of the last 12 week ends. */
-const skillStatsJson = (lib: Library, x: SkillStats, now: Date, index: LibraryIndex) => ({ ...x, strength: skillStrength(lib, x.skill, now, index), growth: skillGrowth(lib, x.skill, now, 12, index) });
-export type SkillStatsRow = ReturnType<typeof skillStatsJson>;
+export type SkillStatsRow = NonNullable<ReturnType<typeof skillReport>>;
 /** `ore session end`: the receipt, with calibration on the week's first end screen only, never during a card (D69),
  *  and what he missed in it, for the end screen's list (D373). */
 const sessionEndJson = (lib: Library, r: EndReceipt) => {
@@ -112,11 +133,11 @@ export const studyCommands: Record<string, Command> = {
       if (sub === "figure") {
         const box = need(str(f.box), "--box x,y,w,h").split(",").map((n) => (n.trim() === "" ? NaN : Number(n)));
         const c = await addFigureCard(lib, id, { src: need(str(f.src), "--src <image>"), box, label: need(str(f.answer), "--answer <what’s under the box>") });
-        return { data: { ...cardJson(lib, c), ...figureJson(lib, c) }, text: `Made card ${c.meta.id}: ${c.answer}` };
+        return { data: { ...cardJson(lib, c, c.meta.state), ...figureJson(lib, c) }, text: `Made card ${c.meta.id}: ${c.answer}` };
       }
       if (sub === "cell") {
         const c = await addCellCard(lib, id, { row: need(str(f.row), "--row <the row’s name>"), column: need(str(f.column), "--column <the column’s heading>"), answer: need(str(f.answer), "--answer <what the cell says>") });
-        return { data: cardJson(lib, c), text: `Made card ${c.meta.id}: ${c.question}` };
+        return { data: cardJson(lib, c, c.meta.state), text: `Made card ${c.meta.id}: ${c.question}` };
       }
       if (sub === "show") {
         const c = findCard(lib, id);
@@ -126,52 +147,68 @@ export const studyCommands: Record<string, Command> = {
       }
       if (sub === "edit") {
         const c = findCard(lib, id);
+        let stateOf = cardStates(lib);
         const editor = process.env.VISUAL || process.env.EDITOR || "vi";
         // The editor talks to the terminal on stderr's side, so stdout keeps only Ore's answer (JSON with --json).
         const proc = Bun.spawn(["sh", "-c", `${editor} "$1" >&2`, "sh", c.path], { stdio: ["inherit", "inherit", "inherit"] });
         const code = await proc.exited;
         if (code !== 0) throw new Error(`the editor (${editor}) exited with ${code}, so nothing was saved`);
         const after = readCardFile(c.path);
-        return { data: cardJson(lib, after), text: `Saved ${after.meta.id}` };
+        // Review can advance during an edit. If the history went away after the save, keep
+        // the preflight state instead of reporting a failed edit that cannot be undone.
+        try { stateOf = cardStates(lib); } catch { /* Last readable state. */ }
+        return { data: cardJson(lib, after, stateOf(after)), text: `Saved ${after.meta.id}` };
       }
       if (sub === "set") {
         const question = str(f.question), answer = str(f.answer), rubric = f.point === undefined ? undefined : ([] as string[]).concat(f.point as string | string[]); // not strs: a point may hold a comma
         const ai = f.ai === undefined ? undefined : AiStamp.nullable().parse(JSON.parse(need(str(f.ai), "--ai <stamp JSON or null>")));
         if (!question?.trim() && !answer?.trim() && !rubric) throw new Error("give --question, --answer or --point");
-        if (f.variant) {
-          const v = await setVariant(lib, id, str(f.variant)!, { question, answer, rubric, ai });
-          return { data: shownJson(lib, findCard(lib, id), v), text: `Saved variant ${v.id}` };
-        }
-        const c = await withLock(paths.lock(lib), () => writeCardContent(findCard(lib, id), { question, answer, rubric, ai }));
-        return { data: shownJson(lib, c), text: `Saved ${c.meta.id}` };
+        return withLock(paths.lock(lib), () => {
+          const c = findCard(lib, id);
+          const before = progress(lib, c, !!f.variant);
+          const edit = { question, answer, rubric, ai };
+          if (f.variant) {
+            const v = writeVariantContent(lib, c.meta.id, str(f.variant)!, edit);
+            return { data: shownJson(lib, c, v, before), text: `Saved variant ${v.id}` };
+          }
+          return { data: shownJson(lib, writeCardContent(c, edit), null, before), text: `Saved ${c.meta.id}` };
+        });
       }
       if (sub === "retire" || sub === "restore") {
-        const state = sub === "retire" ? "retired" : need(oneOf(f.state, ["draft", "live"] as const, "state"), "--state draft|live");
-        const c = await withLock(paths.lock(lib), () => {
+        const state: CardState = sub === "retire" ? "retired" : need(oneOf(f.state, ["draft", "live"] as const, "state"), "--state draft|live");
+        return withLock(paths.lock(lib), () => {
           const c = findCard(lib, id);
-          writeCardMeta(c, { ...c.meta, state });
-          return findCard(lib, id);
+          const next = { ...c, meta: { ...c.meta, state } };
+          const data = { ...cardJson(lib, next, cardStates(lib)(next)), ...figureJson(lib, c) };
+          writeCardMeta(c, next.meta);
+          return { data, text: `${sub === "retire" ? "Retired" : "Restored"} ${c.meta.id}` };
         });
-        return { data: { ...cardJson(lib, c), ...figureJson(lib, c) }, text: `${sub === "retire" ? "Retired" : "Restored"} ${c.meta.id}` };
       }
       throw new Error("usage: ore card show|edit|set|retire|restore <id>");
     },
   },
 
   due: {
-    usage: "[--limit N] [--skill s]... [--source id] [--early] [--all] [--start]   ordered review queue: due cards (never more than two likely misses in a row, D360), then up to the day's new drafts (review.new_per_day); --skill keeps cards of those skills (- for the ones filed under no skill); --source keeps one source's cards, every unseen draft of it included (Review this source); --early (with --source or --skill): only the future reviews from that source or those skills, soonest due first; --all: every unseen draft, past the day's new-card limits; --start: a session's first fetch, opening on the likeliest recall of the first ten (D176)",
-    options: { limit: { type: "string" }, skill: { type: "string", multiple: true }, source: { type: "string" }, early: { type: "boolean" }, all: { type: "boolean" }, start: { type: "boolean" } },
+    usage: "[--limit N] [--skill s]... [--source id] [--early] [--all] [--start] [--review [--with-today [--with-first]]]   ordered review queue: due cards (never more than two likely misses in a row, D360), then up to the day's new drafts (review.new_per_day); --skill keeps cards of those skills (- for the ones filed under no skill); --source keeps one source's cards, every unseen draft of it included (Review this source); --early (with --source or --skill): only the future reviews from that source or those skills, soonest due first; --all: every unseen draft, past the day's new-card limits; --start: a session's first fetch, opening on the likeliest recall of the first ten (D176); --review: with --json send only the queue fields needed in a session; --with-today includes the day's starting progress alongside that queue, --with-first also asks for the first exercise as card show --review would return it",
+    options: { limit: { type: "string" }, skill: { type: "string", multiple: true }, source: { type: "string" }, early: { type: "boolean" }, all: { type: "boolean" }, start: { type: "boolean" }, review: { type: "boolean" }, "with-today": { type: "boolean" }, "with-first": { type: "boolean" } },
     async run(_, f) {
       const lib = openLibrary();
       const picked = strs(f.skill);
       const item = typeof f.source === "string" ? findItem(lib, f.source).meta.id : undefined;
       if (f.early && !item && !picked.length) throw new Error("--early needs --source or --skill");
       // One source picked by name: every draft of it, as Review this skill's pick of a skill is still the day's.
-      const all = dueQueue(lib, new Date(), { skills: picked.length ? picked : undefined, item, newLimit: !f.all && !item, start: !!f.start, early: !!f.early });
+      const opts = { skills: picked.length ? picked : undefined, item, newLimit: !f.all && !item, start: !!f.start, early: !!f.early };
       const limit = int(f.limit, "limit");
       if (limit !== undefined && limit < 0) throw new Error("--limit must be 0 or more"); // slice(0, -1) would drop the last
-      const q = limit === undefined ? all : all.slice(0, limit);
-      const data = q.map(dueJson);
+      if (f["with-first"] && !f["with-today"]) throw new Error("--with-first needs --with-today");
+      if (f["with-today"]) {
+        if (!f.review || !f.json) throw new Error("--with-today needs --review --json");
+        return { data: openingJson(reviewOpening(lib, new Date(), opts), limit, f["with-first"] ? lib : undefined) };
+      }
+      const all = dueQueue(lib, new Date(), opts);
+      const q = all.slice(0, limit);
+      const data = f.review ? q.map(reviewRow) : q.map(dueJson);
+      if (f.json) return { data }; // The app never reads the terminal listing of the entire backlog.
       const text = q.length
         ? q.map((e, i) => `${String(i + 1).padStart(2)}. ${e.id}  ${e.kind}${e.state === "draft" ? " (draft)" : ""}${e.relearn ? " (relearn)" : ""}  ${e.skills.join(",") || "-"} · ${e.topics.join(",") || "-"}\n    ${oneLine(e.question)}`).join("\n") +
           (q.length < all.length ? `\n(${all.length - q.length} more ${f.early ? "upcoming" : "due"})` : "")
@@ -211,9 +248,8 @@ export const studyCommands: Record<string, Command> = {
         elapsed_ms: int(f["elapsed-ms"], "elapsed-ms"), finishing: Boolean(f.finishing), session: str(f.session), variant: str(f.variant), in_head: Boolean(f["in-head"]), cued: int(f.cued, "cued"), retried: Boolean(f.retried),
       });
       // A card that just became remixable, or used up its variants, gets new ones written ahead.
-      startRemix(lib, cardsToRemix(lib, [findCard(lib, r.card)]));
       const days = Math.round((Date.parse(r.due_next) - Date.now()) / 86_400_000);
-      return { data: r, text: `Logged ${r.card}: rating ${r.rating}${r.finishing ? " (finished draft → live)" : ""}. Next due ${r.due_next.slice(0, 10)} (${days}d).` };
+      return studyResult(r, `Logged ${r.card}: rating ${r.rating}${r.finishing ? " (finished draft → live)" : ""}. Next due ${r.due_next.slice(0, 10)} (${days}d).`, startRemix(lib, { card: r.card }));
     },
   },
 
@@ -225,13 +261,15 @@ export const studyCommands: Record<string, Command> = {
       // One sync of the files for all three views (each opened its own: ~35 ms apiece at 950 sources).
       const index = openIndex(lib);
       try {
-        const s = libraryStats(lib, index);
-        const rows = f.skill ? s.skills.filter((x) => x.skill === f.skill) : s.skills;
-        if (f.skill && !rows.length) throw new Error(`unknown skill "${f.skill}"`);
+        // A skill page asks for its one skill each time it opens: that reads the one skill, not all of them and the total.
+        const one = f.skill ? skillReport(lib, f.skill as string, new Date(), index) : undefined;
+        if (f.skill && !one) throw new Error(`unknown skill "${f.skill}"`);
+        const s = one ? { skills: [one], total: undefined } : libraryStats(lib, index);
+        const rows = s.skills;
         const ret = (r: number | null, n: number) => (r === null ? `– (n=${n}, needs 10)` : `${pct(r)} (n=${n})`);
         const text = table([
           ["Skill", "Pri", "Read", "Items live", "Cards live", "Reviews", "Sessions", "Retention", "Own words", "No note"],
-          ...[...rows.map((x) => ({ ...x, label: x.name, pri: x.priority })), ...(f.skill ? [] : [{ ...s.total, label: "All", pri: "" }])].map((x) => [
+          ...[...rows.map((x) => ({ ...x, label: x.name, pri: x.priority })), ...(s.total ? [{ ...s.total, label: "All", pri: "" }] : [])].map((x) => [
             x.label, x.pri, String(x.items_read), String(x.items_live), String(x.cards_live), String(x.reviews), String(x.session_starts),
             ret(x.retention, x.retention_n), ret(x.retention_own_words, x.retention_own_words_n), ret(x.retention_no_note, x.retention_no_note_n),
           ]),
@@ -239,9 +277,10 @@ export const studyCommands: Record<string, Command> = {
         // remix: variant vs original pass rates, for us to watch the prompts (D66); ai_agreement and explain:
         // his rating against the AI's, typed against in-head answers; near_cut: his ratings one Good from a cut gem
         // against the other growing ones (D246). The app never shows them.
-        const now = new Date();
+        if (one) return { data: [one], text };
         const w = loadParams(lib);
-        return { data: f.skill ? rows.map((x) => skillStatsJson(lib, x, now, index)) : { ...s, remix: remixStats(lib), calibration: calibration(readReviews(lib)), ...raterStats(mergedReviews(index.cards(), readReviews(lib), w), w) }, text };
+        const reviews = readReviews(lib);
+        return { data: { skills: s.skills, total: s.total!, remix: remixStats(lib), calibration: calibration(reviews), ...raterStats(mergedReviews(index.cards(), reviews, w), w) }, text };
       } finally {
         index.close();
       }
@@ -252,7 +291,7 @@ export const studyCommands: Record<string, Command> = {
     usage: "                             Home's Today (D58, D60): the daily goal, active minutes, what is due, this week, and each skill's due cards and strength",
     async run() {
       const lib = openLibrary();
-      startCatchUp(lib); // Home opening is the day's usual first command (D8)
+      const catchUp = startCatchUp(lib); // Home opening is the day's usual first command (D8)
       const t = today(lib);
       const min = (ms: number) => `${Math.round(ms / 60_000)} min`;
       const text = [
@@ -260,7 +299,7 @@ export const studyCommands: Record<string, Command> = {
         `${t.due} to review (~${min(t.estimate_ms)})${t.caught_up ? " · all caught up" : ""}${t.new_waiting ? ` · ${t.new_waiting} new waiting (${t.new_per_day ? `up to ${t.new_per_day} a day` : "new cards are off"})` : ""}`,
         `This week: ${t.week.map((d) => (d.status === "met" ? "●" : d.status === "short" ? "◐" : d.status === "off" ? "–" : "○")).join(" ")} · ${t.days_met} days met`,
       ].join("\n");
-      return { data: t, text };
+      return studyResult(t, text, catchUp);
     },
   },
 
@@ -281,8 +320,8 @@ export const studyCommands: Record<string, Command> = {
         plan: str(f.plan),
         reminder: f.reminder === "off" ? "" : str(f.reminder),
       });
-      if (r.remix) startRemix(lib, cardsToRemix(lib, listCards(lib)));
-      return { data: r, text: `Goal ${r.goal_minutes} min a day${r.weekdays_only ? ", weekdays only" : ""}; up to ${r.new_per_day} new cards a day; remix ${r.remix ? "on" : "off"}${r.plan ? `\nAfter ${r.plan}, I review.` : ""}${r.reminder ? `\nReminder at ${r.reminder}` : ""}` };
+      const remix = f.remix === "true" ? startRemix(lib, "enabled") : "skipped";
+      return studyResult(r, `Goal ${r.goal_minutes} min a day${r.weekdays_only ? ", weekdays only" : ""}; up to ${r.new_per_day} new cards a day; remix ${r.remix ? "on" : "off"}${r.plan ? `\nAfter ${r.plan}, I review.` : ""}${r.reminder ? `\nReminder at ${r.reminder}` : ""}`, remix);
     },
   },
 
@@ -290,9 +329,9 @@ export const studyCommands: Record<string, Command> = {
     usage: "                             the day's one reminder (D67): notify only when a reminder is set, today counts, the goal is unmet and cards wait → {notify, title, body}",
     async run() {
       const lib = openLibrary();
-      startCatchUp(lib); // the reminder agent runs with the app closed (D8)
+      const catchUp = startCatchUp(lib); // the reminder agent runs with the app closed (D8)
       const r = reminderNote(lib);
-      return { data: r, text: r.notify ? `${r.title}\n${r.body}` : "No reminder now." };
+      return studyResult(r, r.notify ? `${r.title}\n${r.body}` : "No reminder now.", catchUp);
     },
   },
 
@@ -338,9 +377,7 @@ export const studyCommands: Record<string, Command> = {
       if (sub === "start") {
         const r = await startSession(lib, new Date(), { stack: Boolean(f.stack) });
         // Catch up on variants missed while the Mac slept (D8); this session shows the originals.
-        if (reviewSettings(lib).remix) startPendingRemix(lib);
-        startCatchUp(lib);
-        return { data: { id: r.id, ts: r.ts }, text: `Session ${r.id} started` };
+        return studyResult({ id: r.id, ts: r.ts }, `Session ${r.id} started`, startRemix(lib, "session"), startCatchUp(lib));
       }
       if (sub === "end") {
         const r = await endSession(lib, new Date(), "check", id);
@@ -356,10 +393,15 @@ export const studyCommands: Record<string, Command> = {
   },
 
   remix: {
-    usage: "[<card>...] [--pending]       write variants ahead for these cards, or every card that needs them (D66); runs in the background after a review",
-    options: { pending: { type: "boolean" } },
+    usage: "[<card>...] [--pending] [--background]   write exercise versions ahead (D66). --background retries one exercise or --pending after checking what is still needed.",
+    options: { pending: { type: "boolean" }, background: { type: "boolean" } },
     async run(refs, f) {
       const lib = openLibrary();
+      if (f.background) {
+        if (refs.length === 1 && !f.pending) return retryResult(startRemix(lib, { card: refs[0]! }));
+        if (!refs.length && f.pending) return retryResult(startRemix(lib, "enabled"));
+        throw new Error("Give one exercise id or --pending with --background.");
+      }
       const ids = refs.length ? refs : f.pending ? cardsToRemix(lib, listCards(lib)) : [];
       if (!ids.length && f.pending) return { data: [], text: "No pending remixes" };
       if (!ids.length) throw new Error("give card ids or --pending");
@@ -381,8 +423,7 @@ export const studyCommands: Record<string, Command> = {
         return { data: v, text: `Restored variant ${v.id}` };
       }
       const v = await rejectVariant(lib, need(card, "<card>"), need(variant, "<variant>"), str(f.reason));
-      startRemix(lib, cardsToRemix(lib, [findCard(lib, v.card)]));
-      return { data: v, text: `Rejected variant ${v.id}` };
+      return studyResult(v, `Rejected variant ${v.id}`, startRemix(lib, { card: v.card }));
     },
   },
 
@@ -393,11 +434,11 @@ export const studyCommands: Record<string, Command> = {
       const lib = openLibrary();
       // --query=<words>: the app sends what he typed this way, so "-ing" or "--force" is searched for, not read as flags.
       const query = need((str(f.query) || positionals.join(" ")).trim() || undefined, "<query>");
+      const limit = int(f.limit, "limit") ?? (f.sources ? Infinity : 20);
+      if (limit < 1) throw new Error("--limit must be 1 or more");
+      const within = f.within ? (await readStdin()).split("\n").map((l) => l.trim()).filter(Boolean) : undefined;
       const index = openIndex(lib);
       try {
-        const limit = int(f.limit, "limit") ?? (f.sources ? Infinity : 20);
-        if (limit < 1) throw new Error("--limit must be 1 or more");
-        const within = f.within ? (await readStdin()).split("\n").map((l) => l.trim()).filter(Boolean) : undefined;
         const hits = index.search(query, limit, !!f.sources, within, str(f.without)?.split(","));
         const text = hits.length ? hits.map((h) => `${h.kind.padEnd(10)} ${h.ref}  ${oneLine(h.title, 60)}\n    ${oneLine(h.snippet, 110)}`).join("\n") : "No matches.";
         return { data: hits, text };

@@ -1,27 +1,36 @@
 import { join } from "node:path";
 import { copyFileSync, rmSync, writeFileSync } from "node:fs";
-import { AGENTS, FIXTURES, highlightMenu, hold, journey, LIB, openSource, ore, release, reveal, select, settled, TESTING, until } from "../harness";
+import type { Page } from "playwright";
+import { AGENTS, FIXTURES, highlightMenu, hold, journey, LIB, openSource, ore, pointAt, release, reveal, select, settled, TESTING, until } from "../harness";
 
 // F129
 journey("highlight popup: on a recording, each type's name stays on one line, and Play from here is on the highlight's right-click menu", async (page) => {
   await openSource(page, "Lecture 4");
   await page.locator(".page.video").waitFor();
   await select(page, "testing yourself");
-  // F130: a recording has no video, so its Play says only "Play from here".
-  await highlightMenu(page, "testing yourself", "Play from here");
-  const tall = await page.locator(".popup .intents .intent").evaluateAll((els) =>
+  // F2152: right-click closes the popup. Measure the words while all three buttons are still in it.
+  const types = page.locator(".popup .intents .intent");
+  await types.first().waitFor();
+  const names = await types.allTextContents();
+  const tall = await types.evaluateAll((els) =>
     els
       .filter((el) => {
-        // The button keeps its height, so a wrapped name shows only as a second line of text.
+        // The button keeps its height. Measure its label between the icon and checkmark.
+        const text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode();
+        if (!text) return true;
         const r = document.createRange();
-        r.selectNodeContents(el.lastChild!);
+        r.selectNodeContents(text);
         return new Set([...r.getClientRects()].map((c) => Math.round(c.top))).size > 1 || el.scrollWidth > el.clientWidth;
       })
       .map((el) => el.textContent),
   );
+  // F130: a recording has no video, so its Play says only "Play from here".
+  await highlightMenu(page, "testing yourself", "Play from here");
   // Leaves the recording with the highlights it came with: a later journey counts its ticks.
   await highlightMenu(page, "testing yourself", "Remove highlight");
   await page.locator(".popup").waitFor({ state: "detached" });
+  await settled(page);
+  if (names.join(", ") !== "Key point, Question, Try it") throw new Error(`missing highlight types: ${JSON.stringify(names)}`);
   if (tall.length) throw new Error(`wrapped or cut: ${tall.join(", ")}`);
 });
 
@@ -95,7 +104,7 @@ journey("original: a PDF's side panel has an Original tab that draws its page, f
   }
 });
 
-journey("a recording plays in place: its player over the transcript, his highlights as ticks, a stamp seeks it, Space plays and pauses (D167)", async (page) => {
+journey("a recording plays in place: its player over the transcript, its marked words and colours on hover, a stamp seeks it, Space plays and pauses (D167)", async (page) => {
   await openSource(page, "Lecture 4");
   const player = page.locator(".player.audio");
   await player.waitFor();
@@ -105,6 +114,37 @@ journey("a recording plays in place: its player over the transcript, his highlig
   const lefts = await player.locator(".scrub-tick").evaluateAll((ts) => ts.map((t) => parseFloat((t as HTMLElement).style.left)));
   // "the memory gets stronger" is spoken at about 0:15 (word times spread over its cue), "The gap only shows" at 0:30.
   if (!(lefts[0]! > 15 && lefts[0]! < 32 && lefts[1]! > 45 && lefts[1]! < 55)) throw new Error(`ticks at ${lefts}`);
+  const tip = player.locator(".scrub-tip");
+  for (const [n, kind, phrase] of [[0, "keep", "the memory gets stronger"], [1, "question", "The gap only shows after a delay"]] as const) {
+    const mark = player.locator(".scrub-tick").nth(n);
+    const r = (await mark.boundingBox())!;
+    // A little before the tick still previews the mark's own time, without seeking.
+    await page.mouse.move(r.x + r.width / 2 - 3, r.y + r.height / 2);
+    await tip.waitFor();
+    if (!(await tip.innerText()).includes(phrase)) throw new Error(`hovering the ${kind} tick hid its passage`);
+    if (n === 1 && (await tip.locator("b").innerText()) !== "0:30") throw new Error("the preview did not name the marked time");
+    const ink = await page.locator(`.collected-chip.${kind} svg`).evaluate((el) => getComputedStyle(el).color);
+    if ((await mark.evaluate((el) => getComputedStyle(el).backgroundColor)) !== ink || (await tip.locator("b").evaluate((el) => getComputedStyle(el).color)) !== ink) {
+      throw new Error(`the ${kind} mark and its time should match the highlight colour`);
+    }
+  }
+  await player.locator(".scrub").hover({ position: { x: 4, y: 8 } });
+  await until("away from the mark, the clock follows the pointer again", async () => (await tip.innerText()).trim() === "0:00");
+  if (!(await player.locator(".time").innerText()).startsWith("0:00")) throw new Error("previewing a mark moved playback");
+  // The player sticks to the top while he reads on. Its preview still has to fit inside the scroll area.
+  const view = page.viewportSize()!;
+  await page.setViewportSize({ ...view, height: 320 });
+  const scroll = page.locator(".reader-scroll");
+  await scroll.evaluate((el) => el.scrollTop = el.scrollHeight);
+  const pin = (await player.locator(".scrub-tick").last().boundingBox())!;
+  await page.mouse.move(pin.x + pin.width / 2, pin.y + pin.height / 2);
+  await tip.filter({ hasText: "The gap only shows" }).waitFor();
+  if ((await tip.boundingBox())!.y < (await scroll.boundingBox())!.y) throw new Error("the pinned player clips the passage preview");
+  await player.locator(".scrub").hover({ position: { x: 4, y: 8 } });
+  await until("the pinned clock leaves the mark", async () => (await tip.innerText()).trim() === "0:00");
+  if ((await tip.boundingBox())!.y < (await scroll.boundingBox())!.y) throw new Error("the pinned player clips the clock too");
+  await page.setViewportSize(view);
+  await scroll.evaluate((el) => el.scrollTop = 0);
   await page.locator(".doc .ts").filter({ hasText: "00:30" }).click();
   await until("the stamp seeks the recording", async () => /^0:3\d/.test((await player.locator(".time").innerText()).trim()));
   await until("and plays it", async () => (await player.getByRole("button", { name: "Pause" }).count()) === 1);
@@ -120,7 +160,11 @@ journey("a recording whose file is slow says it is loading, and one that never c
   await openSource(page, "Lecture 4");
   const player = page.locator(".player.audio");
   await player.getByText("Loading the recording…").waitFor();
+  // F2151: when the wait moved the transcript a line, a drag across these words saved the ones below.
+  const at = async () => (await pointAt(page, "testing yourself")).y;
+  const loading = await at();
   await player.getByText("The recording hasn’t loaded. Its transcript is below.").waitFor({ timeout: 20_000 });
+  const failed = await at();
   if (await player.getByText("Loading the recording…").count()) throw new Error("the loading line stayed beside the message");
   // Try again asks for it once more, and waits again.
   const asked = held.length;
@@ -132,6 +176,8 @@ journey("a recording whose file is slow says it is loading, and one that never c
   for (const go of held.splice(0)) await go().catch(() => {});
   await until("the recording loads and its length shows", async () => (await player.locator(".time").innerText()).includes("1:00"));
   if (await player.locator(".video-error").count()) throw new Error("a message stayed once the recording loaded");
+  const ready = await at();
+  if (loading !== ready || failed !== ready) throw new Error(`the transcript moved from ${loading} to ${failed} to ${ready}`);
 });
 
 journey("a recording: a finger's scroll away from the spoken line stops following it, as the wheel does, and Back to current shows (D49)", async (page) => {
@@ -384,6 +430,12 @@ journey("original: a JPEG 2000 scan's page shows ink, in WebKit, which runs pdf.
   }
 }, "webkit");
 
+// The source stays between the sidebar and a note he left at its widest.
+async function wideNote(page: Page) {
+  await page.setViewportSize({ width: 1102, height: 800 }); // just wide enough to leave the sidebar open
+  await page.evaluate(() => localStorage.setItem("ore.notewidth", "740"));
+}
+
 // docs/design/audiobook-sync.md
 journey("a book with its audiobook plays with each word lit as it is read, and stays a book: its outline, no transcript gutter; Remove audiobook and ⌘Z; one in two files plays as one; Add audiobook is on a text source only", async (page) => {
   const items = (await ore("ls")) as { id: string; title: string }[];
@@ -439,6 +491,7 @@ journey("a book with its audiobook plays with each word lit as it is read, and s
   }
   try {
     await openSource(page, AGENTS);
+    await wideNote(page);
     await page.evaluate((id) => localStorage.setItem(`ore.video.${id}`, "15"), book.id);
     await openSource(page, TESTING);
     const player = page.locator(".player.audio");
@@ -451,6 +504,34 @@ journey("a book with its audiobook plays with each word lit as it is read, and s
     // And it is the second file that plays, from his place in it: the clock moves on from 0:15.
     await until("the second part plays on", async () => /^0:(1[7-9]|2)/.test(((await player.locator(".time").textContent()) ?? "").trim()), 15_000);
     await player.getByRole("button", { name: "Pause" }).click().catch(() => {});
+    // F2155: the clock is already known when he goes back to a part that can't be read.
+    const height = async () => (await player.boundingBox())!.height;
+    const ready = await height();
+    const part = /\/file\?p=.*audiobook-01\.wav/;
+    await page.route(part, (route) => route.abort());
+    await player.getByRole("button", { name: "Back 15 seconds" }).click();
+    const retry = player.getByRole("button", { name: "Try again" });
+    await retry.waitFor();
+    const failed = await height();
+    const retryBox = (await retry.boundingBox())!;
+    if (!(await player.locator(".scrub").isVisible())) throw new Error("he can't seek back to a working part");
+    // F2158: a second failure must not take away his way back to a working part.
+    const missing = page.waitForEvent("requestfailed", (r) => part.test(r.url()));
+    await retry.click();
+    await missing;
+    await retry.waitFor();
+    if (!(await player.locator(".scrub:not([data-disabled])").isVisible())) throw new Error("a failed retry took away the book's timeline");
+    await page.unroute(part);
+    await retry.click();
+    await retry.waitFor({ state: "detached" });
+    await until("the book’s sound is back", async () => !(await player.locator(".ctl.play").isDisabled()));
+    // F2156: a book has a smaller margin than a transcript.
+    const left = (await page.locator(".reader-scroll").boundingBox())!.x;
+    const clock = (await player.locator(".time").boundingBox())!;
+    if (clock.x < left || retryBox.x < left) throw new Error("the book’s margin cut off the clock or Try again");
+    if (ready !== failed || ready !== await height()) throw new Error("the book moved when its audio failed or came back");
+    await page.getByRole("button", { name: "Hide side panel" }).click();
+    await until("the wider player shows both parts’ length", async () => (await player.locator(".time").innerText()).includes("0:22"));
   } finally {
     await ore("audiobook", book.id, "--remove");
   }
@@ -529,7 +610,7 @@ journey("an audiobook in two files that played to its end starts again from its 
     await restore();
     await ore("audiobook", book.id, "--remove");
   }
-}, "chromium"); // Chromium: Linux WebKit's own player (GStreamer, not the Mac's) sat "waiting" at his saved place about 1 Play in 6, with the whole file loaded (F1508)
+}, "chromium"); // Chromium: Linux WebKit's own player (GStreamer, not the Mac's) sat "waiting" at his saved place about 1 Play in 6, with the whole file loaded (F2192)
 
 journey("Add audiobook… is its own step: ⌘Z takes the audiobook away, never the change before it, and ⇧⌘Z brings it back (F994)", async (page) => {
   const items = (await ore("ls")) as { id: string; title: string }[];
@@ -568,11 +649,27 @@ journey("Add audiobook… is its own step: ⌘Z takes the audiobook away, never 
 journey("a recording whose file can't be read says so with Try again, and it plays once the file is back (F1023)", async (page) => {
   // The file fails outright (a drive asleep, a sync still bringing it), unlike the stalled one above.
   await page.route(/\/file\?p=.*\.wav/, (route) => route.abort());
+  // F2153: he left a wide note beside the transcript, with little room for the player.
+  await wideNote(page);
   await openSource(page, "Lecture 4");
   const player = page.locator(".player.audio");
   await player.getByText("This recording won’t play here. Its transcript is below.").waitFor({ timeout: 20_000 });
+  const fits = await player.locator(".video-error").evaluate((el) => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth);
+  if (!fits) throw new Error("the recording error spills out of the player beside a wide note");
   await page.unroute(/\/file\?p=.*\.wav/);
   await player.getByRole("button", { name: "Try again" }).click();
+  await until("the player's buttons work again", async () => (await player.getByRole("button", { name: "Play", exact: true }).isEnabled()));
+  // F2154: the note mustn't cover any of the controls once the recording comes back.
+  const speed = player.getByRole("button", { name: /Playback speed/ });
+  const covered = await speed.evaluate((el) => {
+    const b = el.getBoundingClientRect();
+    return !el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
+  });
+  if (covered) throw new Error("the note covers playback speed after Try again");
+  await speed.click();
+  await page.locator(".popover.speed").waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Hide side panel" }).click(); // The length shows in the wider player.
   await until("the recording loads and its length shows", async () => (await player.locator(".time").innerText()).includes("1:00"));
   if (await player.locator(".video-error").count()) throw new Error("a message stayed once the recording loaded");
 });

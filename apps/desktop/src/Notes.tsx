@@ -2,6 +2,7 @@ import { PixelNote, PixelPage, PixelStack } from "./PixelIcon";
 import { resizeDrag } from "./drag";
 import { clampSide } from "./split";
 import * as Tabs from "@radix-ui/react-tabs";
+import { toOpenTab } from "./HeadTabs";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { NoteEditor, type LinkTarget, type NoteEditorHandle } from "./editor/NoteEditor";
@@ -513,16 +514,18 @@ export function SidePanel({ away, tab, onTab, onFold, original, tool, bar, bodyR
       </Hint>
       <Tabs.Root value={tab} onValueChange={(v) => onTab(v as SideTab)} className="side-tabs-root">
         <div className="mynotes-head">
-          <Tabs.List className="side-tabs" aria-label="Side panel">
+          {/* An arrow opens the tab it lands on, as a skill's tabs do (Tyler 2026-12-14). Read here on the way down:
+              a Hint stops the focus event Radix would open the tab on. */}
+          <Tabs.List className="side-tabs" aria-label="Side panel" onFocus={toOpenTab} onFocusCapture={(e) => { const to = (e.target as HTMLElement).dataset.tab; if (to && to !== tab) onTab(to as SideTab); }}>
             <Hint text="Source note" keys="notes">
-              <Tabs.Trigger value="note" data-tone="note"><PixelNote className="card-icon" size={12} aria-hidden="true" />Source note</Tabs.Trigger>
+              <Tabs.Trigger value="note" data-tab="note" data-tone="note"><PixelNote className="card-icon" size={12} aria-hidden="true" />Source note</Tabs.Trigger>
             </Hint>
             <Hint text="Your highlights, key points and questions from this source" keys="collected">
-              <Tabs.Trigger value="questions" data-tone="read"><PixelStack className="card-icon" size={12} aria-hidden="true" />Collected</Tabs.Trigger>
+              <Tabs.Trigger value="questions" data-tab="questions" data-tone="read"><PixelStack className="card-icon" size={12} aria-hidden="true" />Collected</Tabs.Trigger>
             </Hint>
             {original && (
               <Hint text="The original’s own page or slide, beside the text you are reading">
-                <Tabs.Trigger value="original"><PixelPage className="card-icon" size={12} aria-hidden="true" />Original</Tabs.Trigger>
+                <Tabs.Trigger value="original" data-tab="original"><PixelPage className="card-icon" size={12} aria-hidden="true" />Original</Tabs.Trigger>
               </Hint>
             )}
           </Tabs.List>

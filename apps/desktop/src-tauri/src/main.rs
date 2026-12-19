@@ -4,7 +4,9 @@
 // bun, nvm and ~/.local/bin live) so its `#!/usr/bin/env bun` shebang and the AI CLIs are found.
 // ORE_LIBRARY, ORE_AI and ORE_NO_ENRICH pass through from the app's own environment.
 
+mod cli;
 mod cloud;
+mod sync_assets;
 
 use serde_json::Value;
 use std::env;
@@ -14,9 +16,7 @@ use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::collections::HashMap;
-use std::os::unix::process::CommandExt;
-use std::sync::{Mutex, OnceLock};
+use std::sync::OnceLock;
 use std::thread;
 use std::time::{Duration, Instant};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
@@ -63,29 +63,10 @@ fn login_path() -> &'static str {
     })
 }
 
-/// (ore binary, PATH for the child). `$ORE_BIN`, then the compiled one the app carries, then
-/// `~/.bun/bin/ore`, then the login PATH.
-fn resolve() -> Result<(PathBuf, String), String> {
-    let path = login_path();
+/// The CLI and the PATH it needs for optional tools.
+fn library_command(args: &[String]) -> Result<(Command, bool), String> {
     let home = home();
-    let mut candidates: Vec<PathBuf> = Vec::new();
-    if let Ok(bin) = env::var("ORE_BIN") {
-        if !bin.trim().is_empty() {
-            candidates.push(PathBuf::from(bin.trim()));
-        }
-    }
-    // The CLI an installed build carries beside the app as ore-cli (tauri.release.json, which
-    // app:install uses too; the app itself is MacOS/ore), compiled to bytecode: a call starts in
-    // ~25 ms against ~75 ms from source (D30). `tauri dev` carries none, so it runs the linked checkout.
-    if let Some(dir) = env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf)) {
-        candidates.push(dir.join("ore-cli"));
-    }
-    candidates.push(home.join(".bun/bin/ore"));
-    candidates.extend(path.split(':').filter(|d| !d.is_empty()).map(|d| Path::new(d).join("ore")));
-    let bin = candidates
-        .into_iter()
-        .find(|p| p.is_file())
-        .ok_or("ore CLI not found. Reinstall Ore, or run `bun link` in packages/cli.")?;
+    let (bin, path) = cli::for_command(&home, args, login_path)?;
     // The CLI's folder goes first on the child's PATH, so an AI the CLI starts finds the same `ore`;
     // not the bundled one's, where `ore` is the app itself, so there `~/.bun/bin` gives the checkout's.
     let dir = match bin.file_name() {
@@ -105,104 +86,46 @@ fn resolve() -> Result<(PathBuf, String), String> {
     .filter(|s| !s.is_empty())
     .collect::<Vec<_>>()
     .join(":");
-    Ok((bin, child_path))
+    let (mut cmd, bundled) = cli::command(&bin, args);
+    cmd.env("PATH", child_path);
+    Ok((cmd, bundled))
 }
 
-/// The CLI's one-line error ("ore: …" on stderr), without the "ore: " prefix. When ore could not
-/// start or crashed before it could say why (Bun missing, a broken install, a signal), the line says
-/// what happened and what to run to see the whole error, never a bare "ore failed".
-fn one_line_error(stderr: &[u8], code: Option<i32>, command: &str) -> String {
-    let text = String::from_utf8_lossy(stderr);
-    let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
-    if let Some(line) = lines.iter().find(|l| l.starts_with("ore:")) {
-        return line["ore:".len()..].trim().to_string();
-    }
-    if lines.iter().any(|l| l.contains("bun: No such file") || l.contains("bun: not found")) {
-        return "Ore can't run its `ore` command: Bun isn't installed or isn't on your PATH. Install Bun from bun.sh, then reopen Ore.".into();
-    }
-    let see = format!("Run `ore {command}` in Terminal to see the whole error.");
-    // Bun's report of an uncaught error ("error: Cannot find module …") comes after the source lines it quotes.
-    let line = lines.iter().find(|l| l.starts_with("error:")).or(lines.first()).map(|l| l.strip_prefix("error:").unwrap_or(l).trim());
-    match (line, code) {
-        (Some(line), _) => format!("ore crashed: {}. {see}", line.trim_end_matches('.')),
-        (None, Some(code)) => format!("ore stopped without saying why (exit code {code}). {see}"),
-        (None, None) => format!("ore was stopped before it finished. {see}"),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::one_line_error;
-
-    #[test]
-    fn says_what_failed_and_what_to_do() {
-        assert_eq!(one_line_error(b"ore: no such source\n", Some(1), "show"), "no such source");
-        assert!(one_line_error(b"env: bun: No such file or directory\n", Some(127), "ls").contains("Install Bun"));
-        let crash = one_line_error(b"1 | import x from 'y'\nerror: Cannot find module 'y'\n    at /a.ts:1\n", Some(1), "ls");
-        assert_eq!(crash, "ore crashed: Cannot find module 'y'. Run `ore ls` in Terminal to see the whole error.");
-        assert!(one_line_error(b"", Some(3), "ls").contains("exit code 3"));
-        assert!(one_line_error(b"", None, "ls").starts_with("ore was stopped"));
+fn prepare_today() {
+    let Ok((mut cmd, true)) = library_command(&["today".into()]) else { return };
+    if cli::start_today(&mut cmd) {
+        // If the window never asks for Home, stop and reap the idle helper.
+        thread::sleep(Duration::from_secs(5));
+        cli::discard_today();
     }
 }
 
 /// Runs `ore <args> --json`. A long step's `{"progress":…}` lines on stderr (`ore add --course`) go to
 /// the window as `ore-progress` events while it runs; the rest of stderr is kept for the error line.
-/// Runs that can be cancelled (an add), by the job name the window gave: the process group of each.
-fn jobs() -> &'static Mutex<HashMap<String, u32>> {
-    static JOBS: OnceLock<Mutex<HashMap<String, u32>>> = OnceLock::new();
-    JOBS.get_or_init(Default::default)
-}
-
-fn run(args: Vec<String>, stdin: Option<String>, app: Option<AppHandle>, job: Option<String>) -> Result<Value, String> {
-    let (bin, path) = resolve()?;
-    let mut cmd = Command::new(&bin);
-    cmd.args(&args)
-        .arg("--json")
-        .env("PATH", path)
-        .stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() })
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    // Its own process group, so Cancel stops the tools it runs too (yt-dlp, the transcriber).
-    if job.is_some() {
-        cmd.process_group(0);
-    }
-    let mut child = cmd.spawn().map_err(|e| format!("could not run {}: {e}", bin.display()))?;
-    if let Some(j) = &job {
-        jobs().lock().unwrap().insert(j.clone(), child.id());
-    }
-    // `ore diagram <item> <name> --set` reads the scene from stdin; dropping the pipe closes it.
-    if let (Some(text), Some(mut pipe)) = (stdin, child.stdin.take()) {
-        pipe.write_all(text.as_bytes()).map_err(|e| format!("could not write to ore: {e}"))?;
-    }
-    let stderr = child.stderr.take().map(|pipe| {
-        thread::spawn(move || {
-            let mut rest = String::new();
-            for line in BufReader::new(pipe).lines().map_while(Result::ok) {
-                let said = serde_json::from_str::<Value>(&line).ok();
-                // `ore sync watch`: a synced file changed and the folder is quiet again (src/sync.ts syncs then).
-                if said.as_ref().is_some_and(|v| v.get("watch").and_then(Value::as_str) == Some("changed")) {
-                    if let Some(app) = &app {
-                        let _ = app.emit("ore-sync-watch", ());
-                    }
-                    continue;
+fn run(args: Vec<String>, stdin: Option<String>, app: Option<AppHandle>, job: cli::Job) -> Result<Value, String> {
+    let (mut cmd, bundled) = library_command(&args)?;
+    let (out, err) = cli::execute(&mut cmd, bundled, stdin.as_deref(), &job, |pipe| {
+        let mut rest = String::new();
+        for line in BufReader::new(pipe).lines().map_while(Result::ok) {
+            let said = serde_json::from_str::<Value>(&line).ok();
+            // `ore sync watch`: a synced file changed and the folder is quiet again (src/sync.ts syncs then).
+            if said.as_ref().is_some_and(|v| v.get("watch").and_then(Value::as_str) == Some("changed")) {
+                if let Some(app) = &app {
+                    let _ = app.emit("ore-sync-watch", ());
                 }
-                match (said.and_then(|v| v.get("progress").cloned()), &app) {
-                    (Some(p), Some(app)) => drop(app.emit("ore-progress", p)),
-                    (Some(_), None) => {}
-                    _ => rest.push_str(&(line + "\n")),
-                }
+                continue;
             }
-            rest
-        })
-    });
-    let out = child.wait_with_output().map_err(|e| format!("could not run {}: {e}", bin.display()));
-    if let Some(j) = &job {
-        jobs().lock().unwrap().remove(j);
-    }
-    let out = out?;
-    let err = stderr.and_then(|t| t.join().ok()).unwrap_or_default();
+            match (said.and_then(|v| v.get("progress").cloned()), &app) {
+                (Some(p), Some(app)) => drop(app.emit("ore-progress", p)),
+                (Some(_), None) => {}
+                _ => rest.push_str(&(line + "\n")),
+            }
+        }
+        rest
+    })?;
+    drop(job);
     if !out.status.success() {
-        return Err(one_line_error(err.as_bytes(), out.status.code(), args.first().map_or("", String::as_str)));
+        return Err(cli::one_line_error(err.as_bytes(), out.status.code(), args.first().map_or("", String::as_str)));
     }
     if out.stdout.iter().all(u8::is_ascii_whitespace) {
         return Ok(Value::Null);
@@ -214,16 +137,33 @@ fn run(args: Vec<String>, stdin: Option<String>, app: Option<AppHandle>, job: Op
 /// `job` names a run `ore_cancel` can stop.
 #[tauri::command]
 async fn ore(app: AppHandle, args: Vec<String>, stdin: Option<String>, job: Option<String>) -> Result<Value, String> {
-    tauri::async_runtime::spawn_blocking(move || run(args, stdin, Some(app), job)).await.map_err(|e| e.to_string())?
+    let job = cli::Job::new(job)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let scope = (args == ["sync", "local", "--confirm"]).then(|| app.asset_protocol_scope());
+        let result = run(args, stdin, Some(app), job)?;
+        if let Some(scope) = scope {
+            // The two paths come only from the successful CLI, never from the webview (F1649).
+            let retry = "The library moved. Check the ~/Ore link and reopen Ore to see images and media.";
+            let original = Path::new(result["original"].as_str().ok_or(retry)?);
+            let local = Path::new(result["local"].as_str().ok_or(retry)?);
+            if !(scope.is_allowed(original) || scope.is_allowed(local))
+                || !sync_assets::switch(&home(), &library(), original, local, |path, allow| {
+                    if allow { scope.allow_directory(path, true).is_ok() }
+                    else { scope.forbid_directory(path, true).is_ok() }
+                })
+            {
+                return Err(retry.to_string());
+            }
+        }
+        Ok(result)
+    }).await.map_err(|e| e.to_string())?
 }
 
 /// Stops the run named `job` (Cancel on an add): SIGTERM to its process group; `ore` takes out what it
 /// wrote before it exits. Nothing running under that name is not an error: it just finished.
 #[tauri::command]
 fn ore_cancel(job: String) {
-    if let Some(pid) = jobs().lock().unwrap().get(&job) {
-        let _ = Command::new("kill").args(["-s", "TERM", "--", &format!("-{pid}")]).status();
-    }
+    cli::Job::cancel(&job);
 }
 
 /// The daily reminder (D67) is a LaunchAgent that runs this binary with `--remind` at his time, so
@@ -336,7 +276,7 @@ fn refresh_reminder() {
 }
 
 fn remind() {
-    let Ok(note) = run(vec!["remind".into()], None, None, None) else { return };
+    let Ok(note) = run(vec!["remind".into()], None, None, cli::Job::default()) else { return };
     if note["notify"] != Value::Bool(true) {
         return;
     }
@@ -764,12 +704,33 @@ fn spelling_on() {
 }
 
 fn main() {
+    // The signed build and the staged copy must both reach Today through this
+    // exact bridge. No window, login shell, preferences or reminders in this check.
+    if env::args_os().nth(1).is_some_and(|arg| arg == "--check-bundle") {
+        let scratch = home();
+        if !scratch.is_absolute() || !scratch.file_name().is_some_and(|s| s.to_string_lossy().starts_with("ore-bundle-"))
+            || env::temp_dir() != scratch || library() != scratch.join("library")
+            || env::var("ORE_NO_ENRICH").as_deref() != Ok("1")
+        {
+            eprintln!("Run check-bundle.ts with a disposable library.");
+            std::process::exit(1);
+        }
+        match run(vec!["today".into()], None, None, cli::Job::default()) {
+            Ok(today) => println!("{today}"),
+            Err(error) => {
+                eprintln!("{error}");
+                std::process::exit(1);
+            }
+        }
+        return;
+    }
     if env::args().any(|a| a == "--remind") {
         return remind();
     }
     // Read the login shell's PATH while WebKit starts. The first command shares the OnceLock and
     // still does the lookup itself if this thread could not start.
     let _ = thread::Builder::new().spawn(login_path);
+    let _ = thread::Builder::new().spawn(prepare_today);
     #[cfg(target_os = "macos")]
     spelling_on();
     #[cfg(not(feature = "webdriver"))]

@@ -167,3 +167,86 @@ describe("review sounds", () => {
     expect(heard.map((h) => h[0])).toEqual(["tap"]);
   });
 });
+
+// F2146. Opening an output device can block the WebKit thread for half a second.
+// Exercise the real warm-up and first play, supplying only the web APIs and one bundled sound.
+test("Review prepares the first tick without opening the speakers", async () => {
+  const calls: string[] = [];
+  const g = globalThis as Record<string, unknown>;
+  class Decoder {
+    async decodeAudioData() {
+      calls.push("decode");
+      return { duration: 0.1 };
+    }
+  }
+  let unavailable = true;
+  class Speaker extends Decoder {
+    state = "running";
+    currentTime = 0;
+    constructor() {
+      super();
+      calls.push("open");
+      if (unavailable) throw new Error("No output device");
+    }
+    createBufferSource() {
+      return { playbackRate: {}, connect: () => ({ connect() {} }), start: () => calls.push("play") };
+    }
+    createGain() { return { gain: {} }; }
+  }
+  const replacements = {
+    __ORE_FX__: ["tap"], AudioContext: Speaker, OfflineAudioContext: Decoder,
+    fetch: async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(1) }),
+  };
+  const saved = Object.keys(replacements).map((key) => [key, Object.getOwnPropertyDescriptor(g, key)] as const);
+  try {
+    Object.assign(g, replacements);
+    const sounds: typeof import("../src/sfx") = await import("../src/sfx?prepare" as string);
+    sounds.setSounds(true);
+    sounds.warm();
+    await Bun.sleep(0);
+    expect(calls).toEqual(["decode"]);
+    // F2147. A missing output must not abort showing the answer.
+    expect(() => sounds.sfx("tap")).not.toThrow();
+    expect(calls).toEqual(["decode", "open"]);
+    unavailable = false;
+    sounds.sfx("tap");
+    await Bun.sleep(0);
+    expect(calls).toEqual(["decode", "open", "open", "play"]);
+
+    // F2148. If WebKit rejects offline decoding, play through
+    // the output opened on the first tap as on a device without that API.
+    calls.length = 0;
+    g.OfflineAudioContext = class {
+      constructor() { throw new Error("Decoder unavailable"); }
+    };
+    const fallback: typeof sounds = await import("../src/sfx?fallback" as string);
+    fallback.warm();
+    await Bun.sleep(0);
+    fallback.sfx("tap");
+    await Bun.sleep(0);
+    expect(calls).toEqual(["open", "decode", "play"]);
+
+    // The first tap can already be waiting on that decode when it fails.
+    calls.length = 0;
+    let rejectDecode!: (reason: Error) => void;
+    g.OfflineAudioContext = class {
+      decodeAudioData() {
+        calls.push("preparing");
+        return new Promise<never>((_, reject) => { rejectDecode = reject; });
+      }
+    };
+    const pending: typeof sounds = await import("../src/sfx?pending" as string);
+    pending.warm();
+    await Bun.sleep(0);
+    pending.sfx("tap");
+    expect(calls).toEqual(["preparing", "open"]);
+    rejectDecode(new Error("Decode failed"));
+    await Bun.sleep(0);
+    expect(calls).toEqual(["preparing", "open", "decode", "play"]);
+  } finally {
+    for (const [key, was] of saved) {
+      if (was) Object.defineProperty(g, key, was);
+      else delete g[key];
+    }
+  }
+});

@@ -26,7 +26,7 @@ export function usePullToSearch(mainRef: RefObject<HTMLElement | null>, cueRef: 
       if (e.touches.length !== 1) return cancel();
       const t = e.touches[0];
       dy = (t?.clientY ?? y0) - y0;
-      // A swipe sideways (a row, the drawer) or a scroll up is not a pull.
+      // A swipe sideways (a row or Back) or a scroll up is not a pull.
       if (dy < 0 || Math.abs((t?.clientX ?? x0) - x0) > Math.max(10, dy)) return cancel();
       cue(Math.min(1, dy / MARK));
       if (dy >= MARK !== past) (past = dy >= MARK) && tick.mark();

@@ -1,5 +1,5 @@
 import { type Locator, type Page } from "playwright";
-import { journey, press, slid, swipe, tap, until } from "../harness";
+import { journey, press, settled, slid, swipe, tap, until, phoneTab } from "../harness";
 
 // The Feed on the iPhone (D387). The phone reads feeds and posts itself (the shell's fetch on the
 // device; here the page's, answered by the journey), so each journey serves a small blog of its own.
@@ -23,9 +23,8 @@ async function blog(page: Page, titles: string[]) {
 }
 
 async function openFeed(page: Page) {
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: /^Feed$/ }));
-  await page.locator(".phone-feed h1").waitFor();
+  await phoneTab(page, "Feed");
+  await page.getByRole("heading", { name: "Feed", level: 1 }).waitFor();
 }
 
 /** Follows the journey's blog from the Feed's own sheet. */
@@ -75,9 +74,8 @@ journey("phone Feed: Follow from the Feed's sheet lists the blog's posts, each a
   const b = (await row.locator("button").boundingBox())!;
   if (b.height < 44) throw new Error(`a post's row is ${b.height} pt tall: under a 44 pt tap`);
   // Nothing is in the library yet: following adds no source.
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: /^Sources$/ }));
-  await page.locator(".phone-sources h1").filter({ hasText: "Sources" }).waitFor();
+  await phoneTab(page, "Sources");
+  await page.getByRole("heading", { name: "Sources", level: 1 }).waitFor();
   if (await page.locator(".phone-sources").getByText("Spacing in practice").count()) throw new Error("a followed feed's post is listed in Sources");
 }, "phone");
 
@@ -101,6 +99,40 @@ journey("phone Feed: a tap opens the post to read, not saved; Back drops it and 
     return { preview: feed.posts.some((p) => p.preview), read: feed.posts.find((p) => p.title === "Spacing in practice")?.read, listed: all.some((i) => i.title === "Spacing in practice") };
   });
   if (kept.preview || kept.listed || !kept.read) throw new Error(`after Back the post is ${JSON.stringify(kept)}: want read, with no preview left and no source`);
+}, "phone");
+
+journey("phone Feed: a late post stays closed after Search, choosing Sources or returning to Feed", async (page) => {
+  const names = ["Search and cancel", "Choose Sources", "Leave and return"];
+  await blog(page, names);
+  await follow(page);
+  const search = page.getByRole("button", { name: "Search", exact: true });
+  for (const name of names) {
+    await openFeed(page);
+    await page.evaluate(() => ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = { feed: 1500 }));
+    await tap(page, post(page, name).locator("button"));
+    if (name === "Leave and return") {
+      await phoneTab(page, "Today");
+      await openFeed(page);
+    } else {
+      await tap(page, search);
+      await page.locator(".palette-field").waitFor();
+    }
+    await settled(page);
+    await page.evaluate(() => delete (window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW);
+    if (name === "Search and cancel") await tap(page, page.locator(".palette-close"));
+    if (name === "Choose Sources") {
+      await page.locator(".palette-field input").fill("Sources");
+      await tap(page, page.locator("[cmdk-item]").filter({ hasText: /^Sources$/ }));
+    }
+    await page.locator(".palette-field").waitFor({ state: "detached" });
+    if (await page.locator(".phone-reader").count()) throw new Error(`${name}: the slow post opened over another destination`);
+    await page.getByRole("heading", { level: 1, name: name === "Choose Sources" ? "Sources" : "Feed", exact: true }).waitFor();
+  }
+  const late = await page.evaluate(async () => {
+    const core = (await import("/src/phone/core.ts" as string)) as { run: <T>(args: string[], input: string | null) => Promise<T> };
+    return (await core.run<{ posts: { preview?: string; read: boolean }[] }>(["feed", "--json"], null)).posts;
+  });
+  if (late.length !== names.length || late.some((p) => p.preview || !p.read)) throw new Error("a late post was not read or its preview was left in the library");
 }, "phone");
 
 journey("phone Feed: swipe right marks a post read, swipe left keeps it for Later; the view sheet shows Later and All; a long press has the Mac's row menu, each step with Undo", async (page) => {
@@ -181,7 +213,7 @@ journey("phone Feed: Mute words in a feed, from a post's long press, hides its p
   const before = reads.n;
   await swipe(page, [195, 260], [195, 420], 250, true);
   await until("the pull read the feed again", async () => reads.n > before);
-  if (await page.locator(".palette").count()) throw new Error("pulling the Feed down opened Search, not a check for new posts");
+  if (await page.locator(".palette-field").count()) throw new Error("pulling the Feed down opened Search, not a check for new posts");
 }, "phone");
 
 // F1050: the Mac's ⌘K rows for a link, in the phone's Search.
@@ -195,4 +227,122 @@ journey("phone Search: a feed's link offers Follow by the feed's name, not a sea
   await page.getByText(/ollowing Field Notes/).first().waitFor();
   await openFeed(page);
   await post(page, "Spacing in practice").waitFor();
+}, "phone");
+
+// F1624, F1744
+journey("phone Feed: downloaded posts survive a relaunch with no network", async (page) => {
+  await blog(page, ["Saved while online"]);
+  await follow(page);
+  await post(page, "Saved while online").waitFor();
+  await settled(page);
+  let attempted = 0;
+  await page.route("https://example.com/notes/feed.xml", (r) => (attempted++, r.abort("internetdisconnected")));
+  await page.reload();
+  await openFeed(page);
+  await post(page, "Saved while online").waitFor({ timeout: 4000 });
+  if (attempted) throw new Error("a newly checked feed was requested again on launch");
+
+  // Exercise the native folder adapter too. Only this WebKit store is real. Each import gets
+  // a new in-memory filesystem as if the app had quit. No network or native folder is used.
+  await page.evaluate(async () => {
+    const writes: string[] = [];
+    const folder = async (label: string, root: string, relative?: string) => {
+      const fs = (await import(/* @vite-ignore */ "/src/phone/fs.ts?feed=" + label)) as typeof import("../../src/phone/fs");
+      await fs.mountDisk("/test", root, async <T,>(cmd: string) => {
+        if (cmd !== "library_scan") writes.push(cmd);
+        return { files: [], waiting: [], other: [] } as T;
+      }, { local: !!relative, syncing: false, relative });
+      await fs.saved();
+      return fs;
+    };
+    const key = "/test/.index/feeds.json";
+    const first = await folder("first", "/one");
+    first.writeFileSync(key + ".tmp", "saved");
+    first.renameSync(key + ".tmp", key);
+    await first.saved();
+    await first.flush();
+    const next = await folder("next", "/one");
+    if (next.readFileSync(key, "utf8") !== "saved") throw new Error("native posts lost on restart");
+    const listed = await next.syncFiles("/test", (f) => f()).list();
+    if (writes.length || listed.some((p) => p.startsWith(".index/"))) throw new Error("cache escaped to a library");
+    if ((await folder("other", "/two")).existsSync(key)) throw new Error("cache leaked across libraries");
+    const local = await folder("local", "/before/library", "library");
+    local.writeFileSync(key, "local posts");
+    await local.saved();
+    const updated = await folder("updated", "/after/library", "library");
+    if (!updated.existsSync(key) || updated.readFileSync(key, "utf8") !== "local posts") throw new Error("iOS update lost the cached Feed");
+    if ((await folder("different", "/after/second", "second")).existsSync(key)) throw new Error("cache leaked across local libraries");
+  });
+}, "phone");
+
+// F1625
+journey("phone Feed: a stalled check leaves Later and local library reads usable", async (page) => {
+  await blog(page, ["Keep this offline"]);
+  await follow(page);
+  const row = post(page, "Keep this offline");
+  await row.waitFor();
+  await settled(page);
+  let resume!: () => void, asked = false;
+  const response = new Promise<void>((resolve) => { resume = resolve; });
+  await page.route("https://example.com/notes/feed.xml", async (r) => {
+    asked = true;
+    await response;
+    await r.abort("internetdisconnected");
+  });
+  try {
+    await swipe(page, [195, 260], [195, 420], 250, true);
+    await until("the pull started a check", () => Promise.resolve(asked));
+    await page.evaluate(async () => {
+      const core = (await import("/src/phone/core.ts" as string)) as { run: (args: string[], input: string | null) => Promise<unknown> };
+      await Promise.race([
+        (async () => {
+          await core.run(["feed", "later", "https://example.com/notes/keep-this-offline", "--json"], null);
+          const items = await core.run(["ls", "--json"], null);
+          if (!Array.isArray(items) || !items.length) throw new Error("no local sources");
+        })(),
+        new Promise((_, fail) => setTimeout(() => fail(new Error("the download held local edits")), 3000)),
+      ]);
+    });
+  } finally {
+    resume();
+  }
+  await settled(page);
+  await view(page, "Later");
+  await row.waitFor();
+}, "phone");
+
+// F1713
+journey("phone Feed: a slow first read and a retry both show progress until the local answer arrives", async (page) => {
+  type W = { __ORE_SLOW?: object; __ORE_FAIL?: object };
+  await page.evaluate(() => {
+    (window as unknown as W).__ORE_SLOW = { feed: 1400 };
+    (window as unknown as W).__ORE_FAIL = { feed: "Library temporarily unavailable" };
+  });
+  const feed = page.locator(".phone-feed");
+  const opening = feed.getByRole("status").filter({ hasText: "Opening your feeds…" });
+  const alert = feed.getByRole("alert").filter({ hasText: "Library temporarily unavailable" });
+  const issues: string[] = [];
+  try {
+    await openFeed(page);
+    await opening.or(alert).first().waitFor();
+    if (!(await opening.isVisible())) issues.push("a slow first read left Feed blank");
+    if (await feed.locator(".phone-feed-empty").count()) throw new Error("Feed said it was empty before it was read");
+    await alert.waitFor();
+    await page.evaluate(() => delete (window as unknown as W).__ORE_FAIL);
+    await tap(page, alert.getByRole("button", { name: "Try again" }));
+    const retrying = alert.getByRole("status").filter({ hasText: "Trying again…" });
+    const empty = feed.locator(".phone-feed-empty");
+    await retrying.or(empty).first().waitFor();
+    if (!(await retrying.isVisible())) issues.push("Try again gave no feedback while the retry ran");
+    // F1804
+    if (!(await alert.getByRole("button", { name: "Trying again…" }).isVisible())) issues.push("Feed retry lost its button name while checking");
+    await empty.waitFor();
+    if (issues.length) throw new Error(issues.join(". "));
+    if (await feed.getByRole("alert").count() || await feed.getByRole("status").count()) throw new Error("a successful retry kept an error or wait");
+  } finally {
+    await page.evaluate(() => {
+      delete (window as unknown as W).__ORE_SLOW;
+      delete (window as unknown as W).__ORE_FAIL;
+    });
+  }
 }, "phone");

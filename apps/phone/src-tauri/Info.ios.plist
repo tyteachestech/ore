@@ -4,6 +4,8 @@
      folder, shown as "Ore" in Files and in the Mac's iCloud Drive (D222). -->
 <plist version="1.0">
 <dict>
+  <key>NSCameraUsageDescription</key>
+  <string>Take a photo of a page to add it to your Ore library.</string>
   <key>UISupportedInterfaceOrientations</key>
   <array>
     <string>UIInterfaceOrientationPortrait</string>

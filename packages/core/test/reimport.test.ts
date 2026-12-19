@@ -291,6 +291,8 @@ describe("reimport", () => {
     return f;
   };
 
+  // F575: keep the suite's intended 30 s for this multi-format import.
+  // Bun 1.4.4 resets the preloaded timeout between files.
   test("Reimport is offered for a link and for every file with its original kept, not for text, a snippet or a file whose original is gone (F181)", async () => {
     const lib = await tempLibrary();
     hears(vtt(["Retrieval makes memories last."]));
@@ -313,7 +315,7 @@ describe("reimport", () => {
     // F5: it says the file is gone, not that the source never came from one.
     await expect(reimportSource(lib, audio.meta.id)).rejects.toThrow(/file it came from is no longer kept.*Add the file again/);
     expect(readFileSync(audio.docPath, "utf8")).toBe(before);
-  });
+  }, 30_000);
 
   test("a recording is heard again from its kept audio: highlights on words still spoken stay, notes, title and status stay, Undo and redo swap (F181, D167)", async () => {
     const lib = await tempLibrary();

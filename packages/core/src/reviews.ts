@@ -1,8 +1,7 @@
 import { createHash } from "node:crypto";
-import { existsSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { statSync } from "node:fs";
 import { z } from "zod";
-import { appendJsonl, deviceLog, readJsonl, visible } from "./fsutil.ts";
+import { appendJsonl, deviceLog, fileStamp, historyFiles, readJsonl } from "./fsutil.ts";
 import { AiStamp } from "./items.ts";
 import { paths, type Library } from "./library.ts";
 
@@ -58,14 +57,16 @@ export const lineId = (r: Review): string => createHash("sha256").update(JSON.st
 
 // What a review line needs to be replayed: looser than ReviewSchema, so a line from an older build still counts,
 // but a rating outside 1–4 or a missing state (which stopped every screen) doesn't.
-const Replayable = z.object({ ts: z.string(), card: z.string(), rating: z.number().int().min(1).max(4), state_before: z.object({}), state_after: z.object({}) });
+// Checked by hand, not a schema: every command that schedules reads every review ever made, and the schema took
+// half of that read (14 of 28 ms at 4,400 reviews, more with each day he reviews).
+const record = (v: unknown) => typeof v === "object" && v !== null && !Array.isArray(v);
+const replayable = (l: Record<string, unknown>): l is Review =>
+  typeof l.ts === "string" && typeof l.card === "string" && Number.isSafeInteger(l.rating) && (l.rating as number) >= 1 && (l.rating as number) <= 4 && record(l.state_before) && record(l.state_after);
 
 /** The month logs: `2026-10.jsonl` from before, one per device (`2026-10.<device>.jsonl`), and any
  *  conflicted copy a synced folder made. */
 export function reviewLogFiles(lib: Library): string[] {
-  const dir = paths.reviews(lib);
-  if (!existsSync(dir)) return [];
-  return visible(dir).filter((f) => /^\d{4}-\d{2}\b.*\.jsonl$/.test(f)).sort().map((f) => join(dir, f));
+  return historyFiles(paths.reviews(lib), "review");
 }
 
 // All reviews, oldest first, without the ones taken back. The log is the source of truth for
@@ -98,7 +99,7 @@ function reviewLog(lib: Library) {
     // A file a sync removes after the listing (a conflicted copy) reads as empty, as it did before.
     try {
       const s = statSync(f);
-      return `${f}|${s.mtimeMs}|${s.size}`;
+      return `${f}|${fileStamp(s)}`;
     } catch {
       return `${f}|gone`;
     }
@@ -110,30 +111,41 @@ function reviewLog(lib: Library) {
 function parseReviews(files: string[]) {
   // A line that isn't a whole review or undo (a hand edit, a rating of 5, a state cut off) can't be
   // replayed, so it is skipped rather than stopping every screen; `ore doctor` names it.
-  const lines = files
-    .flatMap((f) => readJsonl<unknown>(f))
-    .filter((l): l is Review | Undo => (l && typeof l === "object" && "undo" in l ? UndoSchema : Replayable).safeParse(l).success);
+  const lines: Review[] = [];
+  const times = new Map<string, Set<string>>();
+  const repeated = new Set<string>();
   const undoByReview = new Map<string, Undo[]>();
-  for (const l of lines) {
-    if (!("undo" in l)) continue;
-    const key = `${l.card}|${l.undo}`;
-    const list = undoByReview.get(key);
-    if (list) list.push(l);
-    else undoByReview.set(key, [l]);
+  for (const file of files) {
+    for (const line of readJsonl<Record<string, unknown>>(file)) {
+      if ("undo" in line) {
+        const undo = UndoSchema.safeParse(line);
+        if (!undo.success) continue;
+        const key = `${undo.data.card}|${undo.data.undo}`;
+        const list = undoByReview.get(key);
+        if (list) list.push(undo.data);
+        else undoByReview.set(key, [undo.data]);
+      } else if (replayable(line)) {
+        lines.push(line);
+        const own = times.get(line.card);
+        if (!own) times.set(line.card, new Set([line.ts]));
+        else if (own.has(line.ts)) repeated.add(line.ts);
+        else own.add(line.ts);
+      }
+    }
   }
+
+  // Only a repeated time for the same exercise can be a copy. Compare whole lines
+  // there, since two devices can also give different answers at the same instant.
   const undone: { card: string; reviewAt: string; undoneAt: string }[] = [];
   const seen = new Set<string>();
-  const times = new Map<string, Set<string>>();
   const reviews = lines
-    .filter((l): l is Review => {
-      if ("undo" in l) return false;
-      const own = times.get(l.card);
-      if (own) own.add(l.ts);
-      else times.set(l.card, new Set([l.ts]));
-      const line = JSON.stringify(l);
-      if (seen.has(line)) return false;
-      seen.add(line);
-      const undos = undoByReview.get(`${l.card}|${l.ts}`);
+    .filter((l) => {
+      if (repeated.has(l.ts)) {
+        const line = JSON.stringify(l);
+        if (seen.has(line)) return false;
+        seen.add(line);
+      }
+      const undos = undoByReview.size && undoByReview.get(`${l.card}|${l.ts}`);
       if (undos) {
         const id = lineId(l);
         // A synced copy or a second Undo of the same rating cannot invalidate a later receipt again.

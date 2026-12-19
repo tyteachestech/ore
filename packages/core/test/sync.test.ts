@@ -1,7 +1,8 @@
 // Ore Sync's core (docs/design/ore-sync.md): sealing, the merge, and devices syncing through a stand-in server.
 import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
-import { Away, Changed, SyncError, emptyState, recoverNote, sync, type Device, type Entry, type Files, type Put, type Remote } from "../src/sync/client.ts";
+import { Away, Changed, LIBRARY_GONE, SyncError, emptyState, recoverNote, sync, type Device, type Entry, type Files, type Old, type Put, type Remote } from "../src/sync/client.ts";
+import { restorable, restore } from "../src/sync/restore.ts";
 import { fileId, fromRecoveryCode, keysFrom, newLibraryKey, open, recoveryCode, seal } from "../src/sync/crypto.ts";
 import { merge, mergeLines } from "../src/sync/merge.ts";
 import { folderFiles } from "../src/sync/folder.ts";
@@ -24,6 +25,8 @@ export function standIn(room = Infinity) {
   const blobs = new Map<string, Uint8Array>();
   const versions: Entry[] = [];
   const used = () => [...head.values()].reduce((n, e) => n + e.size, 0);
+  const old: Old[] = [];
+  let clock = 1000;
   const remote: Remote = {
     async changes(since) {
       return { entries: [...head.values()].filter((e) => e.seq > since).sort((a, b) => a.seq - b.seq), seq };
@@ -40,12 +43,14 @@ export function standIn(room = Infinity) {
       if (used() - (now?.size ?? 0) + size > room) return { ok: false, refused: "Your library is over Ore Sync's free 1 GB." };
       const blob = sealed ? `b${blobs.size + 1}` : null;
       if (sealed && blob) blobs.set(blob, sealed);
+      if (now?.blob) old.push({ id, version: now.version, blob: now.blob, size: now.size, replaced: ++clock });
       const entry = { seq: ++seq, id, version: base + 1, blob, size };
       head.set(id, entry);
       versions.push(entry);
       return { ok: true, entry };
     },
   };
+  remote.versions = async () => old.filter((v) => blobs.has(v.blob)).sort((a, b) => b.replaced - a.replaced);
   return { remote, head, blobs, versions };
 }
 
@@ -56,9 +61,11 @@ function memFiles(start: Record<string, string> = {}) {
     read: async (p) => map.get(p) ?? null,
     write: async (p, b) => void map.set(p, b),
     remove: async (p) => void map.delete(p),
+    keep: async (p, b) => void kept.set(p, dec.decode(b)),
   };
+  const kept = new Map<string, string>();
   const text = () => Object.fromEntries([...map].sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, dec.decode(v)]));
-  return { files, map, text };
+  return { files, map, text, kept };
 }
 
 async function devices(n: number, remote: Remote, start: Record<string, string>[] = []) {
@@ -331,6 +338,65 @@ describe("devices in step", () => {
     expect(s.head.size).toBe(1);
   });
 
+  // F1387: a path can be valid on the sender and still be impossible to put on this disk.
+  for (const [path, local] of [["notes", "notes/local.md"], ["notes/page.md", "notes"], ["x".repeat(300), "local.md"]] as const) {
+    test(`a path the Mac cannot store holds back only that file (${path.length > 255 ? "long name" : path})`, async () => {
+      const { remote, head } = standIn();
+      const [sender] = await devices(1, remote, [{ [path]: "remote", "later.md": "later" }]);
+      await sync(sender!.d);
+      const files = folderFiles(await tempLibrary());
+      const mac = { keys: sender!.d.keys, remote, files, state: emptyState() };
+      await files.write(local, enc.encode("local"), null);
+      const blocked = await sync(mac);
+      expect(blocked.pending).toBe(true);
+      expect(blocked.refused).toContain(path);
+      expect(mac.state.lastComplete).toBeUndefined();
+      expect(dec.decode((await files.read("later.md"))!)).toBe("later");
+      expect(dec.decode((await files.read(local))!)).toBe("local");
+      const id = await fileId(mac.keys, path);
+      expect(head.get(id)?.version).toBe(1);
+      expect(head.get(await fileId(mac.keys, local))?.blob).toBeTruthy();
+      sender!.map.set("later.md", enc.encode("next"));
+      await sync(sender!.d);
+      expect((await sync(mac)).pending).toBe(true);
+      expect(dec.decode((await files.read("later.md"))!)).toBe("next");
+      expect(head.get(id)?.version).toBe(1);
+      if (path.length > 255) return;
+      await files.remove(local, enc.encode("local"));
+      expect((await sync(mac)).pending).toBeUndefined();
+      expect(dec.decode((await files.read(path))!)).toBe("remote");
+    });
+  }
+
+  test("renaming a blocked file on the sender clears the wait without deleting the Mac folder", async () => {
+    const { remote, head } = standIn();
+    const [sender] = await devices(1, remote, [{ notes: "original" }]);
+    await sync(sender!.d);
+    const files = folderFiles(await tempLibrary());
+    const mac = { keys: sender!.d.keys, remote, files, state: emptyState() };
+    await sync(mac);
+    await files.remove("notes", enc.encode("original"));
+    await files.write("notes/local.md", enc.encode("local"), null);
+    sender!.map.set("notes", enc.encode("edited"));
+    await sync(sender!.d);
+    const id = await fileId(mac.keys, "notes");
+    const sent: string[] = [];
+    const waiting = await sync({ ...mac, remote: { ...remote, put: async (key) => {
+      sent.push(key);
+      return { ok: false, refused: "Library full" };
+    } } });
+    expect(sent).not.toContain(id);
+    expect(waiting.refused).toContain("Library full");
+    sender!.map.delete("notes");
+    sender!.map.set("renamed.md", enc.encode("edited"));
+    await sync(sender!.d);
+    expect((await sync(mac)).pending).toBeUndefined();
+    expect(head.get(id)?.blob).toBeNull();
+    expect(dec.decode((await files.read("notes/local.md"))!)).toBe("local");
+    expect(dec.decode((await files.read("renamed.md"))!)).toBe("edited");
+    expect(waiting.refused).toContain("notes");
+  });
+
   // F1384: a file's path is inside its seal, so only a holder of the library key can write one;
   // a key that got out (or a device gone wrong) must still never reach past the library's own files.
   test("a sealed file whose path leaves the library, or lands in what never syncs, is written nowhere; the rest still comes", async () => {
@@ -349,7 +415,10 @@ describe("devices in step", () => {
     const before = (await mac.files.list()).sort();
     await sync(mac);
     expect(existsSync(outside)).toBe(false);
-    for (const p of [".git/hooks/post-merge", ".GIT", ".Ore", "b.md", "items/a.md"]) expect(existsSync(join(lib.root, p))).toBe(false);
+    // F1421: On a case-insensitive Mac .GIT and .Ore already exist as .git and .ore. Check the attempted writes.
+    for (const p of [".git/hooks/post-merge", ".GIT/hooks/post-merge", ".Ore/logs/x", "b.md", "items/a.md"]) {
+      expect(existsSync(join(lib.root, p))).toBe(false);
+    }
     expect((await mac.files.list()).sort()).toEqual([...before, "items/good/notes.md", "..draft.md"].sort());
     // Left as they are on the server, not sent back as deletes, and not asked for again.
     expect([...s.head.values()].filter((e) => e.blob === null)).toEqual([]);
@@ -545,7 +614,45 @@ describe("devices in step", () => {
     expect(phone!.text()).toEqual(mac!.text());
   });
 
-  test("a base the server no longer keeps (offline past its 30 days): the merge goes on as a conflict, and sync doesn't stall", async () => {
+  test("a device that lost its sync history never overwrites newer work: the server's copy stands and its own is set aside (F2163)", async () => {
+    const s = standIn();
+    const [mac, phone] = await devices(2, s.remote, [{ "skills.yaml": "x: 1", "items/a/meta.json": '{"title":"Old"}', "items/a/doc.md": "same" }]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    mac!.map.set("items/a/meta.json", enc.encode('{"title":"New"}'));
+    await sync(mac!.d);
+    // The phone's page storage was cleared: its files are as they last synced, its history is gone.
+    phone!.d.state = emptyState();
+    const r = await sync(phone!.d);
+    expect(r.replaced).toEqual(["items/a/meta.json"]);
+    expect(r.conflicts).toEqual([]);
+    expect(Object.fromEntries(phone!.kept)).toEqual({ "items/a/meta.json": '{"title":"Old"}' });
+    await sync(mac!.d);
+    expect(mac!.text()["items/a/meta.json"]).toBe('{"title":"New"}');
+    expect(phone!.text()).toEqual(mac!.text());
+    expect(mac!.kept.size).toBe(0);
+    // Nothing more to say or set aside on the next sync.
+    expect((await sync(phone!.d)).replaced).toBeUndefined();
+    expect(phone!.kept.size).toBe(1);
+  });
+
+  test("two devices in step that each made the same new note: the later sync's stands and the other is a version, as before (F2163)", async () => {
+    const s = standIn();
+    const [mac, phone] = await devices(2, s.remote, [{ "skills.yaml": "x: 1" }]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    mac!.map.set("items/a/notes.md", enc.encode("mac's first note"));
+    phone!.map.set("items/a/notes.md", enc.encode("phone's first note"));
+    await sync(mac!.d);
+    const r = await sync(phone!.d);
+    expect(r.conflicts).toEqual(["items/a/notes.md"]);
+    expect(r.replaced).toBeUndefined();
+    expect(phone!.kept.size).toBe(0);
+    await sync(mac!.d);
+    expect(mac!.text()["items/a/notes.md"]).toBe("phone's first note");
+  });
+
+  test("a base the server no longer keeps (offline past its 30 days): the server's copy stands, this device's is set aside, and sync doesn't stall", async () => {
     const s = standIn();
     const [mac, phone] = await devices(2, s.remote, [{ "n.md": "a" }]);
     await sync(mac!.d);
@@ -554,9 +661,11 @@ describe("devices in step", () => {
     phone!.map.set("n.md", enc.encode("phone"));
     await sync(mac!.d);
     s.blobs.delete(phone!.d.state.files[Object.keys(phone!.d.state.files)[0]!]!.blob!);
-    expect((await sync(phone!.d)).conflicts).toEqual(["n.md"]);
+    expect((await sync(phone!.d)).replaced).toEqual(["n.md"]);
     await sync(mac!.d);
-    expect(mac!.text()).toEqual({ "n.md": "phone" });
+    expect(mac!.text()).toEqual({ "n.md": "mac" });
+    expect(phone!.text()).toEqual({ "n.md": "mac" });
+    expect(Object.fromEntries(phone!.kept)).toEqual({ "n.md": "phone" });
   });
 
   test("another device winning every round: the sync says changes still wait", async () => {
@@ -827,4 +936,184 @@ test("one busy note cannot evict another note’s only conflict from Note histor
   expect(await recoverNote(phone!.d, versions.at(-1)!.blob)).toBe("Mac 0");
   expect(await recoverNote(phone!.d, versions[0]!.blob)).toBe("Mac 21");
   expect(phone!.text()[quiet]).toBe("Phone 0");
+});
+
+// F1703
+test("one failed share retried separately on the Mac and iPhone converges on one filed source", async () => {
+  const { commands } = await import("../../cli/src/commands.ts");
+  const { queueLink, queuedLinks } = await import("../src/inbox.ts");
+  const { importOnPhone } = await import("../src/ingest/index.ts");
+  const { itemDirs, listItems, sourceFile } = await import("../src/items.ts");
+  const { readFileSync } = await import("node:fs");
+  const { remote } = standIn();
+  const keys = await keysFrom(newLibraryKey());
+  const phone = await tempLibrary(), mac = await tempLibrary();
+  const connect = (lib: typeof phone) => {
+    const state = emptyState();
+    return () => sync({ keys, remote, files: folderFiles(lib), state });
+  };
+  const phoneSync = connect(phone), macSync = connect(mac);
+  const before = { fetch: globalThis.fetch, device: process.env.ORE_DEVICE, root: process.env.ORE_LIBRARY, enrich: process.env.ORE_NO_ENRICH };
+  const capture = () => importOnPhone(phone, async (work) => work());
+  try {
+    process.env.ORE_DEVICE = "iphone";
+    process.env.ORE_NO_ENRICH = "1";
+    process.env.ORE_LIBRARY = mac.root;
+    let offline = true;
+    globalThis.fetch = Object.assign(async () => {
+      if (offline) throw new Error("offline");
+      const title = process.env.ORE_DEVICE === "iphone" ? "Spacing" : "Spacing in practice";
+      const page = "<html><head><title>" + title + "</title></head><body><article><h1>" + title + "</h1><p>" +
+        "Space each practice session over several days to remember the lesson. ".repeat(15) + "</p></article></body></html>";
+      return new Response(page, { headers: { "content-type": "text/html" } });
+    }, { preconnect: before.fetch.preconnect }) as typeof fetch;
+    const shared = queueLink(phone, "https://example.org/lesson", ["learning"]);
+    expect((await capture()).failed[0]?.id).toBe(shared.id);
+    await phoneSync();
+    await macSync();
+    expect(queuedLinks(mac)[0]?.id).toBe(shared.id);
+    // The devices are apart again and the page's title changed between downloads.
+    offline = false;
+    expect((await capture()).added).toHaveLength(1);
+    process.env.ORE_DEVICE = "mac";
+    expect((await commands.inbox!.run([], { import: true, json: true })).data).toMatchObject({ added: [{ inbox: shared.id }] });
+    await macSync();
+    await phoneSync();
+    await macSync();
+    for (const lib of [phone, mac]) {
+      expect(queuedLinks(lib)).toEqual([]);
+      expect(itemDirs(lib)).toHaveLength(1);
+      const [item] = listItems(lib);
+      expect(item!.meta).toMatchObject({ url: shared.url, skills: ["learning"] });
+      expect(item!.body).toContain("Space each practice session");
+      expect(readFileSync(sourceFile(item!)!, "utf8")).toContain("remember the lesson.");
+    }
+    expect(listItems(mac)[0]!.meta.id).toBe(listItems(phone)[0]!.meta.id);
+  } finally {
+    globalThis.fetch = before.fetch;
+    for (const [key, value] of Object.entries({ ORE_DEVICE: before.device, ORE_LIBRARY: before.root, ORE_NO_ENRICH: before.enrich })) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});
+
+describe("a library that lost its files", () => {
+  test("an emptied library folder is never sent as deletes", async () => {
+    const server = standIn();
+    const start = { "skills.yaml": "skills: []\n", "cards/c1.md": "question: one\n", "items/2026/a/notes.md": "a note\n" };
+    const [mac, phone] = await devices(2, server.remote, [start]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    expect(phone!.text()).toEqual(start);
+    // The folder is there with nothing in it: a volume that isn't mounted, a restore cut off, a folder put back empty.
+    mac!.map.clear();
+    await expect(sync(mac!.d)).rejects.toThrow(LIBRARY_GONE);
+    expect([...server.head.values()].filter((e) => e.blob === null)).toEqual([]);
+    await sync(phone!.d);
+    expect(phone!.text()).toEqual(start);
+    // His files are back: sync goes on, and a file he really deleted still goes.
+    for (const [k, v] of Object.entries(start)) mac!.map.set(k, enc.encode(v));
+    mac!.map.delete("cards/c1.md");
+    await sync(mac!.d);
+    await sync(phone!.d);
+    expect(Object.keys(phone!.text())).toEqual(["items/2026/a/notes.md", "skills.yaml"]);
+  });
+
+  test("a folder made again with only a new settings file is never sent as deletes", async () => {
+    const server = standIn();
+    const start: Record<string, string> = { "skills.yaml": "skills: []\n" };
+    for (let i = 0; i < 12; i++) start[`cards/c${i}.md`] = `question: ${i}\n`;
+    const [mac, phone] = await devices(2, server.remote, [start]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    // The folder was lost and `ore init` wrote a fresh settings file into an empty one.
+    mac!.map.clear();
+    mac!.map.set("skills.yaml", enc.encode("skills: []\n"));
+    await expect(sync(mac!.d)).rejects.toThrow(LIBRARY_GONE);
+    expect([...server.head.values()].filter((e) => e.blob === null)).toEqual([]);
+    // All but one deleted by hand is his to do.
+    mac!.map.set("cards/c0.md", enc.encode(start["cards/c0.md"]!));
+    await sync(mac!.d);
+    await sync(phone!.d);
+    expect(Object.keys(phone!.text())).toEqual(["cards/c0.md", "skills.yaml"]);
+  });
+});
+
+test("the Mac sets a replaced copy aside in .ore/conflicts, which never syncs (F2163)", async () => {
+  const { readdirSync, readFileSync, writeFileSync, mkdirSync } = await import("node:fs");
+  const { remote } = standIn();
+  const keys = await keysFrom(newLibraryKey());
+  const mac = await tempLibrary(), other = await tempLibrary();
+  for (const [lib, title] of [[mac, "Mine"], [other, "Synced"]] as const) {
+    mkdirSync(join(lib.root, "items/a"), { recursive: true });
+    writeFileSync(join(lib.root, "items/a/meta.json"), `{"title":"${title}"}`);
+  }
+  await sync({ keys, remote, files: folderFiles(other), state: emptyState() });
+  const r = await sync({ keys, remote, files: folderFiles(mac), state: emptyState() });
+  expect(r.replaced).toContain("items/a/meta.json");
+  expect(readFileSync(join(mac.root, "items/a/meta.json"), "utf8")).toBe('{"title":"Synced"}');
+  const [stamp] = readdirSync(join(mac.root, ".ore/conflicts"));
+  expect(readFileSync(join(mac.root, ".ore/conflicts", stamp!, "items/a/meta.json"), "utf8")).toBe('{"title":"Mine"}');
+  expect((await folderFiles(mac).list()).some((p) => p.startsWith(".ore"))).toBe(false);
+});
+
+describe("bringing back what sync deleted or replaced (F2163, issue 835 story 3)", () => {
+  test("a file deleted on one device is listed with its path and comes back on both", async () => {
+    const s = standIn();
+    const [mac, phone] = await devices(2, s.remote, [{ "skills.yaml": "x: 1", "items/a/doc.md": "the lesson" }]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    phone!.map.delete("items/a/doc.md");
+    await sync(phone!.d);
+    await sync(mac!.d);
+    expect(mac!.text()["items/a/doc.md"]).toBeUndefined();
+    const list = await restorable(mac!.d);
+    expect(list.map(({ path, deleted }) => ({ path, deleted }))).toEqual([{ path: "items/a/doc.md", deleted: true }]);
+    expect(await restore(mac!.d, list[0]!.blob)).toBe("items/a/doc.md");
+    expect(mac!.text()["items/a/doc.md"]).toBe("the lesson");
+    await sync(mac!.d);
+    await sync(phone!.d);
+    expect(phone!.text()).toEqual(mac!.text());
+    expect(phone!.text()["items/a/doc.md"]).toBe("the lesson");
+  });
+
+  test("a replaced file's earlier versions are listed newest first, and one can be put back", async () => {
+    const s = standIn();
+    const [mac] = await devices(1, s.remote, [{ "skills.yaml": "x: 1", "items/a/meta.json": "v1" }]);
+    await sync(mac!.d);
+    for (const v of ["v2", "v3"]) {
+      mac!.map.set("items/a/meta.json", enc.encode(v));
+      await sync(mac!.d);
+    }
+    const list = await restorable(mac!.d);
+    expect(list.map(({ path, version, deleted }) => ({ path, version, deleted }))).toEqual([
+      { path: "items/a/meta.json", version: 2, deleted: false },
+      { path: "items/a/meta.json", version: 1, deleted: false },
+    ]);
+    await restore(mac!.d, list[1]!.blob);
+    expect(mac!.text()["items/a/meta.json"]).toBe("v1");
+    await sync(mac!.d);
+    expect((await restorable(mac!.d))[0]).toMatchObject({ version: 3 });
+  });
+
+  test("only a version the server lists for this library is restored, and never over an edit made meanwhile", async () => {
+    const s = standIn();
+    const [mac] = await devices(1, s.remote, [{ "skills.yaml": "x: 1", "n.md": "v1" }]);
+    await sync(mac!.d);
+    mac!.map.set("n.md", enc.encode("v2"));
+    await sync(mac!.d);
+    await expect(restore(mac!.d, "nope")).rejects.toThrow("no longer kept");
+    const [v1] = await restorable(mac!.d);
+    const racing: Files = { ...mac!.files, write: async () => { throw new Changed("n.md"); } };
+    await expect(restore({ ...mac!.d, files: racing }, v1!.blob)).rejects.toThrow("changed");
+    expect(mac!.text()["n.md"]).toBe("v2");
+  });
+});
+
+test("an Ore Cloud from before it listed versions is said in words, not as a failed request", async () => {
+  const s = standIn();
+  const [mac] = await devices(1, s.remote, [{ "skills.yaml": "x: 1" }]);
+  s.remote.versions = async () => { throw new SyncError("not found", 404); };
+  await expect(restorable(mac!.d)).rejects.toThrow("can’t list earlier versions yet");
 });

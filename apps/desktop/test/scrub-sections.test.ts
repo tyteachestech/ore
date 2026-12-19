@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { byTime, sectionAt, tipX, topLevel } from "../src/sections";
+import { byTime, sectionAt, tickAt, tipX, topLevel } from "../src/sections";
 
 describe("scrubber sections (D285)", () => {
   const parts = byTime([
@@ -26,6 +26,16 @@ describe("scrubber sections (D285)", () => {
   test("only the outermost heading level cuts the bar", () => {
     expect(topLevel([3, 2, 4, 2])).toBe(2);
     expect(topLevel([])).toBe(0);
+  });
+
+  test("a hover previews the nearest mark in pixels, including near either end of a long recording", () => {
+    const ticks = [{ t: 0 }, { t: 1805 }, { t: 1800 }, { t: 3600 }, { t: 3601 }];
+    expect(tickAt(ticks, 30, 3600, 600)?.t).toBe(0);
+    expect(tickAt(ticks, 1804, 3600, 600)?.t).toBe(1805);
+    expect(tickAt(ticks, 1801, 3600, 600)?.t).toBe(1800);
+    expect(tickAt(ticks, 3595, 3600, 600)?.t).toBe(3600);
+    expect(tickAt(ticks, 30, 3600, 1200)).toBeUndefined();
+    expect(tickAt(ticks, 70, 3600, 600)).toBeUndefined();
   });
 
   test("the tip stays whole inside the bar", () => {

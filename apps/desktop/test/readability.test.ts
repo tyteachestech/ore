@@ -153,16 +153,16 @@ test("icon controls show keyboard focus and a distinct press, and a disabled ico
 
 test("the current destination has a typographic cue on Mac and iPhone, even without color", () => {
   const w = screen();
-  w.document.body.innerHTML = '<button class="side-item side-main on">Home</button><nav class="phone-drawer"><button aria-current="page">Sources</button></nav>';
+  w.document.body.innerHTML = '<button class="side-item side-main on">Home</button><nav class="phone-tabs"><button aria-current="page">Sources</button></nav>';
   const weights = [...w.document.querySelectorAll("button")].map(b => w.getComputedStyle(b).fontWeight);
   w.close();
   expect(weights).toEqual(["600", "600"]);
 });
 
-test("large phone text can wrap a course name and long drawer title", () => {
+test("large phone text can wrap a course name and long skill title", () => {
   const w = screen(undefined, true);
-  w.document.body.innerHTML = '<nav class="phone-drawer"><button><span class="phone-title">My professional skill</span></button></nav><div class="phone-sources"><button class="phone-course"><span class="phone-title phone-two"><span>Advanced project planning</span></span></button></div>';
-  const styles = [...w.document.querySelectorAll(".phone-drawer span, .phone-course span span")].map(b => w.getComputedStyle(b).whiteSpace);
+  w.document.body.innerHTML = '<nav class="phone-skills"><button><span class="phone-title">My professional skill</span></button></nav><div class="phone-sources"><button class="phone-course"><span class="phone-title phone-two"><span>Advanced project planning</span></span></button></div>';
+  const styles = [...w.document.querySelectorAll(".phone-skills span, .phone-course span span")].map(b => w.getComputedStyle(b).whiteSpace);
   w.close();
   expect(styles).toEqual(["normal", "normal"]);
 });

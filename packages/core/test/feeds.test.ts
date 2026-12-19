@@ -1,13 +1,16 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { appendFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { addHighlight, reviseAnnotation } from "../src/annotations.ts";
+import { appendFileSync, cpSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { readProbe } from "./helpers/read-probe.ts";
+import { basename, dirname, join } from "node:path";
+import { addHighlight, findAnnotation, reviseAnnotation } from "../src/annotations.ts";
+import { cachedCatalog, listedItem, sourceCatalog } from "../src/catalog.ts";
 import { cleanDate } from "../src/ingest/check.ts";
 import { arrangeFeeds, clearPreviews, closePost, unkeepPost, feedView, findFeed, followFeed, importOpml, listFeeds, markLater, markRead, openPost, parseFeed, refreshFeeds, restoreFeed, setFeed, unfollowFeed } from "../src/feeds.ts";
 import { addSource, linkKey } from "../src/ingest/index.ts";
 import { allItems, createItem, findItem, keepPreview, listItems, updateItemMeta } from "../src/items.ts";
 import { readNotes, setNotes } from "../src/notes.ts";
 import { paths } from "../src/library.ts";
+import { archiveSkill } from "../src/skills.ts";
 import { withLock } from "../src/lock.ts";
 import { tempLibrary } from "./helpers.ts";
 
@@ -259,6 +262,113 @@ describe("Later: a post he wants to read when he has the time (D385)", () => {
   };
   const later = (lib: Parameters<typeof feedView>[0], now?: Date) => feedView(lib, now).posts.filter((p) => p.later).map((p) => p.url);
 
+  test("cached Feed reuses saved links and previews while an archived article is unavailable", async () => {
+    const lib = await followed();
+    const extra = await createItem(lib, { type: "markdown", title: "Other", body: "A different subject." });
+    const preview = await openPost(lib, POST);
+    const feed = (cached = false) => readProbe(lib, `
+      const { feedCommands } = await import(core + "../../cli/src/cmd-feed.ts");
+      active = true;
+      const result = (await feedCommands.feed.run([], { cached: ${cached} })).data;
+    `);
+    expect(feed().result.posts).toMatchObject([{ preview: preview.meta.id }]);
+    const cached = feed(true);
+    expect(cached.result.posts).toMatchObject([{ preview: preview.meta.id }]);
+    expect(cached.reads).not.toContain(extra.docPath);
+    expect(cached.checks.filter((p) => p.startsWith(paths.items(lib)))).toEqual([]);
+    await keepPreview(lib, preview.meta.id);
+    await updateItemMeta(lib, preview.meta.id, (m) => ({ ...m, archived_at: iso(0) }));
+    const kept = feed();
+    expect(kept.result.posts).toEqual([]);
+    expect(kept.reads.filter((p) => p.endsWith("/doc.md"))).toEqual([preview.docPath]);
+    renameSync(preview.docPath, join(preview.dir, ".doc.md.icloud"));
+    expect(feed().result.kept).toBe(1);
+    expect(feed(true).result.posts).toEqual([]);
+  });
+
+  // F2102
+  for (const scope of ["folder", "document"]) test(`offline Feed keeps a saved Finder copy ahead of its preview during a download (${scope})`, async () => {
+    const lib = await followed();
+    serve(new Set(["simonwillison.net"]));
+    const item = await createItem(lib, { type: "article", title: "Learn", body: "A thought.", url: POST });
+    const mark = addHighlight(item, { exact: item.body, intent: "question" });
+    const id = item.meta.id, saved = item.dir + " copy";
+    cpSync(item.dir, saved, { recursive: true });
+    await updateItemMeta(lib, id, m => ({ ...m, preview: m.captured_at }));
+    const marker = join(saved, ".doc.md.icloud");
+    writeFileSync(marker, "");
+    const warning = `Download “${basename(saved)}” in Finder`;
+    expect(sourceCatalog(lib)[0]?.unavailable).toContain(warning);
+    expect(cachedCatalog(lib)?.[0]?.unavailable).toContain(warning);
+    rmSync(marker);
+    const path = scope === "folder" ? saved : join(saved, "doc.md");
+    const offline = join(dirname(path), "." + basename(path) + ".icloud");
+    renameSync(path, offline);
+    for (let run = 0; run < 2; run++) {
+      expect(feedView(lib)).toMatchObject({ kept: 1, posts: [] });
+      expect(feedView(lib, new Date(), false, cachedCatalog(lib)!)).toMatchObject({ kept: 1, posts: [] });
+      expect(() => listedItem(lib, id)).toThrow(warning);
+      expect(() => findItem(lib, id)).toThrow(warning);
+      expect(() => findAnnotation(lib, mark.id)).toThrow(warning);
+    }
+    renameSync(offline, path);
+    expect(findAnnotation(lib, mark.id).item.dir).toBe(saved);
+    expect(sourceCatalog(lib)[0]?.unavailable).toBeUndefined();
+  });
+
+  // F2089
+  test("a pending duplicate keeps its warning while cached Feed and other titles update", async () => {
+    const lib = await followed();
+    const preview = await openPost(lib, POST);
+    const map = await createItem(lib, { type: "article", title: "Map", body: "Read the key." });
+    const roads = await createItem(lib, { type: "article", title: "Roads", body: "A journey." });
+    cpSync(map.dir, map.dir + " copy", { recursive: true });
+    expect(feedView(lib).posts).toMatchObject([{ preview: preview.meta.id }]);
+    const pending = join(map.dir, ".doc.md.icloud");
+    writeFileSync(pending, "");
+    await keepPreview(lib, preview.meta.id);
+    await updateItemMeta(lib, roads.meta.id, m => ({ ...m, title: "Lanes" }));
+    const cached = () => readProbe(lib, `
+      const { feedCommands } = await import(core + "../../cli/src/cmd-feed.ts");
+      const { itemCommands } = await import(core + "../../cli/src/cmd-items.ts");
+      active = true;
+      const { data: feed } = await feedCommands.feed.run([], { cached: true });
+      const { data: list } = await itemCommands.ls.run([], { all: true, cached: true });
+      const result = { feed, byId: Object.fromEntries(list.items.map(i => [i.id, i])) };
+    `);
+    for (const archived of [false, true]) {
+      if (archived) await updateItemMeta(lib, preview.meta.id, m => ({ ...m, archived_at: iso(0), title: "Saved" }));
+      expect(feedView(lib)).toMatchObject({ kept: 1, posts: [] });
+      const { result, reads, checks } = cached();
+      expect(result.feed).toMatchObject({ kept: 1, posts: [] });
+      expect(result.byId[map.meta.id].unavailable).toMatch(/Download.*map-.*Finder/);
+      expect(result.byId[roads.meta.id].title).toBe("Lanes");
+      expect(result.byId[preview.meta.id].title).toBe(archived ? "Saved" : preview.meta.title);
+      expect(!!result.byId[preview.meta.id].archived_at).toBe(archived);
+      expect([...reads, ...checks].filter(p => p.startsWith(paths.items(lib)))).toEqual([]);
+    }
+    rmSync(pending);
+    expect(feedView(lib).posts).toEqual([]);
+    expect(cached().result.byId[map.meta.id].unavailable).toBeUndefined();
+  });
+
+  test("a cold Feed excludes an archived source with its highlight log still downloading (F1725)", async () => {
+    const lib = await followed();
+    const item = await createItem(lib, { type: "article", title: "Saved post", body: "Keep this.", url: POST });
+    await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, archived_at: iso(0) }));
+    const waiting = join(item.dir, ".annotations.mac.jsonl.icloud");
+    writeFileSync(waiting, "");
+    rmSync(paths.index(lib), { force: true });
+    expect(feedView(lib)).toMatchObject({ kept: 1, posts: [] });
+    expect(cachedCatalog(lib)).toMatchObject([{ meta: { id: item.meta.id, url: POST }, unavailable: expect.stringMatching(/iCloud/) }]);
+    await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, title: "Renamed while waiting", archived_at: undefined }));
+    expect(sourceCatalog(lib)[0]?.meta).toMatchObject({ title: "Renamed while waiting" });
+    expect(cachedCatalog(lib)?.[0]?.meta.archived_at).toBeUndefined();
+    renameSync(waiting, join(item.dir, "annotations.mac.jsonl"));
+    expect(sourceCatalog(lib)[0]?.unavailable).toBeUndefined();
+    expect(feedView(lib).posts).toEqual([]);
+  });
+
   test("a post is put on Later and taken off; a link that is no post is refused", async () => {
     const lib = await followed();
     expect(later(lib)).toEqual([]);
@@ -345,6 +455,40 @@ describe("Later: a post he wants to read when he has the time (D385)", () => {
     expect(await keepPreview(lib, item.meta.id)).toBe(true); // what his first highlight does, with the post still open
     rmSync(findItem(lib, item.meta.id).dir, { recursive: true, force: true });
     expect(feedView(lib).posts.map((p) => [p.url, p.later])).toEqual([[POST, undefined]]);
+  });
+
+  // F1748
+  test("a refused filing leaves an open post on Later and retry owns the preview change", async () => {
+    const lib = await followed();
+    markLater(lib, [POST]);
+    const item = await openPost(lib, POST);
+    await archiveSkill(lib, "learning", true);
+    const blocked = join(lib.root, ".skills.yaml.icloud");
+    writeFileSync(blocked, "unavailable");
+    await expect(addSource(lib, POST, { skills: ["learning"] })).rejects.toThrow(/iCloud/);
+    expect(findItem(lib, item.meta.id).meta.preview).toBe(item.meta.preview);
+    expect(later(lib)).toEqual([POST]);
+    rmSync(blocked);
+    const result = await addSource(lib, POST, { skills: ["learning"] });
+    expect(result).toMatchObject({ fromFeed: true, filed: ["learning"] });
+    expect(await unkeepPost(lib, item.meta.id)).toBe(true);
+    expect(later(lib)).toEqual([]);
+  });
+
+  // F1749
+  test("only the add that saves a Feed preview can undo it", async () => {
+    const lib = await followed();
+    await openPost(lib, POST);
+    const adds = await withLock(paths.lock(lib), () => [addSource(lib, POST), addSource(lib, POST)]);
+    const receipts = await Promise.all(adds);
+    expect(receipts.map((r) => r.fromFeed).sort()).toEqual([false, true]);
+  });
+
+  test("Keep as source and an overlapping add share one preview change", async () => {
+    const lib = await followed();
+    const { meta } = await openPost(lib, POST);
+    const saves = await withLock(paths.lock(lib), () => [addSource(lib, POST).then((r) => r.fromFeed), keepPreview(lib, meta.id)]);
+    expect((await Promise.all(saves)).sort()).toEqual([false, true]);
   });
 
   test("an opened Later post that he leaves without keeping anything stays on Later", async () => {
@@ -782,4 +926,73 @@ test("a feed just followed lists its five newest posts whatever their age, for t
   settled(lib);
   await refreshFeeds(lib);
   expect(feedView(lib).posts).toEqual([]);
+});
+
+// F1686
+test("Feed survives a damaged cache and still shows intact subscriptions offline", async () => {
+  serve();
+  const lib = await tempLibrary();
+  await followFeed(lib, "https://simonwillison.net/");
+  await followFeed(lib, "https://howiai.example.com/feed");
+  await refreshFeeds(lib);
+  const path = join(lib.root, ".index", "feeds.json");
+  const cache = JSON.parse(readFileSync(path, "utf8"));
+  const intact = "https://howiai.example.com/feed";
+  const damaged = listFeeds(lib).find((f) => f.url !== intact)!.url;
+  cache.feeds[damaged].posts = [{ title: null, url: 42 }];
+  writeFileSync(path, JSON.stringify(cache));
+  expect(feedView(lib).posts.map((p) => p.feed)).toEqual([intact, intact]);
+  writeFileSync(path, JSON.stringify({ feeds: null, generation: "stale" }));
+  expect(feedView(lib).posts).toEqual([]);
+  expect(listFeeds(lib)).toHaveLength(2);
+  await refreshFeeds(lib);
+  expect(feedView(lib).posts.length).toBeGreaterThan(2);
+});
+
+for (const file of [".notes.md.icloud", ".annotations.jsonl.icloud", ".annotations.another-device.jsonl.icloud", ".annotations 2.jsonl.icloud"]) {
+  // F1687
+  test(`Feed cleanup leaves a preview alone until its ${file} arrives`, async () => {
+    serve();
+    const lib = await tempLibrary();
+    await followFeed(lib, "https://simonwillison.net/");
+    await refreshFeeds(lib);
+    const item = await openPost(lib, "https://simonwillison.net/2026/Nov/1/injection/");
+    await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, preview: iso(2) }));
+    const placeholder = join(item.dir, file);
+    writeFileSync(placeholder, "stored elsewhere");
+    await clearPreviews(lib);
+    expect(readFileSync(placeholder, "utf8")).toBe("stored elsewhere");
+    expect(findItem(lib, item.meta.id).meta.preview).toBeTruthy();
+    await expect(closePost(lib, item.meta.id)).rejects.toThrow(/iCloud/);
+    expect(readFileSync(placeholder, "utf8")).toBe("stored elsewhere");
+    rmSync(placeholder);
+    writeFileSync(join(item.dir, "notes.md"), "My note");
+    expect(await closePost(lib, item.meta.id)).toBe("kept");
+    expect(readNotes(findItem(lib, item.meta.id))).toBe("My note");
+  });
+}
+
+// F1688
+test("refresh cleanup verifies only expired previews and saved Later candidates, never every article", async () => {
+  serve();
+  const lib = await tempLibrary();
+  await followFeed(lib, "https://simonwillison.net/");
+  await refreshFeeds(lib);
+  const other = await createItem(lib, { type: "markdown", title: "Other", body: "Unrelated." });
+  const post = "https://simonwillison.net/2026/Nov/1/injection/";
+  markLater(lib, [post]);
+  const item = await openPost(lib, post);
+  await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, preview: iso(2) }));
+  feedView(lib);
+  const cleanup = readProbe(lib, `
+    const { clearPreviews, clearKeptLater } = await import(core + "feeds.ts");
+    active = true;
+    await clearPreviews(lib);
+    clearKeptLater(lib);
+    const result = true;
+  `);
+  expect(cleanup.reads).not.toContain(other.docPath);
+  expect(cleanup.reads).toContain(item.docPath);
+  expect(feedView(lib).posts.find((p) => p.url === post)?.later).toBe(true);
+  expect(listItems(lib, { preview: true })).toEqual([]);
 });

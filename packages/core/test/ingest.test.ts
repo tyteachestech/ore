@@ -195,6 +195,20 @@ describe("ingest", () => {
     expect(body).toContain("- kept as typed\n- second");
   });
 
+  // A first line with no end (a JSON export on one line) was read whole for marks: each `"_id"` looked for the
+  // underscore that closes it to the line's end, so naming a 480 KB paste took 20 s (F1409).
+  test("pasted text whose first line is very long is named at once", async () => {
+    const lib = await tempLibrary();
+    const t = performance.now();
+    const item = await addText(lib, "[" + '{"_id":1,"_rev":"a b"},'.repeat(20000) + "{}]\n\nAn export.");
+    expect(performance.now() - t).toBeLessThan(3000);
+    expect(item.meta.title.startsWith('[{"_id":1,"_rev":"a b"},')).toBe(true);
+    // The same line under a heading's # (a Markdown file's title is read the same way, since #793).
+    const headed = await addText(lib, "# Export " + '{"_id":2,"_rev":"a b"},'.repeat(20000) + "\n\nAn export.");
+    expect(headed.meta.title.startsWith('Export {"_id":2,')).toBe(true);
+    expect(performance.now() - t).toBeLessThan(3000);
+  });
+
   // A selection captured from another app is plain text: its first line names it as it stands.
   test("a captured selection is named by its first line as typed, marks and all", async () => {
     const lib = await tempLibrary();
@@ -222,6 +236,15 @@ describe("ingest", () => {
     // Visible words after an invisible first line: the title is the first line he can read.
     const a = await addText(lib, "\u200b\u200d\nSpacing beats cramming\n\nMore.");
     expect(a.meta.title).toBe("Spacing beats cramming");
+  });
+
+  test("a title keeps the joiners inside its words: an emoji family stays one, Persian keeps its half-space (F1413)", async () => {
+    const lib = await tempLibrary();
+    const family = "\u{1F468}\u200d\u{1F469}\u200d\u{1F467}", scientist = "\u{1F469}\u{1F3FD}\u200d\u{1F52C}";
+    const a = await addText(lib, `# Lab notes ${scientist} with ${family}\n\nWords.`);
+    expect(a.meta.title).toBe(`Lab notes ${scientist} with ${family}`);
+    const b = await addText(lib, "\u200dمی\u200cخواهم یاد بگیرم\u200c\n\nWords.");
+    expect(b.meta.title).toBe("می\u200cخواهم یاد بگیرم");
   });
 
   test("a pasted list's HTML comes in as a Markdown list (F556)", async () => {

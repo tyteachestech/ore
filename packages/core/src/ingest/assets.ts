@@ -20,7 +20,7 @@ const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "
 /** The file name an image is saved under: its content's hash, so the same image is stored once. */
 export const assetName = (data: Uint8Array, ext: string) => `${createHash("sha256").update(data).digest("hex").slice(0, 16)}.${ext}`;
 
-const IMAGE = /(!\[(?:\\.|[^\]\n])*\]\()((?:https?|file):\/\/[^)\s]+)((?:\s+"[^"\n]*")?\))/g;
+const IMAGE = /(!\[(?:\\.|[^\]\\\n])*\]\()((?:https?|file):\/\/[^)\s]+)((?:\s+"[^"\n]*")?\))/g;
 const FILE_EXT: Record<string, string> = { png: "png", jpg: "jpg", jpeg: "jpg", gif: "gif", webp: "webp", svg: "svg", avif: "avif" };
 
 /** A saved web page's own image (its `_files` folder beside it), read from disk; null when it isn't one,

@@ -9,6 +9,7 @@ export * from "./audiobook.ts";
 export * from "./init.ts";
 export * from "./history.ts";
 export * from "./items.ts";
+export * from "./excerpt.ts";
 export { originalViewFile } from "./original-view.ts";
 export * from "./library.ts";
 export * from "./lock.ts";

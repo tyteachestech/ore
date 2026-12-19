@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 export const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
 export const strs = (v: unknown): string[] =>
   (Array.isArray(v) ? v : typeof v === "string" ? [v] : []).flatMap((s: string) => s.split(",")).map((s) => s.trim()).filter(Boolean);
@@ -24,6 +26,9 @@ export const table = (rows: string[][]): string => {
   return rows.map((r) => r.map((c, i) => (i === r.length - 1 ? c : c.padEnd(widths[i]!))).join("  ")).join("\n");
 };
 export async function readStdin(): Promise<string> {
+  // ore.ts already consumed the Mac's go-ahead. When stdin is a file Bun.stdin.stream()
+  // starts at byte zero again. Read from the descriptor's current offset for files and pipes.
+  if (process.argv?.[2] === "--from-app") return readFileSync(0, "utf8");
   return await new Response(Bun.stdin.stream()).text();
 }
 

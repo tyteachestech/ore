@@ -71,6 +71,8 @@ export const BookOpen = line("BookOpen");
 
 export const BookOpenText = line("BookOpenText");
 
+export const Camera = line("Camera");
+
 export const CaretDown = line("CaretDown");
 
 export const CaretLeft = line("CaretLeft");
@@ -329,6 +331,7 @@ export const Subtitles = line("Subtitles");
 
 export const Table = line("Table");
 
+export const Pickaxe = line("Pickaxe");
 export const Target = line("Target");
 
 export const TextAlignLeft = line("TextAlignLeft");

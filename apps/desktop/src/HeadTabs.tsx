@@ -1,10 +1,18 @@
 import * as Tabs from "@radix-ui/react-tabs";
-import type { ComponentType, ReactNode, SVGProps } from "react";
+import type { ComponentType, FocusEvent, ReactNode, SVGProps } from "react";
 import { Hint } from "./Hint";
 import type { KeyId } from "./keys";
 
 type Icon = ComponentType<Omit<SVGProps<SVGSVGElement>, "ref"> & { size?: number }>;
 export type HeadTab<T extends string> = { id: T; label: string; icon: Icon; tone: string; keys?: KeyId };
+
+/** For every `Tabs.List`: Tab reaching the strip goes on to its open tab. Radix does that itself, except after a click on
+ *  a tab: its tab takes focus inside its own mousedown, before the strip hears that mousedown and waits for a focus
+ *  that already came (react-tabs 1.2.1). From then on Tab stopped on the strip itself, which draws no ring, and the
+ *  arrows did nothing (F1574). Reopen when Radix hands focus on after a click by itself. */
+export const toOpenTab = (e: FocusEvent<HTMLElement>) => {
+  if (e.target === e.currentTarget) e.currentTarget.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]:not(:disabled)')?.focus();
+};
 
 /** A section's name as a folder tab on the section's rule (D226, Tyler's own design): its icon, then its name. */
 export function HeadTab({ icon: I, tone, children, after }: { icon: Icon; tone: string; children: ReactNode; after?: ReactNode }) {
@@ -29,6 +37,7 @@ export function HeadTabs<T extends string>({ label, tabs, value, onChange, after
       <Tabs.List
         className="head-tabs-list"
         aria-label={label}
+        onFocus={toOpenTab}
         // The grow is for a click. From the keyboard (arrows, ⌘1) the tab changes at once (DESIGN.md "Motion").
         onPointerDown={(e) => {
           const list = e.currentTarget;

@@ -4,14 +4,14 @@ import { DotNumber, DotRing, minutes } from "./Ring";
 import { Gem } from "./Gem";
 import { still } from "./SideCursor";
 import { SkillIcon } from "./IconPicker";
-import { type Skill, type Today } from "./ore";
+import { type ReviewProgress, type Skill, type Today } from "./ore";
 
 /** The end screen's minutes: where the day stood before this session, where it stands now, and the goal they
  *  are measured against (0 when today has none: an off day under Weekdays only). */
 export type Lap = { from: number; to: number; goal: number };
-export function lapPlan(before: Today | null, today: Today): Lap {
+export function lapPlan(before: ReviewProgress | null, today: Today): Lap {
   const goal = today.counts && today.goal_ms > 0 ? today.goal_minutes : 0;
-  const side = (t: Today | null) => t ? minutes(t.active_ms, goal ? today.goal_ms : 0) : 0;
+  const side = (t: ReviewProgress | null) => t ? minutes(t.active_ms, goal ? today.goal_ms : 0) : 0;
   const from = side(before), to = Math.max(from, side(today));
   return { from, to, goal };
 }
@@ -83,8 +83,8 @@ export function LapCentre({ min, under = false, today = false }: { min: number; 
  *  that became gems first, then the rest. A flier is one of those,
  *  leaving the ring for its place in the line. Skills that went up lead, then by gems, then by memories kept. */
 export type EndRow = { skill: string; cut: number; kept: number; slots: ("cut" | "rough")[]; first: number; /** It has the big ring to itself for a turn. */ solo: boolean };
-export function endPlan(cut: string[], kept: { skill: string; n: number }[], was: Today["skills"], now: Today["skills"]): { rows: EndRow[]; fliers: { skill: string; kind: "cut" | "rough"; row: number }[] } {
-  const of = (list: Today["skills"], id: string) => list.find((k) => k.skill === id);
+export function endPlan(cut: string[], kept: { skill: string; n: number }[], was: ReviewProgress["skills"], now: Today["skills"]): { rows: EndRow[]; fliers: { skill: string; kind: "cut" | "rough"; row: number }[] } {
+  const of = (list: ReviewProgress["skills"], id: string) => list.find((k) => k.skill === id);
   const up = (id: string) => (of(now, id)?.level ?? 0) > (of(was, id)?.level ?? of(now, id)?.level ?? 0);
   // A memory filed under no skill has its line too, named as the review picker names it, with no level.
   const ids = [...new Set([...cut, ...kept.map((k) => k.skill)])];
@@ -112,7 +112,7 @@ const LINE = 5;
 export type EndProg = { cut: number[]; stone: number[]; shown: boolean[]; done: boolean; /** The row whose medal is still on its way down from the big ring. */ landing?: number };
 /** Where a skill's level stands with `here` of the session's gems landed (all of them once `done`): the level,
  *  whether that is a new one, the share of the way to the next, and the share one good answer away (`soon`). */
-export function levelAt(r: EndRow, here: number, done: boolean, was: Today["skills"], now: Today["skills"]) {
+export function levelAt(r: EndRow, here: number, done: boolean, was: ReviewProgress["skills"], now: Today["skills"]) {
   const k = now.find((x) => x.skill === r.skill), b = was.find((x) => x.skill === r.skill) ?? k;
   if (!k || !b) return { lv: 0, up: false, share: 0, since: undefined, soon: 0 };
   // The level counts the most gems the skill has ever held, which a gem only adds to once the skill holds more
@@ -133,7 +133,7 @@ export function levelAt(r: EndRow, here: number, done: boolean, was: Today["skil
  *  outward and turns the number, and is held. Then it goes down to its medal (`leaving`). One thing at a time, in
  *  the centre, the level a ring round the thing itself: Duolingo's lesson end and level up, Mimo, Finch, Brilliant
  *  (Mobbin, 2026-11-23). */
-export function SkillStage({ row, here, leaving, size, was, now, skills }: { row: EndRow; here: number; leaving: { dx: number; dy: number } | null; size: number; was: Today["skills"]; now: Today["skills"]; skills: Skill[] }) {
+export function SkillStage({ row, here, leaving, size, was, now, skills }: { row: EndRow; here: number; leaving: { dx: number; dy: number } | null; size: number; was: ReviewProgress["skills"]; now: Today["skills"]; skills: Skill[] }) {
   const s = skills.find((x) => x.id === row.skill), lv = levelAt(row, here, false, was, now);
   return (
     <div className="end-stage" data-color={s?.color} data-leaving={!!leaving || undefined} data-up={lv.up || undefined} style={leaving ? ({ "--dx": `${leaving.dx}px`, "--dy": `${leaving.dy}px` } as React.CSSProperties) : undefined} aria-hidden="true">
@@ -153,7 +153,7 @@ export function SkillStage({ row, here, leaving, size, was, now, skills }: { row
  *  stones fly to their medals in one volley. The dim dots ahead are the memories one good answer from a gem.
  *  Every medal's place is held from the start, so none slides when another arrives.
  *  `was` and `now` are each skill's strength before and after. */
-export function SkillRows({ plan, prog, was, now, skills, run }: { plan: ReturnType<typeof endPlan>; prog: EndProg; was: Today["skills"]; now: Today["skills"]; skills: Skill[]; run: boolean }) {
+export function SkillRows({ plan, prog, was, now, skills, run }: { plan: ReturnType<typeof endPlan>; prog: EndProg; was: ReviewProgress["skills"]; now: Today["skills"]; skills: Skill[]; run: boolean }) {
   // More skills than the row shows at once roll through it like credits, one step at a time, and round again
   // (Tyler, 2026-11-23, of five small medals with their names cut short: "why would it not just loop in a credits
   // kind of way").

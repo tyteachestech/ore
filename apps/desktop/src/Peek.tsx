@@ -1,6 +1,6 @@
 import * as Popover from "@radix-ui/react-popover";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { loadSkills, ore, opt, type Doc, type Notes, type Skill } from "./ore";
+import { loadSkills, ore, opt, PHONE, type Doc, type Notes, type Skill } from "./ore";
 import { SkillChip } from "./Skills";
 
 type Target = { kind: "item" | "skill"; id: string };
@@ -15,7 +15,7 @@ export function firstLines(md: string, max = 280, title?: string): string {
   const text = md
     .replace(/^---\n[\s\S]*?\n---\n/, "")
     .split("\n")
-    .map((l) => l.replace(/!\[(?:\\.|[^\]])*\]\([^)]*\)/g, "").replace(/\[\[?([^\]]+)\]?\]\([^)]*\)/g, "$1").replace(/^\s*(#+|>|[-*+]|\d+\.)\s+/, "").replace(/[*_`~]/g, "").trim())
+    .map((l) => l.replace(/!\[(?:\\.|[^\]\\])*\]\([^)]*\)/g, "").replace(/\[\[?([^\]]+)\]?\]\([^)]*\)/g, "$1").replace(/^\s*(#+|>|[-*+]|\d+\.)\s+/, "").replace(/[*_`~]/g, "").trim())
     .filter(Boolean)
     // A source's text usually opens with its own title, which the card already shows.
     .filter((l, i) => !(i === 0 && l === title?.trim()))
@@ -49,6 +49,7 @@ export function usePeek(onOpen: (t: Target) => void) {
     setShown(null);
   }, []);
   const hover = useCallback((el: HTMLElement, target: Target) => {
+    if (PHONE) return; // A tap sends mouseover too. Its preview would cover the passage just opened.
     clearTimeout(timer.current);
     const key = `${target.kind}/${target.id}`;
     if (pending.current === key && anchor.current === el) return;

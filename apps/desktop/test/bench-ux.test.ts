@@ -1,18 +1,68 @@
 import { expect, test } from "bun:test";
 import { Window } from "happy-dom";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createItem, initLibrary, writeNewCard, dueQueue, listCards } from "../../../packages/core/src/index";
-import { fillBacklog, homeProbe, trackHomeLaunch, uxReport, walk } from "../scripts/bench-ux";
+import { diagnose, fillBacklog, homeProbe, trackHomeLaunch, uxReport, walk } from "../scripts/bench-ux";
+import { openPhoneHome } from "../scripts/bench-phone-ux";
 
-const quick = { launch: 1499, feedback: 99, article: 249, start: 499, next: 149 };
+const quick = { launch: 1499, skill: 299, feed: 499, feedback: 99, article: 249, start: 499, next: 149 };
+
+test("phone stress charges a late mount to launch and starts Review only when a tap can land (F1964)", async () => {
+  // Navigation can return before even the opening message is on screen.
+  const doc = new Window().document;
+  const frames = ["", '<div class="phone-app"><p class="phone-opening"></p></div>', '<div class="phone-app"></div>',
+    '<div class="phone-app"><div class="home"><button class="home-go" disabled>Start review</button></div></div>',
+    '<div class="phone-app"><div class="home"><button class="home-go">Start review</button></div></div>'];
+  let frame = 0, taps = 0;
+  function wait(ready: () => boolean) {
+    while (!ready()) {
+      if (++frame >= frames.length) throw new Error("Never ready");
+      doc.body.innerHTML = frames[frame]!;
+    }
+  }
+  await openPhoneHome({
+    goto: async () => {},
+    locator: (selector: string) => ({
+      waitFor: async ({ state = "visible" } = {}) => wait(() => !!doc.querySelector(selector) === (state !== "detached")),
+      tap: async ({ trial = false } = {}) => {
+        wait(() => doc.querySelector(selector)?.hasAttribute("disabled") === false);
+        if (!trial) taps++;
+      },
+    }),
+  } as unknown as Parameters<typeof openPhoneHome>[0], "http://localhost/");
+  expect(frame).toBe(4);
+  expect(taps).toBe(0);
+});
+
+test("CLI diagnostics time the compact queue that opens Review (F1840)", async () => {
+  const root = mkdtempSync(join(tmpdir(), "ore-bench-cli-"));
+  try {
+    const bin = join(root, "ore-cli");
+    writeFileSync(bin, `#!/bin/sh
+if [ "$1" = due ]; then
+  echo "$*" > "$0.args"
+  echo '{"today":{"due":1},"queue":[{"id":"first"}],"first":{"id":"first"}}'
+else
+  echo '{"id":"session"}'
+fi
+`, { mode: 0o700 });
+    const times = await diagnose(bin, "source");
+    expect(readFileSync(bin + ".args", "utf8").trim()).toBe("due --review --start --with-today --with-first --json");
+    expect(times["due --review --start --with-today --with-first"]).toBeNumber();
+    expect(times["first exercise"]).toBeUndefined();
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 // The speed check measures the built app. Keep the launch order covered on runners without macOS too.
 test("Mac launch starts the login path lookup alongside the window after the reminder exit (F1329)", () => {
   const rust = readFileSync(new URL("../src-tauri/src/main.rs", import.meta.url), "utf8");
   const launch = rust.slice(rust.indexOf("fn main()"), rust.indexOf("tauri::Builder::default()"));
   expect(launch).toMatch(/return remind\(\);[\s\S]*spawn\(login_path\)/);
+  expect(launch).toMatch(/return remind\(\);[\s\S]*spawn\(prepare_today\)/);
 });
 
 test("a lost reply neither clears nor confirms the first usable Home in the surviving document (F1331)", () => {
@@ -29,9 +79,19 @@ test("a lost reply neither clears nor confirms the first usable Home in the surv
 
 test("the speed report shows every missed goal, including equality and an isolated slow transition", () => {
   expect(uxReport([quick]).missed).toEqual([]);
-  const result = uxReport([quick, { launch: 1500, feedback: 100, article: 250, start: 500, next: 150 }, quick]);
-  expect(result.missed).toEqual(["launch", "feedback", "article", "start", "next"]);
+  const result = uxReport([quick, { launch: 1500, skill: 300, feed: 500, feedback: 100, article: 250, start: 500, next: 150 }, quick]);
+  expect(result.missed).toEqual(["launch", "skill", "feed", "feedback", "article", "start", "next"]);
   expect(result.rows.next).toEqual({ limit: 150, median: 149, worst: 150, samples: [149, 150, 149] });
+});
+
+// F1761
+test("the phone speed report includes first launch even when every offline reopen passes", () => {
+  const report = uxReport([quick, quick], 1600);
+  expect(report.rows.launch.samples).toEqual([1600, quick.launch, quick.launch]);
+  expect(report.rows.article.samples).toEqual([quick.article, quick.article]);
+  expect(report.missed).toEqual(["launch"]);
+  expect(() => uxReport([quick], 0)).toThrow();
+  expect(uxReport([{ ...quick, article: 270 }], 1300).missed).toEqual(["article"]);
 });
 
 test("no result, a missing endpoint or a broken clock can never count as fast", () => {
@@ -57,7 +117,7 @@ test("the speed fixture counts existing exercises and fills the gap with real ov
 
 // The WebDriver script runs on a controlled frame clock here. A title alone isn't reading,
 // and the first question can stay up for several frames after Hard, then repeat on a new id.
-async function timeScreens(hide?: "before" | "rating") {
+async function timeScreens(hide?: "before" | "rating", audioNode?: unknown) {
   const w = new Window();
   const doc = w.document;
   function hideWindow() {
@@ -85,7 +145,7 @@ async function timeScreens(hide?: "before" | "rating") {
       Object.assign(el, { getClientRects: () => [rect], getBoundingClientRect: () => rect, checkVisibility: () => true });
     }
   }
-  show('<div class="sidebar"><button class="side-main">All sources</button><button class="side-main">Home</button></div>' +
+  show('<div class="sidebar"><button class="side-main">All sources</button><button class="side-main">Home</button><button class="side-main">Learning</button><button class="side-main">Feed</button></div>' +
     '<div class="head-tabs"><button role="tab" aria-selected="true">To read</button></div>' +
     '<main><button class="row"><span>Retrieval versus restudy</span></button></main><div class="home"><button class="home-go">Start review</button></div>');
   const home = new Function("document", "performance", "innerWidth", "innerHeight", homeProbe);
@@ -104,6 +164,14 @@ async function timeScreens(hide?: "before" | "rating") {
 
   doc.addEventListener("click", (event) => {
     const label = (event.target as { textContent?: string }).textContent;
+    if (label === "Learning") {
+      show('<div class="skill-grid"><section class="skill-note">My note</section><aside class="skill-rail"></aside></div>');
+      ready.set(now + 40, () => doc.querySelector(".skill-rail")!.insertAdjacentHTML("beforeend", '<button class="question-quote">Why?</button>'));
+    }
+    if (label === "Feed") {
+      show('<div class="feed-list">Opening your feeds…</div>');
+      ready.set(now + 20, () => show('<div class="row post">Practising retrieval offline</div>'));
+    }
     if (label === "Retrieval versus restudy") {
       show('<div class="doc-head">Retrieval versus restudy</div>');
       ready.set(now + 30, () => show('<article class="doc" inert><p>In lesson 1, …</p></article>'));
@@ -113,25 +181,50 @@ async function timeScreens(hide?: "before" | "rating") {
       show('<div class="review-pick"><button class="pick-row">AI</button><button class="home-go">Confirm</button></div><div class="cover"></div>');
       ready.set(now + 30, () => doc.querySelector(".cover")!.remove());
     }
-    if (label === "Confirm") show('<div class="review"><div class="review-card" data-id="a"><h1 class="review-q"><p>Why?</p></h1><button>No idea</button></div></div>');
+    if (label === "Confirm") show('<div class="review"><div class="review-card" data-id="a"><h1 class="review-q"><p>Why?</p></h1><button>No idea<kbd aria-hidden="true">⌘⌫</kbd></button></div></div>');
     // A previous Hard adds a dot with the button's colour class to the timeline (F1332).
-    if (label === "No idea") show('<div class="review"><i class="rate-2"></i><button class="rate-2">Hard</button></div>');
+    if (label === "No idea⌘⌫") show('<div class="review"><i class="rate-2"></i><button class="rate-2">Hard</button></div>');
     if (label === "Hard") {
       if (hide === "rating") ready.set(now + 10, hideWindow);
       ready.set(now + 40, () => doc.querySelector(".review-card")!.setAttribute("data-id", "b"));
     }
   });
-  const run = new Function("document", "performance", "requestAnimationFrame", "innerWidth", "innerHeight", "setTimeout",
+  const run = new Function("document", "performance", "requestAnimationFrame", "innerWidth", "innerHeight", "setTimeout", "AudioNode",
     `return (async () => { ${walk} })()`);
   if (hide === "before") hideWindow();
-  return run(doc, { now: () => now }, frame, 1000, 800, (f: () => void, ms = 0) => { if (ms) throw new Error("missing control"); f(); });
+  return run(doc, { now: () => now }, frame, 1000, 800, (f: () => void, ms = 0) => { if (ms) throw new Error("missing control"); f(); }, audioNode);
 }
 
+// F1613
 test("timings wait for unobscured, interactive content and a new exercise even when the words repeat", async () => {
-  expect(await timeScreens()).toEqual({ article: 50, feedback: 30, start: 10, next: 40 });
+  expect(await timeScreens()).toEqual({ skill: 40, feed: 20, article: 50, feedback: 30, start: 10, next: 40 });
 });
 
 test("the speed check rejects a hidden window before or during a measurement (F1328)", async () => {
   await expect(timeScreens("rating")).rejects.toThrow("Keep Ore Nightly visible");
   await expect(timeScreens("before")).rejects.toThrow("Keep Ore Nightly visible");
+});
+
+// F2142
+test("the Mac speed walk mutes only the connection to the speakers", async () => {
+  class Node {
+    gain = { value: 1 };
+    output?: Node;
+    constructor(readonly context: { destination?: Node; createGain(): Node }) {}
+    connect(output: Node) {
+      this.output = output;
+      return output;
+    }
+  }
+  const context = { createGain: (): Node => new Node(context) };
+  const destination = new Node(context);
+  Object.assign(context, { destination });
+  const effect = new Node(context), volume = context.createGain();
+  await timeScreens(undefined, Node);
+  expect(effect.connect(volume)).toBe(volume);
+  expect(effect.output).toBe(volume);
+  expect(volume.connect(destination)).toBe(destination);
+  expect(volume.gain.value).toBe(1);
+  expect(volume.output?.gain.value).toBe(0);
+  expect(volume.output?.output).toBe(destination);
 });

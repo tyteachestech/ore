@@ -1,7 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import { basename, extname, join, resolve } from "node:path";
 import { sha256, writeAtomic } from "./fsutil.ts";
-import { AUDIO_TYPES, canTranscribe, PASTE_STEP, transcribeFile, VIDEO_TYPES } from "./ingest/audio.ts";
+import { AUDIO_TYPES, canTranscribe, PASTE_STEP, transcribeFile, VIDEO_TYPES } from "./ingest/hear.ts";
 import { vttWords } from "./ingest/youtube.ts";
 import { findItem, sourceFile, type Item } from "./items.ts";
 import { type Library } from "./library.ts";

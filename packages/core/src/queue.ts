@@ -30,21 +30,21 @@ function compare(a: QueueEntry, b: QueueEntry): number {
 
 // A unit is served as one block: all concepts of a topic (confusables
 // adjacent), all definitions from one source item, or a single item.
-function unitKey(e: QueueEntry): string {
+function blockKey(e: QueueEntry): string | undefined {
   if (e.content_type === "definition") return `def:${e.item}`;
   if (e.content_type === "concept") return `concept:${primaryTopic(e)}`;
-  return `one:${e.id}`;
 }
 
 function orderGroup(entries: QueueEntry[]): QueueEntry[] {
   const units = new Map<string, QueueEntry[]>();
   for (const e of entries) {
-    const k = unitKey(e);
+    const k = blockKey(e) ?? `one:${e.id}`;
     const u = units.get(k);
     if (u) u.push(e);
     else units.set(k, [e]);
   }
-  const sortedUnits = [...units.values()].map((u) => u.sort(compare)).sort((a, b) => compare(a[0]!, b[0]!));
+  for (const unit of units.values()) if (unit.length > 1) unit.sort(compare);
+  const sortedUnits = [...units.values()].sort((a, b) => compare(a[0]!, b[0]!));
 
   // Round-robin over topics: each turn serves the next unit of each topic.
   const byTopic = new Map<string, QueueEntry[][]>();
@@ -54,12 +54,13 @@ function orderGroup(entries: QueueEntry[]): QueueEntry[] {
     if (lane) lane.push(u);
     else byTopic.set(t, [u]);
   }
-  const lanes = [...byTopic.values()];
+  // Retire each topic on its last turn. One long topic used to revisit every
+  // exhausted topic for every remaining exercise.
   const out: QueueEntry[] = [];
-  for (let round = 0; out.length < entries.length; round++) {
-    for (const lane of lanes) {
-      const unit = lane[round];
-      if (unit) out.push(...unit);
+  for (let round = 0; byTopic.size; round++) {
+    for (const [topic, lane] of byTopic) {
+      out.push(...lane[round]!);
+      if (round + 1 === lane.length) byTopic.delete(topic);
     }
   }
   return out;
@@ -94,6 +95,20 @@ export function placeRetries(queue: QueueEntry[], retries: QueueEntry[], reviews
   return out;
 }
 
+// Only definitions and concepts can form a block. Facts and procedures each
+// stand alone, so a large backlog of those needs no map entry per exercise.
+function singleUnits(ordered: QueueEntry[]) {
+  const size = new Map<string, number>();
+  for (const e of ordered) {
+    const key = blockKey(e);
+    if (key) size.set(key, (size.get(key) ?? 0) + 1);
+  }
+  return (e: QueueEntry) => {
+    const key = blockKey(e);
+    return !key || size.get(key) === 1;
+  };
+}
+
 /** How far down the queue the opening card may come from. */
 const WIN_WINDOW = 10;
 
@@ -103,11 +118,10 @@ const WIN_WINDOW = 10;
 // any card's schedule changes (D22). A card served in a block (confusables, one source's definitions)
 // stays in its block.
 export function winFirst(ordered: QueueEntry[]): QueueEntry[] {
-  const size = new Map<string, number>();
-  for (const e of ordered) size.set(unitKey(e), (size.get(unitKey(e)) ?? 0) + 1);
+  const single = singleUnits(ordered);
   let best = -1;
   ordered.slice(0, WIN_WINDOW).forEach((e, i) => {
-    if (size.get(unitKey(e)) === 1 && (best < 0 || e.retrievability > ordered[best]!.retrievability)) best = i;
+    if (single(e) && (best < 0 || e.retrievability > ordered[best]!.retrievability)) best = i;
   });
   if (best <= 0 || ordered[best]!.retrievability <= ordered[0]!.retrievability) return ordered;
   return [ordered[best]!, ...ordered.slice(0, best), ...ordered.slice(best + 1)];
@@ -127,9 +141,7 @@ const MISS_RUN = 2;
 // misses run on. `already`: the misses he has just made in a row (today's last ratings), so a fetch
 // mid-session, the quick quiz's or `/ore`'s next batch, carries the run on instead of starting it at none.
 export function pace(ordered: QueueEntry[], already = 0): QueueEntry[] {
-  const size = new Map<string, number>();
-  for (const e of ordered) size.set(unitKey(e), (size.get(unitKey(e)) ?? 0) + 1);
-  const single = ordered.map((e) => size.get(unitKey(e)) === 1);
+  const single = ordered.map(singleUnits(ordered));
   const miss = (e: QueueEntry) => e.retrievability < LIKELY_MISS;
   // The likely recalls that may move, in queue order: `win` walks them once, so the whole pass is linear.
   const wins = ordered.flatMap((e, i) => (single[i] && !miss(e) ? [i] : []));

@@ -61,7 +61,7 @@ Copy what Apple's own apps do (Books, Notes, Mail) and check against Apple's Hum
 - Return does the expected thing (newline in a long answer, submit in search); tapping outside or swiping back dismisses the keyboard.
 
 **Sheets, popovers, menus**
-- Bottom sheets for lists and options, the iOS way: full width, above the keyboard, close on tap outside and swipe down.
+- Bottom sheets for lists and options, the iOS way: above the keyboard, close on tap outside and swipe down. One that opens at half height floats 8 pt inset on glass and goes full width and opaque when pulled to full height (iOS 26, D439); `PhoneSheet` in `phone/PhoneSheet.tsx` does both.
 - One layer at a time: opening one closes the other.
 
 **Motion** (D331)

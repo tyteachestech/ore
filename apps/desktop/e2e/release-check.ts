@@ -5,8 +5,10 @@
 // to over http), walks Home, a source, a skill, All sources and a review, loads every font the CSS declares, and
 // fails on any CSP refusal, failed load (a request, a 4xx/5xx from the page's server, a font) or page error. On CI
 // WebKit must start; elsewhere it falls back to Chromium with a warning.
+// F1695, F1929
 //   bun run --cwd apps/desktop build && bun run release:check
 //   ORE_RELEASE_PORT=1632 ORE_RELEASE_MOCK_PORT=1633   the page's and the bridge's ports (free ones by default)
+import { newMutedPage } from "./test-page";
 import { chromium, webkit, type Browser } from "playwright";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -72,7 +74,7 @@ try {
   for (let i = 0; i < 100 && !(up = await fetch(`${bridgeOrigin}/ore`, { method: "OPTIONS" }).then((r) => r.ok, () => false)); i++) await Bun.sleep(100);
   if (!up) throw new Error(`the mock bridge never came up on ${bridgeOrigin}`);
 
-  const page = await browser.newPage({ viewport: { width: 1180, height: 800 } });
+  const page = await newMutedPage(browser, { viewport: { width: 1180, height: 800 } });
   page.setDefaultTimeout(10000);
   // What was on screen when the walk broke (F64): a broken walk names its cause.
   shown = () =>
@@ -100,9 +102,12 @@ try {
   await page.locator(".side-item").first().waitFor();
   at = "All sources";
   await page.getByRole("button", { name: /^All sources/ }).click();
-  await page.locator(".row").first().click();
-  at = "a source";
+  at = "a recording loads before leaving the source";
+  await page.locator(".row", { hasText: "Lecture 4" }).click();
   await page.locator(".doc-head").waitFor();
+  // Leaving during WebKit's first range request cancels it. Check the length
+  // read from the recording before navigating, keeping every failed load visible.
+  await page.locator(".player.audio .time", { hasText: "1:00" }).waitFor();
   at = "a skill";
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
   at = "All sources again";
@@ -151,7 +156,7 @@ try {
   // build runs every effect twice as a screen mounts (React's strict mode), which gave the recall box the last word.
   at = "Finish with the note open";
   await page.getByRole("button", { name: /^All sources/ }).click();
-  await page.locator(".row", { hasText: "The Testing Effect" }).first().click();
+  await page.locator(".row", { hasText: "The Testing Effect: Why Retrieval Beats Rereading" }).click();
   await page.locator(".doc-head").waitFor();
   await page.getByRole("tab", { name: "Source note" }).click();
   const note = page.locator(".mynotes .ProseMirror");

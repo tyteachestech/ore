@@ -1,5 +1,5 @@
 import { fileId, hashOf, open, seal, type Keys } from "./crypto.ts";
-import { merge } from "./merge.ts";
+import { appendOnly, merge } from "./merge.ts";
 
 // One device's side of Ore Sync (docs/design/ore-sync.md): pull what the other devices synced, merge it with what
 // changed here, then send what changed here. Plain TypeScript over three seams (the server, the device's files and
@@ -12,6 +12,15 @@ export interface Entry {
   version: number;
   blob: string | null;
   size: number;
+}
+
+/** A version the server still keeps after it was replaced or deleted (30 days). `replaced`: when, in seconds. */
+export interface Old {
+  id: string;
+  version: number;
+  blob: string;
+  size: number;
+  replaced: number;
 }
 
 export type Put =
@@ -39,6 +48,9 @@ export interface Remote {
   blob(name: string): Promise<Uint8Array>;
   /** A new version of a file made from version `base` (0 for a file the device never saw), or its delete. */
   put(id: string, base: number, sealed: Uint8Array | null, size: number): Promise<Put>;
+  /** The replaced and deleted versions the server still keeps, newest replaced first: what a restore can bring
+   *  back (restore.ts). Absent on a server from before it listed them. */
+  versions?(): Promise<Old[]>;
 }
 
 /** The library's files on this device, by path from the library's root. A write or remove passes the file as sync
@@ -49,6 +61,9 @@ export interface Files {
   read(path: string): Promise<Uint8Array | null>;
   write(path: string, bytes: Uint8Array, before: Uint8Array | null): Promise<void>;
   remove(path: string, before: Uint8Array | null): Promise<void>;
+  /** Sets aside this device's copy of a file the server's copy is about to replace, where nothing syncs (`.ore/`),
+   *  so it can be brought back by hand. Must land before it resolves. */
+  keep(path: string, bytes: Uint8Array): Promise<void>;
 }
 
 /** A file changed on this device while sync was writing it: left as it is, for the next sync. */
@@ -57,6 +72,16 @@ export class Changed extends Error {}
 /** A file that is here but can't be read now (iCloud took it off the disk to save room, the iPhone couldn't load
  *  it): listed, so it is never sent as a delete, and left as it is until it can be read. */
 export class Away extends Error {}
+
+/** A file this disk cannot store until a name on one device changes (F1387). */
+export class BlockedPath extends Error {}
+
+/** Said when the library's own settings file, which every library has and sync has seen here, is gone from the folder. */
+export const LIBRARY_GONE = "This library’s folder is missing its files. Ore Sync is paused so nothing is deleted on your other devices. Put the folder back, then sync again.";
+
+const SETTINGS = "skills.yaml";
+/** Files in folders that, all gone at once, mean the folder was lost and not that he deleted them. */
+const MANY = 10;
 
 export const WRONG_KEY = "This device's recovery code doesn't open your synced library. Turn Ore Sync off here, then join with the code from your other device.";
 
@@ -152,6 +177,14 @@ const PICTURE = /\.(jpe?g|png|gif|webp|avif)$/i;
 
 export const UNREADABLE_HISTORY = "Couldn’t read sync history on this device. Sync is paused. Keep your local files and report this problem.";
 
+/** A present but damaged history must never start a new library on either device. */
+export function checkedState(state: State): State {
+  if (!state?.files || typeof state.files !== "object" || Array.isArray(state.files) || !Number.isSafeInteger(state.seq) || state.seq < 0
+    || Object.values(state.files).some((f) => !f || typeof f.path !== "string" || !Number.isSafeInteger(f.version)
+      || (f.hash !== null && typeof f.hash !== "string") || (f.blob !== null && typeof f.blob !== "string"))) throw new Error(UNREADABLE_HISTORY);
+  return state;
+}
+
 export const emptyState = (): State => ({ seq: 0, files: {} });
 
 /** What stays on each device and never syncs (D78.6): the index, the device's own settings and logs, git. */
@@ -166,7 +199,10 @@ export const plain = (path: string) => !path.includes("\0") && path.split("/").e
 export interface Result {
   /** Files both devices changed in the same place: this device's edit is in the file, the other is a version. */
   conflicts: string[];
-  /** Why some changes weren't sent (the server's words), when they weren't. */
+  /** Files this device held with no version in common with the server's: the server's copy is in the file, this
+   *  device's was set aside (`Files.keep`). */
+  replaced?: string[];
+  /** Why some changes could not be sent or received. */
   refused?: string;
   /** Other devices kept writing first, round after round: some changes here wait for the next sync. */
   pending?: boolean;
@@ -179,16 +215,16 @@ export interface Device {
   remote: Remote;
   files: Files;
   state: State;
-  /** Persist the expected merge fingerprint before the file can land, without advancing the cursor. */
+  /** Save a merge fingerprint before a replacement lands, or its conflicting version before uploading. */
   checkpoint?: () => Promise<void> | void;
   /** After each file a pull took: how many of how many. The state then already holds it (save it there, and a sync
    *  cut off after resumes from that file on). */
   progress?: (done: number, of: number) => Promise<void> | void;
 }
 
-/** The files one sync held back because the server couldn't give the version their two edits started from. */
-const held = new WeakMap<Result, Set<string>>();
-const heldBack = (result: Result) => held.get(result) ?? held.set(result, new Set()).get(result)!;
+/** Files held back in this pull must not be sent back as edits or deletes. */
+const held = new WeakMap<Result, { ids: Set<string>; problem?: string }>();
+const heldBack = (result: Result) => held.get(result) ?? held.set(result, { ids: new Set() }).get(result)!;
 
 /** Rounds of pull then push before giving up for now; each lost race means another device wrote in between. */
 const ROUNDS = 5;
@@ -196,12 +232,28 @@ const ROUNDS = 5;
 /** Brings this device and the server into step. `state` is changed in place: save it after, even on a throw. */
 export async function sync(device: Device): Promise<Result> {
   const result: Result = { conflicts: [], changed: 0 };
+  // A file that synced and is no longer listed is sent as a delete. A folder that lost everything (a volume not
+  // mounted, a restore cut off, a folder made again by `ore init`) would delete the library on every device, so it
+  // stops here, before a pull can write into it and make it look alive. Every library has skills.yaml and nothing
+  // in Ore removes it; `ore init` writes only top-level files, so a fresh folder holds none of the rest.
+  const known = Object.values(device.state.files).filter((f) => f.hash !== null);
+  const inFolders = known.filter((f) => f.path.includes("/"));
+  if (known.some((f) => f.path === SETTINGS) || inFolders.length >= MANY) {
+    const listed = new Set(await device.files.list());
+    if ((known.some((f) => f.path === SETTINGS) && !listed.has(SETTINGS)) || (inFolders.length >= MANY && !inFolders.some((f) => listed.has(f.path)))) throw new Error(LIBRARY_GONE);
+  }
   for (let round = 0; round < ROUNDS; round++) {
     await pull(device, result);
+    // The next upload can replace the server's only current pointer to the other note. Keep it locally
+    // before that PUT: after a lost reply, a fresh pull would see only our own edit (F1640).
+    if (result.conflicts.some(notePath)) await device.checkpoint?.();
     const again = await push(device, result);
     if (!again) break;
     if (round === ROUNDS - 1) result.pending = true;
   }
+  // Show one actionable path at a time, alongside any server refusal.
+  const problem = held.get(result)?.problem;
+  if (problem) result.refused = result.refused ? `${problem} ${result.refused}` : problem;
   if (!result.pending) delete result.pending;
   if (!result.pending && !result.refused) device.state.lastComplete = Date.now();
   return result;
@@ -209,8 +261,8 @@ export async function sync(device: Device): Promise<Result> {
 
 async function pull(d: Device, result: Result) {
   const { entries, seq, log } = await d.remote.changes(d.state.seq);
-  // The server's log started again (it was emptied): take its whole log with no versions in common, so this
-  // device's files stand, any of theirs that differ stay versions, and everything here is sent again.
+  // The server's log started again (it was emptied): take its whole log with no versions in common. A file another
+  // device already sent again stands, this device's copy of it is set aside if it differs, and the rest is sent.
   // A state from before logs had ids, or a log behind this device's, counts as one that started again too.
   if ((log && log !== d.state.log && (d.state.log || d.state.seq > 0)) || seq < d.state.seq) {
     d.state.seq = 0;
@@ -235,6 +287,18 @@ async function pull(d: Device, result: Result) {
 /** One version another device synced, written here, merged with any change made here since. False when it wasn't
  *  taken, to try again next sync. */
 async function take(d: Device, entry: Entry, result: Result): Promise<boolean> {
+  try {
+    return await takeFile(d, entry, result);
+  } catch (e) {
+    if (!(e instanceof BlockedPath)) throw e;
+    heldBack(result).ids.add(entry.id);
+    heldBack(result).problem ??= e.message;
+    result.pending = true;
+    return false;
+  }
+}
+
+async function takeFile(d: Device, entry: Entry, result: Result): Promise<boolean> {
   let was = d.state.files[entry.id];
   if (was && was.version >= entry.version) return true;
   const sealed = entry.blob ? await d.remote.blob(entry.blob) : null;
@@ -267,6 +331,9 @@ async function take(d: Device, entry: Entry, result: Result): Promise<boolean> {
   // A delete of a file this device never had: kept, so its next version here is made from this one.
   if (!path) return (accept(next), true);
   const local = await d.files.read(path).catch((e) => {
+    // The sender renamed or removed the old file. A directory here already means
+    // that file is absent. Keep the directory and accept the deletion.
+    if (!theirs && e instanceof BlockedPath) return null;
     if (e instanceof Away) return undefined;
     throw e;
   });
@@ -295,14 +362,22 @@ async function take(d: Device, entry: Entry, result: Result): Promise<boolean> {
     }) : null;
     if (prior === undefined) {
       result.pending = true;
-      heldBack(result).add(entry.id);
+      heldBack(result).ids.add(entry.id);
       return false;
     }
     const base = prior ? (await open(d.keys, entry.id, prior)).bytes : null;
-    const merged = merge(path, base, local, bytes);
+    // No version in common, on a device with no finished sync behind this history (it lost it, or is joining with
+    // its own copy) or one away past the server's 30 days: nothing says this device's file is the later one, and
+    // the server's is what every other device already agrees on. The server's stands whole and this device's is
+    // set aside (F2163: a phone whose history was cleared sent its old files over newer ones everywhere). Two
+    // devices in step that each made the same new file keep the rule below: the later sync's stands.
+    const stale = !base && !!local && !!bytes && !appendOnly(path) && (!!was?.blob || !d.state.lastComplete);
+    const merged = stale ? { bytes, conflict: false } : merge(path, base, local, bytes);
     // Only checkpoint additions. A shorter result could already be a prefix of
     // the old file, so matching it would not prove the replacement landed.
-    if (was && local && merged.bytes && merged.bytes.length > local.length) {
+    // Set aside first: a crash after it only sets the same copy aside again.
+    if (stale) await d.files.keep(path, local);
+    if (!stale && was && local && merged.bytes && merged.bytes.length > local.length) {
       was.replacing = { next, size: merged.bytes.length, hash: await hashOf(merged.bytes), conflict: merged.conflict };
       await d.checkpoint?.();
     }
@@ -311,6 +386,7 @@ async function take(d: Device, entry: Entry, result: Result): Promise<boolean> {
       return false;
     }
     accept(next, merged.conflict);
+    if (stale) (result.replaced ??= []).push(path);
   } else {
     if (localHash !== theirHash && !(await put(d, path, bytes, local, result))) return false;
     accept(next);
@@ -344,12 +420,19 @@ async function push(d: Device, result: Result): Promise<boolean> {
   const gone = Object.entries(d.state.files).filter(([id, f]) => f.hash !== null && !here.has(id)).map(([id]) => id);
   let again = false;
   for (const id of [...gone, ...here.keys()]) {
+    if (heldBack(result).ids.has(id)) continue;
     const path = here.get(id);
     let bytes: Uint8Array | null = null;
     try {
       bytes = path ? await d.files.read(path) : null;
     } catch (e) {
       if (!(e instanceof Away)) throw e;
+      result.pending = true;
+      continue;
+    }
+    // A listed file can disappear during an earlier upload. The same edit can
+    // also create a source this list misses. Only a fresh listing confirms a deletion.
+    if (path && bytes === null) {
       result.pending = true;
       continue;
     }
@@ -362,8 +445,6 @@ async function push(d: Device, result: Result): Promise<boolean> {
     const hash = bytes ? await hashOf(bytes) : null;
     const was = d.state.files[id];
     if ((was?.hash ?? null) === hash) continue;
-    // Held back in this sync's pull: sending it would only be refused, and fetched and held back again, each round.
-    if (heldBack(result).has(id)) continue;
     const sealed = bytes && path ? await seal(d.keys, id, path, bytes) : null;
     if (sealed && sealed.byteLength > MAX_FILE) {
       result.refused = TOO_BIG;

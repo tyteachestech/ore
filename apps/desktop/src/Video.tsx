@@ -9,7 +9,8 @@ import { Working } from "./Working";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { load, save } from "./util";
 import { clampRate, MAX_RATE, MIN_RATE, PRESETS, snapRate } from "./rate";
-import { sectionAt, tipX, type Section } from "./sections";
+import { sectionAt, tickAt, tipX, type Section } from "./sections";
+import { PHONE, type Intent } from "./ore";
 
 // The YouTube player for a video source (D48, D50), driven over the embed's postMessage protocol
 // (what YouTube's iframe_api script does, without loading a remote script into this webview).
@@ -33,6 +34,8 @@ export type Player = {
   /** The webview would not start playback from a command; the next click goes to YouTube itself. */
   blocked: boolean;
   duration: number;
+  /** The parts of a book share a timeline even when one file is missing. */
+  multipart?: boolean;
   rate: number;
   /** Whole seconds, for the control row; `time()` is the smooth value. */
   elapsed: number;
@@ -357,7 +360,7 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
         coming.current = null;
         loaded = true;
         setReady(true);
-        setError((e) => (e === -3 ? null : e));
+        setError(null); // A late file or a seek back to a readable part replaces the failed one.
         if (play) void a.play().catch(() => setPlaying(false));
       },
       play: () => (setPlaying(true), setStarted(true), setEnded(false)),
@@ -424,7 +427,7 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
     setRateState(next);
     save(RATE_KEY, String(next));
   }, []);
-  return { frame, src: "", ready, playing, started, ended, error, blocked: false, duration, rate, elapsed, time, toggle, play, seek, skip, setRate, retry };
+  return { frame, src: "", ready, playing, started, ended, error, blocked: false, duration: parts?.length ?? duration, multipart: !!parts, rate, elapsed, time, toggle, play, seek, skip, setRate, retry };
 }
 
 /** True once `on` has held for `ms`. */
@@ -518,13 +521,15 @@ function useVideoWidth(box: RefObject<HTMLDivElement | null>) {
   return { fit, drag, reset };
 }
 
+type Tick = { t: number; mark?: { intent: Intent; text: string } };
+
 /** The pinned video and its control row (D48). Copies Eleven Reader's player: a full-width scrubber,
  *  then −15, play and +30 as plain text and a dot triangle in the middle (D209), time on the left and speed on
  *  the right. YouTube's own controls are off. Every control shows its shortcut on hover (Hint). */
-export function VideoPlayer({ player, title, onFinish, onOpen, audio = false, book = false, owed = false, ticks = [], sections = [] }: { player: Player; title: string; onFinish: () => void; onOpen: () => void; audio?: boolean; book?: boolean; owed?: boolean; ticks?: number[]; sections?: Section[] }) {
+export function VideoPlayer({ player, title, onFinish, onOpen, audio = false, book = false, owed = false, ticks = [], sections = [] }: { player: Player; title: string; onFinish: () => void; onOpen: () => void; audio?: boolean; book?: boolean; owed?: boolean; ticks?: Tick[]; sections?: Section[] }) {
   const [scrub, setScrub] = useState<number | null>(null);
   /** Where the pointer is over the bar, as a share of it; null when it is elsewhere. */
-  const [over, setOver] = useState<{ at: number; width: number } | null>(null);
+  const [over, setOver] = useState<{ at: number; width: number; below: boolean } | null>(null);
   /** The tip's width once drawn, so it is kept inside the bar from its first frame on a heading. */
   const [tipW, setTipW] = useState(0);
   const box = useRef<HTMLDivElement>(null);
@@ -532,6 +537,7 @@ export function VideoPlayer({ player, title, onFinish, onOpen, audio = false, bo
   const shown = scrub ?? player.elapsed;
   const total = player.duration;
   const off = !player.ready;
+  const canSeek = total > 0 && (player.ready || (player.multipart && player.error !== null));
   // Said only once the wait is long enough to see, so a file read at once never flashes it.
   const loading = useAfter(audio && off && player.error === null, 500);
   return (
@@ -588,7 +594,7 @@ export function VideoPlayer({ player, title, onFinish, onOpen, audio = false, bo
         max={Math.max(1, total)}
         step={1}
         value={[Math.min(shown, Math.max(1, total))]}
-        disabled={off || !total}
+        disabled={!canSeek}
         onValueChange={([v]) => setScrub(v ?? 0)}
         onValueCommit={([v]) => {
           setScrub(null);
@@ -597,7 +603,9 @@ export function VideoPlayer({ player, title, onFinish, onOpen, audio = false, bo
         aria-label="Position"
         onPointerMove={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
-          setOver({ at: Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), width: r.width });
+          // At the pinned edge there isn't room for the preview above the track.
+          const top = audio && !PHONE ? e.currentTarget.closest(".reader-scroll")?.getBoundingClientRect().top : undefined;
+          setOver({ at: Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), width: r.width, below: top !== undefined && r.top - top < 44 });
         }}
         onPointerLeave={() => setOver(null)}
       >
@@ -607,17 +615,23 @@ export function VideoPlayer({ player, title, onFinish, onOpen, audio = false, bo
         {/* A cut where each section starts, so the bar reads as the talk's parts; his ticks draw over them. */}
         {total > 0 && sections.filter((s) => s.t > 0 && s.t < total).map((s) => <span key={s.t} className="scrub-cut" style={{ left: `${(s.t / total) * 100}%` }} aria-hidden="true" />)}
         {/* His highlights where they are spoken (D167), so he can go back to the moments he marked. */}
-        {total > 0 && ticks.filter((t) => t <= total).map((t, i) => <span key={i} className="scrub-tick" style={{ left: `${(t / total) * 100}%` }} aria-hidden="true" />)}
+        {total > 0 && ticks.filter(({ t }) => t <= total).map(({ t, mark }, i) => (
+          <span key={i} className={mark ? "scrub-tick marked" : "scrub-tick"} aria-hidden="true"
+            style={{ left: `${(t / total) * 100}%`, background: mark && `var(--${mark.intent}-solid)` }} />
+        ))}
         <Slider.Thumb className="scrub-thumb" aria-valuetext={`${clock(shown)} of ${clock(total)}`} />
-        {over && total > 0 && !off && (() => {
+        {over && canSeek && (() => {
           const t = scrub ?? over.at * total;
-          const head = sectionAt(sections, t);
+          // While dragging, always show the time the slider will seek to.
+          const tick = scrub === null && audio ? tickAt(ticks, t, total, over.width) : undefined;
+          const mark = tick?.mark;
+          const head = mark?.text || sectionAt(sections, t);
           const at = scrub !== null ? (scrub / total) * over.width : over.at * over.width;
           return (
-            <div className="scrub-tip" ref={(el) => {
+            <div className={`scrub-tip${mark ? " marked" : ""}${over.below ? " below" : ""}`} ref={(el) => {
               if (el && el.offsetWidth !== tipW) setTipW(el.offsetWidth);
             }} style={{ left: tipX(at, over.width, tipW), visibility: tipW ? undefined : "hidden" }} aria-hidden="true">
-              <b>{clock(t)}</b>
+              <b style={{ color: mark && `var(--${mark.intent}-solid)` }}>{clock(mark ? tick.t : t)}</b>
               {head && <span>{head}</span>}
             </div>
           );

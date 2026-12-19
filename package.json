@@ -10,7 +10,9 @@
     "test": "bun test",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p apps/desktop/tsconfig.json --noEmit && tsc -p packages/cloud/tsconfig.worker.json --noEmit",
     "lint": "oxlint -c apps/desktop/.oxlintrc.json --deny-warnings apps/desktop/src",
-    "app:install": "bun run --cwd apps/desktop app:install",
+    "app:build": "bun run --cwd apps/desktop app:build",
+    "app:promote": "bun apps/desktop/scripts/promote.ts promote",
+    "app:rollback": "bun apps/desktop/scripts/promote.ts rollback",
     "intake:live": "bun packages/core/scripts/intake-live.ts",
     "corpus": "bun packages/core/corpus/run.ts",
     "eval:grade": "bun packages/core/eval/grade.ts",
@@ -48,6 +50,7 @@
     "defuddle@0.19.13": "patches/defuddle@0.19.13.patch"
   },
   "overrides": {
+    "@radix-ui/react-dialog": "1.3.4",
     "katex": "0.18.2"
   }
 }

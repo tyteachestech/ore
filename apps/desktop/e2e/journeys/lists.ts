@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { writeFileSync } from "node:fs";
 import { type Locator, type Page } from "playwright";
-import { AGENTS, answered, BRIDGE, failNext, foundOnScreen, hasCaret, hold, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, oreCalls, pickWithKeys, release, settled, TESTING, textFile, until } from "../harness";
+import { AGENTS, answered, BRIDGE, failNext, foundOnScreen, hasCaret, hold, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, oreCalls, pickWithKeys, release, settled, TESTING, textFile, toRead, unhold, until } from "../harness";
 
 /** The text of the focused control, or null with focus on <body>. */
 const focusedOn = (page: Page) => page.evaluate(() => (document.activeElement === document.body ? null : (document.activeElement?.textContent ?? "").trim()));
@@ -364,6 +364,13 @@ journey("peeked sidebar: it stays while its own menu is open, and slides away on
   await page.getByRole("menu").waitFor();
   await until("it slides away under a menu of the page", async () => !(await shown()));
   await page.keyboard.press("Escape");
+  await peek();
+  await page.locator(".sidebar").getByRole("button", { name: "Search" }).click();
+  await page.getByRole("dialog", { name: "Command palette" }).waitFor();
+  await page.mouse.move(900, 400, { steps: 5 });
+  await until("it slides away while Search is open", async () => !(await shown()));
+  await page.keyboard.press("Escape");
+  await until("Esc from a hidden Search gives the keys back to Home", () => page.evaluate(() => !!document.activeElement?.closest(".home")));
   await page.getByRole("button", { name: "Show sidebar" }).click();
 });
 
@@ -435,11 +442,53 @@ journey("All sources' Filter by keys alone: Enter picks the field, Enter picks i
   await page.getByRole("button", { name: "Kind: Text" }).waitFor();
 });
 
+// F1939, F1946
 journey("search: when searching the text fails, ⌘K and the sources filter say so instead of “no matches”", async (page) => {
   await page.evaluate(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = { search: "The index is busy." }));
   await page.keyboard.press("Meta+k");
   await page.locator("[cmdk-input]").fill("plausible");
   await page.locator(".panel-foot .err").filter({ hasText: "Couldn’t search the text: The index is busy." }).waitFor();
+  const dialog = page.getByRole("dialog", { name: "Command palette" });
+  const retry = dialog.getByRole("button", { name: "Try again" });
+  await page.keyboard.press("Tab");
+  if (!(await retry.isVisible()) || !(await retry.evaluate(el => el === document.activeElement))) throw new Error("Tab did not reach Try again for the failed text search");
+  await page.evaluate(() => { Object.assign(window, { __ORE_FAIL: {} }); });
+  await page.keyboard.press("Enter");
+  await dialog.locator("[cmdk-item]").filter({ hasText: TESTING }).first().waitFor();
+  if (!await dialog.locator("input").evaluate(el => el === document.activeElement)) throw new Error("After Try again, keyboard focus left the field");
+  if (await dialog.locator(".err").count() || await dialog.locator("input").inputValue() !== "plausible") throw new Error("Return did not recover the current search");
+  await page.evaluate(() => { Object.assign(window, { __ORE_FAIL: { search: "The index is busy." } }); });
+  // F1949: a source still owns Tab, and the warning still has a keyboard route.
+  const input = dialog.locator("input");
+  const titled = async () => {
+    await input.fill("The Testing");
+    await retry.waitFor();
+    await dialog.locator("[cmdk-item][data-selected=true]").filter({ hasText: TESTING }).waitFor();
+  };
+  await titled();
+  await page.keyboard.press("ArrowDown");
+  await dialog.locator("[cmdk-item][data-selected=true]").filter({ hasText: "Lecture 4" }).waitFor();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Tab");
+  if (!await dialog.getByPlaceholder(`Do what with “${TESTING}”?`).isVisible()) throw new Error("Tab lost the selected source’s actions during a passage failure");
+  await page.keyboard.press("Escape");
+  await titled();
+  await page.keyboard.press("Shift+Tab");
+  if (!await retry.evaluate(el => el === document.activeElement)) throw new Error("Shift+Tab did not reach Try again beside a title");
+  await page.evaluate(() => { Object.assign(window, { __ORE_FAIL: {} }); });
+  // F1957: a title keeps the empty-list status out of view.
+  await hold(page, "search");
+  const checking = dialog.getByRole("status").filter({ hasText: "Checking" });
+  try {
+    await page.keyboard.press("Enter");
+    await until("the retried passage is still loading", () => isHeld(page, "search"));
+    if (!await checking.isVisible()) throw new Error("Retry stopped showing progress before the passage arrived");
+  } finally {
+    await unhold(page, "search");
+  }
+  await checking.waitFor({ state: "detached" });
+  if (await retry.isVisible() || await input.inputValue() !== "The Testing" || !await input.evaluate(el => el === document.activeElement)) throw new Error("Retry lost the field or opened the source");
+  await page.evaluate(() => { Object.assign(window, { __ORE_FAIL: { search: "The index is busy." } }); });
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: /^All sources/ }).click();
@@ -591,6 +640,7 @@ journey("list drag to select survives a refresh of the same list landing mid-dra
 
 journey("list drag to select on a skill page: a drag from the margin beside its sources selects the ones it crosses; a click there clears (D194)", async (page) => {
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+  await toRead(page);
   const rows = page.locator(".skill-page .list .row");
   await rows.nth(1).waitFor();
   await loaded(page);
@@ -623,29 +673,15 @@ journey("list drag to select in WebKit: the box selects the rows it crosses with
   await until("⇧↓ goes on from the row the box reached, as after a ⇧-click", async () => (await pickedRows(page)).join() === (await rowTitles(page, 0, 1, 2)).join());
   await page.keyboard.press("Escape");
   await until("Esc clears it", async () => !(await pickedRows(page)).length);
-  // Words selected in a skill's note let go on a press on blank space beside its sources, as any click lets them go.
-  await page.locator(".sidebar .side-item", { hasText: "Teaching" }).first().click();
-  const srow = page.locator(".skill-page .list .row").first();
-  await srow.waitFor();
-  await loaded(page);
-  const note = page.locator(".skill-page .note-editor [contenteditable=true]").first();
-  await until("the note takes the caret", async () => (await note.click(), await note.evaluate((e) => e.contains(document.activeElement))));
-  await page.keyboard.press("Meta+End");
-  await page.keyboard.press("Enter");
-  await page.keyboard.type("Words to let go");
-  await page.keyboard.press(process.platform === "darwin" ? "Meta+Shift+ArrowLeft" : "Shift+Home"); // to the line's start
-  await until("words selected in the note", async () => (await page.evaluate(() => getSelection()!.toString())) === "Words to let go");
-  const sl = (await page.locator(".skill-page .list").boundingBox())!;
-  await page.mouse.click(sl.x - 6, (await srow.boundingBox())!.y + 8); // the margin left of the rows
-  await until("the press on blank space let the words go", async () => !(await page.evaluate(() => getSelection()!.toString())));
-  // That press blurred the note, which saves it: the page closes only once the save has answered (WebKit reports
-  // a request cut off by a closing page as a page error, which fails the run).
-  await loaded(page);
+  // (Words selected in a skill's note used to share the page with its sources, so a press on the list's blank space
+  // had to let them go. Since D437 the note and the sources are separate tabs: no list's blank
+  // space sits beside a note on any screen.)
 }, "webkit");
 
 journey("list drag to select on a narrow skill page (one column, the sources under the note): one box, the list's, and the list keeps the keys (D194)", async (page) => {
   await page.setViewportSize({ width: 900, height: 800 });
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+  await toRead(page);
   const rows = page.locator(".skill-page .list .row");
   await rows.nth(1).waitFor();
   // The note and stats above load after the rows and push them down: measure once they have.
@@ -760,13 +796,26 @@ journey("sidebar: closing a hover-only ⋯ or + gives focus to its row, and ⇧�
   await page.locator(".sidebar .side-item").first().waitFor();
   // Every hover-only ⋯ does the same, not only the sidebar's: Home's skill tiles.
   await page.getByRole("button", { name: /^Home/ }).click();
-  const tile = page.locator(".home-skill").first();
+  const tile = page.locator(".home-skill[data-id=ai]");
+  // F2150. Restored focus and a returning pointer should share one slow preview read.
+  const { calls } = oreCalls(page);
+  await page.evaluate(() => void ((window as { __ORE_SLOW?: Record<string, number> }).__ORE_SLOW = { due: 450 }));
   await tile.hover();
   await tile.locator(".more").click();
   await page.getByRole("menu").waitFor();
+  // F2149. Move back across the skill while its menu is open.
+  // A preview that opens after the menu takes Escape and strands focus in the menu.
+  await page.mouse.move(0, 0);
+  await tile.locator(".home-open").hover();
+  await page.waitForTimeout(400); // deliberately hold the pointer past the 300 ms preview delay
+  if (await page.locator(".skill-fan").isVisible()) throw new Error("The upcoming exercises opened over the skill menu");
   await page.mouse.move(0, 0);
   await page.keyboard.press("Escape");
   await until("Home's tile ⋯ gives focus to its tile's name", () => tile.locator(".home-open").evaluate((el) => el === document.activeElement));
+  await tile.hover();
+  await page.locator('.skill-fan[aria-label="Next due in AI"] .skill-fan-q').first().waitFor();
+  const reads = calls.filter((args) => args[0] === "due" && args.includes("--skill=ai")).length;
+  if (reads !== 1) throw new Error(`One visit read the upcoming exercises ${reads} times`);
 });
 
 journey("sidebar: a header's New skill and toggle are enabled buttons, not dimmed by the drag handle", async (page) => {
@@ -974,29 +1023,52 @@ journey("list: an archive whose save hangs never freezes the list; a read starte
   }
 });
 
+// F1758
 journey("course: a rename from its menu goes on the history; ⌘Z puts the old name back, ⇧⌘Z renames it again", async (page) => {
-  // A course needs a course site to add; two sources made its lessons stand in.
+  // A course needs a course site to add. Stand in three lessons, including an archived one.
   if (!LIB) throw new Error("this journey edits the library: set ORE_LIBRARY to the running mock's");
   // Core by path, so the desktop's typecheck doesn't take in core's sources.
   const { updateItemMeta } = (await import(join(import.meta.dir, "../../../../packages/core/src/items.ts"))) as { updateItemMeta: (lib: { root: string }, id: string, patch: (m: object) => object) => Promise<unknown> };
-  const made = await Promise.all(["One", "Two"].map((n) => fetch(`http://localhost:${BRIDGE}/ore`, { method: "POST", body: JSON.stringify({ args: ["add", "--stdin", "--no-enrich", "--json"], stdin: `# Lesson ${n}\n\nA lesson.` }) }).then((r) => r.json() as Promise<{ id: string }>)));
-  for (const [i, m] of made.entries()) await updateItemMeta({ root: LIB }, m.id, (x) => ({ ...x, course: { id: "spacing-course", title: "Spacing course", part: i + 1 } }));
+  const made = await Promise.all(["One", "Two", "Three"].map((n) => fetch(`http://localhost:${BRIDGE}/ore`, { method: "POST", body: JSON.stringify({ args: ["add", "--stdin", "--no-enrich", "--json"], stdin: `# Lesson ${n}\n\nA lesson.` }) }).then((r) => r.json() as Promise<{ id: string }>)));
+  const setLessonTitles = async (title: string) => {
+    for (const [i, m] of made.entries()) await updateItemMeta({ root: LIB }, m.id, (x) => ({ ...x, course: { id: "spacing-course", title, part: i + 1 } }));
+  };
   try {
+    await setLessonTitles("Old course title");
+    await ore("archive", made[2]!.id);
+    await ore("ls", "--all");
+    await setLessonTitles("Spacing course");
+    await page.addInitScript('window.__ORE_HOLD = { "ls --all": Array(8).fill("manual") }');
     await page.reload();
+    await until("checking the course lessons", () => isHeld(page, "ls --all"));
     await page.getByRole("button", { name: /^All sources/ }).click();
     const row = page.locator(".list .row.course");
+    // A name from the cache cannot become Undo's inverse after an outside rename.
+    await row.filter({ hasText: "Old course title" }).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Rename…" }).click();
+    await row.getByRole("textbox", { name: "Course title" }).fill("Stale rename");
+    const calls = oreCalls(page);
+    await page.keyboard.press("Enter");
+    await until("the cached lessons are verified before Rename", async () => calls.calls.some((a) => a[0] === "course" || a.includes("--ids")));
+    const checked = calls.calls.find((a) => a.includes("--ids"))?.[2]?.split(",");
+    if (!made.every(({ id }) => checked?.includes(id))) throw new Error("Rename did not check all the course’s lessons");
+    await page.getByText(/This source changed/).first().waitFor();
+    if (calls.calls.some((a) => a[0] === "course")) throw new Error("Rename used a stale course title");
+    await page.keyboard.press("Escape");
+    await unhold(page, "ls --all");
     await row.filter({ hasText: "Spacing course" }).waitFor();
     await row.filter({ hasText: "Spacing course" }).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Rename…" }).click();
     await page.locator(".list .row.course").getByLabel("Title").fill("Spacing, renamed");
     await page.keyboard.press("Enter");
     await row.filter({ hasText: "Spacing, renamed" }).waitFor();
-    await page.waitForTimeout(300); // the write lands, then its step is on the history
+    await loaded(page);
     await page.keyboard.press("Meta+z");
     await until("⌘Z puts the old name back", async () => (await row.filter({ hasText: "Spacing course" }).count()) === 1);
     await page.keyboard.press("Meta+Shift+z");
     await until("⇧⌘Z renames it again", async () => (await row.filter({ hasText: "Spacing, renamed" }).count()) === 1);
   } finally {
+    await unhold(page, "ls --all");
     for (const m of made) await ore("archive", m.id).catch(() => {});
   }
 });
@@ -1029,6 +1101,7 @@ journey("course: ⌘Z of a skill filed on it gives each lesson back its own skil
     await until("⌘Z gives each lesson back its own skills", async () => (await skillsOf()) === "learning / teaching");
     // From a skill's page, where the row lists only that skill's lessons, the course is still the whole course.
     await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+    await toRead(page);
     await page.locator(".row.course").filter({ hasText: "Mixed course" }).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Skills" }).focus();
     await page.keyboard.press("ArrowRight");
@@ -1319,8 +1392,8 @@ journey("list search: a match in a highlight's note opens that highlight; ↵ on
   const search = page.getByLabel("Search sources");
   await search.fill("hold for kids");
   await page.locator(".row.hit").filter({ hasText: TESTING }).click();
-  const note = page.getByRole("dialog", { name: "Highlight" }).getByLabel("Note");
-  await until("the highlight's popup is open on its note", async () => (await note.isVisible()) && (await note.inputValue()) === "Does this hold for kids?");
+  const note = page.getByRole("dialog", { name: "Highlight" }).getByRole("textbox", { name: "Question", exact: true });
+  await until("the highlight's popup is open on its question", async () => (await note.isVisible()) && (await note.inputValue()) === "Does this hold for kids?");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: /^All sources/ }).click();
   await search.fill("just a measurement");

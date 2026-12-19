@@ -1,0 +1,15 @@
+<!-- Written for Ore: the page a Hugging Face Space frames, laid out as FineWeb's is. -->
+<html><head><title>Cleaning web text</title><meta property="og:image" content="assets/cover.png"></head><body><article><h1>Cleaning web text</h1>
+<h2>Why duplicates go first</h2>
+<p>Duplicate pages teach a model the same lines again, so they are removed before training starts.</p>
+<p>A page seen twice costs the same to read as a new one, and it adds nothing the first copy did not already say.</p>
+<p>Two pages rarely match letter for letter: a date in the footer or a menu is enough to make them look different.</p>
+<p>So each page is cut into short runs of words, and pages that share most of their runs count as one.</p>
+<p>Doing this first also makes every later step cheaper, since there is less text left to score.</p>
+<p><img src="assets/chart.png" alt="Pages kept at each step"></p>
+<h2>A filter to try</h2>
+<pre><code class="language-python">def keep(page):
+    return page.words > 50
+</code></pre>
+<p>The last check is a person reading a hundred pages by eye.</p>
+</article></body></html>

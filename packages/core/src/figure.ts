@@ -8,7 +8,7 @@ export const FIGURE_QUESTION = "What’s under the box?";
 
 /** The images a source's doc.md shows, as it names them (`![…](src)`). */
 export function figureSrcs(body: string): string[] {
-  return [...body.matchAll(/!\[(?:\\.|[^\]\n])*\]\(\s*(?:<([^>\n]+)>|([^)\s]+))(?:\s+"[^"]*")?\s*\)/g)].map((m) => (m[1] ?? m[2])!);
+  return [...body.matchAll(/!\[(?:\\.|[^\]\\\n])*\]\(\s*(?:<([^>\n]+)>|([^)\s]+))(?:\s+"[^"]*")?\s*\)/g)].map((m) => (m[1] ?? m[2])!);
 }
 
 const plain = (s: string) => {
