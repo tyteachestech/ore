@@ -553,9 +553,11 @@ export async function noteSaved(page: Page) {
   await settled(page);
 }
 
-/** A Mac skill page opens on its note (D437): this shows its To read list. */
+/** A Mac skill page opens on its note (D440): this shows its whole To read list in the note's place (⌘1, as the side column's last Read next row does). */
 export async function toRead(page: Page) {
-  await page.locator(".skill-tabs").getByRole("tab", { name: "To read" }).click();
+  await page.locator(".skill-note").first().waitFor();
+  await page.keyboard.press("Meta+1");
+  await page.locator(".skill-tabs").getByRole("tab", { name: "To read", selected: true }).waitFor();
 }
 
 /** Waits until a check holds, for a step that saves in the background. */

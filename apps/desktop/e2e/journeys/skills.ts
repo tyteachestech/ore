@@ -322,18 +322,19 @@ journey("skill page: the sources' folder tabs show To read, Done and the row det
   await page.keyboard.press("Escape");
   await tabs.getByRole("tab", { name: "To read" }).click();
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
-  // The skill page's one tab row: its note beside the lists of sources (D437).
+  // A skill opens on its note (D440); the lists of sources take its place, with their tabs.
   tabs = page.getByRole("tablist", { name: "Learning views" });
   const on = (name: string) => tabs.getByRole("tab", { name }).getAttribute("aria-selected");
-  await until("a skill opens on its note", async () => (await on("Note")) === "true");
+  await page.locator(".skill-grid .skill-note").waitFor();
+  if (await tabs.count()) throw new Error("the sources' tabs show over the note");
   await page.keyboard.press("Meta+1");
   await until("⌘1 opens To read", async () => (await on("To read")) === "true");
-  // F36: the header's gems load after the page; the tabs under it stay where they were when they land.
+  // F36: the gems load after the page; the tabs stay where they were when they land.
   const tabY = async () => (await tabs.getByRole("tab", { name: "To read" }).boundingBox())!.y;
   const y0 = await tabY();
-  await page.locator(".hero-strength").waitFor();
-  if (await page.locator(".hero-strength .strength-line").isVisible()) throw new Error("the iPhone's rock line shows on the Mac's skill page");
-  if ((await tabY()) !== y0) throw new Error(`the tabs moved from ${y0} to ${await tabY()} when the header's gems loaded`);
+  await page.locator(".skill-strength-line").waitFor();
+  if (await page.locator(".skill-hero .hero-strength").count()) throw new Error("the iPhone's gems in the header show on the Mac's skill page");
+  if ((await tabY()) !== y0) throw new Error(`the tabs moved from ${y0} to ${await tabY()} when the gems loaded`);
   await tabs.getByRole("tab", { name: "Done" }).hover();
   await page.getByRole("tooltip").filter({ hasText: "Sources you finished" }).waitFor();
   await tabs.getByRole("tab", { name: "Done" }).click();
@@ -354,6 +355,7 @@ journey("skill page: the sources' folder tabs show To read, Done and the row det
   // Also on a skill page opened from Home, whose tab used to remount the page under the focused tab (F55).
   await page.getByRole("button", { name: /^Home/ }).click();
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+  await toRead(page);
   await tabs.getByRole("tab", { name: "To read" }).click();
   await page.keyboard.press("ArrowRight");
   await until("→ from Home's skill page opens Done", async () => (await on("Done")) === "true");

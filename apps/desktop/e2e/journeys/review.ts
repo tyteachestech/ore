@@ -222,7 +222,7 @@ journey("review: a key pressed in Review never types into the skill note selecte
 
 journey("retiring an exercise in Review updates the strength of the skill page left open under it (Codex sweep 3, numbers)", async (page) => {
   await page.getByRole("button", { name: /^Learning/ }).first().click();
-  const gems = page.locator(".hero-strength");
+  const gems = page.locator(".skill-strength-line");
   await gems.waitFor();
   const before = await gems.getAttribute("aria-label");
   await startReview(page, /Learning/, true);
@@ -237,7 +237,7 @@ journey("retiring an exercise in Review updates the strength of the skill page l
 
 journey("a rating in Review updates the strength of the skill page left open under it once he leaves Review (real-use round 7)", async (page) => {
   await page.getByRole("button", { name: /^Learning/ }).first().click();
-  await page.locator(".hero-strength").waitFor();
+  await page.locator(".skill-strength-line").waitFor();
   const app = oreCalls(page);
   try {
     await startReview(page, /Learning/, true);

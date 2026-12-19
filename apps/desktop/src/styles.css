@@ -5129,3 +5129,33 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .phone .phone-skill-sheet .sheet-body > .skill-col.side > .skill-card > .card-head:not(:has(.head-tab + .head-tab)) > :is(.card-title, .fold-fill) { display: none; }
 .phone .phone-skill .warm-start { min-height: 44px; padding: 0 16px; }
 .phone .sheet-head :is(.icon-btn, .head-search > button) { width: 44px; height: 44px; }
+
+/* The Mac skill page as one note and one list (D440). */
+.mac .skill-back { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 8px; margin-left: -8px; border-radius: 6px; font-size: 13px; color: var(--muted); }
+.mac .skill-back:hover { background: var(--bg-hover); color: var(--text); }
+.mac .skill-contents { margin-left: -6px; color: var(--faint); }
+.skill-contents-pop { width: 280px; max-height: min(420px, calc(100vh - 120px)); overflow-y: auto; padding: 6px; }
+.skill-contents-pop nav { display: flex; flex-direction: column; }
+.skill-contents-pop .skill-part { position: relative; text-align: left; border-radius: 6px; font-size: 13px; line-height: 18px; padding: 5px 8px 5px 22px; color: var(--muted); overflow-wrap: anywhere; }
+.skill-contents-pop .skill-part[data-depth="3"] { padding-left: 34px; }
+.skill-contents-pop .skill-part:is(:hover, :focus-visible) { outline: none; background: var(--bg-hover); color: var(--text); }
+.skill-contents-pop .skill-part[aria-current] { color: var(--text); }
+.skill-contents-pop .skill-part[aria-current]::before { content: ""; position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--text); left: 8px; top: 11px; }
+.read-next-row { display: flex; flex-direction: column; gap: 2px; width: 100%; min-width: 0; text-align: left; padding: 6px 12px 6px 37px; border-radius: 8px; }
+.read-next-row:hover { background: var(--bg-hover); }
+.read-next-row:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--focus); }
+.read-next-row .t { color: var(--text-read); font-size: 14px; line-height: 19px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.read-next-row .p { color: var(--faint); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.read-next-row.more .t { color: var(--muted); font-size: 13px; }
+.skill-strength-line { flex: none; display: flex; align-items: center; gap: 10px; min-height: 36px; margin: 6px 0 0; padding: 4px 9px; border-radius: 8px; color: var(--muted); font-size: 13px; text-align: left; }
+.skill-strength-line:hover { background: var(--bg-hover); color: var(--text); }
+.skill-strength-line .gems { display: inline-flex; gap: 4px; flex: none; }
+.skill-strength-line .lv { min-width: 0; }
+.skill-strength-pop { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; max-height: calc(100vh - 80px); }
+.skill-strength-pop h2 { margin: 0; font-size: 14px; font-weight: 600; }
+.skill-strength-pop .what { margin: 0; color: var(--text-read); font-size: 13px; line-height: 19px; }
+.skill-strength-pop .states { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.skill-strength-pop .states li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; align-items: start; font-size: 13px; }
+.skill-strength-pop .states b { font-weight: 600; }
+.skill-strength-pop .states .why { display: block; color: var(--muted); }
+.skill-strength-pop .pill-btn { align-self: flex-start; }
