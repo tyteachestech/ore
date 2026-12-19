@@ -4,6 +4,7 @@ import { basename, dirname, join, relative } from "node:path";
 import { Database } from "bun:sqlite";
 import { rebuildIndex, syncIndex } from "../src/db";
 import { documentDiskStamp, sourceCatalog } from "../src/catalog";
+import { choice } from "../src/catalog-cache";
 import { paths } from "../src/library";
 import { answerQuestion } from "../src/questions";
 import { libraryStats } from "../src/study";
@@ -712,4 +713,34 @@ test("a list walk between an id edit and the next index read leaves no stale sea
   rmSync(a.dir, { recursive: true });
   const { index } = syncIndex(lib);
   try { expect(index.search("Zebrafish")).toEqual([]); } finally { index.close(); }
+});
+
+// Second review of #860 (S1): an index copied in from another library is rebuilt for this one, so a folder here that
+// can't be read yet never keeps the other library's text in search or its importance in the queue.
+test("an index copied from another library never serves its search or queue rows", async () => {
+  const lib = await tempLibrary();
+  const other = await tempLibrary();
+  const a = await createItem(lib, { type: "markdown", title: "Okapi field notes", body: "Striped legs." });
+  syncIndex(lib).index.close();
+  const here = join(other.root, relative(lib.root, a.dir));
+  mkdirSync(here, { recursive: true });
+  writeFileSync(join(here, ".doc.md.icloud"), "");
+  mkdirSync(join(other.root, ".index"), { recursive: true });
+  copyFileSync(paths.index(lib), paths.index(other));
+  const { index } = syncIndex(other);
+  try {
+    expect(index.search("Okapi")).toEqual([]);
+    expect(index.items()).toEqual([]);
+  } finally { index.close(); }
+});
+
+// Second review of #860 (S5): which copy a targeted read chose holds through either spelling of the library's path.
+test("a copy chosen by a targeted read is the same choice through the library's link and its real path", async () => {
+  const lib = await tempLibrary();
+  const a = await createItem(lib, { type: "markdown", title: "Chosen", body: "Text." });
+  const link = { root: lib.root + "-link" };
+  symlinkSync(lib.root, link.root);
+  try {
+    expect(choice(link, { dir: join(link.root, relative(lib.root, a.dir)), meta: a.meta })).toBe(choice(lib, a));
+  } finally { rmSync(link.root); }
 });

@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
-import { realpathSync, statSync } from "node:fs";
+import { statSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
-import { bumpGeneration, generation, LISTING } from "./index-meta.ts";
+import { bumpGeneration, generation, LISTING, realRoot } from "./index-meta.ts";
 import { validRevision, type Annotation } from "./annotations.ts";
 import type { SourceRow } from "./catalog.ts";
 import { fileStamp, logFiles, sha256 } from "./fsutil.ts";
@@ -178,7 +178,8 @@ function readRow(lib: Library, stored: Stored, mode: ReadMode) {
 // A targeted read can confirm a rename or archive in a different folder
 // since the last list. Remember only the exact details to display during
 // a download. The choice never authorizes edits or clears a warning.
-export const choice = ({ dir, meta }: Pick<Item, "dir" | "meta">) => sha256(JSON.stringify([dir, meta]));
+// By the folder's place in the library, so the choice holds through either spelling of its path (second review of #860).
+export const choice = (lib: Library, { dir, meta }: Pick<Item, "dir" | "meta">) => sha256(JSON.stringify([relative(lib.root, dir), meta]));
 
 function readCatalog<T>(lib: Library, read: (db: Database) => T): T | undefined {
   let db: Database | undefined;
@@ -191,10 +192,6 @@ function readCatalog<T>(lib: Library, read: (db: Database) => T): T | undefined 
 }
 
 const meta = (db: Database, key: string) => db.query<{ value: string }, [string]>("select value from meta where key = ?").get(key)?.value;
-/** The library as its real path, so a link to it is the same library and a copied index is not. */
-function realRoot(lib: Library) {
-  try { return realpathSync(lib.root); } catch { return lib.root; }
-}
 /** A saved list this library can read: a complete walk saved it, for this library, in this row format. */
 const listed = (db: Database, lib: Library) => meta(db, LISTING.format) === FORMAT && meta(db, LISTING.library) === realRoot(lib) ? meta(db, LISTING.listed) : undefined;
 /** What a save checks it still follows: no complete walk or targeted read committed since. */
@@ -233,10 +230,10 @@ export function rememberChoices(lib: Library, observed: ReturnType<typeof catalo
 }
 
 /** A complete walk: a new generation that retires every choice, saved with the folders it saw. */
-export function replaceListing(db: Database, lib: Library, folders: number) {
+export function replaceListing(db: Database, folders: number) {
   db.run("delete from meta where key glob ?", [LISTING.choice + "*"]);
   const next = bumpGeneration(db);
-  for (const [key, value] of [[LISTING.listed, next], [LISTING.folders, folders], [LISTING.library, realRoot(lib)], [LISTING.format, FORMAT]] as const)
+  for (const [key, value] of [[LISTING.listed, next], [LISTING.folders, folders], [LISTING.format, FORMAT]] as const)
     db.run("insert or replace into meta values (?, ?)", [key, String(value)]);
 }
 
@@ -255,7 +252,7 @@ export function saveListing(db: Database, lib: Library, rev: string, changed: (S
     for (const row of changed) write.run(relative(lib.root, row.dir), row.id, row.stamp, row.data);
     // A folder neither the list nor the queue has a use for.
     db.run("delete from sources where indexed = 0 and row is null");
-    replaceListing(db, lib, folders);
+    replaceListing(db, folders);
   })();
 }
 

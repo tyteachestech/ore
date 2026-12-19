@@ -1,6 +1,6 @@
 import { marksOf, visibleWords } from "./marks.ts";
 import { tryWithLock } from "./lock.ts";
-import { bumpGeneration, forgetListing } from "./index-meta.ts";
+import { bumpGeneration, forgetListing, LISTING, realRoot } from "./index-meta.ts";
 import { skillFolders, skillIdOf } from "./skill-path.ts";
 import { Database } from "bun:sqlite";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync } from "node:fs";
@@ -419,17 +419,22 @@ export function openDb(lib: Library, waitMs = 5000): Database {
         return undefined;
       }
     };
-    if (version() !== SCHEMA_VERSION) {
+    // An index copied in from another library (a copied folder) is not this library's: its rows of a folder here
+    // that can't be read yet would stay in search and the queue (second review of #860).
+    const owner = realRoot(lib);
+    const current = () => version() === SCHEMA_VERSION && db.query<{ value: string }, [string]>("select value from meta where key = ?").get(LISTING.library)?.value === owner;
+    if (!current()) {
       // A new or outdated index is rebuilt in place under a write lock, checked again once held: deleting
       // the file instead pulled it from under another process opening it at the same moment (first launch,
       // or the first after an update), which failed with "disk I/O error" or "database is locked".
       db.exec("begin immediate");
       try {
-        if (version() !== SCHEMA_VERSION) {
+        if (!current()) {
           const tables = db.query<{ name: string }, []>("select name from sqlite_master where type = 'table' and name not like 'sqlite_%' and name not like 'fts_%'").all();
           for (const { name } of tables) db.exec(`drop table if exists "${name}"`);
           db.exec(SCHEMA);
           db.run("insert into meta values ('schema', ?)", [SCHEMA_VERSION]);
+          db.run("insert into meta values (?, ?)", [LISTING.library, owner]);
         }
         db.exec("commit");
       } catch (e) {
@@ -820,12 +825,12 @@ function openForReview(lib: Library): LibraryIndex {
     // Preserve the same last-known rows for files iCloud is still bringing
     // in. Copy only scheduling tables in one committed read, never search
     // content or an uncommitted change. Detach before applying file changes.
-    if (!damaged && existsSync(file)) copyReviewRows(db, file);
+    if (!damaged && existsSync(file)) copyReviewRows(db, file, realRoot(lib));
   } catch (e) { db.close(); throw e; }
   return syncIndexOnce(lib, "review", db, true).index;
 }
 
-function copyReviewRows(db: Database, path: string) {
+function copyReviewRows(db: Database, path: string, owner: string) {
   // The in-memory connection has no busy handler of its own. A normal WAL
   // writer allows this read immediately. Give a brief exclusive lock up to
   // one second to clear rather than losing the end of a rated session.
@@ -848,6 +853,8 @@ function copyReviewRows(db: Database, path: string) {
       if (!db.query("select 1 from previous.sqlite_master where type='table' and name='meta'").get()) return;
       const schema = db.query<{ value: string }, []>("select value from previous.meta where key = 'schema'").get();
       if (schema?.value !== SCHEMA_VERSION) return;
+      // Another library's index (a copied folder) has no rows for this one.
+      if (db.query<{ value: string }, [string]>("select value from previous.meta where key = ?").get(LISTING.library)?.value !== owner) return;
       for (const table of ["files", "sources", "cards", "card_state"]) db.exec(`insert into ${table} select * from previous.${table}`);
       db.run("insert into meta values ('fts', ?)", [SEARCH_LATER]);
     })();

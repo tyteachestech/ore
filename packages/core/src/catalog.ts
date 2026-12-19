@@ -41,7 +41,7 @@ export function listedSourceRows(lib: Library, refs: string[]) {
       continue;
     }
     rows.push(sourceRow(lib, item));
-    choices.set(item.meta.id, copies ? choice(item) : undefined);
+    choices.set(item.meta.id, copies ? choice(lib, item) : undefined);
   }
   rememberChoices(lib, observed, choices);
   return rows;
@@ -230,7 +230,7 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
         } else local.add(row.meta.id);
       }
       if (before?.choices.size && waiting.size) for (const row of rows) {
-        if (waiting.has(row.meta.id) && !row.meta.preview && changed.get(row) && before.choices.get(row.meta.id) === choice(row))
+        if (waiting.has(row.meta.id) && !row.meta.preview && changed.get(row) && before.choices.get(row.meta.id) === choice(lib, row))
           waiting.set(row.meta.id, row);
       }
       // An old row from a missing folder can only stand in when the
