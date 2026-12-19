@@ -2458,6 +2458,7 @@ export function App() {
             onQuestion={(q) => openSource(q.item, q.id)}
             onMatches={setMayAnswer}
             onOpenSource={(id) => openSource(id)}
+            onOpenAt={openSource}
             onAdded={reload}
             onAddSource={() => setAdding(true)}
             onSkillChanged={reloadSkills}

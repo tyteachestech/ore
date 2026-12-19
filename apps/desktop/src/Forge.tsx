@@ -279,7 +279,7 @@ const drafts = kept<string>("ore.try-use-drafts", 30 * 24 * 3600_000);
 
 /** "How did it go?" after a use (Linear's inline edit): Enter keeps it in the works, and from the third use
  *  "It's mine" makes it a tool. Esc closes and keeps the draft. */
-export function Did({ t, onSave, onClose, onAgain, skip }: { t: Try; onSave: (text: string, mine: boolean) => Promise<boolean>; onClose: () => void; onAgain?: () => void; /** The check-in: a way on without answering, with its words ("Not yet"); the use is saved with Save. */ skip?: string }) {
+export function Did({ t, onSave, onClose, onAgain, skip, onEscape }: { t: Try; onSave: (text: string, mine: boolean) => Promise<boolean>; onClose: () => void; onAgain?: () => void; /** The check-in: a way on without answering, with its words ("Not yet"); the use is saved with Save. */ skip?: string; /** Esc, when it means more than closing the box (Ten minutes: it ends the session). */ onEscape?: () => void }) {
   const [v, setV] = useState(() => drafts.get(t.id) ?? "");
   const field = useRef<HTMLTextAreaElement>(null);
   const home = useRef<HTMLElement | null>(null);
@@ -321,7 +321,7 @@ export function Did({ t, onSave, onClose, onAgain, skip }: { t: Try; onSave: (te
             save(false);
           } else if (e.key === "Escape") {
             e.preventDefault();
-            onClose();
+            (onEscape ?? onClose)();
           }
         }}
       />
@@ -335,7 +335,7 @@ export function Did({ t, onSave, onClose, onAgain, skip }: { t: Try; onSave: (te
           </Hint>
         )}
         {skip && (
-          <Hint text={<>{skip} <kbd>Esc</kbd></>}>
+          <Hint text={onEscape ? skip : <>{skip} <kbd>Esc</kbd></>}>
             <button className="settings-btn" onClick={onClose}>{skip}</button>
           </Hint>
         )}
