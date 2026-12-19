@@ -14,7 +14,7 @@ test("the corpus audit flags a chapter's number and title split into two heading
   expect(rules(fine)).not.toContain("heading-is-a-label");
 });
 
-test("a tape keeps no trace of the address it was recorded from: signed links name it, plain and encoded (F-new-tape-address)", async () => {
+test("a tape keeps no trace of the address it was recorded from: signed links name it, plain and encoded (F2187)", async () => {
   const { withoutAsker } = await import("../corpus/tape");
   const v4 = "203.0.113.7", v6 = "2001:db8:85a3::8a2e:370:7334", v6b = "2001%3Adb8%3A%3A99";
   const caption = `https://video.example/api/timedtext?v=abc&ip=${v4}&lang=en`;

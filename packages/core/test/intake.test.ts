@@ -290,7 +290,7 @@ describe("import coverage: web pages", () => {
     expect(none.markdown).not.toContain("interactive figure");
   });
 
-  test("a heading's number set tight against its words keeps a space after it (Feynman Lectures, F-new-heading-number-tight)", async () => {
+  test("a heading's number set tight against its words keeps a space after it (Feynman Lectures, F2189)", async () => {
     const para = "<p>This two-year course is presented from the point of view that the reader is going to be a physicist, and so on for a while.</p>";
     const d = await htmlToDoc(`<html><head><title>Atoms in Motion</title></head><body><article><h1>Atoms in Motion</h1>${para}<h3 class="section-title"><span class="tag">1–1</span>Introduction</h3>${para}<h3><span class="tag">1–2</span>Matter is made of atoms</h3>${para}<h3><span>3D</span>printing at home</h3>${para}<h3><code>x</code>y is a name</h3>${para}</article></body></html>`, "https://lectures.example/I_01.html");
     expect(d.markdown).toContain("### 1–1 Introduction");
@@ -307,7 +307,7 @@ describe("import coverage: web pages", () => {
     expect(shownDate(page(""))).toBeUndefined();
     expect(shownDate(page("", "<a>Archive: June 2020</a>"))).toBeUndefined();
     expect(shownDate(page("<p>Published December 1st 2099</p>"))).toBeUndefined();
-    // A journal's own tag writes the year first (PubMed Central's "2023 Aug 24", F-new-year-first-date).
+    // A journal's own tag writes the year first (PubMed Central's "2023 Aug 24", F2188).
     const tagged = parseHTML(`<html><head><meta name="citation_publication_date" content="2023 Aug 24"></head><body><article><h1>A title</h1><p>The first paragraph of the text is long enough to be prose, and it goes on a little.</p></article></body></html>`).document as unknown as Document;
     expect(shownDate(tagged)).toBe("2023-08-24");
     expect(shownDate(page("<p>February 31, 2024</p>"))).toBeUndefined();
@@ -3363,7 +3363,7 @@ describe("import coverage: audio and podcasts", () => {
     expect(readFileSync(join(item.dir, "source.html"), "utf8")).toBe(html);
   });
 
-  test("a page whose share card is a player for one sound file is that episode (Buzzsprout, Transistor: F-new-player-card)", () => {
+  test("a page whose share card is a player for one sound file is that episode (Buzzsprout, Transistor: F2190)", () => {
     const card = (type: string, stream: string) => `<meta name="twitter:card" content="player"><meta name="twitter:player" content="https://host.test/e/1"><meta content="${stream}" name="twitter:player:stream"><meta name="twitter:player:stream:content_type" content="${type}">`;
     expect(pageAudio(page(card("audio/mpeg", "https://media.host.test/2113/55e6.mp3")), "https://share.host.test/s/2113")).toBe("https://media.host.test/2113/55e6.mp3");
     // Behind redirectors that count plays, the file is still the episode's.

@@ -93,7 +93,7 @@ export function keptInfo(json: string): string {
  *  encoded link or a page's script, where the `&` before it is written `\u0026`). */
 const ASKER = /(?:\/ip\/|(?:[?&]|\\u0026|&amp;)ip=|ip%(?:25)?3D)((?:[0-9a-fA-F.:]|%(?:25)?3A)+)/g;
 
-/** The tape without the address it was recorded from (F-new-tape-address): tapes are shared, and YouTube's signed
+/** The tape without the address it was recorded from (F2187): tapes are shared, and YouTube's signed
  *  links put the recording machine's public address in the keys, the page bodies and yt-dlp's answer. Every copy of
  *  it, plain or encoded, becomes 0.0.0.0, the same everywhere, so a link read from one answer still finds the next. */
 export function withoutAsker(tape: Tape): Tape {
