@@ -1,5 +1,5 @@
 import { type Page } from "playwright";
-import { journey, ore, until } from "../harness";
+import { failNext, journey, ore, textFile, until } from "../harness";
 
 // The Mac's skill page with the note as the page (D437, D440): one list beside it, the one scroll, the side column.
 
@@ -202,4 +202,231 @@ journey("skill page side panel: its button and ⌥⌘S hide it and the note keep
     await page.mouse.click(500, 400);
     await until("a click outside closes it", async () => !(await side.isVisible()));
   });
+});
+
+// The canned AI's answer (e2e/ai/recall-part.json) marks the last of these four lines as left out.
+const RECALL_NOTE = "## Retrieval\n\nPulling an answer out of memory changes the memory.\n\nRereading only makes the page feel familiar.\n\n- A failed attempt still helps, as long as the answer follows.\n- Confident mistakes get corrected hardest once you see the answer.\n\n## Nothing yet\n\n## Spacing\n\nThe same minutes work harder when they are spread out.\n";
+
+journey("skill note Recall (D441): note and list hidden while he writes a part, the AI marks what he left out, his sources show where it is said, his wording goes in with ⌘Z, Next and a recap end the run", async (page) => {
+  const was = ((await ore("notes", "--skill", "learning")) as { text: string }).text;
+  await ore("notes", "--skill", "learning", "--set", RECALL_NOTE);
+  try {
+    await page.reload();
+    await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+    await page.locator(".note-page .ProseMirror h2").first().waitFor();
+    const marks = page.locator(".part-recall-mark");
+    await until("Recall sits beside each part with lines, none beside an empty one", async () => (await marks.allInnerTexts()).length === 2);
+    const names = await marks.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+    if (names.join("|") !== "Recall Retrieval from memory|Recall Spacing from memory") throw new Error(`Recall marks: ${names.join("|")}`);
+    // Beside its heading, on its line.
+    const h = (await page.locator(".note-page .ProseMirror h2").first().boundingBox())!;
+    const m = (await marks.first().boundingBox())!;
+    if (Math.abs(m.y + m.height / 2 - (h.y + h.height / 2)) > 4) throw new Error(`Recall is ${m.y} beside a heading at ${h.y}`);
+
+    await marks.first().click();
+    const field = page.getByRole("textbox", { name: "Retrieval" });
+    await until("the field takes the keys", () => field.evaluate((e) => e === document.activeElement));
+    if ((await page.locator(".skill-note").count()) || (await page.locator(".skill-rail").count())) throw new Error("the note or the side column shows while he recalls");
+    const compare = page.getByRole("button", { name: /Compare with my note/ });
+    if (await compare.isEnabled()) throw new Error("Compare works on an empty recall");
+    await page.keyboard.type("Pulling it out of memory is what makes it stick.");
+    // Esc keeps the draft; Recall again brings it back.
+    await page.keyboard.press("Escape");
+    await page.locator(".skill-note").waitFor();
+    await until("focus is back on that part's Recall", () => marks.first().evaluate((e) => e === document.activeElement));
+    await marks.first().click();
+    if ((await field.inputValue()) !== "Pulling it out of memory is what makes it stick.") throw new Error("Esc lost what he wrote");
+
+    // A compare that fails says so where he is, his words kept.
+    await failNext(page, "recall-part", "The AI is busy. Try again in a moment.");
+    await page.keyboard.press("Meta+Enter");
+    await page.getByRole("alert").filter({ hasText: "The AI is busy" }).waitFor();
+    await failNext(page, "recall-part", null);
+    if (!(await field.inputValue())) throw new Error("a failed compare emptied his recall");
+
+    await page.keyboard.press("Meta+Enter");
+    await page.getByText("Comparing with your note").waitFor();
+    const out = page.locator(".part-compare li.left-out");
+    await out.waitFor();
+    if (!(await out.innerText()).startsWith("Confident mistakes get corrected hardest")) throw new Error(`marked as left out: ${await out.innerText()}`);
+    const next = page.getByRole("button", { name: "Next: recall Spacing" });
+    const read = page.getByRole("button", { name: "Read about what you missed" });
+    await until("with a line left out, reading about it is the way on, and takes the keys", () => read.evaluate((e) => e === document.activeElement));
+
+    // His wording goes at the end of that part, before the next heading, and ⌘Z takes it back.
+    await page.getByRole("button", { name: "Add my wording to the note" }).click();
+    await page.getByRole("button", { name: "Added to the note" }).waitFor();
+    const note = async () => ((await ore("notes", "--skill", "learning")) as { text: string }).text;
+    await until("the wording is in Retrieval", async () => /see the answer\.\n\nPulling it out of memory is what makes it stick\.[\s\S]*\n## Nothing yet/.test(await note()));
+    await until("the button that was pressed hands the keys on", () => read.evaluate((e) => e === document.activeElement));
+    await page.keyboard.press("Meta+z");
+    await until("⌘Z takes the wording back out", async () => !(await note()).includes("what makes it stick"));
+
+    // Where his sources say what he left out: a search, no AI; its source opens at that passage.
+    await read.press("Enter");
+    const missed = page.locator(".part-missed");
+    await missed.locator(".part-passage", { hasText: "hypercorrection effect" }).waitFor();
+    if (!(await missed.locator("blockquote").innerText()).startsWith("Confident mistakes")) throw new Error("the passage is not under the line he left out");
+    await missed.locator(".part-missed-source").click();
+    await page.locator(".doc-head").waitFor();
+    await until("the Reader is at that passage", () =>
+      page.locator(".doc p", { hasText: "hypercorrection effect" }).first().evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }),
+    );
+    // Back from the Reader (its jump first, then the page) is back where he was, the passage still there.
+    await until("back is back on the passage", async () => {
+      if (await page.locator(".doc-head").count()) await page.keyboard.press("Meta+BracketLeft");
+      return (await missed.locator(".part-passage").count()) > 0;
+    });
+    await page.keyboard.press("Escape");
+    await page.locator(".skill-note").waitFor();
+
+    await marks.first().click();
+    await page.getByRole("textbox", { name: "Retrieval" }).fill("Pulling it out of memory is what makes it stick.");
+    await page.keyboard.press("Meta+Enter");
+    await page.locator(".part-compare li.left-out").waitFor();
+    await read.click();
+    await until("after reading, Next takes the keys", () => next.evaluate((e) => e === document.activeElement));
+    await page.keyboard.press("Enter");
+    await page.getByRole("textbox", { name: "Spacing" }).waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator(".skill-note").waitFor();
+    await until("focus is back on Spacing's Recall", () => marks.nth(1).evaluate((e) => e === document.activeElement));
+    // A run ends with a recap: what it did, and each way on one press away.
+    await marks.first().click();
+    await page.getByRole("textbox", { name: "Retrieval" }).fill("Pulling it out of memory is what makes it stick.");
+    await page.keyboard.press("Meta+Enter");
+    await page.getByRole("button", { name: "End with a recap" }).click();
+    const did = await page.locator(".recap-did li").allInnerTexts();
+    if (!did[0]?.startsWith("Recalled Retrieval") || !did.some((d) => d.startsWith("Left out: “Confident mistakes"))) throw new Error(`the recap says: ${did.join(" | ")}`);
+    const ways = await page.getByRole("group", { name: "What next" }).locator(".recap-choice .t").allInnerTexts();
+    if (ways.at(-1) !== "Back to the note" || !ways.some((w) => w.startsWith("Review only Learning"))) throw new Error(`what next: ${ways.join(" | ")}`);
+    await page.keyboard.press("Escape");
+    await page.locator(".skill-note").waitFor();
+    // In a window too narrow for the side column the recall keeps the note's column, not a gutter.
+    await page.setViewportSize({ width: 900, height: 760 });
+    await marks.first().click();
+    const w = (await page.getByRole("textbox", { name: "Retrieval" }).boundingBox())!.width;
+    if (w < 400) throw new Error(`in a narrow window the recall field is ${w}px wide`);
+    await page.keyboard.press("Escape");
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await failNext(page, "recall-part", null);
+    await ore("notes", "--skill", "learning", "--set", was);
+  }
+});
+
+journey("skill page Ten minutes (D442): a button, never the opening; a strip of planned steps, the part he has not recalled, read what he missed, a check-in on his try, a recap; every step skippable, Stop and Esc end it", async (page) => {
+  const was = ((await ore("notes", "--skill", "learning")) as { text: string }).text;
+  // Nothing to recall and nothing being tried: no Ten minutes.
+  await ore("notes", "--skill", "learning", "--set", "## Only a heading\n");
+  await page.reload();
+  await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+  await page.locator(".note-page .ProseMirror h2").first().waitFor();
+  await until("the side column has read his tries", async () => (await page.locator(".skill-rail").innerText()).includes("Mark a technique"));
+  if (await page.getByRole("button", { name: "Ten minutes" }).count()) throw new Error("Ten minutes shows with nothing to recall and no try");
+  await ore("notes", "--skill", "learning", "--set", "## Retrieval\n\nPulling an answer out of memory changes the memory.\n\nRereading only makes the page feel familiar.\n\n- A failed attempt still helps, as long as the answer follows.\n- Confident mistakes get corrected hardest once you see the answer.\n\n## Nothing yet\n");
+  const t = (await ore("try", "--skill", "learning", "--plan", "Open my next video with a question", "--when", "When I outline a video")) as { id: string };
+  await ore("try", t.id, "--pick");
+  try {
+    await page.reload();
+    await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+    await page.locator(".note-page .ProseMirror h2").first().waitFor();
+    const ten = page.getByRole("button", { name: "Ten minutes" });
+    await ten.click();
+    const strip = page.getByRole("navigation", { name: "Ten minutes on Learning" });
+    const labels = async () => (await strip.locator(".ten-seg .lb").allInnerTexts()).map((l) => l.split("\n")[0]).join("|");
+    await strip.waitFor();
+    if ((await labels()) !== "Recall a part|Read what you missed|Your try|Recap") throw new Error(`the strip: ${await labels()}`);
+    const now = async () => (await strip.locator("[aria-current=step] .lb").innerText()).split("\n")[0];
+    const field = page.getByRole("textbox", { name: "Retrieval" });
+    await until("Recall takes the keys, the note and the list out of sight", async () => (await field.evaluate((e) => e === document.activeElement)) && !(await page.locator(".skill-note, .skill-rail").count()));
+    if (!(await page.getByText("Step 1 of 4 · Recall").count())) throw new Error("the recall doesn't say its step");
+    await page.keyboard.type("Pulling it out of memory is what makes it stick.");
+    await page.keyboard.press("Meta+Enter");
+    const read = page.getByRole("button", { name: "Read about what you missed" });
+    await until("reading what he missed takes the keys", () => read.evaluate((e) => e === document.activeElement));
+    await page.getByRole("button", { name: "Skip: your try" }).waitFor();
+    await read.press("Enter");
+    await page.locator(".part-passage", { hasText: "hypercorrection effect" }).waitFor();
+    await until("the strip is on Read", async () => (await now()) === "Read what you missed");
+    // Back to Recall from the strip is back on the field, not the passages under a strip that says Recall.
+    await strip.getByRole("button", { name: "Back to Recall a part" }).click();
+    await field.fill("Pulling it out of memory is what makes it stick.");
+    await page.keyboard.press("Meta+Enter");
+    await read.click();
+    await page.locator(".part-passage", { hasText: "hypercorrection effect" }).waitFor();
+    const onward = page.getByRole("button", { name: "Next: your try" });
+    await until("Next: your try takes the keys", () => onward.evaluate((e) => e === document.activeElement));
+    await page.keyboard.press("Enter");
+
+    // His try: how it went, saved as a use; Enter goes on to the recap.
+    await page.getByRole("heading", { name: "Open my next video with a question" }).waitFor();
+    const how = page.getByRole("textbox", { name: "How did it go?" });
+    await until("the check-in takes the keys", () => how.evaluate((e) => e === document.activeElement));
+    await page.keyboard.type("Asked first, then waited.");
+    await page.keyboard.press("Enter");
+    await page.getByText("Ten minutes done").waitFor();
+    const did = await page.locator(".recap-did li").allInnerTexts();
+    if (!did[0]?.startsWith("Recalled Retrieval") || !did.includes("Your try: “Asked first, then waited.”")) throw new Error(`the recap says: ${did.join(" | ")}`);
+    await page.keyboard.press("Escape");
+    await page.locator(".skill-note").waitFor();
+    await until("Esc ends it on the button that started it", () => ten.evaluate((e) => e === document.activeElement));
+
+    // Any step can be skipped from the strip; Stop ends it.
+    await ten.click();
+    await strip.getByRole("button", { name: "Skip to Recap" }).click();
+    await page.getByText("Ten minutes done").waitFor();
+    await page.getByRole("button", { name: "Stop" }).click();
+    await page.locator(".skill-note").waitFor();
+    // Started from inside a recall, Stop is back on the note, not on that recall.
+    await page.locator(".part-recall-mark").first().click();
+    await field.waitFor();
+    await ten.click();
+    await page.getByRole("button", { name: "Stop" }).click();
+    await page.locator(".skill-note").waitFor();
+    // Esc in the try's box ends it too, not only the box.
+    await ten.click();
+    await strip.getByRole("button", { name: "Skip to Your try" }).click();
+    await how.click();
+    await page.keyboard.press("Escape");
+    await page.locator(".skill-note").waitFor();
+
+  } finally {
+    await ore("notes", "--skill", "learning", "--set", was);
+  }
+});
+
+journey("skill page at its worst (D440, D442): an empty skill opens on Start with nothing broken; a title that never breaks wraps in Read next and the recall; every row says its kind", async (page) => {
+  const empty = (await ore("skills", "add", "Worst Case Skill")) as { id: string };
+  await page.reload();
+  await page.locator(".sidebar .side-item", { hasText: "Worst Case Skill" }).first().click();
+  await page.getByRole("button", { name: "Start" }).waitFor();
+  if (await page.getByRole("button", { name: "Ten minutes" }).count()) throw new Error("Ten minutes on a skill with nothing in it");
+  if (await page.locator(".skill-strength-line").count()) throw new Error("a strength line on a skill with no exercises");
+
+  const long = "Retrieval" + "practice".repeat(30);
+  const made = (await ore("add", await textFile("worst-case.md", `# ${long}\n\nConfident mistakes get corrected hardest once you see the answer, the hypercorrection effect.\n`), "--no-enrich", `--skill=${empty.id}`)) as { id: string };
+  await ore("notes", "--skill", empty.id, "--set", `## ${long}\n\n- Confident mistakes get corrected hardest once you see the answer.\n`);
+  await page.reload();
+  await page.locator(".sidebar .side-item", { hasText: "Worst Case Skill" }).first().click();
+  const row = page.locator(".read-next-row", { hasText: "Retrieval" });
+  await row.waitFor();
+  const kind = await row.locator(".p").innerText();
+  if (!/Not started · \w/.test(kind) || /undefined/.test(kind)) throw new Error(`its kind: ${kind}`);
+  const wide = (sel: string) => page.locator(sel).first().evaluate((e) => e.scrollWidth - e.clientWidth);
+  if (await row.evaluate((e) => { const t = e.querySelector(".t")!; return t.scrollWidth > t.clientWidth + 1 || e.getBoundingClientRect().right > e.closest(".skill-rail-lists")!.getBoundingClientRect().right; })) throw new Error("a title that never breaks runs out of its Read next row");
+  // Recall sits after the heading's words, not on them, even when they fill every line.
+  const over = await page.locator(".part-recall-mark").first().evaluate((m) => {
+    const b = m.getBoundingClientRect();
+    const h = m.closest(".skill-note")!.querySelector(".ProseMirror h2")!;
+    const words = document.createRange();
+    words.selectNodeContents(h);
+    return [...words.getClientRects()].some((r) => r.width > 0 && b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top);
+  });
+  if (over) throw new Error("Recall is drawn over the heading's words");
+  await page.locator(".part-recall-mark").first().click();
+  await page.locator(".part-recall h2").waitFor();
+  if ((await wide(".skill-main.recall-main")) > 1) throw new Error("a part name that never breaks runs out of the recall");
+  await page.keyboard.press("Escape");
+  await ore("edit", made.id, "--skills", "");
 });

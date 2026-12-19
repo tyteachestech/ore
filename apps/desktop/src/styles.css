@@ -5159,3 +5159,62 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .skill-strength-pop .states b { font-weight: 600; }
 .skill-strength-pop .states .why { display: block; color: var(--muted); }
 .skill-strength-pop .pill-btn { align-self: flex-start; }
+/* Recall one part of the skill note (D440): a quiet word beside each heading; the recall takes the page. */
+.mac .skill-note { position: relative; }
+.part-recall-mark { position: absolute; transform: translateY(-50%); height: 24px; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 500; color: var(--faint); }
+.mac .note-page .skill-note .ProseMirror :is(h1, h2, h3) { padding-right: 76px; /* room for Recall after a heading that fills its lines */ }
+.part-recall-mark:hover, .part-recall-mark:focus-visible { color: var(--text); background: color-mix(in srgb, var(--skill, var(--accent)) 18%, transparent); }
+.part-recall { max-width: var(--note); padding-bottom: 48px; }
+.part-recall.compared { max-width: 960px; }
+.part-recall .skill-bar { margin-bottom: 20px; }
+.part-recall .eyebrow { margin: 0 0 4px; font-size: 13px; font-weight: 500; color: var(--skill, var(--accent)); }
+.part-recall h2 { margin: 0 0 6px; font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.part-recall > .quiet { margin: 0 0 16px; color: var(--muted); }
+.part-recall .field { width: 100%; min-height: 180px; max-height: 50vh; padding: 12px 14px; border-radius: 8px; line-height: 1.55; }
+.part-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.part-acts button:not(.pill-btn) { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 6px; background: var(--bg-hover); font-size: 13px; }
+.part-acts button:not(.pill-btn):disabled { opacity: 0.6; }
+.part-error { color: var(--error); font-size: 13px; }
+.part-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 14px; }
+.part-compare .pane { min-width: 0; padding: 14px 16px; border-radius: 10px; background: var(--bg-hover); }
+.part-compare h3 { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--muted); }
+.part-compare p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+.part-compare ul { margin: 0; padding-left: 18px; line-height: 1.55; }
+.part-compare li { overflow-wrap: anywhere; }
+.part-compare li + li { margin-top: 6px; }
+.part-compare li.left-out { margin-left: -6px; padding: 2px 6px; border-radius: 6px; background: color-mix(in srgb, var(--skill, var(--accent)) 26%, transparent); }
+.part-verdict { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
+.mac .skill-main.recall-main { grid-column: 3 / -1; }
+.mac.solo .skill-main.recall-main { grid-column: 2; }
+.part-acts .btn.ghost { background: none; color: var(--muted); }
+.part-acts .btn.ghost:hover { background: var(--bg-hover); color: var(--text); }
+.part-missed + .part-missed { margin-top: 28px; }
+.part-missed blockquote { margin: 0 0 14px; padding-left: 14px; border-left: 3px solid var(--skill, var(--accent)); font-size: 17px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.part-missed-source { display: block; max-width: 100%; margin: 0 0 8px -6px; padding: 3px 6px; border-radius: 6px; text-align: left; font-weight: 500; overflow-wrap: anywhere; }
+.part-missed-source:hover { background: var(--bg-hover); }
+.part-passage { margin: 0; padding: 14px 16px; border-radius: 10px; background: var(--bg-hover); font-family: var(--font-read); font-size: 15px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.recap-did { margin: 10px 0 22px; padding-left: 18px; line-height: 1.6; }
+.recap-did li { overflow-wrap: anywhere; }
+.recap-did li::marker { color: var(--skill, var(--accent)); }
+.recap-next { display: flex; flex-direction: column; gap: 6px; }
+.recap-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 14px; border-radius: 10px; background: var(--bg-hover); text-align: left; }
+.recap-choice:hover { filter: brightness(1.12); }
+.recap-choice .t { font-weight: 500; overflow-wrap: anywhere; }
+.recap-choice .p { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+
+/* Ten minutes (D442): the strip says where he is; Stop replaces the steps' own way back to the note. */
+.mac .skill-ten { margin-left: 10px; background: var(--bg-hover); vertical-align: 1px; }
+.ten-strip { display: flex; align-items: flex-start; gap: 12px; max-width: var(--note); margin: 0 0 24px; }
+.ten-segs { flex: 1; display: grid; gap: 6px; min-width: 0; }
+.ten-seg { display: flex; flex-direction: column; gap: 7px; padding: 4px 0 2px; border-radius: 6px; min-width: 0; text-align: left; }
+.ten-seg .ln { height: 4px; border-radius: 2px; background: var(--bg-hover); }
+.ten-seg.done .ln { background: color-mix(in srgb, var(--skill, var(--accent)) 45%, transparent); }
+.ten-seg.now .ln { background: var(--skill, var(--accent)); }
+.ten-seg .lb { display: flex; flex-direction: column; font-size: 13px; line-height: 1.3; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ten-seg .lb em { font-style: normal; }
+.ten-seg.now .lb { color: var(--text); }
+.ten-seg.now .lb em, .ten-seg.done .lb { color: var(--muted); }
+button.ten-seg:hover .lb { color: var(--text); }
+button.ten-seg:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ten-strip ~ .part-recall .skill-bar { display: none; }
+.ten-try .part-ask { margin: 16px 0 8px; }

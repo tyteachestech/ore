@@ -19,11 +19,14 @@ import { addHighlight, addPoint, findAnnotation, readAnnotations, reviseAnnotati
 import { markTried, planTry } from "../src/tries.ts";
 import { tryLine } from "../src/ai/tries.ts";
 import { digAnswer, digAsk } from "../src/ai/dig.ts";
+import { missedPassages, recallPart } from "../src/ai/part-recall.ts";
+import { noteParts, readPartRecalls } from "../src/parts.ts";
 import { endDig, readDigs, startDig } from "../src/digs.ts";
 import { setSkillLook } from "../src/skills.ts";
 import { findCard, listCards, writeNewCard } from "../src/cards.ts";
 import { addSnippet, addText } from "../src/ingest/index.ts";
 import { sha256 } from "../src/fsutil.ts";
+import { setItemArchived } from "../src/items.ts";
 import { createItem, findItem, keepPreviewVersion, markOpened, setItemStatus, setPrequestionAttempt, updateItemMeta, updatePrequestion } from "../src/items.ts";
 import { restoreFeed, unkeepPost } from "../src/feeds.ts";
 import { appendNote, setChapterRecall, setNotes, setRecall } from "../src/notes.ts";
@@ -1543,3 +1546,80 @@ describe("the Dig: the mole reads a skill explained from memory (D325)", () => {
   });
 });
 
+
+describe("Recall a part of the skill note (D440)", () => {
+  const NOTE = "# Learning\n\nIntro line.\n\n## Spacing\n\n- Space the sessions out.\n- Wait until it starts to fade.\n\n### Why\n\nForgetting makes the next recall stronger.\n\n## Mixing\n\n```\n# not a heading\n```\nMix the topics.\n";
+  const sentAt = (call: number) => {
+    const raw = JSON.parse(readFileSync(join(binDir, "args.jsonl"), "utf8").split("\n")[call]!)[1] as string;
+    return JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
+  };
+  async function noted() {
+    const lib = await tempLibrary();
+    await addText(lib, "# Notes\n\nA line.\n", { skills: ["learning"] });
+    await setSkillLook(lib, "learning", { goal: "Explain how to study" });
+    await setNotes(lib, { skill: "learning" }, NOTE);
+    return lib;
+  }
+
+  test("a part runs to the next heading of its level; its lines are the ideas under it, code kept out", () => {
+    expect(noteParts(NOTE)).toEqual([
+      { heading: "Learning", depth: 1, lines: ["Intro line.", "Space the sessions out.", "Wait until it starts to fade.", "Forgetting makes the next recall stronger.", "Mix the topics."] },
+      { heading: "Spacing", depth: 2, lines: ["Space the sessions out.", "Wait until it starts to fade.", "Forgetting makes the next recall stronger."] },
+      { heading: "Why", depth: 3, lines: ["Forgetting makes the next recall stronger."] },
+      { heading: "Mixing", depth: 2, lines: ["Mix the topics."] },
+    ]);
+  });
+
+  test("the mole marks which lines came and the central ones left out, and the try is kept with the part as it stood", async () => {
+    const lib = await noted();
+    fakeClaude([{ came: [1], left_out: [3] }]);
+    const r = await recallPart(lib, "learning", "Spacing", "Spread the sessions over days.");
+    expect(sentAt(0)).toMatchObject({ skill: "Learning", goal: "Explain how to study", part: "Spacing", text: "Spread the sessions over days.", lines: [{ n: 1, text: "Space the sessions out." }, { n: 2 }, { n: 3 }] });
+    expect(r).toMatchObject({ part: "Spacing", came: [1], left_out: [3], lines: ["Space the sessions out.", "Wait until it starts to fade.", "Forgetting makes the next recall stronger."] });
+    expect(r.ai).toEqual({ vendor: "claude", model: "claude-fake-1", prompt_version: "part-recall@1" });
+    expect(readPartRecalls(lib, "learning").map((x) => x.id)).toEqual([r.id]);
+  });
+
+  test("two parts of one name: the one at its place is read, and a note changed since is refused", async () => {
+    const lib = await noted();
+    await setNotes(lib, { skill: "learning" }, "## Spacing\n\n### Examples\n\nGaps.\n\n## Mixing\n\n### Examples\n\nMix maths and French.\n");
+    fakeClaude([{ came: [1], left_out: [] }]);
+    const r = await recallPart(lib, "learning", "Examples", "Mixed subjects.", 3);
+    expect(r.lines).toEqual(["Mix maths and French."]);
+    await expect(recallPart(lib, "learning", "Examples", "x", 0)).rejects.toThrow(/part 1 is no longer "Examples"/);
+  });
+
+  test("a line named twice or out of range is asked again; nothing is kept from a read that fails", async () => {
+    const lib = await noted();
+    fakeClaude([{ came: [1], left_out: [1] }, { came: [4], left_out: [] }, { came: [1, 1], left_out: [] }]);
+    await expect(recallPart(lib, "learning", "Spacing", "Spread them.")).rejects.toThrow();
+    expect(calls()).toBeGreaterThan(1);
+    expect(readPartRecalls(lib, "learning")).toEqual([]);
+  });
+
+  test("what he missed is found in the skill's own sources, not another skill's, not an archived one, not his notes; no AI", async () => {
+    const lib = await tempLibrary();
+    const here = await addText(lib, "# Testing\n\nSpacing is fine.\n\nA wrong answer given with high confidence, once corrected, is remembered better: the hypercorrection effect.\n", { skills: ["learning"] });
+    await addText(lib, "# Other\n\nConfident wrong answers corrected stick, hypercorrection effect, confidence.\n", { skills: ["teaching"] });
+    const gone = await addText(lib, "# Old\n\nConfident mistakes corrected hardest, hypercorrection, confidence, corrected.\n", { skills: ["learning"] });
+    await setItemArchived(lib, gone.meta.id, true);
+    await setNotes(lib, { skill: "learning" }, "## Retrieval\n\nConfident mistakes get corrected hardest once you see the answer.\n");
+    fakeClaude([]);
+    const [p, ...rest] = missedPassages(lib, "learning", "Confident mistakes get corrected hardest once you see the answer.");
+    expect(rest).toEqual([]);
+    expect(p).toMatchObject({ item: here.meta.id, title: "Testing" });
+    expect(p!.text).toContain("hypercorrection effect");
+    expect(missedPassages(lib, "learning", "Nothing about this zebra.")).toEqual([]);
+    expect(calls()).toBe(0);
+  });
+
+  test("an empty try, an unknown part or a part with nothing under it is refused before the mole is asked", async () => {
+    const lib = await noted();
+    fakeClaude([]);
+    await expect(recallPart(lib, "learning", "Spacing", "  ")).rejects.toThrow(/write what you remember/);
+    await expect(recallPart(lib, "learning", "Nope", "x")).rejects.toThrow(/no part "Nope"/);
+    await setNotes(lib, { skill: "learning" }, "## Empty\n\n## Full\n\nA line.\n");
+    await expect(recallPart(lib, "learning", "Empty", "x")).rejects.toThrow(/nothing under it/);
+    expect(calls()).toBe(0);
+  });
+});

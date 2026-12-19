@@ -1,4 +1,4 @@
-// A note's prose and its headings, with no imports: the app reads them too (the skill page's Contents).
+// A note's prose and its parts, with no imports: the app reads them too (the skill page's Recall per part).
 
 // The note's lines, with those inside fenced code blocks emptied: a `# comment` or a link
 // written there is code, not a heading or a link (the editor shows it as text).
@@ -15,6 +15,28 @@ export function proseLines(text: string): string[] {
       return "";
     }
     return line;
+  });
+}
+
+/** One part of a skill note: a heading and the lines under it, up to the next heading of its level or above.
+ *  A part's lines are the ones with words in them, list marks and quote marks taken off, so a line is an idea to recall. */
+export interface NotePart {
+  heading: string;
+  depth: number;
+  lines: string[];
+}
+
+/** The parts of a skill note, in order (D440: each has Recall). Code blocks are neither headings nor lines. */
+export function noteParts(text: string): NotePart[] {
+  const prose = proseLines(text);
+  const heads = partHeads(prose);
+  return heads.map((h, k) => {
+    const end = heads.slice(k + 1).find((n) => n.depth <= h.depth)?.i ?? prose.length;
+    const lines = prose
+      .slice(h.i + 1, end)
+      .map((l) => (/^#{1,6} /.test(l) ? "" : l.replace(/^\s*(?:[-*+]|\d+[.)]|>)\s+(?:\[[ xX]\]\s+)?/, "").trim()))
+      .filter((l) => /\w/.test(l) && !/^(\|[-:| ]+\||<!--)/.test(l));
+    return { heading: h.heading, depth: h.depth, lines };
   });
 }
 

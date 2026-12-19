@@ -46,6 +46,8 @@ export * from "./ai/enrich.ts";
 export * from "./ai/tries.ts";
 export * from "./ai/teach.ts";
 export * from "./ai/dig.ts";
+export * from "./ai/part-recall.ts";
+export * from "./parts.ts";
 export * from "./catchup.ts";
 export * from "./ai/grade.ts";
 export * from "./ai/chat.ts";
