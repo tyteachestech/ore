@@ -249,7 +249,9 @@ export function saveListing(db: Database, lib: Library, rev: string, changed: (S
     if (lists(db) !== rev) return;
     if (all) db.run("update sources set stamp = null, row = null");
     else for (const dir of removed) db.run("update sources set stamp = null, row = null where path = ?", [relative(lib.root, dir)]);
-    const write = db.query("insert into sources (path, id, stamp, row) values (?,?,?,?) on conflict (path) do update set id = excluded.id, stamp = excluded.stamp, row = excluded.row");
+    // The queue's id on a row is the one the index read from the folder; only the index changes it.
+    const write = db.query(`insert into sources (path, id, stamp, row) values (?,?,?,?) on conflict (path) do update set stamp = excluded.stamp,
+      row = excluded.row, id = case when indexed = 1 then id else excluded.id end`);
     for (const row of changed) write.run(relative(lib.root, row.dir), row.id, row.stamp, row.data);
     // A folder neither the list nor the queue has a use for.
     db.run("delete from sources where indexed = 0 and row is null");

@@ -25,7 +25,7 @@ const SCHEMA_VERSION = "14"; // 14: one sources table for the lists and the queu
 const SCHEMA = `
 create table meta(key text primary key, value text);
 create table files(path text primary key, kind text, stamp text);
-create table sources(path text primary key, id text, stamp text, row text, indexed integer not null default 0, title text, type text, status text, skills text, topics text, finished_at text, enriched_at text, archived integer, priority text, preview integer);
+create table sources(path text primary key, id text, indexed integer not null default 0, title text, type text, status text, skills text, topics text, finished_at text, enriched_at text, archived integer, priority text, preview integer, stamp text, row text);
 create index sources_id on sources(id);
 create table cards(id text primary key, path text, kind text, state text, item text, annotation text, from_notes integer, content_type text, skills text, topics text, question text, created text);
 create table card_state(id text primary key, retention real, fsrs text, due text, reps integer, sig text);

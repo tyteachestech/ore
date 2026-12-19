@@ -12,6 +12,7 @@ import { addSnippet } from "../src/ingest";
 import { createItem, findItem, renameItem, setItemArchived } from "../src/items";
 import type { Library } from "../src/library";
 import { tempLibrary } from "./helpers";
+import { ulid } from "../src/ids";
 import { readProbe } from "./helpers/read-probe";
 
 // F1962
@@ -699,4 +700,16 @@ test("a year folder emptied and removed by sync takes its sources out of the lis
   expect(why).toEqual([]);
   const { index } = syncIndex(lib);
   try { expect(index.items().map((i) => i.title)).toEqual(["Stays"]); } finally { index.close(); }
+});
+
+// The list reads a folder's doc.md on its own walk; the queue's id on that row is the index's until the index reads it.
+test("a list walk between an id edit and the next index read leaves no stale search hit when the folder goes", async () => {
+  const lib = await tempLibrary();
+  const a = await createItem(lib, { type: "markdown", title: "Zebrafish notes", body: "Stripes." });
+  syncIndex(lib).index.close();
+  writeFileSync(a.docPath, readFileSync(a.docPath, "utf8").replace(a.meta.id, ulid()));
+  sourceCatalog(lib);
+  rmSync(a.dir, { recursive: true });
+  const { index } = syncIndex(lib);
+  try { expect(index.search("Zebrafish")).toEqual([]); } finally { index.close(); }
 });
