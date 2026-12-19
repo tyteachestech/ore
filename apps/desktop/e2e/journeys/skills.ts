@@ -383,7 +383,11 @@ journey("skill page: ⌘Z while a goal or colour change is still being written t
     await page.locator(".sidebar .side-item", { hasText: /^Habits$/ }).first().click();
     await page.locator(".skill-goal[role=button]").click();
     await page.locator("textarea.skill-goal").fill("First goal");
+    // On a slow library the goal he saved shows at once, not the old one until the library is read again (F2218).
+    await page.evaluate(() => Object.assign(window, { __ORE_SLOW: { skills: 3000 } }));
     await page.keyboard.press("Enter");
+    await until("the saved goal shows while the library is read again", async () => (await page.locator(".skill-goal[role=button]").innerText()).trim() === "First goal", 1500);
+    await page.evaluate(() => Object.assign(window, { __ORE_SLOW: {} }));
     await until("the first goal is saved", async () => (await get()).goal === "First goal");
     await page.locator(".skill-goal[role=button]").click();
     await page.locator("textarea.skill-goal").fill("Second goal");

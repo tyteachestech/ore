@@ -255,7 +255,10 @@ journey("try it: a plan written just before the skill page opens shows there onc
   await page.keyboard.press("4");
   await until("the plan field has the caret", async () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Plan"));
   await page.keyboard.type("Explain it aloud on the walk home");
-  await loaded(page); // Try it has saved; only the plan's write is left
+  // Try it has saved, in the library, not only no read left in flight: on a slow runner its write was still to come, the
+  // hold below took it, and the plan's own write went out after the page had read its tries.
+  await until("Try it has saved", async () => JSON.stringify(await ore("tries")).includes("explaining an idea aloud all count"));
+  await loaded(page); // only the plan's write is left
   // The plan's write waits until the skill page has read its tries, as on a busy Mac.
   await hold(page, "annotate");
   await page.keyboard.press("Enter");
