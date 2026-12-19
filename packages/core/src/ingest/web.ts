@@ -481,6 +481,19 @@ export function episodeHeading(html: string, url: string, title: string): string
  *  article's body is nothing but such a template, the template becomes the markup it holds, and the copy beside
  *  it for browsers without scripts goes, or the post would be said twice. A template beside real text (a share
  *  box's) is left alone. */
+/** A heading whose section number sits in its own element tight against the words (`<span class="tag">1–1</span>Introduction`,
+ *  spaced apart only by the site's CSS: the Feynman Lectures) gets the space the page shows. Only a number: any
+ *  other tight element is part of the word. */
+function headingNumbers(doc: Document): void {
+  for (const h of Array.from(doc.querySelectorAll("h1, h2, h3, h4, h5, h6"))) {
+    const tag = h.firstElementChild;
+    const next = tag?.nextSibling;
+    if (!tag || !next || next.nodeType !== 3 || !/^\p{L}/u.test(next.textContent ?? "")) continue;
+    const number = (tag.textContent ?? "").trim();
+    if (/^\d+(?:[.–-]\d+)*\.?$/.test(number) && (h.textContent ?? "").trimStart().startsWith(number)) next.textContent = ` ${next.textContent}`;
+  }
+}
+
 function templatePost(doc: Document): void {
   for (const t of doc.querySelectorAll('[itemprop="articleBody"] script[type="text/template"]')) {
     const body = t.closest('[itemprop="articleBody"]')!.cloneNode(true) as Element;
@@ -774,6 +787,8 @@ const SHOWN: [RegExp, (m: RegExpMatchArray) => [string, string, string?]][] = [
   [/\b(\d{4})-(\d{2})-(\d{2})\b/, (m) => [m[1]!, m[2]!, m[3]]],
   [new RegExp(`\\b${DAY}\\s+${MON},?\\s+(\\d{4})\\b`, "i"), (m) => [m[3]!, m[2]!, m[1]]],
   [new RegExp(`\\b${MON}\\s+${DAY},?\\s+(\\d{4})\\b`, "i"), (m) => [m[3]!, m[1]!, m[2]]],
+  // Year first, as a journal's own tag writes it (PubMed Central's "2023 Aug 24").
+  [new RegExp(`\\b(\\d{4})\\s+${MON}\\s+${DAY}\\b`, "i"), (m) => [m[1]!, m[2]!, m[3]]],
   [new RegExp(`^\\s*${MON},?\\s+(\\d{4})\\s*$`, "i"), (m) => [m[2]!, m[1]!]],
   [/^\s*(\d{4})-(\d{2})\s*$/, (m) => [m[1]!, m[2]!]],
 ];
@@ -941,6 +956,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
   const { document } = parseHTML(html);
   const sequence = html.includes("seq_contents") && courseSequence(document as unknown as Document, url);
   templatePost(document as unknown as Document);
+  headingNumbers(document as unknown as Document);
   // A forum's thread, rebuilt for the reader; a link partway into one is refused, not read as the page.
   const poster = hackerNews(document as unknown as Document, url) ?? (await discourse(document as unknown as Document, url));
   // A byline only in the head's `<link rel="author" content="…">` (jaykmody.com), which the readers don't read (F162).
@@ -998,6 +1014,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     try {
       const plain = parseHTML(html).document as unknown as Document;
       templatePost(plain);
+      headingNumbers(plain);
       named = names(plain, url);
       return new Readability(plain).parse();
     }
