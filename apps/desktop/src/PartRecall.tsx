@@ -76,7 +76,12 @@ export function PartRecall({ skill, part, at, next, blocked, add, onRun, onOpenA
   useEffect(() => ten?.onPhase(state.at === "read"), [state.at === "read"]);
   // Each result hands the keys to its way on once it is drawn: a frame after the answer, it sometimes wasn't yet.
   const shown = state.at === "compared" ? "compared" : state.at === "read" && state.found ? "read" : null;
-  useEffect(() => void (shown && after.current?.focus()), [shown]);
+  // Without scrolling to it: on a long part the button is far down, and the page should open on what came and what didn't.
+  useEffect(() => {
+    if (!shown) return;
+    after.current?.focus({ preventScroll: true });
+    after.current?.closest(".part-recall")?.querySelector("h2")?.scrollIntoView({ block: "nearest" });
+  }, [shown]);
 
   const compare = async () => {
     const t = text.trim();
