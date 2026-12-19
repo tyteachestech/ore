@@ -571,9 +571,9 @@ function searchRemovals(db: Database, count: number): DropHits {
  *  indexed under when that source is nowhere else now (its doc.md replaced by another source's). */
 function dropFile(db: Database, dropHits: DropHits, path: string, kind: FileKind, idsOf: (dir: string) => string[]): void {
   if (kind === "doc" || kind === "ann" || kind === "notes") for (const [n, id] of idsOf(dirname(path)).entries()) {
-    // A source no folder holds now goes whole, its notes and highlights too: Review reads only the document, and the
-    // next full read knows the folder only by its new id.
-    if (n > 0) for (const gone of ["notes", "annotation"] as const) dropHits(gone, id);
+    // A source no folder holds now goes whole with its document, notes and highlights too: Review reads only the
+    // document, and the next full read knows the folder only by its new id. A note or highlight edit drops only its own.
+    if (n > 0 && kind === "doc") for (const gone of ["notes", "annotation"] as const) dropHits(gone, id);
     if (kind === "doc") {
       // Its row stays for the list, which keeps a folder it can't read as not available.
       db.run("update sources set indexed = 0 where id = ?", [id]);

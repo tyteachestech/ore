@@ -10,7 +10,7 @@ import { answerQuestion } from "../src/questions";
 import { dueQueue, libraryStats } from "../src/study";
 import { addHighlight, reviseAnnotation } from "../src/annotations";
 import { addSnippet } from "../src/ingest";
-import { createItem, findItem, renameItem, setItemArchived } from "../src/items";
+import { createItem, findItem, readItemDir, renameItem, setItemArchived } from "../src/items";
 import type { Library } from "../src/library";
 import { tempLibrary } from "./helpers";
 import { ulid } from "../src/ids";
@@ -769,4 +769,22 @@ for (const way of ["search first", "review first", "empty folder with the old id
   rmSync(renamed, { recursive: true });
   rmSync(old.dir, { recursive: true, force: true });
   expect(search("Quokka")).toEqual([]);
+});
+
+// Second review of #860 (S7): in a folder whose name ends in another source's id, editing the notes leaves the
+// highlights in search, and editing a highlight leaves the notes.
+test("a folder named for another id keeps its highlight hits through a note edit and its note hits through a highlight edit", async () => {
+  const lib = await tempLibrary();
+  const a = await createItem(lib, { type: "markdown", title: "Walrus guide", body: "Tusks are teeth." });
+  const elsewhere = await tempLibrary();
+  const other = await createItem(elsewhere, { type: "markdown", title: "Narwhal guide", body: "Tusks are teeth." });
+  copyFileSync(other.docPath, a.docPath);
+  const mark = addHighlight(readItemDir(a.dir), { exact: "Tusks are teeth.", intent: "question", note: "Ivory origin?" });
+  writeFileSync(join(a.dir, "notes.md"), "Seaborne mammals.");
+  const search = (q: string) => { const { index } = syncIndex(lib); try { return index.search(q).map((h) => h.kind); } finally { index.close(); } };
+  expect(search("Ivory")).toEqual(["annotation"]);
+  writeFileSync(join(a.dir, "notes.md"), "Seaborne mammals, edited.");
+  expect(search("Ivory")).toEqual(["annotation"]);
+  reviseAnnotation(readItemDir(a.dir), mark, { note: "Ivory origin, edited?" });
+  expect(search("Seaborne")).toEqual(["notes"]);
 });
