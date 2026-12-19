@@ -69,6 +69,8 @@ journey("tutor mole: the mouse landing on him gets a friendly move that ends, th
 
 journey("tutor: a message from a source says which section is on his screen, so \"this part\" means that part (D294)", async (page) => {
   await openSource(page, AGENTS);
+  // Its pictures in first: on a short page one still loading stops the scroll short of the section.
+  await until("the source's pictures are in", () => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>(".doc img")].every((i) => i.complete)));
   const heading = await page.evaluate(() => {
     const hs = [...document.querySelectorAll<HTMLElement>(".doc h2, .doc h3")];
     const h = hs[Math.min(2, hs.length - 1)]!;
@@ -88,6 +90,19 @@ journey("tutor: a message from a source says which section is on his screen, so 
   await tutor.getByRole("button", { name: "Try another reply" }).click();
   if (!at(await again)) throw new Error("Try another reply dropped the section on his screen");
   await tutor.locator(".ask-versions").last().getByText("2 / 2").waitFor();
+  // The page moves with no scroll (a picture above loads, a block opens): what he sends names the section on his
+  // screen when he sends it, not the one from his last scroll (F2228).
+  const before = await page.evaluate((h) => {
+    const hs = [...document.querySelectorAll<HTMLElement>(".doc h2, .doc h3")];
+    const i = hs.findIndex((x) => x.textContent!.trim() === h);
+    hs[i]!.style.marginTop = `${innerHeight}px`;
+    return hs[i - 1]!.textContent!.trim();
+  }, heading);
+  const moved = page.waitForRequest((r) => (r.postData() ?? "").includes(`"tutor","And this one?","--item=`));
+  await page.getByRole("textbox", { name: "Message the tutor" }).fill("And this one?");
+  await page.keyboard.press("Enter");
+  const said = /--at=([^"]*)/.exec((await moved).postData() ?? "")?.[1];
+  if (said !== before) throw new Error(`the page moved under him to “${before}” and the tutor was told “${said}”`);
 });
 
 journey("tutor: a message from a source says how far he has read, and a jump ahead to look is not reading (D382)", async (page) => {

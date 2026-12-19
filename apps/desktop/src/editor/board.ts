@@ -103,27 +103,35 @@ export function board(
 
   // Drag pans (left or middle button); a left press that never moves is a click, which opens it.
   let dragged = false;
+  let opened = false;
   dom.addEventListener("pointerdown", (e) => {
     if ([fit, ...grips].some((c) => c.contains(e.target as Node))) return;
     if (e.pointerType === "touch" || (e.button !== 0 && e.button !== 1)) return;
     // Taken here, the press never reaches the note as a node drag or a text selection.
     e.preventDefault();
-    dragged = false;
+    dragged = opened = false;
+    // Held from the press, so the release comes here even when the preview has moved out from under a
+    // pointer that never moved (F2214).
+    dom.setPointerCapture(e.pointerId);
     const start = { x: e.clientX, y: e.clientY, v: view };
     const move = (m: PointerEvent) => {
       const dx = m.clientX - start.x, dy = m.clientY - start.y;
       if (!dragged && Math.hypot(dx, dy) < SLOP && e.button === 0) return;
       if (!dragged) {
         dragged = true;
-        dom.setPointerCapture(e.pointerId);
         dom.classList.add("panning");
       }
       set({ ...start.v, x: start.v.x + dx, y: start.v.y + dy });
     };
     const up = (u: PointerEvent) => {
-      // The drawing redrawn under the press (its save just landed): what he pressed is gone, so the browser
-      // sends no click, and the press would open nothing (F2210).
-      if (u.type === "pointerup" && !dragged && e.button === 0 && !(e.target as Node).isConnected) dom.click();
+      // The browser sends no click when what he pressed is gone by the release (the drawing redrawn as its
+      // save lands, F2210) or the preview is no longer under the pointer (pushed down as the previews above it
+      // draw, F2214). A press that never moved is still a click on this preview, opened once.
+      const under = document.elementFromPoint(u.clientX, u.clientY);
+      if (u.type === "pointerup" && !dragged && e.button === 0 && (!(e.target as Node).isConnected || !under || !dom.contains(under))) {
+        dom.click();
+        opened = true;
+      }
       dom.removeEventListener("pointermove", move);
       dom.removeEventListener("pointerup", up);
       dom.removeEventListener("pointercancel", up);
@@ -133,8 +141,9 @@ export function board(
     dom.addEventListener("pointerup", up);
     dom.addEventListener("pointercancel", up);
   });
-  // The click after a pan is the end of the drag, not a request to open it.
-  dom.addEventListener("click", (e) => dragged && (e.stopImmediatePropagation(), (dragged = false)), true);
+  // The click after a pan is the end of the drag, not a request to open it; after a press opened above, the
+  // browser's own click (if it sends one) would open it twice.
+  dom.addEventListener("click", (e) => (dragged || opened) && (e.stopImmediatePropagation(), (dragged = opened = false)), true);
   dom.addEventListener("auxclick", (e) => e.button === 1 && e.preventDefault());
 
   const at = (cx: number, cy: number) => {

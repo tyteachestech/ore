@@ -64,7 +64,10 @@ export const sectionName = (headings: { level: number; title: string }[], curren
 // The section on his screen in the source he has open ("" above the first heading, or with no source's text
 // on screen): the tutor is told it with his message, so "this part" means that part (D294).
 let at = "";
-export const readingAt = () => at;
+// Measured again when asked: the page can move with no scroll (a picture loads, a block opens), and the section
+// from his last scroll would then be one he has left (F2228).
+let measure: (() => void) | null = null;
+export const readingAt = () => (measure?.(), at);
 // How far down that source he is, 0 to 1: it tells two sections of one name apart ("Summary" in every chapter).
 let near = 0;
 export const readingNear = () => near;
@@ -101,10 +104,12 @@ function useReadingPlace({ scroll, doc, ready, early }: Place) {
       if (!frame) frame = requestAnimationFrame(update);
     };
     update();
+    measure = update;
     el.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
     return () => {
       at = "";
+      if (measure === update) measure = null;
       cancelAnimationFrame(frame);
       el.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
