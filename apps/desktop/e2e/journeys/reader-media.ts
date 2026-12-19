@@ -610,7 +610,7 @@ journey("an audiobook in two files that played to its end starts again from its 
     await restore();
     await ore("audiobook", book.id, "--remove");
   }
-}, "chromium"); // Chromium: Linux WebKit's own player (GStreamer, not the Mac's) sat "waiting" at his saved place about 1 Play in 6, with the whole file loaded (F2192)
+}, "chromium"); // Chromium: Linux WebKit's own player (GStreamer, not the Mac's) sat "waiting" at his saved place about 1 Play in 6, with the whole file loaded (F2195)
 
 journey("Add audiobook… is its own step: ⌘Z takes the audiobook away, never the change before it, and ⇧⌘Z brings it back (F994)", async (page) => {
   const items = (await ore("ls")) as { id: string; title: string }[];

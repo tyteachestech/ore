@@ -313,7 +313,7 @@ journey("reader questions: ask one, ⌘Z takes it back; its ⋯ menu marks it an
   // A ⌘Z whose save fails shows no row that isn't there, and the next ⌘Z brings back one, not two.
   await page.locator(".toast", { hasText: "Question deleted" }).waitFor();
   // The delete is shown before it is written, and its write waits for the reopen before it: a failure planted
-  // now would fail the delete itself (F2195).
+  // now would fail the delete itself (F2198).
   await settled(page);
   await page.evaluate(() => void ((window as unknown as { __ORE_FAIL?: object }).__ORE_FAIL = { annotate: "The library is read-only." }));
   await page.keyboard.press("Meta+z");

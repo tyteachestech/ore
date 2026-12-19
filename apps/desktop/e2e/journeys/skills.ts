@@ -1,7 +1,7 @@
 import { existsSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { type Page } from "playwright";
-import { AGENTS, answered, awayAndBack, BRIDGE, duringReply, failNext, hold, isHeld, journey, openSource, ore, oreCalls, release, type Rigged, settled, TESTING, toRead, unhold, until } from "../harness";
+import { AGENTS, answered, awayAndBack, BRIDGE, duringReply, failNext, hold, isHeld, journey, loaded, openSource, ore, oreCalls, release, type Rigged, settled, TESTING, toRead, unhold, until } from "../harness";
 
 // F1621, F1734, F1927
 journey("All sources and a skill: a slow first read shows which lists are still loading (F1615)", async (page) => {
@@ -827,6 +827,9 @@ journey("delete skill: a delete whose save fails can be tried again from the sam
   try {
     await page.reload();
     const item = page.locator(".sidebar .side-item", { hasText: "Empty for now" }).first();
+    // The app reads its skills as it starts: a failure planted before that read failed the read, not the delete (F2204).
+    await item.waitFor();
+    await loaded(page);
     await failNext(page, "skills", "The library is read-only.");
     await item.click({ button: "right" });
     await page.getByRole("menuitem", { name: "Delete skill…" }).click();

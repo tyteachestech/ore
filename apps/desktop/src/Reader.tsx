@@ -662,7 +662,7 @@ const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onRe
   // His place, as soon as its slice is drawn: he reads there while the rest of a long book is drawn behind it.
   // Held there until he moves: a picture above it that loads before the page's own hold is set up (the reader's,
   // once the text is ready) pushed the passage down a screen or more, and WebKit, the app's engine, has no scroll
-  // anchoring to keep it (F2184).
+  // anchoring to keep it (F2187).
   useLayoutEffect(() => {
     const scroll = ref.current?.closest<HTMLElement>(".reader-scroll");
     const doc = ref.current;
@@ -903,7 +903,7 @@ const focusSpan = ({ anchor, head }: { anchor: HTMLElement; head: HTMLElement })
   anchor.compareDocumentPosition(head) & Node.DOCUMENT_POSITION_PRECEDING ? ([head, anchor] as const) : ([anchor, head] as const);
 
 /** Into a popup field with the caret after its words, as Notes and Linear land in a note: WebKit's focus alone puts it at
- *  the start, so a key typed on a highlight with a note went in front of its words (F2189). */
+ *  the start, so a key typed on a highlight with a note went in front of its words (F2192). */
 function toEnd(field: HTMLTextAreaElement | null | undefined) {
   if (!field || document.activeElement === field) return;
   field.focus();
@@ -1615,7 +1615,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // A long text is drawn in slices, and can be ready a second after it opened: a click into the note meanwhile keeps
     // the keys there, or what he types next lands in the source (CI, F396).
     if (clicked.current && document.activeElement && document.activeElement !== document.body) return;
-    // Nor when the keys went to the tutor beside it, as they do by keyboard from a passage it cited (F2186).
+    // Nor when the keys went to the tutor beside it, as they do by keyboard from a passage it cited (F2189).
     if (document.activeElement?.closest(".tutor")) return;
     // A box open over the source (⌘N pressed again while what he just added opens) keeps the keys; the
     // source takes them when the box goes and leaves them nowhere.

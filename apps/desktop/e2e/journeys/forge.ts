@@ -285,7 +285,7 @@ journey("try it: a plan written while its highlight is still being made shows on
   await until("the try shows with its plan once both save", async () => (await tryRows(page, "Check stability before each exam").count()) === 1);
 });
 
-journey("a key typed on a highlight that has a note goes in after its words, not in front of them (F2189)", async (page) => {
+journey("a key typed on a highlight that has a note goes in after its words, not in front of them (F2192)", async (page) => {
   await searchPick(page, "Story Spine", "The Story Spine");
   await page.locator(".doc-head").filter({ hasText: "The Story Spine" }).waitFor();
   const popup = page.getByRole("dialog", { name: "Highlight" });
