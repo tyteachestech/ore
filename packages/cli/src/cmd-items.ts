@@ -4,7 +4,7 @@ import { NO_SKILL } from "@ore/core/no-skill";
 import { MARKS, hasMark, marksOf, markStatus, markText, markView } from "@ore/core/marks";
 import { markSkillFolders, originalViewFile, paths, sourceExcerpt, withLock } from "@ore/core";
 import {
-  readPartRecalls, recallPart,
+  missedPassages, readPartRecalls, recallPart,
   digAnswer, digAsk, digReady, digState, dropDig, endDig, startDig, type Dig,
   reimportSource,
   checkItemSkills, ImportFilingSchema,
@@ -627,11 +627,15 @@ export const itemCommands: Record<string, Command> = {
   },
 
   "recall-part": {
-    usage: '<skill> --part "<heading>" [--at <n>] --text "<the part from memory>" | <skill> --list   one part of the skill note written from memory (D440): the AI (job grade) marks which of the part\'s lines came and at most two central ones left out; kept in the skill\'s part-recalls.json with the lines as they stood. --at: the part\'s place among the note\'s headings (levels 1 to 3, from 1), for two parts of one name. --list: the part recalls kept. Never a grade, never due',
-    options: { part: { type: "string" }, at: { type: "string" }, text: { type: "string" }, list: { type: "boolean" } },
+    usage: '<skill> --part "<heading>" [--at <n>] --text "<the part from memory>" | <skill> --list   one part of the skill note written from memory (D440): the AI (job grade) marks which of the part\'s lines came and at most two central ones left out; kept in the skill\'s part-recalls.json with the lines as they stood. --at: the part\'s place among the note\'s headings (levels 1 to 3, from 1), for two parts of one name. --list: the part recalls kept. --missed "<line>": where the skill\'s own sources say a line he left out (its best passage, or none; a search, no AI). Never a grade, never due',
+    options: { part: { type: "string" }, at: { type: "string" }, text: { type: "string" }, list: { type: "boolean" }, missed: { type: "string" } },
     async run([skill], f) {
       const lib = openLibrary();
       const id = need(skill, "<skill>");
+      if (f.missed !== undefined) {
+        const ps = missedPassages(lib, id, need(str(f.missed), "--missed"));
+        return { data: ps, text: ps.map((p) => `${p.title}: ${p.text}`).join("\n\n") || "None of its sources says this." };
+      }
       if (f.list) {
         const all = readPartRecalls(lib, id);
         return { data: all, text: all.map((r) => `${r.at.slice(0, 10)} ${r.part}: ${r.came.length} of ${r.lines.length} came`).join("\n") || "No part recalled yet." };

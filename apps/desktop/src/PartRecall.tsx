@@ -3,9 +3,32 @@ import { ArrowLeft } from "./icons";
 import { Grow } from "./Grow";
 import { escTaken, Hint } from "./Hint";
 import { is, label, useKeymap } from "./keys";
-import { ore, opt, type PartRecall as Recalled, type Skill } from "./ore";
+import { ore, opt, type Item, type PartRecall as Recalled, type Passage, type Skill } from "./ore";
 import { errorText, kept, useFocusWhileMounted } from "./util";
+import { passageText } from "./text";
 import { Working } from "./Working";
+
+/** What one run of recalls did, part after part, for the recap at its end. */
+export type RecallRun = { recalled: string[]; missed: string[]; read: { line: string; title: string }[]; added: string[] };
+export const newRun = (): RecallRun => ({ recalled: [], missed: [], read: [], added: [] });
+
+/** A recall in progress outlives its page: a passage opened in the Reader and Back return to it as he left it. In
+ *  memory only, by skill; the page drops it when he leaves the recall himself. */
+const open = new Map<string, unknown>();
+export function useHeld<T>(key: string, init: T | (() => T), settle: (held: T) => T = (v) => v): [T, (v: T | ((was: T) => T)) => void] {
+  // A wait he left (a compare, a search, an add) can't be picked up again: it comes back as the step before it.
+  const [v, setV] = useState<T>(() => (open.has(key) ? settle(open.get(key) as T) : typeof init === "function" ? (init as () => T)() : init));
+  return [
+    v,
+    (n) => {
+      // A step that lands late is added to what is held now, not to what was there when it began.
+      const next = typeof n === "function" ? (n as (was: T) => T)(open.has(key) ? (open.get(key) as T) : v) : n;
+      open.set(key, next);
+      setV(next);
+    },
+  ];
+}
+export const dropHeld = (prefix: string) => [...open.keys()].forEach((k) => k.startsWith(prefix) && open.delete(k));
 
 /** What he has written of a part and not compared yet, by skill and part: Esc or Note keeps it (as the warm-up does). */
 const drafts = kept<string>("ore.part-recall-drafts", 30 * 24 * 3600_000);
@@ -13,7 +36,7 @@ const drafts = kept<string>("ore.part-recall-drafts", 30 * 24 * 3600_000);
 /** One part of the skill note written from memory, then compared with the note (D440). It takes the
  *  page: the note and the list stay out of sight until he compares, since a glance at them is the answer. The AI marks
  *  which lines came and at most two central ones he left out; never a grade (D21), never an exercise. */
-export function PartRecall({ skill, part, at, next, blocked, add, onNext, onClose }: {
+export function PartRecall({ skill, part, at, next, blocked, add, run, onRun, onOpenAt, onNext, onRecap, onClose }: {
   skill: Skill;
   part: string;
   /** Its place among the note's parts, from 0: two parts may share a name. */
@@ -24,7 +47,14 @@ export function PartRecall({ skill, part, at, next, blocked, add, onNext, onClos
   next?: string;
   /** Puts his wording at the end of the part in the note; false when it failed (already said). */
   add: (text: string, part: string, at: number) => Promise<boolean>;
+  /** This run so far, and how a step is added to it. */
+  run: RecallRun;
+  onRun: (step: (r: RecallRun) => RecallRun) => void;
+  /** Opens a source in the Reader at a passage (`q:start:end` and its words). */
+  onOpenAt: (item: string, at: string) => void;
   onNext: () => void;
+  /** Ends the run with what it did and what might come next. */
+  onRecap: () => void;
   onClose: () => void;
 }) {
   const keys = useKeymap();
@@ -35,8 +65,8 @@ export function PartRecall({ skill, part, at, next, blocked, add, onNext, onClos
     if (t) drafts.set(key, t);
     else drafts.delete(key);
   };
-  const [state, setState] = useState<{ at: "write" } | { at: "comparing" } | { at: "failed"; why: string } | { at: "compared"; r: Recalled }>({ at: "write" });
-  const [added, setAdded] = useState<"no" | "adding" | "yes">("no");
+  const [state, setState] = useHeld<{ at: "write" } | { at: "comparing" } | { at: "failed"; why: string } | { at: "compared"; r: Recalled } | { at: "read"; r: Recalled; found: { line: string; p?: Passage }[] | null; why?: string }>(`${key} state`, { at: "write" }, (h) => (h.at === "comparing" ? { at: "write" } : h.at === "read" && !h.found ? { at: "compared", r: h.r } : h));
+  const [added, setAdded] = useHeld<"no" | "adding" | "yes">(`${key} added`, "no", (h) => (h === "adding" ? "no" : h));
   const field = useRef<HTMLTextAreaElement>(null);
   const after = useRef<HTMLButtonElement>(null);
   useFocusWhileMounted(field);
@@ -52,6 +82,7 @@ export function PartRecall({ skill, part, at, next, blocked, add, onNext, onClos
       if (!live.current) return;
       if (!r) throw new Error("The AI didn’t answer. Try again in a moment.");
       drafts.delete(key);
+      onRun((run) => ({ ...run, recalled: [...run.recalled, part], missed: [...run.missed, ...r.left_out.map((n) => r.lines[n - 1]!).filter(Boolean)] }));
       setState({ at: "compared", r });
       requestAnimationFrame(() => after.current?.focus());
     } catch (e) {
@@ -59,19 +90,37 @@ export function PartRecall({ skill, part, at, next, blocked, add, onNext, onClos
     }
   };
   const addMine = async () => {
-    if (added !== "no" || state.at !== "compared") return;
+    if (added !== "no" || (state.at !== "compared" && state.at !== "read")) return;
     setAdded("adding");
     const ok = await add(state.r.text, part, at);
     if (!live.current) return;
     setAdded(ok ? "yes" : "no");
+    if (ok) onRun((run) => ({ ...run, added: [...run.added, part] }));
     // The pressed button goes disabled and would drop his focus to the page.
     if (ok) requestAnimationFrame(() => after.current?.focus());
+  };
+
+  /** Where the skill's sources say what he left out: a search, at once, no AI. */
+  const readMissed = async () => {
+    if (state.at !== "compared") return;
+    const { r } = state;
+    const lines = r.left_out.map((n) => r.lines[n - 1]!).filter(Boolean);
+    setState({ at: "read", r, found: null });
+    try {
+      const found = await Promise.all(lines.map(async (line) => ({ line, p: (await ore<Passage[]>("recall-part", skill.id, opt("missed", line)))[0] })));
+      if (!live.current) return;
+      setState({ at: "read", r, found });
+      onRun((run) => ({ ...run, read: [...run.read, ...found.flatMap((f) => (f.p ? [{ line: f.line, title: f.p.title }] : []))] }));
+      requestAnimationFrame(() => after.current?.focus());
+    } catch (e) {
+      if (live.current) setState({ at: "read", r, found: [], why: errorText(e) });
+    }
   };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (blocked || escTaken(e)) return;
-      if (is(e, "finish") && state.at !== "compared") {
+      if (is(e, "finish") && (state.at === "write" || state.at === "failed")) {
         e.preventDefault();
         void compare();
       } else if (e.key === "Escape" && !e.metaKey && !e.ctrlKey && !e.altKey && state.at !== "comparing") {
@@ -92,6 +141,22 @@ export function PartRecall({ skill, part, at, next, blocked, add, onNext, onClos
         </button>
       </Hint>
     </div>
+  );
+  const addButton = (state.at === "compared" || state.at === "read") && (
+    <button className="btn" onClick={() => void addMine()} disabled={added !== "no"}>
+      {added === "yes" ? "Added to the note" : added === "adding" ? "Adding…" : "Add my wording to the note"}
+    </button>
+  );
+  // Each step's way on: the next part, or the recap once there is none.
+  const onward = (
+    <button ref={after} className="pill-btn" onClick={next ? onNext : onRecap}>
+      {next ? `Next: recall ${next}` : "End with a recap"}
+    </button>
+  );
+  const recapButton = (
+    <button className="btn ghost" onClick={onRecap}>
+      End with a recap
+    </button>
   );
   if (state.at === "compared") {
     const { r } = state;
@@ -119,12 +184,56 @@ export function PartRecall({ skill, part, at, next, blocked, add, onNext, onClos
         </div>
         <p className="quiet part-verdict">{r.left_out.length ? `The AI marked ${r.left_out.length === 1 ? "this line" : "these lines"} as left out.` : "Nothing central left out."}</p>
         <div className="part-acts">
-          <button className="btn" onClick={() => void addMine()} disabled={added !== "no"}>
-            {added === "yes" ? "Added to the note" : added === "adding" ? "Adding…" : "Add my wording to the note"}
-          </button>
-          <button ref={after} className="pill-btn" onClick={next ? onNext : onClose}>
-            {next ? `Next: recall ${next}` : "Back to the note"}
-          </button>
+          {addButton}
+          {r.left_out.length ? (
+            <button ref={after} className="pill-btn" onClick={() => void readMissed()}>
+              Read about what you missed
+            </button>
+          ) : (
+            onward
+          )}
+          <span className="fold-fill" />
+          {(next || r.left_out.length > 0) && recapButton}
+        </div>
+      </section>
+    );
+  }
+  if (state.at === "read") {
+    const { found, why } = state;
+    return (
+      <section className="part-recall read" aria-labelledby="part-recall-title">
+        {back}
+        <p className="eyebrow">Read about what you missed</p>
+        <h2 id="part-recall-title" className="sr-only">{part}: what your sources say about what you left out</h2>
+        {!found ? (
+          <Working label={`Looking in ${skill.name}’s sources`} />
+        ) : why ? (
+          <p className="part-error" role="alert">{why}</p>
+        ) : (
+          found.map(({ line, p }) => (
+            <div className="part-missed" key={line}>
+              <blockquote>{line}</blockquote>
+              {p ? (
+                <>
+                  <Hint text="Open it in the Reader at this passage">
+                    <button className="part-missed-source" onClick={() => onOpenAt(p.item, `q:${p.start}:${p.end}\n${p.text}`)}>
+                      {p.title}
+                      {p.heading && <span className="quiet"> · {p.heading}</span>}
+                    </button>
+                  </Hint>
+                  <p className="part-passage">{passageText(p.text)}</p>
+                </>
+              ) : (
+                <p className="quiet">None of {skill.name}’s sources says this in so many words. Your note is where it lives.</p>
+              )}
+            </div>
+          ))
+        )}
+        <div className="part-acts">
+          {addButton}
+          {onward}
+          <span className="fold-fill" />
+          {next && recapButton}
         </div>
       </section>
     );
@@ -149,6 +258,68 @@ export function PartRecall({ skill, part, at, next, blocked, add, onNext, onClos
             {state.why}
           </span>
         )}
+      </div>
+    </section>
+  );
+}
+
+/** The end of a run of recalls: what it did, in his words, and what might come next, each one press away. */
+export function RecallRecap({ skill, run, readNext, onDig, onReview, onOpenSource, onClose }: {
+  skill: Skill;
+  run: RecallRun;
+  /** The first source to read, when there is one. */
+  readNext?: Item;
+  onDig?: () => void;
+  onReview?: () => void;
+  onOpenSource: (id: string) => void;
+  onClose: () => void;
+}) {
+  const first = useRef<HTMLButtonElement>(null);
+  useFocusWhileMounted(first);
+  const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
+  const did = [
+    ...(run.recalled.length ? [`Recalled ${list([...new Set(run.recalled)])} from memory, then compared with your note`] : ["Nothing recalled this time. Your note is as you left it."]),
+    ...run.missed.slice(0, 3).map((l) => `Left out: “${l}”`),
+    ...[...new Set(run.read.map((r) => r.title))].map((t) => `Read about it in “${t}”`),
+    ...(run.added.length ? [`Added your wording to ${list([...new Set(run.added)])}`] : []),
+  ];
+  const choices = [
+    onDig && skill.goal && { label: "Dig: write the whole skill from memory", why: "Against your goal. The AI marks which ideas came and asks about the rest. Never a grade.", go: onDig },
+    readNext && { label: `Read next: ${readNext.title}`, why: [readNext.status === "reading" ? "Reading" : "Not started", readNext.author].filter(Boolean).join(" · "), go: () => onOpenSource(readNext.id) },
+    onReview && { label: `Review only ${skill.name}’s exercises`, why: run.missed.length ? "What you left out comes back best tested, not reread." : "Its exercises that are due.", go: onReview },
+    { label: "Back to the note", why: "", go: onClose },
+  ].filter((c): c is { label: string; why: string; go: () => void } => !!c);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !escTaken(e) && !e.metaKey && !e.ctrlKey && !e.altKey) (e.preventDefault(), onClose());
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+  return (
+    <section className="part-recall recap" aria-labelledby="part-recall-title">
+      <div className="skill-bar">
+        <Hint text={<>Back to the note <kbd>Esc</kbd></>}>
+          <button className="skill-back" onClick={onClose}>
+            <ArrowLeft size={14} aria-hidden="true" />
+            Note
+          </button>
+        </Hint>
+      </div>
+      <p className="eyebrow">Recall done</p>
+      <h2 id="part-recall-title">What next for {skill.name}?</h2>
+      <ul className="recap-did">
+        {did.map((d) => (
+          <li key={d}>{d}</li>
+        ))}
+      </ul>
+      <div className="recap-next" role="group" aria-label="What next">
+        {choices.map((c, i) => (
+          <button key={c.label} ref={i === 0 ? first : undefined} className="recap-choice" onClick={c.go}>
+            <span className="t">{c.label}</span>
+            {c.why && <span className="p">{c.why}</span>}
+          </button>
+        ))}
       </div>
     </section>
   );

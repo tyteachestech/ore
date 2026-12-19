@@ -19,13 +19,14 @@ import { addHighlight, addPoint, findAnnotation, readAnnotations, reviseAnnotati
 import { markTried, planTry } from "../src/tries.ts";
 import { tryLine } from "../src/ai/tries.ts";
 import { digAnswer, digAsk } from "../src/ai/dig.ts";
-import { recallPart } from "../src/ai/part-recall.ts";
+import { missedPassages, recallPart } from "../src/ai/part-recall.ts";
 import { noteParts, readPartRecalls } from "../src/parts.ts";
 import { endDig, readDigs, startDig } from "../src/digs.ts";
 import { setSkillLook } from "../src/skills.ts";
 import { findCard, listCards, writeNewCard } from "../src/cards.ts";
 import { addSnippet, addText } from "../src/ingest/index.ts";
 import { sha256 } from "../src/fsutil.ts";
+import { setItemArchived } from "../src/items.ts";
 import { createItem, findItem, keepPreviewVersion, markOpened, setItemStatus, setPrequestionAttempt, updateItemMeta, updatePrequestion } from "../src/items.ts";
 import { restoreFeed, unkeepPost } from "../src/feeds.ts";
 import { appendNote, setChapterRecall, setNotes, setRecall } from "../src/notes.ts";
@@ -1594,6 +1595,22 @@ describe("Recall a part of the skill note (D440)", () => {
     await expect(recallPart(lib, "learning", "Spacing", "Spread them.")).rejects.toThrow();
     expect(calls()).toBeGreaterThan(1);
     expect(readPartRecalls(lib, "learning")).toEqual([]);
+  });
+
+  test("what he missed is found in the skill's own sources, not another skill's, not an archived one, not his notes; no AI", async () => {
+    const lib = await tempLibrary();
+    const here = await addText(lib, "# Testing\n\nSpacing is fine.\n\nA wrong answer given with high confidence, once corrected, is remembered better: the hypercorrection effect.\n", { skills: ["learning"] });
+    await addText(lib, "# Other\n\nConfident wrong answers corrected stick, hypercorrection effect, confidence.\n", { skills: ["teaching"] });
+    const gone = await addText(lib, "# Old\n\nConfident mistakes corrected hardest, hypercorrection, confidence, corrected.\n", { skills: ["learning"] });
+    await setItemArchived(lib, gone.meta.id, true);
+    await setNotes(lib, { skill: "learning" }, "## Retrieval\n\nConfident mistakes get corrected hardest once you see the answer.\n");
+    fakeClaude([]);
+    const [p, ...rest] = missedPassages(lib, "learning", "Confident mistakes get corrected hardest once you see the answer.");
+    expect(rest).toEqual([]);
+    expect(p).toMatchObject({ item: here.meta.id, title: "Testing" });
+    expect(p!.text).toContain("hypercorrection effect");
+    expect(missedPassages(lib, "learning", "Nothing about this zebra.")).toEqual([]);
+    expect(calls()).toBe(0);
   });
 
   test("an empty try, an unknown part or a part with nothing under it is refused before the mole is asked", async () => {

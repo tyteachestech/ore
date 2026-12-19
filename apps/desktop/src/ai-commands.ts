@@ -12,7 +12,7 @@ export function answersWithAi(args: string[]): boolean {
   if (name === "recall") return args.includes("--feedback");
   if (name === "tried") return args.includes("--line");
   if (name === "dig") return args.some((a) => a === "--ask" || a.startsWith("--answer"));
-  if (name === "recall-part") return !args.includes("--list");
+  if (name === "recall-part") return !args.some((a) => a === "--list" || a.startsWith("--missed"));
   if (name === "check") return !args.some((a) => a === "--covered" || a.startsWith("--covered="));
   return ANSWERS.has(name!);
 }

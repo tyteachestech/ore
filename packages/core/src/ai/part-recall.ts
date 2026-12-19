@@ -5,6 +5,8 @@ import { getNotes } from "../notes.ts";
 import { keepPartRecall, noteParts, type PartRecall } from "../parts.ts";
 import { loadSkills } from "../skills.ts";
 import { runAgent } from "./adapter.ts";
+import { retrieve, type Passage } from "./ask.ts";
+import { listItems } from "../items.ts";
 
 export const PartRecallOutput = z.strictObject({
   came: z.array(z.number().int()),
@@ -35,4 +37,13 @@ export async function recallPart(lib: Library, skill: string, heading: string, t
     },
   });
   return withLock(paths.lock(lib), () => keepPartRecall(lib, skill, { part: part.heading, text: t, lines: part.lines, came: data.came, left_out: data.left_out, ai }));
+}
+
+/** Where his sources say a line he left out (D-new-part-recall, read what you missed): the skill's sources' passages
+ *  that match it best, at most `max`, his own notes left out (the line came from his note). No AI: a search. */
+export function missedPassages(lib: Library, skill: string, line: string, max = 1): Passage[] {
+  const ids = listItems(lib).filter((i) => i.meta.skills.includes(skill) && !i.meta.archived_at).map((i) => i.meta.id);
+  if (!ids.length) return [];
+  // His notes and highlights on those sources come back too, uncapped: ask for every match, then keep the sources' own text.
+  return retrieve(lib, line, Infinity, ids).filter((p) => !p.from).slice(0, max);
 }

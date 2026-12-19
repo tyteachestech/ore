@@ -5185,3 +5185,18 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .part-verdict { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
 .mac .skill-main.recall-main { grid-column: 3 / -1; }
 .mac.solo .skill-main.recall-main { grid-column: 2; }
+.part-acts .btn.ghost { background: none; color: var(--muted); }
+.part-acts .btn.ghost:hover { background: var(--bg-hover); color: var(--text); }
+.part-missed + .part-missed { margin-top: 28px; }
+.part-missed blockquote { margin: 0 0 14px; padding-left: 14px; border-left: 3px solid var(--skill, var(--accent)); font-size: 18px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.part-missed-source { display: block; max-width: 100%; margin: 0 0 8px -6px; padding: 3px 6px; border-radius: 6px; text-align: left; font-weight: 500; overflow-wrap: anywhere; }
+.part-missed-source:hover { background: var(--bg-hover); }
+.part-passage { margin: 0; padding: 14px 16px; border-radius: 10px; background: var(--bg-hover); font-family: var(--font-read); font-size: 15px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.recap-did { margin: 10px 0 22px; padding-left: 18px; line-height: 1.6; }
+.recap-did li { overflow-wrap: anywhere; }
+.recap-did li::marker { color: var(--skill, var(--accent)); }
+.recap-next { display: flex; flex-direction: column; gap: 6px; }
+.recap-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 14px; border-radius: 10px; background: var(--bg-hover); text-align: left; }
+.recap-choice:hover { filter: brightness(1.12); }
+.recap-choice .t { font-weight: 500; overflow-wrap: anywhere; }
+.recap-choice .p { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }

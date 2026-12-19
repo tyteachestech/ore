@@ -207,7 +207,7 @@ journey("skill page side panel: its button and ⌥⌘S hide it and the note keep
 // The canned AI's answer (e2e/ai/recall-part.json) marks the last of these four lines as left out.
 const RECALL_NOTE = "## Retrieval\n\nPulling an answer out of memory changes the memory.\n\nRereading only makes the page feel familiar.\n\n- A failed attempt still helps, as long as the answer follows.\n- Confident mistakes get corrected hardest once you see the answer.\n\n## Nothing yet\n\n## Spacing\n\nThe same minutes work harder when they are spread out.\n";
 
-journey("skill note Recall (D-new-part-recall): beside each part with lines, it hides the note and the list while he writes, keeps his draft through Esc, says a failed compare in place, then marks what he left out; his wording goes into that part with ⌘Z, and Next recalls the next part", async (page) => {
+journey("skill note Recall (D-new-part-recall): note and list hidden while he writes a part, the AI marks what he left out, his sources show where it is said, his wording goes in with ⌘Z, Next and a recap end the run", async (page) => {
   const was = ((await ore("notes", "--skill", "learning")) as { text: string }).text;
   await ore("notes", "--skill", "learning", "--set", RECALL_NOTE);
   try {
@@ -250,23 +250,58 @@ journey("skill note Recall (D-new-part-recall): beside each part with lines, it 
     await out.waitFor();
     if (!(await out.innerText()).startsWith("Confident mistakes get corrected hardest")) throw new Error(`marked as left out: ${await out.innerText()}`);
     const next = page.getByRole("button", { name: "Next: recall Spacing" });
-    await until("Next takes the keys", () => next.evaluate((e) => e === document.activeElement));
+    const read = page.getByRole("button", { name: "Read about what you missed" });
+    await until("with a line left out, reading about it is the way on, and takes the keys", () => read.evaluate((e) => e === document.activeElement));
 
     // His wording goes at the end of that part, before the next heading, and ⌘Z takes it back.
     await page.getByRole("button", { name: "Add my wording to the note" }).click();
     await page.getByRole("button", { name: "Added to the note" }).waitFor();
     const note = async () => ((await ore("notes", "--skill", "learning")) as { text: string }).text;
     await until("the wording is in Retrieval", async () => /see the answer\.\n\nPulling it out of memory is what makes it stick\.[\s\S]*\n## Nothing yet/.test(await note()));
-    await until("the button that was pressed hands the keys to Next", () => next.evaluate((e) => e === document.activeElement));
+    await until("the button that was pressed hands the keys on", () => read.evaluate((e) => e === document.activeElement));
     await page.keyboard.press("Meta+z");
     await until("⌘Z takes the wording back out", async () => !(await note()).includes("what makes it stick"));
 
-    await next.focus();
+    // Where his sources say what he left out: a search, no AI; its source opens at that passage.
+    await read.press("Enter");
+    const missed = page.locator(".part-missed");
+    await missed.locator(".part-passage", { hasText: "hypercorrection effect" }).waitFor();
+    if (!(await missed.locator("blockquote").innerText()).startsWith("Confident mistakes")) throw new Error("the passage is not under the line he left out");
+    await missed.locator(".part-missed-source").click();
+    await page.locator(".doc-head").waitFor();
+    await until("the Reader is at that passage", () =>
+      page.locator(".doc p", { hasText: "hypercorrection effect" }).first().evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }),
+    );
+    // Back from the Reader (its jump first, then the page) is back where he was, the passage still there.
+    await until("back is back on the passage", async () => {
+      if (await page.locator(".doc-head").count()) await page.keyboard.press("Meta+BracketLeft");
+      return (await missed.locator(".part-passage").count()) > 0;
+    });
+    await page.keyboard.press("Escape");
+    await page.locator(".skill-note").waitFor();
+
+    await marks.first().click();
+    await page.getByRole("textbox", { name: "Retrieval" }).fill("Pulling it out of memory is what makes it stick.");
+    await page.keyboard.press("Meta+Enter");
+    await page.locator(".part-compare li.left-out").waitFor();
+    await read.click();
+    await until("after reading, Next takes the keys", () => next.evaluate((e) => e === document.activeElement));
     await page.keyboard.press("Enter");
     await page.getByRole("textbox", { name: "Spacing" }).waitFor();
     await page.keyboard.press("Escape");
     await page.locator(".skill-note").waitFor();
     await until("focus is back on Spacing's Recall", () => marks.nth(1).evaluate((e) => e === document.activeElement));
+    // A run ends with a recap: what it did, and each way on one press away.
+    await marks.first().click();
+    await page.getByRole("textbox", { name: "Retrieval" }).fill("Pulling it out of memory is what makes it stick.");
+    await page.keyboard.press("Meta+Enter");
+    await page.getByRole("button", { name: "End with a recap" }).click();
+    const did = await page.locator(".recap-did li").allInnerTexts();
+    if (!did[0]?.startsWith("Recalled Retrieval") || !did.some((d) => d.startsWith("Left out: “Confident mistakes"))) throw new Error(`the recap says: ${did.join(" | ")}`);
+    const ways = await page.getByRole("group", { name: "What next" }).locator(".recap-choice .t").allInnerTexts();
+    if (ways.at(-1) !== "Back to the note" || !ways.some((w) => w.startsWith("Review only Learning"))) throw new Error(`what next: ${ways.join(" | ")}`);
+    await page.keyboard.press("Escape");
+    await page.locator(".skill-note").waitFor();
     // In a window too narrow for the side column the recall keeps the note's column, not a gutter.
     await page.setViewportSize({ width: 900, height: 760 });
     await marks.first().click();

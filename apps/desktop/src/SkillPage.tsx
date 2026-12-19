@@ -33,7 +33,7 @@ import { Forge, Tools, TryingNow, TryPage, useTries, type Sub } from "./Forge";
 import { passageText } from "./text";
 import { ExerciseText } from "./ExerciseText";
 import { askDig, digLeft, DigPopup, useDigAsked } from "./Dig";
-import { PartRecall } from "./PartRecall";
+import { dropHeld, newRun, PartRecall, RecallRecap, useHeld, type RecallRun } from "./PartRecall";
 import { noteParts, type NotePart } from "../../../packages/core/src/note-parts";
 
 type Props = {
@@ -55,6 +55,8 @@ type Props = {
   onReview: (item: string) => void;
   /** Opens a source that answers, or may answer, a question (D75). */
   onOpenSource: (id: string) => void;
+  /** Opens a source at a passage (`q:start:end` and its words, as a citation does). */
+  onOpenAt?: (id: string, at: string) => void;
   /** After a source was added from a question's research, or a question was added. */
   onAdded: () => void;
   /** Opens the add-source panel, filing into this skill. */
@@ -88,7 +90,7 @@ type Props = {
 /** A skill's page (D46). On the Mac the note is the page (D437): one tab row, Note beside the
  *  lists of sources, over a single scroll; his try, his questions (D47) and the note's outline sit in a quiet side
  *  column he can hide. The iPhone keeps its one column, the note behind its own row. */
-export function SkillPage({ skill, view, sources, search, targets, blocked, onOpen, onQuestion, onMatches, onReview, onOpenSource, onAdded, onAddSource, onSkillChanged, importance, onBringBack, notify, findInNote, onFound, children, shelf, onReviewSkill, phone, sub, onSub }: Props) {
+export function SkillPage({ skill, view, sources, search, targets, blocked, onOpen, onQuestion, onMatches, onReview, onOpenSource, onOpenAt, onAdded, onAddSource, onSkillChanged, importance, onBringBack, notify, findInNote, onFound, children, shelf, onReviewSkill, phone, sub, onSub }: Props) {
   const tries = useTries(skill.id, notify, typeof sub === "string" && sub.startsWith("try:") ? sub.slice(4) : undefined);
   const ref = useMemo(() => ({ skill: skill.id }), [skill.id]);
   const notes = useNotes(ref, notify);
@@ -119,7 +121,10 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
   // The closed-book popup: the D41 warm-up, or the Dig at his goal (D325).
   const [recalling, setRecalling] = useState<"warm" | "goal" | null>(null);
   /** The part of the note he is writing from memory (D440), by its place among the parts. */
-  const [partAt, setPartAt] = useState<number | null>(null);
+  const [partAt, setPartAt] = useHeld<number | null>(`${skill.id} part`, null);
+  /** One run of recalls, part after part, and whether its recap shows. */
+  const [run, setRun] = useHeld<RecallRun>(`${skill.id} run`, newRun);
+  const [recap, setRecap] = useHeld(`${skill.id} recap`, false);
   // The iPhone's sheets: one open at a time, at its medium height first.
   const [sheet, setSheetState] = useState<"sources" | "questions" | "contents" | null>(null);
   const [large, setLarge] = useState(false);
@@ -150,7 +155,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (blocked || recalling || partAt !== null) return;
+      if (blocked || recalling || partAt !== null || recap) return;
       if (isNotes(e)) {
         e.preventDefault();
         editor.current?.focus();
@@ -341,7 +346,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
     if (phone) return;
     const regions = () => [pageRef.current?.querySelector<HTMLElement>(".skill-bar :is([aria-selected='true'], .skill-back, .skill-contents)"), pageRef.current?.querySelector<HTMLElement>(".skill-main [contenteditable='true'], .skill-main .list"), railRef.current?.querySelector<HTMLElement>("button:not([tabindex='-1'])")];
     const onKey = (e: KeyboardEvent) => {
-      if (blocked || recalling || partAt !== null || onSubPage) return;
+      if (blocked || recalling || partAt !== null || recap || onSubPage) return;
       if (is(e, "go-toread")) pick("toread");
       else if (is(e, "go-done")) pick("done");
       else if (is(e, "side-panel")) (e.preventDefault(), e.stopPropagation(), toggleRail(true));
@@ -456,7 +461,10 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
   const parts = useMemo(() => noteParts_.map((p) => ({ depth: p.depth, text: p.heading })), [noteParts_]);
   /** The part after `i` with lines under it, for "Next: recall …". */
   const nextPart = (i: number) => noteParts_.findIndex((p, j) => j > i && p.lines.length > 0);
+  /** He is done with part `i`: what it showed goes (a recall started there again starts fresh). */
+  const leavePart = (i: number) => dropHeld(`${skill.id} ${i} `);
   const endRecall = (i: number) => {
+    leavePart(i);
     setPartAt(null);
     // Back beside the part he recalled, once the note is drawn again (its editor is made over some frames): its Recall
     // knows which drawn heading is that part.
@@ -601,7 +609,19 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
           )}
         </>
       ) : (
-        partAt !== null && noteParts_[partAt] ? (
+        recap ? (
+          <div className="skill-grid"><div className="skill-main recall-main">
+          <RecallRecap
+            skill={skill}
+            run={run}
+            readNext={shelf?.toread[0]}
+            onDig={skill.goal ? () => (setRecap(false), setRecalling("goal")) : undefined}
+            onReview={onReviewSkill && (() => (setRecap(false), onReviewSkill()))}
+            onOpenSource={(id) => (setRecap(false), onOpenSource(id))}
+            onClose={() => (setRecap(false), focusNote())}
+          />
+          </div></div>
+        ) : partAt !== null && noteParts_[partAt] ? (
           <div className="skill-grid"><div className="skill-main recall-main">
           <PartRecall
             key={partAt}
@@ -611,7 +631,11 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
             blocked={blocked}
             next={nextPart(partAt) >= 0 ? noteParts_[nextPart(partAt)]!.heading : undefined}
             add={(t, h, at) => notes.append(t, h, at)}
-            onNext={() => setPartAt(nextPart(partAt))}
+            run={run}
+            onRun={setRun}
+            onOpenAt={onOpenAt ?? ((id) => onOpenSource(id))}
+            onRecap={() => (leavePart(partAt), setPartAt(null), setRecap(true))}
+            onNext={() => (leavePart(partAt), setPartAt(nextPart(partAt)))}
             onClose={() => endRecall(partAt)}
           />
           </div></div>
@@ -664,7 +688,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
                   )}
                   <NoteBody notes={notes} editorRef={editor} targets={targets} onOpen={onOpen} folds={`skill:${skill.id}`} label="Skill note" placeholder={notes.text === "" ? "Or just start writing. Type / for blocks." : "Type / for blocks, [[ to link."} />
                   <LinkedFrom target={ref} onOpen={onOpen} />
-                  <RecallMarks host={noteCol} parts={noteParts_} onRecall={setPartAt} />
+                  <RecallMarks host={noteCol} parts={noteParts_} onRecall={(i) => (dropHeld(`${skill.id} `), setRun(newRun()), setPartAt(i))} />
                 </section>
               </div>
             )}
