@@ -3,7 +3,7 @@ import { afterStep, pickPart, planTen } from "../src/ten-minutes";
 
 const part = (heading: string, lines: string[] = ["a line"]) => ({ heading, lines });
 
-describe("Ten minutes (D-new-ten-minutes)", () => {
+describe("Ten minutes (D442)", () => {
   test("picks a part never recalled first, in the note's order, and skips parts with no lines", () => {
     expect(pickPart([part("Empty", []), part("Spacing"), part("Retrieval")], [{ part: "Spacing", at: "2026-12-01T00:00:00Z" }])).toBe(2);
   });

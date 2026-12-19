@@ -5202,7 +5202,7 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .recap-choice .t { font-weight: 500; overflow-wrap: anywhere; }
 .recap-choice .p { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 
-/* Ten minutes (D-new-ten-minutes): the strip says where he is; Stop replaces the steps' own way back to the note. */
+/* Ten minutes (D442): the strip says where he is; Stop replaces the steps' own way back to the note. */
 .mac .skill-ten { margin-left: 10px; background: var(--bg-hover); vertical-align: 1px; }
 .ten-strip { display: flex; align-items: flex-start; gap: 12px; max-width: var(--note); margin: 0 0 24px; }
 .ten-segs { flex: 1; display: grid; gap: 6px; min-width: 0; }

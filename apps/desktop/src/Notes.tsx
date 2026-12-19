@@ -32,7 +32,7 @@ type MyNotes = {
   /** Writes a pending edit now; false when the save failed (already reported). Every other write
    *  to notes.md waits for it. */
   flush: () => Promise<boolean>;
-  /** `ore notes --append` under `heading` (`at`: the note's part of that place, from 0, D-new-part-recall); resolves
+  /** `ore notes --append` under `heading` (`at`: the note's part of that place, from 0, D441); resolves
    *  false when it failed (already reported). */
   append: (text: string, heading: string, at?: number) => Promise<boolean>;
   /** Takes the full text a CLI call returned (recall, chapter recall, append). */

@@ -1,4 +1,4 @@
-/** Ten minutes on one skill (D-new-ten-minutes): recall a part, read what you missed, your try, a recap. Each step is
+/** Ten minutes on one skill (D442): recall a part, read what you missed, your try, a recap. Each step is
  *  skippable and Stop or Esc ends it; it is a button on the skill page, never where the page opens. */
 export type TenStep = "recall" | "read" | "try" | "recap";
 export type Ten = { steps: TenStep[]; at: TenStep; part: number | null };

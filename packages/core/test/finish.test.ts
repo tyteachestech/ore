@@ -73,7 +73,7 @@ describe("prequestion attempts and free recall (D18)", () => {
     expect(appendNoteText("FIRST.\n\n## Recall\n\nOther.", "FIRST. More.", "Recall", "FIRST.")).toBe("FIRST.\n\n## Recall\n\nOther.\n\nFIRST. More.");
   });
 
-  test("his wording of a recalled part goes at the end of that part, found by its place, whatever its level (D-new-part-recall)", () => {
+  test("his wording of a recalled part goes at the end of that part, found by its place, whatever its level (D441)", () => {
     const note = "# Learning\n\nIntro.\n\n## Spacing\n\n### Examples\n\nGaps.\n\n## Mixing\n\n### Examples ##\n\nMix.\n";
     // The second "Examples" (part 4), its closing #s and all: never the first, never a new section.
     expect(appendNoteText(note, "Mine.", "Examples", undefined, 4)).toBe("# Learning\n\nIntro.\n\n## Spacing\n\n### Examples\n\nGaps.\n\n## Mixing\n\n### Examples ##\n\nMix.\n\nMine.");

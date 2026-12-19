@@ -126,7 +126,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
   /** One run of recalls, part after part, and whether its recap shows. */
   const [run, setRun] = useHeld<RecallRun>(`${skill.id} run`, newRun);
   const [recap, setRecap] = useHeld(`${skill.id} recap`, false);
-  /** Ten minutes on this skill, while it runs (D-new-ten-minutes), and whether its recall is at Read what you missed. */
+  /** Ten minutes on this skill, while it runs (D442), and whether its recall is at Read what you missed. */
   const [ten, setTen] = useHeld<Ten | null>(`${skill.id} ten`, null);
   const [reading, setReading] = useState(false);
   /** Bumped when the strip goes back to Recall: the recall starts again from its field, not where it was. */
@@ -402,7 +402,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
   }, [railShown]);
   /** The caret into the note once its editor is drawn: on a tab just switched to Note it mounts a few frames later. */
   /** Back on the note, the caret goes into it where he was reading, once his place is back: the editor's own focus
-   *  scrolled to its caret at the top, and on a slow machine it landed after the place was put back (F-new-note-focus-scroll). */
+   *  scrolled to its caret at the top, and on a slow machine it landed after the place was put back (F2186). */
   const focusNote = () => {
     let n = 0;
     const go = () => {
@@ -965,7 +965,7 @@ function useStats(skill: string): SkillStats | null {
 /** A goal's longest (D102; core checks it on write). */
 const GOAL_MAX = 140;
 
-function Goal({ skill, lastTry, onTry, onChanged, notify, tools, ten }: { skill: Skill; lastTry: string | null; onTry: () => void; onChanged: () => void; notify: Notify; tools: ReactNode; /** Ten minutes, beside Dig (D-new-ten-minutes). */ ten?: ReactNode }) {
+function Goal({ skill, lastTry, onTry, onChanged, notify, tools, ten }: { skill: Skill; lastTry: string | null; onTry: () => void; onChanged: () => void; notify: Notify; tools: ReactNode; /** Ten minutes, beside Dig (D442). */ ten?: ReactNode }) {
   const [draft, setDraft] = useState<string | null>(null);
   const goalRef = useRef<HTMLElement>(null);
   useFocusBack(draft !== null, goalRef);
@@ -1183,7 +1183,7 @@ function RecallMarks({ host, parts, onRecall }: { host: { current: HTMLElement |
           const words = document.createRange();
           words.selectNodeContents(h);
           // After the last line's words: a heading that wraps has its Recall at its end, in the room headings keep
-          // free at their right (F-new-recall-long-heading).
+          // free at their right (F2185).
           const lines = [...words.getClientRects()].filter((x) => x.width > 0);
           const last = lines.filter((x) => x.bottom >= Math.max(...lines.map((y) => y.bottom)) - 2);
           const end = Math.max(...last.map((x) => x.right), r.left);
@@ -1742,7 +1742,7 @@ function SkillRecall({ skill, blocked, append, onClose }: { skill: Skill; blocke
   );
 }
 
-/** Where Ten minutes is (D-new-ten-minutes): one segment per step with its planned minutes, the one he is on lit.
+/** Where Ten minutes is (D442): one segment per step with its planned minutes, the one he is on lit.
  *  A segment takes him to that step, so any step can be skipped; Read is reached from the compare. Stop or Esc ends it. */
 function TenStrip({ skill, ten, at, onStep, onStop }: { skill: Skill; ten: Ten; at: TenStep; onStep: (s: TenStep) => void; onStop: () => void }) {
   const name: Record<TenStep, string> = { recall: "Recall a part", read: "Read what you missed", try: "Your try", recap: "Recap" };

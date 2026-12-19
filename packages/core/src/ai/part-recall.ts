@@ -39,7 +39,7 @@ export async function recallPart(lib: Library, skill: string, heading: string, t
   return withLock(paths.lock(lib), () => keepPartRecall(lib, skill, { part: part.heading, text: t, lines: part.lines, came: data.came, left_out: data.left_out, ai }));
 }
 
-/** Where his sources say a line he left out (D-new-part-recall, read what you missed): the skill's sources' passages
+/** Where his sources say a line he left out (D441, read what you missed): the skill's sources' passages
  *  that match it best, at most `max`, his own notes left out (the line came from his note). No AI: a search. */
 export function missedPassages(lib: Library, skill: string, line: string, max = 1): Passage[] {
   const ids = listItems(lib).filter((i) => i.meta.skills.includes(skill) && !i.meta.archived_at).map((i) => i.meta.id);

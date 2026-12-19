@@ -207,7 +207,7 @@ journey("skill page side panel: its button and ⌥⌘S hide it and the note keep
 // The canned AI's answer (e2e/ai/recall-part.json) marks the last of these four lines as left out.
 const RECALL_NOTE = "## Retrieval\n\nPulling an answer out of memory changes the memory.\n\nRereading only makes the page feel familiar.\n\n- A failed attempt still helps, as long as the answer follows.\n- Confident mistakes get corrected hardest once you see the answer.\n\n## Nothing yet\n\n## Spacing\n\nThe same minutes work harder when they are spread out.\n";
 
-journey("skill note Recall (D-new-part-recall): note and list hidden while he writes a part, the AI marks what he left out, his sources show where it is said, his wording goes in with ⌘Z, Next and a recap end the run", async (page) => {
+journey("skill note Recall (D441): note and list hidden while he writes a part, the AI marks what he left out, his sources show where it is said, his wording goes in with ⌘Z, Next and a recap end the run", async (page) => {
   const was = ((await ore("notes", "--skill", "learning")) as { text: string }).text;
   await ore("notes", "--skill", "learning", "--set", RECALL_NOTE);
   try {
@@ -315,7 +315,7 @@ journey("skill note Recall (D-new-part-recall): note and list hidden while he wr
   }
 });
 
-journey("skill page Ten minutes (D-new-ten-minutes): a button, never the opening; a strip of planned steps, the part he has not recalled, read what he missed, a check-in on his try, a recap; every step skippable, Stop and Esc end it", async (page) => {
+journey("skill page Ten minutes (D442): a button, never the opening; a strip of planned steps, the part he has not recalled, read what he missed, a check-in on his try, a recap; every step skippable, Stop and Esc end it", async (page) => {
   const was = ((await ore("notes", "--skill", "learning")) as { text: string }).text;
   // Nothing to recall and nothing being tried: no Ten minutes.
   await ore("notes", "--skill", "learning", "--set", "## Only a heading\n");
@@ -396,7 +396,7 @@ journey("skill page Ten minutes (D-new-ten-minutes): a button, never the opening
   }
 });
 
-journey("skill page at its worst (D440, D-new-ten-minutes): an empty skill opens on Start with nothing broken; a title that never breaks wraps in Read next and the recall; every row says its kind", async (page) => {
+journey("skill page at its worst (D440, D442): an empty skill opens on Start with nothing broken; a title that never breaks wraps in Read next and the recall; every row says its kind", async (page) => {
   const empty = (await ore("skills", "add", "Worst Case Skill")) as { id: string };
   await page.reload();
   await page.locator(".sidebar .side-item", { hasText: "Worst Case Skill" }).first().click();

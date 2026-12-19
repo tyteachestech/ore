@@ -40,7 +40,7 @@ export function appendNoteText(current: string, text: string, heading: string, g
   const lines = current.split("\n");
   // Headings in fenced code are code: a recall never lands inside a code block.
   const prose = proseLines(current);
-  // A part of the skill note he recalled (D-new-part-recall): the part-th part heading, at its own level, if it still
+  // A part of the skill note he recalled (D441): the part-th part heading, at its own level, if it still
   // has that name; its end is the next heading of its level or above.
   const p = part === undefined ? undefined : partHeads(prose)[part];
   if (part !== undefined && p?.heading !== heading.trim()) throw new Error(`the note's part ${part + 1} is no longer "${heading.trim()}"`);

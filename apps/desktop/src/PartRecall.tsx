@@ -55,7 +55,7 @@ export function PartRecall({ skill, part, at, next, blocked, add, onRun, onOpenA
   /** Ends the run with what it did and what might come next. */
   onRecap: () => void;
   onClose: () => void;
-  /** Inside Ten minutes (D-new-ten-minutes): each view says its step, and the way on is the session's next step. */
+  /** Inside Ten minutes (D442): each view says its step, and the way on is the session's next step. */
   ten?: { step: (s: "recall" | "read") => string; onward: string; go: () => void; onPhase: (read: boolean) => void };
 }) {
   const keys = useKeymap();
