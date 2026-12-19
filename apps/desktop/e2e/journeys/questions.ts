@@ -213,7 +213,9 @@ journey("question panel: ⌘Z after Not answered here on its last question puts 
     await row.getByText(passage, { exact: false }).waitFor();
     const inBookFace = await row.locator(".cp-quote").evaluate((el) => {
       const css = getComputedStyle(el);
-      return css.fontFamily === css.getPropertyValue("--font-serif").trim();
+      // WebKit writes the computed names without their quotes ("Bitstream Charter" becomes Bitstream Charter).
+      const names = (v: string) => v.replace(/["']/g, "").trim();
+      return names(css.fontFamily) === names(css.getPropertyValue("--font-serif"));
     });
     if (!inBookFace) throw new Error("the question’s quoted passage lost the book face");
     await page.getByRole("button", { name: "Filter collected" }).click();
