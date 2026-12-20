@@ -1758,8 +1758,12 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const scroll = scrollRef.current;
     if (!ready || !scroll) return;
     let back = () => {};
+    // How far down the page the text starts: what lies above it (the head, the prequestions) moves his place.
+    const textTop = () => (docEl.current && pageRef.current ? docEl.current.getBoundingClientRect().top - pageRef.current.getBoundingClientRect().top : 0);
+    let textAt = 0;
     const take = () => {
       if (docEl.current) back = placeOf(scroll, docEl.current);
+      textAt = textTop();
     };
     take();
     // A book's front matter opened for a passage in it (`unfold`) grows the page the same way.
@@ -1768,7 +1772,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       requestAnimationFrame(() => requestAnimationFrame(() => void (unfolded.current = false)));
     };
     docEl.current?.addEventListener("unfold", onUnfold);
-    const ro = new ResizeObserver(() => {
+    const ro = new ResizeObserver((changed) => {
+      // The page alone changed and the text starts where it did: the change is below him (room made for a jump).
+      if (changed.every((c) => c.target === pageRef.current) && Math.abs(textTop() - textAt) < 1) return;
       // Not when the page grew because a folded transcript opened to show a passage: the passage is where he
       // was taken, and putting the old place back threw it off the window (Codex UX sweep 12).
       if (unfolded.current) unfolded.current = false;
@@ -1777,8 +1783,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     });
     ro.observe(scroll);
     // The text growing or shrinking under him too: a picture above his place that loads late pushes it down,
-    // and WebKit does not hold the page still for it as Chromium does (F444).
+    // and WebKit does not hold the page still for it as Chromium does (F444). And what lies above the text: the
+    // source's head changes height too, as the library is read again (F2236).
     if (docEl.current) ro.observe(docEl.current);
+    if (pageRef.current) ro.observe(pageRef.current);
     scroll.addEventListener("scroll", take, { passive: true });
     const doc = docEl.current;
     // And once the text he scrolled to is laid out (slabs.ts): taken on the scroll alone, a place in text still

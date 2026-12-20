@@ -185,7 +185,9 @@ function readCatalog<T>(lib: Library, read: (db: Database) => T): T | undefined 
   let db: Database | undefined;
   try {
     db = new Database(paths.index(lib), { readonly: true });
-    db.exec("pragma busy_timeout = 0");
+    // A writer never blocks this read (WAL). What does is an `ore` process closing the index last, which locks it
+    // for a few milliseconds to checkpoint: never waiting turned that into "no saved list" (F2237).
+    db.exec("pragma busy_timeout = 500");
     return read(db);
   } catch { return; }
   finally { db?.close(); }
