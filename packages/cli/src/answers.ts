@@ -1,7 +1,8 @@
 // What each command's `--json` answer holds, described once: each name here is the type the library or the
 // command itself builds the answer with, so a field renamed there is a type error in every screen that reads it.
-// Types only. The app (apps/desktop/src/ore.ts) imports these and nothing else from here; before this file it
-// kept its own copies, and one had drifted (a search hit's `item` and `snippet`).
+// Types, and `touches`: what each write changes, by the key of what the screens show. The app (apps/desktop/src/ore.ts)
+// imports these and nothing else from here; before this file it kept its own copies, and one had drifted (a search
+// hit's `item` and `snippet`).
 import type {
   AnchoredAnnotation, archiveSkill, setItemArchived, setItemPinned, askAboutCard, attachAudiobook, chapterRecallFeedback, cardHistory, DiagramResult, explainTerm, gradeAnswer, importOnPhone, importOpml, itemCardSkills, NotesResult, QuestionView, readExerciseChat, recallFeedback, recapAt, research, sourceExcerpt, transcriptOf, TryView,
 } from "@ore/core";
@@ -90,3 +91,52 @@ export type { SyncCode } from "./cmd-sync.ts";
 export type SyncStatus = import("@ore/core/sync/mac").SyncStatus;
 /** `ore sync local --confirm`. */
 export type SyncMove = Awaited<ReturnType<typeof import("@ore/core/sync/mac").moveLocal>>;
+
+/** What a write changes, by the key of the answer a screen shows (apps/desktop/src/store.ts): `sources/<id>` a
+ *  source's row, `sources` every row; and, read by screens not yet on the store, which wake them all: `names` (a
+ *  note's Linked from names skills and sources, Codex sweep 5), `questions` (a skill page's questions and counts:
+ *  a source filed in or out, an exercise retired, Codex sweeps 3 and 4) and `today` (Home, Today and Review count
+ *  toward the goal, Codex sweep 4). Reads, and writes no screen shows, touch nothing. A new write command a screen
+ *  shows gets its keys here, beside its answer: before, a hand-kept table in the app said which command woke which
+ *  screen, apart from the commands themselves. */
+export function touches(args: readonly string[]): string[] {
+  const has = (flag: string) => args.some((a) => a === flag || a.startsWith(`${flag}=`));
+  const [command, sub] = args;
+  const row = (id: string | undefined) => (id && !id.startsWith("-") ? [`sources/${id}`] : ["sources"]);
+  switch (command) {
+    case "archive":
+      return [...row(args[1]), "questions", "today"];
+    // Each writes what a list row shows of its source (packages/core/src/catalog.ts `rowFor`): its status, when it
+    // was opened (To read's order), its text's words, its recording or tables. A highlight's count, a note and its
+    // links are left out for now: saved as he reads and types, and the Reader asks for its row to be read again
+    // after them itself (`onChanged`), until the Reader's slice moves those onto the store.
+    case "status":
+    case "pin":
+    case "opened":
+    case "reimport":
+    case "audiobook":
+    case "cut":
+    case "page-text":
+      return row(args[1]);
+    case "tables":
+      return args.includes("--status") ? [] : row(args[1]);
+    case "suggested-skill":
+      return [...row(args[1]), "questions"];
+    case "edit":
+      return [...row(args[1]), ...(has("--title") ? ["names"] : []), ...(has("--skills") || has("--filing") ? ["questions"] : [])];
+    case "course":
+      if (sub === "archive") return ["sources", "questions", "today"];
+      if (sub === "set") return ["sources", ...(has("--title") ? ["names"] : []), ...(has("--skills") ? ["questions"] : [])];
+      return [];
+    // A skill's goal, colour, icon or priority names nothing a screen shows of another.
+    case "skills":
+      if (sub === "rm" || sub === "restore" || sub === "archive") return ["names", "questions", "today"];
+      return sub === "set" && has("--name") ? ["names"] : [];
+    case "goal":
+      return ["today"];
+    case "card":
+      return sub === "retire" || sub === "restore" ? ["questions", "today"] : [];
+    default:
+      return [];
+  }
+}

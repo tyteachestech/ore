@@ -1,5 +1,5 @@
 import { change, type Change } from "./change";
-import { readGuard } from "./reads";
+import { sourceKeys, sourcesOf, store as windowStore, type Store } from "./store";
 import type { Item, SourceList, ore } from "./ore";
 import { errorText, type Notify } from "./util";
 
@@ -34,12 +34,19 @@ type Lists = {
   confirmed?: () => void;
   /** A phone refreshes its skills and capture queue independently of the titles. */
   alongside?: () => { read: Promise<() => void>; error: (message: string | null) => void }[];
+  /** The window's store (store.ts) unless a test brings its own. */
+  store?: Store;
 };
 
 /** One reader on both devices. A change settling across a full read owes a full
  *  read, even if that change only wrote one row. A launch preview never pays it. */
 export function sourceLists(io: Lists) {
-  const guard = readGuard();
+  const store = io.store ?? windowStore;
+  // Which reads land, against every write to a source, from this list or any other screen (store.ts).
+  const guard = store.reader(["sources"]);
+  // Read again what a write settled, from the first read on: a copy React made and dropped (StrictMode) never reads.
+  let following = false;
+  const follow = () => void (following ||= !!store.follow("sources", (keys) => void refresh(sourcesOf(keys))));
   let missed = false;
   let opening: "first" | "waiting" | "current" = "first";
   let requested = io.cached;
@@ -89,6 +96,7 @@ export function sourceLists(io: Lists) {
   };
 
   const load = async (sources?: readonly string[]) => {
+    follow();
     const ids = sources?.length && !missed ? sources : undefined;
     const read = guard.begin();
     missed = true;
@@ -134,6 +142,7 @@ export function sourceLists(io: Lists) {
   };
 
   const listChange = (notify: Notify, c: Change) => {
+    follow();
     const pending = c.sources?.flatMap((id) => unconfirmed.get(id) ?? []) ?? [];
     // A preview may predate a rename or filing on the other device. Verify only the
     // affected rows, in write order, without waiting for the rest of the library.
@@ -160,7 +169,15 @@ export function sourceLists(io: Lists) {
       for (const row of pending) if (unconfirmed.get(row.id) === row) unconfirmed.delete(row.id);
       return result;
     };
-    return change(notify, { out: guard.writing, settled: () => void refresh(c.sources), ...c, write }).then((ok) => {
+    // Counted from when it is asked, so a read begun while it waits its turn never lands; the store reads its rows
+    // again once it settles (store.ts). An Undo or Redo that fails after a write of this change saved reads them
+    // too: what `show` put back is checked against the library. A first write that fails changed nothing.
+    let saved = false;
+    const out = (p: Promise<unknown>) => {
+      store.writing(sourceKeys(c.sources), p, () => saved);
+      void p.then(() => (saved = true), () => {});
+    };
+    return change(notify, { out, ...c, write }).then((ok) => {
       if (!ok && (missed || !verified)) void refresh();
       return ok;
     });
