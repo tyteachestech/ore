@@ -43,7 +43,8 @@ type Lists = {
 export function sourceLists(io: Lists) {
   const store = io.store ?? windowStore;
   // Which reads land, against every write to a source, from this list or any other screen (store.ts).
-  const guard = store.reader(["sources"]);
+  const reads = store.reader();
+  const guard = { begin: () => reads.begin(["sources"]) };
   // Read again what a write settled, from the first read on: a copy React made and dropped (StrictMode) never reads.
   let following = false;
   const follow = () => void (following ||= !!store.follow("sources", (keys) => void refresh(sourcesOf(keys))));

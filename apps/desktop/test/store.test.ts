@@ -97,11 +97,11 @@ describe("the lists and a write from another screen", () => {
 describe("the store's rule", () => {
   test("a read waits for none of another row's writes", () => {
     const store = createStore();
-    const read = store.reader(["sources/b"]).begin();
+    const read = store.reader().begin(["sources/b"]);
     void store.writing(["sources/a"], new Promise(() => {}));
     expect(read.lands()).toBe(true);
     // The lists are made of every row: theirs is stopped.
-    const lists = store.reader(["sources"]).begin();
+    const lists = store.reader().begin(["sources"]);
     void store.writing(["sources/a"], new Promise(() => {}));
     expect(lists.lands()).toBe(false);
   });

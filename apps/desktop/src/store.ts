@@ -82,12 +82,12 @@ export function createStore() {
       p.then(() => settled(true), () => settled(false));
       return p;
     },
-    /** A reader of these keys: each `begin` starts a read. */
-    reader(keys: readonly Key[]) {
+    /** A reader: each `begin(keys)` starts a read of those keys; `newest` is among this reader's reads. */
+    reader() {
       let reads = 0;
-      const now = () => keys.map((k) => count(k).started + count(k).settled).join();
       return {
-        begin() {
+        begin(keys: readonly Key[]) {
+          const now = () => keys.map((k) => count(k).started + count(k).settled).join();
           const n = ++reads;
           const at = now();
           const out = keys.some((k) => count(k).pending);

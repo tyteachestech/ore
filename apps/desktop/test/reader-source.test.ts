@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
 import { readerSource } from "../src/reader-source";
+import { createStore } from "../src/store";
+import { touches } from "../../../packages/cli/src/answers";
 import type { Doc } from "../src/ore";
 
 const tick = () => new Promise<void>((r) => setTimeout(r, 0));
@@ -8,7 +10,7 @@ const book = (over: Partial<Doc> = {}) => ({
 }) as Doc;
 const highlight = (id: string, note: string) => ({ id, note, status: "open", intent: "keep", anchor: null } as NonNullable<Doc["annotations"]>[number]);
 
-function screen(recheck = async () => {}) {
+function screen(recheck = async () => {}, store = createStore()) {
   let doc: Doc | null = null;
   let error: string | null = null;
   let reloads = 0, changes = 0, landed = 0;
@@ -16,6 +18,7 @@ function screen(recheck = async () => {}) {
   const waits: { resolve: (d: unknown) => void; fail: (e: Error) => void }[] = [];
   const drafts = new Map<string, { was: string; note: string }>();
   const source = readerSource({
+    store,
     recheck,
     run: async <T,>(...args: string[]) => {
       calls.push(args);
@@ -38,7 +41,7 @@ function screen(recheck = async () => {}) {
     reload: () => reloads++,
     warn: (why) => messages.push(why),
   }, tries);
-  return { source, open, calls, drafts, restored, merged, messages,
+  return { source, store, open, calls, drafts, restored, merged, messages,
     land: () => landed++, doc: () => doc, error: () => error, reloads: () => reloads, changes: () => changes,
     answer: async (i: number, value: unknown) => {
       if (value instanceof Error) waits[i]!.fail(value);
@@ -57,7 +60,7 @@ test("leaving before the read starts or before its answer never opens or marks a
   leave();
   await s.answer(0, book());
   expect(s.doc()).toBeNull();
-  expect(s.changes()).toBe(0);
+  expect(s.calls.filter((c) => c[0] === "opened")).toHaveLength(0);
   expect(s.merged).toEqual([]);
 });
 
@@ -76,7 +79,7 @@ test("a successful return clears an opening error and only the latest read can a
   expect(s.doc()?.body).toBe("First chapter");
   expect(s.error()).toBeNull();
   expect(s.messages).toEqual(["first"]);
-  expect(s.changes()).toBe(1);
+  expect(s.calls.filter((c) => c[0] === "opened")).toHaveLength(1);
 });
 
 test("keep the skills and highlight saves that cross a read, recover drafts only against their original notes", async () => {
@@ -90,15 +93,18 @@ test("keep the skills and highlight saves that cross a read, recover drafts only
   s.open();
   await tick();
   s.land();
-  await s.source.filings.writing(Promise.resolve());
+  await s.store.writing(["sources/book"], Promise.resolve());
   await s.answer(1, { ...initial, skills: ["stale"] });
   expect(s.doc()?.skills).toEqual(["science"]);
   expect(s.restored).toEqual(["a=restored"]);
   expect(s.merged).toEqual([[false, 0], [true, 0]]);
-  expect(s.changes()).toBe(1);
+  expect(s.calls.filter((c) => c[0] === "opened")).toHaveLength(1);
+  // The write read its row again (a filing from anywhere shows here); it answers with nothing new.
+  expect(s.calls.at(-1)).toEqual(["ls", "--ids", "book"]);
+  await s.answer(2, []);
   s.open();
   await tick();
-  await s.answer(2, { ...initial, body: "New chapter" });
+  await s.answer(3, { ...initial, body: "New chapter" });
   expect(s.reloads()).toBe(1);
   expect(s.merged).toHaveLength(2);
 });
@@ -108,7 +114,7 @@ test("a failed reread leaves the open page, reports unreadable text once and dis
   s.open();
   await tick();
   await s.answer(0, book({ preview: "https://example.org/post" }));
-  expect(s.changes()).toBe(0);
+  expect(s.calls.filter((c) => c[0] === "opened")).toHaveLength(0);
   for (const i of [1, 2]) {
     s.open();
     await tick();
@@ -160,4 +166,24 @@ test("Try again checks the folder once before reopening, even when another wake 
   await s.answer(2, book());
   expect(scanned).toBe(1);
   expect(s.doc()?.body).toBe("First chapter");
+});
+
+// Story 21 (spec #835): the lists and the Reader agree about the source open in it. Filed from the lists (or the
+// terminal's `ore`, or another window) while it is open, the Reader showed the skills it had read when it opened.
+test("a filing saved from another screen while the source is open shows in the Reader once it lands", async () => {
+  const s = screen();
+  s.open();
+  await tick();
+  await s.answer(0, book());
+  expect(s.doc()?.skills).toEqual(["science"]);
+  await s.store.writing(touches(["edit", "book", "--skills", "art"]), Promise.resolve());
+  await tick();
+  expect(s.calls.at(-1)).toEqual(["ls", "--ids", "book"]);
+  await s.answer(1, [{ ...book(), skills: ["art"], enriched_at: "2026-12-01" }]);
+  expect(s.doc()?.skills).toEqual(["art"]);
+  // Another source's write reads nothing here.
+  const before = s.calls.length;
+  await s.store.writing(touches(["edit", "other", "--skills", "art"]), Promise.resolve());
+  await tick();
+  expect(s.calls).toHaveLength(before);
 });
