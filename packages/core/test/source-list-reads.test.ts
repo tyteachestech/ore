@@ -789,7 +789,7 @@ test("a folder named for another id keeps its highlight hits through a note edit
   expect(search("Seaborne")).toEqual(["notes"]);
 });
 
-// F-new-saved-list-busy: every `ore` process that closes the index last checkpoints it under a lock of a few
+// F2237: every `ore` process that closes the index last checkpoints it under a lock of a few
 // milliseconds. The saved list never waited, so a `feed --cached` or `ls --cached` sent as Home's reads ended
 // came back as "no saved list" and the Feed showed nothing until its full read (1 in 130 reads beside two
 // processes in a loop).
