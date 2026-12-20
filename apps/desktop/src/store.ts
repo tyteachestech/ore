@@ -12,7 +12,8 @@ import { HUNG } from "./reads";
  *  settled since it was asked; `unchanged` is stricter, for one field shown as he set it, and also asks that none
  *  was out when it began. A write that settled without failing reads its keys again, once no other write to them is
  *  out: never between an action and an Undo pressed during its save, whose read would show the action standing. A
- *  write that hangs holds that read back only `HUNG` ms. Reopen it if a screen needs a rule this can't say. */
+ *  write that hangs holds that read back only `HUNG` ms. A read dropped for a write it crossed is read again
+ *  the same way, even when that write fails. Reopen it if a screen needs a rule this can't say. */
 export type Key = string;
 type Count = { started: number; settled: number; pending: number };
 type Reread = (keys: Key[]) => void;
@@ -101,7 +102,18 @@ export function createStore() {
           const at = now();
           const out = keys.some((k) => count(k).pending);
           const newest = () => n === reads;
-          return { newest, lands: () => newest() && at === now(), unchanged: () => !out && at === now() };
+          let owing = false;
+          const lands = () => {
+            const ok = newest() && at === now();
+            // Dropped for a write it crossed: read again once that write settles, failed or not, or once it has been
+            // out `HUNG` (a save that hangs never holds a screen's answer back for good, F2170).
+            if (!ok && newest() && !owing) {
+              owing = true;
+              owe([...asked]);
+            }
+            return ok;
+          };
+          return { newest, lands, unchanged: () => !out && at === now() };
         },
       };
     },
