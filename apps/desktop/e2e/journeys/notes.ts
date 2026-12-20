@@ -799,10 +799,12 @@ journey("note format bar: select words, highlight them blue from the bar, and it
     box = await words();
     return !!a && !!box && JSON.stringify(a) === JSON.stringify(box);
   });
-  await page.mouse.move(box!.x1, box!.y1);
-  await page.mouse.down();
-  await page.mouse.move(box!.x2, box!.y2, { steps: 5 });
-  await page.mouse.up();
+  // The caret goes before the words with a click, and ⇧→ takes them in. A mouse drag across them, measured however
+  // still, twice ended short in WebKit on CI ("learning ", then "learning ev", F2233): this journey is about the bar,
+  // so the selection is made by keys and checked before the bar is used.
+  await page.mouse.click(box!.x1, box!.y1);
+  for (let i = 0; i < "learning event".length; i++) await page.keyboard.press("Shift+ArrowRight");
+  await until("the words are selected", async () => (await page.evaluate(() => String(getSelection()))) === "learning event");
   await page.locator(".sel-bar").waitFor();
   await page.locator(".sel-bar button[aria-label=Colour]").click();
   await page.getByRole("button", { name: "Highlight: Blue" }).click();

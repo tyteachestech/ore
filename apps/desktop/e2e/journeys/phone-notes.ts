@@ -1,5 +1,5 @@
 import { dirname, join } from "node:path";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { $ } from "bun";
 import type { Locator, Page } from "playwright";
 import { AGENTS, fits44, itemFile, journey, keyboardUp, macChanges, NOTED, NOTED_TEXT, pasteInto, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, skillSheet, press as hold, settled, slid, tap, TESTING, textFile, until, phoneTab } from "../harness";
@@ -336,6 +336,9 @@ journey("phone: Recall a part of the skill note in a full sheet: he marks what h
     await tap(page, sheet.getByRole("button", { name: "Pulling information out of memory beats putting it back in." }));
     await tap(page, sheet.getByRole("button", { name: "Left out one line" }));
     await sheet.getByText("You marked this line as left out.").waitFor();
+    // The marked line's bullet stays in line with the others (it sat 6 pt left in the Simulator check of #873).
+    const lefts = await sheet.locator(".part-compare li").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
+    if (new Set(lefts).size > 1) throw new Error(`the verdict's lines start at ${lefts.join(", ")}`);
     await tap(page, sheet.getByRole("button", { name: "Read about what you missed" }));
     const source = sheet.locator(".part-missed-source").filter({ hasText: "The Testing Effect" });
     await source.waitFor();
@@ -366,6 +369,12 @@ journey("phone: Recall a part of the skill note in a full sheet: he marks what h
 }, "phone");
 
 journey("phone: Ten minutes sits under the goal and runs in a full sheet; each step names its minutes, and Close stops it with focus back on its button (D442)", async (page) => {
+  // A try he is trying now, so the strip has its one-minute step (the Simulator found that step 34 pt wide).
+  const cli = join(import.meta.dir, "../../../../packages/cli/src/ore.ts");
+  const { item } = JSON.parse(await $`bun ${cli} try --skill learning --plan ${"Ask before telling."} --json`.env({ ...process.env, ORE_LIBRARY: PHONE_LIB }).text()) as { item: string };
+  const year = readdirSync(join(PHONE_LIB, "items")).filter((y) => /^\d{4}$/.test(y)).find((y) => readdirSync(join(PHONE_LIB, "items", y)).some((d) => d.endsWith(item)))!;
+  const tried = { year, dir: readdirSync(join(PHONE_LIB, "items", year)).find((d) => d.endsWith(item))! };
+  try {
   await withParts(page, async () => {
     await openLearning(page);
     await fits44(page, ".skill-ten", "Ten minutes");
@@ -374,7 +383,11 @@ journey("phone: Ten minutes sits under the goal and runs in a full sheet; each s
     await sheet.waitFor();
     await sheet.getByText(/^Step 1 of \d, about 3 min · Recall$/).waitFor();
     await sheet.getByRole("heading", { name: "Retrieval" }).waitFor();
-    await fits44(page, ".phone-sheet button.ten-seg", "A step on the strip");
+    // Every step, not only the first: the try's one minute drew its step 34 pt wide (Simulator check of #873).
+    for (let i = 1, n = await page.locator(".phone-sheet .ten-segs > *").count(); i <= n; i++) {
+      const sel = `.phone-sheet .ten-segs > button.ten-seg:nth-child(${i})`;
+      if (await page.locator(sel).count()) await fits44(page, sel, `Step ${i} on the strip`);
+    }
     const wide = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".phone-sheet *")].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.className).slice(0, 3));
     if (wide.length) throw new Error(`wider than the screen: ${wide.join(", ")}`);
     await tap(page, sheet.getByRole("button", { name: "Skip to Recap" }));
@@ -383,6 +396,9 @@ journey("phone: Ten minutes sits under the goal and runs in a full sheet; each s
     await sheet.waitFor({ state: "detached" });
     await until("Ten minutes has the focus", () => page.evaluate(() => document.activeElement?.textContent?.trim() === "Ten minutes"));
   });
+  } finally {
+    rmSync(join(PHONE_LIB, "items", tried.year, tried.dir), { recursive: true, force: true });
+  }
 }, "phone");
 
 journey("phone: New skill in Skills names one in place and opens its page; a name he has is refused there", async (page) => {
