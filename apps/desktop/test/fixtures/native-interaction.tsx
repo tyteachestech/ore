@@ -6,7 +6,7 @@ import type { QuestionList } from "../../src/ore";
 
 const w = new Window({ width: 390, height: 844 });
 w.document.write("<!doctype html><html><body></body></html>");
-for (const k of ["window", "document", "HTMLElement", "HTMLInputElement", "Node", "Element", "Range", "NodeFilter", "MutationObserver", "getComputedStyle", "navigator", "CustomEvent", "requestAnimationFrame", "cancelAnimationFrame", "dispatchEvent", "addEventListener", "removeEventListener"]) {
+for (const k of ["window", "document", "HTMLElement", "HTMLInputElement", "Node", "Element", "Range", "NodeFilter", "MutationObserver", "ResizeObserver", "getComputedStyle", "navigator", "CustomEvent", "requestAnimationFrame", "cancelAnimationFrame", "dispatchEvent", "addEventListener", "removeEventListener"]) {
   const v = (w as unknown as Record<string, unknown>)[k];
   (globalThis as Record<string, unknown>)[k] = typeof v === "function" && /^[a-z]/.test(k) ? v.bind(w) : v;
 }

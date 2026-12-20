@@ -1542,6 +1542,10 @@ function LibraryApp() {
               onOpen={openLink}
               onQuestion={(q) => open(q.item, q.id)}
               onOpenSource={(id) => open(id)}
+              onOpenAt={(id, at) => open(id, at)}
+              onReviewSkill={() => setReviewing({ pick: [skill], run: 0 })}
+              // What a recap offers to read next: the first of Up next, as the Sources sheet orders it.
+              shelf={{ toread: (items ?? []).filter((i) => i.skills.includes(skill) && i.status !== "done").sort(toReadOrder), finished: 0, archived: 0 }}
               onAdded={() => void refresh()}
               onAddSource={() => setAdding({ skill })}
               onSkillChanged={() => void refresh()}
