@@ -44,15 +44,16 @@ export function readerSource(io: {
         }
         if (at !== generation) return;
       }
+      // A write to it from anywhere (the lists' filing, the terminal's `ore`) reads its row again once it lands:
+      // followed from before the read, so one that settles while it is out is read again too.
+      unfollow?.();
+      unfollow = store.follow(`sources/${id}`, () => void check(id));
       const filing = filings.begin(id);
       const since = hl.reading();
       io.run<Doc>("show", id, "--annotations").then(
         (d) => {
           if (at !== generation) return;
           const again = opened?.id === id;
-          // A write to it from anywhere (the lists' filing, the terminal's `ore`) reads its row again once it lands.
-          unfollow?.();
-          unfollow = store.follow(`sources/${id}`, () => void check(id));
           // A different body needs fresh ranges. The page remounts before any highlights move.
           if (again && opened!.body !== d.body) return page.reload();
           unread = "";

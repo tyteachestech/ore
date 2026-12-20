@@ -187,3 +187,24 @@ test("a filing saved from another screen while the source is open shows in the R
   await tick();
   expect(s.calls).toHaveLength(before);
 });
+
+test("a course's filing reaches its open lesson, and a filing that saves while the Reader reads again is read after", async () => {
+  const s = screen();
+  s.open();
+  await tick();
+  await s.answer(0, book());
+  // A course set from the lists touches every row (`sources`): the open lesson reads its row again.
+  await s.store.writing(touches(["course", "set", "c1", "--skills", "art"]), Promise.resolve());
+  await tick();
+  expect(s.calls.at(-1)).toEqual(["ls", "--ids", "book"]);
+  await s.answer(1, [{ ...book(), skills: ["art"] }]);
+  expect(s.doc()?.skills).toEqual(["art"]);
+  // A wake reads it again; a filing from the lists saves while that read is out.
+  s.open();
+  await tick();
+  await s.store.writing(touches(["edit", "book", "--skills", "music"]), Promise.resolve());
+  await tick();
+  await s.answer(3, [{ ...book(), skills: ["music"] }]);
+  await s.answer(2, book({ skills: ["art"] }));
+  expect(s.doc()?.skills).toEqual(["music"]);
+});
