@@ -213,6 +213,8 @@ export function useFeedRead(tick: number, notify: Notify, mac?: { teaching: () =
     }
   }), [reads]);
   const changes = useLibraryChanges();
+  // A write to the Feed from any screen (a post kept beside it) reads it again once saved.
+  useEffect(() => windowStore.follow("feed", () => void read()), [read]);
   useEffect(() => {
     let here = true;
     queueMicrotask(() => {

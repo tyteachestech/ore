@@ -98,11 +98,14 @@ export function createStore() {
      *  in the Reader still saves). */
     async landed(asked: readonly Key[], max = HUNG): Promise<void> {
       const keys = [...new Set(asked.flatMap(counted))];
-      // A write asked while it waited (a second mark) is waited for too; one out past `max` no longer holds it.
+      const until = Date.now() + max;
+      // A write asked while it waited (a second mark) is waited for too; one out past `max` no longer holds it, and
+      // the whole wait ends `max` after it began, so writes that keep coming never hold a screen empty.
       for (;;) {
         const out = keys.flatMap((k) => since.get(k) ?? []).filter((o) => Date.now() - o.at < max);
-        if (!out.length) return;
-        await writesLanded(Promise.allSettled(out.map((o) => o.p)), Math.min(...out.map((o) => o.at)) + max - Date.now());
+        const left = Math.min(until, ...out.map((o) => o.at + max)) - Date.now();
+        if (!out.length || left <= 0) return;
+        await writesLanded(Promise.allSettled(out.map((o) => o.p)), left);
       }
     },
     /** A reader: each `begin(keys)` starts a read of those keys; `newest` is among this reader's reads. */

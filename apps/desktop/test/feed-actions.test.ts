@@ -567,3 +567,18 @@ test("every Feed write a screen makes counts on the Feed's key; reads and a chec
   for (const sub of ["follow", "import", "unfollow", "restore", "arrange", "set", "read", "unread", "later", "open", "close", "keep", "unkeep"]) expect([sub, touches(["feed", sub, "x"])]).toEqual([sub, ["feed"]]);
   for (const args of [["feed"], ["feed", "--cached"], ["feed", "--refresh"], ["feed", "find", "https://a.example"]]) expect(touches(args)).toEqual([]);
 });
+
+test("a Feed read out when a highlight beside it kept the post is asked again: the Reader says the Feed changed", async () => {
+  const store = createStore();
+  const reads = feedReads(undefined, store);
+  const fetches: ((v: string) => void)[] = [];
+  const reading = reads.read(() => new Promise<string>((r) => fetches.push(r)));
+  await tick();
+  void store.writing(["feed"], Promise.resolve()); // Reader.tsx markKept
+  await tick();
+  fetches[0]!("preview");
+  await tick();
+  expect(fetches).toHaveLength(2);
+  fetches[1]!("kept");
+  expect(await reading).toBe("kept");
+});
