@@ -1627,7 +1627,8 @@ export function App() {
     archived: setArchived,
     setSkills,
     change: listChange,
-    skillChange: (c) => change(notify, { out: (w) => store.writing(["skills"], w), settled: reloadSkills, ...c }),
+    // A failed write reads again too (`() => true`), as `settled` did: what the sidebar put back is checked. One read, by the store.
+    skillChange: (c) => change(notify, { out: (w) => store.writing(["skills"], w, () => true), ...c }),
     reloadSkills,
     cursor: { now: cursor, set: setCursor },
   };
