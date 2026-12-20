@@ -1,5 +1,5 @@
 // F1657
-// Share chooses its destination without opening iCloud for a local library, even before Ore's first launch.
+// Share always waits in the App Group inbox, even before Ore's first launch (D435).
 import Foundation
 
 @main
@@ -10,24 +10,17 @@ struct ShareTest {
     try fm.createDirectory(at: root, withIntermediateDirectories: false)
     defer { try? fm.removeItem(at: root) }
     let group = root.appendingPathComponent("group", isDirectory: true)
-    let cloud = root.appendingPathComponent("cloud", isDirectory: true)
     let local = group.appendingPathComponent("inbox", isDirectory: true)
-    let old = cloud.appendingPathComponent("Documents/inbox", isDirectory: true)
     try fm.createDirectory(at: group, withIntermediateDirectories: false)
-    var requests = 0
-    func lookup() -> URL? { requests += 1; return cloud }
     func check(_ ok: Bool, _ reason: String) {
       if !ok { print(reason); exit(1) }
     }
-    for mode in [nil, "local", "joining", "unreadable"] {
+    // An iPhone that used iCloud before D435 still has "icloud" in its marker until Ore opens: its share waits too.
+    for mode in [nil, "local", "joining", "icloud", "unreadable"] {
       if let mode { try Data(mode.utf8).write(to: group.appendingPathComponent("library-mode"), options: .atomic) }
-      check(shareInboxes(group: group, cloud: lookup) == [local], "A local share went to iCloud")
-      check(requests == 0, "The local share contacted iCloud")
+      check(shareInboxes(group: group) == [local], "A share went somewhere other than the App Group's inbox")
     }
-    check(shareInboxes(group: nil, cloud: lookup).isEmpty && requests == 0, "No App Group must not imply iCloud")
-    try Data("icloud".utf8).write(to: group.appendingPathComponent("library-mode"), options: .atomic)
-    check(shareInboxes(group: group, cloud: lookup) == [old, local], "iCloud-only shares should still go straight to iCloud")
-    check(shareInboxes(group: group, cloud: { nil }) == [local], "Offline fallback missing")
+    check(shareInboxes(group: nil).isEmpty, "No App Group must not give an inbox")
     // F1660
     // A provider cannot substitute a symlink or replace a pending file.
     let original = root.appendingPathComponent("Example.pdf")
@@ -52,6 +45,6 @@ struct ShareTest {
     // F1669
     // No false success for a share too large for the app to collect.
     check(!writeShare(["url": String(repeating: "a", count: 65536)], to: file), "Saved an entry the app cannot collect")
-    print("Share kept local captures local and preserved iCloud-only delivery.")
+    print("Share kept every capture in the App Group inbox.")
   }
 }

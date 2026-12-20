@@ -62,7 +62,7 @@ describe("Settings search", () => {
     const indexed = new Set(PHONE_SETTINGS.map((s) => s.title));
     // Time shows under Reminder only once it is on: found through Reminder.
     expect(rows.filter((t) => !indexed.has(t) && t !== "Time")).toEqual([]);
-    expect(searchSettings("icloud", PHONE_SETTINGS)[0]?.title).toBe("Library");
+    expect(searchSettings("icloud", PHONE_SETTINGS)).toEqual([]);
     expect(searchSettings("model", PHONE_SETTINGS)).toEqual([]);
   });
 

@@ -11,7 +11,7 @@
 //   bun apps/phone/scripts/sim.ts stop
 // X and Y are iPhone points from the top left (the screenshot is 3x on iPhone 18 Pro: its pixels / 3;
 // `tree` gives exact frames). Each command prints JSON: {"ok", "shot": png path, "error"}.
-// The library is a copy of --lib in the app's Documents (the Simulator has no iCloud): a scratch library, never ~/Ore.
+// The library is a copy of --lib in the app's own library folder (lib.rs `library_dir`): a scratch library, never ~/Ore.
 import { spawnSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -50,14 +50,14 @@ function savedDevice() {
   return existsSync(f) ? readFileSync(f, "utf8").trim() : device();
 }
 
-/** A fresh install with the scratch library in the app's Documents, which is its library in the Simulator
- *  (no iCloud there, D222). */
+/** A fresh install with the scratch library where the app keeps its library: Application Support/<bundle>/library
+ *  (lib.rs `library_dir`, D435; the same path `phone:pull` reads on a real iPhone). */
 function install(udid: string) {
   spawnSync("xcrun", ["simctl", "terminate", udid, bundle]);
   spawnSync("xcrun", ["simctl", "uninstall", udid, bundle]);
   sh("xcrun", ["simctl", "install", udid, appPath]);
   const lib = readFileSync(join(dir, "lib"), "utf8").trim();
-  const docs = join(sh("xcrun", ["simctl", "get_app_container", udid, bundle, "data"]).trim(), "Documents");
+  const docs = join(sh("xcrun", ["simctl", "get_app_container", udid, bundle, "data"]).trim(), "Library/Application Support", bundle, "library");
   mkdirSync(docs, { recursive: true });
   sh("rsync", ["-a", "--exclude", ".index", "--exclude", ".ore", "--exclude", ".git", `${lib}/`, `${docs}/`]);
 }

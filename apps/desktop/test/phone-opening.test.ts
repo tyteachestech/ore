@@ -12,7 +12,7 @@ test("the phone checks the chosen folder while the screen loads and lists it onc
     calls.push(cmd);
     if (cmd === "library_dir") return local as T;
     if (cmd === "share_inbox") return await share.promise as T;
-    expect(args).toEqual({ root: local.root, local: true });
+    expect(args).toEqual({ root: local.root });
     listed.resolve();
     return await listing.promise as T;
   });
@@ -28,24 +28,21 @@ test("the phone checks the chosen folder while the screen loads and lists it onc
   expect(calls).toEqual(["library_dir", "share_inbox", "library_scan"]);
 });
 
-test("an uncertain library leaves shares untouched and a failed choice can be corrected", async () => {
+test("a library that fails to open leaves shares untouched and is asked again", async () => {
   const calls: string[] = [];
-  const phone = phoneOpening(async <T>(cmd: string, args: Record<string, unknown>) => {
+  let tries = 0;
+  const phone = phoneOpening(async <T>(cmd: string) => {
     calls.push(cmd);
-    if (cmd === "library_dir") {
-      if (args.choice === false) throw new Error("No iCloud copy");
-      return (args.choice === true ? local : null) as T;
-    }
+    if (cmd === "library_dir" && ++tries === 1) throw new Error("Locked");
+    if (cmd === "library_dir") return local as T;
     return (cmd === "library_scan" ? { files: [], waiting: [] } : 0) as T;
   });
-  await phone.prepare();
-  expect(await phone.directory()).toBeNull();
-  await expect(phone.directory(false)).rejects.toThrow("No iCloud copy");
-  expect(calls).toEqual(["library_dir", "library_dir"]);
-  const folder = await phone.directory(true);
+  await expect(phone.directory()).rejects.toThrow("Locked");
+  expect(calls).toEqual(["library_dir"]);
+  const folder = await phone.directory();
   expect(folder?.root).toBe(local.root);
   await folder!.firstScan();
-  expect(calls.slice(2)).toEqual(["library_dir", "share_inbox", "library_scan"]);
+  expect(calls).toEqual(["library_dir", "library_dir", "share_inbox", "library_scan"]);
 });
 
 test("an early listing failure reaches the first command and a later mount reads the folder again", async () => {

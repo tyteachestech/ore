@@ -435,7 +435,7 @@ test("a local phone uses its own disk even with sync disabled and never requests
     return invoke(cmd, args, options);
   }, { local: true, syncing: false });
   await rescan();
-  expect(scans).toEqual([{ root: "/phone", local: true }, { root: "/phone", local: true }]);
+  expect(scans).toEqual([{ root: "/phone" }, { root: "/phone" }]);
   expect(syncState().icloud).toBe(false);
 });
 

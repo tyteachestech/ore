@@ -293,7 +293,6 @@ journey("phone: Settings on Today changes the daily goal and the reminder, and t
   await tap(page, page.getByRole("radiogroup", { name: "Minutes a day" }).getByRole("radio", { name: "20" }));
   await tap(page, page.getByRole("switch", { name: "Reminder" }));
   await page.locator(".phone-time").waitFor();
-  await page.locator(".phone-settings").getByText("isn’t in iCloud").waitFor();
   await settled(page); // the reload drops a save still on its way to the mock, which a real relaunch does not (F477)
   await page.reload();
   await page.locator(".phone-settings h1").waitFor();
@@ -1150,8 +1149,6 @@ journey("phone: Ore Sync's recovery code field sits under its name, a 44 pt fiel
   try {
     await settings();
     const S = page.locator(".phone-settings");
-    // With the library in iCloud Drive's place, the iCloud group has its row.
-    await S.locator("h2").filter({ hasText: "iCloud" }).waitFor();
     await tap(page, S.getByRole("button", { name: "Turn on" }));
     const field = S.locator("#sync-code");
     await field.waitFor();
