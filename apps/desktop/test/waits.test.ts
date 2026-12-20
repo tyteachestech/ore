@@ -68,7 +68,7 @@ for (const path of files(src)) {
     else if (cmd === "sync" && sub === "local") key = "sync local";
     else if (cmd === "recall") key = `${sub ?? ""}${rest}`.includes("--feedback") ? "recall --feedback" : null;
     else if (cmd === "check") key = rest.includes('"covered"') ? null : "check"; // --covered stores his own marks
-    else if (cmd === "recall-part" && /"--list"|opt\("missed"/.test(rest)) key = null; // reads what is kept, or searches: no AI
+    else if (cmd === "recall-part" && /"--list"|opt\("missed"|opt\("left-out"/.test(rest)) key = null; // reads what is kept, or searches: no AI
     else if (SLOW.has(cmd)) key = cmd;
     if (key) found.set(`${name} ${key}`, code);
   }

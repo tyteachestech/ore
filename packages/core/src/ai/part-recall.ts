@@ -14,8 +14,10 @@ export const PartRecallOutput = z.strictObject({
 });
 
 /** He wrote one part (`at`: its place among the parts, from 0) of his skill note from memory (D440): the AI marks which of the part's lines came
- *  and at most two central ones he left out; kept with the AI that read it. Never a grade (D21). */
-export async function recallPart(lib: Library, skill: string, heading: string, text: string, at?: number): Promise<PartRecall> {
+ *  and at most two central ones he left out; kept with the AI that read it. Never a grade (D21). `mine`: the lines he
+ *  marked as left out himself, by their words, where no AI runs (the iPhone): kept as marked, the AI not asked. By words,
+ *  not number: a line added to the part since he marked (a sync from the Mac) would move a number onto another line. */
+export async function recallPart(lib: Library, skill: string, heading: string, text: string, at?: number, mine?: string[]): Promise<PartRecall> {
   const t = text.trim();
   if (!t) throw new Error("write what you remember first");
   const s = loadSkills(lib).skills.find((x) => x.id === skill);
@@ -25,6 +27,13 @@ export async function recallPart(lib: Library, skill: string, heading: string, t
   const part = at === undefined ? parts.find((p) => p.heading === heading.trim()) : parts[at]?.heading === heading.trim() ? parts[at] : undefined;
   if (!part) throw new Error(at === undefined ? `the note has no part "${heading.trim()}"` : `the note's part ${at + 1} is no longer "${heading.trim()}"`);
   if (!part.lines.length) throw new Error(`"${part.heading}" has nothing under it to compare with`);
+  if (mine) {
+    const gone = mine.filter((l) => !part.lines.includes(l));
+    if (gone.length) throw new Error(`"${part.heading}" changed since you marked it: mark it again`);
+    const out = [...new Set(mine.map((l) => part.lines.indexOf(l) + 1))].sort((a, b) => a - b);
+    const came = part.lines.map((_, i) => i + 1).filter((x) => !out.includes(x));
+    return withLock(paths.lock(lib), () => keepPartRecall(lib, skill, { part: part.heading, text: t, lines: part.lines, came, left_out: out }));
+  }
   const { data, ai } = await runAgent(lib, {
     prompt: "part-recall",
     cwd: lib.root,
