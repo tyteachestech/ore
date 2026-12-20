@@ -203,3 +203,21 @@ test("a first read waits for writes asked meanwhile, but never past HUNG from wh
     Date.now = realNow;
   }
 });
+
+test("a source read begun during a queued skill Undo cannot put the removed skill back", async () => {
+  const store = createStore();
+  let finishFirst!: () => void, finishSecond!: () => void;
+  const first = store.writing(["sources/a"], new Promise<void>((r) => { finishFirst = r; }));
+  const second = store.writing(["sources/a"], new Promise<void>((r) => { finishSecond = r; }));
+  finishFirst(); await first;
+  // The first landing starts a read while the second Undo is still waiting for its reply.
+  const read = store.reader().begin(["sources/a"]);
+  let skills = ["learning", "teaching"];
+  const stale = ["learning", "teaching", "ai"];
+  // The Reader reads this way (`unchanged`): the skills he set stay while any filing was out.
+  if (read.unchanged()) skills = stale;
+  finishSecond(); await second;
+  expect(skills).toEqual(["learning", "teaching"]);
+  expect(read.unchanged()).toBe(false);
+  expect(store.reader().begin(["sources/a"]).unchanged()).toBe(true);
+});

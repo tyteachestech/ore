@@ -120,18 +120,21 @@ export function touches(args: readonly string[]): string[] {
       return row(args[1]);
     case "tables":
       return args.includes("--status") ? [] : row(args[1]);
+    // Accepting makes the skill or brings an archived one back, and its Undo takes it off: the sidebar's `skills` too.
     case "suggested-skill":
-      return [...row(args[1]), "questions"];
+      return [...row(args[1]), "questions", "skills"];
     case "edit":
       return [...row(args[1]), ...(has("--title") ? ["names"] : []), ...(has("--skills") || has("--filing") ? ["questions"] : [])];
     case "course":
       if (sub === "archive") return ["sources", "questions", "today"];
       if (sub === "set") return ["sources", ...(has("--title") ? ["names"] : []), ...(has("--skills") ? ["questions"] : [])];
       return [];
-    // A skill's goal, colour, icon or priority names nothing a screen shows of another.
+        // Every write to a skill or the sidebar's layout touches `skills` (the sidebar's list, App.tsx), whichever screen
+    // made it (a goal on the skill page, a skill made from the Reader).
     case "skills":
-      if (sub === "rm" || sub === "restore" || sub === "archive") return ["names", "questions", "today"];
-      return sub === "set" && has("--name") ? ["names"] : [];
+      if (sub === "rm" || sub === "restore" || sub === "archive") return ["skills", "names", "questions", "today"];
+      if (sub === "set") return ["skills", ...(has("--name") ? ["names"] : [])];
+      return sub === "add" || sub === "arrange" ? ["skills"] : [];
     case "goal":
       return ["today"];
     // What the Feed shows (apps/desktop/src/feed-actions.ts): a feed unfollowed, arranged or muted, a post marked,
