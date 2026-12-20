@@ -1048,9 +1048,17 @@ journey("reader toolbar: Collected goes back to a chip per type when a type goes
     await page.keyboard.press("Escape");
     await until("Escape returns to Filter", () => filter.evaluate((el) => el === document.activeElement));
     await filter.click();
+    // The next frame comes before the filtered list is drawn, as on a slow runner: the row that takes focus is
+    // still the filtered one (F2234).
+    await page.evaluate(() => {
+      const w = window as unknown as { __raf?: typeof requestAnimationFrame };
+      w.__raf = window.requestAnimationFrame;
+      window.requestAnimationFrame = (cb) => (queueMicrotask(() => cb(performance.now())), 0);
+    });
     await keys.click();
     const clear = page.locator(".cp-tools").getByRole("button", { name: "Clear" });
     await clear.waitFor();
+    await page.evaluate(() => void (window.requestAnimationFrame = (window as unknown as { __raf: typeof requestAnimationFrame }).__raf));
     const rows = page.locator(".cp-section .cp-row, .cp-section .qp-row");
     if ((await rows.count()) !== 1 || !(await rows.first().innerText()).includes(lines[1]!)) throw new Error("the compact filter didn't isolate the key point");
     await until("the matching row takes focus", () => rows.first().evaluate((el) => el === document.activeElement));

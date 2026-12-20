@@ -226,6 +226,15 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
   const of = (i: Intent) => sorted.filter((a) => hasMark(a, i) && matches(a, i));
 
   const box = useRef<HTMLDivElement>(null);
+  // After a type is picked or cleared, the first row of the list as drawn takes focus, once that list is drawn: a
+  // frame that came first focused a row the filter then took away, and focus fell to the page (F2234).
+  const focusFirst = useRef(false);
+  useLayoutEffect(() => {
+    if (!focusFirst.current) return;
+    focusFirst.current = false;
+    const first = box.current?.querySelector<HTMLElement>(COLLECTED_ROW);
+    (first ?? box.current?.querySelector<HTMLElement>(".cp-tools button"))?.focus();
+  }, [kind]);
   // After Enter or Esc give the keys back to +, or to Clear if the type filter replaced it.
   const addDone = (line: string) => {
     onAdding(false);
@@ -304,11 +313,8 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
       ));
     };
     const filterBy = (next: Intent | null) => {
+      focusFirst.current = true;
       onKind(next);
-      requestAnimationFrame(() => {
-        const first = box.current?.querySelector<HTMLElement>(COLLECTED_ROW);
-        (first ?? box.current?.querySelector<HTMLElement>(".cp-tools button"))?.focus();
-      });
     };
     // A source may have only answered questions. Those marks still count, but
     // the next visit lists open questions only and needs the empty state.
