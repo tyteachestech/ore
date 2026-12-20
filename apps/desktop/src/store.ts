@@ -4,8 +4,9 @@ import { HUNG, writesLanded } from "./reads";
  *  write, by the key of what it shows. Before it each screen kept its own guard (`readGuard`), so a write from one
  *  screen (the Reader's rename) never stopped another screen's read (the lists) from landing over it.
  *
- *  Keys name what a screen shows: `sources` (both lists), `sources/<id>` (one source's row), and the answers other
- *  screens still read for themselves (`names`, `questions`, `today`). A write to `sources/<id>` also touches
+ *  Keys name what a screen shows: `sources` (both lists), `sources/<id>` (one source's row), `questions` (a skill's
+ *  questions and numbers; `questions/list` is a question asked, answered or marked, which wakes no other screen), and the
+ *  answers other screens still read for themselves, which wake them (`names`, `questions`, `today`). A write to `sources/<id>` also touches
  *  `sources`, as one row is part of the lists. Commands say what they touch in `touches` (packages/cli/src/answers.ts).
  *
  *  The rule: an answer lands only if it is the newest of its reader and no write touching its key started or

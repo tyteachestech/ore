@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { createStore } from "../src/store";
 import { HUNG } from "../src/reads";
+import { touches } from "../../../packages/cli/src/answers";
+import { wakes } from "../src/ore";
 
 // A skill page's questions (and the Reader's Collected), read through the window's store: the hook's own code, run by
 // a small stand-in for React (state, refs, callbacks and effects by their deps), with `ore questions` held.
@@ -126,5 +128,28 @@ test("a question save that hangs holds a page's first read back only HUNG", asyn
     expect(h.asked()).toBe(1);
   } finally {
     Date.now = realNow;
+  }
+});
+
+test("every question write counts, whichever screen made it: an answer's Undo, Ask a question and its Undo", async () => {
+  const writes = [
+    ["annotate", "q1", "--field=question", "--status", "open"], // ⌘Z after answering, from the toast's history
+    ["answer", "q1", "--remove=2026-12-20T10:00:00Z"],
+    ["snippet", "--text=Why?", "--intent=question", "--skill=s1"],
+    ["match", "it1", "q1"],
+    ["annotate", "q1", "--status", "deleted"], // Ask a question taken back
+  ];
+  for (const args of writes) {
+    const store = createStore();
+    const save = later();
+    void store.writing(touches(args), save.p);
+    // Counted on the store only: a question write wakes no screen that isn't on it.
+    expect(wakes(touches(args))).toBe(false);
+    const h = questions(store);
+    await settle();
+    expect([args[0], h.asked()]).toEqual([args[0], 0]);
+    save.done();
+    await settle();
+    expect(h.asked()).toBe(1);
   }
 });
