@@ -564,8 +564,8 @@ test("a Feed read out while a post is kept from the Reader beside it is asked ag
 });
 
 test("every Feed write a screen makes counts on the Feed's key; reads and a check of the sites count nothing", () => {
-  for (const sub of ["follow", "import", "unfollow", "restore", "arrange", "set", "read", "unread", "later", "open", "close", "keep", "unkeep"]) expect([sub, touches(["feed", sub, "x"])]).toEqual([sub, ["feed"]]);
-  for (const args of [["feed"], ["feed", "--cached"], ["feed", "--refresh"], ["feed", "find", "https://a.example"]]) expect(touches(args)).toEqual([]);
+  for (const sub of ["unfollow", "restore", "arrange", "set", "read", "unread", "later", "open", "close", "keep", "unkeep"]) expect([sub, touches(["feed", sub, "x"])]).toEqual([sub, ["feed"]]);
+  for (const args of [["feed"], ["feed", "--cached"], ["feed", "--refresh"], ["feed", "find", "https://a.example"], ["feed", "follow", "https://a.example"], ["feed", "import", "a.opml"]]) expect(touches(args)).toEqual([]);
 });
 
 test("a Feed read out when a highlight beside it kept the post is asked again: the Reader says the Feed changed", async () => {

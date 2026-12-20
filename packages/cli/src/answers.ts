@@ -134,11 +134,13 @@ export function touches(args: readonly string[]): string[] {
       return sub === "set" && has("--name") ? ["names"] : [];
     case "goal":
       return ["today"];
-    // What the Feed shows (apps/desktop/src/feed-actions.ts): a feed followed, arranged or muted, a post marked, opened,
-    // closed or kept as a source, whichever screen did it (the Reader beside the Feed keeps the post it shows). Reading
-    // the posts, a check of the sites (`--refresh`, the Feed's own read) and finding a feed touch nothing.
+    // What the Feed shows (apps/desktop/src/feed-actions.ts): a feed unfollowed, arranged or muted, a post marked,
+    // opened, closed or kept as a source, whichever screen did it (the Reader beside the Feed keeps the post it shows).
+    // Reading the posts, a check of the sites (`--refresh`, the Feed's own read) and finding a feed touch nothing; nor
+    // do following one and an OPML import, which reach the sites (seconds) and must not hold the Feed's read that long:
+    // the Feed reads again when they answer (`feedTick`, App.tsx).
     case "feed":
-      return ["follow", "import", "unfollow", "restore", "arrange", "set", "read", "unread", "later", "open", "close", "keep", "unkeep"].includes(sub ?? "") ? ["feed"] : [];
+      return ["unfollow", "restore", "arrange", "set", "read", "unread", "later", "open", "close", "keep", "unkeep"].includes(sub ?? "") ? ["feed"] : [];
     // A question asked, answered, matched to a source or marked (Questions.tsx): what the skill page's and the
     // Reader's question lists show, read on the store, so under `questions` without waking every screen.
     case "answer":
