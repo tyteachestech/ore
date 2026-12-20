@@ -375,7 +375,7 @@ journey("phone: a link added is read on the phone itself; one it can't read wait
   await page.locator(".add-link").waitFor({ state: "detached" });
   const row = page.locator(".phone-waiting").filter({ hasText: "example.com/articles/offline" });
   await row.getByText("Your Mac will try it.").waitFor();
-  // The row on screen says why: a toast saying it again was the same failure twice (F-new-coming-in-error-twice).
+  // The row on screen says why: a toast saying it again was the same failure twice (F2254).
   const toast = page.getByText("Couldn’t read example.com here.");
   if (await toast.count()) throw new Error("a failed link shown in Coming in was also announced in a toast");
   // F59: it shows on Today too, where a share's Open lands: an episode still downloading was nowhere he looked.

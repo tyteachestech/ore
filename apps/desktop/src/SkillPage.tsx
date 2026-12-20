@@ -514,7 +514,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
     tenBack.current = true;
   };
   // After the commit that closed it: on the iPhone the page stays inert until its sheet has gone, and a focus
-  // asked for in the next frame could land before that and be dropped (F-new-ten-minutes-focus-race).
+  // asked for in the next frame could land before that and be dropped (F2255).
   const tenBack = useRef(false);
   useEffect(() => {
     if (ten || !tenBack.current) return;

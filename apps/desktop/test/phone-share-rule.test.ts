@@ -16,7 +16,7 @@ test("the share extension activates for any link, text or file, a PDF from Safar
 });
 
 // xcodegen writes the app's entitlements from the properties share-target.ts lists, not from
-// Entitlements.ios.plist: a key missing there is missing from every build (F-new-push-entitlement-dropped).
+// Entitlements.ios.plist: a key missing there is missing from every build (F2256).
 test("every entitlement the app declares reaches the Xcode project the build is made from", () => {
   const plist = readFileSync(join(import.meta.dir, "../../phone/src-tauri/Entitlements.ios.plist"), "utf8");
   const keys = [...plist.replace(/<!--[\s\S]*?-->/g, "").matchAll(/<key>([^<]+)<\/key>/g)].map((m) => m[1]!);
