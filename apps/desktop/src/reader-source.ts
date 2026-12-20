@@ -1,12 +1,14 @@
 import { markText } from "../../../packages/core/src/marks";
 import { draftKey, FIELDS, type Highlights } from "./highlights";
 import { visible, type Doc, type Item } from "./ore";
-import { readGuard } from "./reads";
+import { store as windowStore, type Store } from "./store";
 import { errorText } from "./util";
 
 /** One open document on either device. A wake can cross a filing, a highlight edit, a download or
  *  leaving the page entirely. Only the latest read may touch the page or stamp it as opened. */
 export function readerSource(io: {
+  /** The window's store (store.ts) unless a test brings its own. */
+  store?: Store;
   recheck: () => Promise<void>;
   run: <T>(...args: string[]) => Promise<T>;
   highlights: Pick<Highlights, "reading" | "read" | "setNote">;
@@ -16,7 +18,11 @@ export function readerSource(io: {
   giveUp: () => void;
   first: (doc: Doc) => void;
 }) {
-  const filings = readGuard();
+  const store = io.store ?? windowStore;
+  // Its reads land against every write to this source, from this page or any other screen (store.ts).
+  const reads = store.reader();
+  const filings = { begin: (id: string) => reads.begin([`sources/${id}`]) };
+  let unfollow: (() => void) | undefined;
   const hl = io.highlights;
   let opened: { id: string; body: string } | undefined;
   let generation = 0;
@@ -38,7 +44,11 @@ export function readerSource(io: {
         }
         if (at !== generation) return;
       }
-      const filing = filings.begin();
+      // A write to it from anywhere (the lists' filing, the terminal's `ore`) reads its row again once it lands:
+      // followed from before the read, so one that settles while it is out is read again too.
+      unfollow?.();
+      unfollow = store.follow(`sources/${id}`, () => void check(id, true));
+      const filing = filings.begin(id);
       const since = hl.reading();
       io.run<Doc>("show", id, "--annotations").then(
         (d) => {
@@ -61,7 +71,8 @@ export function readerSource(io: {
               void hl.setNote(a.id, mine.note.trim(), field, false).catch(() => {});
           }
           io.first(d);
-          if (!d.preview) void io.run("opened", id).then(page.changed, (e) => page.warn(errorText(e)));
+          // Its row in the lists reads again once this lands (`opened` touches it, store.ts).
+          if (!d.preview) void io.run("opened", id).catch((e) => page.warn(errorText(e)));
         },
         (e) => {
           if (at !== generation) return;
@@ -74,15 +85,25 @@ export function readerSource(io: {
         },
       );
     });
-    return () => { if (at === generation) generation++; };
+    return () => {
+      if (at !== generation) return;
+      generation++;
+      unfollow?.();
+      unfollow = undefined;
+    };
   }
 
-  async function check(id: string) {
+  /** Reads its row: the skills as saved, and, while waiting on its enrich (not `filed`, after a write), what it drafted. */
+  async function check(id: string, filed = false) {
     const at = generation;
-    const filing = filings.begin();
+    const filing = filings.begin(id);
     const rows = await io.run<Item[]>("ls", "--ids", id).catch(() => []);
     if (at !== generation || !filing.newest() || opened?.id !== id) return;
     const d = rows.find((i) => i.id === id);
+    // Filed meanwhile, from here or another screen: the skills as saved, unless a write to it is still out.
+    // Only when they differ: a new doc for the same skills redraws the page under a click.
+    if (d && filing.unchanged()) io.show((cur) => (cur && cur.skills.join() !== d.skills.join() ? { ...cur, skills: d.skills } : cur));
+    if (filed) return;
     if (d && (d.enriched_at || d.prequestions?.length)) {
       io.show((cur) => cur && { ...cur, prequestions: d.prequestions ?? [], skills: filing.unchanged() ? d.skills : cur.skills, suggested_skill: d.suggested_skill, enriched_at: d.enriched_at });
     } else if (d?.enrich_error) {
@@ -90,5 +111,5 @@ export function readerSource(io: {
       io.giveUp();
     }
   }
-  return { open, check, filings };
+  return { open, check };
 }

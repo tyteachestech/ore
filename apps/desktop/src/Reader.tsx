@@ -1,4 +1,5 @@
 import { readerSource } from "./reader-source";
+import { sourceKeys, store as windowStore } from "./store";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { citedRange } from "./cite-pills";
 import { Copy, Eraser, Trash, ArrowLeft, CaretDown, CaretLeft, CaretRight, CaretUp, Check, Eye, EyeSlash, MagnifyingGlass, NotePencil, Pause, Play, Question, SidebarRight, Stack, Subtitles, X } from "./icons";
@@ -1429,7 +1430,6 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       setComeback(kept && Date.now() - kept.at < COMEBACK_KEEP_MS ? { to: kept.to } : null);
     },
   }));
-  const { filings } = readingSource;
   useEffect(() => readingSource.open(p.id, {
     reload: p.reload, changed: p.onChanged, warn: (why) => p.notify(why, "error"),
   }, tries), [readingSource, p.id, changes, tries]);
@@ -3893,8 +3893,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   };
 
   /** The open source's rename and filing are the lists' (list-actions.ts), this page's one source as the list:
-   *  shown at once, on the history, read again once the newest write settles. A read begun around a write keeps
-   *  the skills as he set them (`filings`), and the Questions list reads again once one has landed (`filed`). */
+   *  shown at once, on the history. Counted in the window's store from when it is asked (store.ts): a read of this
+   *  source begun around it keeps the skills as he set them, and this page and the lists read its row again once it
+   *  settles. The Questions list reads again once one has landed (`filed`). */
   const [filed, setFiled] = useState(0);
   const sourceList = sourceActions({
     ore,
@@ -3902,7 +3903,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     skills: p.skills,
     items: (f) => setDoc((cur) => (cur ? { ...cur, ...f([cur as Item])[0] } as Doc : cur)),
     archived: () => {},
-    change: (c) => change(p.notify, { out: filings.writing, settled: p.onChanged, ...c, write: (on) => c.write(on).then(() => setFiled((n) => n + 1)) }),
+    change: (c) => change(p.notify, { out: (w) => windowStore.writing(sourceKeys(c.sources ?? [p.id]), w), ...c, write: (on) => c.write(on).then(() => setFiled((n) => n + 1)) }),
     reloadSkills: p.onSkillsChanged,
   });
   /** Saves a new title in place (Notion's page title). */
@@ -3917,8 +3918,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       kind: "quiet",
       key: id,
       show: (on) => setDoc((cur) => (cur && cur.id === id ? { ...cur, author: on ? a : before } : cur)),
+      // `ore edit` counts against its row (store.ts): the lists read it again once it lands.
+      out: (w) => windowStore.writing(sourceKeys([id]), w),
       write: (on) => ore("edit", id, "--author", (on ? a : before) ?? ""),
-      settled: p.onChanged,
     });
   }
 

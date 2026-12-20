@@ -17,11 +17,19 @@ export type Key = string;
 type Count = { started: number; settled: number; pending: number };
 type Reread = (keys: Key[]) => void;
 
-/** `sources/a` is part of `sources`. */
+/** `sources/a` is part of `sources`; a write to all of `sources` also counts as `sources/*`, which a read of one
+ *  row counts too (a course's filing reaches every lesson's row). */
 const within = (key: Key): Key[] => {
   const at = key.indexOf("/");
-  return at < 0 ? [key] : [key, key.slice(0, at)];
+  return at < 0 ? [key, `${key}/*`] : [key, key.slice(0, at)];
 };
+/** What a read of `key` counts: its own writes, and a write to all of what it is part of. */
+const counted = (key: Key): Key[] => {
+  const at = key.indexOf("/");
+  return at < 0 ? [key] : [key, `${key.slice(0, at)}/*`];
+};
+/** Whether a follower of `key` hears a write to `written`. */
+const hears = (key: Key, written: Key) => written === key || within(written).includes(key) || (!written.includes("/") && key.startsWith(`${written}/`));
 
 export function createStore() {
   const counts = new Map<Key, Count>();
@@ -48,7 +56,7 @@ export function createStore() {
     reread([...keys]);
   };
   const owe = (written: Key[]) => {
-    for (const k of written) for (const parent of within(k)) for (const reread of followers.get(parent) ?? []) {
+    for (const k of written) for (const [key, set] of followers) if (hears(key, k)) for (const reread of set) {
       const keys = owed.get(reread) ?? new Set();
       keys.add(k);
       owed.set(reread, keys);
@@ -82,12 +90,13 @@ export function createStore() {
       p.then(() => settled(true), () => settled(false));
       return p;
     },
-    /** A reader of these keys: each `begin` starts a read. */
-    reader(keys: readonly Key[]) {
+    /** A reader: each `begin(keys)` starts a read of those keys; `newest` is among this reader's reads. */
+    reader() {
       let reads = 0;
-      const now = () => keys.map((k) => count(k).started + count(k).settled).join();
       return {
-        begin() {
+        begin(asked: readonly Key[]) {
+          const keys = [...new Set(asked.flatMap(counted))];
+          const now = () => keys.map((k) => count(k).started + count(k).settled).join();
           const n = ++reads;
           const at = now();
           const out = keys.some((k) => count(k).pending);
