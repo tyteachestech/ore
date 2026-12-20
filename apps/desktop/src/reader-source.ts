@@ -47,7 +47,7 @@ export function readerSource(io: {
       // A write to it from anywhere (the lists' filing, the terminal's `ore`) reads its row again once it lands:
       // followed from before the read, so one that settles while it is out is read again too.
       unfollow?.();
-      unfollow = store.follow(`sources/${id}`, () => void check(id));
+      unfollow = store.follow(`sources/${id}`, () => void check(id, true));
       const filing = filings.begin(id);
       const since = hl.reading();
       io.run<Doc>("show", id, "--annotations").then(
@@ -93,7 +93,8 @@ export function readerSource(io: {
     };
   }
 
-  async function check(id: string) {
+  /** Reads its row: the skills as saved, and, while waiting on its enrich (not `filed`, after a write), what it drafted. */
+  async function check(id: string, filed = false) {
     const at = generation;
     const filing = filings.begin(id);
     const rows = await io.run<Item[]>("ls", "--ids", id).catch(() => []);
@@ -102,6 +103,7 @@ export function readerSource(io: {
     // Filed meanwhile, from here or another screen: the skills as saved, unless a write to it is still out.
     // Only when they differ: a new doc for the same skills redraws the page under a click.
     if (d && filing.unchanged()) io.show((cur) => (cur && cur.skills.join() !== d.skills.join() ? { ...cur, skills: d.skills } : cur));
+    if (filed) return;
     if (d && (d.enriched_at || d.prequestions?.length)) {
       io.show((cur) => cur && { ...cur, prequestions: d.prequestions ?? [], skills: filing.unchanged() ? d.skills : cur.skills, suggested_skill: d.suggested_skill, enriched_at: d.enriched_at });
     } else if (d?.enrich_error) {
