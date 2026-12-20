@@ -16,7 +16,7 @@ import { enrichError, enrichItem, needsEnrich, pendingHighlights, pendingItems, 
 import { chapterRecallFeedback, recallFeedback } from "../src/ai/recall.ts";
 import { anchorEvidence, checkPrequestion, finishScope, scopeFinish, setCovered, writeKeyPoints } from "../src/ai/check.ts";
 import { addHighlight, addPoint, findAnnotation, readAnnotations, reviseAnnotation } from "../src/annotations.ts";
-import { markTried, planTry } from "../src/tries.ts";
+import { addTry, markTried, planTry } from "../src/tries.ts";
 import { tryLine } from "../src/ai/tries.ts";
 import { digAnswer, digAsk } from "../src/ai/dig.ts";
 import { missedPassages, recallPart } from "../src/ai/part-recall.ts";
@@ -1611,6 +1611,13 @@ describe("Recall a part of the skill note (D440)", () => {
     expect(p!.text).toContain("hypercorrection effect");
     expect(missedPassages(lib, "learning", "Nothing about this zebra.")).toEqual([]);
     expect(calls()).toBe(0);
+  });
+
+  test("a try he typed, or a question, is not a source: what he missed is never found in one (Simulator check of #873)", async () => {
+    const lib = await tempLibrary();
+    await addTry(lib, { skill: "learning", plan: "I'll quiz myself on Monday's notes every morning before email" });
+    await setNotes(lib, { skill: "learning" }, "## Retrieval\n\nTest yourself before you feel ready.\n");
+    expect(missedPassages(lib, "learning", "Test yourself before you feel ready.")).toEqual([]);
   });
 
   test("his own marks (the iPhone, where no AI runs): kept as he marked them, no AI asked and none stamped", async () => {
