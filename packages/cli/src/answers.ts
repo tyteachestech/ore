@@ -120,8 +120,9 @@ export function touches(args: readonly string[]): string[] {
       return row(args[1]);
     case "tables":
       return args.includes("--status") ? [] : row(args[1]);
+    // Accepting makes the skill or brings an archived one back, and its Undo takes it off: the sidebar's `skills` too.
     case "suggested-skill":
-      return [...row(args[1]), "questions"];
+      return [...row(args[1]), "questions", "skills"];
     case "edit":
       return [...row(args[1]), ...(has("--title") ? ["names"] : []), ...(has("--skills") || has("--filing") ? ["questions"] : [])];
     case "course":

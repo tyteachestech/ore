@@ -43,6 +43,6 @@ test("a sidebar skills read crossed by a skill's goal saved on its page never la
 });
 
 test("every skill write counts under `skills`; reading them counts nothing", () => {
-  for (const args of [["skills", "add", "--name=Go"], ["skills", "set", "s1", "--color=red"], ["skills", "arrange", "[]"], ["skills", "rm", "s1"], ["skills", "restore", "s1"], ["skills", "archive", "s1"]]) expect(touches(args)).toContain("skills");
+  for (const args of [["skills", "add", "--name=Go"], ["skills", "set", "s1", "--color=red"], ["skills", "arrange", "[]"], ["skills", "rm", "s1"], ["skills", "restore", "s1"], ["skills", "archive", "s1"], ["suggested-skill", "src1", "accept"], ["suggested-skill", "src1", "undo"]]) expect(touches(args)).toContain("skills");
   expect(touches(["skills"])).toEqual([]);
 });
