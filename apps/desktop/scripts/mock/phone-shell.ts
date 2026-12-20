@@ -43,6 +43,7 @@ function land(p: string, bytes: Uint8Array | string) {
 export function command(root: string, cmd: string, args: any, body?: Uint8Array, path?: string): unknown {
   switch (cmd) {
     case "library_dir":
+      // The browser stand-in shares its folder with the Mac, as Ore Sync would bring changes across (e2e/journeys/two-devices.ts).
       return { root, local: false, syncing: false };
     case "library_scan": {
       const out = { files: [] as [string, number, string][], waiting: [] as string[], other: [] as string[], blocked: [] as string[] };

@@ -9,13 +9,13 @@ type Invoke = <T>(command: string, args: Record<string, unknown>) => Promise<T>;
 export function phoneOpening(invoke: Invoke) {
   const deliverPendingShares = () => invoke<number>("share_inbox", {}).catch(() => 0);
   let opening: Promise<(Folder & { firstScan(): Promise<FirstScan> }) | null> | undefined;
-  function lookup(choice?: boolean) {
-    return opening ??= invoke<Folder | null>("library_dir", { choice }).then((folder) => {
+  function lookup() {
+    return opening ??= invoke<Folder | null>("library_dir", {}).then((folder) => {
       if (!folder) return null;
-      const { root, local } = folder;
+      const { root } = folder;
       const scan = () => deliverPendingShares().then(async () => {
         const startedAt = Date.now();
-        return { ...await invoke<Scan>("library_scan", { root, local }), startedAt };
+        return { ...await invoke<Scan>("library_scan", { root }), startedAt };
       });
       let first = root ? scan() : undefined;
       // Mount will report the original error even if the scan finishes before React starts.
@@ -33,8 +33,8 @@ export function phoneOpening(invoke: Invoke) {
       };
     });
   }
-  async function directory(choice?: boolean) {
-    const pending = lookup(choice);
+  async function directory() {
+    const pending = lookup();
     let folder;
     try {
       folder = await pending;

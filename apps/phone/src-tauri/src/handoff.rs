@@ -1,4 +1,4 @@
-// Which folder to open on this phone. The share extension reads the same choice in the App Group.
+// The phone's library folder and what the share extension hands it; the extension reads the marker in the App Group.
 use std::fs;
 use std::io::{self, Read, Write};
 use std::path::Path;
@@ -13,48 +13,14 @@ fn remember(group: &Path, value: &str) -> io::Result<()> {
     Ok(())
 }
 
-#[derive(Debug, PartialEq)]
-pub enum Library {
-    Local,
-    Cloud,
-    Choose,
-}
-
-// Before this marker, turning off Sync could have meant going back to iCloud. If both histories
-// are possible, let the person choose. Don't even request iCloud to check the other copy.
-pub fn library(group: &Path, private: &Path, syncing: bool) -> io::Result<Library> {
+// The library is this phone's own folder (D435: iCloud retired). The marker tells the share extension so: a share goes
+// to the App Group's inbox for the app to deliver, never to iCloud. An older phone's "icloud" or "joining" becomes "local".
+pub fn library(group: &Path) -> io::Result<()> {
     match fs::read_to_string(group.join(MODE)) {
-        Ok(s) if s == "local" => return Ok(Library::Local),
-        Ok(s) if s == "icloud" && !syncing => return Ok(Library::Cloud),
-        Ok(s) if s != "icloud" && s != "joining" => return Err(io::ErrorKind::InvalidData.into()),
-        Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
-        _ => {}
+        Ok(s) if s == "local" => Ok(()),
+        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+        _ => remember(group, "local"),
     }
-    if !syncing && private.join("skills.yaml").try_exists()? {
-        return Ok(Library::Choose);
-    }
-    choose(group, syncing)?;
-    Ok(if syncing { Library::Local } else { Library::Cloud })
-}
-
-pub fn choose(group: &Path, local: bool) -> io::Result<()> {
-    remember(group, if local { "local" } else { "icloud" })
-}
-
-// Share must stop writing to iCloud before the key changes. If iOS closes the app between
-// writes the next launch resolves "joining" from the key. Never reverse an existing local choice.
-pub fn join(group: &Path, save_key: impl FnOnce() -> bool) -> bool {
-    match fs::read_to_string(group.join(MODE)).as_deref() {
-        Ok("local") => return save_key(),
-        Ok("icloud") => {}
-        _ => return false,
-    }
-    if remember(group, "joining").is_err() {
-        return false;
-    }
-    let joined = save_key();
-    let _ = choose(group, joined);
-    joined
 }
 
 fn folder(dir: &Path) -> bool {
@@ -157,11 +123,10 @@ fn deliver_one(from: &Path, to: &Path, name: &str) -> bool {
     fs::rename(source, target).is_ok()
 }
 
-// The extension can publish to the App Group between a key change and a reload.
-// An old mount, a transition or an unreadable marker leaves that share in place.
-pub fn deliver_mounted(group: &Path, root: &Path, local: bool) -> usize {
-    let expected = if local { "local" } else { "icloud" };
-    if !fs::read_to_string(group.join(MODE)).is_ok_and(|mode| mode == expected) {
+// The extension can publish to the App Group before the app has marked the library local (its first launch).
+// An unreadable or older marker leaves that share in place until it has.
+pub fn deliver_mounted(group: &Path, root: &Path) -> usize {
+    if !fs::read_to_string(group.join(MODE)).is_ok_and(|mode| mode == "local") {
         return 0;
     }
     deliver(&group.join("inbox"), &root.join("inbox"))
@@ -300,91 +265,37 @@ mod tests {
     }
 
     #[test]
-    fn upgrading_a_local_phone_with_no_key_cannot_open_an_old_cloud_copy() {
-        let app = tempfile::tempdir().unwrap();
-        let group = app.path().join("group");
-        let private = app.path().join("data/library");
-        fs::create_dir_all(&private).unwrap();
-        fs::write(private.join("skills.yaml"), "skills: []").unwrap();
-        assert_eq!(library(&group, &private, false).unwrap(), Library::Choose);
-        assert!(!group.join("library-mode").exists());
-        // If the key is back after unlocking, the active local library is unambiguous.
-        assert_eq!(library(&group, &private, true).unwrap(), Library::Local);
-    }
-
-    #[test]
-    fn an_upgrade_that_chooses_icloud_keeps_the_local_backup_and_remembers_icloud() {
-        let app = tempfile::tempdir().unwrap();
-        let group = app.path().join("group");
-        let private = app.path().join("data/library");
-        fs::create_dir_all(&private).unwrap();
-        fs::write(private.join("skills.yaml"), "skills: []").unwrap();
-        assert_eq!(library(&group, &private, false).unwrap(), Library::Choose);
-        choose(&group, false).unwrap();
-        assert_eq!(library(&group, &private, false).unwrap(), Library::Cloud);
-        assert_eq!(fs::read_to_string(private.join("skills.yaml")).unwrap(), "skills: []");
-    }
-
-    #[test]
-    // F1655
-    fn offline_restart_keeps_the_local_library_when_sync_is_turned_off() {
-        let app = tempfile::tempdir().unwrap();
-        let group = app.path();
-        let private = group.join("library");
-        // First launch on an iCloud-only phone. Joining, or upgrading a phone already using Ore Sync.
-        assert_eq!(library(group, &private, false).unwrap(), Library::Cloud);
-        assert_eq!(library(group, &private, true).unwrap(), Library::Local);
-        // Next launches include a key temporarily unavailable and turning sync off deliberately.
-        assert_eq!(library(group, &private, false).unwrap(), Library::Local);
-        assert_eq!(library(group, &private, false).unwrap(), Library::Local);
-        assert_eq!(fs::read_to_string(group.join("library-mode")).unwrap(), "local");
-    }
-
-    #[test]
-    fn only_a_confirmed_icloud_phone_can_send_a_share_directly_to_icloud() {
-        let app = tempfile::tempdir().unwrap();
-        let group = app.path();
-        let private = group.join("library");
-        assert_eq!(library(group, &private, false).unwrap(), Library::Cloud);
-        assert_eq!(fs::read_to_string(group.join("library-mode")).unwrap(), "icloud");
-        fs::write(group.join("library-mode"), "").unwrap();
-        assert!(library(group, &private, false).is_err());
+    // F1655, F1667
+    fn every_phone_opens_its_own_library_and_an_icloud_phone_is_marked_local() {
+        for old in [None, Some("icloud"), Some("joining"), Some("local")] {
+            let app = tempfile::tempdir().unwrap();
+            let group = app.path().join("group");
+            if let Some(old) = old {
+                fs::create_dir_all(&group).unwrap();
+                fs::write(group.join("library-mode"), old).unwrap();
+            }
+            library(&group).unwrap();
+            assert_eq!(fs::read_to_string(group.join("library-mode")).unwrap(), "local");
+        }
     }
 
     #[test]
     // F1754
-    fn shares_wait_for_the_correct_mount_after_join() {
+    fn a_share_waits_until_the_library_is_marked_local_then_reaches_its_folder() {
         let app = tempfile::tempdir().unwrap();
         let group = app.path().join("group");
-        let cloud = app.path().join("cloud");
         let private = app.path().join("library");
-        assert_eq!(library(&group, &private, false).unwrap(), Library::Cloud);
-        assert!(join(&group, || true));
         let from = group.join("inbox");
         let path = format!("{ID}/Lesson.pdf");
         fs::create_dir_all(from.join(ID)).unwrap();
         fs::write(from.join(&path), [0, 255, 10]).unwrap();
         shared_file(&from);
-        assert_eq!(deliver_mounted(&group, &cloud, false), 0);
+        fs::write(group.join("library-mode"), "icloud").unwrap();
+        assert_eq!(deliver_mounted(&group, &private), 0);
         assert!(from.join(&path).exists());
-        assert!(!cloud.exists());
-        assert_eq!(library(&group, &private, true).unwrap(), Library::Local);
-        assert_eq!(deliver_mounted(&group, &private, true), 1);
+        library(&group).unwrap();
+        assert_eq!(deliver_mounted(&group, &private), 1);
         assert_eq!(fs::read(private.join("inbox").join(&path)).unwrap(), [0, 255, 10]);
-        assert_eq!(deliver_mounted(&group, &private, true), 0);
-    }
-
-    #[test]
-    fn a_share_immediately_after_join_must_already_go_to_the_local_folder() {
-        let app = tempfile::tempdir().unwrap();
-        let group = app.path();
-        let private = group.join("library");
-        assert_eq!(library(group, &private, false).unwrap(), Library::Cloud);
-        assert!(!join(group, || false));
-        assert_eq!(library(group, &private, false).unwrap(), Library::Cloud);
-        assert!(join(group, || true));
-        assert_eq!(fs::read_to_string(group.join("library-mode")).unwrap(), "local");
-        assert!(!join(group, || false));
-        assert_eq!(library(group, &private, false).unwrap(), Library::Local);
+        assert_eq!(deliver_mounted(&group, &private), 0);
     }
 }
