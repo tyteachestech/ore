@@ -1,6 +1,9 @@
 import { expect, test } from "bun:test";
 import { closeFeedPost, emptyRecent, feedReads, postDay, screenFeedsIo, feedGroups, markFeedLater, markFeedRead, moveFeed, muteFeedWord, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost } from "../src/feed-actions";
 import { History } from "../src/history";
+import { createStore } from "../src/store";
+import { touches } from "../../../packages/cli/src/answers";
+import { wakes } from "../src/ore";
 import type { Notify } from "../src/util";
 
 const tick = () => new Promise<void>((r) => setTimeout(r, 0));
@@ -519,7 +522,7 @@ test("a delayed Feed check cannot bring back a post kept during the check", asyn
 
 // F2170
 test("a save that never answers holds the Feed's next read only so long, then the read goes ahead; one that answers is still waited for", async () => {
-  const reads = feedReads(30);
+  const reads = feedReads(30, createStore());
   reads.writing(new Promise(() => {}));
   const order: string[] = [];
   let answer!: () => void;
@@ -528,4 +531,54 @@ test("a save that never answers holds the Feed's next read only so long, then th
   answer();
   expect(await Promise.race([read, new Promise((r) => setTimeout(() => r("held"), 1000))])).toBe("posts");
   expect(order).toEqual(["saved", "read"]);
+});
+
+test("a Feed read out while a post is kept from the Reader beside it is asked again once that saved; one opened meanwhile waits for it", async () => {
+  // Feed's split view: the post open in the Reader beside the list is kept as a source (`feed keep`, import-actions.ts).
+  const store = createStore();
+  const reads = feedReads(undefined, store);
+  const disk = { preview: true };
+  const fetches: (() => void)[] = [];
+  const fetch = () => new Promise<{ preview: boolean }>((r) => { const seen = { ...disk }; fetches.push(() => r(seen)); });
+  const reading = reads.read(fetch);
+  await tick();
+  let land!: () => void;
+  const keep = ["feed", "keep", "p1", "--if-doc", "v1"];
+  expect(wakes(touches(keep))).toBe(false);
+  void store.writing(touches(keep), new Promise<void>((r) => (land = () => ((disk.preview = false), r()))));
+  fetches[0]!();
+  await tick();
+  expect(fetches).toHaveLength(1);
+  // A read the Feed starts while the keep still saves waits for it.
+  const second = feedReads(undefined, store).read(fetch);
+  await tick();
+  expect(fetches).toHaveLength(1);
+  land();
+  await tick();
+  await tick();
+  expect(fetches).toHaveLength(3);
+  fetches[1]!();
+  fetches[2]!();
+  expect(await reading).toEqual({ preview: false });
+  expect(await second).toEqual({ preview: false });
+});
+
+test("every Feed write a screen makes counts on the Feed's key; reads and a check of the sites count nothing", () => {
+  for (const sub of ["unfollow", "restore", "arrange", "set", "read", "unread", "later", "open", "close", "keep", "unkeep"]) expect([sub, touches(["feed", sub, "x"])]).toEqual([sub, ["feed"]]);
+  for (const args of [["feed"], ["feed", "--cached"], ["feed", "--refresh"], ["feed", "find", "https://a.example"], ["feed", "follow", "https://a.example"], ["feed", "import", "a.opml"]]) expect(touches(args)).toEqual([]);
+});
+
+test("a Feed read out when a highlight beside it kept the post is asked again: the Reader says the Feed changed", async () => {
+  const store = createStore();
+  const reads = feedReads(undefined, store);
+  const fetches: ((v: string) => void)[] = [];
+  const reading = reads.read(() => new Promise<string>((r) => fetches.push(r)));
+  await tick();
+  void store.writing(["feed"], Promise.resolve()); // Reader.tsx markKept
+  await tick();
+  fetches[0]!("preview");
+  await tick();
+  expect(fetches).toHaveLength(2);
+  fetches[1]!("kept");
+  expect(await reading).toBe("kept");
 });

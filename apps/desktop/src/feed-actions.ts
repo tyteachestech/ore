@@ -1,4 +1,5 @@
-import { HUNG, writesLanded } from "./reads";
+import { HUNG } from "./reads";
+import { store as windowStore, type Store } from "./store";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { allOrNone, change, type Change } from "./change";
 import { ore, rereadLocal, type FeedData } from "./ore";
@@ -95,26 +96,23 @@ export function muteFeedWord(feed: { url: string; title: string }, word: string,
 
 /** Keeps a read of the Feed from drawing over a mark made while it was out (read, Later): a read set off by closing
  *  a post answered after "Remove from Later" was shown and put the post back for good (real-use round 13, a row in findings.md).
- *  change() reports every write as soon as it shows, even Undo and a move still waiting its turn.
- *  A read waits for those writes and asks again if another came meanwhile. */
-export function feedReads(wait = HUNG) {
+ *  change() reports every write as soon as it shows, even Undo and a move still waiting its turn. Every write to the
+ *  Feed counts under `feed` in the window's store (store.ts), whichever screen made it (the Reader beside the Feed
+ *  keeps its post): a read waits for those writes, at most `wait`, and asks again if another came meanwhile. */
+export function feedReads(wait = HUNG, store: Store = windowStore) {
   let writeVersion = 0;
-  let writes: Promise<unknown> = Promise.resolve();
   let readVersion = 0;
   let haveCurrent = false;
-  /** A mark can join the queue while a previous one is still being saved. Check the tail after waiting, too. */
+  /** A mark can join the queue while a previous one is still being saved: the store's count is checked after waiting. */
   async function read<T>(fetch: (again: boolean) => Promise<T>, accept?: (value: T) => void, checking = false): Promise<T> {
     for (let again = false; ; again = true) {
-      let tail;
-      do {
-        tail = writes;
-        await writesLanded(tail, wait);
-      } while (tail !== writes);
-      const writesAtStart = writeVersion, readsAtStart = readVersion;
+      await store.landed(["feed"], wait);
+      const asked = store.reader().begin(["feed"]);
+      const readsAtStart = readVersion;
       const d = await fetch(again);
       // A library change can keep a post while a site check is out. Read the
       // downloaded posts against that library once more without checking the sites again.
-      if (writeVersion === writesAtStart && (!checking || readsAtStart === readVersion)) {
+      if (asked.lands() && (!checking || readsAtStart === readVersion)) {
         accept?.(d);
         return d;
       }
@@ -123,7 +121,7 @@ export function feedReads(wait = HUNG) {
   return {
     writing: (write: Promise<unknown>) => {
       writeVersion++;
-      writes = Promise.allSettled([writes, write]);
+      void store.writing(["feed"], write);
     },
     read,
     /** On opening, already downloaded posts can show before the check for newly kept sources.
@@ -215,6 +213,8 @@ export function useFeedRead(tick: number, notify: Notify, mac?: { teaching: () =
     }
   }), [reads]);
   const changes = useLibraryChanges();
+  // A write to the Feed from any screen (a post kept beside it) reads it again once saved.
+  useEffect(() => windowStore.follow("feed", () => void read()), [read]);
   useEffect(() => {
     let here = true;
     queueMicrotask(() => {

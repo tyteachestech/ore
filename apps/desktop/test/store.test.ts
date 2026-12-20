@@ -182,3 +182,24 @@ test("a write out a moment holds a read back; only one out past HUNG lets it go"
     Date.now = realNow;
   }
 });
+
+test("a first read waits for writes asked meanwhile, but never past HUNG from when it began", async () => {
+  const store = createStore();
+  const realNow = Date.now;
+  let now = realNow();
+  Date.now = () => now;
+  try {
+    void store.writing(["questions"], new Promise(() => {}));
+    let done = false;
+    void store.landed(["questions"], 50).then(() => (done = true));
+    // A new write every 30 ms, each one younger than the wait: the read still goes ahead at 50 ms.
+    for (let t = 0; t < 4 && !done; t++) {
+      now += 30;
+      void store.writing(["questions"], new Promise(() => {}));
+      await new Promise((r) => setTimeout(r, 35));
+    }
+    expect(done).toBe(true);
+  } finally {
+    Date.now = realNow;
+  }
+});

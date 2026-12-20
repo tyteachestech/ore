@@ -1032,6 +1032,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** A Feed post became a source: a highlight or a note kept it. */
   const markKept = () => {
     setDoc((cur) => cur && { ...cur, preview: undefined, captured_at: new Date().toISOString() });
+    // The write that kept it (a highlight, a note) names no Feed key, as most such writes keep nothing: say it changed
+    // what the Feed shows, so a Feed read out over it is asked again and the Feed beside him reads again.
+    void windowStore.writing(["feed"], Promise.resolve());
     p.onChanged();
   };
   const notes = useSourceNote(p.id, p.notify, markKept);
