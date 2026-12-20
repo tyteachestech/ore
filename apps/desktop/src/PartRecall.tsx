@@ -68,7 +68,7 @@ export function PartRecall({ skill, part, lines, at, next, blocked, add, onRun, 
     if (t) drafts.set(key, t);
     else drafts.delete(key);
   };
-  const [state, setState] = useHeld<{ at: "write" } | { at: "comparing" } | { at: "failed"; why: string } | { at: "mark"; out: number[]; why?: string; saving?: boolean } | { at: "compared"; r: Recalled } | { at: "read"; r: Recalled; found: { line: string; p?: Passage }[] | null; why?: string }>(`${key} state`, { at: "write" }, (h) => (h.at === "comparing" ? { at: "write" } : h.at === "mark" ? { ...h, saving: false } : h.at === "read" && !h.found ? { at: "compared", r: h.r } : h));
+  const [state, setState] = useHeld<{ at: "write" } | { at: "comparing" } | { at: "failed"; why: string } | { at: "mark"; out: string[]; why?: string; saving?: boolean } | { at: "compared"; r: Recalled } | { at: "read"; r: Recalled; found: { line: string; p?: Passage }[] | null; why?: string }>(`${key} state`, { at: "write" }, (h) => (h.at === "comparing" ? { at: "write" } : h.at === "mark" ? { ...h, saving: false } : h.at === "read" && !h.found ? { at: "compared", r: h.r } : h));
   const [added, setAdded] = useHeld<"no" | "adding" | "yes">(`${key} added`, "no", (h) => (h === "adding" ? "no" : h));
   const field = useRef<HTMLTextAreaElement>(null);
   const after = useRef<HTMLButtonElement>(null);
@@ -103,18 +103,24 @@ export function PartRecall({ skill, part, lines, at, next, blocked, add, onRun, 
     }
   };
   /** His own marks kept as the AI's would be: the lines he left out, the rest came. */
+  /** Set at once, so a second press before the screen redraws can't save the recall twice. */
+  const saving = useRef(false);
   const keepMarks = async () => {
-    if (state.at !== "mark" || state.saving) return;
+    if (state.at !== "mark" || saving.current) return;
+    saving.current = true;
     const { out } = state;
     setState({ at: "mark", out, saving: true });
     try {
-      const r = await ore<Recalled>("recall-part", skill.id, opt("part", part), opt("at", String(at + 1)), opt("text", text.trim()), opt("left-out", out.join(",")));
+      // By their words, in the note's order: a line synced in above them since can't move his marks onto another.
+      const r = await ore<Recalled>("recall-part", skill.id, opt("part", part), opt("at", String(at + 1)), opt("text", text.trim()), opt("left-out", JSON.stringify(lines.filter((l) => out.includes(l)))));
       if (!live.current) return;
       drafts.delete(key);
       onRun((run) => ({ ...run, recalled: [...run.recalled, part], missed: [...run.missed, ...r.left_out.map((n) => r.lines[n - 1]!).filter(Boolean)] }));
       setState({ at: "compared", r });
     } catch (e) {
       if (live.current) setState({ at: "mark", out, why: errorText(e) });
+    } finally {
+      saving.current = false;
     }
   };
   const addMine = async () => {
@@ -193,8 +199,8 @@ export function PartRecall({ skill, part, lines, at, next, blocked, add, onRun, 
     </button>
   );
   if (state.at === "mark") {
-    const { out, why, saving } = state;
-    const toggle = (n: number) => setState({ at: "mark", out: out.includes(n) ? out.filter((x) => x !== n) : [...out, n] });
+    const { out, why } = state;
+    const toggle = (l: string) => setState({ at: "mark", out: out.includes(l) ? out.filter((x) => x !== l) : [...out, l] });
     return (
       <section className="part-recall compared marking" aria-labelledby="part-recall-title">
         {back}
@@ -209,8 +215,8 @@ export function PartRecall({ skill, part, lines, at, next, blocked, add, onRun, 
             <h3>Your note</h3>
             <ul>
               {lines.map((l, i) => (
-                <li key={i} className={out.includes(i + 1) ? "left-out" : undefined}>
-                  <button className="part-line" aria-pressed={out.includes(i + 1)} onClick={() => toggle(i + 1)}>{l}</button>
+                <li key={i} className={out.includes(l) ? "left-out" : undefined}>
+                  <button className="part-line" aria-pressed={out.includes(l)} disabled={state.saving} onClick={() => toggle(l)}>{l}</button>
                 </li>
               ))}
             </ul>
@@ -218,7 +224,7 @@ export function PartRecall({ skill, part, lines, at, next, blocked, add, onRun, 
         </div>
         <p className="quiet part-verdict">AI runs on your Mac for now. Mark the lines you left out, then go on.</p>
         <div className="part-acts">
-          <button ref={after} className="pill-btn" onClick={() => void keepMarks()} disabled={saving}>
+          <button ref={after} className="pill-btn" onClick={() => void keepMarks()} disabled={state.saving}>
             {out.length ? `Left out ${out.length === 1 ? "one line" : `${out.length} lines`}` : "I had them all"}
           </button>
           {why && <span className="part-error" role="alert">{why}</span>}

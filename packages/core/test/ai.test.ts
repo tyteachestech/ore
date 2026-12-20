@@ -1616,12 +1616,16 @@ describe("Recall a part of the skill note (D440)", () => {
   test("his own marks (the iPhone, where no AI runs): kept as he marked them, no AI asked and none stamped", async () => {
     const lib = await noted();
     fakeClaude([]);
-    const r = await recallPart(lib, "learning", "Spacing", "Spread the sessions over days.", undefined, [3, 2]);
+    const r = await recallPart(lib, "learning", "Spacing", "Spread the sessions over days.", undefined, ["Forgetting makes the next recall stronger.", "Wait until it starts to fade."]);
     expect(r).toMatchObject({ part: "Spacing", came: [1], left_out: [2, 3] });
     expect(r.ai).toBeUndefined();
     expect(calls()).toBe(0);
-    await expect(recallPart(lib, "learning", "Spacing", "x", undefined, [4])).rejects.toThrow(/lines 1 to 3/);
-    expect(readPartRecalls(lib, "learning").map((x) => x.id)).toEqual([r.id]);
+    // Marked by their words, so a line added above them since (a sync from the Mac) can't move his marks; a line
+    // changed since is refused.
+    await setNotes(lib, { skill: "learning" }, NOTE.replace("Space the sessions out.", "New first line.\n\nSpace the sessions out."));
+    expect((await recallPart(lib, "learning", "Spacing", "x", undefined, ["Wait until it starts to fade."])).left_out).toEqual([3]);
+    await expect(recallPart(lib, "learning", "Spacing", "x", undefined, ["A line no longer there."])).rejects.toThrow(/changed since you marked it/);
+    expect(readPartRecalls(lib, "learning")).toHaveLength(2);
   });
 
   test("an empty try, an unknown part or a part with nothing under it is refused before the mole is asked", async () => {
