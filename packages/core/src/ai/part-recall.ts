@@ -7,6 +7,7 @@ import { loadSkills } from "../skills.ts";
 import { runAgent } from "./adapter.ts";
 import { retrieve, type Passage } from "./ask.ts";
 import { listItems } from "../items.ts";
+import { isQuestionOnly } from "../annotations.ts";
 
 export const PartRecallOutput = z.strictObject({
   came: z.array(z.number().int()),
@@ -51,7 +52,8 @@ export async function recallPart(lib: Library, skill: string, heading: string, t
 /** Where his sources say a line he left out (D441, read what you missed): the skill's sources' passages
  *  that match it best, at most `max`, his own notes left out (the line came from his note). No AI: a search. */
 export function missedPassages(lib: Library, skill: string, line: string, max = 1): Passage[] {
-  const ids = listItems(lib).filter((i) => i.meta.skills.includes(skill) && !i.meta.archived_at).map((i) => i.meta.id);
+  // A try or a question he typed is a snippet of his own words, not a source to read (isQuestionOnly).
+  const ids = listItems(lib).filter((i) => i.meta.skills.includes(skill) && !i.meta.archived_at && !isQuestionOnly(i)).map((i) => i.meta.id);
   if (!ids.length) return [];
   // His notes and highlights on those sources come back too, uncapped: ask for every match, then keep the sources' own text.
   return retrieve(lib, line, Infinity, ids).filter((p) => !p.from).slice(0, max);

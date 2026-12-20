@@ -180,10 +180,12 @@ journey("All sources: a row dragged from a long list he has scrolled down still 
     // Scrolled with the wheel, as he does: a scroll from script is not his, so the list's own putting back of
     // where it was left (a place kept by a journey above, the list still loading) takes it back in WebKit.
     await page.locator(".list").hover();
+    // The list first shows the library as it was last read, then the fresh read replaces it: a row only the
+    // old read had goes, so the last row measured mid-swap can be gone (no box). Wheel on until one holds.
     await until("the list is scrolled to its last row", async () => {
       await page.mouse.wheel(0, 2000);
-      const r = (await row.boundingBox())!;
-      return r.y + r.height <= (page.viewportSize()?.height ?? 0);
+      const r = await row.boundingBox();
+      return !!r && r.y + r.height <= (page.viewportSize()?.height ?? 0);
     });
     const title = (await row.locator(".title").first().innerText()).trim();
     const under = ((await ore("ls")) as { id: string; title: string; skills: string[] }[]).find((i) => i.title === title)!;

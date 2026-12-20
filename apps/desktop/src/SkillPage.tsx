@@ -1796,7 +1796,7 @@ function TenStrip({ skill, ten, at, onStep, onStop }: { skill: Skill; ten: Ten; 
   });
   return (
     <div className="ten-strip">
-      <nav className="ten-segs" aria-label={`Ten minutes on ${skill.name}`} style={{ gridTemplateColumns: ten.steps.map((s) => `${MINUTES[s]}fr`).join(" ") }}>
+      <nav className="ten-segs" aria-label={`Ten minutes on ${skill.name}`} style={{ gridTemplateColumns: ten.steps.map((s) => `minmax(44px, ${MINUTES[s]}fr)`).join(" ") }}>
         {ten.steps.map((s, i) => {
           const body = (
             <>
