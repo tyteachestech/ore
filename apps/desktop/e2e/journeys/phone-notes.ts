@@ -301,7 +301,7 @@ journey("phone: a skill's sheet keeps the page behind out of reach, closes by Es
   await settled(page);
 }, "phone");
 
-// D-new-phone-part-recall: the Mac's Recall a part, Read what you missed, recap and Ten minutes (D441, D442) on the iPhone.
+// D443: the Mac's Recall a part, Read what you missed, recap and Ten minutes (D441, D442) on the iPhone.
 const PARTS_NOTE = "## Retrieval\n\nPulling information out of memory beats putting it back in.\n\nA test with feedback beats a second read.\n\n## Spacing\n\nGaps between sessions make memory last longer.\n";
 const withParts = (page: Page, run: () => Promise<void>) =>
   phoneWith(page, async () => {

@@ -5225,7 +5225,7 @@ button.ten-seg:hover .lb { color: var(--text); }
 button.ten-seg:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .ten-strip ~ .part-recall .skill-bar { display: none; }
 .ten-try .part-ask { margin: 16px 0 8px; }
-/* The iPhone (D-new-phone-part-recall): Recall beside each heading at a thumb's size; the recall, its recap and Ten
+/* The iPhone (D443): Recall beside each heading at a thumb's size; the recall, its recap and Ten
    minutes in a full sheet whose close is their way back, so their own Back and Stop go. */
 .phone .phone-skill-note { position: relative; }
 .phone .phone-skill-note .ProseMirror :is(h1, h2, h3) { padding-right: 76px; }
