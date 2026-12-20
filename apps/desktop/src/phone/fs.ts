@@ -4,9 +4,10 @@ import { isUlid } from "../../../../packages/core/src/ids";
 import { FRESH_MS, listed, PICTURE, recentScan } from "./scan-files";
 
 // node:fs for the core on iPhone. The core reads and writes files synchronously, and a web view has no
-// synchronous file API, so the library's text files live in memory. On the phone they come from Ore's
-// local folder or the Mac's iCloud Drive folder (D78.6, D222): loaded at launch, every write sent back
-// to the folder, and the Mac's changes read in again when the app comes back (`mountDisk`). In a browser
+// synchronous file API, so the library's text files live in memory. On the phone they come from the app's
+// own library folder (D435): loaded at launch, every write sent back to the folder, and what Ore Sync
+// brought read in again when the app comes back (`mountDisk`). The e2e stand-in's folder is shared
+// with the Mac (`local: false`, scripts/mock/phone-shell.ts). In a browser
 // (the e2e journeys, `vite` at phone size) they come from a snapshot, kept in IndexedDB (`mount`).
 
 /** `bytes`: a binary file (an image, a PDF) as written, so a rename or copy moves it whole. */
@@ -170,11 +171,9 @@ const writeTime = (p: string) => (writtenAt = Math.max(Date.now(), writtenAt + 1
 function unavailable(p: string) {
   if (!disk) return;
   const path = rel(p);
-  const waiting = downloading.has(path);
-  if (!waiting && !failed.has(path) && (scratch(p) || !blockedPath(path))) return;
+  if (!failed.has(path) && (scratch(p) || !blockedPath(path))) return;
   const what = path === "reviews" || path.startsWith("reviews/") ? "Your review history" : "This file";
-  const why = waiting ? "is still downloading from iCloud" : `could not be read ${disk.local ? "on this iPhone" : "from iCloud"}`;
-  return Object.assign(new Error(`${what} ${why}. Try again in a moment.`), { code: "EBUSY" });
+  return Object.assign(new Error(`${what} could not be read on this iPhone. Try again in a moment.`), { code: "EBUSY" });
 }
 function requireAvailable(p: string) {
   const error = unavailable(p);
@@ -205,18 +204,18 @@ function drop(p: string) {
 
 type Invoke = <T>(cmd: string, args: Record<string, unknown> | Uint8Array, options?: { headers: Record<string, string> }) => Promise<T>;
 type Stamped = [rel: string, mtime: number, stamp: string];
-export type Scan = { files: Stamped[]; waiting: string[]; other?: string[]; blocked?: string[]; blockedDirs?: string[]; agentLink?: boolean };
+export type Scan = { files: Stamped[]; other?: string[]; blocked?: string[]; blockedDirs?: string[]; agentLink?: boolean };
 export type FirstScan = Scan & { startedAt: number };
 export type LibraryMode = { local: boolean; syncing: boolean; relative?: string | null };
 let disk: { root: string; key: string; prefix: string; invoke: Invoke } & LibraryMode | null = null;
 /** Each file's native stamp as last read or written, to tell what the Mac changed since. */
 const known = new Map<string, string>();
 /** Files still awaiting a successful read, by stamp and number of null replies. A failed read may pass on the next
- *  scan (iCloud still writing it), but one that never reads (not UTF-8) is asked again only once it changes or he taps Try again. */
+ *  scan (still being written), but one that never reads (not UTF-8) is asked again only once it changes or he taps Try again. */
 const failed = new Map<string, { stamp: string; tries: number }>();
 const TRIES = 3;
 /** Writes and deletes (null) not sent yet, by library path. The last one for a path wins, so an atomic
- *  write's temp file never reaches iCloud. A picture, audio or other binary goes as its raw bytes, one
+ *  write's temp file never reaches the folder. A picture, audio or other binary goes as its raw bytes, one
  *  call each (lib.rs `library_write`): as base64 text an hour's audio cost several times its size. */
 type Write = { text: string } | { bytes: Uint8Array };
 type Op = Write | { publish: string; entries: [string, Write][] } | null;
@@ -228,9 +227,6 @@ const sent = new Set<string>();
  *  flush has taken it, or a retry would put back an older write over a newer one that went through. */
 const sentBy = new Map<string, number>();
 let flushes = 0;
-/** Files iCloud hasn't downloaded yet. Writing one would replace the real file with what the phone
- *  wrongly thinks is there (an empty log, say), so that waits until it arrives. */
-const downloading = new Set<string>();
 // The shell can lose an entire subtree, including names we have never seen on this launch.
 // Keep the readable pages. Neither a missing entry nor a stale one can authorize a write.
 let blocked: string[] = [];
@@ -249,7 +245,7 @@ let scannedAt = 0;
 /** For Settings: when the folder last took a write or a scan, and the last write it refused. */
 let lastSync = 0;
 let lastError: string | null = null;
-export const syncState = () => ({ icloud: !!disk && !disk.local, local: !!disk?.local, at: lastSync, scanned: scannedAt, unsent: unsent.size + inFlight, downloading: downloading.size, error: lastError });
+export const syncState = () => ({ local: !!disk?.local, shared: !!disk && !disk.local, at: lastSync, scanned: scannedAt, unsent: unsent.size + inFlight, error: lastError });
 /** Check the exact live mount for work in flight. Use its stable key for data saved across launches. */
 export const syncFolder = () => disk?.root;
 export const libraryKey = () => disk?.key;
@@ -468,7 +464,7 @@ function listUnavailable(r: string) {
   known.set(r, "unavailable");
 }
 
-function setUnavailable({ waiting, blocked: missing = [], blockedDirs = [], agentLink: alias }: Scan) {
+function setUnavailable({ blocked: missing = [], blockedDirs = [], agentLink: alias }: Scan) {
   // On first launch even a name we have never seen must be listed, so a reader
   // can't merge only the device logs that happened to arrive (F1721).
   blocked = missing;
@@ -484,11 +480,6 @@ function setUnavailable({ waiting, blocked: missing = [], blockedDirs = [], agen
     } else if (/^items\/\d{4}\/[^/]+$/.test(r) && (blockedDirs.includes(r) || (r.at(-27) === "-" && isUlid(r.slice(-26))))) {
       listUnavailable(r + "/doc.md");
     } else listUnavailable(r);
-  }
-  downloading.clear();
-  for (const r of waiting) {
-    downloading.add(r);
-    listUnavailable(r);
   }
 }
 
@@ -513,7 +504,7 @@ export async function openingDocuments(stamps: ReadonlyMap<string, string | unde
     else pending.push(path);
   }
   // An offloaded file or a blocked folder keeps its last known URL.
-  for (const path of removed) if (!downloading.has(path) && !blockedPath(path)) changed(path, null);
+  for (const path of removed) if (!blockedPath(path)) changed(path, null);
   if (!pending.length) return true;
   // A launch has one listing and one restored catalog. Opening Feed again
   // shares the work, including any still-stalled native requests.
@@ -581,7 +572,7 @@ async function readOpening(target: { id: string } | "feeds" | "skills.yaml") {
     dir = parent(docs[0]![0]);
   }
   const needed = (r: string) => r === dir || r.startsWith(dir + "/") || (target === "feeds" && r === "feeds.yaml");
-  if (blockedPath(dir) || blocked.some(needed) || scan.waiting.some(needed)) return false;
+  if (blockedPath(dir) || blocked.some(needed)) return false;
   // A slow file may share the native read. Ask for just these files once
   // across concurrent opens. Either read can finish it first.
   const pending = scan.files.filter(([r]) => needed(r) && failed.has(r));
@@ -648,7 +639,7 @@ async function readFiles(list: Stamped[], opening?: typeof mounting, documents?:
   return landed;
 }
 
-/** Reads in what changed in the folder since (the Mac's edits, through iCloud); true if anything did, here or
+/** Reads in what changed in the folder since (what Ore Sync brought); true if anything did, here or
  *  in a `fresh` since the last rescan. A file this phone is still sending keeps the phone's version. */
 export async function rescan({ retryFailed = false } = {}): Promise<boolean> {
   const came = await scan(retryFailed);
@@ -662,7 +653,7 @@ let unseen = false;
 /** Before each command (core.ts `run`): the folder's changes read in first, at most one scan in `within` ms. A
  *  file is written whole from memory, so a command run on a copy older than the folder's saved it over the Mac's
  *  edit: a rename, an archive, a new skill or a note line the phone, on screen, hadn't scanned for yet (up to 30 s,
- *  F765). What iCloud hasn't brought down yet still keeps iCloud's latest (D222). */
+ *  F765). */
 export { FRESH_MS };
 /** True when it read something in. It waits for no write: while this phone's own are still going out (an hour's
  *  audio can take a while) it leaves the folder for the next scan, so a command never waits on an upload. */
@@ -702,7 +693,7 @@ async function scan(retryFailed = false): Promise<boolean> {
 function reconcileListing(scan: Scan) {
   setUnavailable(scan);
   if (!known.size && !failed.size) return 0;
-  const seen = new Set([...scan.files.map(([rel]) => rel), ...scan.waiting]);
+  const seen = new Set(scan.files.map(([rel]) => rel));
   const gone = [...known.keys()].filter((r) => !seen.has(r) && !unsent.has(r) && !blockedPath(r));
   for (const r of gone) {
     known.delete(r);
@@ -733,7 +724,7 @@ export function syncFiles(prefix: string, turn: <T>(f: () => Promise<T>) => Prom
     // A pull can reach a share before the next listing. Defer even a new
     // path below it, whether the share arrived before or after the read.
     for (const dir of unpublished) if (r === dir || r.startsWith(dir + "/")) throw writing ? changed() : new Away(r);
-    if (failed.has(r) || downloading.has(r) || blockedPath(r)) throw new Away(r);
+    if (failed.has(r) || blockedPath(r)) throw new Away(r);
     const p = full(r);
     if (!files.has(p) || dirs.has(p)) return null;
     // Listed but not loaded: it is here, so never a delete; it waits for a sync that can read it.
@@ -758,7 +749,7 @@ export function syncFiles(prefix: string, turn: <T>(f: () => Promise<T>) => Prom
     list: () => turn(async () => {
       // Anything missing from this list that was synced before would be sent as a deletion.
       await saveToDisk();
-      const paths = new Set([...failed.keys(), ...downloading]);
+      const paths = new Set(failed.keys());
       for (const p of files.keys()) if (p.startsWith(prefix + "/") && !scratch(p) && !dirs.has(p)) paths.add(p.slice(prefix.length + 1));
       if (blocked.length) {
         if (!agentLink || !history || blocked.some((p) => p !== "CLAUDE.md"))
@@ -832,7 +823,7 @@ export function rmdirSync(p: string) {
 }
 export function rmSync(p: string, _o?: unknown) {
   if (disk && p.startsWith(disk.prefix + "/")) requireAvailable(p);
-  if (disk) for (const r of [...downloading, ...failed.keys(), ...blocked]) {
+  if (disk) for (const r of [...failed.keys(), ...blocked]) {
     const file = `${disk.prefix}/${r}`;
     if (file === p || file.startsWith(p + "/")) requireAvailable(file);
   }
@@ -899,7 +890,7 @@ function info(p: string) {
   const e = files.get(p);
   // Invalidate any cached log or annotation read when the new version could not be loaded.
   const name = disk && rel(p);
-  const away = name && (downloading.has(name) || failed.has(name) || blockedPath(name));
+  const away = name && (failed.has(name) || blockedPath(name));
   const m = away ? -1 : e?.mtime ?? 1;
   const diskStamp = name && !away ? known.get(name) : undefined;
   // The Reader may still show a previously loaded article. A scan must know

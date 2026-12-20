@@ -1,8 +1,8 @@
 #!/usr/bin/env bun
-// Adds the Share Extension (apps/phone/share) to the Xcode project Tauri writes, with the App Group and
-// iCloud entitlements on both targets. Run after `tauri ios init` (ios:init does). The entitlements are written
-// as properties in project.yml, because xcodegen rewrites every entitlements file it lists from them: a path
-// alone leaves the file empty, which drops the app's iCloud folder too.
+// Adds the Share Extension (apps/phone/share) to the Xcode project Tauri writes, with the App Group
+// entitlement on both targets (no iCloud, D435). Run after `tauri ios init` (ios:init does). The entitlements
+// are written as properties in project.yml, because xcodegen rewrites every entitlements file it lists from
+// them: a path alone leaves the file empty, which drops the App Group the share hands off through.
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -14,9 +14,6 @@ const ent = (indent: string) =>
   [
     "properties:",
     "  com.apple.security.application-groups: [group.com.tylerpoelking.ore]",
-    "  com.apple.developer.icloud-container-identifiers: [iCloud.com.tylerpoelking.ore]",
-    "  com.apple.developer.ubiquity-container-identifiers: [iCloud.com.tylerpoelking.ore]",
-    "  com.apple.developer.icloud-services: [CloudDocuments]",
   ].map((l) => indent + l).join("\n");
 let p = readFileSync(yml, "utf8");
 if (!p.includes("OreShare:")) {

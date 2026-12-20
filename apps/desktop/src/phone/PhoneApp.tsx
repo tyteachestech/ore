@@ -781,6 +781,8 @@ function LibraryApp() {
   // Asked for while one is running (a share that arrived after it listed the inbox): it runs once more after.
   const readAgain = useRef(false);
   const bringInRef = useRef<() => Promise<void>>(async () => {});
+  // Today and Sources list each link coming in with its reason, so a toast there said the same failure twice.
+  const comingShown = useRef(false);
   // Skills load after launch. Reading their names must not start another pass over the inbox.
   const importSkills = useRef(skills);
   importSkills.current = skills;
@@ -806,6 +808,7 @@ function LibraryApp() {
         reportAdded(a);
       }
       for (const f of r.failed) {
+        if (comingShown.current) continue;
         const mac = macOnly(f.error);
         notify(mac ?? retryMessage(`Couldn’t read ${f.url.replace(/^https?:\/\/(www\.)?/, "").split("/")[0]} here.`), mac ? "info" : "error");
       }
@@ -825,7 +828,7 @@ function LibraryApp() {
   bringInRef.current = bringIn;
   jumping.current = () => refresh().then(bringIn);
   useEffect(() => void (jump(), refresh().then(bringIn), planReminders()), [jump, refresh, bringIn]);
-  // The Mac's changes arrive through iCloud: read them in when the app comes back, and every 30 s while it shows.
+  // The Mac's changes arrive through Ore Sync: read them in when the app comes back, and every 30 s while it shows.
   useEffect(() => {
     const check = () => void (jump(), fill(), pullFromMac().then((changed) => changed && (pulled(), void bringIn())));
     const back = () => !document.hidden && check();
@@ -1289,6 +1292,7 @@ function LibraryApp() {
 
   const pushed = !!(skillOf || courseOf.length || settings || over);
   const covered = !!child || pushed;
+  comingShown.current = (rootTab === "today" || rootTab === "sources") && !covered && !openId && !adding && !searching && !following;
   const childItems = child === "archive" ? archived : loose;
   // Only the page in front can announce the read.
   const [checking, setChecking] = useState(false);

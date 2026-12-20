@@ -13,7 +13,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { deliverPendingShares, libraryDir, setLibraryRoot } from "./tauri-core";
 import { syncProblem } from "../sync-said";
 import { forgetPush, registerPush, syncNow } from "./sync";
-import { existsSync, folderKey, fresh, landed, load, mkdirSync, mount, mountDisk, mountingDisk, openingFeed, openingSkills, openingSource, readdirSync, readFileSync, rescan, rmSync, saved, syncState, writeFileSync, wrote } from "./fs";
+import { existsSync, folderKey, fresh, landed, load, mkdirSync, mount, mountDisk, mountingDisk, openingFeed, openingSkills, openingSource, readdirSync, readFileSync, rescan, rmSync, saved, writeFileSync, wrote } from "./fs";
 import { paths } from "../../../../packages/core/src/library";
 import { openStore, stored } from "./device-store";
 import { ready, restoreIndex, snapshotIndex } from "./sqlite";
@@ -280,7 +280,7 @@ export const rereadLocal = async () => {
   await exclusive(() => rescan({ retryFailed: true }));
 };
 
-/** Reads in what changed on the Mac (through Ore Sync, or iCloud) since; true if anything did. */
+/** Reads in what changed on the Mac (through Ore Sync) since; true if anything did. */
 export const pull = () =>
   booted
     ? booted
@@ -403,7 +403,7 @@ async function command<T>({ commands, errorLine, importOnPhone, refreshOnPhone }
   if (fail) throw new Error(fail);
   // Before the library has come down, say so, never "run ore init" (the Mac's library is the one).
   if (isTauri() && !existsSync(`${ROOT}/skills.yaml`))
-    throw new Error(syncing ? syncProblem() || "Your library hasn’t come from Ore Cloud yet. It comes the next time this iPhone is online, once your Mac has synced." : syncState().local ? "The library on this iPhone is incomplete. Turn on Ore Sync in Settings to finish bringing it in." : "Your library is on its way from iCloud. It shows here once your Mac has uploaded it.");
+    throw new Error(syncing ? syncProblem() || "Your library hasn’t come from Ore Cloud yet. It comes the next time this iPhone is online, once your Mac has synced." : "The library on this iPhone is incomplete. Turn on Ore Sync in Settings to finish bringing it in.");
   const cmd = commands[name ?? ""];
   if (!cmd) throw new Error(`unknown command "${name}"`);
   // Said plainly up front instead of failing on a missing prompt file. Storing a recall or his own key-point marks needs no AI.
