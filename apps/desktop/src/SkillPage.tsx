@@ -511,8 +511,16 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
     if (ten?.part != null) leavePart(ten.part);
     setTen(null);
     setReading(false);
-    requestAnimationFrame(() => tenBtn.current?.focus());
+    tenBack.current = true;
   };
+  // After the commit that closed it: on the iPhone the page stays inert until its sheet has gone, and a focus
+  // asked for in the next frame could land before that and be dropped (F-new-ten-minutes-focus-race).
+  const tenBack = useRef(false);
+  useEffect(() => {
+    if (ten || !tenBack.current) return;
+    tenBack.current = false;
+    tenBtn.current?.focus();
+  }, [ten]);
   const tenTo = (at: TenStep) => {
     if (ten?.part != null && at !== "read") leavePart(ten.part);
     setReading(false);
