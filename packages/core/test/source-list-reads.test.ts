@@ -3,7 +3,7 @@ import { copyFileSync, cpSync, mkdirSync, readdirSync, readFileSync, renameSync,
 import { basename, dirname, join, relative } from "node:path";
 import { Database } from "bun:sqlite";
 import { rebuildIndex, syncIndex } from "../src/db";
-import { documentDiskStamp, sourceCatalog } from "../src/catalog";
+import { cachedCatalog, documentDiskStamp, sourceCatalog } from "../src/catalog";
 import { choice } from "../src/catalog-cache";
 import { paths } from "../src/library";
 import { answerQuestion } from "../src/questions";
@@ -787,4 +787,26 @@ test("a folder named for another id keeps its highlight hits through a note edit
   expect(search("Ivory")).toEqual(["annotation"]);
   reviseAnnotation(readItemDir(a.dir), mark, { note: "Ivory origin, edited?" });
   expect(search("Seaborne")).toEqual(["notes"]);
+});
+
+// F-new-saved-list-busy: every `ore` process that closes the index last checkpoints it under a lock of a few
+// milliseconds. The saved list never waited, so a `feed --cached` or `ls --cached` sent as Home's reads ended
+// came back as "no saved list" and the Feed showed nothing until its full read (1 in 130 reads beside two
+// processes in a loop).
+test("the saved list waits out another process's brief lock on the index instead of saying it has none", async () => {
+  const lib = await tempLibrary();
+  await createItem(lib, { type: "markdown", title: "Kept", body: "Words." });
+  sourceCatalog(lib);
+  const child = Bun.spawn(["bun", "-e", `
+    const { Database } = require("bun:sqlite");
+    const db = new Database(${JSON.stringify(paths.index(lib))});
+    db.exec("pragma locking_mode = exclusive");
+    db.exec("begin exclusive"); db.exec("commit");
+    console.log("locked");
+    await Bun.sleep(150);
+    db.close();
+  `], { stdout: "pipe" });
+  await child.stdout.getReader().read();
+  expect(cachedCatalog(lib)?.map((row) => row.meta.title)).toEqual(["Kept"]);
+  await child.exited;
 });
