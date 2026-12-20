@@ -1613,6 +1613,17 @@ describe("Recall a part of the skill note (D440)", () => {
     expect(calls()).toBe(0);
   });
 
+  test("his own marks (the iPhone, where no AI runs): kept as he marked them, no AI asked and none stamped", async () => {
+    const lib = await noted();
+    fakeClaude([]);
+    const r = await recallPart(lib, "learning", "Spacing", "Spread the sessions over days.", undefined, [3, 2]);
+    expect(r).toMatchObject({ part: "Spacing", came: [1], left_out: [2, 3] });
+    expect(r.ai).toBeUndefined();
+    expect(calls()).toBe(0);
+    await expect(recallPart(lib, "learning", "Spacing", "x", undefined, [4])).rejects.toThrow(/lines 1 to 3/);
+    expect(readPartRecalls(lib, "learning").map((x) => x.id)).toEqual([r.id]);
+  });
+
   test("an empty try, an unknown part or a part with nothing under it is refused before the mole is asked", async () => {
     const lib = await noted();
     fakeClaude([]);

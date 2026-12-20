@@ -5225,3 +5225,26 @@ button.ten-seg:hover .lb { color: var(--text); }
 button.ten-seg:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .ten-strip ~ .part-recall .skill-bar { display: none; }
 .ten-try .part-ask { margin: 16px 0 8px; }
+/* The iPhone (D-new-phone-part-recall): Recall beside each heading at a thumb's size; the recall, its recap and Ten
+   minutes in a full sheet whose close is their way back, so their own Back and Stop go. */
+.phone .phone-skill-note { position: relative; }
+.phone .phone-skill-note .ProseMirror :is(h1, h2, h3) { padding-right: 76px; }
+.phone .part-recall-mark { height: 44px; padding: 0 10px; font-size: 13px; }
+/* Ten minutes under the goal, as the Mac has it beside Dig (D442); the toolbar has no room for a fourth tool at 375 pt. */
+.phone :is(.phone-skill, .phone-skill-sheet) .skill-goal-row { flex-wrap: wrap; }
+.phone .skill-ten { display: inline-flex; align-items: center; min-height: 36px; margin: 4px 0 4px 6px; padding: 0 14px; border-radius: 999px; background: var(--bg-hover); font-size: 15px; font-weight: 500; position: relative; }
+.phone .skill-ten::after { content: ""; position: absolute; inset: -4px 0; }
+.phone .part-recall-mark:active { color: var(--text); background: color-mix(in srgb, var(--skill, var(--accent)) 18%, transparent); }
+.phone-recall-sheet .part-recall { padding-bottom: 24px; }
+.phone-recall-sheet .part-recall .skill-bar, .phone-recall-sheet .ten-strip > .btn { display: none; }
+.phone .part-compare { grid-template-columns: minmax(0, 1fr); }
+.phone .part-acts button:not(.pill-btn), .phone .part-acts .pill-btn { min-height: 44px; }
+.phone .part-recall .field { min-height: 132px; max-height: 36vh; font-size: 17px; }
+.part-compare li:has(> .part-line) { margin-left: -6px; padding: 0; }
+.part-line { display: block; width: 100%; min-height: 44px; padding: 10px 6px; border-radius: 6px; text-align: left; line-height: 1.45; overflow-wrap: anywhere; }
+.part-compare li + li:has(> .part-line) { margin-top: 2px; }
+.phone .ten-seg { min-height: 44px; justify-content: center; }
+.phone .ten-seg .lb { display: none; }
+.phone .ten-strip { margin-bottom: 12px; }
+.phone .recap-choice { min-height: 44px; justify-content: center; }
+.phone .part-missed-source { min-height: 44px; }

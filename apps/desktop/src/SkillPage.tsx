@@ -526,6 +526,92 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
     if (i === 0 && !phone) pageRef.current?.scrollTo({ top: 0 });
     else (phone ? pageRef.current : noteCol.current)?.querySelectorAll<HTMLElement>(".note-editor :is(h1, h2, h3)")[i]?.scrollIntoView({ block: "start" });
   };
+  /** Ten minutes, a recap or a recall: each takes the note's place (on the iPhone, a full sheet over it) until he leaves it. */
+  const focusView = ten ? (
+    <>
+      <TenStrip skill={skill} ten={ten} at={ten.at === "recall" && reading ? "read" : ten.at} onStep={tenTo} onStop={stopTen} />
+          {ten.at === "recall" && ten.part !== null && noteParts_[ten.part] ? (
+            <PartRecall
+              key={`ten ${ten.part} ${round}`}
+              skill={skill}
+              part={noteParts_[ten.part]!.heading}
+              lines={noteParts_[ten.part]!.lines}
+              at={ten.part}
+              blocked={blocked}
+              add={(t, h, at) => notes.append(t, h, at)}
+              onRun={setRun}
+              onOpenAt={onOpenAt ?? ((id) => onOpenSource(id))}
+              onNext={() => {}}
+              onRecap={() => tenTo("recap")}
+              onClose={stopTen}
+              ten={{
+                step: (s) => `${tenStep(ten, s)} · `,
+                onward: afterStep(ten, "recall") === "try" ? "Next: your try" : "Next: the recap",
+                go: () => tenTo(afterStep(ten, "recall")),
+                onPhase: setReading,
+              }}
+            />
+          ) : ten.at === "try" && nowTry ? (
+            <section className="part-recall ten-try" aria-labelledby="part-recall-title">
+              <p className="eyebrow">{tenStep(ten, "try")} · Your try</p>
+              <h2 id="part-recall-title">{tryLabel(nowTry)}</h2>
+              {nowTry.when && <p className="quiet">{nowTry.when}</p>}
+              <p className="part-ask">Did you try it since last time? How did it go?</p>
+              <Did
+                key={nowTry.id}
+                t={nowTry}
+                skip="Not yet, go on"
+                onSave={async (text, mine) => {
+                  const ok = await tries.did(nowTry, text, mine);
+                  if (ok) setRun((r) => ({ ...r, tried: text }));
+                  return ok;
+                }}
+                onClose={() => tenTo("recap")}
+                onEscape={stopTen}
+              />
+            </section>
+          ) : (
+            <RecallRecap
+              ten
+              skill={skill}
+              run={run}
+              readNext={shelf?.toread[0]}
+              onDig={skill.goal ? () => (setTen(null), setRecalling("goal")) : undefined}
+              onReview={onReviewSkill && (() => (setTen(null), onReviewSkill()))}
+              onOpenSource={(id) => (setTen(null), onOpenSource(id))}
+              onClose={stopTen}
+            />
+          )}
+    </>
+  ) : recap ? (
+    <RecallRecap
+            skill={skill}
+            run={run}
+            readNext={shelf?.toread[0]}
+            onDig={skill.goal ? () => (setRecap(false), setRecalling("goal")) : undefined}
+            onReview={onReviewSkill && (() => (setRecap(false), onReviewSkill()))}
+            onOpenSource={(id) => (setRecap(false), onOpenSource(id))}
+            onClose={() => (setRecap(false), focusNote())}
+          />
+  ) : partAt !== null && noteParts_[partAt] ? (
+    <PartRecall
+            key={partAt}
+            skill={skill}
+            part={noteParts_[partAt]!.heading}
+            lines={noteParts_[partAt]!.lines}
+            at={partAt}
+            blocked={blocked}
+            next={nextPart(partAt) >= 0 ? noteParts_[nextPart(partAt)]!.heading : undefined}
+            add={(t, h, at) => notes.append(t, h, at)}
+            onRun={setRun}
+            onOpenAt={onOpenAt ?? ((id) => onOpenSource(id))}
+            onRecap={() => (leavePart(partAt), setPartAt(null), setRecap(true))}
+            onNext={() => (leavePart(partAt), setPartAt(nextPart(partAt)))}
+            onClose={() => endRecall(partAt)}
+          />
+  ) : null;
+  /** The iPhone's close (its X, a pull down): what each view's own Back does. */
+  const closeFocus = () => (ten ? stopTen() : recap ? (setRecap(false), focusNote()) : partAt !== null && endRecall(partAt));
   const shown = tries.open;
   // A try's page, or the Forge: also for a try that is gone (removed, or a link from before), once the tries are read.
   if (onSubPage)
@@ -586,7 +672,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
             )}
 
           </div>
-          <Goal skill={skill} lastTry={lastGoalTry(notes.text)} onTry={() => setRecalling("goal")} onChanged={onSkillChanged} notify={notify} tools={<Tools tries={tries} onSub={onSub} />} ten={!phone && canTen && (
+          <Goal skill={skill} lastTry={lastGoalTry(notes.text)} onTry={() => setRecalling("goal")} onChanged={onSkillChanged} notify={notify} tools={<Tools tries={tries} onSub={onSub} />} ten={canTen && (
             <Hint text="A guided ten minutes: recall a part, read what you missed, your try, a recap">
               <button ref={tenBtn} className="settings-btn skill-ten" aria-pressed={!!ten} onClick={() => (ten ? stopTen() : void startTen())}>
                 Ten minutes
@@ -618,6 +704,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
             )}
             <NoteBody notes={notes} editorRef={editor} targets={targets} onOpen={onOpen} folds={`skill:${skill.id}`} label="Skill note" placeholder={notes.text === "" ? "Or just start writing. Type / for blocks." : "Type / for blocks, [[ to link."} />
             <LinkedFrom target={ref} onOpen={onOpen} />
+            {!skill.archived && <RecallMarks host={noteCol} parts={noteParts_} onRecall={(i) => (dropHeld(`${skill.id} `), setRun(newRun()), setPartAt(i))} />}
           </section>
           {phone.bar && parts.length > 1 && createPortal(
             <button className="phone-icon" aria-label="Contents" onClick={() => setSheet("contents")}>
@@ -631,6 +718,12 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
             <button className="lav" onClick={() => setSheet("questions")}><QuestionIcon size={20} aria-hidden="true" />Questions</button>
             {skill.goal && <button onClick={() => setRecalling("goal")}><Pickaxe size={20} aria-hidden="true" />{digLeft(skill.id) ? "Continue Dig" : "Dig"}</button>}
           </nav>
+          {/* A recall, its recap or Ten minutes: a full sheet over the note, which stays out of sight until he compares (D441). */}
+          {focusView && !phone.covered && (
+            <PhoneSheet className="phone-skill-sheet phone-recall-sheet" color={skill.color} label={ten ? `Ten minutes on ${skill.name}` : `Recall in ${skill.name}`} title={ten ? "Ten minutes" : skill.name} large onLarge={(l) => !l && closeFocus()} onClose={closeFocus}>
+              {focusView}
+            </PhoneSheet>
+          )}
           {onTop === "sources" && (
             <PhoneSheet className="phone-skill-sheet" color={skill.color} label="Sources" large={large} onLarge={setLarge} onClose={() => setSheet(null)} head={<>
               <h2>Sources</h2>
@@ -657,91 +750,8 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
             </PhoneSheet>
           )}
         </>
-      ) : ten ? (
-        <div className="skill-grid"><div className="skill-main recall-main">
-          <TenStrip skill={skill} ten={ten} at={ten.at === "recall" && reading ? "read" : ten.at} onStep={tenTo} onStop={stopTen} />
-          {ten.at === "recall" && ten.part !== null && noteParts_[ten.part] ? (
-            <PartRecall
-              key={`ten ${ten.part} ${round}`}
-              skill={skill}
-              part={noteParts_[ten.part]!.heading}
-              at={ten.part}
-              blocked={blocked}
-              add={(t, h, at) => notes.append(t, h, at)}
-              onRun={setRun}
-              onOpenAt={onOpenAt ?? ((id) => onOpenSource(id))}
-              onNext={() => {}}
-              onRecap={() => tenTo("recap")}
-              onClose={stopTen}
-              ten={{
-                step: (s) => `Step ${ten.steps.indexOf(s) + 1} of ${ten.steps.length} · `,
-                onward: afterStep(ten, "recall") === "try" ? "Next: your try" : "Next: the recap",
-                go: () => tenTo(afterStep(ten, "recall")),
-                onPhase: setReading,
-              }}
-            />
-          ) : ten.at === "try" && nowTry ? (
-            <section className="part-recall ten-try" aria-labelledby="part-recall-title">
-              <p className="eyebrow">Step {ten.steps.indexOf("try") + 1} of {ten.steps.length} · Your try</p>
-              <h2 id="part-recall-title">{tryLabel(nowTry)}</h2>
-              {nowTry.when && <p className="quiet">{nowTry.when}</p>}
-              <p className="part-ask">Did you try it since last time? How did it go?</p>
-              <Did
-                key={nowTry.id}
-                t={nowTry}
-                skip="Not yet, go on"
-                onSave={async (text, mine) => {
-                  const ok = await tries.did(nowTry, text, mine);
-                  if (ok) setRun((r) => ({ ...r, tried: text }));
-                  return ok;
-                }}
-                onClose={() => tenTo("recap")}
-                onEscape={stopTen}
-              />
-            </section>
-          ) : (
-            <RecallRecap
-              ten
-              skill={skill}
-              run={run}
-              readNext={shelf?.toread[0]}
-              onDig={skill.goal ? () => (setTen(null), setRecalling("goal")) : undefined}
-              onReview={onReviewSkill && (() => (setTen(null), onReviewSkill()))}
-              onOpenSource={(id) => (setTen(null), onOpenSource(id))}
-              onClose={stopTen}
-            />
-          )}
-        </div></div>
-      ) : (
-        recap ? (
-          <div className="skill-grid"><div className="skill-main recall-main">
-          <RecallRecap
-            skill={skill}
-            run={run}
-            readNext={shelf?.toread[0]}
-            onDig={skill.goal ? () => (setRecap(false), setRecalling("goal")) : undefined}
-            onReview={onReviewSkill && (() => (setRecap(false), onReviewSkill()))}
-            onOpenSource={(id) => (setRecap(false), onOpenSource(id))}
-            onClose={() => (setRecap(false), focusNote())}
-          />
-          </div></div>
-        ) : partAt !== null && noteParts_[partAt] ? (
-          <div className="skill-grid"><div className="skill-main recall-main">
-          <PartRecall
-            key={partAt}
-            skill={skill}
-            part={noteParts_[partAt]!.heading}
-            at={partAt}
-            blocked={blocked}
-            next={nextPart(partAt) >= 0 ? noteParts_[nextPart(partAt)]!.heading : undefined}
-            add={(t, h, at) => notes.append(t, h, at)}
-            onRun={setRun}
-            onOpenAt={onOpenAt ?? ((id) => onOpenSource(id))}
-            onRecap={() => (leavePart(partAt), setPartAt(null), setRecap(true))}
-            onNext={() => (leavePart(partAt), setPartAt(nextPart(partAt)))}
-            onClose={() => endRecall(partAt)}
-          />
-          </div></div>
+      ) : focusView ? (
+        <div className="skill-grid"><div className="skill-main recall-main">{focusView}</div></div>
         ) : (
         <div className={`skill-grid${railShown ? "" : " no-rail"}${narrow ? " narrow" : ""}`}>
           <div className="skill-main">
@@ -808,7 +818,6 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
             </aside>
           )}
         </div>
-        )
       )}
       {recalling === "warm" && <SkillRecall skill={skill} blocked={blocked} append={append} notify={notify} onClose={() => setRecalling(null)} />}
       {recalling === "goal" && skill.goal && <DigPopup skill={skill} blocked={blocked} append={append} notify={notify} onPassage={onQuestion} onClose={() => setRecalling(null)} />}
@@ -1179,7 +1188,8 @@ const plain = (t: string) => t.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/
 function RecallMarks({ host, parts, onRecall }: { host: { current: HTMLElement | null }; parts: NotePart[]; onRecall: (i: number) => void }) {
   const [at, setAt] = useState<{ i: number; top: number; left: number }[]>([]);
   useEffect(() => {
-    const box = host.current?.querySelector<HTMLElement>(".skill-note");
+    // The iPhone's note column is the note itself (D438).
+    const box = host.current?.matches(".skill-note") ? host.current : host.current?.querySelector<HTMLElement>(".skill-note");
     if (!box) return;
     let raf = 0;
     const place = () => {
@@ -1760,6 +1770,9 @@ function SkillRecall({ skill, blocked, append, onClose }: { skill: Skill; blocke
 
 /** Where Ten minutes is (D442): one segment per step with its planned minutes, the one he is on lit.
  *  A segment takes him to that step, so any step can be skipped; Read is reached from the compare. Stop or Esc ends it. */
+/** Where a step sits in Ten minutes. The iPhone's strip is too narrow for its names and minutes: the step says its own. */
+const tenStep = (ten: Ten, s: TenStep) => `Step ${ten.steps.indexOf(s) + 1} of ${ten.steps.length}${PHONE ? `, ${s === "try" ? "" : "about "}${MINUTES[s]} min` : ""}`;
+
 function TenStrip({ skill, ten, at, onStep, onStop }: { skill: Skill; ten: Ten; at: TenStep; onStep: (s: TenStep) => void; onStop: () => void }) {
   const name: Record<TenStep, string> = { recall: "Recall a part", read: "Read what you missed", try: "Your try", recap: "Recap" };
   const here = ten.steps.indexOf(at);

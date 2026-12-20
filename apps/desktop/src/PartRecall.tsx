@@ -3,7 +3,7 @@ import { ArrowLeft } from "./icons";
 import { Grow } from "./Grow";
 import { escTaken, Hint } from "./Hint";
 import { is, label, useKeymap } from "./keys";
-import { ore, opt, type Item, type PartRecall as Recalled, type Passage, type Skill } from "./ore";
+import { ore, opt, PHONE, type Item, type PartRecall as Recalled, type Passage, type Skill } from "./ore";
 import { errorText, kept, useFocusWhileMounted } from "./util";
 import { passageText } from "./text";
 import { Working } from "./Working";
@@ -36,9 +36,11 @@ const drafts = kept<string>("ore.part-recall-drafts", 30 * 24 * 3600_000);
 /** One part of the skill note written from memory, then compared with the note (D440). It takes the
  *  page: the note and the list stay out of sight until he compares, since a glance at them is the answer. The AI marks
  *  which lines came and at most two central ones he left out; never a grade (D21), never an exercise. */
-export function PartRecall({ skill, part, at, next, blocked, add, onRun, onOpenAt, onNext, onRecap, onClose, ten }: {
+export function PartRecall({ skill, part, lines, at, next, blocked, add, onRun, onOpenAt, onNext, onRecap, onClose, ten }: {
   skill: Skill;
   part: string;
+  /** The part's lines as the note has them now: on the iPhone, where no AI runs, he marks what he left out among them. */
+  lines: string[];
   /** Its place among the note's parts, from 0: two parts may share a name. */
   at: number;
   /** A dialog over the page has the keys. */
@@ -66,7 +68,7 @@ export function PartRecall({ skill, part, at, next, blocked, add, onRun, onOpenA
     if (t) drafts.set(key, t);
     else drafts.delete(key);
   };
-  const [state, setState] = useHeld<{ at: "write" } | { at: "comparing" } | { at: "failed"; why: string } | { at: "compared"; r: Recalled } | { at: "read"; r: Recalled; found: { line: string; p?: Passage }[] | null; why?: string }>(`${key} state`, { at: "write" }, (h) => (h.at === "comparing" ? { at: "write" } : h.at === "read" && !h.found ? { at: "compared", r: h.r } : h));
+  const [state, setState] = useHeld<{ at: "write" } | { at: "comparing" } | { at: "failed"; why: string } | { at: "mark"; out: number[]; why?: string; saving?: boolean } | { at: "compared"; r: Recalled } | { at: "read"; r: Recalled; found: { line: string; p?: Passage }[] | null; why?: string }>(`${key} state`, { at: "write" }, (h) => (h.at === "comparing" ? { at: "write" } : h.at === "mark" ? { ...h, saving: false } : h.at === "read" && !h.found ? { at: "compared", r: h.r } : h));
   const [added, setAdded] = useHeld<"no" | "adding" | "yes">(`${key} added`, "no", (h) => (h === "adding" ? "no" : h));
   const field = useRef<HTMLTextAreaElement>(null);
   const after = useRef<HTMLButtonElement>(null);
@@ -75,7 +77,7 @@ export function PartRecall({ skill, part, at, next, blocked, add, onRun, onOpenA
   useEffect(() => ((live.current = true), () => void (live.current = false)), []);
   useEffect(() => ten?.onPhase(state.at === "read"), [state.at === "read"]);
   // Each result hands the keys to its way on once it is drawn: a frame after the answer, it sometimes wasn't yet.
-  const shown = state.at === "compared" ? "compared" : state.at === "read" && state.found ? "read" : null;
+  const shown = state.at === "compared" ? "compared" : state.at === "read" && state.found ? "read" : state.at === "mark" ? "mark" : null;
   // Without scrolling to it: on a long part the button is far down, and the page should open on what came and what didn't.
   useEffect(() => {
     if (!shown) return;
@@ -86,6 +88,8 @@ export function PartRecall({ skill, part, at, next, blocked, add, onRun, onOpenA
   const compare = async () => {
     const t = text.trim();
     if (!t || state.at === "comparing") return;
+    // The iPhone runs no AI (D78.3): he marks what he left out himself, as Review has him mark what he got.
+    if (PHONE) return setState({ at: "mark", out: [] });
     setState({ at: "comparing" });
     try {
       const r = await ore<Recalled | null>("recall-part", skill.id, opt("part", part), opt("at", String(at + 1)), opt("text", t));
@@ -96,6 +100,21 @@ export function PartRecall({ skill, part, at, next, blocked, add, onRun, onOpenA
       setState({ at: "compared", r });
     } catch (e) {
       if (live.current) setState({ at: "failed", why: errorText(e) });
+    }
+  };
+  /** His own marks kept as the AI's would be: the lines he left out, the rest came. */
+  const keepMarks = async () => {
+    if (state.at !== "mark" || state.saving) return;
+    const { out } = state;
+    setState({ at: "mark", out, saving: true });
+    try {
+      const r = await ore<Recalled>("recall-part", skill.id, opt("part", part), opt("at", String(at + 1)), opt("text", text.trim()), opt("left-out", out.join(",")));
+      if (!live.current) return;
+      drafts.delete(key);
+      onRun((run) => ({ ...run, recalled: [...run.recalled, part], missed: [...run.missed, ...r.left_out.map((n) => r.lines[n - 1]!).filter(Boolean)] }));
+      setState({ at: "compared", r });
+    } catch (e) {
+      if (live.current) setState({ at: "mark", out, why: errorText(e) });
     }
   };
   const addMine = async () => {
@@ -131,6 +150,9 @@ export function PartRecall({ skill, part, at, next, blocked, add, onRun, onOpenA
       if (is(e, "finish") && (state.at === "write" || state.at === "failed")) {
         e.preventDefault();
         void compare();
+      } else if (is(e, "finish") && state.at === "mark") {
+        e.preventDefault();
+        void keepMarks();
       } else if (e.key === "Escape" && !e.metaKey && !e.ctrlKey && !e.altKey && state.at !== "comparing") {
         e.preventDefault();
         onClose();
@@ -170,6 +192,40 @@ export function PartRecall({ skill, part, at, next, blocked, add, onRun, onOpenA
       End with a recap
     </button>
   );
+  if (state.at === "mark") {
+    const { out, why, saving } = state;
+    const toggle = (n: number) => setState({ at: "mark", out: out.includes(n) ? out.filter((x) => x !== n) : [...out, n] });
+    return (
+      <section className="part-recall compared marking" aria-labelledby="part-recall-title">
+        {back}
+        {ten && <p className="eyebrow">{ten.step("recall")}Compare</p>}
+        <h2 id="part-recall-title">{part}: tap what you left out</h2>
+        <div className="part-compare">
+          <div className="pane mine">
+            <h3>You wrote</h3>
+            <p>{text.trim()}</p>
+          </div>
+          <div className="pane theirs">
+            <h3>Your note</h3>
+            <ul>
+              {lines.map((l, i) => (
+                <li key={i} className={out.includes(i + 1) ? "left-out" : undefined}>
+                  <button className="part-line" aria-pressed={out.includes(i + 1)} onClick={() => toggle(i + 1)}>{l}</button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+        <p className="quiet part-verdict">AI runs on your Mac for now. Mark the lines you left out, then go on.</p>
+        <div className="part-acts">
+          <button ref={after} className="pill-btn" onClick={() => void keepMarks()} disabled={saving}>
+            {out.length ? `Left out ${out.length === 1 ? "one line" : `${out.length} lines`}` : "I had them all"}
+          </button>
+          {why && <span className="part-error" role="alert">{why}</span>}
+        </div>
+      </section>
+    );
+  }
   if (state.at === "compared") {
     const { r } = state;
     const out = new Set(r.left_out);
@@ -195,7 +251,7 @@ export function PartRecall({ skill, part, at, next, blocked, add, onRun, onOpenA
             </ul>
           </div>
         </div>
-        <p className="quiet part-verdict">{r.left_out.length ? `The AI marked ${r.left_out.length === 1 ? "this line" : "these lines"} as left out.` : "Nothing central left out."}</p>
+        <p className="quiet part-verdict">{r.left_out.length ? `${r.ai ? "The AI" : "You"} marked ${r.left_out.length === 1 ? "this line" : "these lines"} as left out.` : r.ai ? "Nothing central left out." : "Nothing left out."}</p>
         <div className="part-acts">
           {addButton}
           {r.left_out.length ? (

@@ -627,8 +627,8 @@ export const itemCommands: Record<string, Command> = {
   },
 
   "recall-part": {
-    usage: '<skill> --part "<heading>" [--at <n>] --text "<the part from memory>" | <skill> --list   one part of the skill note written from memory (D440): the AI (job grade) marks which of the part\'s lines came and at most two central ones left out; kept in the skill\'s part-recalls.json with the lines as they stood. --at: the part\'s place among the note\'s headings (levels 1 to 3, from 1), for two parts of one name. --list: the part recalls kept. --missed "<line>": where the skill\'s own sources say a line he left out (its best passage, or none; a search, no AI). Never a grade, never due',
-    options: { part: { type: "string" }, at: { type: "string" }, text: { type: "string" }, list: { type: "boolean" }, missed: { type: "string" } },
+    usage: '<skill> --part "<heading>" [--at <n>] --text "<the part from memory>" | <skill> --list   one part of the skill note written from memory (D440): the AI (job grade) marks which of the part\'s lines came and at most two central ones left out; kept in the skill\'s part-recalls.json with the lines as they stood. --at: the part\'s place among the note\'s headings (levels 1 to 3, from 1), for two parts of one name. --list: the part recalls kept. --missed "<line>": where the skill\'s own sources say a line he left out (its best passage, or none; a search, no AI). --left-out "<n,n>": the lines he marked left out himself (from 1; "" for none), kept as marked with no AI (the iPhone). Never a grade, never due',
+    options: { part: { type: "string" }, at: { type: "string" }, text: { type: "string" }, list: { type: "boolean" }, missed: { type: "string" }, "left-out": { type: "string" } },
     async run([skill], f) {
       const lib = openLibrary();
       const id = need(skill, "<skill>");
@@ -640,7 +640,9 @@ export const itemCommands: Record<string, Command> = {
         const all = readPartRecalls(lib, id);
         return { data: all, text: all.map((r) => `${r.at.slice(0, 10)} ${r.part}: ${r.came.length} of ${r.lines.length} came`).join("\n") || "No part recalled yet." };
       }
-      const r = await recallPart(lib, id, need(f.part as string | undefined, "--part"), need(f.text as string | undefined, "--text"), place(f.at));
+      const marked = str(f["left-out"]);
+      const mine = marked === undefined ? undefined : marked.split(",").filter((x) => x.trim()).map(Number);
+      const r = await recallPart(lib, id, need(f.part as string | undefined, "--part"), need(f.text as string | undefined, "--text"), place(f.at), mine);
       return { data: r, text: [`${r.came.length} of ${r.lines.length} lines came`, ...r.left_out.map((n) => `Left out: ${r.lines[n - 1]}`)].join("\n") };
     },
   },
