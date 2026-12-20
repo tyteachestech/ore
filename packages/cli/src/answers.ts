@@ -134,6 +134,15 @@ export function touches(args: readonly string[]): string[] {
       return sub === "set" && has("--name") ? ["names"] : [];
     case "goal":
       return ["today"];
+    // A question asked, answered, matched to a source or marked (Questions.tsx): what the skill page's and the
+    // Reader's question lists show, read on the store, so under `questions` without waking every screen.
+    case "answer":
+    case "match":
+      return ["questions/list"];
+    case "snippet":
+      return args.includes("--intent=question") ? ["questions/list"] : [];
+    case "annotate":
+      return has("--field") ? (args.includes("--field=question") ? ["questions/list"] : []) : has("--status") ? ["questions/list"] : [];
     case "card":
       return sub === "retire" || sub === "restore" ? ["questions", "today"] : [];
     default:

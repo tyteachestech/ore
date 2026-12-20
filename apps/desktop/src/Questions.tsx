@@ -1,4 +1,4 @@
-import { writesLanded } from "./reads";
+import { store } from "./store";
 import { Plus, X } from "./icons";
 import { PixelQuestion } from "./PixelIcon";
 import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type KeyboardEvent as ReactKeyboardEvent, type SetStateAction } from "react";
@@ -325,9 +325,10 @@ export function announce(q: Question, s: Saved, how: "contribution" | "done" | "
   notify(how === "contribution" ? "Added to your answer" : how === "card" ? "Answered. Exercise requested" : "Answered", "info", undo, s.again ? redo : undefined);
 }
 
-/** The skill and Collected share one list request and retry. A write immediately
- *  invalidates an older read. Wait for overlapping edits before reading again,
- *  including a write whose original screen closed while it was out. */
+/** The skill and Collected share one list request and retry. Reads and writes go through the window's store under
+ *  `questions` (store.ts), whichever screen made the write: a first read waits for question writes still out (one
+ *  made in the Reader just before the skill page opened), and a read crossed by one is dropped and read again once
+ *  it saved. */
 export function useQuestions(scope: "skill" | "item", id: string, marked?: string) {
   const [qs, setQs] = useState<Question[] | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -341,32 +342,29 @@ export function useQuestions(scope: "skill" | "item", id: string, marked?: strin
     setRetrying(true);
     reload();
   };
-  const writes = useRef(Promise.resolve());
+  const reads = useRef(store.reader()).current;
   const writing = useCallback((write: Promise<unknown>) => {
     wakeOnLanding()(write);
-    writes.current = Promise.allSettled([writes.current, write]).then(() => {});
+    void store.writing(["questions"], write);
   }, []);
+  useEffect(() => store.follow("questions", reload), [reload]);
 
   useEffect(() => {
     let live = true;
     if (scope === "skill") setFailed(null);
     queueMicrotask(async () => {
       if (!live) return;
-      const before = writes.current;
-      const stale = () => {
-        if (!live) return true;
-        if (before === writes.current) return false;
-        reload();
-        return true;
-      };
+      let read: { lands: () => boolean } | undefined;
+      const stale = () => !live || !read?.lands();
       try {
         // Only an explicit retry reopens files the phone stopped asking for.
         if (checkLocal.current) {
           checkLocal.current = false;
           await rereadLocal();
         }
-        await writesLanded(before);
-        if (stale()) return;
+        await store.landed(["questions"]);
+        if (!live) return;
+        read = reads.begin(["questions"]);
         const { questions, warning } = await ore<QuestionList>("questions", opt(scope, id), "--with-status");
         if (stale()) return;
         // Collected keeps just-answered questions in place until the next visit.
@@ -374,13 +372,13 @@ export function useQuestions(scope: "skill" | "item", id: string, marked?: strin
         else setQs(questions);
         setFailed(warning);
       } catch (e) {
-        if (stale()) return;
+        if (read ? stale() : !live) return;
         setFailed(scope === "item" ? `Couldn’t load your questions: ${errorText(e)}` : errorText(e));
       }
       setRetrying(false);
     });
     return () => { live = false; };
-  }, [scope, id, version, changes, marked, reload]);
+  }, [scope, id, version, changes, marked, reload, reads]);
   return { qs, setQs, failed, retrying, reload, retry, writing };
 }
 

@@ -36,6 +36,7 @@ import { ExerciseText } from "./ExerciseText";
 import { askDig, digLeft, DigPopup, useDigAsked } from "./Dig";
 import { dropHeld, newRun, PartRecall, RecallRecap, useHeld, type RecallRun } from "./PartRecall";
 import { noteParts, type NotePart } from "../../../packages/core/src/note-parts";
+import { store } from "./store";
 
 type Props = {
   skill: Skill;
@@ -945,21 +946,26 @@ function Fold({ id, title, icon: I, tone, summary, summaryFolded = false, menu, 
 
 
 /** `ore stats --skill`: the D23 numbers, strength and its growth line, read again when the library changes under the
- *  open page (an exercise retired in Review over it). */
+ *  open page (an exercise retired in Review over it) and once a write to its `questions` saved (store.ts): a read
+ *  crossed by one never lands. */
 function useStats(skill: string): SkillStats | null {
   const [s, setS] = useState<SkillStats | null>(null);
+  const [again, setAgain] = useState(0);
   const changes = useLibraryChanges();
+  const reads = useRef(store.reader()).current;
+  useEffect(() => store.follow("questions", () => setAgain((n) => n + 1)), []);
   useEffect(() => setS(null), [skill]);
   useEffect(() => {
     let live = true;
+    const read = reads.begin(["questions"]);
     ore<SkillStats[]>("stats", opt("skill", skill)).then(
-      (r) => live && setS(r[0] ?? null),
-      () => live && setS(null),
+      (r) => live && read.lands() && setS(r[0] ?? null),
+      () => live && read.lands() && setS(null),
     );
     return () => {
       live = false;
     };
-  }, [skill, changes]);
+  }, [skill, changes, again, reads]);
   return s;
 }
 

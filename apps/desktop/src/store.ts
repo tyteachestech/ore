@@ -1,11 +1,12 @@
-import { HUNG } from "./reads";
+import { HUNG, writesLanded } from "./reads";
 
 /** One landing rule behind the screens (spec #835, move 6): which answer may land, and what is read again after a
  *  write, by the key of what it shows. Before it each screen kept its own guard (`readGuard`), so a write from one
  *  screen (the Reader's rename) never stopped another screen's read (the lists) from landing over it.
  *
- *  Keys name what a screen shows: `sources` (both lists), `sources/<id>` (one source's row), and the answers other
- *  screens still read for themselves (`names`, `questions`, `today`). A write to `sources/<id>` also touches
+ *  Keys name what a screen shows: `sources` (both lists), `sources/<id>` (one source's row), `questions` (a skill's
+ *  questions and numbers; `questions/list` is a question asked, answered or marked, which wakes no other screen), and the
+ *  answers other screens still read for themselves, which wake them (`names`, `questions`, `today`). A write to `sources/<id>` also touches
  *  `sources`, as one row is part of the lists. Commands say what they touch in `touches` (packages/cli/src/answers.ts).
  *
  *  The rule: an answer lands only if it is the newest of its reader and no write touching its key started or
@@ -37,8 +38,9 @@ export function createStore() {
   const followers = new Map<Key, Set<Reread>>();
   const owed = new Map<Reread, Set<Key>>();
   const timers = new Map<Reread, ReturnType<typeof setTimeout>>();
-  /** When each write still out on a key started: one out past `HUNG` holds no read back. */
-  const since = new Map<Key, number[]>();
+  /** Each write still out on a key, and when it started: one out past `HUNG` holds no read back. */
+  type Out = { at: number; p: Promise<unknown> };
+  const since = new Map<Key, Out[]>();
   const count = (k: Key) => {
     let c = counts.get(k);
     if (!c) counts.set(k, (c = { started: 0, settled: 0, pending: 0 }));
@@ -48,7 +50,7 @@ export function createStore() {
     const keys = owed.get(reread);
     if (!keys) return;
     const out = [...keys].flatMap((k) => since.get(k) ?? []);
-    const wait = out.length ? Math.min(...out) + HUNG - Date.now() : 0;
+    const wait = out.length ? Math.min(...out.map((o) => o.at)) + HUNG - Date.now() : 0;
     clearTimeout(timers.get(reread));
     timers.delete(reread);
     // Held by a write still out: that one reads again when it settles, or this one does once it is `HUNG`.
@@ -70,12 +72,12 @@ export function createStore() {
      *  though it failed (an Undo that failed after its action saved: what the screen put back is checked). */
     writing<T>(keys: readonly Key[], p: Promise<T>, failed?: () => boolean): Promise<T> {
       const all = [...new Set(keys.flatMap(within))];
-      const at = Date.now();
+      const out: Out = { at: Date.now(), p };
       for (const k of all) {
         const c = count(k);
         c.started++;
         c.pending++;
-        since.set(k, [...(since.get(k) ?? []), at]);
+        since.set(k, [...(since.get(k) ?? []), out]);
       }
       const settled = (ok: boolean) => {
         for (const k of all) {
@@ -83,13 +85,21 @@ export function createStore() {
           c.settled++;
           c.pending--;
           const left = since.get(k)!;
-          left.splice(left.indexOf(at), 1);
+          left.splice(left.indexOf(out), 1);
           if (!left.length) since.delete(k);
         }
         owe(ok || failed?.() ? [...keys] : []);
       };
       p.then(() => settled(true), () => settled(false));
       return p;
+    },
+    /** Once no write to these keys is out, or the oldest out has been out `HUNG`: for a screen's first read, which
+     *  has nothing on screen yet that a dropped read could leave standing (a skill page opened while an answer made
+     *  in the Reader still saves). */
+    landed(asked: readonly Key[]): Promise<unknown> {
+      const out = [...new Set(asked.flatMap(counted))].flatMap((k) => since.get(k) ?? []);
+      if (!out.length) return Promise.resolve();
+      return writesLanded(Promise.allSettled(out.map((o) => o.p)), Math.max(0, Math.min(...out.map((o) => o.at)) + HUNG - Date.now()));
     },
     /** A reader: each `begin(keys)` starts a read of those keys; `newest` is among this reader's reads. */
     reader() {
