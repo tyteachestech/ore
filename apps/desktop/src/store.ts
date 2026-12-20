@@ -4,7 +4,7 @@ import { HUNG, writesLanded } from "./reads";
  *  write, by the key of what it shows. Before it each screen kept its own guard (`readGuard`), so a write from one
  *  screen (the Reader's rename) never stopped another screen's read (the lists) from landing over it.
  *
- *  Keys name what a screen shows: `sources` (both lists), `sources/<id>` (one source's row), `questions` (a skill's
+ *  Keys name what a screen shows: `sources` (both lists), `sources/<id>` (one source's row), `feed` (the Feed's posts and feeds), `questions` (a skill's
  *  questions and numbers; `questions/list` is a question asked, answered or marked, which wakes no other screen), and the
  *  answers other screens still read for themselves, which wake them (`names`, `questions`, `today`). A write to `sources/<id>` also touches
  *  `sources`, as one row is part of the lists. Commands say what they touch in `touches` (packages/cli/src/answers.ts).
@@ -96,10 +96,14 @@ export function createStore() {
     /** Once no write to these keys is out, or the oldest out has been out `HUNG`: for a screen's first read, which
      *  has nothing on screen yet that a dropped read could leave standing (a skill page opened while an answer made
      *  in the Reader still saves). */
-    landed(asked: readonly Key[]): Promise<unknown> {
-      const out = [...new Set(asked.flatMap(counted))].flatMap((k) => since.get(k) ?? []);
-      if (!out.length) return Promise.resolve();
-      return writesLanded(Promise.allSettled(out.map((o) => o.p)), Math.max(0, Math.min(...out.map((o) => o.at)) + HUNG - Date.now()));
+    async landed(asked: readonly Key[], max = HUNG): Promise<void> {
+      const keys = [...new Set(asked.flatMap(counted))];
+      // A write asked while it waited (a second mark) is waited for too; one out past `max` no longer holds it.
+      for (;;) {
+        const out = keys.flatMap((k) => since.get(k) ?? []).filter((o) => Date.now() - o.at < max);
+        if (!out.length) return;
+        await writesLanded(Promise.allSettled(out.map((o) => o.p)), Math.min(...out.map((o) => o.at)) + max - Date.now());
+      }
     },
     /** A reader: each `begin(keys)` starts a read of those keys; `newest` is among this reader's reads. */
     reader() {
