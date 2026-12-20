@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { readGuard } from "../src/reads";
+import { createStore } from "../src/store";
+import { touches } from "../../../packages/cli/src/answers";
 
 // SOAK-01: the home-race red script's held replies, without its browser/CLI.
 // Execute Home's actual read callbacks (as settings-saves.test.ts does), with local
 // state/cache sinks and deferred ore replies. No copied refresh implementation.
-function home(rereadLocal = async () => {}) {
+function home(rereadLocal = async () => {}, store = createStore()) {
   const source = readFileSync(new URL("../src/Home.tsx", import.meta.url), "utf8");
   const start = source.indexOf("  const [today, setToday]");
   const end = source.indexOf("  const [picking, setPicking]", start);
@@ -27,7 +28,7 @@ function home(rereadLocal = async () => {}) {
     useEffect(fn: () => void | (() => void)) { const cleanup = fn(); if (cleanup) cleanups.push(cleanup); },
     useLayoutEffect(fn: () => void) { fn(); },
     useLibraryChanges: () => 0, useDay: () => "2026-11-24", reload: 0,
-    readGuard, rereadLocal,
+    store, rereadLocal,
     ore: () => new Promise<Snapshot>((resolve, reject) => replies.push({ resolve, reject })),
     lastToday: () => cached,
     rememberToday: (t: Snapshot) => { cached = t; },
@@ -35,7 +36,7 @@ function home(rereadLocal = async () => {}) {
   };
   const refresh: (retry?: boolean) => void = new Function(...Object.keys(deps), code + "; return refresh;")(...Object.values(deps));
   return {
-    refresh,
+    refresh, store, asked: () => replies.length,
     reply: async (n: number, minutes: number) => { replies[n]!.resolve({ goal_minutes: minutes }); await Promise.resolve(); },
     fail: async (n: number) => { replies[n]!.reject(new Error("Today unavailable")); await Promise.resolve(); },
     shown: () => state[0], error: () => state[1], cached: () => cached,
@@ -108,4 +109,21 @@ test("Home's Try again first rechecks an unavailable local review file", async (
   await new Promise((r) => setTimeout(r, 0));
   expect(h.shown()).toEqual({ goal_minutes: 22 });
   expect(h.error()).toBeNull();
+});
+
+// Story 21 (spec #835): Home agrees with a goal just changed elsewhere (Settings, the terminal's `ore goal`). A Today
+// read out while the goal saved landed with the old goal, and Home read again only if a wake happened to come.
+test("a Today read begun before a goal change saved never shows the old goal; Home reads again once it saved", async () => {
+  const h = home();
+  let saved!: () => void;
+  const goal = h.store.writing(touches(["goal", "20"]), new Promise<void>((ok) => (saved = ok)));
+  await h.reply(0, 10);
+  expect(h.shown()).toBeNull();
+  saved();
+  await goal;
+  await new Promise((r) => setTimeout(r, 0));
+  expect(h.asked()).toBe(2);
+  await h.reply(1, 20);
+  expect(h.shown()).toEqual({ goal_minutes: 20 });
+  h.unmount();
 });

@@ -31,7 +31,7 @@ import { PickBar } from "./PickBar";
 import "./home.css";
 import { change } from "./change";
 import { tryLabel, type Sub } from "./Forge";
-import { readGuard } from "./reads";
+import { store } from "./store";
 import { useLate, Working } from "./Working";
 
 const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
@@ -155,16 +155,18 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
   // paint, so the goal line is already there instead of pushing the list down a moment later (F125).
   useLayoutEffect(() => { const t = lastToday(); if (t) setToday(t); }, [reload]);
 
-  const todayReads = useRef(readGuard()).current;
+  // Its reads land against every write to Today (a goal set in Settings or by `ore goal`, an exercise retired),
+  // from any screen; once one settles it reads again (store.ts).
+  const todayReads = useRef(store.reader()).current;
   /** Try again was pressed and its read is still out: the button says so, where the old error would sit
    *  unchanged for as long as the library takes (real-use round 5). */
   const [trying, setTrying] = useState(false);
   const refresh = useCallback((retry = false) => {
-    const read = todayReads.begin();
+    const read = todayReads.begin(["today"]);
     const load = () => ore<Today>("today");
     (retry ? rereadLocal().then(load) : load()).then(
       (t) => {
-        if (!read.newest()) return;
+        if (!read.lands()) return;
         rememberToday(t);
         setToday(t);
         setError(null);
@@ -183,8 +185,9 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
   useEffect(() => {
     refresh();
     // A late reply from a Home that closed must not replace the next Home's cached Today.
-    return () => { todayReads.begin(); };
+    return () => { todayReads.begin([]); };
   }, [refresh, reload, changes, day]);
+  useEffect(() => store.follow("today", () => refresh()), [refresh]);
 
   const [picking, setPicking] = useState(false);
   /** Never start every skill unasked if any due skill still lacks its name. */
