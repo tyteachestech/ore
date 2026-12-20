@@ -127,3 +127,30 @@ test("a Today read begun before a goal change saved never shows the old goal; Ho
   expect(h.shown()).toEqual({ goal_minutes: 20 });
   h.unmount();
 });
+
+test("a Today read dropped for a goal save that fails is read again; one for a save that hangs, after HUNG", async () => {
+  const { HUNG } = await import("../src/reads");
+  const h = home();
+  const goal = h.store.writing(touches(["goal", "20"]), Promise.reject(new Error("offline")));
+  await goal.catch(() => {});
+  await h.reply(0, 10);
+  await new Promise((r) => setTimeout(r, 0));
+  expect(h.asked()).toBe(2);
+  await h.reply(1, 10);
+  expect(h.shown()).toEqual({ goal_minutes: 10 });
+  // A save that never answers: the read it stopped goes again once it has been out HUNG.
+  const realNow = Date.now;
+  let now = realNow();
+  Date.now = () => now;
+  try {
+    h.refresh();
+    void h.store.writing(touches(["goal", "30"]), new Promise(() => {}));
+    now += HUNG;
+    await h.reply(2, 10);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(h.asked()).toBe(4);
+  } finally {
+    Date.now = realNow;
+    h.unmount();
+  }
+});
