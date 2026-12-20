@@ -53,7 +53,7 @@ import { useAskChats } from "./Ask";
 import { useToast } from "./Toast";
 import { courseGroups, lineAfter, lineKey, type Line } from "./lines";
 import { TYPE_GAP, typeJump, typesTitle } from "./typeahead";
-import { readGuard } from "./reads";
+import { store } from "./store";
 import { change, type Change } from "./change";
 import { skillJump } from "./cite-pills";
 import { skillActions, sourceActions, statusArgs, type Lists } from "./list-actions";
@@ -361,11 +361,11 @@ export function App() {
   }));
   const listChange = (c: Change) => changeList(notify, c);
 
-  // Which reads of the skills land, against the sidebar's layout writes (reads.ts).
-  const skillReads = useRef(readGuard()).current;
+  // Which reads of the skills land, against every write to a skill from any screen (`skills` in the window's store).
+  const skillReads = useRef(store.reader()).current;
   /** Loads skills and drops a saved skill filter whose skill no longer exists. */
   const reloadSkills = useCallback(() => {
-    const read = skillReads.begin();
+    const read = skillReads.begin(["skills"]);
     loadSkills().then(
       (all) => {
         // A read from before a later layout write (an Undo) would put its step back; that write reads again.
@@ -383,6 +383,7 @@ export function App() {
       },
     );
   }, [notify]);
+  useEffect(() => store.follow("skills", reloadSkills), [reloadSkills]);
 
   /** Loads the sources and the skills, at launch, on return and on a Try again after `ore` failed. */
   const reload = useCallback(() => {
@@ -1626,7 +1627,7 @@ export function App() {
     archived: setArchived,
     setSkills,
     change: listChange,
-    skillChange: (c) => change(notify, { out: skillReads.writing, settled: reloadSkills, ...c }),
+    skillChange: (c) => change(notify, { out: (w) => store.writing(["skills"], w), settled: reloadSkills, ...c }),
     reloadSkills,
     cursor: { now: cursor, set: setCursor },
   };

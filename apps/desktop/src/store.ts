@@ -1,7 +1,7 @@
 import { HUNG, writesLanded } from "./reads";
 
 /** One landing rule behind the screens (spec #835, move 6): which answer may land, and what is read again after a
- *  write, by the key of what it shows. Before it each screen kept its own guard (`readGuard`), so a write from one
+ *  write, by the key of what it shows. Before it each screen kept its own guard (`readGuard`, gone since), so a write from one
  *  screen (the Reader's rename) never stopped another screen's read (the lists) from landing over it.
  *
  *  Keys name what a screen shows: `sources` (both lists), `sources/<id>` (one source's row), `feed` (the Feed's posts and feeds), `questions` (a skill's

@@ -128,10 +128,12 @@ export function touches(args: readonly string[]): string[] {
       if (sub === "archive") return ["sources", "questions", "today"];
       if (sub === "set") return ["sources", ...(has("--title") ? ["names"] : []), ...(has("--skills") ? ["questions"] : [])];
       return [];
-    // A skill's goal, colour, icon or priority names nothing a screen shows of another.
+        // Every write to a skill or the sidebar's layout touches `skills` (the sidebar's list, App.tsx), whichever screen
+    // made it (a goal on the skill page, a skill made from the Reader).
     case "skills":
-      if (sub === "rm" || sub === "restore" || sub === "archive") return ["names", "questions", "today"];
-      return sub === "set" && has("--name") ? ["names"] : [];
+      if (sub === "rm" || sub === "restore" || sub === "archive") return ["skills", "names", "questions", "today"];
+      if (sub === "set") return ["skills", ...(has("--name") ? ["names"] : [])];
+      return sub === "add" || sub === "arrange" ? ["skills"] : [];
     case "goal":
       return ["today"];
     // What the Feed shows (apps/desktop/src/feed-actions.ts): a feed unfollowed, arranged or muted, a post marked,
