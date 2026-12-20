@@ -132,8 +132,10 @@ export function feedReads(wait = HUNG) {
     async load(run: (...args: string[]) => Promise<FeedData | null>, show: (d: FeedData) => void, check?: () => Promise<FeedData>) {
       const id = check ? readVersion : ++readVersion;
       if (!check && id === 1 && !writeVersion) {
+        // Shown until the first current read lands, even when another read has started since (the library changed
+        // while the sites are checked): only that read's answer replaces them (F2235).
         void run("feed", "--cached").then((d) => {
-          if (!haveCurrent && !writeVersion && id === readVersion && d?.posts.length) show(d);
+          if (!haveCurrent && !writeVersion && d?.posts.length) show(d);
         }).catch(() => {});
       }
       let shown: FeedData | undefined;

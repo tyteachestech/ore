@@ -441,6 +441,27 @@ test("a delayed saved Feed never replaces current posts or a mark and an empty c
   }
 });
 
+// F2235
+test("saved posts still show when a second read starts before they come back, while the check is out", async () => {
+  const reads = feedReads();
+  const stored = pendingFeed<FeedData | null>();
+  const disk = pendingFeed<FeedData>();
+  const shown: string[] = [];
+  const draw = (d: FeedData) => shown.push(d.posts[0]?.title ?? "empty");
+  const run = (...args: string[]) => args.includes("--cached") ? stored.promise : disk.promise;
+  const first = reads.load(run, draw);
+  await tick();
+  // The library changed (an import landed): the Feed reads again, and both reads wait on the same slow check.
+  const second = reads.load(run, draw);
+  await tick();
+  stored.resolve(issue("saved"));
+  await tick();
+  expect(shown).toEqual(["saved"]);
+  disk.resolve(issue("current"));
+  await Promise.all([first, second]);
+  expect(shown.at(-1)).toBe("current");
+});
+
 test("a late Feed read or failure cannot replace the newer check or a newer local read", async () => {
   for (const check of [true, false]) for (const fail of [true, false]) {
     const reads = feedReads();

@@ -772,7 +772,11 @@ journey("note block selection: Esc selects a block, ⇧↓ takes in the list, th
 journey("note format bar: select words, highlight them blue from the bar, and it is still there after a reload", async (page) => {
   await openSource(page, TESTING);
   await page.locator(".note-editor p", { hasText: "learning event" }).waitFor();
-  const box = await page.evaluate(() => {
+  // Measured once the page has loaded and the words hold still: a note filled by the journeys above can rewrap as
+  // its pictures or a scrollbar come in, and a drag measured before that, or aimed at one box round words on two
+  // lines, ends at the end of a line with only "learning " selected (F2233).
+  await loaded(page);
+  const words = () => page.evaluate(() => {
     const el = [...document.querySelectorAll(".note-editor p")].find((e) => e.textContent!.includes("learning event"))!;
     const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     for (let n = w.nextNode() as Text | null; n; n = w.nextNode() as Text | null) {
@@ -781,14 +785,23 @@ journey("note format bar: select words, highlight them blue from the bar, and it
       const r = document.createRange();
       r.setStart(n, i);
       r.setEnd(n, i + 14);
-      const q = r.getBoundingClientRect();
-      return { x1: q.left + 1, x2: q.right - 1, y: q.top + q.height / 2 };
+      // From the first line's start to the last line's end: the words may wrap onto two lines.
+      const qs = [...r.getClientRects()].filter((q) => q.width > 0);
+      const [a, b] = [qs[0]!, qs[qs.length - 1]!];
+      return { x1: a.left + 1, y1: a.top + a.height / 2, x2: b.right - 1, y2: b.top + b.height / 2 };
     }
     return null;
   });
-  await page.mouse.move(box!.x1, box!.y);
+  let box: Awaited<ReturnType<typeof words>> = null;
+  await until("the words hold still on one line", async () => {
+    const a = await words();
+    await page.waitForTimeout(150);
+    box = await words();
+    return !!a && !!box && JSON.stringify(a) === JSON.stringify(box);
+  });
+  await page.mouse.move(box!.x1, box!.y1);
   await page.mouse.down();
-  await page.mouse.move(box!.x2, box!.y, { steps: 5 });
+  await page.mouse.move(box!.x2, box!.y2, { steps: 5 });
   await page.mouse.up();
   await page.locator(".sel-bar").waitFor();
   await page.locator(".sel-bar button[aria-label=Colour]").click();
