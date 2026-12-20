@@ -100,7 +100,8 @@ export function readerSource(io: {
     if (at !== generation || !filing.newest() || opened?.id !== id) return;
     const d = rows.find((i) => i.id === id);
     // Filed meanwhile, from here or another screen: the skills as saved, unless a write to it is still out.
-    if (d && filing.unchanged()) io.show((cur) => cur && { ...cur, skills: d.skills });
+    // Only when they differ: a new doc for the same skills redraws the page under a click.
+    if (d && filing.unchanged()) io.show((cur) => (cur && cur.skills.join() !== d.skills.join() ? { ...cur, skills: d.skills } : cur));
     if (d && (d.enriched_at || d.prequestions?.length)) {
       io.show((cur) => cur && { ...cur, prequestions: d.prequestions ?? [], skills: filing.unchanged() ? d.skills : cur.skills, suggested_skill: d.suggested_skill, enriched_at: d.enriched_at });
     } else if (d?.enrich_error) {
