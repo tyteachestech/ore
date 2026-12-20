@@ -613,16 +613,16 @@ journey("phone: Settings' search finds a row and a tap goes back to the page at 
   await phoneTab(page, "Today");
   await tap(page, page.getByRole("button", { name: "Settings", exact: true }));
   await page.locator(".phone-settings .seg").first().waitFor();
-  await page.getByRole("searchbox", { name: "Search settings" }).fill("icloud");
-  const result = page.getByRole("listitem").filter({ hasText: "Library" });
+  await page.getByRole("searchbox", { name: "Search settings" }).fill("shake");
+  const result = page.getByRole("listitem").filter({ hasText: "Take a change back" });
   await result.waitFor();
   if (await page.locator(".phone-settings .settings-group").first().isVisible()) throw new Error("the page still shows under the search's results");
   await page.getByRole("searchbox", { name: "Search settings" }).fill("zzzz");
   await page.getByText("No settings found").waitFor();
-  await page.getByRole("searchbox", { name: "Search settings" }).fill("icloud");
+  await page.getByRole("searchbox", { name: "Search settings" }).fill("shake");
   await tap(page, result);
-  await until("the page is back, scrolled to the Library row", async () => {
-    const row = page.locator('.phone-settings [data-setting="library"]');
+  await until("the page is back, scrolled to the Take a change back row", async () => {
+    const row = page.locator('.phone-settings [data-setting="take-a-change-back"]');
     if (!(await row.isVisible())) return false;
     const box = (await row.boundingBox())!;
     const h = page.viewportSize()!.height;
