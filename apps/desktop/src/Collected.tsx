@@ -11,12 +11,17 @@ import { passagesIn } from "./text";
 import { rankScore } from "./match";
 import { focusQuietly, load, save } from "./util";
 import { QuestionsPanel, type QuestionsProps } from "./Questions";
+import { CircleHelp, FlaskConical, Gem, Highlighter, type LucideIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { headingAt, sourceHeadings } from "./source-headings";
 
 // D118: one highlight; a key point (`card` in the files) is a highlight he marked to come back, and the AI
 // plans the cards from all of them: the day after a sitting while he is still reading (D180), and at the finish.
 export const LABEL: Record<Intent, string> = { keep: "Highlight", card: "Key point", question: "Question", apply: "Try it" };
 export const ICON: Record<Intent, typeof PixelKeep> = { keep: PixelKeep, card: PixelGem, question: PixelQuestion, apply: PixelTry };
+/** The same types as Lucide icons, for the Mac's shadcn chrome (the popup's type buttons, the toolbar's counts). */
+export const LUCIDE: Record<Intent, LucideIcon> = { keep: Highlighter, card: Gem, question: CircleHelp, apply: FlaskConical };
 /** What each mark means, said on hover where he picks it. */
 export const MEANS: Record<Intent, string> = {
   keep: "Exercises are planned from your highlights the next day",
@@ -135,7 +140,7 @@ export function Collected({ anns, ready, rectOf, onOpen, kind, fit = "all" }: Pr
         <button
           key={pop ? `all-${pop.n}` : "all"}
           ref={(el) => INTENTS.forEach((i) => void (el ? chips.current.set(i, el) : chips.current.delete(i)))}
-          className={`collected-chip all${pop ? " pop" : ""}`}
+          className={cn(`collected-chip all${pop ? " pop" : ""}`, !PHONE && "h-7 rounded-md px-2 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground")}
           aria-label={`${total} collected`}
           onClick={() => onOpen()}
         >
@@ -147,24 +152,26 @@ export function Collected({ anns, ready, rectOf, onOpen, kind, fit = "all" }: Pr
     );
 
   return (
-    <div className="collected" role="group" aria-label="Collected in this source">
+    <div className="collected gap-0.5" role="group" aria-label="Collected in this source">
       {shown.map((i) => {
-        const Glyph = ICON[i];
+        const Glyph = LUCIDE[i];
         const popping = pop?.intent === i;
         return (
           <Hint key={i} text={`${collectedCount(i, counts[i]).toLowerCase()} collected here`} keys="collected" side="top">
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
               key={popping ? `${i}-${pop.n}` : i}
               ref={(el) => void (el ? chips.current.set(i, el) : chips.current.delete(i))}
-              className={`collected-chip ${i}${popping ? " pop" : ""}`}
+              className={cn(`collected-chip ${i}${popping ? " pop" : ""}`, "h-7 gap-1.5 px-2 font-medium tabular-nums text-muted-foreground hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground")}
               aria-label={collectedCount(i, counts[i])}
               aria-pressed={kind === i}
               onClick={() => onOpen(i)}
             >
               {popping && <span className="plus" aria-hidden="true">+1</span>}
-              <Glyph size={15} weight="fill" aria-hidden="true" />
+              <Glyph className="size-4" aria-hidden="true" />
               {counts[i]}
-            </button>
+            </Button>
           </Hint>
         );
       })}

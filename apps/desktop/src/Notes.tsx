@@ -1,7 +1,8 @@
-import { PixelNote, PixelPage, PixelStack } from "./PixelIcon";
 import { resizeDrag } from "./drag";
 import { clampSide } from "./split";
-import * as Tabs from "@radix-ui/react-tabs";
+import { FileText, Layers, NotebookPen } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
 import { toOpenTab } from "./HeadTabs";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
@@ -514,33 +515,42 @@ export function SidePanel({ away, tab, onTab, onFold, original, tool, bar, bodyR
           {...divider}
         />
       </Hint>
-      <Tabs.Root value={tab} onValueChange={(v) => onTab(v as SideTab)} className="side-tabs-root">
-        <div className="mynotes-head">
+      <Tabs value={tab} onValueChange={(v) => onTab(v as SideTab)} className="side-tabs-root gap-0">
+        <div className="mynotes-head h-12 gap-2 px-3">
           {/* An arrow opens the tab it lands on, as a skill's tabs do (Tyler 2026-12-14). Read here on the way down:
               a Hint stops the focus event Radix would open the tab on. */}
-          <Tabs.List className="side-tabs" aria-label="Side panel" onFocus={toOpenTab} onFocusCapture={(e) => { const to = (e.target as HTMLElement).dataset.tab; if (to && to !== tab) onTab(to as SideTab); }}>
+          <TabsList className="side-tabs h-8 gap-0 rounded-lg bg-muted p-[3px]" aria-label="Side panel" onFocus={toOpenTab} onFocusCapture={(e) => { const to = (e.target as HTMLElement).dataset.tab; if (to && to !== tab) onTab(to as SideTab); }}>
             <Hint text="Source note" keys="notes">
-              <Tabs.Trigger value="note" data-tab="note" data-tone="note"><PixelNote className="card-icon" size={12} aria-hidden="true" />Source note</Tabs.Trigger>
+              <TabsTrigger value="note" data-tab="note" data-tone="note" className={TAB}><NotebookPen className="card-icon" aria-hidden="true" />Source note</TabsTrigger>
             </Hint>
             <Hint text="Your highlights, key points and questions from this source" keys="collected">
-              <Tabs.Trigger value="questions" data-tab="questions" data-tone="read"><PixelStack className="card-icon" size={12} aria-hidden="true" />Collected</Tabs.Trigger>
+              <TabsTrigger value="questions" data-tab="questions" data-tone="read" className={TAB}><Layers className="card-icon" aria-hidden="true" />Collected</TabsTrigger>
             </Hint>
             {original && (
               <Hint text="The original’s own page or slide, beside the text you are reading">
-                <Tabs.Trigger value="original" data-tab="original"><PixelPage className="card-icon" size={12} aria-hidden="true" />Original</Tabs.Trigger>
+                <TabsTrigger value="original" data-tab="original" className={TAB}><FileText className="card-icon" aria-hidden="true" />Original</TabsTrigger>
               </Hint>
             )}
-          </Tabs.List>
+          </TabsList>
           {tool}
         </div>
         {bar}
-        <Tabs.Content ref={bodyRef} value={tab} className="mynotes-text" tabIndex={-1} onMouseDown={onBodyMouseDown}>
+        <TabsContent ref={bodyRef} value={tab} className="mynotes-text" tabIndex={-1} onMouseDown={onBodyMouseDown}>
           {children}
-        </Tabs.Content>
-      </Tabs.Root>
+        </TabsContent>
+      </Tabs>
     </aside>
   );
 }
+
+/** shadcn's tab trigger, at the side panel's height; the old pill's styles (`.side-tabs button`) set aside, and the
+ *  gliding pill (pill-glide.ts) drawn in shadcn's active look while the real one lands. */
+const TAB = cn(
+  "h-full min-w-0 flex-none gap-1.5 px-2.5 text-[13px] font-medium shadow-none",
+  // Read from aria-selected: the Hint round each tab (a Radix tooltip trigger) writes its own data-state over the tab's.
+  "text-muted-foreground hover:text-foreground aria-selected:border-input aria-selected:bg-input/30 aria-selected:text-foreground aria-selected:shadow-sm",
+  "[&_.card-icon]:size-3.5 [&_.card-icon]:opacity-100 [&.seg-landing]:!bg-transparent [&.seg-landing]:!border-transparent [&.seg-landing]:!shadow-none",
+);
 
 /** The source note tab: his note on this source, then what links to it. It keeps where it was scrolled and its
  *  caret, by source, for coming back from Collected, the docked tutor or another source (and a relaunch, for the scroll). */
