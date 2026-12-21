@@ -404,7 +404,7 @@
 :root:not(.phone) .app.collapsed > .main { margin-left: 8px; }
 kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge: raised */ }
 
-/* Raised groups (D-new-raised-groups): things that belong together sit on one surface a step above the
+/* Raised groups (D451): things that belong together sit on one surface a step above the
    page, with no line round it, and groups are set apart by the page showing between them. A row inside
    lights a step above its group. Mac first; the surface is a fill, never an edge (D368 stands). */
 :root:not(.phone) :is(.home-today, .home-cont, .home-skill-col > div, .mac .skill-rail .skill-card, .main .list > div) { background: var(--bg-raised); border-radius: 12px; --bg-hover: #202024; --bg-active: #27272b; }
