@@ -18,7 +18,7 @@ export type Round = Record<Goal, number>;
 
 // The Mac's first launch of a new build waits on macOS checking the new app (F1334), so with
 // `firstGates: false` round 1's launch is reported against the limit but refuses nothing (F2164,
-// D-new-mac-first-launch); every later launch and every click still must pass. The phone keeps it as a sample (F1761).
+// D444); every later launch and every click still must pass. The phone keeps it as a sample (F1761).
 export function uxReport(rounds: Round[], firstLaunch?: number, { firstGates = true } = {}) {
   const rows = {} as Record<Goal, { limit: number; median: number; worst: number; samples: number[] }>;
   const missed: Goal[] = [];
