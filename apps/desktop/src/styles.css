@@ -292,6 +292,9 @@ img.thumb { filter: brightness(0.86); }
    since they only show when there are any. On a skill page a question mark at the row's right, centred, marks a
    source that may answer an open question (D75); its hint lists them. */
 .list .row:not(.lesson):not(.post) .thumb { width: 96px; height: 54px; }
+/* A source with no picture shows its kind's icon bare, as Home's rows do (D-new-bare-icon): a grey box round it made
+   a library without pictures a column of identical boxes. It keeps the picture's place, so titles line up in every list (D77.3). */
+:root:not(.phone) .list .row .thumb.none { background: none; outline: none; color: var(--muted); }
 .row:has(.row-main):not(.lesson):not(.post) { min-height: 70px; gap: 12px; }
 .list .row:not(.post) .row-main { gap: 2px; }
 /* Source names sit one step above the section heading, including while renaming. */

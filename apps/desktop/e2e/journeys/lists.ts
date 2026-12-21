@@ -1640,3 +1640,15 @@ journey("Edit exercises…: a slow read says it is opening, a failed one offers 
   await box.locator(".exercise-row").first().waitFor();
   await box.getByRole("button", { name: "Close" }).click();
 });
+
+journey("All sources: a source with no picture shows its kind's icon bare, in the picture's place (D-new-bare-icon)", async (page) => {
+  await page.getByRole("button", { name: /^All sources/ }).click();
+  await page.locator(".list .row .thumb.none").first().waitFor();
+  const look = await page.evaluate(() => {
+    const none = document.querySelector<HTMLElement>(".list .row:not(.lesson) .thumb.none")!, picture = document.querySelector<HTMLElement>(".list .row:not(.lesson) img.thumb");
+    return { fill: getComputedStyle(none).backgroundColor, edge: getComputedStyle(none).outlineStyle, width: none.getBoundingClientRect().width, picture: picture?.getBoundingClientRect().width ?? null };
+  });
+  if (look.fill !== "rgba(0, 0, 0, 0)" || look.edge !== "none") throw new Error(`a source with no picture still sits in a box: ${JSON.stringify(look)}`);
+  // It keeps the picture's width, so titles line up (D77.3).
+  if (Math.abs(look.width - (look.picture ?? 96)) > 1) throw new Error(`titles no longer line up: ${JSON.stringify(look)}`);
+});
