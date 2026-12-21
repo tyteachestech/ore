@@ -1,0 +1,103 @@
+/* The shadcn trial (draft, never merged without Tyler's pick): shadcn/ui on Tailwind v4, themed once here.
+   The app's own stylesheets (styles.css, retro.css, home.css) are wrapped in the `legacy` layer by vite.config.ts,
+   so they sit under Tailwind's utilities: a screen rebuilt from components/ui wins over its old rules.
+   Theme variables are named --ui-* because Ore's own --accent, --muted, --border and --sidebar mean other things. */
+@layer theme, base, legacy, components, utilities;
+/* No Preflight: the old screens lean on the browser's own margins (headings, paragraphs, lists), which Preflight
+   wipes. The one part shadcn needs, borders that show when a width is set, is given to its components below. */
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "tw-animate-css";
+/* Old class names that are also Tailwind utilities with another meaning: never generated, so the old rules keep them. */
+@source not inline("grow outline ring filter");
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --radius: 0.625rem;
+  --ui-background: oklch(0.145 0 0);
+  --ui-foreground: oklch(0.985 0 0);
+  --ui-card: oklch(0.185 0 0);
+  --ui-card-foreground: oklch(0.985 0 0);
+  --ui-popover: oklch(0.205 0 0);
+  --ui-popover-foreground: oklch(0.985 0 0);
+  --ui-primary: oklch(0.922 0 0);
+  --ui-primary-foreground: oklch(0.205 0 0);
+  --ui-secondary: oklch(0.269 0 0);
+  --ui-secondary-foreground: oklch(0.985 0 0);
+  --ui-muted: oklch(0.269 0 0);
+  --ui-muted-foreground: oklch(0.708 0 0);
+  --ui-accent: oklch(0.269 0 0);
+  --ui-accent-foreground: oklch(0.985 0 0);
+  --ui-destructive: oklch(0.704 0.191 22.216);
+  --ui-border: oklch(1 0 0 / 10%);
+  --ui-input: oklch(1 0 0 / 15%);
+  --ui-ring: oklch(0.556 0 0);
+  /* Ore's one brand colour on top of shadcn's neutral: the mole's lamp (D238). */
+  --ui-brand: oklch(0.82 0.16 75);
+  --ui-chart-1: oklch(0.72 0.17 150);
+  --ui-chart-2: oklch(0.7 0.15 250);
+  --ui-chart-3: oklch(0.8 0.16 85);
+  --ui-chart-4: oklch(0.65 0.2 305);
+  --ui-chart-5: oklch(0.68 0.2 15);
+  --ui-sidebar: oklch(0.175 0 0);
+  --ui-sidebar-foreground: oklch(0.985 0 0);
+  --ui-sidebar-primary: oklch(0.922 0 0);
+  --ui-sidebar-primary-foreground: oklch(0.205 0 0);
+  --ui-sidebar-accent: oklch(0.269 0 0);
+  --ui-sidebar-accent-foreground: oklch(0.985 0 0);
+  --ui-sidebar-border: oklch(1 0 0 / 10%);
+  --ui-sidebar-ring: oklch(0.556 0 0);
+}
+
+@theme inline {
+  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SF Mono", monospace;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--ui-background);
+  --color-foreground: var(--ui-foreground);
+  --color-card: var(--ui-card);
+  --color-card-foreground: var(--ui-card-foreground);
+  --color-popover: var(--ui-popover);
+  --color-popover-foreground: var(--ui-popover-foreground);
+  --color-primary: var(--ui-primary);
+  --color-primary-foreground: var(--ui-primary-foreground);
+  --color-secondary: var(--ui-secondary);
+  --color-secondary-foreground: var(--ui-secondary-foreground);
+  --color-muted: var(--ui-muted);
+  --color-muted-foreground: var(--ui-muted-foreground);
+  --color-accent: var(--ui-accent);
+  --color-accent-foreground: var(--ui-accent-foreground);
+  --color-destructive: var(--ui-destructive);
+  --color-border: var(--ui-border);
+  --color-input: var(--ui-input);
+  --color-ring: var(--ui-ring);
+  --color-brand: var(--ui-brand);
+  --color-chart-1: var(--ui-chart-1);
+  --color-chart-2: var(--ui-chart-2);
+  --color-chart-3: var(--ui-chart-3);
+  --color-chart-4: var(--ui-chart-4);
+  --color-chart-5: var(--ui-chart-5);
+  --color-sidebar: var(--ui-sidebar);
+  --color-sidebar-foreground: var(--ui-sidebar-foreground);
+  --color-sidebar-primary: var(--ui-sidebar-primary);
+  --color-sidebar-primary-foreground: var(--ui-sidebar-primary-foreground);
+  --color-sidebar-accent: var(--ui-sidebar-accent);
+  --color-sidebar-accent-foreground: var(--ui-sidebar-accent-foreground);
+  --color-sidebar-border: var(--ui-sidebar-border);
+  --color-sidebar-ring: var(--ui-sidebar-ring);
+}
+
+@layer base {
+  /* Preflight's border reset and theme colour, only where the new UI is: shadcn components (data-slot) and what
+     they hold, and any element a screen marks `ui` for the same. */
+  :where([data-slot], [data-slot] *, .ui, .ui *),
+  :where([data-slot], [data-slot] *, .ui, .ui *)::before,
+  :where([data-slot], [data-slot] *, .ui, .ui *)::after {
+    box-sizing: border-box;
+    border: 0 solid var(--ui-border);
+  }
+}

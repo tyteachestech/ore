@@ -1,4 +1,5 @@
 import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
 import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
@@ -85,6 +86,15 @@ const dynamicType: Plugin = {
   transform(code, id) {
     if (!/src\/(styles|retro)\.css($|\?)/.test(id)) return;
     return { code: scaleFontSizes(boldFontWeights(code)), map: null };
+  },
+};
+// The shadcn trial: the app's own stylesheets sit in the `legacy` cascade layer (declared in src/index.css), under
+// Tailwind's utilities, so a screen moved to shadcn components and utility classes wins over the old rules.
+const legacyLayer: Plugin = {
+  name: "legacy-layer",
+  transform(code, id) {
+    if (!/src\/(styles|retro|home)\.css($|\?)/.test(id) || id.includes("?inline")) return;
+    return { code: `@layer legacy {\n${code}\n}`, map: null };
   },
 };
 const phone = (f: string) => fileURLToPath(new URL(`./src/phone/${f}`, import.meta.url));
@@ -221,6 +231,7 @@ export default defineConfig({
         return { find: file, replacement: `${file}?url` };
       }),
       ...(PHONE ? phoneAliases : []),
+      { find: /^@\//, replacement: fileURLToPath(new URL("./src/", import.meta.url)) },
     ],
   },
   plugins: [
@@ -230,6 +241,8 @@ export default defineConfig({
     pdfDecoderFallbacks,
     ambienceSounds,
     ...(PHONE ? [dynamicType] : []),
+    legacyLayer,
+    tailwindcss(),
     ...(PHONE ? [phoneLibrary, textImports] : []),
   ],
   clearScreen: false,

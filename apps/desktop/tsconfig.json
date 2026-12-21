@@ -12,7 +12,8 @@
     "skipLibCheck": true,
     "noEmit": true,
     "verbatimModuleSyntax": true,
-    "allowImportingTsExtensions": true
+    "allowImportingTsExtensions": true,
+    "paths": { "@/*": ["./src/*"] }
   },
   "include": ["src", "e2e", "test", "scripts/**/*.tsx", "vite.config.ts", "../../packages/core/src/text-imports.d.ts"]
 }
