@@ -183,8 +183,9 @@ function Screen({ onBack, onForward, stay, className, children, covered, locked 
   );
 }
 
-/** A tab at the foot: a ghost Button, its Lucide icon over its name; the one shown in the foreground colour. */
-const TAB = "h-auto min-h-11 min-w-11 flex-1 basis-0 flex-col gap-1 rounded-lg px-0 py-1 text-[clamp(11px,0.6875rem,min(14px,3.8vw))] font-medium text-muted-foreground hover:bg-transparent active:bg-accent aria-[current=page]:text-foreground [&_svg:not([class*='size-'])]:size-6";
+/** A tab at the foot: a ghost Button, its Lucide icon over its name; the one shown in the foreground colour. Its
+ *  icon in px and its name capped, as iOS's tab bar keeps them whatever the text size. */
+const TAB = "h-auto min-h-[44px] min-w-[44px] flex-1 basis-0 flex-col gap-[2px] rounded-lg p-0 text-[clamp(11px,0.6875rem,min(14px,3.8vw))] font-medium text-muted-foreground hover:bg-transparent active:bg-accent aria-[current=page]:text-foreground [&_svg:not([class*='size-'])]:size-[25px]";
 /** A row in Skills: shadcn's Item, 44 pt. */
 const SKILL_ROW = "w-full min-h-11 flex-nowrap gap-3 px-2 py-1.5 rounded-md bg-transparent text-base text-left text-foreground active:bg-accent";
 /** A text tool at a list's head (Archive, Filter, Select): a ghost Button, 44 pt tall. */
@@ -522,8 +523,9 @@ function NewSkill({ skills, refused, notify, onEdit, onDone, onFailed }: {
   );
 }
 
-/** A round 44 pt button in a bar (iOS 26's, from shadcn's icon Button). */
-const ROUND = "size-11 rounded-full [&_svg:not([class*='size-'])]:size-5";
+/** A round 44 pt button in a bar (iOS 26's, from shadcn's icon Button). In px, as iOS keeps a bar's buttons at
+ *  one size whatever the text size (Tailwind's rem sizes grow with it, phone.css). */
+const ROUND = "size-[44px] rounded-full [&_svg:not([class*='size-'])]:size-[22px]";
 
 /** Back slides its screen away, then closes it. `stay`: this Back is a step inside the screen (the note back to its source).
  *  `title`: the screen's name, shown small in the bar once its big title has scrolled up under it (iOS's large title). */
@@ -542,7 +544,7 @@ function Back({ label, onClick, stay, title, children, disabled }: { children?: 
   return (
     <header className="phone-bar bg-background" ref={bar}>
       <Button variant="secondary" size="icon" className={cn("phone-back", ROUND)} disabled={disabled} onClick={() => (stay ? onClick() : pop(onClick))}>
-        <ChevronLeft className="size-6" aria-hidden="true" /> <span className="sr-only">{label}</span>
+        <ChevronLeft className="size-[26px]" aria-hidden="true" /> <span className="sr-only">{label}</span>
       </Button>
       {title && (
         // Fades in once the big title has gone up under the bar (iOS's large title), on Motion's tween.
@@ -1367,7 +1369,7 @@ function LibraryApp() {
   };
   const add = (
     <Button variant="ghost" size="icon" className={cn("phone-icon phone-add", ROUND)} aria-label="Add a source" onClick={() => (setNaming(false), setAdding({}))}>
-      <Plus className="size-6" aria-hidden="true" />
+      <Plus className="size-[26px]" aria-hidden="true" />
     </Button>
   );
 
@@ -1377,11 +1379,12 @@ function LibraryApp() {
     <div className="phone-app bg-background text-foreground">
       <div className="phone-shell" inert={covered} aria-hidden={covered || undefined}>
         <div className="phone-root">
-          <header className="phone-bar bg-background">
-            <h1 className="text-3xl font-bold tracking-tight">{TAB_NAMES[rootTab]}</h1>
+          <header className="phone-bar h-auto min-h-[44px] bg-background">
+            {/* A large title grows less than body text, as iOS's does (dynamic-type.ts TITLE). */}
+            <h1 className="text-[min(1.875rem,36px)] font-bold tracking-tight">{TAB_NAMES[rootTab]}</h1>
             {rootTab === "today" && (
               <Button variant="ghost" size="icon" className={cn("phone-icon", ROUND)} aria-label="Settings" onClick={() => setSettings(true)}>
-                <Gear className="size-[1.375rem]" aria-hidden="true" />
+                <Gear className="size-[22px]" aria-hidden="true" />
               </Button>
             )}
             {add}
@@ -1560,7 +1563,7 @@ function LibraryApp() {
           <Back label={TAB_NAMES[rootTab]} title={TAB_NAMES[child]} onClick={closeList}>
             {add}
             <Button variant="ghost" size="icon" className={cn("phone-icon", ROUND)} aria-label="Search" onClick={search}>
-              <Search className="size-[1.375rem]" aria-hidden="true" />
+              <Search className="size-[22px]" aria-hidden="true" />
             </Button>
           </Back>
           <LibraryPage tab={child} onPull={search}>

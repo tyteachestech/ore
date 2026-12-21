@@ -58,7 +58,7 @@ export function ReadingLooks() {
   useSwipeDown(box, close, open);
   return (
     <>
-      <button ref={btn} className={cn("looks-btn", buttonVariants({ variant: "secondary", size: "icon" }), "size-11 rounded-full font-serif text-[1.0625rem] font-semibold")} aria-label="Text and page" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
+      <button ref={btn} className={cn("looks-btn", buttonVariants({ variant: "secondary", size: "icon" }), "size-[44px] rounded-full font-serif text-[17px] font-semibold")} aria-label="Text and page" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
         Aa
       </button>
       {open && sheetLayer(

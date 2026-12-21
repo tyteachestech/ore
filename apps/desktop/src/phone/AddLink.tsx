@@ -246,9 +246,9 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
         <form ref={box} tabIndex={-1} noValidate className={cn("panel sheet add-link", SHEET_LOOK)} role="dialog" aria-modal="true" aria-label={follow ? "Follow a feed" : "Add a source"} onSubmit={(e) => (e.preventDefault(), void add())} onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), dismiss())}>
           {!follow && (
             <header className="text-base font-semibold">
-              <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" aria-label="Close add" onClick={() => dismiss(true)}><X className="size-5" /></Button>
+              <Button type="button" variant="ghost" size="icon" className="size-[44px] rounded-full" aria-label="Close add" onClick={() => dismiss(true)}><X className="size-[20px]" /></Button>
               {busy ? <Working label="Adding…" /> : "Add a source"}
-              <Button type="submit" className="h-11 rounded-full px-5 text-[0.9375rem] disabled:text-primary-foreground" disabled={!only.length}>Add</Button>
+              <Button type="submit" className="h-[44px] rounded-full px-5 text-[0.9375rem]" disabled={!only.length}>Add</Button>
             </header>
           )}
           <Grow

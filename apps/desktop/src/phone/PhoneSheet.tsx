@@ -76,7 +76,7 @@ export function PhoneSheet({ label, title, head, large, onLarge, onClose, classN
           <button className="sheet-grab" aria-label={large ? "Shrink sheet" : "Expand sheet"} onClick={() => onLarge(!large)}><i className="!h-1.5 !w-12 !rounded-full !bg-muted" /></button>
           <div className="sheet-head">
             {head ?? <h2 className="text-lg font-semibold tracking-tight">{title ?? label}</h2>}
-            <Button variant="ghost" size="icon" className="sheet-close size-11 rounded-full bg-transparent text-muted-foreground" aria-label="Close" onClick={shut}><X className="size-5" aria-hidden="true" /></Button>
+            <Button variant="ghost" size="icon" className="sheet-close size-[44px] rounded-full bg-transparent text-muted-foreground" aria-label="Close" onClick={shut}><X className="size-[20px]" aria-hidden="true" /></Button>
           </div>
         </div>
         {/* Scrolled at its medium height, it grows to full height, as iOS's sheets do. */}
