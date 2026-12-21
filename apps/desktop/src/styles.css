@@ -294,7 +294,9 @@ img.thumb { filter: brightness(0.86); }
 .list .row:not(.lesson):not(.post) .thumb { width: 96px; height: 54px; }
 /* A source with no picture shows its kind's icon bare, as Home's rows do (D447): a grey box round it made
    a library without pictures a column of identical boxes. It keeps the picture's place, so titles line up in every list (D77.3). */
-:root:not(.phone) .list .row .thumb.none { background: none; outline: none; color: var(--muted); }
+:root:not(.phone) .list .row .thumb.none, :root:not(.phone) [cmdk-item] > .thumb.none { background: none; outline: none; color: var(--muted); }
+/* A list with no picture in it at all gives the icon only its own width, so the title sits beside it; one picture and every row keeps the picture's place (D77.3). */
+:root:not(.phone) .list:not(:has(img.thumb)) .row:not(.lesson):not(.post) .thumb.none { width: 28px; }
 .row:has(.row-main):not(.lesson):not(.post) { min-height: 70px; gap: 12px; }
 .list .row:not(.post) .row-main { gap: 2px; }
 /* Source names sit one step above the section heading, including while renaming. */
@@ -325,10 +327,10 @@ img.thumb { filter: brightness(0.86); }
 .row .snip mark { background: var(--keep); color: var(--text); border-radius: 2px; }
 .show-all { margin: 2px 0 0; padding: 4px 8px; border-radius: 6px; color: var(--muted); font-size: 13px; }
 .show-all:hover { color: var(--text); background: var(--bg-hover); }
-/* On a wide window the rows stop at Home's 1120px and sit centred, as Things and Notion cap a list: a title at
+/* On a wide window the rows stop at 880px (Tyler, 2026-12-21; they stopped at 1120px) and sit centred, as Things and Notion cap a list: a title at
    the far left and its ⋯ 1700px away at the far right read as two things (F298). The scroller
    still spans the pane, so its scrollbar stays at the window's edge. */
-.list { flex: 1; overflow-y: auto; overscroll-behavior: none; padding: 6px max(10px, calc((100% - 1144px) / 2)) var(--mole-room); }
+.list { flex: 1; overflow-y: auto; overscroll-behavior: none; padding: 6px max(10px, calc((100% - 904px) / 2)) var(--mole-room); }
 .row {
   display: flex; align-items: center; gap: 12px;
   height: var(--row); padding: 0 12px; border-radius: var(--radius);
@@ -357,7 +359,7 @@ img.thumb { filter: brightness(0.86); }
 .row.lesson .part { flex: none; width: 18px; margin-left: 20px; margin-right: -4px; text-align: right; color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
 .row.lesson .done-mark { flex: none; width: 8px; color: var(--faint); }
 .row.lesson.finished .title { color: var(--faint); }
-.row.pinned:not(:hover, .on, .sel) { background: rgba(255, 255, 255, 0.035); }
+.pin-mark { flex: none; width: 13px; height: 13px; margin-left: 6px; color: var(--faint); }
 /* On hover and selected rows, metadata steps up to muted (faint on selected is under 4.5:1). */
 .row:is(:hover, .on, .sel) :is(.kind, .sub, .snip, .col, .by, .course-next, .part), .note-menu-row.on .sub { color: var(--muted); }
 .chips { display: flex; gap: 4px; flex-wrap: wrap; }
@@ -425,7 +427,7 @@ img.thumb { filter: brightness(0.86); }
 .panel:has(> [cmdk-list]), .panel.add-box { display: flex; flex-direction: column; overflow: hidden; }
 .panel > [cmdk-list] { flex: 0 1 auto; min-height: 0; }
 .panel.add-box > .add-input { flex: 0 1 auto; }
-.panel-input { width: 100%; height: 50px; padding: 0 16px; background: transparent; border: 0; border-bottom: 1px solid var(--border); /* edge: divider */ font-size: 15px; }
+.panel-input { width: 100%; height: 50px; padding: 0 16px; background: transparent; border: 0; border-bottom: 1px solid var(--border); /* edge: divider */ border-radius: 0; font-size: 15px; }
 .panel-input::placeholder { color: var(--faint); }
 .panel-foot { display: flex; gap: 14px; align-items: center; padding: 8px 14px; color: var(--faint); font-size: 12px; min-height: 36px; }
 .panel-foot .err { min-width: 0; line-height: 1.4; color: var(--error); user-select: text; -webkit-user-select: text; }
@@ -512,7 +514,7 @@ img.thumb { filter: brightness(0.86); }
 .popover.menu [cmdk-item] .check { flex: none; margin-left: auto; color: var(--accent); }
 .popover.menu [cmdk-item] .palette-icon { flex: none; }
 .popover.menu [cmdk-item].danger { color: var(--error); }
-.menu-input { width: 100%; height: 36px; padding: 0 12px; background: transparent; border: 0; border-bottom: 1px solid var(--border); /* edge: divider */ }
+.menu-input { width: 100%; height: 36px; padding: 0 12px; background: transparent; border: 0; border-bottom: 1px solid var(--border); /* edge: divider */ border-radius: 0; }
 .menu-input::placeholder { color: var(--faint); }
 .menu-input:focus-visible { outline: none; }
 .menu-input + [cmdk-list]:empty { display: none; }
@@ -1365,7 +1367,7 @@ body.resizing iframe { pointer-events: none; }
 .note-toggle.has::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 .mynotes {
   position: relative; flex: none; min-width: 280px; max-width: 60vw; height: 100%; display: flex; flex-direction: column;
-  background: var(--bg-side); border-left: 1px solid var(--border); /* edge: pane */
+  background: var(--bg); border-left: 1px solid var(--hair); /* edge: pane */
 }
 .mynotes .divider { position: absolute; top: 0; bottom: 0; left: -4px; width: 7px; z-index: 2; cursor: col-resize; }
 .mynotes .divider::after { content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 1px; background: transparent; transition: background var(--t-1) ease-out; }
@@ -2738,7 +2740,7 @@ button.home-plan:hover { color: var(--text); }
    row): it stays in view under a long answer and nothing loading above it can move it (F865). The bar keeps the
    page's side padding so the four sit under the exercise's column. In a window too narrow for the card to clear
    the radio (D254), the card and the bar start to the radio's right, so the radio never sits on Again. */
-.review-bar { flex: none; display: flex; flex-direction: column-reverse; gap: 8px; padding: 10px 24px 13px; background: var(--bg-side); }
+.review-bar { flex: none; display: flex; flex-direction: column-reverse; gap: 8px; padding: 10px 24px 13px; background: var(--bg); }
 .review-bar .review-rate { width: 100%; max-width: 640px; margin: 0 auto; }
 /* The warning over an unexpected rating (D237) is the bar's top line: the bar grows up, the four stay where they are. */
 .review-bar .review-guard { width: 100%; max-width: 640px; margin: 0 auto; }
@@ -2791,7 +2793,7 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .review-tools button:hover, .review-tools button:focus-visible { background: var(--bg-hover); color: var(--text); outline: none; }
 .review-edit { display: flex; flex-direction: column; }
 .review-edit .quiz-label:first-child { margin-top: 0; }
-.review-keys { flex: none; display: flex; justify-content: center; gap: 18px; height: 38px; align-items: center; background: var(--bg-side); color: var(--faint); font-size: 12px; }
+.review-keys { flex: none; display: flex; justify-content: center; gap: 18px; height: 38px; align-items: center; background: var(--bg); color: var(--faint); font-size: 12px; }
 .review-keys kbd { margin-right: 4px; }
 .review-end { display: flex; flex-direction: column; align-items: center; text-align: center; margin: 4vh auto 0; max-width: 420px; animation: card-in var(--t-4) ease-out both; }
 /* The mole stands on the ring: its row of dirt just above the ring, clear of its fill (D169). */
@@ -3247,7 +3249,7 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .settings-sheet:focus-visible { outline: none; }
 
 .settings-tabs { display: grid; grid-template-columns: var(--sidebar) 1fr; height: 100%; }
-.settings-side { background: var(--bg-side); border-right: 1px solid var(--border); /* edge: pane */ padding: 12px 8px; overflow-y: auto; }
+.settings-side { border-right: 1px solid var(--hair); /* edge: pane */ padding: 12px 8px; overflow-y: auto; }
 .settings-head { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 4px; margin-bottom: 8px; }
 .settings-head h2 { margin: 0; font-size: 14px; font-weight: 600; }
 .settings-back { width: 26px; height: 24px; border-radius: 6px; display: grid; place-items: center; color: var(--faint); }
@@ -3498,10 +3500,11 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 /* No hardware keyboard on the phone: the key hints have nothing to point at. */
 .phone-full .review-keys { display: none; }
 /* iPhone: the highlight types for a touch selection (Reader.tsx), bottom centre, clear of iOS's Copy bar and the collected pill. */
-.touch-highlight { position: fixed; z-index: 30; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 76px); display: flex; gap: 2px; padding: 2px; background: var(--bg-raised); box-shadow: var(--float); }
+.touch-highlight { position: fixed; z-index: 30; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 76px); display: flex; gap: 2px; padding: 2px; border-radius: 10px; background: var(--bg-raised); box-shadow: var(--float); }
 /* Four actions inside 393 pt: each shares the width, with the label small enough to keep its icon. */
 .touch-highlight { max-width: calc(100vw - 16px); }
 .touch-highlight button { display: inline-flex; flex: 1 1 0; min-width: 0; justify-content: center; align-items: center; gap: 4px; height: 44px; padding: 0 8px; color: var(--text); font: 500 13px var(--font); white-space: nowrap; }
+.touch-highlight button { border-radius: 8px; }
 .touch-highlight button:active { background: var(--bg-active); }
 .touch-highlight .keep svg { color: var(--keep-solid); }
 .touch-highlight .card svg { color: var(--card-solid); }

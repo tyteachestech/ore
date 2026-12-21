@@ -38,6 +38,17 @@ function edit(state: EditorState) {
 export const blockSelPlugin = $prose(
   () =>
     new Plugin({
+      // A press anywhere else on the page lets the selected blocks go, as in Notion: the box stayed on a
+      // note he had left. Not a press on what acts on them (the handle, its menu, the selection's bar, the iPhone's bar over the keyboard).
+      view: (view) => {
+        const down = (e: MouseEvent) => {
+          const t = e.target as Element | null;
+          if (!(view.state.selection instanceof BlockSelection) || !t?.closest || t.closest('.note-editor, .block-handle, .sel-bar, .sel-pop, .kb-bar, [role="menu"], [role="dialog"], [data-radix-popper-content-wrapper]')) return;
+          view.dispatch(view.state.tr.setSelection(edit(view.state)));
+        };
+        window.addEventListener("mousedown", down, true);
+        return { destroy: () => window.removeEventListener("mousedown", down, true) };
+      },
       props: {
         decorations: (state) => {
           const s = state.selection;
@@ -80,8 +91,16 @@ export const blockSelPlugin = $prose(
           // ⇧-click takes the blocks up to the one clicked.
           mousedown: (view: EditorView, e: MouseEvent) => {
             const s = view.state.selection;
-            if (!e.shiftKey || !(s instanceof BlockSelection)) return false;
+            if (!(s instanceof BlockSelection)) return false;
             const hit = view.posAtCoords({ left: e.clientX, top: e.clientY });
+            if (!e.shiftKey) {
+              // A plain press on a line goes back to typing where he pressed, as in Notion. The browser
+              // alone can't say so on an empty line: its caret was already there under the selected
+              // block, so nothing changed and the block stayed selected with no caret (F2269).
+              if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.altKey && hit && e.target instanceof Element && !e.target.closest('[contenteditable="false"]'))
+                view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(hit.pos))));
+              return false;
+            }
             const b = hit && blockAt(view.state.doc, hit.pos);
             if (!b) return false;
             e.preventDefault();

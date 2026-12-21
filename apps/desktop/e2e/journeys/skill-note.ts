@@ -475,3 +475,45 @@ journey("skill page at its worst (D440, D442): an empty skill opens on Start wit
   await page.keyboard.press("Escape");
   await ore("edit", made.id, "--skills", "");
 });
+
+journey("skill note, empty: a click on its one empty line always gives the caret, also after Esc selected the line, and typing lands (F2269)", async (page) => {
+  await ore("skills", "add", "Empty Note Skill");
+  await page.reload();
+  await page.locator(".sidebar .side-item", { hasText: "Empty Note Skill" }).first().click();
+  const line = page.locator(".skill-note .ProseMirror > p").first();
+  // A press under the line that moves a few pixels, as a trackpad click does: it boxed the line.
+  const at = (await line.boundingBox())!;
+  await page.mouse.move(at.x + 120, at.y + at.height + 6);
+  await page.mouse.down();
+  await page.mouse.move(at.x + 121, at.y + at.height, { steps: 3 });
+  await page.mouse.up();
+  await page.keyboard.type("Typed after a wobbly press");
+  await until("a wobbly press under the empty line gives the caret, not the box", async () => (await line.innerText()).includes("Typed after a wobbly press") && (await page.locator(".skill-note .block-sel").count()) === 0);
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Backspace");
+  await until("the note is empty again", async () => !(await line.innerText()).trim());
+  await line.click();
+  await page.keyboard.press("Escape");
+  await until("Esc selects the empty line", async () => (await page.locator(".skill-note .block-sel").count()) === 1);
+  // Tyler, 2026-12-21: the box stayed through his clicks, with no caret and nothing typed landing.
+  await line.click();
+  await until("a click on the selected empty line lets go", async () => (await page.locator(".skill-note .block-sel").count()) === 0);
+  await page.keyboard.type("It takes typing again");
+  await until("and typing lands", async () => (await line.innerText()).includes("It takes typing again"));
+  // The same on a line with words, pressed past their end.
+  await page.keyboard.press("Escape");
+  await until("Esc selects the line", async () => (await page.locator(".skill-note .block-sel").count()) === 1);
+  const b = (await line.boundingBox())!;
+  await page.mouse.click(b.x + b.width - 6, b.y + b.height / 2);
+  await until("a click past its words lets go", async () => (await page.locator(".skill-note .block-sel").count()) === 0);
+  // A press elsewhere on the page lets the selected block go too (Notion): the box stayed on a note he had left.
+  await page.keyboard.press("Escape");
+  await until("Esc selects the line again", async () => (await page.locator(".skill-note .block-sel").count()) === 1);
+  await page.locator(".skill-page h1").first().click({ position: { x: 4, y: 4 } });
+  await until("a press on the page's title lets go", async () => (await page.locator(".skill-note .block-sel").count()) === 0);
+  // A click beside the line, right of the note's column, puts the caret at the line's end (Notion): it went nowhere.
+  const ed = (await page.locator(".skill-note .ProseMirror").boundingBox())!;
+  await page.mouse.click(ed.x + ed.width + 20, b.y + b.height / 2);
+  await page.keyboard.type(" and beside");
+  await until("a click beside the line types at its end", async () => (await line.innerText()).trim().endsWith("It takes typing again and beside"));
+});

@@ -12,7 +12,7 @@ colors:
   text: "#f4f4f5"
   paper: "#f4f4f5"  # flat light buttons and inverted Review picks (D101)
   text-read: "#d6d6d9"
-  muted: "#a1a1a9"
+  muted: "#b4b4bc"
   faint: "#8a8a93"
   accent: "#f4f4f5"  # focus and links stay neutral (D129)
   error: "#ff7b7b"

@@ -1,4 +1,4 @@
-import { Plugin, PluginKey, type EditorState } from "@milkdown/kit/prose/state";
+import { Plugin, PluginKey, Selection, TextSelection, type EditorState } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 import { blocksOf, BlockSelection, selectBlocks, type Block } from "./blockops";
@@ -40,10 +40,14 @@ export const dragSelPlugin = $prose(() => {
     filterTransaction: (tr) => !held || !tr.selectionSet || tr.docChanged || tr.getMeta(mine) === true,
     view: (view) => {
       const host = () => (view.dom.closest(".note-editor") as HTMLElement | null) ?? (view.dom as HTMLElement);
-      let drag: { x: number; y: number; from: number; text: boolean; on: boolean; box: HTMLElement | null } | null = null;
+      let drag: { x: number; y: number; from: number; text: boolean; page: boolean; on: boolean; box: HTMLElement | null } | null = null;
 
       const select = (y: number) => {
         if (!drag) return;
+        // A note of one empty line has no block worth selecting: a press beside it that wobbles a few
+        // pixels (a trackpad click) boxed the line, with no caret and typing ignored (F2269).
+        const { doc } = view.state;
+        if (doc.childCount === 1 && doc.firstChild!.isTextblock && !doc.firstChild!.content.size) return;
         const y0 = host().getBoundingClientRect().top + drag.from;
         // A few pixels into the next block before it counts, so a wobble along one line stays text.
         const sel = between(view.state, spans(view), y0, drag.text ? y - Math.sign(y - y0) * 4 : y);
@@ -66,7 +70,8 @@ export const dragSelPlugin = $prose(() => {
         // Beside the note: the note's own empty space, or the bare column around it (never another part of the page).
         const beside = !text && (h.contains(t) || besideAt(e, t, h));
         if (!text && !beside) return;
-        drag = { x: e.clientX, y: e.clientY, from: e.clientY - r.top, text, on: false, box: null };
+        // `page`: on the bare page around the note, not on something of the note's own (a menu, a grip).
+        drag = { x: e.clientX, y: e.clientY, from: e.clientY - r.top, text, page: !text && (t === h || !h.contains(t)), on: false, box: null };
       };
 
       const move = (e: MouseEvent) => {
@@ -82,7 +87,20 @@ export const dragSelPlugin = $prose(() => {
         window.getSelection()?.removeAllRanges(); // words of the page around the note don't select with it
       };
 
-      const up = () => {
+      /** A click beside a line, in the page around the note: the caret goes to that line's near end, as in
+       *  Notion (it went nowhere, and the note lost the keys). Under the last line it goes to the note's end. */
+      const caretBeside = (e: MouseEvent) => {
+        const all = spans(view);
+        const at = all.find((s) => e.clientY < s.bottom) ?? null;
+        const r = view.dom.getBoundingClientRect();
+        const hit = at && view.posAtCoords({ left: Math.min(Math.max(e.clientX, r.left + 1), r.right - 1), top: Math.min(Math.max(e.clientY, at.top + 1), at.bottom - 1) });
+        const sel = hit ? TextSelection.near(view.state.doc.resolve(hit.pos)) : Selection.atEnd(view.state.doc);
+        view.dispatch(view.state.tr.setSelection(sel).setMeta(mine, true));
+        view.focus();
+      };
+
+      const up = (e?: MouseEvent) => {
+        if (drag?.page && !drag.on && e && e.button === 0 && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) caretBeside(e);
         drag?.box?.remove();
         host().classList.remove("block-dragging");
         drag = null;

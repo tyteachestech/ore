@@ -30,7 +30,7 @@
   --hair: rgba(255, 255, 255, 0.08); /* the faint edge where one surface is raised over another */
   --text: #f4f4f5;
   --text-read: #d6d6d9;
-  --muted: #a1a1a9;
+  --muted: #b4b4bc;
   --faint: #8a8a93; /* At least 4.5:1 even on --float-active, a picked row in a menu or sheet (F1579). */
   --lift: none;
   --paper: #f4f4f5; /* the flat light of buttons and an inverted selection */
@@ -79,7 +79,6 @@
 .doc-head h1, .doc-opening h1, .doc-head .title-edit { font-family: var(--font-serif); letter-spacing: 0; }
 /* Settings › Reading font (D151): Geist for the text and title instead of the serif. */
 :root[data-font="geist"] .doc, :root[data-font="geist"] .doc-head h1, :root[data-font="geist"] .doc-opening h1, :root[data-font="geist"] .doc-head .title-edit { font-family: "Geist", var(--font); }
-.sidebar { border-right: 1px solid var(--border); /* edge: pane */ }
 /* The open row's 8-bit menu arrow in the left gutter (SideCursor.tsx); quieter inside a source, as the row is. */
 .sidebar:not(.peek) { position: relative; }
 .side-cursor { position: absolute; top: 0; left: 1px; fill: var(--paper); pointer-events: none; z-index: 1; }
@@ -154,7 +153,7 @@
 [data-tone="done"] .card-icon { color: var(--c-green); }
 [data-tone="archived"] .card-icon { color: var(--muted); }
 .head-tab-after .view-menu { width: 22px; height: 22px; margin: 0; padding: 0; justify-content: center; }
-.list-bar { margin: 0 max(22px, calc((100% - 1120px) / 2)) 6px; padding: 6px 0 0; border-bottom: 1px solid var(--border); /* edge: shelf */ }
+.list-bar { margin: 0 max(22px, calc((100% - 880px) / 2)) 6px; padding: 6px 0 0; border-bottom: 1px solid var(--border); /* edge: shelf */ }
 .list-bar > :not(.head-tabs) { margin-bottom: 4px; }
 /* All sources has space to name the reading lists. The check by itself looked like Finish. */
 .source-bar { container: sources / inline-size; flex-wrap: wrap; row-gap: 8px; }
@@ -196,7 +195,7 @@
 .phone .home-read { border-radius: 0; }
 
 /* Primary buttons: flat paper white, same face as the labels. */
-.pill-btn, .home .pill-btn.home-go, .review-pick .pill-btn.home-go, .quiz .pill-btn.quiz-go, .review .pill-btn.quiz-go { background: var(--paper); color: var(--ink); box-shadow: none; border-radius: 6px; font-family: var(--label); font-weight: 600; }
+.pill-btn, .home .pill-btn.home-go, .empty-start .pill-btn.home-go, .review-pick .pill-btn.home-go, .quiz .pill-btn.quiz-go, .review .pill-btn.quiz-go { background: var(--paper); color: var(--ink); box-shadow: none; border-radius: 6px; font-family: var(--label); font-weight: 600; }
 .pill-btn:active:not(:disabled) { box-shadow: none; }
 /* The focus ring is `paper` too, so inside a paper button it can't be seen: it sits outside, on the page (F189). */
 .pill-btn:focus-visible { outline-offset: 2px; }
@@ -218,8 +217,8 @@
 /* Review: what he picked is inverted, paper white with ink text (Playdate), on a hard 3px lip. */
 .review-rate button, .quiz-sure button { font-family: var(--label); font-weight: 500; }
 .review-rate button.suggested, .review-rate button.suggested:hover:not(:disabled),
-.quiz-sure button[aria-checked="true"] { background: var(--paper); color: var(--ink); border-color: transparent; box-shadow: 0 3px 0 #6b6a66; filter: none; }
-.pick-row[aria-checked="true"] .pick-box { background: var(--paper); color: var(--ink); box-shadow: 0 2px 0 #6b6a66; }
+.quiz-sure button[aria-checked="true"] { background: var(--paper); color: var(--ink); border-color: transparent; box-shadow: 0 3px 0 #6c6c74; filter: none; }
+.pick-row[aria-checked="true"] .pick-box { background: var(--paper); color: var(--ink); box-shadow: 0 2px 0 #6c6c74; }
 
 /* The skill badge: a matte tile in the skill's colour, no outline (Tyler, 2026-10-29), soft corners (D184). */
 .skill-badge, .skill-badge.tinted { box-shadow: none; }

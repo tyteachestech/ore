@@ -4,7 +4,7 @@ import { isDrafting } from "./drafting";
 import { addedAgain, importHistory } from "./import-actions";
 import { sourceLists } from "./source-rows";
 import { ranked } from "./match";
-import { Eye, Archive, ArrowLeft, ArrowRight, CaretDown, CaretRight, Check, Folder, GraduationCap, Tick, MagnifyingGlass, QuestionMark, SidebarSimple, X } from "./icons";
+import { Eye, Archive, ArrowLeft, ArrowRight, CaretDown, CaretRight, Check, Folder, GraduationCap, Pin, Tick, MagnifyingGlass, QuestionMark, SidebarSimple, X } from "./icons";
 import { ThumbLine } from "./Ring";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { HeadTabs, type HeadTab } from "./HeadTabs";
@@ -2019,6 +2019,8 @@ export function App() {
           <span className="row-main">
             <span className="row-line">
               <span className="title">{r.title}</span>
+              {/* Why this row is above newer ones: he pinned it (a mark, not a tint, which read as a stale selection). */}
+              {r.pinned_at && <Pin className="pin-mark" size={12} aria-label="Pinned" />}
             </span>
             {r.unavailable ? (
               <span className="snip">Unavailable</span>
