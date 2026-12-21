@@ -245,7 +245,7 @@ journey("highlight popup open: typing writes the note, and no letter runs a shor
   const note = popup.locator("textarea");
   const typed = await note.inputValue();
   if (typed !== words) {
-    // Say where the other letters went (F-new-note-letters-lost): what has the keys, and how many note fields there are.
+    // Say where the other letters went (F2266): what has the keys, and how many note fields there are.
     const where = await page.evaluate(() => {
       const a = document.activeElement as HTMLElement | null;
       return `keys on <${a?.tagName.toLowerCase()} class="${a?.className}">${a instanceof HTMLTextAreaElement ? ` holding “${a.value}”` : ""}, ${document.querySelectorAll('[role="dialog"] textarea').length} note field(s), ${document.querySelectorAll(".doc mark").length} mark(s)`;
