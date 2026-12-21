@@ -4535,7 +4535,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
               <div className="preq-head failed">
                 What do you remember from this chat?
                 <Hint text="Recall it from memory, then finish" keys="finish-source">
-                  <button className="preq-retry" onClick={() => p.setFinishing(true)}>
+                  <button className={cn("preq-retry", onMac(buttonVariants({ variant: "outline", size: "sm" }), "h-7 border-input bg-input/30 px-2.5 shadow-none active:transform-none"))} onClick={() => p.setFinishing(true)}>
                     Recall
                   </button>
                 </Hint>
@@ -5123,7 +5123,7 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
           What do you already know?
           {/* Added with no enrich on its way: nothing failed, they just aren't written yet. */}
           <span className="quiet">{doc.enrich_skipped ? "No prequestions yet" : "Couldn’t write prequestions"}</span>
-          <button className="preq-retry" onClick={onRetry}>
+          <button className={cn("preq-retry", onMac(buttonVariants({ variant: "outline", size: "sm" }), "h-7 border-input bg-input/30 px-2.5 shadow-none active:transform-none"))} onClick={onRetry}>
             {doc.enrich_skipped ? "Write them" : "Try again"}
           </button>
         </div>
