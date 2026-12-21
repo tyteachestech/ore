@@ -18,7 +18,7 @@ function inspect(version: string, text: string) {
     import { mountDisk, statSync } from "./src/phone/fs.ts";
     const path = "cards/01M9Z10SE0CYPN7FDF327YRJQP.md";
     const invoke = async (cmd) => {
-      if (cmd === "library_scan") return { files: [[path, 123, ${JSON.stringify(version)}]], waiting: [] };
+      if (cmd === "library_scan") return { files: [[path, 123, ${JSON.stringify(version)}]] };
       if (cmd === "library_read") return [${JSON.stringify(text)}];
       throw new Error(cmd);
     };
@@ -142,7 +142,7 @@ function phoneLibrary(script: string) {
       const shell = async (cmd, args) => {
         if (cmd === "library_scan") return { files: Object.keys(files)
           .filter(p => !blocked.some(b => p === b || p.startsWith(b + "/")))
-          .map(p => [p,1,"1"]), waiting, blocked };
+          .map(p => [p,1,"1"]), blocked: [...blocked, ...waiting] };
         if (cmd === "library_read") return args.paths.map(p => files[p]);
         if (cmd === "library_apply") return args.ops.map(([p, text]) => {
           if (text == null) delete files[p]; else files[p] = text;

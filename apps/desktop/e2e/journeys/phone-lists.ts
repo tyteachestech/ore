@@ -375,6 +375,9 @@ journey("phone: a link added is read on the phone itself; one it can't read wait
   await page.locator(".add-link").waitFor({ state: "detached" });
   const row = page.locator(".phone-waiting").filter({ hasText: "example.com/articles/offline" });
   await row.getByText("Your Mac will try it.").waitFor();
+  // The row on screen says why: a toast saying it again was the same failure twice (F2254).
+  const toast = page.getByText("Couldn’t read example.com here.");
+  if (await toast.count()) throw new Error("a failed link shown in Coming in was also announced in a toast");
   // F59: it shows on Today too, where a share's Open lands: an episode still downloading was nowhere he looked.
   await phoneTab(page, "Today");
   await row.getByText("Your Mac will try it.").waitFor();
@@ -385,6 +388,7 @@ journey("phone: a link added is read on the phone itself; one it can't read wait
   await tap(page, row.getByRole("button", { name: "Try again" }));
   await until("Try again read the link again", async () => tries > 0);
   await row.getByRole("button", { name: "Try again" }).waitFor();
+  if (await toast.count()) throw new Error("a retry that failed again in Coming in on Today was also announced in a toast");
   // An empty file is refused in the sheet, never left waiting for an import that can't read it.
   await tap(page, page.getByRole("button", { name: "Add a source", exact: true }));
   await page.locator('.add-link input[type=file][aria-label="Files"]').setInputFiles({ name: "blank.pdf", mimeType: "application/pdf", buffer: Buffer.alloc(0) });
