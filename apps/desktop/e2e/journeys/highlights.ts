@@ -244,7 +244,14 @@ journey("highlight popup open: typing writes the note, and no letter runs a shor
   await page.keyboard.type(words);
   const note = popup.locator("textarea");
   const typed = await note.inputValue();
-  if (typed !== words) throw new Error(`the note says “${typed}”`);
+  if (typed !== words) {
+    // Say where the other letters went (F-new-note-letters-lost): what has the keys, and how many note fields there are.
+    const where = await page.evaluate(() => {
+      const a = document.activeElement as HTMLElement | null;
+      return `keys on <${a?.tagName.toLowerCase()} class="${a?.className}">${a instanceof HTMLTextAreaElement ? ` holding “${a.value}”` : ""}, ${document.querySelectorAll('[role="dialog"] textarea').length} note field(s), ${document.querySelectorAll(".doc mark").length} mark(s)`;
+    });
+    throw new Error(`the note says “${typed}” (${where})`);
+  }
   if (await page.locator(".listen-bar").count()) throw new Error("L started Listen");
   const toast = (await page.locator(".toast").allInnerTexts()).join(" ");
   if (/read aloud|Reading aloud/i.test(toast)) throw new Error(`L started Listen: ${toast}`);
