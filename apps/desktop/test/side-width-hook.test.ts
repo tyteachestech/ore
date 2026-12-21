@@ -46,7 +46,7 @@ test("the note panel keeps its chosen width through a narrow window too", async 
   const note = await mount("ore.notewidth", 380, 280);
   expect(note.width()).toBe(700);
   await resize(900);
-  expect(note.width()).toBe(540);
+  expect(note.width()).toBe(532); // 60% of 900, less the main panel's 8px inset (D-new-raised-panel)
   await resize(1280);
   expect(note.width()).toBe(700);
   await note.unmount();
@@ -64,10 +64,10 @@ test("a wider sidebar takes its extra room from a right-hand panel's max", async
   await resize(1100);
   localStorage.setItem("ore.notewidth", "2000");
   const note = await mount("ore.notewidth", 380, 280);
-  expect(note.width()).toBe(660);
+  expect(note.width()).toBe(652);
   await act(async () => setSidebarShown(360));
-  expect(note.width()).toBe(516);
+  expect(note.width()).toBe(508);
   await act(async () => setSidebarShown(0));
-  expect(note.width()).toBe(660);
+  expect(note.width()).toBe(652);
   await note.unmount();
 });
