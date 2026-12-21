@@ -132,3 +132,7 @@ export function useSwipeDown(ref: RefObject<HTMLElement | null>, onClose: () => 
     };
   }, [ref, on, pull]);
 }
+
+/** The shadcn trial: a bottom sheet's look (shadcn's Drawer: the background, a top edge, rounded top corners and
+ *  its grab bar), on the phone's own sheets, whose gestures stay the ones above. */
+export const SHEET_LOOK = "bg-background text-foreground border-t border-border rounded-t-2xl shadow-lg before:!h-1.5 before:!w-12 before:!rounded-full before:!bg-muted";

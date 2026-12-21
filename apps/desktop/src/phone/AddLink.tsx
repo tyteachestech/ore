@@ -7,14 +7,16 @@ import { Working } from "../Working";
 import { invoke, isTauri, Resource } from "@tauri-apps/api/core";
 import { useEffect, useId, useRef, useState } from "react";
 import { Grow } from "../Grow";
-import { Camera, CaretRight, FileText, Image, X } from "../icons";
+import { Camera, ChevronRight, FileText, Image, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Trap } from "../Trap";
 import { ore, oreWith, queuePicked, type AddedSource, type Waiting } from "../ore";
 import { addArgs, entries, FILE_TYPES, pastedHtml, withHtml, type Pasted } from "../paste";
 import { peekLine, usePeek } from "../link-peek";
 import { errorText, kept, type Notify, useFocusWhileMounted } from "../util";
 import type { FoundFeed } from "../feed-actions";
-import { letDown, sheetLayer, useSwipeDown } from "./sheet";
+import { letDown, SHEET_LOOK, sheetLayer, useSwipeDown } from "./sheet";
 import { localOnly } from "./fs";
 
 /** Files also holds pictures. Use their extensions there and reserve the image picker for Photos.
@@ -241,17 +243,17 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
   return sheetLayer(
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && dismiss(true)}>
       <Trap>
-        <form ref={box} tabIndex={-1} noValidate className="panel sheet add-link" role="dialog" aria-modal="true" aria-label={follow ? "Follow a feed" : "Add a source"} onSubmit={(e) => (e.preventDefault(), void add())} onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), dismiss())}>
+        <form ref={box} tabIndex={-1} noValidate className={cn("panel sheet add-link", SHEET_LOOK)} role="dialog" aria-modal="true" aria-label={follow ? "Follow a feed" : "Add a source"} onSubmit={(e) => (e.preventDefault(), void add())} onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), dismiss())}>
           {!follow && (
-            <header>
-              <button type="button" aria-label="Close add" onClick={() => dismiss(true)}><X /></button>
+            <header className="text-base font-semibold">
+              <Button type="button" variant="ghost" size="icon" className="size-[44px] rounded-full" aria-label="Close add" onClick={() => dismiss(true)}><X className="size-[20px]" /></Button>
               {busy ? <Working label="Adding…" /> : "Add a source"}
-              <button type="submit" disabled={!only.length}>Add</button>
+              <Button type="submit" className="h-[44px] rounded-full px-5 text-[0.9375rem]" disabled={!only.length}>Add</Button>
             </header>
           )}
           <Grow
             ref={field}
-            className="field"
+            className="field rounded-xl border border-input bg-transparent text-base text-foreground shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive"
             autoCapitalize="off"
             autoCorrect="off"
             spellCheck={false}
@@ -282,26 +284,26 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
             // The keyboard's Go adds, as the one-line field's did; pasted text keeps its lines.
             onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && (e.preventDefault(), void add())}
           />
-          {error ? <p className="phone-error" id="add-link-error" role="alert">{error.message}</p> : peek && (
-            <p className="add-link-peek">{"refused" in peek ? retryMessage(phoneReason(peek.refused)) : peekLine(peek)}</p>
+          {error ? <p className="phone-error text-sm text-destructive" id="add-link-error" role="alert">{error.message}</p> : peek && (
+            <p className="add-link-peek text-sm text-muted-foreground">{"refused" in peek ? retryMessage(phoneReason(peek.refused)) : peekLine(peek)}</p>
           )}
           {follow ? (
-            <button className="pill-btn" type="submit" disabled={!url.trim() || busy}>
+            <Button className="pill-btn h-11 w-full text-base" type="submit" disabled={!url.trim() || busy}>
               {busy ? <Working label="Finding its feed…" stage="search" /> : "Follow"}
-            </button>
+            </Button>
           ) : (
             <>
-              <button className="add-link-file" type="button" disabled={busy} onClick={() => choose("files")}>
-                <FileText /> Choose a file <CaretRight />
-              </button>
+              <Button variant="ghost" className={cn("add-link-file", FILE_ROW)} type="button" disabled={busy} onClick={() => choose("files")}>
+                <FileText className="size-5 text-muted-foreground" /> Choose a file <ChevronRight className="ml-auto size-4 text-muted-foreground" />
+              </Button>
               <input ref={files} type="file" hidden multiple accept={PICKED} aria-label="Files" onChange={(e) => fromInput(e.currentTarget)} />
-              <button className="add-link-file" type="button" disabled={busy} onClick={() => choose("photos")}>
-                <Image /> Photo library <CaretRight />
-              </button>
+              <Button variant="ghost" className={cn("add-link-file", FILE_ROW)} type="button" disabled={busy} onClick={() => choose("photos")}>
+                <Image className="size-5 text-muted-foreground" /> Photo library <ChevronRight className="ml-auto size-4 text-muted-foreground" />
+              </Button>
               <input ref={photos} type="file" hidden multiple accept="image/*" aria-label="Photos" onChange={(e) => fromInput(e.currentTarget)} />
-              <button className="add-link-file" type="button" disabled={busy} onClick={() => camera.current?.click()}>
-                <Camera /> Take a photo <CaretRight />
-              </button>
+              <Button variant="ghost" className={cn("add-link-file", FILE_ROW)} type="button" disabled={busy} onClick={() => camera.current?.click()}>
+                <Camera className="size-5 text-muted-foreground" /> Take a photo <ChevronRight className="ml-auto size-4 text-muted-foreground" />
+              </Button>
               <input ref={camera} type="file" hidden capture="environment" accept="image/*" aria-label="Camera" onChange={(e) => fromInput(e.currentTarget)} />
             </>
           )}
@@ -310,6 +312,9 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
     </div>,
   );
 }
+
+/** A way in from the phone (Files, Photos, the camera): a 50 pt ghost Button row, its icon, words and a chevron. */
+const FILE_ROW = "h-[3.125rem] w-full justify-start gap-3 rounded-lg px-1 text-base font-normal text-foreground";
 
 /** A link only the Mac can read (a video's transcript needs its tools) isn't a failure: it says where it
  *  comes in. Anything else the phone couldn't read keeps its reason, and the Mac tries it. */
@@ -351,25 +356,28 @@ export function phoneReason(error: string): string {
 /** Only a shared library sends a failed import on to the Mac. */
 export const retryMessage = (reason: string) => localOnly() ? reason : `${reason} Your Mac will try it.`;
 
+/** A link's own action (Try again, Remove): a small ghost Button, 44 pt tall. */
+const WAIT_BTN = "h-11 px-3 text-sm text-foreground";
+
 /** Links on their way in, including those that need another try. */
 export function WaitingLinks({ links, reading, onRemove, onRetry }: { links: Waiting[]; reading: boolean; onRemove: (l: Waiting) => void; onRetry: () => void }) {
   if (!links.length) return null;
   return (
     <section>
-      <h2>Coming in</h2>
+      <h2 className="px-2 text-xs font-medium text-muted-foreground">Coming in</h2>
       <ul>
         {links.map((l) => (
-          <li key={l.id} className="phone-waiting">
-            <span className="phone-title">{l.url.replace(/^https?:\/\/(www\.)?/, "")}</span>
+          <li key={l.id} className="phone-waiting px-2 text-sm">
+            <span className="phone-title flex-1 min-w-0 truncate text-foreground">{l.url.replace(/^https?:\/\/(www\.)?/, "")}</span>
             {l.error && macOnly(l.error) ? (
-              <span className="phone-waiting-note phone-waiting-why">{macOnly(l.error)}{localOnly() && " Turn on Ore Sync in Settings to send it."}</span>
+              <span className="phone-waiting-note phone-waiting-why text-sm text-muted-foreground">{macOnly(l.error)}{localOnly() && " Turn on Ore Sync in Settings to send it."}</span>
             ) : l.error && !reading ? (
               <>
-                <span className="phone-error">{retryMessage(phoneReason(l.error))}</span>
+                <span className="phone-error text-sm text-destructive">{retryMessage(phoneReason(l.error))}</span>
                 {/* An import tries every one that failed again, so one tap does (a train's tunnel, a site that was down). */}
-                <button className="phone-back" onClick={onRetry}>
+                <Button variant="ghost" className={cn("phone-back", WAIT_BTN)} onClick={onRetry}>
                   Try again
-                </button>
+                </Button>
               </>
             ) : (
               reading && (
@@ -378,9 +386,9 @@ export function WaitingLinks({ links, reading, onRemove, onRetry }: { links: Wai
                 </span>
               )
             )}
-            <button className="phone-back" onClick={() => onRemove(l)}>
+            <Button variant="ghost" className={cn("phone-back", WAIT_BTN)} onClick={() => onRemove(l)}>
               Remove
-            </button>
+            </Button>
           </li>
         ))}
       </ul>
