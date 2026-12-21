@@ -53,7 +53,9 @@ function library() {
   return { calls, landed, write };
 }
 const tick = () => act(() => new Promise<void>((r) => setTimeout(r, 0)));
-const said = () => [...document.querySelectorAll(".toast")].map((t) => t.textContent ?? "");
+/** Sonner (the shadcn trial) draws a toast a moment after it is asked for, on a timer of its own: let it. */
+const drawn = () => act(() => new Promise<void>((r) => setTimeout(r, 30)));
+const said = async () => (await drawn(), [...document.querySelectorAll(".toast")].map((t) => t.textContent ?? ""));
 
 test("the change shows at once and ⌘Z during its save takes it back, the inverse written after it", async () => {
   const t = await mount();
@@ -103,8 +105,8 @@ test("a change whose save fails goes back, says why and leaves nothing to undo",
   expect(ok).toBe(false);
   expect(shown).toEqual([true, false]);
   expect(t.history.canUndo).toBe(false);
-  expect(said().some((s) => s.includes("The library is locked"))).toBe(true);
-  expect(said().some((s) => s.includes("Undo"))).toBe(false);
+  expect((await said()).some((s) => s.includes("The library is locked"))).toBe(true);
+  expect((await said()).some((s) => s.includes("Undo"))).toBe(false);
 });
 
 test("a change whose save fails takes down the toast that said it was done, and reads nothing again", async () => {
@@ -114,11 +116,11 @@ test("a change whose save fails takes down the toast that said it was done, and 
   await act(async () => {
     void change(t.notify, { message: "Filed under AI", write: () => lib.write("file"), settled: () => reads++ });
   });
-  expect(said().some((s) => s.includes("Filed under AI"))).toBe(true);
+  expect((await said()).some((s) => s.includes("Filed under AI"))).toBe(true);
   lib.calls[0]!.fail("The disk is full.");
   await tick();
-  expect(said().some((s) => s.includes("Filed under AI"))).toBe(false);
-  expect(said().some((s) => s.includes("The disk is full."))).toBe(true);
+  expect((await said()).some((s) => s.includes("Filed under AI"))).toBe(false);
+  expect((await said()).some((s) => s.includes("The disk is full."))).toBe(true);
   // Nothing was written, and `show(false)` put the screen back: a read now would only fail beside it.
   expect(reads).toBe(0);
 });
@@ -153,7 +155,7 @@ test("an undo whose save fails shows the change again and can be tried again", a
   await tick();
   expect(shown).toEqual([true, false, true]);
   expect(t.history.undoName).toBe("Archived “A”");
-  expect(said().some((s) => s.includes("offline"))).toBe(true);
+  expect((await said()).some((s) => s.includes("offline"))).toBe(true);
 });
 
 test("two changes to one thing are written in the order he made them", async () => {
@@ -168,7 +170,7 @@ test("two changes to one thing are written in the order he made them", async () 
   await tick();
   expect(lib.calls.map((c) => c.what)).toEqual(["title B", "title C"]);
   // A quiet change shows no toast and is still a step.
-  expect(said()).toEqual([]);
+  expect((await said())).toEqual([]);
   expect(t.history.undoName).toBe("Renamed to “C”");
 });
 
@@ -279,12 +281,14 @@ test("field Undo follows a successful predecessor and an idle field accepts fres
 test("a long step's toast: a quieter line under its words and the bar under both, gone once it turns into its result", async () => {
   const t = await mount();
   await act(async () => void t.progress("Adding “Lesson three”", 0.25, () => {}, "Lesson 3 of 12"));
+  await drawn();
   const body = document.querySelector(".toast .toast-body")!;
-  expect([...body.children].map((c) => c.className)).toEqual(["toast-text", "toast-detail", "toast-bar"]);
+  expect([...body.children].map((c) => [...c.classList].find((x) => x.startsWith("toast-")))).toEqual(["toast-text", "toast-detail", "toast-bar"]);
   expect(body.querySelector(".toast-detail")!.textContent).toBe("Lesson 3 of 12");
   // What stops the wait is not where the toast leads: it is drawn quieter than a link.
-  expect(document.querySelector(".toast button")!.className).toBe("toast-undo quiet");
+  expect([...document.querySelector(".toast button")!.classList].filter((c) => c.startsWith("toast-") || c === "quiet")).toEqual(["toast-undo", "quiet"]);
   await act(async () => void t.notify("Added 12 lessons", "info"));
+  await drawn();
   expect(document.querySelector(".toast .toast-detail")).toBeNull();
-  expect(said()).toEqual(["Added 12 lessons"]);
+  expect((await said())).toEqual(["Added 12 lessons"]);
 });

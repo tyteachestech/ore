@@ -1,4 +1,6 @@
-import { CaretRight, FileText, House, MagnifyingGlass, Plus, Rss, Stack } from "./icons";
+import { ChevronRight, FileText, House, Layers, Plus, Rss, Search } from "lucide-react";
+import { Kbd } from "@/components/ui/kbd";
+import { cn } from "@/lib/utils";
 import { watchMore } from "./more";
 import { keepKeysIn, label, useKeymap } from "./keys";
 import {
@@ -19,6 +21,16 @@ import { ore, opt, type Skill } from "./ore";
 import { layoutOf, sidebarGroups, skillGroups, UNGROUPED, type SkillLayout } from "./Skills";
 import { errorText, load, save } from "./util";
 import { focusQuietly } from "./focus-near";
+
+/* The shadcn trial: drawn as shadcn's Sidebar (its menu button, group label and menu action, their classes as its
+   registry writes them), on Ore's own rows. The component itself isn't used: its provider takes ⌘B on every screen
+   (the note's Bold) and its menu button can't render without that provider. */
+const BUTTON = "h-8 gap-2 rounded-md px-2 text-sm text-sidebar-foreground outline-hidden ring-sidebar-ring focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0";
+/** A row's fill: hovered, open (quieter while one of its sources is open), the target of a drop. */
+const row = (on: boolean, within: boolean, busy?: boolean) =>
+  cn("hover:bg-sidebar-accent hover:text-sidebar-accent-foreground", on && !busy && (within ? "bg-sidebar-accent/60 shadow-none" : "bg-sidebar-accent text-sidebar-accent-foreground font-medium shadow-none"));
+const GROUP_LABEL = "side-label h-8 rounded-md px-2 text-xs font-medium text-sidebar-foreground/70 outline-hidden ring-sidebar-ring hover:text-sidebar-foreground focus-visible:ring-2";
+const ACTION = "size-5 rounded-md p-0 text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground [&>svg]:size-4";
 
 const CLOSED = "ore.side-closed";
 const ARCHIVED_OPEN = "ore.side-archived-open";
@@ -301,57 +313,56 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
       onPointerDown={cursor.onPointerDown}
       onFocus={roving.onFocus}
       onKeyDown={roving.onKeyDown}
-      className={`sidebar${peek ? " peek" : ""}${within ? " within" : ""}${active !== null ? " sorting" : ""}`}
+      className={cn("sidebar ui bg-sidebar px-2 text-sidebar-foreground [--bg-side:var(--ui-sidebar)]", peek && "peek rounded-r-xl border border-l-0 border-sidebar-border shadow-lg", within && "within", active !== null && "sorting")}
       aria-label="Skills"
       hidden={hidden}
       onMouseEnter={peek ? () => onPointer(true) : undefined}
       onMouseLeave={peek ? () => onPointer(false) : undefined}
     >
-      {cursor.arrow}
       <Hint text="Search sources or run a command" keys="palette" side="right" through>
-        <button className="side-main side-search" onClick={(e) => {
+        <button className={cn("side-main side-search mx-0 mb-3 w-full text-muted-foreground bg-background shadow-[0_0_0_1px_var(--ui-sidebar-border)] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground", BUTTON)} onClick={(e) => {
           // WebKit doesn't focus a clicked button. Give Esc an opener to come back to.
           focusQuietly(e.currentTarget);
           onSearch();
         }}>
-          <MagnifyingGlass size={15} aria-hidden="true" />
+          <Search aria-hidden="true" />
           <span className="label">Search</span>
-          {shortcut && <kbd aria-hidden="true">{shortcut}</kbd>}
+          {shortcut && <Kbd className="ml-auto" aria-hidden="true">{shortcut}</Kbd>}
         </button>
       </Hint>
       <Hint text="Home" keys="home" side="right">
-        <button className={`side-item side-main${home ? " on" : ""}`} aria-pressed={home} onClick={onHome}>
+        <button className={cn("side-item side-main", home && "on", BUTTON, row(home, false))} aria-pressed={home} onClick={onHome}>
           {marked && (
             <span className="mark" aria-hidden="true">
-              <House size={15} weight={home ? "fill" : "regular"} />
+              <House className="size-4" />
             </span>
           )}
           <span className="label">Home</span>
         </button>
       </Hint>
       <Hint text="Feed" keys="go-feed" side="right">
-        <button className={`side-item side-main${feed ? " on" : ""}`} aria-pressed={feed} onClick={onFeed}>
+        <button className={cn("side-item side-main", feed && "on", BUTTON, row(feed, false))} aria-pressed={feed} onClick={onFeed}>
           {marked && (
             <span className="mark" aria-hidden="true">
-              <Rss size={15} weight={feed ? "fill" : "regular"} />
+              <Rss className="size-4" />
             </span>
           )}
           <span className="label">Feed</span>
         </button>
       </Hint>
-      <button className={`side-item side-main${skill || home || feed || none ? "" : " on"}${drop === "" ? " drop-on" : ""}`} data-drop-skill="" aria-pressed={!skill && !home && !feed && !none} onClick={() => onOpen(null)}>
+      <button className={cn("side-item side-main", !(skill || home || feed || none) && "on", drop === "" && "drop-on", BUTTON, row(!(skill || home || feed || none), within, drop === ""))} data-drop-skill="" aria-pressed={!skill && !home && !feed && !none} onClick={() => onOpen(null)}>
         {marked && (
           <span className="mark" aria-hidden="true">
-            <Stack size={15} weight={!skill && !home && !feed && !none ? "fill" : "regular"} />
+            <Layers className="size-4" />
           </span>
         )}
         <span className="label">All sources</span>
       </button>
       {(loose || none) && (
-        <button className={`side-item side-main${none ? " on" : ""}`} aria-pressed={none} onClick={onNoSkill}>
+        <button className={cn("side-item side-main", none && "on", BUTTON, row(none, within))} aria-pressed={none} onClick={onNoSkill}>
           {marked && (
             <span className="mark" aria-hidden="true">
-              <FileText size={15} weight={none ? "fill" : "regular"} />
+              <FileText className="size-4" />
             </span>
           )}
           <span className="label">No skill</span>
@@ -378,7 +389,7 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
               <SortableContext items={g.skills.map((s) => s.id)} strategy={verticalListSortingStrategy}>
                 {isOpen(g) &&
                   g.skills.map((s) => (
-                    <SkillRow key={s.id} s={s} on={skill === s.id} drop={drop === s.id} marked={marked} onOpen={onOpen} menu={menu(s)} />
+                    <SkillRow key={s.id} s={s} on={skill === s.id} within={within} drop={drop === s.id} marked={marked} onOpen={onOpen} menu={menu(s)} />
                   ))}
               </SortableContext>
               {adding === g.collection && (
@@ -403,26 +414,26 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
         {archived.length > 0 && (
           <div role="group" aria-label="Archived" className="side-section side-archived">
             <div className="side-head">
-              <button className="side-label" aria-expanded={archivedOpen} onClick={() => setArchivedOpen((o) => (save(ARCHIVED_OPEN, o ? "" : "1"), !o))}>
+              <button className={GROUP_LABEL} aria-expanded={archivedOpen} onClick={() => setArchivedOpen((o) => (save(ARCHIVED_OPEN, o ? "" : "1"), !o))}>
                 <span className="side-label-text">Archived</span>
-                <CaretRight className="caret" size={10} weight="bold" aria-hidden="true" />
+                <ChevronRight className="caret size-3.5" aria-hidden="true" />
               </button>
             </div>
-            {archivedOpen && archived.map((s) => <ArchivedRow key={s.id} s={s} on={skill === s.id} drop={drop === s.id} marked={marked} onOpen={onOpen} menu={menu(s)} />)}
+            {archivedOpen && archived.map((s) => <ArchivedRow key={s.id} s={s} on={skill === s.id} within={within} drop={drop === s.id} marked={marked} onOpen={onOpen} menu={menu(s)} />)}
           </div>
         )}
         {createPortal(
           <DragOverlay dropAnimation={SETTLE}>
             {lifted && "skills" in lifted ? (
-              <div className="side-lifted">
+              <div className="side-lifted ui border border-sidebar-border bg-sidebar text-sidebar-foreground shadow-lg">
                 <div className="side-head">
-                  <span className="side-label"><span className="side-label-text">{lifted.name}</span></span>
+                  <span className={GROUP_LABEL}><span className="side-label-text">{lifted.name}</span></span>
                 </div>
                 {isOpen(lifted) &&
                   lifted.skills.map((s) => <SkillFace key={s.id} s={s} marked={marked} />)}
               </div>
             ) : lifted ? (
-              <div className="side-item on side-lifted" data-color={lifted.color}>
+              <div className="side-item on side-lifted ui border border-sidebar-border bg-sidebar-accent text-sidebar-accent-foreground shadow-lg" data-color={lifted.color}>
                 <SkillFace s={lifted} marked={marked} />
               </div>
             ) : null}
@@ -485,17 +496,17 @@ function Section({ group, bare, open, target, renaming, draft, menu, onToggle, o
           {renaming ? (
             <RenameField value={group.collection} initial={draft ?? undefined} taken={taken} onSave={onRename} onCancel={onCancelRename} />
           ) : (
-            <button ref={head} className="side-label" aria-expanded={open} onClick={onToggle}>
+            <button ref={head} className={GROUP_LABEL} aria-expanded={open} onClick={onToggle}>
               <span className="side-label-text">{group.name}</span>
-              <CaretRight className="caret" size={10} weight="bold" aria-hidden="true" />
+              <ChevronRight className="caret size-3.5" aria-hidden="true" />
             </button>
           )}
           {!renaming && (
             <span className="side-head-tools" data-no-drag>
-              {group.collection && <MoreButton className="side-tool" label={`Actions for ${group.name}`} actions={menu} />}
+              {group.collection && <MoreButton className={cn("side-tool", ACTION)} label={`Actions for ${group.name}`} actions={menu} />}
               <Hint text={label}>
-                <button className="side-tool" aria-label={label} onClick={onAdd}>
-                  <Plus size={13} weight="bold" aria-hidden="true" />
+                <button className={cn("side-tool", ACTION)} aria-label={label} onClick={onAdd}>
+                  <Plus aria-hidden="true" />
                 </button>
               </Hint>
             </span>
@@ -517,7 +528,7 @@ function RenameField({ value, initial, label = "Collection name", placeholder, t
     <>
     <input
       autoFocus
-      className="side-input side-rename"
+      className="side-input side-rename h-7 rounded-md border border-input bg-background px-2 text-xs font-medium"
       aria-label={label}
       placeholder={placeholder}
       value={v}
@@ -548,7 +559,7 @@ function RenameField({ value, initial, label = "Collection name", placeholder, t
       }}
     />
     {refused && (
-      <span className="side-taken" role="alert">
+      <span className="side-taken ui rounded-md border bg-popover text-popover-foreground shadow-md" role="alert">
         “{refused}” is taken
       </span>
     )}
@@ -647,16 +658,17 @@ function SkillLabel({ s, marked }: { s: Skill; marked: boolean }) {
 
 function SkillFace({ s, marked }: { s: Skill; marked: boolean }) {
   return (
-    <span className="side-main">
+    <span className={cn("side-main", BUTTON)}>
       <SkillLabel s={s} marked={marked} />
     </span>
   );
 }
 
 /** One skill: a click opens its page; a drag (past 4 px) lifts it, leaving a slot where it will land. */
-function SkillRow({ s, on, drop, marked, onOpen, menu }: {
+function SkillRow({ s, on, within, drop, marked, onOpen, menu }: {
   s: Skill;
   on: boolean;
+  within: boolean;
   drop: boolean;
   marked: boolean;
   onOpen: (id: string) => void;
@@ -667,33 +679,33 @@ function SkillRow({ s, on, drop, marked, onOpen, menu }: {
     <WithMenu actions={menu}>
       <div
         ref={setNodeRef}
-        className={`side-item${on ? " on" : ""}${drop ? " drop-on" : ""}${isDragging ? " slot" : ""}`}
+        className={cn("side-item", on && "on", drop && "drop-on", isDragging && "slot", row(on, within, drop || isDragging))}
         data-drop-skill={s.id}
         data-color={s.color}
         style={{ transform: CSS.Translate.toString(transform), transition }}
       >
-        <button className="side-main" aria-pressed={on} {...listeners} onClick={() => onOpen(s.id)}>
+        <button className={cn("side-main", BUTTON)} aria-pressed={on} {...listeners} onClick={() => onOpen(s.id)}>
           <SkillLabel s={s} marked={marked} />
         </button>
-        <MoreButton className="side-more" label={`Actions for ${s.name}`} actions={menu} hint={SKILL_MORE_HINT} hoverOnly />
+        <MoreButton className={cn("side-more top-1.5 right-1", ACTION)} label={`Actions for ${s.name}`} actions={menu} hint={SKILL_MORE_HINT} hoverOnly />
       </div>
     </WithMenu>
   );
 }
 
 /** The sidebar is one Tab stop, so its ⋯ is reached by → from the skill; nothing else says so (F1209). */
-const SKILL_MORE_HINT = <>More actions<kbd>→</kbd></>;
+const SKILL_MORE_HINT = <>More actions<Kbd>→</Kbd></>;
 
 /** An archived skill in the folded Archived group (D173): opens and has its menu like any skill, and
  *  takes a dropped source (which brings it back), but doesn't drag: Bring back puts it in its place. */
-function ArchivedRow({ s, on, drop, marked, onOpen, menu }: { s: Skill; on: boolean; drop: boolean; marked: boolean; onOpen: (id: string) => void; menu: MenuAction[] }) {
+function ArchivedRow({ s, on, within, drop, marked, onOpen, menu }: { s: Skill; on: boolean; within: boolean; drop: boolean; marked: boolean; onOpen: (id: string) => void; menu: MenuAction[] }) {
   return (
     <WithMenu actions={menu}>
-      <div className={`side-item${on ? " on" : ""}${drop ? " drop-on" : ""}`} data-drop-skill={s.id} data-color={s.color}>
-        <button className="side-main" aria-pressed={on} onClick={() => onOpen(s.id)}>
+      <div className={cn("side-item", on && "on", drop && "drop-on", row(on, within, drop))} data-drop-skill={s.id} data-color={s.color}>
+        <button className={cn("side-main", BUTTON)} aria-pressed={on} onClick={() => onOpen(s.id)}>
           <SkillLabel s={s} marked={marked} />
         </button>
-        <MoreButton className="side-more" label={`Actions for ${s.name}`} actions={menu} hint={SKILL_MORE_HINT} hoverOnly />
+        <MoreButton className={cn("side-more top-1.5 right-1", ACTION)} label={`Actions for ${s.name}`} actions={menu} hint={SKILL_MORE_HINT} hoverOnly />
       </div>
     </WithMenu>
   );
@@ -730,8 +742,8 @@ function NewSkill({ skills, collection, marked, onDone, onLanded, onFailed }: { 
 
   return (
     <div className="side-new">
-      <div className="side-item on">
-        <span className="side-main">
+      <div className="side-item on bg-sidebar-accent shadow-none ring-1 ring-sidebar-ring">
+        <span className={cn("side-main", BUTTON)}>
           {marked && (
             <span className="mark" aria-hidden="true">
               <SkillIcon dot />
@@ -739,7 +751,7 @@ function NewSkill({ skills, collection, marked, onDone, onLanded, onFailed }: { 
           )}
           <input
             autoFocus
-            className="side-input"
+            className="side-input text-sm placeholder:text-muted-foreground"
             aria-label="New skill name"
             placeholder="Skill name"
             value={name}
@@ -774,7 +786,7 @@ function NewSkill({ skills, collection, marked, onDone, onLanded, onFailed }: { 
           />
         </span>
       </div>
-      <div className={`side-new-foot${error ? " err" : ""}`}>{error ?? (busy ? "Saving…" : "↵ to add · Esc to cancel")}</div>
+      <div className={cn("side-new-foot px-2 text-xs text-muted-foreground", error && "err text-destructive")}>{error ?? (busy ? "Saving…" : "↵ to add · Esc to cancel")}</div>
     </div>
   );
 }

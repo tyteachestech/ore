@@ -4,7 +4,7 @@ import { type Locator } from "playwright";
 import { BRIDGE, FIXTURES, journey, LIB, openSource, ore, type Rigged, settled, TESTING, until, toRead } from "../harness";
 
 journey("add pasted text: it opens in the reader", async (page) => {
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Link, file path or text").fill("# Interleaving in practice\n\nMixing problem types forces you to choose a strategy each time, which is what a test asks of you. Blocked practice feels smoother but teaches less.");
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("Mixing problem types forces you").waitFor();
@@ -16,7 +16,7 @@ journey("Undo closes the source Add brought back and keeps later skills (F1630)"
     method: "POST", body: JSON.stringify({ args: ["add", "--stdin", "--no-enrich"], stdin: words }),
   }).then((r) => r.json()) as { id: string };
   await ore("archive", made.id);
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   const box = page.getByRole("dialog", { name: "Add a source", exact: true });
   await box.getByLabel("Link, file path or text").fill(words);
   await box.locator(".add-skills button").first().click();
@@ -37,7 +37,7 @@ journey("Undo closes the source Add brought back and keeps later skills (F1630)"
 });
 
 journey("add a pasted ChatGPT answer: its headings and table come in, which its plain text loses", async (page) => {
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   const box = page.getByLabel("Link, file path or text");
   const text = "Gaps that work\nReview a little each day, and let the gaps grow as the answers come easily.\nTest in\tBest gap\nOne year\tThree to four weeks";
   const html = "<meta charset='utf-8'><h2>Gaps that work</h2><p>Review a little each day, and let the gaps grow as the answers come easily.</p><table><thead><tr><th>Test in</th><th>Best gap</th></tr></thead><tbody><tr><td>One year</td><td>Three to four weeks</td></tr></tbody></table>";
@@ -54,7 +54,7 @@ journey("add a pasted ChatGPT answer: its headings and table come in, which its 
 });
 
 journey("add: File keeps what he typed in the box; cancelling the picker keeps it too, and picked files join it", async (page) => {
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   const box = page.getByLabel("Link, file path or text");
   await box.fill("https://example.com/a-link");
   await page.getByRole("button", { name: "File", exact: true }).click();
@@ -73,7 +73,7 @@ journey("add a list where one fails: ⌘Z still takes back the ones that went in
   const rows = page.locator(".row");
   await rows.first().waitFor();
   const before = await rows.count();
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   const box = page.getByLabel("Link, file path or text");
   await box.fill(`${FIXTURES}/obsidian-note.md\n/tmp/ore-e2e-no-such-file.pdf`);
   await page.keyboard.press("Enter");
@@ -104,7 +104,7 @@ journey("cancel an add from its toast: nothing is added, and the link stays in t
   const slow = Bun.serve({ port: 0, fetch: (req) => (new URL(req.url).pathname === "/cover.jpg" ? new Promise<Response>(() => {}) : new Response(page$, { headers: { "content-type": "text/html" } })) });
   try {
     const link = `http://localhost:${slow.port}/slow`;
-    await page.getByRole("button", { name: "+ Add" }).click();
+    await page.getByRole("button", { name: "Add", exact: true }).click();
     await page.getByLabel("Link, file path or text").fill(link);
     await page.keyboard.press("Enter");
     await page.locator(".toast").getByRole("button", { name: "Cancel" }).click();
@@ -176,9 +176,9 @@ journey("Add: Esc puts focus back on the + Add or Add a source that opened it, o
     await until(`${where}: focus is back on what opened Add`, () => button.evaluate((el) => el === document.activeElement));
   };
   await page.locator(".home-goal").waitFor();
-  await roundTrip("Home", page.getByRole("button", { name: "+ Add" }));
+  await roundTrip("Home", page.getByRole("button", { name: "Add", exact: true }));
   await page.getByRole("button", { name: /^Feed/ }).click();
-  await roundTrip("Feed", page.getByRole("button", { name: "+ Add" }));
+  await roundTrip("Feed", page.getByRole("button", { name: "Add", exact: true }));
   await page.locator(".sidebar div.side-item .side-main").first().click();
   await page.locator(".skill-page").waitFor();
   await toRead(page);
@@ -225,7 +225,7 @@ journey("add box: a feed's own link followed by ↵ at once follows it, without 
   const server = Bun.serve({ port: 0, fetch: () => new Response(`<?xml version="1.0"?><rss version="2.0"><channel><title>Quick Notes</title><link>http://localhost/</link><item><title>One post</title><link>http://localhost/a.html</link><pubDate>${day}</pubDate></item></channel></rss>`, { headers: { "content-type": "application/rss+xml" } }) });
   const feed = `http://localhost:${server.port}/feed.xml`;
   try {
-    await page.getByRole("button", { name: "+ Add" }).click();
+    await page.getByRole("button", { name: "Add", exact: true }).click();
     await page.getByLabel("Link, file path or text").fill(feed);
     await page.keyboard.press("Enter");
     await until("the feed is followed", async () => ((await ore("feed")) as { feeds: { url: string }[] }).feeds.some((f) => f.url === feed), 6000);
@@ -234,7 +234,7 @@ journey("add box: a feed's own link followed by ↵ at once follows it, without 
     await ore("feed", "unfollow", feed);
     await page.keyboard.press("Escape");
     await page.evaluate((u) => (window as unknown as { __copy: (t: string) => Promise<void> }).__copy(u), feed);
-    await page.getByRole("button", { name: "+ Add" }).click();
+    await page.getByRole("button", { name: "Add", exact: true }).click();
     await page.getByText("The link you copied").waitFor();
     await page.keyboard.press("Enter");
     await until("the copied feed link is followed", async () => ((await ore("feed")) as { feeds: { url: string }[] }).feeds.some((f) => f.url === feed), 6000);
@@ -245,7 +245,7 @@ journey("add box: a feed's own link followed by ↵ at once follows it, without 
 });
 
 journey("add box: File waits while an add is going in, so nothing picked meanwhile is dropped", async (page) => {
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Link, file path or text").fill("# A slow add\n\nIt takes its time going in.");
   await page.evaluate(() => void ((window as unknown as Rigged).__ORE_SLOW = { add: 1200 }));
   await page.keyboard.press("Enter");
@@ -275,7 +275,7 @@ journey("course added again: the toast's Undo archives only the lessons the add 
     await route.fulfill({ contentType: "application/json", body: JSON.stringify({ course: { id: "readd-course", title: "Re-add course", url: link }, lessons: [], kept: 2, filled: [], failed: [], filed: [], filings: [], restored: [made[1]!.id], enrich: "skipped", skills: [], first: { id: made[0]!.id, title: "Re-add part A", status: "inbox" } }) });
   });
   try {
-    await page.getByRole("button", { name: "+ Add" }).click();
+    await page.getByRole("button", { name: "Add", exact: true }).click();
     await page.getByLabel("Link, file path or text").fill(link);
     await page.keyboard.press("Enter");
     const toast = page.locator(".toast").filter({ hasText: "“Re-add course” is back from Archived" });
@@ -296,7 +296,7 @@ journey("course added again: the toast's Undo archives only the lessons the add 
 });
 
 journey("add: the footer's ↵ Add is a button, so a pointer adds typed text; ↵ Follow follows a feed's own link (sweep 5, F306)", async (page) => {
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   const box = page.getByRole("dialog", { name: "Add a source", exact: true });
   await box.getByLabel("Link, file path or text").fill("# Added by pointer\n\nA pointer user adds what he typed with one click on the footer's Add.");
   await box.getByRole("button", { name: /^↵\s*Add$/ }).click();
@@ -306,7 +306,7 @@ journey("add: the footer's ↵ Add is a button, so a pointer adds typed text; �
   const url = `http://localhost:${server.port}/feed.xml`;
   try {
     await page.getByRole("button", { name: "Home", exact: true }).click();
-    await page.getByRole("button", { name: "+ Add" }).click();
+    await page.getByRole("button", { name: "Add", exact: true }).click();
     await box.getByLabel("Link, file path or text").fill(url);
     await box.getByRole("button", { name: /^↵\s*Follow$/ }).click();
     await box.waitFor({ state: "detached" });
@@ -319,7 +319,7 @@ journey("add: the footer's ↵ Add is a button, so a pointer adds typed text; �
 
 journey("add: after a click on ↵ Add that fails, the caret is back in the box (sweep 5 review)", async (page) => {
   await page.evaluate(() => ((window as unknown as { __ORE_FAIL?: Record<string, string> }).__ORE_FAIL = { add: "The disk is full" }));
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   const box = page.getByRole("dialog", { name: "Add a source", exact: true });
   const field = box.getByLabel("Link, file path or text");
   await field.fill("# Will fail\n\nThis text fails to add.");
@@ -333,7 +333,7 @@ journey("add: after a click on ↵ Add that fails, the caret is back in the box 
 journey("add: a refused link says why on a line of its own, as wide as the box (F387)", async (page) => {
   const gone = Bun.serve({ port: 0, fetch: () => new Response("gone", { status: 404 }) });
   try {
-    await page.getByRole("button", { name: "+ Add" }).click();
+    await page.getByRole("button", { name: "Add", exact: true }).click();
     const box = page.getByRole("dialog", { name: "Add a source", exact: true });
     await box.getByLabel("Link, file path or text").fill(`http://localhost:${gone.port}/a/long/path/to/an-article-about-spacing-and-memory?utm_source=newsletter`);
     await page.keyboard.press("Enter");
@@ -427,7 +427,7 @@ journey("add: a link says what it will come in as before ↵, its title, author 
   const html = (title: string, body: string) => `<html><head><title>${title}</title><meta name="author" content="NFX"></head><body><article><h1>${title}</h1>${body}</article></body></html>`;
   const site = Bun.serve({ port: 0, fetch: (req) => new Response(new URL(req.url).pathname === "/wall" ? html("Just a moment...", "<p>Checking your browser. Verify you are human.</p>") : html("How to Move Fast", words), { headers: { "content-type": "text/html" } }) });
   try {
-    await page.getByRole("button", { name: "+ Add" }).click();
+    await page.getByRole("button", { name: "Add", exact: true }).click();
     const box = page.getByLabel("Link, file path or text");
     const foot = page.locator(".add-box .panel-foot");
     await box.fill(`http://localhost:${site.port}/post`);

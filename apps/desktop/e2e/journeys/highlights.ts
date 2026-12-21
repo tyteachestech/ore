@@ -1012,7 +1012,7 @@ journey("highlight note: a note whose save fails is kept, and saves when the hig
 journey("highlight: ⌘Z while its removal is being written brings it back with its type and note (F350)", async (page) => {
   const title = `Pending removal ${Date.now()}`;
   const NOTE = "My explanation must remain.";
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Link, file path or text").fill(`# ${title}\n\nThe essential passage should survive an immediate undo. Another sentence provides context.`);
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("Another sentence provides context").waitFor();
@@ -1062,7 +1062,7 @@ journey("highlight: ⌘Z while its removal is being written brings it back with 
  *  and a click that opens it. */
 async function keyPointWithNote(page: Page, note: string) {
   const title = `Pending removal ${Date.now()}`;
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Link, file path or text").fill(`# ${title}\n\nThe essential passage should survive an immediate undo. Another sentence provides context.`);
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("Another sentence provides context").waitFor();
@@ -1582,7 +1582,7 @@ journey("keys: H on part of a highlight reselects it to the focused text, keepin
   const title = `Reselect ${Date.now()}`;
   const first = "Spaced retrieval beats rereading for long-term memory.";
   const last = "Interleaving topics helps learners tell problems apart.";
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Link, file path or text").fill(`# ${title}\n\n${first}\n\n${last}`);
   await page.keyboard.press("Enter");
   const reader = page.locator(".reader-scroll");
@@ -1619,7 +1619,7 @@ journey("keys: H on part of a highlight reselects it to the focused text, keepin
 journey("highlight: three marks on one passage keep their own words in the popup and Collected", async (page) => {
   const title = `One passage ${Date.now()}`;
   const phrase = "show the mistake first";
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Link, file path or text").fill(`# ${title}\n\nFor a useful demonstration, ${phrase}. The audience can then see why the tool matters.`);
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("For a useful demonstration").waitFor();

@@ -35,7 +35,7 @@ journey("highlight popup: on a recording, each type's name stays on one line, an
 });
 
 journey("PDF tables: read in the background after adding, Undo puts the lines back, one click reads them again", async (page) => {
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Link, file path or text").fill(join(FIXTURES, "tables.pdf"));
   await page.keyboard.press("Enter");
   const doc = page.locator(".doc");

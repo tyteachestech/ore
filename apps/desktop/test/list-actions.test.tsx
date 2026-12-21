@@ -273,6 +273,7 @@ test("Undo on an older collection rename's toast leaves a later rename of anothe
   await tick();
   await act(async () => void d.skills().renameCollection("Craft", "Writing"));
   await tick();
+  await act(() => new Promise<void>((r) => setTimeout(r, 30))); // Sonner draws a toast on a timer of its own (the shadcn trial)
   const older = [...document.querySelectorAll<HTMLElement>(".toast")].find((t) => t.textContent!.includes("“Work”"))!;
   await act(async () => [...older.querySelectorAll("button")].find((b) => b.textContent === "Undo")!.click());
   await tick();
@@ -295,6 +296,7 @@ test("Undo on an older skill move's toast leaves a later rename of another colle
   await tick();
   await act(async () => void d.skills().renameCollection("Life", "Life Shelf"));
   await tick();
+  await act(() => new Promise<void>((r) => setTimeout(r, 30))); // Sonner draws a toast on a timer of its own (the shadcn trial)
   const older = [...document.querySelectorAll<HTMLElement>(".toast")].find((t) => t.textContent!.includes("Moved"))!;
   await act(async () => [...older.querySelectorAll("button")].find((b) => b.textContent === "Undo")!.click());
   await tick();
@@ -317,6 +319,7 @@ test("Undo on an older skill move's toast leaves a later move of another skill a
   await tick();
   await act(async () => void d.skills().move(d.state.skills.find((s) => s.id === "d")!, "AI"));
   await tick();
+  await act(() => new Promise<void>((r) => setTimeout(r, 30))); // Sonner draws a toast on a timer of its own (the shadcn trial)
   const older = [...document.querySelectorAll<HTMLElement>(".toast")].find((t) => t.textContent!.includes("“A”"))!;
   await act(async () => [...older.querySelectorAll("button")].find((b) => b.textContent === "Undo")!.click());
   await tick();

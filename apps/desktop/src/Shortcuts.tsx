@@ -1,4 +1,8 @@
-import { ArrowCounterClockwise, Keyboard, X } from "./icons";
+import { Keyboard, RotateCcw, Search, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Kbd } from "@/components/ui/kbd";
+import { Toggle } from "@/components/ui/toggle";
+import { cn } from "@/lib/utils";
 import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { escTaken, Hint } from "./Hint";
 import { Trap } from "./Trap";
@@ -17,9 +21,9 @@ export function Shortcuts({ onClose, notify }: { onClose: () => void; notify: No
     onClose();
   };
   return (
-    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="overlay bg-black/50" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <Trap>
-      <div className="panel keys" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" onKeyDown={onKeyDown}>
+      <div className="panel keys rounded-xl border bg-popover text-popover-foreground shadow-2xl" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" onKeyDown={onKeyDown}>
         <ShortcutEditor notify={notify} />
       </div>
       </Trap>
@@ -135,11 +139,12 @@ export function ShortcutEditor({ notify, inPage, query = "" }: { notify: Notify;
   };
 
   return (
-    <div className={`keys-editor${inPage ? " in-page" : ""}`} onKeyDown={onList}>
-      <div className="keys-head">
+    <div className={cn("keys-editor ui", inPage && "in-page")} onKeyDown={onList}>
+      <div className={cn("keys-head gap-2", inPage ? "h-10 rounded-lg border bg-transparent px-3" : "h-12 border-b px-4")}>
+        <Search className="size-4 shrink-0 opacity-50" aria-hidden="true" />
         <input
           ref={fieldRef}
-          className={`keys-search${byKeys ? " by-keys" : ""}`}
+          className={cn("keys-search text-sm placeholder:text-muted-foreground", byKeys && "by-keys placeholder:text-brand")}
           placeholder={byKeys ? "Press keys…" : "Search shortcuts"}
           aria-label={byKeys ? "Press keys to find the shortcut that uses them" : "Search shortcuts"}
           value={byKeys ? label(pressed) : q}
@@ -150,24 +155,24 @@ export function ShortcutEditor({ notify, inPage, query = "" }: { notify: Notify;
           autoComplete="off"
         />
         <Hint text={byKeys ? "Search by name" : "Search by keys"}>
-          <button className={`keys-mode${byKeys ? " on" : ""}`} aria-pressed={byKeys} aria-label="Search by keys" onClick={toggleKeys}>
-            <Keyboard size={15} weight={byKeys ? "fill" : "regular"} aria-hidden="true" />
-          </button>
+          <Toggle size="sm" className={cn("keys-mode size-8 min-w-8 px-0", byKeys && "on")} pressed={byKeys} aria-label="Search by keys" onPressedChange={toggleKeys}>
+            <Keyboard aria-hidden="true" />
+          </Toggle>
         </Hint>
         {custom && (
-          <button className="link" onClick={() => step(notify, "Reset all shortcuts to their defaults", resetKeys)}>
+          <Button variant="ghost" size="xs" className="link text-muted-foreground" onClick={() => step(notify, "Reset all shortcuts to their defaults", resetKeys)}>
             Reset all
-          </button>
+          </Button>
         )}
       </div>
-      <div className="keys-body" ref={listRef}>
+      <div className={cn("keys-body", !inPage && "px-2")} ref={listRef}>
         {GROUPS.map((g) => {
           const bound = BINDINGS.filter((b) => b.group === g && boundHit(b));
           const fixed = FIXED.filter((f) => f.group === g && fixedHit(f));
           if (!bound.length && !fixed.length) return null;
           return (
             <section key={g}>
-              <h3>{g}</h3>
+              <h3 className="px-2 pt-3 pb-1.5 text-xs font-medium text-muted-foreground">{g}</h3>
               {bound.map(({ id, label: what }) => {
                 const combo = keys[id];
                 const changed = isCustom(id);
@@ -178,14 +183,15 @@ export function ShortcutEditor({ notify, inPage, query = "" }: { notify: Notify;
                 ];
                 return (
                   <WithMenu key={id} actions={actions}>
-                    <div className={`key-row${recording === id ? " rec" : ""}`}>
+                    <div className={cn("key-row min-h-9 rounded-md px-2 text-sm text-foreground hover:bg-accent/50", recording === id && "rec")}>
                       <span className="key-name">{what}</span>
                       {error?.id === id && <span className="err">{error.text}</span>}
                       {conflict?.id === id && (
                         <span className="key-clash" role="alert">
                           {label(conflict.combo)} is “{name(conflict.with)}”
-                          <button
-                            className="key-replace"
+                          <Button
+                            size="xs"
+                            className="key-replace ml-2"
                             onClick={() => replace(conflict)}
                             onKeyDown={(e) => {
                               if (e.key !== "Escape") return;
@@ -196,44 +202,44 @@ export function ShortcutEditor({ notify, inPage, query = "" }: { notify: Notify;
                             }}
                           >
                             Replace
-                          </button>
+                          </Button>
                         </span>
                       )}
                       <span className="key-tools">
                         {changed && recording !== id && (
                           <Hint text={`Reset to ${keysText(defaultOf(id))}`}>
-                            <button className="key-tool" aria-label={`Reset ${what} to ${keysText(defaultOf(id))}`} onClick={() => reset(id)}>
-                              <ArrowCounterClockwise size={12} weight="bold" aria-hidden="true" />
-                            </button>
+                            <Button variant="ghost" size="icon-xs" className="key-tool text-muted-foreground" aria-label={`Reset ${what} to ${keysText(defaultOf(id))}`} onClick={() => reset(id)}>
+                              <RotateCcw aria-hidden="true" />
+                            </Button>
                           </Hint>
                         )}
                         {combo && recording !== id && conflict?.id !== id && (
                           <Hint text="Remove shortcut">
-                            <button className="key-tool key-x" aria-label={`Remove the shortcut for ${what}`} onClick={() => remove(id)}>
-                              <X size={11} weight="bold" aria-hidden="true" />
-                            </button>
+                            <Button variant="ghost" size="icon-xs" className="key-tool key-x text-muted-foreground" aria-label={`Remove the shortcut for ${what}`} onClick={() => remove(id)}>
+                              <X aria-hidden="true" />
+                            </Button>
                           </Hint>
                         )}
                       </span>
                       <button
                         data-key={id}
-                        className={`key-edit${recording === id ? " rec" : ""}`}
+                        className={cn("key-edit h-7 rounded-md px-1.5 hover:bg-accent", recording === id && "rec text-xs text-brand ring-1 ring-ring")}
                         aria-label={`${what}: ${keysText(combo)}. Press to change`}
                         onClick={() => (recording === id ? setRecording(null) : record(id))}
                         onBlur={() => recording === id && setRecording(null)}
                         onKeyDown={(e) => recording === id && onRecord(e, id)}
                       >
-                        {recording === id ? "Press keys…" : combo ? <kbd>{label(combo)}</kbd> : <span className="key-none">Not assigned</span>}
+                        {recording === id ? "Press keys…" : combo ? <Kbd>{label(combo)}</Kbd> : <span className="key-none text-xs text-muted-foreground">Not assigned</span>}
                       </button>
                     </div>
                   </WithMenu>
                 );
               })}
               {fixed.map((f) => (
-                <div key={f.label} className="key-row">
+                <div key={f.label} className="key-row min-h-9 rounded-md px-2 text-sm text-foreground">
                   <span className="key-name">{f.label}</span>
                   <span className="key-fixed">
-                    <kbd>{f.keys}</kbd>
+                    <Kbd>{f.keys}</Kbd>
                   </span>
                 </div>
               ))}
@@ -241,7 +247,7 @@ export function ShortcutEditor({ notify, inPage, query = "" }: { notify: Notify;
           );
         })}
         {searching && !BINDINGS.some(boundHit) && !FIXED.some(fixedHit) && (
-          <p className="keys-none">{byKeys ? `${label(pressed)} isn’t used. Click a shortcut to give it these keys.` : `No shortcut matches “${q}”`}</p>
+          <p className="keys-none px-2 py-6 text-center text-sm text-muted-foreground">{byKeys ? `${label(pressed)} isn’t used. Click a shortcut to give it these keys.` : `No shortcut matches “${q}”`}</p>
         )}
       </div>
     </div>

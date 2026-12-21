@@ -571,7 +571,7 @@ journey("Feed: Follow opens a box that takes a link only, and never saves what i
   await page.keyboard.press("Escape");
   await box.waitFor({ state: "detached" });
   // The ordinary add box is itself again.
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   if (!/any text/.test((await page.getByRole("dialog", { name: "Add a source", exact: true }).getByLabel("Link, file path or text").getAttribute("placeholder")) ?? "")) throw new Error("+ Add opened the follow box");
   await page.keyboard.press("Escape");
 });

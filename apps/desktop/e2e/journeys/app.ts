@@ -192,7 +192,7 @@ journey("a small window: ⌘K, the Add box and the shortcuts sheet fit in it, an
     await inWindow("the shortcuts sheet", sheet);
     await page.keyboard.press("Escape");
     await sheet.waitFor({ state: "detached" });
-    await page.getByRole("button", { name: "+ Add" }).click();
+    await page.getByRole("button", { name: "Add", exact: true }).click();
     const add = page.getByRole("dialog", { name: "Add a source", exact: true });
     await add.getByLabel("Link, file path or text").fill(Array.from({ length: 40 }, (_, i) => `Line ${i + 1}`).join("\n"));
     await inWindow("the Add box", add);
@@ -743,7 +743,7 @@ journey("a11y: a row is one control with its actions beside it (axe nested-inter
 });
 
 journey("a11y: reader equations expose mathematical content (F110)", async (page) => {
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Link, file path or text").fill("# Accessible equation\n\nThe relation is\n\n$$E = mc^2$$\n\nEnergy and mass.");
   await page.keyboard.press("Enter");
   await page.locator(".doc .katex").waitFor();
@@ -753,7 +753,7 @@ journey("a11y: reader equations expose mathematical content (F110)", async (page
 });
 
 journey("a11y: failed Add announces and describes the retained input (F112)", async (page) => {
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   const input = page.getByLabel("Link, file path or text");
   const text = "# Unsaved learning note\n\nKeep these words after a failed save.";
   await input.fill(text);
@@ -874,7 +874,7 @@ journey("a11y: tutor citations and hovered secondary text meet AA contrast (F116
 });
 
 journey("a11y: reader toggle icons stay decorative in both states (F117)", async (page) => {
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Link, file path or text").fill("# Accessible table\n\n| Term | Meaning |\n|---|---|\n| Recall | Retrieve from memory |\n\nTry remembering the meaning.");
   await page.keyboard.press("Enter");
   const cover = page.getByRole("button", { name: "Cover this column", exact: true }).first();
@@ -1000,7 +1000,7 @@ journey("a toast stands left of the open tutor, never over its field (F447)", as
   await page.keyboard.press("Meta+1");
   await page.locator(".list .title").filter({ hasText: TESTING }).first().click({ button: "right" });
   await page.getByRole("menuitem", { name: /^Archive/ }).click();
-  const toast = page.locator(".toast").last();
+  const toast = page.locator(".toast").first();
   await toast.waitFor();
   await page.keyboard.press("Meta+j");
   const tutor = page.locator("aside.tutor");

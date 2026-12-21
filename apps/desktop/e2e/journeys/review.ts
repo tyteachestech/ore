@@ -3,7 +3,7 @@ import { withReviewExercise, armGood, failNext, hold, loaded, unhold, isFact, sh
 
 journey("Add, Settings and What to review: Tab and ⇧Tab stay inside the panel, as a Mac sheet's do", async (page) => {
   const inside = (sel: string) => page.evaluate((sel) => !!document.activeElement?.closest(sel), sel);
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Link, file path or text").waitFor();
   for (let n = 0; n < 8; n++) {
     await page.keyboard.press("Shift+Tab");

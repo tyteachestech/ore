@@ -982,7 +982,7 @@ journey("stacked Undo: each ⌘Z's toast comes to the front and names the source
     await page.keyboard.press("Shift+Meta+KeyA");
     await until(`“${t}” is archived`, async () => !(await titles()).includes(t));
   }
-  const front = () => page.locator(".toasts .toast").last().locator(".toast-msg").innerText();
+  const front = () => page.locator(".toasts .toast").first().locator(".toast-msg").innerText();
   await page.keyboard.press("Meta+z");
   await until("the first ⌘Z names the last one archived", async () => (await front()) === `Undone: Archived “${before[2]}”`);
   await page.keyboard.press("Meta+z");

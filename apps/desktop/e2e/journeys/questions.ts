@@ -361,7 +361,7 @@ journey("reader questions: a piece of the answer, ⌘Z takes it out and ⇧⌘Z 
 });
 
 journey("questions: one asked on a source in no skill is listed there; a highlight retyped as a question joins the list at once", async (page) => {
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Link, file path or text").fill("# In no skill yet\n\nOne passage about useful deliberate practice, to ask about.");
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("One passage about useful").waitFor();
@@ -381,7 +381,7 @@ journey("questions: one asked on a source in no skill is listed there; a highlig
 });
 
 journey("questions: a highlight marked as a question joins the list even when its save lands after the list was read", async (page) => {
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Link, file path or text").fill("# A slow save\n\nSpacing reviews apart strengthens memory more than cramming them together does.");
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("Spacing reviews apart").waitFor();

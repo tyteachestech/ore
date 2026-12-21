@@ -1,7 +1,9 @@
-import { CaretLeft, CaretRight, DotsThree, Tick } from "./icons";
-import * as ContextMenu from "@radix-ui/react-context-menu";
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { CaretLeft, CaretRight, Tick } from "./icons";
+import { MoreHorizontal } from "lucide-react";
+import { ContextMenu, ContextMenuCheckboxItem, ContextMenuContent, ContextMenuItem, ContextMenuPortal, ContextMenuSeparator, ContextMenuShortcut, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type PointerEvent, type ReactNode } from "react";
 import { Hint } from "./Hint";
 import { more } from "./more";
 import { keepKeysIn } from "./keys";
@@ -19,8 +21,79 @@ import { menuIcon } from "./menu-icons";
 const Glyph = ({ a, plain }: { a: MenuAction; plain?: boolean }) => {
   if (plain) return null;
   const I = menuIcon(a);
-  return <span className="menu-icon" aria-hidden="true">{a.icon ?? (I && <I />)}</span>;
+  return <span className="menu-icon flex size-4 shrink-0 items-center justify-center mr-0 text-muted-foreground [[data-variant=destructive]_&]:text-destructive" aria-hidden="true">{a.icon ?? (I && <I />)}</span>;
 };
+
+/* The shadcn trial: the menus are shadcn's DropdownMenu and ContextMenu. Ore's own class names stay on each part
+   (code and the journeys find them); the utilities beside them win over the old rules. A menu opened from the
+   keyboard still appears at once (input-mode.ts sets data-keys), as every menu did before. */
+const CONTENT = "popover menu-list min-w-48 rounded-lg [:root[data-keys]_&]:animate-none";
+const ITEM = "menu-item h-auto gap-2 text-inherit";
+const SEP = "menu-sep";
+
+/** One menu's parts: the right-click's and the ⋯'s are the same list drawn by the same code. */
+type Kit = {
+  Item: ComponentType<any>;
+  CheckboxItem: ComponentType<any>;
+  Sub: ComponentType<any>;
+  SubTrigger: ComponentType<any>;
+  SubContent: ComponentType<any>;
+  Portal: ComponentType<any>;
+  Separator: ComponentType<any>;
+  Shortcut: ComponentType<any>;
+};
+const CONTEXT: Kit = { Item: ContextMenuItem, CheckboxItem: ContextMenuCheckboxItem, Sub: ContextMenuSub, SubTrigger: ContextMenuSubTrigger, SubContent: ContextMenuSubContent, Portal: ContextMenuPortal, Separator: ContextMenuSeparator, Shortcut: ContextMenuShortcut };
+const DROPDOWN: Kit = { Item: DropdownMenuItem, CheckboxItem: DropdownMenuCheckboxItem, Sub: DropdownMenuSub, SubTrigger: DropdownMenuSubTrigger, SubContent: DropdownMenuSubContent, Portal: DropdownMenuPortal, Separator: DropdownMenuSeparator, Shortcut: DropdownMenuShortcut };
+
+/** The rows of one menu. `top`: a checkbox at the top level (a ⋯ menu's), which the right-click never has. `onPointerUp`: the
+ *  right-click's guard against the click that opened it. */
+function Items({ kit: K, list, plain, later, pick, onPointerUp, top, stop }: { kit: Kit; list: MenuAction[]; plain?: boolean; later: (run: () => void) => () => void; pick: (b: MenuAction) => (e: Event) => void; onPointerUp?: (e: PointerEvent) => void; top?: boolean; stop?: boolean }) {
+  const check = (b: MenuAction, key?: string) => (
+    <K.CheckboxItem key={key} className={cn(ITEM, "check")} checked={b.checked} onSelect={pick(b)}>
+      {b.icon}
+      <span className="menu-label">{b.label}</span>
+    </K.CheckboxItem>
+  );
+  return (
+    <>
+      {list.map((a, i) => (
+        <Fragment key={a.id}>
+          {a.divider && i > 0 && <K.Separator className={SEP} />}
+          {a.sub ? (
+            <K.Sub>
+              <K.SubTrigger className={cn(ITEM, a.danger && "danger text-destructive")}>
+                <Glyph a={a} plain={plain} />
+                {a.label}
+              </K.SubTrigger>
+              <K.Portal>
+                <K.SubContent className={cn(CONTENT, "menu-sub")} sideOffset={4} alignOffset={-5} collisionPadding={8} onClick={stop ? (e: Event) => e.stopPropagation() : undefined}>
+                  {a.sub.map((b) =>
+                    b.checked === undefined ? (
+                      <K.Item key={b.id} className={cn(ITEM, b.danger && "danger")} variant={b.danger ? "destructive" : undefined} onSelect={later(b.run)}>
+                        {b.icon && <span className="menu-icon flex size-4 shrink-0 items-center justify-center mr-0" aria-hidden="true">{b.icon}</span>}
+                        {b.label}
+                      </K.Item>
+                    ) : (
+                      check(b, b.id)
+                    ),
+                  )}
+                </K.SubContent>
+              </K.Portal>
+            </K.Sub>
+          ) : top && a.checked !== undefined ? (
+            check(a)
+          ) : (
+            <K.Item className={cn(ITEM, a.danger && "danger")} variant={a.danger ? "destructive" : undefined} onPointerUp={onPointerUp} onSelect={later(a.run)}>
+              <Glyph a={a} plain={plain} />
+              {a.label}
+              {a.hint && <K.Shortcut>{a.hint}</K.Shortcut>}
+            </K.Item>
+          )}
+        </Fragment>
+      ))}
+    </>
+  );
+}
 
 /** A picked action runs once the menu has closed and handed focus back (its onCloseAutoFocus), so a
  *  field or dialog the action opens keeps the caret: run on a timer, it raced Radix's own focus return,
@@ -137,57 +210,14 @@ export function WithMenu({ actions, children, keepFocus, hold, plain, native: na
   // A row not on screen yet can't be right-clicked; its menu comes with it when it scrolls in.
   if (useLite() || (Array.isArray(actions) && !actions.length)) return children; // or no menu to open (the phone's title)
   return (
-    <ContextMenu.Root onOpenChange={(open) => open && (opened.current = performance.now())}>
-      <ContextMenu.Trigger asChild ref={held} disabled={native} data-menu-row="" onPointerDownCapture={(e) => ((row.current = e.currentTarget as HTMLElement), setNative(nativeAt ? nativeAt(e) : nativeMenu(e.target, getSelection())))}>
+    <ContextMenu onOpenChange={(open) => open && (opened.current = performance.now())}>
+      <ContextMenuTrigger asChild ref={held} disabled={native} data-menu-row="" onPointerDownCapture={(e) => ((row.current = e.currentTarget as HTMLElement), setNative(nativeAt ? nativeAt(e) : nativeMenu(e.target, getSelection())))}>
         {children}
-      </ContextMenu.Trigger>
-      <ContextMenu.Portal>
-        <ContextMenu.Content ref={more} className="popover menu-list" collisionPadding={8} onCloseAutoFocus={(e) => closed(e, keepFocus, row.current)} onKeyDown={keepKeysIn}>
-          <Later>{() => listOf(actions).map((a, i) => (
-            <Fragment key={a.id}>
-            {a.divider && i > 0 && <ContextMenu.Separator className="menu-sep" />}
-            {a.sub ? (
-              <ContextMenu.Sub>
-                <ContextMenu.SubTrigger className={`menu-item${a.danger ? " danger" : ""}`}>
-                  <Glyph a={a} plain={plain} />
-                  {a.label}
-                  <CaretRight className="menu-caret" size={11} weight="bold" aria-hidden="true" />
-                </ContextMenu.SubTrigger>
-                <ContextMenu.Portal>
-                  <ContextMenu.SubContent className="popover menu-list menu-sub" sideOffset={4} alignOffset={-5} collisionPadding={8}>
-                    {a.sub.map((b) =>
-                      b.checked === undefined ? (
-                        <ContextMenu.Item key={b.id} className={`menu-item${b.danger ? " danger" : ""}`} onSelect={later(b.run)}>
-                          {b.icon && <span className="menu-icon" aria-hidden="true">{b.icon}</span>}
-                          {b.label}
-                        </ContextMenu.Item>
-                      ) : (
-                        <ContextMenu.CheckboxItem key={b.id} className="menu-item check" checked={b.checked} onSelect={pick(b)}>
-                          <span className="menu-tick">
-                            <ContextMenu.ItemIndicator>
-                              <Tick />
-                            </ContextMenu.ItemIndicator>
-                          </span>
-                          {b.icon}
-                          <span className="menu-label">{b.label}</span>
-                        </ContextMenu.CheckboxItem>
-                      ),
-                    )}
-                  </ContextMenu.SubContent>
-                </ContextMenu.Portal>
-              </ContextMenu.Sub>
-            ) : (
-              <ContextMenu.Item className={`menu-item${a.danger ? " danger" : ""}`} onPointerUp={early} onSelect={later(a.run)}>
-                <Glyph a={a} plain={plain} />
-                {a.label}
-                {a.hint && <kbd>{a.hint}</kbd>}
-              </ContextMenu.Item>
-            )}
-            </Fragment>
-          ))}</Later>
-        </ContextMenu.Content>
-      </ContextMenu.Portal>
-    </ContextMenu.Root>
+      </ContextMenuTrigger>
+      <ContextMenuContent ref={more} className={CONTENT} collisionPadding={8} onCloseAutoFocus={(e) => closed(e, keepFocus, row.current)} onKeyDown={keepKeysIn}>
+        <Later>{() => <Items kit={CONTEXT} list={listOf(actions)} plain={plain} later={later} pick={pick} onPointerUp={early} />}</Later>
+      </ContextMenuContent>
+    </ContextMenu>
   );
 }
 
@@ -231,74 +261,21 @@ export function MoreButton({ label, actions, className = "more", icon, hint = "M
   // Off screen in a long list (Lite.tsx): the same button as the trigger renders, its menu and hint once it scrolls in.
   const lite = useLite() && !open;
   const button = (
-    <button ref={self} {...(lite && { type: "button", "aria-haspopup": "menu", "aria-expanded": false })} className={className} aria-label={label} tabIndex={inRow ? -1 : undefined} data-no-drag onClick={(e) => e.stopPropagation()} onPointerDown={onPointerDown}>
-      {icon ?? <DotsThree size={16} aria-hidden="true" />}
+    <button ref={self} {...(lite && { type: "button", "aria-haspopup": "menu", "aria-expanded": false, "data-slot": "dropdown-menu-trigger" })} className={className} aria-label={label} tabIndex={inRow ? -1 : undefined} data-no-drag onClick={(e) => e.stopPropagation()} onPointerDown={onPointerDown}>
+      {icon ?? <MoreHorizontal className="size-4" aria-hidden="true" />}
     </button>
   );
   if (lite) return button;
   if (PHONE) return <ActionSheet label={label} actions={actions} className={className} icon={icon} open={open} onOpenChange={onOpenChange} onPointerDown={onPointerDown} keepFocus={keepFocus} />;
   return (
-    <DropdownMenu.Root modal={false} open={open} onOpenChange={onOpenChange}>
+    <DropdownMenu modal={false} open={open} onOpenChange={onOpenChange}>
       <Hint text={inRow ? <>{hint}<kbd>⌃↵</kbd></> : hint}>
-        <DropdownMenu.Trigger asChild>{button}</DropdownMenu.Trigger>
+        <DropdownMenuTrigger asChild>{button}</DropdownMenuTrigger>
       </Hint>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content ref={more} className="popover menu-list" align={align} sideOffset={4} collisionPadding={8} onCloseAutoFocus={(e) => (hoverOnly && !keepFocus && focusRow(e, self.current), closed(e, keepFocus, self.current?.closest<HTMLElement>("[data-menu-row]")))} onClick={(e) => e.stopPropagation()} onKeyDown={keepKeysIn}>
-          <Later>{() => listOf(actions).map((a, i) => (
-            <Fragment key={a.id}>
-            {a.divider && i > 0 && <DropdownMenu.Separator className="menu-sep" />}
-            {a.sub ? (
-              <DropdownMenu.Sub>
-                <DropdownMenu.SubTrigger className={`menu-item${a.danger ? " danger" : ""}`}>
-                  <Glyph a={a} />
-                  {a.label}
-                  <CaretRight className="menu-caret" size={11} weight="bold" aria-hidden="true" />
-                </DropdownMenu.SubTrigger>
-                <DropdownMenu.Portal>
-                  <DropdownMenu.SubContent className="popover menu-list menu-sub" sideOffset={4} alignOffset={-5} collisionPadding={8} onClick={(e) => e.stopPropagation()}>
-                    {a.sub.map((b) =>
-                      b.checked === undefined ? (
-                        <DropdownMenu.Item key={b.id} className={`menu-item${b.danger ? " danger" : ""}`} onSelect={later(b.run)}>
-                          {b.icon && <span className="menu-icon" aria-hidden="true">{b.icon}</span>}
-                          {b.label}
-                        </DropdownMenu.Item>
-                      ) : (
-                        <DropdownMenu.CheckboxItem key={b.id} className="menu-item check" checked={b.checked} onSelect={pick(b)}>
-                          <span className="menu-tick">
-                            <DropdownMenu.ItemIndicator>
-                              <Tick />
-                            </DropdownMenu.ItemIndicator>
-                          </span>
-                          {b.icon}
-                          <span className="menu-label">{b.label}</span>
-                        </DropdownMenu.CheckboxItem>
-                      ),
-                    )}
-                  </DropdownMenu.SubContent>
-                </DropdownMenu.Portal>
-              </DropdownMenu.Sub>
-            ) : a.checked !== undefined ? (
-              <DropdownMenu.CheckboxItem className="menu-item check" checked={a.checked} onSelect={pick(a)}>
-                <span className="menu-tick">
-                  <DropdownMenu.ItemIndicator>
-                    <Tick />
-                  </DropdownMenu.ItemIndicator>
-                </span>
-                {a.icon}
-                <span className="menu-label">{a.label}</span>
-              </DropdownMenu.CheckboxItem>
-            ) : (
-              <DropdownMenu.Item className={`menu-item${a.danger ? " danger" : ""}`} onSelect={later(a.run)}>
-                <Glyph a={a} />
-                {a.label}
-                {a.hint && <kbd>{a.hint}</kbd>}
-              </DropdownMenu.Item>
-            )}
-            </Fragment>
-          ))}</Later>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+      <DropdownMenuContent ref={more} className={CONTENT} align={align} sideOffset={4} collisionPadding={8} onCloseAutoFocus={(e) => (hoverOnly && !keepFocus && focusRow(e, self.current), closed(e, keepFocus, self.current?.closest<HTMLElement>("[data-menu-row]")))} onClick={(e) => e.stopPropagation()} onKeyDown={keepKeysIn}>
+        <Later>{() => <Items kit={DROPDOWN} list={listOf(actions)} later={later} pick={pick} top stop />}</Later>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -398,7 +375,7 @@ function ActionSheet({ label, actions, className, icon, open: controlled, onOpen
   return (
     <>
       <button ref={trigger} className={className} aria-label={label} aria-haspopup="dialog" aria-expanded={open} data-no-drag onClick={(e) => (e.stopPropagation(), held.current || show(true))} onPointerDown={(e) => { onPointerDown?.(e); held.current = e.defaultPrevented; }} onMouseDown={(e) => e.preventDefault()}>
-        {icon ?? <DotsThree size={16} aria-hidden="true" />}
+        {icon ?? <MoreHorizontal className="size-4" aria-hidden="true" />}
       </button>
       {open && sheetLayer(
         <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && letDown(box.current, close)}>

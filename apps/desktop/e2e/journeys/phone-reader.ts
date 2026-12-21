@@ -367,7 +367,7 @@ journey("phone: closing Add during a batch keeps progress, reports unreadable fi
   await page.locator(".phone-sources").getByText("After the failed file").waitFor({ timeout: 3000 });
   if (!await page.locator(".toast", { hasText: "second.md" }).getByText(/2 files saved for import/).count())
     throw new Error("the message did not say that both readable files were saved");
-  const front = await page.locator(".toast").last().innerText();
+  const front = await page.locator(".toast").first().innerText();
   if (!front.includes("second.md")) throw new Error(`the file error is behind “${front}”`);
   if (!busy || await progress.count()) throw new Error("the background transfer did not keep its progress until the read ended");
 
@@ -392,7 +392,7 @@ journey("phone: closing Add during a batch keeps progress, reports unreadable fi
   await sheet.waitFor({ state: "detached" });
   await progress.waitFor({ state: "detached", timeout: 3000 });
   await page.locator(".toast", { hasText: "60 files" }).waitFor({ timeout: 3000 });
-  const summary = page.locator(".toast").last();
+  const summary = page.locator(".toast").first();
   if (!await summary.evaluate((el) => el.getBoundingClientRect().top >= 0 && el.textContent?.includes("60 files")))
     throw new Error(`the list of failures didn't fit on screen: ${JSON.stringify(await summary.boundingBox())}`);
   await tap(page, summary.getByRole("button", { name: "Try again" }));

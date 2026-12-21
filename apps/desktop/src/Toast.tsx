@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { backgroundFailed, callsOut, callsSettled, ore, PHONE, type BackgroundFailure, type BackgroundRetry } from "./ore";
 import { History, ownsUndo, type Step } from "./history";
-import { CHECK, CROSS, Matrix, Sprite } from "./Working";
 import { Hint } from "./Hint";
 import { is } from "./keys";
-import { X } from "./icons";
+import { CircleCheck, CircleX, Loader2, X } from "lucide-react";
+import { toast as sonner } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { cn } from "@/lib/utils";
 import { errorText, stepLanded, stepMade, type Notify } from "./util";
 import { settleOpenNotes } from "./open-notes";
 
@@ -33,8 +37,14 @@ export type Progress = (message: string, done?: number, cancel?: () => void, det
 
 /** Most toasts stacked at once; an older one drops off the top. */
 const MAX = 3;
+/** Sonner's ids for Ore's toasts, unique across every window's hook: a toast brought to the front gets a new one. */
+let sonnerKeys = 0;
+const BEHIND = "[&[data-expanded=false][data-front=false]_.toast>*]:opacity-0 [&_.toast>*]:transition-opacity";
 const life = (t: Shown) => (t.kind === "error" ? 8000 : t.offer || t.show ? 6000 : 3500);
 
+/** The shadcn trial: drawn by Sonner (shadcn's toasts), each toast a card of Ore's own in `toast.custom`. Ore keeps the
+ *  list, the timers, the history and the live region; Sonner stacks them, fans them out on hover, animates them in and
+ *  out and, on the iPhone, takes a swipe. */
 /** The toasts at the bottom of a window (RareUI's stacked toast, D113): `notify` adds one, `progress`
  *  a long step's (with a bar when its share done is known), `clear` drops a long step's, `view` renders
  *  them. Up to three stack, the newest in front with the older ones' edges above it; hovering fans
@@ -234,76 +244,9 @@ export function useToast() {
 
   useEffect(() => () => timers.current.forEach((id) => clearTimeout(id)), []);
 
-  // Collapsed, each older toast sits 6 px above the one in front; fanned, a full height and a gap.
   const box = useRef<HTMLDivElement>(null);
-  const [fanned, setFanned] = useState(false);
-  useLayoutEffect(() => {
-    const els = [...(box.current?.querySelectorAll<HTMLElement>(":scope > .toast") ?? [])];
-    const front = els.at(-1);
-    if (!front) return;
-    // Collapsed, an older toast takes the front one's height, so only its top edge shows.
-    for (const el of els) el.style.height = fanned || el === front ? "" : `${front.offsetHeight}px`;
-    let y = 0;
-    for (let i = els.length - 1; i >= 0; i--) {
-      const el = els[i]!;
-      el.style.transform = el === front ? "" : `translateY(${-y}px)`;
-      y += fanned ? el.offsetHeight + 8 : 6;
-    }
-  });
-
-  // On the iPhone a toast is swiped away, down or to a side, as an iOS banner is (D317): one over the
-  // row he wants need not be waited out or closed by its small ×. It follows the finger; let go past 48pt (or with
-  // a flick) it leaves, otherwise it comes back. A wait's toast stays: swiping it away would hide work still going.
-  useEffect(() => {
-    const el = box.current;
-    if (!PHONE || !el) return;
-    let toast: HTMLElement | null = null, x0 = 0, y0 = 0, t0 = 0, dx = 0, dy = 0, axis: "x" | "y" | null = null;
-    const start = (e: TouchEvent) => {
-      toast = e.touches.length === 1 ? (e.target as HTMLElement).closest<HTMLElement>(".toast:not([data-kind='progress'])") : null;
-      [x0, y0, t0, dx, dy, axis] = [e.touches[0]!.clientX, e.touches[0]!.clientY, e.timeStamp, 0, 0, null];
-    };
-    const move = (e: TouchEvent) => {
-      if (!toast) return;
-      [dx, dy] = [e.touches[0]!.clientX - x0, Math.max(0, e.touches[0]!.clientY - y0)];
-      if (!axis) {
-        if (Math.max(Math.abs(dx), dy) < 8) return;
-        axis = Math.abs(dx) > dy ? "x" : "y";
-        hold(); // it does not time out under the finger
-      }
-      // Taken from the page: no scroll under it, and no click on the lift (its own button, the row below).
-      if (e.cancelable) e.preventDefault();
-      toast.style.transition = "none";
-      toast.style.translate = axis === "x" ? `${dx}px 0` : `0 ${dy}px`;
-    };
-    const end = (e: TouchEvent) => {
-      const [it, d] = [toast, axis === "x" ? dx : dy];
-      toast = null;
-      if (!it || !axis) return;
-      const go = e.type === "touchend" && (Math.abs(d) > 48 || Math.abs(d) / Math.max(1, e.timeStamp - t0) > 0.5);
-      release();
-      const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      it.style.transition = still ? "none" : "translate var(--t-3) var(--ease-out), opacity var(--t-3) linear";
-      it.style.translate = !go ? "" : axis === "x" ? `${Math.sign(d) * innerWidth}px 0` : "0 160px";
-      if (go) it.style.opacity = "0";
-      // What he swiped away, by its words: a toast is rewritten in place (an undo that failed), and that news stays.
-      const said = it.textContent;
-      setTimeout(() => {
-        const gone = go && it.isConnected && it.textContent === said;
-        Object.assign(it.style, { transition: "", translate: "", opacity: "" });
-        if (gone) drop(Number(it.dataset.id));
-      }, still ? 0 : 200);
-    };
-    el.addEventListener("touchstart", start, { passive: true });
-    el.addEventListener("touchmove", move, { passive: false });
-    el.addEventListener("touchend", end);
-    el.addEventListener("touchcancel", end);
-    return () => {
-      el.removeEventListener("touchstart", start);
-      el.removeEventListener("touchmove", move);
-      el.removeEventListener("touchend", end);
-      el.removeEventListener("touchcancel", end);
-    };
-  }, [drop]); // eslint-disable-line react-hooks/exhaustive-deps
+  // On the iPhone a toast is swiped away, down or to a side, as an iOS banner is (D317): Sonner's own swipe now (each
+  // toast but a wait's is `dismissible` there), which lets it go through `drop`. The Mac has no swipe, as before.
 
   // A wheel or two-finger scroll over a toast scrolls what is under it (F944): the toasts sit outside every pane, so
   // the scroll went to the window, which never scrolls, and the text stayed put while the pointer rested there.
@@ -354,76 +297,159 @@ export function useToast() {
   }, []);
   useLayoutEffect(() => (overChip(), overFoot()), [toasts.length]);
 
+  // Sonner draws what the list holds. Each toast keeps one Sonner id while it stays where it is in the stack; one
+  // brought to the front (`again`) gets a new id, since Sonner stacks by when an id came. One that leaves is first
+  // drawn without its `toast` class, so it stops counting as one at once, as the old one did, while it animates out.
+  const shownAs = useRef(new Map<number, number>());
+  /** What was last sent to Sonner under each id, to draw it once more as it leaves. */
+  const sent = useRef(new Map<number, Toast>());
+  const card = (t: Toast, leaving?: boolean) => (
+    <div
+      className={cn(leaving ? "toast-gone" : "toast", "ui flex h-full w-full items-start gap-3 overflow-hidden rounded-lg border bg-popover px-4 py-3 text-[13px] leading-5 text-popover-foreground shadow-lg", t.kind === "error" && "text-destructive select-text")}
+      data-id={t.id}
+      data-kind={t.kind}
+      role={t.kind === "error" && !leaving ? "alert" : undefined}
+      aria-hidden={leaving || undefined}
+      // Sonner's list puts focus back where it was whenever focus leaves it, which took Tab out of a toast back to
+      // the page behind; its buttons keep focus as plain buttons do.
+      onFocus={PHONE ? undefined : (e) => (e.stopPropagation(), hold())}
+      onBlur={PHONE ? undefined : (e) => (e.stopPropagation(), release())}
+    >
+      {t.kind === "progress" ? (
+        <Loader2 className="mt-0.5 size-4 shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />
+      ) : t.settled === "ok" ? (
+        <CircleCheck className="toast-mark ok mt-0.5 size-4 shrink-0 text-chart-1" aria-hidden="true" />
+      ) : t.settled === "bad" ? (
+        <CircleX className="toast-mark bad mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
+      ) : null}
+      <span className="toast-body flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className={t.done === undefined ? "toast-msg" : "toast-text"}>{t.message}</span>
+        {t.detail && <span className="toast-detail">{t.detail}</span>}
+        {t.done !== undefined && <Progress className="toast-bar mt-2 h-1" value={Math.round(t.done * 100)} />}
+      </span>
+      {t.kind === "progress" && t.cancel && (
+        <Button
+          variant="ghost"
+          size="xs"
+          className="toast-undo quiet m-0 no-underline"
+          onClick={() => {
+            t.cancel?.();
+            drop(t.id);
+          }}
+        >
+          Cancel
+        </Button>
+      )}
+      {t.show && (
+        <Button
+          size="xs"
+          className="toast-undo m-0 no-underline"
+          onClick={() => {
+            t.show?.();
+            drop(t.id);
+          }}
+        >
+          {t.kind === "error" ? "Try again" : "Show"}
+        </Button>
+      )}
+      {t.stay && (
+        <Hint text="Dismiss">
+          <Button variant="ghost" size="icon-xs" className="icon-btn toast-x m-0 text-muted-foreground" aria-label="Dismiss" onClick={() => drop(t.id)}>
+            <X aria-hidden="true" />
+          </Button>
+        </Hint>
+      )}
+      {t.offer === "undo" && (
+        <Hint text="Undo" keys="undo">
+          <Button size="xs" className="toast-undo m-0 no-underline" onClick={() => undoOne(t.step)}>
+            Undo
+          </Button>
+        </Hint>
+      )}
+      {t.offer === "redo" && (
+        <Hint text="Redo" keys="redo">
+          <Button size="xs" className="toast-undo m-0 no-underline" onClick={() => redoOne(t.step)}>
+            Redo
+          </Button>
+        </Hint>
+      )}
+    </div>
+  );
+  useEffect(() => {
+    const ids = shownAs.current;
+    for (const [id, key] of ids) {
+      if (toasts.some((t) => t.id === id)) continue;
+      ids.delete(id);
+      const was = sent.current.get(key);
+      sent.current.delete(key);
+      if (was) sonner.custom(() => card(was, true), { id: key, duration: Infinity });
+      sonner.dismiss(key);
+    }
+    let front = -1;
+    for (const t of toasts) {
+      let key = ids.get(t.id);
+      if (key !== undefined && key < front) {
+        const was = sent.current.get(key);
+        sent.current.delete(key);
+        if (was) sonner.custom(() => card(was, true), { id: key, duration: Infinity });
+        sonner.dismiss(key);
+        key = undefined;
+      }
+      if (key === undefined) ids.set(t.id, (key = ++sonnerKeys));
+      front = key;
+      sent.current.set(key, t);
+      const mine = key;
+      sonner.custom(() => card(t), {
+        id: mine,
+        duration: Infinity,
+        dismissible: PHONE && t.kind !== "progress",
+        // Sonner sizes only its own styled toasts: a custom one takes the list's width, and behind the front one, while
+        // the stack is closed, shows only its edge, as Sonner's own do.
+        style: { width: "var(--width)" },
+        className: BEHIND,
+        // Only his own swipe: a toast this list let go, or moved to the front under a new id, is not his to drop again.
+        onDismiss: () => ids.get(t.id) === mine && drop(t.id),
+      });
+    }
+  }, [toasts]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Sonner's toasts outlive a window's hook (its list is the module's): what this one showed goes with it.
+  useEffect(() => () => {
+    for (const key of shownAs.current.values()) sonner.dismiss(key);
+    shownAs.current.clear();
+  }, []);
+  // Sonner makes each toast a Tab stop of its own; here only its buttons are, as before.
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const unstop = () => el.querySelectorAll<HTMLElement>("[data-sonner-toast][tabindex='0']").forEach((li) => (li.tabIndex = -1));
+    const watch = new MutationObserver(unstop);
+    watch.observe(el, { childList: true, subtree: true });
+    return () => watch.disconnect();
+  }, []);
+
   // Always mounted, even empty, so VoiceOver reads each toast as it comes: a live region that appears with its words often
   // stays silent. An error is an alert: the nearest live region decides, so it is read once, at once.
+  // The box keeps its place and its offsets (styles.css: above Review's bar, the pick bar, the tutor); Sonner's list is
+  // laid in it, not fixed to the window, and grows up from its foot.
   const view = (
     <div
       ref={box}
       aria-live="polite"
-      className={`toasts${fanned ? " fan" : ""}`}
-      onMouseEnter={PHONE ? undefined : () => (setFanned(true), hold())}
-      onMouseLeave={PHONE ? undefined : () => (setFanned(false), release())}
-      onFocus={PHONE ? undefined : hold}
-      onBlur={PHONE ? undefined : release}
+      className="toasts"
+      onMouseEnter={PHONE ? undefined : hold}
+      onMouseLeave={PHONE ? undefined : release}
     >
       <span className="sr-only">{said}</span>
-      {toasts.map((t) => (
-        <div key={t.id} className="toast" data-id={t.id} data-kind={t.kind} role={t.kind === "error" ? "alert" : undefined}>
-          {t.kind === "progress" ? <Matrix /> : t.settled && <Sprite rows={t.settled === "ok" ? CHECK : CROSS} className={`toast-mark ${t.settled}`} />}
-          <span className="toast-body">
-            <span className={t.done === undefined ? "toast-msg" : "toast-text"}>{t.message}</span>
-            {t.detail && <span className="toast-detail">{t.detail}</span>}
-            {t.done !== undefined && (
-              <span className="toast-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(t.done * 100)}>
-                <span style={{ transform: `scaleX(${t.done})` }} />
-              </span>
-            )}
-          </span>
-          {t.kind === "progress" && t.cancel && (
-            <button
-              className="toast-undo quiet"
-              onClick={() => {
-                t.cancel?.();
-                drop(t.id);
-              }}
-            >
-              Cancel
-            </button>
-          )}
-          {t.show && (
-            <button
-              className="toast-undo"
-              onClick={() => {
-                t.show?.();
-                drop(t.id);
-              }}
-            >
-              {t.kind === "error" ? "Try again" : "Show"}
-            </button>
-          )}
-          {t.stay && (
-            <Hint text="Dismiss">
-              <button className="icon-btn toast-x" aria-label="Dismiss" onClick={() => drop(t.id)}>
-                <X size={12} aria-hidden="true" />
-              </button>
-            </Hint>
-          )}
-          {t.offer === "undo" && (
-            <Hint text="Undo" keys="undo">
-              <button className="toast-undo" onClick={() => undoOne(t.step)}>
-                Undo
-              </button>
-            </Hint>
-          )}
-          {t.offer === "redo" && (
-            <Hint text="Redo" keys="redo">
-              <button className="toast-undo" onClick={() => redoOne(t.step)}>
-                Redo
-              </button>
-            </Hint>
-          )}
-        </div>
-      ))}
+      <Toaster
+        position="bottom-center"
+        visibleToasts={MAX}
+        hotkey={[]}
+        gap={8}
+        offset={0}
+        mobileOffset={0}
+        containerAriaLabel="Notifications"
+        style={{ position: "relative", inset: "auto", left: 0, bottom: 0, transform: "none", "--width": "min(380px, calc(100vw - 32px))" } as CSSProperties}
+      />
     </div>
   );
   return { notify, progress, clear, view, history: history.current, undo, redo };

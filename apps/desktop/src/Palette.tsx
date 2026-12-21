@@ -1,7 +1,10 @@
 import { more } from "./more";
 import { matchSpans, nameRank, RANK, rankScore } from "./match";
-import { CaretRight, Folder, GraduationCap, X } from "./icons";
+import { ChevronRight, Folder, GraduationCap, X } from "lucide-react";
 import { Command } from "cmdk";
+import { Command as UiCommand, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command";
+import { Kbd } from "@/components/ui/kbd";
+import { cn } from "@/lib/utils";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { SkillIcon } from "./IconPicker";
 import { isOther } from "../../../packages/core/src/collection-name";
@@ -16,6 +19,14 @@ import { errorText, useFocusWhileMounted } from "./util";
 import { Trap } from "./Trap";
 import { entries } from "./paste";
 import { feedProof, type FoundFeed } from "./feed-actions";
+
+/** The palette's parts. The shadcn trial: on the Mac shadcn's Command (cmdk with its look); the phone's search sheet
+ *  keeps cmdk's bare parts, drawn by its own rules (styles.css `.phone`), which shadcn's built-in classes would beat. */
+const PhoneKey = ({ children }: { children: ReactNode }) => <kbd>{children}</kbd>;
+const C = PHONE
+  ? { Root: Command, Input: Command.Input, List: Command.List, Empty: Command.Empty, Group: Command.Group, Item: Command.Item, Key: PhoneKey }
+  : { Root: UiCommand, Input: CommandInput, List: CommandList, Empty: CommandEmpty, Group: CommandGroup, Item: CommandItem, Key: CommandShortcut };
+const FootKey = PHONE ? PhoneKey : Kbd;
 
 /** `typed`: a row found only once he types (F136), so one of a set, like an ambience channel, never crowds the list ⌘K opens on. */
 export type Action = { id: string; label: string; hint?: string; keywords?: string[]; typed?: boolean; run: () => void };
@@ -481,7 +492,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
           value: row.value,
           label: (
             <>
-              {thumb ? <Thumb item={thumb} /> : <span className="thumb none" aria-hidden="true"><GraduationCap size={12} /></span>}
+              {thumb ? <Thumb item={thumb} /> : <span className="thumb none" aria-hidden="true"><GraduationCap className="size-3" /></span>}
               <span className="palette-title" dir="auto"><Marked text={row.course.title} query={query} /></span>
             </>
           ),
@@ -532,7 +543,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
       ...(query ? [group("Actions", commands.map(commandRow))] : PHONE ? [] : TASKS.map((task) => group(task, commands.filter((a) => taskOf(a.id) === task).map(commandRow)))),
       // Collections come up by name only: nothing to show before he types one (the sidebar lists them).
       group("Collections", query && onCollection ? collections.flatMap((c): Row[] => [
-        { value: `collection ${c}`, name: c, keywords: ["collection"], label: <><Folder size={16} className="palette-icon" aria-hidden="true" />{c}</>, extra: <span className="sub">collection</span>, run: () => onCollection(c, false) },
+        { value: `collection ${c}`, name: c, keywords: ["collection"], label: <><Folder className="palette-icon size-4" aria-hidden="true" />{c}</>, extra: <span className="sub">collection</span>, run: () => onCollection(c, false) },
         { value: `Rename collection ${c}`, name: `Rename collection ${c}`, label: <>Rename collection “{c}”…</>, run: () => onCollection(c, true) },
       ]) : []),
       // Matches in the text (body, highlights, cards, notes) come last, under their own heading,
@@ -559,7 +570,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
                       }}
                     >
                       {more.length + 1}
-                      <CaretRight size={12} aria-hidden="true" />
+                      <ChevronRight className="size-3" aria-hidden="true" />
                     </button>
                   ),
                 },
@@ -622,10 +633,10 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
 
   return (
     <Trap>
-    <div className="overlay" role="dialog" aria-modal="true" aria-label={PHONE ? "Search" : "Command palette"} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <Command
+    <div className={cn("overlay", !PHONE && "bg-black/50")} role="dialog" aria-modal="true" aria-label={PHONE ? "Search" : "Command palette"} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <C.Root
         ref={sheet}
-        className={PHONE && !arrowing ? "panel tap-results" : "panel"}
+        className={PHONE ? (!arrowing ? "panel tap-results" : "panel") : "panel h-auto max-w-[640px] rounded-xl border bg-popover p-0 shadow-2xl"}
         label={PHONE ? "Search" : "Command palette"}
         shouldFilter={false}
         value={selected}
@@ -668,10 +679,10 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
           }
         }}
       >
-        <div className="palette-field">
-          <Command.Input
+        <div className={cn("palette-field", !PHONE && "[&_[data-slot=command-input-wrapper]]:h-12 [&_[data-slot=command-input-wrapper]]:px-4")}>
+          <C.Input
             ref={inputRef}
-            className="panel-input"
+            className={cn("panel-input", !PHONE && "h-12 border-0 px-0 text-[15px]")}
             value={q}
             onValueChange={(v) => {
               setQ(v);
@@ -696,7 +707,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
                 inputRef.current?.focus();
               }}
             >
-              <X size={10} aria-hidden="true" />
+              <X className="size-2.5" aria-hidden="true" />
             </button>
           )}
           {/* The phone has no Esc to leave with, and the sheet fills the screen. The word, as iOS's search fields
@@ -707,58 +718,58 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
             </button>
           )}
         </div>
-        <Command.List ref={more} className={!PHONE && !page && !query ? "palette-tasks" : undefined}>
-          {!searchError && (!page || page.kind === "source") && <Command.Empty>{loading ? "Loading sources…" : searching ? "Searching…" : "No matches"}</Command.Empty>}
+        <C.List ref={more} className={cn(!PHONE && !page && !query && "palette-tasks", !PHONE && "max-h-[360px] p-1.5 [&.palette-tasks]:max-h-[425px]")}>
+          {!searchError && (!page || page.kind === "source") && <C.Empty className={PHONE ? undefined : "py-6 text-center text-sm text-muted-foreground"}>{loading ? "Loading sources…" : searching ? "Searching…" : "No matches"}</C.Empty>}
           {groups.map((g, i) => (
             // Its heading and which showing of it this is, so a group keeps its items while groups move.
-            <Command.Group key={`${g.heading} ${groups.slice(0, i).filter((h) => h.heading === g.heading).length}`} heading={g.heading || undefined}>
+            <C.Group key={`${g.heading} ${groups.slice(0, i).filter((h) => h.heading === g.heading).length}`} heading={g.heading || undefined}>
               {g.rows.map((r) => {
                 const i = numbers ? quick.indexOf(r) : -1;
                 return (
-                  <Command.Item key={r.value} value={r.value} onSelect={() => pick(r)}>
+                  <C.Item key={r.value} value={r.value} className={PHONE ? undefined : "h-9 gap-2.5 rounded-md px-2.5"} onSelect={() => pick(r)}>
                     {r.label}
-                    {i >= 0 ? <kbd>⌘{i + 1}</kbd> : r.extra}
-                  </Command.Item>
+                    {i >= 0 ? <C.Key>⌘{i + 1}</C.Key> : r.extra}
+                  </C.Item>
                 );
               })}
-            </Command.Group>
+            </C.Group>
           ))}
-        </Command.List>
+        </C.List>
         {PHONE && searchError && <div className="phone-error"><p role="alert">{searchError}</p>{retryButton}</div>}
         {!PHONE && query && stepInto && <SourcePreview key={stepInto.id + stepInto.text_sha256} item={stepInto} skills={names} />}
-        <div className="panel-foot">
+        <div className={cn("panel-foot", !PHONE && "border-t text-xs text-muted-foreground [&_kbd]:mr-1")}>
           {page && error && <span className="err">{error}</span>}
           {!PHONE && searchError && <><span className="err" role="alert">{searchError}</span>{retryButton}</>}
           <span className="right">
             {page ? (
               <>
                 <span>
-                  <kbd>↵</kbd> {page.kind === "source" ? "Run" : page.kind === "collection" ? "Next" : "Create"}
+                  <FootKey>↵</FootKey> {page.kind === "source" ? "Run" : page.kind === "collection" ? "Next" : "Create"}
                 </span>
                 <span>
-                  <kbd>Esc</kbd> {q ? "Clear" : "Back"}
+                  <FootKey>Esc</FootKey> {q ? "Clear" : "Back"}
                 </span>
               </>
             ) : (
               <>
                 {groups.some((g) => g.rows.length > 0) && (
                   <span>
-                    <kbd>↵</kbd> {/^(source |course |text |skill notes |Go to skill|All sources)/.test(selected) ? "Open" : selected === "ask" ? "Ask" : "Run"}
+                    <FootKey>↵</FootKey> {/^(source |course |text |skill notes |Go to skill|All sources)/.test(selected) ? "Open" : selected === "ask" ? "Ask" : "Run"}
                   </span>
                 )}
                 {stepInto && (
                   <span>
-                    <kbd>Tab</kbd> Actions
+                    <FootKey>Tab</FootKey> Actions
                   </span>
                 )}
                 <span>
-                  <kbd>Esc</kbd> {q ? "Clear" : "Close"}
+                  <FootKey>Esc</FootKey> {q ? "Clear" : "Close"}
                 </span>
               </>
             )}
           </span>
         </div>
-      </Command>
+      </C.Root>
     </div>
     </Trap>
   );

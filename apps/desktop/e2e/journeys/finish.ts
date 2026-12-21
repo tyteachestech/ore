@@ -277,7 +277,7 @@ journey("finish: a drafting retry answered with nonsense keeps Try again, and on
 });
 
 journey("finish: nothing can be typed into the recall while it saves, so no words are lost behind a save", async (page) => {
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Link, file path or text").fill("# Recall while saving\n\nA page whose recall saves slowly.");
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("A page whose recall saves slowly").waitFor();
@@ -297,7 +297,7 @@ journey("finish: nothing can be typed into the recall while it saves, so no word
 
 journey("finish again: the recall box holds the last recall with the caret at its end, and the note holds it once", async (page) => {
   const title = "Recall twice";
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Link, file path or text").fill(`# ${title}\n\nA page to finish twice, adding to the recall the second time.`);
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("A page to finish twice").waitFor();
@@ -325,7 +325,7 @@ journey("finish again: the recall box holds the last recall with the caret at it
 });
 
 journey("finish: a question on a source with no skill is pointed to Collected, not a skill page", async (page) => {
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Link, file path or text").fill("# No skill yet\n\nA first source, filed under no skill, with one passage worth asking about.");
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("A first source, filed under no skill").waitFor();
@@ -348,7 +348,7 @@ journey("finish: a question on a source with no skill is pointed to Collected, n
 });
 
 journey("finish: drafting the cards starts on Done, not after the moment, so closing the window then still drafts them", async (page) => {
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Link, file path or text").fill("# Drafting at once\n\nA short page whose cards are drafted the moment he says Done.");
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("A short page whose cards are drafted").waitFor();
@@ -368,7 +368,7 @@ journey("finish: drafting the cards starts on Done, not after the moment, so clo
 });
 
 journey("finish: drafting that fails after Done stays in front of “Finished” until he acts on it", async (page) => {
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Link, file path or text").fill("# Drafting that fails\n\nA short page whose cards can't be drafted, because the AI is down.");
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("A short page whose cards").waitFor();
@@ -382,12 +382,12 @@ journey("finish: drafting that fails after Done stays in front of “Finished”
   const failure = page.locator(".toast").filter({ hasText: "weren’t drafted: Codex isn’t installed." });
   await failure.waitFor();
   await page.waitForTimeout(300);
-  const front = await page.locator(".toasts > .toast").last().innerText();
+  const front = await page.locator(".toasts .toast").first().innerText();
   if (!front.includes("weren’t drafted")) throw new Error(`the toast in front is “${front}”, not the drafting failure`);
   // Try again is the only way back to the cards, so the failure stays until he acts on it.
   if (!(await failure.getByRole("button", { name: "Dismiss" }).count())) throw new Error("the drafting failure goes away by itself");
   // A second source that fails too: one toast says both, and its Try again drafts both.
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Link, file path or text").fill("# Drafting that fails again\n\nAnother short page whose cards can't be drafted either.");
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("Another short page whose cards").waitFor();
@@ -410,7 +410,7 @@ journey("prequestions: a Try again still running when he leaves and opens the so
   const title = `Prequestions retried ${Date.now()}`;
   const fail = (on: Record<string, unknown>) => page.evaluate((on) => Object.assign(window as unknown as Record<string, unknown>, on), on);
   await fail({ __ORE_FAIL: { enrich: "Codex isn’t installed." } });
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Link, file path or text").fill(`# ${title}\n\nA short page whose prequestions failed to be written the first time.`);
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("whose prequestions failed").waitFor();
@@ -611,7 +611,7 @@ journey("finish: feedback on the recall starts once the quiz's answers are saved
 
 journey("finish: with the source note open, Finish puts the caret in Free recall, so what he types lands there (F1004)", async (page) => {
   const title = "Recall with the note open";
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Link, file path or text").fill(`# ${title}\n\nA page finished with its note open beside it.`);
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("A page finished with its note open").waitFor();

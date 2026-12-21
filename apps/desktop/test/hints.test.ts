@@ -187,16 +187,17 @@ function hintAround(s: string, at: number): string {
 function dismissScan(name: string, raw: string): string[] {
   const s = uncommented(raw);
   const found: string[] = [];
-  for (const m of s.matchAll(/<button\b/g)) {
+  // A plain <button> or shadcn's <Button> (the shadcn trial), its keys in a <kbd> or shadcn's <Kbd>.
+  for (const m of s.matchAll(/<(button|Button)\b/g)) {
     const end = tagEnd(s, m.index);
-    if (end < 0) throw new Error(`${name}: a <button> tag that never closes, at offset ${m.index}`);
+    if (end < 0) throw new Error(`${name}: a <${m[1]}> tag that never closes, at offset ${m.index}`);
     if (s[end - 1] === "/") continue;
-    const close = s.indexOf("</button>", end);
-    if (close < 0) throw new Error(`${name}: a <button> with no </button>, at offset ${m.index}`);
+    const close = s.indexOf(`</${m[1]}>`, end);
+    if (close < 0) throw new Error(`${name}: a <${m[1]}> with no </${m[1]}>, at offset ${m.index}`);
     const inner = s.slice(end + 1, close);
-    const word = inner.replace(/<kbd>[^<]*<\/kbd>|<[^<>]*>|\{\s*\/\*[\s\S]*?\*\/\s*\}/g, "").trim();
+    const word = inner.replace(/<kbd>[^<]*<\/kbd>|<[^<>]*>|\{\s*\/\*[\s\S]*?\*\/\s*\}/gi, "").trim();
     if (!/^(Cancel|Close|Done|Back)$/.test(word)) continue;
-    if (/<kbd>Esc<\/kbd>/.test(inner) || /\bEsc\b/.test(hintAround(s, m.index))) continue;
+    if (/<kbd>Esc<\/kbd>/i.test(inner) || /\bEsc\b/.test(hintAround(s, m.index))) continue;
     found.push(`${name} ${word}`);
   }
   return found;
@@ -204,7 +205,8 @@ function dismissScan(name: string, raw: string): string[] {
 
 describe("dismiss buttons", () => {
   const counts: Record<string, number> = {};
-  for (const b of TSX.flatMap(([name, text]) => dismissScan(name, text))) counts[b] = (counts[b] ?? 0) + 1;
+  // shadcn's own files (components/ui) are the library's: a Close there is Radix's, which Esc runs.
+  for (const b of TSX.filter(([name]) => !name.startsWith("components/ui/")).flatMap(([name, text]) => dismissScan(name, text))) counts[b] = (counts[b] ?? 0) + 1;
   // One map for both ways: a new one unlisted, one more of a listed kind, and a listed one gone all fail.
   test("a Cancel, Close, Done or Back that Esc runs shows Esc, or is listed, as many as there are, with the reason it doesn't", () => {
     expect(counts).toEqual(Object.fromEntries(Object.entries(DISMISS_OK).map(([b, [n]]) => [b, n])));

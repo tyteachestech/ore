@@ -4,7 +4,10 @@ import { isDrafting } from "./drafting";
 import { addedAgain, importHistory } from "./import-actions";
 import { sourceLists } from "./source-rows";
 import { ranked } from "./match";
-import { Eye, Archive, ArrowLeft, ArrowRight, CaretDown, CaretRight, Check, Folder, GraduationCap, Pin, Tick, MagnifyingGlass, QuestionMark, SidebarSimple, X } from "./icons";
+import { Eye, Archive, CaretDown, CaretRight, Check, Folder, GraduationCap, Pin, Tick, MagnifyingGlass, QuestionMark, X } from "./icons";
+import { ArrowLeft, ArrowRight, PanelLeft, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { ThumbLine } from "./Ring";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { HeadTabs, type HeadTab } from "./HeadTabs";
@@ -2283,30 +2286,33 @@ export function App() {
 
   const tutorButton = !tutorOpen && !overlay && <TutorBubble onOpen={() => openTutor()} said={unheard.said} failed={unheard.failed} thinking={unheard.thinking} onHush={unheard.hush} />;
   return (
-    <div className={`app${collapsed ? " collapsed" : ""}${tutorDocked ? " tutoring" : ""}${sideWidth.dragging ? " sizing" : ""}${sideWidth.folding ? " folding" : ""}`}>
+    // The shadcn trial: the window is shadcn's inset sidebar layout, the sidebar's colour round a rounded panel.
+    <div className={cn("app bg-sidebar [--bg-side:var(--ui-sidebar)]", collapsed && "collapsed", tutorDocked && "tutoring", sideWidth.dragging && "sizing", sideWidth.folding && "folding")}>
       <div className="titlebar" data-tauri-drag-region />
       <Hint text={collapsed ? "Show sidebar" : "Hide sidebar"} keys="sidebar">
-      <button
-        className="side-toggle"
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        className="side-toggle size-7 text-muted-foreground hover:text-foreground"
         aria-label={collapsed ? "Show sidebar" : "Hide sidebar"}
         aria-expanded={!collapsed}
         onClick={toggleSidebar}
         onMouseEnter={collapsed ? peekIn : undefined}
         onMouseLeave={collapsed ? peekOut : undefined}
       >
-        <SidebarSimple size={16} aria-hidden="true" />
-      </button>
+        <PanelLeft aria-hidden="true" />
+      </Button>
       </Hint>
-      <div className="nav-arrows">
+      <div className="nav-arrows left-[110px] gap-0.5">
         <Hint text="Back" keys="nav-back">
-          <button aria-label="Back" disabled={!history.canBack} onClick={history.back}>
-            <ArrowLeft size={15} aria-hidden="true" />
-          </button>
+          <Button variant="ghost" size="icon-sm" className="size-7 text-muted-foreground hover:text-foreground disabled:opacity-40" aria-label="Back" disabled={!history.canBack} onClick={history.back}>
+            <ArrowLeft aria-hidden="true" />
+          </Button>
         </Hint>
         <Hint text="Forward" keys="nav-forward">
-          <button aria-label="Forward" disabled={!history.canForward} onClick={history.forward}>
-            <ArrowRight size={15} aria-hidden="true" />
-          </button>
+          <Button variant="ghost" size="icon-sm" className="size-7 text-muted-foreground hover:text-foreground disabled:opacity-40" aria-label="Forward" disabled={!history.canForward} onClick={history.forward}>
+            <ArrowRight aria-hidden="true" />
+          </Button>
         </Hint>
       </div>
       {collapsed && <div className="side-edge" aria-hidden="true" onMouseEnter={peekIn} onMouseLeave={() => !peek && clearTimeout(peekTimer.current)} />}
@@ -2347,14 +2353,15 @@ export function App() {
         onDeleteCollection={deleteCollection}
       />
 
-      <main className="main">
+      <main className="main rounded-xl bg-background shadow-sm ring-1 ring-sidebar-border">
         {/* Add stays in sight on Home and All sources (Raindrop's + Add); a skill page has its own in Sources. */}
         {!openId && !onSkillPage && (
           <div className="main-tools">
             <Hint text="Add a link, file or text" keys="add">
-              <button className="note-toggle" onClick={() => setAdding(true)}>
-                + Add
-              </button>
+              <Button variant="outline" size="sm" className="note-toggle h-7 gap-1 px-2.5 text-xs" onClick={() => setAdding(true)}>
+                <Plus aria-hidden="true" />
+                Add
+              </Button>
             </Hint>
           </div>
         )}

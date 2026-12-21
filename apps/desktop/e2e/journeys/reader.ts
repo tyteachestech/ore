@@ -16,7 +16,7 @@ journey("reader width: a recording's transcript keeps about the column an articl
 
 journey("reader width: a line holds about 66 characters at any text size, in Charter or Geist (D207)", async (page) => {
   const para = "Spacing your practice over days instead of cramming it into one evening tends to produce memories that last longer, because each return to the material comes after some forgetting has begun, and the effort of pulling it back strengthens the trace more than an easy repeat would. ";
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Link, file path or text").fill(`# Measure check\n\n${para.repeat(8)}`);
   await page.keyboard.press("Enter");
   const p = page.locator(".doc p").filter({ hasText: "Spacing your practice" }).first();
@@ -67,7 +67,7 @@ journey("reader width: a line holds about 66 characters at any text size, in Cha
 });
 
 journey("PDF footnote: its mark shows the note on hover, and bold stays bold", async (page) => {
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Link, file path or text").fill(join(import.meta.dir, "../../../../packages/core/test/fixtures/intake/files/hazards.pdf"));
   await page.keyboard.press("Enter");
   const doc = page.locator(".doc");
@@ -82,7 +82,7 @@ journey("PDF footnote: its mark shows the note on hover, and bold stays bold", a
 
 journey("footnote: a long note's hover preview shows all of it (only a highlight note's is cut to six lines)", async (page) => {
   const note = "The note goes on at length, as a book's notes do, so the preview has to hold every line of it. ".repeat(9) + "The last words.";
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Link, file path or text").fill(`# Notes at length\n\nA claim that needs a note.[^1] Then more text.\n\n[^1]: ${note}\n`);
   await page.keyboard.press("Enter");
   await page.locator(".doc a.fn").first().hover();
@@ -99,7 +99,7 @@ journey("reimport twice, then ⌘Z twice: each Undo puts back the version its re
   const V0 = `# Reimport undo study\n\n## First section\n\nA learner studies birds beside a quiet river.\n\n## Second section\n\n${KETTLE}\n\n${ASKED}\n\nThe last paragraph stays as it is.\n`;
   const file = join(mkdtempSync(join(tmpdir(), "ore-e2e-nb-")), "reimport-undo-study.ipynb");
   writeFileSync(file, nb(V0));
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Link, file path or text").fill(file);
   await page.keyboard.press("Enter");
   const doc = page.locator(".doc");
@@ -163,7 +163,7 @@ journey("reimport twice, then ⌘Z twice: each Undo puts back the version its re
 
 journey("reader: the outline opens after a short rest, and ⌘[ after an outline jump goes back to where he was, ⌘] to the jump again, before leaving the source", async (page) => {
   const part = (n: number) => `## Part ${n}\n\n` + `Part ${n} says one thing at length, so the source runs long enough to scroll. `.repeat(12);
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Link, file path or text").fill(`# A long read in parts\n\n${Array.from({ length: 10 }, (_, i) => part(i + 1)).join("\n\n")}`);
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("Part 1 says one thing").first().waitFor();
@@ -190,7 +190,7 @@ journey("reader: the outline opens after a short rest, and ⌘[ after an outline
 
 journey("reader: after a jump or a long scroll a chip goes back to where he was, by a click or ⌘[; it goes once he is back himself or reads on (D375)", async (page) => {
   const part = (n: number) => `## Part ${n}\n\n` + `Part ${n} says one thing at length, so the source runs long enough to scroll. `.repeat(12);
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Link, file path or text").fill(`# A long trip in parts\n\n${Array.from({ length: 40 }, (_, i) => part(i + 1)).join("\n\n")}`);
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("Part 1 says one thing").first().waitFor();
@@ -315,7 +315,7 @@ journey("reader: after a jump or a long scroll a chip goes back to where he was,
 
 // F944: a toast at the foot of the window took the wheel, and the text under it stayed put until it went.
 journey("a wheel or two-finger scroll over a toast scrolls the text under it, and the toast's button still takes a click (F944)", async (page) => {
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Link, file path or text").fill(`# Under a toast\n\n${Array.from({ length: 30 }, (_, i) => `## Part ${i + 1}\n\n` + "A part long enough that the source scrolls. ".repeat(12)).join("\n\n")}`);
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("A part long enough").first().waitFor();
@@ -340,7 +340,7 @@ journey("a wheel or two-finger scroll over a toast scrolls the text under it, an
     await page.locator(".toast", { hasText: "Archived" }).getByRole("button", { name: "Undo" }).click();
     if (!(await page.evaluate(() => (window as unknown as { __pressed?: boolean }).__pressed))) throw new Error("the toast's Undo took no click");
   } finally {
-    await page.evaluate(() => document.querySelectorAll(".toasts > .toast").forEach((t) => t.textContent?.startsWith("Archived") && t.remove()));
+    await page.evaluate(() => document.querySelectorAll<HTMLElement>(".toasts .toast").forEach((t) => t.textContent?.startsWith("Archived") && ((t.closest("li") ?? t) as HTMLElement).style.setProperty("display", "none")));
   }
 });
 
@@ -1446,7 +1446,7 @@ journey("Reader: keyboard passage selection exposes the named reader and the sel
   const title = "Passage selection";
   const first = "Retrieval strengthens memory.";
   const last = "Space out retrieval over several days.";
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Link, file path or text").fill(`# ${title}\n\n${first}\n\n${last}`);
   await page.keyboard.press("Enter");
   const reader = page.locator(".reader-scroll");
@@ -1485,7 +1485,7 @@ journey("Reader: keyboard passage selection exposes the named reader and the sel
 
 journey("reader: leaving a source straight after a jump keeps the place he jumped to, not the one before (F1026)", async (page) => {
   const part = (n: number) => `## Leg ${n}\n\n` + `Leg ${n} says one thing at length, so the source runs long enough to scroll. `.repeat(12);
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Link, file path or text").fill(`# A quick way out\n\n${Array.from({ length: 40 }, (_, i) => part(i + 1)).join("\n\n")}`);
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("Leg 1 says one thing").first().waitFor();
@@ -1535,7 +1535,7 @@ journey("reader: on the Light reading page, every line of text in the source pan
   try {
     await page.reload();
     const part = (n: number) => `## Part ${n}\n\n` + `Part ${n} says one thing at length, so the source runs long enough to scroll. `.repeat(12);
-    await page.getByRole("button", { name: "+ Add" }).click();
+    await page.getByRole("button", { name: "Add", exact: true }).click();
     await page.getByLabel("Link, file path or text").fill(`# A light trip in parts\n\n${Array.from({ length: 40 }, (_, i) => part(i + 1)).join("\n\n").replace("## Part 30\n\nPart 30 says one thing", "## Part 30\n\nPart 30 says one thing[^1]")}\n\n[^1]: A note under the page, shown over it.\n`);
     await page.keyboard.press("Enter");
     await page.locator(".doc").getByText("Part 1 says one thing").first().waitFor();
@@ -1585,7 +1585,7 @@ journey("reader: on the Light reading page, every line of text in the source pan
 
 journey("reader: an open source whose doc.md is broken outside Ore says so, keeps its text, and reads again once mended", async (page) => {
   const title = `Field notes ${Date.now()}`;
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Link, file path or text").fill(`# ${title}\n\nA passage he is in the middle of reading. Another sentence follows it.`);
   await page.keyboard.press("Enter");
   const text = page.locator(".doc").getByText("A passage he is in the middle of reading");

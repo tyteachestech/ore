@@ -860,7 +860,7 @@ journey("typing with an input method: Enter that picks a word neither sends an a
   await page.keyboard.press("Escape");
   // A source of its own to draw in, so its note is empty.
   await page.getByRole("button", { name: /^All sources/ }).click();
-  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Link, file path or text").fill("# Words in other scripts\n\nA short page to draw beside.");
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("A short page to draw beside.").waitFor();

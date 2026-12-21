@@ -21,8 +21,9 @@ test("a speed dragged near a preset lands on it", () => {
 
 test("a submenu's first row sits level with the row that opened it", () => {
   const menu = src("Menu.tsx");
-  for (const m of menu.matchAll(/<(?:Context|Dropdown)Menu\.SubContent [^>]*>/g)) expect(m[0]).toContain("alignOffset={-5}");
-  expect(menu.match(/SubContent [^>]*alignOffset/g)?.length).toBe(2);
+  for (const m of menu.matchAll(/<(?:(?:Context|Dropdown)Menu\.|K\.)SubContent [^>]*>/g)) expect(m[0]).toContain("alignOffset={-5}");
+  // One, drawn by `Items` for the right-click and the ⋯ menu alike (the shadcn trial; it was one in each).
+  expect(menu.match(/SubContent [^>]*alignOffset/g)?.length).toBe(1);
 });
 
 test("text is cut off when it is wider (or, clamped, taller) than its box", () => {

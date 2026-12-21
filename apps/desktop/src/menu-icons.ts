@@ -1,5 +1,4 @@
-import { Archive, ArrowClockwise, BookOpenText, Circle, Clock, ArrowCounterClockwise, ArrowDown, ArrowLeft, ArrowRight, ArrowSquareOut, ArrowUp, ChatCircleDots, Check, Copy, Eraser, Eye, EyeSlash, Folder, Globe, Headphones, Keyboard, LinkSimple, MagnifyingGlass, NotePencil, Paperclip, Path, PencilSimple, Pin, Play, Plus, Quotes, Rss, Scissors, Signpost, Stack, Target, TextAlignLeft, Trash, User, X, type Icon } from "./icons";
-import { PixelBook, PixelGem, PixelPage, PixelQuestion, PixelTry } from "./PixelIcon";
+import { AlignLeft, Archive, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BookOpen, BookOpenText, Check, Circle, CircleHelp, Clock, Copy, Dumbbell, Eraser, ExternalLink, Eye, EyeOff, FileText, Folder, Gem, Globe, Headphones, Keyboard, Layers, Link, MessageCircleMore, NotebookPen, Paperclip, Pencil, Pin, Play, Plus, Quote, RotateCcw, RotateCw, Route, Rss, Scissors, Search, Signpost, Target, Trash2, User, X, type LucideIcon } from "lucide-react";
 import type { MenuAction } from "./Menu";
 
 /* The icon at the left of each ⋯ and right-click menu item (ChatGPT's menus, Tyler 2026-11-12): one table, so
@@ -7,21 +6,22 @@ import type { MenuAction } from "./Menu";
    action's id; a label that turns the same id into another action (Restore on Archive's id) wins.
    A submenu's items draw one only where the item is a thing with its own mark (a skill's icon, a highlight
    type, a level, a collection's folder, a block type in Turn into: editor/kind-icons.tsx); the diagram canvas's long command menu draws none (`plain`), as
-   Excalidraw's and Figma's don't. The iPhone's ⋯ sheet draws the same icons as the Mac's menus. */
-const BY_ID: Record<string, Icon> = {
+   Excalidraw's and Figma's don't. The iPhone's ⋯ sheet draws the same icons as the Mac's menus.
+   The shadcn trial: Lucide's icons (shadcn's own set), the gem of a Key point as Lucide's Gem. */
+const BY_ID: Record<string, LucideIcon> = {
   open: ArrowRight,
   lead: ArrowRight,
   "review-source": Play,
   review: Play,
-  rename: PencilSimple,
-  exercises: NotePencil,
+  rename: Pencil,
+  exercises: NotebookPen,
   keep: Plus,
-  "edit-card": PencilSimple,
+  "edit-card": Pencil,
   "retire-card": Archive,
-  edit: PencilSimple,
+  edit: Pencil,
   author: User,
   // The iPhone's Filter sheet (Kind, Skill, Author) and a row's Select.
-  kind: Stack,
+  kind: Layers,
   skill: Target,
   select: Circle,
   pin: Pin,
@@ -31,65 +31,65 @@ const BY_ID: Record<string, Icon> = {
   down: ArrowDown,
   skills: Target,
   move: Folder,
-  importance: Stack,
-  toread: PixelBook,
+  importance: Layers,
+  toread: BookOpen,
   done: Check,
   finish: Check,
-  original: ArrowSquareOut,
+  original: ExternalLink,
   site: Globe,
-  link: LinkSimple,
+  link: Link,
   reveal: Folder,
   copy: Copy,
   "copy-highlight": Copy,
-  path: Path,
+  path: Route,
   show: Eye,
-  column: EyeSlash,
-  lessons: Stack,
-  reimport: ArrowClockwise,
-  "page-text": TextAlignLeft,
+  column: EyeOff,
+  lessons: Layers,
+  reimport: RotateCw,
+  "page-text": AlignLeft,
   listen: Headphones,
   // A recording attached to the book: the clip, apart from the headphones of Listen in the same menu.
   audiobook: Paperclip,
-  "audiobook-remove": Trash,
-  "card-here": PixelGem,
-  exercise: PixelTry,
-  collected: PixelQuestion,
-  find: MagnifyingGlass,
-  search: MagnifyingGlass,
+  "audiobook-remove": Trash2,
+  "card-here": Gem,
+  exercise: Dumbbell,
+  collected: CircleHelp,
+  find: Search,
+  search: Search,
   "cut-text": Scissors,
   // A highlight's right-click menu in the reader.
-  page: PixelPage,
+  page: FileText,
   "play-here": Play,
   "look-up": BookOpenText,
   "remove-highlight": Eraser,
-  remove: Trash,
-  type: Quotes,
+  remove: Trash2,
+  type: Quote,
   archive: Archive,
-  restore: ArrowCounterClockwise,
-  unarchive: ArrowCounterClockwise,
-  delete: Trash,
+  restore: RotateCcw,
+  unarchive: RotateCcw,
+  delete: Trash2,
   read: Check,
   "read-later": Clock,
   follow: Rss,
-  mute: EyeSlash,
+  mute: EyeOff,
   unfollow: X,
   new: Plus,
   "new-skill": Plus,
   "new-collection": Folder,
   add: Plus,
-  ask: PixelQuestion,
-  answer: ChatCircleDots,
-  research: MagnifyingGlass,
-  jump: Quotes,
+  ask: CircleHelp,
+  answer: MessageCircleMore,
+  research: Search,
+  jump: Quote,
   asked: Signpost,
   dismiss: X,
   status: Check,
   check: Check,
-  reflect: NotePencil,
+  reflect: NotebookPen,
   change: Keyboard,
-  reset: ArrowCounterClockwise,
+  reset: RotateCcw,
   // The note's block and table menus (Notion's, which draw one too).
-  turn: ArrowClockwise,
+  turn: RotateCw,
   duplicate: Copy,
   "row-above": Plus,
   "row-below": Plus,
@@ -99,14 +99,14 @@ const BY_ID: Record<string, Icon> = {
   "row-down": ArrowDown,
   "col-move-left": ArrowLeft,
   "col-move-right": ArrowRight,
-  "row-delete": Trash,
-  "col-delete": Trash,
+  "row-delete": Trash2,
+  "col-delete": Trash2,
 };
 
-const BY_LABEL: Record<string, Icon> = {
-  Restore: ArrowCounterClockwise,
-  Reopen: ArrowCounterClockwise,
-  "Not tried yet": ArrowCounterClockwise,
+const BY_LABEL: Record<string, LucideIcon> = {
+  Restore: RotateCcw,
+  Reopen: RotateCcw,
+  "Not tried yet": RotateCcw,
   "Mark unread": Circle,
   "Remove highlight": Eraser,
   "Remove shortcut": X,
@@ -114,4 +114,4 @@ const BY_LABEL: Record<string, Icon> = {
   "Stop listening": Headphones,
 };
 
-export const menuIcon = (a: Pick<MenuAction, "id" | "label">): Icon | undefined => BY_LABEL[a.label] ?? BY_ID[a.id];
+export const menuIcon = (a: Pick<MenuAction, "id" | "label">): LucideIcon | undefined => BY_LABEL[a.label] ?? BY_ID[a.id];
