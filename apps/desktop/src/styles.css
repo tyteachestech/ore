@@ -2378,7 +2378,7 @@ button.try-card:hover { background: var(--bg-hover); }
 
 /* Home (D58): Apple Fitness's ring for the goal, Linear's filter chips for the skill pick. */
 .home { flex: 1; overflow-y: auto; overscroll-behavior: none; padding: 20px 32px var(--mole-room); }
-/* One column in the middle of the window (D-new-home-column): at 1120px in two columns the reading list held the
+/* One column in the middle of the window (D445): at 1120px in two columns the reading list held the
    left edge and the skills the right, with nothing between. The skills follow in two short columns. */
 .home > section, .home-cols { max-width: 720px; margin: 0 auto; }
 .home-cols { margin-top: 28px; }

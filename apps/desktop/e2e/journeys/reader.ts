@@ -275,7 +275,7 @@ journey("reader: after a jump or a long scroll a chip goes back to where he was,
   }, 2000).catch(async (e) => { throw new Error(`${(e as Error).message}: ${JSON.stringify(still)} became ${JSON.stringify(await passage())}`); });
   await page.evaluate(() => void (document.querySelector<HTMLElement>(".doc-head")!.style.paddingTop = ""));
   // Says where it ended up, as the step above does: the bare timeout could not tell a passage a few px off from one
-  // that never came back (F-new-shrink-back).
+  // that never came back (F2264).
   await until("and as it shrinks back", async () => {
     const now = await passage();
     return now.words === still.words && Math.abs(now.at - still.at) < 4;

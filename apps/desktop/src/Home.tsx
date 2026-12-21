@@ -534,7 +534,7 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
         </p>
       )}
 
-      {/* Under Today, one column in the middle of the window (D-new-home-column): what to read, then the skills. */}
+      {/* Under Today, one column in the middle of the window (D445): what to read, then the skills. */}
       <div className="home-cols">
       {/* Once Today is drawn (or has failed), as the skill tiles: drawn before, the rows jumped down under his
           pointer as Today came in, and a click aimed at one landed beside it. */}

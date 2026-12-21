@@ -799,7 +799,7 @@ journey("What to review: a list longer than its box fades its last row, and not 
 });
 
 journey("Home and What to review: each skill's ring, numbers and gems keep their columns down the list (F439)", async (page) => {
-  // Home's skills stand in two columns (D-new-home-column), so a tile's parts are measured from its own left edge.
+  // Home's skills stand in two columns (D445), so a tile's parts are measured from its own left edge.
   const lefts = (rows: string, parts: string) =>
     page.evaluate(([rows, parts]) => [...document.querySelectorAll(rows!)].map((r) => [...r.querySelectorAll(parts!)].map((c) => `${c.className.split(" ")[0]}@${Math.round(c.getBoundingClientRect().left - (r.closest(".home-skill")?.getBoundingClientRect().left ?? 0))}`)).flat(), [rows, parts]);
   const oneColumnEach = (found: string[]) => {

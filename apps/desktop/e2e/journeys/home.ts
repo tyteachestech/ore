@@ -118,7 +118,7 @@ journey("Home: today's minutes are the big number, and the goal ring stands unfr
   if (!look.centered || !look.beside) throw new Error(`Home's goal and button: ${JSON.stringify(look)}`);
 });
 
-journey("Home: one column in the middle of the window, clear of the mole (D-new-home-column)", async (page) => {
+journey("Home: one column in the middle of the window, clear of the mole (D445)", async (page) => {
   await page.locator(".home-read").first().waitFor();
   await page.locator(".home-skill").first().waitFor();
   const look = await page.evaluate(() => {

@@ -299,7 +299,7 @@ journey("a key typed on a highlight that has a note goes in after its words, not
   await page.keyboard.press("Escape");
   await popup.waitFor({ state: "hidden" });
   await select(page, "The spine forces cause and effect");
-  // A bare timeout here said nothing (F-new-popup-note-late): say whether the popup opened and what its note held.
+  // A bare timeout here said nothing (F2265): say whether the popup opened and what its note held.
   await until("the popup shows its note", async () => (await note.inputValue()) === "Why this order").catch(async (e) => {
     const open = await popup.isVisible();
     throw new Error(`${(e as Error).message} (popup ${open ? "open" : "closed"}, note ${open ? JSON.stringify(await note.inputValue().catch(() => "?")) : "n/a"}, highlights on the page ${await page.locator(".doc mark").count()})`);
