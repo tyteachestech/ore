@@ -476,7 +476,7 @@ journey("skill page at its worst (D440, D442): an empty skill opens on Start wit
   await ore("edit", made.id, "--skills", "");
 });
 
-journey("skill note, empty: a click on its one empty line always gives the caret, also after Esc selected the line, and typing lands (F-new-empty-line-click)", async (page) => {
+journey("skill note, empty: a click on its one empty line always gives the caret, also after Esc selected the line, and typing lands (F2269)", async (page) => {
   await ore("skills", "add", "Empty Note Skill");
   await page.reload();
   await page.locator(".sidebar .side-item", { hasText: "Empty Note Skill" }).first().click();
