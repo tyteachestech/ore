@@ -327,7 +327,10 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
     const last = () => !line.current || n >= line.current.files.length - 1;
     // Only once the file is read: before then currentTime is 0, not where he stopped.
     let loaded = false;
-    now.current = () => (coming.current ? coming.current.to : !(a.duration || moved.current) ? from : line.current ? lineTime(line.current, n, a.currentTime) : a.currentTime);
+    // Where a move still under way is going (F2263): a second L before the first has landed counts from there, not
+    // from a clock the player has not moved yet.
+    let aim: number | null = null;
+    now.current = () => (coming.current ? coming.current.to : aim !== null && a.seeking ? aim : !(a.duration || moved.current) ? from : line.current ? lineTime(line.current, n, a.currentTime) : a.currentTime);
     const persist = () => loaded && save(posKey, String(resumeAt(now.current!(), total(), a.ended && last())));
     // A file that never comes (a stalled disk or address, a part not yet synced) says so after a video's wait,
     // with Try again (Codex sweep 5).
@@ -338,6 +341,7 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
     };
     const part = (k: number, to: number, play: boolean) => {
       n = k;
+      aim = null;
       coming.current = { to, play };
       a.src = url(line.current!.files[k]!.file);
       a.load();
@@ -348,7 +352,7 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
       const to = Math.max(0, all ? Math.min(t, all.length) : Math.min(t, a.duration || t));
       setElapsed(Math.floor(to));
       if (all && (coming.current || partAt(all, to) !== n)) part(partAt(all, to), to, coming.current ? coming.current.play : !a.paused);
-      else a.currentTime = to - off();
+      else (a.currentTime = to - off()), (aim = to);
       if (!look && (all || a.duration)) save(posKey, String(resumeAt(to, total(), false)));
     };
     const on: Record<string, () => void> = {
@@ -363,6 +367,8 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
         setError(null); // A late file or a seek back to a readable part replaces the failed one.
         if (play) void a.play().catch(() => setPlaying(false));
       },
+      // The move has landed: the player's own clock is right again, also for a move made some other way.
+      seeked: () => void (aim = null),
       play: () => (setPlaying(true), setStarted(true), setEnded(false)),
       // Not between a book's parts (a file that plays out says it paused, then that it ended): the next one is on
       // its way, and the player never says it stopped.

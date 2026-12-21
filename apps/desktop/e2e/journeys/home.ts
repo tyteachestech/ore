@@ -118,6 +118,18 @@ journey("Home: today's minutes are the big number, and the goal ring stands unfr
   if (!look.centered || !look.beside) throw new Error(`Home's goal and button: ${JSON.stringify(look)}`);
 });
 
+journey("Home: one column in the middle of the window, clear of the mole (D445)", async (page) => {
+  await page.locator(".home-read").first().waitFor();
+  await page.locator(".home-skill").first().waitFor();
+  const look = await page.evaluate(() => {
+    const rect = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
+    const main = rect(".home"), column = rect(".home-cols"), mole = document.querySelector(".tutor-bubble")?.getBoundingClientRect();
+    return { left: column.left - main.left, right: main.right - column.right, width: column.width, mole: mole ? mole.left - column.right : null };
+  });
+  if (Math.abs(look.left - look.right) > 2 || look.width > 720) throw new Error(`Home's column is not centred: ${JSON.stringify(look)}`);
+  if (look.mole !== null && look.mole < 0) throw new Error(`the mole sits on Home's column: ${JSON.stringify(look)}`);
+});
+
 journey("Home: 9 minutes 33 seconds shows 9 of 10 min (F877) in one accessible heading and a long plan fits (F1322, F1323)", async (page) => {
   await page.route(/\/ore$/, async (route) => {
     if (route.request().postDataJSON().args[0] !== "today") return route.fallback();

@@ -272,3 +272,40 @@ test("an owed episode's file that hasn't loaded says its transcript is on its wa
   expect(said(true)).toContain("Its transcript is on its way.");
   expect(said(false)).toContain("Its transcript is below.");
 });
+
+// F2263: a player whose move is still under way can answer with the time it has not left yet (seen on Linux
+// WebKit on CI). L pressed twice quickly then went on 30 s, not 60: the second press counted from the old time.
+test("a second skip while the first move is still under way counts from where the first is going (F2263)", () => {
+  /** A player that keeps answering with its old time until its move lands. */
+  class SlowAudio extends FakeAudio {
+    seeking = false;
+    private at = 0;
+    private to = 0;
+    constructor(src: string) {
+      super(src);
+      Object.defineProperty(this, "currentTime", { get: () => this.at, set: (t: number) => ((this.to = t), (this.seeking = true)) });
+    }
+    land() {
+      this.at = this.to;
+      this.seeking = false;
+      this.dispatchEvent(new Event("seeked"));
+    }
+  }
+  (globalThis as Record<string, unknown>).Audio = SlowAudio;
+  try {
+    let player: ReturnType<typeof useAudio> | undefined;
+    const App = () => ((player = useAudio("data:audio/mpeg;base64,", "slow")), null);
+    const root = createRoot(document.createElement("div"));
+    act(() => root.render(<App />));
+    const a = FakeAudio.last as SlowAudio;
+    act(() => a.loaded(600));
+    act(() => player!.skip(30));
+    act(() => player!.skip(30));
+    act(() => a.land());
+    expect(a.currentTime).toBe(60);
+    expect(player!.time()).toBe(60);
+    act(() => root.unmount());
+  } finally {
+    (globalThis as Record<string, unknown>).Audio = FakeAudio;
+  }
+});

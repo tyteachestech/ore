@@ -2378,17 +2378,27 @@ button.try-card:hover { background: var(--bg-hover); }
 
 /* Home (D58): Apple Fitness's ring for the goal, Linear's filter chips for the skill pick. */
 .home { flex: 1; overflow-y: auto; overscroll-behavior: none; padding: 20px 32px var(--mole-room); }
-.home > section, .home-cols { max-width: 1120px; margin: 0 auto; }
-.home-cols { display: grid; margin-top: 28px; }
-.home-cols.dragging { user-select: none; -webkit-user-select: none; cursor: col-resize; }
-.home-cols.dragging .col-divider::after { background: var(--accent); }
+/* One column in the middle of the window (D445): at 1120px in two columns the reading list held the
+   left edge and the skills the right, with nothing between. The skills follow in two short columns. */
+.home > section, .home-cols { max-width: 720px; margin: 0 auto; }
+.home-cols { margin-top: 28px; }
+.home-skill-col { margin-top: 28px; }
 .home-skill-col > div:first-child .home-h { margin-top: 0; }
-@media (max-width: 1000px) { .home-cols { display: block; } .home-cols .col-divider { display: none; } .home-skill-col { margin-top: 28px; } }
+@media (min-width: 761px) {
+  :root:not(.phone) .home-skill-col { columns: 2; column-gap: 40px; }
+  :root:not(.phone) .home-skill-col > div { break-inside: avoid; }
+  :root:not(.phone) .home-skill-col > div .home-h { margin-top: 0; padding-top: 0; }
+  :root:not(.phone) .home-skill-col > div { margin-bottom: 26px; }
+  /* One collection (or skills in none): its skills fill both columns instead of leaving the right one empty. */
+  :root:not(.phone) .home-skill-col > div:only-child { break-inside: auto; margin-bottom: 0; }
+  :root:not(.phone) .home-skill-col > div:only-child .home-h { break-after: avoid; }
+  :root:not(.phone) .home-skill-col > div:only-child .home-skill { break-inside: avoid; }
+}
 .home-today { border-radius: 12px; background: var(--bg-card); --skill: var(--c-green); box-shadow: var(--lift); }
 /* Start alongside today's minutes. The week follows the skills column, wrapping below the pair in a narrow window. */
 .home-goal, .home-goal-text { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; }
 .home-goal-text { flex: 1 1 320px; min-width: 0; }
-.home-routine { width: clamp(264px, (100% - 20px) * var(--home-side), 420px); max-width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 24px; }
+.home-routine { width: 264px; max-width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 24px; }
 .home-routine .home-gear { grid-column: 2; grid-row: 1 / 3; }
 /* Leave the dots clear of both "<1" and a long session. The circle grows with the numeral in Dynamic Type. */
 .home-progress { display: grid; align-items: center; --diameter: max(1.8em, var(--digits) * 1ch + 0.7em); }
@@ -3501,8 +3511,6 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone .home-goal-text > .home-short { flex: 1 0 100%; height: 48px; border-radius: 999px; font: 600 16px var(--font); letter-spacing: 0; }
 @media (max-width: 350px) { .phone .home-goal-text { column-gap: 12px; } }
 .phone .home-cont { border: 0; padding: 0; margin-top: 0; }
-.phone .home-cols { display: block; }
-.phone .home-cols .col-divider { display: none; }
 .phone .home-h { margin: 36px 0 0; }
 .phone .home-read { margin: 0; }
 /* A title gets the row's whole width beside the picture on two lines (Tyler's pick C, 2026-11-13). The picture is as

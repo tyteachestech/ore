@@ -13,7 +13,6 @@ import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { DotBar, ThumbLine, minutes, minutesText, Ring } from "./Ring";
 import { dueSkills, knowsDue, lastToday, pickerSkills, rememberToday, ReviewPick } from "./ReviewPick";
 import { archivedOnly, SkillChips, skillGroups, SkillPicker } from "./Skills";
-import { useSplit } from "./split";
 import { Thumb, thumbSrc } from "./Thumb";
 import { siteOf } from "./details";
 import { kindOf } from "./filters";
@@ -433,8 +432,6 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
     focusQuietly(el);
   };
 
-  const split = useSplit("ore.home-split", 1 / 3);
-  const two = reading.length > 0 && shown.length > 0 && !!today;
   // The phone already shows a status until the lists arrive. Today's numbers can take longer.
   const waitingForToday = !today && !error;
   const opening = useLate(waitingForToday, 300);
@@ -461,7 +458,7 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
           </div>
         )}
         {today && (
-          <div className="home-goal" style={{ "--home-side": two ? split.side : 1 / 3 } as CSSProperties}>
+          <div className="home-goal">
             <div className="home-goal-text">
               <div className="home-progress" style={{ "--digits": elapsed.length } as CSSProperties}>
                 <Ring value={today.goal_ms ? today.active_ms / today.goal_ms : 0} met={today.met} size={72} label={null} />
@@ -537,8 +534,8 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
         </p>
       )}
 
-      {/* Under Today: what to read on the left, skills on the right, split by a bar he can drag (as on the skill page). */}
-      <div className={`home-cols${split.dragging ? " dragging" : ""}`} style={two ? { gridTemplateColumns: `minmax(0, ${1 - split.side}fr) 20px minmax(0, ${split.side}fr)` } : undefined}>
+      {/* Under Today, one column in the middle of the window (D445): what to read, then the skills. */}
+      <div className="home-cols">
       {/* Once Today is drawn (or has failed), as the skill tiles: drawn before, the rows jumped down under his
           pointer as Today came in, and a click aimed at one landed beside it. */}
       {reading.length > 0 && (today || error) && (
@@ -631,11 +628,6 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
         </section>
       )}
 
-      {two && (
-        <Hint text="Drag to resize · double-click to reset">
-          <div className="col-divider" role="separator" aria-orientation="vertical" aria-label="Resize columns" {...split.divider} />
-        </Hint>
-      )}
       {shown.length > 0 && today && (
         <section className="home-skill-col" aria-label="Skills">
           {skillGroups(shown).map((g) => (
