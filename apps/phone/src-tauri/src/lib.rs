@@ -43,7 +43,7 @@ async fn library_dir(app: tauri::AppHandle) -> Result<Option<Location>, String> 
 
 #[tauri::command]
 async fn library_scan(root: String) -> Scan {
-    scan::scan(Path::new(&root), true, |_| {})
+    scan::scan(Path::new(&root))
 }
 
 /// Each file's text (a picture as a data URL), or None if it went away.

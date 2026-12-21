@@ -7,7 +7,7 @@ test("the phone checks the chosen folder while the screen loads and lists it onc
   const calls: string[] = [];
   const share = Promise.withResolvers<number>();
   const listed = Promise.withResolvers<void>();
-  const listing = Promise.withResolvers<{ files: never[]; waiting: never[] }>();
+  const listing = Promise.withResolvers<{ files: never[] }>();
   const phone = phoneOpening(async <T>(cmd: string, args: unknown) => {
     calls.push(cmd);
     if (cmd === "library_dir") return local as T;
@@ -23,8 +23,8 @@ test("the phone checks the chosen folder while the screen loads and lists it onc
   expect(calls).toEqual(["library_dir", "share_inbox", "library_scan"]);
   const folder = await phone.directory();
   expect(await phone.directory()).toBe(folder);
-  listing.resolve({ files: [], waiting: [] });
-  expect(await folder!.firstScan()).toEqual({ files: [], waiting: [], startedAt: expect.any(Number) });
+  listing.resolve({ files: [] });
+  expect(await folder!.firstScan()).toEqual({ files: [], startedAt: expect.any(Number) });
   expect(calls).toEqual(["library_dir", "share_inbox", "library_scan"]);
 });
 
@@ -35,7 +35,7 @@ test("a library that fails to open leaves shares untouched and is asked again", 
     calls.push(cmd);
     if (cmd === "library_dir" && ++tries === 1) throw new Error("Locked");
     if (cmd === "library_dir") return local as T;
-    return (cmd === "library_scan" ? { files: [], waiting: [] } : 0) as T;
+    return (cmd === "library_scan" ? { files: [] } : 0) as T;
   });
   await expect(phone.directory()).rejects.toThrow("Locked");
   expect(calls).toEqual(["library_dir"]);
@@ -51,13 +51,13 @@ test("an early listing failure reaches the first command and a later mount reads
     if (cmd === "library_dir") return local as T;
     if (cmd === "share_inbox") return 0 as T;
     if (++lists === 1) throw new Error("Folder locked");
-    return { files: [], waiting: [] } as T;
+    return { files: [] } as T;
   });
   await phone.prepare();
   const folder = await phone.directory();
   await expect(folder!.firstScan()).rejects.toThrow("Folder locked");
   expect(lists).toBe(1);
-  expect(await (await phone.directory())!.firstScan()).toEqual({ files: [], waiting: [], startedAt: expect.any(Number) });
+  expect(await (await phone.directory())!.firstScan()).toEqual({ files: [], startedAt: expect.any(Number) });
   expect(lists).toBe(2);
 });
 
@@ -69,7 +69,7 @@ test("after suspension during launch the first phone command sees files added si
     if (cmd === "library_dir") return local as T;
     if (cmd === "share_inbox") return 0 as T;
     early.resolve();
-    return { waiting: [], files: files.map((f) => [f, 100, f]) } as T;
+    return { files: files.map((f) => [f, 100, f]) } as T;
   });
   try {
     setSystemTime(new Date("2026-11-01T15:20:00Z"));
