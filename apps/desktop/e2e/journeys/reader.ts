@@ -1421,7 +1421,7 @@ journey("reader: a source with pictures above his place reopens on the passage h
     await page.reload();
     await openSource(page, "Pictures above the place");
     await until(`Passage 100 is back at the top (${was}px down)`, async () => Math.abs((await offset()) - was) <= 4).catch(async (e: Error) => {
-      // F-new-pictures-place: where it stood instead, and what had a height by then.
+      // F2267: where it stood instead, and what had a height by then.
       const seen = await page.evaluate(() => {
         const pane = document.querySelector<HTMLElement>(".reader-scroll")!;
         const top = (el: Element | null) => (el ? Math.round(el.getBoundingClientRect().top - pane.getBoundingClientRect().top) : null);
