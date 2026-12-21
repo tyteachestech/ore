@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { PICK_CHANGED, PLAN_CHANGED } from "../../../packages/core/src/marks";
-import { CaretRight, Plus, Target } from "./icons";
+import { ChevronRight as CaretRight, Plus, Target } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
+import { cn } from "@/lib/utils";
+import { FLAT, GHOST, PRIMARY } from "./review-ui";
+
 import { Rehearsal, hasRehearsal } from "./Rehearsal";
 import { Grow } from "./Grow";
 import { Stale } from "./history";
@@ -261,13 +266,13 @@ function TechniqueStatus({ tries }: { tries: Tries }) {
   if (tries.error) return (
     <div className="empty-state err" role="alert">
       <p>{tries.error}</p>
-      <button className="pill-btn" disabled={tries.retrying} onClick={tries.retry}
+      <Button className={cn("pill-btn", PRIMARY)} disabled={tries.retrying} onClick={tries.retry}
         onPointerDown={e => {
           // Retry is part of recovering this edit. Don't blur and submit it.
           if (document.activeElement?.closest(".try-page .plan-line")) e.preventDefault();
         }}>
         {tries.retrying ? <Working stage="read" label="Checking…" /> : "Try again"}
-      </button>
+      </Button>
     </div>
   );
   return waiting && late ? <p className="quiet"><Working stage="read" label="Loading techniques…" /></p> : null;
@@ -304,7 +309,7 @@ export function Did({ t, onSave, onClose, onAgain, skip, onEscape }: { t: Try; o
   const canMine = usesOf(t) >= MINE_FROM;
   return (
     <div className="try-did">
-      <Grow
+      <Grow ui
         ref={field}
         className="field"
         aria-label="How did it go?"
@@ -327,16 +332,16 @@ export function Did({ t, onSave, onClose, onAgain, skip, onEscape }: { t: Try; o
       />
       <div className="try-did-actions">
         <Hint text="Keep using it: it stays the one you’re trying">
-          <button className="settings-btn" onClick={() => save(false)}>{skip ? "Save" : "Again"}</button>
+          <Button variant="outline" size="sm" className={cn("settings-btn", FLAT)} onClick={() => save(false)}>{skip ? "Save" : "Again"}</Button>
         </Hint>
         {canMine && (
           <Hint text="You can do this now: it becomes a tool beside your goal">
-            <button className="settings-btn" onClick={() => save(true)}>It’s mine</button>
+            <Button variant="outline" size="sm" className={cn("settings-btn", FLAT)} onClick={() => save(true)}>It’s mine</Button>
           </Hint>
         )}
         {skip && (
           <Hint text={onEscape ? skip : <>{skip} <kbd>Esc</kbd></>}>
-            <button className="settings-btn" onClick={onClose}>{skip}</button>
+            <Button variant="outline" size="sm" className={cn("settings-btn", FLAT)} onClick={onClose}>{skip}</Button>
           </Hint>
         )}
       </div>
@@ -356,7 +361,7 @@ export function TryingNow({ tries, onSub, head }: { tries: Tries; onSub: (s: Sub
   const door = (
     <Hint text="Everything you marked to try, and your tools">
       <button className="forge-door" onClick={() => onSub("forge")}>
-        Forge <CaretRight size={10} weight="bold" aria-hidden="true" />
+        Forge <CaretRight size={10} aria-hidden="true" />
       </button>
     </Hint>
   );
@@ -416,17 +421,23 @@ export function Tools({ tries, onSub }: { tries: Tries; onSub: (s: Sub) => void 
 /** The way back up: the skill, then the Forge on a try's page. */
 function Crumbs({ skill, here, onSub }: { skill: Skill; here: string; onSub: (s: Sub) => void }) {
   return (
-    <nav className="crumbs" aria-label="Where you are">
-      <button onClick={() => onSub(null)}>{skill.name}</button>
-      <CaretRight size={10} weight="bold" aria-hidden="true" />
-      {here === "Forge" ? <span aria-current="page">Forge</span> : (
-        <>
-          <button onClick={() => onSub("forge")}>Forge</button>
-          <CaretRight size={10} weight="bold" aria-hidden="true" />
-          <span aria-current="page">{here}</span>
-        </>
-      )}
-    </nav>
+    <Breadcrumb className="crumbs" aria-label="Where you are">
+      <BreadcrumbList className="gap-1 text-xs sm:gap-1">
+        <BreadcrumbItem>
+          <BreadcrumbLink asChild><button className="rounded-md px-1.5 py-0.5 hover:bg-accent/50" onClick={() => onSub(null)}>{skill.name}</button></BreadcrumbLink>
+        </BreadcrumbItem>
+        <BreadcrumbSeparator />
+        {here === "Forge" ? <BreadcrumbItem><BreadcrumbPage role={undefined} aria-disabled={undefined}>Forge</BreadcrumbPage></BreadcrumbItem> : (
+          <>
+            <BreadcrumbItem>
+              <BreadcrumbLink asChild><button className="rounded-md px-1.5 py-0.5 hover:bg-accent/50" onClick={() => onSub("forge")}>Forge</button></BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem><BreadcrumbPage role={undefined} aria-disabled={undefined}>{here}</BreadcrumbPage></BreadcrumbItem>
+          </>
+        )}
+      </BreadcrumbList>
+    </Breadcrumb>
   );
 }
 
@@ -458,12 +469,12 @@ export function Forge({ skill, tries, onSub }: { skill: Skill; tries: Tries; onS
     return (
       <WithMenu key={t.id} actions={actions} hold>
         <div className="forge-row" data-state={t.status === "done" ? "mine" : t.active ? "now" : "waiting"}>
-          <button className="forge-open" data-find="" onClick={open} onKeyDown={moveRow}>
+          <button className="forge-open rounded-md hover:bg-accent/50" data-find="" onClick={open} onKeyDown={moveRow}>
             {t.status === "done" ? <Pick /> : <Stone uses={usesOf(t)} waiting={!t.active} />}
             <span className="try-do">{tryLabel(t)}</span>
             {t.when && <span className="try-when">{t.when}</span>}
           </button>
-          {t.status === "open" && !t.active && <button className="settings-btn forge-pick" onClick={() => void tries.pick(t)}>Try this now</button>}
+          {t.status === "open" && !t.active && <Button variant="outline" size="sm" className={cn("settings-btn forge-pick", FLAT)} onClick={() => void tries.pick(t)}>Try this now</Button>}
           <MoreButton label="Try actions" actions={actions} />
         </div>
       </WithMenu>
@@ -482,14 +493,14 @@ export function Forge({ skill, tries, onSub }: { skill: Skill; tries: Tries; onS
       <div className="forge-head">
         <Crumbs skill={skill} here="Forge" onSub={onSub} />
         <Hint text="Add something to try">
-          <button className="icon-btn" aria-label="Add something to try" onClick={() => setAdding(true)}>
-            <Plus size={14} weight="bold" aria-hidden="true" />
-          </button>
+          <Button variant="ghost" size="icon-sm" className={cn("icon-btn", GHOST)} aria-label="Add something to try" onClick={() => setAdding(true)}>
+            <Plus aria-hidden="true" />
+          </Button>
         </Hint>
       </div>
       {skill.goal && (
         <p className="forge-goal">
-          <Target size={15} weight="bold" aria-hidden="true" />
+          <Target size={15} aria-hidden="true" />
           <span>{skill.goal}</span>
         </p>
       )}
@@ -537,11 +548,11 @@ function AddTry({ skill, onAdd, onClose }: { skill: string; onAdd: (plan: string
   };
   return (
     <div className="forge-add">
-      <Grow ref={first} className="field" aria-label="I’ll…" placeholder="I’ll…" value={plan} onChange={(e) => setPlan(e.target.value)} onKeyDown={keys} />
-      <Grow className="field" aria-label="When…" placeholder="when…" value={when} onChange={(e) => setWhen(e.target.value)} onKeyDown={keys} />
+      <Grow ui ref={first} className="field" aria-label="I’ll…" placeholder="I’ll…" value={plan} onChange={(e) => setPlan(e.target.value)} onKeyDown={keys} />
+      <Grow ui className="field" aria-label="When…" placeholder="when…" value={when} onChange={(e) => setWhen(e.target.value)} onKeyDown={keys} />
       {/* The pointer's way to add it, as the Add box's ↵ Add is (F306). */}
       <Hint text={<>Add <kbd>↵</kbd></>}>
-        <button className="settings-btn" disabled={!plan.trim()} onClick={add}>Add</button>
+        <Button variant="outline" size="sm" className={cn("settings-btn", FLAT)} disabled={!plan.trim()} onClick={add}>Add</Button>
       </Hint>
     </div>
   );
@@ -593,7 +604,7 @@ function PlanField({ label, hint, value, draftKey, onSave }: { label: string; hi
   return (
     <label className="plan-line">
       <span>{label}</span>
-      <Grow
+      <Grow ui
         className="field"
         placeholder={hint}
         value={v}
@@ -685,7 +696,7 @@ export function TryPage({ skill, t, tries, onSub, onPassage, onReview }: { skill
           <Path t={t} fresh={forged} />
           {!mine && !did && (
             <Hint text="Practice from memory before you try this for real">
-              <button className="settings-btn try-rehearse" onClick={() => setRehearsing(true)}>{rehearse}</button>
+              <Button variant="outline" size="sm" className={cn("settings-btn try-rehearse", FLAT)} onClick={() => setRehearsing(true)}>{rehearse}</Button>
             </Hint>
           )}
           <div className="plan">
@@ -734,9 +745,9 @@ export function TryPage({ skill, t, tries, onSub, onPassage, onReview }: { skill
             (did ? (
               <Did t={t} onClose={() => setDid(false)} onAgain={focusWhen} onSave={(text, isMine) => tries.did(t, text, isMine)} />
             ) : t.active ? (
-              <button className="pill-btn small try-go" onClick={() => setDid(true)}>I did it</button>
+              <Button size="sm" className={cn("pill-btn small try-go", PRIMARY)} onClick={() => setDid(true)}>I did it</Button>
             ) : (
-              <button className="pill-btn small try-go" onClick={() => void tries.pick(t)}>Try this now</button>
+              <Button size="sm" className={cn("pill-btn small try-go", PRIMARY)} onClick={() => void tries.pick(t)}>Try this now</Button>
             ))}
         </div>
         {!t.point && (

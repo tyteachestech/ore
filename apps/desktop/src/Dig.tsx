@@ -3,7 +3,12 @@ import { localDay } from "../../../packages/core/src/ids";
 import { Stone } from "./Forge";
 import { Grow } from "./Grow";
 import { Hint } from "./Hint";
-import { X } from "./icons";
+import { X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { Kbd } from "@/components/ui/kbd";
+import { FLAT, GHOST, KBD_ON_PRIMARY, NO_PHONE_KBD, PRIMARY } from "./review-ui";
+
 import { is, label, useKeymap } from "./keys";
 import { Mole } from "./Mole";
 import { ore, opt, PHONE, type Skill } from "./ore";
@@ -197,27 +202,27 @@ export function DigPopup({ skill, blocked, append, notify, onPassage, onClose }:
   return (
     <Trap>
       <div className="overlay recall" data-color={skill.color} onMouseDown={(e) => e.target === e.currentTarget && step === "write" && !text.trim() && onClose()}>
-        <section ref={panel} className="panel skill-recall dig" data-gives-back="" role="dialog" aria-modal="true" aria-labelledby="dig-title" data-step={step}>
+        <section ref={panel} className="panel skill-recall dig ui rounded-lg border bg-background text-foreground shadow-lg" data-gives-back="" role="dialog" aria-modal="true" aria-labelledby="dig-title" data-step={step}>
           <header className="skill-recall-head">
             <SkillChip skill={skill} />
             <span className="quiet">Dig, from memory</span>
             <Hint text={<>Close <kbd>Esc</kbd></>}>
-              <button className="skill-recall-close" aria-label="Close" onClick={close}>
-                <X size={14} weight="bold" aria-hidden="true" />
-              </button>
+              <Button variant="ghost" size="icon-sm" className={cn("skill-recall-close", GHOST)} aria-label="Close" onClick={close}>
+                <X aria-hidden="true" />
+              </Button>
             </Hint>
           </header>
-          <h2 id="dig-title">{skill.goal}</h2>
+          <h2 id="dig-title" className="font-sans font-semibold tracking-tight">{skill.goal}</h2>
           {step === "write" && looked && (
             <>
-              <Grow ref={field} className="field" aria-label="What you remember" value={text} onChange={(e) => setText(e.target.value)} readOnly={!!busy} spellCheck />
+              <Grow ui ref={field} className="field" aria-label="What you remember" value={text} onChange={(e) => setText(e.target.value)} readOnly={!!busy} spellCheck />
               <div className="skill-recall-foot">
-                <button onClick={onClose}>
-                  Cancel <kbd>Esc</kbd>
-                </button>
-                <button className="pill-btn" onClick={() => void save()} disabled={!text.trim() || !!busy}>
-                  {busy ? "Saving…" : "Done"} <kbd>{label(keys.finish)}</kbd>
-                </button>
+                <Button variant="ghost" className={GHOST} onClick={onClose}>
+                  Cancel <Kbd className={NO_PHONE_KBD}>Esc</Kbd>
+                </Button>
+                <Button className={cn("pill-btn", PRIMARY)} onClick={() => void save()} disabled={!text.trim() || !!busy}>
+                  {busy ? "Saving…" : "Done"} <Kbd className={KBD_ON_PRIMARY}>{label(keys.finish)}</Kbd>
+                </Button>
               </div>
             </>
           )}
@@ -232,7 +237,7 @@ export function DigPopup({ skill, blocked, append, notify, onPassage, onClose }:
             <div className="dig-mole" role="alert">
               <Mole bare size={32} mood="sad" />
               <span>The mole couldn’t read it. Your words are in your note.</span>
-              <button className="settings-btn" onClick={failed}>Try again</button>
+              <Button variant="outline" size="sm" className={cn("settings-btn", FLAT)} onClick={failed}>Try again</Button>
             </div>
           )}
           {ask && (
@@ -241,12 +246,12 @@ export function DigPopup({ skill, blocked, append, notify, onPassage, onClose }:
                 <Mole bare size={32} mood="curious" />
                 <span>{ask.q}</span>
               </p>
-              <Grow ref={field} className="field dig-a" aria-label="Your answer" value={answer} onChange={(e) => setAnswer(e.target.value)} spellCheck />
+              <Grow ui ref={field} className="field dig-a" aria-label="Your answer" value={answer} onChange={(e) => setAnswer(e.target.value)} spellCheck />
               <div className="skill-recall-foot">
-                <button onClick={() => reply("")}>Skip</button>
-                <button className="pill-btn" onClick={() => reply(answer)} disabled={!answer.trim()}>
-                  Answer <kbd>{label(keys.finish)}</kbd>
-                </button>
+                <Button variant="ghost" className={GHOST} onClick={() => reply("")}>Skip</Button>
+                <Button className={cn("pill-btn", PRIMARY)} onClick={() => reply(answer)} disabled={!answer.trim()}>
+                  Answer <Kbd className={KBD_ON_PRIMARY}>{label(keys.finish)}</Kbd>
+                </Button>
               </div>
             </>
           )}
@@ -273,9 +278,9 @@ export function DigPopup({ skill, blocked, append, notify, onPassage, onClose }:
               {/* Nothing was checked: say it is saved and why, or it ends with no word (real-use rounds 16 and 18). */}
               {!veins.length && <p className="quiet">Saved in your note. A Dig is checked against this skill’s Key points, and it has fewer than two so far.</p>}
               <div className="skill-recall-foot">
-                <button className="pill-btn" autoFocus onClick={close}>
-                  Done <kbd>Esc</kbd>
-                </button>
+                <Button className={cn("pill-btn", PRIMARY)} autoFocus onClick={close}>
+                  Done <Kbd className={KBD_ON_PRIMARY}>Esc</Kbd>
+                </Button>
               </div>
             </>
           )}

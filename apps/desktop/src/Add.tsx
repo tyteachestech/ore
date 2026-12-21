@@ -1,4 +1,7 @@
-import { Rss, BookOpenText, FilePdf, FileText, FileX, Globe, GraduationCap, Headphones, Image as ImageIcon, LinkSimple, NotePencil, Paperclip, PlayCircle, Plus, TextAlignLeft, Stack, YoutubeLogo, type Icon } from "./icons";
+import { Rss, BookOpenText, FileText as FilePdf, FileText, FileX, Globe, GraduationCap, Headphones, Image as ImageIcon, Link as LinkSimple, NotebookPen as NotePencil, Paperclip, CirclePlay as PlayCircle, Plus, TextAlignStart as TextAlignLeft, Layers as Stack, CirclePlay as YoutubeLogo, type LucideIcon as Icon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Kbd } from "@/components/ui/kbd";
+import { cn } from "@/lib/utils";
 import { useEffect, useRef, useState } from "react";
 import { Grow } from "./Grow";
 import { feedProof, type FoundFeed } from "./Feed";
@@ -15,6 +18,8 @@ import { count, useFocusWhileMounted, type Notify } from "./util";
 import { Working } from "./Working";
 
 /** A site's front page: what it holds is its feed, not one page to read. */
+/** The foot's small buttons: shadcn's ghost Button, over the old `.add-file`. */
+const ADD_FILE = "gap-1.5 rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none";
 const frontPage = (url: string) => URL.canParse(url) && new URL(url).pathname.replace(/\/+$/, "") === "";
 
 /** A course link says what ↵ will add (D79): the course and how many lessons, read from the link. */
@@ -224,12 +229,12 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
   };
 
   return (
-    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="overlay bg-black/50" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <Trap>
-      <div className="panel add-box" role="dialog" aria-modal="true" aria-label={following ? "Follow a feed" : "Add a source"} data-gives-back={giveBack ? "" : undefined}>
+      <div className="panel add-box ui max-w-[calc(100%-2rem)] rounded-lg border bg-background text-foreground shadow-lg" role="dialog" aria-modal="true" aria-label={following ? "Follow a feed" : "Add a source"} data-gives-back={giveBack ? "" : undefined}>
         <Grow
           ref={ref}
-          className="panel-input add-input"
+          className="panel-input add-input ui border-b bg-transparent px-4 text-base text-foreground outline-none placeholder:text-muted-foreground"
           aria-label={following ? "Link" : "Link, file path or text"}
           aria-describedby={error ? "add-error" : undefined}
           value={value}
@@ -280,8 +285,8 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
           }}
         />
         {offer && <Copied entry={offer} onAdd={() => (following ? go() : void submit([offer]))} />}
-        <div className="panel-foot">
-          {busy ? <span><Working label={following ? "Following…" : "Adding…"} /></span> : error ? <span id="add-error" className="err" role="alert">{error}</span> : isFeed ? (
+        <div className="panel-foot text-xs text-muted-foreground">
+          {busy ? <span><Working label={following ? "Following…" : "Adding…"} /></span> : error ? <span id="add-error" className="err text-destructive" role="alert">{error}</span> : isFeed ? (
             <span className="add-kind">
               <Rss size={14} aria-hidden="true" />
               Feed · {feed!.title} · {feedProof(feed!)}
@@ -299,8 +304,8 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
                 {picked.length ? (
                   picked.map((id) => <SkillChip key={id} skill={skills.find((k) => k.id === id) ?? { id, name: id }} />)
                 ) : (
-                  <span className="add-dest">
-                    <Plus size={12} weight="bold" aria-hidden="true" />
+                  <span className="add-dest ui rounded-md border border-dashed bg-transparent text-muted-foreground">
+                    <Plus size={12} aria-hidden="true" />
                     Skill
                   </span>
                 )}
@@ -309,32 +314,32 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
             {/* A blog, newsletter or channel: its new posts land in the Feed, nothing saved until he keeps one. */}
             {feed && !isFeed && !following && (
               <Hint text={`Follow ${feed.title} (${feedProof(feed)}): new posts show in the Feed`}>
-                <button className="add-file" onClick={() => void follow()} disabled={busy}>
+                <Button variant="ghost" size="xs" className={cn("add-file", ADD_FILE)} onClick={() => void follow()} disabled={busy}>
                   <Rss size={13} aria-hidden="true" />
                   Follow
-                </button>
+                </Button>
               </Hint>
             )}
             {/* Following takes a link only: the ways to bring in a source are left out. */}
             {!following && <>
             {/* A page that needs his sign-in (Medium, X, Notion) comes in as his browser shows it (D96). */}
             <Hint text="Add the page open in Safari or Chrome">
-              <button className="add-file" onClick={() => void submit([{ kind: "tab" }])} disabled={busy}>
+              <Button variant="ghost" size="xs" className={cn("add-file", ADD_FILE)} onClick={() => void submit([{ kind: "tab" }])} disabled={busy}>
                 <Globe size={13} aria-hidden="true" />
                 Browser tab
-              </button>
+              </Button>
             </Hint>
             <Hint text="Choose a file" keys="file">
-              <button className="add-file" onClick={() => void pickFiles()} disabled={busy}>
+              <Button variant="ghost" size="xs" className={cn("add-file", ADD_FILE)} onClick={() => void pickFiles()} disabled={busy}>
                 <Paperclip size={13} aria-hidden="true" />
                 File
-              </button>
+              </Button>
             </Hint>
             </>}
             {/* A pointer adds too, not only ↵ (Codex sweep 5). */}
-            <button className="add-file" onClick={() => (go(), ref.current?.focus())} disabled={busy || (!list.length && !offer)}>
-              <kbd>↵</kbd> {isFeed || following ? "Follow" : "Add"}
-            </button>
+            <Button size="xs" className={cn("add-file", ADD_FILE, "bg-primary px-2.5 text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground")} onClick={() => (go(), ref.current?.focus())} disabled={busy || (!list.length && !offer)}>
+              {isFeed || following ? "Follow" : "Add"} <Kbd className="h-4 min-w-4 bg-primary-foreground/10 text-primary-foreground/70">↵</Kbd>
+            </Button>
           </span>
         </div>
       </div>
@@ -348,11 +353,11 @@ function Copied({ entry, onAdd }: { entry: Entry; onAdd: () => void }) {
   const what = copiedWhat(entry);
   const Icon = entry.kind === "file" ? TILES[fileKind(entry.path)!] : what === "video" ? YoutubeLogo : what === "course" ? GraduationCap : what === "episode" ? Headphones : what === "PDF" ? FilePdf : LinkSimple;
   return (
-    <button className="add-copied" onClick={onAdd}>
+    <button className="add-copied ui rounded-md border bg-muted/40 hover:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" onClick={onAdd}>
       <Icon size={16} aria-hidden="true" />
       <span className="text">
         <span className="what">{entry.kind === "link" ? entry.url.replace(/^https?:\/\/(www\.)?/, "") : entryName(entry)}</span>
-        <span className="from">The {what} you copied</span>
+        <span className="from text-muted-foreground">The {what} you copied</span>
       </span>
     </button>
   );
@@ -387,19 +392,19 @@ export function DropOverlay({ drop }: { drop: Dropping | null }) {
           const Tile = TILES[k];
           return (
             <span key={k} className={`drop-tile back b${i}`}>
-              <Tile size={26} weight="fill" />
+              <Tile size={26} />
             </span>
           );
         })}
         <span className="drop-tile front">
-          <FrontIcon size={30} weight="fill" />
+          <FrontIcon size={30} />
         </span>
       </div>
       {front ? (
         <>
           {front === "feeds" && kinds.length === 1 ? <h2>Follow its feeds</h2> : <h2>
             Add to
-            {hasIcon(skill?.icon) ? <SkillIcon icon={skill?.icon} color={skill?.color} /> : !skill && <Stack size={22} weight="bold" aria-hidden="true" />}
+            {hasIcon(skill?.icon) ? <SkillIcon icon={skill?.icon} color={skill?.color} /> : !skill && <Stack size={22} aria-hidden="true" />}
             <span className="name">{skill ? skill.name : "All sources"}</span>
           </h2>}
           <p>{front === "feeds" && kinds.length === 1 ? "Drop the feed list to follow what it lists in the Feed" : kinds.length > 1 ? `Drop ${kinds.length} files to read and highlight them` : front === "audio" ? "Drop the audio to transcribe it" : `Drop the ${NAMES[front]} to read and highlight it`}</p>

@@ -1,6 +1,10 @@
 import { hasMark } from "../../../packages/core/src/marks";
-import { CaretDown, CaretUp, Check, Circle, CircleHalf, MagnifyingGlass, X } from "./icons";
-import * as ToggleGroup from "@radix-ui/react-toggle-group";
+import { ChevronDown as CaretDown, ChevronUp as CaretUp, Check, Circle, CircleDashed as CircleHalf, Search as MagnifyingGlass, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { cn } from "@/lib/utils";
+import { FLAT, GHOST, LINK, PRIMARY } from "./review-ui";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Grow } from "./Grow";
 import { PixelGem } from "./PixelIcon";
@@ -500,13 +504,13 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
     <QuizPanel segments={step <= n ? segments : segments.map(() => "done")} onClose={close} panelRef={panel}>
       {step === 0 && (
         <>
-          <div className="quiz-kicker">Recall</div>
-          <h2 className="quiz-q">What do you remember from “{doc.title}”?</h2>
+          <div className="quiz-kicker text-xs font-medium text-muted-foreground">Recall</div>
+          <h2 className="quiz-q font-sans font-semibold tracking-tight">What do you remember from “{doc.title}”?</h2>
           <p className="quiz-sub">{upTo ? `Everything up to ${upTo}, in your own words.` : "Everything, in your own words."}</p>
-          <Grow ref={field} className="field quiz-answer tall" aria-label="Free recall" value={recall} onChange={(e) => setRecall(e.target.value)} readOnly={busy} placeholder="In your own words…" />
+          <Grow ui ref={field} className="field quiz-answer tall" aria-label="Free recall" value={recall} onChange={(e) => setRecall(e.target.value)} readOnly={busy} placeholder="In your own words…" />
           {qs.length > 0 && (
-            <input
-              className="field quiz-leave"
+            <Input
+              className="field quiz-leave border-solid text-foreground"
               aria-label="Skip a part of this source?"
               // The iPhone's field is 320pt of 16pt text: the full line would be cut there, so it drops three words.
               placeholder={PHONE ? "Skip a part? Like “the coding part”" : "Skip a part of this source? Like “the coding part”"}
@@ -518,14 +522,14 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
           <div className="quiz-grow" />
           <div className="quiz-foot">
             {(!recall.trim() || recallFailed) && (
-              <button className="quiz-ghost" onClick={() => void skipQuiz()} disabled={busy}>
+              <Button variant="ghost" className={cn("quiz-ghost", GHOST)} onClick={() => void skipQuiz()} disabled={busy}>
                 {recall.trim() ? "Mark done without saving" : "Just mark done"}
-              </button>
+              </Button>
             )}
             <Hint text={recall.trim() ? "Save to your source note and continue" : "Skip the recall"} keys="finish" side="top">
-              <button className="pill-btn quiz-go" onClick={primary} disabled={busy}>
+              <Button className={cn("pill-btn quiz-go", PRIMARY)} onClick={primary} disabled={busy}>
                 {busy ? <Working label={leave.trim() ? "Leaving that out…" : scoped && finding ? "Finding the key points…" : "Saving…"} /> : recall.trim() ? "Continue" : n ? "Skip to questions" : "Skip"}
-              </button>
+              </Button>
             </Hint>
           </div>
         </>
@@ -533,16 +537,17 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
 
       {q && !isChecked && (
         <>
-          <div className="quiz-kicker">
+          <div className="quiz-kicker text-xs font-medium text-muted-foreground">
             Question {step} of {n}
           </div>
-          <h2 className="quiz-q"><ExerciseText text={q.q} inline /></h2>
+          <h2 className="quiz-q font-sans font-semibold tracking-tight"><ExerciseText text={q.q} inline /></h2>
           {q.before && (
             <p className="quiz-sub">
               Before reading you wrote: <span className="quiz-before">{q.before}</span>
             </p>
           )}
           <Grow
+            ui
             ref={field}
             className="field quiz-answer"
             aria-label="Your answer"
@@ -552,30 +557,31 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
             onChange={(e) => setAnswers((v) => v.map((x, j) => (j === qi ? e.target.value : x)))}
             placeholder="From memory…"
           />
-          <div className="quiz-label" id="quiz-sure">
+          <div className="quiz-label text-sm text-muted-foreground" id="quiz-sure">
             How sure are you?
           </div>
           {/* One Tab stop, ← → between the three, as Review's; picking the one picked clears it. */}
-          <ToggleGroup.Root type="single" className="quiz-sure" aria-labelledby="quiz-sure" value={conf[qi] ? String(conf[qi]) : ""} onValueChange={(v) => pickSure(v ? Number(v) : conf[qi]!)} onFocus={focusPicked}>
+          <ToggleGroup type="single" variant="outline" className="quiz-sure flex w-full gap-0 shadow-xs" aria-labelledby="quiz-sure" value={conf[qi] ? String(conf[qi]) : ""} onValueChange={(v) => pickSure(v ? Number(v) : conf[qi]!)} onFocus={focusPicked}>
             {SURE.map((label, i) => (
               <Hint key={label} text={<>{label} <kbd>{i + 1}</kbd></>} side="top">
-                <ToggleGroup.Item value={String(i + 1)} aria-disabled={busy || undefined}>
+                <ToggleGroupItem value={String(i + 1)} aria-disabled={busy || undefined}
+                  className={cn(FLAT, "h-9 min-w-0 flex-1 shrink rounded-none border-solid font-sans text-sm font-medium text-muted-foreground hover:text-foreground data-[state=on]:bg-accent data-[state=on]:text-foreground [.phone_&]:h-11")}>
                   {label}
-                </ToggleGroup.Item>
+                </ToggleGroupItem>
               </Hint>
             ))}
-          </ToggleGroup.Root>
+          </ToggleGroup>
           <div className="quiz-grow" />
           <div className="quiz-foot">
             <Hint text="No idea" keys="no-idea" side="top">
-              <button className="quiz-ghost" onClick={() => void check(true)} disabled={busy}>
+              <Button variant="ghost" className={cn("quiz-ghost", GHOST)} onClick={() => void check(true)} disabled={busy}>
                 No idea
-              </button>
+              </Button>
             </Hint>
             <Hint text="Check your answer" keys="finish" side="top">
-              <button className="pill-btn quiz-go" onClick={primary} disabled={busy || !answers[qi]!.trim()}>
+              <Button className={cn("pill-btn quiz-go", PRIMARY)} onClick={primary} disabled={busy || !answers[qi]!.trim()}>
                 {busy ? "Saving…" : "Check"}
-              </button>
+              </Button>
             </Hint>
           </div>
         </>
@@ -583,9 +589,9 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
 
       {q && isChecked && (
         <>
-          <div className={`quiz-verdict ${verdict ?? "wait"}`} role="status">
+          <div className={cn(`quiz-verdict ${verdict ?? "wait"}`, "ui rounded-lg border")} role="status">
             <span className="quiz-badge" aria-hidden="true">
-              {verdict === "yes" ? <Check size={16} weight="bold" /> : verdict === "part" ? <CircleHalf size={16} weight="fill" /> : waiting ? <Matrix /> /* never the check pattern here: in this badge a check means he got it */ : <MagnifyingGlass size={15} weight="bold" />}
+              {verdict === "yes" ? <Check size={16} /> : verdict === "part" ? <CircleHalf size={16} /> : waiting ? <Matrix /> /* never the check pattern here: in this badge a check means he got it */ : <MagnifyingGlass size={15} />}
             </span>
             <div>
               <b>{verdict === "yes" ? "You got it" : verdict === "part" ? "Partly there" : verdict === "no" ? "Not yet. Here’s where it is" : failed ? (PHONE ? "Not checked here" : "Couldn’t check this one") : q.points ? "Checking your answer…" : "Finding the key points…"}</b>
@@ -609,9 +615,9 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
                           : "The source is open; have a look meanwhile."}
                 {failed && !PHONE && (
                   <>
-                    <button className="link" onClick={retry}>
+                    <Button variant="link" className={cn("link", LINK)} onClick={retry}>
                       try again
-                    </button>
+                    </Button>
                     .
                   </>
                 )}
@@ -623,7 +629,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
           <p className="quiz-yours">{q.after}</p>
           {q.points && (
             <>
-              <div className="quiz-kicker">Key points</div>
+              <div className="quiz-kicker text-xs font-medium text-muted-foreground">Key points</div>
               <ul className="quiz-points">
                 {order.map((i) => {
                   const p = q.points![i]!;
@@ -634,9 +640,9 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
                     <li key={i} className={`${mark === false ? "missed" : mark ? "got" : ""}${current ? " on" : ""}`}>
                       {cov ? (
                         <Hint text={mark ? "Mark as missed" : "Mark as got"}>
-                          <button className="quiz-mark" aria-pressed={mark} aria-label={mark ? `Got: ${p.text}. Mark as missed` : `Missed: ${p.text}. Mark as got`} disabled={marking} onClick={() => void flip(i)}>
-                            {mark ? <Check size={14} weight="bold" /> : <Circle size={14} weight="bold" />}
-                          </button>
+                          <Button variant="ghost" size="icon-xs" className={cn("quiz-mark", FLAT, mark ? "text-chart-1" : "text-chart-5")} aria-pressed={mark} aria-label={mark ? `Got: ${p.text}. Mark as missed` : `Missed: ${p.text}. Mark as got`} disabled={marking} onClick={() => void flip(i)}>
+                            {mark ? <Check /> : <Circle />}
+                          </Button>
                         </Hint>
                       ) : (
                         <span className="quiz-mark wait" aria-hidden="true" />
@@ -655,9 +661,9 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
           <div className="quiz-grow" />
           <div className="quiz-foot">
             <Hint text={step < n ? "Next question · the source hides again" : "Last step"} keys="finish" side="top">
-              <button className="pill-btn quiz-go wide" onClick={primary} disabled={busy}>
+              <Button className={cn("pill-btn quiz-go wide", PRIMARY)} onClick={primary} disabled={busy}>
                 {step < n ? "Next question" : "Next"}
-              </button>
+              </Button>
             </Hint>
           </div>
         </>
@@ -666,7 +672,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
       {step > n && moment && (
         <div className="quiz-done moment" role="status">
           <span className="quiz-done-badge" data-color={burstColor} aria-hidden="true">
-            <Check size={24} weight="bold" />
+            <Check size={24} />
             <PixelBurst />
           </span>
           <h2>Source finished</h2>
@@ -679,14 +685,14 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
           <div className="quiz-done">
             {marked && (
               <span className="quiz-done-badge" data-color={burstColor} aria-hidden="true">
-                <Check size={24} weight="bold" />
+                <Check size={24} />
                 <PixelBurst />
               </span>
             )}
             <h2>{marked ? "Source finished" : held ? `${held === 1 ? "One quiz question waits" : `${held} quiz questions wait`} on your Mac` : "Done with this source?"}</h2>
           </div>
           {marked && (
-            <div className="quiz-verdict yes quiz-made">
+            <div className="quiz-verdict yes quiz-made ui rounded-lg border">
               <div>
                 <b>{PHONE ? "Exercises come from your Mac" : "New exercises tomorrow"}</b>
                 <span>{PHONE ? "AI runs on your Mac for now: it drafts them from what you marked and answered." : "Drafted from what you marked and answered. They start in tomorrow’s review."}</span>
@@ -703,9 +709,9 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
           {typeof feedback === "string" && (
             <p className="err">
               Recall feedback failed: {feedback.replace(/; run ore recall --feedback again$/, ".")}{" "}
-              <button className="link" disabled={busy} onClick={askFeedback}>
+              <Button variant="link" className={cn("link", LINK)} disabled={busy} onClick={askFeedback}>
                 Try again
-              </button>
+              </Button>
             </p>
           )}
           {feedbackRun.current && !feedback && (
@@ -715,36 +721,36 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
           )}
           {feedback && typeof feedback !== "string" && (
             <div className="feedback quiz-feedback">
-              <div className="quiz-kicker">On your recall</div>
+              <div className="quiz-kicker text-xs font-medium text-muted-foreground">On your recall</div>
               <p><ExerciseText text={feedback.feedback} inline /></p>
               {feedback.section_lines && <p className="sections">{feedback.section_lines}</p>}
               <Missed items={feedback.missed} />
             </div>
           )}
-          <label className="quiz-label" htmlFor="quiz-use">
+          <label className="quiz-label text-sm text-muted-foreground" htmlFor="quiz-use">
             Where would you use this, and what does it connect to? <span className="quiz-faint">Optional</span>
           </label>
-          <Grow ref={field} id="quiz-use" className="field quiz-answer short" value={use} onChange={(e) => setUse(e.target.value)} readOnly={busy} />
+          <Grow ui ref={field} id="quiz-use" className="field quiz-answer short" value={use} onChange={(e) => setUse(e.target.value)} readOnly={busy} />
           <div className="quiz-grow" />
           <div className="quiz-foot">
             {!marked && !held && (
               <Hint text="Keep it in To read · its questions become exercises when you finish" side="top">
-                <button className="quiz-ghost" onClick={() => void keepReading()} disabled={busy}>
+                <Button variant="ghost" className={cn("quiz-ghost", GHOST)} onClick={() => void keepReading()} disabled={busy}>
                   Keep reading
-                </button>
+                </Button>
               </Hint>
             )}
             {nextLesson && !(held && !marked) && (
               <Hint text={`Draft this lesson’s exercises and open “${nextLesson.title}”`} side="top">
-                <button className="quiz-ghost" onClick={() => void finish(nextLesson.open)} disabled={busy}>
+                <Button variant="ghost" className={cn("quiz-ghost", GHOST)} onClick={() => void finish(nextLesson.open)} disabled={busy}>
                   Next lesson
-                </button>
+                </Button>
               </Hint>
             )}
             <Hint text={marked ? "Draft its exercises and go back" : "Mark it done · its exercises start tomorrow"} keys="finish" side="top">
-              <button className="pill-btn quiz-go wide" onClick={primary} disabled={busy}>
+              <Button className={cn("pill-btn quiz-go wide", PRIMARY)} onClick={primary} disabled={busy}>
                 Done
-              </button>
+              </Button>
             </Hint>
           </div>
         </>
@@ -764,20 +770,20 @@ function Stepper({ at, total, go, keyPoint }: { at: number; total: number; go: (
       </span>
       {keyPoint && (
         <Hint text={keyPoint.on ? "Key point · click to unmark" : "Add as a key point"} side="top">
-          <button className={`quiz-key${keyPoint.on ? " on" : ""}`} aria-pressed={keyPoint.on} aria-label="Key point" onClick={keyPoint.toggle}>
+          <Button variant="ghost" size="icon-xs" className={cn("quiz-key", keyPoint.on && "on", FLAT)} aria-pressed={keyPoint.on} aria-label="Key point" onClick={keyPoint.toggle}>
             <PixelGem size={12} weight={keyPoint.on ? undefined : "regular"} />
-          </button>
+          </Button>
         </Hint>
       )}
       <Hint text="Previous passage" keys="passage-prev" side="top">
-        <button aria-label="Previous passage" onClick={() => go(at - 1)}>
-          <CaretUp size={14} weight="bold" />
-        </button>
+        <Button variant="ghost" size="icon-xs" className={GHOST} aria-label="Previous passage" onClick={() => go(at - 1)}>
+          <CaretUp />
+        </Button>
       </Hint>
       <Hint text="Next passage" keys="passage-next" side="top">
-        <button aria-label="Next passage" onClick={() => go(at + 1)}>
-          <CaretDown size={14} weight="bold" />
-        </button>
+        <Button variant="ghost" size="icon-xs" className={GHOST} aria-label="Next passage" onClick={() => go(at + 1)}>
+          <CaretDown />
+        </Button>
       </Hint>
     </div>
   );
@@ -786,7 +792,7 @@ function Stepper({ at, total, go, keyPoint }: { at: number; total: number; go: (
 /** The floating panel at the right of the reader (D52), with the step bar and a close button. */
 function QuizPanel({ segments, onClose, panelRef, children }: { segments?: string[]; onClose: () => void; panelRef?: React.RefObject<HTMLElement | null>; children: ReactNode }) {
   return (
-    <section className="quiz" aria-label="Quiz" ref={panelRef} tabIndex={-1}>
+    <section className="quiz ui rounded-xl border bg-card text-card-foreground shadow-lg" aria-label="Quiz" ref={panelRef} tabIndex={-1}>
       <div className="quiz-head">
         {segments ? (
           <div className="quiz-steps" role="img" aria-label={stepLabel(segments)}>
@@ -798,9 +804,9 @@ function QuizPanel({ segments, onClose, panelRef, children }: { segments?: strin
           <div className="quiz-grow" />
         )}
         <Hint text="Close; your answers are kept">
-          <button className="quiz-close" aria-label="Close quiz" onClick={onClose}>
-            <X size={14} weight="bold" />
-          </button>
+          <Button variant="ghost" size="icon-sm" className={cn("quiz-close", GHOST)} aria-label="Close quiz" onClick={onClose}>
+            <X />
+          </Button>
         </Hint>
       </div>
       {children}
@@ -812,7 +818,7 @@ function Missed({ items }: { items?: string[] }) {
   if (!items?.length) return null;
   return (
     <>
-      <div className="quiz-kicker">Worth another look</div>
+      <div className="quiz-kicker text-xs font-medium text-muted-foreground">Worth another look</div>
       <ul>
         {items.map((m, i) => (
           <li key={i}><ExerciseText text={m} inline /></li>

@@ -1,6 +1,14 @@
-import { Archive, ArrowCounterClockwise, ArrowSquareOut, CaretLeft, CaretRight, ChatCircleDots, Check, Circle, Clock, PencilSimple, ThumbsDown, Trash, X } from "./icons";
+import { Archive, Check, ChevronLeft, ChevronRight, Circle, Clock, ExternalLink, MessageCircleMore, Pencil, RotateCcw, ThumbsDown, Trash2, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Kbd } from "@/components/ui/kbd";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Progress } from "@/components/ui/progress";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { cn } from "@/lib/utils";
+import { FLAT, GHOST, KBD_ON_PRIMARY } from "./review-ui";
 import { listen } from "@tauri-apps/api/event";
-import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import { Children, useEffect, useImperativeHandle, useReducer, useRef, useState, type MutableRefObject } from "react";
 import { Grow } from "./Grow";
 import { reviewChecks, suggestedRating } from "./review-checks";
@@ -43,6 +51,7 @@ import { Occluded } from "./Occluded";
 import { cue, cueLevels, cueSource } from "./cue";
 
 const SURE = ["Guess", "Think so", "Sure"] as const;
+
 const KEY_POINTS_CHANGED = "The key points changed.";
 const RATINGS = ["Again", "Hard", "Good", "Easy"] as const;
 /** How long after the first press of a guarded rating the second one starts to count: past a double click. */
@@ -575,9 +584,9 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   const hints = card ? cueLevels(cueSource(card)) : 0;
   const earlier = card && phase === "answer" && !tried && !answer.trim() ? answerDrafts(card).earlier : undefined;
   const earlierLine = card && earlier && (
-    <div className="review-draft">
+    <div className="review-draft mt-2 text-sm text-muted-foreground">
       <span id="review-draft-status">Your earlier answer was set aside.</span>
-      <button className="quiz-ghost" aria-label="Restore earlier answer" onClick={() => {
+      <Button variant="ghost" size="sm" className={cn("quiz-ghost", GHOST)} aria-label="Restore earlier answer" onClick={() => {
         const asked = askedOf(card);
         const { active, at } = answerDrafts(card);
         const before = { ...active, text: "", conf, asked, earlier };
@@ -604,28 +613,28 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
         });
       }}>
         Restore
-      </button>
+      </Button>
     </div>
   );
 
   const cueLine = card && cued > 0 && (
-    <p className="review-cue" aria-label="Hint" aria-live="polite">
+    <p className="review-cue font-mono text-base tracking-wide text-muted-foreground" aria-label="Hint" aria-live="polite">
       {cue(cueSource(card), cued)}
     </p>
   );
   // Plain Return checks a typed Fact even after a rebind. On a blank line it reveals the answer.
   const answerBar = !PHONE && !quick;
-  const shortcut = (id: KeyId) => {
+  const shortcut = (id: KeyId, className?: string) => {
     if (!answerBar) return null;
     const key = id === "finish" && card?.kind === "card" && answer.trim() ? "↵" : label(keymap[id]);
-    return key ? <kbd aria-hidden="true">{key}</kbd> : null;
+    return key ? <Kbd aria-hidden="true" className={className}>{key}</Kbd> : null;
   };
   // No ⌘Z for a hint: what it showed can't be unseen, so taking it back would only hide that he saw it.
   const hintButton = cued < hints && (
     <Hint text={cued ? "Another hint" : "A hint: the first letters"} keys="hint" side="top">
-      <button className="quiz-ghost" onClick={() => setCued(cued + 1)}>
+      <Button variant="ghost" className={cn("quiz-ghost", GHOST)} onClick={() => setCued(cued + 1)}>
         {cued ? "More" : "Hint"}{shortcut("hint")}
-      </button>
+      </Button>
     </Hint>
   );
 
@@ -937,17 +946,23 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   // shown, on the Mac and the iPhone (D364, F887): nothing that loads above them, the passage first, can move them.
   const rateRow = phase === "checked" && card && entry && !end && (
     <>
-      <div className="review-rate" role="group" aria-label="How well did you remember it?" onMouseLeave={() => setPreview(undefined)} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setPreview(undefined)}>
+      <div className="review-rate gap-2" role="group" aria-label="How well did you remember it?" onMouseLeave={() => setPreview(undefined)} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setPreview(undefined)}>
         {RATINGS.map((r, i) => (
           <Hint key={r} text={<>{i + 1 === suggested ? `${r}, suggested` : r} <kbd>{i + 1}</kbd>{i + 1 === suggested && <kbd>↵</kbd>}</>} side="top">
-            <button className={`rate-${i + 1}${i + 1 === suggested ? " suggested" : ""}`} data-armed={guard === i + 1 || undefined} disabled={busy} onClick={() => void rate(i + 1)} onMouseEnter={() => setPreview(i + 1)} onFocus={() => setPreview(i + 1)}>
+            <Button
+              variant={i + 1 === suggested ? "default" : "outline"}
+              className={cn(`rate-${i + 1}`, i + 1 === suggested && "suggested", FLAT, "h-11 w-full gap-2 rounded-md font-sans text-sm font-medium",
+                i + 1 === suggested ? "bg-brand text-neutral-950 hover:bg-brand/90" : "text-foreground",
+                "data-[armed]:ring-2 data-[armed]:ring-[var(--rate)]")}
+              data-armed={guard === i + 1 || undefined} disabled={busy} onClick={() => void rate(i + 1)} onMouseEnter={() => setPreview(i + 1)} onFocus={() => setPreview(i + 1)}>
+              <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full bg-[var(--rate)]", i + 1 === suggested && "ring-2 ring-neutral-950/25")} />
               {r}
-            </button>
+            </Button>
           </Hint>
         ))}
       </div>
       {guard !== undefined && (
-        <p className="review-guard" role="status">
+        <p className="review-guard text-sm text-muted-foreground" role="status">
           {marks?.some((m) => m === false) ? missedOf(marks) : "This one is down as a miss."} Press {RATINGS[guard - 1]} again to keep it.
         </p>
       )}
@@ -962,13 +977,13 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   const controls = phase === "answer" && card && (
     <>
       {card.kind === "card" && reading ? (
-        <p className="review-retry" id="review-retry" role="status">Reading your answer…</p>
+        <p className="review-retry text-sm font-medium text-muted-foreground" id="review-retry" role="status">Reading your answer…</p>
       ) : card.kind === "card" && tried ? (
         // How sure he was is already said: the second try asks only for the answer.
-        <p className="review-retry" id="review-retry" role="status">{unchecked ? "Couldn’t check your wording. One more try." : "Not a match. One more try."}</p>
+        <p className="review-retry text-sm font-medium text-chart-5" id="review-retry" role="status">{unchecked ? "Couldn’t check your wording. One more try." : "Not a match. One more try."}</p>
       ) : (
         <>
-          <div className={`quiz-label${askSure ? " ask" : ""}`} id="review-sure">
+          <div className={cn("quiz-label text-sm text-muted-foreground", askSure && "ask text-brand")} id="review-sure">
             {askSure ? SURE_FIRST : "How sure are you?"}
           </div>
           <Sure refEl={sureRef} conf={conf} onPick={(n) => (conf === n ? (setConf(undefined), keepDraft(card, answer)) : pickSure(n))} />
@@ -977,28 +992,28 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       <div className="review-foot">
         {card.kind === "prompt" && card.in_head_ok && (
           <Hint text="Answered in my head" keys="in-head" side="top">
-            <button id="review-head" className="quiz-ghost" onClick={answerInHead}>
+            <Button variant="ghost" id="review-head" className={cn("quiz-ghost", GHOST)} onClick={answerInHead}>
               In my head{shortcut("in-head")}
-            </button>
+            </Button>
           </Hint>
         )}
         {hintButton}
         <Hint text={tried ? "Show the answer" : "No idea"} keys="no-idea" side="top">
-          <button className="quiz-ghost" onClick={() => void check(!tried, tried)}>
+          <Button variant="ghost" className={cn("quiz-ghost", GHOST)} onClick={() => void check(!tried, tried)}>
             {tried ? "Show answer" : "No idea"}{shortcut("no-idea")}
-          </button>
+          </Button>
         </Hint>
         {answerBar && (
           <Hint text="Later: at the end of this session" keys="later" side="top">
-            <button className="quiz-ghost" onClick={later}>
+            <Button variant="ghost" className={cn("quiz-ghost", GHOST)} onClick={later}>
               Later{shortcut("later")}
-            </button>
+            </Button>
           </Hint>
         )}
         <Hint text="Check your answer" keys="finish" side="top">
-          <button id="review-check" className="pill-btn quiz-go" disabled={!answer.trim()} onClick={() => void check()}>
-            Check{shortcut("finish")}
-          </button>
+          <Button id="review-check" className={cn("pill-btn quiz-go", FLAT, "rounded-md px-5 text-sm font-medium text-primary-foreground")} disabled={!answer.trim()} onClick={() => void check()}>
+            Check{shortcut("finish", KBD_ON_PRIMARY)}
+          </Button>
         </Hint>
       </div>
     </>
@@ -1013,7 +1028,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       <div className="review-head" data-tauri-drag-region>
         {moment && !end && (
           // D271: a chip in the head bar, clear of the question and of every button he presses.
-          <div className="review-moment" key={moment.n} data-tone={moment.tone} data-color={moment.color} data-days={moment.days > 0 || undefined} role="status">
+          <div className="review-moment ui border bg-popover text-popover-foreground shadow-md" key={moment.n} data-tone={moment.tone} data-color={moment.color} data-days={moment.days > 0 || undefined} role="status">
             {!quick && <span className="moment-mole"><Mole bare size={48} mood={MOMENT_MOOD[moment.kind]} /></span>}
             <span className="moment-gem" aria-hidden="true">
               <Gem kind={moment.from.kind} size={24} seam={moment.from.seam} polished={moment.from.polished} />
@@ -1025,7 +1040,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                 <span className="sr-only">+{moment.days}</span> {moment.days === 1 ? "day" : "days"}
               </b>
             )}
-            <span className="moment-why">{moment.line}</span>
+            <span className="moment-why text-sm text-muted-foreground">{moment.line}</span>
           </div>
         )}
         {quick ? (
@@ -1045,9 +1060,9 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
         {finishing && <span className="loading"><Working label="Finishing…" /></span>}
         {s.canUndo && (
           <Hint text="Undo last rating" keys="undo">
-            <button className="quiz-close" aria-label="Undo last rating" disabled={busy} onClick={() => s.undoLast()}>
-              <ArrowCounterClockwise size={16} weight="bold" aria-hidden="true" />
-            </button>
+            <Button variant="ghost" size="icon-sm" className={cn("quiz-close", GHOST)} aria-label="Undo last rating" disabled={busy} onClick={() => s.undoLast()}>
+              <RotateCcw aria-hidden="true" />
+            </Button>
           </Hint>
         )}
         {/* The phone's exercise actions, one ⋯ as Mail's and Notes' (D235): Later before or after the answer, Edit
@@ -1068,10 +1083,10 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
           />
         )}
         <Hint text={<>Leave review <kbd>Esc</kbd></>}>
-          <button className="quiz-close" aria-label="Leave review" onClick={() => (end ? onClose() : void s.finish(!quick))}>
-            {answerBar && controls && <>Leave <kbd aria-hidden="true">Esc</kbd></>}
-            <X size={16} weight="bold" aria-hidden="true" />
-          </button>
+          <Button variant="ghost" size={answerBar && controls ? "sm" : "icon-sm"} className={cn("quiz-close", GHOST, answerBar && controls && "w-auto gap-2 px-2 font-normal")} aria-label="Leave review" onClick={() => (end ? onClose() : void s.finish(!quick))}>
+            {answerBar && controls && <>Leave <Kbd aria-hidden="true">Esc</Kbd></>}
+            <X aria-hidden="true" />
+          </Button>
         </Hint>
       </div>
 
@@ -1087,10 +1102,10 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
               <>
                 {" "}
                 <Hint text={<>Try again <kbd>↵</kbd></>}>
-                  <button className={PHONE ? "pill-btn" : "link"} autoFocus disabled={rechecking}
+                  <Button variant={PHONE ? "secondary" : "link"} className={cn(PHONE ? "pill-btn" : "link", FLAT, !PHONE && "h-auto p-0 text-foreground underline")} autoFocus disabled={rechecking}
                     aria-label={rechecking ? "Checking…" : undefined} onClick={() => void retryLoad()}>
                     {rechecking ? <Working stage="read" label="Checking…" /> : "Try again"}
-                  </button>
+                  </Button>
                 </Hint>
               </>
             )}
@@ -1103,7 +1118,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
           <div className="loading review-practice">
             <p role="status">{nothingDue(s.start, pick, source)}</p>
             <Hint text="Practise anyway" keys="practise">
-              <button className="pill-btn quiz-go" disabled={busy} onClick={() => s.practise()}>Practise anyway</button>
+              <Button className={cn("pill-btn quiz-go", FLAT, "mt-3 rounded-md px-5 text-sm font-medium text-primary-foreground")} disabled={busy} onClick={() => s.practise()}>Practise anyway</Button>
             </Hint>
           </div>
         )}
@@ -1113,7 +1128,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
             <Mole bare size={48} mood="wave" />
             <MoleSays lines={GOAL_SAID}>
               <Hint text={<>End the session <kbd>Esc</kbd></>}>
-                <button className="moment-done" onClick={() => void s.finish()}>Done</button>
+                <Button variant="secondary" size="sm" className={cn("moment-done", FLAT)} onClick={() => void s.finish()}>Done</Button>
               </Hint>
             </MoleSays>
           </div>
@@ -1128,12 +1143,12 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
               ))}
               {entry.state === "draft" && (
                 <Hint text="First time you see this exercise">
-                  <span className="review-new">New</span>
+                  <Badge className="review-new rounded-full border-transparent bg-brand px-2 text-xs font-medium text-neutral-950">New</Badge>
                 </Hint>
               )}
               {entry.relearn && (
                 <Hint text="Back for another try">
-                  <span className="review-new again">Again</span>
+                  <Badge variant="secondary" className="review-new again rounded-full px-2 text-xs font-medium text-chart-5">Again</Badge>
                 </Hint>
               )}
             </div>
@@ -1141,12 +1156,12 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
             {phase === "edit" ? (
               <EditCard draft={draft} setDraft={setDraft} points={card.kind === "prompt"} ok={draftOk} busy={busy} onSave={() => void saveEdit()} onCancel={cancelEdit} />
             ) : (
-              <div className="review-q" role="heading" aria-level={1}><ExerciseText text={card.question} dir={card.source_dir} /></div>
+              <div className="review-q font-sans font-semibold tracking-tight text-foreground" role="heading" aria-level={1}><ExerciseText text={card.question} dir={card.source_dir} /></div>
             )}
             {elsewhere?.id === card.id && elsewhere.turn === s.turn && phase !== "edit" && (
               <p className="review-elsewhere" role="status">
                 Already reviewed elsewhere.{" "}
-                <button className="link" onClick={() => s.passBy(card.id) && setElsewhere(null)}>Move on</button>
+                <Button variant="link" className="link h-auto p-0 text-sm text-foreground underline" onClick={() => s.passBy(card.id) && setElsewhere(null)}>Move on</Button>
               </p>
             )}
             {card.figure && card.figure_file && phase !== "edit" && <Occluded file={card.figure_file} box={card.figure.box} shown={phase === "checked"} />}
@@ -1156,9 +1171,10 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                 {cueLine}
                 <Grow
                   ref={field}
+                  ui
                   // In the empty answer field there is no text to undo, so ⌘Z walks the app history.
                   data-app-undo={answer ? undefined : ""}
-                  className="field quiz-answer"
+                  className="field quiz-answer rounded-lg px-4 py-3 text-base leading-relaxed"
                   aria-label="Your answer"
                   aria-describedby={earlier ? "review-draft-status" : undefined}
                   placeholder="In your own words…"
@@ -1178,10 +1194,10 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                 {/* D359: a Fact is typed too, so recognising the answer can't pass for recalling it.
                     One line, as a short answer is; ↵ checks, and ↵ on an empty box is No idea. */}
                 {cueLine}
-                <input
+                <Input
                   ref={line}
                   data-app-undo={answer ? undefined : ""}
-                  className="field quiz-answer quiz-answer-line"
+                  className="field quiz-answer quiz-answer-line border-solid h-12 rounded-lg px-4 text-base md:text-base text-foreground data-[tried]:border-chart-5/50 data-[tried]:bg-chart-5/10"
                   data-tried={tried || undefined}
                   aria-label="Your answer"
                   aria-describedby={tried || reading ? "review-retry" : earlier ? "review-draft-status" : undefined}
@@ -1214,35 +1230,37 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                 {/* D446: his answer in quiet text, then the answer, the largest thing under the question. */}
                 {!inHead && !directAnswer && (
                   <div className="review-part">
-                    <div className="quiz-kicker">Your answer</div>
-                    <p className="quiz-yours">{comparison ? <Evidence answer={comparison} quote={shownQuote} /> : <span className="quiz-faint">No idea</span>}</p>
+                    <div className="quiz-kicker text-xs font-medium text-muted-foreground">Your answer</div>
+                    <p className="quiz-yours text-muted-foreground">{comparison ? <Evidence answer={comparison} quote={shownQuote} /> : <span className="quiz-faint">No idea</span>}</p>
                   </div>
                 )}
                 <div className="review-part" data-part="answer" data-direct={directAnswer || undefined}>
-                  {!directAnswer && <div className="quiz-kicker">Answer</div>}
+                  {!directAnswer && <div className="quiz-kicker text-xs font-medium text-muted-foreground">Answer</div>}
                   <div className="review-answer"><ExerciseText text={card.answer} dir={card.source_dir} /></div>
                 </div>
                 {card.kind === "prompt" && card.rubric.length > 0 && (
                   <>
-                    <div className="quiz-kicker">{inHead || gradeError ? "Key points · which did you get?" : "Key points"}</div>
+                    <div className="quiz-kicker text-xs font-medium text-muted-foreground">{inHead || gradeError ? "Key points · which did you get?" : "Key points"}</div>
                     <ul className="quiz-points">
                       {card.rubric.map((p, i) => {
                         const mark = marks?.[i];
                         const quote = quoteFor(i);
                         return (
-                          <li key={i} className={mark === false ? "missed" : mark ? "got" : ""} onMouseEnter={() => setHoverPoint(i)} onMouseLeave={() => setHoverPoint(null)}>
+                          <li key={i} className={cn("ui flex items-center gap-2 rounded-md border bg-card py-1 pr-3 pl-1 text-sm", mark === false ? "missed border-chart-5/30 bg-chart-5/10" : mark ? "got border-chart-1/30 bg-chart-1/10" : "")} onMouseEnter={() => setHoverPoint(i)} onMouseLeave={() => setHoverPoint(null)}>
                             {marks ? (
                               <Hint text={mark ? "Mark as missed" : "Mark as got"}>
-                                <button
-                                  className="quiz-mark"
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  className={cn("quiz-mark", FLAT, mark ? "text-chart-1" : mark === false ? "text-chart-5" : "text-muted-foreground")}
                                   onFocus={() => setFocusPoint(i)}
                                   onBlur={() => setFocusPoint(null)}
                                   aria-pressed={mark}
                                   aria-label={mark ? `Got: ${p}${quote ? `, from “${quote}”` : ""}. Mark as missed` : mark === false ? `Missed: ${p}. Mark as got` : `${p}. Mark as got`}
                                   onClick={() => (setRemark(false), setMarks((m) => m!.map((x, j) => (j === i ? !x : x))))}
                                 >
-                                  {mark ? <Check size={14} weight="bold" /> : <Circle size={14} weight="bold" />}
-                                </button>
+                                  {mark ? <Check /> : <Circle />}
+                                </Button>
                               </Hint>
                             ) : (
                               <span className="quiz-mark wait" aria-hidden="true" />
@@ -1260,13 +1278,13 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                 {grade?.feedback && <div className="review-feedback"><ExerciseText text={grade.feedback} /></div>}
                 {gradeError && PHONE ? (
                   // The phone can't run the AI that checks answers (D7); a retry would fail the same way.
-                  <p className="review-grade-failed">{gradeError === KEY_POINTS_CHANGED ? gradeError : "Checking answers runs on your Mac for now."} Mark what you got.</p>
+                  <p className="review-grade-failed text-sm text-muted-foreground">{gradeError === KEY_POINTS_CHANGED ? gradeError : "Checking answers runs on your Mac for now."} Mark what you got.</p>
                 ) : gradeError && (
-                  <p className="review-grade-failed">
+                  <p className="review-grade-failed text-sm text-muted-foreground">
                     {gradeError} Mark what you got, or{" "}
-                    <button className="link" onClick={() => void runGrade()}>
+                    <Button variant="link" className="link h-auto p-0 text-sm text-foreground underline" onClick={() => void runGrade()}>
                       try again
-                    </button>
+                    </Button>
                     .
                   </p>
                 )}
@@ -1276,43 +1294,46 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                     <div className="review-answer"><ExerciseText text={card.original.answer} dir={card.source_dir} /></div>
                   </details>
                 )}
-                {sureMiss && <p className="quiz-sure-miss">You were sure about this one. Worth a careful look.</p>}
+                {sureMiss && <p className="quiz-sure-miss text-sm text-chart-5">You were sure about this one. Worth a careful look.</p>}
                 {passage && (
-                  <figure className="review-passage" data-bare={passageRepeats || undefined}>
+                  <figure className="review-passage ui rounded-lg border bg-card px-4 py-3 text-card-foreground shadow-none data-[bare]:border-0 data-[bare]:bg-transparent data-[bare]:p-0" data-bare={passageRepeats || undefined}>
                     {passageRepeats ? null : passage.quotes.length > 1 ? (
                       <div className="review-quotes">
                         <Hint text="Previous passage" keys="passage-prev" side="top">
-                          <button aria-label="Previous passage" disabled={quoteAt === 0} onClick={() => setQuoteAt(quoteAt - 1)}>
-                            <CaretLeft size={14} weight="bold" aria-hidden="true" />
-                          </button>
+                          <Button variant="ghost" size="icon-xs" className={GHOST} aria-label="Previous passage" disabled={quoteAt === 0} onClick={() => setQuoteAt(quoteAt - 1)}>
+                            <ChevronLeft aria-hidden="true" />
+                          </Button>
                         </Hint>
                         <blockquote>{passage.quotes[quoteAt]!.text}</blockquote>
                         <Hint text="Next passage" keys="passage-next" side="top">
-                          <button aria-label="Next passage" disabled={quoteAt === passage.quotes.length - 1} onClick={() => setQuoteAt(quoteAt + 1)}>
-                            <CaretRight size={14} weight="bold" aria-hidden="true" />
-                          </button>
+                          <Button variant="ghost" size="icon-xs" className={GHOST} aria-label="Next passage" disabled={quoteAt === passage.quotes.length - 1} onClick={() => setQuoteAt(quoteAt + 1)}>
+                            <ChevronRight aria-hidden="true" />
+                          </Button>
                         </Hint>
                       </div>
                     ) : (
                       passage.quotes[0] && <blockquote>{passage.quotes[0].text}</blockquote>
                     )}
-                    <figcaption>
+                    <figcaption className="text-xs text-muted-foreground">
                       <span>
                         {passage.quotes[quoteAt]?.time && <span className="review-time">{passage.quotes[quoteAt]!.time} · </span>}
                         {passage.title}
                       </span>
-                      <button
+                      <Button
+                        variant="ghost"
+                        size="xs"
+                        className={cn(GHOST, "font-normal")}
                         // The session stays open: leaving the source picks it up again on this card.
                         onClick={() => onOpenSource(passage.item, passage.quotes[quoteAt]?.at)}
                       >
-                        Open in source <ArrowSquareOut size={12} aria-hidden="true" />
-                      </button>
+                        Open in source <ExternalLink aria-hidden="true" />
+                      </Button>
                     </figcaption>
                   </figure>
                 )}
                 {passageGone && (
-                  <figure className="review-passage">
-                    <figcaption>
+                  <figure className="review-passage ui rounded-lg border bg-card shadow-none">
+                    <figcaption className="text-xs text-muted-foreground">
                       <span>{passageGone}</span>
                     </figcaption>
                   </figure>
@@ -1330,41 +1351,41 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                     <Timeline history={card.history} rating={(preview ?? suggested ?? 3) as Rating} />
                   </div>
                 )}
-                {!PHONE && <div className="review-tools">
+                {!PHONE && <div className="review-tools gap-1">
                   {/* The quick quiz window is too small for the mole's panel: there the chat stays under the ratings. */}
                   {quick && <Hint text="Ask about this" keys="ask" side="top">
-                    <button aria-label="Ask about this" aria-pressed={asking} onClick={() => setAsking((v) => !v)}>
-                      <ChatCircleDots size={14} aria-hidden="true" />
-                    </button>
+                    <Button variant="ghost" size="icon-sm" className={cn(GHOST, "aria-pressed:bg-accent aria-pressed:text-foreground")} aria-label="Ask about this" aria-pressed={asking} onClick={() => setAsking((v) => !v)}>
+                      <MessageCircleMore aria-hidden="true" />
+                    </Button>
                   </Hint>}
                   <Hint text="Edit exercise" keys="edit-card" side="top">
-                    <button aria-label="Edit exercise" onClick={edit}>
-                      <PencilSimple size={14} aria-hidden="true" />
-                    </button>
+                    <Button variant="ghost" size="icon-sm" className={cn(GHOST, "aria-pressed:bg-accent aria-pressed:text-foreground")} aria-label="Edit exercise" onClick={edit}>
+                      <Pencil aria-hidden="true" />
+                    </Button>
                   </Hint>
                   {card.variant && (
                     <Hint text="Bad version: show the original exercise" keys="bad-version" side="top">
-                      <button aria-label="Bad version" disabled={busy} onClick={() => void badVersion()}>
-                        <ThumbsDown size={14} aria-hidden="true" />
-                      </button>
+                      <Button variant="ghost" size="icon-sm" className={cn(GHOST, "aria-pressed:bg-accent aria-pressed:text-foreground")} aria-label="Bad version" disabled={busy} onClick={() => void badVersion()}>
+                        <ThumbsDown aria-hidden="true" />
+                      </Button>
                     </Hint>
                   )}
                   <Hint text="Later: at the end of this session" keys="later" side="top">
-                    <button aria-label="Later" disabled={busy} onClick={() => later()}>
-                      <Clock size={14} aria-hidden="true" />
-                    </button>
+                    <Button variant="ghost" size="icon-sm" className={cn(GHOST, "aria-pressed:bg-accent aria-pressed:text-foreground")} aria-label="Later" disabled={busy} onClick={() => later()}>
+                      <Clock aria-hidden="true" />
+                    </Button>
                   </Hint>
                   {entry.state === "draft" ? (
                     <Hint text="Delete exercise" keys="retire-card" side="top">
-                      <button aria-label="Delete exercise" onClick={() => void retire()}>
-                        <Trash size={14} aria-hidden="true" />
-                      </button>
+                      <Button variant="ghost" size="icon-sm" className={cn(GHOST, "aria-pressed:bg-accent aria-pressed:text-foreground")} aria-label="Delete exercise" onClick={() => void retire()}>
+                        <Trash2 aria-hidden="true" />
+                      </Button>
                     </Hint>
                   ) : (
                     <Hint text="Retire exercise: it won’t come back" keys="retire-card" side="top">
-                      <button aria-label="Retire exercise" onClick={() => void retire()}>
-                        <Archive size={14} aria-hidden="true" />
-                      </button>
+                      <Button variant="ghost" size="icon-sm" className={cn(GHOST, "aria-pressed:bg-accent aria-pressed:text-foreground")} aria-label="Retire exercise" onClick={() => void retire()}>
+                        <Archive aria-hidden="true" />
+                      </Button>
                     </Hint>
                   )}
                 </div>}
@@ -1379,8 +1400,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       {!quick && !PHONE && asks && !end && card && phase === "checked" && (asking ? askPanel : (
         <TutorBubble wave={wave} name="Ask about this" label="Ask about this" keys="ask" onOpen={() => setAsking(true)} />
       ))}
-      {!end && card && entry && answerBar && controls && <div className="review-bar answer-bar"><div className="answer-row">{controls}</div></div>}
-      {!end && card && entry && (rateRow ? <div className="review-bar">{rateRow}</div> : (!answerBar || phase === "edit") && <KeyFoot phase={phase} kind={card.kind} hint={cued < hints} inHead={!!card.in_head_ok} tried={tried} />)}
+      {!end && card && entry && answerBar && controls && <div className="review-bar answer-bar ui border-t bg-background"><div className="answer-row">{controls}</div></div>}
+      {!end && card && entry && (rateRow ? <div className="review-bar ui border-t bg-background pt-3">{rateRow}</div> : (!answerBar || phase === "edit") && <KeyFoot phase={phase} kind={card.kind} hint={cued < hints} inHead={!!card.in_head_ok} tried={tried} />)}
     </div>
     </Trap>
   );
@@ -1400,10 +1421,10 @@ function KeyFoot({ phase, kind, hint, inHead, tried }: { phase: Phase; kind: Car
         : // A Fact's one line (D359): ↵ checks, and on an empty box is No idea.
           [["↵", "Check"], ...(hint ? [[k("hint"), "Hint"] as [string, string]] : []), [k("no-idea"), tried ? "Show answer" : "No idea"], [k("later"), "Later"], ["Esc", "Leave"]];
   return (
-    <div className="review-keys" aria-hidden="true">
+    <div className="review-keys ui gap-5 border-t bg-background text-xs text-muted-foreground" aria-hidden="true">
       {rows.map(([key, what]) => (
-        <span key={what}>
-          <kbd>{key}</kbd> {what}
+        <span key={what} className="inline-flex items-center gap-1.5">
+          <Kbd className="m-0">{key}</Kbd> {what}
         </span>
       ))}
     </div>
@@ -1413,16 +1434,17 @@ function KeyFoot({ phase, kind, hint, inHead, tried }: { phase: Phase; kind: Car
 function Sure({ refEl, conf, onPick }: { refEl: React.RefObject<HTMLDivElement | null>; conf?: number; onPick: (n: number) => void }) {
   return (
     // One Tab stop, ← → between the three (Radix, as Settings' segmented rows); a click on the one picked picks it again.
-    <ToggleGroup.Root type="single" className="quiz-sure" aria-labelledby="review-sure" ref={refEl} value={conf ? String(conf) : ""} onValueChange={(v) => onPick(v ? Number(v) : conf!)} onFocus={focusPicked}>
+    <ToggleGroup type="single" variant="outline" className="quiz-sure w-full gap-0 bg-transparent p-0 shadow-xs" aria-labelledby="review-sure" ref={refEl} value={conf ? String(conf) : ""} onValueChange={(v) => onPick(v ? Number(v) : conf!)} onFocus={focusPicked}>
       {SURE.map((label, i) => (
         <Hint key={label} text={<>{label} <kbd>{i + 1}</kbd></>} side="top">
           {/* Keeps focus in the answer, so on iPhone the keyboard stays up and Check doesn't move under the finger. */}
-          <ToggleGroup.Item value={String(i + 1)} onMouseDown={(e) => e.preventDefault()}>
+          <ToggleGroupItem value={String(i + 1)} onMouseDown={(e) => e.preventDefault()}
+            className={cn(FLAT, "h-9 min-w-0 flex-1 shrink rounded-none border-solid font-sans text-sm font-medium text-muted-foreground hover:text-foreground data-[state=on]:bg-accent data-[state=on]:text-foreground [.phone_&]:h-11")}>
             {label}
-          </ToggleGroup.Item>
+          </ToggleGroupItem>
         </Hint>
       ))}
-    </ToggleGroup.Root>
+    </ToggleGroup>
   );
 }
 
@@ -1437,30 +1459,30 @@ export function EditCard({ draft, setDraft, points, ok, busy, onSave, onCancel }
   onCancel: () => void;
 }) {
   return (
-    <div className="review-edit">
-      <label className="quiz-label" htmlFor="edit-q">Question</label>
-      <Grow id="edit-q" autoFocus readOnly={busy} className="field quiz-answer short" value={draft.question} onChange={(e) => setDraft({ ...draft, question: e.target.value })} />
-      <label className="quiz-label" htmlFor="edit-a">Answer</label>
-      <Grow id="edit-a" readOnly={busy} className="field quiz-answer" value={draft.answer} onChange={(e) => setDraft({ ...draft, answer: e.target.value })} />
+    <div className="review-edit gap-2">
+      <Label className="quiz-label text-muted-foreground" htmlFor="edit-q">Question</Label>
+      <Grow ui id="edit-q" autoFocus readOnly={busy} className="field quiz-answer short mt-0 mb-3" value={draft.question} onChange={(e) => setDraft({ ...draft, question: e.target.value })} />
+      <Label className="quiz-label text-muted-foreground" htmlFor="edit-a">Answer</Label>
+      <Grow ui id="edit-a" readOnly={busy} className="field quiz-answer mt-0 mb-3" value={draft.answer} onChange={(e) => setDraft({ ...draft, answer: e.target.value })} />
       {points && (
         <>
           <Hint text="One key point a line: what an answer is marked against">
-            <label className="quiz-label" htmlFor="edit-p">Key points</label>
+            <Label className="quiz-label w-fit text-muted-foreground" htmlFor="edit-p">Key points</Label>
           </Hint>
-          <Grow id="edit-p" readOnly={busy} className="field quiz-answer" value={draft.points} onChange={(e) => setDraft({ ...draft, points: e.target.value })} />
+          <Grow ui id="edit-p" readOnly={busy} className="field quiz-answer mt-0" value={draft.points} onChange={(e) => setDraft({ ...draft, points: e.target.value })} />
         </>
       )}
       <div className="review-foot">
         {/* While it saves, Esc waits (and so does Cancel), so the hint doesn't promise it. */}
         <Hint text={<>Cancel <kbd>Esc</kbd></>} side="top" off={busy}>
-          <button className="quiz-ghost" aria-disabled={busy || undefined} onClick={() => !busy && onCancel()}>
+          <Button variant="ghost" className={cn("quiz-ghost", GHOST)} aria-disabled={busy || undefined} onClick={() => !busy && onCancel()}>
             Cancel
-          </button>
+          </Button>
         </Hint>
         <Hint text="Save exercise" keys="finish" side="top">
-          <button className="pill-btn quiz-go" disabled={busy || !ok} onClick={onSave}>
+          <Button className={cn("pill-btn quiz-go", FLAT, "rounded-md px-5 text-sm font-medium text-primary-foreground")} disabled={busy || !ok} onClick={onSave}>
             Save
-          </button>
+          </Button>
         </Hint>
       </div>
     </div>
@@ -1578,9 +1600,9 @@ function ThenNow({ pair, showInterval }: { pair: NonNullable<End["session"]["the
     <section className="then-now" aria-label="Then and now" data-expanded={expanded || undefined}>
       {showInterval && <p className="then-now-interval">{recallLine(pair.then_ts)}</p>}
       <p className="then-now-q">{pair.question.replace(/_{4,}/g, "____")}</p>
-      <button type="button" className="quiz-ghost" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+      <Button type="button" variant="ghost" size="sm" className={cn("quiz-ghost", GHOST, "text-foreground")} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
         {expanded ? "Hide answers" : "Compare answers"}
-      </button>
+      </Button>
       {expanded && (
         <dl>
           <dt>{weeksAgo(pair.then_ts)} ago</dt>
@@ -1952,7 +1974,7 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
       {quick ? (
         <>
           {ring}
-          <h2>{title}</h2>
+          <h2 className="font-sans font-semibold tracking-tight">{title}</h2>
           {held}
           {cluster}
         </>
@@ -1970,7 +1992,7 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
             </div>
             {!spotlight && (
               <div className="end-summary">
-                <h2>{s.then_now ? "Then and now" : short || closed ? title : "Session complete"}</h2>
+                <h2 className="font-sans font-semibold tracking-tight">{s.then_now ? "Then and now" : short || closed ? title : "Session complete"}</h2>
                 <p>{s.reviews} {s.reviews === 1 ? "answer" : "answers"}{cutN > 0 && ` · ${cutN} ${cutN === 1 ? "gem" : "gems"}`}</p>
               </div>
             )}
@@ -1991,14 +2013,14 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
       {quick && comparison}
       {/* D165: how often he is right at each of his three taps, so he sees whether they mean anything, not only whether Sure is too sure. */}
       {s.calibration && (
-        <div className="review-calibration" role="group" aria-label="When you say">
-          <span className="review-calibration-label">When you say</span>
+        <div className="review-calibration text-sm text-muted-foreground" role="group" aria-label="When you say">
+          <span className="review-calibration-label font-sans text-xs text-muted-foreground">When you say</span>
           {s.calibration.levels.filter((l) => l.right !== null).map((l) => (
             <Hint key={l.confidence} text={`Right ${Math.round(l.right! * l.n)} of ${l.n} Explain answers in the last 12 weeks`}>
-              <span className="review-calibration-row" tabIndex={0} aria-label={`${SURE[l.confidence - 1]}: right ${Math.round(l.right! * 100)}%`}>
+              <span className="review-calibration-row focus-visible:ring-[3px] focus-visible:ring-ring/50" tabIndex={0} aria-label={`${SURE[l.confidence - 1]}: right ${Math.round(l.right! * 100)}%`}>
                 <span className="review-calibration-name">{SURE[l.confidence - 1]}</span>
                 <span className="review-calibration-bar" aria-hidden="true">
-                  {Array.from({ length: 10 }, (_, i) => <i key={i} data-on={i < Math.round(l.right! * 10) || undefined} />)}
+                  <Progress value={Math.round(l.right! * 100)} className="h-1.5 w-28 bg-muted [&>[data-slot=progress-indicator]]:bg-muted-foreground" />
                 </span>
                 <span className="review-calibration-pct">{Math.round(l.right! * 100)}%</span>
               </span>
@@ -2009,22 +2031,22 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
       {/* D325: a skill ready to be explained whole, from memory. One line, never owed: a click opens its Dig. */}
       {end.dig && onDig && (
         <Hint text="Explain the whole skill from memory · about 4 minutes">
-          <button className="review-try review-dig" onClick={() => onDig(end.dig!.skill)}>
+          <Button variant="outline" className={cn("review-try review-dig", FLAT, "h-auto items-center rounded-md px-3 py-2 font-normal whitespace-normal")} onClick={() => onDig(end.dig!.skill)}>
             <Stone size={16} uses={2} />
             <span>
               <span className="review-try-plan">{end.dig.goal}</span>
-              <span className="review-try-from">Dig · {skills.find((x) => x.id === end.dig!.skill)?.name}</span>
+              <span className="review-try-from text-muted-foreground">Dig · {skills.find((x) => x.id === end.dig!.skill)?.name}</span>
             </span>
-          </button>
+          </Button>
         </Hint>
       )}
       {/* The day's screen stays as it was behind the list (hidden, not unmounted: nothing plays twice). */}
       {missedOpen && (
         <section className="end-missed" aria-label="Missed today" tabIndex={-1} ref={missedList}>
-          <p className="quiz-kicker">Missed today</p>
+          <p className="quiz-kicker text-xs font-medium text-muted-foreground">Missed today</p>
           <ul>
             {missed.map((m) => (
-              <li key={m.card}>
+              <li key={m.card} className="ui rounded-lg border border-chart-5/25 bg-chart-5/10">
                 <span className="end-missed-q"><ExerciseText text={m.question} inline /></span>
                 <span className="end-missed-a"><ExerciseText text={m.answer} inline /></span>
               </li>
@@ -2035,26 +2057,26 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
       <div className="review-foot center">
         {missedOpen ? (
           <Hint text={<>Back <kbd>Esc</kbd></>}>
-            <button className="quiz-ghost" onClick={() => setMissedOpen(false)}>
+            <Button variant="ghost" className={cn("quiz-ghost", GHOST)} onClick={() => setMissedOpen(false)}>
               Back
-            </button>
+            </Button>
           </Hint>
         ) : missed.length > 0 && stage === "done" && (
           <Hint text="What you missed, with the answers">
-            <button ref={missedLink} className="quiz-ghost end-missed-open" onClick={() => setMissedOpen(true)}>
+            <Button variant="ghost" ref={missedLink} className={cn("quiz-ghost end-missed-open", GHOST)} onClick={() => setMissedOpen(true)}>
               {missed.length} missed
-            </button>
+            </Button>
           </Hint>
         )}
         {!missedOpen && t.due > 0 && (
-          <button className="quiz-ghost" onClick={onAgain}>
+          <Button variant="ghost" className={cn("quiz-ghost", GHOST)} onClick={onAgain}>
             Keep going
-          </button>
+          </Button>
         )}
         <Hint text={<>Done <kbd>↵</kbd></>}>
-          <button ref={done} className="pill-btn quiz-go" onClick={onDone}>
+          <Button ref={done} className={cn("pill-btn quiz-go", FLAT, "rounded-md px-6 text-sm font-medium text-primary-foreground")} onClick={onDone}>
             Done
-          </button>
+          </Button>
         </Hint>
       </div>
     </div>
