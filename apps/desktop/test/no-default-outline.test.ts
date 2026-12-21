@@ -7,7 +7,7 @@ const read = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url)
 const retro = read("retro.css");
 
 // The jobs a 1px line may do (DESIGN.md style rule 9). A new job is a design change: add it there first.
-const JOBS = ["pane", "divider", "shelf", "tab", "focus", "select", "drop", "check", "swatch", "picture", "content", "link", "device"];
+const JOBS = ["pane", "divider", "shelf", "tab", "focus", "select", "drop", "check", "swatch", "picture", "content", "link", "device", "raised"];
 
 // Every visible 1px edge (a border, a 1px ring drawn as a shadow, a 1px outline, a border colour set outside focus)
 // carries `/* edge: <job> */` right after it. An edge with no job is the default outline this rule bans.
@@ -39,9 +39,12 @@ test("every 1px edge left names its job", () => {
   expect([...untagged("styles.css"), ...untagged("retro.css")]).toEqual([]);
 });
 
-test("a floating layer has a shadow and no ring", () => {
+// D448 (amends D369): a floating layer keeps its one deep shadow and gains the faint edge every raised
+// surface has, drawn in --hair and nothing stronger.
+test("a floating layer has a shadow and only the faint raised edge", () => {
   const float = [...retro.matchAll(/--float:\s*([^;]+);/g)].at(-1)?.[1] ?? "";
-  expect(float).not.toMatch(/0 0 0 1px/);
+  expect(float).toMatch(/^0 0 0 1px var\(--hair\), 0 16px 48px/);
+  expect(retro).toMatch(/--hair: rgba\(255, 255, 255, 0\.08\)/);
 });
 
 test("a button that does something is a key, not an outline", () => {
