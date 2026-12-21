@@ -60,6 +60,10 @@ export const dragSelPlugin = $prose(() => {
         held = false;
         const t = e.target as HTMLElement | null;
         if (e.button !== 0 || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || !t?.closest || t.closest(OWN) || !view.editable) return;
+        // A note of one empty line has no block worth selecting: a press beside it that wobbles a few
+        // pixels (a trackpad click) boxed the line, with no caret and typing ignored (F-new-empty-line-click).
+        const { doc } = view.state;
+        if (doc.childCount === 1 && doc.firstChild!.isTextblock && !doc.firstChild!.content.size) return;
         const h = host();
         const r = h.getBoundingClientRect();
         const text = view.dom.contains(t) && t !== view.dom;

@@ -80,8 +80,16 @@ export const blockSelPlugin = $prose(
           // ⇧-click takes the blocks up to the one clicked.
           mousedown: (view: EditorView, e: MouseEvent) => {
             const s = view.state.selection;
-            if (!e.shiftKey || !(s instanceof BlockSelection)) return false;
+            if (!(s instanceof BlockSelection)) return false;
             const hit = view.posAtCoords({ left: e.clientX, top: e.clientY });
+            if (!e.shiftKey) {
+              // A plain press on a line goes back to typing where he pressed, as in Notion. The browser
+              // alone can't say so on an empty line: its caret was already there under the selected
+              // block, so nothing changed and the block stayed selected with no caret (F-new-empty-line-click).
+              if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.altKey && hit && e.target instanceof Element && !e.target.closest('[contenteditable="false"]'))
+                view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(hit.pos))));
+              return false;
+            }
             const b = hit && blockAt(view.state.doc, hit.pos);
             if (!b) return false;
             e.preventDefault();
