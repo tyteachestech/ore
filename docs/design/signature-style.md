@@ -13,7 +13,7 @@ On iPhone Today, put unfinished sources first. A single New to read heading iden
 
 ## Picked (2026-11-07)
 - North stars: **opencode** (clean, calm: "what this app should be"), **Railway** (pixel art imbued in the screen, never distracting), **Charm** (playful only; no 3D).
-- Ground: true neutral greys, softer than opencode: ground `#1b1b1b`, raised `#232323`, text `#e4e4e2`. No blue or purple cast.
+- Ground: true neutral greys, softer than opencode: window `#070708`, the panel the work stands on `#0f0f10`, raised `#17171a`, text `#f4f4f5` (D-new-raised-panel). No blue or purple cast.
 - Saturation only on intents, skills and gems, in pastels: key point `#dcc070`, card `#82bde6`, question `#b59aec`, apply `#79d6b2`. No coral or red-orange. (The pastels became jewel tones on 2026-12-07, below.)
 - Picked highlight type: a neutral grey key (option B), integrated, never a big pill or an underline.
 - Type: Geist stays; OpenTUI Mono (OFL) for mono; Charter for a source's text.

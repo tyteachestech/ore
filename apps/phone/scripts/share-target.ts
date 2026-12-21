@@ -57,7 +57,7 @@ ${ent("      ")}
 `;
   writeFileSync(yml, p);
 }
-// The launch screen is the window's dark (#121212, tauri.conf.json), not iOS's system background: the app is held
+// The launch screen is the window's dark (#0f0f10, tauri.conf.json), not iOS's system background: the app is held
 // dark, so a white launch screen flashed before the first frame (Codex native scout). In the storyboard itself, so
 // it shows before any code runs; iOS keeps an old launch screen until the app is deleted or the phone restarts.
 const launch = join(gen, "LaunchScreen.storyboard");

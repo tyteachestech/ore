@@ -18,24 +18,26 @@
 @font-face { font-family: "Geist Pixel Circle"; src: url("./fonts/GeistPixel-Circle.woff2") format("woff2"); font-weight: 400 900; font-display: block; }
 
 :root {
-  /* opencode's neutral ramp, lifted a step (Tyler: softer, not as black). */
-  --bg: #1b1b1b;
-  --bg-side: #1b1b1b;
-  --bg-card: #1b1b1b;
-  --bg-raised: #232323;
-  --bg-hover: #262626;
-  --bg-active: #2f2f2f;
-  --border: #2f2f2f;
-  --text: #e4e4e2;
-  --text-read: #cfcfcc;
-  --muted: #acacaa;
-  --faint: #a0a09e; /* At least 4.5:1 even on --float-active, a picked row in a menu or sheet (#989896 read 4.2:1 there, F1579). */
+  /* Near-black window, the work on a panel raised a step above it, three levels of text far apart (D-new-raised-panel,
+     Tyler 2026-12-20: "as good as T3 Code, Linear and Raycast"; it replaces the one mid grey of every surface). */
+  --bg: #0f0f10;
+  --bg-side: #070708;
+  --bg-card: #0f0f10;
+  --bg-raised: #17171a;
+  --bg-hover: #19191b;
+  --bg-active: #1f1f22;
+  --border: #26262a;
+  --hair: rgba(255, 255, 255, 0.08); /* the faint edge where one surface is raised over another */
+  --text: #f4f4f5;
+  --text-read: #d6d6d9;
+  --muted: #a1a1a9;
+  --faint: #8a8a93; /* At least 4.5:1 even on --float-active, a picked row in a menu or sheet (F1579). */
   --lift: none;
-  --paper: #e4e4e2; /* the flat light of buttons and an inverted selection */
-  --ink: #1b1b1b;
-  --accent: #e4e4e2;
-  --focus: rgba(228, 228, 226, 0.45);
-  --halo: 0 0 0 3px rgba(228, 228, 226, 0.1);
+  --paper: #f4f4f5; /* the flat light of buttons and an inverted selection */
+  --ink: #0f0f10;
+  --accent: #f4f4f5;
+  --focus: rgba(244, 244, 245, 0.45);
+  --halo: 0 0 0 3px rgba(244, 244, 245, 0.1);
   /* Jewel intents and skills (Tyler 2026-12-07: "more vibrant"): each hue at the strongest chroma sRGB holds with its
      lightness kept between 0.73 and 0.82 (OKLCH), so none shouts over another; every one is 6:1 or more on --bg.
      Colour still only means something: an intent, a skill, progress. */
@@ -65,7 +67,7 @@
   --pixel: var(--mono); /* big numbers in the mono (round 3 kit); 8-bit stays for gems, icons, rings and bars */
   --radius: 8px; /* soft corners (D184): rows 8, controls 6, chips 4, floating things 12 */
 }
-::selection { background: rgba(228, 228, 226, 0.18); }
+::selection { background: rgba(244, 244, 245, 0.18); }
 .doc, .note-editor, .review-passage { font-family: var(--font-read); }
 /* The text he reads sits a step above the UI's reading grey: brighter than --text-read, short of the titles' white. */
 .doc { color: color-mix(in srgb, var(--text-read) 45%, var(--text)); }
@@ -320,7 +322,7 @@
    where it does a job (D329's list, a field's focus).
    A button that does something is a key: the fill of a key cap on a hard lip it drops into when pressed, the
    small brother of Review's rating keys. A chip or a picker is the same fill with no lip. */
-:root { --key: #343434; --key-hover: #3d3d3d; --key-lip: #101010; --bg-float: #282828; --float-hover: #303030; --float-active: #363636; --float: 0 1px 2px rgba(0, 0, 0, 0.4), 0 14px 44px rgba(0, 0, 0, 0.62); }
+:root { --key: #1f1f23; --key-hover: #26262b; --key-lip: #000; --bg-float: #17171a; --float-hover: #1d1d20; --float-active: #222225; --float: 0 0 0 1px var(--hair), 0 16px 48px rgba(0, 0, 0, 0.6); }
 :is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .question-actions button:not(.more), .found button, .answered-toggle, .diagram-failed button) {
   border: 0; background: var(--key); color: var(--text); font-family: var(--label); box-shadow: 0 3px 0 var(--key-lip); transform: translateY(-1px);
 }
@@ -387,3 +389,16 @@
 .try-card { padding-left: 8px; }
 .found { border-left: 0; padding-left: 0; gap: 12px; }
 .quiz-yours { border-left: 0; padding-left: 0; font-family: var(--font-read); color: var(--text-read); }
+
+/* The Mac's work stands on a panel raised over a near-black window (D-new-raised-panel; T3 Code, Linear and Raycast
+   draw it this way): the sidebar is the window itself, the panel a step lighter with round corners and a faint edge.
+   The edge is the one line this look adds: it is drawn only where one surface is raised over another (the panel, a
+   floating layer, a field, a key cap), never round a thing that lies flat on its surface. */
+:root:not(.phone) { background: var(--bg-side); }
+:root:not(.phone) body { background: var(--bg-side); }
+:root:not(.phone) .app > .main {
+  margin: 8px 8px 8px 0; height: calc(100% - 16px);
+  background: var(--bg); border-radius: 10px; box-shadow: 0 0 0 1px var(--hair); /* edge: raised */ overflow: clip;
+}
+:root:not(.phone) .app.collapsed > .main { margin-left: 8px; }
+kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge: raised */ }
