@@ -506,4 +506,14 @@ journey("skill note, empty: a click on its one empty line always gives the caret
   const b = (await line.boundingBox())!;
   await page.mouse.click(b.x + b.width - 6, b.y + b.height / 2);
   await until("a click past its words lets go", async () => (await page.locator(".skill-note .block-sel").count()) === 0);
+  // A press elsewhere on the page lets the selected block go too (Notion): the box stayed on a note he had left.
+  await page.keyboard.press("Escape");
+  await until("Esc selects the line again", async () => (await page.locator(".skill-note .block-sel").count()) === 1);
+  await page.locator(".skill-page h1").first().click({ position: { x: 4, y: 4 } });
+  await until("a press on the page's title lets go", async () => (await page.locator(".skill-note .block-sel").count()) === 0);
+  // A click beside the line, right of the note's column, puts the caret at the line's end (Notion): it went nowhere.
+  const ed = (await page.locator(".skill-note .ProseMirror").boundingBox())!;
+  await page.mouse.click(ed.x + ed.width + 20, b.y + b.height / 2);
+  await page.keyboard.type(" and beside");
+  await until("a click beside the line types at its end", async () => (await line.innerText()).trim().endsWith("It takes typing again and beside"));
 });

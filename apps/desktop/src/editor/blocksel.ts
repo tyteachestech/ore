@@ -38,6 +38,17 @@ function edit(state: EditorState) {
 export const blockSelPlugin = $prose(
   () =>
     new Plugin({
+      // A press anywhere else on the page lets the selected blocks go, as in Notion: the box stayed on a
+      // note he had left. Not a press on what acts on them (the handle, its menu, the selection's bar).
+      view: (view) => {
+        const down = (e: MouseEvent) => {
+          const t = e.target as Element | null;
+          if (!(view.state.selection instanceof BlockSelection) || !t?.closest || t.closest('.note-editor, .block-handle, .sel-bar, [role="menu"], [role="dialog"], [data-radix-popper-content-wrapper]')) return;
+          view.dispatch(view.state.tr.setSelection(edit(view.state)));
+        };
+        window.addEventListener("mousedown", down, true);
+        return { destroy: () => window.removeEventListener("mousedown", down, true) };
+      },
       props: {
         decorations: (state) => {
           const s = state.selection;
