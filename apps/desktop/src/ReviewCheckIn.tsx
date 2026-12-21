@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { X } from "./icons";
+import { X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { FLAT, GHOST } from "./review-ui";
+
 import { escTaken, Hint } from "./Hint";
 import { change } from "./change";
 import { askMole, Did, Stone, tryLabel, writeUse, usesOf } from "./Forge";
@@ -76,16 +80,16 @@ export function ReviewCheckIn({ pick, onClose, notify, giveBack, under, children
         <div className="review-head" data-tauri-drag-region>
           <span className="review-head-gap" />
           <Hint text={waiting ? <>Leave review <kbd>Esc</kbd></> : "Leave review"}>
-            <button className="quiz-close" aria-label="Leave review" onClick={() => onClose()}>
-              <X size={16} weight="bold" aria-hidden="true" />
-            </button>
+            <Button variant="ghost" size="icon-sm" className={cn("quiz-close", GHOST)} aria-label="Leave review" onClick={() => onClose()}>
+              <X aria-hidden="true" />
+            </Button>
           </Hint>
         </div>
         <div className="review-body">
           {waiting ? (
             <div className="loading checkin-wait">
               <Working stage="read" label="Checking your plans…" />
-              {later && <button className="settings-btn" onClick={pass}>Skip check-in</button>}
+              {later && <Button variant="outline" size="sm" className={cn("settings-btn", FLAT)} onClick={pass}>Skip check-in</Button>}
             </div>
           ) : (
             <Question t={plan} notify={notify} pass={pass} />

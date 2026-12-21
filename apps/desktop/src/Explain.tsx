@@ -1,4 +1,9 @@
-import { Article, Book, BookOpenText, Check, Compass, GraduationCap, Headphones, PlayCircle, Scroll, Sparkle } from "./icons";
+import { Newspaper as Article, Book, BookOpenText, Check, Compass, GraduationCap, Headphones, CirclePlay as PlayCircle, Scroll, Sparkle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { Input } from "@/components/ui/input";
+import { FLAT, GHOST, LINK, PRIMARY } from "./review-ui";
+
 import { forwardRef, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { ICON } from "./Collected";
@@ -213,7 +218,7 @@ export const Explain = forwardRef<HTMLDivElement, ExplainProps>(function Explain
         else if (ref) ref.current = el;
       }}
       tabIndex={-1}
-      className={`popup lookup explain${learn ? " learning" : ""}`}
+      className={cn("popup lookup explain ui rounded-lg border bg-popover text-popover-foreground shadow-md", learn && "learning")}
       role="dialog"
       aria-label={learn ? `Learn ${p.word}` : `Explain ${p.word}`}
       style={{ top: p.top, left: p.left, transform: p.below ? "translateX(-50%)" : "translate(-50%, -100%)" }}
@@ -233,9 +238,9 @@ export const Explain = forwardRef<HTMLDivElement, ExplainProps>(function Explain
           ) : "error" in gloss ? (
             <p className="lookup-body none">
               {gloss.error}{" "}
-              <button className="qp-link" onClick={() => (setTries((t) => ({ ...t, gloss: t.gloss + 1 })), retried())}>
+              <Button variant="link" className={cn("qp-link", LINK, "text-xs")} onClick={() => (setTries((t) => ({ ...t, gloss: t.gloss + 1 })), retried())}>
                 Retry
-              </button>
+              </Button>
             </p>
           ) : (
             <p className="lookup-body">{inline(gloss.here)}</p>
@@ -247,9 +252,9 @@ export const Explain = forwardRef<HTMLDivElement, ExplainProps>(function Explain
                 Earlier
                 {gloss.first && (
                   <Hint text="Go to where it first came up" side="top">
-                    <button className="ex-first" onClick={() => p.onEarlier(gloss.first!.at)}>
+                    <Button variant="link" className={cn("ex-first", LINK, "text-xs font-medium text-muted-foreground")} onClick={() => p.onEarlier(gloss.first!.at)}>
                       {gloss.first.section ? `in ${gloss.first.section}` : "go there"}
-                    </button>
+                    </Button>
                   </Hint>
                 )}
               </div>
@@ -266,16 +271,16 @@ export const Explain = forwardRef<HTMLDivElement, ExplainProps>(function Explain
           {again && <p className="ex-again">{again}</p>}
           <div className="ex-actions">
             <Hint text="Make this word a key point, with its sentence" keys="card" side="bottom">
-              <button className="ex-btn" onClick={p.onMakeCard}>
+              <Button variant="outline" size="sm" className={cn("ex-btn", FLAT)} onClick={p.onMakeCard}>
                 <CardIcon size={14} className="card" aria-hidden="true" />
                 Key point
-              </button>
+              </Button>
             </Hint>
             <Hint text={<>Make it a question, with sources to learn it <kbd>↵</kbd></>} side="bottom">
-              <button className="ex-btn" onClick={() => void startLearning()}>
+              <Button variant="outline" size="sm" className={cn("ex-btn", FLAT)} onClick={() => void startLearning()}>
                 <Compass size={14} className="question" aria-hidden="true" />
                 Learn this
-              </button>
+              </Button>
             </Hint>
           </div>
         </>
@@ -283,7 +288,7 @@ export const Explain = forwardRef<HTMLDivElement, ExplainProps>(function Explain
         <>
           <label className="ex-q">
             <span className="qp-icon" aria-hidden="true">?</span>
-            <input aria-label="Your question" value={learn.question} onChange={(e) => setLearn({ ...learn, question: e.target.value })} />
+            <Input className="h-8 border-solid text-foreground" aria-label="Your question" value={learn.question} onChange={(e) => setLearn({ ...learn, question: e.target.value })} />
           </label>
           <div className="ex-sec ex-into">
             <span>
@@ -302,9 +307,9 @@ export const Explain = forwardRef<HTMLDivElement, ExplainProps>(function Explain
             <p className="lookup-body none">
               {found.error} Your question is saved under Questions.{" "}
               {learn.id && (
-                <button className="qp-link" onClick={() => (setTries((t) => ({ ...t, found: t.found + 1 })), retried())}>
+                <Button variant="link" className={cn("qp-link", LINK, "text-xs")} onClick={() => (setTries((t) => ({ ...t, found: t.found + 1 })), retried())}>
                   Retry
-                </button>
+                </Button>
               )}
             </p>
           ) : (
@@ -314,8 +319,8 @@ export const Explain = forwardRef<HTMLDivElement, ExplainProps>(function Explain
                 const on = picked.includes(s.url);
                 return (
                   <li key={s.url} role="option" aria-selected={on} className={active === i ? "active" : undefined} onMouseEnter={() => setActive(i)} onClick={() => toggle(s.url)}>
-                    <span className={`ex-box${on ? " on" : ""}`} aria-hidden="true">
-                      {on && <Check size={11} weight="bold" />}
+                    <span className={cn("ex-box ui size-4 rounded-[4px] border border-input shadow-xs dark:bg-input/30", on && "on border-primary bg-primary text-primary-foreground dark:bg-primary")} aria-hidden="true">
+                      {on && <Check size={11} />}
                     </span>
                     <Kind size={15} className="ex-kind" aria-hidden="true" />
                     <span className="ex-text">
@@ -329,14 +334,14 @@ export const Explain = forwardRef<HTMLDivElement, ExplainProps>(function Explain
           )}
           <div className="ex-actions end">
             <Hint text={<>Add the picked sources to To read and keep reading <kbd>⌘↵</kbd></>} side="bottom">
-              <button className="ex-btn ghost" onClick={() => void go(false)}>
+              <Button variant="ghost" size="sm" className={cn("ex-btn ghost", GHOST)} onClick={() => void go(false)}>
                 Later
-              </button>
+              </Button>
             </Hint>
             <Hint text={<>Add them and open the first, with a way back here <kbd>↵</kbd></>} side="bottom">
-              <button className="ex-btn primary" disabled={!list || !picked.length} onClick={() => void go(true)}>
+              <Button size="sm" className={cn("ex-btn primary", PRIMARY)} disabled={!list || !picked.length} onClick={() => void go(true)}>
                 Read now
-              </button>
+              </Button>
             </Hint>
           </div>
           {peek &&

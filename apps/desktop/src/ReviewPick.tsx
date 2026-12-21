@@ -1,4 +1,7 @@
-import { Check } from "./icons";
+import { Check } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Kbd } from "@/components/ui/kbd";
+import { cn } from "@/lib/utils";
 import { Gem } from "./Gem";
 import { Hint } from "./Hint";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
@@ -119,24 +122,25 @@ export function ReviewPick({ today, skills, onStart, onClose }: {
   };
 
   return sheetLayer(
-    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && letDown(box.current, onClose)}>
+    <div className="overlay bg-black/50" onMouseDown={(e) => e.target === e.currentTarget && letDown(box.current, onClose)}>
       <Trap>
-      <div ref={box} className="panel review-pick" role="dialog" aria-modal="true" aria-label="What to review" tabIndex={-1} onKeyDown={onKey}>
+      <div ref={box} className="panel review-pick ui rounded-lg border bg-background px-3 pt-5 pb-4 text-foreground shadow-lg [.phone_&]:rounded-b-none [.phone_&]:border-x-0 [.phone_&]:border-b-0" role="dialog" aria-modal="true" aria-label="What to review" tabIndex={-1} onKeyDown={onKey}>
         <div className="review-pick-head">
-          <h2>What to review</h2>
+          <h2 className="font-sans text-lg leading-none font-semibold tracking-tight">What to review</h2>
           {rows.length > 1 && (
-            <button className="pick-all" onClick={() => setOn(all ? new Set() : new Set(ids))}>
+            <Button variant="ghost" size="sm" className="pick-all h-7 rounded-md px-2 font-normal text-muted-foreground hover:text-foreground" onClick={() => setOn(all ? new Set() : new Set(ids))}>
               {all ? "Deselect all" : "Select all"}
-            </button>
+            </Button>
           )}
         </div>
         <div className="pick-list" ref={more}>
           {rows.map(({ skill: s, due, near, loose }) => (
-            <button key={s.id} className="pick-row" role="checkbox" aria-checked={on.has(s.id)} onClick={(e) => toggle(s.id, e.altKey)}>
+            <button key={s.id} className="pick-row rounded-md px-3 text-sm shadow-none hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:shadow-none focus-visible:ring-[3px] focus-visible:ring-ring/50" role="checkbox" aria-checked={on.has(s.id)} onClick={(e) => toggle(s.id, e.altKey)}>
               <Hint through side="left" off={PHONE || rows.length < 2} text={on.size === 1 && on.has(s.id) ? "Option-click to select all" : "Option-click to select only this skill"}>
                 <span className="pick-choice">
-                  <span className="pick-box" aria-hidden="true">
-                    {on.has(s.id) && <Check size={14} weight="bold" />}
+                  {/* shadcn's Checkbox, drawn: the whole row is the checkbox, and a button can't hold another. */}
+                  <span className={cn("pick-box ui m-0 size-4 rounded-[4px] border border-input shadow-xs transform-none dark:bg-input/30", on.has(s.id) && "border-primary bg-primary text-primary-foreground dark:bg-primary")} data-state={on.has(s.id) ? "checked" : "unchecked"} aria-hidden="true">
+                    {on.has(s.id) && <Check className="size-3.5" strokeWidth={3} />}
                   </span>
                   <span className="pick-icon">
                     <SkillIcon icon={s.icon} color={s.color} dot />
@@ -147,7 +151,7 @@ export function ReviewPick({ today, skills, onStart, onClose }: {
               {/* D249: what a session here could win, never the size of the pile: gems one Good from cut
                   today, and cut ones that came loose, as a gem and a number with the words on hover (Tyler's pick). The count of what is due is for a screen reader only. */}
               {(near > 0 || loose > 0) && (
-                <span className="pick-gems" data-color={s.color}>
+                <span className="pick-gems text-muted-foreground" data-color={s.color}>
                   {near > 0 && <Hint text={`${near} ${near === 1 ? "gem" : "gems"} one good answer from cut`}><span className="near"><Gem kind="ready" size={16} />{near}<span className="sr-only"> one good answer from cut</span></span></Hint>}
                   {loose > 0 && <Hint text={`${loose} ${loose === 1 ? "gem" : "gems"} to win back`}><span className="loose"><Gem kind="dull" size={16} />{loose}<span className="sr-only"> to win back</span></span></Hint>}
                 </span>
@@ -157,10 +161,10 @@ export function ReviewPick({ today, skills, onStart, onClose }: {
           ))}
         </div>
         <div className="review-pick-foot">
-          <button className="pill-btn home-go" data-color="green" disabled={!picked.length} onClick={start}>
+          <Button className="pill-btn home-go h-9 rounded-md px-4 text-sm font-medium text-primary-foreground shadow-none transform-none filter-none [.phone_&]:h-12 [.phone_&]:rounded-md [.phone_&]:text-base [.phone_&]:font-medium" data-color="green" disabled={!picked.length} onClick={start}>
             {picked.length ? "Start review" : "Pick a skill"}
-            {picked.length > 0 && <kbd>↵</kbd>}
-          </button>
+            {picked.length > 0 && <Kbd className="bg-primary-foreground/10 text-primary-foreground/70 [.phone_&]:hidden">↵</Kbd>}
+          </Button>
         </div>
       </div>
       </Trap>
