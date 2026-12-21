@@ -14,6 +14,25 @@ import { errorText, type Notify } from "./util";
 import { wordDiff } from "./worddiff";
 import { OVER_MS, slowLine, useLate, Working } from "./Working";
 import { Mole } from "./Mole";
+import { ArrowUp as Up, Square as StopIcon, X as Close } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { PHONE } from "./ore";
+
+/** The chat's shadcn pieces on the Mac, shared by the tutor (Tutor.tsx): his message a primary bubble, the reply plain
+ *  text, the composer an outlined Textarea with a round send Button. The iPhone keeps its own look. */
+const mac = (...c: Parameters<typeof cn>) => (PHONE ? "" : cn(...c));
+export const CHAT = {
+  me: () => mac("w-fit rounded-2xl rounded-br-md bg-primary px-3.5 py-2 text-sm text-primary-foreground"),
+  text: () => mac("text-sm leading-relaxed text-foreground"),
+  composer: () => mac("ui rounded-xl border border-input bg-input/30 shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50"),
+  field: () => mac("border-0 bg-transparent text-sm text-foreground shadow-none outline-none placeholder:text-muted-foreground hover:bg-transparent focus:bg-transparent focus:shadow-none"),
+  send: () => mac(buttonVariants({ size: "icon-sm" }), "size-7 rounded-full disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"),
+  stop: () => mac(buttonVariants({ variant: "secondary", size: "icon-sm" }), "size-7 rounded-full"),
+  icon: () => mac(buttonVariants({ variant: "ghost", size: "icon-sm" }), "size-7 text-muted-foreground hover:text-foreground"),
+  starter: () => mac(buttonVariants({ variant: "ghost", size: "sm" }), "h-8 w-full justify-start gap-2 px-2 font-normal text-muted-foreground hover:text-foreground"),
+  link: () => mac("h-auto p-0 text-sm font-medium text-foreground underline-offset-4 hover:underline"),
+};
 
 type Turn = SavedExerciseChat["turns"][number];
 type Proposal = NonNullable<Turn["proposal"]> & { ai?: Turn["ai"] };
@@ -67,8 +86,8 @@ function Shell({ mole, onClose, children }: { mole?: boolean; onClose: () => voi
     <aside className="tutor float review-chat" role="region" aria-label="Ask about this">
       <div className="tutor-head">
         <Hint text={<>Close <kbd>Esc</kbd></>}>
-          <button className="icon-btn" aria-label="Close the chat" onClick={onClose}>
-            <X size={14} aria-hidden="true" />
+          <button className={cn("icon-btn", CHAT.icon())} aria-label="Close the chat" onClick={onClose}>
+            {PHONE ? <X size={14} aria-hidden="true" /> : <Close aria-hidden="true" />}
           </button>
         </Hint>
       </div>
@@ -94,7 +113,7 @@ export function Ask({ store, ...props }: ChatProps & { store: ReturnType<typeof 
     return <Shell mole={props.mole} onClose={props.onClose}>
       <div className={props.mole ? "tutor-turns" : undefined}>
         {error
-          ? <p className="err" role="alert">{error} <button className="link" onClick={() => { setError(null); retry((n) => n + 1); }}>Try again</button></p>
+          ? <p className="err" role="alert">{error} <button className={cn("link", CHAT.link())} onClick={() => { setError(null); retry((n) => n + 1); }}>Try again</button></p>
           : <Working label="Opening your chat…" />}
       </div>
     </Shell>;
@@ -200,13 +219,13 @@ function AskThread({ card, answer, mole, missed, chat, setChat, save, onApply, o
   const starters = turns.length === 0 && (mole ? (
     <div className="tutor-starters">
       {(afterMiss ? STARTERS_MISS : STARTERS_MOLE).map(([s, Glyph]) => (
-        <button key={s} className="menu-item" onClick={() => void send(s)}><Glyph size={14} aria-hidden="true" />{s}</button>
+        <button key={s} className={cn("menu-item", CHAT.starter())} onClick={() => void send(s)}><Glyph size={14} aria-hidden="true" />{s}</button>
       ))}
     </div>
   ) : (
     <div className="ask-starters">
       {STARTERS.map((s) => (
-        <button key={s} onClick={() => void send(s)}>
+        <button key={s} className={mac(buttonVariants({ variant: "outline", size: "sm" }), "h-auto min-h-8 border-input bg-input/30 whitespace-normal py-1.5 text-left font-normal")} onClick={() => void send(s)}>
           {s}
         </button>
       ))}
@@ -218,21 +237,21 @@ function AskThread({ card, answer, mole, missed, chat, setChat, save, onApply, o
     <>
         {turns.map((t) => (
           <Fragment key={t.id}>
-            <p className="ask-me">{t.message}</p>
+            <p className={cn("ask-me", CHAT.me())}>{t.message}</p>
             {t.reply !== undefined && <div className={`ask-ai${t === last && !busy ? " newest" : ""}`}>
               {mark}
-              <div className="ask-text">
+              <div className={cn("ask-text", CHAT.text())}>
                 <ReactMarkdown {...math}>{aiMath(t.reply)}</ReactMarkdown>
                 {t.stopped && <p className="tutor-general">Stopped</p>}
                 {t.proposal && (
-                  <div className="ask-card">
+                  <div className={cn("ask-card", mac("ui rounded-xl border border-border bg-secondary/40 p-4 shadow-sm"))}>
                     <div className="quiz-kicker">Suggested exercise</div>
                     <p className="ask-card-q"><Changes was={t.was?.question} now={t.proposal.question} /></p>
                     <p className="ask-card-a"><Changes was={t.was?.answer} now={t.proposal.answer} /></p>
                     {!!t.proposal.rubric?.length && <KeyPointChanges was={t.was?.rubric} now={t.proposal.rubric} />}
                     {card.kind === "prompt" && !t.proposal.rubric?.length && !applied(t.proposal)
                       ? <p className="ask-card-a">Ask for a new suggestion with key points.</p>
-                      : <button className="ask-use" disabled={applied(t.proposal)} onClick={() => void onApply({ ...t.proposal!, ai: t.ai }).catch(() => {})}>
+                      : <button className={cn("ask-use", mac(buttonVariants({ size: "sm" }), "mt-2"))} disabled={applied(t.proposal)} onClick={() => void onApply({ ...t.proposal!, ai: t.ai }).catch(() => {})}>
                           {applied(t.proposal) ? "Exercise updated" : "Use this exercise"}
                         </button>}
                   </div>
@@ -245,7 +264,7 @@ function AskThread({ card, answer, mole, missed, chat, setChat, save, onApply, o
           <div className="ask-ai newest">
             {mark}
             {shown ? (
-              <div className="ask-text">
+              <div className={cn("ask-text", CHAT.text())}>
                 <ReactMarkdown {...math}>{aiMath(mend(wholeFormulas(shown, chat.partial ?? "")))}</ReactMarkdown>
               </div>
             ) : (
@@ -266,7 +285,7 @@ function AskThread({ card, answer, mole, missed, chat, setChat, save, onApply, o
             {last && (
               <>
                 {" "}
-                <button className="link" onClick={() => void send(last.message, last)}>
+                <button className={cn("link", CHAT.link())} onClick={() => void send(last.message, last)}>
                   Try again
                 </button>
               </>
@@ -280,7 +299,7 @@ function AskThread({ card, answer, mole, missed, chat, setChat, save, onApply, o
     <Grow
       ref={field}
       rows={1}
-      className="field"
+      className={cn("field", CHAT.field())}
       aria-label="Ask about this exercise"
       placeholder={turns.length ? "Ask a follow-up…" : "Ask about this exercise…"}
       value={input}
@@ -297,20 +316,20 @@ function AskThread({ card, answer, mole, missed, chat, setChat, save, onApply, o
     />
   );
   const composer = (
-      <div className="ask-input">
+      <div className={cn("ask-input", CHAT.composer())}>
         {/* The tutor's field (D186): a block blinks where his words will go. */}
         {mole ? <div className="ask-line">{line}</div> : line}
         {busy ? (
           // While a reply is written the send button is Stop, as in the tutor (ChatGPT, Claude, Notion AI).
           <Hint text="Stop" keys="tutor-stop" side="top">
-            <button className="ask-send stop" aria-label="Stop the reply" onClick={stop}>
-              <Stop size={14} aria-hidden="true" />
+            <button className={cn("ask-send stop", CHAT.stop())} aria-label="Stop the reply" onClick={stop}>
+              {PHONE ? <Stop size={14} aria-hidden="true" /> : <StopIcon className="size-3 fill-current" aria-hidden="true" />}
             </button>
           </Hint>
         ) : (
           <Hint text={<>Send <kbd>↵</kbd></>} side="top">
-            <button className="ask-send" aria-label="Send" disabled={!input.trim()} onClick={() => void send(input)}>
-              <ArrowUp size={14} weight="bold" aria-hidden="true" />
+            <button className={cn("ask-send", CHAT.send())} aria-label="Send" disabled={!input.trim()} onClick={() => void send(input)}>
+              {PHONE ? <ArrowUp size={14} weight="bold" aria-hidden="true" /> : <Up aria-hidden="true" />}
             </button>
           </Hint>
         )}

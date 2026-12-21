@@ -11,12 +11,17 @@ import { passagesIn } from "./text";
 import { rankScore } from "./match";
 import { focusQuietly, load, save } from "./util";
 import { QuestionsPanel, type QuestionsProps } from "./Questions";
+import { CircleHelp, FlaskConical, Gem, Highlighter, Plus as PlusIcon, type LucideIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { headingAt, sourceHeadings } from "./source-headings";
 
 // D118: one highlight; a key point (`card` in the files) is a highlight he marked to come back, and the AI
 // plans the cards from all of them: the day after a sitting while he is still reading (D180), and at the finish.
 export const LABEL: Record<Intent, string> = { keep: "Highlight", card: "Key point", question: "Question", apply: "Try it" };
 export const ICON: Record<Intent, typeof PixelKeep> = { keep: PixelKeep, card: PixelGem, question: PixelQuestion, apply: PixelTry };
+/** The same types as Lucide icons, for the Mac's shadcn chrome (the popup's type buttons, the toolbar's counts). */
+export const LUCIDE: Record<Intent, LucideIcon> = { keep: Highlighter, card: Gem, question: CircleHelp, apply: FlaskConical };
 /** What each mark means, said on hover where he picks it. */
 export const MEANS: Record<Intent, string> = {
   keep: "Exercises are planned from your highlights the next day",
@@ -135,7 +140,7 @@ export function Collected({ anns, ready, rectOf, onOpen, kind, fit = "all" }: Pr
         <button
           key={pop ? `all-${pop.n}` : "all"}
           ref={(el) => INTENTS.forEach((i) => void (el ? chips.current.set(i, el) : chips.current.delete(i)))}
-          className={`collected-chip all${pop ? " pop" : ""}`}
+          className={cn(`collected-chip all${pop ? " pop" : ""}`, !PHONE && "h-7 rounded-md px-2 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground")}
           aria-label={`${total} collected`}
           onClick={() => onOpen()}
         >
@@ -147,24 +152,26 @@ export function Collected({ anns, ready, rectOf, onOpen, kind, fit = "all" }: Pr
     );
 
   return (
-    <div className="collected" role="group" aria-label="Collected in this source">
+    <div className="collected gap-0.5" role="group" aria-label="Collected in this source">
       {shown.map((i) => {
-        const Glyph = ICON[i];
+        const Glyph = LUCIDE[i];
         const popping = pop?.intent === i;
         return (
           <Hint key={i} text={`${collectedCount(i, counts[i]).toLowerCase()} collected here`} keys="collected" side="top">
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
               key={popping ? `${i}-${pop.n}` : i}
               ref={(el) => void (el ? chips.current.set(i, el) : chips.current.delete(i))}
-              className={`collected-chip ${i}${popping ? " pop" : ""}`}
+              className={cn(`collected-chip ${i}${popping ? " pop" : ""}`, "h-7 gap-1.5 px-2 font-medium tabular-nums text-muted-foreground hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground")}
               aria-label={collectedCount(i, counts[i])}
               aria-pressed={kind === i}
               onClick={() => onOpen(i)}
             >
               {popping && <span className="plus" aria-hidden="true">+1</span>}
-              <Glyph size={15} weight="fill" aria-hidden="true" />
+              <Glyph className="size-4" aria-hidden="true" />
               {counts[i]}
-            </button>
+            </Button>
           </Hint>
         );
       })}
@@ -269,12 +276,11 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
   const row = (i: "keep" | "card" | "apply") => (a: Annotation) => {
     const text = i === "apply" ? markText(a, "apply") : i === "card" || a.point ? markText(a, "keep") : "";
     const t = timeOf?.(a);
-    const Glyph = ICON[i];
     return (
       <WithMenu key={`${i}-${a.id}`} hold actions={actions ? () => actions(a) : []}>
         <div className="cp-line">
           <button className={`cp-row${a.point ? " point" : ""}`} onClick={() => onJump(a.id)}>
-            {!PHONE && <Glyph size={20} className={`cp-symbol ${i}`} aria-label={LABEL[i]} />}
+            {!PHONE && (() => { const Icon = LUCIDE[i]; return <Icon className={`cp-symbol ${i} size-4`} aria-label={LABEL[i]} />; })()}
             <span className="cp-text">{text || passage(a)}</span>
             {t && <span className="cp-time">{t}</span>}
           </button>
@@ -319,32 +325,34 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
     // A source may have only answered questions. Those marks still count, but
     // the next visit lists open questions only and needs the empty state.
     const onlyQuestions = kind === "question" || !anns.some((a) => hasMark(a, "card") || hasMark(a, "apply") || hasMark(a, "keep"));
-    const Glyph = kind && ICON[kind];
+    const Glyph = kind && LUCIDE[kind];
+    // shadcn's small ghost buttons for the tab's own tools.
+    const tool = "h-7 gap-1 px-2 text-muted-foreground hover:text-foreground";
     return (
       <div className={`cp in-context${find ? " filtering" : ""}`} ref={box} onKeyDown={onKey}>
-        <div className="cp-tools">
+        <div className="cp-tools gap-1">
           {kind && Glyph ? (
             <>
-              <span className="cp-kind"><Glyph className={`cp-symbol ${kind}`} size={18} aria-hidden="true" />{PLURAL[kind]}</span>
-              <button onClick={() => filterBy(null)}>Clear</button>
+              <span className="cp-kind gap-2 text-sm font-medium"><Glyph className={`cp-symbol ${kind} size-4`} aria-hidden="true" />{PLURAL[kind]}</span>
+              <Button variant="ghost" size="sm" className={tool} onClick={() => filterBy(null)}>Clear</Button>
             </>
           ) : (
             <>
               <Hint text="A key point of your own, from this spot" keys="card" side="left">
-                <button aria-label="Add a key point" onClick={() => onAdding(true)}><Plus size={12} weight="bold" aria-hidden="true" />Key point</button>
+                <Button variant="ghost" size="sm" className={tool} aria-label="Add a key point" onClick={() => onAdding(true)}><PlusIcon aria-hidden="true" />Key point</Button>
               </Hint>
               <Hint text="Ask a question" side="left">
-                <button aria-label="Ask a question" onClick={(e) => {
+                <Button variant="ghost" size="sm" className={tool} aria-label="Ask a question" onClick={(e) => {
                   // WebKit gives the click to the scroller. The field needs its real opener for Enter and Escape.
                   focusQuietly(e.currentTarget);
                   onAsk();
-                }}><Plus size={12} weight="bold" aria-hidden="true" />Question</button>
+                }}><PlusIcon aria-hidden="true" />Question</Button>
               </Hint>
               {fit !== "all" && anns.length > 0 && (
                 <MoreButton className="cp-filter" label="Filter by type" hint="Filter by type" icon="Filter"
                   actions={() => INTENTS.filter((i) => anns.some((a) => hasMark(a, i))).map((i) => {
-                    const Mark = ICON[i];
-                    return { id: i, label: PLURAL[i], icon: <Mark className={`cp-symbol ${i}`} />, run: () => filterBy(i) };
+                    const Mark = LUCIDE[i];
+                    return { id: i, label: PLURAL[i], icon: <Mark className={`cp-symbol ${i} size-4`} />, run: () => filterBy(i) };
                   })} />
               )}
             </>

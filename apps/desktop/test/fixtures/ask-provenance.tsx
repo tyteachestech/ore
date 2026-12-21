@@ -36,6 +36,7 @@ mock.module("../../src/ore.ts", () => ({
   oreJob: async () => result,
   cancelOre: async () => {},
   opt: (k: string, v: string) => `--${k}=${v}`,
+  PHONE: false,
 }));
 mock.module("@tauri-apps/api/event", () => ({ listen: async () => () => {} }));
 const { Ask, useAskChats } = await import("../../src/Ask.tsx");

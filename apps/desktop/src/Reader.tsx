@@ -2,7 +2,7 @@ import { readerSource } from "./reader-source";
 import { sourceKeys, store as windowStore } from "./store";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { citedRange } from "./cite-pills";
-import { Copy, Eraser, Trash, ArrowLeft, CaretDown, CaretLeft, CaretRight, CaretUp, Check, Eye, EyeSlash, MagnifyingGlass, NotePencil, Pause, Play, Question, SidebarRight, Stack, Subtitles, X } from "./icons";
+import { Copy, Eraser, Trash, ArrowLeft, CaretDown, CaretLeft, CaretRight, CaretUp, Check, Eye, EyeSlash, MagnifyingGlass, NotePencil, Pause, Play, Question, Stack, Subtitles, X } from "./icons";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as HoverCard from "@radix-ui/react-hover-card";
 import { Children, createContext, Fragment, isValidElement, lazy, memo, Suspense, useContext, type CSSProperties, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type TouchEvent, type ReactNode, type RefObject } from "react";
@@ -12,7 +12,7 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import { rehypeMath, remarkPlugins } from "./math-md";
 import { withImages } from "./md-images";
 import { FigureView } from "./phone/FigureView";
-import { Collected, CollectedPanel, COLLECTED_ROW, ICON, LABEL, MEANS, type Fit } from "./Collected";
+import { Collected, CollectedPanel, COLLECTED_ROW, ICON, LABEL, LUCIDE, MEANS, type Fit } from "./Collected";
 import { useQuestionDraft } from "./Questions";
 import { PixelQuestion } from "./PixelIcon";
 import { FindBar, onceFound } from "./Find";
@@ -85,6 +85,16 @@ import { letDown, sheetLayer, useSwipeDown } from "./phone/sheet";
 import { tick } from "./phone/haptics";
 import { Trap } from "./Trap";
 import { edgeTurn } from "./edge-turn";
+import { ChevronRight, Eye as EyeIcon, EyeOff, MoreHorizontal, PanelRight, Pause as PauseIcon, Play as PlayIcon, X as XIcon } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Toggle } from "@/components/ui/toggle";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+/** The Mac's shadcn look on the reader's chrome; the iPhone shares this file and keeps its own. */
+const onMac = (...c: Parameters<typeof cn>) => (PHONE ? "" : cn(...c));
+/** A titlebar icon button (shadcn's ghost icon Button at the titlebar's 28 px). */
+const TOOL = "size-7 rounded-md text-muted-foreground hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground";
 
 /** Enrichment runs he started with Try again, by source, so leaving and opening it again never starts a second. */
 const enriching = new Map<string, Promise<unknown>>();
@@ -4293,20 +4303,20 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         </Hint>
       )}
       {!closedBook && (
-        <div className={`reader-tools${PHONE || panelShown ? "" : " by-toggle"}`} ref={setTools}>
+        <div className={cn(`reader-tools${PHONE || panelShown ? "" : " by-toggle"}`, onMac("gap-1"))} ref={setTools}>
           {listen && (
-            <div className="listen-bar" role="group" aria-label="Listening">
+            <div className={cn("listen-bar", onMac("ui gap-0.5 rounded-lg border border-border bg-popover p-0.5 shadow-sm"))} role="group" aria-label="Listening">
               <Hint text={listen.playing ? "Pause" : "Play"} keys="play">
                 {/* Reading aloud is running: the lamp (D263), its ring following each word as it is spoken. */}
-                <button className={`ctl${listen.playing ? " lamp" : ""}`} aria-label={listen.playing ? "Pause" : "Play"} onClick={togglePause}>
+                <button className={cn(`ctl${listen.playing ? " lamp" : ""}`, onMac(buttonVariants({ variant: "ghost", size: "icon-sm" }), "relative size-7"))} aria-label={listen.playing ? "Pause" : "Play"} onClick={togglePause}>
                   {listen.playing && <LampRing size={26} level={() => 0.35 + 0.65 * glow("listen")} />}
-                  {listen.playing ? <Pause size={15} weight="fill" /> : <Play size={15} weight="fill" />}
+                  {PHONE ? (listen.playing ? <Pause size={15} weight="fill" /> : <Play size={15} weight="fill" />) : listen.playing ? <PauseIcon className="fill-current" /> : <PlayIcon className="fill-current" />}
                 </button>
               </Hint>
               <Speed rate={listen.rate} onRate={setListenRate} />
               <Hint text="Stop listening" keys="listen">
-                <button className="ctl" aria-label="Stop listening" onClick={stopListening}>
-                  <X size={14} />
+                <button className={cn("ctl", onMac(buttonVariants({ variant: "ghost", size: "icon-sm" }), "size-7 text-muted-foreground"))} aria-label="Stop listening" onClick={stopListening}>
+                  {PHONE ? <X size={14} /> : <XIcon />}
                 </button>
               </Hint>
             </div>
@@ -4315,11 +4325,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           {doc?.preview && (
             <>
               <Hint text="Not in your library yet. A highlight, a note or Keep as source keeps it; leave with none and it’s gone.">
-                <span className="unsaved">Not saved</span>
+                {PHONE ? <span className="unsaved">Not saved</span> : <Badge variant="outline" className="unsaved text-muted-foreground">Not saved</Badge>}
               </Hint>
               {/* The iPhone's bar has room for one word beside "Not saved"; a narrow Mac window has room for none
                   (the bar ran under the top bar's radio), and its ⋯ keeps the post there. */}
-              <button className={`pill-btn small${PHONE ? "" : " keep-post"}`} aria-label="Keep as source" onClick={keepPost}>{PHONE ? "Keep" : "Keep as source"}</button>
+              {PHONE ? <button className="pill-btn small" aria-label="Keep as source" onClick={keepPost}>Keep</button> : <Button size="sm" className="pill-btn small keep-post h-7 shadow-none active:transform-none" aria-label="Keep as source" onClick={keepPost}>Keep as source</Button>}
             </>
           )}
           {/* What he has collected sits in the toolbar (Reeder's article tools), never over the text he reads. */}
@@ -4328,34 +4338,36 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           {/* Not on the phone: its note is a page of its own, the source already out of sight. */}
           {!PHONE && (
             <Hint text={hideSource ? "Show the source" : "Hide the source while you write"} keys="hide-source">
-              <button className={`width-toggle${hideSource ? " on" : ""}`} aria-label={hideSource ? "Show the source" : "Hide the source"} aria-pressed={hideSource} onClick={toggleHide} ref={eyeRef}>
-                {hideSource ? <EyeSlash size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
-              </button>
+              <Button variant="ghost" size="icon-sm" className={cn(`width-toggle${hideSource ? " on" : ""}`, TOOL)} aria-label={hideSource ? "Show the source" : "Hide the source"} aria-pressed={hideSource} onClick={toggleHide} ref={eyeRef}>
+                {hideSource ? <EyeOff aria-hidden="true" /> : <EyeIcon aria-hidden="true" />}
+              </Button>
             </Hint>
           )}
           {!PHONE && canFinish && (
             <Hint text="Quiz yourself, then finish" keys="finish-source">
-              <button className="note-toggle" onClick={() => p.setFinishing(true)}>
+              <Button variant="secondary" size="sm" className="note-toggle h-7 px-3 shadow-none active:transform-none" onClick={() => p.setFinishing(true)}>
                 Finish
-              </button>
+              </Button>
             </Hint>
           )}
           {PHONE && <ReadingLooks />}
-          <MoreButton className="width-toggle" label="Source actions" actions={shownActions} />
+          {PHONE ? <MoreButton className="width-toggle" label="Source actions" actions={shownActions} /> : <MoreButton className={cn("width-toggle", buttonVariants({ variant: "ghost", size: "icon-sm" }), TOOL)} icon={<MoreHorizontal aria-hidden="true" />} label="Source actions" actions={shownActions} />}
         </div>
       )}
       {/* The right side panel's toggle, mirroring the sidebar's at the window's top right (Notion, Arc).
           Its dot says a source note waits behind it. */}
       {!PHONE && !closedBook && (
         <Hint text={panelShown ? "Hide side panel" : "Show side panel"} keys="side-panel">
-          <button
-            className={`panel-toggle${!panelShown && notes.text?.trim() ? " has" : ""}`}
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className={cn(`panel-toggle${!panelShown && notes.text?.trim() ? " has" : ""}`, "fixed", TOOL, "aria-expanded:bg-transparent aria-expanded:hover:bg-accent")}
             aria-label={panelShown ? "Hide side panel" : "Show side panel"}
             aria-expanded={panelShown}
             onClick={p.onToggleSide}
           >
-            <SidebarRight size={16} aria-hidden="true" />
-          </button>
+            <PanelRight aria-hidden="true" />
+          </Button>
         </Hint>
       )}
       {find.open && !closedBook && (
@@ -4523,7 +4535,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
               <div className="preq-head failed">
                 What do you remember from this chat?
                 <Hint text="Recall it from memory, then finish" keys="finish-source">
-                  <button className="preq-retry" onClick={() => p.setFinishing(true)}>
+                  <button className={cn("preq-retry", onMac(buttonVariants({ variant: "outline", size: "sm" }), "h-7 border-input bg-input/30 px-2.5 shadow-none active:transform-none"))} onClick={() => p.setFinishing(true)}>
                     Recall
                   </button>
                 </Hint>
@@ -4610,38 +4622,54 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           )}
           {popup && (
             <div
-              className={`popup${popup.wide ? " wide" : ""}${inMargin ? " in-margin" : ""}`}
+              className={cn(`popup${popup.wide ? " wide" : ""}${inMargin ? " in-margin" : ""}`, onMac("ui rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-md"))}
               ref={popupRef}
               role="dialog"
               aria-label="Highlight"
               style={{ top: popup.top, left: popup.left, transform: popup.below ? "translateX(-50%)" : "translate(-50%, -100%)", visibility: dragging ? "hidden" : undefined, "--pointer": inMargin ? `${popup.pointer}px` : undefined } as CSSProperties}
             >
-              <div className="intents">
+              <div className={cn("intents", onMac("mb-1.5 h-auto gap-1 bg-transparent p-0"))}>
                 {INTENTS.filter((i) => i !== "keep").map((i) => {
                   const Glyph = ICON[i];
+                  const Icon = LUCIDE[i];
                   const checked = !!selected && hasMark(selected, i);
                   return (
                     <Hint key={i} text={MEANS[i]} keys={i} side="top">
-                      <button
-                        aria-pressed={checked}
-                        className={`intent ${i}${checked ? " on" : ""}`}
-                        onClick={() => toggleMark(popup.id, i)}
-                      >
-                        <Glyph size={14} aria-hidden="true" />
-                        {LABEL[i]}
-                        <Check size={12} className="mark-tick" aria-hidden="true" />
-                      </button>
+                      {PHONE ? (
+                        <button
+                          aria-pressed={checked}
+                          className={`intent ${i}${checked ? " on" : ""}`}
+                          onClick={() => toggleMark(popup.id, i)}
+                        >
+                          <Glyph size={14} aria-hidden="true" />
+                          {LABEL[i]}
+                          <Check size={12} className="mark-tick" aria-hidden="true" />
+                        </button>
+                      ) : (
+                        // shadcn's outline Toggle: pressed, it takes the type's own tint (read from aria-pressed: the Hint's
+                        // tooltip writes its own data-state over the toggle's).
+                        <Toggle
+                          variant="outline"
+                          size="sm"
+                          pressed={checked}
+                          onPressedChange={() => toggleMark(popup.id, i)}
+                          className={cn(`intent ${i}${checked ? " on" : ""}`, "h-8 flex-1 gap-1.5 px-2 text-xs font-medium text-muted-foreground shadow-none hover:bg-accent hover:text-foreground aria-pressed:border-transparent aria-pressed:bg-(--tint) aria-pressed:text-foreground [&_svg]:text-(--hue)")}
+                        >
+                          <Icon className="size-3.5" aria-hidden="true" />
+                          {LABEL[i]}
+                        </Toggle>
+                      )}
                     </Hint>
                   );
                 })}
               </div>
-              <div className="highlight-fields">
+              <div className={cn("highlight-fields", onMac("ui border-t border-border pt-1"))}>
                 {fields.map((field) => (
                   <label key={field}>
-                    {fields.length > 1 && <span>{FIELD_NAME[field]}</span>}
+                    {fields.length > 1 && <span className={onMac("text-xs font-medium text-muted-foreground")}>{FIELD_NAME[field]}</span>}
                     <Grow
                       ref={field === "keep" ? noteRef : undefined}
-                      className="field"
+                      className={cn("field", onMac("text-sm text-foreground placeholder:text-muted-foreground"))}
                       aria-label={FIELD_NAME[field]}
                       data-field={field}
                       value={showBullets(popup.words[field])}
@@ -4954,12 +4982,13 @@ function ReadingFor({ qs, onOpen }: { qs: NonNullable<Doc["prequestions"]>; onOp
   return (
     <HoverCard.Root openDelay={150} closeDelay={150}>
       <HoverCard.Trigger asChild>
-        <button className="collected-chip reading-for" onClick={onOpen}>
+        <Button variant="ghost" size="sm" className="collected-chip reading-for h-7 px-2 font-medium text-muted-foreground hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground" onClick={onOpen}>
           {readingFor(qs.length)}
-        </button>
+        </Button>
       </HoverCard.Trigger>
       <HoverCard.Portal>
-        <HoverCard.Content className="reading-for-card" side="bottom" align="end" sideOffset={6} collisionPadding={8} aria-label="What you’re reading for">
+        {/* shadcn's HoverCard look: a popover card, its list split by rules. */}
+        <HoverCard.Content className="reading-for-card ui rounded-lg border border-border bg-popover p-0 px-4 py-1 text-popover-foreground shadow-md [&_li+li]:border-t [&_li+li]:border-border [&_li]:py-2.5 [&_li]:text-sm [&_li_span]:text-muted-foreground" side="bottom" align="end" sideOffset={6} collisionPadding={8} aria-label="What you’re reading for">
           <ol>
             {qs.map((q, i) => (
               <li key={i}>
@@ -5094,7 +5123,7 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
           What do you already know?
           {/* Added with no enrich on its way: nothing failed, they just aren't written yet. */}
           <span className="quiet">{doc.enrich_skipped ? "No prequestions yet" : "Couldn’t write prequestions"}</span>
-          <button className="preq-retry" onClick={onRetry}>
+          <button className={cn("preq-retry", onMac(buttonVariants({ variant: "outline", size: "sm" }), "h-7 border-input bg-input/30 px-2.5 shadow-none active:transform-none"))} onClick={onRetry}>
             {doc.enrich_skipped ? "Write them" : "Try again"}
           </button>
         </div>
@@ -5140,8 +5169,9 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
 
   return (
     <section className={PHONE ? "preq" : "preq preq-steps"} ref={section}>
-      <button className="preq-head" onClick={() => setOpen(!open)} aria-expanded={open}>
-        <CaretRight className={`caret${open ? " open" : ""}`} size={12} aria-hidden="true" />
+      {/* shadcn's Collapsible trigger: a ghost row whose chevron turns as it opens. */}
+      <button className={cn("preq-head", onMac(buttonVariants({ variant: "ghost", size: "sm" }), "h-8 w-auto justify-start gap-1.5 px-2 -ml-2 text-sm font-medium text-muted-foreground hover:text-foreground active:transform-none"))} onClick={() => setOpen(!open)} aria-expanded={open}>
+        {PHONE ? <CaretRight className={`caret${open ? " open" : ""}`} size={12} aria-hidden="true" /> : <ChevronRight className={cn("caret size-4 transform-none transition-[rotate] duration-150", open && "open rotate-90")} aria-hidden="true" />}
         What do you already know?
         {waiting && <span className="quiet"><Working stage="write" label="Writing prequestions…" slow="Usually under a minute." /></span>}
       </button>

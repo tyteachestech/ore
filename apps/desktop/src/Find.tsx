@@ -1,4 +1,9 @@
 import { ArrowDown, ArrowUp, X } from "./icons";
+import { ChevronDown, ChevronUp, Search, X as Close } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import { cn } from "@/lib/utils";
+import { PHONE } from "./ore";
 import { rectOf, reveal as layOut, slabOf } from "./slabs";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Hint } from "./Hint";
@@ -286,8 +291,10 @@ export function FindBar({ roots, scope, within, query, near, onQuery, focus, onC
   });
 
   return (
-    <div className="find-bar" role="search">
+    <div className={cn("find-bar", !PHONE && "ui h-9 gap-0.5 rounded-lg border border-border bg-popover pl-2.5 pr-1 text-popover-foreground shadow-md")} role="search">
+      {!PHONE && <Search className="mr-1.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
       <input
+        className={PHONE ? undefined : "text-sm placeholder:text-muted-foreground"}
         ref={input}
         aria-label={`Find in ${scope}`}
         placeholder={`Find in ${scope}`}
@@ -308,26 +315,52 @@ export function FindBar({ roots, scope, within, query, near, onQuery, focus, onC
         }}
       />
       {query.trim() && (
-        <span className={`find-count${found.length ? "" : " none"}`} aria-live="polite">
+        <span className={cn(`find-count${found.length ? "" : " none"}`, !PHONE && "text-xs text-muted-foreground")} aria-live="polite">
           {found.length ? `${at + 1}/${found.length}` : "Not found"}
         </span>
       )}
-      <span className="find-sep" />
-      <Hint text={<>Previous match<kbd>⇧↵</kbd></>}>
-        <button aria-label="Previous match" disabled={!found.length} onClick={() => step(-1)}>
-          <ArrowUp size={14} aria-hidden="true" />
-        </button>
-      </Hint>
-      <Hint text={<>Next match<kbd>↵</kbd></>}>
-        <button aria-label="Next match" disabled={!found.length} onClick={() => step(1)}>
-          <ArrowDown size={14} aria-hidden="true" />
-        </button>
-      </Hint>
-      <Hint text={<>Close<kbd>Esc</kbd></>}>
-        <button aria-label="Close find" onClick={onClose}>
-          <X size={14} aria-hidden="true" />
-        </button>
-      </Hint>
+      {PHONE ? (
+        <>
+          <span className="find-sep" />
+          <Hint text={<>Previous match<kbd>⇧↵</kbd></>}>
+            <button aria-label="Previous match" disabled={!found.length} onClick={() => step(-1)}>
+              <ArrowUp size={14} aria-hidden="true" />
+            </button>
+          </Hint>
+          <Hint text={<>Next match<kbd>↵</kbd></>}>
+            <button aria-label="Next match" disabled={!found.length} onClick={() => step(1)}>
+              <ArrowDown size={14} aria-hidden="true" />
+            </button>
+          </Hint>
+          <Hint text={<>Close<kbd>Esc</kbd></>}>
+            <button aria-label="Close find" onClick={onClose}>
+              <X size={14} aria-hidden="true" />
+            </button>
+          </Hint>
+        </>
+      ) : (
+        <>
+          <Separator orientation="vertical" className="find-sep mx-1 h-4 data-[orientation=vertical]:h-4" />
+          <Hint text={<>Previous match<kbd>⇧↵</kbd></>}>
+            <Button variant="ghost" size="icon-sm" className={FIND_BTN} aria-label="Previous match" disabled={!found.length} onClick={() => step(-1)}>
+              <ChevronUp aria-hidden="true" />
+            </Button>
+          </Hint>
+          <Hint text={<>Next match<kbd>↵</kbd></>}>
+            <Button variant="ghost" size="icon-sm" className={FIND_BTN} aria-label="Next match" disabled={!found.length} onClick={() => step(1)}>
+              <ChevronDown aria-hidden="true" />
+            </Button>
+          </Hint>
+          <Hint text={<>Close<kbd>Esc</kbd></>}>
+            <Button variant="ghost" size="icon-sm" className={FIND_BTN} aria-label="Close find" onClick={onClose}>
+              <Close aria-hidden="true" />
+            </Button>
+          </Hint>
+        </>
+      )}
     </div>
   );
 }
+
+/** Find's buttons: shadcn's ghost icon Button, sized to the bar. */
+const FIND_BTN = "size-7 text-muted-foreground hover:text-foreground disabled:opacity-40";

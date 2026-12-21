@@ -2,14 +2,20 @@ import { UNREADABLE_HISTORY } from "../../../packages/core/src/sync/client";
 import { useLate, Working } from "./Working";
 import { signedInToSync, syncProblem, SYNC_UPDATED } from "./sync-said";
 import { popUpShift } from "./pop-up";
-import { BookOpen, CaretUpDown, GearSix, Tick, Keyboard, MagnifyingGlass, Minus, Plus, Sparkle, Target, X } from "./icons";
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { BookOpen, ChevronsUpDown, Keyboard, Minus, Plus, Search, Settings as Gear, Sparkles, Target, X } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
-import * as Switch from "@radix-ui/react-switch";
-import * as Tabs from "@radix-ui/react-tabs";
 import { toOpenTab } from "./HeadTabs";
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Kbd } from "@/components/ui/kbd";
+import { Separator } from "@/components/ui/separator";
+import { Switch as UiSwitch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ToggleGroup as UiToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { DropdownMenu as UiMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
 import { openPath } from "@tauri-apps/plugin-opener";
+import type * as React from "react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { escTaken, Hint } from "./Hint";
 import { onBackdrop, Trap } from "./Trap";
@@ -38,10 +44,10 @@ type Data = { library: string; ai: Vendor; ai_env: string | null; model: string;
 type Model = { id: string; label: string; description?: string; group?: string };
 
 const SECTIONS = [
-  { id: "general", label: "General", icon: GearSix },
+  { id: "general", label: "General", icon: Gear },
   { id: "reading", label: "Reading", icon: BookOpen },
   { id: "review", label: "Review", icon: Target },
-  { id: "ai", label: "AI", icon: Sparkle },
+  { id: "ai", label: "AI", icon: Sparkles },
   { id: "shortcuts", label: "Keyboard shortcuts", icon: Keyboard },
 ] as const;
 type Section = (typeof SECTIONS)[number]["id"];
@@ -71,6 +77,20 @@ const JOBS: { id: Job; label: string }[] = [
 /** Reminder times, every half hour from 6:00 to 22:00. */
 const TIMES = Array.from({ length: 33 }, (_, i) => `${String(6 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
 const clock = (t: string) => new Date(`2000-01-01T${t}:00`).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+
+/** Classes for the Mac's shadcn look only: the iPhone's Settings shares these rows and keeps its own look. */
+const onMac = (...c: Parameters<typeof cn>) => (PHONE ? "" : cn(...c));
+
+/** A settings button: shadcn's small outline Button on the Mac, the iPhone's own `settings-btn` there. */
+function Btn({ className, variant = "outline", ...props }: React.ComponentProps<"button"> & { variant?: "outline" | "ghost" | "destructive" | "secondary" }) {
+  if (PHONE) return <button className={className} {...props} />;
+  return <Button variant={variant} size="sm" className={cn(className, "h-8 active:transform-none")} {...props} />;
+}
+
+/** A setting's on/off switch: shadcn's Switch, with the row's label naming it. */
+function SettingSwitch(props: React.ComponentProps<typeof UiSwitch>) {
+  return <UiSwitch {...props} />;
+}
 
 // Settings share one file and native side effects: their writes, and the form's read, go one after another
 // (util.ts `inOrder`), also when the panel closes and opens again.
@@ -318,24 +338,25 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
 
   return (
     // A large sheet over the app (ChatGPT's settings): the app shows in the margin around it, and a click there closes it.
-    <div className="settings" onMouseDown={onBackdrop(onClose)}>
+    <div className="settings ui bg-black/60" onMouseDown={onBackdrop(onClose)}>
       <div className="titlebar" data-tauri-drag-region />
       <Trap>
-      <div className="settings-sheet" ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Settings" data-gives-back="">
-      <Tabs.Root className="settings-tabs" orientation={across ? "horizontal" : "vertical"} value={section} onValueChange={pick}>
-        <nav className={`settings-side${searching ? " searching" : ""}`}>
-          <div className="settings-head">
+      <div className="settings-sheet rounded-xl border border-border bg-background text-foreground shadow-2xl" ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Settings" data-gives-back="">
+      <Tabs className="settings-tabs grid gap-0" orientation={across ? "horizontal" : "vertical"} value={section} onValueChange={pick}>
+        <nav className={cn("settings-side bg-sidebar border-border p-3", searching && "searching")}>
+          <div className="settings-head mb-3 gap-1.5 px-0">
             <Hint text={<>Close <kbd>Esc</kbd></>}>
-              <button className="settings-back" aria-label="Close settings" onClick={onClose}>
-                <X size={15} aria-hidden="true" />
-              </button>
+              <Button variant="ghost" size="icon-sm" className="settings-back size-7 text-muted-foreground" aria-label="Close settings" onClick={onClose}>
+                <X aria-hidden="true" />
+              </Button>
             </Hint>
-            <h2>Settings</h2>
+            <h2 className="text-sm font-semibold text-foreground">Settings</h2>
           </div>
-          <label className="filter settings-search">
-            <MagnifyingGlass size={13} aria-hidden="true" />
+          <label className="filter settings-search relative mb-3 flex h-8 items-center rounded-md border border-input bg-input/30 px-2.5 text-muted-foreground shadow-xs focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
+            <Search className="size-4 shrink-0" aria-hidden="true" />
             <input
               ref={searchRef}
+              className="h-full min-w-0 flex-1 border-0 bg-transparent px-2 text-sm text-foreground outline-none placeholder:text-muted-foreground"
               value={query}
               placeholder="Search"
               spellCheck={false}
@@ -350,64 +371,69 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
             />
             {query && (
               <Hint text={<>Clear <kbd>Esc</kbd></>}>
-                <button className="settings-search-clear" aria-label="Clear search" onClick={() => (setQuery(""), searchRef.current?.focus())}>
-                  <X size={11} aria-hidden="true" />
-                </button>
+                <Button variant="ghost" size="icon-xs" className="settings-search-clear size-5 text-muted-foreground" aria-label="Clear search" onClick={() => (setQuery(""), searchRef.current?.focus())}>
+                  <X aria-hidden="true" />
+                </Button>
               </Hint>
             )}
           </label>
           {searching && (results.length ? (
-            <div className="settings-results" id="settings-results" role="listbox" aria-label="Settings found">
+            <div className="settings-results gap-0.5" id="settings-results" role="listbox" aria-label="Settings found">
               {results.map((r, i) => (
                 <div
                   key={`${r.section}-${r.key ?? r.title}`}
                   id={`settings-result-${i}`}
                   role="option"
                   aria-selected={i === hit}
-                  className="settings-result"
+                  className="settings-result rounded-md px-2 py-1.5 aria-selected:bg-sidebar-accent aria-selected:text-sidebar-accent-foreground"
                   ref={i === hit ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined}
                   onMouseMove={() => i !== hit && setHit(i)}
                   // The field keeps focus, so ↑↓ go on working after a click misses.
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => jump(r)}
                 >
-                  <span>{r.title}</span>
-                  <small>{[SECTION_LABELS[r.section], r.group].filter(Boolean).join(" › ")}</small>
+                  <span className="text-sm text-foreground">{r.title}</span>
+                  <small className="text-xs text-muted-foreground">{[SECTION_LABELS[r.section], r.group].filter(Boolean).join(" › ")}</small>
                 </div>
               ))}
             </div>
           ) : (
-            <p className="settings-none" role="status">No settings found</p>
+            <p className="settings-none text-sm text-muted-foreground" role="status">No settings found</p>
           ))}
-          <Tabs.List className="settings-list" aria-label="Settings sections" hidden={searching} onFocus={toOpenTab}>
+          <TabsList className="settings-list h-auto w-full items-stretch gap-0.5 bg-transparent p-0" aria-label="Settings sections" hidden={searching} onFocus={toOpenTab}>
             {SECTIONS.map(({ id, label, icon: Icon }) => (
-              <Tabs.Trigger key={id} value={id} className="settings-tab">
-                <Icon size={16} weight={id === section ? "fill" : "regular"} aria-hidden="true" />
+              <TabsTrigger
+                key={id}
+                value={id}
+                className="settings-tab h-8 flex-none justify-start gap-2 rounded-md border-0 px-2 text-sm font-normal text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground data-[state=active]:bg-sidebar-accent data-[state=active]:font-medium data-[state=active]:text-sidebar-foreground data-[state=active]:shadow-none dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-sidebar-accent"
+              >
+                <Icon className="size-4" aria-hidden="true" />
                 {label}
-              </Tabs.Trigger>
+              </TabsTrigger>
             ))}
-          </Tabs.List>
+          </TabsList>
         </nav>
 
         <div className="settings-main" ref={main}>
-          <div className="settings-page">
-            <div className="settings-title">
-              <h1>{title}</h1>
+          <div className="settings-page px-10 pt-10">
+            <div className="settings-title mb-0 gap-3">
+              <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
               {/* Beside the title, where it takes no height: on a line of its own it pushed the page down as it came
                   and up as it went, under a click (F2199). */}
-              {!data && !error && slow && <p className="loading" role="status">Loading your settings…</p>}
+              {!data && !error && slow && <p className="loading text-sm text-muted-foreground" role="status">Loading your settings…</p>}
             </div>
+            <Separator className="mt-4 mb-6" />
             {error && (
               <p className="err">
                 {data ? error : `Couldn’t read your settings: ${error}`}
-                {!data && <button className="settings-btn" style={{ marginLeft: 8 }} onClick={() => (ref.current?.focus(), setTries((n) => n + 1))}>Try again</button>}
+                {!data && <Button variant="outline" size="sm" className="settings-btn ml-2" onClick={() => (ref.current?.focus(), setTries((n) => n + 1))}>Try again</Button>}
               </p>
             )}
             {data?.problems?.map((p) => <p key={p} className="err">skills.yaml in your library: {p}. Fix it in a text editor.</p>)}
 
-            <Tabs.Content value="reading" tabIndex={-1}>
+            <TabsContent value="reading" tabIndex={-1}>
               {/* The reader's own text, so each choice below shows as it is made (Books' and Kindle's Aa do this over the page). */}
-              <div className="settings-sample" aria-hidden="true">
+              <div className="settings-sample mb-6 rounded-xl border border-border" aria-hidden="true">
                 <p className="doc">Pulling an idea out of memory changes the memory itself. Each recall makes the next one easier, most of all when it takes some effort.</p>
               </div>
               <Group>
@@ -416,21 +442,21 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
                 </Row>
                 <Row title="Text size">
                   {size !== DEFAULT_SIZE && (
-                    <button className="settings-link" onClick={() => setSize(DEFAULT_SIZE)}>
+                    <Button variant="link" size="sm" className="settings-link h-8 px-1 text-muted-foreground" onClick={() => setSize(DEFAULT_SIZE)}>
                       Default
-                    </button>
+                    </Button>
                   )}
-                  <div className="seg" role="group" aria-label="Text size">
+                  <div className="seg flex h-8 items-center gap-0 rounded-md border border-input bg-transparent p-0 shadow-xs" role="group" aria-label="Text size">
                     <Hint text="Smaller text" keys="smaller">
-                      <button className="seg-item" aria-label="Smaller text" disabled={size === SIZES[0]} onClick={smaller}>
-                        <Minus size={12} weight="bold" aria-hidden="true" />
-                      </button>
+                      <Button variant="ghost" size="icon-sm" className="seg-item h-full min-w-8 rounded-r-none px-0 text-foreground" aria-label="Smaller text" disabled={size === SIZES[0]} onClick={smaller}>
+                        <Minus aria-hidden="true" />
+                      </Button>
                     </Hint>
-                    <span className="seg-value" aria-live="polite">{size}</span>
+                    <span className="seg-value min-w-9 border-x border-input text-sm text-foreground tabular-nums" aria-live="polite">{size}</span>
                     <Hint text="Bigger text" keys="bigger">
-                      <button className="seg-item" aria-label="Bigger text" disabled={size === SIZES[SIZES.length - 1]} onClick={bigger}>
-                        <Plus size={12} weight="bold" aria-hidden="true" />
-                      </button>
+                      <Button variant="ghost" size="icon-sm" className="seg-item h-full min-w-8 rounded-l-none px-0 text-foreground" aria-label="Bigger text" disabled={size === SIZES[SIZES.length - 1]} onClick={bigger}>
+                        <Plus aria-hidden="true" />
+                      </Button>
                     </Hint>
                   </div>
                 </Row>
@@ -444,9 +470,9 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
                   <Previews label="Reading font" value={font} options={FONTS} onChange={(v) => setFont(v as Font)} render={(o) => <span className="preview-font" data-font={o.id}>Aa</span>} />
                 </Row>
               </Group>
-            </Tabs.Content>
+            </TabsContent>
 
-            <Tabs.Content value="ai" tabIndex={-1}>
+            <TabsContent value="ai" tabIndex={-1}>
               {data && (
                   <Group>
                     <Row
@@ -491,9 +517,9 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
                     ))}
                   </Group>
               )}
-            </Tabs.Content>
+            </TabsContent>
 
-            <Tabs.Content value="general" tabIndex={-1}>
+            <TabsContent value="general" tabIndex={-1}>
               <Group>
                 <Row title="Skill tags" text="How a source's skills show in lists. Icon only leaves more room for titles.">
                   <Seg label="Skill tags" value={chips} options={CHIP_LOOKS} onChange={(v) => { setChipLook(v as ChipLook); setChips(v as ChipLook); }} />
@@ -503,30 +529,26 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
                 <Row title="Library folder" text="Your sources, notes and exercises, kept as plain files.">
                   {data && (
                     <Hint text={data.library}>
-                      <span className="settings-path">{home(data.library)}</span>
+                      <span className="settings-path font-mono text-xs text-muted-foreground">{home(data.library)}</span>
                     </Hint>
                   )}
-                  <button className="settings-btn" disabled={!data} onClick={() => data && openPath(data.library).catch((e) => notify(errorText(e), "error"))}>
+                  <Button variant="outline" size="sm" className="settings-btn active:transform-none" disabled={!data} onClick={() => data && openPath(data.library).catch((e) => notify(errorText(e), "error"))}>
                     Show in Finder
-                  </button>
+                  </Button>
                 </Row>
               </Group>
               <Group title="Sound">
                 <Row title="Sound effects" text="A short sound when you show an answer, rate it, reach your goal and finish." htmlFor="sounds">
-                  <Switch.Root id="sounds" className="switch" checked={sounds} onCheckedChange={setSounds}>
-                    <Switch.Thumb className="switch-thumb" />
-                  </Switch.Root>
+                  <SettingSwitch id="sounds" checked={sounds} onCheckedChange={setSounds} />
                 </Row>
                 <Row title="Mole’s voice" text={VOICE_TEXT} htmlFor="voice">
-                  <Switch.Root id="voice" className="switch" checked={voice} onCheckedChange={setVoice}>
-                    <Switch.Thumb className="switch-thumb" />
-                  </Switch.Root>
+                  <SettingSwitch id="voice" checked={voice} onCheckedChange={setVoice} />
                 </Row>
               </Group>
               <CloudAccount notify={notify} />
-            </Tabs.Content>
+            </TabsContent>
 
-            <Tabs.Content value="review" tabIndex={-1}>
+            <TabsContent value="review" tabIndex={-1}>
               {data && (
                 <Group title="Daily goal">
                   <Row title="Minutes a day" text="Review time that fills the ring on Home.">
@@ -538,14 +560,11 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
                     />
                   </Row>
                   <Row title="Weekdays only" text="Weekends never count against your week." htmlFor="weekdays">
-                    <Switch.Root
+                    <SettingSwitch
                       id="weekdays"
-                      className="switch"
                       checked={data.review.weekdays_only}
                       onCheckedChange={(v) => void setGoal("weekdays_only", "weekdays-only", v)}
-                    >
-                      <Switch.Thumb className="switch-thumb" />
-                    </Switch.Root>
+                    />
                   </Row>
                   <Row title="New exercises a day" text="Exercises seen for the first time each day. Reviews are never capped.">
                     <Seg
@@ -572,45 +591,39 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
                   <QuizShortcut notify={notify} />
                 </Row>
                 <Row title="Show in menu bar" text="A click on the icon opens the quick quiz." htmlFor="tray">
-                  <Switch.Root id="tray" className="switch" checked={tray} onCheckedChange={(v) => {
+                  <SettingSwitch id="tray" checked={tray} onCheckedChange={(v) => {
                     setTrayState(v);
                     setTray(v, keys["quick-quiz"]).catch((e) => {
                       setTrayState(!v);
                       notify(errorText(e), "error");
                     });
-                  }}>
-                    <Switch.Thumb className="switch-thumb" />
-                  </Switch.Root>
+                  }} />
                 </Row>
                 <Row title="Open at login" text="So the shortcut and menu bar icon still work after your Mac restarts." htmlFor="login">
-                  <Switch.Root id="login" className="switch" checked={login} onCheckedChange={(v) => {
+                  <SettingSwitch id="login" checked={login} onCheckedChange={(v) => {
                     setLogin(v);
                     invoke<boolean>("login_item", { on: v }).then((now) => setLogin(!!now), (e) => {
                       setLogin(!v);
                       notify(`Open at login couldn’t be turned ${v ? "on" : "off"}: ${errorText(e)}`, "error");
                     });
-                  }}>
-                    <Switch.Thumb className="switch-thumb" />
-                  </Switch.Root>
+                  }} />
                 </Row>
               </Group>
               {data && (
                 <Group title="Exercises">
                   <Row title="Remix exercises" text="Exercises you know come back as new questions on the same idea, so you apply it instead of reciting it." htmlFor="remix">
-                    <Switch.Root id="remix" className="switch" checked={data.review.remix} onCheckedChange={(v) => void setGoal("remix", "remix", v)}>
-                      <Switch.Thumb className="switch-thumb" />
-                    </Switch.Root>
+                    <SettingSwitch id="remix" checked={data.review.remix} onCheckedChange={(v) => void setGoal("remix", "remix", v)} />
                   </Row>
                 </Group>
               )}
-            </Tabs.Content>
+            </TabsContent>
 
-            <Tabs.Content value="shortcuts" tabIndex={-1}>
+            <TabsContent value="shortcuts" tabIndex={-1}>
               <ShortcutEditor notify={notify} inPage />
-            </Tabs.Content>
+            </TabsContent>
           </div>
         </div>
-      </Tabs.Root>
+      </Tabs>
       </div>
       </Trap>
     </div>
@@ -632,8 +645,10 @@ function QuizShortcut({ notify }: { notify: Notify }) {
   return (
     <span className="settings-hotkey">
       {error && <span className="err">{error}</span>}
-      <button
-        className={`settings-btn${recording ? " rec" : ""}`}
+      <Button
+        variant="outline"
+        size="sm"
+        className={cn("settings-btn h-8 active:transform-none", recording && "rec border-ring ring-[3px] ring-ring/50")}
         aria-label={combo ? `Quick quiz shortcut: ${label(combo)}. Press to change` : "Record quick quiz shortcut"}
         onClick={(e) => {
           // WebKit does not focus buttons on a mouse click; the recorder receives keys here.
@@ -652,12 +667,14 @@ function QuizShortcut({ notify }: { notify: Notify }) {
           if (c) set(c);
         }}
       >
-        {recording ? "Type keys…" : combo ? <kbd>{label(combo)}</kbd> : "Record shortcut"}
-      </button>
+        {recording ? "Type keys…" : combo ? <Kbd>{label(combo)}</Kbd> : "Record shortcut"}
+      </Button>
       {combo && !recording && (
         <Hint text="Turn off">
-          <button
-            className="settings-clear"
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="settings-clear text-muted-foreground"
             aria-label="Turn off the quick quiz shortcut"
             onClick={() => {
               const was = combo;
@@ -669,8 +686,8 @@ function QuizShortcut({ notify }: { notify: Notify }) {
               notify("Turned off the quick quiz shortcut", "info", to(was), to(""));
             }}
           >
-            <X size={12} weight="bold" aria-hidden="true" />
-          </button>
+            <X aria-hidden="true" />
+          </Button>
         </Hint>
       )}
     </span>
@@ -680,9 +697,9 @@ function QuizShortcut({ notify }: { notify: Notify }) {
 /** `title`: only where a section holds more than one group. */
 export function Group({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <section className="settings-group" data-setting={title ? settingId(title) : undefined}>
-      {title && <h2>{title}</h2>}
-      <div className="settings-card">{children}</div>
+    <section className={cn("settings-group", onMac("mb-8"))} data-setting={title ? settingId(title) : undefined}>
+      {title && <h2 className={onMac("mb-1 text-base font-semibold tracking-tight text-foreground")}>{title}</h2>}
+      <div className={cn("settings-card", onMac("ui bg-transparent p-0"))}>{children}</div>
     </section>
   );
 }
@@ -690,12 +707,12 @@ export function Group({ title, children }: { title?: string; children: ReactNode
 /** `text`: one line the title can't say, or none. */
 export function Row({ title, text, htmlFor, children }: { title: string; text?: ReactNode; htmlFor?: string; children?: ReactNode }) {
   return (
-    <div className="settings-row" data-setting={settingId(title)}>
+    <div className={cn("settings-row", onMac("gap-x-6 py-3 border-border"))} data-setting={settingId(title)}>
       <div className="settings-row-text">
-        {htmlFor ? <label htmlFor={htmlFor}>{title}</label> : <span>{title}</span>}
-        {text && <p>{text}</p>}
+        {htmlFor ? <label htmlFor={htmlFor} className={onMac("text-sm font-medium leading-none text-foreground")}>{title}</label> : <span className={onMac("text-sm font-medium leading-none text-foreground")}>{title}</span>}
+        {text && <p className={onMac("mt-1.5 text-sm leading-snug text-muted-foreground")}>{text}</p>}
       </div>
-      {children !== undefined && <div className="settings-row-control">{children}</div>}
+      {children !== undefined && <div className={cn("settings-row-control", onMac("gap-2"))}>{children}</div>}
     </div>
   );
 }
@@ -771,27 +788,27 @@ export function CloudAccount({ notify }: { notify?: Notify }) {
         {signedIn ? (
           <>
             <Row title="Signed in with Apple" text="Your account keeps Ore Sync.">
-              <button className="settings-btn" disabled={!!busy} onClick={() => void run("out", "sign out", PHONE ? async () => (await import("./phone/sync")).signOutHere(cloud.signOut) : cloud.signOut)}>
+              <Btn className="settings-btn" disabled={!!busy} onClick={() => void run("out", "sign out", PHONE ? async () => (await import("./phone/sync")).signOutHere(cloud.signOut) : cloud.signOut)}>
                 {busy === "out" ? "Signing out…" : "Sign out"}
-              </button>
+              </Btn>
             </Row>
             <SyncRows notify={notify} busy={!!busy} job={job} />
             <Row title="Delete account" text={`Deletes everything Ore Cloud keeps about you, your synced library too. Your library on this ${here} stays.`}>
               {busy === "delete" ? (
-                <button className="settings-btn" disabled>Deleting…</button>
+                <Btn className="settings-btn" disabled>Deleting…</Btn>
               ) : PHONE && busy ? (
-                <button className="settings-btn danger" aria-label="Delete account" disabled>Delete…</button>
+                <Btn className={cn("settings-btn danger", onMac("text-destructive"))} aria-label="Delete account" disabled>Delete…</Btn>
               ) : PHONE ? (
                 <MoreButton label="Delete account" className="settings-btn danger" icon="Delete…" actions={[{ id: "delete", label: SURE, danger: true, run: remove }]} />
               ) : (
-                <DropdownMenu.Root>
-                  <DropdownMenu.Trigger className="settings-btn danger" aria-label="Delete account" disabled={!!busy}>Delete…</DropdownMenu.Trigger>
-                  <DropdownMenu.Portal>
-                    <DropdownMenu.Content className="popover menu-list" align="end" sideOffset={4} collisionPadding={8}>
-                      <DropdownMenu.Item className="menu-item danger" onSelect={remove}>{SURE}</DropdownMenu.Item>
-                    </DropdownMenu.Content>
-                  </DropdownMenu.Portal>
-                </DropdownMenu.Root>
+                <UiMenu>
+                  <DropdownMenuTrigger asChild disabled={!!busy}>
+                    <Button variant="outline" size="sm" className="settings-btn danger h-8 text-destructive active:transform-none" aria-label="Delete account">Delete…</Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent className="menu-list" align="end" sideOffset={4} collisionPadding={8}>
+                    <DropdownMenuItem variant="destructive" className="menu-item danger" onSelect={remove}>{SURE}</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </UiMenu>
               )}
             </Row>
           </>
@@ -807,7 +824,7 @@ export function CloudAccount({ notify }: { notify?: Notify }) {
           <p className="cloud-error cloud-wait" role="status">
             {PHONE ? "Waiting for Apple…" : "Finish signing in with Apple in your browser. "}
             {/* On the Mac the wait is his browser tab, which he may close: Cancel ends it. */}
-            {!PHONE && <button className="link" onClick={() => void cloud.cancel()}>Cancel</button>}
+            {!PHONE && <button className={cn("link", buttonVariants({ variant: "link", size: "sm" }), "h-auto p-0")} onClick={() => void cloud.cancel()}>Cancel</button>}
           </p>
         )}
         {error && <p className="err cloud-error" role="alert">{error}</p>}
@@ -928,21 +945,21 @@ function SyncRows({ notify, busy, job }: { notify?: Notify; busy: boolean; job: 
   if (on === null) return error && <p className="err cloud-error" role="alert">{error}</p>;
   // Keep the trigger focusable while copying, so the closing menu can return focus to it (F1648).
   const move = !PHONE && (folder === "icloud" || moving) && (
-    <DropdownMenu.Root open={asking} onOpenChange={(next) => (!next || !busy) && setAsking(next)}>
-      <DropdownMenu.Trigger ref={action} className="settings-btn" aria-disabled={busy}>{on ? "Use local copy…" : "Turn on…"}</DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content className="popover menu-list" align="end" sideOffset={4} collisionPadding={8}>
-          <DropdownMenu.Item className="menu-item" onSelect={() => void mac("move")}>{on ? "Copy and switch" : "Copy, switch and turn on"}</DropdownMenu.Item>
-          <DropdownMenu.Item className="menu-item">Cancel</DropdownMenu.Item>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+    <UiMenu open={asking} onOpenChange={(next) => (!next || !busy) && setAsking(next)}>
+      <DropdownMenuTrigger asChild>
+        <Button ref={action} variant="outline" size="sm" className="settings-btn h-8 active:transform-none" aria-disabled={busy}>{on ? "Use local copy…" : "Turn on…"}</Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="menu-list" align="end" sideOffset={4} collisionPadding={8}>
+        <DropdownMenuItem className="menu-item" onSelect={() => void mac("move")}>{on ? "Copy and switch" : "Copy, switch and turn on"}</DropdownMenuItem>
+        <DropdownMenuItem className="menu-item">Cancel</DropdownMenuItem>
+      </DropdownMenuContent>
+    </UiMenu>
   );
   const copyHere = "Ore checks a copy on this Mac before switching. The original stays in iCloud Drive.";
   const problem = error && <p className="err cloud-error" role="alert" ref={feedback}>{error}</p>;
   if (PHONE && job?.retry) return <>
     <Row title="Ore Sync" text="Save your last changes to finish restarting Ore.">
-      <button className="settings-btn" autoFocus onClick={() => void phone()}>Try again</button>
+      <Btn className="settings-btn" autoFocus onClick={() => void phone()}>Try again</Btn>
     </Row>
     {problem}
   </>;
@@ -956,11 +973,11 @@ function SyncRows({ notify, busy, job }: { notify?: Notify; busy: boolean; job: 
       {PHONE ? (
         on ? (
           <Row title="Ore Sync" text={progress || "On. This iPhone and your Mac stay in step through Ore Cloud."}>
-            <button ref={action} className="settings-btn" disabled={busy} onClick={() => void phone()}>Turn off</button>
+            <Btn ref={action} className="settings-btn" disabled={busy} onClick={() => void phone()}>Turn off</Btn>
           </Row>
         ) : typed === null ? (
           <Row title="Ore Sync" text="Keeps this iPhone and your Mac in step, free up to 1 GB. Turn it on on your Mac first, then copy its code.">
-            <button className="settings-btn" disabled={busy} onClick={() => setTyped("")}>Turn on</button>
+            <Btn className="settings-btn" disabled={busy} onClick={() => setTyped("")}>Turn on</Btn>
           </Row>
         ) : (
           <Row title="Recovery code" htmlFor="sync-code" text={progress || "Paste the code your Mac showed."}>
@@ -977,29 +994,29 @@ function SyncRows({ notify, busy, job }: { notify?: Notify; busy: boolean; job: 
               onChange={(e) => setTyped(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && typed.trim() && void phone(typed)}
             />
-            <button ref={action} className="settings-btn" disabled={busy || !typed.trim()} onClick={() => void phone(typed)}>Join</button>
+            <Btn ref={action} className="settings-btn" disabled={busy || !typed.trim()} onClick={() => void phone(typed)}>Join</Btn>
           </Row>
         )
       ) : on ? (
         <>
           <Row title="Ore Sync" text={code ? "On. Paste this code on your iPhone in Settings › Ore Cloud › Ore Sync › Turn on. Keep a copy safe. If you lose the code and your devices, nobody can open your synced library." : "On. This Mac and your iPhone stay in step through Ore Cloud."}>
-            <button ref={move ? undefined : action} className="settings-btn" disabled={busy} onClick={() => void mac("off")}>Turn off</button>
+            <Btn ref={move ? undefined : action} className="settings-btn" disabled={busy} onClick={() => void mac("off")}>Turn off</Btn>
           </Row>
           {switchRow}
           <Row title="Recovery code">
             {code ? (
               <>
-                <code className="sync-code">{code}</code>
-                <button className="settings-btn" onClick={() => copy(code)}>{copied ? "Copied" : "Copy"}</button>
+                <code className="sync-code rounded-md bg-muted px-2 py-1 font-mono text-sm">{code}</code>
+                <Btn className="settings-btn" onClick={() => copy(code)}>{copied ? "Copied" : "Copy"}</Btn>
               </>
             ) : (
-              <button className="settings-btn" disabled={busy} onClick={() => void mac("show")}>Show</button>
+              <Btn className="settings-btn" disabled={busy} onClick={() => void mac("show")}>Show</Btn>
             )}
           </Row>
         </>
       ) : switchRow || (
         <Row title="Ore Sync" text={folder === "local" ? "Off. Your library stays on this Mac." : "Keeps this Mac and your iPhone in step, sealed so only your devices can read it. Free up to 1 GB."}>
-          <button ref={action} className="settings-btn" disabled={busy} onClick={() => void mac("on")}>Turn on</button>
+          <Btn ref={action} className="settings-btn" disabled={busy} onClick={() => void mac("on")}>Turn on</Btn>
         </Row>
       )}
       {on && !moving && <SyncActivity />}
@@ -1080,23 +1097,23 @@ export function SyncActivity({ read = historyOfNotes }: { read?: typeof historyO
   const status = last ? "Last completed sync " + new Date(last).toLocaleString() + "." : "No completed sync recorded yet.";
   return <>
     <Row title="Sync status" text={checking ? "Checking…" : problem || (index ? status : "Reading sync history…")}>
-      <button className="settings-btn" disabled={checking} onClick={() => { setChecking(true); window.dispatchEvent(new window.Event("ore:sync-request")); }}>Sync now</button>
+      <Btn className="settings-btn" disabled={checking} onClick={() => { setChecking(true); window.dispatchEvent(new window.Event("ore:sync-request")); }}>Sync now</Btn>
     </Row>
     {!!index?.notes.length && <>
       <Row title="Note history" text="Recent versions seen on this device. Copy text back into a note before the version expires.">
-        <button className="settings-btn" aria-expanded={expanded} onClick={() => { setExpanded(!expanded); void select(); }}>{expanded ? "Hide" : "Show"}</button>
+        <Btn className="settings-btn" aria-expanded={expanded} onClick={() => { setExpanded(!expanded); void select(); }}>{expanded ? "Hide" : "Show"}</Btn>
       </Row>
       {expanded && index.notes.map((v) => {
         const open = preview?.blob === v.blob;
         const name = v.path.split("/").at(-2)?.replace(/-[0-9A-Z]{26}$/i, "").replaceAll("-", " ") || "Note";
         return <div key={v.blob}>
           <Row title={name} text={(v.conflict ? "Edited on both devices · " : "") + new Date(v.at).toLocaleString()}>
-            <button className="settings-btn" aria-expanded={open} onClick={() => void select(open ? undefined : v.blob)}>{open ? "Close" : "Preview"}</button>
+            <Btn className="settings-btn" aria-expanded={open} onClick={() => void select(open ? undefined : v.blob)}>{open ? "Close" : "Preview"}</Btn>
           </Row>
           {open && <>
             {preview.text !== undefined ? <>
-              <textarea className="field note-version" aria-label="Earlier note" readOnly value={preview.text} />
-              <button className="settings-btn" disabled={!preview.text} onClick={() => void copy()}>{preview.copied ? "Copied" : "Copy text"}</button>
+              <textarea className={cn("field note-version", onMac("rounded-md border border-input bg-input/30 p-2 text-sm"))} aria-label="Earlier note" readOnly value={preview.text} />
+              <Btn className="settings-btn" disabled={!preview.text} onClick={() => void copy()}>{preview.copied ? "Copied" : "Copy text"}</Btn>
             </> : !preview.error && <p role="status"><Working label="Opening version…" /></p>}
             {preview.error && <p className="err cloud-error" role="alert">{preview.error}</p>}
           </>}
@@ -1152,10 +1169,10 @@ export function PlanField({ plan, onSave }: { plan: string; onSave: (v: string) 
     else field.blur();
   };
   return (
-    <span className="settings-plan">
+    <span className={cn("settings-plan", onMac("gap-2 text-sm text-muted-foreground"))}>
       After
       <input
-        className="field"
+        className={cn("field", onMac("ui m-0 h-8 rounded-md border border-input bg-input/30 px-3 text-sm text-foreground shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"))}
         aria-label="After what do you review?"
         placeholder="my morning coffee"
         maxLength={80}
@@ -1266,42 +1283,38 @@ function SelectMenu({ label, value, options, disabled, onChange }: { label: stri
   }, [options.map((o) => `${o.id} ${o.description ? 1 : 0}`).join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
   const current = options.find((o) => o.id === value)?.label ?? value;
   return (
-    <DropdownMenu.Root onOpenChange={open}>
-      <DropdownMenu.Trigger ref={button} className="settings-btn settings-select" aria-label={label} disabled={disabled}>
-        <span className="settings-select-label">{current}</span>
-        <CaretUpDown size={12} aria-hidden="true" />
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          ref={content}
-          className="popover menu-list settings-times"
-          align="end"
-          sideOffset={4}
-          collisionPadding={8}
-          onKeyDown={(e) => e.key === "Escape" && e.stopPropagation()}
-        >
-          <DropdownMenu.RadioGroup value={value} onValueChange={(v) => v !== value && onChange(v)}>
+    <UiMenu onOpenChange={open}>
+      {/* shadcn's Select trigger, on a menu that keeps the macOS pop-up's place over the button. */}
+      <DropdownMenuTrigger asChild disabled={disabled}>
+        <Button ref={button} variant="outline" size="sm" className="settings-btn settings-select h-8 min-w-36 justify-between gap-2 px-3 font-normal active:transform-none" aria-label={label}>
+          <span className="settings-select-label">{current}</span>
+          <ChevronsUpDown className="size-4 opacity-50" aria-hidden="true" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        ref={content}
+        className="menu-list settings-times max-h-[300px] min-w-36"
+        align="end"
+        sideOffset={4}
+        collisionPadding={8}
+        onKeyDown={(e) => e.key === "Escape" && e.stopPropagation()}
+      >
+          <DropdownMenuRadioGroup value={value} onValueChange={(v) => v !== value && onChange(v)}>
             {options.map((o, i) => {
-              const head = o.group && o.group !== options[i - 1]?.group ? <DropdownMenu.Label key={`in ${o.group}`} className="note-menu-head">{o.group}</DropdownMenu.Label> : null;
+              const head = o.group && o.group !== options[i - 1]?.group ? <DropdownMenuLabel key={`in ${o.group}`} className="note-menu-head text-xs font-medium text-muted-foreground">{o.group}</DropdownMenuLabel> : null;
               const item = (
-                <DropdownMenu.RadioItem key={o.id || "default"} value={o.id} className="menu-item check" onPointerUp={(e) => performance.now() - opened.current < 300 && e.preventDefault()}>
-                  <span className="menu-tick">
-                    <DropdownMenu.ItemIndicator>
-                      <Tick />
-                    </DropdownMenu.ItemIndicator>
-                  </span>
+                <DropdownMenuRadioItem key={o.id || "default"} value={o.id} className="menu-item check" onPointerUp={(e) => performance.now() - opened.current < 300 && e.preventDefault()}>
                   <span className="menu-label">{o.label}</span>
-                </DropdownMenu.RadioItem>
+                </DropdownMenuRadioItem>
               );
               // Always in a Hint, shut while it has no description: a row that gained its Hint as the models landed was a
               // new element under his focus, which could fall to the page before anything put it back (F1236).
               const row = <Hint key={o.id || "default"} text={o.description ?? ""} off={!o.description} side="left">{item}</Hint>;
               return head ? [head, row] : row;
             })}
-          </DropdownMenu.RadioGroup>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+          </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </UiMenu>
   );
 }
 
@@ -1309,11 +1322,12 @@ function SelectMenu({ label, value, options, disabled, onChange }: { label: stri
  *  picked one ringed, arrows move and pick. */
 function Previews<T extends { id: string; label: string }>({ label, value, options, onChange, render }: { label: string; value: string; options: readonly T[]; onChange: (v: string) => void; render: (o: T) => ReactNode }) {
   return (
-    <RadioGroup.Root className="previews" orientation="horizontal" loop aria-label={label} value={value} onValueChange={(v) => v && v !== value && onChange(v)}>
+    <RadioGroup.Root className="previews gap-2" orientation="horizontal" loop aria-label={label} value={value} onValueChange={(v) => v && v !== value && onChange(v)}>
+      {/* shadcn's theme picker (forms example): each choice a card, the picked one ringed in the primary colour. */}
       {options.map((o) => (
-        <RadioGroup.Item key={o.id} value={o.id} className="preview">
+        <RadioGroup.Item key={o.id} value={o.id} className="preview ui rounded-md border-2 border-muted bg-popover p-1 shadow-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none data-[state=checked]:border-primary">
           {render(o)}
-          <span className="preview-label">{o.label}</span>
+          <span className="preview-label text-xs font-normal text-muted-foreground">{o.label}</span>
         </RadioGroup.Item>
       ))}
     </RadioGroup.Root>
@@ -1321,6 +1335,16 @@ function Previews<T extends { id: string; label: string }>({ label, value, optio
 }
 
 export function Seg({ label, value, options, disabled, onChange }: { label: string; value: string; options: readonly { id: string; label: string }[]; disabled?: boolean; onChange: (v: string) => void }) {
+  // The Mac: shadcn's outline ToggleGroup. The iPhone keeps its own segmented control.
+  if (!PHONE) return (
+    <UiToggleGroup className="seg h-8 gap-0 rounded-md bg-transparent p-0" variant="outline" size="sm" type="single" value={value} disabled={disabled} onValueChange={(v) => v && v !== value && onChange(v)} aria-label={label}>
+      {options.map((o) => (
+        <ToggleGroupItem key={o.id} value={o.id} className="seg-item h-8 min-w-9 px-3 text-sm font-normal text-muted-foreground shadow-none data-[state=on]:bg-accent data-[state=on]:text-foreground data-[state=on]:shadow-none">
+          {o.label}
+        </ToggleGroupItem>
+      ))}
+    </UiToggleGroup>
+  );
   return (
     <ToggleGroup.Root className="seg" type="single" value={value} disabled={disabled} onValueChange={(v) => v && v !== value && onChange(v)} aria-label={label}>
       {options.map((o) => (

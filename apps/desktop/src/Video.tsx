@@ -11,6 +11,14 @@ import { load, save } from "./util";
 import { clampRate, MAX_RATE, MIN_RATE, PRESETS, snapRate } from "./rate";
 import { sectionAt, tickAt, tipX, type Section } from "./sections";
 import { PHONE, type Intent } from "./ore";
+import { Pause as PauseIcon, Play as PlayIcon } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { toggleVariants } from "@/components/ui/toggle";
+import { cn } from "@/lib/utils";
+
+/** The Mac's shadcn look on the transport; the iPhone shares the player and keeps its own. */
+const onMac = (...c: Parameters<typeof cn>) => (PHONE ? "" : cn(...c));
+const GHOST = () => onMac(buttonVariants({ variant: "ghost", size: "sm" }), "h-8 px-2 font-mono text-xs text-muted-foreground tabular-nums hover:text-foreground active:transform-none");
 
 // The YouTube player for a video source (D48, D50), driven over the embed's postMessage protocol
 // (what YouTube's iframe_api script does, without loading a remote script into this webview).
@@ -650,17 +658,17 @@ export function VideoPlayer({ player, title, onFinish, onOpen, audio = false, bo
         </span>
         <div className="transport">
           <Hint text="Back 15 seconds" keys={["back", "back-alt"]} side="top">
-            <button className="ctl skip" aria-label="Back 15 seconds" onClick={() => player.skip(-15)} disabled={off}>
+            <button className={cn("ctl skip", GHOST())} aria-label="Back 15 seconds" onClick={() => player.skip(-15)} disabled={off}>
               <span aria-hidden="true">−15</span>
             </button>
           </Hint>
           <Hint text={player.playing ? "Pause" : "Play"} keys={["play", "play-alt"]} side="top">
-            <button className="ctl play" aria-label={player.playing ? "Pause" : "Play"} onClick={player.toggle} disabled={off}>
-              {player.playing ? <Pause size={16} weight="fill" /> : <Play size={16} weight="fill" />}
+            <button className={cn("ctl play", onMac(buttonVariants({ variant: "default", size: "icon" }), "rounded-full active:transform-none"))} aria-label={player.playing ? "Pause" : "Play"} onClick={player.toggle} disabled={off}>
+              {PHONE ? (player.playing ? <Pause size={16} weight="fill" /> : <Play size={16} weight="fill" />) : player.playing ? <PauseIcon className="fill-current" /> : <PlayIcon className="fill-current" />}
             </button>
           </Hint>
           <Hint text="Forward 30 seconds" keys={["forward", "forward-alt"]} side="top">
-            <button className="ctl skip" aria-label="Forward 30 seconds" onClick={() => player.skip(30)} disabled={off}>
+            <button className={cn("ctl skip", GHOST())} aria-label="Forward 30 seconds" onClick={() => player.skip(30)} disabled={off}>
               <span aria-hidden="true">+30</span>
             </button>
           </Hint>
@@ -668,7 +676,7 @@ export function VideoPlayer({ player, title, onFinish, onOpen, audio = false, bo
         <div className="controls-end">
           {player.ended ? (
             <Hint text="Finish source" keys="finish-source" side="top">
-              <button className="ctl finish" onClick={onFinish}>
+              <button className={cn("ctl finish", onMac(buttonVariants({ variant: "secondary", size: "sm" }), "h-8 shadow-none active:transform-none"))} onClick={onFinish}>
                 Finish
               </button>
             </Hint>
@@ -689,14 +697,14 @@ export function Speed({ rate, onRate }: { rate: number; onRate: (r: number) => v
     <Popover.Root>
       <Hint text="Playback speed" keys={["slower", "faster"]} side="top">
         <Popover.Trigger asChild>
-          <button className="ctl rate" aria-label={`Playback speed ${rateLabel(rate)}`}>
+          <button className={cn("ctl rate", onMac(buttonVariants({ variant: "outline", size: "sm" }), "h-7 border-input bg-input/30 px-2 font-mono text-xs tabular-nums active:transform-none"))} aria-label={`Playback speed ${rateLabel(rate)}`}>
             {rateLabel(rate)}
           </button>
         </Popover.Trigger>
       </Hint>
       <Popover.Portal>
-        <Popover.Content className="popover speed" side="bottom" align="end" sideOffset={6} collisionPadding={12}>
-          <div className="speed-head">
+        <Popover.Content className={cn("popover speed", onMac("ui rounded-lg border border-border bg-popover p-4 text-popover-foreground shadow-md"))} side="bottom" align="end" sideOffset={6} collisionPadding={12}>
+          <div className={cn("speed-head", onMac("text-sm font-medium"))}>
             Playback speed <b>{rateLabel(rate)}</b>
           </div>
           <Slider.Root
@@ -721,9 +729,9 @@ export function Speed({ rate, onRate }: { rate: number; onRate: (r: number) => v
             <span>1.5x</span>
             <span>2x</span>
           </div>
-          <div className="speed-presets">
+          <div className={cn("speed-presets", onMac("gap-1"))}>
             {PRESETS.map((r) => (
-              <button key={r} className={Math.abs(r - rate) < 0.001 ? "on" : undefined} aria-pressed={Math.abs(r - rate) < 0.001} onClick={() => onRate(r)}>
+              <button key={r} className={cn(Math.abs(r - rate) < 0.001 ? "on" : undefined, onMac(toggleVariants({ variant: "outline", size: "sm" }), "h-7 flex-1 px-0 font-mono text-xs shadow-none aria-pressed:bg-accent aria-pressed:text-foreground"))} aria-pressed={Math.abs(r - rate) < 0.001} onClick={() => onRate(r)}>
                 {rateLabel(r)}
               </button>
             ))}
