@@ -9,7 +9,8 @@ function files(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : /\.tsx?$/.test(e.name) ? [join(dir, e.name)] : []));
 }
 
-const says = (text: string) => /\bCards?\b/.test(text) || (/\bcards?\b/.test(text) && text.trim().includes(" "));
+// A word, not part of a hyphenated name: Tailwind's theme classes (`bg-card`, `text-card-foreground`) are code.
+const says = (text: string) => /(?<![-\w])Cards?(?![-\w])/.test(text) || (/(?<![-\w/])cards?(?![-\w])/.test(text) && text.trim().includes(" "));
 
 /** The strings and JSX text of a source file that say card, without its comments, imports, class names and selectors. */
 export function shown(src: string): string[] {
@@ -41,6 +42,7 @@ test("the check sees a label, a message with a name in it and JSX text, and leav
   expect(shown('<span className="due">{due} {due === 1 ? "card" : "cards"} ready</span>')).toEqual(["card", "cards"]);
   expect(shown('const unit = n === 1 ? "card" : "cards";')).toEqual(["card", "cards"]);
   expect(shown('<Hint keys="card">{x}</Hint>; setIntentOf(id, passageKey ? "keep" : "card"); { kind: "card" }')).toEqual([]);
+  expect(shown('const BOX = "rounded-xl border bg-card text-card-foreground shadow-sm";')).toEqual([]);
 });
 
 test("nothing the app shows says card: it is an exercise (D181)", () => {

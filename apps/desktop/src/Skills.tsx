@@ -10,7 +10,13 @@ import { onBackdrop, Trap } from "./Trap";
 import { focusFilter, IconPicker, SkillIcon, Swatches } from "./IconPicker";
 import { change, valueChange } from "./change";
 import { settleOpenNotes } from "./open-notes";
-import { ore, opt, type Skill, type SkillColor } from "./ore";
+import { ore, opt, PHONE, type Skill, type SkillColor } from "./ore";
+import { cn } from "@/lib/utils";
+
+/** The shadcn trial's Mac look, left off on the iPhone. */
+const mac = (c: string) => (PHONE ? "" : c);
+/** A popover holding a cmdk list, drawn as shadcn's Popover + Command. */
+export const MENU_UI = mac("z-50 w-64 overflow-hidden rounded-md border border-solid border-border bg-popover p-0 font-sans text-sm text-popover-foreground shadow-md [&_[cmdk-input]]:h-9 [&_[cmdk-input]]:w-full [&_[cmdk-input]]:border-0 [&_[cmdk-input]]:border-b [&_[cmdk-input]]:border-solid [&_[cmdk-input]]:border-border [&_[cmdk-input]]:bg-transparent [&_[cmdk-input]]:px-3 [&_[cmdk-input]]:text-sm [&_[cmdk-input]]:outline-none [&_[cmdk-input]]:placeholder:text-muted-foreground [&_[cmdk-list]]:max-h-[300px] [&_[cmdk-list]]:overflow-y-auto [&_[cmdk-list]]:p-1 [&_[cmdk-item]]:flex [&_[cmdk-item]]:h-auto [&_[cmdk-item]]:items-center [&_[cmdk-item]]:gap-2 [&_[cmdk-item]]:rounded-sm [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-1.5 [&_[cmdk-item]]:text-sm [&_[cmdk-item][data-selected=true]]:bg-accent [&_[cmdk-item][data-selected=true]]:text-accent-foreground");
 import { count, load, save, settleFocus, usable, useFocusWhileMounted, type Notify } from "./util";
 
 /** How skill tags show in lists (Settings → General): icon and name, or the icon alone for a small
@@ -29,7 +35,7 @@ if (typeof document !== "undefined") document.documentElement.dataset.chips = ch
 
 export function SkillChip({ skill }: { skill: Pick<Skill, "id" | "name" | "icon" | "color"> }) {
   const chip = (
-    <span className="chip" data-color={skill.color}>
+    <span className={cn("chip", mac("gap-1 rounded-full border border-solid border-border px-2 py-px text-xs font-medium text-foreground"))} data-color={skill.color}>
       <SkillIcon icon={skill.icon} color={skill.color} dot className="icon" />
       <span className="chip-name">{skill.name}</span>
     </span>
@@ -46,13 +52,13 @@ export function SkillChips({ ids, skills }: { ids: string[]; skills: Skill[] }) 
   const rest = all.slice(2);
   const names = rest.map((s) => s.name).join(", ");
   return (
-    <span className="chips">
+    <span className={cn("chips", mac("gap-1"))}>
       {all.slice(0, 2).map((s) => <SkillChip key={s.id} skill={s} />)}
       {rest.length > 0 && (
         <>
           <span className="chips-rest">{rest.map((s) => <SkillChip key={s.id} skill={s} />)}</span>
           <Hint text={names}>
-            <span className="chip chip-more" aria-label={names}>+{rest.length}</span>
+            <span className={cn("chip chip-more", mac("rounded-full border border-solid border-border px-1.5 py-px text-xs text-muted-foreground"))} aria-label={names}>+{rest.length}</span>
           </Hint>
         </>
       )}
@@ -149,7 +155,7 @@ export function SkillPicker({ skills, value, title, onChange, onCreate, returnFo
         <Popover.Trigger asChild>{button}</Popover.Trigger>
       </Hint>
       <Popover.Portal>
-        <Popover.Content className="popover menu skill-picker" aria-label="Skills" side="bottom" align="start" sideOffset={4} collisionPadding={8} onCloseAutoFocus={(e) => {
+        <Popover.Content className={cn("popover menu skill-picker", MENU_UI)} aria-label="Skills" side="bottom" align="start" sideOffset={4} collisionPadding={8} onCloseAutoFocus={(e) => {
             if (!returnFocus?.current) return;
             e.preventDefault();
             returnFocus.current.focus();

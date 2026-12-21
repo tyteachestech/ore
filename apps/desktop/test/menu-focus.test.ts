@@ -11,9 +11,9 @@ const HANDLERS: Record<string, string> = {
   "Menu.tsx ContextMenu.Content popover menu-list": "`closed`: Radix's default, back to the row he right-clicked, unless keepFocus (the picked action moves focus itself); after a pick, `keepFocusNear` keeps it on the row, or on its neighbour once the row is gone",
   "Menu.tsx DropdownMenu.Content popover menu-list": "`closed`, as the right-click menu (`keepFocusNear` after a pick); a hover-only ⋯ (which can't hold focus) gives it to its row (`focusRow`)",
   "Skills.tsx Popover.Content popover menu skill-picker": "to `returnFocus` when the caller passes one (the field it was opened from), else Radix's default, its trigger",
-  "FilterBar.tsx Popover.Content popover menu filter-menu": "to the search field (`back`) after Esc or a pick, so typing and ⌫ carry on there; a click elsewhere keeps the focus it gave (Radix's default)",
+  "FilterBar.tsx PopoverContent popover menu filter-menu w-64 p-0": "to the search field (`back`) after Esc or a pick, so typing and ⌫ carry on there; a click elsewhere keeps the focus it gave (Radix's default)",
   "Feed.tsx Popover.Content popover menu mute-words": "a feed's mute words, opened from a menu item and anchored to a place on screen, with no trigger: closing it gives focus to the Feed's list (`onClose`), where the arrows carry on",
-  "Feed.tsx DropdownMenu.Content popover menu-list": "choosing a view gives the keys to the posts unless focus already moved elsewhere. Escape goes back to the view button",
+  "Feed.tsx DropdownMenuContent popover menu-list w-52": "choosing a view gives the keys to the posts unless focus already moved elsewhere. Escape goes back to the view button",
   "Peek.tsx Popover.Content popover peek": "nowhere new: a hover preview that never takes focus (onOpenAutoFocus is cancelled too), so there is nothing to give back",
   "draw/Editor.tsx Popover.Content popover draw-colour": "to the diagram itself (onDone, tintDone), where its keys work, not to the swatch",
   "editor/SelectionBar.tsx useToNote": "Esc puts it back in the note, on the words (Notion); a pick puts it there itself; a press outside leaves it where it landed",
@@ -51,7 +51,9 @@ function handlers(): string[] {
       // On a layer's tag: the last tag opened before it, still open where it is.
       const tag = [...before.matchAll(/<([A-Z][\w.]*)\b/g)].at(-1);
       const open = tag && tagEnd(s, tag.index) > m.index ? s.slice(tag.index, tagEnd(s, tag.index)) : null;
-      const where = open ? `${tag![1]} ${/className="([^"]*)"/.exec(open)?.[1]}` : [...before.matchAll(/function (\w+)/g)].at(-1)?.[1];
+      // Its classes: a plain string, or the first string of a `cn(...)` (the shadcn trial's layers).
+      const cls = open && /className=(?:"([^"]*)"|\{cn\("([^"]*)")/.exec(open);
+      const where = open ? `${tag![1]} ${cls ? (cls[1] ?? cls[2]) : undefined}` : [...before.matchAll(/function (\w+)/g)].at(-1)?.[1];
       found.push(`${relative(root, f)} ${where}`);
     }
   }

@@ -1,3 +1,4 @@
+import { motion } from "motion/react";
 import { useEffect, useState } from "react";
 
 /** How many of `n` dots a share lights: any progress lights one, and only a whole share lights them all. */
@@ -111,5 +112,27 @@ export function DotNumber({ value, height, glint, trim }: { value: number | stri
     <svg className={`dot-number${glint ? " glint" : ""}`} width={(height * w) / 7} height={height} viewBox={`${x0} 0 ${w} 7`} aria-hidden="true">
       {chars.flatMap((ch, k) => (DIGITS[ch] ?? []).flatMap((row, y) => [...row].map((on, x) => (on === "1" ? <circle key={`${k}-${x}-${y}`} cx={k * 6 + x + 0.5} cy={y + 0.5} r={0.46} style={glint ? ({ "--i": k * 6 + x + y * 0.6 } as React.CSSProperties) : undefined} /> : null))))}
     </svg>
+  );
+}
+
+/** The daily goal on the Mac's Home as a plain progress circle (the shadcn trial): a muted track and an arc in the
+ *  lamp's amber that fills from empty as Home opens, green once the goal is met. The minutes are said beside it. */
+export function GoalRing({ value, met, size = 52 }: { value: number; met: boolean; size?: number }) {
+  const share = met ? 1 : Math.max(0, Math.min(1, value));
+  return (
+    <div className={`ring${met ? " met" : ""} relative min-h-0 min-w-0 shrink-0`} style={{ width: size, height: size }} aria-hidden="true">
+      <svg viewBox="0 0 52 52" width={size} height={size} className="-rotate-90">
+        <circle cx="26" cy="26" r="22" fill="none" strokeWidth="5" className="stroke-muted" />
+        {share > 0 && (
+          <motion.circle
+            cx="26" cy="26" r="22" fill="none" strokeWidth="5" strokeLinecap="round"
+            className={met ? "stroke-chart-1" : "stroke-brand"}
+            initial={{ pathLength: 0 }}
+            animate={{ pathLength: share }}
+            transition={{ duration: 0.6, ease: [0.23, 1, 0.32, 1] }}
+          />
+        )}
+      </svg>
+    </div>
   );
 }

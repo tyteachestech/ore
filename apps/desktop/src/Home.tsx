@@ -10,7 +10,7 @@ import { lessonsOf, levelProgress, nextLesson, opt, ore, PHONE, rereadLocal, tou
 import * as HoverCard from "@radix-ui/react-hover-card";
 import { flushSync } from "react-dom";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { DotBar, ThumbLine, minutes, minutesText, Ring } from "./Ring";
+import { DotBar, GoalRing, ThumbLine, minutes, minutesText, Ring } from "./Ring";
 import { dueSkills, knowsDue, lastToday, pickerSkills, rememberToday, ReviewPick } from "./ReviewPick";
 import { archivedOnly, SkillChips, skillGroups, SkillPicker } from "./Skills";
 import { Thumb, thumbSrc } from "./Thumb";
@@ -32,6 +32,24 @@ import { change } from "./change";
 import { tryLabel, type Sub } from "./Forge";
 import { store } from "./store";
 import { useLate, Working } from "./Working";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Item as UiItem } from "@/components/ui/item";
+import { Progress } from "@/components/ui/progress";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia } from "@/components/ui/empty";
+import { cn } from "@/lib/utils";
+import { Settings } from "lucide-react";
+
+/** The shadcn trial dresses the Mac's Home only: the iPhone draws this same component with its own sheet, untouched. */
+const mac = (c: string) => (PHONE ? "" : c);
+/** The Mac's rows stand on shadcn's Item (its Slot hands the row the menu trigger's props); the iPhone's stay bare. */
+const macItem = (row: ReactNode, className: string) => (PHONE ? row : <UiItem asChild size="sm" className={className}>{row}</UiItem>);
+/** A section's label (shadcn's muted small heading). */
+const HEAD = "mt-0 mb-2 px-2 font-sans text-sm font-medium leading-normal text-muted-foreground";
+/** A Continue reading row, on shadcn's Item: hover tint, the pick lit, a ring round the one holding focus. */
+const ROW = "relative m-0 h-auto min-h-0 flex-nowrap gap-4 px-2 py-2 shadow-none hover:bg-accent/50 [&.sel]:bg-accent has-[.home-open:focus-visible]:border-ring has-[.home-open:focus-visible]:ring-[3px] has-[.home-open:focus-visible]:ring-ring/50 [&_.more]:right-2 [&_.more]:rounded-md [&_.more]:text-muted-foreground [&_.more:hover]:bg-accent [&_.more:hover]:text-foreground";
+/** A source's picture on a Home row: one rounded 16:9 box, with a hairline so a white page keeps its edge. */
+const PIC = "h-14 w-24 [.home-reading:not(:has(img.thumb))_&]:size-10 overflow-hidden rounded-md bg-muted ring-1 ring-border [&_.thumb]:h-full [&_.thumb]:w-full [&_.thumb]:rounded-none [&_.thumb]:outline-none [&_.thumb.none]:text-muted-foreground";
 
 const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
 
@@ -106,6 +124,24 @@ const BLANK_NOT = ".home-read, .home-skill, button, a, input, [role=menu], [role
 /** An empty library's first screen (D449): the mole large, the one line that says what comes in, and
  *  the button that adds it, so the first screen has something to press. The line is the caller's. */
 export function EmptyStart({ onAdd, children }: { onAdd?: () => void; children: ReactNode }) {
+  if (!PHONE)
+    return (
+      <Empty className="empty-start mx-auto my-10 max-w-md border border-dashed">
+        <EmptyHeader>
+          <EmptyMedia>
+            <Mole size={96} bare />
+          </EmptyMedia>
+          <EmptyDescription className="empty-state m-0 p-0 text-sm text-muted-foreground [&_b]:font-medium [&_b]:text-foreground">{children}</EmptyDescription>
+        </EmptyHeader>
+        {onAdd && (
+          <EmptyContent>
+            <Button className="pill-btn home-go h-9 px-4 font-sans text-sm font-medium" onClick={onAdd}>
+              Add your first source
+            </Button>
+          </EmptyContent>
+        )}
+      </Empty>
+    );
   return (
     <div className="empty-start">
       <Mole size={PHONE ? 96 : 112} bare />
@@ -459,62 +495,85 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, recen
   return (
     // A click on empty space drops the pick (Finder); not the end of a drag that began on a row.
     <div
-      className="home"
+      className={cn("home", mac("px-10 pt-10 font-sans text-foreground"))}
       ref={root}
       onPointerDown={(e) => (pressedBlank.current = !(e.target as Element).closest(BLANK_NOT))}
       onClick={(e) => picked.length && pressedBlank.current && !(e.target as Element).closest(BLANK_NOT) && setPicked([])}
     >
-      <section className="home-today" aria-label="Today">
+      <section className={cn("home-today", mac("max-w-3xl rounded-xl border border-solid border-border bg-card p-6 text-card-foreground shadow-sm"))} aria-label="Today">
         {waitingForToday && opening && !(PHONE && skillsLoading) && <Working stage="read" label={PHONE ? "Opening Today…" : "Opening Home…"} />}
         {error && (
           <div role="alert">
-            <p className="err">{error}</p>
+            <p className={cn("err", mac("text-sm text-destructive"))}>{error}</p>
             {/* The first screen: once he fixes what it names (the `ore` command, Bun), it comes back without a relaunch. */}
-            <button className="pill-btn" disabled={trying} aria-busy={trying} aria-label={trying ? "Trying again…" : undefined} onClick={() => (setTrying(true), refresh(true), onRetry?.())}>
-              {trying ? <Working stage="read" label="Trying again…" /> : "Try again"}
-            </button>
+            {PHONE ? (
+              <button className="pill-btn" disabled={trying} aria-busy={trying} aria-label={trying ? "Trying again…" : undefined} onClick={() => (setTrying(true), refresh(true), onRetry?.())}>
+                {trying ? <Working stage="read" label="Trying again…" /> : "Try again"}
+              </button>
+            ) : (
+              <Button variant="outline" className="pill-btn font-sans" disabled={trying} aria-busy={trying} aria-label={trying ? "Trying again…" : undefined} onClick={() => (setTrying(true), refresh(true), onRetry?.())}>
+                {trying ? <Working stage="read" label="Trying again…" /> : "Try again"}
+              </Button>
+            )}
           </div>
         )}
         {today && (
-          <div className="home-goal">
-            <div className="home-goal-text">
-              <div className="home-progress" style={{ "--digits": elapsed.length } as CSSProperties}>
-                <Ring value={today.goal_ms ? today.active_ms / today.goal_ms : 0} met={today.met} size={72} label={null} />
-                <h1 aria-label={`${elapsed === "<1" ? "Less than 1" : elapsed} of ${today.goal_minutes} minutes today`}>
-                  <span aria-hidden="true">
-                    <Roll id="goal" value={elapsed} /> <span className="goal-of">of {today.goal_minutes} min</span>
+          <div className={cn("home-goal", mac("flex flex-wrap items-center justify-between gap-x-8 gap-y-5"))}>
+            <div className={cn("home-goal-text", mac("flex flex-[1_1_320px] flex-wrap items-center gap-x-6 gap-y-3"))}>
+              <div className={cn("home-progress", mac("flex items-center gap-4 font-sans"))} style={{ "--digits": elapsed.length } as CSSProperties}>
+                {PHONE ? (
+                  <Ring value={today.goal_ms ? today.active_ms / today.goal_ms : 0} met={today.met} size={72} label={null} />
+                ) : (
+                  <GoalRing value={today.goal_ms ? today.active_ms / today.goal_ms : 0} met={today.met} />
+                )}
+                <h1 className={mac("m-0 font-sans")} aria-label={`${elapsed === "<1" ? "Less than 1" : elapsed} of ${today.goal_minutes} minutes today`}>
+                  <span aria-hidden="true" className={mac("flex items-baseline gap-2")}>
+                    <span className={mac("text-4xl font-semibold tracking-tight tabular-nums [&_.roll]:w-auto")}><Roll id="goal" value={elapsed} /></span>{" "}
+                    <span className={cn("goal-of", mac("font-sans text-sm font-normal text-muted-foreground"))}>of {today.goal_minutes} min today</span>
                   </span>
                 </h1>
               </div>
               {/* The due count stays in the hint (D65.4). No dead button when there's nothing due. */}
               {canStart && (
                 <Hint text={`Start review · ${today.due} due, about ${Math.max(1, minutes(today.estimate_ms))} min in all`} keys="review">
-                  <button className="pill-btn home-go" onClick={ask}>
-                    Start review
-                  </button>
+                  {PHONE ? (
+                    <button className="pill-btn home-go" onClick={ask}>
+                      Start review
+                    </button>
+                  ) : (
+                    <Button size="lg" className="pill-btn home-go h-10 px-6 font-sans text-sm font-medium" onClick={ask}>
+                      Start review
+                    </Button>
+                  )}
                 </Hint>
               )}
               {offerShort && (
                 <Hint text="A short review: it ends by itself after about two minutes">
-                  <button className="home-short" onClick={() => onReview(null, true)}>
-                    2 minutes
-                  </button>
+                  {PHONE ? (
+                    <button className="home-short" onClick={() => onReview(null, true)}>
+                      2 minutes
+                    </button>
+                  ) : (
+                    <Button variant="outline" size="lg" className="home-short h-10 font-sans text-sm" onClick={() => onReview(null, true)}>
+                      2 minutes
+                    </Button>
+                  )}
                 </Hint>
               )}
               {message === READ_NEW && !error && !skillsLoading && skills.length > 0 && !(PHONE && blocked)
                 ? <HomeTry skills={skills} reload={reload} open={openSkill} notify={notify} restore={restorePlan} />
-                : message && <p>{message}</p>}
+                : message && <p className={mac("m-0 basis-full text-sm text-muted-foreground")}>{message}</p>}
               {/* On returning after two or more days away (D365), until the first rating. */}
               {offerShort && (
-                <p className="home-away">
+                <p className={cn("home-away", mac("m-0 flex basis-full items-center gap-2 text-sm text-foreground"))}>
                   <Mole bare size={22} /> Two minutes is plenty today.
                 </p>
               )}
             </div>
-            <div className="home-routine">
+            <div className={cn("home-routine", mac("w-auto gap-x-3 gap-y-2"))}>
               {onSettings && (
                 <Hint text={today.plan ? "Change your plan" : "Pick when you review each day"}>
-                  <button className={`home-plan${today.plan ? "" : " empty"}`} onClick={onSettings}>
+                  <button className={cn(`home-plan${today.plan ? "" : " empty"}`, mac("font-sans text-sm text-muted-foreground transition-colors hover:text-foreground"))} onClick={onSettings}>
                     {today.plan ? `After ${today.plan}, I review.` : "Plan when you review"}
                   </button>
                 </Hint>
@@ -523,9 +582,15 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, recen
               {/* It opens Review settings, not where ⌘, opens, so it shows no shortcut. */}
               {onSettings && (
                 <Hint text="Review settings">
-                  <button className="home-gear" aria-label="Review settings" onClick={onSettings}>
-                    <GearSix size={16} aria-hidden="true" />
-                  </button>
+                  {PHONE ? (
+                    <button className="home-gear" aria-label="Review settings" onClick={onSettings}>
+                      <GearSix size={16} aria-hidden="true" />
+                    </button>
+                  ) : (
+                    <Button variant="ghost" size="icon-sm" className="home-gear text-muted-foreground" aria-label="Review settings" onClick={onSettings}>
+                      <Settings aria-hidden="true" />
+                    </Button>
+                  )}
                 </Hint>
               )}
             </div>
@@ -553,12 +618,12 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, recen
       )}
 
       {/* Under Today, one column in the middle of the window (D445): what to read, then the skills. */}
-      <div className="home-cols">
+      <div className={cn("home-cols", mac("mt-10 max-w-3xl"))}>
       {/* Once Today is drawn (or has failed), as the skill tiles: drawn before, the rows jumped down under his
           pointer as Today came in, and a click aimed at one landed beside it. */}
       {reading.length > 0 && (today || error) && (
-        <section className="home-cont" aria-label={PHONE ? "Reading" : "Continue reading"}>
-          {firstNew !== 0 && <h2 className="home-h">Continue reading</h2>}
+        <section className={cn("home-cont", mac("rounded-none bg-transparent p-0 shadow-none"))} aria-label={PHONE ? "Reading" : "Continue reading"}>
+          {firstNew !== 0 && <h2 className={cn("home-h", mac(HEAD))}>Continue reading</h2>}
           <DndContext
             sensors={sensors}
             accessibility={{ container: document.body }}
@@ -580,7 +645,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, recen
             }}
             onDragCancel={() => (setDrag(null), onDragSkill?.(null))}
           >
-          <div className="home-reading">
+          <div className={cn("home-reading", mac("flex flex-col gap-1"))}>
             {reading.map((i, index) => {
               const at = Number(load(`ore.pos.${i.id}`) ?? 0) || 0;
               const fresh = isNew(i, now);
@@ -588,22 +653,23 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, recen
               const thumb = <Thumb item={i} iconSize={16} format={PHONE ? kindOf(i) : undefined} />;
               return (
                 <Fragment key={i.id}>
-                {index === firstNew && <h2 className="home-h">New to read</h2>}
+                {index === firstNew && <h2 className={cn("home-h", mac(HEAD))}>New to read</h2>}
                 {/* The title is the row's one control (a button inside a button reads as one to a screen reader);
                     the skill chips and ⋯ sit beside it. A click anywhere else on the row still opens it. */}
                 <WithMenu actions={sourceMenu ? () => actionsFor(i) : []} hold>
+                {macItem(
                 <HomeRow id={i.id} drags={!!onDropOnSkill && renaming !== i.id} className={`home-read${picked.includes(i.id) ? " sel" : ""}`} aria-selected={picked.length ? picked.includes(i.id) : undefined} onClick={(e) => !(e.target as Element).closest("button, a, input, .chips, .more") && clickRow(e, i)}>
                   {/* One wide box for every picture, so the pictures and the titles line up (D341); a cover
                       shown whole in it stands on a blurred copy of itself. How far he is, as a line on the
                       picture's foot (D327); the hint says it in words. */}
                   {fresh ? (
-                    <span className="thumb-at" style={backdrop(i)}>{thumb}</span>
+                    <span className={cn("thumb-at", mac(PIC))} style={backdrop(i)}>{thumb}</span>
                   ) : (
                     <Hint text={`${Math.round(at * 100)}% read`}>
-                      <span className="thumb-at" style={backdrop(i)}>{thumb}<ThumbLine share={at} /></span>
+                      <span className={cn("thumb-at", mac(PIC))} style={backdrop(i)}>{thumb}<ThumbLine share={at} /></span>
                     </Hint>
                   )}
-                  <span className="home-text">
+                  <span className={cn("home-text", mac("flex min-w-0 flex-1 flex-col gap-1"))}>
                   {renaming === i.id ? (
                     // Focus goes back to the row once it closes, as after any pick from its menu (keepFocusNear).
                     <TitleField value={i.title} onSave={(t) => onRename!(i, t)} onClose={() => {
@@ -612,12 +678,12 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, recen
                       root.current?.querySelector<HTMLElement>(`.home-read[data-id="${CSS.escape(i.id)}"] .home-open`)?.focus({ preventScroll: true });
                     }} />
                   ) : (
-                    <button className="title home-open" onClick={(e) => clickRow(e, i)}><span>{i.title}</span></button>
+                    <button className={cn("title home-open", mac("truncate p-0 text-left font-sans text-sm font-medium text-foreground"))} onClick={(e) => clickRow(e, i)}><span>{i.title}</span></button>
                   )}
                   {/* Under the title, what he picks a source by (Readwise Reader's row): how long is left of it,
                       where it is from and who made it, then its skills. What doesn't fit drops whole, from the end. */}
-                  <span className="home-meta">
-                    {!PHONE && fresh && <span className="home-new">New</span>}
+                  <span className={cn("home-meta", mac("flex min-w-0 items-center text-xs text-muted-foreground [&>.home-new+span]:before:content-none"))}>
+                    {!PHONE && fresh && <Badge variant="secondary" className="home-new mr-1 px-1.5 py-0 text-[11px] before:hidden">New</Badge>}
                     {left && <span className="home-left">{left}</span>}
                     {i.course ? <span className="course-of">{i.course.title}</span> : siteOf(i.url) && <span className="home-site">{siteOf(i.url)}</span>}
                     {i.author?.trim() && <span className="home-by">{i.author.trim()}</span>}
@@ -630,7 +696,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, recen
                   </span>
                   {/* The ⋯ shows on hover, as on every other row (Linear). */}
                   {sourceMenu && <MoreButton label="Source actions" actions={() => actionsFor(i)} hoverOnly />}
-                </HomeRow>
+                </HomeRow>, ROW)}
                 </WithMenu>
                 </Fragment>
               );
@@ -647,11 +713,11 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, recen
       )}
 
       {shown.length > 0 && today && (
-        <section className="home-skill-col" aria-label="Skills">
+        <section className={cn("home-skill-col", mac("mt-10 gap-x-6"))} aria-label="Skills">
           {skillGroups(shown).map((g) => (
-            <div key={g.collection}>
-              <h2 className="home-h">{g.name}</h2>
-              <div className="home-skills">
+            <div key={g.collection} className={mac("mb-6")}>
+              <h2 className={cn("home-h", mac(HEAD))}>{g.name}</h2>
+              <div className={cn("home-skills", mac("flex flex-col gap-2"))}>
                 {g.skills.map((s) => (
                   <WithMenu key={s.id} actions={skillMenu ? () => skillMenu(s) : []} hold>
                     <SkillTile skill={s} strength={today.skills.find((x) => x.skill === s.id)} onOpen={() => onOpenSkill(s.id)} onStart={() => onReview([s.id])} more={skillMenu && <MoreButton label="Skill actions" actions={() => skillMenu(s)} hoverOnly />} />
@@ -682,17 +748,17 @@ function SkillTile({ skill: s, strength: k, onOpen, onStart, more, ...trigger }:
   const requested = useRef(false);
   const [showFan, setShowFan] = useState(false);
   const due = k?.due ?? 0;
-  const tile = (
-    <div {...trigger} className="home-skill" data-id={s.id} data-color={s.color} onClick={(e) => !(e.target as Element).closest("button, a, input") && onOpen()}>
-      <span className="home-skill-top">
-        <span className={`mark${hasIcon(s.icon) && s.color ? " tile" : ""}`} data-color={s.color} aria-hidden="true">
+  const inner = (
+    <>
+      <span className={cn("home-skill-top", mac("min-w-0 flex-1 gap-3"))}>
+        <span className={cn(`mark${hasIcon(s.icon) && s.color ? " tile" : ""}`, mac("size-8 rounded-md bg-muted/60"))} data-color={s.color} aria-hidden="true">
           <SkillIcon icon={s.icon} color={s.color} dot />
         </span>
-        <button className="home-skill-name home-open" onClick={onOpen}>{s.name}</button>
+        <button className={cn("home-skill-name home-open", mac("p-0 font-sans text-sm font-medium text-foreground"))} onClick={onOpen}>{s.name}</button>
         {more}
       </span>
       <Hint text={k ? gemHint(k, p.line) : p.line}>
-        <span className="home-level" role="img" aria-label={k ? gemHint(k, p.line) : p.line} tabIndex={0}>
+        <span className={cn("home-level", mac("rounded-md text-sm [&_.home-solid]:font-sans [&_.home-solid]:text-sm [&_.home-solid]:font-semibold [&_.home-solid]:tabular-nums [&_.home-lv]:font-sans [&_.home-lv]:text-xs [&_.home-lv]:font-medium [&_.home-lv]:text-muted-foreground"))} role="img" aria-label={k ? gemHint(k, p.line) : p.line} tabIndex={0}>
           {k ? (
             <>
               <GemRing k={k} size={26} />
@@ -702,12 +768,18 @@ function SkillTile({ skill: s, strength: k, onOpen, onStart, more, ...trigger }:
           ) : (
             <>
               <span className="home-lv">Lv {lv}</span>
-              <DotBar className="home-meter" share={0} n={10} />
+              {PHONE ? <DotBar className="home-meter" share={0} n={10} /> : <Progress value={0} className="home-meter h-1.5 w-16" aria-hidden="true" />}
             </>
           )}
         </span>
       </Hint>
-    </div>
+    </>
+  );
+  const tileProps = { ...trigger, "data-id": s.id, "data-color": s.color, onClick: (e: ReactMouseEvent) => !(e.target as Element).closest("button, a, input") && onOpen() };
+  const tile = PHONE ? (
+    <div {...tileProps} className="home-skill">{inner}</div>
+  ) : (
+    <UiItem {...tileProps} variant="outline" size="sm" className="home-skill m-0 h-auto cursor-default gap-3 bg-card px-3 py-2.5 shadow-none hover:bg-accent/50 has-[.home-open:focus-visible]:border-ring has-[.home-open:focus-visible]:ring-[3px] has-[.home-open:focus-visible]:ring-ring/50 [&_.more]:rounded-md [&_.more]:text-muted-foreground [&_.more:hover]:bg-accent">{inner}</UiItem>
   );
   if (!due || PHONE) return tile;
   function preview(open: boolean) {
@@ -723,7 +795,7 @@ function SkillTile({ skill: s, strength: k, onOpen, onStart, more, ...trigger }:
     <HoverCard.Root open={showFan} onOpenChange={preview} openDelay={300} closeDelay={150}>
       <HoverCard.Trigger asChild>{tile}</HoverCard.Trigger>
       <HoverCard.Portal>
-        <HoverCard.Content className="skill-fan" side="bottom" align="start" sideOffset={6} collisionPadding={8} aria-label={`Next due in ${s.name}`}>
+        <HoverCard.Content className={cn("skill-fan", "z-50 flex w-(--radix-hover-card-trigger-width) min-w-52 flex-col gap-1 rounded-md border bg-popover p-1 text-popover-foreground shadow-md [&_.skill-fan-q]:rounded-sm [&_.skill-fan-q]:px-2 [&_.skill-fan-q]:py-1.5 [&_.skill-fan-q]:text-left [&_.skill-fan-q]:text-sm [&_.skill-fan-q:hover]:bg-accent empty:hidden")} data-slot="hover-card-content" side="bottom" align="start" sideOffset={6} collisionPadding={8} aria-label={`Next due in ${s.name}`}>
           {fan.map((c, i) => (
             <button key={c.id} className="skill-fan-q" style={{ "--i": i } as CSSProperties} onClick={onStart}>
               <ExerciseText text={c.question} inline />
@@ -842,11 +914,11 @@ function Week({ week, goal }: { week: Today["week"]; goal: number }) {
   const now = localDay(new Date());
   const short = week.filter((d) => d.status === "short").length;
   return (
-    <div className="home-week" role="img" aria-label={`${week.filter((d) => d.status === "met").length} of ${count(week.filter((d) => d.status !== "off").length, "day")} met this week${short ? `, ${short} part done` : ""}`}>
+    <div className={cn("home-week", mac("flex gap-3 before:hidden"))} role="img" aria-label={`${week.filter((d) => d.status === "met").length} of ${count(week.filter((d) => d.status !== "off").length, "day")} met this week${short ? `, ${short} part done` : ""}`}>
       {week.map((d, i) => (
         <Hint key={d.date} text={`${new Date(`${d.date}T12:00:00`).toLocaleDateString(undefined, { weekday: "long" })} · ${d.status === "off" ? "off" : d.status === "short" && d.active_ms === 0 ? "reviewed" : `${minutesText(d.active_ms, goal)} min`}`}>
-          <span className={`home-day ${d.status}${d.date === now ? " today" : ""}${d.date > now ? " later" : ""}`}>
-            <i />
+          <span className={cn(`home-day ${d.status}${d.date === now ? " today" : ""}${d.date > now ? " later" : ""}`, mac("w-auto gap-1.5 font-sans text-[11px] font-medium text-muted-foreground [&.today]:text-foreground"))}>
+            <i className={mac("size-2.5 rounded-full bg-muted shadow-none [.later>&]:opacity-40 [.met>&]:bg-chart-1 [.off>&]:bg-transparent [.off>&]:ring-1 [.off>&]:ring-border [.short>&]:bg-chart-1/50 [.short>&]:bg-none [.today>&]:ring-2 [.today>&]:ring-ring [.today>&]:ring-offset-2 [.today>&]:ring-offset-card")} />
             {DAYS[i]}
           </span>
         </Hint>
