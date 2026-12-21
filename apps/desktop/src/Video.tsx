@@ -341,6 +341,7 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
     };
     const part = (k: number, to: number, play: boolean) => {
       n = k;
+      aim = null;
       coming.current = { to, play };
       a.src = url(line.current!.files[k]!.file);
       a.load();
@@ -366,6 +367,8 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
         setError(null); // A late file or a seek back to a readable part replaces the failed one.
         if (play) void a.play().catch(() => setPlaying(false));
       },
+      // The move has landed: the player's own clock is right again, also for a move made some other way.
+      seeked: () => void (aim = null),
       play: () => (setPlaying(true), setStarted(true), setEnded(false)),
       // Not between a book's parts (a file that plays out says it paused, then that it ended): the next one is on
       // its way, and the player never says it stopped.

@@ -2389,6 +2389,10 @@ button.try-card:hover { background: var(--bg-hover); }
   :root:not(.phone) .home-skill-col > div { break-inside: avoid; }
   :root:not(.phone) .home-skill-col > div .home-h { margin-top: 0; padding-top: 0; }
   :root:not(.phone) .home-skill-col > div { margin-bottom: 26px; }
+  /* One collection (or skills in none): its skills fill both columns instead of leaving the right one empty. */
+  :root:not(.phone) .home-skill-col > div:only-child { break-inside: auto; margin-bottom: 0; }
+  :root:not(.phone) .home-skill-col > div:only-child .home-h { break-after: avoid; }
+  :root:not(.phone) .home-skill-col > div:only-child .home-skill { break-inside: avoid; }
 }
 .home-today { border-radius: 12px; background: var(--bg-card); --skill: var(--c-green); box-shadow: var(--lift); }
 /* Start alongside today's minutes. The week follows the skills column, wrapping below the pair in a narrow window. */
