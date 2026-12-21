@@ -928,7 +928,19 @@ journey("highlight note: words typed in a highlight's note are still there after
 journey("highlight note: a note whose save fails is kept, and saves when the highlight next closes", async (page) => {
   await openSource(page, AGENTS);
   const note = page.getByRole("dialog", { name: "Highlight" }).getByLabel("Note");
-  const away = () => page.locator(".doc-head h1").click(); // a click off the popup, as he does
+  // A click off the popup, as he does, on the page's empty edge. Not on the title: a click there opens its rename
+  // field, and the field taking the keys scrolls the page back up to it a moment later, after `open` below had
+  // scrolled to the passage, so the click landed on other words and no popup came (F2249).
+  const away = async () => {
+    const at = await page.locator(".reader .page").evaluate((el) => {
+      const b = el.getBoundingClientRect();
+      const at = { x: b.left + 4, y: Math.max(b.top, 0) + 300 };
+      const under = document.elementFromPoint(at.x, at.y);
+      return { ...at, under: under === el ? "" : `${under?.tagName}.${under?.className}` };
+    });
+    if (at.under) throw new Error(`the page's edge has something on it: ${at.under}`);
+    await page.mouse.click(at.x, at.y);
+  };
   const fail = (on: boolean) => page.evaluate((on) => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = on ? { annotate: "The library is busy." } : {}), on);
   const open = async () => {
     const at = await page.evaluate(() => {
@@ -947,7 +959,16 @@ journey("highlight note: a note whose save fails is kept, and saves when the hig
     });
     if (!at) throw new Error("the passage is not in the reader");
     await page.mouse.click(at.x, at.y);
-    await note.waitFor();
+    await note.waitFor().catch(async (e) => {
+      const now = await page.evaluate((at) => {
+        const walk = document.createTreeWalker(document.querySelector(".doc")!, NodeFilter.SHOW_TEXT);
+        let b: DOMRect | null = null;
+        for (let n = walk.nextNode() as Text | null; n; n = walk.nextNode() as Text | null) if (n.data.includes("subtasks at once")) b = n.parentElement!.getBoundingClientRect();
+        const el = document.elementFromPoint(at.x, at.y);
+        return { top: document.querySelector(".reader-scroll")!.scrollTop, block: b && [Math.round(b.left), Math.round(b.top), Math.round(b.right), Math.round(b.bottom)], under: el && `${el.tagName}.${el.className}`, focus: document.activeElement && `${document.activeElement.tagName}.${document.activeElement.className}`, sel: String(getSelection()) };
+      }, at);
+      throw new Error(`${(e as Error).message.split("\n")[0]}: clicked ${JSON.stringify(at)}; now ${JSON.stringify(now)}`);
+    });
   };
   await select(page, "Parallelisation runs subtasks at once");
   await note.click();
