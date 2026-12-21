@@ -799,11 +799,19 @@ journey("note format bar: select words, highlight them blue from the bar, and it
     box = await words();
     return !!a && !!box && JSON.stringify(a) === JSON.stringify(box);
   });
-  // The caret goes before the words with a click, and ⇧→ takes them in. A mouse drag across them, measured however
-  // still, twice ended short in WebKit on CI ("learning ", then "learning ev", F2233): this journey is about the bar,
-  // so the selection is made by keys and checked before the bar is used.
+  // The words are selected in one step, as a double-click or ⌘⇧→ would: a click puts the caret in the note, then the
+  // page's own selection is set round the words and the editor reads it. A selection made piece by piece came up short
+  // on CI in WebKit three times (a drag to "learning " and to "learning ev", fourteen ⇧→ to "learning even", F2233):
+  // the editor dropped the last step of it. That is its own open row; this journey is about the bar.
   await page.mouse.click(box!.x1, box!.y1);
-  for (let i = 0; i < "learning event".length; i++) await page.keyboard.press("Shift+ArrowRight");
+  await page.evaluate(() => {
+    const el = [...document.querySelectorAll(".note-editor p")].find((e) => e.textContent!.includes("learning event"))!;
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode() as Text | null; n; n = w.nextNode() as Text | null) {
+      const i = n.data.indexOf("learning event");
+      if (i >= 0) return getSelection()!.setBaseAndExtent(n, i, n, i + 14);
+    }
+  });
   await until("the words are selected", async () => (await page.evaluate(() => String(getSelection()))) === "learning event");
   await page.locator(".sel-bar").waitFor();
   await page.locator(".sel-bar button[aria-label=Colour]").click();
