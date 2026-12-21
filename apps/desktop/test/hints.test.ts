@@ -97,12 +97,13 @@ const uncommented = (s: string) => s.replace(/\/\*[\s\S]*?\*\/|(?<![:"'`])\/\/.*
 function scan(name: string, raw: string): { found: string[]; balanced: boolean } {
   const s = uncommented(raw);
   const found: string[] = [];
-  for (const m of s.matchAll(/<button\b/g)) {
+  // A plain <button> and shadcn's <Button> (the shadcn trial).
+  for (const m of s.matchAll(/<(button|Button)\b/g)) {
     const end = tagEnd(s, m.index);
     const open = s.slice(m.index, end + 1);
     const label = /aria-label=(?:\{`([^`]*)`\}|"([^"]*)"|\{([^}]*)\})/.exec(open);
     if (!label) continue;
-    const inner = open.endsWith("/>") ? "" : s.slice(end + 1, s.indexOf("</button>", end));
+    const inner = open.endsWith("/>") ? "" : s.slice(end + 1, s.indexOf(`</${m[1]}>`, end));
     const words = inner
       .replace(/\{\s*\/\*[\s\S]*?\*\/\s*\}|\{\s+\}/g, "") // comments
       .replace(/<[A-Z][\w.]*\b[^<>]*\/>/g, "") // icons
@@ -129,7 +130,8 @@ const TSX: [string, string][] = (() => {
 
 function iconOnly(): { found: string[]; unbalanced: string[] } {
   const found: string[] = [], unbalanced: string[] = [];
-  for (const [name, text] of TSX) {
+  // shadcn's own parts (components/ui) are vendored, not a screen: a screen that uses one is scanned where it does.
+  for (const [name, text] of TSX.filter(([name]) => !name.startsWith("components/ui/"))) {
     const r = scan(name, text);
     found.push(...r.found);
     if (!r.balanced) unbalanced.push(name);

@@ -8,13 +8,22 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefO
 import { citeSources, copyCited } from "../cite";
 import { PostThumb } from "../Feed";
 import { EMPTY_RECENT, emptyRecent, FEED_VIEWS, feedGroups, useFeedRead, markFeedLater, markFeedRead, moveFeed, postDay, shownPosts, unfollowFeed, type FeedInfo, type FeedPost, type FeedShow, type FeedViewId } from "../feed-actions";
-import { Plus } from "../icons";
+import { Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Item } from "@/components/ui/item";
+import { cn } from "@/lib/utils";
 import { askFirst, MoreButton, WithMenu, type MenuAction } from "../Menu";
 import { Trap } from "../Trap";
 import { errorText, load, save, useFocusWhileMounted, type Notify } from "../util";
 import { useLate, Working } from "../Working";
 import { useRowSwipe } from "./row-swipe";
-import { letDown, sheetLayer, useSwipeDown } from "./sheet";
+import { letDown, SHEET_LOOK, sheetLayer, useSwipeDown } from "./sheet";
+
+/** A row: shadcn's Item, as Sources' rows (PhoneApp.tsx ROW), opaque over its swipe's label. */
+const ROW = "w-full min-h-[3.75rem] flex-nowrap gap-3 px-2 py-2 rounded-lg bg-background text-foreground text-left active:bg-accent";
+/** A text Button at 44 pt (Try again, Remove). */
+const SMALL = "h-11 px-3 text-sm text-foreground";
 
 /** A post's row, as a source's: its picture, its title, and its feed and day under it. Mail's swipes: right marks
  *  it read or unread, left keeps it for later (or takes it off Later); a long press is the Mac's row menu. */
@@ -25,17 +34,18 @@ function PostRow({ post, withFeed, opening, menu, onOpen, onRead, onLater }: { p
   return (
     <WithMenu actions={menu}>
       <li className={`phone-post${post.read ? " read" : ""}`}>
-        {side && <span className={`phone-swipe ${side}`}>{side === "right" ? (post.read ? "Unread" : "Read") : post.later ? "Remove" : "Later"}</span>}
+        {side && <span className={cn(`phone-swipe ${side}`, "px-4 text-xs font-medium text-muted-foreground")}>{side === "right" ? (post.read ? "Unread" : "Read") : post.later ? "Remove" : "Later"}</span>}
+        <Item asChild size="sm" className={ROW}>
         <button ref={ref} onClick={() => swiped.current || onOpen()} onTouchEnd={() => setTimeout(() => (swiped.current = false), 350)}>
-          <PostThumb post={post} className="thumb phone-thumb" size={16} />
-          <span className="phone-title phone-lined">
-            <span>{post.title}</span>
+          <PostThumb post={post} className="thumb phone-thumb rounded-md" size={16} />
+          <span className="phone-title phone-lined flex-1 min-w-0 gap-0.5">
+            <span className={cn("text-base leading-snug font-medium", post.read && "text-muted-foreground")}>{post.title}</span>
             {opening ? (
-              <small><Working label="Opening…" stage="read" /></small>
+              <small className="text-sm text-muted-foreground"><Working label="Opening…" stage="read" /></small>
             ) : (
               // A long feed name gives way; the day stays, since a feed is read by recency (as on the Mac's rows).
               (withFeed || day) && (
-                <small className="phone-post-line">
+                <small className="phone-post-line text-sm text-muted-foreground">
                   {withFeed && <span>{post.feed_title}</span>}
                   {day && <span>{withFeed ? ` · ${day}` : day}</span>}
                 </small>
@@ -43,6 +53,7 @@ function PostRow({ post, withFeed, opening, menu, onOpen, onRead, onLater }: { p
             )}
           </span>
         </button>
+        </Item>
       </li>
     </WithMenu>
   );
@@ -68,25 +79,25 @@ function MuteSheet({ feed, onMute, onClose }: { feed: FeedInfo; /** One word mut
   return sheetLayer(
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && letDown(box.current, onClose)}>
       <Trap>
-        <form ref={box} noValidate className="panel sheet add-link mute-sheet" role="dialog" aria-modal="true" aria-label={`Mute words in ${feed.title}`} onSubmit={(e) => (e.preventDefault(), add())} onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), onClose())}>
-          <h2>Mute words in {feed.title}</h2>
-          <input ref={field} className="field" autoCapitalize="off" autoCorrect="off" enterKeyHint="done" maxLength={80} placeholder="A word or phrase" aria-label="Word or phrase to mute" value={word} onChange={(e) => setWord(e.target.value)} />
-          <button className="pill-btn" type="submit" disabled={!typed || has}>
+        <form ref={box} noValidate className={cn("panel sheet add-link mute-sheet", SHEET_LOOK)} role="dialog" aria-modal="true" aria-label={`Mute words in ${feed.title}`} onSubmit={(e) => (e.preventDefault(), add())} onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), onClose())}>
+          <h2 className="text-lg font-semibold">Mute words in {feed.title}</h2>
+          <Input ref={field} className="field h-11 text-base" autoCapitalize="off" autoCorrect="off" enterKeyHint="done" maxLength={80} placeholder="A word or phrase" aria-label="Word or phrase to mute" value={word} onChange={(e) => setWord(e.target.value)} />
+          <Button className="pill-btn h-11 w-full text-base" type="submit" disabled={!typed || has}>
             Mute
-          </button>
+          </Button>
           {words.length ? (
             <ul className="pick-list">
               {words.map((w) => (
-                <li key={w} className="mute-word">
-                  <span className="phone-title">{w}</span>
-                  <button type="button" className="phone-back" aria-label={`Remove ${w}`} onClick={() => onMute(w, false)}>
+                <li key={w} className="mute-word text-base">
+                  <span className="phone-title flex-1 min-w-0 truncate">{w}</span>
+                  <Button type="button" variant="ghost" className={cn("phone-back", SMALL)} aria-label={`Remove ${w}`} onClick={() => onMute(w, false)}>
                     Remove
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="mute-none">Posts from {feed.title} with it in their title stay out of the Feed.</p>
+            <p className="mute-none text-sm text-muted-foreground">Posts from {feed.title} with it in their title stay out of the Feed.</p>
           )}
         </form>
       </Trap>
@@ -178,11 +189,11 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
     <PostRow key={p.url} post={p} withFeed={withFeed} opening={loading.has(p.url)} menu={postMenu(p)} onOpen={() => open(p)} onRead={() => setRead(p)} onLater={() => setLater(p)} />
   );
   const failed = (f: FeedInfo) => (
-    <p key={f.url} className="phone-error phone-feed-error" role="alert">
+    <p key={f.url} className="phone-error phone-feed-error text-sm text-destructive" role="alert">
       <span>{view === "byfeed" ? f.error : `${f.title}: ${f.error}`}</span>
-      <button className="phone-back" disabled={checking} onClick={() => void check()}>
+      <Button variant="outline" className={cn("phone-back", SMALL)} disabled={checking} onClick={() => void check()}>
         Try again
-      </button>
+      </Button>
     </p>
   );
   const muted = muting ? feeds.find((f) => f.url === muting) : undefined;
@@ -194,39 +205,39 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
       <div className="phone-list-head">
         {checking && <Working label="Checking…" stage="search" />}
         {/* In Later it stays, even with nothing left there: the way back to the other views, and where focus is. */}
-        {(!!feeds.length || laterKept || view === "later") && <MoreButton label={`Feed view: ${viewName}`} className="phone-head-tool" icon={viewName} actions={viewMenu} />}
+        {(!!feeds.length || laterKept || view === "later") && <MoreButton label={`Feed view: ${viewName}`} className="phone-head-tool h-11 px-3 text-[0.9375rem] text-muted-foreground aria-expanded:bg-accent aria-expanded:text-foreground" icon={viewName} actions={viewMenu} />}
       </div>
       {loadError && (
-        <p className="phone-error" role="alert">
+        <p className="phone-error text-sm text-destructive" role="alert">
           {loadError}{" "}
-          <button className="phone-back" aria-busy={trying} aria-label={trying && slowRetry ? "Trying again…" : undefined} onClick={() => void retryRead()}>
+          <Button variant="outline" className={cn("phone-back", SMALL)} aria-busy={trying} aria-label={trying && slowRetry ? "Trying again…" : undefined} onClick={() => void retryRead()}>
             {trying && slowRetry ? <Working stage="read" label="Trying again…" /> : "Try again"}
-          </button>
+          </Button>
         </p>
       )}
-      {!data && !loadError && !checking && slowOpen && <p className="phone-empty"><Working stage="read" label="Opening your feeds…" /></p>}
+      {!data && !loadError && !checking && slowOpen && <p className="phone-empty text-sm text-muted-foreground"><Working stage="read" label="Opening your feeds…" /></p>}
       {!data ? null : !feeds.length && (view !== "later" || !laterKept) ? (
-        <div className="phone-empty phone-feed-empty">
+        <div className="phone-empty phone-feed-empty text-base text-muted-foreground">
           <p>Follow a blog, a newsletter or a YouTube channel. Its posts land here, and only one you highlight or write a note on is saved.</p>
-          <button className="pill-btn" onClick={onFollow}>
-            <Plus size={12} weight="bold" aria-hidden="true" /> Follow
-          </button>
+          <Button className="pill-btn h-11 rounded-full px-5 text-base" onClick={onFollow}>
+            <Plus className="size-4" strokeWidth={2.5} aria-hidden="true" /> Follow
+          </Button>
         </div>
       ) : view === "later" ? (
-        shown.length ? <ul>{shown.map((p) => row(p, true))}</ul> : <p className="phone-empty">Nothing kept for later. Swipe a post left to keep it here past its two weeks, until you have the time.</p>
+        shown.length ? <ul>{shown.map((p) => row(p, true))}</ul> : <p className="phone-empty text-sm text-muted-foreground">Nothing kept for later. Swipe a post left to keep it here past its two weeks, until you have the time.</p>
       ) : view === "recent" ? (
         <>
           {feeds.filter((f) => f.error).map(failed)}
           {shown.length ? (
             <ul>{shown.map((p) => row(p, true))}</ul>
           ) : checking ? null : (
-            <p className="phone-empty">
+            <p className="phone-empty text-sm text-muted-foreground">
               {emptyRecent(data, show) === "read" ? (
                 <>
                   All read.{" "}
-                  <button className="link" onClick={() => setShow("all")}>
+                  <Button variant="link" className="link h-11 px-1 text-sm" onClick={() => setShow("all")}>
                     Show all
-                  </button>
+                  </Button>
                 </>
               ) : (
                 EMPTY_RECENT[emptyRecent(data, show) as "kept" | "none"]
@@ -238,10 +249,10 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
         groups.map((g) => (
           <section key={g.feed.url}>
             <WithMenu actions={feedMenu(g.feed)} hold>
-              <h2 tabIndex={0}>{g.feed.title}</h2>
+              <h2 tabIndex={0} className="px-2 text-xs font-medium text-muted-foreground">{g.feed.title}</h2>
             </WithMenu>
             {g.feed.error && failed(g.feed)}
-            {g.posts.length ? <ul>{g.posts.map((p) => row(p, false))}</ul> : <p className="quiet phone-feed-none">{checking && !g.feed.checked_at ? "Checking…" : show === "unread" ? "Nothing unread" : "No posts in the last two weeks"}</p>}
+            {g.posts.length ? <ul>{g.posts.map((p) => row(p, false))}</ul> : <p className="quiet phone-feed-none px-2 text-sm text-muted-foreground">{checking && !g.feed.checked_at ? "Checking…" : show === "unread" ? "Nothing unread" : "No posts in the last two weeks"}</p>}
           </section>
         ))
       )}

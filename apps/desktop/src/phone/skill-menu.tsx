@@ -1,4 +1,4 @@
-import { Folder, X } from "../icons";
+import { Folder, X } from "lucide-react";
 import { importanceActions } from "../importance";
 import { askFirst, type MenuAction } from "../Menu";
 import { layoutOf, skillGroups } from "../Skills";

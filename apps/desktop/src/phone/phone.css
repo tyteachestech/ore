@@ -1,0 +1,34 @@
+/* The shadcn trial on the iPhone: Tailwind's sizes are in rem, so the phone's text size (Dynamic Type, F70) scales
+   them through the root font size, as dynamic-type.ts scales the old stylesheets' px through --type. The old CSS has
+   no rem, so only the new screens follow this. Bold Text (F409) the same way, through Tailwind's weight variables. */
+html.phone {
+  font-size: calc(16px * var(--type, 1));
+  --font-weight-normal: calc(400 + var(--bold, 0) * 200);
+  --font-weight-medium: calc(500 + var(--bold, 0) * 200);
+  --font-weight-semibold: calc(600 + var(--bold, 0) * 100);
+  --font-weight-bold: calc(700 + var(--bold, 0) * 100);
+}
+
+/* The light reading page (D26) is light under the reader's bar, on its Aa and in its Aa sheet, as the old stylesheet scopes its
+   own colours there: the same places take shadcn's light neutral theme. */
+:root[data-page="light"].phone .phone-source:not(:has(.reader.noting)) > .phone-bar,
+:root[data-page="light"].phone .phone-source:not(:has(.reader.noting)) .looks-btn,
+:root[data-page="light"].phone .looks-sheet {
+  --ui-background: #fbfbfa;
+  --ui-foreground: oklch(0.145 0 0);
+  --ui-card: oklch(1 0 0);
+  --ui-card-foreground: oklch(0.145 0 0);
+  --ui-popover: oklch(1 0 0);
+  --ui-popover-foreground: oklch(0.145 0 0);
+  --ui-primary: oklch(0.205 0 0);
+  --ui-primary-foreground: oklch(0.985 0 0);
+  --ui-secondary: oklch(0.95 0 0);
+  --ui-secondary-foreground: oklch(0.205 0 0);
+  --ui-muted: oklch(0.95 0 0);
+  --ui-muted-foreground: oklch(0.5 0 0);
+  --ui-accent: oklch(0.93 0 0);
+  --ui-accent-foreground: oklch(0.205 0 0);
+  --ui-border: oklch(0.922 0 0);
+  --ui-input: oklch(0.922 0 0);
+  --ui-ring: oklch(0.708 0 0);
+}

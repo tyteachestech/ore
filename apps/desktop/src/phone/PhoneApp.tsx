@@ -5,7 +5,14 @@ import { sourceLists } from "../source-rows";
 // Everything inside the screens is the Mac app's own code.
 import { settleOpenNotes } from "../open-notes";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { Archive, ArrowClockwise, BookOpen, CaretLeft, CaretRight, Check, FileText, GearSix, GraduationCap, House, MagnifyingGlass, Plus, Rss, XSmall } from "../icons";
+import { Archive, BookOpen, Check, ChevronLeft, ChevronRight, FileText, GraduationCap, House, Plus, RefreshCw, Rss, Search, Settings as Gear, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Item as UiItem } from "@/components/ui/item";
+import { MotionConfig, motion } from "motion/react";
+import { cn } from "@/lib/utils";
+import "./phone.css";
 import { flushSync } from "react-dom";
 import { createContext, memo, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Boundary } from "../Boundary";
@@ -168,12 +175,20 @@ function Screen({ onBack, onForward, stay, className, children, covered, locked 
   });
   return (
     <Pop.Provider value={leave}>
-      <div className={className} ref={ref} inert={covered} aria-hidden={covered || undefined}>
+      {/* A source's screen keeps the reading page's own colour (light or dark, D26) behind its text. */}
+      <div className={cn(className, !className.includes("phone-source") && "bg-background text-foreground")} ref={ref} inert={covered} aria-hidden={covered || undefined}>
         {children}
       </div>
     </Pop.Provider>
   );
 }
+
+/** A tab at the foot: a ghost Button, its Lucide icon over its name; the one shown in the foreground colour. */
+const TAB = "h-auto min-h-11 min-w-11 flex-1 basis-0 flex-col gap-1 rounded-lg px-0 py-1 text-[clamp(11px,0.6875rem,min(14px,3.8vw))] font-medium text-muted-foreground hover:bg-transparent active:bg-accent aria-[current=page]:text-foreground [&_svg:not([class*='size-'])]:size-6";
+/** A row in Skills: shadcn's Item, 44 pt. */
+const SKILL_ROW = "w-full min-h-11 flex-nowrap gap-3 px-2 py-1.5 rounded-md bg-transparent text-base text-left text-foreground active:bg-accent";
+/** A text tool at a list's head (Archive, Filter, Select): a ghost Button, 44 pt tall. */
+const TOOL = "h-11 px-3 text-[0.9375rem] text-muted-foreground aria-expanded:bg-accent aria-expanded:text-foreground";
 
 const TABS = [
   { id: "today", Icon: House },
@@ -195,7 +210,7 @@ function LibraryPage({ tab, onPull, children }: { tab: TabId; onPull: () => void
   return (
     <>
       <div className="phone-pull" ref={cue} aria-hidden="true">
-        {tab === "feed" ? <ArrowClockwise size={16} /> : <MagnifyingGlass size={16} />}
+        {tab === "feed" ? <RefreshCw className="size-5" /> : <Search className="size-5" />}
       </div>
       <main className="phone-page" ref={main}>{children}</main>
     </>
@@ -237,6 +252,17 @@ type RowActions = {
   skills: Skill[];
 };
 
+/** The shadcn trial: a list row is shadcn's Item (small), a 44 pt target or more, opaque so a swipe's label
+ *  stays behind it until the row moves; a press lights it as an Item's hover does. */
+const ROW = "w-full min-h-[3.75rem] flex-nowrap gap-3 px-2 py-2 rounded-lg bg-background text-foreground text-left active:bg-accent [&[hidden]]:hidden";
+const ROW_TEXT = "flex-1 min-w-0 gap-0.5";
+const ROW_TITLE = "text-base leading-snug font-medium";
+const ROW_SUB = "text-sm leading-normal text-muted-foreground";
+/** Picking several (Select): a round check, as shadcn's Checkbox in its checked colours. */
+const PICK_DOT = "size-[1.375rem] rounded-full border border-input shadow-none data-[on]:border-primary data-[on]:bg-primary data-[on]:text-primary-foreground";
+/** A section's name over a list: shadcn's group label. */
+const LABEL = "px-2 text-xs font-medium text-muted-foreground";
+
 /** A list row with Mail's swipes (row-swipe.ts): left archives, right moves it between To read and Done. */
 function SwipeRow({ id, item, row, onOpen }: { id: string; item: Item; row: RowActions; onOpen: (id: string) => void }) {
   const ref = useRef<HTMLButtonElement>(null);
@@ -260,31 +286,32 @@ function SwipeRow({ id, item, row, onOpen }: { id: string; item: Item; row: RowA
     // Select starts a pick with this row in it (Files, Photos), in a list only: Today's rows have no pick.
     <WithMenu actions={() => row.menu(item).flatMap((a) => (a.id === "rename" ? [{ ...a, run: () => setRenaming(true) }] : a.id === "open" ? [a, { id: "select", label: "Select", run: () => row.pick(item.id) }] : [a]))}>
       <li id={id}>
-        {side && <span className={`phone-swipe ${side}`}>{side === "left" ? (item.archived_at ? "Restore" : "Archive") : item.status === "done" ? "To read" : "Done"}</span>}
+        {side && <span className={cn(`phone-swipe ${side}`, "px-4 text-xs font-medium text-muted-foreground")}>{side === "left" ? (item.archived_at ? "Restore" : "Archive") : item.status === "done" ? "To read" : "Done"}</span>}
         {renaming && (
-          <div className="phone-row-rename">
+          <div className="phone-row-rename gap-3">
             <Thumb item={item} className="thumb phone-thumb" />
             <TitleField value={item.title} onSave={(t) => row.retitle(item, t)} onClose={() => (flushSync(() => setRenaming(false)), ref.current?.focus({ preventScroll: true }))} />
           </div>
         )}
         {/* Hidden, not gone, while renaming: its swipes and hold are on this element. */}
+        <UiItem asChild size="sm" className={ROW}>
         <button ref={ref} hidden={renaming} aria-pressed={row.picked ? on : undefined} onClick={() => (row.picked ? row.pick(item.id) : swiped.current || onOpen(item.id))} onTouchEnd={() => setTimeout(() => (swiped.current = false), 350)}>
-          {row.picked && <span className="phone-pick-dot" data-on={on || undefined} aria-hidden="true">{on && <Check size={12} />}</span>}
+          {row.picked && <span className={cn("phone-pick-dot", PICK_DOT)} data-on={on || undefined} aria-hidden="true">{on && <Check className="size-3.5" strokeWidth={3} />}</span>}
           {/* Matter's and Speechify's row (Tyler, 2026-11-23): a small picture with how far he is on its foot, the
               title, one line of what he picks a source by, and its skills at the right. */}
           <span className="thumb-at">
-            <Thumb item={item} className="thumb phone-thumb" />
+            <Thumb item={item} className="thumb phone-thumb rounded-md" />
             {at > 0 && item.status !== "done" && <ThumbLine share={at} />}
           </span>
           {filling ? (
-            <span className="phone-title phone-two">
-              <span>{item.title}</span>
+            <span className={cn("phone-title phone-two", ROW_TEXT)}>
+              <span className={ROW_TITLE}>{item.title}</span>
               <FillingLine filling={filling} row />
             </span>
           ) : (
-            <span className="phone-title phone-lined">
-              <span>{item.title}</span>
-              {line && <small>{line}</small>}
+            <span className={cn("phone-title phone-lined", ROW_TEXT)}>
+              <span className={ROW_TITLE}>{item.title}</span>
+              {line && <small className={ROW_SUB}>{line}</small>}
             </span>
           )}
           {mine.length > 0 && (
@@ -293,6 +320,7 @@ function SwipeRow({ id, item, row, onOpen }: { id: string; item: Item; row: RowA
             </span>
           )}
         </button>
+        </UiItem>
       </li>
     </WithMenu>
   );
@@ -316,14 +344,16 @@ function CourseRow({ id, line, onCourse, menu }: { id: string; line: Extract<Lin
   return (
     <WithMenu actions={() => menu(line)} hold>
       <li id={id}>
+        <UiItem asChild size="sm" className={ROW}>
         <button className="phone-course" onClick={() => onCourse(line.id)}>
-          {cover ? <Thumb item={cover} className="thumb phone-thumb" /> : <span className="thumb phone-thumb none" aria-hidden="true"><GraduationCap size={16} /></span>}
-          <span className="phone-title phone-two">
-            <span>{line.title}</span>
-            <small>{line.next && started ? `${line.next.course!.part} · ${line.next.title}` : count(line.lessons.length, "lesson")}</small>
+          {cover ? <Thumb item={cover} className="thumb phone-thumb rounded-md" /> : <span className="thumb phone-thumb none rounded-md" aria-hidden="true"><GraduationCap className="size-4" /></span>}
+          <span className={cn("phone-title phone-two", ROW_TEXT)}>
+            <span className={ROW_TITLE}>{line.title}</span>
+            <small className={ROW_SUB}>{line.next && started ? `${line.next.course!.part} · ${line.next.title}` : count(line.lessons.length, "lesson")}</small>
           </span>
-          <CaretRight size={16} aria-hidden="true" />
+          <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
         </button>
+        </UiItem>
       </li>
     </WithMenu>
   );
@@ -350,6 +380,11 @@ const Rows = memo(function Rows({ lines, row, onOpen }: { lines: Line[]; row: Ro
   );
 }, (_prev, next) => next.row.behindReader);
 
+/** A shelf card's picture, title and line: a shadcn Card's rounding and edge, its title and description type. */
+const SHELF_PIC = "rounded-xl border border-border bg-muted";
+const SHELF_TITLE = "mt-2.5 text-base leading-snug font-semibold";
+const SHELF_SUB = "mt-0.5 text-sm text-muted-foreground";
+
 /** A source on a skill's Up next shelf (D438): its picture large, 16:10, the title on two
  *  lines and where he is in it. A tap opens it; held, the row's own menu (Archive, Done, Rename…). */
 function ShelfCard({ line, row, onOpen }: { line: Line; row: RowActions; onOpen: (id: string) => void }) {
@@ -359,9 +394,9 @@ function ShelfCard({ line, row, onOpen }: { line: Line; row: RowActions; onOpen:
       <WithMenu actions={() => row.courseMenu(line)} hold>
         <li>
           <button className="shelf-card" onClick={() => row.course(line.id)}>
-            <span className="shelf-pic">{cover ? <Thumb item={cover} className="thumb" iconSize={16} /> : <span className="thumb none" aria-hidden="true"><GraduationCap size={20} /></span>}</span>
-            <span className="shelf-title">{line.title}</span>
-            <small>{count(line.lessons.length, "lesson")}</small>
+            <span className={cn("shelf-pic", SHELF_PIC)}>{cover ? <Thumb item={cover} className="thumb" iconSize={16} /> : <span className="thumb none" aria-hidden="true"><GraduationCap className="size-5" /></span>}</span>
+            <span className={cn("shelf-title", SHELF_TITLE)}>{line.title}</span>
+            <small className={SHELF_SUB}>{count(line.lessons.length, "lesson")}</small>
           </button>
         </li>
       </WithMenu>
@@ -374,12 +409,12 @@ function ShelfCard({ line, row, onOpen }: { line: Line; row: RowActions; onOpen:
     <WithMenu actions={() => row.menu(item)} hold>
       <li>
         <button className="shelf-card" onClick={() => onOpen(item.id)}>
-          <span className="shelf-pic thumb-at">
+          <span className={cn("shelf-pic thumb-at", SHELF_PIC)}>
             <Thumb item={item} className="thumb" iconSize={16} />
             {at > 0 && <ThumbLine share={at} />}
           </span>
-          <span className="shelf-title">{item.title}</span>
-          {said && <small>{said}</small>}
+          <span className={cn("shelf-title", SHELF_TITLE)}>{item.title}</span>
+          {said && <small className={SHELF_SUB}>{said}</small>}
         </button>
       </li>
     </WithMenu>
@@ -393,12 +428,12 @@ function SourceList({ title, items, onOpen, row, head, tools, flat, filters = []
   return (
     <div className="phone-sources">
       <div className="phone-list-head">
-        {title && <h1>{title}</h1>}
+        {title && <h1 className="text-3xl font-bold tracking-tight">{title}</h1>}
         {tools}
       </div>
       {head}
       {items === null ? null : !items.length ? (
-        <p className="phone-empty">{empty}</p>
+        <p className="phone-empty text-sm text-muted-foreground">{empty}</p>
       ) : flat ? (
         <Rows lines={(items ?? []).map((item) => ({ kind: "item", item }))} row={row} onOpen={onOpen} />
       ) : (
@@ -408,7 +443,7 @@ function SourceList({ title, items, onOpen, row, head, tools, flat, filters = []
         ] as const).map(([label, lines]) =>
           lines.length ? (
             <section key={label}>
-              <h2>{label}</h2>
+              <h2 className={LABEL}>{label}</h2>
               <Rows lines={lines} row={row} onOpen={onOpen} />
             </section>
           ) : null,
@@ -464,9 +499,10 @@ function NewSkill({ skills, refused, notify, onEdit, onDone, onFailed }: {
     }
   };
   return (
-    <form ref={form} className="phone-new-skill" onSubmit={(e) => (e.preventDefault(), void create())}>
+    <form ref={form} className="phone-new-skill px-2" onSubmit={(e) => (e.preventDefault(), void create())}>
       <SkillIcon dot />
-      <input
+      <Input
+        className="h-11 m-0 px-3 text-base"
         autoFocus={!refused}
         aria-label="New skill name"
         placeholder="Skill name"
@@ -481,10 +517,13 @@ function NewSkill({ skills, refused, notify, onEdit, onDone, onFailed }: {
         onBlur={() => !busy && !error && void create()}
         onKeyDown={(e) => e.key === "Escape" && onDone(null)}
       />
-      {error && <p className="phone-new-error" role="alert">{error}</p>}
+      {error && <p className="phone-new-error text-sm text-destructive" role="alert">{error}</p>}
     </form>
   );
 }
+
+/** A round 44 pt button in a bar (iOS 26's, from shadcn's icon Button). */
+const ROUND = "size-11 rounded-full [&_svg:not([class*='size-'])]:size-5";
 
 /** Back slides its screen away, then closes it. `stay`: this Back is a step inside the screen (the note back to its source).
  *  `title`: the screen's name, shown small in the bar once its big title has scrolled up under it (iOS's large title). */
@@ -501,14 +540,15 @@ function Back({ label, onClick, stay, title, children, disabled }: { children?: 
     return () => watch.disconnect();
   }, [title]);
   return (
-    <header className="phone-bar" ref={bar}>
-      <button className="phone-back" disabled={disabled} onClick={() => (stay ? onClick() : pop(onClick))}>
-        <CaretLeft size={16} aria-hidden="true" /> {label}
-      </button>
+    <header className="phone-bar bg-background" ref={bar}>
+      <Button variant="secondary" size="icon" className={cn("phone-back", ROUND)} disabled={disabled} onClick={() => (stay ? onClick() : pop(onClick))}>
+        <ChevronLeft className="size-6" aria-hidden="true" /> <span className="sr-only">{label}</span>
+      </Button>
       {title && (
-        <span className="phone-bar-title" data-shown={small || undefined} aria-hidden={!small}>
+        // Fades in once the big title has gone up under the bar (iOS's large title), on Motion's tween.
+        <motion.span className="phone-bar-title text-base font-semibold" data-shown={small || undefined} aria-hidden={!small} initial={false} animate={{ opacity: small ? 1 : 0 }} transition={{ duration: 0.15, ease: "easeOut" }}>
           {title}
-        </span>
+        </motion.span>
       )}
       {children}
     </header>
@@ -532,10 +572,8 @@ export function PhoneApp() {
     <div className="phone-app">
       <div className="phone-root">
         <main className="phone-page phone-settings phone-library-choice">
-          <h1>Couldn’t open Ore</h1>
-          <div className="settings-card phone-settings-found">
-            <button className="phone-settings-result" disabled={busy} onClick={() => open()}>Try again</button>
-          </div>
+          <h1 className="text-3xl font-bold tracking-tight">Couldn’t open Ore</h1>
+          <Button variant="outline" className="phone-settings-result h-11 w-full" disabled={busy} onClick={() => open()}>Try again</Button>
           {busy && <Working label="Opening library" stage="read" />}
           <p className="phone-error" role="alert">{error}</p>
         </main>
@@ -1138,7 +1176,7 @@ function LibraryApp() {
     });
   const valueLabel = (f: Filter) => (v: string) => (f.field === "skill" ? (v ? skillLabel(v) : "No skill") : f.field === "kind" ? kindLabel(v) : v);
   const select = (list: Item[] | null) => !picking && !!list?.length && (
-    <button className="phone-head-tool" onClick={() => setPicking([])}>Select</button>
+    <Button variant="ghost" className={cn("phone-head-tool", TOOL)} onClick={() => setPicking([])}>Select</Button>
   );
   const readerOpen = !!openId && (startKnown || openId !== start.openId);
   const row: RowActions = {
@@ -1310,14 +1348,14 @@ function LibraryApp() {
   const waitingForSkills = !skillsKnown && (rootTab === "skills" || rootTab === "today");
   const readError = error && (
     <div className="phone-error">
-      <p role="alert">{error}</p>
-      <button className="pill-btn" disabled={checking} aria-label={checking ? "Checking…" : undefined} onClick={tryAgain}>
+      <p role="alert" className="text-sm text-destructive">{error}</p>
+      <Button variant="outline" className="pill-btn h-11" disabled={checking} aria-label={checking ? "Checking…" : undefined} onClick={tryAgain}>
         {checking ? <Working stage="read" label="Checking…" /> : "Try again"}
-      </button>
+      </Button>
     </div>
   );
   const readStatus = error ? !searching && readError : (child ? childItems === null : !loaded || waitingForSkills) && (
-    <p className="phone-empty phone-opening">
+    <p className="phone-empty phone-opening text-sm text-muted-foreground">
       <Working label="Opening your library" stage="read" />
     </p>
   );
@@ -1328,21 +1366,23 @@ function LibraryApp() {
     else focusDestination();
   };
   const add = (
-    <button className="phone-icon phone-add" aria-label="Add a source" onClick={() => (setNaming(false), setAdding({}))}>
-      <Plus size={16} aria-hidden="true" />
-    </button>
+    <Button variant="ghost" size="icon" className={cn("phone-icon phone-add", ROUND)} aria-label="Add a source" onClick={() => (setNaming(false), setAdding({}))}>
+      <Plus className="size-6" aria-hidden="true" />
+    </Button>
   );
 
   return (
-    <div className="phone-app">
+    // Nothing Motion moves moves under Reduce Motion (D331).
+    <MotionConfig reducedMotion="user">
+    <div className="phone-app bg-background text-foreground">
       <div className="phone-shell" inert={covered} aria-hidden={covered || undefined}>
         <div className="phone-root">
-          <header className="phone-bar">
-            <h1>{TAB_NAMES[rootTab]}</h1>
+          <header className="phone-bar bg-background">
+            <h1 className="text-3xl font-bold tracking-tight">{TAB_NAMES[rootTab]}</h1>
             {rootTab === "today" && (
-              <button className="phone-icon" aria-label="Settings" onClick={() => setSettings(true)}>
-                <GearSix size={16} aria-hidden="true" />
-              </button>
+              <Button variant="ghost" size="icon" className={cn("phone-icon", ROUND)} aria-label="Settings" onClick={() => setSettings(true)}>
+                <Gear className="size-[1.375rem]" aria-hidden="true" />
+              </Button>
             )}
             {add}
           </header>
@@ -1383,10 +1423,12 @@ function LibraryApp() {
               <div className="phone-skills">
                 {/* Only while some source has no skill, as on the Mac: one read with no skill behind it has a place to be found. */}
                 {(loose?.length || tab === "loose") ? (
-                  <button className="phone-list-link" onClick={() => go("loose")}>
-                    <FileText size={16} aria-hidden="true" />
-                    <span className="phone-title">No skill</span>
-                  </button>
+                  <UiItem asChild size="sm" className={SKILL_ROW}>
+                    <button className="phone-list-link" onClick={() => go("loose")}>
+                      <FileText className="size-5 text-muted-foreground" aria-hidden="true" />
+                      <span className="phone-title">No skill</span>
+                    </button>
+                  </UiItem>
                 ) : null}
                 {/* The Mac sidebar's order (sidebarGroups): the skills in no collection first, with no heading beside collections. */}
                 {/* By place, not name: a heading renamed (or put back by Undo) stays the element that has focus. */}
@@ -1394,8 +1436,8 @@ function LibraryApp() {
                   <section key={i} className={g.bare ? "bare" : undefined}>
                     {!g.bare &&
                       (renamingCollection?.collection === g.collection ? (
-                        <input
-                          className="field phone-collection-name"
+                        <Input
+                          className="field phone-collection-name h-11 text-base"
                           aria-label="Collection name"
                           defaultValue={renamingCollection.draft ?? g.collection}
                           autoFocus
@@ -1415,15 +1457,17 @@ function LibraryApp() {
                         />
                       ) : (
                         <WithMenu actions={() => menuOf.collection(g.collection, () => setRenamingCollection({ collection: g.collection }))} hold>
-                          <h2 tabIndex={0}>{g.name}</h2>
+                          <h2 tabIndex={0} className={LABEL}>{g.name}</h2>
                         </WithMenu>
                       ))}
                     {g.skills.map((s) => (
                       <WithMenu key={s.id} actions={() => menuOf(s)} hold>
-                        <button onClick={() => (setNaming(false), setSkill(s.id))}>
-                          <SkillIcon icon={s.icon} color={s.color} dot />
-                          <span className="phone-title">{s.name}</span>
-                        </button>
+                        <UiItem asChild size="sm" className={SKILL_ROW}>
+                          <button onClick={() => (setNaming(false), setSkill(s.id))}>
+                            <SkillIcon icon={s.icon} color={s.color} dot />
+                            <span className="phone-title">{s.name}</span>
+                          </button>
+                        </UiItem>
                       </WithMenu>
                     ))}
                   </section>
@@ -1451,10 +1495,12 @@ function LibraryApp() {
                     void refresh();
                   }} />
                 ) : (
-                  <button ref={newSkillRef} className="phone-new" onClick={startName}>
-                    <Plus size={16} aria-hidden="true" />
-                    <span className="phone-title">New skill</span>
-                  </button>
+                  <UiItem asChild size="sm" className={cn(SKILL_ROW, "text-muted-foreground")}>
+                    <button ref={newSkillRef} className="phone-new" onClick={startName}>
+                      <Plus className="size-5" aria-hidden="true" />
+                      <span className="phone-title">New skill</span>
+                    </button>
+                  </UiItem>
                 )}
               </div>
             ) : (
@@ -1465,10 +1511,10 @@ function LibraryApp() {
                 filters={filters}
                 tools={
                   <>
-                    <button className="phone-head-tool phone-list-link" onClick={() => go("archive")}>
-                      <Archive size={16} aria-hidden="true" />Archive
-                    </button>
-                    {!picking && !!items?.length && <MoreButton label="Filter by kind, skill or author" className="phone-head-tool" icon="Filter" actions={filterActions} />}
+                    <Button variant="ghost" className={cn("phone-head-tool phone-list-link", TOOL)} onClick={() => go("archive")}>
+                      <Archive className="size-[1.125rem]" aria-hidden="true" />Archive
+                    </Button>
+                    {!picking && !!items?.length && <MoreButton label="Filter by kind, skill or author" className={cn("phone-head-tool", TOOL)} icon="Filter" actions={filterActions} />}
                     {select(shownItems)}
                   </>
                 }
@@ -1477,9 +1523,12 @@ function LibraryApp() {
                     {filters.length > 0 && (
                       <div className="phone-filters">
                         {filters.map((f) => (
-                          <button key={f.field} className="phone-filter-tag" aria-label={`Remove the ${f.field} filter: ${summary(f, valueLabel(f))}`} onClick={() => setFilters((all) => all.filter((x) => x.field !== f.field))}>
-                            <span>{summary(f, valueLabel(f))}</span>
-                            <XSmall aria-hidden="true" />
+                          // A 44 pt target round a shadcn Badge.
+                          <button key={f.field} className="phone-filter-tag group" aria-label={`Remove the ${f.field} filter: ${summary(f, valueLabel(f))}`} onClick={() => setFilters((all) => all.filter((x) => x.field !== f.field))}>
+                            <Badge variant="secondary" className="h-8 max-w-full gap-1 rounded-full bg-secondary px-3 text-sm leading-none group-active:bg-accent [&>svg]:size-3.5">
+                              <span className="min-w-0 truncate">{summary(f, valueLabel(f))}</span>
+                              <X className="text-muted-foreground" aria-hidden="true" />
+                            </Badge>
                           </button>
                         ))}
                       </div>
@@ -1488,21 +1537,21 @@ function LibraryApp() {
                   </>
                 }
                 empty={
-                  filters.length && items?.length ? <>No sources match these filters. <button className="link clear-filters" onClick={() => setFilters([])}>Clear them</button></>
+                  filters.length && items?.length ? <>No sources match these filters. <Button variant="link" className="link clear-filters h-11 px-1 text-sm" onClick={() => setFilters([])}>Clear them</Button></>
                   : waiting.length ? "" : undefined
                 }
               />
             )}
           </LibraryPage>
-          <nav className="phone-tabs" aria-label="Library">
+          <nav className="phone-tabs border-t border-border bg-background" aria-label="Library">
             {TABS.map(({ id, Icon }) => (
-              <button key={id} aria-current={rootTab === id ? "page" : undefined} onClick={() => go(id)}>
-                <Icon size={16} aria-hidden="true" />{TAB_NAMES[id]}
-              </button>
+              <Button key={id} variant="ghost" className={TAB} aria-current={rootTab === id ? "page" : undefined} onClick={() => go(id)}>
+                <Icon aria-hidden="true" />{TAB_NAMES[id]}
+              </Button>
             ))}
-            <button aria-label="Search" aria-haspopup="dialog" aria-expanded={searching} onClick={search}>
-              <MagnifyingGlass size={16} aria-hidden="true" />Search
-            </button>
+            <Button variant="ghost" className={TAB} aria-label="Search" aria-haspopup="dialog" aria-expanded={searching} onClick={search}>
+              <Search aria-hidden="true" />Search
+            </Button>
           </nav>
         </div>
       </div>
@@ -1510,9 +1559,9 @@ function LibraryApp() {
         <Screen className="phone-full phone-sublist" onBack={closeList} covered={pushed}>
           <Back label={TAB_NAMES[rootTab]} title={TAB_NAMES[child]} onClick={closeList}>
             {add}
-            <button className="phone-icon" aria-label="Search" onClick={search}>
-              <MagnifyingGlass size={16} aria-hidden="true" />
-            </button>
+            <Button variant="ghost" size="icon" className={cn("phone-icon", ROUND)} aria-label="Search" onClick={search}>
+              <Search className="size-[1.375rem]" aria-hidden="true" />
+            </Button>
           </Back>
           <LibraryPage tab={child} onPull={search}>
             <SourceList
@@ -1575,21 +1624,21 @@ function LibraryApp() {
                     <WaitingLinks links={coming} reading={reading} onRemove={removeWaiting} onRetry={() => void bringIn()} />
                     {readStatus}
                     {q ? (
-                      found.length ? <Rows lines={found} row={row} onOpen={open} /> : <p className="quiet">No sources match “{q}”.</p>
+                      found.length ? <Rows lines={found} row={row} onOpen={open} /> : <p className="quiet text-sm text-muted-foreground">No sources match “{q}”.</p>
                     ) : (
                       <>
                         {/* Up next as big pictures, a shelf he swipes along (Apple Books' Continue); Done as plain rows. */}
-                        <h3 className="sheet-sec">Up next</h3>
+                        <h3 className={cn("sheet-sec", LABEL)}>Up next</h3>
                         {next.length ? (
                           <ul className="phone-shelf">
                             {next.map((l) => <ShelfCard key={l.kind === "course" ? `course:${l.id}` : l.item.id} line={l} row={row} onOpen={open} />)}
                           </ul>
                         ) : readStatus || coming.length ? null : (
-                          <p className="quiet">Nothing to read. Add one with +.</p>
+                          <p className="quiet text-sm text-muted-foreground">Nothing to read. Add one with +.</p>
                         )}
                         {done.length > 0 && (
                           <>
-                            <h3 className="sheet-sec">Done</h3>
+                            <h3 className={cn("sheet-sec", LABEL)}>Done</h3>
                             <Rows lines={done} row={row} onOpen={open} />
                           </>
                         )}
@@ -1662,5 +1711,6 @@ function LibraryApp() {
       )}
       {toast}
     </div>
+    </MotionConfig>
   );
 }

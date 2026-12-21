@@ -1,10 +1,13 @@
 // Settings on the iPhone: what the daily session needs on the phone, as iOS's own Settings lays it out (grouped
 // rows, a switch, the system's time wheel). The Mac's other settings (AI, shortcuts, the menu bar) have no
 // phone twin; reading looks are set in the reader's Aa. Every change saves at once, with Undo.
-import * as Switch from "@radix-ui/react-switch";
 import { useEffect, useRef, useState } from "react";
 import { PHONE_SETTINGS, searchSettings, settingId, type SettingItem } from "../settings-search";
-import { MagnifyingGlass, X } from "../icons";
+import { Search, X } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { CloudAccount, goalOptions, Group, newOptions, PlanField, REMINDER_TEXT, Row, Seg, VOICE_TEXT } from "../Settings";
 import { setSounds, setVoice, useSounds, useVoice } from "../sfx";
 import { change, valueChange } from "../change";
@@ -19,6 +22,9 @@ const NAME: Record<Key, string> = { goal_minutes: "Minutes a day", weekdays_only
 /** A reminder turned on starts here; the wheel changes it. */
 const FIRST_TIME = "09:00";
 
+/** shadcn's Switch at iOS's size (51 × 31 pt, a 27 pt knob), its 44 pt target the row's height round it. */
+const IOS_SWITCH = "relative data-[size=default]:h-[31px] data-[size=default]:w-[51px] after:absolute after:inset-x-0 after:-inset-y-[7px] [&_[data-slot=switch-thumb]]:!size-[27px] [&_[data-slot=switch-thumb]]:!translate-x-0.5 [&_[data-slot=switch-thumb][data-state=checked]]:!translate-x-[21px]";
+
 /** A switch as iOS's: a tap flips it, and so does sliding the knob, which follows the finger past the track's
  *  ends (Radix's switch only takes a click, so a slide that ended off the track did nothing). */
 function PhoneSwitch({ id, checked, onCheckedChange }: { id: string; checked: boolean; onCheckedChange: (v: boolean) => void }) {
@@ -26,9 +32,9 @@ function PhoneSwitch({ id, checked, onCheckedChange }: { id: string; checked: bo
   const drag = useRef<{ x: number; moved: boolean; on?: boolean } | null>(null);
   const [knob, setKnob] = useState<boolean | null>(null);
   return (
-    <Switch.Root
+    <Switch
       id={id}
-      className="switch"
+      className={cn("switch", IOS_SWITCH)}
       checked={knob ?? checked}
       onCheckedChange={onCheckedChange}
       onPointerDown={(e) => {
@@ -59,9 +65,7 @@ function PhoneSwitch({ id, checked, onCheckedChange }: { id: string; checked: bo
       }}
       // A slide already set it: the click its lift sends doesn't flip it back.
       onClick={(e) => drag.current?.moved && e.preventDefault()}
-    >
-      <Switch.Thumb className="switch-thumb" />
-    </Switch.Root>
+    />
   );
 }
 
@@ -124,30 +128,30 @@ export function PhoneSettings({ reload, onPulled, notify, switching }: { switchi
 
   return (
     <div className="phone-page phone-settings" ref={page}>
-      <h1>Settings</h1>
-      <label className="phone-settings-search">
-        <MagnifyingGlass size={15} aria-hidden="true" />
-        <input type="search" disabled={switching} value={query} placeholder="Search" aria-label="Search settings" spellCheck={false} autoCorrect="off" autoCapitalize="off" enterKeyHint="search" onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && found[0] && go(found[0])} />
+      <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
+      <label className="phone-settings-search relative bg-transparent p-0">
+        <Search className="pointer-events-none absolute left-3 size-4 text-muted-foreground" aria-hidden="true" />
+        <Input className="h-11 rounded-lg pl-9 pr-11 text-base" type="search" disabled={switching} value={query} placeholder="Search" aria-label="Search settings" spellCheck={false} autoCorrect="off" autoCapitalize="off" enterKeyHint="search" onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && found[0] && go(found[0])} />
         {query && (
-          <button aria-label="Clear search" onClick={() => setQuery("")}>
-            <X size={13} aria-hidden="true" />
-          </button>
+          <Button variant="ghost" size="icon" className="absolute right-0 size-11 rounded-lg text-muted-foreground" aria-label="Clear search" onClick={() => setQuery("")}>
+            <X className="size-4" aria-hidden="true" />
+          </Button>
         )}
       </label>
       {searching && (found.length ? (
-        <div className="settings-card phone-settings-found" role="list" aria-label="Settings found">
+        <div className="settings-card phone-settings-found rounded-xl border border-border bg-card" role="list" aria-label="Settings found">
           {found.map((r) => (
-            <button key={r.title} role="listitem" className="phone-settings-result" onClick={() => go(r)}>
+            <button key={r.title} role="listitem" className="phone-settings-result border-border text-base text-card-foreground active:bg-accent [&+&]:border-t" onClick={() => go(r)}>
               <span>{r.title}</span>
-              {r.group && <small>{r.group}</small>}
+              {r.group && <small className="text-sm text-muted-foreground">{r.group}</small>}
             </button>
           ))}
         </div>
       ) : (
-        <p className="settings-none" role="status">No settings found</p>
+        <p className="settings-none text-sm text-muted-foreground" role="status">No settings found</p>
       ))}
       <div hidden={searching} inert={switching}>
-      {error && <p className="phone-error">{error}</p>}
+      {error && <p className="phone-error text-sm text-destructive">{error}</p>}
       {review && (
         <>
           <Group title="Daily goal">
@@ -197,7 +201,7 @@ function ReminderTime({ value, onSave }: { value: string; onSave: (t: string) =>
   const save = () => /^\d\d:\d\d$/.test(draft) && draft !== value && onSave(draft);
   return (
     <Row title="Time" text="Also the Mac’s reminder: one time for both." htmlFor="reminder-time">
-      <input id="reminder-time" className="field phone-time" type="time" value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
+      <Input id="reminder-time" className="field phone-time h-11 w-auto text-base" type="time" value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
     </Row>
   );
 }

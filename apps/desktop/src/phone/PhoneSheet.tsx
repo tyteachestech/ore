@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
-import { X } from "../icons";
+import { X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { letDown, sheetLayer } from "./sheet";
 import { Trap } from "../Trap";
 
@@ -66,14 +68,15 @@ export function PhoneSheet({ label, title, head, large, onLarge, onClose, classN
   }, []);
   return sheetLayer(
     <div className={`phone-sheet-layer${className ? ` ${className}` : ""}`} data-color={color} data-large={large || undefined}>
-      <div className="phone-sheet-scrim" ref={scrim} onClick={shut} />
+      <div className="phone-sheet-scrim bg-black/50" ref={scrim} onClick={shut} />
       <Trap>
-      <section className="phone-sheet" ref={box} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}>
+      {/* shadcn's Drawer look (its background, edge, rounding and grab bar) on the phone's own sheet and gestures. */}
+      <section className={cn("phone-sheet", "rounded-3xl border border-border bg-background text-foreground shadow-lg after:hidden")} ref={box} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}>
         <div className="sheet-top">
-          <button className="sheet-grab" aria-label={large ? "Shrink sheet" : "Expand sheet"} onClick={() => onLarge(!large)}><i /></button>
+          <button className="sheet-grab" aria-label={large ? "Shrink sheet" : "Expand sheet"} onClick={() => onLarge(!large)}><i className="!h-1.5 !w-12 !rounded-full !bg-muted" /></button>
           <div className="sheet-head">
-            {head ?? <h2>{title ?? label}</h2>}
-            <button className="sheet-close" aria-label="Close" onClick={shut}><X size={16} aria-hidden="true" /></button>
+            {head ?? <h2 className="text-lg font-semibold tracking-tight">{title ?? label}</h2>}
+            <Button variant="ghost" size="icon" className="sheet-close size-11 rounded-full bg-transparent text-muted-foreground" aria-label="Close" onClick={shut}><X className="size-5" aria-hidden="true" /></Button>
           </div>
         </div>
         {/* Scrolled at its medium height, it grows to full height, as iOS's sheets do. */}
