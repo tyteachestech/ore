@@ -10,7 +10,8 @@ import { NoteEditor, type LinkTarget, type NoteEditorHandle } from "./editor/Not
 import { Hint } from "./Hint";
 import { usePeek } from "./Peek";
 import { change } from "./change";
-import { ore, opt, oreWith, type Backlink, type Notes } from "./ore";
+import { ore, opt, oreWith, PHONE, type Backlink, type Notes } from "./ore";
+import { Button } from "@/components/ui/button";
 import { openNotes } from "./open-notes";
 import { errorText, kept as keptStore, LIBRARY_BACK, load, onLeave, save, useLibraryChanges, type Notify } from "./util";
 
@@ -348,9 +349,15 @@ export function NoteBody({ notes, editorRef, targets, onOpen, placeholder, label
     return (
       <div className="empty-state err" role="alert">
         <p>{notes.error}</p>
-        <button className="pill-btn" onClick={notes.retry}>
-          Try again
-        </button>
+        {PHONE ? (
+          <button className="pill-btn" onClick={notes.retry}>
+            Try again
+          </button>
+        ) : (
+          <Button variant="outline" size="sm" className="pill-btn shadow-none active:transform-none" onClick={notes.retry}>
+            Try again
+          </Button>
+        )}
       </div>
     );
   if (notes.text === null || notes.dir === null) return <div className="note-editor" />;
@@ -396,7 +403,7 @@ export function LinkedFrom({ target, onOpen }: { target: NoteRef; /** `note`: th
   if (!links.length) return null;
   return (
     <section className="linked-from" aria-label="Linked from">
-      <h3>Linked from</h3>
+      <h3 className={PHONE ? undefined : "text-xs font-medium text-muted-foreground"}>Linked from</h3>
       {links.map((l, i) => (
         <button key={i} className="backlink" onClick={() => (peek.close(), onOpen(l.from, true))} onPointerEnter={(e) => peek.hover(e.currentTarget, l.from)} onPointerLeave={peek.leave}>
           <span className="from">
@@ -549,7 +556,7 @@ const TAB = cn(
   "h-full min-w-0 flex-none gap-1.5 px-2.5 text-[13px] font-medium shadow-none",
   // Read from aria-selected: the Hint round each tab (a Radix tooltip trigger) writes its own data-state over the tab's.
   "text-muted-foreground hover:text-foreground aria-selected:border-input aria-selected:bg-input/30 aria-selected:text-foreground aria-selected:shadow-sm",
-  "[&_.card-icon]:size-3.5 [&_.card-icon]:opacity-100 [&.seg-landing]:!bg-transparent [&.seg-landing]:!border-transparent [&.seg-landing]:!shadow-none",
+  "[&_svg]:size-3.5 [&_svg]:opacity-100 [&.seg-landing]:!bg-transparent [&.seg-landing]:!border-transparent [&.seg-landing]:!shadow-none",
 );
 
 /** The source note tab: his note on this source, then what links to it. It keeps where it was scrolled and its

@@ -3,6 +3,7 @@ import { ask, drawn, rectOf, reveal } from "./slabs";
 import { sourceHeadings } from "./source-headings";
 import { Arrow, ARROW_H, playHop, still } from "./SideCursor";
 import { PHONE } from "./ore";
+import { cn } from "@/lib/utils";
 import { Trap } from "./Trap";
 import { letDown, sheetLayer, useSwipeDown } from "./phone/sheet";
 
@@ -244,9 +245,10 @@ export function Position(place: Place) {
           <Arrow ref={arrow} className="outline-cursor" />
           {/* One Tab stop, on the heading he is in; ↑ ↓ move between headings, Enter jumps, Esc goes back to the text
               (a macOS sidebar's outline). Tab onto it opens it, as hovering does. */}
-          <div className="outline-panel" ref={panel} onKeyDown={onKey}>
+          {/* shadcn's popover list: each heading a menu row, the one he is in lit. */}
+          <div className="outline-panel ui rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md" ref={panel} onKeyDown={onKey}>
             {headings.map((h, i) => (
-              <button key={i} className={i === current ? "on" : undefined} tabIndex={i === (stop ?? Math.max(0, current)) ? 0 : -1} onFocus={() => setStop(i)} style={{ paddingLeft: 10 + (h.level - top) * 12 }} onClick={() => jump(h)}>
+              <button key={i} className={cn(i === current ? "on" : undefined, "rounded-sm py-1.5 text-sm text-muted-foreground outline-none hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground [&.on]:font-medium [&.on]:text-foreground")} tabIndex={i === (stop ?? Math.max(0, current)) ? 0 : -1} onFocus={() => setStop(i)} style={{ paddingLeft: 10 + (h.level - top) * 12 }} onClick={() => jump(h)}>
                 {h.title}
               </button>
             ))}

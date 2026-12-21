@@ -6,7 +6,7 @@ import { BookOpen, ChevronsUpDown, Keyboard, Minus, Plus, Search, Settings as Ge
 import { invoke } from "@tauri-apps/api/core";
 import { toOpenTab } from "./HeadTabs";
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Separator } from "@/components/ui/separator";
 import { Switch as UiSwitch } from "@/components/ui/switch";
@@ -824,7 +824,7 @@ export function CloudAccount({ notify }: { notify?: Notify }) {
           <p className="cloud-error cloud-wait" role="status">
             {PHONE ? "Waiting for Apple…" : "Finish signing in with Apple in your browser. "}
             {/* On the Mac the wait is his browser tab, which he may close: Cancel ends it. */}
-            {!PHONE && <Button variant="link" size="sm" className="link h-auto p-0" onClick={() => void cloud.cancel()}>Cancel</Button>}
+            {!PHONE && <button className={cn("link", buttonVariants({ variant: "link", size: "sm" }), "h-auto p-0")} onClick={() => void cloud.cancel()}>Cancel</button>}
           </p>
         )}
         {error && <p className="err cloud-error" role="alert">{error}</p>}

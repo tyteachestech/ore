@@ -28,6 +28,7 @@ mock.module("../../src/ore.ts", () => ({
   oreJob: async (job: string) => { ids.push(job); events.push("START"); return { reply: "Done.", proposal: null, session: "claude:fake" }; },
   cancelOre: async (job: string) => { ids.push(job); events.push("STOP"); },
   opt: (k: string, v: string) => `--${k}=${v}`,
+  PHONE: false,
 }));
 const { Ask, useAskChats } = await import("../../src/Ask.tsx");
 const { createRoot } = await import("react-dom/client");

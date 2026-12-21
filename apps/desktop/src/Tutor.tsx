@@ -1,7 +1,7 @@
 import * as Tooltip from "@radix-ui/react-tooltip";
 import * as Popover from "@radix-ui/react-popover";
 import { Command } from "cmdk";
-import { ArrowClockwise, CaretLeft, CaretRight, ArrowDown, ArrowUp, BookOpen, CaretDown, Check, Circle, Copy, FilePdf, FileText, Image, Paperclip, PencilSimple, Plus, Quotes, SidebarRight, Square, Stack, Stop, TextAlignLeft, Trash, X, type Icon } from "./icons";
+import { ArrowClockwise, CaretLeft, CaretRight, ArrowDown, BookOpen, Check, Circle, Copy, FilePdf, FileText, Image, PencilSimple, Plus, Quotes, Stack, TextAlignLeft, Trash, X, type Icon } from "./icons";
 import { chatGroups } from "./chat-groups";
 import { askAgain, flip, versionCount, versionShown, type Version } from "./chat-versions";
 import { WithMenu } from "./Menu";
@@ -31,6 +31,10 @@ import { mentionMatches, pointedAt, type Mention } from "./mentions";
 import { glow, pulse } from "./Lamp";
 import { HOVER, MOVES, Mole, hoverMove, type Mood } from "./Mole";
 import { still } from "./SideCursor";
+import { CHAT } from "./Ask";
+import { ArrowUp as Up, ChevronDown, Columns2, MessageSquarePlus, Paperclip as Clip, PictureInPicture2, Square as StopIcon, X as Close } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 /** How lately the reply being written gained words: the mole's lamp follows it (the lamp, D263). */
 const writing = () => glow("tutor", 900);
@@ -857,21 +861,21 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
       <ChatList chat={chat} onPicked={() => field.current?.focus()} />
       <div className="tutor-head">
         <Hint text={quizSkills.length ? `Review your due exercises in ${quizSkills.map((s) => skills.find((k) => k.id === s)?.name ?? s).join(", ")}` : "Review your due exercises"}>
-          <button className="tutor-quiz" onClick={() => onQuiz(quizSkills)}>Quiz me</button>
+          <button className={cn("tutor-quiz", buttonVariants({ variant: "outline", size: "sm" }), "h-7 border-input bg-input/30 px-2.5 shadow-none active:transform-none")} onClick={() => onQuiz(quizSkills)}>Quiz me</button>
         </Hint>
         <Hint text="New chat">
-          <button className="icon-btn" aria-label="New chat" disabled={!turns.length} onClick={() => { void chat.fresh(); field.current?.focus(); }}>
-            <Plus size={14} aria-hidden="true" />
+          <button className={cn("icon-btn", CHAT.icon())} aria-label="New chat" disabled={!turns.length} onClick={() => { void chat.fresh(); field.current?.focus(); }}>
+            <MessageSquarePlus aria-hidden="true" />
           </button>
         </Hint>
         <Hint text={docked ? "Float over the page" : "Dock to the side"}>
-          <button className="icon-btn" aria-label={docked ? "Float over the page" : "Dock to the side"} onClick={() => { onFit(); field.current?.focus(); }}>
-            {docked ? <Square size={14} aria-hidden="true" /> : <SidebarRight size={14} aria-hidden="true" />}
+          <button className={cn("icon-btn", CHAT.icon())} aria-label={docked ? "Float over the page" : "Dock to the side"} onClick={() => { onFit(); field.current?.focus(); }}>
+            {docked ? <PictureInPicture2 aria-hidden="true" /> : <Columns2 aria-hidden="true" />}
           </button>
         </Hint>
         <Hint text="Close" keys="tutor">
-          <button className="icon-btn" aria-label="Close the tutor" onClick={onClose}>
-            <X size={14} aria-hidden="true" />
+          <button className={cn("icon-btn", CHAT.icon())} aria-label="Close the tutor" onClick={onClose}>
+            <Close aria-hidden="true" />
           </button>
         </Hint>
       </div>
@@ -887,7 +891,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
         {turns.length === 0 && (
           <div className="tutor-starters">
             {(context ? STARTERS_READING : STARTERS).map(([s, Glyph]) => (
-              <button key={s} className="menu-item" onClick={() => send(s)}><Glyph size={14} aria-hidden="true" />{s}</button>
+              <button key={s} className={cn("menu-item", CHAT.starter())} onClick={() => send(s)}><Glyph size={14} aria-hidden="true" />{s}</button>
             ))}
           </div>
         )}
@@ -922,7 +926,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
                 }}
               />
             ) : (
-              <p className="ask-me">
+              <p className={cn("ask-me", CHAT.me())}>
                 {t.selected && <span className="ask-selected">“{t.selected}”</span>}
                 {lit?.turn === t.id ? <Evidence answer={t.message} quote={lit.quote} /> : marked(t.message, t.mentions ?? [])}
                 {i === turns.length - 1 && !busy && (
@@ -935,11 +939,11 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
               </p>
             )}
             <div className={`ask-ai${i === turns.length - 1 ? " newest" : ""}`}>
-              <div className={`ask-text${typing(t) ? ` typing${steady.shown && !steady.caught ? " moving" : ""}` : ""}`}>
+              <div className={cn(`ask-text${typing(t) ? ` typing${steady.shown && !steady.caught ? " moving" : ""}` : ""}`, CHAT.text())}>
                 {t.error ? (
                   <p className={t.stopped ? "tutor-stopped" : "err"}>
                     {t.error}{" "}
-                    <button className="link" onClick={() => { chat.retry(t.id); field.current?.focus(); }}>Try again</button>
+                    <button className={cn("link", CHAT.link())} onClick={() => { chat.retry(t.id); field.current?.focus(); }}>Try again</button>
                   </p>
                 ) : typing(t) && steady.shown ? (
                   <Answer text={mend(wholeFormulas(steady.shown, sent))} citations={[]} onOpen={onOpen} onLink={chat.openLink} />
@@ -951,13 +955,13 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
                   <>
                     {/* Copy (ChatGPT, Claude, Notion AI): beside the bubble, shown for the newest reply and on hover. */}
                     <Hint text={copied === t.id ? "Copied" : "Copy"} side="top">
-                      <button className="icon-btn tutor-copy" aria-label="Copy the reply" onClick={() => copy(t)}>
+                      <button className={cn("icon-btn tutor-copy", CHAT.icon())} aria-label="Copy the reply" onClick={() => copy(t)}>
                         {copied === t.id ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
                       </button>
                     </Hint>
                     {last && (
                       <Hint text="Try another reply" side="top">
-                        <button className="icon-btn tutor-copy tutor-again" aria-label="Try another reply" onClick={() => { chat.retry(t.id); field.current?.focus(); }}>
+                        <button className={cn("icon-btn tutor-copy tutor-again", CHAT.icon())} aria-label="Try another reply" onClick={() => { chat.retry(t.id); field.current?.focus(); }}>
                           <ArrowClockwise size={14} aria-hidden="true" />
                         </button>
                       </Hint>
@@ -1038,7 +1042,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
           // What he sent while the reply above was being written (D301): his bubble, quieter,
           // saying when it goes; the pencil puts it back in the field to change or drop.
           <div className="ask-queued">
-            <p className="ask-me">
+            <p className={cn("ask-me", CHAT.me())}>
               {chat.draft.queued.turn.message}
               <Hint text="Edit" side="top">
                 <button className="icon-btn ask-edit-btn" aria-label="Edit the waiting message" onClick={() => { chat.unqueue(); field.current?.focus(); }}>
@@ -1110,7 +1114,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
         {/* What he pointed the chat at is a row of chips inside the field, over his words (Notion, Fabric; D328).
             A press on the row's bare edge goes to the words, as a field's padding does. */}
         <div
-          className="ask-input"
+          className={cn("ask-input", CHAT.composer())}
           onMouseDown={(e) => {
             const at = e.target as HTMLElement;
             if (at === e.currentTarget || at.classList.contains("tutor-chips")) { e.preventDefault(); field.current?.focus(); }
@@ -1122,7 +1126,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
               ref={field}
               onFocus={hold}
               rows={1}
-              className="field"
+              className={cn("field", CHAT.field())}
               aria-label="Message the tutor"
               onPaste={pasteFiles}
               placeholder={files.length ? "Ask about it…" : turns.length ? "Reply…" : context || scope ? "Ask about this, or @ a source or skill…" : "Ask anything, or @ a source or skill…"}
@@ -1165,21 +1169,21 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
             />
           </div>
           <Hint text="Attach an image, PDF or text file" side="top">
-            <button className="icon-btn ask-attach" aria-label="Attach a file" onClick={() => void pickFiles()}>
-              <Paperclip size={14} aria-hidden="true" />
+            <button className={cn("icon-btn ask-attach", CHAT.icon())} aria-label="Attach a file" onClick={() => void pickFiles()}>
+              <Clip aria-hidden="true" />
             </button>
           </Hint>
           {busy ? (
             // While a reply is written the send button is Stop (ChatGPT, Claude, Notion AI).
             <Hint text="Stop" keys="tutor-stop" side="top">
-              <button className="ask-send stop" aria-label="Stop the reply" onClick={() => { chat.stop(); field.current?.focus(); }}>
-                <Stop size={14} aria-hidden="true" />
+              <button className={cn("ask-send stop", CHAT.stop())} aria-label="Stop the reply" onClick={() => { chat.stop(); field.current?.focus(); }}>
+                <StopIcon className="size-3 fill-current" aria-hidden="true" />
               </button>
             </Hint>
           ) : (
             <Hint text={input.trim() || !caseAnswer ? <>Send <kbd>↵</kbd></> : <>Send case answers <kbd>↵</kbd> in Case B</>} side="top">
-              <button className="ask-send" aria-label="Send" disabled={!(input.trim() || caseAnswer) || chat.attaching} onClick={() => input.trim() ? send(input, true) : sendCases()}>
-                <ArrowUp size={14} aria-hidden="true" />
+              <button className={cn("ask-send", CHAT.send())} aria-label="Send" disabled={!(input.trim() || caseAnswer) || chat.attaching} onClick={() => input.trim() ? send(input, true) : sendCases()}>
+                <Up aria-hidden="true" />
               </button>
             </Hint>
           )}
@@ -1410,14 +1414,14 @@ function ChatList({ chat, onPicked }: { chat: TutorChat; onPicked: () => void })
     <Popover.Root open={open} onOpenChange={(o) => { setOpen(o); setQuery(""); setSel(""); if (o) load(); }}>
       <Hint text="Your chats">
         <Popover.Trigger asChild>
-          <button className="tutor-title" aria-label={chat.current ? `Chats: ${title}` : "Chats"}>
+          <button className={cn("tutor-title", buttonVariants({ variant: "ghost", size: "sm" }), "h-7 max-w-full gap-1 px-2 font-medium")} aria-label={chat.current ? `Chats: ${title}` : "Chats"}>
             <span>{title}</span>
-            <CaretDown size={14} aria-hidden="true" />
+            <ChevronDown className="opacity-50" aria-hidden="true" />
           </button>
         </Popover.Trigger>
       </Hint>
       <Popover.Portal>
-        <Popover.Content className="popover menu tutor-chats" side="bottom" align="start" sideOffset={4} collisionPadding={8} onCloseAutoFocus={(e) => {
+        <Popover.Content className="popover menu tutor-chats ui rounded-lg border border-border bg-popover text-popover-foreground shadow-md" side="bottom" align="start" sideOffset={4} collisionPadding={8} onCloseAutoFocus={(e) => {
           if (!picked.current) return;
           picked.current = false;
           e.preventDefault();

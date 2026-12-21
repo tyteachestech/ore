@@ -5,6 +5,10 @@ import { channelName, level, toggle, useAmbience } from "./ambience";
 import { dots } from "./dots";
 import { Hint } from "./Hint";
 import { AMBER, ring, useCanvas } from "./Lamp";
+import { AudioLines } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { toggleVariants } from "@/components/ui/toggle";
+import { cn } from "@/lib/utils";
 
 /* The ambience radio (D254): a round button at the bottom left, the mole's twin at the bottom right (D160). Off until
    he picks a channel. While one plays, its icon glows amber in the button and a ring of dots breathes with the sound;
@@ -61,7 +65,7 @@ function Pads() {
         <Hint key={ch.id} text={<>{missing.includes(ch.id) ? `${ch.name}: no sound file` : ch.name}<kbd>{i + 1}</kbd></>} side="bottom">
           <button
             ref={(el) => void (refs.current[i] = el)}
-            className={`radio-pad${playing === ch.id ? " on" : ""}${loading === ch.id ? " loading" : ""}${missing.includes(ch.id) ? " missing" : ""}`}
+            className={cn(`radio-pad${playing === ch.id ? " on" : ""}${loading === ch.id ? " loading" : ""}${missing.includes(ch.id) ? " missing" : ""}`, toggleVariants({ variant: "outline" }), "h-auto shadow-none aria-pressed:border-brand/60 aria-pressed:bg-accent")}
             aria-label={ch.name}
             aria-pressed={playing === ch.id}
             onClick={() => void toggle(ch.id)}
@@ -81,7 +85,8 @@ function Pads() {
 const ORB = 52;
 /** Idle, the button is a plain grey speaker drawn like the pads' icons: no canvas, so it costs nothing at launch. */
 function Orb({ playing }: { playing: ChannelId | null }) {
-  if (!playing) return <svg className="radio-orb-dots" viewBox="0 0 16 16" width="26" height="26" aria-hidden="true"><path d={dots(ICONS.speaker)} /></svg>;
+  // Idle: shadcn's icon in the round outline button; playing, the channel's own drawing in its lamp light.
+  if (!playing) return <AudioLines className="radio-orb-dots size-5" aria-hidden="true" />;
   return <OrbPlaying playing={playing} />;
 }
 function OrbPlaying({ playing }: { playing: ChannelId }) {
@@ -125,7 +130,7 @@ export function Radio({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
       <Hint text="Ambience" keys="ambience" side="top">
         <Popover.Trigger asChild>
           <button
-            className={`radio-orb${playing ? " playing" : ""}`}
+            className={cn(`radio-orb${playing ? " playing" : ""}`, buttonVariants({ variant: "outline", size: "icon-lg" }), "fixed size-12 rounded-full border-input bg-popover text-muted-foreground shadow-md hover:bg-accent hover:text-foreground")}
             aria-label={playing ? `Ambience: ${channelName(playing)} playing` : "Ambience"}
             onPointerEnter={() => setHover(true)}
             onPointerLeave={() => setHover(false)}
@@ -137,7 +142,7 @@ export function Radio({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
       {playing && hover && !open && <Tag playing={playing} since={since} />}
       <Popover.Portal>
         <Popover.Content
-          className="popover radio"
+          className="popover radio ui rounded-xl border border-border bg-popover text-popover-foreground shadow-md"
           side="top"
           align="start"
           sideOffset={10}

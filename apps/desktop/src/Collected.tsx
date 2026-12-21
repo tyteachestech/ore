@@ -11,7 +11,7 @@ import { passagesIn } from "./text";
 import { rankScore } from "./match";
 import { focusQuietly, load, save } from "./util";
 import { QuestionsPanel, type QuestionsProps } from "./Questions";
-import { CircleHelp, FlaskConical, Gem, Highlighter, type LucideIcon } from "lucide-react";
+import { CircleHelp, FlaskConical, Gem, Highlighter, Plus as PlusIcon, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { headingAt, sourceHeadings } from "./source-headings";
@@ -276,12 +276,11 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
   const row = (i: "keep" | "card" | "apply") => (a: Annotation) => {
     const text = i === "apply" ? markText(a, "apply") : i === "card" || a.point ? markText(a, "keep") : "";
     const t = timeOf?.(a);
-    const Glyph = ICON[i];
     return (
       <WithMenu key={`${i}-${a.id}`} hold actions={actions ? () => actions(a) : []}>
         <div className="cp-line">
           <button className={`cp-row${a.point ? " point" : ""}`} onClick={() => onJump(a.id)}>
-            {!PHONE && <Glyph size={20} className={`cp-symbol ${i}`} aria-label={LABEL[i]} />}
+            {!PHONE && (() => { const Icon = LUCIDE[i]; return <Icon className={`cp-symbol ${i} size-4`} aria-label={LABEL[i]} />; })()}
             <span className="cp-text">{text || passage(a)}</span>
             {t && <span className="cp-time">{t}</span>}
           </button>
@@ -326,32 +325,34 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
     // A source may have only answered questions. Those marks still count, but
     // the next visit lists open questions only and needs the empty state.
     const onlyQuestions = kind === "question" || !anns.some((a) => hasMark(a, "card") || hasMark(a, "apply") || hasMark(a, "keep"));
-    const Glyph = kind && ICON[kind];
+    const Glyph = kind && LUCIDE[kind];
+    // shadcn's small ghost buttons for the tab's own tools.
+    const tool = "h-7 gap-1 px-2 text-muted-foreground hover:text-foreground";
     return (
       <div className={`cp in-context${find ? " filtering" : ""}`} ref={box} onKeyDown={onKey}>
-        <div className="cp-tools">
+        <div className="cp-tools gap-1">
           {kind && Glyph ? (
             <>
-              <span className="cp-kind"><Glyph className={`cp-symbol ${kind}`} size={18} aria-hidden="true" />{PLURAL[kind]}</span>
-              <button onClick={() => filterBy(null)}>Clear</button>
+              <span className="cp-kind gap-2 text-sm font-medium"><Glyph className={`cp-symbol ${kind} size-4`} aria-hidden="true" />{PLURAL[kind]}</span>
+              <Button variant="ghost" size="sm" className={tool} onClick={() => filterBy(null)}>Clear</Button>
             </>
           ) : (
             <>
               <Hint text="A key point of your own, from this spot" keys="card" side="left">
-                <button aria-label="Add a key point" onClick={() => onAdding(true)}><Plus size={12} weight="bold" aria-hidden="true" />Key point</button>
+                <Button variant="ghost" size="sm" className={tool} aria-label="Add a key point" onClick={() => onAdding(true)}><PlusIcon aria-hidden="true" />Key point</Button>
               </Hint>
               <Hint text="Ask a question" side="left">
-                <button aria-label="Ask a question" onClick={(e) => {
+                <Button variant="ghost" size="sm" className={tool} aria-label="Ask a question" onClick={(e) => {
                   // WebKit gives the click to the scroller. The field needs its real opener for Enter and Escape.
                   focusQuietly(e.currentTarget);
                   onAsk();
-                }}><Plus size={12} weight="bold" aria-hidden="true" />Question</button>
+                }}><PlusIcon aria-hidden="true" />Question</Button>
               </Hint>
               {fit !== "all" && anns.length > 0 && (
                 <MoreButton className="cp-filter" label="Filter by type" hint="Filter by type" icon="Filter"
                   actions={() => INTENTS.filter((i) => anns.some((a) => hasMark(a, i))).map((i) => {
-                    const Mark = ICON[i];
-                    return { id: i, label: PLURAL[i], icon: <Mark className={`cp-symbol ${i}`} />, run: () => filterBy(i) };
+                    const Mark = LUCIDE[i];
+                    return { id: i, label: PLURAL[i], icon: <Mark className={`cp-symbol ${i} size-4`} />, run: () => filterBy(i) };
                   })} />
               )}
             </>

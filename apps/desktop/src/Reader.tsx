@@ -4982,12 +4982,13 @@ function ReadingFor({ qs, onOpen }: { qs: NonNullable<Doc["prequestions"]>; onOp
   return (
     <HoverCard.Root openDelay={150} closeDelay={150}>
       <HoverCard.Trigger asChild>
-        <button className="collected-chip reading-for" onClick={onOpen}>
+        <Button variant="ghost" size="sm" className="collected-chip reading-for h-7 px-2 font-medium text-muted-foreground hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground" onClick={onOpen}>
           {readingFor(qs.length)}
-        </button>
+        </Button>
       </HoverCard.Trigger>
       <HoverCard.Portal>
-        <HoverCard.Content className="reading-for-card" side="bottom" align="end" sideOffset={6} collisionPadding={8} aria-label="What you’re reading for">
+        {/* shadcn's HoverCard look: a popover card, its list split by rules. */}
+        <HoverCard.Content className="reading-for-card ui rounded-lg border border-border bg-popover p-0 px-4 py-1 text-popover-foreground shadow-md [&_li+li]:border-t [&_li+li]:border-border [&_li]:py-2.5 [&_li]:text-sm [&_li_span]:text-muted-foreground" side="bottom" align="end" sideOffset={6} collisionPadding={8} aria-label="What you’re reading for">
           <ol>
             {qs.map((q, i) => (
               <li key={i}>
@@ -5170,7 +5171,7 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
     <section className={PHONE ? "preq" : "preq preq-steps"} ref={section}>
       {/* shadcn's Collapsible trigger: a ghost row whose chevron turns as it opens. */}
       <button className={cn("preq-head", onMac(buttonVariants({ variant: "ghost", size: "sm" }), "h-8 w-auto justify-start gap-1.5 px-2 -ml-2 text-sm font-medium text-muted-foreground hover:text-foreground active:transform-none"))} onClick={() => setOpen(!open)} aria-expanded={open}>
-        {PHONE ? <CaretRight className={`caret${open ? " open" : ""}`} size={12} aria-hidden="true" /> : <ChevronRight className={cn("caret size-4 transition-transform duration-150", open && "open rotate-90")} aria-hidden="true" />}
+        {PHONE ? <CaretRight className={`caret${open ? " open" : ""}`} size={12} aria-hidden="true" /> : <ChevronRight className={cn("caret size-4 transform-none transition-[rotate] duration-150", open && "open rotate-90")} aria-hidden="true" />}
         What do you already know?
         {waiting && <span className="quiet"><Working stage="write" label="Writing prequestions…" slow="Usually under a minute." /></span>}
       </button>
