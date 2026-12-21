@@ -141,6 +141,11 @@ journey("phone: Today in a library with nothing to read says to add a first sour
   await page.locator(".phone-app").waitFor();
   await page.locator(".empty-state").filter({ hasText: "Nothing to read yet. Add a link, any text, a file or a photo with +." }).waitFor();
   if (await page.getByText("Read something new").count()) throw new Error("Today says to read something new in a library with nothing to read");
+  // The empty library's own button opens Add (D-new-empty-start), and is a 44 pt tap.
+  const first = page.getByRole("button", { name: "Add your first source" });
+  if ((await first.boundingBox())!.height < 44) throw new Error("the empty library's button is under 44 pt");
+  await tap(page, first);
+  await page.locator(".add-link .field").waitFor();
 }, "phone");
 
 journey("phone: a Sources row is a small picture, the title, a line of how long it is and who made it, and its skills at the right (Matter)", async (page) => {

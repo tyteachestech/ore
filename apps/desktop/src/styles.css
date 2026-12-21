@@ -401,6 +401,11 @@ img.thumb { filter: brightness(0.86); }
 :is(.rehearsal textarea, .review-q pre, .review-q code, .review-q .katex) { text-wrap-style: auto; }
 .empty-state { color: var(--muted); max-width: 46ch; margin: 18vh auto 0; text-align: center; line-height: 1.7; }
 .empty-state b { color: var(--text); font-weight: 600; }
+/* An empty library's first screen (D-new-empty-start): the mole, the line, the button, one under the other. */
+.empty-start { display: flex; flex-direction: column; align-items: center; gap: 16px; margin: 14vh auto 0; }
+.empty-start > .empty-state { margin: 0; }
+.phone .empty-start { margin-top: 8vh; padding: 0 20px; }
+.phone .empty-start .pill-btn.home-go { height: 48px; }
 .empty-state .empty-out { color: var(--muted); }
 .empty-state.err .pill-btn { margin: 8px 0; }
 .reader > .empty-state.err { align-self: flex-start; max-height: calc(100% - 18vh - 8px); overflow: auto; }
@@ -2454,7 +2459,7 @@ button.home-plan:hover { color: var(--text); }
 .pick-row:active .pick-box { transform: translateY(1px); box-shadow: 0 1px 0 color-mix(in srgb, var(--skill) 55%, #000); }
 .review-pick-foot { display: flex; justify-content: flex-end; padding: 14px 12px 0; }
 .review-pick .pill-btn.home-go { height: 40px; padding: 0 22px; font-size: 14px; font-weight: 700; color: #0f2a19; }
-.home .pill-btn.home-go { height: 40px; padding: 0 22px; font-size: 14px; font-weight: 700; color: #0f2a19; }
+.home .pill-btn.home-go, .empty-start .pill-btn.home-go { height: 40px; padding: 0 22px; font-size: 14px; font-weight: 700; color: #0f2a19; }
 /* Back after days away (D365): the mole's line, and the short way in beside Start review, quieter
    than it (one primary per view). */
 .home-goal p.home-away { display: flex; align-items: center; gap: 6px; color: var(--text); }

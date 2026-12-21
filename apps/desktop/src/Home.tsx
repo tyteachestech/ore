@@ -103,10 +103,28 @@ export const comingBackHome = () => void (backHome = true);
 /** What a press on Home is not on, for it to be a click on empty space. */
 const BLANK_NOT = ".home-read, .home-skill, button, a, input, [role=menu], [role=dialog]";
 
-export function Home({ items, empty, skills, skillsLoading = false, recent, reload, blocked = false, onReview, onOpenSource: openSource, onOpenSkill: openSkill, onRefile, onCreateSkill, onSettings, sourceMenu, onRename, onCopy, skillMenu, onRetry, notify, manyMenu, onDragSkill, onDropOnSkill}: {
+/** An empty library's first screen (D-new-empty-start): the mole large, the one line that says what comes in, and
+ *  the button that adds it, so the first screen has something to press. The line is the caller's. */
+export function EmptyStart({ onAdd, children }: { onAdd?: () => void; children: ReactNode }) {
+  return (
+    <div className="empty-start">
+      <Mole size={PHONE ? 96 : 112} bare />
+      <p className="empty-state">{children}</p>
+      {onAdd && (
+        <button className="pill-btn home-go" onClick={onAdd}>
+          Add your first source
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function Home({ onAdd, items, empty, skills, skillsLoading = false, recent, reload, blocked = false, onReview, onOpenSource: openSource, onOpenSkill: openSkill, onRefile, onCreateSkill, onSettings, sourceMenu, onRename, onCopy, skillMenu, onRetry, notify, manyMenu, onDragSkill, onDropOnSkill}: {
   items: Item[];
   /** The library has no sources yet (loaded, not loading): Home says how to add the first. */
   empty?: boolean;
+  /** Opens Add: the empty library's button (D-new-empty-start). */
+  onAdd?: () => void;
   skills: Skill[];
   skillsLoading?: boolean;
   recent: string[];
@@ -529,9 +547,9 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
 
       {/* An empty library: the one thing to do next, as the empty source list says it. */}
       {empty && today && (
-        <p className="empty-state">
+        <EmptyStart onAdd={onAdd}>
           {PHONE ? "Nothing to read yet. Add a link, any text, a file or a photo with +." : <>Nothing to read yet. Paste a link, a file or any text with <b>{label(keys.add)}</b>, or drop files here.</>}
-        </p>
+        </EmptyStart>
       )}
 
       {/* Under Today, one column in the middle of the window (D445): what to read, then the skills. */}

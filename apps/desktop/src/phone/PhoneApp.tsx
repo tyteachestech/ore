@@ -1358,6 +1358,7 @@ function LibraryApp() {
               <PhoneFeed tick={feedTick} notify={notify} onOpen={openPost} onFollow={() => setFollowing(true)} refresh={feedRefresh} />
             ) : rootTab === "today" ? (
               <Home
+                onAdd={() => (setNaming(false), setAdding({}))}
                 items={items ?? []}
                 empty={items?.length === 0 && !waiting.length}
                 skills={skills}
