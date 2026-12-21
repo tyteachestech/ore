@@ -153,7 +153,7 @@
 [data-tone="done"] .card-icon { color: var(--c-green); }
 [data-tone="archived"] .card-icon { color: var(--muted); }
 .head-tab-after .view-menu { width: 22px; height: 22px; margin: 0; padding: 0; justify-content: center; }
-.list-bar { margin: 0 max(22px, calc((100% - 1120px) / 2)) 6px; padding: 6px 0 0; border-bottom: 1px solid var(--border); /* edge: shelf */ }
+.list-bar { margin: 0 max(22px, calc((100% - 880px) / 2)) 6px; padding: 6px 0 0; border-bottom: 1px solid var(--border); /* edge: shelf */ }
 .list-bar > :not(.head-tabs) { margin-bottom: 4px; }
 /* All sources has space to name the reading lists. The check by itself looked like Finish. */
 .source-bar { container: sources / inline-size; flex-wrap: wrap; row-gap: 8px; }

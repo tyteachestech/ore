@@ -59,7 +59,7 @@ journey("All sources: a row dragged onto a sidebar skill is filed there, and ⌘
   await row.scrollIntoViewIfNeeded();
   const from = (await row.boundingBox())!;
   const to = (await targets.nth(k).boundingBox())!;
-  await page.mouse.move(from.x + 60, from.y + from.height / 2);
+  await page.mouse.move(from.x + 26, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(from.x + 100, from.y + from.height / 2, { steps: 4 });
   await page.locator(".row-ghost").waitFor();
@@ -201,7 +201,7 @@ journey("All sources: a row dragged from a long list he has scrolled down still 
     });
     const was = await scrolled();
     if (!was) throw new Error("the list is not scrolled: the window is too tall for this journey");
-    await page.mouse.move(from.x + 60, from.y + from.height / 2);
+    await page.mouse.move(from.x + 26, from.y + from.height / 2);
     await page.mouse.down();
     await page.mouse.move(from.x + 100, from.y + from.height / 2, { steps: 4 });
     await page.locator(".row-ghost").waitFor();
@@ -241,6 +241,8 @@ journey("pinned sources: Move up and a drag put them in his order; ⌘Z takes a 
     await menu(AGENTS, "Pin to top");
     await menu(TESTING, "Pin to top");
     await until("pinned in the order pinned", async () => (await pinned()).join("|") === [AGENTS, TESTING].join("|"));
+    // A pinned row says so with a mark beside its title, and only a pinned row does.
+    if ((await page.getByRole("img", { name: "Pinned" }).count()) !== 2 || (await page.locator(".row:not(.pinned) .pin-mark").count()) !== 0) throw new Error("a pinned row has no pin mark, or an unpinned one has it");
     await menu(TESTING, "Move up");
     await loaded(page); // every slowed read has answered: one read before the move would have landed by now
     await page.evaluate(() => ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = undefined));
@@ -250,9 +252,9 @@ journey("pinned sources: Move up and a drag put them in his order; ⌘Z takes a 
     await until("⌘Z puts it back", async () => (await pinned()).join("|") === [AGENTS, TESTING].join("|"));
     const from = (await row(TESTING).boundingBox())!;
     const to = (await row(AGENTS).boundingBox())!;
-    await page.mouse.move(from.x + 60, from.y + from.height / 2);
+    await page.mouse.move(from.x + 26, from.y + from.height / 2);
     await page.mouse.down();
-    await page.mouse.move(from.x + 60, to.y + 4, { steps: 8 });
+    await page.mouse.move(from.x + 26, to.y + 4, { steps: 8 });
     await page.locator(".row-drop").waitFor();
     await page.mouse.up();
     await until("the drag puts it first", async () => (await pinned()).join("|") === [TESTING, AGENTS].join("|")).catch(async (e) => {
@@ -595,7 +597,7 @@ journey("list drag to select: a drag from beside the rows boxes the ones it cros
   await page.keyboard.press("Escape");
   await rows.nth(3).waitFor();
   // A drag that starts on a row carries the row (to file it on a skill), and boxes nothing.
-  await boxDrag(page, (await at(0)).x + 60, await mid(0), (await at(0)).x + 60, await mid(3), false); // on its picture
+  await boxDrag(page, (await at(0)).x + 26, await mid(0), (await at(0)).x + 26, await mid(3), false); // on its picture
   await page.locator(".row-ghost").waitFor();
   if ((await page.locator(".marquee").count()) || (await pickedRows(page)).length) throw new Error("a drag from a row drew the box");
   await page.mouse.up();
@@ -1649,6 +1651,7 @@ journey("All sources: a source with no picture shows its kind's icon bare, in th
     return { fill: getComputedStyle(none).backgroundColor, edge: getComputedStyle(none).outlineStyle, width: none.getBoundingClientRect().width, picture: picture?.getBoundingClientRect().width ?? null };
   });
   if (look.fill !== "rgba(0, 0, 0, 0)" || look.edge !== "none") throw new Error(`a source with no picture still sits in a box: ${JSON.stringify(look)}`);
-  // It keeps the picture's width, so titles line up (D77.3).
-  if (Math.abs(look.width - (look.picture ?? 96)) > 1) throw new Error(`titles no longer line up: ${JSON.stringify(look)}`);
+  // Beside a picture it keeps the picture's width, so titles line up (D77.3); in a list with no picture at all it
+  // takes only its own, so the title sits beside it.
+  if (Math.abs(look.width - (look.picture ?? 28)) > 1) throw new Error(`titles no longer line up: ${JSON.stringify(look)}`);
 });

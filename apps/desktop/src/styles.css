@@ -295,6 +295,8 @@ img.thumb { filter: brightness(0.86); }
 /* A source with no picture shows its kind's icon bare, as Home's rows do (D447): a grey box round it made
    a library without pictures a column of identical boxes. It keeps the picture's place, so titles line up in every list (D77.3). */
 :root:not(.phone) .list .row .thumb.none, :root:not(.phone) [cmdk-item] > .thumb.none { background: none; outline: none; color: var(--muted); }
+/* A list with no picture in it at all gives the icon only its own width, so the title sits beside it; one picture and every row keeps the picture's place (D77.3). */
+:root:not(.phone) .list:not(:has(img.thumb)) .row:not(.lesson):not(.post) .thumb.none { width: 28px; }
 .row:has(.row-main):not(.lesson):not(.post) { min-height: 70px; gap: 12px; }
 .list .row:not(.post) .row-main { gap: 2px; }
 /* Source names sit one step above the section heading, including while renaming. */
@@ -325,10 +327,10 @@ img.thumb { filter: brightness(0.86); }
 .row .snip mark { background: var(--keep); color: var(--text); border-radius: 2px; }
 .show-all { margin: 2px 0 0; padding: 4px 8px; border-radius: 6px; color: var(--muted); font-size: 13px; }
 .show-all:hover { color: var(--text); background: var(--bg-hover); }
-/* On a wide window the rows stop at Home's 1120px and sit centred, as Things and Notion cap a list: a title at
+/* On a wide window the rows stop at 880px (Tyler, 2026-12-21; they stopped at 1120px) and sit centred, as Things and Notion cap a list: a title at
    the far left and its ⋯ 1700px away at the far right read as two things (F298). The scroller
    still spans the pane, so its scrollbar stays at the window's edge. */
-.list { flex: 1; overflow-y: auto; overscroll-behavior: none; padding: 6px max(10px, calc((100% - 1144px) / 2)) var(--mole-room); }
+.list { flex: 1; overflow-y: auto; overscroll-behavior: none; padding: 6px max(10px, calc((100% - 904px) / 2)) var(--mole-room); }
 .row {
   display: flex; align-items: center; gap: 12px;
   height: var(--row); padding: 0 12px; border-radius: var(--radius);
@@ -357,7 +359,7 @@ img.thumb { filter: brightness(0.86); }
 .row.lesson .part { flex: none; width: 18px; margin-left: 20px; margin-right: -4px; text-align: right; color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
 .row.lesson .done-mark { flex: none; width: 8px; color: var(--faint); }
 .row.lesson.finished .title { color: var(--faint); }
-.row.pinned:not(:hover, .on, .sel) { background: rgba(255, 255, 255, 0.035); }
+.pin-mark { flex: none; width: 13px; height: 13px; margin-left: 6px; color: var(--faint); }
 /* On hover and selected rows, metadata steps up to muted (faint on selected is under 4.5:1). */
 .row:is(:hover, .on, .sel) :is(.kind, .sub, .snip, .col, .by, .course-next, .part), .note-menu-row.on .sub { color: var(--muted); }
 .chips { display: flex; gap: 4px; flex-wrap: wrap; }
