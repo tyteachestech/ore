@@ -12,6 +12,7 @@ import { TutorBubble } from "./Tutor";
 import { CartTip, oreFor } from "./CartTip";
 import { layer, sfx, type Sound } from "./sfx";
 import { still } from "./SideCursor";
+import { addsNothing } from "./adds-nothing";
 import { Hint } from "./Hint";
 import { askFirst, MoreButton } from "./Menu";
 import { inTextField, is, label, reviewDigit, useKeymap, type KeyId } from "./keys";
@@ -529,6 +530,9 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   const quoteFor = (i: number) => (marks?.[i] && grade?.evidence?.[i]) || "";
   const shown = hoverPoint ?? focusPoint;
   const shownQuote = shown === null ? "" : quoteFor(shown);
+  /** The passage says only what the answer already says (a Fact cut from one sentence): its words are left out
+   *  and its source and Open in source stay (D-new-answer-leads). */
+  const passageRepeats = !!passage && passage.quotes.length === 1 && addsNothing(passage.quotes[0]!.text, card?.answer ?? "");
 
   const suggested = card && phase === "checked" ? suggestedRating({
     kind: card.kind, answer, expected: card.answer, read, tried, grade, failed: !!gradeError, inHead, marks, remark, cued,
@@ -1207,7 +1211,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
 
             {phase === "checked" && (
               <>
-                {/* D367: his answer and the answer each on a surface of its own, the answer the brighter. */}
+                {/* D-new-answer-leads: his answer in quiet text, then the answer, the largest thing under the question. */}
                 {!inHead && !directAnswer && (
                   <div className="review-part">
                     <div className="quiz-kicker">Your answer</div>
@@ -1274,8 +1278,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                 )}
                 {sureMiss && <p className="quiz-sure-miss">You were sure about this one. Worth a careful look.</p>}
                 {passage && (
-                  <figure className="review-passage">
-                    {passage.quotes.length > 1 ? (
+                  <figure className="review-passage" data-bare={passageRepeats || undefined}>
+                    {passageRepeats ? null : passage.quotes.length > 1 ? (
                       <div className="review-quotes">
                         <Hint text="Previous passage" keys="passage-prev" side="top">
                           <button aria-label="Previous passage" disabled={quoteAt === 0} onClick={() => setQuoteAt(quoteAt - 1)}>

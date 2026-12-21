@@ -2628,20 +2628,19 @@ button.home-plan:hover { color: var(--text); }
 :is(.review-q, .review-answer) img { display: block; max-width: 100%; max-height: 50vh; height: auto; border-radius: 6px; }
 :is(.review-q, .review-answer) .katex-display { overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
 .review-grading { margin: 12px 0 0; }
-/* D367: once an exercise is answered, his answer and the answer each sit on a surface (the
-   answer the brighter, since it is what he reads against), and each key point is a row tinted by how it went:
-   green got, orange missed, plain until it is marked. Space parts them; no line does (D329). */
-.review-part { margin-top: 8px; padding: 14px 16px 16px; border-radius: 12px; background: var(--bg-raised); }
+/* D-new-answer-leads (amends D367): once an exercise is answered, his answer is quiet text and the answer under it
+   is the largest thing below the question; neither sits on a surface. Three stacked surfaces of equal weight set
+   the answer at half the question's size. Each key point is still a row tinted by how it went: green got, orange
+   missed, plain until it is marked. Space parts them; no line does (D329). */
+.review-part { margin-top: 18px; }
 :not(.review-part) + .review-part { margin-top: 22px; }
-.review-part[data-part="answer"] { background: var(--bg-active); }
-.review-part > .quiz-kicker { margin: 0 0 8px; }
-/* After a blank Fact only the correct answer remains. The two panels are for comparing what he wrote. */
-.review-card .review-part[data-direct] { margin-top: 18px; padding: 0; background: none; }
-.review-part[data-direct] .review-answer { font-size: 20px; line-height: 1.5; letter-spacing: -0.2px; color: var(--text-read); }
+.review-part > .quiz-kicker { margin: 0 0 6px; }
+.review-part .review-answer { font-size: 20px; line-height: 1.5; letter-spacing: -0.2px; color: var(--text); }
 .review-card .review-part[data-direct] ~ .review-passage { margin-top: 28px; padding: 0; background: none; }
 .review-part[data-direct] ~ .review-memory { padding-top: 18px; }
-.review-part[data-part="answer"] > .quiz-kicker { color: var(--muted); }
-.review-part > .quiz-yours { margin: 0; padding-left: 0; border-left: 0; }
+.review-part > .quiz-yours { margin: 0; padding-left: 0; border-left: 0; color: var(--muted); font-size: 14px; }
+/* A passage that only repeats the answer keeps its source and Open in source, without a surface. */
+:root .review .review-card > .review-passage[data-bare] { position: static; width: auto; margin: 14px 0 0; padding: 0; background: none; animation: none; }
 .review-part :is(pre, code) { background: var(--bg); }
 .review-card > .quiz-kicker { margin-top: 22px; }
 .review-card .quiz-points { gap: 4px; }
