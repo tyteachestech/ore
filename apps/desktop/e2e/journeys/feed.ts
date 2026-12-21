@@ -163,9 +163,14 @@ journey("feed: a post that opens slowly never takes him away from where he went 
     await page.getByRole("button", { name: /^Feed/ }).click();
     const post = page.locator(".row.post", { hasText: "A slow post" });
     await post.waitFor();
-    await page.evaluate(() => void ((window as unknown as Rigged).__ORE_SLOW = { feed: 1500 }));
+    const slow = (on: boolean) => page.evaluate((on) => void ((window as unknown as Rigged).__ORE_SLOW = on ? { feed: 1500 } : {}), on);
+    await slow(true);
     await post.click();
     await page.getByRole("button", { name: /^Home/ }).click();
+    // Only the post's own open is slowed: left on, the slow held back the `feed close` and the Feed's read after it
+    // as well, 1.5 s each, one after the other, and on a slow runner the three outran the wait below (5.3 s of its 5 s).
+    await until("the post's open is on its slow way back", () => isHeld(page, "feed"));
+    await slow(false);
     await loaded(page); // the slowed post has answered
     if (await page.locator(".doc-head h1").count()) throw new Error("the post opened over Home after he went there");
     // Asked for again after leaving and coming back while it still loads, it opens.
@@ -173,6 +178,7 @@ journey("feed: a post that opens slowly never takes him away from where he went 
     // (Read posts stay listed for this, as with the view's All.)
     await page.evaluate(() => localStorage.setItem("ore.feed.show", "all"));
     const other = page.locator(".row.post", { hasText: "Another post" });
+    await slow(true);
     await other.click();
     await page.getByRole("button", { name: /^Home/ }).click();
     await page.getByRole("button", { name: /^Feed/ }).click();

@@ -1,8 +1,11 @@
 import { matchQuestion, openLibrary } from "../../../../packages/core/src/index";
-import { BRIDGE, failNext, FIXTURES, hold, isHeld, journey, LIB, openSource, ore, select, settled, TESTING, unhold, until } from "../harness";
+import { BRIDGE, failNext, FIXTURES, hold, isHeld, journey, LIB, loaded, openSource, ore, select, settled, TESTING, unhold, until } from "../harness";
 
 journey("skill page Questions: each row is one Tab stop then its ⋯, and ↑ ↓ move between rows", async (page) => {
   await page.getByRole("button", { name: /^Learning/ }).first().click();
+  // Once the page has what it asked for: Trying now, above Questions, grows a line when his tries land, and a press
+  // on + that began before it was let go 19 px above the button, so no click came and no field (F2258).
+  await loaded(page);
   for (const q of ["Does spacing help with skills, not just facts?", "How long should a quiz gap be?"]) {
     await page.getByRole("button", { name: "Add a question" }).first().click();
     await page.getByLabel("New question").fill(q);
