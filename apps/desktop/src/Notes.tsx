@@ -435,7 +435,7 @@ export const foldsAt = (min: number) => min / 2;
 export function useSideWidth(key: string, initial: number, min = 280, { left = false, share = 0.6, cap = Infinity, fold }: { left?: boolean; share?: number; cap?: number; /** Dragged past its narrowest and let go: the panel closes, keeping the width it had. */ fold?: () => void } = {}) {
   const [vw, setVw] = useState(() => window.innerWidth);
   const extra = useSyncExternalStore(onExtra, () => (left ? 0 : sidebarExtra));
-  // 8px less for a panel on the right: the main panel stands that far in from the window's edge (D-new-raised-panel).
+  // 8px less for a panel on the right: the main panel stands that far in from the window's edge (D448).
   const clamp = (w: number) => clampSide(w, vw, { min, share, cap, less: extra + (left ? 0 : 8) });
   const [width, setWidth] = useState(() => {
     const w = Number(load(key));

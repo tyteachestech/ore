@@ -46,7 +46,7 @@ test("the note panel keeps its chosen width through a narrow window too", async 
   const note = await mount("ore.notewidth", 380, 280);
   expect(note.width()).toBe(700);
   await resize(900);
-  expect(note.width()).toBe(532); // 60% of 900, less the main panel's 8px inset (D-new-raised-panel)
+  expect(note.width()).toBe(532); // 60% of 900, less the main panel's 8px inset (D448)
   await resize(1280);
   expect(note.width()).toBe(700);
   await note.unmount();

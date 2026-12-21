@@ -39,7 +39,7 @@ test("every 1px edge left names its job", () => {
   expect([...untagged("styles.css"), ...untagged("retro.css")]).toEqual([]);
 });
 
-// D-new-raised-panel (amends D369): a floating layer keeps its one deep shadow and gains the faint edge every raised
+// D448 (amends D369): a floating layer keeps its one deep shadow and gains the faint edge every raised
 // surface has, drawn in --hair and nothing stronger.
 test("a floating layer has a shadow and only the faint raised edge", () => {
   const float = [...retro.matchAll(/--float:\s*([^;]+);/g)].at(-1)?.[1] ?? "";

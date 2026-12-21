@@ -18,7 +18,7 @@
 @font-face { font-family: "Geist Pixel Circle"; src: url("./fonts/GeistPixel-Circle.woff2") format("woff2"); font-weight: 400 900; font-display: block; }
 
 :root {
-  /* Near-black window, the work on a panel raised a step above it, three levels of text far apart (D-new-raised-panel,
+  /* Near-black window, the work on a panel raised a step above it, three levels of text far apart (D448,
      Tyler 2026-12-20: "as good as T3 Code, Linear and Raycast"; it replaces the one mid grey of every surface). */
   --bg: #0f0f10;
   --bg-side: #070708;
@@ -390,7 +390,7 @@
 .found { border-left: 0; padding-left: 0; gap: 12px; }
 .quiz-yours { border-left: 0; padding-left: 0; font-family: var(--font-read); color: var(--text-read); }
 
-/* The Mac's work stands on a panel raised over a near-black window (D-new-raised-panel; T3 Code, Linear and Raycast
+/* The Mac's work stands on a panel raised over a near-black window (D448; T3 Code, Linear and Raycast
    draw it this way): the sidebar is the window itself, the panel a step lighter with round corners and a faint edge.
    The edge is the one line this look adds: it is drawn only where one surface is raised over another (the panel, a
    floating layer, a field, a key cap), never round a thing that lies flat on its surface. */
