@@ -94,6 +94,19 @@ test("the phone speed report includes first launch even when every offline reope
   expect(uxReport([{ ...quick, article: 270 }], 1300).missed).toEqual(["article"]);
 });
 
+// F2164
+test("a Mac build's first launch is reported beside the limit but never refuses the install", () => {
+  const report = uxReport([{ ...quick, launch: 1763 }, quick, quick], undefined, { firstGates: false });
+  expect(report.rows.launch.samples).toEqual([quick.launch, quick.launch]);
+  expect(report.firstLaunch).toEqual({ ms: 1763, limit: 1500, over: true });
+  expect(report.missed).toEqual([]);
+  // Only the launch moves out: the first round's clicks still count, and so do later launches.
+  expect(uxReport([{ ...quick, launch: 1763, article: 260 }, quick], undefined, { firstGates: false }).missed).toEqual(["article"]);
+  expect(uxReport([quick, { ...quick, launch: 1600 }], undefined, { firstGates: false }).missed).toEqual(["launch"]);
+  expect(() => uxReport([{ ...quick, launch: 0 }, quick], undefined, { firstGates: false })).toThrow("launch");
+  expect(() => uxReport([quick], undefined, { firstGates: false })).toThrow("launch");
+});
+
 test("no result, a missing endpoint or a broken clock can never count as fast", () => {
   expect(() => uxReport([])).toThrow();
   for (const article of [NaN, -3, 0, Infinity, undefined as unknown as number]) {
