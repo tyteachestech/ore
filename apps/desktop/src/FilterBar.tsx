@@ -1,7 +1,8 @@
-import * as Popover from "@radix-ui/react-popover";
-import { Command } from "cmdk";
 import { useRef, useState, type ReactElement } from "react";
-import { CaretRight, Check, XSmall } from "./icons";
+import { Check, ChevronRight, ListFilter, X } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Button } from "@/components/ui/button";
 import { Hint } from "./Hint";
 import { more } from "./more";
 import type { Item, Skill } from "./ore";
@@ -33,7 +34,7 @@ function FilterPicker({ start, children, ...p }: Props & { start?: Field; childr
   const rows = field ? opts.map((o) => `v:${o.value}`) : fields.map((f) => f.id);
   const on = rows.includes(sel) ? sel : rows[0] ?? "";
   return (
-    <Popover.Root
+    <Popover
       open={open}
       onOpenChange={(o) => {
         setOpen(o);
@@ -44,18 +45,17 @@ function FilterPicker({ start, children, ...p }: Props & { start?: Field; childr
         } else if (settled(filters) !== filters) onChange(settled(filters));
       }}
     >
-      <Popover.Trigger asChild>{children}</Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content className="popover menu filter-menu" side="bottom" align="start" sideOffset={4} collisionPadding={8} onInteractOutside={() => (outside.current = true)}
+      <PopoverTrigger asChild>{children}</PopoverTrigger>
+        <PopoverContent className="popover menu filter-menu w-64 p-0" side="bottom" align="start" sideOffset={4} collisionPadding={8} onInteractOutside={() => (outside.current = true)}
           onCloseAutoFocus={(e) => {
             if (p.back && !outside.current) (e.preventDefault(), p.back());
             outside.current = false;
           }}
         >
           <Command label="Filter" loop shouldFilter={false} value={on} onValueChange={setSel}>
-            <Command.Input
+            <CommandInput
               ref={input}
-              className="menu-input"
+              className="menu-input font-sans"
               placeholder={meta ? `Find ${meta.plural}…` : "Filter by…"}
               value={query}
               onValueChange={setQuery}
@@ -67,31 +67,30 @@ function FilterPicker({ start, children, ...p }: Props & { start?: Field; childr
               }}
               autoFocus
             />
-            <Command.List ref={more}>
+            <CommandList ref={more} className="p-1">
               {fields.map((f) => (
-                <Command.Item key={f.id} value={f.id} onSelect={() => (setField(f.id), setQuery(""), input.current?.focus())}>
+                <CommandItem key={f.id} value={f.id} onSelect={() => (setField(f.id), setQuery(""), input.current?.focus())}>
                   <span className="menu-label">{f.label}</span>
-                  <CaretRight size={11} className="sub-caret" aria-hidden="true" />
-                </Command.Item>
+                  <ChevronRight className="sub-caret ml-auto" aria-hidden="true" />
+                </CommandItem>
               ))}
               {opts.map((o) => {
                 const k = field === "skill" ? skill(o.value) : undefined;
                 return (
-                  <Command.Item key={o.value} value={`v:${o.value}`} onSelect={() => (onChange(toggle(filters, field!, o.value, true)), input.current?.focus())}>
+                  <CommandItem key={o.value} value={`v:${o.value}`} onSelect={() => (onChange(toggle(filters, field!, o.value, true)), input.current?.focus())}>
                     {k && <SkillIcon icon={k.icon} color={k.color} dot className="palette-icon" />}
                     <span className="menu-label">{o.label}</span>
                     <span className="filter-n">{o.n}</span>
-                    <span className="check">{picked.includes(o.value) && <Check size={12} aria-hidden="true" />}</span>
-                  </Command.Item>
+                    <span className="check flex justify-end">{picked.includes(o.value) && <Check aria-hidden="true" />}</span>
+                  </CommandItem>
                 );
               })}
-              {field && !opts.length && <Command.Empty>No {meta!.plural} match</Command.Empty>}
-              {!field && !fields.length && <Command.Empty>No filters match</Command.Empty>}
-            </Command.List>
+              {field && !opts.length && <CommandEmpty>No {meta!.plural} match</CommandEmpty>}
+              {!field && !fields.length && <CommandEmpty>No filters match</CommandEmpty>}
+            </CommandList>
           </Command>
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+        </PopoverContent>
+    </Popover>
   );
 }
 
@@ -99,9 +98,10 @@ function FilterPicker({ start, children, ...p }: Props & { start?: Field; childr
 export function FilterButton(p: Props) {
   return (
     <FilterPicker {...p}>
-      <button className="filter-add" aria-label="Filter by kind, skill or author">
+      <Button variant="ghost" size="xs" className="filter-add m-0 font-sans text-xs text-muted-foreground" aria-label="Filter by kind, skill or author">
+        <ListFilter aria-hidden="true" />
         Filter
-      </button>
+      </Button>
     </FilterPicker>
   );
 }
@@ -113,7 +113,7 @@ export function FilterTags(p: Props) {
   return p.filters.map((f) => {
     const name = FIELDS.find((x) => x.id === f.field)!.label;
     return (
-      <span key={f.field} className="filter-tag">
+      <span key={f.field} className="filter-tag h-6 rounded-md border border-solid border-border bg-secondary font-sans text-xs text-secondary-foreground">
         <FilterPicker {...p} start={f.field}>
           <button className="filter-tag-open" aria-label={`${name}: ${summary(f, label(f.field))}`}>
             {summary(f, label(f.field))}
@@ -121,7 +121,7 @@ export function FilterTags(p: Props) {
         </FilterPicker>
         <Hint text={`Remove the ${name.toLowerCase()} filter`}>
           <button className="filter-tag-x" aria-label={`Remove the ${name.toLowerCase()} filter`} onClick={() => (p.onChange(p.filters.filter((x) => x !== f)), p.back?.())}>
-            <XSmall aria-hidden="true" />
+            <X className="size-3" aria-hidden="true" />
           </button>
         </Hint>
       </span>

@@ -1,4 +1,3 @@
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { opening, useOpening } from "./opening";
 import * as Popover from "@radix-ui/react-popover";
 import { Command } from "cmdk";
@@ -10,7 +9,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { pickRun, typeSelect } from "./typeahead";
-import { Article, CaretDown, Check, Plus, Tick, YoutubeLogo } from "./icons";
+import { Article, Check, YoutubeLogo } from "./icons";
 import { Hint } from "./Hint";
 import { Grow } from "./Grow";
 import { entries } from "./paste";
@@ -24,6 +23,18 @@ import { errorText, load, save, typedLast, type Notify } from "./util";
 import { useLate, Working } from "./Working";
 import { citeSources, copyCited } from "./cite";
 import { focusQuietly } from "./focus-near";
+// The Feed in the shadcn trial: its view menu, rows, errors and empty states on shadcn's parts.
+import { ChevronDown as LChevronDown, Plus as LPlus } from "lucide-react";
+import { Button as UiButton } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Empty as UiEmpty } from "@/components/ui/empty";
+import { Kbd as UiKbd } from "@/components/ui/kbd";
+import { cn } from "@/lib/utils";
+import { MENU_UI } from "./Skills";
+/** A post row on shadcn's Item look. */
+const POST_ROW = "rounded-md border border-solid border-transparent px-3 hover:bg-accent/50 [&.on]:bg-accent [&.sel]:bg-accent [&_.post-title]:font-sans [&_.post-title]:text-sm [&_.post-title]:font-medium [&.read_.post-title]:font-normal [&.read_.post-title]:text-muted-foreground [&_.kind]:text-xs [&_.kind]:text-muted-foreground [&_.when]:text-xs [&_.when]:text-muted-foreground [&_.thumb]:rounded-sm [&_.more]:rounded-md [&_.more]:text-muted-foreground [&_.more:hover]:bg-accent";
+const EMPTY = "empty-state mx-auto my-6 max-w-md gap-3 p-6 font-sans text-sm text-muted-foreground [&_.link]:p-0 [&_.link]:text-foreground [&_.link]:underline [&_.link]:underline-offset-4 [&_b]:font-medium [&_b]:text-foreground";
+const TRY = "pill-btn h-7 font-sans";
 
 export type { FeedPost };
 /** While the lines are being written (one AI call, well under a minute as a rule), the Feed is asked for them this often, at most this many times. */
@@ -94,7 +105,7 @@ function FirstFeed({ follow }: { follow: ReturnType<typeof useFirstFollow> }) {
   const { draft, field, busy, error, setError, submit } = follow;
   const [value, setValue] = useState(draft.current);
   return (
-    <form className="empty-state first-feed" aria-label="Follow a publication" onSubmit={(e) => (e.preventDefault(), void submit())}>
+    <form className="empty-state first-feed mx-auto my-10 flex max-w-md flex-col gap-3 rounded-xl border border-dashed border-border p-8 font-sans text-sm text-muted-foreground [&_h2]:m-0 [&_h2]:text-base [&_h2]:font-semibold [&_h2]:text-foreground [&_p]:m-0 [&_textarea]:rounded-md [&_textarea]:border [&_textarea]:border-solid [&_textarea]:border-input [&_textarea]:bg-input/30 [&_textarea]:px-3 [&_textarea]:py-1.5 [&_textarea]:text-sm [&_.first-feed-line]:gap-2 [&_.first-feed-line]:bg-transparent [&_.first-feed-line]:p-0" aria-label="Follow a publication" onSubmit={(e) => (e.preventDefault(), void submit())}>
       <h2>Follow your first publication</h2>
       <div className="first-feed-line">
         <Grow ref={field} value={value} aria-label="Link" inputMode="url" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
@@ -111,11 +122,11 @@ function FirstFeed({ follow }: { follow: ReturnType<typeof useFirstFollow> }) {
             }
           }}
         />
-        <Hint text={<>Follow <kbd>↵</kbd></>}>
-          <button className="pill-btn" disabled={!value.trim()} aria-disabled={busy}>{busy ? <Working label="Following…" /> : "Follow"}</button>
+        <Hint text={<>Follow <UiKbd>↵</UiKbd></>}>
+          <UiButton className="pill-btn font-sans" disabled={!value.trim()} aria-disabled={busy}>{busy ? <Working label="Following…" /> : "Follow"}</UiButton>
         </Hint>
       </div>
-      {error && <p id="follow-error" className="err" role="alert">{error}</p>}
+      {error && <p id="follow-error" className="err text-destructive" role="alert">{error}</p>}
       <p>New posts land here. Highlight a passage or write a note to save a post to your library.</p>
     </form>
   );
@@ -419,7 +430,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
         role="row"
         aria-selected={picked.length ? picked.includes(p.url) : current === p}
         aria-current={p.url === reading || undefined}
-        className={`row post${current === p ? " on" : ""}${p.url === reading ? " open" : ""}${picked.includes(p.url) ? " sel" : ""}${p.read ? " read" : ""}`}
+        className={cn(`row post${current === p ? " on" : ""}${p.url === reading ? " open" : ""}${picked.includes(p.url) ? " sel" : ""}${p.read ? " read" : ""}`, POST_ROW)}
         onClick={(e) => !(e.target as Element).closest("button") && clickRow(e, p)}
       >
         <span role="gridcell" className="cell">
@@ -465,31 +476,31 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
     </div>
   );
   const retry = loadError && (
-      <div className={data ? "feed-error err" : "empty-state err"} role="alert">
+      <div className={cn(data ? "feed-error err" : cn(EMPTY, "err flex flex-col items-center"), "font-sans text-sm text-destructive")} role="alert">
         <p>{loadError}</p>
-        <button className="pill-btn" aria-busy={trying} onClick={() => void retryRead()}>
+        <UiButton variant="outline" size="sm" className={TRY} aria-busy={trying} onClick={() => void retryRead()}>
           {trying ? "Trying again…" : "Try again"}
-        </button>
+        </UiButton>
       </div>
     );
   // The first read, when it takes a moment: an empty screen looked as if the Feed had not opened.
   let body: ReactNode;
-  if (!data) body = !loadError && slowOpen ? <div className="empty-state"><Working stage="read" label="Opening your feeds…" /></div> : null;
+  if (!data) body = !loadError && slowOpen ? <UiEmpty className={EMPTY}><Working stage="read" label="Opening your feeds…" /></UiEmpty> : null;
   // Later outlives every feed (D385): with none followed, Later still lists what he kept; once it holds nothing, the way to follow one comes back (F982).
   else if (!feeds.length && (view !== "later" || !data.posts.some((p) => p.later)))
     body = <FirstFeed follow={follow} />;
   else if (view === "later")
     body = shown.length ? grid(shown.map((p) => row(p, true))) : (
-      <div className="empty-state">
+      <UiEmpty className={EMPTY}><span>
         Nothing kept for later. <b>Read later</b> on a post ({label(keys["read-later"])}) keeps it here past its two weeks, until you have the time.
-      </div>
+      </span></UiEmpty>
     );
   else if (view === "recent")
     body = (
       <>
         {failing.map(retryLine)}
-        {shown.length ? grid(shown.map((p) => row(p, true))) : checking ? <div className="empty-state"><Working label="Checking your feeds…" /></div> : (
-          <div className="empty-state">{emptyRecent(data, show) === "read" ? <>All read. <button className="link" onClick={() => setShow("all")}>Show all</button> to see them again.</> : EMPTY_RECENT[emptyRecent(data, show) as "kept" | "none"]}</div>
+        {shown.length ? grid(shown.map((p) => row(p, true))) : checking ? <UiEmpty className={EMPTY}><Working label="Checking your feeds…" /></UiEmpty> : (
+          <UiEmpty className={EMPTY}><span>{emptyRecent(data, show) === "read" ? <>All read. <button className="link" onClick={() => setShow("all")}>Show all</button> to see them again.</> : EMPTY_RECENT[emptyRecent(data, show) as "kept" | "none"]}</span></UiEmpty>
         )}
       </>
     );
@@ -510,8 +521,8 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
                 <SkillPicker skills={skills} value={g.feed.skills} title={g.feed.title} onChange={(next) => refile(g.feed, next)} onCreate={onCreateSkill}>
                   {g.feed.skills.length ? <SkillChips ids={g.feed.skills} skills={skills} /> : (
                     // Where the posts he keeps from this feed are filed; shown on hover until one is set.
-                    <span className="add-dest feed-skill">
-                      <Plus size={12} weight="bold" aria-hidden="true" />
+                    <span className="add-dest feed-skill text-xs text-muted-foreground">
+                      <LPlus size={12} aria-hidden="true" />
                       Skill
                     </span>
                   )}
@@ -520,11 +531,11 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
               error={g.feed.error && (
                 <span className="feed-error">
                   <span className="err">{g.feed.error}</span>
-                  <button className="pill-btn" onClick={() => void check()} disabled={checking}>Try again</button>
+                  <UiButton variant="outline" size="xs" className={TRY} onClick={() => void check()} disabled={checking}>Try again</UiButton>
                 </span>
               )}
             >
-              {g.posts.length ? g.posts.map((p) => row(p, false)) : <div className="group-empty" role="row"><span role="gridcell">{checking && !g.feed.checked_at ? "Checking…" : show === "unread" ? "Nothing unread" : "No posts in the last two weeks"}</span></div>}
+              {g.posts.length ? g.posts.map((p) => row(p, false)) : <div className="group-empty px-3 py-2 font-sans text-xs text-muted-foreground" role="row"><span role="gridcell">{checking && !g.feed.checked_at ? "Checking…" : show === "unread" ? "Nothing unread" : "No posts in the last two weeks"}</span></div>}
             </FeedGroup>
           ))}
         </SortableContext>
@@ -533,16 +544,16 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
 
   return (
     <>
-      <div className="list-bar">
+      <div className="list-bar gap-3 border-b-0 pt-4 pb-2">
         <FeedViewMenu view={view} show={show} setView={setView} setShow={setShow} onPick={() => listRef.current && focusQuietly(listRef.current)} check={checking ? undefined : () => void check()} />
         {checking && !!shown.length && <Working label="Checking…" />}
       </div>
       {checkError && (
-        <div className="feed-error" role="alert">
-          <span className="err">Couldn’t check for new posts: {checkError}</span>
-          <button className="pill-btn" onClick={() => void check()} disabled={checking}>
+        <div className="feed-error flex items-center gap-3 font-sans text-sm" role="alert">
+          <span className="err text-destructive">Couldn’t check for new posts: {checkError}</span>
+          <UiButton variant="outline" size="sm" className={TRY} onClick={() => void check()} disabled={checking}>
             {checking ? "Trying again…" : "Try again"}
-          </button>
+          </UiButton>
         </div>
       )}
       {/* Right-click on the list offers its create action (Finder's New Folder), as the sources list does. */}
@@ -593,7 +604,7 @@ function FeedGroup({ feed, menu, renaming, onRename, onCancelRename, skillsPicke
   return (
     <div ref={setNodeRef} role="rowgroup" aria-label={feed.title} className={`feed-group${isDragging ? " slot" : ""}`} style={{ transform: CSS.Translate.toString(transform), transition }}>
       <WithMenu actions={menu}>
-        <div className="list-group feed-head" role="row" data-feed={feed.url} ref={setActivatorNodeRef} {...a11y} {...listeners}>
+        <div className="list-group feed-head px-3 pt-4 pb-1 font-sans text-xs font-medium text-muted-foreground [&_.feed-name]:text-sm [&_.feed-name]:text-foreground" role="row" data-feed={feed.url} ref={setActivatorNodeRef} {...a11y} {...listeners}>
           <span role="gridcell" className="cell">
           {renaming ? (
             <TitleField value={feed.title} label="Feed name" onSave={onRename} onClose={onCancelRename} />
@@ -627,7 +638,7 @@ function MuteWords({ feed, at, align, onMute, onClose }: { feed: FeedInfo; at: D
     <Popover.Root open onOpenChange={(o) => !o && onClose()}>
       <Popover.Anchor virtualRef={{ current: { getBoundingClientRect: () => at } }} />
       <Popover.Portal>
-        <Popover.Content className="popover menu mute-words" aria-label={`Mute words in ${feed.title}`} side="bottom" align={align} sideOffset={4} collisionPadding={8} onKeyDown={keepKeysIn} onCloseAutoFocus={(e) => e.preventDefault()}>
+        <Popover.Content className={cn("popover menu mute-words", MENU_UI)} aria-label={`Mute words in ${feed.title}`} side="bottom" align={align} sideOffset={4} collisionPadding={8} onKeyDown={keepKeysIn} onCloseAutoFocus={(e) => e.preventDefault()}>
           <Command label="Mute words" loop shouldFilter={false}>
             <Command.Input className="menu-input" placeholder="Mute a word or phrase…" value={query} onValueChange={setQuery} maxLength={80} autoFocus />
             <Command.List>
@@ -655,64 +666,51 @@ function MuteWords({ feed, at, align, onMute, onClose }: { feed: FeedInfo; at: D
 function FeedViewMenu({ view, show, setView, setShow, onPick, check }: { view: View; show: Show; setView: (v: View) => void; setShow: (s: Show) => void; onPick: () => void; /** Checks the feeds for new posts now; none while a check runs. */ check?: () => void }) {
   const choseView = useRef(false);
   const item = (value: string, text: string) => (
-    <DropdownMenu.RadioItem value={value} className="menu-item check">
-      <span className="menu-tick">
-        <DropdownMenu.ItemIndicator>
-          <Tick />
-        </DropdownMenu.ItemIndicator>
-      </span>
+    <DropdownMenuRadioItem value={value} className="menu-item check">
       <span className="menu-label">{text}</span>
-    </DropdownMenu.RadioItem>
+    </DropdownMenuRadioItem>
   );
   return (
-    <DropdownMenu.Root modal={false}>
+    <DropdownMenu modal={false}>
       <Hint text="Show recent posts, posts by feed or the ones kept for later">
-        <DropdownMenu.Trigger asChild>
-          <button className="view-menu">
+        <DropdownMenuTrigger asChild>
+          <UiButton variant="ghost" size="sm" className="view-menu m-0 h-8 gap-1.5 px-2 font-sans [&_h2]:m-0 [&_h2]:font-sans [&_h2]:text-base [&_h2]:font-semibold [&_h2]:text-foreground [&_.view-sub]:text-sm [&_.view-sub]:font-normal [&_.view-sub]:text-muted-foreground">
             <h2>{VIEWS[view]}</h2>
             {show === "all" && view !== "later" && <span className="view-sub">All</span>}
-            <CaretDown size={11} weight="bold" aria-hidden="true" />
-          </button>
-        </DropdownMenu.Trigger>
+            <LChevronDown className="text-muted-foreground" aria-hidden="true" />
+          </UiButton>
+        </DropdownMenuTrigger>
       </Hint>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content className="popover menu-list" align="start" sideOffset={4} collisionPadding={8}
-          onCloseAutoFocus={(e) => {
-            // A view picks the posts for ↓. Esc still returns to the button. Don't take back
-            // focus if he's already moved it elsewhere before Radix closes (F1481).
-            if (!choseView.current) return;
-            choseView.current = false;
-            e.preventDefault();
-            if (document.activeElement === document.body) onPick();
-          }}
-        >
-          <DropdownMenu.RadioGroup value={view} onValueChange={(v) => (choseView.current = true, setView(v as View))}>
-            {item("recent", "Recent")}
-            {item("byfeed", "By feed")}
-            {item("later", "Later")}
-          </DropdownMenu.RadioGroup>
-          {/* Later lists every post kept for later, read or not: Unread / All has nothing to switch there. */}
-          {view !== "later" && <DropdownMenu.Separator className="menu-sep" />}
-          {/* Toggling keeps the menu open so he sees the list change (Linear's display options). */}
-          {view !== "later" && <DropdownMenu.RadioGroup value={show} onValueChange={(v) => setShow(v as Show)}>
-            {(["unread", "all"] as const).map((v) => (
-              <DropdownMenu.RadioItem key={v} value={v} className="menu-item check" onSelect={(e) => e.preventDefault()}>
-                <span className="menu-tick">
-                  <DropdownMenu.ItemIndicator>
-                    <Tick />
-                  </DropdownMenu.ItemIndicator>
-                </span>
-                <span className="menu-label">{v === "unread" ? "Unread" : "All"}</span>
-              </DropdownMenu.RadioItem>
-            ))}
-          </DropdownMenu.RadioGroup>}
-          <DropdownMenu.Separator className="menu-sep" />
-          <DropdownMenu.Item className="menu-item check" disabled={!check} onSelect={check}>
-            <span className="menu-tick" />
-            <span className="menu-label">{check ? "Check for new posts" : "Checking…"}</span>
-          </DropdownMenu.Item>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+      <DropdownMenuContent className="popover menu-list w-52" align="start" sideOffset={4} collisionPadding={8}
+        onCloseAutoFocus={(e) => {
+          // A view picks the posts for ↓. Esc still returns to the button. Don't take back
+          // focus if he's already moved it elsewhere before Radix closes (F1481).
+          if (!choseView.current) return;
+          choseView.current = false;
+          e.preventDefault();
+          if (document.activeElement === document.body) onPick();
+        }}
+      >
+        <DropdownMenuRadioGroup value={view} onValueChange={(v) => (choseView.current = true, setView(v as View))}>
+          {item("recent", "Recent")}
+          {item("byfeed", "By feed")}
+          {item("later", "Later")}
+        </DropdownMenuRadioGroup>
+        {/* Later lists every post kept for later, read or not: Unread / All has nothing to switch there. */}
+        {view !== "later" && <DropdownMenuSeparator className="menu-sep" />}
+        {/* Toggling keeps the menu open so he sees the list change (Linear's display options). */}
+        {view !== "later" && <DropdownMenuRadioGroup value={show} onValueChange={(v) => setShow(v as Show)}>
+          {(["unread", "all"] as const).map((v) => (
+            <DropdownMenuRadioItem key={v} value={v} className="menu-item check" onSelect={(e) => e.preventDefault()}>
+              <span className="menu-label">{v === "unread" ? "Unread" : "All"}</span>
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>}
+        <DropdownMenuSeparator className="menu-sep" />
+        <DropdownMenuItem className="menu-item check" disabled={!check} onSelect={check}>
+          <span className="menu-label">{check ? "Check for new posts" : "Checking…"}</span>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

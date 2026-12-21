@@ -1,13 +1,15 @@
 import { Archive, ImportanceFocus, ImportanceLight, ImportanceNormal, type Icon } from "./icons";
 import type { MenuAction } from "./Menu";
-import type { Item, Priority, Skill } from "./ore";
+import { PHONE, type Item, type Priority, type Skill } from "./ore";
+import { Archive as LArchive, SignalHigh, SignalLow, SignalMedium } from "lucide-react";
 
 /** D173: how much a skill matters to him, as Linear's priority (its bars, its menu). Focus keeps its cards
  *  best and ranks them first; Light, what a new skill starts as, keeps fewer cards and lets them wait. */
 export const LEVELS: { p: Priority; label: string; Icon: Icon }[] = [
-  { p: "P1", label: "Focus", Icon: ImportanceFocus },
-  { p: "P2", label: "Normal", Icon: ImportanceNormal },
-  { p: "P3", label: "Light", Icon: ImportanceLight },
+  // The Mac in the shadcn trial draws Lucide's signal bars, as Linear's priority does.
+  { p: "P1", label: "Focus", Icon: PHONE ? ImportanceFocus : (SignalHigh as unknown as Icon) },
+  { p: "P2", label: "Normal", Icon: PHONE ? ImportanceNormal : (SignalMedium as unknown as Icon) },
+  { p: "P3", label: "Light", Icon: PHONE ? ImportanceLight : (SignalLow as unknown as Icon) },
 ];
 
 /** A skill's level; an older skill with none written reads as Normal, as core does. */
@@ -15,7 +17,7 @@ export const levelOf = (s: Skill) => LEVELS.find((l) => l.p === (s.priority ?? "
 
 /** The level's icon, or the archive box once the skill is archived. */
 export const ImportanceIcon = ({ skill, size = 16 }: { skill: Skill; size?: number }) => {
-  const I = skill.archived ? Archive : levelOf(skill).Icon;
+  const I = skill.archived ? (PHONE ? Archive : (LArchive as unknown as Icon)) : levelOf(skill).Icon;
   return <I size={size} aria-hidden="true" />;
 };
 

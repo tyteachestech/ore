@@ -4,14 +4,23 @@ import { isDrafting } from "./drafting";
 import { addedAgain, importHistory } from "./import-actions";
 import { sourceLists } from "./source-rows";
 import { ranked } from "./match";
-import { Eye, Archive, CaretDown, CaretRight, Check, Folder, GraduationCap, Pin, Tick, MagnifyingGlass, QuestionMark, X } from "./icons";
+import { Folder, X } from "./icons";
 import { ArrowLeft, ArrowRight, PanelLeft, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ThumbLine } from "./Ring";
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { HeadTabs, type HeadTab } from "./HeadTabs";
-import { PixelBook } from "./PixelIcon";
+// The source list in the shadcn trial: its tabs, bar and rows on shadcn's parts, Lucide for their chrome.
+import { Archive as LArchive, BookOpen as LBookOpen, Check as LCheck, ChevronDown as LChevronDown, ChevronRight as LChevronRight, CircleHelp as LCircleHelp, GraduationCap as LGraduationCap, Pin as LPin, Eye as LEye, Search as LSearch } from "lucide-react";
+import { Button as UiButton } from "@/components/ui/button";
+import { DropdownMenu as UiDropdownMenu, DropdownMenuCheckboxItem as UiCheckboxItem, DropdownMenuContent as UiMenuContent, DropdownMenuTrigger as UiMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Item as UiItem } from "@/components/ui/item";
+import { Kbd as UiKbd } from "@/components/ui/kbd";
+import { Empty as UiEmpty } from "@/components/ui/empty";
+/** A source row on shadcn's Item: hover tint, the keyboard's row and the pick lit, the picture in a rounded box. */
+const ROW_UI = "m-0 flex-nowrap gap-3 px-3 py-2 shadow-none hover:bg-accent/50 [&.on]:bg-accent [&.sel]:bg-accent [&.dragged]:opacity-50 [&_.title]:text-sm [&_.title]:font-medium [&_.title]:text-foreground [&_.by]:text-xs [&_.by]:text-muted-foreground [&_.kind-line]:text-xs [&_.kind-line]:tracking-normal [&_.kind-line]:text-muted-foreground [&_.snip]:text-xs [&_.snip]:text-muted-foreground [&_.col]:text-xs [&_.col]:text-muted-foreground [&_.thumb-at]:rounded-md [&_.thumb-at]:ring-1 [&_.thumb-at]:ring-border [&_.thumb]:rounded-none [&_.thumb]:outline-none [&_.thumb.none]:bg-muted [&_.thumb.none]:text-muted-foreground [.list:not(:has(img.thumb))_&_.thumb.none]:size-9 [.list:not(:has(img.thumb))_&_.thumb.none]:rounded-md [&_.pin-mark]:text-muted-foreground [&_.more]:rounded-md [&_.more]:text-muted-foreground [&_.more:hover]:bg-accent [&_.more:hover]:text-foreground";
+/** An empty or failed list, said in the middle of it (shadcn's Empty). */
+const EMPTY_UI = "empty-state mx-auto my-6 max-w-md gap-3 p-6 text-sm text-muted-foreground [&_.link]:p-0 [&_.link]:text-foreground [&_.link]:underline [&_.link]:underline-offset-4";
 import { DndContext, useDraggable, useSensor, useSensors, type DragMoveEvent } from "@dnd-kit/core";
 import { RowSensor } from "./drag";
 import { blankStart, dragRows, type RowPick } from "./marquee";
@@ -113,46 +122,38 @@ const added = (iso: string) => {
  *  there is any. The compact skill view keeps its row options in the open tab. */
 function ViewMenu({ status, archived, go, after }: { status: Tab; archived: boolean; go: (s: Tab, focusList?: boolean) => void; after?: ReactNode }) {
   const views: HeadTab<Tab>[] = [
-    { id: "toread", label: "To read", icon: PixelBook, tone: "read", keys: "go-toread" },
-    { id: "done", label: "Done", icon: Check, tone: "done", keys: "go-done" },
-    ...(archived || status === "archived" ? [{ id: "archived" as Tab, label: "Archived", icon: Archive, tone: "archived" }] : []),
+    { id: "toread", label: "To read", icon: LBookOpen, tone: "read", keys: "go-toread" },
+    { id: "done", label: "Done", icon: LCheck, tone: "done", keys: "go-done" },
+    ...(archived || status === "archived" ? [{ id: "archived" as Tab, label: "Archived", icon: LArchive, tone: "archived" }] : []),
   ];
   return <HeadTabs label="Sources shown" tabs={views} value={status} onChange={(s) => go(s, false)} after={after} />;
 }
 
 function RowDetails({ details, toggle, compact }: { details: Detail[]; toggle: (d: Detail) => void; compact: boolean }) {
   return (
-    <DropdownMenu.Root modal={false}>
+    <UiDropdownMenu modal={false}>
       <Hint text="Which details each row shows">
-        <DropdownMenu.Trigger asChild>
-          <button className="view-menu" aria-label="Row details">
-            {!compact && "Row details"}
-            {compact ? <Eye size={14} aria-hidden="true" /> : <CaretDown size={11} weight="bold" aria-hidden="true" />}
-          </button>
-        </DropdownMenu.Trigger>
+        <UiMenuTrigger asChild>
+          <UiButton variant="ghost" size={compact ? "icon-sm" : "sm"} className={cn("view-menu m-0 font-sans text-muted-foreground", compact ? "size-7" : "h-8 gap-1.5 px-2.5 text-[13px]")} aria-label="Row details">
+            {compact ? <LEye aria-hidden="true" /> : <>Row details<LChevronDown className="opacity-60" aria-hidden="true" /></>}
+          </UiButton>
+        </UiMenuTrigger>
       </Hint>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content className="popover menu-list" align="start" sideOffset={4} collisionPadding={8}>
-          {/* Linear's Display properties: toggling keeps the menu open so he sees the rows change. */}
-          {DETAILS.map((c) => (
-            <DropdownMenu.CheckboxItem
-              key={c.id}
-              className="menu-item check"
-              checked={details.includes(c.id)}
-              onSelect={(e) => e.preventDefault()}
-              onCheckedChange={() => toggle(c.id)}
-            >
-              <span className="menu-tick">
-                <DropdownMenu.ItemIndicator>
-                  <Tick />
-                </DropdownMenu.ItemIndicator>
-              </span>
-              <span className="menu-label">{c.label}</span>
-            </DropdownMenu.CheckboxItem>
-          ))}
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+      <UiMenuContent className="popover menu-list w-44" align="end" sideOffset={4} collisionPadding={8}>
+        {/* Linear's Display properties: toggling keeps the menu open so he sees the rows change. */}
+        {DETAILS.map((c) => (
+          <UiCheckboxItem
+            key={c.id}
+            className="menu-item check"
+            checked={details.includes(c.id)}
+            onSelect={(e) => e.preventDefault()}
+            onCheckedChange={() => toggle(c.id)}
+          >
+            <span className="menu-label">{c.label}</span>
+          </UiCheckboxItem>
+        ))}
+      </UiMenuContent>
+    </UiDropdownMenu>
   );
 }
 
@@ -1986,6 +1987,7 @@ export function App() {
     const acts = () => (live.current.picked.includes(r.id) && live.current.many.length > 1 ? live.current.manyActions() : live.current.rowActions(r));
     return (
       <WithMenu actions={acts}>
+      <UiItem asChild size="sm" className={ROW_UI}>
       <DragRow
         id={r.id}
         dragged={dragged}
@@ -1998,7 +2000,7 @@ export function App() {
         {lesson && <span className="part">{r.course!.part}</span>}
         {lesson && (r.status === "done" ? (
           <Hint text="Done">
-            <Check className="done-mark" size={11} weight="bold" aria-label="Done" />
+            <LCheck className="done-mark" size={12} strokeWidth={2.5} aria-label="Done" />
           </Hint>
         ) : (
           <span className="done-mark" aria-hidden="true" />
@@ -2023,7 +2025,7 @@ export function App() {
             <span className="row-line">
               <span className="title">{r.title}</span>
               {/* Why this row is above newer ones: he pinned it (a mark, not a tint, which read as a stale selection). */}
-              {r.pinned_at && <Pin className="pin-mark" size={12} aria-label="Pinned" />}
+              {r.pinned_at && <LPin className="pin-mark" size={12} aria-label="Pinned" />}
             </span>
             {r.unavailable ? (
               <span className="snip">Unavailable</span>
@@ -2052,7 +2054,7 @@ export function App() {
         {onSkillPage && mayAnswer.has(r.id) && (
           <Hint text={<span className="hint-q">{mayAnswer.get(r.id)!.map((t, i) => <span key={i}>{t}</span>)}</span>} side="top">
             <span className="row-q" role="img" aria-label={`May answer: ${mayAnswer.get(r.id)!.join("; ")}`}>
-              <QuestionMark size={16} aria-hidden="true" />
+              <LCircleHelp size={16} aria-hidden="true" />
             </span>
           </Hint>
         )}
@@ -2060,6 +2062,7 @@ export function App() {
         {detailCols(r, [r.captured_at])}
         <MoreButton label={pickN > 1 ? `Actions for ${count(pickN, "source")}` : `Actions for ${r.title}`} actions={acts} hoverOnly inRow />
       </DragRow>
+      </UiItem>
       </WithMenu>
     );
   };
@@ -2072,6 +2075,7 @@ export function App() {
     const cover = courseThumb(c.lessons);
     return (
       <WithMenu key={key} actions={courseActions(c)}>
+      <UiItem asChild size="sm" className={ROW_UI}>
       <DragRow
         id={key}
         dragged={rowDrag?.course?.id === c.id}
@@ -2091,7 +2095,7 @@ export function App() {
             }}
             data-no-drag
           >
-            <CaretRight size={11} weight="bold" aria-hidden="true" />
+            <LChevronRight size={14} aria-hidden="true" />
           </button>
         </Hint>
         {/* The course's own picture, else its first lesson's that has one, like any source; else a cap. */}
@@ -2099,7 +2103,7 @@ export function App() {
           <Thumb item={cover} iconSize={16} />
         ) : (
           <span className="thumb none" aria-hidden="true">
-            <GraduationCap size={16} />
+            <LGraduationCap size={16} />
           </span>
         )}
         {renamingRow === key ? (
@@ -2123,6 +2127,7 @@ export function App() {
         {detailCols({ url: c.url ?? c.lessons[0]?.url }, c.lessons.map((l) => l.captured_at))}
         <MoreButton label={`Actions for ${c.title}`} actions={courseActions(c)} hoverOnly inRow />
       </DragRow>
+      </UiItem>
       </WithMenu>
     );
   };
@@ -2152,28 +2157,30 @@ export function App() {
       onKeyDown={onListKey}
       onPointerMove={() => keyed && setKeyed(false)}
     >
-      {waitingForList && listLate && <div className="empty-state"><Working stage={sourcesReady ? "search" : "read"} label={sourcesReady ? "Searching sources…" : "Loading sources…"} /></div>}
+      {waitingForList && listLate && <UiEmpty className={EMPTY_UI}><Working stage={sourcesReady ? "search" : "read"} label={sourcesReady ? "Searching sources…" : "Loading sources…"} /></UiEmpty>}
       {listError && (
-        <div className="empty-state err" role="alert">
-          <p>{listError}</p>
+        <UiEmpty className={cn(EMPTY_UI, "err")} role="alert">
+          <p className="m-0 text-destructive">{listError}</p>
           {/* After he fixes it in Terminal, the list comes back without a relaunch. */}
-          <button className="pill-btn" onClick={() => { setSourcesReady(false); setListError(null); reload(); }}>
+          <UiButton variant="outline" size="sm" className="pill-btn font-sans" onClick={() => { setSourcesReady(false); setListError(null); reload(); }}>
             Try again
-          </button>
-        </div>
+          </UiButton>
+        </UiEmpty>
       )}
       {!listError && sourcesReady && !q && rows.length === 0 && (filters.length ? (
-        <div className="empty-state">
-          Nothing in {TABS.find((s) => s.id === status)?.label ?? "Archived"} matches these filters. <button className="link" onClick={() => setFilters([])}>Clear them</button>
-        </div>
-      ) : status === "toread" && items?.length === 0 ? <EmptyStart onAdd={() => setAdding(true)}>{empty(status, keys)}</EmptyStart> : <div className="empty-state">{empty(status, keys)}</div>)}
-      {q && hits.q === q && hits.error && <div className="empty-state err" role="alert">Couldn’t search the text: {hits.error} Titles still filter.</div>}
+        <UiEmpty className={EMPTY_UI}>
+          <span>Nothing in {TABS.find((s) => s.id === status)?.label ?? "Archived"} matches these filters. <button className="link" onClick={() => setFilters([])}>Clear them</button></span>
+        </UiEmpty>
+      ) : status === "toread" && items?.length === 0 ? <EmptyStart onAdd={() => setAdding(true)}>{empty(status, keys)}</EmptyStart> : <UiEmpty className={EMPTY_UI}><span>{empty(status, keys)}</span></UiEmpty>)}
+      {q && hits.q === q && hits.error && <UiEmpty className={cn(EMPTY_UI, "err text-destructive")} role="alert">Couldn’t search the text: {hits.error} Titles still filter.</UiEmpty>}
       {!listError && sourcesReady && q && hits.q === q && !hits.error && rows.length === 0 && (
-        <div className="empty-state">
+        <UiEmpty className={EMPTY_UI}>
+          <span>
           Nothing in {TABS.find((s) => s.id === status)?.label ?? "Archived"} matches “{q}”.{" "}
           {elsewhere.map((t) => <Fragment key={t.id}><button className="link" onClick={() => go(t.id)}>{t.n} in {t.label}</button>{" "}</Fragment>)}
           <button className="link" onClick={() => setQuery("")}>Clear the search</button>
-        </div>
+          </span>
+        </UiEmpty>
       )}
       {/* A grid, not a listbox: a row holds its own controls (chips, ⋯), which an option may not (ARIA's layout grid). */}
       {rows.length > 0 && <div role="grid" aria-multiselectable="true" aria-label="Sources">
@@ -2213,9 +2220,9 @@ export function App() {
         }}
         onDragCancel={() => (setRowDrag(null), setPinDrop(null))}
       >
-        {q && byTitle.length > 0 && byText.length > 0 && <div className="list-group">Title</div>}
+        {q && byTitle.length > 0 && byText.length > 0 && <div className="list-group px-3 pt-3 pb-1 font-sans text-xs font-medium text-muted-foreground">Title</div>}
         {q ? byTitle.map((r) => row(r)) : lines.map(line)}
-        {byText.length > 0 && <div className="list-group">In the text, highlights or notes</div>}
+        {byText.length > 0 && <div className="list-group px-3 pt-3 pb-1 font-sans text-xs font-medium text-muted-foreground">In the text, highlights or notes</div>}
         {byText.map((r) => row(r))}
         {pinDrop && <div className="row-drop" style={{ left: pinDrop.left, top: pinDrop.y - 1, width: pinDrop.width }} />}
         {rowDrag && (
@@ -2227,9 +2234,9 @@ export function App() {
       </DndContext>
       </div>}
       {onSkillPage && !q && groups.length > SKILL_CAP && (
-        <button className="show-all" onClick={() => setShowAll(!showAll)}>
+        <UiButton variant="ghost" size="sm" className="show-all font-sans text-muted-foreground" onClick={() => setShowAll(!showAll)}>
           {showAll ? "Show fewer" : `Show all ${groups.length}`}
-        </button>
+        </UiButton>
       )}
     </div>
     </WithMenu>
@@ -2247,10 +2254,10 @@ export function App() {
   const toSearch = () => filterRef.current?.focus();
   const sources = (
     <>
-      <div className="list-bar source-bar">
+      <div className="list-bar source-bar gap-3 border-b-0 pt-4 pb-2">
         {view}
-        <div className={`filter${filters.length ? " filtered" : ""}`} onMouseDown={(e) => e.currentTarget.contains(e.target as Node) && !(e.target as Element).closest("button, input") && (e.preventDefault(), toSearch())}>
-          <MagnifyingGlass size={13} aria-hidden="true" />
+        <div className={cn(`filter${filters.length ? " filtered" : ""}`, "h-8 gap-2 rounded-md border-input bg-input/30 px-2.5 shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 [&_input]:font-sans [&_input]:text-sm [&_input]:placeholder:text-muted-foreground")} onMouseDown={(e) => e.currentTarget.contains(e.target as Node) && !(e.target as Element).closest("button, input") && (e.preventDefault(), toSearch())}>
+          <LSearch className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <FilterTags items={tabAll} skills={skills} filters={filters} onChange={setFilters} back={toSearch} />
           <Hint text="Filter by title, then text, highlights and notes" keys="filter">
             <input
@@ -2275,7 +2282,7 @@ export function App() {
               }}
             />
           </Hint>
-          {!query && !filters.length && <kbd>{label(keys.filter)}</kbd>}
+          {!query && !filters.length && <UiKbd>{label(keys.filter)}</UiKbd>}
           <FilterButton items={tabAll} skills={skills} filters={filters} onChange={setFilters} back={toSearch} />
         </div>
         {rowDetails}

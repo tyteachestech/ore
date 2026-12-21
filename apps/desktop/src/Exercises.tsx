@@ -3,8 +3,12 @@ import { change } from "./change";
 import { escTaken, Hint } from "./Hint";
 import { is } from "./keys";
 import { WithMenu, type MenuAction } from "./Menu";
-import { ore, opt, type CardFull } from "./ore";
+import { ore, opt, PHONE, type CardFull } from "./ore";
 import { X } from "./icons";
+import { cn } from "@/lib/utils";
+import { X as LX } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Kbd } from "@/components/ui/kbd";
 import { EditCard, editDrafts, sameText } from "./Review";
 import { onBackdrop, Trap } from "./Trap";
 import { errorText, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
@@ -106,19 +110,29 @@ export function Exercises({ of, sourceOf, notify, onClose }: { of: { item: strin
   return (
     <div className="overlay" onMouseDown={onBackdrop(() => !typed && !busy && onClose())}>
       <Trap>
-        <div ref={panel} tabIndex={-1} className="panel exercises" role="dialog" aria-modal="true" aria-label="Exercises" onKeyDown={onKeyDown}>
-          <header className="exercises-head">
+        <div ref={panel} tabIndex={-1} className={cn("panel exercises", !PHONE && "rounded-lg border border-solid border-border bg-background font-sans shadow-lg [&_.exercise-a]:text-muted-foreground [&_.exercise-from]:text-xs [&_.exercise-from]:text-muted-foreground [&_.exercise-row]:rounded-md [&_.exercise-row:hover]:bg-accent/50 [&_.exercises-none]:text-sm [&_.exercises-none]:text-muted-foreground")} role="dialog" aria-modal="true" aria-label="Exercises" onKeyDown={onKeyDown}>
+          <header className={cn("exercises-head", !PHONE && "[&_h2]:font-sans [&_h2]:text-lg [&_h2]:font-semibold")}>
             <h2>Exercises</h2>
-            <Hint text={<>Close <kbd>Esc</kbd></>}>
-              <button className="skill-recall-close" aria-label="Close" onClick={() => !busy && onClose()}>
-                <X size={14} weight="bold" aria-hidden="true" />
-              </button>
+            <Hint text={<>Close <Kbd>Esc</Kbd></>}>
+              {PHONE ? (
+                <button className="skill-recall-close" aria-label="Close" onClick={() => !busy && onClose()}>
+                  <X size={14} weight="bold" aria-hidden="true" />
+                </button>
+              ) : (
+                <Button variant="ghost" size="icon-sm" className="skill-recall-close size-7 text-muted-foreground" aria-label="Close" onClick={() => !busy && onClose()}>
+                  <LX aria-hidden="true" />
+                </Button>
+              )}
             </Hint>
           </header>
           {error ? (
             <div className="exercises-none" role="alert">
               <span>Couldn’t read the exercises: {error}</span>
-              <button className="settings-btn" onClick={() => (setError(""), setAgain((n) => n + 1))}>Try again</button>
+              {PHONE ? (
+                <button className="settings-btn" onClick={() => (setError(""), setAgain((n) => n + 1))}>Try again</button>
+              ) : (
+                <Button variant="outline" size="sm" className="settings-btn font-sans" onClick={() => (setError(""), setAgain((n) => n + 1))}>Try again</Button>
+              )}
             </div>
           ) : !cards ? (
             slow && <p className="exercises-none" role="status">Opening…</p>

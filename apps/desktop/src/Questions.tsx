@@ -12,6 +12,11 @@ import { ore, opt, removeEntry, rereadLocal, PHONE, whileOut, type Annotation, t
 import { rankScore } from "./match";
 import { errorText, focusQuietly, usable, useFocusBack, useFocusWhileMounted, useLibraryChanges, wakeOnLanding, type Notify } from "./util";
 import { passageText } from "./text";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+/** The shadcn trial's Mac look, left off on the iPhone. */
+const mac = (c: string) => (PHONE ? "" : c);
+const FIELD = mac("rounded-md border border-solid border-input bg-input/30 px-3 py-1.5 font-sans text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50");
 
 // D75: answering a question where the answer turns up. One answer model on the skill page and in the
 // reader: pieces of his answer ("contributions"), each naming the source it was written from, so
@@ -227,7 +232,7 @@ export function AnswerBox({ q, item, quote, onSaved, onRewrite, onWriting, onClo
         onChange={(e) => setText(e.target.value)}
         onKeyDown={onKeyDown}
       />
-      <div className="qa-actions">
+      <div className={cn("qa-actions", mac("flex flex-wrap items-center gap-2 [&>button]:h-7 [&>button]:rounded-md [&>button]:px-2.5 [&>button]:font-sans [&>button]:text-xs [&>button]:font-medium [&>button:not(.primary)]:border [&>button:not(.primary)]:border-solid [&>button:not(.primary)]:border-input [&>button:not(.primary)]:bg-input/30 [&>button:not(.primary)]:hover:bg-input/50 [&_kbd]:ml-1 [&_kbd]:text-[10px] [&_kbd]:opacity-60"))}>
         <button onClick={() => void send("contribution")} disabled={busy || !t}>
           {hasAnswer ? "Add" : "Save"} <kbd>↵</kbd>
         </button>
@@ -235,7 +240,7 @@ export function AnswerBox({ q, item, quote, onSaved, onRewrite, onWriting, onClo
           Answered
         </button>
         {already ? <span>This passage already has an exercise.</span> : <Hint text="Answered, and draft an exercise from your answer for review">
-          <button className="primary" onClick={() => void send("card")} disabled={busy || (!t && !hasAnswer)}>
+          <button className={cn("primary", mac(cn(buttonVariants({ size: "xs" }), "h-7 px-2.5 font-sans")))} onClick={() => void send("card")} disabled={busy || (!t && !hasAnswer)}>
             Answered + exercise <kbd>{label(keys.finish)}</kbd>
           </button>
         </Hint>}
@@ -503,7 +508,7 @@ export function AskQuestion({ skills, item, onDone, notify, editor }: {
       <input
         ref={field}
         autoFocus={!text}
-        className="field"
+        className={cn("field", FIELD, mac("h-8 w-full"))}
         aria-label="New question"
         placeholder="What do you want to find out?"
         value={text}
@@ -523,7 +528,7 @@ export function AskQuestion({ skills, item, onDone, notify, editor }: {
           }
         }}
       />
-      {error && <div className="ask-err">{error}</div>}
+      {error && <div className={cn("ask-err", mac("text-sm text-destructive"))}>{error}</div>}
     </div>
   );
 }

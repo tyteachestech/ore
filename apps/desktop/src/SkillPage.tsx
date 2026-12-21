@@ -1,4 +1,5 @@
-import { Archive, ArrowLeft, BookOpen, CaretRight, Check, ListBullets, Pickaxe, Plus, Question as QuestionIcon, SidebarRight, Target, X } from "./icons";
+import { Archive, BookOpen, Check, ListBullets, Pickaxe, Plus, Question as QuestionIcon, Target, X } from "./icons";
+import { Target as LTarget } from "lucide-react";
 import { createPortal } from "react-dom";
 import { PhoneSheet } from "./phone/PhoneSheet";
 import { ranked } from "./match";
@@ -11,7 +12,6 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Grow } from "./Grow";
 import type { LinkTarget, NoteEditorHandle } from "./editor/NoteEditor";
 import * as Popover from "@radix-ui/react-popover";
-import * as Tabs from "@radix-ui/react-tabs";
 import { focusFilter, hasIcon, IconPicker, SkillIcon } from "./IconPicker";
 import { is, isNotes, label, useKeymap, keepKeysIn } from "./keys";
 import { clickBelow, LinkedFrom, NoteBody, useNotes } from "./Notes";
@@ -37,6 +37,15 @@ import { askDig, digLeft, DigPopup, useDigAsked } from "./Dig";
 import { dropHeld, newRun, PartRecall, RecallRecap, useHeld, type RecallRun } from "./PartRecall";
 import { noteParts, type NotePart } from "../../../packages/core/src/note-parts";
 import { store } from "./store";
+// The Mac's skill page in the shadcn trial: its bars, sections and rows on shadcn's parts, Lucide for their chrome.
+import { Archive as LArchive, ArrowLeft as LArrowLeft, BookOpen as LBookOpen, Check as LCheck, ChevronRight as LChevronRight, CircleHelp as LCircleHelp, FlaskConical as LFlask, PanelRight as LPanelRight, Plus as LPlus } from "lucide-react";
+import { Button as UiButton } from "@/components/ui/button";
+import { Tabs as UiTabs, TabsList as UiTabsList, TabsTrigger as UiTabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
+/** The Mac's look, left off on the iPhone, which draws this page in its own sheets. */
+const mac = (c: string) => (PHONE ? "" : c);
+/** A section's or bar's small icon button (shadcn ghost, icon-sm). */
+const ICON_BTN = "icon-btn size-7 text-muted-foreground";
 
 type Props = {
   skill: Skill;
@@ -203,7 +212,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
       tries={tries}
       onSub={onSub}
       head={(action, actions, body) => (
-        <Fold id="tries" title="Trying now" icon={PixelTry} tone="apply" action={action} actions={actions}>
+        <Fold id="tries" title="Trying now" icon={PHONE ? PixelTry : LFlask} tone="apply" action={action} actions={actions}>
           {body}
         </Fold>
       )}
@@ -237,17 +246,17 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
     ...(sources?.archived || sources?.status === "archived" ? [["archived", "Archived", "Archived sources", undefined] as [string, string, string, undefined]] : []),
   ];
   const tabs = sources && tab === "read" && (
-    <Tabs.Root value={cur} onValueChange={pick}>
-      <Tabs.List className="side-tabs skill-tabs" aria-label={`${skill.name} views`} onFocus={toOpenTab}>
+    <UiTabs value={cur} onValueChange={pick} className="flex-none">
+      <UiTabsList className="side-tabs skill-tabs h-8" aria-label={`${skill.name} views`} onFocus={toOpenTab}>
         {tabList.map(([id, name, hint, k]) => (
           <span key={id} style={{ display: "contents" }} onFocusCapture={(e) => id !== cur && e.target instanceof HTMLElement && e.target.matches("[role=tab]") && pick(id)}>
             <Hint text={hint} keys={k}>
-              <Tabs.Trigger value={id} tabIndex={id === cur ? 0 : -1}>{name}</Tabs.Trigger>
+              <UiTabsTrigger value={id} tabIndex={id === cur ? 0 : -1} className="h-full px-2.5 font-sans text-[13px] data-[state=active]:border-input data-[state=active]:bg-input/30">{name}</UiTabsTrigger>
             </Hint>
           </span>
         ))}
-      </Tabs.List>
-    </Tabs.Root>
+      </UiTabsList>
+    </UiTabs>
   );
   // The side column needs room beside a readable note: under that it floats, opened by its toggle.
   const [narrow, setNarrow] = useState(false);
@@ -662,7 +671,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
           }}
         />
       )}
-      <header className="skill-hero">
+      <header className={cn("skill-hero", mac("[&_h1.skill-name]:font-sans [&_h1.skill-name]:font-semibold [&_h1.skill-name]:tracking-tight [&_.skill-importance]:rounded-md [&_.skill-importance]:text-muted-foreground [&_.skill-importance:hover]:bg-accent"))}>
         <BadgePicker skill={skill} k={stats?.strength} onChanged={onSkillChanged} notify={notify} />
         {/* The Mac lays the title and gems over the note's column; the iPhone keeps them children of the header. */}
         <div className={phone ? "skill-head-phone" : "skill-head-main"}>
@@ -671,10 +680,17 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
             <SkillName skill={skill} onRenamed={onSkillChanged} notify={notify} />
             {/* How much it matters (D173), Linear's priority bars; archived, the one thing to do is bring it back. */}
             {skill.archived ? (
-              <button className="skill-unarchive" onClick={onBringBack}>
-                <Archive size={16} aria-hidden="true" />
-                Bring back
-              </button>
+              phone ? (
+                <button className="skill-unarchive" onClick={onBringBack}>
+                  <Archive size={16} aria-hidden="true" />
+                  Bring back
+                </button>
+              ) : (
+                <UiButton variant="outline" size="sm" className="skill-unarchive font-sans" onClick={onBringBack}>
+                  <LArchive aria-hidden="true" />
+                  Bring back
+                </UiButton>
+              )
             ) : (
               <MoreButton className="skill-importance" label={`Importance: ${levelOf(skill).label}`} hint={`Importance: ${levelOf(skill).label}`} icon={<ImportanceIcon skill={skill} />} actions={importance} align="start" />
             )}
@@ -682,9 +698,15 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
           </div>
           <Goal skill={skill} lastTry={lastGoalTry(notes.text)} onTry={() => setRecalling("goal")} onChanged={onSkillChanged} notify={notify} tools={<Tools tries={tries} onSub={onSub} />} ten={canTen && (
             <Hint text="A guided ten minutes: recall a part, read what you missed, your try, a recap">
-              <button ref={tenBtn} className="settings-btn skill-ten" aria-pressed={!!ten} onClick={() => (ten ? stopTen() : void startTen())}>
-                Ten minutes
-              </button>
+              {phone ? (
+                <button ref={tenBtn} className="settings-btn skill-ten" aria-pressed={!!ten} onClick={() => (ten ? stopTen() : void startTen())}>
+                  Ten minutes
+                </button>
+              ) : (
+                <UiButton variant="outline" size="xs" ref={tenBtn} className="settings-btn skill-ten h-6 font-sans aria-pressed:bg-accent" aria-pressed={!!ten} onClick={() => (ten ? stopTen() : void startTen())}>
+                  Ten minutes
+                </UiButton>
+              )}
             </Hint>
           )} />
         </div>
@@ -693,9 +715,9 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
       </header>
       {!phone && (
           <Hint text={railShown ? "Hide side panel" : "Show side panel: your try, questions and outline"} keys="side-panel" side="left">
-            <button ref={railBtn} className={`icon-btn skill-rail-toggle${floating ? " open" : ""}`} aria-label={railShown ? "Hide side panel" : "Show side panel"} aria-expanded={railShown} onClick={() => toggleRail()}>
-              <SidebarRight size={15} aria-hidden="true" />
-            </button>
+            <UiButton variant="ghost" size="icon-sm" ref={railBtn} className={cn(`icon-btn skill-rail-toggle${floating ? " open" : ""}`, "size-7 text-muted-foreground aria-expanded:text-foreground")} aria-label={railShown ? "Hide side panel" : "Show side panel"} aria-expanded={railShown} onClick={() => toggleRail()}>
+              <LPanelRight aria-hidden="true" />
+            </UiButton>
           </Hint>
       )}
 
@@ -763,13 +785,13 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
         ) : (
         <div className={`skill-grid${railShown ? "" : " no-rail"}${narrow ? " narrow" : ""}`}>
           <div className="skill-main">
-            <div className="skill-bar">
+            <div className="skill-bar gap-2">
               {tab === "read" ? (
                 <Hint text="Back to the note" keys="notes">
-                  <button className="skill-back" onClick={() => (setTab("note"), focusNote())}>
-                    <ArrowLeft size={14} aria-hidden="true" />
+                  <UiButton variant="ghost" size="sm" className="skill-back h-8 font-sans text-[13px] text-muted-foreground" onClick={() => (setTab("note"), focusNote())}>
+                    <LArrowLeft aria-hidden="true" />
                     Note
-                  </button>
+                  </UiButton>
                 </Hint>
               ) : (
                 parts.length > 1 && <Contents parts={parts} part={part} onPick={toPart} />
@@ -781,9 +803,9 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
                   <HeadSearch label="Search sources" value={search.value} onChange={search.set} open={searching} setOpen={setSearching} onKeys={search.keys} />
                   {sources?.details}
                   <Hint text={`Add a source to ${skill.name}`} keys="add">
-                    <button className="icon-btn" aria-label={`Add a source to ${skill.name}`} onClick={onAddSource}>
-                      <Plus size={14} weight="bold" aria-hidden="true" />
-                    </button>
+                    <UiButton variant="ghost" size="icon-sm" className={ICON_BTN} aria-label={`Add a source to ${skill.name}`} onClick={onAddSource}>
+                      <LPlus aria-hidden="true" />
+                    </UiButton>
                   </Hint>
                 </>
               )}
@@ -800,10 +822,10 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
               >
                 <section className="skill-card skill-note" data-tone="note" onMouseDown={clickBelow(editor)}>
                   {warmUp && (
-                    <div className="warm-up">
+                    <div className="warm-up gap-3 rounded-lg border border-solid border-border bg-card px-4 py-3 [&_b]:font-sans [&_b]:text-sm [&_b]:font-medium">
                       <b>What do you already know about {skill.name}?</b>
                       <Hint text="Without looking. It becomes your note’s first draft, and recalling first makes it stick.">
-                        <button className="warm-start" onClick={() => setRecalling("warm")}>Start</button>
+                        <UiButton variant="outline" size="sm" className="warm-start h-8 font-sans" onClick={() => setRecalling("warm")}>Start</UiButton>
                       </Hint>
                     </div>
                   )}
@@ -927,7 +949,7 @@ function foldedIds(): string[] {
  *  title is a folder tab, or with `menu` the tabs of its views; the caret at the far right folds it. `summary`
  *  stays in the header so a folded section still says what is in it. `actions`: its right-click menu (its
  *  create action), which unfolds it first, as its + does. */
-function Fold({ id, title, icon: I, tone, summary, summaryFolded = false, menu, action, actions = [], children }: { id: string; title: string; icon: typeof PixelBook; tone: string; summary?: ReactNode; summaryFolded?: boolean; menu?: ReactNode; action?: ReactNode; actions?: MenuAction[]; children: ReactNode }) {
+function Fold({ id, title, icon: I, tone, summary, summaryFolded = false, menu, action, actions = [], children }: { id: string; title: string; icon: Parameters<typeof HeadTab>[0]["icon"]; tone: string; summary?: ReactNode; summaryFolded?: boolean; menu?: ReactNode; action?: ReactNode; actions?: MenuAction[]; children: ReactNode }) {
   // On the iPhone a section is a sheet's or the page's, always open (D438).
   const [open, setOpen] = useState(() => PHONE || !foldedIds().includes(id));
   const toggle = () => {
@@ -941,7 +963,7 @@ function Fold({ id, title, icon: I, tone, summary, summaryFolded = false, menu, 
     // menu library's own touch timer opened it over a held row's menu (F46).
     <WithMenu actions={PHONE ? [] : actions.map((a) => ({ ...a, run: () => (open || toggle(), a.run()) }))}>
     <section className="skill-card fold" data-tone={tone}>
-      <div className="card-head">
+      <div className={cn("card-head", mac("m-0 min-h-8 items-center border-b-0 pb-0 [&_.icon-btn]:m-0 [&_.fold-action>*]:m-0"))}>
         {/* Picking a view of a folded section opens it, or the pick would show nothing. */}
         <span className="card-title" onClickCapture={() => menu && !open && toggle()}>{menu ?? <HeadTab icon={I} tone={tone}>{title}</HeadTab>}</span>
         {summary && !(summaryFolded && open) ? <span className="fold-sum">{summary}</span> : <span className="fold-fill" />}
@@ -949,12 +971,12 @@ function Fold({ id, title, icon: I, tone, summary, summaryFolded = false, menu, 
         {action && <span className="fold-action" onClickCapture={() => !open && toggle()}>{action}</span>}
         {/* At the far right, past the section's actions (D226, Tyler 2026-11-12): beside the tabs it read as one more view. */}
         {!PHONE && <Hint text={open ? "Fold" : "Unfold"}>
-          <button className="fold-head caret-only" aria-expanded={open} aria-label={`${open ? "Fold" : "Unfold"} ${title}`} onClick={toggle}>
-            <CaretRight className="caret" size={10} weight="bold" aria-hidden="true" />
-          </button>
+          <UiButton variant="ghost" size="icon-sm" className="fold-head caret-only m-0 size-7 text-muted-foreground [&_.caret]:m-0 [&_.caret]:transition-transform" aria-expanded={open} aria-label={`${open ? "Fold" : "Unfold"} ${title}`} onClick={toggle}>
+            <LChevronRight className="caret" aria-hidden="true" />
+          </UiButton>
         </Hint>}
       </div>
-      {open && <div className="fold-body">{children}</div>}
+      {open && <div className={cn("fold-body", mac("flex flex-col gap-0.5"))}>{children}</div>}
     </section>
     </WithMenu>
   );
@@ -1055,21 +1077,27 @@ function Goal({ skill, lastTry, onTry, onChanged, notify, tools, ten }: { skill:
       </div>
     );
   return (
-    <div className="skill-goal-row">
+    <div className={cn("skill-goal-row", mac("font-sans text-sm text-muted-foreground [&_.skill-goal]:rounded-md [&_.skill-goal:hover]:text-foreground"))}>
       <Hint text={goal ? "Edit your goal" : "A goal you could show gives this skill a target"}>
         {/* A span, not a button: a button is always a box, and the goal's lines must wrap as text so Dig stays on its last word. */}
         <span ref={goalRef} role="button" tabIndex={0} className={`skill-goal${goal ? "" : " empty"}`} onClick={() => setDraft(goal)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setDraft(goal))}>
-          <Target size={15} weight="bold" aria-hidden="true" />
+          {PHONE ? <Target size={15} weight="bold" aria-hidden="true" /> : <LTarget size={15} className="shrink-0 text-muted-foreground" aria-hidden="true" />}
           <span>{goal || "What could you show you can do?"}</span>
         </span>
       </Hint>
       {goal && "\u00a0"}
       {goal && (
         <Hint text={lastTry ? `Do it from memory · last dig ${shortDate(lastTry)}` : "Do it from memory; the mole checks it against your key points"}>
-          <button className="pill-btn small" onClick={onTry}>
-            {/* One he left half done says so: nothing else told him his words were waiting (real-use round 16). */}
-            {digLeft(skill.id) ? "Continue Dig" : "Dig"}
-          </button>
+          {PHONE ? (
+            <button className="pill-btn small" onClick={onTry}>
+              {/* One he left half done says so: nothing else told him his words were waiting (real-use round 16). */}
+              {digLeft(skill.id) ? "Continue Dig" : "Dig"}
+            </button>
+          ) : (
+            <UiButton variant="secondary" size="xs" className="pill-btn small h-6 font-sans" onClick={onTry}>
+              {digLeft(skill.id) ? "Continue Dig" : "Dig"}
+            </UiButton>
+          )}
         </Hint>
       )}
       {ten}
@@ -1302,32 +1330,41 @@ function ReadNext({ skill, shelf, onOpenSource, onAddSource, onMore }: { skill: 
     <Fold
       id="read-next"
       title="Read next"
-      icon={PixelBook}
+      icon={PHONE ? PixelBook : LBookOpen}
       tone="read"
       actions={[{ id: "add", label: "Add a source", run: onAddSource }]}
       action={
         <Hint text={`Add a source to ${skill.name}`} keys="add">
-          <button className="icon-btn" aria-label={`Add a source to ${skill.name}`} onClick={onAddSource}>
-            <Plus size={14} weight="bold" aria-hidden="true" />
-          </button>
+          {PHONE ? (
+            <button className="icon-btn" aria-label={`Add a source to ${skill.name}`} onClick={onAddSource}>
+              <Plus size={14} weight="bold" aria-hidden="true" />
+            </button>
+          ) : (
+            <UiButton variant="ghost" size="icon-sm" className={ICON_BTN} aria-label={`Add a source to ${skill.name}`} onClick={onAddSource}>
+              <LPlus aria-hidden="true" />
+            </UiButton>
+          )}
         </Hint>
       }
     >
-      {!first.length && !rest && <p className="quiet">Nothing to read yet. Add a source with +, or file one here from All sources.</p>}
+      {!first.length && !rest && <p className={cn("quiet", mac("m-0 px-2 text-sm text-muted-foreground"))}>Nothing to read yet. Add a source with +, or file one here from All sources.</p>}
       {first.map((i) => (
-        <button key={i.id} className="read-next-row" data-find="" onKeyDown={moveRow} onClick={() => onOpenSource(i.id)}>
+        <button key={i.id} className={cn("read-next-row", mac(READ_ROW))} data-find="" onKeyDown={moveRow} onClick={() => onOpenSource(i.id)}>
           <span className="t">{i.title}</span>
           <span className="p">{readLine(i)}</span>
         </button>
       ))}
       {rest && (
-        <button className="read-next-row more" onKeyDown={moveRow} onClick={() => onMore(rest[0])}>
+        <button className={cn("read-next-row more", mac(READ_ROW))} onKeyDown={moveRow} onClick={() => onMore(rest[0])}>
           <span className="t">{rest[1]}</span>
         </button>
       )}
     </Fold>
   );
 }
+
+/** A Read next row on the Mac: shadcn's list-row hover and focus ring. */
+const READ_ROW = "flex w-full flex-col items-start gap-0.5 rounded-md px-2 py-1.5 text-left outline-none hover:bg-accent/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_.t]:font-sans [&_.t]:text-sm [&_.t]:text-foreground [&_.p]:font-sans [&_.p]:text-xs [&_.p]:text-muted-foreground [&.more_.t]:text-muted-foreground";
 
 /** A source's line under Read next: where he is in it, and what it is. */
 export function readLine(i: Pick<Item, "status" | "type" | "author">): string {
@@ -1354,7 +1391,7 @@ function StrengthLine({ s, skill, onReview }: { s: SkillStats; skill: Skill; onR
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
-        <button className="skill-strength-line" aria-label={`How strong ${skill.name} is: ${gemHint(k, p.line)}`}>
+        <button className="skill-strength-line rounded-md font-sans hover:bg-accent/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_.lv]:font-sans [&_.lv]:text-xs [&_.lv]:text-muted-foreground" aria-label={`How strong ${skill.name} is: ${gemHint(k, p.line)}`}>
           {/* One gem per state he has, never one per idea: fifty gems would push the level out of the column. */}
           <span className="gems" aria-hidden="true">
             {shown.map(([kind, , word, , look]) => <Gem key={word} kind={kind} size={14} {...look} />)}
@@ -1365,7 +1402,7 @@ function StrengthLine({ s, skill, onReview }: { s: SkillStats; skill: Skill; onR
       <Popover.Portal>
         <Popover.Content
           onKeyDown={(e) => { if (e.key === "Escape" && !escTaken(e.nativeEvent)) { e.preventDefault(); setOpen(false); } }}
-          aria-label={`How strong ${skill.name} is`} className="popover strength-pop skill-strength-pop" data-color={skill.color} side="top" align="start" sideOffset={8} collisionPadding={12}>
+          aria-label={`How strong ${skill.name} is`} className="popover strength-pop skill-strength-pop z-50 rounded-md border border-solid border-border bg-popover p-4 font-sans text-sm text-popover-foreground shadow-md [&_.what]:text-muted-foreground [&_h2]:text-sm [&_h2]:font-semibold" data-color={skill.color} side="top" align="start" sideOffset={8} collisionPadding={12}>
           <h2>How strong {skill.name} is</h2>
           <p className="what">A gem is one idea you hold. It is cut when you would still recall it three weeks from now.</p>
           <ul className="states">
@@ -1386,7 +1423,7 @@ function StrengthLine({ s, skill, onReview }: { s: SkillStats; skill: Skill; onR
             </div>
           )}
           {onReview && k.solid + k.growing > 0 && (
-            <button className="pill-btn" onClick={() => (setOpen(false), onReview())}>Review only {skill.name}</button>
+            <UiButton size="sm" className="pill-btn font-sans" onClick={() => (setOpen(false), onReview())}>Review only {skill.name}</UiButton>
           )}
         </Popover.Content>
       </Popover.Portal>
@@ -1457,7 +1494,7 @@ function Questions({ skill, onMatches, onQuestion, onOpenSource, onAdded, notify
     <Fold
       id="questions"
       title="Questions"
-      icon={PixelQuestion}
+      icon={PHONE ? PixelQuestion : LCircleHelp}
       tone="question"
       summary={open.length && !find ? `${open.length} open` : null}
       summaryFolded
@@ -1477,9 +1514,15 @@ function Questions({ skill, onMatches, onQuestion, onOpenSource, onAdded, notify
           }}
         />
         <Hint text="Add a question">
-          <button className="icon-btn" ref={askRef} aria-label="Add a question" onClick={() => setAsking(true)}>
-            <Plus size={14} weight="bold" aria-hidden="true" />
-          </button>
+          {PHONE ? (
+            <button className="icon-btn" ref={askRef} aria-label="Add a question" onClick={() => setAsking(true)}>
+              <Plus size={14} weight="bold" aria-hidden="true" />
+            </button>
+          ) : (
+            <UiButton variant="ghost" size="icon-sm" className={ICON_BTN} ref={askRef} aria-label="Add a question" onClick={() => setAsking(true)}>
+              <LPlus aria-hidden="true" />
+            </UiButton>
+          )}
         </Hint>
       </>}
     >
@@ -1496,13 +1539,13 @@ function Questions({ skill, onMatches, onQuestion, onOpenSource, onAdded, notify
           }}
         />
       )}
-      {loading && opening && <p className="quiet"><Working stage="read" label="Loading questions…" /></p>}
+      {loading && opening && <p className={cn("quiet", mac("m-0 px-2 text-sm text-muted-foreground"))}><Working stage="read" label="Loading questions…" /></p>}
       {loadError && <div className="empty-state err" role="alert">
         <p>{loadError}</p>
         <button className="pill-btn" onClick={retry}>Try again</button>
       </div>}
-      {!retrying && !loadError && qs && !qs.length && !asking && !find && <p className="quiet">No questions yet. Add one with +, or highlight a passage as a question while you read.</p>}
-      {!retrying && !loadError && qs && find && !found.length && <p className="quiet">No questions match “{find}”.</p>}
+      {!retrying && !loadError && qs && !qs.length && !asking && !find && <p className={cn("quiet", mac("m-0 px-2 text-sm text-muted-foreground"))}>No questions yet. Add one with +, or highlight a passage as a question while you read.</p>}
+      {!retrying && !loadError && qs && find && !found.length && <p className={cn("quiet", mac("m-0 px-2 text-sm text-muted-foreground"))}>No questions match “{find}”.</p>}
       {/* Open and Answered are the header's tabs (D226); a search looks through both. */}
       {!(byStatus && showAnswered) && (showAll || find ? open : open.slice(0, QUESTION_CAP)).map((q) => (
         <QuestionRow key={q.id} q={q} skill={skill} onQuestion={onQuestion} onOpenSource={onOpenSource} onAdded={onAdded} onStatus={setStatus} onRemove={remove} onChanged={reload} onWriting={writing} notify={notify} />
@@ -1519,8 +1562,8 @@ function Questions({ skill, onMatches, onQuestion, onOpenSource, onAdded, notify
 }
 
 const QUESTION_TABS: HeadTab<"open" | "answered">[] = [
-  { id: "open", label: "Questions", icon: PixelQuestion, tone: "question" },
-  { id: "answered", label: "Answered", icon: Check, tone: "question" },
+  { id: "open", label: "Questions", icon: PHONE ? PixelQuestion : LCircleHelp, tone: "question" },
+  { id: "answered", label: "Answered", icon: PHONE ? Check : LCheck, tone: "question" },
 ];
 
 /** Open questions shown before "Show all", so Sources stays in view below them. */

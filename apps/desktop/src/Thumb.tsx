@@ -3,6 +3,11 @@ import { Article, BookOpenText, Code, FilePdf, FileText, Headphones, Image, Quot
 import { useState } from "react";
 import type React from "react";
 import type { Item } from "./ore";
+import { PHONE } from "./ore";
+import { AlignLeft, BookOpen, Code as LCode, FileText as LFileText, Headphones as LHeadphones, Image as LImage, Newspaper, Presentation, Quote, Sheet, SquarePlay, type LucideIcon } from "lucide-react";
+
+// The Mac's kind icons in the shadcn trial: Lucide's, as the rest of its chrome.
+const LUCIDE: Record<string, LucideIcon> = { article: Newspaper, youtube: SquarePlay, pdf: LFileText, epub: BookOpen, markdown: AlignLeft, snippet: Quote, document: LFileText, slides: Presentation, sheet: Sheet, notebook: LCode, image: LImage, audio: LHeadphones };
 
 const KIND_ICON: Record<string, Icon> = { article: Article, youtube: YoutubeLogo, pdf: FilePdf, epub: BookOpenText, markdown: TextAlignLeft, snippet: Quotes };
 
@@ -31,6 +36,15 @@ export function Thumb({ item, className = "thumb", iconSize = 12, format }: { fo
   const [failed, setFailed] = useState<string | null>(null);
   if (item.thumbnail && failed !== item.thumbnail)
     return <img className={className} data-kind={item.type} src={thumbSrc(item.thumbnail)} alt="" draggable={false} loading="lazy" onLoad={fit} onError={() => setFailed(item.thumbnail!)} />;
+  const kind = format ?? item.type;
+  if (!PHONE) {
+    const LK = LUCIDE[kind] ?? Newspaper;
+    return (
+      <span className={`${className} none`} data-kind={kind} aria-hidden="true">
+        <LK size={iconSize} strokeWidth={1.75} />
+      </span>
+    );
+  }
   const K = (format ? FORMAT_ICON[format] : KIND_ICON[item.type]) ?? Article;
   return (
     <span className={`${className} none`} data-kind={format ?? item.type} aria-hidden="true">
