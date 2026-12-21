@@ -89,7 +89,13 @@ try {
   });
   page.on("pageerror", (e) => problems.push(`page error: ${e.message}`));
   page.on("requestfailed", (r) => {
-    if (ours(r.url())) problems.push(`failed to load ${r.url()}: ${r.failure()?.errorText ?? "?"}`);
+    // With the step and, for an `ore` call, its words (F2270): a cut-off call names what cut it.
+    if (!ours(r.url())) return;
+    let call = "";
+    try {
+      if (r.url().endsWith("/ore")) call = ` (ore ${(JSON.parse(r.postData() ?? "{}").args ?? []).slice(0, 2).join(" ")})`;
+    } catch {}
+    problems.push(`failed to load ${r.url()}${call} at ${at}: ${r.failure()?.errorText ?? "?"}`);
   });
   page.on("response", (r) => {
     if (r.status() >= 400 && r.url().startsWith(origin)) problems.push(`${r.status()} for ${r.url()}`);
