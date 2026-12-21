@@ -14,7 +14,8 @@ fn wanted(name: &str) -> bool {
         || picture(&lower).is_some()
 }
 
-// A .name.icloud file does not tell us the type of the missing entry. Recognize
+// A .name.icloud placeholder (copied in from an old iCloud library, D435) does not tell us the type of the
+// missing entry. Recognize
 // Ore's folders by location, including Finder-renamed sources but not stray files.
 fn library_folder(parent: &str, name: &str) -> bool {
     let year = |s: &str| s.len() == 4 && s.bytes().all(|b| b.is_ascii_digit());
@@ -85,8 +86,6 @@ fn modified(m: &fs::Metadata) -> Option<(f64, String)> {
 pub struct Scan {
     /// [path, mtime ms, stamp] for every file the phone loads.
     files: Vec<(String, f64, String)>,
-    /// Files iCloud hasn't downloaded yet; each has been asked for.
-    waiting: Vec<String>,
     /// Every other file (a source's audio, PDF, images): listed, so the core sees it, but not read.
     other: Vec<String>,
     /// A file or subtree that could not be checked. Its absence is never evidence of deletion.
@@ -106,17 +105,13 @@ impl Scan {
     }
 }
 
-pub fn scan(root: &Path, local: bool, download: fn(&Path)) -> Scan {
+pub fn scan(root: &Path) -> Scan {
     let mut out = Scan::default();
-    // Asks iCloud for the folder itself too, so new files the Mac added come down.
-    if !local {
-        download(root);
-    }
-    walk(root, "", &mut out, local, download);
+    walk(root, "", &mut out);
     out
 }
 
-fn walk(dir: &Path, rel: &str, out: &mut Scan, local: bool, download: fn(&Path)) {
+fn walk(dir: &Path, rel: &str, out: &mut Scan) {
     if !fs::symlink_metadata(dir).is_ok_and(|m| m.is_dir()) {
         out.block_dir(rel);
         return;
@@ -149,7 +144,7 @@ fn walk(dir: &Path, rel: &str, out: &mut Scan, local: bool, download: fn(&Path))
             continue;
         };
         if meta.is_dir() {
-            walk(&e, &r, out, local, download);
+            walk(&e, &r, out);
         } else if !meta.is_file() {
             if r == "CLAUDE.md" && meta.is_symlink() {
                 out.agent_link = fs::read_link(&e).is_ok_and(|target| target.as_os_str() == "AGENTS.md");
@@ -162,20 +157,15 @@ fn walk(dir: &Path, rel: &str, out: &mut Scan, local: bool, download: fn(&Path))
             if matches!(real, "" | "." | "..") || real.contains('\\') {
                 continue;
             }
-            let path = dir.join(real);
-            let Err(error) = fs::symlink_metadata(&path) else { continue };
-            let request = !local && error.kind() == std::io::ErrorKind::NotFound;
+            // The real file isn't here, so its absence is no evidence of a deletion.
+            if fs::symlink_metadata(dir.join(real)).is_ok() {
+                continue;
+            }
             if library_folder(rel, real) {
                 // The phone must guard descendants too, including a log it hasn't seen yet.
                 out.block_dir(&relative(real));
-                if request {
-                    download(&path);
-                }
-            } else if !request {
+            } else {
                 out.blocked.push(relative(real));
-            } else if wanted(real) {
-                download(&path);
-                out.waiting.push(relative(real));
             }
         } else if wanted(&name) {
             if let Some((ms, s)) = modified(&meta) {
@@ -228,10 +218,6 @@ pub fn publish(root: &str, stage: &str, target: &str) -> Result<(), String> {
 mod tests {
     use super::*;
     use std::os::unix::fs::symlink;
-
-    fn offline(_: &Path) {
-        panic!("local library asked for an iCloud download");
-    }
 
     #[test]
     // F1763
@@ -294,7 +280,7 @@ mod tests {
         let current = stamp(&path).unwrap();
         assert_eq!(original.0, current.0);
         assert_ne!(original.1, current.1);
-        assert_eq!(scan(root, true, offline).files[0].2, current.1);
+        assert_eq!(scan(root).files[0].2, current.1);
         assert_eq!(stamp(&path).unwrap(), current);
     }
 
@@ -305,7 +291,7 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join(".skill"), "learning\n").unwrap();
         fs::write(dir.join("notes.md"), "Saved before the rename").unwrap();
-        let list = scan(folder.path(), true, offline);
+        let list = scan(folder.path());
         let mut paths: Vec<_> = list.files.iter().map(|f| f.0.as_str()).collect();
         paths.sort_unstable();
         assert_eq!(paths, ["skills/Work/My course/.skill", "skills/Work/My course/notes.md"]);
@@ -319,7 +305,7 @@ mod tests {
         let link = root.join("CLAUDE.md");
         for (target, allowed) in [("AGENTS.md", true), ("../AGENTS.md", false), ("other", false)] {
             symlink(target, &link).unwrap();
-            let result = serde_json::to_value(scan(root, true, offline)).unwrap();
+            let result = serde_json::to_value(scan(root)).unwrap();
             assert_eq!(result["blocked"], serde_json::json!(["CLAUDE.md"]));
             assert_eq!(result["agentLink"].as_bool().unwrap_or(false), allowed);
             assert!(inside(root.to_str().unwrap(), "CLAUDE.md").is_err());
@@ -327,7 +313,7 @@ mod tests {
         }
         fs::create_dir(root.join("items")).unwrap();
         symlink("AGENTS.md", root.join("items/CLAUDE.md")).unwrap();
-        let result = serde_json::to_value(scan(root, true, offline)).unwrap();
+        let result = serde_json::to_value(scan(root)).unwrap();
         assert!(!result["agentLink"].as_bool().unwrap_or(false));
     }
 
@@ -354,7 +340,7 @@ mod tests {
         fs::write(outside.path().join("notes.md"), "outside").unwrap();
         symlink(outside.path(), root.join("linked")).unwrap();
         symlink(outside.path().join("notes.md"), root.join("file.md")).unwrap();
-        let list = scan(root, true, offline);
+        let list = scan(root);
         let mut paths: Vec<_> = list.files.iter().map(|f| f.0.as_str()).collect();
         paths.sort_unstable();
         assert_eq!(paths, [".hidden/notes.md", "items/.git/local.md"]);
@@ -369,7 +355,6 @@ mod tests {
     // F1896
     fn offloaded_folders_stay_blocked_until_the_next_complete_scan() {
         // F1839: the metadata file itself is a regular file.
-        static REQUESTS: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
         let folder = tempfile::tempdir().unwrap();
         let root = folder.path();
         let dirs = ["cards", "items/2025", "items/2026/My Essays", "reviews", "sessions", "topics"];
@@ -386,35 +371,23 @@ mod tests {
         }
         symlink("missing", root.join("items/2026/linked")).unwrap();
         fs::write(marker("items/2026/linked"), "").unwrap();
-        for local in [false, true] {
-            let mut list = scan(root, local, if local { offline } else {
-                |path| REQUESTS.lock().unwrap().push(path.to_owned())
-            });
-            list.blocked_dirs.sort();
-            assert_eq!(list.blocked_dirs, dirs);
-            assert!(dirs.iter().all(|dir| list.blocked.iter().any(|p| p == dir)));
-            assert_eq!(list.other, ["items/2026/memo.txt"]);
-            assert!(list.waiting.is_empty());
-        }
-        let mut requested = std::mem::take(&mut *REQUESTS.lock().unwrap());
-        requested.sort();
-        let expected = std::iter::once(root.to_owned()).chain(dirs.map(|dir| root.join(dir))).collect::<Vec<_>>();
-        assert_eq!(requested, expected);
+        let mut list = scan(root);
+        list.blocked_dirs.sort();
+        assert_eq!(list.blocked_dirs, dirs);
+        assert!(dirs.iter().all(|dir| list.blocked.iter().any(|p| p == dir)));
+        assert_eq!(list.other, ["items/2026/memo.txt"]);
         for (dir, name) in dirs.into_iter().zip(["one.md", "saved/doc.md", "doc.md", "2026-01.mac.jsonl", "2026-01.mac.jsonl", "spacing.md"]) {
             fs::remove_file(marker(dir)).unwrap();
             land(&root.join(dir).join(name), b"saved").unwrap();
         }
-        for local in [false, true] {
-            let list = scan(root, local, if local { offline } else { |_| {} });
-            assert!(list.blocked_dirs.is_empty());
-            assert_eq!(list.files.len(), dirs.len());
-        }
+        let list = scan(root);
+        assert!(list.blocked_dirs.is_empty());
+        assert_eq!(list.files.len(), dirs.len());
     }
 
     #[test]
     // F1871, F1899
-    fn a_skill_note_folder_in_icloud_is_requested_and_blocked_until_readable() {
-        static REQUESTS: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+    fn a_skill_note_folder_placeholder_is_blocked_until_readable() {
         for dir in ["skills", "skills/learning", "skills/Work/My course", "skills/Work/Language/Spring/My course"] {
             let folder = tempfile::tempdir().unwrap();
             let root = folder.path();
@@ -422,13 +395,12 @@ mod tests {
             let marker = path.with_file_name(format!(".{}.icloud", path.file_name().unwrap().to_str().unwrap()));
             fs::create_dir_all(marker.parent().unwrap()).unwrap();
             fs::write(&marker, "").unwrap();
-            let list = scan(root, false, |p| REQUESTS.lock().unwrap().push(p.to_owned()));
+            let list = scan(root);
             assert_eq!(list.blocked_dirs, [dir]);
-            assert_eq!(std::mem::take(&mut *REQUESTS.lock().unwrap()), [root.to_owned(), path]);
             fs::remove_file(marker).unwrap();
             let note = if dir == "skills" { "skills/learning/notes.md".to_owned() } else { format!("{dir}/notes.md") };
             land(&root.join(&note), b"Prior note").unwrap();
-            let next = scan(root, false, |_| {});
+            let next = scan(root);
             assert!(next.blocked.is_empty());
             assert_eq!(next.files[0].0, note);
         }
@@ -442,9 +414,9 @@ mod tests {
         let file = "items/2026/memo.txt";
         fs::create_dir_all(root.path().join("items/2026")).unwrap();
         symlink("missing", root.path().join(file)).unwrap();
-        let mut list = scan(root.path(), true, offline);
+        let mut list = scan(root.path());
         // The parent saw a directory, but it vanished before the child listing.
-        walk(&root.path().join(dir), dir, &mut list, true, offline);
+        walk(&root.path().join(dir), dir, &mut list);
         let result = serde_json::to_value(list).unwrap();
         assert_eq!(result["blocked"], serde_json::json!([file, dir]));
         assert_eq!(result["blockedDirs"], serde_json::json!([dir]));
@@ -456,18 +428,18 @@ mod tests {
         let root = folder.path();
         let mut list = Scan::default();
         // A directory disappeared between the parent listing and opening it.
-        walk(&root.join("items"), "items", &mut list, true, offline);
+        walk(&root.join("items"), "items", &mut list);
         assert_eq!(list.blocked, ["items"]);
         // A stamp cannot be represented by the phone, even though the entry is visible.
         let path = root.join("notes.md");
         let f = fs::File::create(&path).unwrap();
         f.set_modified(UNIX_EPOCH - std::time::Duration::from_secs(2)).unwrap();
         fs::write(root.join("ready.md"), "readable").unwrap();
-        let listed = scan(root, true, offline);
+        let listed = scan(root);
         assert_eq!(listed.blocked, ["notes.md"]);
         assert_eq!(listed.files[0].0, "ready.md");
         fs::remove_file(path).unwrap();
-        let current = scan(root, true, offline);
+        let current = scan(root);
         assert!(current.blocked.is_empty());
         assert_eq!(current.files.len(), 1);
     }

@@ -212,7 +212,7 @@ function replaceRun() {
 }
 
 const flight = singleFlight(async (): Promise<Result | null> => {
-  if (switching || finishing || syncState().icloud) return null;
+  if (switching || finishing || syncState().shared) return null;
   const { prefix, turn } = asked!;
   const root = syncFolder();
   const me = replaceRun();

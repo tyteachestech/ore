@@ -1,5 +1,5 @@
-// The iPhone's library is Ore's iCloud Drive folder (D222): the core's writes reach the folder, and the
-// Mac's edits (arriving through iCloud) reach the core. The folder here is a map standing in for the
+// The iPhone's library is a folder on the phone (D435): the core's writes reach the folder, and the
+// Mac's edits (arriving through Ore Sync) reach the core. The folder here is a map standing in for the
 // phone shell's file commands (apps/phone/src-tauri/src/lib.rs).
 import { expect, test } from "bun:test";
 import { Away } from "../../../packages/core/src/sync/client";
@@ -10,6 +10,7 @@ let clock = 1000;
 const folder = new Map<string, { text: string; mtime: number }>();
 const sent: [string, string | null, boolean?][] = [];
 const stamp = (rel: string) => `${folder.get(rel)!.mtime}:${folder.get(rel)!.text.length}`;
+/** Files the scan lists but couldn't check (lib.rs `blocked`: an unreadable entry, an old iCloud placeholder). */
 let waiting: string[] = [];
 let other: string[] = [];
 /** Files the folder holds that the phone lists but doesn't load, as base64. */
@@ -33,7 +34,7 @@ const invoke = async <T,>(cmd: string, args: Record<string, unknown> | Uint8Arra
     return [rel, clock, stamp(rel)] as T;
   }
   args = args as Record<string, unknown>;
-  if (cmd === "library_scan") return { files: [...folder.keys()].map((r) => [r, folder.get(r)!.mtime, stamp(r)]), waiting, other } as T;
+  if (cmd === "library_scan") return { files: [...folder.keys()].map((r) => [r, folder.get(r)!.mtime, stamp(r)]), blocked: waiting, other } as T;
   if (cmd === "library_read") {
     reading.most = Math.max(reading.most, ++reading.now);
     await new Promise((r) => setTimeout(r, 1));
@@ -99,7 +100,7 @@ test("the phone reads the folder, writes back to it, and reads in the Mac's edit
   expect(fs.existsSync(`${P}/items/b-02`)).toBe(false);
   expect(fs.readdirSync(`${P}/items`)).toEqual(["a-01"]);
 
-  // A file iCloud has evicted (a placeholder) is waiting, not gone.
+  // A file the scan couldn't check is kept, not gone.
   folder.delete("items/a-01/doc.md");
   waiting = ["items/a-01/doc.md"];
   expect(await rescan()).toBe(false);
@@ -135,10 +136,10 @@ test("the phone reads the folder, writes back to it, and reads in the Mac's edit
   await flush();
   expect(sent[0]).toEqual(["items/a-01", null]);
 
-  // A file iCloud is still downloading can't be written over with what the phone wrongly thinks it holds.
+  // A file the scan couldn't check can't be written over with what the phone wrongly thinks it holds.
   waiting = ["reviews/2026-10.iphone.jsonl"];
   await rescan();
-  expect(() => fs.appendFileSync(`${P}/reviews/2026-10.iphone.jsonl`, "{}\n")).toThrow(/still downloading/);
+  expect(() => fs.appendFileSync(`${P}/reviews/2026-10.iphone.jsonl`, "{}\n")).toThrow(/could not be read/);
   waiting = [];
 });
 
@@ -181,7 +182,7 @@ test("a file the phone lists but doesn't load (audio, a PDF) is found, never cop
   expect(fs.existsSync(`${P}/items/c-03/source.m4a`)).toBe(false);
 });
 
-test("a launch doesn't wait for transcripts iCloud is still bringing", async () => {
+test("a launch doesn't wait for a transcript the scan couldn't check", async () => {
   waiting = ["items/c-03/source.vtt"];
   const t0 = Date.now();
   await mountDisk(P, "/root", invoke);
@@ -428,7 +429,7 @@ test("a copy Ore Sync sets aside is written to the phone's disk, where nothing s
 });
 
 // F1656
-test("a local phone uses its own disk even with sync disabled and never requests an iCloud download", async () => {
+test("a local phone uses its own disk even with sync disabled", async () => {
   const scans: unknown[] = [];
   await mountDisk(P, "/phone", async (cmd, args, options) => {
     if (cmd === "library_scan") scans.push(args);
@@ -436,7 +437,7 @@ test("a local phone uses its own disk even with sync disabled and never requests
   }, { local: true, syncing: false });
   await rescan();
   expect(scans).toEqual([{ root: "/phone" }, { root: "/phone" }]);
-  expect(syncState().icloud).toBe(false);
+  expect(syncState().shared).toBe(false);
 });
 
 // F1664
@@ -474,9 +475,9 @@ test("a waiting article never holds the rest of the phone library at launch", as
     expect(scans).toBe(1);
     expect(fs.readFileSync(P + "/items/ready/doc.md", "utf8")).toBe("Already on this iPhone.");
     expect(fs.readdirSync(P + "/items")).toContain("wait");
-    expect(() => fs.readFileSync(P + "/" + missing, "utf8")).toThrow(/still downloading/);
+    expect(() => fs.readFileSync(P + "/" + missing, "utf8")).toThrow(/could not be read/);
     expect(fs.readdirSync(P + "/reviews")).toContain("2026-03.mac.jsonl");
-    expect(() => fs.readFileSync(P + "/" + month, "utf8")).toThrow(/still downloading/);
+    expect(() => fs.readFileSync(P + "/" + month, "utf8")).toThrow(/could not be read/);
   } finally {
     waiting = [];
     mac(missing, "Landed.");
@@ -499,7 +500,7 @@ test("a waiting note or failed log prevents deleting its whole folder and only i
   await rescan();
   sent.length = 0;
   try {
-    expect(() => fs.rmSync(P + "/" + prefix, { recursive: true })).toThrow(/(still downloading|could not be read)/);
+    expect(() => fs.rmSync(P + "/" + prefix, { recursive: true })).toThrow(/could not be read/);
     expect(fs.existsSync(P + "/" + prefix + "/doc.md")).toBe(true);
     expect(fs.existsSync(P + "/" + log)).toBe(true);
     expect(() => fs.unlinkSync(P + "/" + log)).toThrow(/could not be read/);
@@ -532,7 +533,7 @@ test("a review log that went away cannot look current or disappear until the nex
   waiting = [r];
   await rescan();
   try {
-    expect(() => fs.readFileSync(path, "utf8")).toThrow(/still downloading/);
+    expect(() => fs.readFileSync(path, "utf8")).toThrow(/could not be read/);
   } finally {
     waiting = [];
     await rescan();
@@ -559,8 +560,8 @@ test("a lost native read can't turn a waiting month or a changed note into an em
     const sync = syncFiles(P, (f) => f());
     for (const r of [month, note]) {
       const file = `${P}/${r}`;
-      expect(() => fs.readFileSync(file, "utf8")).toThrow(/could not be read|downloading/);
-      expect(() => fs.appendFileSync(file, "new")).toThrow(/could not be read|downloading/);
+      expect(() => fs.readFileSync(file, "utf8")).toThrow(/could not be read/);
+      expect(() => fs.appendFileSync(file, "new")).toThrow(/could not be read/);
       await expect(sync.read(r)).rejects.toBeInstanceOf(Away);
     }
     interrupt = false;

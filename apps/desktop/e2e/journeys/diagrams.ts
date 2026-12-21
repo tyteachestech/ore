@@ -983,6 +983,12 @@ journey("diagram: boxes whose save failed are still in the drawing after the app
   if ((await boxes()) !== 2) throw new Error("the failed save should have written nothing");
   await page.reload(); // the fault goes with the page
   await openDone(page, "The Story Spine");
+  // The note's other previews are drawn as their reads land and push this one down: pressed before they all
+  // have, the press can land where it was, not where it is (F2257).
+  await until("every preview in the note is drawn", () => page.evaluate(() => {
+    const all = [...document.querySelectorAll(".note-editor .note-diagram")];
+    return all.length > 0 && all.every((d) => d.querySelector(".note-diagram-view > svg"));
+  }), 8000);
   await board.click();
   await sheet.waitFor();
   await until("the box is saved now", async () => (await boxes()) === 3, 8000);

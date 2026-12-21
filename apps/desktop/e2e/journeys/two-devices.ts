@@ -177,7 +177,7 @@ journey("two devices: a shared file opens on the iPhone before a stalled sync re
 // F1693, F1727, F1728
 // F1729, F1730, F1788
 // F1789
-journey("two devices: an iCloud download holds only its article, and Try again reads it locally", async () => {
+journey("two devices: an article the scan couldn't check holds only itself, and Try again reads it locally", async () => {
   const source = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === TESTING)!;
   const phone = await phoneOnMacLibrary(`
     const bridge = window.__TAURI_INTERNALS__, invoke = bridge.invoke;
@@ -202,7 +202,7 @@ journey("two devices: an iCloud download holds only its article, and Try again r
           out.blocked = [folder];
         } else {
           out.files = out.files.filter((f) => f !== file);
-          out.waiting.push(file[0]);
+          out.blocked = [...(out.blocked ?? []), file[0]];
         }
       }
       return out;
@@ -214,7 +214,7 @@ journey("two devices: an iCloud download holds only its article, and Try again r
     await row(AGENTS).waitFor({ timeout: 4500 });
     const retry = phone.getByRole("button", { name: "Try again", exact: true });
     await retry.waitFor({ timeout: 3000 });
-    const message = await phone.getByRole("alert").filter({ hasText: /iCloud/ }).innerText();
+    const message = await phone.getByRole("alert").filter({ hasText: /on this iPhone/ }).innerText();
     if (message.includes(source.id) || /Finder/.test(message)) throw new Error("the phone showed a file path or Mac instructions");
     if (await row(TESTING).count()) throw new Error("an unavailable article was listed as ready");
     await phone.evaluate(() => {
