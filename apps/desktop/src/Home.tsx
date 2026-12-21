@@ -103,7 +103,7 @@ export const comingBackHome = () => void (backHome = true);
 /** What a press on Home is not on, for it to be a click on empty space. */
 const BLANK_NOT = ".home-read, .home-skill, button, a, input, [role=menu], [role=dialog]";
 
-/** An empty library's first screen (D-new-empty-start): the mole large, the one line that says what comes in, and
+/** An empty library's first screen (D449): the mole large, the one line that says what comes in, and
  *  the button that adds it, so the first screen has something to press. The line is the caller's. */
 export function EmptyStart({ onAdd, children }: { onAdd?: () => void; children: ReactNode }) {
   return (
@@ -123,7 +123,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, recen
   items: Item[];
   /** The library has no sources yet (loaded, not loading): Home says how to add the first. */
   empty?: boolean;
-  /** Opens Add: the empty library's button (D-new-empty-start). */
+  /** Opens Add: the empty library's button (D449). */
   onAdd?: () => void;
   skills: Skill[];
   skillsLoading?: boolean;

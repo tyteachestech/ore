@@ -292,7 +292,7 @@ img.thumb { filter: brightness(0.86); }
    since they only show when there are any. On a skill page a question mark at the row's right, centred, marks a
    source that may answer an open question (D75); its hint lists them. */
 .list .row:not(.lesson):not(.post) .thumb { width: 96px; height: 54px; }
-/* A source with no picture shows its kind's icon bare, as Home's rows do (D-new-bare-icon): a grey box round it made
+/* A source with no picture shows its kind's icon bare, as Home's rows do (D447): a grey box round it made
    a library without pictures a column of identical boxes. It keeps the picture's place, so titles line up in every list (D77.3). */
 :root:not(.phone) .list .row .thumb.none { background: none; outline: none; color: var(--muted); }
 .row:has(.row-main):not(.lesson):not(.post) { min-height: 70px; gap: 12px; }
@@ -401,7 +401,7 @@ img.thumb { filter: brightness(0.86); }
 :is(.rehearsal textarea, .review-q pre, .review-q code, .review-q .katex) { text-wrap-style: auto; }
 .empty-state { color: var(--muted); max-width: 46ch; margin: 18vh auto 0; text-align: center; line-height: 1.7; }
 .empty-state b { color: var(--text); font-weight: 600; }
-/* An empty library's first screen (D-new-empty-start): the mole, the line, the button, one under the other. */
+/* An empty library's first screen (D449): the mole, the line, the button, one under the other. */
 .empty-start { display: flex; flex-direction: column; align-items: center; gap: 16px; margin: 14vh auto 0; }
 .empty-start > .empty-state { margin: 0; }
 .phone .empty-start { margin-top: 8vh; padding: 0 20px; }
@@ -2636,7 +2636,7 @@ button.home-plan:hover { color: var(--text); }
 :is(.review-q, .review-answer) img { display: block; max-width: 100%; max-height: 50vh; height: auto; border-radius: 6px; }
 :is(.review-q, .review-answer) .katex-display { overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
 .review-grading { margin: 12px 0 0; }
-/* D-new-answer-leads (amends D367): once an exercise is answered, his answer is quiet text and the answer under it
+/* D446 (amends D367): once an exercise is answered, his answer is quiet text and the answer under it
    is the largest thing below the question; neither sits on a surface. Three stacked surfaces of equal weight set
    the answer at half the question's size. Each key point is still a row tinted by how it went: green got, orange
    missed, plain until it is marked. Space parts them; no line does (D329). */

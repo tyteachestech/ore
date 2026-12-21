@@ -531,7 +531,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   const shown = hoverPoint ?? focusPoint;
   const shownQuote = shown === null ? "" : quoteFor(shown);
   /** The passage says only what the answer already says (a Fact cut from one sentence): its words are left out
-   *  and its source and Open in source stay (D-new-answer-leads). */
+   *  and its source and Open in source stay (D446). */
   const passageRepeats = !!passage && passage.quotes.length === 1 && addsNothing(passage.quotes[0]!.text, card?.answer ?? "");
 
   const suggested = card && phase === "checked" ? suggestedRating({
@@ -1211,7 +1211,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
 
             {phase === "checked" && (
               <>
-                {/* D-new-answer-leads: his answer in quiet text, then the answer, the largest thing under the question. */}
+                {/* D446: his answer in quiet text, then the answer, the largest thing under the question. */}
                 {!inHead && !directAnswer && (
                   <div className="review-part">
                     <div className="quiz-kicker">Your answer</div>

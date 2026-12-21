@@ -1641,7 +1641,7 @@ journey("Edit exercises…: a slow read says it is opening, a failed one offers 
   await box.getByRole("button", { name: "Close" }).click();
 });
 
-journey("All sources: a source with no picture shows its kind's icon bare, in the picture's place (D-new-bare-icon)", async (page) => {
+journey("All sources: a source with no picture shows its kind's icon bare, in the picture's place (D447)", async (page) => {
   await page.getByRole("button", { name: /^All sources/ }).click();
   await page.locator(".list .row .thumb.none").first().waitFor();
   const look = await page.evaluate(() => {
