@@ -1420,7 +1420,16 @@ journey("reader: a source with pictures above his place reopens on the passage h
     // The app opened again: no picture is in memory, so the text is drawn before any of them has a height.
     await page.reload();
     await openSource(page, "Pictures above the place");
-    await until(`Passage 100 is back at the top (${was}px down)`, async () => Math.abs((await offset()) - was) <= 4);
+    await until(`Passage 100 is back at the top (${was}px down)`, async () => Math.abs((await offset()) - was) <= 4).catch(async (e: Error) => {
+      // F-new-pictures-place: where it stood instead, and what had a height by then.
+      const seen = await page.evaluate(() => {
+        const pane = document.querySelector<HTMLElement>(".reader-scroll")!;
+        const top = (el: Element | null) => (el ? Math.round(el.getBoundingClientRect().top - pane.getBoundingClientRect().top) : null);
+        const imgs = [...document.querySelectorAll<HTMLImageElement>(".doc img")];
+        return { scrollTop: Math.round(pane.scrollTop), pane: pane.clientHeight, page: pane.scrollHeight, doc: top(document.querySelector(".doc")), loaded: imgs.filter((i) => i.naturalHeight > 0).length, heights: imgs.map((i) => Math.round(i.getBoundingClientRect().height)) };
+      });
+      throw new Error(`${e.message}; it stood ${await offset()}px down: ${JSON.stringify(seen)}`);
+    });
     // And it stays there as he scrolls up into pictures that load late.
     await page.locator(".reader-scroll").evaluate((e) => e.scrollBy(0, -200));
     await page.waitForTimeout(400);
