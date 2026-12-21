@@ -43,7 +43,7 @@ import { OnScreen, useLite } from "./Lite";
 import { citeSources, copyCited } from "./cite";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { Boundary } from "./Boundary";
-import { comingBackHome, Home } from "./Home";
+import { comingBackHome, EmptyStart, Home } from "./Home";
 import { Feed, feedProof, useFirstFollow, type FeedPost, type FoundFeed } from "./Feed";
 import { closeFeedPost } from "./feed-actions";
 import { Exercises } from "./Exercises";
@@ -2161,7 +2161,7 @@ export function App() {
         <div className="empty-state">
           Nothing in {TABS.find((s) => s.id === status)?.label ?? "Archived"} matches these filters. <button className="link" onClick={() => setFilters([])}>Clear them</button>
         </div>
-      ) : <div className="empty-state">{empty(status, keys)}</div>)}
+      ) : status === "toread" && items?.length === 0 ? <EmptyStart onAdd={() => setAdding(true)}>{empty(status, keys)}</EmptyStart> : <div className="empty-state">{empty(status, keys)}</div>)}
       {q && hits.q === q && hits.error && <div className="empty-state err" role="alert">Couldn’t search the text: {hits.error} Titles still filter.</div>}
       {!listError && sourcesReady && q && hits.q === q && !hits.error && rows.length === 0 && (
         <div className="empty-state">
@@ -2485,6 +2485,7 @@ export function App() {
           </SkillPage>
         ) : onHome ? (
           <Home
+            onAdd={() => setAdding(true)}
             items={items ?? []}
             empty={sourcesReady && !listError && items?.length === 0}
             skills={skills}

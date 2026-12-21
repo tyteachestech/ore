@@ -292,6 +292,9 @@ img.thumb { filter: brightness(0.86); }
    since they only show when there are any. On a skill page a question mark at the row's right, centred, marks a
    source that may answer an open question (D75); its hint lists them. */
 .list .row:not(.lesson):not(.post) .thumb { width: 96px; height: 54px; }
+/* A source with no picture shows its kind's icon bare, as Home's rows do (D447): a grey box round it made
+   a library without pictures a column of identical boxes. It keeps the picture's place, so titles line up in every list (D77.3). */
+:root:not(.phone) .list .row .thumb.none { background: none; outline: none; color: var(--muted); }
 .row:has(.row-main):not(.lesson):not(.post) { min-height: 70px; gap: 12px; }
 .list .row:not(.post) .row-main { gap: 2px; }
 /* Source names sit one step above the section heading, including while renaming. */
@@ -398,6 +401,11 @@ img.thumb { filter: brightness(0.86); }
 :is(.rehearsal textarea, .review-q pre, .review-q code, .review-q .katex) { text-wrap-style: auto; }
 .empty-state { color: var(--muted); max-width: 46ch; margin: 18vh auto 0; text-align: center; line-height: 1.7; }
 .empty-state b { color: var(--text); font-weight: 600; }
+/* An empty library's first screen (D449): the mole, the line, the button, one under the other. */
+.empty-start { display: flex; flex-direction: column; align-items: center; gap: 16px; margin: 14vh auto 0; }
+.empty-start > .empty-state { margin: 0; }
+.phone .empty-start { margin-top: 8vh; padding: 0 20px; }
+.phone .empty-start .pill-btn.home-go { height: 48px; }
 .empty-state .empty-out { color: var(--muted); }
 .empty-state.err .pill-btn { margin: 8px 0; }
 .reader > .empty-state.err { align-self: flex-start; max-height: calc(100% - 18vh - 8px); overflow: auto; }
@@ -2451,7 +2459,7 @@ button.home-plan:hover { color: var(--text); }
 .pick-row:active .pick-box { transform: translateY(1px); box-shadow: 0 1px 0 color-mix(in srgb, var(--skill) 55%, #000); }
 .review-pick-foot { display: flex; justify-content: flex-end; padding: 14px 12px 0; }
 .review-pick .pill-btn.home-go { height: 40px; padding: 0 22px; font-size: 14px; font-weight: 700; color: #0f2a19; }
-.home .pill-btn.home-go { height: 40px; padding: 0 22px; font-size: 14px; font-weight: 700; color: #0f2a19; }
+.home .pill-btn.home-go, .empty-start .pill-btn.home-go { height: 40px; padding: 0 22px; font-size: 14px; font-weight: 700; color: #0f2a19; }
 /* Back after days away (D365): the mole's line, and the short way in beside Start review, quieter
    than it (one primary per view). */
 .home-goal p.home-away { display: flex; align-items: center; gap: 6px; color: var(--text); }
@@ -2628,20 +2636,19 @@ button.home-plan:hover { color: var(--text); }
 :is(.review-q, .review-answer) img { display: block; max-width: 100%; max-height: 50vh; height: auto; border-radius: 6px; }
 :is(.review-q, .review-answer) .katex-display { overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
 .review-grading { margin: 12px 0 0; }
-/* D367: once an exercise is answered, his answer and the answer each sit on a surface (the
-   answer the brighter, since it is what he reads against), and each key point is a row tinted by how it went:
-   green got, orange missed, plain until it is marked. Space parts them; no line does (D329). */
-.review-part { margin-top: 8px; padding: 14px 16px 16px; border-radius: 12px; background: var(--bg-raised); }
+/* D446 (amends D367): once an exercise is answered, his answer is quiet text and the answer under it
+   is the largest thing below the question; neither sits on a surface. Three stacked surfaces of equal weight set
+   the answer at half the question's size. Each key point is still a row tinted by how it went: green got, orange
+   missed, plain until it is marked. Space parts them; no line does (D329). */
+.review-part { margin-top: 18px; }
 :not(.review-part) + .review-part { margin-top: 22px; }
-.review-part[data-part="answer"] { background: var(--bg-active); }
-.review-part > .quiz-kicker { margin: 0 0 8px; }
-/* After a blank Fact only the correct answer remains. The two panels are for comparing what he wrote. */
-.review-card .review-part[data-direct] { margin-top: 18px; padding: 0; background: none; }
-.review-part[data-direct] .review-answer { font-size: 20px; line-height: 1.5; letter-spacing: -0.2px; color: var(--text-read); }
+.review-part > .quiz-kicker { margin: 0 0 6px; }
+.review-part .review-answer { font-size: 20px; line-height: 1.5; letter-spacing: -0.2px; color: var(--text); }
 .review-card .review-part[data-direct] ~ .review-passage { margin-top: 28px; padding: 0; background: none; }
 .review-part[data-direct] ~ .review-memory { padding-top: 18px; }
-.review-part[data-part="answer"] > .quiz-kicker { color: var(--muted); }
-.review-part > .quiz-yours { margin: 0; padding-left: 0; border-left: 0; }
+.review-part > .quiz-yours { margin: 0; padding-left: 0; border-left: 0; color: var(--muted); font-size: 14px; }
+/* A passage that only repeats the answer keeps its source and Open in source, without a surface. */
+:root .review .review-card > .review-passage[data-bare] { position: static; width: auto; margin: 14px 0 0; padding: 0; background: none; animation: none; }
 .review-part :is(pre, code) { background: var(--bg); }
 .review-card > .quiz-kicker { margin-top: 22px; }
 .review-card .quiz-points { gap: 4px; }
