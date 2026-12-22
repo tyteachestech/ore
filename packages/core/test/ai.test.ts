@@ -1618,6 +1618,9 @@ describe("Recall a part of the skill note (D440)", () => {
     const book = await addText(lib, "# Plans\n\n## CONTENTS\n\n[Bad strategy is fluff](#fluff) [Why not facing the problem is bad strategy](#facing) [Bad strategic objectives](#objectives)\n\n## Fluff\n\nA hallmark of bad strategy is fluff: restating the obvious in grand words, as if that were a plan.\n", { skills: ["learning"] });
     const [p] = missedPassages(lib, "learning", "Bad strategy is fluff, not facing the problem, and bad objectives.");
     expect(p).toMatchObject({ item: book.meta.id, heading: "Fluff" });
+    // A book whose chapters came in with no heading after its contents keeps its text (code review).
+    await addText(lib, "# Notes on plans\n\n## Contents\n\nOne\nTwo\n\nThe hypercorrection of a plan comes when its diagnosis is checked against what the team actually saw that quarter.\n", { skills: ["learning"] });
+    expect(missedPassages(lib, "learning", "hypercorrection diagnosis checked")[0]?.text).toContain("The hypercorrection of a plan");
   });
 
   test("a try he typed, or a question, is not a source: what he missed is never found in one (Simulator check of #873)", async () => {
