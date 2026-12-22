@@ -75,7 +75,10 @@ const ops = (s: string) => (s.normalize("NFKC").match(/(?<=\s)[*×÷/+](?=\s)|(?
 /** Whether a Fact's answer is one that must be typed as written (Tyler, 2026-11-30): an equation, a formula, code.
  *  Any other answer is right when it shows the knowledge in any wording, so one that `factMatches` can't match
  *  is read by the grader before it is called a miss (F1025). */
-export const exactOnly = (answer: string): boolean => /[$`=^\\]|[+×÷*/<>]\s*\d|\d\s*[+×÷*/<>]|[<>]\s*\p{L}\b|\b\p{L}\s*[<>]|(?<![\p{L}\d])![\p{L}(]|&&|\|\||\p{L}[*×÷]\p{L}|\p{L}\s+[*×÷]\s+\p{L}|(?<!\p{L})\p{L}\s+[/+]\s+\p{L}|\p{L}\s+[/+]\s+\p{L}(?!\p{L})/u.test(answer);
+export const exactOnly = (answer: string): boolean =>
+  // Standalone variables, with or without spaces. Slashes within words or units ("and/or", "5 km/h") stay prose.
+  /^\s*\p{L}\s*[/+]\s*\p{L}\s*$/u.test(answer) ||
+  /[$`=^\\]|[+×÷*/<>]\s*\d|\d\s*[+×÷*/<>]|[<>]\s*\p{L}\b|\b\p{L}\s*[<>]|(?<![\p{L}\d])![\p{L}(]|&&|\|\||\p{L}[*×÷]\p{L}|\p{L}\s+[*×÷]\s+\p{L}|(?<!\p{L})\p{L}\s+[/+]\s+\p{L}|\p{L}\s+[/+]\s+\p{L}(?!\p{L})/u.test(answer);
 
 /** After a miss, offer one retry only for short Fact answers (D372). The caller decides
  *  whether there was a miss. Different wording alone cannot establish that (D388). */

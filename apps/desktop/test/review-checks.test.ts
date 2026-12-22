@@ -121,3 +121,11 @@ test("a failed wording check never suggests a rating (F1106)", async () => {
     grade: null, cued: 0, marks: null, inHead: false, failed: false, remark: false,
   })).toBeUndefined();
 });
+
+// F-new-compact-operation
+test("compact formulas keep their operator and get the same retry as spaced formulas", async () => {
+  for (const [expected, typed] of [["m/a", "m*a"], ["m/a", "m a"], ["x+y", "x y"], ["x +y", "x/y"]] as const) {
+    const checks = reviewChecks(() => {});
+    expect(await checks.fact({ ...fact, expected, typed })).toMatchObject({ retry: true, asked: false });
+  }
+});

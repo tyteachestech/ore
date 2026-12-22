@@ -117,8 +117,8 @@ journey("review: a Fact exercise has the same Hint: its answer as first letters,
   }
 });
 
-type W = { __ORE_REPLY?: object };
-const factGrade = (page: Page, rating: number) => page.evaluate((rating) => void ((window as unknown as W).__ORE_REPLY = { grade: { rating, gaps: [], feedback: "", covered: [], evidence: [], ai: { vendor: "mock", model: "reader", prompt_version: "7" } } }), rating);
+type MockReplyWindow = { __ORE_REPLY?: object };
+const factGrade = (page: Page, rating: number) => page.evaluate((rating) => void ((window as unknown as MockReplyWindow).__ORE_REPLY = { grade: { rating, gaps: [], feedback: "", covered: [], evidence: [], ai: { vendor: "mock", model: "reader", prompt_version: "7" } } }), rating);
 
 // D372: a wrong typed Fact went straight to the answer, so a slip or a near miss cost the retrieval
 // the try was for (Brilliant's "Try again / See answer", Speak's "Retry").
@@ -161,7 +161,7 @@ journey("review: a wrong typed Fact with a short answer gets one more try before
     await page.getByRole("button", { name: "Hard", exact: true }).click();
     await until("the rating is sent with its second try", async () => calls.calls.some((a) => a[0] === "review" && a.includes("--retried") && a.includes("--rating=2")));
   } finally {
-    await page.evaluate(() => void delete (window as unknown as W).__ORE_REPLY);
+    await page.evaluate(() => void delete (window as unknown as MockReplyWindow).__ORE_REPLY);
     await calls.undoAll();
     if (await page.locator(".review").count()) await page.keyboard.press("Escape");
     await page.locator(".review").waitFor({ state: "detached" }).catch(() => {});
@@ -212,7 +212,7 @@ journey("review: on a second try, Show answer shows the answer and keeps what he
     await until("the rating is sent", async () => calls.calls.some((a) => a[0] === "review" && a.includes("--rating=1")));
     if (calls.calls.some((a) => a[0] === "review" && a.includes("--retried"))) throw new Error("Show answer was logged as a second try");
   } finally {
-    await page.evaluate(() => void delete (window as unknown as W).__ORE_REPLY);
+    await page.evaluate(() => void delete (window as unknown as MockReplyWindow).__ORE_REPLY);
     await calls.undoAll();
     if (await page.locator(".review").count()) await page.keyboard.press("Escape");
     await page.locator(".review").waitFor({ state: "detached" }).catch(() => {});
@@ -285,7 +285,7 @@ journey("review: a Fact answered in other words is read by the grader: right sug
     await page.keyboard.press("2");
     await until("the rating names the grader", async () => calls.calls.some((a) => a[0] === "review" && a.includes("--ai-by=mock reader 7")));
   } finally {
-    await page.evaluate(() => void delete (window as unknown as W).__ORE_REPLY);
+    await page.evaluate(() => void delete (window as unknown as MockReplyWindow).__ORE_REPLY);
     await calls.undoAll();
     if (await page.locator(".review").count()) await page.keyboard.press("Escape");
     await page.locator(".review").waitFor({ state: "detached" }).catch(() => {});
@@ -308,7 +308,7 @@ journey("review: No idea pressed while the grader is still reading his Fact show
       await until("the next exercise", async () => (await page.locator(".review-card").getAttribute("data-id")) !== was);
     }
     if (!(await short())) throw new Error("no Fact exercise with a short answer came up");
-    await page.evaluate(() => void ((window as unknown as W).__ORE_REPLY = { grade: { rating: 1, gaps: [], feedback: "", covered: [], evidence: [] } }));
+    await page.evaluate(() => void ((window as unknown as MockReplyWindow).__ORE_REPLY = { grade: { rating: 1, gaps: [], feedback: "", covered: [], evidence: [] } }));
     await hold(page, "grade");
     await typeFact(page, "wrongword entirely");
     await until("the grader is reading", () => isHeld(page, "grade"));
@@ -323,7 +323,7 @@ journey("review: No idea pressed while the grader is still reading his Fact show
     if (calls.calls.some((a) => a[0] === "review" && a.includes("--retried"))) throw new Error("No idea was logged as a second try");
     if (calls.calls.some((a) => a[0] === "review" && (!a.includes("--confidence=1") || a.some((arg) => /^--(answer|ai-rating|ai-by)=/.test(arg))))) throw new Error("No idea recorded an answer or a grade");
   } finally {
-    await page.evaluate(() => void delete (window as unknown as W).__ORE_REPLY);
+    await page.evaluate(() => void delete (window as unknown as MockReplyWindow).__ORE_REPLY);
     await calls.undoAll();
     if (await page.locator(".review").count()) await page.keyboard.press("Escape");
     await page.locator(".review").waitFor({ state: "detached" }).catch(() => {});
@@ -403,7 +403,7 @@ journey("review: leaving a first attempt behind never skips a check of the same 
     await page.locator(".rate-3.suggested").waitFor({ timeout: 3500 });
   } finally {
     await ore("card", "set", numeric.id, "--answer", saved.answer);
-    await page.evaluate(() => void delete (window as unknown as W).__ORE_REPLY);
+    await page.evaluate(() => void delete (window as unknown as MockReplyWindow).__ORE_REPLY);
     if (await page.locator(".review").count()) await page.keyboard.press("Escape");
   }
 });
