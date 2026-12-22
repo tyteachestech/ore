@@ -2335,6 +2335,17 @@ describe("import coverage: EPUB", () => {
     expect(item.body).toContain("The second chapter follows the first.");
   });
 
+  test("EPUB: a Project Gutenberg book comes in without its licence, and without the e-book's release date as its date (F-new-gutenberg-epub-licence)", async () => {
+    const item = await addSource(await tempLibrary(), file("gutenberg.epub"));
+    expect(item.meta.title).toBe("The Small Garden");
+    expect(item.body).toContain("A small garden keeps its beds narrow enough to reach the middle from the path.");
+    expect(item.body).toContain("Water at the roots in the morning, so the leaves dry before night.");
+    expect(item.body).not.toMatch(/Project Gutenberg|PROJECT GUTENBERG|Release date|eBook #/);
+    expect(item.meta.published).toBeUndefined();
+    // Its title set over two lines is one heading, not "# THE" (Strunk's title page).
+    expect(item.body.split("\n").filter((l) => /^#{1,6} /.test(l))).toEqual(["# THE SMALL GARDEN", "## I. Beds", "## II. Water"]);
+  });
+
   test("EPUB: chapters named in Japanese whose zip does not say its names are UTF-8 are found (F1360)", async () => {
     const item = await addSource(await tempLibrary(), file("unflagged-names.epub"));
     expect(item.meta.title).toBe("川の本");

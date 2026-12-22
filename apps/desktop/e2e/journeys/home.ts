@@ -592,3 +592,22 @@ journey("Home: two Continue reading rows picked with ⌘ show the pick's bar, as
   await page.keyboard.press("Escape");
   await bar.waitFor({ state: "detached" });
 });
+
+// F-new-home-skills-split (learning week, 2026-12-22): with every skill in no collection, Home's one Skills group was
+// cut by the two columns into two raised boxes, its heading alone on an empty box on the left. A box broken across
+// columns has a rect per column.
+journey("Home: one group of skills stays one raised box, its skills in two columns inside it", async (page) => {
+  const skills = await ore("skills") as { id: string; collection?: string }[];
+  try {
+    for (const s of skills) if (s.collection) await ore("skills", "set", s.id, "--collection", "");
+    await page.reload();
+    const box = page.locator(".home-skill-col > div");
+    await until("Home shows one group of skills", async () => await box.count() === 1 && await box.locator(".home-skill").count() > 2);
+    const rects = await box.evaluate((e) => e.getClientRects().length);
+    if (rects !== 1) throw new Error(`the Skills group is drawn as ${rects} boxes`);
+    const lefts = new Set(await box.locator(".home-skill").evaluateAll((tiles) => tiles.map((t) => Math.round(t.getBoundingClientRect().left))));
+    if (lefts.size !== 2) throw new Error(`the skills sit in ${lefts.size} columns, not two`);
+  } finally {
+    for (const s of skills) if (s.collection) await ore("skills", "set", s.id, "--collection", s.collection);
+  }
+});
