@@ -171,8 +171,6 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   const [cued, setCued] = useState(0);
   // D372: his first Check of a typed Fact missed, so the box is his again for one more try.
   const [tried, setTried] = useState(false);
-  /** That second try follows a check the grader never made (no AI just now): the line says so, not "Not a match". */
-  const [unchecked, setUnchecked] = useState(false);
   /** A typed Fact that code could not match, as the grader read it (F1025): its rating once it answers, and
    *  `reading` while he waits for it. Never recorded by itself (D21). */
   const [read, setRead] = useState<Grade | null>(null);
@@ -327,7 +325,6 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     setInHead(false);
     setCued(0);
     setTried(false);
-    setUnchecked(false);
     setRead(null);
     setPassage(null);
     setPassageGone(null);
@@ -481,7 +478,6 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       if (!result || now.current.phase !== "answer") return;
       if (result.asked) setRead(result.read);
       if (result.retry) {
-        setUnchecked(result.unread);
         setTried(true);
         keepDraft(card, answer, conf, answer);
         line.current?.focus({ preventScroll: true });
@@ -966,7 +962,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
         <p className="review-retry" id="review-retry" role="status">Reading your answer…</p>
       ) : card.kind === "card" && tried ? (
         // How sure he was is already said: the second try asks only for the answer.
-        <p className="review-retry" id="review-retry" role="status">{unchecked ? "Couldn’t check your wording. One more try." : "Not a match. One more try."}</p>
+        <p className="review-retry" id="review-retry" role="status">Not a match. One more try.</p>
       ) : (
         <>
           <div className={`quiz-label${askSure ? " ask" : ""}`} id="review-sure">

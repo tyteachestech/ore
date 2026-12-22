@@ -46,6 +46,17 @@ test("a late Fact cannot hold the next answer, clear its wait or supply its mark
   expect(states.at(-1)).toBe(false);
 });
 
+// F2321
+test("a typo without a grader goes straight to comparison, without a verdict or a second try", async () => {
+  const checks = reviewChecks(() => {});
+  const typo = { ...fact, typed: "Retreval practice", expected: "Retrieval practice" };
+  expect(await checks.fact(typo)).toMatchObject({ retry: false, read: null, asked: false });
+  expect(checks.firstTry).toBe("");
+  expect(await checks.fact(typo, async () => null)).toMatchObject({ retry: false, read: null });
+  expect(await checks.fact(typo, async () => grade(3))).toMatchObject({ retry: false, read: { rating: 3 } });
+  expect(await checks.fact({ ...fact, typed: "m/a", expected: "m*a" })).toMatchObject({ retry: true, asked: false });
+});
+
 test("a manual reveal cancels the outstanding check and an ungraded answer stays his to judge", async () => {
   const checks = reviewChecks(() => {}, 15);
   const a = waiting();
@@ -53,9 +64,9 @@ test("a manual reveal cancels the outstanding check and an ungraded answer stays
   checks.cancelFact();
   a.reply(grade(1));
   expect(await old).toBeUndefined();
-  expect(await checks.fact(fact, waiting().check)).toMatchObject({ retry: true, unread: true });
+  expect(await checks.fact(fact, waiting().check)).toMatchObject({ retry: false, read: null });
   checks.reset();
-  expect(await checks.fact(fact, async () => { throw new Error("offline"); })).toMatchObject({ retry: true, unread: true });
+  expect(await checks.fact(fact, async () => { throw new Error("offline"); })).toMatchObject({ retry: false, read: null });
   checks.reset();
   expect((await checks.fact({ ...fact, typed: "A label" }))?.retry).toBe(false);
   expect((await checks.fact({ ...fact, show: true }))?.retry).toBe(false);
@@ -97,17 +108,31 @@ test("the suggestion follows his marks and hints, never records a rating", () =>
   expect(suggestedRating({ ...explain, marks: [true, true], failed: true, remark: true })).toBeUndefined();
 });
 
-test("a failed wording check followed by the same words never suggests a rating (F1106)", async () => {
+test("a failed wording check never suggests a rating (F1106)", async () => {
   const checks = reviewChecks(() => {});
   const wording = { ...fact, expected: "Retention", typed: "Memory retention" };
   let calls = 0;
   const offline = async () => { calls++; throw new Error("ETIMEDOUT"); };
-  expect(await checks.fact(wording, offline)).toMatchObject({ unread: true, retry: true });
-  const final = await checks.fact({ ...wording, tried: true }, offline);
+  const final = await checks.fact(wording, offline);
   expect(calls).toBe(1);
   expect(final?.retry).toBe(false);
   expect(suggestedRating({
-    kind: "card", answer: wording.typed, expected: wording.expected, tried: true, read: final!.read,
+    kind: "card", answer: wording.typed, expected: wording.expected, tried: false, read: final!.read,
     grade: null, cued: 0, marks: null, inHead: false, failed: false, remark: false,
   })).toBeUndefined();
+});
+
+// F2322
+test("compact formulas keep their operator and get the same retry as spaced formulas", async () => {
+  for (const [expected, typed] of [["m/a", "m*a"], ["m/a", "m a"], ["x+y", "x y"], ["x +y", "x/y"], ["x+y.", "x y"]] as const) {
+    const checks = reviewChecks(() => {});
+    expect(await checks.fact({ ...fact, expected, typed })).toMatchObject({ retry: true, asked: false });
+  }
+});
+
+test("slash abbreviations can still be answered in words", async () => {
+  for (const [expected, typed] of [["N/A", "not applicable"], ["I/O", "input and output"], ["n/a", "not available"]] as const) {
+    const checks = reviewChecks(() => {});
+    expect(await checks.fact({ ...fact, typed, expected }, async () => grade(3))).toMatchObject({ retry: false, asked: true });
+  }
 });
