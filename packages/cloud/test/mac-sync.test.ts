@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { Away, Changed } from "@ore/core/sync/client";
 import { folderFiles } from "@ore/core/sync/folder";
 import { initLibrary } from "@ore/core/init";
+import { TYLER_SKILLS } from "@ore/core/skills";
 import { openIndex, openLibrary, readReviews, replay } from "@ore/core";
 import type { Sync } from "../src/handler.ts";
 import { library, syncRoute, type Blobs, type Library } from "../src/library.ts";
@@ -50,7 +51,7 @@ async function mac(device = "mac") {
   const user = realpathSync(mkdtempSync(join(tmpdir(), "ore-sync-test-")));
   homes.push(user);
   const root = join(user, "Ore");
-  await initLibrary(root);
+  await initLibrary(root, TYLER_SKILLS);
   const home = join(user, "app");
   mkdirSync(home);
   writeFileSync(join(home, "cloud-session"), session);
@@ -182,7 +183,7 @@ test("ore sync says what's wrong in words: off, or not signed in", async () => {
 test("a file the app wrote while sync was merging it is left for the next sync, never overwritten", async () => {
   const root = mkdtempSync(join(tmpdir(), "ore-sync-folder-"));
   homes.push(root);
-  await initLibrary(root);
+  await initLibrary(root, TYLER_SKILLS);
   const files = folderFiles(openLibrary(root));
   writeFileSync(join(root, "n.md"), "his newest");
   await expect(files.write("n.md", new TextEncoder().encode("merged"), new TextEncoder().encode("older"))).rejects.toBeInstanceOf(Changed);
@@ -196,7 +197,7 @@ test("a file the app wrote while sync was merging it is left for the next sync, 
 test("a file iCloud took off the Mac's disk is still listed, and reading it waits for iCloud to bring it back", async () => {
   const root = mkdtempSync(join(tmpdir(), "ore-sync-folder-"));
   homes.push(root);
-  await initLibrary(root);
+  await initLibrary(root, TYLER_SKILLS);
   const files = folderFiles(openLibrary(root));
   mkdirSync(join(root, "items"), { recursive: true });
   writeFileSync(join(root, "items/n.md"), "his note");
@@ -295,7 +296,7 @@ test("Ore Sync syncs only the library it was turned on for: a scratch library (a
   // Another library with the same key and session: ORE_LIBRARY pointing elsewhere, as a test run does.
   const other = mkdtempSync(join(tmpdir(), "ore-sync-scratch-"));
   homes.push(other);
-  await initLibrary(other);
+  await initLibrary(other, TYLER_SKILLS);
   const run = (...args: string[]) =>
     Bun.spawn(["bun", join(import.meta.dir, "../../cli/src/ore.ts"), ...args, "--json"], {
       env: { ...process.env, ORE_LIBRARY: other, ORE_SYNC_HOME: a.home, ORE_CLOUD_URL: `http://127.0.0.1:${server.port}`, ORE_NO_ENRICH: "1" },

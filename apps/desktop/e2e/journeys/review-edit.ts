@@ -292,7 +292,7 @@ journey("review: a day after he last touched what he is trying, a session starts
     await page.locator(".review").waitFor({ state: "detached" });
     const home = page.getByRole("button", { name: "Start review" });
     await until("leaving the check-in question returns focus to Home", () => home.evaluate(el => el === document.activeElement));
-    await page.evaluate(() => localStorage.removeItem("ore.try-checkin"));
+    await page.evaluate(() => (localStorage.removeItem("ore.try-checkin"), localStorage.removeItem("ore.try-asked"))); // a new day
     await startReview(page, null, false, "check-in");
     await page.keyboard.press("Escape"); // Not yet
     await ask.waitFor({ state: "detached" });
@@ -305,7 +305,7 @@ journey("review: a day after he last touched what he is trying, a session starts
     await page.keyboard.press("Escape");
     await page.locator(".review").waitFor({ state: "detached" });
     // A new day: he writes how it went, and it is a use of that try.
-    await page.evaluate(() => localStorage.removeItem("ore.try-checkin"));
+    await page.evaluate(() => (localStorage.removeItem("ore.try-checkin"), localStorage.removeItem("ore.try-asked"))); // a new day
     await startReview(page, null, false, "check-in");
     await page.getByLabel("How did it go?").fill("Ran before breakfast twice.");
     await page.keyboard.press("Enter");
@@ -807,7 +807,7 @@ journey("Home and What to review: each skill's ring, numbers and gems keep their
     for (const f of found) at.set(f.split("@")[0]!, (at.get(f.split("@")[0]!) ?? new Set()).add(f.split("@")[1]!));
     return [...at].filter(([, xs]) => xs.size > 1).map(([name, xs]) => `${name} at ${[...xs].join(", ")}`);
   };
-  await page.locator(".home-level .home-solid").first().waitFor();
+  await page.locator(".home-level .gem-ring").first().waitFor(); // a skill's first weeks leave the count empty (F2301)
   const home = await lefts(".home-level:has(.home-solid)", ".gem-ring, .near-goal");
   if (home.length < 2) throw new Error("the seed has fewer than two skills with a ring on Home");
   const off = oneColumnEach(home);

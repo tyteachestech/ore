@@ -137,6 +137,19 @@ export function gemHint(k: Pick<Strength, "solid" | "ready" | "ready_today" | "w
   return parts.join(" · ");
 }
 
+/** The count a skill shows beside its gem (D90): its cut gems, or, before the first is cut, the ones nearly cut, so a
+ *  skill's first weeks show what he has built and not a 0 (F2301, D-new-first-gems). */
+export function gemCount(k: Pick<Strength, "solid" | "ready">): { kind: "cut" | "ready"; n: number } {
+  return k.solid === 0 && k.ready > 0 ? { kind: "ready", n: k.ready } : { kind: "cut", n: k.solid };
+}
+
+/** The skill page's level line: "Level 2 · 6 gems to level 3", or before a gem is cut "5 nearly cut · 5 gems to level 1". */
+export function levelWords(k: Pick<Strength, "solid" | "ready" | "level" | "next_level_at">): string {
+  const line = levelProgress(k).line.replace(/^(\d+) to/, (_, n) => `${n} ${n === "1" ? "gem" : "gems"} to`);
+  const c = gemCount(k);
+  return `${c.kind === "ready" ? `${c.n} ${GEM_WORD.ready}` : `Level ${k.level}`} · ${line}`;
+}
+
 /** The gem being cut toward the next level: a ring of dots lights as solid memories grow, and dimmer dots
  *  after them show what today's nearly cut cards would add. When they would finish the level, the gem swells
  *  and settles.

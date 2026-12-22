@@ -4,11 +4,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
-  addHighlight, addSkill, addSource, addText, markEnrichSkipped, addTutorCard, findItem, initLibrary, readAnnotations, recordReview, setItemStatus, setSkillLook, skillNotesPath, updateItemMeta, writeCardMeta, writeNewCard, startSession, endSession,
+  TYLER_SKILLS, addHighlight, addSkill, addSource, addText, markEnrichSkipped, addTutorCard, findItem, initLibrary, readAnnotations, recordReview, setItemStatus, setSkillLook, skillNotesPath, updateItemMeta, writeCardMeta, writeNewCard, startSession, endSession,
 } from "../../../../packages/core/src/index.ts";
 
 const root = process.argv[2]!;
-await initLibrary(root);
+await initLibrary(root, TYLER_SKILLS); // a new library has none; the mock library is filed under Tyler's nine
 const lib = { root };
 process.env.ORE_LIBRARY = root;
 

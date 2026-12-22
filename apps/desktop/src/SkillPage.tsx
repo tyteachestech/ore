@@ -20,7 +20,7 @@ import { escTaken, Hint } from "./Hint";
 import { useLate, Working } from "./Working";
 import { askFirst, MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { DotRing } from "./Ring";
-import { Gem, GEM_WORD, gemHint, GemRing, levelRing, NearGoal, type GemKind } from "./Gem";
+import { Gem, GEM_WORD, gemCount, gemHint, GemRing, levelRing, levelWords, NearGoal, type GemKind } from "./Gem";
 import { change, valueChange } from "./change";
 import { addedAgain, importHistory } from "./import-actions";
 import { depthText, levelProgress, ore, opt, PHONE, type AddedSource, type Item, type PartRecall as Recalled, type Question, type Research, type Skill, type SkillStats } from "./ore";
@@ -31,6 +31,7 @@ import { errorText, focusQuietly, kept, load, save, usable, useFocusBack, useFoc
 import { Trap } from "./Trap";
 import { Did, Forge, Tools, TryingNow, TryPage, tryLabel, useTries, type Sub } from "./Forge";
 import { afterStep, MINUTES, pickPart, planTen, type Ten, type TenStep } from "./ten-minutes";
+import { askable, markAsked, useAskable } from "./try-asked";
 import { passageText } from "./text";
 import { ExerciseText } from "./ExerciseText";
 import { askDig, digLeft, DigPopup, useDigAsked } from "./Dig";
@@ -492,13 +493,20 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
   };
   const tenBtn = useRef<HTMLButtonElement>(null);
   const nowTry = tries.ts?.find((t) => t.active);
+  /** Its try is asked about only if not asked today (Review's check-in) and not just written up (F2285). */
+  const askTry = useAskable(nowTry);
+  // Asked here, so Review's check-in leaves it for today.
+  useEffect(() => void (ten?.at === "try" && nowTry && markAsked(nowTry.id)), [ten?.at, nowTry?.id]);
+  /** Once run on this visit, the button stays where Stop puts focus back, even when its try was just asked (F2255). */
+  const [tenRan, setTenRan] = useState(false);
   /** Something to do in it: a part to recall or a try to check in on. */
-  const canTen = !skill.archived && (pickPart(noteParts_, []) !== null || !!nowTry);
+  const canTen = !skill.archived && (pickPart(noteParts_, []) !== null || askTry || !!ten || tenRan);
   /** Starts Ten minutes on the part he has gone longest without recalling. */
   const startTen = async () => {
     const recalls = await ore<Recalled[]>("recall-part", skill.id, "--list").catch(() => []);
-    const plan = planTen(pickPart(noteParts_, recalls), !!nowTry);
-    if (!plan) return;
+    const plan = planTen(pickPart(noteParts_, recalls), !!nowTry && askable(nowTry)); // read now: asked since the last draw
+    if (!plan) return notify("Nothing for Ten minutes yet: your try was asked about lately, and the note has no part to recall.", "info");
+    setTenRan(true);
     // A recall or recap he started it from ends: Stop comes back to the note, not to that.
     dropHeld(`${skill.id} `);
     setPartAt(null);
@@ -1127,8 +1135,9 @@ function Strength({ s, color }: { s: SkillStats; color?: string }) {
               {([["rough", k.growing - k.ready - k.win_back], ["dull", k.win_back], ["ready", k.ready]] as const).map(([kind, n]) =>
                 n > 0 ? <span key={kind} className="strength-step"><Gem kind={kind} size={18} />{n}</span> : null,
               )}
-              <span className="strength-end"><GemRing k={k} size={28} />{k.solid}</span>
-              <span className="strength-lv">Lv {k.level}</span>
+              {/* Before a gem is cut, the nearly cut count above leads: no 0 and no Lv 0 (F2301). */}
+              <span className="strength-end"><GemRing k={k} size={28} />{gemCount(k).kind === "cut" && k.solid}</span>
+              {gemCount(k).kind === "cut" && <span className="strength-lv">Lv {k.level}</span>}
             </span>
             <GemRing k={k} size={56} badge ring={false} />
             <span className="strength-side">
@@ -1340,7 +1349,7 @@ function StrengthLine({ s, skill, onReview }: { s: SkillStats; skill: Skill; onR
   const k = s.strength;
   const [open, setOpen] = useState(false);
   const p = levelProgress(k);
-  const level = `Level ${k.level} · ${p.line.replace(/^(\d+) to/, (_, n) => `${n} ${n === "1" ? "gem" : "gems"} to`)}`;
+  const level = levelWords(k); // before a gem is cut, the ones nearly cut lead (F2301)
   const rows: [GemKind, number, string, string, { seam?: boolean; polished?: boolean }?][] = [
     ["cut", k.polished ?? 0, "Polished", "cut, and passed as a remix", { polished: true }],
     ["cut", k.mended ?? 0, "Won back", "cut, came loose, and cut again", { seam: true }],

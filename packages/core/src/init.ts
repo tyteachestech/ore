@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { libraryRoot, paths, type Library } from "./library.ts";
 import { writeAtomic } from "./fsutil.ts";
 import { tryWithLock, withLock } from "./lock.ts";
-import { defaultSkillsYaml } from "./skills.ts";
+import { defaultSkillsYaml, type Skill } from "./skills.ts";
 import template from "./templates/library-agents.md" with { type: "text" };
 
 const DIRS = ["topics", "items", "cards", "reviews", "sessions", "inbox", ".ore", ".index"];
@@ -44,13 +44,14 @@ export function refreshAgents(lib: Library, rules: string = template): boolean {
 
 // Idempotent: creates what is missing and never overwrites existing files. Under the library lock,
 // so two inits of one folder at once don't trip over each other's AGENTS.md link or git init.
-export async function initLibrary(path?: string): Promise<{ root: string; created: string[] }> {
+// A new library starts with no skills (D-new-empty-start); `skills` seeds a test library with some.
+export async function initLibrary(path?: string, skills: Skill[] = []): Promise<{ root: string; created: string[] }> {
   const lib: Library = { root: libraryRoot(path) };
   const template = await agentsTemplate();
-  return withLock(paths.lock(lib), () => create(lib, template));
+  return withLock(paths.lock(lib), () => create(lib, template, skills));
 }
 
-function create(lib: Library, agents: string): { root: string; created: string[] } {
+function create(lib: Library, agents: string, skills: Skill[]): { root: string; created: string[] } {
   const created: string[] = [];
   const write = (p: string, content: string) => {
     if (existsSync(p)) return;
@@ -64,7 +65,7 @@ function create(lib: Library, agents: string): { root: string; created: string[]
       created.push(p + "/");
     }
   }
-  write(paths.skills(lib), defaultSkillsYaml());
+  write(paths.skills(lib), defaultSkillsYaml(skills));
   write(paths.agents(lib), agents);
   write(join(lib.root, ".gitignore"), ".index/\n.ore/\n.DS_Store\n");
   const claude = join(lib.root, "CLAUDE.md");

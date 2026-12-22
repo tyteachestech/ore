@@ -582,12 +582,12 @@ for (const folder of ["skills", "skills/learning", "skills/habits", "skills/Stud
     import * as native from "node:fs";
     mock.module("node:fs", () => ({ ...native, ...fs }));
     const { getNotes, setNotes } = await import("../../packages/core/src/notes.ts");
-    const { defaultSkillsYaml } = await import("../../packages/core/src/skills.ts");
+    const { defaultSkillsYaml, TYLER_SKILLS } = await import("../../packages/core/src/skills.ts");
     const root = (await import("node:os")).tmpdir() + "/ore-phone-" + crypto.randomUUID();
     const ref = { skill: "learning" };
     let blocked = ["${folder}"];
     const dir = blocked[0].startsWith("skills/Work") ? "skills/Work/My course" : blocked[0] === "skills" ? "skills/learning" : blocked[0];
-    const disk = { "skills.yaml": defaultSkillsYaml() };
+    const disk = { "skills.yaml": defaultSkillsYaml(TYLER_SKILLS) };
     if (blocked[0].endsWith(".skill")) disk[dir + "/notes.md"] = "Prior note";
     if (blocked[0] !== "skills") disk["skills/teaching/notes.md"] = "Ready";
     const shell = (cmd, args) => {

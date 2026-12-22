@@ -5,6 +5,7 @@ import { change } from "./change";
 import { askMole, Did, Stone, tryLabel, writeUse, usesOf } from "./Forge";
 import { ore, type Try } from "./ore";
 import { pickArgs } from "./review-session";
+import { askable, markAsked } from "./try-asked";
 import { Trap } from "./Trap";
 import { useFocusWhileMounted, type Notify } from "./util";
 import { useLate, Working } from "./Working";
@@ -20,7 +21,7 @@ function asked() {
 }
 
 /** Before a full Review (D324), ask about the active plan he has left alone
- *  longest, once a day. A slow or failed check must not trap him here. Start
+ *  longest, once a day, leaving out one asked today or just written up (try-asked.ts). A slow or failed check must not trap him here. Start
  *  the actual session only after he passes this point, with a fresh queue. */
 export function ReviewCheckIn({ pick, onClose, notify, giveBack, under, children }: {
   pick: string[] | null;
@@ -46,7 +47,7 @@ export function ReviewCheckIn({ pick, onClose, notify, giveBack, under, children
       const plans = await ore<Try[]>("tries", "--now", ...pickArgs(pick)).catch(() => []);
       if (!live) return;
       const today = dayOf(Date.now());
-      setPlan(plans.filter(x => dayOf(x.ts) < today).sort((a, b) => a.ts.localeCompare(b.ts))[0] ?? null);
+      setPlan(plans.filter(x => dayOf(x.ts) < today && askable(x)).sort((a, b) => a.ts.localeCompare(b.ts))[0] ?? null);
     });
     return () => { live = false; };
   }, [waiting, pick]);
@@ -54,6 +55,7 @@ export function ReviewCheckIn({ pick, onClose, notify, giveBack, under, children
     // Count only a question that made it to the screen. A cancelled read
     // can still answer after he has moved on.
     if (!plan) return;
+    markAsked(plan.id);
     try {
       localStorage.setItem(CHECKED_IN, dayOf(Date.now()));
     } catch {
