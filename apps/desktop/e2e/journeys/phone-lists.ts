@@ -36,7 +36,9 @@ journey("phone: Today's seven days fit without sideways scrolling at 320 pt (F13
       const goal = home.querySelector(".home-today")!.getBoundingClientRect();
       const start = home.querySelector(".home-go")!.getBoundingClientRect();
       const ring = home.querySelector(".ring")!.getBoundingClientRect();
-      const fullRow = start.top >= ring.bottom && start.bottom <= days[0]!.top && start.width >= goal.width - 1;
+      // The goal sits on a raised surface with its own padding (D451): a full row is the width inside it.
+      const inside = home.querySelector(".home-goal")!.getBoundingClientRect();
+      const fullRow = start.top >= ring.bottom && start.bottom <= days[0]!.top && start.width >= inside.width - 1;
       return { fullRow, days: days.length, outside: days.filter((r) => r.left < goal.left - 1 || r.right > goal.right + 1).length, spill: home.scrollWidth - home.clientWidth };
     });
     if (week.days !== 7 || week.outside || week.spill > 1 || (scale > 1 && !week.fullRow)) throw new Error(`Today at ${scale}×: ${JSON.stringify(week)}`);
