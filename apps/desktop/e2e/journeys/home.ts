@@ -618,6 +618,9 @@ journey("Home: skills in several collections fill both columns, none left empty 
   await moreLifeSkills(page);
   const tiles = await skillTiles(page);
   if (new Set(tiles.map((t) => t.left)).size < 2) throw new Error(`Home's skills stand in one column: ${JSON.stringify(tiles)}`);
+  // The gap sits above each collection after the first, so a column's first one must still start level with the other's.
+  const tops = [...new Set(tiles.map((t) => t.left))].map((left) => Math.min(...tiles.filter((t) => t.left === left).map((t) => t.top)));
+  if (Math.max(...tops) - Math.min(...tops) > 1) throw new Error(`Home's two columns start at different heights: ${JSON.stringify(tops)}`);
 });
 
 // ↑↓ go to the nearest tile in the row above or below. In two columns whose collections end at different heights,
