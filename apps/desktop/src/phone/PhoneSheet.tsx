@@ -41,7 +41,7 @@ export function PhoneSheet({ label, title, head, large, onLarge, onClose, classN
       // Back to what opened it. A screen it led to (a source, Add) mounts after this and takes the focus from here.
       if (opener?.isConnected) opener.focus({ preventScroll: true });
       // WebKit can still count the page as inert in the same moment, and the focus stays on the sheet as it goes:
-      // once more a frame later, unless a screen it led to took it (F2280).
+      // once more a frame later, unless a screen it led to took it (F2287).
       if (opener && document.activeElement !== opener) requestAnimationFrame(() => {
         if (opener.isConnected && (!document.activeElement || document.activeElement === document.body)) opener.focus({ preventScroll: true });
       });
