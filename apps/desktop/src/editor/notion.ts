@@ -618,3 +618,13 @@ export const tickAsTyped = $prose(
       },
     }),
 );
+
+/** Notion's click below the note: the caret on a new empty line at its end, or on the empty line it already ends in
+ *  (so clicks never stack blank lines). A line left empty saves as nothing. */
+export function lineAtEnd(state: EditorState) {
+  const { doc, schema } = state;
+  const last = doc.lastChild;
+  const tr = state.tr;
+  if (!(last && last.type === schema.nodes.paragraph && !last.content.size)) tr.insert(doc.content.size, schema.nodes.paragraph!.create());
+  return tr.setSelection(TextSelection.atEnd(tr.doc));
+}

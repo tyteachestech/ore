@@ -28,6 +28,7 @@ import { createEditor, markdownOf, menuTrigger, slashMatch } from "./editor";
 import { setMenuOpen } from "./tables";
 import { COLORS, lastPaint, NAMES, paint, type Color, type Paint } from "./colors";
 import { paintCaretBlock, swatch } from "./block-menu";
+import { lineAtEnd } from "./notion";
 import { mathBlockSchema, mathInlineSchema, mathViews } from "./math";
 import * as Popover from "@radix-ui/react-popover";
 import { dateRows } from "./dates";
@@ -49,8 +50,7 @@ export type SourceQuote = { target: LinkTarget; words: string };
 
 export type NoteEditorHandle = {
   focus: () => void;
-  /** Notion's click below the note: the caret at the end, on a new empty line when the note ends in a block that
-   *  holds no text (a diagram, a table, a list). */
+  /** Notion's click below the note: the caret on a new empty line at its end (`lineAtEnd`). */
   focusEnd: () => void;
   /** Append the passage and its link together, with the caret on a fresh line below it. */
   quote: (q: SourceQuote) => void;
@@ -209,10 +209,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
       if (!editor.current) return void (wantFocus.current = true);
       editor.current.action((ctx) => {
         const v = ctx.get(editorViewCtx);
-        const { doc, schema } = v.state;
-        let tr = v.state.tr;
-        if (doc.lastChild?.type !== schema.nodes.paragraph) tr = tr.insert(doc.content.size, schema.nodes.paragraph!.create());
-        v.dispatch(tr.setSelection(TextSelection.atEnd(tr.doc)).scrollIntoView());
+        v.dispatch(lineAtEnd(v.state).scrollIntoView());
         v.focus();
       });
     },

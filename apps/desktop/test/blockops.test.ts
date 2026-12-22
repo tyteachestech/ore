@@ -452,3 +452,21 @@ describe("review: picked blocks in a toggle, a closed toggle, /red on an empty l
     expect(md).toBe('Before.\n\n<span data-color="red">hello</span>\n\nAfter.\n');
   });
 });
+
+test("a click below the note puts the caret on a new empty line (Notion), reuses one it ends in, and an empty one saves as nothing", async () => {
+  const n = await import("../src/editor/notion");
+  const typed = await act("Last line.\n", "Last", (v) => {
+    v.dispatch(n.lineAtEnd(v.state));
+    return v.state.tr.insertText("New");
+  });
+  expect(typed).toBe("Last line.\n\nNew\n");
+  let size = 0;
+  const left = await act("Last line.\n", "Last", (v) => {
+    v.dispatch(n.lineAtEnd(v.state));
+    v.dispatch(n.lineAtEnd(v.state));
+    size = v.state.doc.childCount;
+    return null;
+  });
+  expect(size).toBe(2);
+  expect(left.trim()).toBe("Last line.");
+});

@@ -32,10 +32,10 @@ journey("notebook: a cell's output is folded until he opens it, a click or Enter
   }
 });
 
-journey("notes: a click on the empty space under a note puts the caret at its end (Notion), in the source note and the skill note", async (page) => {
+journey("notes: a click on the empty space under a note puts the caret on a new line at its end (Notion), in the source note and the skill note", async (page) => {
   const typedAtEnd = async (scope: string, line: string) =>
-    until(`${scope}: the line lands at the end of the note`, () =>
-      page.locator(`${scope} .ProseMirror`).evaluate((pm, l) => (pm.textContent ?? "").trimEnd().endsWith(l), line));
+    until(`${scope}: the line lands on a line of its own at the end of the note`, () =>
+      page.locator(`${scope} .ProseMirror`).evaluate((pm, l) => pm.lastElementChild?.textContent === l, line));
   await openSource(page, AGENTS);
   if (!(await page.locator(".mynotes").count())) await page.keyboard.press("n");
   await page.locator(".mynotes .ProseMirror").waitFor();
@@ -45,6 +45,11 @@ journey("notes: a click on the empty space under a note puts the caret at its en
   const a = `Clicked below the source note (${Date.now() % 100000})`;
   await page.keyboard.type(a);
   await typedAtEnd(".mynotes", a);
+  // Under a line of words too: a line of its own, not the end of that one (it was).
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height - 30);
+  const a2 = `And below that (${Date.now() % 100000})`;
+  await page.keyboard.type(a2);
+  await typedAtEnd(".mynotes", a2);
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
   await page.locator(".skill-note .ProseMirror").waitFor();
   // The note is the page (D437): at the page's end, the space under the note's last line.

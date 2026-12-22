@@ -153,3 +153,4 @@ lists (notion.com/help/keyboard-shortcuts, writing-and-editing-basics) and about
 | The ⋮⋮ menu's Color, a colour or a background for the whole block; `/red` colours the line | fail (none) | fixed (inline `<span>`/`<mark>`, as the selection's colours) |
 | The iPhone's block menu has Turn into and Color, as Notion's mobile block menu | fail (Move, Duplicate, Delete) | fixed (one list for both devices) |
 | A / search lists the row named by it first (`/red`: Red text before Numbered list) | fail (menu order) | fixed |
+| A click under the note's last line of words starts a new line | fail (caret at that line's end) | fixed |
