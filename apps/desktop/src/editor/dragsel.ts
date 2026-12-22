@@ -2,6 +2,7 @@ import { Plugin, PluginKey, Selection, TextSelection, type EditorState } from "@
 import type { EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 import { blocksOf, BlockSelection, selectBlocks, type Block } from "./blockops";
+import { folded } from "./blocksel";
 import { besideAt, crossing, drawBox } from "../marquee";
 
 // Notion's drag to select blocks (D188). A drag that starts beside the note (its gutter, the space
@@ -18,7 +19,7 @@ type Span = { block: Block; top: number; bottom: number };
 function spans(view: EditorView): Span[] {
   return blocksOf(view.state.doc).flatMap((block) => {
     const el = view.nodeDOM(block.from) as HTMLElement | null;
-    if (!el?.getBoundingClientRect) return [];
+    if (!el?.getBoundingClientRect || folded(view, block.from)) return [];
     const r = el.getBoundingClientRect();
     const under = block.item ? el.querySelector(":scope > ul, :scope > ol") : null;
     return [{ block, top: r.top, bottom: under ? under.getBoundingClientRect().top : r.bottom }];

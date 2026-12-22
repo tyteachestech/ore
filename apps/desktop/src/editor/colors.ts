@@ -23,6 +23,11 @@ export function paint(state: EditorState, from: number, to: number, p: Paint): T
   const t = state.schema.marks[p.on === "text" ? "ore_text_color" : "ore_highlight"]!;
   last = p;
   const tr = state.tr.removeMark(from, to, t);
+  if (from === to || !state.doc.textBetween(from, to)) {
+    // Nothing to paint yet (an empty line): what he types next takes the colour, as in Notion.
+    const keep = (state.storedMarks ?? state.selection.$from.marks()).filter((m) => m.type !== t);
+    return tr.setStoredMarks(p.color ? [...keep, t.create({ color: p.on === "back" && p.color === "yellow" ? null : p.color })] : keep);
+  }
   return p.color ? tr.addMark(from, to, t.create({ color: p.on === "back" && p.color === "yellow" ? null : p.color })) : tr;
 }
 

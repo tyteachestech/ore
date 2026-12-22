@@ -395,3 +395,60 @@ describe("the ⋮⋮ menu's Color, and /red (Notion; F-new-block-color)", () => 
     expect(md).toBe('- Apple\n- <mark data-color="green">Pear</mark>\n');
   });
 });
+
+describe("review: picked blocks in a toggle, a closed toggle, /red on an empty line", () => {
+  const T = "<details><summary>T</summary>\n\nFirst.\n\n---\n\n- only\n\n</details>\n\nAfter.\n";
+  const find = (v: View, name: string) => {
+    let at = -1;
+    v.state.doc.descendants((n, p) => {
+      if (at < 0 && n.type.name === name) at = p;
+      return at < 0;
+    });
+    return at;
+  };
+
+  test("a divider, and a list of one, in a toggle's body are picked alone by the ⋮⋮, not the whole toggle", async () => {
+    let picked: string[] = [];
+    await act(T, "First", (v) => {
+      for (const name of ["hr", "bullet_list"]) {
+        const at = find(v, name);
+        const sel = ops.selectBlocks(v.state.doc, at, at)!;
+        picked.push(`${v.state.doc.nodeAt(sel.from)!.type.name}:${sel.from === at && sel.to === at + v.state.doc.nodeAt(at)!.nodeSize}`);
+      }
+      return null;
+    });
+    expect(picked).toEqual(["hr:true", "bullet_list:true"]);
+  });
+
+  test("a closed toggle's body is no place to drop and no stop for ↓", async () => {
+    const { spot } = await import("../src/editor/BlockHandle");
+    const { step, folded } = await import("../src/editor/blocksel");
+    let drops = 0;
+    let stops: string[] = [];
+    await act(T, "After", (v, b) => {
+      const toggle = find(v, "toggle");
+      (v.nodeDOM(toggle) as HTMLElement).classList.add("closed");
+      const inBody = ops.gaps(v.state.doc, b).filter((g) => g.pos > toggle && g.pos < toggle + v.state.doc.nodeAt(toggle)!.nodeSize);
+      drops = inBody.filter((g) => spot(v, g)).length;
+      v.dispatch(v.state.tr.setSelection(ops.selectBlocks(v.state.doc, 0, 0)!));
+      stops.push(v.state.doc.nodeAt(step(v.state, 1, false, (p) => folded(v, p)).from)!.textContent);
+      (v.nodeDOM(toggle) as HTMLElement).classList.remove("closed");
+      stops.push(v.state.doc.nodeAt(step(v.state, 1, false, (p) => folded(v, p)).from)!.textContent);
+      return null;
+    });
+    expect(drops).toBe(0);
+    // Closed: from the toggle past it; open: into its body.
+    expect(stops).toEqual(["After.", "First."]);
+  });
+
+  test("/red on an empty line colours what he types next (Notion)", async () => {
+    const m = await import("../src/editor/block-menu");
+    const md = await act("Before.\n\nAfter.\n", "After", (v, b) => {
+      const tr = v.state.tr.insert(b.from, v.state.schema.nodes.paragraph!.create());
+      v.dispatch(tr.setSelection(core0.TextSelection.create(tr.doc, b.from + 1)));
+      v.dispatch(m.paintCaretBlock(v.state, { on: "text", color: "red" })!);
+      return v.state.tr.insertText("hello");
+    });
+    expect(md).toBe('Before.\n\n<span data-color="red">hello</span>\n\nAfter.\n');
+  });
+});

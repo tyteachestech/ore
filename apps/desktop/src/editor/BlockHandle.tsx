@@ -6,6 +6,7 @@ import { DotsSix } from "../icons";
 import { label, useKeymap } from "../keys";
 import { MoreButton, WithMenu, type MenuAction } from "../Menu";
 import { blockMenu } from "./block-menu";
+import { folded } from "./blocksel";
 import { blockAt, BlockSelection, gaps, moveBy, moveTo, selectBlocks, selectedBlock, type Block, type Gap } from "./blockops";
 
 type Line = { x: number; y: number; w: number };
@@ -214,13 +215,15 @@ function scroller(el: HTMLElement): HTMLElement | null {
 }
 
 /** A gap's line: halfway between the blocks on either side, as wide as the list, body or note it is in; null where a
- *  block beside it has no box to measure. */
+ *  block beside it has no box to measure or is folded away. */
 export function spot(v: EditorView, gap: Gap): Spot | null {
   const $p = v.state.doc.resolve(gap.pos);
   const rect = (pos: number) => {
     const el = v.nodeDOM(pos) as HTMLElement | null;
     return el?.getBoundingClientRect ? el.getBoundingClientRect() : null;
   };
+  // Nowhere in a closed toggle's body: its lines are out of sight (and measure nothing).
+  if (($p.nodeBefore && folded(v, gap.pos - $p.nodeBefore.nodeSize)) || ($p.nodeAfter && folded(v, gap.pos))) return null;
   const before = $p.nodeBefore ? rect(gap.pos - $p.nodeBefore.nodeSize) : null;
   const after = $p.nodeAfter ? rect(gap.pos) : null;
   if (!before && !after) return null;

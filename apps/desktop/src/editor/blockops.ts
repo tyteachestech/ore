@@ -21,6 +21,10 @@ const own = (parent: PMNode, index: number) => parent.type.name === "doc" || (ho
 export function blockAt(doc: PMNode, pos: number): Block | null {
   if (!doc.childCount) return null;
   const $p = doc.resolve(Math.max(0, Math.min(pos, doc.content.size)));
+  // Right before a block of a toggle's or callout's body: that block (a list there: its first item, or the list of one).
+  const after = $p.nodeAfter;
+  if ($p.depth > 0 && after && !after.isInline && holds($p.parent) && own($p.parent, $p.index()))
+    return isList(after) ? blockAt(doc, $p.pos + 2) : { from: $p.pos, to: $p.pos + after.nodeSize, node: after, item: false };
   for (let d = $p.depth; d > 0; d--) {
     const node = $p.node(d);
     if (node.type.name === "list_item") {
@@ -398,8 +402,13 @@ const blockMark = (a: number, h: number): ReturnType<Selection["getBookmark"]> =
 
 /** The blocks from the one starting at `a` to the one starting at `h`, as they would be picked. */
 export function selectBlocks(doc: PMNode, a: number, h: number): BlockSelection | null {
-  const A = blockAt(doc, a + 1);
-  const H = blockAt(doc, h + 1);
+  // A block's start is that block (a divider or a list of one in a toggle's body too); an item's start, or a place in text, the block there.
+  const at = (x: number) => {
+    const n = doc.nodeAt(x);
+    return n && !n.isInline && n.type.name !== "list_item" ? blockAt(doc, x) : blockAt(doc, x + 1);
+  };
+  const A = at(a);
+  const H = at(h);
   if (!A || !H) return null;
   const $a = doc.resolve(A.from);
   const $h = doc.resolve(H.from);
