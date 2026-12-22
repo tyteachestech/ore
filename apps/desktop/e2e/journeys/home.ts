@@ -619,3 +619,26 @@ journey("Home: skills in several collections fill both columns, none left empty 
   const tiles = await skillTiles(page);
   if (new Set(tiles.map((t) => t.left)).size < 2) throw new Error(`Home's skills stand in one column: ${JSON.stringify(tiles)}`);
 });
+
+// ↑↓ go to the nearest tile in the row above or below. In two columns whose collections end at different heights,
+// ↓ on a collection's last tile in the left column went to the right column's tile beside the gap, skipping the
+// left column's next collection, and ↑ from there did not come back.
+journey("Home: ↓ and ↑ stay in a skill tile's own column (D445)", async (page) => {
+  await moreLifeSkills(page);
+  const tiles = await skillTiles(page);
+  if (new Set(tiles.map((t) => t.left)).size < 2) throw new Error(`Home's skills stand in one column: ${JSON.stringify(tiles)}`);
+  const focused = () => page.evaluate(() => document.activeElement?.closest(".home-skill")?.querySelector(".home-open")?.textContent ?? null);
+  const wrong: string[] = [];
+  for (const [i, t] of tiles.entries()) {
+    for (const key of ["ArrowDown", "ArrowUp"] as const) {
+      const column = tiles.filter((o) => Math.abs(o.left - t.left) < 2 && (key === "ArrowDown" ? o.top > t.bottom - 1 : o.bottom < t.top + 1));
+      if (!column.length) continue;
+      const want = column.sort((a, b) => (key === "ArrowDown" ? a.top - b.top : b.top - a.top))[0]!.name;
+      await page.locator(".home .home-skill .home-open").nth(i).focus();
+      await page.keyboard.press(key);
+      const got = await focused();
+      if (got !== want) wrong.push(`${key} from ${t.name} went to ${got}, not ${want}`);
+    }
+  }
+  if (wrong.length) throw new Error(wrong.join("; "));
+});
