@@ -378,6 +378,24 @@ test("a post's day counts calendar days, not 24-hour spans (F988)", () => {
   expect(postDay(at(28, 22), now.getTime())).not.toMatch(/Today|Yesterday/);
 });
 
+// A feed that gives only a day writes it as midnight in London ("2026-07-17T00:00:00+00:00", jvns.ca): that is the
+// day itself, not the evening before in California, where the Feed said Jul 16 over a post the Reader dated Jul 17
+// (F2297, learning week).
+test("a post dated a day at midnight UTC shows that day west of London", () => {
+  const was = process.env.TZ;
+  process.env.TZ = "America/Los_Angeles";
+  try {
+    const now = new Date(2026, 11, 28, 8, 0).getTime(); // Dec 28, 08:00 in California
+    expect(postDay("2026-07-17T00:00:00.000Z", now)).toBe(new Date(2026, 6, 17).toLocaleDateString(undefined, { month: "short", day: "numeric" }));
+    expect(postDay("2026-12-28T00:00:00.000Z", now)).toBe("Today");
+    expect(postDay("2026-12-27T00:00:00.000Z", now)).toBe("Yesterday");
+    // A real time still counts where he is: 06:00 in London is the night before here.
+    expect(postDay("2026-12-28T06:00:00.000Z", now)).toBe("Yesterday");
+  } finally {
+    process.env.TZ = was;
+  }
+});
+
 test("a read of the Feed that left before a mark never draws over it: it is asked again once the mark is written (real-use round 13)", async () => {
   // The Later journey failed once in CI: a read set off by closing a post answered after "Remove from Later" was
   // shown, and put the post back on Later for good.

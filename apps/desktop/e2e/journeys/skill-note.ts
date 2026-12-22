@@ -371,6 +371,7 @@ journey("skill page Ten minutes (D442): a button, never the opening; a strip of 
   if (await page.getByRole("button", { name: "Ten minutes" }).count()) throw new Error("Ten minutes shows with nothing to recall and no try");
   await ore("notes", "--skill", "learning", "--set", "## Retrieval\n\nPulling an answer out of memory changes the memory.\n\nRereading only makes the page feel familiar.\n\n- A failed attempt still helps, as long as the answer follows.\n- Confident mistakes get corrected hardest once you see the answer.\n\n## Nothing yet\n");
   const t = (await ore("try", "--skill", "learning", "--plan", "Open my next video with a question", "--when", "When I outline a video")) as { id: string };
+  const id = t.id;
   await ore("try", t.id, "--pick");
   try {
     await page.reload();
@@ -382,6 +383,18 @@ journey("skill page Ten minutes (D442): a button, never the opening; a strip of 
     const labels = async () => (await strip.locator(".ten-seg .lb").allInnerTexts()).map((l) => l.split("\n")[0]).join("|");
     await strip.waitFor();
     if ((await labels()) !== "Recall a part|Read what you missed|Your try|Recap") throw new Error(`the strip: ${await labels()}`);
+    // Esc in the try's box ends it too, not only the box.
+    const how = page.getByRole("textbox", { name: "How did it go?" });
+    await strip.getByRole("button", { name: "Skip to Your try" }).click();
+    await how.click();
+    await page.keyboard.press("Escape");
+    await page.locator(".skill-note").waitFor();
+    // Asked today, it is left alone until tomorrow (F2301): the rest of this run is that next day.
+    if (!((await page.evaluate(() => localStorage.getItem("ore.try-asked"))) ?? "").includes(id)) throw new Error("the try step didn't count as asked");
+    await page.evaluate(() => localStorage.removeItem("ore.try-asked"));
+    await ten.click();
+    await strip.waitFor();
+    if ((await labels()) !== "Recall a part|Read what you missed|Your try|Recap") throw new Error(`the next day's strip: ${await labels()}`);
     const now = async () => (await strip.locator("[aria-current=step] .lb").innerText()).split("\n")[0];
     const field = page.getByRole("textbox", { name: "Retrieval" });
     await until("Recall takes the keys, the note and the list out of sight", async () => (await field.evaluate((e) => e === document.activeElement)) && !(await page.locator(".skill-note, .skill-rail").count()));
@@ -406,7 +419,6 @@ journey("skill page Ten minutes (D442): a button, never the opening; a strip of 
 
     // His try: how it went, saved as a use; Enter goes on to the recap.
     await page.getByRole("heading", { name: "Open my next video with a question" }).waitFor();
-    const how = page.getByRole("textbox", { name: "How did it go?" });
     await until("the check-in takes the keys", () => how.evaluate((e) => e === document.activeElement));
     await page.keyboard.type("Asked first, then waited.");
     await page.keyboard.press("Enter");
@@ -429,13 +441,13 @@ journey("skill page Ten minutes (D442): a button, never the opening; a strip of 
     await ten.click();
     await page.getByRole("button", { name: "Stop" }).click();
     await page.locator(".skill-note").waitFor();
-    // Esc in the try's box ends it too, not only the box.
+    // Written up a moment ago, his try rests (F2301): asked even on a later day, Ten minutes leaves it out.
+    await page.evaluate(() => localStorage.removeItem("ore.try-asked"));
     await ten.click();
-    await strip.getByRole("button", { name: "Skip to Your try" }).click();
-    await how.click();
-    await page.keyboard.press("Escape");
+    await strip.waitFor();
+    if ((await labels()) !== "Recall a part|Read what you missed|Recap") throw new Error(`asked about his try right after he wrote how it went: ${await labels()}`);
+    await page.getByRole("button", { name: "Stop" }).click();
     await page.locator(".skill-note").waitFor();
-
   } finally {
     await ore("notes", "--skill", "learning", "--set", was);
   }

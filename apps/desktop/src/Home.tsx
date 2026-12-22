@@ -1,6 +1,6 @@
 import { GearSix } from "./icons";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type HTMLAttributes, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref } from "react";
-import { gemHint, GemRing, NearGoal } from "./Gem";
+import { Gem, gemCount, gemHint, GemRing, NearGoal } from "./Gem";
 import { Mole } from "./Mole";
 import { Hint } from "./Hint";
 import { inTextField, is, label, useKeymap } from "./keys";
@@ -700,8 +700,19 @@ function SkillTile({ skill: s, strength: k, onOpen, onStart, more, ...trigger }:
           {k ? (
             <>
               <GemRing k={k} size={26} />
-              <span className="home-solid"><Roll id={`solid:${s.id}`} value={k.solid} /></span>
-              <NearGoal k={k} size={14} due />
+              {gemCount(k).kind === "ready" ? (
+                <>
+                  {/* Before a gem is cut, the ones nearly cut in the near-goal column, not a 0 (F2317); the count's
+                      column stays, empty, so the rings and gems line up down Home (F439). */}
+                  <span className="home-solid" />
+                  <span className="near-goal"><span className="near-glow"><Gem kind="ready" size={14} breathe={k.ready_today > 0} />{k.ready}</span></span>
+                </>
+              ) : (
+                <>
+                  <span className="home-solid"><Roll id={`solid:${s.id}`} value={k.solid} /></span>
+                  <NearGoal k={k} size={14} due />
+                </>
+              )}
             </>
           ) : (
             <>

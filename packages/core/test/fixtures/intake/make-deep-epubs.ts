@@ -13,6 +13,11 @@
 // - files/table-book.epub: a table whose cells hold pictures, and a play's verse laid out in a table.
 // - files/unflagged-names.epub: chapters named in Japanese, their names stored as UTF-8 without the zip flag that says so
 //   (Asciidoctor's EPUBs: the Japanese Pro Git). Read as the old DOS letters, no chapter was found under its name.
+// - files/gutenberg.epub: a book in Project Gutenberg's EPUB markup: its licence header before the book in the same
+//   page (<header class="pg-boilerplate">), its licence on a page of its own after it (<footer class="pg-boilerplate">),
+//   and its package's date the e-book's release, not the book's (F2295).
+// - files/bold-heads.epub: chapter headings set in bold with a line break between the chapter's number and its name
+//   (`<h2><b>CHAPTER ONE<br/>GOOD PLANS ARE RARE</b></h2>`, as Calibre's EPUB of Good Strategy/Bad Strategy sets every one).
 // The text is written for Ore and is AGPL like the rest of the repo. Run: bun make-deep-epubs.ts
 import { strToU8, zipSync } from "fflate";
 import { writeFileSync } from "node:fs";
@@ -114,3 +119,15 @@ book("unflagged-names.epub", "川の本", [
   { id: "c1", href: "第一章_川.xhtml", type: x, spine: true, body: page(`<h1>第一章 川</h1><p>川は春になるとあふれる。町は丘の上へ移った。</p>`) },
   { id: "c2", href: "第二章_丘.xhtml", type: x, spine: true, body: page(`<h1>第二章 丘</h1><p>丘は雨を何週間もたくわえる。泉は四月にあらわれる。</p>`) },
 ], undefined, unflagged);
+
+book("gutenberg.epub", "The Small Garden", [
+  { id: "pg-header", href: "h-0.xhtml", type: x, spine: true, body: page(`<header class="pg-boilerplate pgheader" id="pg-header" lang="en"><h2 id="pg-header-heading">The Project Gutenberg eBook of The Small Garden</h2><div>This eBook is for the use of anyone anywhere at no cost, under the terms of the Project Gutenberg License included with this eBook.</div><div class="container" id="pg-machine-header"><p><strong>Title</strong>: The Small Garden</p><p><strong>Release date</strong>: May 4, 2012 [eBook #99999]</p></div><div id="pg-start-separator"><span>*** START OF THE PROJECT GUTENBERG EBOOK THE SMALL GARDEN ***</span></div></header>
+<h1>THE<br/>SMALL GARDEN</h1><h2>I. Beds</h2><p>A small garden keeps its beds narrow enough to reach the middle from the path.</p><h2>II. Water</h2><p>Water at the roots in the morning, so the leaves dry before night.</p>`) },
+  { id: "pg-footer", href: "h-1.xhtml", type: x, spine: true, body: page(`<footer class="pg-boilerplate pgheader" id="pg-footer" lang="en"><div id="pg-end-separator"><span>*** END OF THE PROJECT GUTENBERG EBOOK THE SMALL GARDEN ***</span></div><h2 id="pg-footer-heading">THE FULL PROJECT GUTENBERG LICENSE</h2><p>To protect the Project Gutenberg mission of promoting the free distribution of electronic works, you agree to the terms of this license.</p><p>Section 1. General Terms of Use and Redistributing Project Gutenberg electronic works.</p></footer>`) },
+], (manifest, spine) => `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">http://www.gutenberg.org/99999</dc:identifier><dc:title>The Small Garden</dc:title><dc:creator>Ore Fixtures</dc:creator><dc:language>en</dc:language><dc:date>2012-05-04</dc:date><dc:source>https://www.gutenberg.org/files/99999/99999-h/99999-h.htm</dc:source></metadata>
+<manifest>${manifest}</manifest><spine>${spine}</spine></package>`);
+
+book("bold-heads.epub", "Plans", [
+  { id: "c1", href: "c1.xhtml", type: x, spine: true, body: page(`<h2 class="chapter"><b>CHAPTER ONE<br/>GOOD PLANS ARE RARE</b></h2><p>Most plans are lists of goals.</p><h4><strong>THE KERNEL</strong></h4><p>A plan names the problem first.</p>`) },
+  { id: "c2", href: "c2.xhtml", type: x, spine: true, body: page(`<h2 class="chapter"><b>CHAPTER TWO<br/>FLUFF</b></h2><p>Fluff restates the obvious in grand words.</p>`) },
+]);

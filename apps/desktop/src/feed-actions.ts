@@ -252,7 +252,10 @@ export function useFeedRead(tick: number, notify: Notify, mac?: { teaching: () =
 /** A post's day, as its row says it: calendar days where he is, so last night's post is Yesterday this morning (F988). */
 export const postDay = (iso?: string, now = Date.now()) => {
   if (!iso) return "";
-  const d = new Date(iso);
+  // Midnight in London is how a feed that gives only a day writes it (jvns.ca's "2026-07-17T00:00:00+00:00"): that
+  // day, not the evening before west of London (F2297).
+  const day0 = /^(\d{4})-(\d{2})-(\d{2})(?:T00:00:00(?:\.0+)?(?:Z|\+00:00))?$/.exec(iso);
+  const d = day0 ? new Date(Number(day0[1]), Number(day0[2]) - 1, Number(day0[3])) : new Date(iso);
   const day = (t: Date) => Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) / 86400_000;
   const days = day(new Date(now)) - day(d);
   if (days < 1) return "Today";

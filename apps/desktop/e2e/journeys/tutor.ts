@@ -186,6 +186,22 @@ journey("tutor: words he selects in the source ride with his next message as a v
   if (/--selected=/.test((await next).postData() ?? "")) throw new Error("the selected words went again with the next message");
 });
 
+// F2298 (learning week, 2026-12-22): ⌘J took the passage he had picked; the tutor's button,
+// clicked with the passage's popup open, opened on the whole source and left the passage behind.
+journey("tutor: opened by its button with a passage's popup open, it takes the passage as ⌘J does (D380)", async (page) => {
+  await openSource(page, AGENTS);
+  const words = await page.evaluate(() => {
+    const run = [...document.querySelectorAll(".doc p")].flatMap((p) => [...p.childNodes].filter((c) => c.nodeType === 3 && c.textContent!.trim().split(/\s+/).length > 8))[0]!;
+    return run.textContent!.trim().split(/\s+/).slice(1, 5).join(" ");
+  });
+  await select(page, words);
+  await page.getByRole("button", { name: "Open the tutor" }).click();
+  const tutor = page.getByRole("complementary", { name: "Tutor" });
+  await page.getByRole("textbox", { name: "Message the tutor" }).waitFor();
+  const chip = tutor.locator(".tutor-chip", { has: page.getByRole("button", { name: "Leave the selected words out" }) });
+  await until("the passage rides with the next message", async () => (await chip.count()) > 0 && (await chip.innerText()).includes(words));
+});
+
 journey("tutor: the quote's ×, pressed while the source's popup is open, leaves the caret in the field and keeps the words out when he types or clicks there (F983)", async (page) => {
   await openSource(page, AGENTS);
   await page.keyboard.press("Meta+j");

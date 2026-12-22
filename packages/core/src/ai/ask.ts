@@ -108,17 +108,35 @@ function notePassages(lib: Library, terms: string[], only: string[] | undefined,
 
 const LIST = /^\s*(?:[-*+]|\d+[.)])\s/;
 
+/** A block of a contents page: links (a chapter's name linked to it), or lines of a few words each, the chapters' names. */
+const contentsLike = (t: string) => {
+  const linked = (t.match(/\[[^\]]*\]\([^)]*\)/g) ?? []).join(" ").split(/\s+/).length;
+  const words = t.split(/\s+/).length;
+  return linked * 2 > words || t.split("\n").every((l) => l.split(/\s+/).length <= 12);
+};
+
 /** A source's body cut into passages: paragraphs (short ones, and a list with its lead-in, joined to the one before under the
  *  same heading), each with its heading and its place in doc.md. Page markers and bare images are left out. */
 export function splitPassages(body: string): Omit<Passage, "id" | "item" | "title">[] {
   const out: Omit<Passage, "id" | "item" | "title">[] = [];
   let heading = "";
+  let contents = false;
   for (const m of body.matchAll(/(?:[^\n]*\S[^\n]*(?:\n|$))+/g)) {
     const t = m[0].trim();
     const start = m.index + m[0].indexOf(t);
     const end = start + t.length;
-    if (/^#{1,6}\s/.test(t) && !t.includes("\n")) { heading = t.replace(/^#+\s*/, "").replace(/\\/g, ""); continue; }
+    if (/^#{1,6}\s/.test(t) && !t.includes("\n")) {
+      heading = t.replace(/^#+\s*/, "").replace(/\\/g, "");
+      contents = /^(?:table of )?contents$/i.test(heading.replace(/[*_]/g, "").trim());
+      continue;
+    }
     if (/^<!--[^]*-->$/.test(t) || /^!\[[^\]]*\]\([^)]*\)$/.test(t)) continue;
+    // A book's contents page names every chapter and says nothing: it matched a question's words and was cited or
+    // offered to read (F2304, Good Strategy/Bad Strategy's contents for "bad strategy"). Only its
+    // short lines and links go: the first paragraph of prose under it is text again, so a book with no heading after
+    // its contents keeps the rest.
+    if (contents && !contentsLike(t)) contents = false;
+    if (contents) continue;
     const last = out[out.length - 1];
     const words = last ? last.text.split(/\s+/).length : 0;
     // A list item stays with the list and the line leading into it, up to a long passage.

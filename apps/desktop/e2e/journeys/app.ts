@@ -808,6 +808,34 @@ journey("a11y: gem counts say their meaning and reveal hints by keyboard (F114)"
   await until("closing it puts focus back on the line", async () => await trigger.evaluate((e) => e === document.activeElement));
 });
 
+// F2319 (master's CI, run 50974849158): Tab onto Home's gem count when it sat a few pixels past the
+// window's edge scrolled Home 3 px to show it, and that scroll closed the hint Tab had just opened (a hint closes when
+// its page scrolls), so the count's meaning never showed for him on the keyboard.
+journey("a11y: a hint opened by Tab stays when that Tab scrolls its control into view", async (page) => {
+  await page.setViewportSize({ width: 1280, height: 560 });
+  try {
+    const level = page.locator('.home-skill[data-id="learning"] .home-level');
+    await level.waitFor();
+    // The count's top 6 px into view at the bottom of Home, so Tab has to scroll it in.
+    await page.locator(".home").evaluate((home, sel) => {
+      const l = document.querySelector(sel)!.getBoundingClientRect();
+      home.scrollTop += l.top + 6 - home.getBoundingClientRect().bottom;
+    }, '.home-skill[data-id="learning"] .home-level');
+    const name = page.locator('.home-skill[data-id="learning"] .home-open');
+    await name.evaluate((e: HTMLElement) => e.focus({ preventScroll: true }));
+    for (let i = 0; i < 4 && !(await level.evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press("Tab");
+    if (!(await level.evaluate((e) => e === document.activeElement))) throw new Error("Tab never reached the count");
+    const hint = page.getByRole("tooltip").filter({ hasText: "recall" });
+    await hint.waitFor({ timeout: 2000 });
+    // The scroll that Tab's focus starts can land after the hint is up, a frame later or more: the same few pixels.
+    await page.locator(".home").evaluate((home) => (home.scrollTop += 3));
+    await page.waitForTimeout(200);
+    if (!(await hint.isVisible())) throw new Error("the scroll Tab made closed the hint it had just opened");
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 800 });
+  }
+});
+
 journey("a11y: the suggested rating has a keyboard focus ring (F115)", async (page) => {
   await startReview(page, /Learning/);
   await page.locator(".quiz-sure").waitFor();

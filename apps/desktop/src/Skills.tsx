@@ -100,6 +100,12 @@ export function SkillPicker({ skills, value, title, onChange, onCreate, returnFo
   const typed = query.trim().replace(/\s+/g, " ");
   // Matched by name, in sidebar order, with Create last (Linear): no fuzzy matches to skim past.
   const shown = skillsFirst(skills, first).filter((k) => k.name.toLowerCase().includes(typed.toLowerCase()));
+  const creatable = !!typed && !skills.some((k) => k.name.toLowerCase() === typed.toLowerCase());
+  // The row the arrows are on. Once it is gone (a letter typed renames Create), the first row takes over, as in the
+  // Filter menu: cmdk could stay on Create, and ↵ made a skill "Teach" beside Teaching (F2305).
+  const [active, setActive] = useState("");
+  const rows = [...shown.map((k) => k.id), ...(creatable ? [`create ${typed}`] : [])];
+  const on = rows.includes(active) ? active : rows[0] ?? "";
   // The selection as it is now, not as a render saw it: a skill picked while a new one was being made stays picked
   // when the new one lands (Codex UX sweep 5).
   const selNow = useRef(sel);
@@ -111,11 +117,15 @@ export function SkillPicker({ skills, value, title, onChange, onCreate, returnFo
     selNow.current = next;
     setSel(next);
   };
+  // In the add box a skill he typed to find is the one: the picker closes, so his next ↵ adds the source with it
+  // (F2305: it stayed open, and that ↵ unticked the skill). Picked without typing, it stays open for more.
+  const found = () => void (returnFocus && typed && setOpen(false));
   const create = async () => {
     const made = await onCreate(typed);
     if (!made) return;
     setQuery("");
     toggle(made);
+    found();
   };
   // A row opens on click and a list takes arrow keys: what happens in here stays in here (the
   // portal still bubbles React events up to the row).
@@ -154,18 +164,18 @@ export function SkillPicker({ skills, value, title, onChange, onCreate, returnFo
             e.preventDefault();
             returnFocus.current.focus();
           }} onClick={stop} onKeyDown={keepKeysIn} onContextMenu={stop}>
-          <Command label="Skills" loop shouldFilter={false}>
+          <Command label="Skills" loop shouldFilter={false} value={on} onValueChange={setActive}>
             <Command.Input className="menu-input" placeholder="Find or create a skill…" value={query} onValueChange={setQuery} autoFocus />
             <Command.List>
               {shown.map((k) => (
                 // cmdk's aria-selected is the row the arrows are on; whether it is filed under the skill is aria-checked (Codex sweep 3, a11y).
-                <Command.Item key={k.id} value={k.id} aria-checked={sel.includes(k.id)} onSelect={() => toggle(k)}>
+                <Command.Item key={k.id} value={k.id} aria-checked={sel.includes(k.id)} onSelect={() => (toggle(k), found())}>
                   <SkillIcon icon={k.icon} color={k.color} dot className="palette-icon" />
                   <span className="menu-label">{k.name}</span>
                   {sel.includes(k.id) && <Check />}
                 </Command.Item>
               ))}
-              {typed && !skills.some((k) => k.name.toLowerCase() === typed.toLowerCase()) && (
+              {creatable && (
                 <Command.Item value={`create ${typed}`} onSelect={() => void create()}>
                   <span className="sub">Create</span> <span className="menu-label">{typed}</span>
                 </Command.Item>

@@ -158,6 +158,12 @@ function chapterMarkdown(document: Document, image: (src: string) => string | nu
     p.append(...Array.from(h.childNodes));
     h.replaceWith(p);
   }
+  // A line break inside a heading is how the book set it, not a second line: Markdown would end the heading there
+  // ("# THE" over "ELEMENTS OF STYLE", a heading of one word in the outline).
+  for (const br of Array.from(document.querySelectorAll("h1 br, h2 br, h3 br, h4 br, h5 br, h6 br"))) br.replaceWith(document.createTextNode(" "));
+  // A heading is bold already: its <b> would show as "## **CHAPTER ONE**", in the outline and every citation
+  // (F2303, Good Strategy/Bad Strategy's every chapter).
+  for (const b of Array.from(document.querySelectorAll(":is(h1, h2, h3, h4, h5, h6) :is(strong, b)"))) b.replaceWith(...Array.from(b.childNodes));
   const notes: string[] = [];
   for (const a of Array.from(document.querySelectorAll("a[href]"))) {
     const target = note(a);
@@ -419,6 +425,13 @@ export function epubToDoc(data: Uint8Array): EpubDoc {
     .filter((item) => (/html/.test(item.type) && !item.nav) || /^image\//.test(item.type))
     .map((item) => ({ path: posix.join(dir, decodeURIComponent(item.href.split("#")[0]!)), picture: /^image\//.test(item.type) }));
   const docs = new Map(spine.map(({ path, picture }) => [path, parse(picture ? `<html><body><img src="${encodeURIComponent(posix.basename(path))}"/></body></html>` : read(path))]));
+  // Project Gutenberg's licence, before the book and after it, is not the book (F2295: The
+  // Elements of Style came in with 3,000 words of it). Its EPUBs mark both parts `pg-boilerplate`.
+  let gutenberg = false;
+  for (const page of docs.values()) for (const e of Array.from(page.querySelectorAll(".pg-boilerplate"))) {
+    gutenberg = true;
+    e.remove();
+  }
   // A heading the book's own styles set well under its text's size and not bold is a line set apart (a program's
   // lines in Tyler's AI book), not a heading: it read as a run of big titles and filled the outline. A small heading
   // near the text's size stays one (that book's section heads are 0.896em over 0.92em text).
@@ -641,5 +654,7 @@ export function epubToDoc(data: Uint8Array): EpubDoc {
   const back = backPages(facts, names, front);
   if (back < chapters.length) chapters[back] = `${BACK_START}\n\n${chapters[back]}`;
   if (front) chapters[front] = `${FRONT_END}\n\n${chapters[front]}`;
-  return { title: cleanTitle(text("dc:title")[0], { numbers: true }), author: authorList(creators), published: cleanDate(text("dc:date")[0]), body: liveLinks(chapters.join("\n\n") + "\n"), assets: [...assets.values()] };
+  // Gutenberg's date is the e-book's release (2011 for Strunk's 1918 book), not the book's: none is better.
+  const published = gutenberg ? undefined : cleanDate(text("dc:date")[0]);
+  return { title: cleanTitle(text("dc:title")[0], { numbers: true }), author: authorList(creators), published, body: liveLinks(chapters.join("\n\n") + "\n"), assets: [...assets.values()] };
 }

@@ -6,6 +6,7 @@ import { isUlid, slugify, ulid } from "../src/ids.ts";
 import { parseFrontmatter, stringifyFrontmatter } from "../src/frontmatter.ts";
 import { appendJsonl, latestRevs, readJsonl, subdirs, visible, writeAtomic } from "../src/fsutil.ts";
 import { withLock } from "../src/lock.ts";
+import { initLibrary } from "../src/init.ts";
 import { addSkill, loadSkills, desiredRetention, setSkillLook } from "../src/skills.ts";
 import { createItem, listItems, renameItem } from "../src/items.ts";
 import { listCards, parseCardBody, renderCardBody, writeNewCard } from "../src/cards.ts";
@@ -138,6 +139,16 @@ describe("lock", () => {
 });
 
 describe("init", () => {
+  test("a new library starts with no skills, so the AI reads no one else's goals into his (F2318)", async () => {
+    const root = mkdtempSync(join(tmpdir(), "ore-init-"));
+    await initLibrary(root);
+    const file = loadSkills({ root });
+    expect(file.skills).toEqual([]);
+    expect(file.ai).toBe("claude");
+    // He makes his own, and the file takes it.
+    await addSkill({ root }, "Strategy");
+    expect(loadSkills({ root }).skills.map((s) => s.name)).toEqual(["Strategy"]);
+  });
   test("an old library's AGENTS.md is brought up to today's rules, his copy kept; his later edits stay until the rules change again (F814)", async () => {
     const lib = await tempLibrary();
     const agents = join(lib.root, "AGENTS.md");

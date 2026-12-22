@@ -64,8 +64,9 @@ export const SkillsFileSchema = z.object({
 });
 export type SkillsFile = z.infer<typeof SkillsFileSchema>;
 
-// D25. Tyler owns these; hooks are one-line reminders of why the skill matters.
-export const DEFAULT_SKILLS: Skill[] = [
+// D25's nine, Tyler's own. A new library starts with none (D455): each learner names his own, and the
+// AI read these names as his goals (it set strategy exercises in "your creator business"). Kept for tests and seeds.
+export const TYLER_SKILLS: Skill[] = [
   { id: "ai", name: "AI", priority: "P1", hook: "Build and explain AI systems in my work" },
   { id: "learning", name: "Learning", priority: "P1", hook: "How people learn and remember" },
   { id: "teaching", name: "Teaching", priority: "P1", hook: "Explaining ideas so they land" },
@@ -85,12 +86,12 @@ const DEFAULT_PRIORITY: Priority = "P2";
 /** D173: a skill he makes starts Light; he raises it once it matters. */
 export const NEW_SKILL_PRIORITY: Priority = "P3";
 
-export function defaultSkillsYaml(): string {
+export function defaultSkillsYaml(skills: Skill[] = []): string {
   return (
     "# Skills (D25). Priority maps to desired retention (P1 0.92, P2 0.88, P3 0.80)\n" +
     "# and breaks ties in the review queue. It never changes FSRS math.\n" +
     "# ai: claude | codex   (the AI for every job; ORE_AI overrides. One job can have its own under `jobs:`, e.g. jobs: {grade: {ai: codex}})\n" +
-    loadYaml().stringify({ ai: "claude", skills: DEFAULT_SKILLS }, { lineWidth: 0 })
+    loadYaml().stringify({ ai: "claude", skills }, { lineWidth: 0 })
   );
 }
 
