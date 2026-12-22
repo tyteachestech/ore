@@ -586,12 +586,12 @@ export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, sc
   );
 }
 
-/** A press on a note's empty space, below or beside the text, puts the caret at the note's end (Notion): the whole
- *  panel is the note, not just its first line. Presses on the text, a link or a control are left to them. */
+/** A press on a note's empty space puts the caret there (Notion): below the text on a new line at the end, beside a
+ *  line at that line. The whole panel is the note, not just its first line. Presses on the text, a link or a control are left to them. */
 export const clickBelow = (editorRef: RefObject<NoteEditorHandle | null>) => (e: ReactMouseEvent) => {
   const t = e.target as HTMLElement;
   if (e.button !== 0 || !(t === e.currentTarget || t.classList.contains("note-editor"))) return;
   e.preventDefault();
   e.stopPropagation(); // the skill note's card sits in its column, and both listen
-  editorRef.current?.focusEnd();
+  editorRef.current?.focusEnd({ x: e.clientX, y: e.clientY });
 };

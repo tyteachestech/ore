@@ -10,10 +10,13 @@ import { blockAt, blocksOf, BlockSelection, selectBlocks } from "./blockops";
 /** The blocks from `a` to `h`, or the selection as it was when that can't be made. */
 const pick = (state: EditorState, a: number, h: number) => selectBlocks(state.doc, a, h) ?? state.selection;
 
-/** ↑ or ↓: the block above or below (into a list item's children going down); with ⇧, the head moves. */
-export function step(state: EditorState, dir: -1 | 1, extend: boolean) {
+/** Whether the block at `pos` is out of sight in a closed toggle (a fold is the toggle's class, folds.ts). */
+export const folded = (view: EditorView, pos: number) => !!(view.nodeDOM(pos) as HTMLElement | null)?.parentElement?.closest?.(".toggle.closed");
+
+/** ↑ or ↓: the block above or below (into a list item's children going down, never into a closed toggle); with ⇧, the head moves. */
+export function step(state: EditorState, dir: -1 | 1, extend: boolean, hidden?: (pos: number) => boolean) {
   const s = state.selection as BlockSelection;
-  const all = blocksOf(state.doc);
+  const all = blocksOf(state.doc).filter((b) => !hidden?.(b.from));
   const i = all.findIndex((b) => b.from === s.h);
   if (extend) {
     // A block under one already taken in changes nothing: the head goes on to one that does.
@@ -81,7 +84,7 @@ export const blockSelPlugin = $prose(
             (view.dom as HTMLElement).blur();
             return true;
           }
-          if ((e.key === "ArrowUp" || e.key === "ArrowDown") && !mod && !e.altKey) return go(step(state, e.key === "ArrowUp" ? -1 : 1, e.shiftKey));
+          if ((e.key === "ArrowUp" || e.key === "ArrowDown") && !mod && !e.altKey) return go(step(state, e.key === "ArrowUp" ? -1 : 1, e.shiftKey, (p) => folded(view, p)));
           if (e.key === "Enter" && !mod && !e.shiftKey) return go(edit(state));
           // Typing over selected blocks does nothing, as in Notion: it never half-replaces them.
           return !mod && [...e.key].length === 1;
