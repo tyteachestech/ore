@@ -146,10 +146,16 @@ function noAlign(slice: Slice): Slice {
   return new Slice(strip(slice.content), slice.openStart, slice.openEnd);
 }
 
+/** Whether the note's / or [[ menu is open on the editor (NoteEditor says so): its Enter picks a row, and the
+ *  editor's own Enter and Tab, which come before the menu's, must leave those keys to it. */
+const menus = new WeakSet<EditorView>();
+export const menuOpen = (view: EditorView) => menus.has(view);
+export const setMenuOpen = (view: EditorView, on: boolean) => void (on ? menus.add(view) : menus.delete(view));
+
 /** Enter in a cell goes to the end of the cell below, as in a spreadsheet; in the last row it is GFM's own (a line under the
  *  table). Shift-Enter breaks the line in the cell (Notion), saved as `<br>`. */
 function cellKeys(view: EditorView, e: KeyboardEvent): boolean {
-  if (e.key !== "Enter" || e.metaKey || e.ctrlKey || e.altKey || !isInTable(view.state)) return false;
+  if (e.key !== "Enter" || e.metaKey || e.ctrlKey || e.altKey || menuOpen(view) || !isInTable(view.state)) return false;
   const c = caretCell(view.state);
   if (!c) return false;
   if (e.shiftKey) {
@@ -236,9 +242,11 @@ const BR = /^<br\s*\/?>$/i;
 /** `<br>` in the Markdown, the line break a GFM cell can hold (GitHub and Obsidian draw it): a break the editor
  *  shows as one, never the literal tag. */
 export const remarkBreaks = $remark("oreBreaks", () => () => (tree: unknown) => {
-  const walk = (n: MdNode) => n.children?.forEach((c, i) => (c.type === "html" && BR.test(c.value ?? "") ? (n.children![i] = { type: "oreBreak" }) : walk(c)));
+  // Only among words: a `<br>` on a line of its own is a block of HTML, which stays as it was.
+  const walk = (n: MdNode) => n.children?.forEach((c, i) => (c.type === "html" && PHRASING.has(n.type) && BR.test(c.value ?? "") ? (n.children![i] = { type: "oreBreak" }) : walk(c)));
   walk(tree as MdNode);
 });
+const PHRASING = new Set(["paragraph", "heading", "tableCell", "emphasis", "strong", "delete", "link", "oreColor"]);
 
 /** A line break saved as `<br>`: Shift-Enter in a table cell, where Markdown's own break would end the row. */
 export const htmlBreakSchema = $nodeSchema("cell_break", () => ({

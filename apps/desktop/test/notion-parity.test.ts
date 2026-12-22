@@ -49,11 +49,11 @@ function type(v: View, text: string) {
 }
 
 /** Runs the steps on `md`; the saved Markdown, and each key's handled flag (false: the browser's own). */
-async function run(md: string, steps: Step[], probe?: (state: import("@milkdown/kit/prose/state").EditorState, view: View) => string | null) {
+async function run(md: string, steps: Step[], probe?: (state: import("@milkdown/kit/prose/state").EditorState, view: View) => string | null, plugins: import("@milkdown/kit/ctx").MilkdownPlugin[] = []) {
   const root = document.createElement("div");
   document.body.appendChild(root);
   const marks = [...md.matchAll(/[‸‹›]/g)];
-  const editor = await ed.createEditor(root as unknown as HTMLElement, md.replace(/[‸‹›]/g, "⁂"), () => {});
+  const editor = await ed.createEditor(root as unknown as HTMLElement, md.replace(/[‸‹›]/g, "⁂"), () => {}, plugins);
   const handled: boolean[] = [];
   let hint = null as string | null;
   editor.action((ctx) => {
@@ -274,6 +274,9 @@ describe("Tab", () => {
     expect(r.md).toBe("- a\n- b");
     expect(r.handled).toEqual([true]);
     expect(await md("1. a\n2. b‸", "{Shift-Tab}")).toBe("1. a\n2. b");
+    // Nor in a list inside a quote or a toggle.
+    expect(await md("> - a‸", "{Shift-Tab}")).toBe("> - a");
+    expect(await md("<details><summary>T</summary>\n\n- a‸\n\n</details>", "{Shift-Tab}")).toBe("<details><summary>T</summary>\n\n- a\n\n</details>");
   });
 
   test("in text it stays in the note instead of moving focus out", async () => {
@@ -408,6 +411,10 @@ describe("paste", () => {
     expect(await md("‸", { clip: { "text/plain": text, "text/html": html, "vscode-editor-data": '{"version":1,"mode":"python"}' } })).toBe("```python\ndef f():\n    return 1\n```");
     // Without VS Code's own data (another editor's HTML of the same shape), it is code all the same.
     expect(await md("‸", { clip: { "text/plain": text, "text/html": html } })).toBe("```\ndef f():\n    return 1\n```");
+    // In a line of words the block goes under the line, never splitting it.
+    expect(await md("# Ti‸tle", { clip: { "text/plain": "a\nb", "text/html": html, "vscode-editor-data": '{"mode":"js"}' } })).toBe("# Title\n\n```js\na\nb\n```");
+    // A note open in VS Code is prose: Markdown pastes as blocks.
+    expect(await md("‸", { clip: { "text/plain": "# T\n\n- a", "vscode-editor-data": '{"mode":"markdown"}' } })).toBe("# T\n\n- a");
     // One line of it is words in the line.
     expect(await md("See ‸", { clip: { "text/plain": "return 1", "text/html": html.replace(/<div><span style="color: #569cd6;">def.*?<\/div>/, ""), "vscode-editor-data": '{"mode":"python"}' } })).toBe("See return 1");
   });
@@ -438,6 +445,19 @@ describe("tables", () => {
     expect(await md(saved)).toBe(saved);
     const br = await run("| A | B |\n| - | - |\n| a<br>b‸ | c |", [], (st) => [st.selection.$from.parent.textContent, st.selection.$from.parent.childCount].join("|"));
     expect(br.hint).toBe("a\nb|3");
+    // A <br> on a line of its own is HTML, kept as it was (it never opened as a break among blocks).
+    expect(await md("a\n\n<br>\n\nb")).toBe("a\n\n<br>\n\nb");
+  });
+
+  test("with the / menu open, Enter is the menu's, in a cell and a to-do (the menu picks its row)", async () => {
+    const tables = await import("../src/editor/tables");
+    const { $prose } = await import("@milkdown/kit/utils");
+    const { Plugin } = await import("@milkdown/kit/prose/state");
+    // Where NoteEditor puts its menu: among the plugins it passes. Open, it takes Enter (here: types "!").
+    const menu = $prose(() => new Plugin({ props: { handleKeyDown: (v, e) => (e.key === "Enter" && tables.menuOpen(v) ? (v.dispatch(v.state.tr.insertText("!")), true) : false) } }));
+    const withMenu = async (start: string) => (await run(start, [], (_, v) => (tables.setMenuOpen(v, true), press(v, "Enter"), null), [menu])).md;
+    expect(await withMenu(T.replace("a‸", "a /h‸"))).toBe("| A     | B |\n| ----- | - |\n| a /h! | b |\n| c     | d |");
+    expect(await withMenu("- [ ] buy /to‸")).toBe("- [ ] buy /to!");
   });
 });
 

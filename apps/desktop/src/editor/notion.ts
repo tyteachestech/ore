@@ -7,6 +7,7 @@ import { type Command, type EditorState, NodeSelection, Plugin, TextSelection } 
 import { Decoration, DecorationSet, type EditorView } from "@milkdown/kit/prose/view";
 import { $inputRule, $prose } from "@milkdown/kit/utils";
 import { blockAt, kindOf, turnAtCaret, type Kind } from "./blockops";
+import { menuOpen } from "./tables";
 
 // Notion's editing behaviours that Milkdown's presets lack or do otherwise, each one checked in
 // test/notion-parity.test.ts (the checklist: docs/reviews/2026-11-06-notion-parity.md).
@@ -319,7 +320,7 @@ const nest: Command = (state, dispatch) => {
  *  that is not nested it does nothing, as in Notion: it never turns the item into text. */
 const unnest: Command = (state, dispatch) => {
   const { $from } = state.selection;
-  if (inItem($from) && $from.depth === 3) return true;
+  if (inItem($from) && ($from.depth < 4 || $from.node(-3).type.name !== "list_item")) return true;
   if (!["paragraph", "heading"].includes($from.parent.type.name) || $from.depth < 2) return false;
   const parent = $from.node(-1);
   const i = $from.index(-1);
@@ -339,10 +340,10 @@ const turnKeys = Object.fromEntries(
 export const notionKeys = $prose(() =>
   keymap({
     Backspace: backspace,
-    Enter: (state, dispatch) => enterOutOfCode(state, dispatch) || enterInQuote(state, dispatch) || enterInTodo(state, dispatch),
+    Enter: (state, dispatch, view) => !!view && !menuOpen(view) && (enterOutOfCode(state, dispatch) || enterInQuote(state, dispatch) || enterInTodo(state, dispatch)),
     ArrowDown: downOutOfCode,
     "Mod-Enter": tick,
-    Tab: (state, dispatch) => tabInCode(state, dispatch) || nest(state, dispatch),
+    Tab: (state, dispatch, view) => !!view && !menuOpen(view) && (tabInCode(state, dispatch) || nest(state, dispatch)),
     "Shift-Tab": unnest,
     "Mod-z": undoInputRule,
     ...turnKeys,
@@ -420,10 +421,21 @@ export const pastePlain = $prose(
             return true;
           }
           const { schema, selection } = view.state;
+          if (PROSE.has(vscodeMode(e.clipboardData)) && text && !selection.$from.parent.type.spec.code) {
+            // A note open in VS Code: its text pasted as any text is (Markdown as blocks), never as VS Code's code block.
+            const only = { getData: (t: string) => (t === "text/plain" ? text : "") };
+            view.pasteText(text, Object.assign(new Event("paste"), { clipboardData: only }) as unknown as ClipboardEvent);
+            return true;
+          }
           const code = selection.$from.parent.type.spec.code || inTable(selection.$from) ? null : editorCode(e.clipboardData);
           if (code && schema.nodes.code_block) {
-            const tr = code.text.includes("\n") ? view.state.tr.replaceSelectionWith(schema.nodes.code_block.create({ language: code.language }, schema.text(code.text))) : view.state.tr.insertText(code.text);
-            view.dispatch(tr.scrollIntoView());
+            if (!code.text.includes("\n")) return view.dispatch(view.state.tr.insertText(code.text).scrollIntoView()), true;
+            // On an empty line it takes the line; in a line of words it goes below it, never splitting the line.
+            const block = schema.nodes.code_block.create({ language: code.language }, schema.text(code.text));
+            const { $from } = selection;
+            const tr = !$from.parent.content.size ? view.state.tr.replaceSelectionWith(block) : view.state.tr.insert($from.after(), block);
+            const at = $from.after(); // where the block went in, when it went under the line
+            view.dispatch((!$from.parent.content.size ? tr : tr.setSelection(TextSelection.near(tr.doc.resolve(at + block.nodeSize - 1), -1))).scrollIntoView());
             return true;
           }
           if (!/[\t\r\n]/.test(text) || e.clipboardData?.getData("text/html") || e.clipboardData?.getData("vscode-editor-data") || selection.$from.parent.type.spec.code) return false;
@@ -453,17 +465,25 @@ export const pastePlain = $prose(
 /** Lines of code copied from a code editor: VS Code says so in its own data (and names the language); it and
  *  editors like it give HTML of one block drawn `white-space: pre` in a monospace font, whose spans would paste
  *  as paragraphs with their indentation lost. One line of it is words in the line. */
+const PROSE = new Set(["markdown", "mdx", "plaintext"]);
+/** The language VS Code names for what it copied, if it copied it. */
+const vscodeMode = (data: DataTransfer | null | undefined) => {
+  try {
+    return String(JSON.parse(data?.getData("vscode-editor-data") || "{}").mode ?? "");
+  } catch {
+    return "";
+  }
+};
 export function editorCode(data: DataTransfer | null | undefined): { text: string; language: string } | null {
   const text = data?.getData("text/plain").replace(/\r\n?/g, "\n").replace(/\n+$/, "") ?? "";
   if (!text) return null;
-  let mode = "";
-  try {
-    mode = String(JSON.parse(data?.getData("vscode-editor-data") || "{}").mode ?? "");
-  } catch {}
+  const mode = vscodeMode(data);
   const html = data?.getData("text/html") ?? "";
   const pre = /^(?:<meta[^>]*>)?\s*<div style="[^"]*white-space:\s*pre[;"]/i.test(html) && /monospace|Menlo|Consolas|Courier/i.test(html.slice(0, 600));
+  // A note or text file open in VS Code is prose: Markdown pastes as blocks, plain text as lines.
+  if (PROSE.has(mode)) return null;
   if (!mode && !pre) return null;
-  return { text, language: mode === "plaintext" ? "" : mode };
+  return { text, language: mode };
 }
 
 /** ⌘⇧V: the clipboard's text with nothing read into it (Notion's paste without formatting): each line a line of
