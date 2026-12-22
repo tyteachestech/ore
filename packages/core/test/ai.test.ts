@@ -1613,6 +1613,13 @@ describe("Recall a part of the skill note (D440)", () => {
     expect(calls()).toBe(0);
   });
 
+  test("a book's contents page is not what he missed: its chapter names match his line but say nothing (F-new-missed-contents)", async () => {
+    const lib = await tempLibrary();
+    const book = await addText(lib, "# Plans\n\n## CONTENTS\n\n[Bad strategy is fluff](#fluff) [Why not facing the problem is bad strategy](#facing) [Bad strategic objectives](#objectives)\n\n## Fluff\n\nA hallmark of bad strategy is fluff: restating the obvious in grand words, as if that were a plan.\n", { skills: ["learning"] });
+    const [p] = missedPassages(lib, "learning", "Bad strategy is fluff, not facing the problem, and bad objectives.");
+    expect(p).toMatchObject({ item: book.meta.id, heading: "Fluff" });
+  });
+
   test("a try he typed, or a question, is not a source: what he missed is never found in one (Simulator check of #873)", async () => {
     const lib = await tempLibrary();
     await addTry(lib, { skill: "learning", plan: "I'll quiz myself on Monday's notes every morning before email" });

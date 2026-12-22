@@ -119,6 +119,9 @@ export function splitPassages(body: string): Omit<Passage, "id" | "item" | "titl
     const end = start + t.length;
     if (/^#{1,6}\s/.test(t) && !t.includes("\n")) { heading = t.replace(/^#+\s*/, "").replace(/\\/g, ""); continue; }
     if (/^<!--[^]*-->$/.test(t) || /^!\[[^\]]*\]\([^)]*\)$/.test(t)) continue;
+    // A book's contents page names every chapter and says nothing: it matched a question's words and was cited or
+    // offered to read (F-new-missed-contents, Good Strategy/Bad Strategy's contents for "bad strategy").
+    if (/^(?:table of )?contents$/i.test(heading.replace(/[*_]/g, "").trim())) continue;
     const last = out[out.length - 1];
     const words = last ? last.text.split(/\s+/).length : 0;
     // A list item stays with the list and the line leading into it, up to a long passage.

@@ -2346,6 +2346,12 @@ describe("import coverage: EPUB", () => {
     expect(item.body.split("\n").filter((l) => /^#{1,6} /.test(l))).toEqual(["# THE SMALL GARDEN", "## I. Beds", "## II. Water"]);
   });
 
+  test("EPUB: a chapter heading set in bold over two lines is one plain heading (F-new-epub-bold-heads)", async () => {
+    const item = await addSource(await tempLibrary(), file("bold-heads.epub"));
+    expect(item.body.split("\n").filter((l) => /^#{1,6} /.test(l))).toEqual(["## CHAPTER ONE GOOD PLANS ARE RARE", "#### THE KERNEL", "## CHAPTER TWO FLUFF"]);
+    expect(item.body).not.toContain("**");
+  });
+
   test("EPUB: chapters named in Japanese whose zip does not say its names are UTF-8 are found (F1360)", async () => {
     const item = await addSource(await tempLibrary(), file("unflagged-names.epub"));
     expect(item.meta.title).toBe("川の本");

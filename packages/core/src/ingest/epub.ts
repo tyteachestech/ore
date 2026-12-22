@@ -161,6 +161,9 @@ function chapterMarkdown(document: Document, image: (src: string) => string | nu
   // A line break inside a heading is how the book set it, not a second line: Markdown would end the heading there
   // ("# THE" over "ELEMENTS OF STYLE", a heading of one word in the outline).
   for (const br of Array.from(document.querySelectorAll("h1 br, h2 br, h3 br, h4 br, h5 br, h6 br"))) br.replaceWith(document.createTextNode(" "));
+  // A heading is bold already: its <b> would show as "## **CHAPTER ONE**", in the outline and every citation
+  // (F-new-epub-bold-heads, Good Strategy/Bad Strategy's every chapter).
+  for (const b of Array.from(document.querySelectorAll(":is(h1, h2, h3, h4, h5, h6) :is(strong, b)"))) b.replaceWith(...Array.from(b.childNodes));
   const notes: string[] = [];
   for (const a of Array.from(document.querySelectorAll("a[href]"))) {
     const target = note(a);

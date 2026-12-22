@@ -457,3 +457,25 @@ journey("a file shared from the phone offers Undo when the Mac brings it in (F16
   const after = await ore("show", source.id) as { archived_at?: string; skills: string[] };
   if (!after.archived_at || after.skills.join() !== "ai") throw new Error("Undo did not restore the shared source's archive and filing");
 });
+
+// F-new-add-picker-enter (learning week, 2026-12-22, both rehearsals): in the add box he types a skill's name, ↵, then
+// ↵ again to add. The picker stayed open on the same row, so the second ↵ unticked the skill (or, after Create, acted on
+// the top row), and the source went in without it. A skill found by typing in the add box is the one: the picker closes
+// and the keys go back to the field.
+journey("add box: a skill found by typing and picked with ↵ closes the picker, so the next ↵ adds the source with it", async (page) => {
+  const box = page.getByRole("dialog", { name: "Add a source", exact: true });
+  const field = box.getByLabel("Link, file path or text");
+  await page.keyboard.press("Meta+KeyN");
+  await field.fill("a thought to file under Teaching");
+  await box.locator(".add-skills button").first().click();
+  await page.getByPlaceholder("Find or create a skill…").waitFor();
+  await page.keyboard.type("Teach");
+  await page.getByRole("option", { name: /Teaching/, selected: true }).waitFor();
+  await page.keyboard.press("Enter");
+  await until("the keys are back in the field", () => field.evaluate((f) => f === document.activeElement));
+  await box.locator(".add-skills").filter({ hasText: "Teaching" }).waitFor();
+  const sent = page.waitForRequest((r) => /"add"|"inbox"/.test(r.postData() ?? "") && (r.postData() ?? "").includes("a thought to file under Teaching"));
+  await page.keyboard.press("Enter");
+  const body = (await sent).postData() ?? "";
+  if (!body.includes("teaching")) throw new Error(`the source went in without its skill: ${body}`);
+});

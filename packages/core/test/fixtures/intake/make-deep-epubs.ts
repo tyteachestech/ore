@@ -16,6 +16,8 @@
 // - files/gutenberg.epub: a book in Project Gutenberg's EPUB markup: its licence header before the book in the same
 //   page (<header class="pg-boilerplate">), its licence on a page of its own after it (<footer class="pg-boilerplate">),
 //   and its package's date the e-book's release, not the book's (F-new-gutenberg-epub-licence).
+// - files/bold-heads.epub: chapter headings set in bold with a line break between the chapter's number and its name
+//   (`<h2><b>CHAPTER ONE<br/>GOOD PLANS ARE RARE</b></h2>`, as Calibre's EPUB of Good Strategy/Bad Strategy sets every one).
 // The text is written for Ore and is AGPL like the rest of the repo. Run: bun make-deep-epubs.ts
 import { strToU8, zipSync } from "fflate";
 import { writeFileSync } from "node:fs";
@@ -124,3 +126,8 @@ book("gutenberg.epub", "The Small Garden", [
   { id: "pg-footer", href: "h-1.xhtml", type: x, spine: true, body: page(`<footer class="pg-boilerplate pgheader" id="pg-footer" lang="en"><div id="pg-end-separator"><span>*** END OF THE PROJECT GUTENBERG EBOOK THE SMALL GARDEN ***</span></div><h2 id="pg-footer-heading">THE FULL PROJECT GUTENBERG LICENSE</h2><p>To protect the Project Gutenberg mission of promoting the free distribution of electronic works, you agree to the terms of this license.</p><p>Section 1. General Terms of Use and Redistributing Project Gutenberg electronic works.</p></footer>`) },
 ], (manifest, spine) => `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">http://www.gutenberg.org/99999</dc:identifier><dc:title>The Small Garden</dc:title><dc:creator>Ore Fixtures</dc:creator><dc:language>en</dc:language><dc:date>2012-05-04</dc:date><dc:source>https://www.gutenberg.org/files/99999/99999-h/99999-h.htm</dc:source></metadata>
 <manifest>${manifest}</manifest><spine>${spine}</spine></package>`);
+
+book("bold-heads.epub", "Plans", [
+  { id: "c1", href: "c1.xhtml", type: x, spine: true, body: page(`<h2 class="chapter"><b>CHAPTER ONE<br/>GOOD PLANS ARE RARE</b></h2><p>Most plans are lists of goals.</p><h4><strong>THE KERNEL</strong></h4><p>A plan names the problem first.</p>`) },
+  { id: "c2", href: "c2.xhtml", type: x, spine: true, body: page(`<h2 class="chapter"><b>CHAPTER TWO<br/>FLUFF</b></h2><p>Fluff restates the obvious in grand words.</p>`) },
+]);
