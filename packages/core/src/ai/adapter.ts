@@ -139,7 +139,9 @@ interface Exec { stdout: string; stderr: string; code: number; timedOut: boolean
 
 /** Runs a vendor CLI; `onLine` sees each line of its stdout as it comes (a stream-json run's events). */
 async function exec(cmd: string[], cwd: string, onLine?: (line: string) => void, input?: string): Promise<Exec> {
-  const proc = Bun.spawn(cmd, { cwd, stdin: input === undefined ? "ignore" : new TextEncoder().encode(input), stdout: "pipe", stderr: "pipe" });
+  // The environment as it is now: with none, Bun hands the child the one this process began with, and a background
+  // worker's login PATH (cli background.ts `workerPath`) never reached claude's `#!/usr/bin/env node` (F2165).
+  const proc = Bun.spawn(cmd, { cwd, env: process.env, stdin: input === undefined ? "ignore" : new TextEncoder().encode(input), stdout: "pipe", stderr: "pipe" });
   let timedOut = false;
   const timer = setTimeout(() => { timedOut = true; proc.kill(); }, TIMEOUT_MS);
   const read = async () => {

@@ -262,10 +262,12 @@ journey("try it: a plan written just before the skill page opens shows there onc
   // The plan's write waits until the skill page has read its tries, as on a busy Mac.
   await hold(page, "annotate");
   await page.keyboard.press("Enter");
+  // Out and held before he goes: on a slow runner the page's read could land before the write even went out (CI, #896).
+  await until("the plan's write is out, held", () => isHeld(page, "annotate"));
   const read = answered(page, "tries");
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
   await read;
-  if (!(await isHeld(page, "annotate")) || (await tryRows(page, "Explain it aloud on the walk home").count())) throw new Error("the skill page did not read its tries before the plan saved");
+  if (await tryRows(page, "Explain it aloud on the walk home").count()) throw new Error("the skill page did not read its tries before the plan saved");
   await release(page, "annotate");
   await until("the try shows its plan once it saves", async () => (await tryRows(page, "Explain it aloud on the walk home").count()) === 1);
 });
@@ -318,12 +320,16 @@ journey("try it: a plan typed and left unsent (he clicks away) shows on the skil
   await page.keyboard.press("4");
   await until("the plan field has the caret", async () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Plan"));
   await page.keyboard.type("Outline the next talk as a spine");
+  // Try it has saved, in the library: on a slow runner its write was still to come and the hold below took it (F2294, as F2284).
+  await until("Try it has saved", async () => JSON.stringify(await ore("tries")).includes("what separates a story from a list of events"));
   await loaded(page); // the try is made; the plan is saved only as the source closes
   await hold(page, "annotate");
   const read = answered(page, "tries");
   await page.locator(".sidebar .side-item", { hasText: "Storytelling" }).first().click(); // no Enter
   await read;
-  if (!(await isHeld(page, "annotate")) || (await tryRows(page, "Outline the next talk as a spine").count())) throw new Error("the plan saved before the skill page read its tries");
+  // The plan's write goes out as the source closes, alongside the page's reads: it may follow the read (F2294).
+  await until("the plan's write is out, held", () => isHeld(page, "annotate"));
+  if (await tryRows(page, "Outline the next talk as a spine").count()) throw new Error("the plan saved before the skill page read its tries");
   await release(page, "annotate");
   await until("the try shows its plan once it saves", async () => (await tryRows(page, "Outline the next talk as a spine").count()) === 1);
 });

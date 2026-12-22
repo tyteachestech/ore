@@ -39,3 +39,29 @@ test("a background worker with no claude or codex on its PATH takes the login sh
     expect(stuck.PATH).toBe("/usr/bin:/bin");
   }
 });
+
+// F2165 again: the worker put his login PATH in process.env, but Bun.spawn with no `env` hands a child the PATH this
+// process began with. claude and codex from npm start with `#!/usr/bin/env node`, and under nvm or fnm that node is
+// only on his login PATH: found by its full path, claude still could not start, and the background work still failed.
+test("an AI run started after the worker took his login PATH runs claude with that PATH (F2165)", async () => {
+  const { runAgent } = await import("../src/ai/adapter.ts");
+  const { tempLibrary } = await import("./helpers.ts");
+  const { z } = await import("zod");
+  const tools = mkdtempSync(join(tmpdir(), "ore-nvm-bin-"));
+  // nvm's bin: node and the claude it runs, side by side, neither on the PATH this test process began with.
+  writeFileSync(join(tools, "ore-test-node"), `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} "$@"\n`);
+  writeFileSync(join(tools, "claude"), `#!/usr/bin/env ore-test-node\nconsole.log(JSON.stringify({ is_error: false, structured_output: { ok: true }, modelUsage: { "claude-fake-1": { outputTokens: 1 } } }));\n`);
+  for (const name of ["ore-test-node", "claude"]) chmodSync(join(tools, name), 0o755);
+  const saved = { PATH: process.env.PATH, ORE_AI: process.env.ORE_AI };
+  process.env.PATH = `${tools}:${saved.PATH}`; // what workerPath does
+  process.env.ORE_AI = "claude";
+  try {
+    const lib = await tempLibrary();
+    const r = await runAgent(lib, { prompt: "check", input: {}, schema: z.object({ ok: z.boolean() }), cwd: lib.root });
+    expect(r.data).toEqual({ ok: true });
+  } finally {
+    process.env.PATH = saved.PATH;
+    if (saved.ORE_AI === undefined) delete process.env.ORE_AI;
+    else process.env.ORE_AI = saved.ORE_AI;
+  }
+});

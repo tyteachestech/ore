@@ -16,7 +16,7 @@ import { closeFeedPost, feedProof, type FeedPost } from "../feed-actions";
 import { useHorizontalDrag, useRowSwipe } from "./row-swipe";
 import { OnScreen } from "../Lite";
 import { usePullToSearch } from "./pull-search";
-import { Home, rowLine } from "../Home";
+import { EmptyStart, Home, rowLine } from "../Home";
 import type { Sub } from "../Forge";
 import { ranked } from "../match";
 import { SkillPage } from "../SkillPage";
@@ -387,7 +387,7 @@ function ShelfCard({ line, row, onOpen }: { line: Line; row: RowActions; onOpen:
 }
 
 /** Sources by To read and Done, as one list; `flat`: as given, no sections or courses (Archive, a course's lessons). */
-function SourceList({ title, items, onOpen, row, head, tools, flat, filters = [], empty = "Nothing here yet. Add one with +." }: { title?: string; items: Item[] | null; onOpen: (id: string) => void; row: RowActions; head?: ReactNode; /** At the title's right: Filter and Select. */ tools?: ReactNode; flat?: boolean; filters?: Filter[]; empty?: ReactNode }) {
+function SourceList({ title, items, onOpen, row, head, tools, flat, filters = [], empty = "Nothing here yet. Add one with +.", onAdd }: { title?: string; items: Item[] | null; onOpen: (id: string) => void; row: RowActions; head?: ReactNode; /** At the title's right: Filter and Select. */ tools?: ReactNode; flat?: boolean; filters?: Filter[]; empty?: ReactNode; /** An empty library's list opens on the mole and its button, as the Mac's All sources does (D449). */ onAdd?: () => void }) {
   // Pinned first, in the order they were pinned, as on the Mac's lists; then the latest touched.
   const sorted = [...(items ?? [])].sort(toReadOrder);
   return (
@@ -397,7 +397,9 @@ function SourceList({ title, items, onOpen, row, head, tools, flat, filters = []
         {tools}
       </div>
       {head}
-      {items === null ? null : !items.length ? (
+      {items === null ? null : !items.length && onAdd ? (
+        <EmptyStart onAdd={onAdd}>Nothing to read yet. Add a link, any text, a file or a photo with +.</EmptyStart>
+      ) : !items.length ? (
         <p className="phone-empty">{empty}</p>
       ) : flat ? (
         <Rows lines={(items ?? []).map((item) => ({ kind: "item", item }))} row={row} onOpen={onOpen} />
@@ -1487,6 +1489,7 @@ function LibraryApp() {
                     <WaitingLinks links={waiting} reading={reading} onRemove={removeWaiting} onRetry={() => void bringIn()} />
                   </>
                 }
+                onAdd={items?.length === 0 && !waiting.length ? () => (setNaming(false), setAdding({})) : undefined}
                 empty={
                   filters.length && items?.length ? <>No sources match these filters. <button className="link clear-filters" onClick={() => setFilters([])}>Clear them</button></>
                   : waiting.length ? "" : undefined

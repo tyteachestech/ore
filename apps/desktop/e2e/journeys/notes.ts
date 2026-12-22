@@ -32,10 +32,10 @@ journey("notebook: a cell's output is folded until he opens it, a click or Enter
   }
 });
 
-journey("notes: a click on the empty space under a note puts the caret at its end (Notion), in the source note and the skill note", async (page) => {
+journey("notes: a click on the empty space under a note puts the caret on a new line at its end (Notion), in the source note and the skill note", async (page) => {
   const typedAtEnd = async (scope: string, line: string) =>
-    until(`${scope}: the line lands at the end of the note`, () =>
-      page.locator(`${scope} .ProseMirror`).evaluate((pm, l) => (pm.textContent ?? "").trimEnd().endsWith(l), line));
+    until(`${scope}: the line lands on a line of its own at the end of the note`, () =>
+      page.locator(`${scope} .ProseMirror`).evaluate((pm, l) => pm.lastElementChild?.textContent === l, line));
   await openSource(page, AGENTS);
   if (!(await page.locator(".mynotes").count())) await page.keyboard.press("n");
   await page.locator(".mynotes .ProseMirror").waitFor();
@@ -45,6 +45,18 @@ journey("notes: a click on the empty space under a note puts the caret at its en
   const a = `Clicked below the source note (${Date.now() % 100000})`;
   await page.keyboard.type(a);
   await typedAtEnd(".mynotes", a);
+  // Under a line of words too: a line of its own, not the end of that one (it was).
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height - 30);
+  const a2 = `And below that (${Date.now() % 100000})`;
+  await page.keyboard.type(a2);
+  await typedAtEnd(".mynotes", a2);
+  // Beside a line, in the panel's left margin: the caret at that line, no new line at the end (code review).
+  const pm = page.locator(".mynotes .ProseMirror");
+  const blocks = await pm.evaluate((el) => el.childElementCount);
+  const first = (await pm.locator(":scope > *").first().boundingBox())!;
+  await page.mouse.click(box.x + 4, first.y + Math.min(first.height / 2, 10));
+  await until("the caret is in the first line", () => pm.evaluate((el) => !!el.firstElementChild?.contains(getSelection()!.anchorNode)));
+  if ((await pm.evaluate((el) => el.childElementCount)) !== blocks) throw new Error("a press beside a line added a line at the end");
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
   await page.locator(".skill-note .ProseMirror").waitFor();
   // The note is the page (D437): at the page's end, the space under the note's last line.
@@ -666,6 +678,65 @@ journey("note blocks: drag one by its ⋮⋮ handle, it stays moved after a relo
   await until("it became a heading", () => page.locator(".note-editor h3", { hasText: "Effortful" }).isVisible());
   await page.keyboard.press("ControlOrMeta+z"); // the editor's own undo: ⌘ on the Mac, Ctrl where CI runs
   await until("⌘Z takes it back", async () => (await items()).some((t) => t.startsWith("Effortful")));
+});
+
+journey("note blocks: a line in a toggle has its own ⋮⋮; held at the pane's foot the note scrolls under the drag; ⌥ as it drops leaves a copy; /red and the ⋮⋮'s Color colour a line", async (page) => {
+  const STORY = "A very long title about the neuroscience of habit formation";
+  const ore = (args: string[]) => page.evaluate((args) => (window as unknown as { __TAURI_INTERNALS__: { invoke: (c: string, a: unknown) => Promise<unknown> } }).__TAURI_INTERNALS__.invoke("ore", { args }), args);
+  const id = ((await ore(["ls"])) as { id: string; title: string }[]).find((i) => i.title.startsWith(STORY))!.id;
+  const lines = Array.from({ length: 60 }, (_, i) => `Line ${i + 1} of a long note.`).join("\n\n");
+  await ore(["notes", id, `--set=<details><summary>Why</summary>\n\nInside one.\n\nInside two.\n\n</details>\n\n${lines}`]);
+  await openSource(page, STORY);
+  if (!(await page.locator(".mynotes").count())) await page.keyboard.press("n");
+  const panel = page.locator(".mynotes-text");
+  await page.getByText("Line 60 of a long note.").waitFor();
+  // The pointer on the second line of the toggle's body: the ⋮⋮ is that line's, not the toggle's (it was).
+  const two = page.locator(".note-editor .toggle p", { hasText: "Inside two." });
+  const box = (await two.boundingBox())!;
+  await page.mouse.move(box.x + 30, box.y + box.height / 2);
+  const g = page.locator(".block-grip");
+  await g.waitFor();
+  await until("the ⋮⋮ sits beside the line in the toggle", async () => {
+    const at = (await g.boundingBox())!;
+    return at.y + at.height / 2 > box.y && at.y + at.height / 2 < box.y + box.height;
+  });
+  const at = (await g.boundingBox())!;
+  await page.mouse.move(at.x + 10, at.y + 12, { steps: 6 });
+  await page.mouse.down();
+  const foot = (await panel.boundingBox())!;
+  await page.mouse.move(at.x + 40, foot.y + foot.height - 8, { steps: 8 });
+  await page.locator(".block-drop").waitFor();
+  await until("held at the foot, the note scrolls on", async () => (await panel.evaluate((el) => el.scrollTop)) > 300);
+  await page.mouse.move(at.x + 40, foot.y + foot.height / 2, { steps: 4 });
+  await page.keyboard.down("Alt");
+  await page.mouse.up();
+  await page.keyboard.up("Alt");
+  const copies = page.locator(".note-editor p", { hasText: /^Inside two\.$/ });
+  await until("⌥ left a copy where it dropped, the line still in the toggle", async () => (await copies.count()) === 2 && (await page.locator(".note-editor .toggle p", { hasText: /^Inside two\.$/ }).count()) === 1);
+  await page.keyboard.press("ControlOrMeta+z");
+  await until("⌘Z takes the copy back", async () => (await copies.count()) === 1);
+  // /red paints the line it is typed in (Notion), found first for its name.
+  await page.locator(".note-editor p", { hasText: /^Line 2 of a long note\.$/ }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" /red", { delay: 20 });
+  await page.locator(".note-menu-row.on", { hasText: "Red text" }).waitFor();
+  await page.keyboard.press("Enter");
+  await until("the line is red, the /red gone", async () => (await page.locator('.note-editor .text-color[data-color="red"]').innerText().catch(() => "")).trim() === "Line 2 of a long note.");
+  await page.keyboard.press("ControlOrMeta+z");
+  await until("⌘Z takes the colour back", async () => (await page.locator(".note-editor .text-color").count()) === 0);
+  // The ⋮⋮'s Color: each colour as text and as a background, a swatch each (Notion's block menu).
+  const three = (await page.locator(".note-editor p", { hasText: /^Line 3 of a long note\.$/ }).boundingBox())!;
+  await page.mouse.move(three.x + 30, three.y + three.height / 2);
+  const g3 = (await g.boundingBox())!;
+  await page.mouse.move(g3.x + 10, g3.y + 12, { steps: 4 });
+  await g.click();
+  await page.locator(".menu-item", { hasText: "Color" }).hover();
+  const swatches = page.locator(".menu-sub [role=menuitemcheckbox] .menu-swatch");
+  await until("Color lists text and background colours, a swatch each", async () => (await swatches.count()) === 20);
+  if (process.env.ORE_E2E_SHOT) await page.screenshot({ path: process.env.ORE_E2E_SHOT });
+  await page.getByRole("menuitemcheckbox", { name: "Blue background", exact: true }).dispatchEvent("click");
+  await until("the line has a blue background", async () => (await page.locator('.note-editor mark[data-color="blue"]').innerText().catch(() => "")) === "Line 3 of a long note.");
+  await ore(["notes", id, "--set="]);
 });
 
 journey("note drag to select: a drag down the gutter boxes the blocks it passes, a drag through text into the next block selects both, a drag along one line stays text", async (page) => {

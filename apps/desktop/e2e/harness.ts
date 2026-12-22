@@ -882,6 +882,14 @@ export async function tap(page: Page, target: Locator) {
     b = now;
   }
   if (!b) throw new Error(`nothing on screen to tap: ${target}`);
+  // A finger taps what it sees: while a toast lies over a row at the list's foot, it waits for it to go
+  // (a list of 52 pt skill rows put New skill under the toast of a refusal a moment before).
+  for (let i = 0; i < 30 && b && await el.evaluate((e, [x, y]) => !e.contains(document.elementFromPoint(x, y)) && !!document.elementFromPoint(x, y)?.closest(".toasts"), [b.x + b.width / 2, b.y + b.height / 2] as const); i++) {
+    await Bun.sleep(200);
+    await el.scrollIntoViewIfNeeded();
+    b = await el.boundingBox();
+  }
+  if (!b) throw new Error(`nothing on screen to tap: ${target}`);
   await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
 }
 

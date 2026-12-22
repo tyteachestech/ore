@@ -252,7 +252,11 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, recen
       else if (e.key === "ArrowLeft") next = all[at - 1];
       else {
         const down = e.key === "ArrowDown";
-        const rows = all.filter((el) => (down ? box(el).top > here.bottom - 1 : box(el).bottom < here.top + 1));
+        const past = all.filter((el) => (down ? box(el).top > here.bottom - 1 : box(el).bottom < here.top + 1));
+        // In the tile's own column first (D445: the skills stand in two, a collection whole in one, so their rows
+        // don't line up): the nearest row overall was the other column's beside a collection's end.
+        const mine = past.filter((el) => box(el).left < here.right - 1 && box(el).right > here.left + 1);
+        const rows = mine.length ? mine : past;
         const rowTop = down ? Math.min(...rows.map((el) => box(el).top)) : Math.max(...rows.map((el) => box(el).top));
         const cx = here.left + here.width / 2;
         next = rows

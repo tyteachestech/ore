@@ -163,7 +163,15 @@ describe("ingest", () => {
     expect(await named("- [ ] Book the room\n- [x] Send the notes")).toBe("Book the room");
     expect(await named("| Method | Recall |\n|---|---|\n| Testing | 61% |")).toBe("Method | Recall");
     expect(await named("---\n\nAfter a rule comes the text.")).toBe("After a rule comes the text.");
-    expect(await named("![A forgetting curve](https://example.com/curve.png)\n\nThe curve falls fast.")).toBe("A forgetting curve");
+    // The picture is fetched to be saved beside the text: answered here, never by the network (F2285:
+    // example.com slow on a runner held the test past its 5 s).
+    const real = globalThis.fetch;
+    globalThis.fetch = (async () => new Response("", { status: 404 })) as unknown as typeof fetch;
+    try {
+      expect(await named("![A forgetting curve](https://example.com/curve.png)\n\nThe curve falls fast.")).toBe("A forgetting curve");
+    } finally {
+      globalThis.fetch = real;
+    }
     expect(await named("**Desirable difficulty** makes [learning](https://example.com) stick, in `code` too.")).toBe("Desirable difficulty makes learning stick, in code too.");
     // A callout copied out of an Ore note, a formula block, a comment, a mark he escaped.
     expect(await named("> [!note]\n> Sleep comes before the review.\n")).toBe("Sleep comes before the review.");

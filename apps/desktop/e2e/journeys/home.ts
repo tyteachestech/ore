@@ -611,3 +611,56 @@ journey("Home: one group of skills stays one raised box, its skills in two colum
     for (const s of skills) if (s.collection) await ore("skills", "set", s.id, "--collection", s.collection);
   }
 });
+
+/** Five more skills in Life, each with a source, so Home's skills fill two columns of unequal groups (D445). */
+async function moreLifeSkills(page: Page) {
+  const names = ["Baking", "Cooking", "Gardening", "Running", "Sleep"];
+  const have = ((await ore("skills")) as { id: string; name: string }[]).map((s) => s.name);
+  for (const name of names) if (!have.includes(name)) await ore("skills", "add", name, "--collection", "Life");
+  const src = ((await ore("ls")) as { id: string; title: string; skills: string[] }[]).find((i) => i.title === AGENTS)!;
+  await ore("edit", src.id, "--skills", [...new Set([...src.skills, ...names.map((n) => n.toLowerCase())])].join(","));
+  await page.reload();
+  await page.getByRole("button", { name: /^Home/ }).click();
+  await page.locator(".home-skill", { hasText: "Sleep" }).waitFor();
+}
+
+const skillTiles = (page: Page) =>
+  page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".home .home-skill")].map((t) => {
+    const r = t.getBoundingClientRect();
+    return { name: t.querySelector(".home-open")!.textContent!, left: Math.round(r.left), top: Math.round(r.top), bottom: Math.round(r.bottom) };
+  }));
+
+// D445 sets Home's skills in two columns, a collection whole in one. In WebKit a collection's gap below it (a bottom
+// margin on a group that may not break) stopped the columns balancing: every collection stood in the left column
+// and the right half of Home was empty.
+journey("Home: skills in several collections fill both columns, none left empty (D445)", async (page) => {
+  await moreLifeSkills(page);
+  const tiles = await skillTiles(page);
+  if (new Set(tiles.map((t) => t.left)).size < 2) throw new Error(`Home's skills stand in one column: ${JSON.stringify(tiles)}`);
+  // The gap sits above each collection after the first, so a column's first one must still start level with the other's.
+  const tops = [...new Set(tiles.map((t) => t.left))].map((left) => Math.min(...tiles.filter((t) => t.left === left).map((t) => t.top)));
+  if (Math.max(...tops) - Math.min(...tops) > 1) throw new Error(`Home's two columns start at different heights: ${JSON.stringify(tops)}`);
+});
+
+// ↑↓ go to the nearest tile in the row above or below. In two columns whose collections end at different heights,
+// ↓ on a collection's last tile in the left column went to the right column's tile beside the gap, skipping the
+// left column's next collection, and ↑ from there did not come back.
+journey("Home: ↓ and ↑ stay in a skill tile's own column (D445)", async (page) => {
+  await moreLifeSkills(page);
+  const tiles = await skillTiles(page);
+  if (new Set(tiles.map((t) => t.left)).size < 2) throw new Error(`Home's skills stand in one column: ${JSON.stringify(tiles)}`);
+  const focused = () => page.evaluate(() => document.activeElement?.closest(".home-skill")?.querySelector(".home-open")?.textContent ?? null);
+  const wrong: string[] = [];
+  for (const [i, t] of tiles.entries()) {
+    for (const key of ["ArrowDown", "ArrowUp"] as const) {
+      const column = tiles.filter((o) => Math.abs(o.left - t.left) < 2 && (key === "ArrowDown" ? o.top > t.bottom - 1 : o.bottom < t.top + 1));
+      if (!column.length) continue;
+      const want = column.sort((a, b) => (key === "ArrowDown" ? a.top - b.top : b.top - a.top))[0]!.name;
+      await page.locator(".home .home-skill .home-open").nth(i).focus();
+      await page.keyboard.press(key);
+      const got = await focused();
+      if (got !== want) wrong.push(`${key} from ${t.name} went to ${got}, not ${want}`);
+    }
+  }
+  if (wrong.length) throw new Error(wrong.join("; "));
+});

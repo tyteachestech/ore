@@ -148,6 +148,21 @@ journey("phone: Today in a library with nothing to read says to add a first sour
   if ((await first.boundingBox())!.height < 44) throw new Error("the empty library's button is under 44 pt");
   await tap(page, first);
   await page.locator(".add-link .field").waitFor();
+  // Sources opens on the same mole, line and button in an empty library, as the Mac's All sources does (D449).
+  await page.reload();
+  await page.locator(".phone-app").waitFor();
+  await phoneTab(page, "Sources");
+  const there = page.locator(".phone-root .phone-sources .empty-start");
+  await there.filter({ hasText: "Nothing to read yet. Add a link, any text, a file or a photo with +." }).waitFor();
+  await tap(page, there.getByRole("button", { name: "Add your first source" }));
+  await page.locator(".add-link .field").waitFor();
+  // Search before a word is typed says nothing: it said "No matches" (F2292).
+  await page.reload();
+  await page.locator(".phone-app").waitFor();
+  await tap(page, page.locator(".phone-tabs").getByRole("button", { name: "Search" }));
+  await page.locator(".palette-close").waitFor();
+  await page.waitForTimeout(500);
+  if (await page.getByText("No matches").count()) throw new Error("an empty search in an empty library says No matches");
 }, "phone");
 
 journey("phone: a Sources row is a small picture, the title, a line of how long it is and who made it, and its skills at the right (Matter)", async (page) => {
@@ -160,7 +175,10 @@ journey("phone: a Sources row is a small picture, the title, a line of how long 
       const title = row.querySelector(".phone-lined > span")!, line = row.querySelector<HTMLElement>(".phone-lined > small");
       const skills = row.querySelector(".phone-row-skills")?.getBoundingClientRect();
       const name = title.textContent!.slice(0, 30), out: string[] = [];
-      if (Math.round(pic.width) !== 44 || Math.round(pic.height) !== 44) out.push(`${name}: the picture is ${Math.round(pic.width)}×${Math.round(pic.height)}`);
+      // A picture is 44 pt square; with none the kind's icon stands bare, only its own width in a list with no picture (D447, D450).
+      const bare = row.matches(".phone-sources:not(:has(img.thumb)) *") ? 24 : 44;
+      if (row.querySelector(".phone-thumb.none") ? Math.round(pic.width) !== bare || getComputedStyle(row.querySelector(".phone-thumb")!).backgroundColor !== "rgba(0, 0, 0, 0)" : Math.round(pic.width) !== 44 || Math.round(pic.height) !== 44)
+        out.push(`${name}: the picture is ${Math.round(pic.width)}×${Math.round(pic.height)}, ${getComputedStyle(row.querySelector(".phone-thumb")!).backgroundColor}`);
       if (r.height < 44) out.push(`${name}: the row is ${Math.round(r.height)} pt tall`);
       if (line && (line.getBoundingClientRect().top < title.getBoundingClientRect().bottom - 1 || line.scrollHeight > line.clientHeight + 2)) out.push(`${name}: the line under the title is not one line under it`);
       if (skills && (skills.right > r.right + 1 || skills.left < title.getBoundingClientRect().right)) out.push(`${name}: its skills are not at the row's right, clear of the title`);
@@ -573,6 +591,9 @@ journey("phone: New skill's field and its refusal stay above the keyboard", asyn
   await tap(page, page.locator(".phone-new"));
   await field.fill("Juggling balls");
   await page.locator(".phone-new-skill input:focus").waitFor();
+  // A pull starts at the top of the list: the skills' rows (52 pt, in groups, D451) run past the screen, so the
+  // field brought the list down to it.
+  await list.first().evaluate((s) => { for (let a: HTMLElement | null = s.parentElement; a; a = a.parentElement) if (a.scrollTop) a.scrollTop = 0; });
   const row = (await list.locator("button").first().boundingBox())!;
   await swipe(page, [195, row.y + 22], [195, row.y + 142], 250, true);
   await page.locator(".palette-field input:focus").waitFor();
@@ -1851,4 +1872,86 @@ journey("phone: a skill's icon picker fits the screen, and its icons, colours, f
   // A tap on an icon picks it and puts the picker away.
   await tap(page, page.getByRole("button", { name: "flask", exact: true }));
   await picker.waitFor({ state: "detached" });
+}, "phone");
+
+journey("phone: Sources, Skills, Settings and a skill's Trying now sit on raised groups as Today does, rows on the group's own fill (D451)", async (page) => {
+  // Each group: the raised fill, round corners, page between it and the next, and a row that is not a strip of page across it.
+  const groups = (sel: string) => page.locator(sel).evaluateAll((els) => {
+    const raised = getComputedStyle(document.documentElement).getPropertyValue("--bg-raised").trim();
+    const probe = document.createElement("i");
+    probe.style.color = raised;
+    document.body.append(probe);
+    const fill = getComputedStyle(probe).color;
+    probe.remove();
+    return els.map((g, i) => {
+      const s = getComputedStyle(g), row = g.querySelector("li button");
+      const next = els[i + 1]?.getBoundingClientRect();
+      return [
+        s.backgroundColor !== fill && `group ${i} is ${s.backgroundColor}, not ${fill}`,
+        parseFloat(s.borderTopLeftRadius) < 10 && `group ${i} has square corners`,
+        next && next.top - g.getBoundingClientRect().bottom < 8 && `group ${i} touches the next`,
+        row && getComputedStyle(row).backgroundColor !== fill && `a row in group ${i} is ${getComputedStyle(row).backgroundColor}`,
+      ].filter(Boolean);
+    }).flat();
+  });
+  await tap(page, page.getByRole("button", { name: "Settings", exact: true }));
+  await page.locator(".phone-settings .settings-card").first().waitFor();
+  const bad = [...await groups(".phone-settings .settings-card")];
+  await tap(page, page.locator(".phone-full .phone-back").first());
+  await page.locator(".phone-settings").waitFor({ state: "detached" });
+  await phoneTab(page, "Sources");
+  await page.locator(".phone-root .phone-sources > section li button").first().waitFor();
+  bad.push(...await groups(".phone-root .phone-sources > section"));
+  await phoneTab(page, "Skills");
+  await page.locator(".phone-skills > section button").first().waitFor();
+  bad.push(...await groups(".phone-skills > section"));
+  const rows = await page.locator(".phone-skills > section button").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+  if (rows.some((h) => h < 52)) bad.push(`a skill row is under Today's 52 pt: ${rows.join(", ")}`);
+  await tap(page, page.locator(".phone-skills > section button").first());
+  await page.locator(".phone-skill > .skill-page > .skill-card").waitFor();
+  bad.push(...await groups(".phone-skill > .skill-page > .skill-card"));
+  if (bad.length) throw new Error(bad.join("; "));
+}, "phone");
+
+journey("phone: a skill sheet's search opens as a 44 pt field across the head, clear of the grab, in Sources and Questions, and Close gives focus back to its button (F2290, F2291)", async (page) => {
+  // It was the Mac's 26px field squeezed beside "Sources", and the grab's 44 pt reach lay over its middle.
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
+  for (const name of ["Sources", "Questions"] as const) {
+    const sheet = await skillSheet(page, name);
+    await tap(page, sheet.getByRole("button", { name: `Search ${name.toLowerCase()}` }));
+    const field = sheet.getByRole("searchbox").or(sheet.locator(".head-search input")).first();
+    await field.waitFor();
+    const got = await field.evaluate((f) => {
+      const r = f.getBoundingClientRect(), sheet = f.closest(".phone-sheet")!.getBoundingClientRect();
+      const grab = document.querySelector(".phone-sheet .sheet-grab");
+      const title = document.querySelector(".phone-sheet .sheet-head h2");
+      const shown = (e: Element | null) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden";
+      return { h: Math.round(r.height), w: Math.round(r.width), inside: r.right <= sheet.right + 1, grab: shown(grab), title: shown(title) };
+    });
+    if (got.h < 42 || got.w < 150 || !got.inside || got.grab || got.title) throw new Error(`${name}: the open search is ${JSON.stringify(got)}`);
+    // Closed, focus goes back to the button that opened it, not to the page (F2291).
+    await tap(page, sheet.locator(".sheet-close"));
+    await sheet.waitFor({ state: "detached" });
+    await until(`focus is back on ${name} after its sheet closes`, () => page.evaluate((n) => document.activeElement?.textContent?.trim() === n, name));
+  }
+}, "phone");
+
+journey("phone: at the largest text a skill's Questions tabs hold their names once a question is answered (F2293)", async (page) => {
+  // The tab stayed the Mac's 34 px while its 21 px name needed 38: the name ran 5 px out of its tab.
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
+  await page.evaluate(() => document.documentElement.style.setProperty("--type", String(28 / 17)));
+  const sheet = await skillSheet(page, "Questions");
+  await tap(page, sheet.locator("button.q-check").first());
+  await sheet.locator(".head-tab + .head-tab").waitFor();
+  const out = await sheet.locator(".head-tab-btn").evaluateAll((bs) => bs.flatMap((b) => {
+    const r = b.getBoundingClientRect();
+    return [...b.querySelectorAll(".head-tab-name *")].filter((n) => n.getClientRects().length && n.getBoundingClientRect().width > 1).map((n) => {
+      const q = n.getBoundingClientRect();
+      return Math.round(Math.max(q.bottom - r.bottom, r.top - q.top));
+    }).filter((d) => d > 1);
+  }));
+  if (out.length) throw new Error(`a tab's name runs ${out.join(", ")} px out of its tab`);
+  await page.evaluate(() => document.documentElement.style.setProperty("--type", "1"));
 }, "phone");

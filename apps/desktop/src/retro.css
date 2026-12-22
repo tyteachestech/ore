@@ -440,5 +440,29 @@ kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge:
 :root:not(.phone) :is(.home-cont, .home-skill-col > div) { padding: 16px 20px 14px; }
 :root:not(.phone) .home-cols, :root:not(.phone) .home-skill-col { margin-top: 16px; }
 :root:not(.phone) .home-skill-col { column-gap: 16px; }
-:root:not(.phone) .home-skill-col > div { margin-bottom: 16px; }
-:root:not(.phone) .home-skill-col > div:only-child { margin-bottom: 0; }
+/* The gap goes above a group, not below it: WebKit stops balancing Home's two columns when a group that may not
+   break carries a margin below it, and stood every collection in the left one (a margin at a column's top is dropped). */
+:root:not(.phone) .home-skill-col > div { margin-bottom: 0; }
+:root:not(.phone) .home-skill-col > div + div { margin-top: 16px; }
+
+/* The iPhone's lists, Skills, Settings and a skill's Trying now on the same raised groups as its Today
+   (D451 on the iPhone, D454): a group's label inside it, 12px of page between groups, the rows a step
+   above the group when pressed. A sheet is a floating layer already, so the lists in one stay on it. */
+.phone :is(.phone-sources:not(.phone-sheet .phone-sources, .phone-feed) > :is(section, ul), .phone-skills > section, .phone-settings .settings-card, .phone-skill > .skill-page > .skill-card) { background: var(--bg-raised); border-radius: 12px; --bg-hover: #1e1e21; --bg-active: #232326; }
+.phone .phone-sources:not(.phone-sheet .phone-sources, .phone-feed) > :is(section, ul) { margin-top: 12px; padding: 12px 14px 4px; }
+.phone .phone-sources:not(.phone-sheet .phone-sources, .phone-feed) > ul { padding-top: 4px; }
+.phone .phone-sources:not(.phone-sheet .phone-sources, .phone-feed) > section > h2 { margin: 0 0 2px; }
+.phone .phone-sources:not(.phone-sheet .phone-sources, .phone-feed) > :is(section, ul) li button:not(:active) { background: var(--bg-raised); }
+/* Skills: a collection's name heads its group and keeps its 44pt hold inside it; a skill row is Today's 52pt. */
+.phone .phone-skills > section { margin-top: 12px; padding: 10px 6px 6px; }
+.phone .phone-skills > section.bare { padding-top: 6px; }
+.phone .phone-skills > section > h2 { margin: 14px 8px 4px; }
+.phone .phone-skills > section button { min-height: 52px; }
+.phone .phone-skills > :not(section) { margin-top: 12px; }
+.phone .phone-settings .settings-group > h2 { margin: 0 0 6px 14px; }
+.phone .phone-skill > .skill-page > .skill-card { padding: 4px 14px 12px; }
+/* A source with no picture shows its kind's icon bare, as on the Mac (D447); a list with no picture in it gives the
+   icon only its own width, so the title sits beside it (D450). Its reading line stays on the icon's foot. */
+.phone :is(.phone-sources, .home-read) .thumb.none { background: none; outline: none; color: var(--muted); }
+.phone .phone-sources .phone-thumb.none svg { width: 20px; height: 20px; }
+.phone .phone-sources:not(:has(img.thumb)) .phone-thumb.none { width: 24px; }

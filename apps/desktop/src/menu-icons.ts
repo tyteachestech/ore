@@ -1,4 +1,4 @@
-import { Archive, ArrowClockwise, BookOpenText, Circle, Clock, ArrowCounterClockwise, ArrowDown, ArrowLeft, ArrowRight, ArrowSquareOut, ArrowUp, ChatCircleDots, Check, Copy, Eraser, Eye, EyeSlash, Folder, Globe, Headphones, Keyboard, LinkSimple, MagnifyingGlass, NotePencil, Paperclip, Path, PencilSimple, Pin, Play, Plus, Quotes, Rss, Scissors, Signpost, Stack, Target, TextAlignLeft, Trash, User, X, type Icon } from "./icons";
+import { Archive, Palette, ArrowClockwise, BookOpenText, Circle, Clock, ArrowCounterClockwise, ArrowDown, ArrowLeft, ArrowRight, ArrowSquareOut, ArrowUp, ChatCircleDots, Check, Copy, Eraser, Eye, EyeSlash, Folder, Globe, Headphones, Keyboard, LinkSimple, MagnifyingGlass, NotePencil, Paperclip, Path, PencilSimple, Pin, Play, Plus, Quotes, Rss, Scissors, Signpost, Stack, Target, TextAlignLeft, Trash, User, X, type Icon } from "./icons";
 import { PixelBook, PixelGem, PixelPage, PixelQuestion, PixelTry } from "./PixelIcon";
 import type { MenuAction } from "./Menu";
 
@@ -90,6 +90,7 @@ const BY_ID: Record<string, Icon> = {
   reset: ArrowCounterClockwise,
   // The note's block and table menus (Notion's, which draw one too).
   turn: ArrowClockwise,
+  color: Palette,
   duplicate: Copy,
   "row-above": Plus,
   "row-below": Plus,

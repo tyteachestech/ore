@@ -1538,6 +1538,8 @@ body.resizing iframe { pointer-events: none; }
 :is(.note-editor mark, .note-editor .text-color, .note-swatch)[data-color="blue"] { --mark-c: var(--c-blue); }
 :is(.note-editor mark, .note-editor .text-color, .note-swatch)[data-color="purple"] { --mark-c: var(--c-purple); }
 :is(.note-editor mark, .note-editor .text-color, .note-swatch)[data-color="pink"] { --mark-c: var(--c-pink); }
+/* A colour in the ⋮⋮ menu's Color list, the size of the Turn into icons beside it. */
+.note-swatch.menu-swatch { width: 18px; height: 18px; flex: none; border-radius: 4px; font-size: 12px; }
 /* The skill note's column scrolls, which would clip the ⋮⋮ handle in the gutter: the column reaches into the
    page's padding by the handle's width, and its text stays where it was. */
 .skill-col:has(.note-editor) { margin-left: -28px; padding-left: 28px; }
@@ -3602,9 +3604,11 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone :is(.phone-skill, .phone-skill-sheet) :is(.skill-importance, .skill-goal, .skill-name button, .head-tab-btn)::after { content: ""; position: absolute; inset: -8px; }
 /* Taller than wide: doubled to outweigh the `.skill-name button` in the list above. */
 .phone :is(.phone-skill, .phone-skill-sheet) .head-tab-btn.head-tab-btn::after { inset: -10px -4px; }
+/* A tab grows with his text size: at the largest its name needs 38 px, more than the Mac's 34 (F2293). */
+.phone :is(.head-tab, .head-tab-after, .head-tab-btn) { height: auto; min-height: 34px; }
 /* The head's name and goal line are 44 pt rows of their own (Tyler 2026-11-29, F941): stacked closer, each one's
    unseen margin took taps from the next. */
-.phone :is(.phone-skill, .phone-skill-sheet) :is(.skill-name button, .skill-goal) { min-height: 44px; }
+.phone :is(.phone-skill, .phone-skill-sheet) :is(.skill-name button, .skill-name input, .skill-goal) { min-height: 44px; } /* the name's rename field too (F2290: it was 43 pt, the goal line under it took the rest) */
 .phone :is(.phone-skill, .phone-skill-sheet) :is(.skill-name.skill-name button, .skill-goal.skill-goal)::after { inset: 0 -4px; }
 .phone :is(.phone-skill, .phone-skill-sheet) .skill-goal-row { margin-top: 0; }
 .phone :is(.phone-skill, .phone-skill-sheet) .skill-goal-row .pill-btn { position: relative; }
@@ -5157,6 +5161,14 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .phone .phone-skill-sheet .sheet-body > .skill-col.side > .skill-card > .card-head:not(:has(.head-tab + .head-tab)) > :is(.card-title, .fold-fill) { display: none; }
 .phone .phone-skill .warm-start { min-height: 44px; padding: 0 16px; }
 .phone .sheet-head :is(.icon-btn, .head-search > button) { width: 44px; height: 44px; }
+/* A skill sheet's search field, open, is a 44 pt field across the head where the title was, in Sources as in Questions
+   (F2290: it was the Mac's 26px field squeezed beside the title, under the grab's reach). */
+.phone .phone-skill-sheet .head-search:has(input) { height: 44px; }
+.phone .phone-skill-sheet .sheet-head:has(> .head-search input) > h2 { display: none; }
+.phone .phone-skill-sheet .sheet-head > .head-search:has(input) { flex: 1; width: auto; min-width: 0; }
+.phone .phone-skill-sheet .head-search input { height: 100%; min-width: 0; }
+/* While he types a search the grab steps aside: its reach lay over the middle of the field. */
+.phone .phone-skill-sheet .phone-sheet:has(.head-search input) .sheet-grab { display: none; }
 
 /* The Mac skill page as one note and one list (D440). */
 .mac .skill-back { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 8px; margin-left: -8px; border-radius: 6px; font-size: 13px; color: var(--muted); }

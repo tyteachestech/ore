@@ -5,14 +5,16 @@ import { resizeDrag } from "../drag";
 import { DotsSix } from "../icons";
 import { label, useKeymap } from "../keys";
 import { MoreButton, WithMenu, type MenuAction } from "../Menu";
-import { kindIcon } from "./kind-icons";
-import { blockAt, BlockSelection, duplicate, gaps, kindOf, KINDS, moveBy, moveTo, remove, selectBlocks, selectedBlock, turnInto, type Block, type Gap } from "./blockops";
+import { blockMenu } from "./block-menu";
+import { folded } from "./blocksel";
+import { blockAt, BlockSelection, gaps, moveBy, moveTo, selectBlocks, selectedBlock, type Block, type Gap } from "./blockops";
 
 type Line = { x: number; y: number; w: number };
 export type Spot = { gap: Gap; y: number; left: number; right: number };
 
-/** Notion's ⋮⋮ beside the block under the pointer: drag it to move the block (a line shows where it
- *  lands, Esc cancels), click it or right-click it for the block's menu (Turn into, Duplicate, Move,
+/** Notion's ⋮⋮ beside the block under the pointer, a line in a toggle or under a list item too: drag it to move the
+ *  block (a line shows where it lands, in a toggle's body or under an item as it reaches right; held near the pane's
+ *  edge the note scrolls; ⌥ as it drops leaves a copy; Esc cancels), click it or right-click it for the block's menu (Turn into, Color, Duplicate, Move,
  *  Delete). A click selects the block; ⇧-click takes in the blocks up to it; on a selected block, the
  *  drag and the menu act on all of them. Each action is one editor step, so ⌘Z takes it back. Not
  *  on the phone: no pointer to hover. */
@@ -67,34 +69,57 @@ export function BlockHandle({ view, host }: { view: () => EditorView | undefined
     const start = { x: e.clientX, y: e.clientY };
     let spots: Spot[] | null = null;
     let to: Spot | null = null;
-    const h = el.getBoundingClientRect();
+    let last = start;
+    const measure = () => (spots = gaps(v.state.doc, b).flatMap((g) => spot(v, g) ?? []));
+    const show = () => {
+      const h = el.getBoundingClientRect();
+      to = spots && nearest(spots, last.x, last.y);
+      setLine(to ? { x: to.left - h.left, y: to.y - h.top - 1, w: to.right - to.left } : null);
+    };
+    // Held near the top or bottom of the pane, the note scrolls under the block, faster nearer the edge (Notion).
+    const pane = scroller(v.dom);
+    let frame = 0;
+    const edge = () => {
+      frame = 0;
+      if (!dragging.current || !pane) return;
+      const r = pane.getBoundingClientRect();
+      const top = Math.max(r.top, 0), bottom = Math.min(r.bottom, window.innerHeight);
+      const by = last.y < top + EDGE ? -(top + EDGE - last.y) : last.y > bottom - EDGE ? last.y - (bottom - EDGE) : 0;
+      if (!by) return;
+      const was = pane.scrollTop;
+      pane.scrollTop += Math.sign(by) * Math.min(24, Math.ceil(Math.abs(by) / 3));
+      if (pane.scrollTop !== was) (measure(), show());
+      frame = requestAnimationFrame(edge);
+    };
     const onMove = (m: PointerEvent) => {
+      last = { x: m.clientX, y: m.clientY };
       if (!spots) {
         if (Math.hypot(m.clientX - start.x, m.clientY - start.y) < 4) return;
         dragging.current = true;
-        spots = gaps(v.state.doc, b).map((g) => spot(v, g));
+        measure();
       }
-      to = nearest(spots, m.clientX, m.clientY);
-      setLine(to ? { x: to.left - h.left, y: to.y - h.top - 1, w: to.right - to.left } : null);
+      show();
+      if (!frame) frame = requestAnimationFrame(edge);
     };
-    const end = (drop: boolean) => {
+    const end = (up: PointerEvent | null) => {
       const was = dragging.current;
       dragging.current = false;
+      cancelAnimationFrame(frame);
       setLine(null);
-      if (!was) return void (drop ? setOpen(true) : v.focus());
-      if (drop && to) {
-        v.dispatch(moveTo(v.state, b, to.gap));
+      if (!was) return void (up ? setOpen(true) : v.focus());
+      if (up && to) {
+        // ⌥ held as it drops leaves a copy there, the block where it was (Notion's ⌥-drag).
+        v.dispatch(moveTo(v.state, b, to.gap, up.altKey));
         v.focus();
       }
       setAt(null);
     };
-    resizeDrag(e, { move: onMove, end: (up) => end(!!up) });
+    resizeDrag(e, { move: onMove, end });
   };
 
   const actions = (): MenuAction[] => {
     const v = view();
-    const b = v && at ? selectedBlock(v.state) : null;
-    if (!v || !b) return [];
+    if (!v || !at) return [];
     const run = (make: (b: Block) => Transaction | null) => () => {
       const now = selectedBlock(v.state);
       const tr = now && make(now);
@@ -102,14 +127,14 @@ export function BlockHandle({ view, host }: { view: () => EditorView | undefined
       v.focus();
       setAt(null);
     };
-    const kind = kindOf(v.state.doc, b);
-    return [
-      { id: "turn", label: "Turn into", run: () => {}, sub: KINDS.map((k) => ({ id: k.kind, label: k.label, icon: kindIcon(k.kind), checked: k.kind === kind, run: run((x) => turnInto(v.state, x, k.kind)) })) },
-      { id: "duplicate", label: "Duplicate", hint: label(keys["block-duplicate"]), run: run((x) => duplicate(v.state, x)) },
-      { id: "up", label: "Move up", hint: label(keys["block-up"]), run: run((x) => moveBy(v.state, x, -1)) },
-      { id: "down", label: "Move down", hint: label(keys["block-down"]), run: run((x) => moveBy(v.state, x, 1)) },
-      { id: "delete", label: "Delete", danger: true, divider: true, run: run((x) => remove(v.state, x)) },
-    ];
+    return blockMenu(v, {
+      duplicateHint: label(keys["block-duplicate"]),
+      after: () => setAt(null),
+      move: [
+        { id: "up", label: "Move up", hint: label(keys["block-up"]), run: run((x) => moveBy(v.state, x, -1)) },
+        { id: "down", label: "Move down", hint: label(keys["block-down"]), run: run((x) => moveBy(v.state, x, 1)) },
+      ],
+    });
   };
 
   /** The handle's block becomes the selection, unless it is one of the selected blocks already. */
@@ -177,12 +202,31 @@ function place(v: EditorView, host: HTMLElement, b: Block) {
   };
 }
 
-/** A gap's line: halfway between the blocks on either side, as wide as the list or note it is in. */
-export function spot(v: EditorView, gap: Gap): Spot {
+/** How near the pane's top or bottom a drag must be held to scroll it. */
+const EDGE = 48;
+
+/** The note's scrolling pane: the nearest box around it that scrolls. */
+function scroller(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const o = getComputedStyle(p).overflowY;
+    if ((o === "auto" || o === "scroll") && p.scrollHeight > p.clientHeight) return p;
+  }
+  return (document.scrollingElement as HTMLElement | null) ?? null;
+}
+
+/** A gap's line: halfway between the blocks on either side, as wide as the list, body or note it is in; null where a
+ *  block beside it has no box to measure or is folded away. */
+export function spot(v: EditorView, gap: Gap): Spot | null {
   const $p = v.state.doc.resolve(gap.pos);
-  const rect = (pos: number) => (v.nodeDOM(pos) as HTMLElement).getBoundingClientRect();
+  const rect = (pos: number) => {
+    const el = v.nodeDOM(pos) as HTMLElement | null;
+    return el?.getBoundingClientRect ? el.getBoundingClientRect() : null;
+  };
+  // Nowhere in a closed toggle's body: its lines are out of sight (and measure nothing).
+  if (($p.nodeBefore && folded(v, gap.pos - $p.nodeBefore.nodeSize)) || ($p.nodeAfter && folded(v, gap.pos))) return null;
   const before = $p.nodeBefore ? rect(gap.pos - $p.nodeBefore.nodeSize) : null;
   const after = $p.nodeAfter ? rect(gap.pos) : null;
+  if (!before && !after) return null;
   const y = before && after ? (before.bottom + after.top) / 2 : before ? before.bottom + 3 : after!.top - 3;
   const outer = v.dom.getBoundingClientRect();
   const left = $p.depth === 0 ? outer.left : (after ?? before)!.left;

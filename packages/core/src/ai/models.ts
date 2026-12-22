@@ -120,7 +120,7 @@ export function parseCodexModels(json: string): ModelOption[] {
 async function codexCatalog(args: string[], ms: number): Promise<ModelOption[] | null> {
   const bin = Bun.which("codex", { PATH: process.env.PATH ?? "" });
   if (!bin) return null;
-  const proc = Bun.spawn([bin, "debug", "models", ...args], { stdin: "ignore", stdout: "pipe", stderr: "ignore" });
+  const proc = Bun.spawn([bin, "debug", "models", ...args], { env: process.env, stdin: "ignore", stdout: "pipe", stderr: "ignore" });
   const timer = setTimeout(() => proc.kill(), ms);
   const [out, code] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
   clearTimeout(timer);

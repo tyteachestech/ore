@@ -268,3 +268,205 @@ test("turning an empty inline equation into code makes an empty code block", asy
   });
   expect(out.trim()).toBe("```\n```");
 });
+
+// Notion: every block has its own handle, the lines in a toggle, a callout or a quote and those nested under a list
+// item too, and moves, drags, selects and duplicates on its own, in and out of what holds it (F2279).
+const TOG = "<details><summary>Why</summary>\n\nOne.\n\nTwo.\n\n</details>\n\nAfter.\n";
+describe("blocks inside toggles, callouts, quotes and list items (Notion)", () => {
+  test("a line in a toggle's body is its own block: delete, duplicate and Turn into take only it", async () => {
+    expect(await act(TOG, "Two", (v, b) => ops.remove(v.state, b))).toBe("<details><summary>Why</summary>\n\nOne.\n\n</details>\n\nAfter.\n");
+    expect(await act(TOG, "One", (v, b) => ops.duplicate(v.state, b))).toBe("<details><summary>Why</summary>\n\nOne.\n\nOne.\n\nTwo.\n\n</details>\n\nAfter.\n");
+    expect(await act(TOG, "Two", (v, b) => ops.turnInto(v.state, b, "h2"))).toBe("<details><summary>Why</summary>\n\nOne.\n\n## Two.\n\n</details>\n\nAfter.\n");
+    // Its title is the toggle's: the whole toggle.
+    expect(await act(TOG, "Why", (v, b) => ops.remove(v.state, b))).toBe("After.\n");
+  });
+
+  test("the body's last line taken out leaves the toggle an empty line, as Notion's empty toggle", async () => {
+    const one = "<details><summary>Why</summary>\n\nOne.\n\n</details>\n";
+    const out = await act(one, "One", (v, b) => ops.remove(v.state, b));
+    expect(out).toContain("<summary>Why</summary>");
+    expect(out).not.toContain("One.");
+  });
+
+  test("⌘⇧↑ ↓ pass a sibling inside the body, and at its edge take the line out of the toggle", async () => {
+    expect(await act(TOG, "Two", (v, b) => ops.moveBy(v.state, b, -1))).toBe("<details><summary>Why</summary>\n\nTwo.\n\nOne.\n\n</details>\n\nAfter.\n");
+    expect(await act(TOG, "One", (v, b) => ops.moveBy(v.state, b, -1))).toBe("One.\n\n<details><summary>Why</summary>\n\nTwo.\n\n</details>\n\nAfter.\n");
+    expect(await act(TOG, "Two", (v, b) => ops.moveBy(v.state, b, 1))).toBe("<details><summary>Why</summary>\n\nOne.\n\n</details>\n\nTwo.\n\nAfter.\n");
+  });
+
+  test("drag: a block goes into a toggle's body, under a list item, into a callout; an item into a toggle comes in a list", async () => {
+    const into = (md: string, start: string, where: (doc: import("@milkdown/kit/prose/model").Node) => number) =>
+      act(md, start, (v, b) => {
+        const pos = where(v.state.doc);
+        const g = ops.gaps(v.state.doc, b).find((x) => x.pos === pos);
+        if (!g) throw new Error(`no gap at ${pos}: ${ops.gaps(v.state.doc, b).map((x) => x.pos)}`);
+        return ops.moveTo(v.state, b, g);
+      });
+    const after = (text: string) => (doc: import("@milkdown/kit/prose/model").Node) => {
+      let at = -1;
+      doc.descendants((n, p) => void (at < 0 && n.isTextblock && n.textContent === text && (at = p + n.nodeSize)));
+      return at;
+    };
+    expect(await into(TOG, "After", after("One."))).toBe("<details><summary>Why</summary>\n\nOne.\n\nAfter.\n\nTwo.\n\n</details>\n");
+    expect(await into("- Apple\n- Pear\n\nMore.\n", "More", after("Apple"))).toBe("- Apple\n\n  More.\n- Pear\n");
+    expect(await into("> [!note]\n> Lead\n\nMore.\n", "More", after("Lead"))).toBe("> [!note]\n> Lead\n>\n> More.\n");
+    expect(await into(TOG + "\n- Item\n", "Item", after("Two."))).toContain("Two.\n\n- Item\n\n</details>");
+  });
+
+  test("a line under a list item, and a callout's or quote's later line, is its own block too", async () => {
+    expect(await act("- Apple\n\n  More.\n- Pear\n", "More", (v, b) => ops.remove(v.state, b))).toBe("- Apple\n- Pear\n");
+    expect(await act("> [!note]\n> Lead\n>\n> Child\n", "Child", (v, b) => ops.remove(v.state, b))).toBe("> [!note]\n> Lead\n");
+    expect(await act("> Lead\n>\n> Child\n", "Child", (v, b) => ops.remove(v.state, b))).toBe("> Lead\n");
+    // The lead line is the callout's own: the whole callout.
+    expect(await act("Top.\n\n> [!note]\n> Lead\n>\n> Child\n", "Lead", (v, b) => ops.remove(v.state, b))).toBe("Top.\n");
+  });
+
+  test("selected lines in a body stay in it: ↓ steps into it, ⇧↓ grows inside it, ⌘D copies them there", async () => {
+    const walk = await picked(TOG, "Why", "Why", (v) => key(v, "ArrowDown"));
+    expect(walk.sel).toBe("One.");
+    const both = await picked(TOG, "One", "Two", (v) => v.dispatch(ops.duplicate(v.state, ops.selectedBlock(v.state)!)));
+    expect(both.md).toBe("<details><summary>Why</summary>\n\nOne.\n\nTwo.\n\nOne.\n\nTwo.\n\n</details>\n\nAfter.\n");
+    expect(both.sel).toBe("One.|Two.");
+    // Out past the toggle: the whole toggle and what follows.
+    expect((await picked(TOG, "Two", "After", () => {})).sel).toBe("Why|One.|Two.|After.");
+  });
+
+  test("Turn into from the caret (/, ⌘⌥ keys) turns a body line as a block, a list item's later line too", async () => {
+    const turned = await act(TOG, "Two", (v) => {
+      let at = -1;
+      v.state.doc.descendants((n, p) => void (at < 0 && n.textContent === "Two." && n.isTextblock && (at = p + 3)));
+      return ops.turnAtCaret(v.state.apply(v.state.tr.setSelection(core0.TextSelection.create(v.state.doc, at))), "todo");
+    });
+    expect(turned).toBe("<details><summary>Why</summary>\n\nOne.\n\n- [ ] Two.\n\n</details>\n\nAfter.\n");
+  });
+});
+
+test("⌥ held as a block drops puts a copy there, the block staying where it was (Notion's ⌥-drag)", async () => {
+  expect(await act(NOTE, "Last", (v, b) => ops.moveTo(v.state, b, ops.gaps(v.state.doc, b).find((g) => g.pos === 0)!, true))).toBe(
+    "Last line.\n\n## Ideas\n\nFirst line.\n\n- Apple\n- Pear\n  - Nested\n- Plum\n\nLast line.\n",
+  );
+});
+
+describe("the ⋮⋮ menu's Color, and /red (Notion; F2282)", () => {
+  type Menu = import("../src/Menu").MenuAction[];
+  const pick = (menu: Menu, ...ids: string[]) => {
+    let rows = menu;
+    for (const id of ids.slice(0, -1)) rows = rows.find((a) => a.id === id)!.sub!;
+    return rows.find((a) => a.id === ids.at(-1))!;
+  };
+  let m: typeof import("../src/editor/block-menu");
+  beforeAll(async () => void (m = await import("../src/editor/block-menu")));
+  const menuOf = (v: View, b: import("../src/editor/blockops").Block) => {
+    v.dispatch(v.state.tr.setSelection(ops.selectBlocks(v.state.doc, b.from, b.from)!));
+    return m.blockMenu(v, { move: [] });
+  };
+
+  test("Color paints all of the block's text, a colour or a background, and ticks the one it has", async () => {
+    let ticked: (string | undefined)[] = [];
+    const md = await act("Some *words* here.\n\nNext.\n", "Some", (v, b) => {
+      pick(menuOf(v, b), "color", "text-red").run();
+      pick(menuOf(v, ops.blockAt(v.state.doc, 2)!), "color", "back-blue").run();
+      const now = menuOf(v, ops.blockAt(v.state.doc, 2)!);
+      ticked = pick(now, "color", "text-red").checked ? ["text-red"] : [];
+      if (pick(now, "color", "back-blue").checked) ticked.push("back-blue");
+      if (pick(now, "color", "text-default").checked) ticked.push("text-default");
+      return null;
+    });
+    expect(md).toBe('<mark data-color="blue"><span data-color="red">Some *words* here.</span></mark>\n\nNext.\n');
+    expect(ticked).toEqual(["text-red", "back-blue"]);
+  });
+
+  test("Default takes the colour off the whole block; a block of two colours ticks neither", async () => {
+    let ticked = true;
+    const md = await act('<span data-color="red">Some</span> <span data-color="blue">words</span>\n', "Some", (v, b) => {
+      ticked = !!pick(menuOf(v, b), "color", "text-red").checked || !!pick(menuOf(v, b), "color", "text-blue").checked;
+      pick(menuOf(v, b), "color", "text-default").run();
+      return null;
+    });
+    expect(ticked).toBe(false);
+    expect(md).toBe("Some words\n");
+  });
+
+  test("/red paints the caret's block, in a list only its item", async () => {
+    const md = await act("- Apple\n- Pear\n", "Pear", (v, b) => {
+      v.dispatch(v.state.tr.setSelection(core0.TextSelection.create(v.state.doc, b.from + 3)));
+      return m.paintCaretBlock(v.state, { on: "back", color: "green" });
+    });
+    expect(md).toBe('- Apple\n- <mark data-color="green">Pear</mark>\n');
+  });
+});
+
+describe("review: picked blocks in a toggle, a closed toggle, /red on an empty line", () => {
+  const T = "<details><summary>T</summary>\n\nFirst.\n\n---\n\n- only\n\n</details>\n\nAfter.\n";
+  const find = (v: View, name: string) => {
+    let at = -1;
+    v.state.doc.descendants((n, p) => {
+      if (at < 0 && n.type.name === name) at = p;
+      return at < 0;
+    });
+    return at;
+  };
+
+  test("a divider, and a list of one, in a toggle's body are picked alone by the ⋮⋮, not the whole toggle", async () => {
+    let picked: string[] = [];
+    await act(T, "First", (v) => {
+      for (const name of ["hr", "bullet_list"]) {
+        const at = find(v, name);
+        const sel = ops.selectBlocks(v.state.doc, at, at)!;
+        picked.push(`${v.state.doc.nodeAt(sel.from)!.type.name}:${sel.from === at && sel.to === at + v.state.doc.nodeAt(at)!.nodeSize}`);
+      }
+      return null;
+    });
+    expect(picked).toEqual(["hr:true", "bullet_list:true"]);
+  });
+
+  test("a closed toggle's body is no place to drop and no stop for ↓", async () => {
+    const { spot } = await import("../src/editor/BlockHandle");
+    const { step, folded } = await import("../src/editor/blocksel");
+    let drops = 0;
+    let stops: string[] = [];
+    await act(T, "After", (v, b) => {
+      const toggle = find(v, "toggle");
+      (v.nodeDOM(toggle) as HTMLElement).classList.add("closed");
+      const inBody = ops.gaps(v.state.doc, b).filter((g) => g.pos > toggle && g.pos < toggle + v.state.doc.nodeAt(toggle)!.nodeSize);
+      drops = inBody.filter((g) => spot(v, g)).length;
+      v.dispatch(v.state.tr.setSelection(ops.selectBlocks(v.state.doc, 0, 0)!));
+      stops.push(v.state.doc.nodeAt(step(v.state, 1, false, (p) => folded(v, p)).from)!.textContent);
+      (v.nodeDOM(toggle) as HTMLElement).classList.remove("closed");
+      stops.push(v.state.doc.nodeAt(step(v.state, 1, false, (p) => folded(v, p)).from)!.textContent);
+      return null;
+    });
+    expect(drops).toBe(0);
+    // Closed: from the toggle past it; open: into its body.
+    expect(stops).toEqual(["After.", "First."]);
+  });
+
+  test("/red on an empty line colours what he types next (Notion)", async () => {
+    const m = await import("../src/editor/block-menu");
+    const md = await act("Before.\n\nAfter.\n", "After", (v, b) => {
+      const tr = v.state.tr.insert(b.from, v.state.schema.nodes.paragraph!.create());
+      v.dispatch(tr.setSelection(core0.TextSelection.create(tr.doc, b.from + 1)));
+      v.dispatch(m.paintCaretBlock(v.state, { on: "text", color: "red" })!);
+      return v.state.tr.insertText("hello");
+    });
+    expect(md).toBe('Before.\n\n<span data-color="red">hello</span>\n\nAfter.\n');
+  });
+});
+
+test("a click below the note puts the caret on a new empty line (Notion), reuses one it ends in, and an empty one saves as nothing", async () => {
+  const n = await import("../src/editor/notion");
+  const typed = await act("Last line.\n", "Last", (v) => {
+    v.dispatch(n.lineAtEnd(v.state));
+    return v.state.tr.insertText("New");
+  });
+  expect(typed).toBe("Last line.\n\nNew\n");
+  let size = 0;
+  const left = await act("Last line.\n", "Last", (v) => {
+    v.dispatch(n.lineAtEnd(v.state));
+    v.dispatch(n.lineAtEnd(v.state));
+    size = v.state.doc.childCount;
+    return null;
+  });
+  expect(size).toBe(2);
+  expect(left.trim()).toBe("Last line.");
+});
