@@ -26,6 +26,16 @@ export interface NotePart {
   lines: string[];
 }
 
+/** A line as the words he wrote: the editor's block markup (D38) is how the file stores a toggle or a callout, not a
+ *  line of his. A toggle's summary keeps its title, its `</details>` and a callout's `[!kind]` go, and a picture
+ *  counts by its description (none, no line): "</details>" was listed as a line he left out. */
+function words(l: string): string {
+  const summary = l.match(/^<details>\s*<summary>(?:<h[1-6]>)?([\s\S]*?)(?:<\/h[1-6]>)?<\/summary>$/);
+  if (summary) return summary[1]!.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").trim();
+  if (l === "</details>" || /^\[!\w+\]$/.test(l)) return "";
+  return l.replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1").trim();
+}
+
 /** The parts of a skill note, in order (D440: each has Recall). Code blocks are neither headings nor lines. */
 export function noteParts(text: string): NotePart[] {
   const prose = proseLines(text);
@@ -34,7 +44,7 @@ export function noteParts(text: string): NotePart[] {
     const end = heads.slice(k + 1).find((n) => n.depth <= h.depth)?.i ?? prose.length;
     const lines = prose
       .slice(h.i + 1, end)
-      .map((l) => (/^#{1,6} /.test(l) ? "" : l.replace(/^\s*(?:[-*+]|\d+[.)]|>)\s+(?:\[[ xX]\]\s+)?/, "").trim()))
+      .map((l) => (/^#{1,6} /.test(l) ? "" : words(l.replace(/^\s*(?:[-*+]|\d+[.)]|>)\s+(?:\[[ xX]\]\s+)?/, "").trim())))
       .filter((l) => /\w/.test(l) && !/^(\|[-:| ]+\||<!--)/.test(l));
     return { heading: h.heading, depth: h.depth, lines };
   });
