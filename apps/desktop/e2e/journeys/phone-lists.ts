@@ -1936,3 +1936,22 @@ journey("phone: a skill sheet's search opens as a 44 pt field across the head, c
     await until(`focus is back on ${name} after its sheet closes`, () => page.evaluate((n) => document.activeElement?.textContent?.trim() === n, name));
   }
 }, "phone");
+
+journey("phone: at the largest text a skill's Questions tabs hold their names once a question is answered (F-new-tab-height)", async (page) => {
+  // The tab stayed the Mac's 34 px while its 21 px name needed 38: the name ran 5 px out of its tab.
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
+  await page.evaluate(() => document.documentElement.style.setProperty("--type", String(28 / 17)));
+  const sheet = await skillSheet(page, "Questions");
+  await tap(page, sheet.locator("button.q-check").first());
+  await sheet.locator(".head-tab + .head-tab").waitFor();
+  const out = await sheet.locator(".head-tab-btn").evaluateAll((bs) => bs.flatMap((b) => {
+    const r = b.getBoundingClientRect();
+    return [...b.querySelectorAll(".head-tab-name *")].filter((n) => n.getClientRects().length && n.getBoundingClientRect().width > 1).map((n) => {
+      const q = n.getBoundingClientRect();
+      return Math.round(Math.max(q.bottom - r.bottom, r.top - q.top));
+    }).filter((d) => d > 1);
+  }));
+  if (out.length) throw new Error(`a tab's name runs ${out.join(", ")} px out of its tab`);
+  await page.evaluate(() => document.documentElement.style.setProperty("--type", "1"));
+}, "phone");
