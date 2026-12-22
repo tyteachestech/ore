@@ -403,3 +403,23 @@
 }
 :root:not(.phone) .app.collapsed > .main { margin-left: 8px; }
 kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge: raised */ }
+
+/* Raised groups (D451): things that belong together sit on one surface a step above the
+   page, with no line round it, and groups are set apart by the page showing between them. A row inside
+   lights a step above its group. Mac first; the surface is a fill, never an edge (D368 stands). */
+:root:not(.phone) :is(.home-today, .home-cont, .home-skill-col > div, .mac .skill-rail .skill-card, .main .list > div) { background: var(--bg-raised); border-radius: 12px; --bg-hover: #1e1e21; --bg-active: #232326; }
+:root:not(.phone) .home-today { padding: 20px 24px; }
+:root:not(.phone) .home-cont { padding: 12px 16px 10px; }
+:root:not(.phone) .home-cols, :root:not(.phone) .home-skill-col { margin-top: 12px; }
+:root:not(.phone) .home-skill-col { column-gap: 12px; }
+:root:not(.phone) .home-skill-col > div { padding: 12px 16px 10px; margin-bottom: 12px; }
+:root:not(.phone) .home-skill-col > div:only-child { margin-bottom: 0; }
+.mac .skill-rail .skill-card { margin: 0 -16px; padding: 12px 16px 14px; }
+.mac .skill-rail .skill-rail-lists { gap: 12px; }
+:root:not(.phone) .main .list > div { padding: 6px; margin: 0 -6px; } /* the rows keep their line under the bar */
+/* The iPhone's Today: the same groups, as iOS draws an inset grouped list. */
+.phone :is(.home-today, .home-cont, .home-skill-col > div) { background: var(--bg-raised); border-radius: 12px; padding: 12px 14px; --bg-hover: #1e1e21; --bg-active: #232326; }
+.phone .home-cols, .phone .home-skill-col { margin-top: 12px; }
+.phone .home-skill-col > div + div { margin-top: 12px; }
+.phone :is(.home-cont, .home-skill-col > div) .home-h { margin-top: 0; }
+.phone .home-skill-col > div { padding-bottom: 4px; }
