@@ -69,7 +69,14 @@ async function audit(page: Page, screen: string) {
             if (rad && r.left < x + rad && r.right > x - rad && r.top < y + rad && r.bottom > y - rad) { out.push(`icon bleed: ${name(el)} in the rounded corner of ${name(up)}, which hides overflow`); break; }
           }
         }
-        if (u.width && (r.left < u.left - 0.5 || r.right > u.right + 0.5 || r.top < u.top - 0.5 || r.bottom > u.bottom + 0.5)) {
+        // The fold of a list that scrolls is not a cut: an icon half past the top or bottom of a scroller is on its
+        // way in or out (Home's skills at the window's foot, once its rows grew, D453). Only its sides count there.
+        const scrollsY = (s.overflowY === "auto" || s.overflowY === "scroll") && up.scrollHeight > up.clientHeight;
+        const scrollsX = (s.overflowX === "auto" || s.overflowX === "scroll") && up.scrollWidth > up.clientWidth;
+        const outX = !scrollsX && (r.left < u.left - 0.5 || r.right > u.right + 0.5), outY = !scrollsY && (r.top < u.top - 0.5 || r.bottom > u.bottom + 0.5);
+        const past = r.left < u.left - 0.5 || r.right > u.right + 0.5 || r.top < u.top - 0.5 || r.bottom > u.bottom + 0.5;
+        if (u.width && past && !outX && !outY) break; // past the fold only: whatever is above this scroller can't cut it further
+        if (u.width && (outX || outY)) {
           // A scrolled-away icon is hidden, not clipped.
           if (r.bottom > u.top && r.top < u.bottom && r.right > u.left && r.left < u.right) out.push(`pixel icon: ${name(el)} cut by ${name(up)}`);
           break;

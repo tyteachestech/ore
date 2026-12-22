@@ -423,3 +423,22 @@ kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge:
 .phone .home-skill-col > div + div { margin-top: 12px; }
 .phone :is(.home-cont, .home-skill-col > div) .home-h { margin-top: 0; }
 .phone .home-skill-col > div { padding-bottom: 4px; }
+
+/* Review's four ratings (D452): each carries a dot in its own colour and its name in plain text, so
+   red, orange, green and blue mark which is which without colouring the words; the suggested one is still the
+   filled one. */
+.review-rate button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; color: var(--text); }
+.review-rate .rate-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--rate); }
+.review-rate button.suggested .rate-dot { background: color-mix(in srgb, var(--rate) 78%, #000); }
+
+/* Roomier (D453): the Mac's rows get about a seventh more height, the measure the shadcn trial read
+   better at. The sidebar's rows, Home's reading and skill rows, and the air inside a raised group. */
+:root:not(.phone) .side-main { height: 32px; }
+:root:not(.phone) .home-read { min-height: 76px; }
+:root:not(.phone) .home-skill { height: 44px; }
+:root:not(.phone) .home-today { padding: 24px 28px; }
+:root:not(.phone) :is(.home-cont, .home-skill-col > div) { padding: 16px 20px 14px; }
+:root:not(.phone) .home-cols, :root:not(.phone) .home-skill-col { margin-top: 16px; }
+:root:not(.phone) .home-skill-col { column-gap: 16px; }
+:root:not(.phone) .home-skill-col > div { margin-bottom: 16px; }
+:root:not(.phone) .home-skill-col > div:only-child { margin-bottom: 0; }
