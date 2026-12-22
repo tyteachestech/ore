@@ -592,3 +592,30 @@ journey("Home: two Continue reading rows picked with ⌘ show the pick's bar, as
   await page.keyboard.press("Escape");
   await bar.waitFor({ state: "detached" });
 });
+
+/** Five more skills in Life, each with a source, so Home's skills fill two columns of unequal groups (D445). */
+async function moreLifeSkills(page: Page) {
+  const names = ["Baking", "Cooking", "Gardening", "Running", "Sleep"];
+  const have = ((await ore("skills")) as { id: string; name: string }[]).map((s) => s.name);
+  for (const name of names) if (!have.includes(name)) await ore("skills", "add", name, "--collection", "Life");
+  const src = ((await ore("ls")) as { id: string; title: string; skills: string[] }[]).find((i) => i.title === AGENTS)!;
+  await ore("edit", src.id, "--skills", [...new Set([...src.skills, ...names.map((n) => n.toLowerCase())])].join(","));
+  await page.reload();
+  await page.getByRole("button", { name: /^Home/ }).click();
+  await page.locator(".home-skill", { hasText: "Sleep" }).waitFor();
+}
+
+const skillTiles = (page: Page) =>
+  page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".home .home-skill")].map((t) => {
+    const r = t.getBoundingClientRect();
+    return { name: t.querySelector(".home-open")!.textContent!, left: Math.round(r.left), top: Math.round(r.top), bottom: Math.round(r.bottom) };
+  }));
+
+// D445 sets Home's skills in two columns, a collection whole in one. In WebKit a collection's gap below it (a bottom
+// margin on a group that may not break) stopped the columns balancing: every collection stood in the left column
+// and the right half of Home was empty.
+journey("Home: skills in several collections fill both columns, none left empty (D445)", async (page) => {
+  await moreLifeSkills(page);
+  const tiles = await skillTiles(page);
+  if (new Set(tiles.map((t) => t.left)).size < 2) throw new Error(`Home's skills stand in one column: ${JSON.stringify(tiles)}`);
+});

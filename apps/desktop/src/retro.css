@@ -440,5 +440,7 @@ kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge:
 :root:not(.phone) :is(.home-cont, .home-skill-col > div) { padding: 16px 20px 14px; }
 :root:not(.phone) .home-cols, :root:not(.phone) .home-skill-col { margin-top: 16px; }
 :root:not(.phone) .home-skill-col { column-gap: 16px; }
-:root:not(.phone) .home-skill-col > div { margin-bottom: 16px; }
-:root:not(.phone) .home-skill-col > div:only-child { margin-bottom: 0; }
+/* The gap goes above a group, not below it: WebKit stops balancing Home's two columns when a group that may not
+   break carries a margin below it, and stood every collection in the left one (a margin at a column's top is dropped). */
+:root:not(.phone) .home-skill-col > div { margin-bottom: 0; }
+:root:not(.phone) .home-skill-col > div + div { margin-top: 16px; }
