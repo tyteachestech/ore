@@ -20,7 +20,7 @@ journey("reader: a book opens on its text, its publisher's pages under one shut 
     if ((await row.getAttribute("aria-expanded")) !== "false") throw new Error("the row says it is open while shut");
     if (await front.locator("a img").first().isVisible()) throw new Error("the newsletter button shows in the reading flow");
     // The outline is the book's own chapters, not the folded pages' headings.
-    // The first slices appear before the outline is built (F-new-outline-ready).
+    // The first slices appear before the outline is built (F2320).
     await page.locator(".outline-panel button", { hasText: /^Prologue/ }).first().waitFor({ state: "attached" });
     // Find reaches only what shows.
     await page.keyboard.press("Meta+f");
