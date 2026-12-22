@@ -25,7 +25,10 @@ import { errorText, type Notify } from "../util";
 import { calloutSchema, diagramName, toggleSchema, toggleSummarySchema } from "./blocks";
 import { board, sizeOf, withSize, type Size } from "./board";
 import { createEditor, markdownOf, menuTrigger, slashMatch } from "./editor";
-import { lastPaint, paint } from "./colors";
+import { setMenuOpen } from "./tables";
+import { COLORS, lastPaint, NAMES, paint, type Color, type Paint } from "./colors";
+import { paintCaretBlock, swatch } from "./block-menu";
+import { lineAtEnd } from "./notion";
 import { mathBlockSchema, mathInlineSchema, mathViews } from "./math";
 import * as Popover from "@radix-ui/react-popover";
 import { dateRows } from "./dates";
@@ -47,9 +50,9 @@ export type SourceQuote = { target: LinkTarget; words: string };
 
 export type NoteEditorHandle = {
   focus: () => void;
-  /** Notion's click below the note: the caret at the end, on a new empty line when the note ends in a block that
-   *  holds no text (a diagram, a table, a list). */
-  focusEnd: () => void;
+  /** Notion's click below the note: the caret on a new empty line at its end (`lineAtEnd`); a press `at` a point
+   *  beside a line puts it at that line. */
+  focusEnd: (at?: { x: number; y: number }) => void;
   /** Append the passage and its link together, with the caret on a fresh line below it. */
   quote: (q: SourceQuote) => void;
   /** Notion's +: a new line at the end with the / menu open; Esc takes the line back out. */
@@ -203,14 +206,17 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
   const wantFocus = useRef(false);
   useImperativeHandle(ref, () => ({
     focus: () => (editor.current ? editor.current.action((ctx) => ctx.get(editorViewCtx).focus()) : void (wantFocus.current = true)),
-    focusEnd: () => {
+    focusEnd: (at) => {
       if (!editor.current) return void (wantFocus.current = true);
       editor.current.action((ctx) => {
         const v = ctx.get(editorViewCtx);
-        const { doc, schema } = v.state;
-        let tr = v.state.tr;
-        if (doc.lastChild?.type !== schema.nodes.paragraph) tr = tr.insert(doc.content.size, schema.nodes.paragraph!.create());
-        v.dispatch(tr.setSelection(TextSelection.atEnd(tr.doc)).scrollIntoView());
+        const last = (v.dom as HTMLElement).lastElementChild?.getBoundingClientRect();
+        // Beside a line, not under the note: the caret at that line, as Notion puts it.
+        if (at && last && at.y < last.bottom) {
+          const r = (v.dom as HTMLElement).getBoundingClientRect();
+          const hit = v.posAtCoords({ left: Math.min(Math.max(at.x, r.left + 1), r.right - 1), top: at.y });
+          if (hit) v.dispatch(v.state.tr.setSelection(TextSelection.near(v.state.doc.resolve(hit.pos))));
+        } else v.dispatch(lineAtEnd(v.state).scrollIntoView());
         v.focus();
       });
     },
@@ -584,8 +590,28 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
           if (v) v.dispatch(v.state.tr.insertText("@"));
         },
       },
+      // Notion's /red, /red background and /default: the caret's whole block, found only by a search.
+      ...(q
+        ? ([null, ...COLORS] as (Color | null)[]).flatMap((c) =>
+            ([true, false] as const).map((fg): Row => {
+              const p: Paint = { on: fg ? "text" : "back", color: c };
+              return {
+                label: `${c ? NAMES[c] : "Default"} ${fg ? "text" : "background"}`,
+                icon: () => swatch(c, fg),
+                group: "Color",
+                run: () => {
+                  const v = clear(menu);
+                  const tr = v && paintCaretBlock(v.state, p);
+                  if (tr) v!.dispatch(tr);
+                },
+              };
+            }),
+          )
+        : []),
     ];
-    return all.filter((r) => slashMatch(r.label, r.names ?? [], q));
+    // Rows whose name starts with the search come first, as in Notion: /red is Red before Numbered list.
+    const starts = (r: Row) => Number(!r.label.toLowerCase().replace(/[^a-z0-9]/g, "").startsWith(q.replace(/[^a-z0-9#]/g, "")));
+    return all.filter((r) => slashMatch(r.label, r.names ?? [], q)).sort((a, b) => starts(a) - starts(b));
   };
   const rows = rowsFor(menu);
   const menuBox = useRef<HTMLDivElement>(null);
@@ -733,7 +759,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
     const spotAt = (x: number, y: number) => {
       const v = view();
       if (!v) return null;
-      spots ??= topGaps(v.state.doc).map((g) => spot(v, g));
+      spots ??= topGaps(v.state.doc).flatMap((g) => spot(v, g) ?? []);
       return nearest(spots, x, y);
     };
     const drag = (e: Event) => {
@@ -1080,7 +1106,10 @@ function imagePaste(live: Live) {
 /** Opens the `/` and `[[` menus from the text before the caret, drives them from the keyboard,
  *  and opens links on click. */
 function menuPlugin(live: Live, setMenu: (m: Menu | null) => void, setIndex: (n: number) => void) {
+  let pm: EditorView | null = null;
   const show = (m: Menu | null) => {
+    // The editor's own Enter and Tab (a table cell's, a to-do's) come before the menu's and leave them to it.
+    if (pm) setMenuOpen(pm, !!m);
     const was = live.current.menu;
     live.current.menu = m;
     if (m && (m.kind !== was?.kind || m.query !== was?.query)) {
@@ -1111,7 +1140,7 @@ function menuPlugin(live: Live, setMenu: (m: Menu | null) => void, setIndex: (n:
   return $prose(
     () =>
       new Plugin({
-        view: () => ({ update: detect }),
+        view: (v) => ((pm = v), { update: detect }),
         props: {
           handleKeyDown: (view, e) => {
             const { menu, index } = live.current;

@@ -1,8 +1,9 @@
 import { type Command, type EditorState, Plugin, TextSelection, type Transaction } from "@milkdown/kit/prose/state";
 import { addColumnAfter, addColumnBefore, addRowAfter, addRowBefore, deleteColumn, deleteRow, goToNextCell, isInTable, moveTableColumn, moveTableRow, TableMap } from "@milkdown/kit/prose/tables";
 import { tableSchema } from "@milkdown/kit/preset/gfm";
-import type { ViewMutationRecord } from "@milkdown/kit/prose/view";
-import { $prose, $view } from "@milkdown/kit/utils";
+import { Fragment, type Node as PMNode, Slice } from "@milkdown/kit/prose/model";
+import type { EditorView, ViewMutationRecord } from "@milkdown/kit/prose/view";
+import { $nodeSchema, $prose, $remark, $view } from "@milkdown/kit/utils";
 
 // Notion's simple tables in a note, saved as GFM tables: rows and columns added and taken out from
 // the grips on a row and a column, the + under and beside the table, and Tab in the last cell.
@@ -133,13 +134,53 @@ function pasteTableHTML(html: string): string {
   return root.innerHTML;
 }
 
+/** A pasted table keeps a centred or right column; left is how every column reads anyway. The schema reads a
+ *  cell with no `text-align` as left (and writes left on every cell it copies), which saved each pasted table
+ *  as `:-`, an alignment Notion's tables don't have. */
+function noAlign(slice: Slice): Slice {
+  const strip = (f: Fragment): Fragment => {
+    const out: PMNode[] = [];
+    f.forEach((n) => void out.push(n.type.spec.tableRole === "cell" || n.type.spec.tableRole === "header_cell" ? (n.attrs.alignment === "left" ? n.type.create({ ...n.attrs, alignment: null }, n.content, n.marks) : n) : n.isLeaf || n.isTextblock ? n : n.copy(strip(n.content))));
+    return Fragment.from(out);
+  };
+  return new Slice(strip(slice.content), slice.openStart, slice.openEnd);
+}
+
+/** Whether the note's / or [[ menu is open on the editor (NoteEditor says so): its Enter picks a row, and the
+ *  editor's own Enter and Tab, which come before the menu's, must leave those keys to it. */
+const menus = new WeakSet<EditorView>();
+export const menuOpen = (view: EditorView) => menus.has(view);
+export const setMenuOpen = (view: EditorView, on: boolean) => void (on ? menus.add(view) : menus.delete(view));
+
+/** Enter in a cell goes to the end of the cell below, as in a spreadsheet; in the last row it is GFM's own (a line under the
+ *  table). Shift-Enter breaks the line in the cell (Notion), saved as `<br>`. */
+function cellKeys(view: EditorView, e: KeyboardEvent): boolean {
+  if (e.key !== "Enter" || e.metaKey || e.ctrlKey || e.altKey || menuOpen(view) || !isInTable(view.state)) return false;
+  const c = caretCell(view.state);
+  if (!c) return false;
+  if (e.shiftKey) {
+    const br = view.state.schema.nodes.cell_break;
+    if (!br) return false;
+    view.dispatch(view.state.tr.replaceSelectionWith(br.create()).scrollIntoView());
+    return true;
+  }
+  const { rows } = sizeOf(view.state, c.table);
+  if (c.row >= rows - 1) return false;
+  const cell = cellAt(view.state, c.table, c.row + 1, c.col);
+  const end = cell + view.state.doc.nodeAt(cell)!.nodeSize - 1;
+  view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(end), -1)).scrollIntoView());
+  return true;
+}
+
 /** Tab in the last cell adds a row and goes to it (Notion, Google Docs). Before the GFM keymap. */
 export const tablePlugin = $prose(
   () =>
     new Plugin({
       props: {
         transformPastedHTML: pasteTableHTML,
+        transformPasted: noAlign,
         handleKeyDown: (view, e) => {
+          if (cellKeys(view, e)) return true;
           if (e.key !== "Tab" || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || !isInTable(view.state)) return false;
           if (goToNextCell(1)(view.state)) return false;
           const $c = view.state.selection.$from;
@@ -194,3 +235,27 @@ export function caretCell(state: EditorState): { table: number; row: number; col
   }
   return null;
 }
+
+type MdNode = { type: string; value?: string; children?: MdNode[] };
+const BR = /^<br\s*\/?>$/i;
+
+/** `<br>` in the Markdown, the line break a GFM cell can hold (GitHub and Obsidian draw it): a break the editor
+ *  shows as one, never the literal tag. */
+export const remarkBreaks = $remark("oreBreaks", () => () => (tree: unknown) => {
+  // Only among words: a `<br>` on a line of its own is a block of HTML, which stays as it was.
+  const walk = (n: MdNode) => n.children?.forEach((c, i) => (c.type === "html" && PHRASING.has(n.type) && BR.test(c.value ?? "") ? (n.children![i] = { type: "oreBreak" }) : walk(c)));
+  walk(tree as MdNode);
+});
+const PHRASING = new Set(["paragraph", "heading", "tableCell", "emphasis", "strong", "delete", "link", "oreColor"]);
+
+/** A line break saved as `<br>`: Shift-Enter in a table cell, where Markdown's own break would end the row. */
+export const htmlBreakSchema = $nodeSchema("cell_break", () => ({
+  group: "inline",
+  inline: true,
+  selectable: false,
+  parseDOM: [{ tag: "br.cell-break" }],
+  toDOM: () => ["br", { class: "cell-break" }],
+  leafText: () => "\n",
+  parseMarkdown: { match: (n) => n.type === "oreBreak", runner: (state, _, type) => void state.addNode(type) },
+  toMarkdown: { match: (n) => n.type.name === "cell_break", runner: (state) => void state.addNode("html", undefined, "<br>") },
+}));

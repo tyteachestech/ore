@@ -554,6 +554,12 @@ journey("phone: a tap opens Source actions and works the note's keyboard bar", a
   const block = page.locator(".kb-bar").getByRole("button", { name: "Block actions" });
   await tap(page, block);
   await until("a tap on the bar's ⋯ opens Block actions", async () => (await block.getAttribute("aria-expanded")) === "true");
+  // Color, as the Mac's ⋮⋮ has it (Notion's block menu): a tap on a colour paints the line.
+  await tap(page, page.locator(".action-sheet .pick-row", { hasText: "Color" }));
+  await page.locator(".action-sheet .pick-row .menu-swatch").first().waitFor();
+  if (process.env.ORE_E2E_SHOT) await page.screenshot({ path: process.env.ORE_E2E_SHOT });
+  await tap(page, page.locator(".action-sheet .pick-row", { hasText: "Red text" }));
+  await until("a tap on Red text paints the to-do red", async () => (await note.locator('.text-color[data-color="red"]', { hasText: "a tapped line" }).count()) === 1);
 }, "phone");
 
 journey("phone: a note's [[ link finds the library's sources", async (page) => {
