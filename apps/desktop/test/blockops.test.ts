@@ -270,7 +270,7 @@ test("turning an empty inline equation into code makes an empty code block", asy
 });
 
 // Notion: every block has its own handle, the lines in a toggle, a callout or a quote and those nested under a list
-// item too, and moves, drags, selects and duplicates on its own, in and out of what holds it (F-new-nested-blocks).
+// item too, and moves, drags, selects and duplicates on its own, in and out of what holds it (F2279).
 const TOG = "<details><summary>Why</summary>\n\nOne.\n\nTwo.\n\n</details>\n\nAfter.\n";
 describe("blocks inside toggles, callouts, quotes and list items (Notion)", () => {
   test("a line in a toggle's body is its own block: delete, duplicate and Turn into take only it", async () => {
@@ -347,7 +347,7 @@ test("⌥ held as a block drops puts a copy there, the block staying where it wa
   );
 });
 
-describe("the ⋮⋮ menu's Color, and /red (Notion; F-new-block-color)", () => {
+describe("the ⋮⋮ menu's Color, and /red (Notion; F2282)", () => {
   type Menu = import("../src/Menu").MenuAction[];
   const pick = (menu: Menu, ...ids: string[]) => {
     let rows = menu;
