@@ -14,9 +14,9 @@ import { alonePlugin } from "./alone";
 import { blockSelPlugin } from "./blocksel";
 import { tickedPlugin } from "./ticked";
 import { dragSelPlugin } from "./dragsel";
-import { tablePlugin, tableView } from "./tables";
+import { htmlBreakSchema, remarkBreaks, tablePlugin, tableView } from "./tables";
 import { mathBlockSchema, mathInlineSchema, mathRule, remarkNoteMath } from "./math";
-import { emptyHints, foldPlugin, notionKeys, notionRules, pasteLink, pastePlain, tickAsTyped, trapTab } from "./notion";
+import { emptyHints, foldPlugin, notionKeys, notionRules, pasteLink, pastePlain, plainPasteKey, tickAsTyped, trapTab } from "./notion";
 
 const AS_TYPED = { spellcheck: "false", autocorrect: "off", autocapitalize: "off" };
 
@@ -44,6 +44,7 @@ export async function createEditor(root: HTMLElement, markdown: string, onChange
     .use(remarkBlocks)
     .use(remarkColors)
     .use(remarkNoteMath)
+    .use(remarkBreaks)
     // Before the keymaps, so selected blocks get their keys first.
     .use(blockSelPlugin)
     .use(dragSelPlugin)
@@ -51,6 +52,7 @@ export async function createEditor(root: HTMLElement, markdown: string, onChange
     .use(tablePlugin)
     .use(foldPlugin)
     .use(notionKeys)
+    .use(plainPasteKey)
     // Before the presets' own rules, which would take a shortcut first and do it otherwise.
     .use(notionRules)
     // Before the tables' own paste, which spreads lines pasted in a cell over the cells after it.
@@ -59,7 +61,7 @@ export async function createEditor(root: HTMLElement, markdown: string, onChange
     .use(commonmark.filter((p) => !remarkPreserveEmptyLinePlugin.includes(p)))
     .use(gfm)
     .use(tableView)
-    .use([toggleSummarySchema, toggleSchema, calloutSchema, highlightSchema, textColorSchema, underlineSchema, mathInlineSchema, mathBlockSchema].flat())
+    .use([toggleSummarySchema, toggleSchema, calloutSchema, highlightSchema, textColorSchema, underlineSchema, mathInlineSchema, mathBlockSchema, htmlBreakSchema].flat())
     .use(taskRule)
     .use(mathRule)
     .use(history)

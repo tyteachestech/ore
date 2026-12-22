@@ -125,3 +125,24 @@ Esc block selection, ⌘A twice, ⌘D, ⌘⇧↑↓, ⋮⋮ drag and Turn into (
    Tab does nothing there.
 5. ```` ``` ````: Notion makes the code block on the third backtick. We wait for a space, so ```` ```ts ````
    can name the language.
+
+## Third pass (2026-12-22): lists, tables, paste
+
+Tyler: "I want it to work like Notion in every way." Clicks were checked in #887. This pass took Notion's own
+lists (notion.com/help/keyboard-shortcuts, writing-and-editing-basics) and about 70 probes of the editor headless.
+
+| Behaviour (Notion) | Before | Now |
+| --- | --- | --- |
+| `a.` and `i.` make a numbered list, as `1.` does | fail (text) | fixed (Markdown numbers it) |
+| Shift-Tab on an item that is not nested does nothing | fail (made it text) | fixed |
+| Enter in a table cell goes down; Shift-Enter breaks the line in the cell | fail (Enter left the table from any row; Shift-Enter nothing) | fixed (`<br>` in the file) |
+| A pasted table keeps no alignment it never had | fail (`:-` on every column) | fixed |
+| Code copied from VS Code pastes with its indentation | fail (a paragraph a line, `&#x20;`) | fixed (a code block in its language) |
+| ⌘⇧V pastes without formatting | fail (nothing) | fixed |
+| Enter at the end of an open toggle's title goes into it; Enter on its empty last line leaves it | pass | pass |
+| Enter in the middle of an item splits it; at its start an empty item goes above | pass | pass |
+| Shift-Tab on a nested item takes the items below it along as its own | pass | pass |
+| Backspace at the start of text under a list joins it to the last item | pass | pass |
+| ⌘Z after a paste, a Tab, a ⌘⌥ key, `**b**`, a typed link; ⌘⇧Z and ⌘Y redo | pass | pass |
+| Google Docs' bold wrapper pastes as plain text, its bold and italic kept | pass | pass |
+| `[text](url)` typed becomes a link | pass | pass |

@@ -22,7 +22,7 @@ beforeAll(async () => {
 
 type View = import("@milkdown/kit/prose/view").EditorView;
 /** A string types it, one key at a time; `{Key}` presses a key (`{Mod-z}`, `{Shift-Tab}`); `paste` pastes. */
-type Step = string | { key: string } | { paste: string; html?: boolean } | { tab: "Tab" | "Shift-Tab" };
+type Step = string | { key: string } | { paste: string; html?: boolean } | { clip: Record<string, string> } | { tab: "Tab" | "Shift-Tab" };
 const MAC = /Mac|iP(hone|[oa]d)/.test(globalThis.navigator?.platform ?? "");
 
 function press(v: View, combo: string): boolean {
@@ -73,6 +73,12 @@ async function run(md: string, steps: Step[], probe?: (state: import("@milkdown/
         if (k) handled.push(press(v, k[1]!));
         else type(v, s);
       } else if ("key" in s) handled.push(press(v, s.key));
+      else if ("clip" in s) {
+        // A paste with all the types an app puts on the clipboard (VS Code: text, HTML and its own data).
+        const e = Object.assign(new Event("paste"), { clipboardData: { getData: (t: string) => s.clip[t] ?? "" } });
+        if (s.clip["text/html"]) v.pasteHTML(s.clip["text/html"], e as never);
+        else v.pasteText(s.clip["text/plain"] ?? "", e as never);
+      }
       else if ("tab" in s) {
         // A real key event on the editor, so the handlers around it run too: handled means the browser won't move focus.
         const e = new KeyboardEvent("keydown", { key: "Tab", shiftKey: s.tab === "Shift-Tab", bubbles: true, cancelable: true });
@@ -122,6 +128,13 @@ describe("markdown shortcuts at the start of a block", () => {
     for (const m of ["-", "*", "+"]) expect(await md("‸", `${m} a`)).toBe("- a");
     expect(await md("‸", "1. a")).toBe("1. a");
     expect(await md("‸", "[] a")).toBe("- [ ] a");
+  });
+
+  test("a. and i. make a numbered list too, as in Notion; Markdown numbers it", async () => {
+    expect(await md("‸", "a. x")).toBe("1. x");
+    expect(await md("‸", "i. x")).toBe("1. x");
+    expect(await md("- ‸y", "a. ")).toBe("1. y");
+    expect(await md("Say ‸", "a. x")).toBe("Say a. x");
   });
 
   test('" makes a quote, also in a list item', async () => {
@@ -256,6 +269,13 @@ describe("Tab", () => {
     expect(await md("- a\n  - ‸b", "{Shift-Tab}")).toMatch(/^- a\n- b$/);
   });
 
+  test("Shift-Tab on an item that is not nested does nothing, as in Notion, and stays in the note", async () => {
+    const r = await run("- a‸\n- b", [{ tab: "Shift-Tab" }]);
+    expect(r.md).toBe("- a\n- b");
+    expect(r.handled).toEqual([true]);
+    expect(await md("1. a\n2. b‸", "{Shift-Tab}")).toBe("1. a\n2. b");
+  });
+
   test("in text it stays in the note instead of moving focus out", async () => {
     expect(await run("‸Text", [{ tab: "Tab" }])).toMatchObject({ md: "Text", handled: [true] });
     expect(await run("# ‸Text", [{ tab: "Shift-Tab" }])).toMatchObject({ md: "# Text", handled: [true] });
@@ -377,8 +397,47 @@ describe("paste", () => {
     expect(out.split("\n")[2]).toMatch(/^\| one\ttwo three +\| x +\|$/);
   });
 
+  test("a table pasted from a page has no column alignment it never had", async () => {
+    expect(await md("‸", { paste: "<table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table>", html: true })).toBe("| A | B |\n| - | - |\n| 1 | 2 |");
+    expect(await md("‸", { paste: '<table><tr><th style="text-align: right">A</th></tr><tr><td style="text-align: right">1</td></tr></table>', html: true })).toBe("|  A |\n| -: |\n|  1 |");
+  });
+
+  test("code copied from an editor (VS Code) pastes as a code block, its indentation and language kept", async () => {
+    const html = '<meta charset="utf-8"><div style="color: #d4d4d4;font-family: Menlo, monospace;white-space: pre;"><div><span style="color: #569cd6;">def</span><span> f():</span></div><div><span>    </span><span>return</span><span> 1</span></div></div>';
+    const text = "def f():\n    return 1";
+    expect(await md("‸", { clip: { "text/plain": text, "text/html": html, "vscode-editor-data": '{"version":1,"mode":"python"}' } })).toBe("```python\ndef f():\n    return 1\n```");
+    // Without VS Code's own data (another editor's HTML of the same shape), it is code all the same.
+    expect(await md("‸", { clip: { "text/plain": text, "text/html": html } })).toBe("```\ndef f():\n    return 1\n```");
+    // One line of it is words in the line.
+    expect(await md("See ‸", { clip: { "text/plain": "return 1", "text/html": html.replace(/<div><span style="color: #569cd6;">def.*?<\/div>/, ""), "vscode-editor-data": '{"mode":"python"}' } })).toBe("See return 1");
+  });
+
+  test("⌘⇧V pastes plain text, its lines as lines, nothing read as Markdown (Notion)", async () => {
+    const n = await import("../src/editor/notion");
+    const plain = async (start: string, text: string) => (await run(start, [], (_, v) => (n.insertPlain(v, text), null))).md;
+    expect(await plain("‸", "# not a heading\n- nor a list\n**nor bold**")).toBe("\\# not a heading\n\n\\- nor a list\n\n\\*\\*nor bold\\*\\*");
+    expect(await plain("# Ti‸tle", "one")).toBe("# Tionetle");
+    expect(await plain("```\n‸\n```", "a\n  b")).toBe("```\na\n  b\n```");
+  });
+
   test("in a code block a paste stays code", async () => {
     expect(await md("```\n‸\n```", { paste: "# not a heading\n- x" })).toBe("```\n# not a heading\n- x\n```");
+  });
+});
+
+describe("tables", () => {
+  const T = "| A | B |\n| - | - |\n| a‸ | b |\n| c | d |";
+  test("Enter goes to the end of the cell below; in the last row it leaves the table", async () => {
+    expect(await md(T, "{Enter}", "X")).toBe("| A  | B |\n| -- | - |\n| a  | b |\n| cX | d |");
+    expect(await md(T, "{Enter}", "{Enter}", "X")).toBe("| A | B |\n| - | - |\n| a | b |\n| c | d |\n\nX");
+  });
+
+  test("Shift-Enter breaks the line in a cell, saved as <br> as GitHub and Obsidian read it", async () => {
+    expect(await md(T, "{Shift-Enter}", "X")).toBe("| A      | B |\n| ------ | - |\n| a<br>X | b |\n| c      | d |");
+    const saved = "| A      | B |\n| ------ | - |\n| a<br>b | c |";
+    expect(await md(saved)).toBe(saved);
+    const br = await run("| A | B |\n| - | - |\n| a<br>b‸ | c |", [], (st) => [st.selection.$from.parent.textContent, st.selection.$from.parent.childCount].join("|"));
+    expect(br.hint).toBe("a\nb|3");
   });
 });
 
