@@ -1,8 +1,45 @@
 import { expect, test } from "bun:test";
-import { partHeads, proseLines } from "../src/note-parts.ts";
+import { noteParts, partHeads, proseLines } from "../src/note-parts.ts";
 
 // F2183: a `# comment` in a code block was counted as a heading, so Contents' picks landed one heading off.
 test("a note's part headings leave out lines in code blocks and closing #s", () => {
   const note = "# Learning\n\n```sh\n# not a heading\n```\n\n## Spacing ##\n\n#### Too deep\n\n### Why\n";
   expect(partHeads(proseLines(note)).map((h) => [h.depth, h.heading])).toEqual([[1, "Learning"], [2, "Spacing"], [3, "Why"]]);
+});
+
+// A part's lines are the ideas he wrote, to recall in words: the editor's toggle tags and callout marker are how the
+// file stores a block, not lines of his (the compare listed "</details>" as a line he left out, and on the iPhone he
+// tapped it).
+test("a part's lines leave out the toggle and callout markup the editor writes, keeping their words", () => {
+  const note = [
+    "## Spacing",
+    "",
+    "<details><summary>Why it works</summary>",
+    "",
+    "Forgetting makes the next recall stronger.",
+    "",
+    "</details>",
+    "",
+    "<details><summary><h3>Toggle heading</h3></summary>",
+    "",
+    "- Space the reviews",
+    "",
+    "</details>",
+    "",
+    "> [!note]",
+    "> Short gaps first.",
+    "",
+    "![](images/curve.png)",
+    "",
+    "![The forgetting curve](images/curve2.png)",
+    "",
+  ].join("\n");
+  expect(noteParts(note)[0]!.lines).toEqual([
+    "Why it works",
+    "Forgetting makes the next recall stronger.",
+    "Toggle heading",
+    "Space the reviews",
+    "Short gaps first.",
+    "The forgetting curve",
+  ]);
 });
