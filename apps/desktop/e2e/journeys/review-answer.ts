@@ -117,6 +117,9 @@ journey("review: a Fact exercise has the same Hint: its answer as first letters,
   }
 });
 
+type W = { __ORE_REPLY?: object };
+const factGrade = (page: Page, rating: number) => page.evaluate((rating) => void ((window as unknown as W).__ORE_REPLY = { grade: { rating, gaps: [], feedback: "", covered: [], evidence: [], ai: { vendor: "mock", model: "reader", prompt_version: "7" } } }), rating);
+
 // D372: a wrong typed Fact went straight to the answer, so a slip or a near miss cost the retrieval
 // the try was for (Brilliant's "Try again / See answer", Speak's "Retry").
 journey("review: a wrong typed Fact with a short answer gets one more try before the answer shows; right on it suggests Hard", async (page) => {
@@ -138,13 +141,12 @@ journey("review: a wrong typed Fact with a short answer gets one more try before
     }
     if (!answer) throw new Error("no Fact exercise with a short answer came up");
     const box = page.getByLabel("Your answer");
-    // A wording the offline grader couldn't check is never called a miss (F1106).
-    await page.evaluate(() => void ((window as unknown as { __ORE_FAIL?: object }).__ORE_FAIL = { grade: "ETIMEDOUT" }));
-    await typeFact(page, `${answer.replace(/[.!?]+$/, "")} of that kind`);
+    await factGrade(page, 1);
+    await typeFact(page, "wrongword");
     const retry = page.locator(".review-retry");
     await retry.waitFor();
     // The same line says "Reading your answer…" first, while the grader reads other wording (D388).
-    await until("the line asks for one more try", async () => (await retry.innerText()) === "Couldn’t check your wording. One more try.");
+    await until("the line asks for one more try", async () => (await retry.innerText()) === "Not a match. One more try.");
     if (await page.locator(".review-answer").count()) throw new Error("the answer showed before his second try");
     if ((await box.getAttribute("data-tried")) === null) throw new Error("the box isn't marked as a second try");
     await until("the box has focus again", () => box.evaluate((b) => b === document.activeElement));
@@ -159,7 +161,7 @@ journey("review: a wrong typed Fact with a short answer gets one more try before
     await page.getByRole("button", { name: "Hard", exact: true }).click();
     await until("the rating is sent with its second try", async () => calls.calls.some((a) => a[0] === "review" && a.includes("--retried") && a.includes("--rating=2")));
   } finally {
-    await page.evaluate(() => void delete (window as unknown as { __ORE_FAIL?: object }).__ORE_FAIL);
+    await page.evaluate(() => void delete (window as unknown as W).__ORE_REPLY);
     await calls.undoAll();
     if (await page.locator(".review").count()) await page.keyboard.press("Escape");
     await page.locator(".review").waitFor({ state: "detached" }).catch(() => {});
@@ -188,6 +190,7 @@ journey("review: on a second try, Show answer shows the answer and keeps what he
   try {
     await find();
     const id = await page.locator(".review-card").getAttribute("data-id");
+    await factGrade(page, 1);
     await typeFact(page, "wrongword");
     await page.locator(".review-retry").waitFor();
     // Left and started again: the same exercise is still on its second try, not given a fresh first one.
@@ -209,6 +212,7 @@ journey("review: on a second try, Show answer shows the answer and keeps what he
     await until("the rating is sent", async () => calls.calls.some((a) => a[0] === "review" && a.includes("--rating=1")));
     if (calls.calls.some((a) => a[0] === "review" && a.includes("--retried"))) throw new Error("Show answer was logged as a second try");
   } finally {
+    await page.evaluate(() => void delete (window as unknown as W).__ORE_REPLY);
     await calls.undoAll();
     if (await page.locator(".review").count()) await page.keyboard.press("Escape");
     await page.locator(".review").waitFor({ state: "detached" }).catch(() => {});
@@ -250,14 +254,12 @@ journey("review: the four ratings sit in the bottom bar and do not move when the
 // Tyler, 2026-11-30: a Fact is right when it shows the knowledge, however he words it ("Because of that" for
 // "Because." was "Not a match", F1025). What code can't match the grader reads before anything calls it a miss.
 journey("review: a Fact answered in other words is read by the grader: right suggests Good with no second try, wrong gets the second try (F1025)", async (page) => {
-  type W = { __ORE_REPLY?: object };
   const calls = oreCalls(page);
   const short = async () => {
     if (!(await isFact(page))) return null;
     const { answer } = (await ore("card", "show", (await page.locator(".review-card").getAttribute("data-id"))!)) as { answer: string };
     return answer.trim().split(/\s+/).length <= 3 && !/[\d=$`]/.test(answer) ? answer : null;
   };
-  const grade = (rating: number) => page.evaluate((rating) => void ((window as unknown as W).__ORE_REPLY = { grade: { rating, gaps: [], feedback: "", covered: [], evidence: [], ai: { vendor: "mock", model: "reader", prompt_version: "7" } } }), rating);
   try {
     await startReview(page, null);
     await page.locator(".review-q").waitFor();
@@ -270,11 +272,11 @@ journey("review: a Fact answered in other words is read by the grader: right sug
     }
     if (!answer) throw new Error("no Fact exercise with a short answer came up");
     // Wrong, the grader says: the second try, as before.
-    await grade(1);
+    await factGrade(page, 1);
     await typeFact(page, "wrongword entirely");
     await page.locator(".review-retry", { hasText: "Not a match. One more try." }).waitFor();
     // Right in his own words on that try: the answer shows and Hard is suggested (a second try, D372), not nothing.
-    await grade(3);
+    await factGrade(page, 3);
     await page.keyboard.type(`${answer.replace(/[.!?]+$/, "")} of that kind`);
     await page.keyboard.press("Enter");
     await page.locator(".review-answer").waitFor();
@@ -291,7 +293,6 @@ journey("review: a Fact answered in other words is read by the grader: right sug
 });
 
 journey("review: No idea pressed while the grader is still reading his Fact shows the answer, and the late reading changes nothing (real-use round 5)", async (page) => {
-  type W = { __ORE_REPLY?: object };
   const calls = oreCalls(page);
   try {
     await startReview(page, null);
@@ -367,8 +368,6 @@ journey("review: a checked Fact he left before rating comes back checked after t
 
 // F1683
 journey("review: leaving a first attempt behind never skips a check of the same words on a different Fact", async (page) => {
-  type W = { __ORE_REPLY?: object };
-  const grade = (rating: number) => page.evaluate((rating) => void ((window as unknown as W).__ORE_REPLY = { grade: { rating, gaps: [], feedback: "", covered: [], evidence: [], ai: { vendor: "mock", model: "reader", prompt_version: "7" } } }), rating);
   const later = async () => {
     const was = await page.locator(".review-card").getAttribute("data-id");
     await page.keyboard.press("Meta+KeyL");
@@ -394,12 +393,12 @@ journey("review: leaving a first attempt behind never skips a check of the same 
     await startReview(page, null);
     await page.locator(".review-q").waitFor();
     await nextShort();
-    await grade(1);
+    await factGrade(page, 1);
     await typeFact(page, "the same words");
     await page.locator(".review-retry", { hasText: "One more try" }).waitFor();
     await later();
     await nextShort();
-    await grade(3);
+    await factGrade(page, 3);
     await typeFact(page, "the same words");
     await page.locator(".rate-3.suggested").waitFor({ timeout: 3500 });
   } finally {

@@ -23,7 +23,6 @@ export function reviewChecks(reading: (busy: boolean) => void, limit = 12_000) {
     // Equations and code must match as written. A second try with unchanged words keeps its first reading.
     const ask = check && typed.trim() && typed !== firstTry && !factMatches(typed, expected) && !exactOnly(expected);
     let read: Grade | null = null;
-    let unread = false;
     if (ask) {
       let cancel!: () => void;
       const stopped = new Promise<undefined>((resolve) => { cancel = () => resolve(undefined); });
@@ -33,9 +32,8 @@ export function reviewChecks(reading: (busy: boolean) => void, limit = 12_000) {
       try {
         const g = await Promise.race([check(), stopped]);
         if (g && typeof g.rating === "number") read = g;
-        else if (g !== null) unread = true;
       } catch {
-        unread = true;
+        // No verdict. Show both answers and let the learner rate recall (D388).
       } finally {
         clearTimeout(timer);
       }
@@ -43,10 +41,10 @@ export function reviewChecks(reading: (busy: boolean) => void, limit = 12_000) {
       pending = undefined;
       reading(false);
     }
-    // D372. A short answer gets one retry before revealing it, unless he chose Show answer.
-    const retry = !show && !tried && (read?.rating ?? 0) < 3 && secondTry(typed, expected);
+    // Only a graded miss or an exact exercise warrants another try (D372, D388).
+    const retry = !show && !tried && (read ? read.rating < 3 : exactOnly(expected)) && secondTry(typed, expected);
     if (retry) firstTry = typed;
-    return { retry, unread, read, asked: !!ask };
+    return { retry, read, asked: !!ask };
   }
 
   async function explain(points: number, check: () => Promise<Grade>) {

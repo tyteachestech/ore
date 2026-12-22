@@ -77,9 +77,8 @@ const ops = (s: string) => (s.normalize("NFKC").match(/(?<=\s)[*×÷/+](?=\s)|(?
  *  is read by the grader before it is called a miss (F1025). */
 export const exactOnly = (answer: string): boolean => /[$`=^\\]|[+×÷*/<>]\s*\d|\d\s*[+×÷*/<>]|[<>]\s*\p{L}\b|\b\p{L}\s*[<>]|(?<![\p{L}\d])![\p{L}(]|&&|\|\||\p{L}[*×÷]\p{L}|\p{L}\s+[*×÷]\s+\p{L}|(?<!\p{L})\p{L}\s+[/+]\s+\p{L}|\p{L}\s+[/+]\s+\p{L}(?!\p{L})/u.test(answer);
 
-/** Whether a typed Fact that missed gets a second try before its answer shows (D372): only where code
- *  can tell a miss from the same thing in other words, which is an answer of at most three words (what it puts in
- *  brackets aside). A sentence can be right in many wordings, so it is shown at once, as before. */
+/** After a miss, offer one retry only for short Fact answers (D372). The caller decides
+ *  whether there was a miss. Different wording alone cannot establish that (D388). */
 export function secondTry(typed: string, answer: string): boolean {
   if (!norm(typed) || factMatches(typed, answer)) return false;
   const words = norm(answer.replace(/\([^)]*\)/g, " ")).split(" ").filter(Boolean).length;
