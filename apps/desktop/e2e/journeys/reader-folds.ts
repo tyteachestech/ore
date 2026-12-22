@@ -20,8 +20,8 @@ journey("reader: a book opens on its text, its publisher's pages under one shut 
     if ((await row.getAttribute("aria-expanded")) !== "false") throw new Error("the row says it is open while shut");
     if (await front.locator("a img").first().isVisible()) throw new Error("the newsletter button shows in the reading flow");
     // The outline is the book's own chapters, not the folded pages' headings.
-    const outline = await page.locator(".outline-panel button").allTextContents();
-    if (!outline.some((t) => /Prologue/.test(t))) throw new Error(`the outline lacks the prologue: ${outline.join(" | ")}`);
+    // The first slices appear before the outline is built (F2320).
+    await page.locator(".outline-panel button", { hasText: /^Prologue/ }).first().waitFor({ state: "attached" });
     // Find reaches only what shows.
     await page.keyboard.press("Meta+f");
     await page.locator(".find-bar input").waitFor();
