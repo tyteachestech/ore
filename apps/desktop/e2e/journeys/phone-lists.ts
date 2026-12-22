@@ -156,7 +156,7 @@ journey("phone: Today in a library with nothing to read says to add a first sour
   await there.filter({ hasText: "Nothing to read yet. Add a link, any text, a file or a photo with +." }).waitFor();
   await tap(page, there.getByRole("button", { name: "Add your first source" }));
   await page.locator(".add-link .field").waitFor();
-  // Search before a word is typed says nothing: it said "No matches" (F-new-empty-search).
+  // Search before a word is typed says nothing: it said "No matches" (F2281).
   await page.reload();
   await page.locator(".phone-app").waitFor();
   await tap(page, page.locator(".phone-tabs").getByRole("button", { name: "Search" }));
@@ -1913,7 +1913,7 @@ journey("phone: Sources, Skills, Settings and a skill's Trying now sit on raised
   if (bad.length) throw new Error(bad.join("; "));
 }, "phone");
 
-journey("phone: a skill sheet's search opens as a 44 pt field across the head, clear of the grab, in Sources and Questions, and Close gives focus back to its button (F-new-sheet-search, F-new-sheet-focus)", async (page) => {
+journey("phone: a skill sheet's search opens as a 44 pt field across the head, clear of the grab, in Sources and Questions, and Close gives focus back to its button (F2279, F2280)", async (page) => {
   // It was the Mac's 26px field squeezed beside "Sources", and the grab's 44 pt reach lay over its middle.
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
@@ -1930,14 +1930,14 @@ journey("phone: a skill sheet's search opens as a 44 pt field across the head, c
       return { h: Math.round(r.height), w: Math.round(r.width), inside: r.right <= sheet.right + 1, grab: shown(grab), title: shown(title) };
     });
     if (got.h < 42 || got.w < 150 || !got.inside || got.grab || got.title) throw new Error(`${name}: the open search is ${JSON.stringify(got)}`);
-    // Closed, focus goes back to the button that opened it, not to the page (F-new-sheet-focus).
+    // Closed, focus goes back to the button that opened it, not to the page (F2280).
     await tap(page, sheet.locator(".sheet-close"));
     await sheet.waitFor({ state: "detached" });
     await until(`focus is back on ${name} after its sheet closes`, () => page.evaluate((n) => document.activeElement?.textContent?.trim() === n, name));
   }
 }, "phone");
 
-journey("phone: at the largest text a skill's Questions tabs hold their names once a question is answered (F-new-tab-height)", async (page) => {
+journey("phone: at the largest text a skill's Questions tabs hold their names once a question is answered (F2282)", async (page) => {
   // The tab stayed the Mac's 34 px while its 21 px name needed 38: the name ran 5 px out of its tab.
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));

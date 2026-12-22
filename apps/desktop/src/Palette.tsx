@@ -708,7 +708,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
           )}
         </div>
         <Command.List ref={more} className={!PHONE && !page && !query ? "palette-tasks" : undefined}>
-          {/* Before a word is typed an empty list has nothing to miss: "No matches" over an empty library said he had searched (F-new-empty-search). */}
+          {/* Before a word is typed an empty list has nothing to miss: "No matches" over an empty library said he had searched (F2281). */}
           {!searchError && (!page || page.kind === "source") && (query || loading || searching) && <Command.Empty>{loading ? "Loading sources…" : searching ? "Searching…" : "No matches"}</Command.Empty>}
           {groups.map((g, i) => (
             // Its heading and which showing of it this is, so a group keeps its items while groups move.

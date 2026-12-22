@@ -444,7 +444,7 @@ kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge:
 :root:not(.phone) .home-skill-col > div:only-child { margin-bottom: 0; }
 
 /* The iPhone's lists, Skills, Settings and a skill's Trying now on the same raised groups as its Today
-   (D451 on the iPhone, D-new-phone-groups): a group's label inside it, 12px of page between groups, the rows a step
+   (D451 on the iPhone, D454): a group's label inside it, 12px of page between groups, the rows a step
    above the group when pressed. A sheet is a floating layer already, so the lists in one stay on it. */
 .phone :is(.phone-sources:not(.phone-sheet .phone-sources, .phone-feed) > :is(section, ul), .phone-skills > section, .phone-settings .settings-card, .phone-skill > .skill-page > .skill-card) { background: var(--bg-raised); border-radius: 12px; --bg-hover: #1e1e21; --bg-active: #232326; }
 .phone .phone-sources:not(.phone-sheet .phone-sources, .phone-feed) > :is(section, ul) { margin-top: 12px; padding: 12px 14px 4px; }
