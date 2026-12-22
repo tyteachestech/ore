@@ -163,7 +163,7 @@ describe("ingest", () => {
     expect(await named("- [ ] Book the room\n- [x] Send the notes")).toBe("Book the room");
     expect(await named("| Method | Recall |\n|---|---|\n| Testing | 61% |")).toBe("Method | Recall");
     expect(await named("---\n\nAfter a rule comes the text.")).toBe("After a rule comes the text.");
-    // The picture is fetched to be saved beside the text: answered here, never by the network (F-new-paste-name-test-network:
+    // The picture is fetched to be saved beside the text: answered here, never by the network (F2285:
     // example.com slow on a runner held the test past its 5 s).
     const real = globalThis.fetch;
     globalThis.fetch = (async () => new Response("", { status: 404 })) as unknown as typeof fetch;
