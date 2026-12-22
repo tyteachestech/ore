@@ -9,7 +9,7 @@ import type { LinkTarget } from "./NoteEditor";
 import { MoreButton } from "../Menu";
 import { blockAt, kindOf, KINDS, turnInto } from "./blockops";
 import { kindIcon } from "./kind-icons";
-import { COLORS, paint, type Color } from "./colors";
+import { COLORS, NAMES, paint, type Color } from "./colors";
 import { clampX } from "../popup-place";
 import { PHONE } from "../ore";
 
@@ -54,8 +54,6 @@ function useBarPlace(bar: { current: HTMLDivElement | null }, sel: Sel, docked?:
     };
   });
 }
-
-const NAMES: Record<Color, string> = { gray: "Gray", red: "Red", orange: "Orange", yellow: "Yellow", green: "Green", teal: "Teal", blue: "Blue", purple: "Purple", pink: "Pink" };
 
 /** Notion's bar over selected text: Turn into, bold, italic, underline, strikethrough, code, a web link, a
  *  link to a source or skill note ([[ ]], D39), and colour. Each is one editor step (⌘Z). */

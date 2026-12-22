@@ -5,30 +5,38 @@ import type { Mappable } from "@milkdown/kit/prose/transform";
 // Notion's block actions on a note (move, duplicate, delete, turn into), as plain ProseMirror
 // transactions, so the ⋮⋮ handle, its menu and the keys share them and ⌘Z takes each back.
 
-/** What the handle acts on: a list item (each one gets its own handle, as in Notion), or a block at the
- *  top of the note. A list with one item is that whole list, so moving it never leaves an empty list.
- *  Selected blocks (a BlockSelection) are one Block too: side by side, `node` the first of them. */
+/** What the handle acts on, as in Notion, where every block has one: a list item, a block of the note, or a block
+ *  inside one that holds others (a toggle's body, a callout's or quote's lines after its first, a list item's lines
+ *  after its own). A list with one item that stands among blocks is that whole list, so moving it never leaves an
+ *  empty list. Selected blocks (a BlockSelection) are one Block too: side by side, `node` the first of them. */
 export type Block = { from: number; to: number; node: PMNode; item: boolean };
 
 const isList = (n: PMNode) => n.type.name === "bullet_list" || n.type.name === "ordered_list";
+/** Blocks whose children after the first are blocks of their own: the first is their own line (a toggle's title). */
+const HOLDS = new Set(["toggle", "callout", "blockquote", "list_item"]);
+const holds = (n: PMNode) => HOLDS.has(n.type.name);
+/** Whether a child at `index` of `parent` is a block with its own handle (lists aside: their items are). */
+const own = (parent: PMNode, index: number) => parent.type.name === "doc" || (holds(parent) && index > 0);
 
 export function blockAt(doc: PMNode, pos: number): Block | null {
   if (!doc.childCount) return null;
   const $p = doc.resolve(Math.max(0, Math.min(pos, doc.content.size)));
   for (let d = $p.depth; d > 0; d--) {
-    if ($p.node(d).type.name !== "list_item") continue;
-    const list = $p.node(d - 1);
-    if (list.childCount === 1 && d - 1 === 1) return { from: $p.before(1), to: $p.after(1), node: list, item: false };
-    return { from: $p.before(d), to: $p.after(d), node: $p.node(d), item: true };
+    const node = $p.node(d);
+    if (node.type.name === "list_item") {
+      const list = $p.node(d - 1);
+      const around = d >= 2 ? $p.node(d - 2) : doc;
+      if (list.childCount === 1 && around.type.name !== "list_item") return { from: $p.before(d - 1), to: $p.after(d - 1), node: list, item: false };
+      return { from: $p.before(d), to: $p.after(d), node, item: true };
+    }
+    if (isList(node)) continue;
+    if (own($p.node(d - 1), $p.index(d - 1))) return { from: $p.before(d), to: $p.after(d), node, item: false };
   }
-  if ($p.depth === 0) {
-    // Between top-level blocks: the one after, or the last.
-    const i = Math.min($p.index(0), doc.childCount - 1);
-    let at = 0;
-    for (let k = 0; k < i; k++) at += doc.child(k).nodeSize;
-    return { from: at, to: at + doc.child(i).nodeSize, node: doc.child(i), item: false };
-  }
-  return { from: $p.before(1), to: $p.after(1), node: $p.node(1), item: false };
+  // Between top-level blocks: the one after, or the last.
+  const i = Math.min($p.index(0), doc.childCount - 1);
+  let at = 0;
+  for (let k = 0; k < i; k++) at += doc.child(k).nodeSize;
+  return { from: at, to: at + doc.child(i).nodeSize, node: doc.child(i), item: false };
 }
 
 /** The range taking the block out removes: an item that is its list's only one takes the list with it. */
@@ -36,6 +44,15 @@ function removal(doc: PMNode, b: Block) {
   if (!b.item) return { from: b.from, to: b.to };
   const $p = doc.resolve(b.from);
   return b.from === $p.start() && b.to === $p.end() ? { from: $p.before(), to: $p.after() } : { from: b.from, to: b.to };
+}
+
+/** Takes the block out; a toggle whose body it was keeps an empty line, as Notion's empty toggle. */
+function takeOut(tr: Transaction, b: Block) {
+  const rm = removal(tr.doc, b);
+  tr.delete(rm.from, rm.to);
+  const $r = tr.doc.resolve(tr.mapping.map(rm.from));
+  if ($r.parent.type.name === "toggle" && $r.parent.childCount === 1) tr.insert($r.pos, tr.doc.type.schema.nodes.paragraph!.create());
+  return rm;
 }
 
 /** The blocks themselves, without the list around them. */
@@ -52,35 +69,46 @@ export function topGaps(doc: PMNode): Gap[] {
   return out;
 }
 
+/** Where a block can be dropped, as in Notion: between the note's blocks, into a toggle's body, among a callout's or
+ *  quote's lines, under a list item's own line (nested), and, for a list item, between the items of any list. An
+ *  item dropped where no list is comes in a list like the one it left. Never into itself. */
 export function gaps(doc: PMNode, b: Block): Gap[] {
   const out: Gap[] = [];
   const rm = removal(doc, b);
   const wrap = b.item ? doc.resolve(b.from).parent.type.name : undefined;
-  const ok = (pos: number) => pos <= rm.from || pos >= rm.to;
-  const still = (pos: number) => pos === rm.from || pos === rm.to; // where it already is
-  let at = 0;
-  for (let i = 0; i <= doc.childCount; i++) {
-    if (ok(at) && !still(at)) out.push({ pos: at, wrap });
-    if (i < doc.childCount) at += doc.child(i).nodeSize;
-  }
-  if (b.item)
-    doc.descendants((n, pos) => {
-      if (!isList(n)) return true;
+  const ok = (pos: number) => (pos <= rm.from || pos >= rm.to) && pos !== rm.from && pos !== rm.to; // not in it, nor where it is
+  /** The gaps among `node`'s children from its `first`; an item there is wrapped, and goes beside a list only inside it. */
+  const among = (node: PMNode, start: number, first: number) => {
+    let p = start;
+    for (let i = 0; i <= node.childCount; i++) {
+      if (i >= first && ok(p)) {
+        const next = i < node.childCount ? node.child(i) : null;
+        const prev = i > 0 ? node.child(i - 1) : null;
+        if (!(b.item && ((next && isList(next)) || (prev && isList(prev))))) out.push({ pos: p, wrap });
+      }
+      if (i < node.childCount) p += node.child(i).nodeSize;
+    }
+  };
+  among(doc, 0, 0);
+  doc.descendants((n, pos) => {
+    if (pos >= rm.from && pos < rm.to) return false; // inside the block itself
+    if (holds(n)) among(n, pos + 1, 1);
+    if (b.item && isList(n)) {
       let p = pos + 1;
       for (let i = 0; i <= n.childCount; i++) {
-        if (p > rm.from && p < rm.to) break; // inside the item itself
-        if (!still(p) && ok(p)) out.push({ pos: p });
+        if (ok(p)) out.push({ pos: p });
         if (i < n.childCount) p += n.child(i).nodeSize;
       }
-      return true;
-    });
+    }
+    return !n.isTextblock && n.type.spec.tableRole !== "table";
+  });
   return out;
 }
 
-/** Moves the block to a gap (from `gaps`). */
-export function moveTo(state: EditorState, b: Block, gap: Gap): Transaction {
-  const rm = removal(state.doc, b);
-  const tr = state.tr.delete(rm.from, rm.to);
+/** Moves the block to a gap (from `gaps`); with `copy` (⌥ held as it drops, Notion) a copy goes there instead. */
+export function moveTo(state: EditorState, b: Block, gap: Gap, copy = false): Transaction {
+  const tr = state.tr;
+  if (!copy) takeOut(tr, b);
   const at = tr.mapping.map(gap.pos);
   const content = contentOf(state.doc, b);
   const node = gap.wrap ? state.schema.nodes[gap.wrap]!.create(null, content) : content;
@@ -90,17 +118,22 @@ export function moveTo(state: EditorState, b: Block, gap: Gap): Transaction {
   return tr.setSelection(selectSpan(tr.doc, inner, inner + content.size) ?? TextSelection.near(tr.doc.resolve(at + 1))).scrollIntoView();
 }
 
-/** ⌘⇧↑ / ⌘⇧↓: past the sibling above or below, in the same list or at the top level. */
+/** ⌘⇧↑ / ⌘⇧↓: past the sibling above or below, in the same list, body or note. At the edge of a toggle's body or
+ *  a callout's or quote's lines it goes out, above or below what held it (Notion). */
 export function moveBy(state: EditorState, b: Block, dir: -1 | 1): Transaction | null {
   const $p = state.doc.resolve(b.from);
   const parent = $p.parent;
   const i = $p.index();
   const j = state.doc.resolve(b.to).index(); // the sibling after
-  if (dir < 0 ? i === 0 : j === parent.childCount) return null;
-  const pos = dir < 0 ? b.from - parent.child(i - 1).nodeSize : b.to + parent.child(j).nodeSize;
+  const first = !b.item && holds(parent) ? 1 : 0; // a toggle's title, a callout's first line: never passed
   const content = contentOf(state.doc, b);
-  const tr = state.tr.delete(b.from, b.to);
-  const at = tr.mapping.map(pos);
+  let pos: number;
+  if (dir < 0 ? i > first : j < parent.childCount) pos = dir < 0 ? b.from - parent.child(i - 1).nodeSize : b.to + parent.child(j).nodeSize;
+  else if (!b.item && $p.depth > 0 && parent.type.name !== "list_item") pos = dir < 0 ? $p.before() : $p.after();
+  else return null;
+  const tr = state.tr;
+  takeOut(tr, b);
+  const at = tr.mapping.map(pos, dir);
   tr.insert(at, content);
   if (state.selection instanceof BlockSelection) return tr.setSelection(selectSpan(tr.doc, at, at + content.size)!).scrollIntoView();
   // The caret stays where it was in the block.
@@ -118,8 +151,8 @@ export function duplicate(state: EditorState, b: Block): Transaction {
 }
 
 export function remove(state: EditorState, b: Block): Transaction {
-  const rm = removal(state.doc, b);
-  const tr = state.tr.delete(rm.from, rm.to);
+  const tr = state.tr;
+  const rm = takeOut(tr, b);
   return tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(rm.from, tr.doc.content.size)))).scrollIntoView();
 }
 
@@ -303,12 +336,19 @@ function units(doc: PMNode, b: Block): Block[] {
 /** Every block with a handle, in the order they read: what ↑ and ↓ step through. */
 export function blocksOf(doc: PMNode): Block[] {
   const out: Block[] = [];
-  doc.descendants((n, pos, parent) => {
+  doc.descendants((n, pos, parent, index) => {
+    if (!parent) return true;
     const at = { from: pos, to: pos + n.nodeSize, node: n };
-    if (parent === doc) {
-      if (!(isList(n) && n.childCount > 1)) out.push({ ...at, item: false });
-    } else if (n.type.name === "list_item" && !(parent!.childCount === 1 && doc.resolve(pos).depth === 1)) out.push({ ...at, item: true });
-    return !n.isTextblock;
+    const around = (p: number) => {
+      const $l = doc.resolve(p);
+      return $l.depth >= 1 ? $l.node($l.depth - 1) : null;
+    };
+    if (n.type.name === "list_item") {
+      if (!(parent.childCount === 1 && around(pos)?.type.name !== "list_item")) out.push({ ...at, item: true });
+    } else if (isList(n)) {
+      if (n.childCount === 1 && parent.type.name !== "list_item") out.push({ ...at, item: false });
+    } else if (own(parent, index)) out.push({ ...at, item: false });
+    return !n.isTextblock && !n.isAtom && n.type.spec.tableRole !== "table";
   });
   return out;
 }
@@ -335,8 +375,7 @@ export class BlockSelection extends Selection {
   /** Backspace, Delete and cut take the blocks out whole (a whole list with its last item). */
   replace(tr: Transaction, content = Slice.empty) {
     if (content.size) return super.replace(tr, content);
-    const rm = removal(tr.doc, blockOfSelection(this));
-    tr.delete(rm.from, rm.to);
+    const rm = takeOut(tr, blockOfSelection(this));
     tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(rm.from, tr.doc.content.size))));
   }
   /** ⌘Z brings the blocks back selected. */
@@ -364,15 +403,15 @@ export function selectBlocks(doc: PMNode, a: number, h: number): BlockSelection 
   if (!A || !H) return null;
   const $a = doc.resolve(A.from);
   const $h = doc.resolve(H.from);
-  // The list (or the note) both sit in.
+  // The list, the body (a toggle's, a callout's, a list item's) or the note both sit in.
   let d = Math.min($a.depth, $h.depth);
-  while (d > 0 && !($a.start(d) === $h.start(d) && isList($a.node(d)))) d--;
+  while (d > 0 && !($a.start(d) === $h.start(d) && (isList($a.node(d)) || holds($a.node(d))))) d--;
   const lo = (x: Block, $x: ResolvedPos) => ($x.depth === d ? x.from : $x.before(d + 1));
   const hi = (x: Block, $x: ResolvedPos) => ($x.depth === d ? x.to : $x.after(d + 1));
   let from = Math.min(lo(A, $a), lo(H, $h));
   let to = Math.max(hi(A, $a), hi(H, $h));
-  // All of a list at the top of the note is that list.
-  if (d === 1 && from === $a.start(1) && to === $a.end(1)) [from, to] = [$a.before(1), $a.after(1)];
+  // All of a list that stands among blocks (not nested in an item) is that list.
+  if (d > 0 && isList($a.node(d)) && from === $a.start(d) && to === $a.end(d) && (d === 1 || $a.node(d - 1).type.name !== "list_item")) [from, to] = [$a.before(d), $a.after(d)];
   return new BlockSelection(A.from, H.from, doc.resolve(from), doc.resolve(to));
 }
 
@@ -391,20 +430,18 @@ function blockOfSelection(s: BlockSelection): Block {
 }
 
 /** Turn into on the caret's block, the caret kept where it was in the line (Notion's shortcuts, the /
- *  menu, ⌘⌥ keys, the iPhone's bar). Null where the caret is inside a toggle, quote, callout or table:
- *  Turn into would take the whole of that, so the caller turns just the line there. */
+ *  menu, ⌘⌥ keys, the iPhone's bar). Null unless the caret's line is the block's own (its text, a list item's first
+ *  line, a toggle's title, a callout's or quote's first line): in a table cell, say, Turn into would take the whole
+ *  table, so the caller turns just the line there. */
 export function turnAtCaret(state: EditorState, kind: Kind): Transaction | null {
   const { $from } = state.selection;
   if (!$from.parent.isTextblock) return null;
-  const top = $from.depth - 1;
-  if (top > 0) {
-    // The line leads its block: a list item's first line (wherever the list is), or a quote's, callout's
-    // or toggle's at the top of the note.
-    const t = $from.node(top).type.name;
-    if ($from.index(top) !== 0 || !(t === "list_item" || (top === 1 && ["blockquote", "callout", "toggle"].includes(t)))) return null;
-  }
   const b = blockAt(state.doc, state.selection.from);
-  const tr = b && turnInto(state, b, kind);
+  if (!b) return null;
+  let lead: PMNode | null = b.node;
+  while (lead && !lead.isTextblock && (isList(lead) || holds(lead))) lead = lead.firstChild;
+  if (lead !== $from.parent) return null;
+  const tr = turnInto(state, b, kind);
   const $c = tr?.selection.$from;
   return tr && $c?.parent.isTextblock ? tr.setSelection(TextSelection.create(tr.doc, Math.min($c.start() + $from.parentOffset, $c.end()))) : tr;
 }

@@ -9,6 +9,8 @@ import { $markSchema, $remark } from "@milkdown/kit/utils";
 /** The colours, in the menu's order: the app's skill palette (DESIGN.md `--c-*`). */
 export const COLORS = ["gray", "red", "orange", "yellow", "green", "teal", "blue", "purple", "pink"] as const;
 export type Color = (typeof COLORS)[number];
+/** Each colour's name, as the menus say it. */
+export const NAMES: Record<Color, string> = { gray: "Gray", red: "Red", orange: "Orange", yellow: "Yellow", green: "Green", teal: "Teal", blue: "Blue", purple: "Purple", pink: "Pink" };
 const valid = (c: string | undefined): c is Color => !!c && (COLORS as readonly string[]).includes(c);
 
 /** A text colour (`text`) or a highlight (`back`); null takes it off. */

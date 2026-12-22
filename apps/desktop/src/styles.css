@@ -1538,6 +1538,8 @@ body.resizing iframe { pointer-events: none; }
 :is(.note-editor mark, .note-editor .text-color, .note-swatch)[data-color="blue"] { --mark-c: var(--c-blue); }
 :is(.note-editor mark, .note-editor .text-color, .note-swatch)[data-color="purple"] { --mark-c: var(--c-purple); }
 :is(.note-editor mark, .note-editor .text-color, .note-swatch)[data-color="pink"] { --mark-c: var(--c-pink); }
+/* A colour in the ⋮⋮ menu's Color list, the size of the Turn into icons beside it. */
+.note-swatch.menu-swatch { width: 18px; height: 18px; flex: none; border-radius: 4px; font-size: 12px; }
 /* The skill note's column scrolls, which would clip the ⋮⋮ handle in the gutter: the column reaches into the
    page's padding by the handle's width, and its text stays where it was. */
 .skill-col:has(.note-editor) { margin-left: -28px; padding-left: 28px; }

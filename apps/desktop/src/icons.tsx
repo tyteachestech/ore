@@ -336,6 +336,7 @@ export const Target = line("Target");
 
 export const TextAlignLeft = line("TextAlignLeft");
 
+export const Palette = line("Palette");
 export const TextT = line("TextT");
 
 export const ThumbsDown = line("ThumbsDown");

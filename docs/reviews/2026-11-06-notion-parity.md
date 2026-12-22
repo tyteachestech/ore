@@ -146,3 +146,10 @@ lists (notion.com/help/keyboard-shortcuts, writing-and-editing-basics) and about
 | ⌘Z after a paste, a Tab, a ⌘⌥ key, `**b**`, a typed link; ⌘⇧Z and ⌘Y redo | pass | pass |
 | Google Docs' bold wrapper pastes as plain text, its bold and italic kept | pass | pass |
 | `[text](url)` typed becomes a link | pass | pass |
+| A line in a toggle, callout, quote or under a list item is its own block (⋮⋮, Esc, ⌘⇧↑ ↓, Delete, Turn into) | fail (the whole toggle or item) | fixed |
+| A block dragged into a toggle's body or under a list item | fail (only between top-level blocks) | fixed |
+| Held at the pane's edge, a drag scrolls the note | fail | fixed |
+| ⌥-drag leaves a copy | fail (moved it) | fixed |
+| The ⋮⋮ menu's Color, a colour or a background for the whole block; `/red` colours the line | fail (none) | fixed (inline `<span>`/`<mark>`, as the selection's colours) |
+| The iPhone's block menu has Turn into and Color, as Notion's mobile block menu | fail (Move, Duplicate, Delete) | fixed (one list for both devices) |
+| A / search lists the row named by it first (`/red`: Red text before Numbered list) | fail (menu order) | fixed |

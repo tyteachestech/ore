@@ -26,7 +26,8 @@ import { calloutSchema, diagramName, toggleSchema, toggleSummarySchema } from ".
 import { board, sizeOf, withSize, type Size } from "./board";
 import { createEditor, markdownOf, menuTrigger, slashMatch } from "./editor";
 import { setMenuOpen } from "./tables";
-import { lastPaint, paint } from "./colors";
+import { COLORS, lastPaint, NAMES, paint, type Color, type Paint } from "./colors";
+import { paintCaretBlock, swatch } from "./block-menu";
 import { mathBlockSchema, mathInlineSchema, mathViews } from "./math";
 import * as Popover from "@radix-ui/react-popover";
 import { dateRows } from "./dates";
@@ -585,8 +586,28 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
           if (v) v.dispatch(v.state.tr.insertText("@"));
         },
       },
+      // Notion's /red, /red background and /default: the caret's whole block, found only by a search.
+      ...(q
+        ? ([null, ...COLORS] as (Color | null)[]).flatMap((c) =>
+            ([true, false] as const).map((fg): Row => {
+              const p: Paint = { on: fg ? "text" : "back", color: c };
+              return {
+                label: `${c ? NAMES[c] : "Default"} ${fg ? "text" : "background"}`,
+                icon: () => swatch(c, fg),
+                group: "Color",
+                run: () => {
+                  const v = clear(menu);
+                  const tr = v && paintCaretBlock(v.state, p);
+                  if (tr) v!.dispatch(tr);
+                },
+              };
+            }),
+          )
+        : []),
     ];
-    return all.filter((r) => slashMatch(r.label, r.names ?? [], q));
+    // Rows whose name starts with the search come first, as in Notion: /red is Red before Numbered list.
+    const starts = (r: Row) => Number(!r.label.toLowerCase().replace(/[^a-z0-9]/g, "").startsWith(q.replace(/[^a-z0-9#]/g, "")));
+    return all.filter((r) => slashMatch(r.label, r.names ?? [], q)).sort((a, b) => starts(a) - starts(b));
   };
   const rows = rowsFor(menu);
   const menuBox = useRef<HTMLDivElement>(null);
@@ -734,7 +755,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
     const spotAt = (x: number, y: number) => {
       const v = view();
       if (!v) return null;
-      spots ??= topGaps(v.state.doc).map((g) => spot(v, g));
+      spots ??= topGaps(v.state.doc).flatMap((g) => spot(v, g) ?? []);
       return nearest(spots, x, y);
     };
     const drag = (e: Event) => {
