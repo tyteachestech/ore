@@ -25,6 +25,7 @@ import { errorText, type Notify } from "../util";
 import { calloutSchema, diagramName, toggleSchema, toggleSummarySchema } from "./blocks";
 import { board, sizeOf, withSize, type Size } from "./board";
 import { createEditor, markdownOf, menuTrigger, slashMatch } from "./editor";
+import { setMenuOpen } from "./tables";
 import { lastPaint, paint } from "./colors";
 import { mathBlockSchema, mathInlineSchema, mathViews } from "./math";
 import * as Popover from "@radix-ui/react-popover";
@@ -1080,7 +1081,10 @@ function imagePaste(live: Live) {
 /** Opens the `/` and `[[` menus from the text before the caret, drives them from the keyboard,
  *  and opens links on click. */
 function menuPlugin(live: Live, setMenu: (m: Menu | null) => void, setIndex: (n: number) => void) {
+  let pm: EditorView | null = null;
   const show = (m: Menu | null) => {
+    // The editor's own Enter and Tab (a table cell's, a to-do's) come before the menu's and leave them to it.
+    if (pm) setMenuOpen(pm, !!m);
     const was = live.current.menu;
     live.current.menu = m;
     if (m && (m.kind !== was?.kind || m.query !== was?.query)) {
@@ -1111,7 +1115,7 @@ function menuPlugin(live: Live, setMenu: (m: Menu | null) => void, setIndex: (n:
   return $prose(
     () =>
       new Plugin({
-        view: () => ({ update: detect }),
+        view: (v) => ((pm = v), { update: detect }),
         props: {
           handleKeyDown: (view, e) => {
             const { menu, index } = live.current;
