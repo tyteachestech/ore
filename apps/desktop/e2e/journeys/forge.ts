@@ -262,10 +262,12 @@ journey("try it: a plan written just before the skill page opens shows there onc
   // The plan's write waits until the skill page has read its tries, as on a busy Mac.
   await hold(page, "annotate");
   await page.keyboard.press("Enter");
+  // Out and held before he goes: on a slow runner the page's read could land before the write even went out (CI, #896).
+  await until("the plan's write is out, held", () => isHeld(page, "annotate"));
   const read = answered(page, "tries");
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
   await read;
-  if (!(await isHeld(page, "annotate")) || (await tryRows(page, "Explain it aloud on the walk home").count())) throw new Error("the skill page did not read its tries before the plan saved");
+  if (await tryRows(page, "Explain it aloud on the walk home").count()) throw new Error("the skill page did not read its tries before the plan saved");
   await release(page, "annotate");
   await until("the try shows its plan once it saves", async () => (await tryRows(page, "Explain it aloud on the walk home").count()) === 1);
 });

@@ -239,16 +239,28 @@ journey("highlight popup open: typing writes the note, and no letter runs a shor
     const invoke = t.invoke;
     (window as any).__calls = [];
     t.invoke = (cmd: string, args: unknown) => ((window as any).__calls.push(cmd), invoke(cmd, args));
+    // Each key's way in (F2266): where it went, whether something stopped it, what the field held after it, and every
+    // field that came or went. Printed only if the note comes out wrong.
+    const log: string[] = ((window as any).__keys = []);
+    const t0 = performance.now();
+    const at = () => `${Math.round(performance.now() - t0)}`;
+    const who = (el: EventTarget | null) => el instanceof HTMLElement ? `${el.tagName.toLowerCase()}${el.className ? "." + String(el.className).split(" ")[0] : ""}${el instanceof HTMLTextAreaElement ? `“${el.value}”` : ""}` : String(el);
+    addEventListener("keydown", (e: KeyboardEvent) => log.push(`${at()} down ${e.key} on ${who(e.target)}`), true);
+    addEventListener("keydown", (e: KeyboardEvent) => e.defaultPrevented && log.push(`${at()} ${e.key} prevented`));
+    addEventListener("input", (e) => log.push(`${at()} input on ${who(e.target)}`), true);
+    addEventListener("focusin", (e) => log.push(`${at()} focus ${who(e.target)}`), true);
+    addEventListener("focusout", (e) => log.push(`${at()} blur ${who(e.target)}`), true);
+    new MutationObserver((ms) => ms.forEach((m) => [...m.addedNodes, ...m.removedNodes].forEach((n) => (n as Element).querySelector?.("textarea") && log.push(`${at()} field ${m.addedNodes.length ? "added" : "removed"}`)))).observe(document.body, { childList: true, subtree: true });
   });
   const words = "Look: cue, quiz, notes";
   await page.keyboard.type(words);
   const note = popup.locator("textarea");
   const typed = await note.inputValue();
   if (typed !== words) {
-    // Say where the other letters went (F2266): what has the keys, and how many note fields there are.
+    // Say where the other letters went (F2266): what has the keys, how many note fields there are, and each key's way in.
     const where = await page.evaluate(() => {
       const a = document.activeElement as HTMLElement | null;
-      return `keys on <${a?.tagName.toLowerCase()} class="${a?.className}">${a instanceof HTMLTextAreaElement ? ` holding “${a.value}”` : ""}, ${document.querySelectorAll('[role="dialog"] textarea').length} note field(s), ${document.querySelectorAll(".doc mark").length} mark(s)`;
+      return `keys on <${a?.tagName.toLowerCase()} class="${a?.className}">${a instanceof HTMLTextAreaElement ? ` holding “${a.value}”` : ""}, ${document.querySelectorAll('[role="dialog"] textarea').length} note field(s), calls ${JSON.stringify((window as any).__calls)}; ${((window as any).__keys as string[]).slice(0, 60).join(" | ")}`;
     });
     throw new Error(`the note says “${typed}” (${where})`);
   }

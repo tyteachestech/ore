@@ -9,6 +9,8 @@ import { $markSchema, $remark } from "@milkdown/kit/utils";
 /** The colours, in the menu's order: the app's skill palette (DESIGN.md `--c-*`). */
 export const COLORS = ["gray", "red", "orange", "yellow", "green", "teal", "blue", "purple", "pink"] as const;
 export type Color = (typeof COLORS)[number];
+/** Each colour's name, as the menus say it. */
+export const NAMES: Record<Color, string> = { gray: "Gray", red: "Red", orange: "Orange", yellow: "Yellow", green: "Green", teal: "Teal", blue: "Blue", purple: "Purple", pink: "Pink" };
 const valid = (c: string | undefined): c is Color => !!c && (COLORS as readonly string[]).includes(c);
 
 /** A text colour (`text`) or a highlight (`back`); null takes it off. */
@@ -21,6 +23,11 @@ export function paint(state: EditorState, from: number, to: number, p: Paint): T
   const t = state.schema.marks[p.on === "text" ? "ore_text_color" : "ore_highlight"]!;
   last = p;
   const tr = state.tr.removeMark(from, to, t);
+  if (from === to || !state.doc.textBetween(from, to)) {
+    // Nothing to paint yet (an empty line): what he types next takes the colour, as in Notion.
+    const keep = (state.storedMarks ?? state.selection.$from.marks()).filter((m) => m.type !== t);
+    return tr.setStoredMarks(p.color ? [...keep, t.create({ color: p.on === "back" && p.color === "yellow" ? null : p.color })] : keep);
+  }
   return p.color ? tr.addMark(from, to, t.create({ color: p.on === "back" && p.color === "yellow" ? null : p.color })) : tr;
 }
 
