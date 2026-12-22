@@ -124,8 +124,15 @@ test("a failed wording check never suggests a rating (F1106)", async () => {
 
 // F-new-compact-operation
 test("compact formulas keep their operator and get the same retry as spaced formulas", async () => {
-  for (const [expected, typed] of [["m/a", "m*a"], ["m/a", "m a"], ["x+y", "x y"], ["x +y", "x/y"]] as const) {
+  for (const [expected, typed] of [["m/a", "m*a"], ["m/a", "m a"], ["x+y", "x y"], ["x +y", "x/y"], ["x+y.", "x y"]] as const) {
     const checks = reviewChecks(() => {});
     expect(await checks.fact({ ...fact, expected, typed })).toMatchObject({ retry: true, asked: false });
+  }
+});
+
+test("slash abbreviations can still be answered in words", async () => {
+  for (const [expected, typed] of [["N/A", "not applicable"], ["I/O", "input and output"], ["n/a", "not available"]] as const) {
+    const checks = reviewChecks(() => {});
+    expect(await checks.fact({ ...fact, typed, expected }, async () => grade(3))).toMatchObject({ retry: false, asked: true });
   }
 });

@@ -77,7 +77,7 @@ const ops = (s: string) => (s.normalize("NFKC").match(/(?<=\s)[*×÷/+](?=\s)|(?
  *  is read by the grader before it is called a miss (F1025). */
 export const exactOnly = (answer: string): boolean =>
   // Standalone variables, with or without spaces. Slashes within words or units ("and/or", "5 km/h") stay prose.
-  /^\s*\p{L}\s*[/+]\s*\p{L}\s*$/u.test(answer) ||
+  (/^\s*\p{L}\s*[/+]\s*\p{L}\.?\s*$/u.test(answer) && !/^\s*(?:n\/a|i\/o)\.?\s*$/i.test(answer)) ||
   /[$`=^\\]|[+×÷*/<>]\s*\d|\d\s*[+×÷*/<>]|[<>]\s*\p{L}\b|\b\p{L}\s*[<>]|(?<![\p{L}\d])![\p{L}(]|&&|\|\||\p{L}[*×÷]\p{L}|\p{L}\s+[*×÷]\s+\p{L}|(?<!\p{L})\p{L}\s+[/+]\s+\p{L}|\p{L}\s+[/+]\s+\p{L}(?!\p{L})/u.test(answer);
 
 /** After a miss, offer one retry only for short Fact answers (D372). The caller decides
