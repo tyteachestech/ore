@@ -389,7 +389,7 @@ journey("skill page Ten minutes (D442): a button, never the opening; a strip of 
     await how.click();
     await page.keyboard.press("Escape");
     await page.locator(".skill-note").waitFor();
-    // Asked today, it is left alone until tomorrow (F2285): the rest of this run is that next day.
+    // Asked today, it is left alone until tomorrow (F2301): the rest of this run is that next day.
     if (!((await page.evaluate(() => localStorage.getItem("ore.try-asked"))) ?? "").includes(id)) throw new Error("the try step didn't count as asked");
     await page.evaluate(() => localStorage.removeItem("ore.try-asked"));
     await ten.click();
@@ -441,7 +441,7 @@ journey("skill page Ten minutes (D442): a button, never the opening; a strip of 
     await ten.click();
     await page.getByRole("button", { name: "Stop" }).click();
     await page.locator(".skill-note").waitFor();
-    // Written up a moment ago, his try rests (F2285): asked even on a later day, Ten minutes leaves it out.
+    // Written up a moment ago, his try rests (F2301): asked even on a later day, Ten minutes leaves it out.
     await page.evaluate(() => localStorage.removeItem("ore.try-asked"));
     await ten.click();
     await strip.waitFor();

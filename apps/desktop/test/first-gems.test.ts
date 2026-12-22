@@ -1,4 +1,4 @@
-// A skill's first weeks (F2301, Tyler 2026-12-22): before any gem is cut, Home and the skill page show the gems
+// A skill's first weeks (F2317, Tyler 2026-12-22): before any gem is cut, Home and the skill page show the gems
 // nearly cut, not a 0. The learning-week rehearsal ended on "0" and "Level 0 · 5 gems to level 1" with five nearly cut.
 import { expect, test } from "bun:test";
 import { gemCount, levelWords } from "../src/Gem";

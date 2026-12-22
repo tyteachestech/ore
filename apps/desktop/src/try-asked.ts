@@ -2,8 +2,8 @@ import { useSyncExternalStore } from "react";
 import type { Try } from "./ore";
 
 /** "Did you try it?" is asked about one try at most once a day, wherever it comes up (Review's check-in, D324, or
- *  Ten minutes' Your try, D442), and not in the days after he wrote how it went (F2285: in the learning-week
- *  rehearsal it was asked twice one morning, and again two days after his write-up). Tyler's yes, 2026-12-22 (D-new-try-asked). */
+ *  Ten minutes' Your try, D442), and not in the days after he wrote how it went (F2301: in the learning-week
+ *  rehearsal it was asked twice one morning, and again two days after his write-up). Tyler's yes, 2026-12-22 (D456). */
 const ASKED = "ore.try-asked";
 /** Days a try rests after he wrote how it went: a try is a thing done over days, so asking the next morning nags.
  *  A guess for now; reopen if tries he is using go unasked for too long. */

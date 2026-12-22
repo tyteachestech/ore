@@ -702,7 +702,7 @@ function SkillTile({ skill: s, strength: k, onOpen, onStart, more, ...trigger }:
               <GemRing k={k} size={26} />
               {gemCount(k).kind === "ready" ? (
                 <>
-                  {/* Before a gem is cut, the ones nearly cut in the near-goal column, not a 0 (F2301); the count's
+                  {/* Before a gem is cut, the ones nearly cut in the near-goal column, not a 0 (F2317); the count's
                       column stays, empty, so the rings and gems line up down Home (F439). */}
                   <span className="home-solid" />
                   <span className="near-goal"><span className="near-glow"><Gem kind="ready" size={14} breathe={k.ready_today > 0} />{k.ready}</span></span>

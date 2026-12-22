@@ -1613,7 +1613,7 @@ describe("Recall a part of the skill note (D440)", () => {
     expect(calls()).toBe(0);
   });
 
-  test("a book's contents page is not what he missed: its chapter names match his line but say nothing (F2288)", async () => {
+  test("a book's contents page is not what he missed: its chapter names match his line but say nothing (F2304)", async () => {
     const lib = await tempLibrary();
     const book = await addText(lib, "# Plans\n\n## CONTENTS\n\n[Bad strategy is fluff](#fluff) [Why not facing the problem is bad strategy](#facing) [Bad strategic objectives](#objectives)\n\n## Fluff\n\nA hallmark of bad strategy is fluff: restating the obvious in grand words, as if that were a plan.\n", { skills: ["learning"] });
     const [p] = missedPassages(lib, "learning", "Bad strategy is fluff, not facing the problem, and bad objectives.");

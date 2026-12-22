@@ -593,7 +593,7 @@ journey("Home: two Continue reading rows picked with ⌘ show the pick's bar, as
   await bar.waitFor({ state: "detached" });
 });
 
-// F2280 (learning week, 2026-12-22): with every skill in no collection, Home's one Skills group was
+// F2296 (learning week, 2026-12-22): with every skill in no collection, Home's one Skills group was
 // cut by the two columns into two raised boxes, its heading alone on an empty box on the left. A box broken across
 // columns has a rect per column.
 journey("Home: one group of skills stays one raised box, its skills in two columns inside it", async (page) => {

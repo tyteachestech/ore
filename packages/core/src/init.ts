@@ -44,7 +44,7 @@ export function refreshAgents(lib: Library, rules: string = template): boolean {
 
 // Idempotent: creates what is missing and never overwrites existing files. Under the library lock,
 // so two inits of one folder at once don't trip over each other's AGENTS.md link or git init.
-// A new library starts with no skills (D-new-empty-start); `skills` seeds a test library with some.
+// A new library starts with no skills (D455); `skills` seeds a test library with some.
 export async function initLibrary(path?: string, skills: Skill[] = []): Promise<{ root: string; created: string[] }> {
   const lib: Library = { root: libraryRoot(path) };
   const template = await agentsTemplate();

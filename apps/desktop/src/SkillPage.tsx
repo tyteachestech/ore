@@ -493,7 +493,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
   };
   const tenBtn = useRef<HTMLButtonElement>(null);
   const nowTry = tries.ts?.find((t) => t.active);
-  /** Its try is asked about only if not asked today (Review's check-in) and not just written up (F2285). */
+  /** Its try is asked about only if not asked today (Review's check-in) and not just written up (F2301). */
   const askTry = useAskable(nowTry);
   // Asked here, so Review's check-in leaves it for today.
   useEffect(() => void (ten?.at === "try" && nowTry && markAsked(nowTry.id)), [ten?.at, nowTry?.id]);
@@ -1135,7 +1135,7 @@ function Strength({ s, color }: { s: SkillStats; color?: string }) {
               {([["rough", k.growing - k.ready - k.win_back], ["dull", k.win_back], ["ready", k.ready]] as const).map(([kind, n]) =>
                 n > 0 ? <span key={kind} className="strength-step"><Gem kind={kind} size={18} />{n}</span> : null,
               )}
-              {/* Before a gem is cut, the nearly cut count above leads: no 0 and no Lv 0 (F2301). */}
+              {/* Before a gem is cut, the nearly cut count above leads: no 0 and no Lv 0 (F2317). */}
               <span className="strength-end"><GemRing k={k} size={28} />{gemCount(k).kind === "cut" && k.solid}</span>
               {gemCount(k).kind === "cut" && <span className="strength-lv">Lv {k.level}</span>}
             </span>
@@ -1349,7 +1349,7 @@ function StrengthLine({ s, skill, onReview }: { s: SkillStats; skill: Skill; onR
   const k = s.strength;
   const [open, setOpen] = useState(false);
   const p = levelProgress(k);
-  const level = levelWords(k); // before a gem is cut, the ones nearly cut lead (F2301)
+  const level = levelWords(k); // before a gem is cut, the ones nearly cut lead (F2317)
   const rows: [GemKind, number, string, string, { seam?: boolean; polished?: boolean }?][] = [
     ["cut", k.polished ?? 0, "Polished", "cut, and passed as a remix", { polished: true }],
     ["cut", k.mended ?? 0, "Won back", "cut, came loose, and cut again", { seam: true }],

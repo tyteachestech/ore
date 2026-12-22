@@ -2335,7 +2335,7 @@ describe("import coverage: EPUB", () => {
     expect(item.body).toContain("The second chapter follows the first.");
   });
 
-  test("EPUB: a Project Gutenberg book comes in without its licence, and without the e-book's release date as its date (F2279)", async () => {
+  test("EPUB: a Project Gutenberg book comes in without its licence, and without the e-book's release date as its date (F2295)", async () => {
     const item = await addSource(await tempLibrary(), file("gutenberg.epub"));
     expect(item.meta.title).toBe("The Small Garden");
     expect(item.body).toContain("A small garden keeps its beds narrow enough to reach the middle from the path.");
@@ -2346,7 +2346,7 @@ describe("import coverage: EPUB", () => {
     expect(item.body.split("\n").filter((l) => /^#{1,6} /.test(l))).toEqual(["# THE SMALL GARDEN", "## I. Beds", "## II. Water"]);
   });
 
-  test("EPUB: a chapter heading set in bold over two lines is one plain heading (F2287)", async () => {
+  test("EPUB: a chapter heading set in bold over two lines is one plain heading (F2303)", async () => {
     const item = await addSource(await tempLibrary(), file("bold-heads.epub"));
     expect(item.body.split("\n").filter((l) => /^#{1,6} /.test(l))).toEqual(["## CHAPTER ONE GOOD PLANS ARE RARE", "#### THE KERNEL", "## CHAPTER TWO FLUFF"]);
     expect(item.body).not.toContain("**");

@@ -139,7 +139,7 @@ describe("lock", () => {
 });
 
 describe("init", () => {
-  test("a new library starts with no skills, so the AI reads no one else's goals into his (F2302)", async () => {
+  test("a new library starts with no skills, so the AI reads no one else's goals into his (F2318)", async () => {
     const root = mkdtempSync(join(tmpdir(), "ore-init-"));
     await initLibrary(root);
     const file = loadSkills({ root });

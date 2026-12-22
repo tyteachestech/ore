@@ -64,7 +64,7 @@ export const SkillsFileSchema = z.object({
 });
 export type SkillsFile = z.infer<typeof SkillsFileSchema>;
 
-// D25's nine, Tyler's own. A new library starts with none (D-new-empty-start): each learner names his own, and the
+// D25's nine, Tyler's own. A new library starts with none (D455): each learner names his own, and the
 // AI read these names as his goals (it set strategy exercises in "your creator business"). Kept for tests and seeds.
 export const TYLER_SKILLS: Skill[] = [
   { id: "ai", name: "AI", priority: "P1", hook: "Build and explain AI systems in my work" },

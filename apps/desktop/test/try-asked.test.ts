@@ -13,7 +13,7 @@ const DAY = 86_400_000;
 const now = Date.parse("2026-12-22T09:00:00Z");
 const used = (daysAgo: number) => ({ id: "t1", uses: [{ ts: new Date(now - daysAgo * DAY).toISOString(), reflection: "It went fine" }] });
 
-test("a try asked about once today is not asked again today, wherever it was asked (F2285)", () => {
+test("a try asked about once today is not asked again today, wherever it was asked (F2301)", () => {
   expect(askable({ id: "t1" })).toBe(true);
   markAsked("t1");
   expect(askedToday("t1")).toBe(true);
@@ -21,7 +21,7 @@ test("a try asked about once today is not asked again today, wherever it was ask
   expect(askable({ id: "t2" })).toBe(true); // another try is still asked
 });
 
-test("a try he wrote up rests a few days before it is asked about again (F2285)", () => {
+test("a try he wrote up rests a few days before it is asked about again (F2301)", () => {
   expect(resting(used(2), now)).toBe(true);
   expect(askable(used(2), now)).toBe(false);
   expect(resting(used(REST_DAYS + 0.1), now)).toBe(false);

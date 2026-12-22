@@ -579,7 +579,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
   useEffect(() => { setHeld(null); setLeft(null); }, [reading?.id]);
   const hold = () => { const words = selection ?? lastSelection(); if (words && words !== left) setHeld(words); };
   // Opened by its button with a passage's popup open: the click shut the popup first, so the passage is the one it just
-  // let go, as when he clicks into the field (F2282; ⌘J opens it with the popup still up).
+  // let go, as when he clicks into the field (F2298; ⌘J opens it with the popup still up).
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (!selection) hold(); }, []);
   const selected = context && (selection ?? held) !== left ? selection ?? held : null;

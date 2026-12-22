@@ -807,7 +807,7 @@ journey("Home and What to review: each skill's ring, numbers and gems keep their
     for (const f of found) at.set(f.split("@")[0]!, (at.get(f.split("@")[0]!) ?? new Set()).add(f.split("@")[1]!));
     return [...at].filter(([, xs]) => xs.size > 1).map(([name, xs]) => `${name} at ${[...xs].join(", ")}`);
   };
-  await page.locator(".home-level .gem-ring").first().waitFor(); // a skill's first weeks leave the count empty (F2301)
+  await page.locator(".home-level .gem-ring").first().waitFor(); // a skill's first weeks leave the count empty (F2317)
   const home = await lefts(".home-level:has(.home-solid)", ".gem-ring, .near-goal");
   if (home.length < 2) throw new Error("the seed has fewer than two skills with a ring on Home");
   const off = oneColumnEach(home);

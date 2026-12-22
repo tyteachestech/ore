@@ -186,7 +186,7 @@ journey("tutor: words he selects in the source ride with his next message as a v
   if (/--selected=/.test((await next).postData() ?? "")) throw new Error("the selected words went again with the next message");
 });
 
-// F2282 (learning week, 2026-12-22): ⌘J took the passage he had picked; the tutor's button,
+// F2298 (learning week, 2026-12-22): ⌘J took the passage he had picked; the tutor's button,
 // clicked with the passage's popup open, opened on the whole source and left the passage behind.
 journey("tutor: opened by its button with a passage's popup open, it takes the passage as ⌘J does (D380)", async (page) => {
   await openSource(page, AGENTS);

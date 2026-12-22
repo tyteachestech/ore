@@ -458,7 +458,7 @@ journey("a file shared from the phone offers Undo when the Mac brings it in (F16
   if (!after.archived_at || after.skills.join() !== "ai") throw new Error("Undo did not restore the shared source's archive and filing");
 });
 
-// F2289 (learning week, 2026-12-22, both rehearsals): in the add box he types a skill's name, ↵, then
+// F2305 (learning week, 2026-12-22, both rehearsals): in the add box he types a skill's name, ↵, then
 // ↵ again to add. The picker stayed open on the same row, so the second ↵ unticked the skill (or, after Create, acted on
 // the top row), and the source went in without it. A skill found by typing in the add box is the one: the picker closes
 // and the keys go back to the field.

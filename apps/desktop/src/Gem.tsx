@@ -138,7 +138,7 @@ export function gemHint(k: Pick<Strength, "solid" | "ready" | "ready_today" | "w
 }
 
 /** The count a skill shows beside its gem (D90): its cut gems, or, before the first is cut, the ones nearly cut, so a
- *  skill's first weeks show what he has built and not a 0 (F2301, D-new-first-gems). */
+ *  skill's first weeks show what he has built and not a 0 (F2317, D457). */
 export function gemCount(k: Pick<Strength, "solid" | "ready">): { kind: "cut" | "ready"; n: number } {
   return k.solid === 0 && k.ready > 0 ? { kind: "ready", n: k.ready } : { kind: "cut", n: k.solid };
 }
