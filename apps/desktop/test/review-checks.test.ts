@@ -46,7 +46,7 @@ test("a late Fact cannot hold the next answer, clear its wait or supply its mark
   expect(states.at(-1)).toBe(false);
 });
 
-// F-new-ungraded-fact
+// F2321
 test("a typo without a grader goes straight to comparison, without a verdict or a second try", async () => {
   const checks = reviewChecks(() => {});
   const typo = { ...fact, typed: "Retreval practice", expected: "Retrieval practice" };
@@ -122,7 +122,7 @@ test("a failed wording check never suggests a rating (F1106)", async () => {
   })).toBeUndefined();
 });
 
-// F-new-compact-operation
+// F2322
 test("compact formulas keep their operator and get the same retry as spaced formulas", async () => {
   for (const [expected, typed] of [["m/a", "m*a"], ["m/a", "m a"], ["x+y", "x y"], ["x +y", "x/y"], ["x+y.", "x y"]] as const) {
     const checks = reviewChecks(() => {});
