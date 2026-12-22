@@ -50,8 +50,9 @@ export type SourceQuote = { target: LinkTarget; words: string };
 
 export type NoteEditorHandle = {
   focus: () => void;
-  /** Notion's click below the note: the caret on a new empty line at its end (`lineAtEnd`). */
-  focusEnd: () => void;
+  /** Notion's click below the note: the caret on a new empty line at its end (`lineAtEnd`); a press `at` a point
+   *  beside a line puts it at that line. */
+  focusEnd: (at?: { x: number; y: number }) => void;
   /** Append the passage and its link together, with the caret on a fresh line below it. */
   quote: (q: SourceQuote) => void;
   /** Notion's +: a new line at the end with the / menu open; Esc takes the line back out. */
@@ -205,11 +206,17 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
   const wantFocus = useRef(false);
   useImperativeHandle(ref, () => ({
     focus: () => (editor.current ? editor.current.action((ctx) => ctx.get(editorViewCtx).focus()) : void (wantFocus.current = true)),
-    focusEnd: () => {
+    focusEnd: (at) => {
       if (!editor.current) return void (wantFocus.current = true);
       editor.current.action((ctx) => {
         const v = ctx.get(editorViewCtx);
-        v.dispatch(lineAtEnd(v.state).scrollIntoView());
+        const last = (v.dom as HTMLElement).lastElementChild?.getBoundingClientRect();
+        // Beside a line, not under the note: the caret at that line, as Notion puts it.
+        if (at && last && at.y < last.bottom) {
+          const r = (v.dom as HTMLElement).getBoundingClientRect();
+          const hit = v.posAtCoords({ left: Math.min(Math.max(at.x, r.left + 1), r.right - 1), top: at.y });
+          if (hit) v.dispatch(v.state.tr.setSelection(TextSelection.near(v.state.doc.resolve(hit.pos))));
+        } else v.dispatch(lineAtEnd(v.state).scrollIntoView());
         v.focus();
       });
     },

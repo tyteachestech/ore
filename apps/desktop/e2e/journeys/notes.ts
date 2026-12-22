@@ -50,6 +50,13 @@ journey("notes: a click on the empty space under a note puts the caret on a new 
   const a2 = `And below that (${Date.now() % 100000})`;
   await page.keyboard.type(a2);
   await typedAtEnd(".mynotes", a2);
+  // Beside a line, in the panel's left margin: the caret at that line, no new line at the end (code review).
+  const pm = page.locator(".mynotes .ProseMirror");
+  const blocks = await pm.evaluate((el) => el.childElementCount);
+  const first = (await pm.locator(":scope > *").first().boundingBox())!;
+  await page.mouse.click(box.x + 4, first.y + Math.min(first.height / 2, 10));
+  await until("the caret is in the first line", () => pm.evaluate((el) => !!el.firstElementChild?.contains(getSelection()!.anchorNode)));
+  if ((await pm.evaluate((el) => el.childElementCount)) !== blocks) throw new Error("a press beside a line added a line at the end");
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
   await page.locator(".skill-note .ProseMirror").waitFor();
   // The note is the page (D437): at the page's end, the space under the note's last line.
