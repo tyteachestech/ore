@@ -380,7 +380,7 @@ test("a post's day counts calendar days, not 24-hour spans (F988)", () => {
 
 // A feed that gives only a day writes it as midnight in London ("2026-07-17T00:00:00+00:00", jvns.ca): that is the
 // day itself, not the evening before in California, where the Feed said Jul 16 over a post the Reader dated Jul 17
-// (F-new-feed-day-early, learning week).
+// (F2281, learning week).
 test("a post dated a day at midnight UTC shows that day west of London", () => {
   const was = process.env.TZ;
   process.env.TZ = "America/Los_Angeles";

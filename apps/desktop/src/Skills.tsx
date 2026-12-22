@@ -102,7 +102,7 @@ export function SkillPicker({ skills, value, title, onChange, onCreate, returnFo
   const shown = skillsFirst(skills, first).filter((k) => k.name.toLowerCase().includes(typed.toLowerCase()));
   const creatable = !!typed && !skills.some((k) => k.name.toLowerCase() === typed.toLowerCase());
   // The row the arrows are on. Once it is gone (a letter typed renames Create), the first row takes over, as in the
-  // Filter menu: cmdk could stay on Create, and ↵ made a skill "Teach" beside Teaching (F-new-add-picker-enter).
+  // Filter menu: cmdk could stay on Create, and ↵ made a skill "Teach" beside Teaching (F2289).
   const [active, setActive] = useState("");
   const rows = [...shown.map((k) => k.id), ...(creatable ? [`create ${typed}`] : [])];
   const on = rows.includes(active) ? active : rows[0] ?? "";
@@ -118,7 +118,7 @@ export function SkillPicker({ skills, value, title, onChange, onCreate, returnFo
     setSel(next);
   };
   // In the add box a skill he typed to find is the one: the picker closes, so his next ↵ adds the source with it
-  // (F-new-add-picker-enter: it stayed open, and that ↵ unticked the skill). Picked without typing, it stays open for more.
+  // (F2289: it stayed open, and that ↵ unticked the skill). Picked without typing, it stays open for more.
   const found = () => void (returnFocus && typed && setOpen(false));
   const create = async () => {
     const made = await onCreate(typed);

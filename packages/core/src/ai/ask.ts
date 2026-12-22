@@ -132,7 +132,7 @@ export function splitPassages(body: string): Omit<Passage, "id" | "item" | "titl
     }
     if (/^<!--[^]*-->$/.test(t) || /^!\[[^\]]*\]\([^)]*\)$/.test(t)) continue;
     // A book's contents page names every chapter and says nothing: it matched a question's words and was cited or
-    // offered to read (F-new-missed-contents, Good Strategy/Bad Strategy's contents for "bad strategy"). Only its
+    // offered to read (F2288, Good Strategy/Bad Strategy's contents for "bad strategy"). Only its
     // short lines and links go: the first paragraph of prose under it is text again, so a book with no heading after
     // its contents keeps the rest.
     if (contents && !contentsLike(t)) contents = false;

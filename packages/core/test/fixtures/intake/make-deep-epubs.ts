@@ -15,7 +15,7 @@
 //   (Asciidoctor's EPUBs: the Japanese Pro Git). Read as the old DOS letters, no chapter was found under its name.
 // - files/gutenberg.epub: a book in Project Gutenberg's EPUB markup: its licence header before the book in the same
 //   page (<header class="pg-boilerplate">), its licence on a page of its own after it (<footer class="pg-boilerplate">),
-//   and its package's date the e-book's release, not the book's (F-new-gutenberg-epub-licence).
+//   and its package's date the e-book's release, not the book's (F2279).
 // - files/bold-heads.epub: chapter headings set in bold with a line break between the chapter's number and its name
 //   (`<h2><b>CHAPTER ONE<br/>GOOD PLANS ARE RARE</b></h2>`, as Calibre's EPUB of Good Strategy/Bad Strategy sets every one).
 // The text is written for Ore and is AGPL like the rest of the repo. Run: bun make-deep-epubs.ts

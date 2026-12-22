@@ -162,7 +162,7 @@ function chapterMarkdown(document: Document, image: (src: string) => string | nu
   // ("# THE" over "ELEMENTS OF STYLE", a heading of one word in the outline).
   for (const br of Array.from(document.querySelectorAll("h1 br, h2 br, h3 br, h4 br, h5 br, h6 br"))) br.replaceWith(document.createTextNode(" "));
   // A heading is bold already: its <b> would show as "## **CHAPTER ONE**", in the outline and every citation
-  // (F-new-epub-bold-heads, Good Strategy/Bad Strategy's every chapter).
+  // (F2287, Good Strategy/Bad Strategy's every chapter).
   for (const b of Array.from(document.querySelectorAll(":is(h1, h2, h3, h4, h5, h6) :is(strong, b)"))) b.replaceWith(...Array.from(b.childNodes));
   const notes: string[] = [];
   for (const a of Array.from(document.querySelectorAll("a[href]"))) {
@@ -425,7 +425,7 @@ export function epubToDoc(data: Uint8Array): EpubDoc {
     .filter((item) => (/html/.test(item.type) && !item.nav) || /^image\//.test(item.type))
     .map((item) => ({ path: posix.join(dir, decodeURIComponent(item.href.split("#")[0]!)), picture: /^image\//.test(item.type) }));
   const docs = new Map(spine.map(({ path, picture }) => [path, parse(picture ? `<html><body><img src="${encodeURIComponent(posix.basename(path))}"/></body></html>` : read(path))]));
-  // Project Gutenberg's licence, before the book and after it, is not the book (F-new-gutenberg-epub-licence: The
+  // Project Gutenberg's licence, before the book and after it, is not the book (F2279: The
   // Elements of Style came in with 3,000 words of it). Its EPUBs mark both parts `pg-boilerplate`.
   let gutenberg = false;
   for (const page of docs.values()) for (const e of Array.from(page.querySelectorAll(".pg-boilerplate"))) {
