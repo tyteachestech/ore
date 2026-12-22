@@ -323,7 +323,9 @@ journey("try it: a plan typed and left unsent (he clicks away) shows on the skil
   const read = answered(page, "tries");
   await page.locator(".sidebar .side-item", { hasText: "Storytelling" }).first().click(); // no Enter
   await read;
-  if (!(await isHeld(page, "annotate")) || (await tryRows(page, "Outline the next talk as a spine").count())) throw new Error("the plan saved before the skill page read its tries");
+  // Failed once on CI (F2283): say which half, the save not held or the plan already shown.
+  const [held, shown] = [await isHeld(page, "annotate"), await tryRows(page, "Outline the next talk as a spine").count()];
+  if (!held || shown) throw new Error(`the plan saved before the skill page read its tries (plan save ${held ? "held" : "not held"}, plan shown ${shown}, held: ${JSON.stringify(await page.evaluate(() => (window as unknown as { __ORE_HELD: string[] }).__ORE_HELD))})`);
   await release(page, "annotate");
   await until("the try shows its plan once it saves", async () => (await tryRows(page, "Outline the next talk as a spine").count()) === 1);
 });
