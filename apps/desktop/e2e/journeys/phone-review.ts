@@ -101,14 +101,15 @@ journey("phone: a skill's header is one line of its rocks in the order they grow
     const x = (q: string) => [...el.querySelectorAll(q)].map((e) => Math.round(e.getBoundingClientRect().left));
     const kinds = [...el.querySelectorAll(".strength-step svg.gem")].map((g) => (g as HTMLElement).dataset.kind);
     const shown = (q: string) => !!el.closest(".hero-strength")!.querySelector<HTMLElement>(q)?.offsetWidth;
-    return { kinds, xs: [...x(".strength-step"), ...x(".strength-end .gem-ring"), ...x(".strength-lv")], rows: new Set([...el.children].map((c) => Math.round(c.getBoundingClientRect().top + c.getBoundingClientRect().height / 2))).size, big: shown(":scope > .gem-ring") || shown(".strength-side"), end: el.querySelector(".strength-end")!.textContent, wide: document.documentElement.scrollWidth };
+    return { kinds, xs: [...x(".strength-step"), ...x(".strength-end .gem-ring"), ...x(".strength-lv")], rows: new Set([...el.children].map((c) => Math.round(c.getBoundingClientRect().top + c.getBoundingClientRect().height / 2))).size, big: shown(":scope > .gem-ring") || shown(".strength-side"), end: el.querySelector(".strength-end")!.textContent, lv: !!el.querySelector(".strength-lv"), wide: document.documentElement.scrollWidth };
   });
   const order = ["rough", "dull", "ready"];
   if (!got.kinds.length || got.kinds.some((k, i) => order.indexOf(k!) < 0 || (i > 0 && order.indexOf(k!) <= order.indexOf(got.kinds[i - 1]!)))) throw new Error(`the rocks read ${got.kinds.join()}, not in the order rough, missed, nearly cut`);
   if (got.xs.join() !== [...got.xs].sort((a, b) => a - b).join()) throw new Error(`the line is out of order: ${got.xs.join()}`);
   if (got.rows !== 1) throw new Error("the rock line wraps or its parts sit off one midline");
   if (got.big) throw new Error("the Mac's big ring or count still shows under the line");
-  if (!/^\d+$/.test(got.end ?? "")) throw new Error(`the line ends in "${got.end}", not the cut count`);
+  // Before a gem is cut (the seed's Learning), the nearly cut rock leads and no 0 or Lv 0 ends the line (F2317).
+  if (got.end === "" ? !got.kinds.includes("ready") || got.lv : !/^\d+$/.test(got.end ?? "")) throw new Error(`the line ends in "${got.end}"${got.lv ? " and a level" : ""}, not the cut count or, before one is cut, the nearly cut rock alone`);
   if (got.wide > 390) throw new Error(`the page scrolls sideways: ${got.wide}`);
   // The header ends by 200 pt, so what is under it (Trying now, then the note) starts in sight (F941;
   // D438 gave the name iOS's 34 pt large title).
@@ -122,6 +123,11 @@ journey("phone: a skill's header is one line of its rocks in the order they grow
     // Earlier reviews can leave a stage at zero and take it off the line.
     const steps = copy.querySelectorAll(".strength-step");
     for (let n = steps.length; n < 3; n++) copy.prepend(steps[0]!.cloneNode(true));
+    // A skill in its first week has no cut count or level yet (F2317): give the copy both, as a busy skill has.
+    if (!copy.querySelector(".strength-lv")) {
+      copy.querySelector(".strength-end")!.append("0");
+      copy.append(Object.assign(document.createElement("span"), { className: "strength-lv" }));
+    }
     const level = copy.querySelector(".strength-lv")!;
     el.replaceWith(copy);
     try {
