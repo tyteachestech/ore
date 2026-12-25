@@ -92,7 +92,7 @@ bun run golden:update       # rewrite test/golden/*.md after an import change yo
 bun run e2e                 # journeys in WebKit on a seeded mock library: docs/guides/e2e.md
 bun run bench               # speed of the built app on 950 sources; --stress: the stress library (docs/guides/bench.md)
 bun run release:check       # the built app under the release CSP, in WebKit
-ORE_LIBRARY=/tmp/lib ore init   # scratch library, never ~/Ore (`bun link` in packages/cli puts ore on PATH)
+ORE_LIBRARY=/tmp/lib ore init   # scratch library, never ~/Ore (PATH: `bun link` in packages/cli)
 bun run app:build           # local Mac build only
 bun run app:promote <sha>   # deliberate Mac upgrade (--check to verify only); app:rollback <sha> undoes it
 ```
