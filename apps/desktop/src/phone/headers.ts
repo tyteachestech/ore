@@ -27,7 +27,7 @@ function plain(header: string): Record<string, string | string[]> | undefined {
       list.push(item);
       continue;
     }
-    if (list?.length === 0 || Object.hasOwn(out, key!) || (value && word.test(value))) return;
+    if (list?.length === 0 || Object.hasOwn(out, key!) || word.test(key!) || (value && word.test(value))) return;
     list = undefined;
     out[key!] = said ?? value ?? (none ? [] : (list = []));
   }

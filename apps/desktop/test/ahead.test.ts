@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
-import { askAhead, askedAhead, dropAhead } from "../src/ahead";
+import { askAhead, orAhead, dropAhead } from "../src/ahead";
 import { ore } from "../src/ore";
 import { wakeOpenScreens } from "../src/util";
 
@@ -17,41 +17,47 @@ beforeEach(() => {
 });
 afterEach(() => (setSystemTime(), dropAhead(), void (g.window = window)));
 
+const due = (...more: string[]) => orAhead<string>(ore, ["due", "--review", ...more]);
+
 // F1837
 test("a read asked ahead answers the same command once, while it is fresh", async () => {
   askAhead("due", "--review");
-  expect(askedAhead("due", "--review", "--skill=ai")).toBeUndefined(); // another pick
-  expect(await askedAhead<string>("due", "--review")).toBe("read 1");
-  expect(askedAhead("due", "--review")).toBeUndefined();
+  expect(await due("--skill=ai")).toBe("read 2"); // another pick
+  expect(await due()).toBe("read 1");
+  expect(await due()).toBe("read 3");
   askAhead("due", "--review");
   setSystemTime(new Date(Date.now() + 61_000));
-  expect(askedAhead("due", "--review")).toBeUndefined();
-});
-
-test("a read asked ahead is dropped by a change to Today, a failure, or a review that began without it", async () => {
-  askAhead("due", "--review");
-  await ore("card", "retire", "a");
-  expect(askedAhead("due", "--review")).toBeUndefined();
+  expect(await due()).toBe("read 5");
   refuse = true;
   askAhead("due", "--review");
   await new Promise((r) => setTimeout(r, 0));
-  expect(askedAhead("due", "--review")).toBeUndefined();
   refuse = false;
-  askAhead("due", "--review");
-  dropAhead();
-  expect(askedAhead("due", "--review")).toBeUndefined();
+  expect(await due()).toBe("read 7");
 });
 
 // F-new-picker-old-queue
-test("a read asked ahead is dropped by a rating, here or in another window, and by midnight", async () => {
-  setSystemTime(new Date(2026, 11, 24, 23, 59, 40));
-  askAhead("due", "--review");
-  await ore("review", "a", "--rating=3");
-  expect(askedAhead("due", "--review")).toBeUndefined();
-  askAhead("due", "--review");
-  wakeOpenScreens(); // the quick quiz put away, /ore, the other device
-  expect(askedAhead("due", "--review")).toBeUndefined();
-  askAhead("due", "--review");
-  setSystemTime(new Date(2026, 11, 25, 0, 0, 10));
-  expect(askedAhead("due", "--review")).toBeUndefined();
+test("a read asked ahead is dropped by a rating or another change, here or in another window, and by midnight", async () => {
+  const stale: [string, () => unknown][] = [
+    ["a rating", () => ore("review", "a", "--rating=3")],
+    ["an exercise retired", () => ore("card", "retire", "a")],
+    ["how a try went", () => ore("tried", "t", "It worked")],
+    ["the quick quiz put away, /ore, the other device", () => wakeOpenScreens()],
+    ["midnight", () => setSystemTime(new Date(2026, 11, 25, 0, 0, 10))],
+  ];
+  for (const [what, change] of stale) {
+    setSystemTime(new Date(2026, 11, 24, 23, 59, 40));
+    askAhead("due", "--review");
+    await change();
+    let n = calls.length;
+    expect([what, await due()]).toEqual([what, `read ${n + 1}`]);
+    // Also while the session it opens is still starting.
+    setSystemTime(new Date(2026, 11, 24, 23, 59, 40));
+    askAhead("due", "--review");
+    let begun = () => {};
+    const opening = orAhead<string>(ore, ["due", "--review"], new Promise<void>((ok) => (begun = ok)));
+    await change();
+    n = calls.length;
+    begun();
+    expect([what, await opening]).toEqual([what, `read ${n + 1}`]);
+  }
 });

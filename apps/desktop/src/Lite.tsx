@@ -88,15 +88,15 @@ const STEP = 80;
  *  a time, so opening All sources waits only for what he can see (drawing 1,900 rows held it for half a second).
  *  Every row is drawn in the end, for VoiceOver, the arrow keys and the scroll bar. `place`: the list's key in
  *  `keptScrolls`, whose rows are drawn at once down to where he left it. `upTo`: a row wanted now (the one
- *  under the cursor). `onDrawn`: more rows came in behind the first. */
+ *  under the cursor); a row once drawn stays. `onDrawn`: the last of the rows behind the first are in. */
 export function LongList({ place, upTo = 0, onDrawn, children }: { place?: string; upTo?: number; onDrawn?: () => void; children: ReactNode[] }) {
   // 40 px: the shortest row either device draws, so the rows reach his place and a screen past it.
   const [drawn, setDrawn] = useState(() => FIRST + Math.ceil((place ? (keptScrolls()[place] ?? 0) : 0) / 40));
-  const shown = Math.max(drawn, upTo + FIRST);
-  const more = shown < children.length;
+  if (drawn < upTo + FIRST) setDrawn(upTo + FIRST);
+  const more = drawn < children.length;
   useEffect(() => {
-    if (shown > FIRST) onDrawn?.();
-    if (more) startTransition(() => setDrawn(shown + STEP));
-  }, [shown, more]);
-  return more ? children.slice(0, shown) : children;
+    if (more) startTransition(() => setDrawn((n) => n + STEP));
+    else if (drawn > FIRST) onDrawn?.();
+  }, [drawn, more]);
+  return more ? children.slice(0, drawn) : children;
 }

@@ -1,7 +1,7 @@
 // Speed benchmark: the built app in a browser on a big seeded library (seed-big at ORE_SEED_SCALE=4:
 // ~950 sources, ~2,300 highlights, ~4,400 reviews, a 1.5 MB book), timing what Tyler waits on.
 //   bun apps/desktop/scripts/bench.ts                 seeds a library once (kept in $TMPDIR/ore-bench), builds, runs 3 rounds
-//   bun apps/desktop/scripts/bench.ts --rounds 5 --only reader,"start review"   (steps before it still run, unreported)
+//   bun apps/desktop/scripts/bench.ts --rounds 5 --only reader   (steps before it still run, unreported)
 //   BENCH_LIB=/path   use that library instead
 // Each step reports the wall time until the screen is settled: no `ore` call in flight and no long task for 300 ms.
 // Numbers are medians across rounds; `calls` is how many `ore` commands the step ran, `cli` the slowest one,
@@ -34,7 +34,6 @@ const MOCK = join(APP, "scripts/mock");
 const arg = (name: string) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined);
 const ROUNDS = Number(arg("--rounds") ?? 3);
 const ONLY = arg("--only");
-const wanted = (step: string) => ONLY!.split(",").some((part) => step.includes(part));
 const CHECK = arg("--check");
 const BUDGETS = arg("--budgets");
 const OVER = arg("--over");
@@ -82,30 +81,29 @@ const PROBE = `
     };
   };
   wrap(); document.addEventListener("DOMContentLoaded", wrap);
-  // From \`start\` to the first frame where \`check\` holds, or the end of the last frame over 100 ms within the 300 ms
+  // From \`start\` to the first frame that shows \`selector\`, or the end of the last frame over 100 ms within the 300 ms
   // after it: a screen that shows its rows and then hangs is not there yet (WebKit reports no long tasks).
-  const watchFrames = (start, check, settled) => new Promise((ok, no) => {
+  const watchFrames = (start, selector, settled) => new Promise((ok, no) => {
     ${stepBody(visibility)}
-    const holds = new Function("shown", "seen", "return !!(" + check + ")");
     let ready = 0, before = performance.now();
     const frame = () => {
       const now = performance.now(), slow = now - before > 100;
       before = now;
-      if (!ready ? holds(shown, seen) : slow && settled) ready = now;
+      if (!ready ? shown(selector) : slow && settled) ready = now;
       if (ready && now - ready > 300) return ok(Math.round(ready - start));
-      if (!ready && now - start > 60_000) return no(new Error("never showed: " + check));
+      if (now - start > 60_000) return no(new Error((ready ? "never settled: " : "never showed: ") + selector));
       requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
   });
   // A launch reads the library behind the screen it has shown: it counts to the screen.
-  window.__fromLoad = (check) => watchFrames(0, check, false);
-  window.__fromPress = (check, settled) => {
+  window.__fromLoad = (selector) => watchFrames(0, selector, false);
+  window.__fromPress = (selector, settled) => {
     window.__waited = new Promise((ok, no) => {
       const go = (e) => {
         if (e.type === "keydown" && e.key !== "Enter") return;
         removeEventListener("click", go, true); removeEventListener("keydown", go, true);
-        watchFrames(performance.now(), check, settled).then(ok, no);
+        watchFrames(performance.now(), selector, settled).then(ok, no);
       };
       addEventListener("click", go, true); addEventListener("keydown", go, true);
     });
@@ -163,17 +161,19 @@ async function measure(page: Page, act: () => Promise<unknown>, load = false): P
  *  `measure` counts the driver's own time too: Playwright looks for a screen again at most every half second, so a
  *  faster Start review read the same to the millisecond. `animated`: counted to its first frame, as what comes
  *  after is a sheet sliding in, which a cloud machine without a graphics card draws at 10 frames a second. */
-async function waits(page: Page, presses: [press: () => Promise<unknown>, until: string, animated?: "animated"][]): Promise<Result> {
+async function waits(page: Page, presses: [press: () => Promise<unknown>, selector: string, animated?: "animated"][]): Promise<Result> {
   const log: string[] = [];
   let ms = 0;
-  for (const [press, until, animated] of presses) {
-    await page.evaluate(([u, settled]) => (window as any).__fromPress(u, settled), [until, !animated] as const);
-    await press();
-    const waited = await page.evaluate(() => (window as any).__waited as Promise<number>);
-    log.push(`${String(waited).padStart(6)}  until ${until}`);
-    ms += waited;
-  }
-  return { ms, calls: 0, cli: 0, long: 0, log };
+  const all = await measure(page, async () => {
+    for (const [press, selector, animated] of presses) {
+      await page.evaluate(([s, settled]) => (window as any).__fromPress(s, settled), [selector, !animated] as const);
+      await press();
+      const waited = await page.evaluate(() => (window as any).__waited as Promise<number>);
+      log.push(`${String(waited).padStart(6)}  until ${selector}`);
+      ms += waited;
+    }
+  });
+  return { ...all, ms, log: [...log, ...all.log!] };
 }
 
 const BOOK = "The Complete Book of Learning";
@@ -186,7 +186,7 @@ const steps: [string, (page: Page) => Promise<Result>][] = [
     return res;
   }],
   ["skill page", async (page) => measure(page, () => page.locator(".side-item").filter({ hasText: "Learning" }).first().click())],
-  ["All sources", async (page) => waits(page, [[() => page.getByRole("button", { name: /^All sources/ }).click(), 'shown(".row")']])],
+  ["All sources", async (page) => waits(page, [[() => page.getByRole("button", { name: /^All sources/ }).click(), ".row"]])],
   ["↓ ×20 in All sources", async (page) => {
     await page.locator(".row").first().waitFor();
     await page.locator("[aria-multiselectable]").focus();
@@ -262,8 +262,8 @@ const steps: [string, (page: Page) => Promise<Result>][] = [
     await page.locator(".side-item").first().click();
     await measure(page, async () => {});
     return waits(page, [
-      [() => page.getByRole("button", { name: "Start review" }).click(), 'shown(".review-pick .pick-row")'],
-      [() => page.keyboard.press("Enter"), 'shown(".review-q")'],
+      [() => page.getByRole("button", { name: "Start review" }).click(), ".review-pick .pick-row"],
+      [() => page.keyboard.press("Enter"), ".review-q"],
     ]);
   }],
   // Real ratings: the scale-4 seed has ~50 cards due; reseed (delete $TMPDIR/ore-bench) once they run out.
@@ -344,17 +344,17 @@ const stressSteps: typeof steps = [
 const phoneSteps: typeof steps = [
   ["iPhone: open the app", async (page) => {
     await page.goto(phoneUrl);
-    return { ms: await page.evaluate(() => (window as any).__fromLoad('shown(".home .home-go")') as Promise<number>), calls: 0, cli: 0, long: 0 };
+    return { ms: await page.evaluate(() => (window as any).__fromLoad(".home .home-go") as Promise<number>), calls: 0, cli: 0, long: 0 };
   }],
   // Every launch but the first: the index and Today's numbers are kept from the last one.
   ["iPhone: open the app again", async (page) => {
     await page.waitForTimeout(3500); // the index is saved a moment after Today paints (core.ts `rememberIndex`)
     await page.goto(phoneUrl);
-    const ms = await page.evaluate(() => (window as any).__fromLoad('shown(".home .home-go")') as Promise<number>);
+    const ms = await page.evaluate(() => (window as any).__fromLoad(".home .home-go") as Promise<number>);
     await measure(page, async () => {});
     return { ms, calls: 0, cli: 0, long: 0 };
   }],
-  ["iPhone: Sources list", (page) => waits(page, [[() => page.getByRole("navigation", { name: "Library" }).getByRole("button", { name: "Sources" }).tap(), 'shown(".phone-sources li button")']])],
+  ["iPhone: Sources list", (page) => waits(page, [[() => page.getByRole("navigation", { name: "Library" }).getByRole("button", { name: "Sources" }).tap(), ".phone-sources li button"]])],
   ["iPhone: open the 6 MB book", async (page) => measure(page, async () => {
     await page.locator(".phone-sources button").filter({ hasText: BIG }).first().tap();
     // Open is its text on screen, where he left it: the rest of a long book is drawn behind what he reads (slabs.ts).
@@ -381,8 +381,8 @@ const phoneSteps: typeof steps = [
     await openPhoneHome(page, phoneUrl);
     await measure(page, async () => {});
     return waits(page, [
-      [() => page.getByRole("button", { name: "Start review" }).first().tap(), 'shown(".review-pick .pick-row")', "animated"],
-      [() => page.locator(".review-pick").getByRole("button", { name: "Start review" }).tap(), 'shown(".review-q")'],
+      [() => page.getByRole("button", { name: "Start review" }).first().tap(), ".review-pick .pick-row", "animated"],
+      [() => page.locator(".review-pick").getByRole("button", { name: "Start review" }).tap(), ".review-q"],
     ]);
   }],
   ["iPhone: rate 5 exercises", async (page) => measure(page, async () => {
@@ -412,7 +412,7 @@ phoneSteps.push(["iPhone: open the 1.5 MB book", async (page) => {
 phoneSteps.push(["iPhone: the 1.5 MB book drawn whole", async (page) => measure(page, () => page.waitForFunction(() => !!document.querySelector(".phone-reader .slab") && !document.querySelector(".phone-reader .slab:not([data-full])"), undefined, { timeout: 120_000 }))]);
 
 const all = [...steps, ...(STRESS ? [...stressSteps, ...phoneSteps] : [])];
-if (ONLY && !all.some(([n]) => wanted(n))) {
+if (ONLY && !all.some(([n]) => n.includes(ONLY))) {
   bridge.kill();
   vite.kill();
   phoneVite?.kill();
@@ -425,11 +425,11 @@ const runner: number[] = [];
 /** Runs `list` in order on one page (each starts where the one before left off); --only: the steps before the last
  *  match still run, but only matches report. */
 async function run(page: Page, list: typeof steps) {
-  const last = ONLY ? list.findLastIndex(([n]) => wanted(n)) : list.length - 1;
+  const last = ONLY ? list.findLastIndex(([n]) => n.includes(ONLY)) : list.length - 1;
   for (const [name, step] of list.slice(0, last + 1)) {
     try {
       const res = await step(page);
-      if (!ONLY || wanted(name)) runs.set(name, [...(runs.get(name) ?? []), res]);
+      if (!ONLY || name.includes(ONLY)) runs.set(name, [...(runs.get(name) ?? []), res]);
     } catch (e) {
       console.error(`${name}: ${(e as Error).message.split("\n")[0]}`);
       // What was on screen, so a step that broke names its cause instead of a timeout.
@@ -460,7 +460,7 @@ let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
 let safari: Awaited<ReturnType<typeof webkit.launch>> | undefined;
 try {
   browser = await chromium.launch();
-  if (STRESS && (!ONLY || phoneSteps.some(([n]) => wanted(n)))) safari = await webkit.launch();
+  if (STRESS && (!ONLY || phoneSteps.some(([n]) => n.includes(ONLY)))) safari = await webkit.launch();
   for (let r = 0; r < ROUNDS; r++) {
     runner.push(...(await runnerMs(browser)));
     const page = await newMutedPage(browser, { viewport: { width: 1280, height: 800 } });
@@ -469,7 +469,7 @@ try {
     await page.addInitScript({ path: join(MOCK, "tauri.js") });
     await page.addInitScript(PROBE);
     if (process.env.STUB) await page.addInitScript("window.__STUB = 1");
-    if (!ONLY || all.slice(0, steps.length + (STRESS ? stressSteps.length : 0)).some(([n]) => wanted(n))) await run(page, STRESS ? [...steps, ...stressSteps] : steps);
+    if (!ONLY || all.slice(0, steps.length + (STRESS ? stressSteps.length : 0)).some(([n]) => n.includes(ONLY))) await run(page, STRESS ? [...steps, ...stressSteps] : steps);
     await page.close();
     if (safari) {
       const phone = await newMutedPage(safari, { ...devices["iPhone 14"], viewport: { width: 390, height: 844 }, colorScheme: "dark" });
@@ -550,7 +550,7 @@ if (BUDGETS) {
     const rs = runs.get(name);
     if (!rs) {
       if (failed.includes(name) && b.open && !b.now) lines.push(`… ${name}: failed, known (${b.open})`);
-      else if (!ONLY || wanted(name)) { over.push(name); lines.push(`✗ ${name}: ${failed.includes(name) ? "failed" : "not run"}`); }
+      else if (!ONLY || name.includes(ONLY)) { over.push(name); lines.push(`✗ ${name}: ${failed.includes(name) ? "failed" : "not run"}`); }
       continue;
     }
     // The fastest round, not the median: a budget asks whether the app can answer in that time, and a shared

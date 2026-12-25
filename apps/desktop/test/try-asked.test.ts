@@ -1,4 +1,5 @@
-import { beforeEach, expect, setSystemTime, test } from "bun:test";
+import { beforeEach, expect, test } from "bun:test";
+import { dropAhead } from "../src/ahead";
 import { askable, askedToday, checkIn, markAsked, plansAhead, plansFor, resting, REST_DAYS } from "../src/try-asked";
 
 const store = new Map<string, string>();
@@ -36,7 +37,7 @@ test("yesterday's question does not count today", () => {
   expect(askedToday("t1")).toBe(false);
 });
 
-test("the check-in uses the plans the picker asked for, once, and asks again for another pick or a stale answer", async () => {
+test("the check-in uses the plans the picker asked for, and asks for them itself for another pick", async () => {
   const calls: string[] = [];
   const g = globalThis as { window?: unknown };
   const window = g.window;
@@ -44,18 +45,14 @@ test("the check-in uses the plans the picker asked for, once, and asks again for
   try {
     plansAhead(null);
     expect((await plansFor(null))[0]!.id).toBe("read 1");
-    expect((await plansFor(null))[0]!.id).toBe("read 2"); // used once
     plansAhead(null);
     await plansFor(["writing"]);
     expect(calls.at(-1)).toContain("--skill=writing");
-    plansAhead(null);
-    setSystemTime(new Date(Date.now() + 61_000));
-    expect((await plansFor(null))[0]!.id).toBe("read 6");
     checkIn();
     plansAhead(null); // asked today already
-    expect(calls).toHaveLength(6);
+    expect(calls).toHaveLength(3);
   } finally {
-    setSystemTime();
+    dropAhead();
     g.window = window;
   }
 });

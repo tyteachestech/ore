@@ -8,7 +8,7 @@ import { more } from "./more";
 import { Trap } from "./Trap";
 import { PHONE, type Skill, type Today } from "./ore";
 import { letDown, sheetLayer, useSwipeDown } from "./phone/sheet";
-import { askAhead } from "./ahead";
+import { askAhead, dropAhead } from "./ahead";
 import { openingArgs, pickArgs } from "./review-session";
 import { plansAhead } from "./try-asked";
 import { load, save } from "./util";
@@ -34,13 +34,15 @@ const savePick = (skills: string[] | null) => save(PICK, JSON.stringify({ day: d
  *  fresh ones replace them. On a later day the minutes start at none; with nothing due then, or in a new week, it waits. */
 const TODAY = "ore.today";
 let seen: Today | null = null;
-export const rememberToday = (t: Today) => (save(TODAY, JSON.stringify({ day: day(), today: t })), void (seen = t));
+let read = false;
+export const rememberToday = (t: Today) => (save(TODAY, JSON.stringify({ day: day(), today: t })), void ((seen = t), (read = true)));
 export const lastToday = () => (seen ??= savedToday());
 function savedToday(): Today | null {
   try {
     const { day: on, today } = JSON.parse(load(TODAY) ?? "null") as { day: string; today: Today };
     if (on === day()) return today;
-    return today.due && today.week.some((d) => d.date === day()) ? { ...today, active_ms: 0, met: false, caught_up: false, away: false } : null;
+    const now = today.week.find((d) => d.date === day());
+    return today.due && now ? { ...today, counts: now.status !== "off", active_ms: 0, met: false, caught_up: false, away: false } : null;
   } catch {
     return null;
   }
@@ -61,6 +63,10 @@ export const dueSkills = (today: Today, skills: Skill[]) => [
     .sort((a, b) => (a.skill.priority ?? "P2").localeCompare(b.skill.priority ?? "P2") || b.due - a.due),
   ...(today.no_skill_due > 0 ? [{ skill: { id: NO_SKILL, name: "No skill", color: "gray" } as Skill, due: today.no_skill_due, near: 0, loose: 0 }] : []),
 ];
+
+/** Whether Start review asks what to review (D80): when there is a choice, and while the numbers are from before he
+ *  quit, as another skill may be due by now. With one skill due, it just starts. */
+export const asksWhat = (today: Today, skills: Skill[]) => !read || dueSkills(today, skills).length > 1;
 
 /** Whether the skill list names every skill with cards due. Today's numbers can land before the
  *  skills do; until then there is no telling whether to ask what to review. */
@@ -112,17 +118,24 @@ export function ReviewPick({ today, skills, onStart, onClose }: {
   }, [shown]);
   const picked = ids.filter((id) => on.has(id));
   const pick = picked.length === rows.length ? null : picked;
-  const opened = useRef(pick);
+  const started = useRef(false);
   useEffect(() => {
     // On the phone these run on the screen's own thread, so they wait for the sheet to have risen.
     const t = setTimeout(() => {
-      plansAhead(opened.current);
-      askAhead(...openingArgs(pickArgs(opened.current)));
+      plansAhead(pick);
+      askAhead(...openingArgs(pickArgs(pick)));
     }, PHONE ? 350 : 0);
-    return () => clearTimeout(t);
+    // In another app he may rate or change something with `ore`, and a short trip there wakes no screen.
+    addEventListener("blur", dropAhead);
+    return () => {
+      clearTimeout(t);
+      removeEventListener("blur", dropAhead);
+      if (!started.current) dropAhead();
+    };
   }, []);
   const start = () => {
     if (!picked.length) return;
+    started.current = true;
     savePick(pick);
     onStart(pick);
   };

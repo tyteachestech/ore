@@ -158,6 +158,9 @@ export function touches(args: readonly string[]): string[] {
     // A rating or its undo: no screen reads again for it, but a queue read before it is old (ahead.ts).
     case "review":
       return ["reviews"];
+    case "try":
+    case "tried":
+      return ["tries"];
     default:
       return [];
   }

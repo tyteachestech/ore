@@ -1,5 +1,5 @@
 import { draftAgain, isDrafting } from "./drafting";
-import { askedAhead, dropAhead } from "./ahead";
+import { dropAhead, orAhead } from "./ahead";
 import { rememberToday } from "./ReviewPick";
 import { waiting } from "./Home";
 import { newSession, rated, sfx, warm } from "./sfx";
@@ -258,8 +258,7 @@ export class ReviewSession<S> {
     // `session start`, not after it: this read waited a whole command for a write it doesn't use.
     // What to review may have asked already.
     const args = pickArgs(this.pick, this.source);
-    const asks = openingArgs(args, quick);
-    const opening = askedAhead<ReviewOpening>(...asks) ?? run<ReviewOpening>(...asks);
+    const opening = orAhead<ReviewOpening>(run, openingArgs(args, quick), started);
     dropAhead();
     opening.catch(() => {});
     void (async () => {

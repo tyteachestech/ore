@@ -26,6 +26,7 @@ class FakeObserver {
 (globalThis as Record<string, unknown>).IntersectionObserver = FakeObserver;
 
 const { createRoot } = await import("react-dom/client");
+const { flushSync } = await import("react-dom");
 const { LongList, OnScreen, useLite } = await import("../src/Lite");
 const { renderToStaticMarkup } = await import("react-dom/server");
 
@@ -90,4 +91,11 @@ test("a long list draws the rows on screen first, down to where he left it or th
   act(() => root.render(<LongList>{rows(1901)}</LongList>));
   expect(at.lastElementChild!.textContent).toBe("1900");
   act(() => root.unmount());
+  // He types to a row near the end, then moves the pointer: the row he is on stays the same one.
+  const jumped = createRoot(at);
+  act(() => jumped.render(<LongList upTo={85}>{rows(100)}</LongList>));
+  const row = at.children[85];
+  flushSync(() => jumped.render(<LongList>{rows(100)}</LongList>));
+  expect(at.children[85]).toBe(row!);
+  act(() => jumped.unmount());
 });

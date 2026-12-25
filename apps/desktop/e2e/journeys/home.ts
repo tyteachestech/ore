@@ -73,6 +73,8 @@ journey("Home: focus starts at Start review, returns there from a palette-opened
   try {
     await page.reload();
     await home.getByRole("button", { name: /Plan when you review|^After .* I review\.$/ }).waitFor();
+    // Home opens on the last numbers it read, with Start review, until these land.
+    await start.waitFor({ state: "detached" });
     fallback = await focused();
   } finally {
     await page.unroute(path);

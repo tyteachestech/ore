@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from "react";
-import { askAhead, askedAhead } from "./ahead";
+import { askAhead, orAhead } from "./ahead";
 import { ore, type Try } from "./ore";
 import { pickArgs } from "./review-session";
+import { load, save } from "./util";
 
 /** "Did you try it?" is asked about one try at most once a day, wherever it comes up (Review's check-in, D324, or
  *  Ten minutes' Your try, D442), and not in the days after he wrote how it went (F2301: in the learning-week
@@ -58,23 +59,11 @@ export function useAskable(t: Pick<Try, "id" | "uses" | "done_at"> | undefined):
 
 /** Review's check-in comes once a day (D324). */
 const CHECKED_IN = "ore.try-checkin";
-export function checkedIn(): boolean {
-  try {
-    return localStorage.getItem(CHECKED_IN) === dayOf(Date.now());
-  } catch {
-    return false;
-  }
-}
-export function checkIn() {
-  try {
-    localStorage.setItem(CHECKED_IN, dayOf(Date.now()));
-  } catch {
-    // Asked again next session: no harm.
-  }
-}
+export const checkedIn = () => load(CHECKED_IN) === dayOf(Date.now());
+export const checkIn = () => save(CHECKED_IN, dayOf(Date.now()));
 
 const plans = (pick: string[] | null) => ["tries", "--now", ...pickArgs(pick)];
 /** What he is trying now, asked for as What to review opens: the check-in holds the first exercise until it knows. */
 export const plansAhead = (pick: string[] | null) => void (checkedIn() || askAhead(...plans(pick)));
 /** The plans in `pick`; none if they can't be read, which must not hold up a review. */
-export const plansFor = (pick: string[] | null) => (askedAhead<Try[]>(...plans(pick)) ?? ore<Try[]>(...plans(pick))).catch(() => []);
+export const plansFor = (pick: string[] | null) => orAhead<Try[]>(ore, plans(pick)).catch(() => []);

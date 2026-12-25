@@ -52,7 +52,17 @@ test("Home opens on the last numbers it read: the same day as they were, a later
     (await launch()).rememberToday(today);
     expect((await launch()).lastToday()).toEqual(today);
     at("2026-12-24");
-    expect((await launch()).lastToday()).toEqual({ ...today, active_ms: 0, met: false, away: false });
+    expect((await launch()).lastToday()).toEqual({ ...today, counts: true, active_ms: 0, met: false, away: false });
+    // One skill due then may be two by now: Start review asks, until fresh numbers say there is no choice.
+    const app = await launch();
+    app.lastToday();
+    expect(app.asksWhat(today, [])).toBe(true);
+    app.rememberToday(today);
+    expect(app.asksWhat(today, [])).toBe(false);
+    at("2026-12-23");
+    (await launch()).rememberToday({ ...today, week: week.map((d) => ({ ...d, status: d.date === "2026-12-26" ? "off" : "open" })), counts: true } as Today);
+    at("2026-12-26"); // a Saturday, with weekdays only
+    expect((await launch()).lastToday()?.counts).toBe(false);
     at("2026-12-28"); // a new week: its days are not the ones kept
     expect((await launch()).lastToday()).toBeNull();
     at("2026-12-23");
