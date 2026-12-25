@@ -81,7 +81,7 @@ export const LIBRARY_GONE = "This library’s folder is missing its files. Ore S
 
 const SETTINGS = "skills.yaml";
 /** Files in folders that, all gone at once, mean the folder was lost and not that he deleted them. */
-export const MANY = 10;
+const MANY = 10;
 
 export const WRONG_KEY = "This device's recovery code doesn't open your synced library. Turn Ore Sync off here, then join with the code from your other device.";
 
@@ -94,9 +94,6 @@ export interface State {
   /** Previous synced notes seen here. Only references, never a second copy of the text. */
   notes?: NoteVersion[];
   lastComplete?: number;
-  /** Paths sync created here (no file there before) since it last saw the folder whole: none is a sign the folder
-   *  is there, since a pull into a lost folder makes it again. Kept with the state, for the next sync. */
-  unsure?: string[];
   files: Record<string, SyncedFile & {
     /** Before replacing a file, record which version the merged bytes will include. */
     replacing?: { next: SyncedFile; size: number; hash: string; conflict: boolean };
@@ -184,8 +181,7 @@ export const UNREADABLE_HISTORY = "Couldn’t read sync history on this device. 
 export function checkedState(state: State): State {
   if (!state?.files || typeof state.files !== "object" || Array.isArray(state.files) || !Number.isSafeInteger(state.seq) || state.seq < 0
     || Object.values(state.files).some((f) => !f || typeof f.path !== "string" || !Number.isSafeInteger(f.version)
-      || (f.hash !== null && typeof f.hash !== "string") || (f.blob !== null && typeof f.blob !== "string"))
-    || (state.unsure !== undefined && !Array.isArray(state.unsure))) throw new Error(UNREADABLE_HISTORY);
+      || (f.hash !== null && typeof f.hash !== "string") || (f.blob !== null && typeof f.blob !== "string"))) throw new Error(UNREADABLE_HISTORY);
   return state;
 }
 
@@ -236,26 +232,16 @@ const ROUNDS = 5;
 /** Brings this device and the server into step. `state` is changed in place: save it after, even on a throw. */
 export async function sync(device: Device): Promise<Result> {
   const result: Result = { conflicts: [], changed: 0 };
-  // Checked before the pull, so a pull never writes into a lost folder and makes it look alive, and again on the
-  // listing push sends deletes from (F-new-sync-folder-rescan), against only files sync didn't write (F-new-sync-arrival-masks-loss).
+  // Before a pull can write into a lost folder and make it look alive, and again on the listing push sends deletes from.
   folderLost(device.state, await device.files.list());
-  const { log, seq, files } = device.state;
-  const before = { log, seq, files: { ...files } };
-  try {
-    for (let round = 0; round < ROUNDS; round++) {
-      await pull(device, result);
-      // The next upload can replace the server's only current pointer to the other note. Keep it locally
-      // before that PUT: after a lost reply, a fresh pull would see only our own edit (F1640).
-      if (result.conflicts.some(notePath)) await device.checkpoint?.();
-      const again = await push(device, result);
-      if (!again) break;
-      if (round === ROUNDS - 1) result.pending = true;
-    }
-  } catch (e) {
-    // What this pull took went into the lost folder, not the one he will put back: taken again next time, or that
-    // folder's older copies would be sent over it (F-new-sync-restored-folder).
-    if (e instanceof Error && e.message === LIBRARY_GONE) Object.assign(device.state, before);
-    throw e;
+  for (let round = 0; round < ROUNDS; round++) {
+    await pull(device, result);
+    // The next upload can replace the server's only current pointer to the other note. Keep it locally
+    // before that PUT: after a lost reply, a fresh pull would see only our own edit (F1640).
+    if (result.conflicts.some(notePath)) await device.checkpoint?.();
+    const again = await push(device, result);
+    if (!again) break;
+    if (round === ROUNDS - 1) result.pending = true;
   }
   // Show one actionable path at a time, alongside any server refusal.
   const problem = held.get(result)?.problem;
@@ -268,16 +254,12 @@ export async function sync(device: Device): Promise<Result> {
 /** A file that synced and is no longer listed is sent as a delete. A folder that lost everything (a volume not
  *  mounted, a restore cut off, a folder made again by `ore init`) would delete the library on every device, so sync
  *  stops instead. Every library has skills.yaml and nothing in Ore removes it; `ore init` writes only top-level files,
- *  so a fresh folder holds none of the rest. A file sync created here (`unsure`) is no sign the folder is there; one
- *  the other device deleted is no longer expected. */
+ *  so a fresh folder holds none of the rest. */
 function folderLost(state: State, list: string[]) {
   const listed = new Set(list);
-  const unsure = new Set(state.unsure);
-  const kept = Object.values(state.files).filter((f) => f.hash !== null && !unsure.has(f.path)).map((f) => f.path);
-  const inFolders = kept.filter((p) => p.includes("/"));
-  const settings = Object.values(state.files).some((f) => f.hash !== null && f.path === SETTINGS);
-  if ((settings && !listed.has(SETTINGS)) || (inFolders.length >= MANY && !inFolders.some((p) => listed.has(p)))) throw new Error(LIBRARY_GONE);
-  delete state.unsure;
+  const known = Object.values(state.files).filter((f) => f.hash !== null);
+  const inFolders = known.filter((f) => f.path.includes("/"));
+  if ((known.some((f) => f.path === SETTINGS) && !listed.has(SETTINGS)) || (inFolders.length >= MANY && !inFolders.some((f) => listed.has(f.path)))) throw new Error(LIBRARY_GONE);
 }
 
 async function pull(d: Device, result: Result) {
@@ -362,8 +344,6 @@ async function takeFile(d: Device, entry: Entry, result: Result): Promise<boolea
     result.pending = true;
     return false;
   }
-  // Nothing in Ore removes skills.yaml, and it was there as this sync began: gone now, the folder went with it.
-  if (path === SETTINGS && local === null && was?.hash) throw new Error(LIBRARY_GONE);
   // A crash can leave the merged file on disk with the old cursor. Verify the whole
   // replacement, allowing later appends here. If the server also moved on, merge
   // from the version already incorporated, not from the older common ancestor.
@@ -419,8 +399,6 @@ async function takeFile(d: Device, entry: Entry, result: Result): Promise<boolea
 
 /** False when the file changed here meanwhile: the version isn't taken, so the next sync merges again. */
 async function put(d: Device, path: string, bytes: Uint8Array | null, before: Uint8Array | null, result: Result): Promise<boolean> {
-  // A file written where none was can be a lost folder made again: no sign the folder is there (folderLost).
-  if (bytes && !before && !d.state.unsure?.includes(path)) (d.state.unsure ??= []).push(path);
   try {
     if (bytes) await d.files.write(path, bytes, before);
     else if (before) await d.files.remove(path, before);

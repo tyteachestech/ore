@@ -1,7 +1,7 @@
 // Ore Sync's core (docs/design/ore-sync.md): sealing, the merge, and devices syncing through a stand-in server.
 import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
-import { Away, Changed, LIBRARY_GONE, SyncError, checkedState, emptyState, recoverNote, sync, type Device, type Entry, type Files, type Old, type Put, type Remote } from "../src/sync/client.ts";
+import { Away, Changed, LIBRARY_GONE, SyncError, emptyState, recoverNote, sync, type Device, type Entry, type Files, type Old, type Put, type Remote } from "../src/sync/client.ts";
 import { restorable, restore } from "../src/sync/restore.ts";
 import { fileId, fromRecoveryCode, keysFrom, newLibraryKey, open, recoveryCode, seal } from "../src/sync/crypto.ts";
 import { merge, mergeLines } from "../src/sync/merge.ts";
@@ -1024,90 +1024,63 @@ describe("a library that lost its files", () => {
     expect(phone.text()).toEqual(withCards);
   });
 
-  test("a note the pull just brought can't pass for a survivor of a lost folder", async () => {
-    const { server, mac, phone } = await linked();
-    mac.map.set(note, enc.encode("new note"));
-    await sync(mac.d);
-    phone.d.progress = () => {
-      for (const path of phone.map.keys()) if (path.startsWith("cards/")) phone.map.delete(path);
-    };
-    await expect(sync(phone.d)).rejects.toThrow(LIBRARY_GONE);
-    expect(deletes(server)).toBe(0);
-    // The state is saved with the note in it. The next sync, folder still gone, still sends nothing.
-    delete phone.d.progress;
-    await expect(sync(phone.d)).rejects.toThrow(LIBRARY_GONE);
-    expect(deletes(server)).toBe(0);
-    // The folder back: sync goes on and nothing was lost on either device.
-    for (const [path, text] of Object.entries(withCards)) phone.map.set(path, enc.encode(text));
-    await sync(phone.d);
-    await sync(mac.d);
-    expect(deletes(server)).toBe(0);
-    expect(mac.text()).toEqual({ ...withCards, [note]: "new note" });
-  });
-
-  test("the folder he puts back is brought up to date, not sent over what the other device changed meanwhile", async () => {
-    const { server, mac, phone } = await linked();
-    mac.map.set("cards/c3.md", enc.encode("edited on the Mac\n"));
-    mac.map.set(note, enc.encode("new note"));
-    await sync(mac.d);
-    // The phone's folder goes as the pull starts, so the edit and the note land in an empty one.
-    phone.d.remote = { ...server.remote, changes: async (since) => {
-      for (const path of phone.map.keys()) if (path.startsWith("cards/")) phone.map.delete(path);
-      return server.remote.changes(since);
-    } };
-    await expect(sync(phone.d)).rejects.toThrow(LIBRARY_GONE);
-    phone.d.remote = server.remote;
-    phone.map.clear();
-    for (const [path, text] of Object.entries(withCards)) phone.map.set(path, enc.encode(text));
-    await sync(phone.d);
-    await sync(mac.d);
-    const both = { ...withCards, "cards/c3.md": "edited on the Mac\n", [note]: "new note" };
-    expect(phone.text()).toEqual(both);
-    expect(mac.text()).toEqual(both);
-  });
-
-  test("the Mac's items folder gone while its other folders stand is never sent as deletes; one he emptied is", async () => {
+  // The Mac's real folder. A pull that wrote into a lost one made it again, and the rest of it then passed for deleted.
+  describe("on the Mac", async () => {
     const { mkdirSync, renameSync, rmSync, writeFileSync } = await import("node:fs");
-    const server = standIn();
-    const keys = await keysFrom(newLibraryKey());
-    const lib = await tempLibrary();
-    const state = emptyState();
-    const run = () => sync({ keys, remote: server.remote, files: folderFiles(lib, Object.values(state.files).flatMap((f) => (f.hash === null ? [] : [f.path]))), state });
-    mkdirSync(join(lib.root, "reviews"), { recursive: true });
-    writeFileSync(join(lib.root, "reviews/2026.jsonl"), "{}\n");
-    for (let i = 0; i < 12; i++) {
-      mkdirSync(join(lib.root, `items/s${i}`), { recursive: true });
-      writeFileSync(join(lib.root, `items/s${i}/doc.md`), `source ${i}\n`);
+    const start: Record<string, string> = { "skills.yaml": "skills: []\n", "reviews/2026.jsonl": "{}\n" };
+    for (const top of ["items", "cards"]) for (let i = 0; i < 3; i++) start[`${top}/s${i}/doc.md`] = `${top} ${i}\n`;
+    async function linkedFolder() {
+      const server = standIn();
+      const [phone] = await devices(1, server.remote, [start]);
+      await sync(phone!.d);
+      const lib = await tempLibrary();
+      rmSync(join(lib.root, "skills.yaml"));
+      const state = emptyState();
+      const run = (remote = server.remote) => {
+        const known = Object.values(state.files).flatMap((f) => (f.hash === null ? [] : [f.path]));
+        return sync({ keys: phone!.d.keys, remote, files: folderFiles(lib, known), state });
+      };
+      await run();
+      await sync(phone!.d);
+      return { server, phone: phone!, lib, run };
     }
-    await run();
-    renameSync(join(lib.root, "items"), join(lib.root, ".ore/moved"));
-    await expect(run()).rejects.toThrow(LIBRARY_GONE);
-    expect(deletes(server)).toBe(0);
-    renameSync(join(lib.root, ".ore/moved"), join(lib.root, "items"));
-    for (let i = 0; i < 12; i++) rmSync(join(lib.root, `items/s${i}`), { recursive: true });
-    await run();
-    expect(deletes(server)).toBe(12);
-  });
 
-  // F-new-sync-arrival-masks-loss, found again by /code-review of #906.
-  test.each(["cards/c3.md", "skills.yaml"])("an edit to %s the pull writes back into a lost folder is no sign it is there", async (edited) => {
-    const small: Record<string, string> = { "skills.yaml": "skills: []\n", "AGENTS.md": "rules\n", "cards/c1.md": "one\n", [note]: "a note\n" };
-    const server = standIn();
-    const [mac, phone] = await devices(2, server.remote, [edited === "skills.yaml" ? small : withCards]);
-    await sync(mac!.d);
-    await sync(phone!.d);
-    mac!.map.set(edited, enc.encode("edited on the Mac\n"));
-    await sync(mac!.d);
-    // Everything but skills.yaml goes, or the whole folder for the small library, while the phone pulls the edit.
-    phone!.d.remote = { ...server.remote, changes: async (since) => {
-      for (const path of phone!.map.keys()) if (edited === "skills.yaml" || path.startsWith("cards/")) phone!.map.delete(path);
-      return server.remote.changes(since);
-    } };
-    await expect(sync(phone!.d)).rejects.toThrow(LIBRARY_GONE);
-    expect(deletes(server)).toBe(0);
-    phone!.d.remote = server.remote;
-    await expect(sync(phone!.d)).rejects.toThrow(LIBRARY_GONE);
-    expect(deletes(server)).toBe(0);
+    test.each([["items", "items/s1/doc.md"], ["cards", "cards/s1/doc.md"], ["skills.yaml", "skills.yaml"]])("a pull never writes into a folder whose %s went, and brings it up to date once it is back", async (top, edited) => {
+      const { server, phone, lib, run } = await linkedFolder();
+      phone.map.set(edited, enc.encode("edited on the phone\n"));
+      phone.map.set("items/new/doc.md", enc.encode("new\n"));
+      await sync(phone.d);
+      const away = join(dirname(lib.root), `${basename(lib.root)}-moved`);
+      const waiting = { ...server.remote, changes: async (since: number) => {
+        if (existsSync(join(lib.root, top))) renameSync(join(lib.root, top), away);
+        return server.remote.changes(since);
+      } };
+      await expect(run(waiting)).rejects.toThrow(LIBRARY_GONE);
+      await expect(run()).rejects.toThrow(LIBRARY_GONE);
+      expect(existsSync(join(lib.root, top))).toBe(false);
+      renameSync(away, join(lib.root, top));
+      await run();
+      await sync(phone.d);
+      expect(deletes(server)).toBe(0);
+      expect(phone.text()[edited]).toBe("edited on the phone\n");
+      expect(await Bun.file(join(lib.root, edited)).text()).toBe("edited on the phone\n");
+      expect(await Bun.file(join(lib.root, "items/new/doc.md")).text()).toBe("new\n");
+    });
+
+    test("sources he deleted, every one, still go, from here and from the other device", async () => {
+      const { server, phone, lib, run } = await linkedFolder();
+      for (let i = 0; i < 3; i++) rmSync(join(lib.root, `items/s${i}`), { recursive: true });
+      for (let i = 0; i < 3; i++) phone.map.delete(`cards/s${i}/doc.md`);
+      await sync(phone.d);
+      await run();
+      await run();
+      expect(deletes(server)).toBe(6);
+      mkdirSync(join(lib.root, "items/s9"));
+      writeFileSync(join(lib.root, "items/s9/doc.md"), "later\n");
+      await run();
+      await sync(phone.d);
+      expect(phone.text()["items/s9/doc.md"]).toBe("later\n");
+    });
   });
 
   test("skills.yaml the pull just wrote, gone again before the push, still pauses sync", async () => {
@@ -1146,22 +1119,6 @@ describe("a library that lost its files", () => {
     for (let i = 0; i < 12; i++) phone!.map.delete(`cards/c${i}.md`);
     await sync(phone!.d);
     expect(deletes(server)).toBe(12);
-  });
-
-  test("files a pull cut off midway wrote into a lost folder are no sign it is there on the next sync", async () => {
-    const { server, mac, phone } = await linked();
-    for (let i = 0; i < 12; i++) mac.map.set(`items/2026/n${i}/notes.md`, enc.encode(`note ${i}`));
-    await sync(mac.d);
-    // The folder goes as the pull starts; the app is stopped (iOS suspends it) after twelve notes, the state saved.
-    phone.d.progress = (done) => {
-      if (done === 1) for (const path of phone.map.keys()) if (path.startsWith("cards/")) phone.map.delete(path);
-      if (done === 12) throw new Error("suspended");
-    };
-    await expect(sync(phone.d)).rejects.toThrow("suspended");
-    phone.d.state = checkedState(JSON.parse(JSON.stringify(phone.d.state)));
-    delete phone.d.progress;
-    await expect(sync(phone.d)).rejects.toThrow(LIBRARY_GONE);
-    expect(deletes(server)).toBe(0);
   });
 
   test("the other device's own deletes, and a note with them, still arrive and pass on", async () => {
