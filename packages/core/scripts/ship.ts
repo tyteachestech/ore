@@ -107,7 +107,9 @@ async function checks(sh: Run, sha: string, wait: (ms: number) => Promise<unknow
       // GitHub reruns a run's failed jobs only once the whole run has ended, and lists the old failure a moment longer.
       if (rows.every(([, s]) => s === "completed")) for (const id of runs.filter((id) => !rerun.has(id))) {
         const r = sh(["gh", "api", "-X", "POST", `${REPO}/actions/runs/${id}/rerun-failed-jobs`]);
-        if (r.code !== 0) throw new Error(`${failed.map(([name]) => name).join(", ")} died before any test ran, and couldn't be rerun:\n${r.out}`);
+        // GitHub refuses a cloud thread's rerun (#913: "Resource not accessible by integration"). A failed check makes the next
+        // ship bring master in, which starts them all over.
+        if (r.code !== 0) throw new Error(`${failed.map(([name]) => name).join(", ")} died before any test ran, and couldn't be rerun from here. Ship again once master has moved, which starts the checks over, or from the Mac now.\n${r.out}`);
         rerun.add(id);
         log(`${failed.map(([name]) => name).join(", ")} died before any test ran: rerunning once`);
       }

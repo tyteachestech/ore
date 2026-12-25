@@ -183,6 +183,18 @@ test("a check that died before any test ran is rerun once; a second death stops 
   expect(reruns(g.calls)).toBe(1);
 });
 
+test("a check that never got a machine, where GitHub refuses the rerun, says what to do next, and shipping again after master moved starts the checks over (#913)", async () => {
+  const died = "test\tcompleted\tsuccess\t1\nmac\tcompleted\tcancelled\t2";
+  const job = (c: string) => (c.includes("/actions/jobs/2") ? { out: "77\t1\tSet up job" } : c.includes("rerun-failed-jobs") ? { code: 1, out: "Resource not accessible by integration (HTTP 403)" } : undefined);
+  const refused = fake((c) => answers(died)(c) ?? job(c));
+  await expect(go(refused.sh)).rejects.toThrow("Ship again once master has moved");
+  expect(refused.calls.some((c) => c.includes("/pulls/431/merge"))).toBe(false);
+  const later = answers(died, GREEN), again = fake((c) => later(c) ?? job(c));
+  again.setBehind([true]);
+  expect(await go(again.sh)).toBe(431);
+  expect(again.calls.indexOf("git merge --no-edit origin/master")).toBeLessThan(again.calls.findIndex((c) => c.startsWith("git push")));
+});
+
 test("one real failure beside a check that died setting up is a failure: nothing is rerun", async () => {
   const f = fake((c) => {
     if (c.includes("/check-runs")) return { out: "test\tcompleted\tfailure\t1\ne2e (3/16)\tcompleted\tfailure\t2" };
