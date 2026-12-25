@@ -66,9 +66,19 @@ export function sourceLists(io: Lists) {
     for (const id of [...asked]) filing.delete(id);
     for (const i of rows) if (!i.enriched_at && !i.enrich_error && !i.enrich_skipped && !i.archived_at && !i.preview) filing.set(i.id, Date.parse(i.captured_at));
     for (const [id, added] of filing) if (!(Date.now() - added < FILING)) filing.delete(id);
-    clearTimeout(filingTimer);
-    // Every 5 s at first, then less often the longer it takes.
-    if (filing.size) filingTimer = setTimeout(() => void load([...filing.keys()], true), Math.max(5000, (Date.now() - Math.max(...filing.values())) / 10));
+    if (filing.size) filingTimer ??= setTimeout(() => void readFiling(), 5000);
+  };
+  const polls = store.reader();
+  /** A read of its own, beside the lists' reads: no one asked for it, so it never holds one up or shows its failure. */
+  const readFiling = async () => {
+    filingTimer = undefined;
+    const ids = [...filing.keys()];
+    if (!ids.length) return;
+    const read = polls.begin(["sources"]);
+    const rows = await io.ore<Item[]>("ls", "--ids", ids.join(",")).catch(() => null);
+    const lands = !!rows && read.unchanged();
+    if (lands) show(rows, ids);
+    watchFiling(lands ? rows : [], lands ? ids : []);
   };
   const show = (rows: Item[], ids?: readonly string[], preview = false) => {
     if (ids) for (const id of ids) unconfirmed.delete(id);
@@ -112,10 +122,8 @@ export function sourceLists(io: Lists) {
     });
   };
 
-  /** `quiet`: no one asked for this read, so its failure shows nothing. */
-  const load = async (sources?: readonly string[], quiet = false) => {
+  const load = async (sources?: readonly string[]) => {
     follow();
-    clearTimeout(filingTimer);
     const ids = sources?.length && !missed ? sources : undefined;
     const read = guard.begin();
     missed = true;
@@ -150,10 +158,7 @@ export function sourceLists(io: Lists) {
       }
       io.error(unavailable);
     } catch (e) {
-      if (read.newest()) {
-        if (!quiet) io.error(errorText(e));
-        watchFiling([], []);
-      }
+      if (read.newest()) io.error(errorText(e));
     } finally {
       const finish = () => {
         if (!read.newest()) return;

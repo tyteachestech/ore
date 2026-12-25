@@ -76,6 +76,8 @@ export function FigureView({ img, from, onClose }: { img: HTMLImageElement; from
         swipe.current = null;
         // Taps are counted here, not from click: iOS sends no second click once the zoom has taken the touch.
         const p = e.changedTouches[0];
+        // Zoomed in, a drag moves the picture and its moves never come here.
+        if (p && down.current && Math.hypot(p.clientX - down.current.x, p.clientY - down.current.y) > 10) moved.current = true;
         if (!moved.current && p && e.touches.length === 0) {
           e.preventDefault(); // no click follows: this handler is the tap
           if (idle.current) return setDrag(0);

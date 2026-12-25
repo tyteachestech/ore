@@ -597,6 +597,9 @@ journey("phone: a double tap on an open picture zooms it, and keeps it open (Pho
   await page.touchscreen.tap(195, 422);
   await until("it zooms in again", async () => (await scale()) > 1.5);
   await page.waitForTimeout(500);
+  await swipe(page, [195, 500], [195, 380], 250);
+  await page.waitForTimeout(900);
+  if (!(await view.count())) throw new Error("dragging the zoomed picture put it back");
   await page.touchscreen.tap(195, 422);
   await view.waitFor({ state: "detached" });
 }, "phone");

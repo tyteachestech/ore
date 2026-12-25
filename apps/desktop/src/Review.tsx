@@ -1,7 +1,7 @@
 import { Archive, ArrowCounterClockwise, ArrowSquareOut, CaretLeft, CaretRight, ChatCircleDots, Check, Circle, Clock, PencilSimple, ThumbsDown, Trash, X } from "./icons";
 import { listen } from "@tauri-apps/api/event";
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
-import { Children, useEffect, useImperativeHandle, useReducer, useRef, useState, type MutableRefObject } from "react";
+import { Children, useEffect, useImperativeHandle, useMemo, useReducer, useRef, useState, type MutableRefObject } from "react";
 import { Grow } from "./Grow";
 import { reviewChecks, suggestedRating } from "./review-checks";
 import { Ask, type useAskChats } from "./Ask";
@@ -38,7 +38,7 @@ import { MOMENT_MOOD, momentFor, type Moment } from "./moment";
 import { Trap } from "./Trap";
 import { waiting } from "./Home";
 import { stampBefore } from "./transcript";
-import { passageText } from "./text";
+import { passagesIn } from "./text";
 import { Evidence } from "./Evidence";
 import { Occluded } from "./Occluded";
 import { cue, cueLevels, cueSource } from "./cue";
@@ -426,9 +426,10 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     ore<{ title: string; body: string; annotations: Annotation[] }>("show", c.item).then(
       (s) => {
         if (at !== checks.turn) return;
+        const read = passagesIn(s.body, true);
         if (c.evidence?.length)
-          return setPassage({ item: c.item, title: s.title, quotes: c.evidence.map((e) => ({ text: passageText(e.exact.replace(/\[[\d:.]+\]\s*/g, ""), true), at: `q:${e.start}:${e.end}`, time: stampBefore(s.body, e.start) })) });
-        setPassage({ item: c.item, title: s.title, quotes: cardQuotes(c, s.annotations) });
+          return setPassage({ item: c.item, title: s.title, quotes: c.evidence.map((e) => ({ text: read(e.exact, e.start).replace(/\[[\d:.]+\]\s*/g, ""), at: `q:${e.start}:${e.end}`, time: stampBefore(s.body, e.start) })) });
+        setPassage({ item: c.item, title: s.title, quotes: cardQuotes(c, s.annotations, read) });
       },
       (e) => {
         if (at !== checks.turn) return;
@@ -957,6 +958,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   // phone the keyboard covers the foot of the screen, and the quick quiz's window is too short for two bars.
   const comparison = answer.trim() || (answerBar && skippedFact);
   const fact = card?.kind === "card";
+  const said = useMemo(() => ({ question: spoken(card?.question ?? ""), answer: spoken(card?.answer ?? "") }), [card?.question, card?.answer]);
   const directAnswer = answerBar && card?.kind === "card" && !comparison;
   const controls = phase === "answer" && card && (
     <>
@@ -1076,7 +1078,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
 
       {/* VoiceOver hears each new card and the key points as marked (by the AI, or by him), not only the end screen. */}
       <div className="sr-only" aria-live="polite">
-        {card && !end && queue?.length ? `Exercise ${done + 1}. ${spoken(card.question)}${phase === "checked" ? (fact ? `. Answer: ${spoken(card.answer)}. Rate your recall.` : `. Answer: ${spoken(card.answer)}.${gradeError ? ` ${PHONE && gradeError !== KEY_POINTS_CHANGED ? "Checking answers runs on your Mac for now." : gradeError} Mark what you got, then rate your recall.` : ""}`) : ""}${marks?.some((m) => m !== undefined) ? `. Marked ${marks.filter(Boolean).length} of ${marks.length} key points` : ""}` : ""}
+        {card && !end && queue?.length ? `Exercise ${done + 1}. ${said.question}${phase === "checked" ? (fact ? `. Answer: ${said.answer}. Rate your recall.` : `. Answer: ${said.answer}.${gradeError ? ` ${PHONE && gradeError !== KEY_POINTS_CHANGED ? "Checking answers runs on your Mac for now." : gradeError} Mark what you got, then rate your recall.` : ""}`) : ""}${marks?.some((m) => m !== undefined) ? `. Marked ${marks.filter(Boolean).length} of ${marks.length} key points` : ""}` : ""}
       </div>
       <div className="review-body">
         {error && (

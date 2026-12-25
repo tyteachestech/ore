@@ -239,11 +239,11 @@ export const FORMULA = /\u0002([^\u0003]*)\u0003/g;
 /** Read a source's passages with their original code spans, even when the backticks are
  *  outside the selection. Work out the code once per source and the text once per mark.
  *  The same words at another position can be prose instead. */
-export function passagesIn(body: string) {
+export function passagesIn(body: string, drawn = false) {
   let code: Uint8Array | undefined;
   const cache = new Map<string, string>();
-  return (md: string, start?: number, drawn = false) => {
-    const key = start + ":" + drawn + ":" + md;
+  return (md: string, start?: number) => {
+    const key = start + ":" + md;
     let text = cache.get(key);
     if (text === undefined) {
       const context = start !== undefined && start >= 0 && body.startsWith(md, start) ? (code ??= codeOf(body)).subarray(start, start + md.length) : undefined;
@@ -287,7 +287,8 @@ function readPassage(md: string, drawn: boolean, context?: Uint8Array): string {
     const tex = math.get(i);
     if (tex) {
       const words = md.slice(i + 2, i + tex - 2);
-      out += drawn ? `\u0002${words}\u0003` : words;
+      // A TeX comment ends with its line, which this text has none of.
+      out += drawn ? `\u0002${words.replace(/(?<!\\)%.*$/gm, "")}\u0003` : words;
     }
     if (mask[i]) continue;
     const c = md[i]!;

@@ -475,6 +475,12 @@ test("reading a just-added source again fails quietly and is tried again, and on
       for (let n = 0; n < 10; n++) await Promise.resolve();
     };
     await lists.refresh();
+    // Another source read again meanwhile (a rename, an archive) never puts it off.
+    await wait(3000);
+    await lists.refresh(["b"]);
+    await wait(2000);
+    expect(calls).toEqual(["ls --all", "ls --ids b", "ls --ids a"]);
+    calls.length = 1;
     fail = true;
     await wait(5000);
     expect({ calls: calls.length, shown: errors.filter(Boolean) }).toEqual({ calls: 2, shown: [] });

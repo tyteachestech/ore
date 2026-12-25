@@ -203,8 +203,8 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
   fit: Fit;
 }) {
   const headings = useMemo(() => PHONE ? [] : sourceHeadings(body), [body]);
-  const read = useMemo(() => passagesIn(body), [body]);
-  const passage = (a: Annotation) => read(a.exact, a.anchor?.start ?? a.start, true);
+  const read = useMemo(() => passagesIn(body, true), [body]);
+  const passage = (a: Annotation) => read(a.exact, a.anchor?.start ?? a.start);
   const questionProps = { ...questions, annotations: anns, filter, read };
   const [shut, setShut] = useState<Set<string>>(() => new Set((load("ore.collected.shut") ?? "keep").split(",").filter(Boolean)));
   const setOpen = (g: string, open: boolean) => {
