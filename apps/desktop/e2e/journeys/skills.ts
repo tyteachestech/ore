@@ -1,7 +1,7 @@
 import { existsSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { type Page } from "playwright";
-import { AGENTS, answered, awayAndBack, BRIDGE, duringReply, failNext, hold, isHeld, journey, loaded, openSource, ore, oreCalls, release, type Rigged, settled, TESTING, toRead, unhold, until, textFile } from "../harness";
+import { AGENTS, answered, awayAndBack, BRIDGE, duringReply, failNext, hold, isHeld, journey, loaded, openSource, ore, oreCalls, release, type Rigged, settled, TESTING, toRead, unhold, until } from "../harness";
 
 // F1621, F1734, F1927
 journey("All sources and a skill: a slow first read shows which lists are still loading (F1615)", async (page) => {
@@ -912,25 +912,35 @@ journey("Edit skill: a click outside with a name already taken stays open and sa
   await settled(page);
 });
 
-journey("sidebar: the skills stay where they are while the sources are still being read at launch (F-new-sidebar-launch-shift)", async (page) => {
-  const made = (await ore("add", await textFile("loose.md", "# A loose page\n\nFiled under no skill."), "--no-enrich")) as { id: string };
+journey("no skill: its row is in the sidebar from the start of a launch, so the skills under it never move beneath a click (F2325)", async (page) => {
+  const side = page.locator(".sidebar");
+  const noSkill = side.getByRole("button", { name: "No skill", exact: true });
+  const skill = side.locator(".side-item", { hasText: "Learning" }).first();
+  const made = (await ore("snippet", "--text=Filed nowhere for now")) as { id: string };
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  const slowLs = async (route: import("playwright").Route) => {
+    if ((route.request().postDataJSON() as { args: string[] }).args[0] === "ls") await held;
+    await route.continue();
+  };
   try {
-    const learning = page.locator(".sidebar .side-item", { hasText: "Learning" }).first();
     await page.reload();
-    await page.locator(".sidebar").getByRole("button", { name: "No skill", exact: true }).waitFor();
-    const at = await learning.boundingBox();
-    await page.addInitScript('window.__ORE_HOLD = { "ls --cached": Array(8).fill("manual"), "ls --all": Array(8).fill("manual") }');
-    await page.reload();
-    await learning.waitFor();
-    if ((await learning.boundingBox())!.y !== at!.y) throw new Error("the skills moved when the sources landed");
-    // Clicked before they are read, the row lists its unread source, not an empty Done.
-    await page.locator(".sidebar").getByRole("button", { name: "No skill", exact: true }).click();
-    await unhold(page, "ls --cached");
-    await unhold(page, "ls --all");
-    await page.locator(".list .row", { hasText: "A loose page" }).waitFor();
+    await noSkill.waitFor();
     await settled(page);
+    await page.route("**/ore", slowLs);
+    await page.reload();
+    await skill.waitFor();
+    const before = (await skill.boundingBox())!.y;
+    release();
+    await settled(page);
+    await noSkill.waitFor();
+    const after = (await skill.boundingBox())!.y;
+    if (after !== before) throw new Error(`the skills moved ${after - before} px once the sources were read`);
   } finally {
-    await ore("archive", made.id);
+    release();
+    await page.unroute("**/ore", slowLs);
+    await ore("archive", made.id).catch(() => {});
+    await page.reload();
   }
 });
 
@@ -1007,6 +1017,8 @@ journey("no skill: a pasted source opens with no picker, the sidebar's No skill 
     await side.getByRole("button", { name: /^All sources/ }).click();
     await page.getByPlaceholder("Search").fill("A values guide");
     await until("it is found in All sources", async () => (await rows.count()) === 1);
+    // The No skill row stands from last time until the sources are read.
+    await settled(page);
     if ((await ticked()) !== "Focus Normal Light✓") throw new Error(`under a Light skill: ${await ticked()}`);
     if (await noSkill.count()) throw new Error("the No skill row stayed after its last source was filed");
     await level("Focus");

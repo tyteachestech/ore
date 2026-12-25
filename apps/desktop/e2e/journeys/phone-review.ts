@@ -5,9 +5,9 @@ import { doubleTap, journey, keyboardUp, PHONE_LIB, phoneReaderReady, phoneSourc
 // that a pending answer leaves the actual queue usable and the buttons reachable.
 journey("phone: a slow check-in does not block starting the exercises", async (page) => {
   await page.evaluate(() => localStorage.setItem("e2e.check-in", "1"));
-  await tap(page, page.getByRole("button", { name: "Start review" }).first());
   await settled(page);
   await page.evaluate(() => { Object.assign(window, { __ORE_SLOW: { tries: 60000 } }); });
+  await tap(page, page.getByRole("button", { name: "Start review" }).first());
   await tap(page, page.locator(".review-pick").getByRole("button", { name: "Start review" }));
   await page.locator(".review").getByRole("status").filter({ hasText: "Checking your plans…" }).waitFor();
   const skip = page.getByRole("button", { name: "Skip check-in" });
