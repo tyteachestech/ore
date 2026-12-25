@@ -10,7 +10,7 @@ const RESTORE_MODES = `ore sync restore <version> can replace an existing local 
 
 export const syncCommands: Record<string, Command> = {
   sync: {
-    usage: `[on | code | join <recovery code> | off | status | local --confirm | history [blob] | restore [<version> | --deleted] | watch]   Ore Sync (docs/design/ore-sync.md). With no subcommand, sync once and return { changed, conflicts, replaced?, refused?, pending? }. local --confirm copies and verifies the iCloud library on this Mac, then switches ~/Ore and keeps the original. on enables sync and prints the recovery code. code shows it without changing the key. join takes another device’s code. off pauses sync here and keeps the key and files. status shows { on, signedIn, folder? }. history opens earlier note versions. ore sync restore lists versions from the last 30 days for paths this Mac knows. ${RESTORE_MODES} watch writes one \`{"watch":"changed"}\` line to stderr after a local or remote change until the parent quits, sync stops or the folder changes.`,
+    usage: `[on | code | join <recovery code> | off | status | local --confirm | history [blob] | restore [<version> | --deleted] | watch]   Ore Sync (docs/design/ore-sync.md). With no subcommand, sync once and return { changed, conflicts, replaced?, savedEdits?, refused?, pending? }. local --confirm copies and verifies the iCloud library on this Mac, then switches ~/Ore and keeps the original. on enables sync and prints the recovery code. code shows it without changing the key. join takes another device’s code. off pauses sync here and keeps the key and files. status shows { on, signedIn, folder? }. history opens earlier note versions. ore sync restore lists versions from the last 30 days for paths this Mac knows. ${RESTORE_MODES} watch writes one \`{"watch":"changed"}\` line to stderr after a local or remote change until the parent quits, sync stops or the folder changes.`,
     options: { confirm: { type: "boolean" }, deleted: { type: "boolean" } },
     async run([sub, ...args], flags) {
       if (flags.deleted && sub !== "restore") throw new Error(`Use --deleted only with restore. ${RESTORE_DELETED}`);
@@ -86,7 +86,7 @@ export const syncCommands: Record<string, Command> = {
       }
       if (sub) throw new Error(`unknown subcommand "${sub}" (on|code|join|off|status|local|history|restore|watch)`);
       const r = await syncNow(openLibrary());
-      const lines = [`Synced: ${r.changed} file${r.changed === 1 ? "" : "s"} changed here`, ...r.conflicts.map((p) => `  Changed on both devices (yours kept, the other is a version): ${p}`), ...(r.replaced ?? []).map((p) => `  No shared history (the synced copy is in the file, this Mac's is set aside in .ore/conflicts): ${p}`), ...(r.refused ? [`  ${r.refused}`] : []), ...(r.pending ? ["  Some changes wait for the next sync."] : [])];
+      const lines = [`Synced: ${r.changed} file${r.changed === 1 ? "" : "s"} changed here`, ...r.conflicts.map((p) => `  Changed on both devices (yours kept, the other is a version): ${p}`), ...(r.replaced ?? []).map((p) => `  No shared history (the synced copy is in the file, this Mac's is set aside in .ore/conflicts): ${p}`), ...(r.savedEdits ?? []).map((p) => `  Saved your edits in ${p}`), ...(r.refused ? [`  ${r.refused}`] : []), ...(r.pending ? ["  Some changes wait for the next sync."] : [])];
       return { data: r, text: lines.join("\n") };
     },
   },

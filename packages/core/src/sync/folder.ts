@@ -145,6 +145,14 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
   };
   // One folder per sync, named by when it ran, in what never syncs.
   const aside = join(lib.root, ".ore", "conflicts", new Date().toISOString().replace(/[:.]/g, "-"));
+  // An editor can keep writing through the original file handle after the rename.
+  // Keep the file itself, so further writes through that handle still reach the copy.
+  const keepEdit = (held: string, p: string, saved?: (path: string) => void) => {
+    const copy = join(aside + "-" + crypto.randomUUID(), p);
+    mkdirSync(dirname(copy), { recursive: true });
+    if (!linkIfFree(held, copy)) throw new Changed(p);
+    saved?.(relative(lib.root, copy));
+  };
   return {
     keep: async (p, bytes) => {
       at(p);
@@ -186,7 +194,7 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
         prune(full);
       }),
     retained: (p, expected) => !unavailable(p) && identity(at(p)) === expected,
-    async resumeMoves(state) {
+    async resumeMoves(state, saved) {
       const local = join(lib.root, ".ore");
       if (!existsSync(local)) return;
       for (const name of readdirSync(local)) {
@@ -196,20 +204,24 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
         const held = join(local, name);
         await withLock(paths.lock(lib), async () => {
           if (!lstatSync(held, { throwIfNoEntry: false })?.isFile()) return;
-          if (await hashOf(new Uint8Array(readFileSync(held))) !== old.hash) return;
-          const restored = putBack(held, old.path);
-          if (restored) old.retained = restored;
+          if (await hashOf(new Uint8Array(readFileSync(held))) !== old.hash) {
+            keepEdit(held, old.path, saved);
+          } else {
+            const restored = putBack(held, old.path);
+            if (restored) old.retained = restored;
+          }
           unlinkSync(held);
         });
       }
     },
-    displace: (p, before, id) =>
+    displace: (p, before, id, saved) =>
       withLock(paths.lock(lib), () => {
         const full = unchanged(p, before);
         if (!/^[\w-]{43}$/.test(id)) throw new Changed(p);
         const held = join(lib.root, ".ore", `.move-${id}.${crypto.randomUUID()}.tmp`);
         const finish = (landed: boolean) => {
           const restored = landed ? undefined : putBack(held, p);
+          if (!same(now(held), before) && (landed || identity(full) !== identity(held))) keepEdit(held, p, saved);
           unlinkSync(held);
           return restored;
         };

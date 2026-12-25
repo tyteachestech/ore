@@ -77,11 +77,11 @@ export interface Files {
   remove(path: string, before: Uint8Array | null): Promise<void>;
   /** When another name cannot be written alongside this one, hold its bytes locally
    *  until that write succeeds. On disk this also works when there is no room to copy. */
-  displace?(path: string, before: Uint8Array, id: string): Promise<(landed: boolean) => Promise<string | undefined>>;
+  displace?(path: string, before: Uint8Array, id: string, saved?: (path: string) => void): Promise<(landed: boolean) => Promise<string | undefined>>;
   /** Did this original survive under a new spelling of its parent directory? */
   retained?(path: string, identity: string): boolean;
   /** Put back an interrupted rename before checking the library or asking the server. */
-  resumeMoves?(state: State): Promise<void>;
+  resumeMoves?(state: State, saved: (path: string) => void): Promise<void>;
   /** Sets aside this device's copy of a file the server's copy is about to replace, where nothing syncs (`.ore/`),
    *  so it can be brought back by hand. Must land before it resolves. */
   keep(path: string, bytes: Uint8Array): Promise<void>;
@@ -128,6 +128,8 @@ interface SyncedFile {
   version: number;
   blob: string | null;
   hash: string | null;
+  /** Uploaded separately while the old name still awaited removal. Only this version is protected. */
+  provisional?: true;
   /** A new file cannot prove the old folder survived. Keep this through checkpoints and retries. */
   newArrival?: true;
   /** Only for an original relinked under a different spelling of the same folder. */
@@ -220,6 +222,7 @@ export function checkedState(state: State): State {
       || Object.values(state.sending).some((v) => !v || !Number.isSafeInteger(v.version) || v.version < 1
         || (v.hash !== null && typeof v.hash !== "string"))))
     || Object.values(state.files).some((f) => !f || typeof f.path !== "string" || !Number.isSafeInteger(f.version)
+      || (f.provisional !== undefined && (f.provisional !== true || !f.hash || !f.blob))
       || (f.newArrival !== undefined && f.newArrival !== true)
       || (f.retained !== undefined && typeof f.retained !== "string")
       || (f.hash !== null && typeof f.hash !== "string") || (f.blob !== null && typeof f.blob !== "string"))) throw new Error(UNREADABLE_HISTORY);
@@ -243,6 +246,8 @@ export interface Result {
   /** Files this device held with no version in common with the server's: the server's copy is in the file, this
    *  device's was set aside (`Files.keep`). */
   replaced?: string[];
+  /** Local recovery paths for edits made while a move held an open file aside. */
+  savedEdits?: string[];
   /** Why some changes could not be sent or received. */
   refused?: string;
   /** Other devices kept writing first, round after round: some changes here wait for the next sync. */
@@ -291,10 +296,26 @@ async function checkLibrary(device: Device, listing?: string[]) {
   }
 }
 
+const savedCopy = (result: Result) => (path: string) => { (result.savedEdits ??= []).push(path); };
+
 /** Brings this device and the server into step. `state` is changed in place: save it after, even on a throw. */
 export async function sync(device: Device): Promise<Result> {
-  await device.files.resumeMoves?.(device.state);
   const result: Result = { conflicts: [], changed: 0 };
+  try {
+    return await transfer(device, result);
+  } catch (e) {
+    // A local recovery can succeed before the first network call. Do not lose its
+    // location when an offline error would otherwise leave the result unreported.
+    if (!result.savedEdits?.length) throw e;
+    const where = result.savedEdits.length === 1 ? result.savedEdits[0] : ".ore/conflicts";
+    const message = `Saved your edits in ${where}. ${e instanceof Error ? e.message : e}`;
+    if (e instanceof SyncError) throw new SyncError(message, e.status);
+    throw new Error(message, { cause: e });
+  }
+}
+
+async function transfer(device: Device, result: Result): Promise<Result> {
+  await device.files.resumeMoves?.(device.state, savedCopy(result));
   for (let round = 0; round < ROUNDS; round++) {
     // Stop before any pull can make a lost folder look alive. `ore init` writes only top-level files.
     await checkLibrary(device);
@@ -347,6 +368,18 @@ async function pull(d: Device, result: Result): Promise<boolean> {
   // destination still needs to be downloaded after the lost reply.
   const current = originals.length ? new Set(await d.files.list()) : undefined;
   const earlier: Incoming = { removals, restored: !!current && originals.every((p) => !!p && current.has(p)), displaced: new Map() };
+  // A separate upload may already be behind the cursor when the removal reply is lost.
+  // Recover just that version if neither name survived locally. A peer's later change wins.
+  if (current && !earlier.restored) {
+    const changed = new Set(entries.map((e) => e.id));
+    for (const [id, proposed] of Object.entries(d.state.sending!)) {
+      const file = d.state.files[id];
+      if (!file?.provisional || proposed.version !== file.version || proposed.hash !== file.hash || changed.has(id) || current.has(file.path)) continue;
+      const saved = await open(d.keys, id, await d.remote.blob(file.blob!));
+      if (!plain(saved.path) || saved.path !== file.path) throw new Error(UNREADABLE_HISTORY);
+      if (!(await put(d, file.path, saved.bytes, null, result))) return false;
+    }
+  }
   const first = removals[0]?.seq ?? Infinity;
   let upTo = seq;
   let done = 0;
@@ -400,7 +433,7 @@ async function makeRoom(d: Device, prior: Entry, result: Result, displaced: Inco
   let finish: Displaced["finish"] | undefined;
   const remove: Files["remove"] = async (name, before) => {
     if (!before) return;
-    if (d.files.displace) finish = await d.files.displace(name, before, prior.id);
+    if (d.files.displace) finish = await d.files.displace(name, before, prior.id, savedCopy(result));
     else {
       await d.files.remove(name, before);
       finish = async (landed) => {
@@ -524,6 +557,13 @@ async function takeFile(d: Device, entry: Entry, result: Result, earlier?: Incom
     return false;
   }
   if (justSent && local) return (accept(next), true);
+  // The peer removed an apparent duplicate while both names were visible. Keep this edit
+  // pending unless our removal landed first (its reply may have been lost). A later version
+  // belongs to the peer, so its deletion still applies.
+  if (!theirs && was?.provisional && entry.version === was.version + 1 && local) {
+    const finished = own && Object.entries(d.state.sending!).every(([id, v]) => v.hash !== null || (d.state.files[id]?.version ?? 0) >= v.version);
+    if (!finished) return (accept(next), true);
+  }
   // A crash can leave the merged file on disk with the old cursor. Verify the whole
   // replacement, allowing later appends here. If the server also moved on, merge
   // from the version already incorporated, not from the older common ancestor.
@@ -675,7 +715,8 @@ async function push(d: Device, result: Result, canReplace: boolean): Promise<boo
   const batch: Upload[] = [];
   // An older service can briefly expose two names. If the peer removes the
   // apparent duplicate meanwhile, the local move is still an unsynced edit.
-  const provisional: Entry[] = [];
+  const provisional = new Set<string>();
+  const before = d.state.seq;
   let size = 0;
   let again = false;
   const rejected = async (res: Rejected) => {
@@ -687,13 +728,23 @@ async function push(d: Device, result: Result, canReplace: boolean): Promise<boo
   const upload = async (file: Upload) => {
     const res = await d.remote.put(file.id, file.base, file.sealed, file.sealed.byteLength);
     if (!res.ok) return rejected(res);
-    if (gone.length && d.state.files[file.id]?.hash == null) provisional.push(res.entry);
-    else sent(d, res.entry, file);
+    sent(d, res.entry, file);
+    if (gone.length) {
+      d.state.files[file.id]!.provisional = true;
+      provisional.add(file.id);
+    }
   };
   for (const [id, path] of here) {
     if (held.has(id) || names?.has(spelling(path))) continue;
     const file = await changedFile(d, id, path, result);
-    if (!file) continue;
+    if (!file) {
+      const prior = d.state.files[id];
+      if (prior?.provisional) {
+        if (!gone.length) delete prior.provisional;
+        else provisional.add(id);
+      }
+      continue;
+    }
     if (gone.length) {
       updates.set(id, file.hash);
       if (canReplace && d.remote.replace && batch.length + gone.length < MAX_REPLACEMENT_FILES && size + file.sealed.length <= MAX_FILE) {
@@ -718,10 +769,16 @@ async function push(d: Device, result: Result, canReplace: boolean): Promise<boo
   }
 
   let confirmed = 0;
-  if (provisional.length) {
-    const latest = await d.remote.changes(d.state.seq);
+  if (provisional.size) {
+    const latest = await d.remote.changes(before);
     const versions = new Map(latest.entries.map((e) => [e.id, e.blob]));
-    if (latest.log !== d.state.log || provisional.some((e) => e.blob !== versions.get(e.id))) return true;
+    if (latest.log !== d.state.log || latest.seq < d.state.seq) return true;
+    for (const id of provisional) {
+      const f = d.state.files[id]!;
+      // Fresh uploads must appear in this delta. An earlier held upload must not have changed.
+      if ((updates.has(id) || versions.has(id)) && versions.get(id) !== f.blob) return true;
+      updates.set(id, f.hash!);
+    }
     confirmed = latest.seq;
   }
   const sources = gone.map(([id, f]) => ({ id, base: f.version }));
@@ -730,7 +787,7 @@ async function push(d: Device, result: Result, canReplace: boolean): Promise<boo
   d.state.sending = Object.fromEntries([
     ...sources.map(({ id, base }) => [id, { version: base + 1, hash: null }]),
     ...batch.map(({ id, base, hash }) => [id, { version: base + 1, hash }]),
-    ...provisional.map(({ id, version }) => [id, { version, hash: updates.get(id)! }]),
+    ...[...provisional].map((id) => [id, { version: d.state.files[id]!.version, hash: updates.get(id)! }]),
   ]);
   await d.checkpoint?.();
   if (!(await unchanged(d, here, updates, result))) {
@@ -745,6 +802,7 @@ async function push(d: Device, result: Result, canReplace: boolean): Promise<boo
     if (res.ok) {
       for (const [i, entry] of res.entries.entries()) {
         sent(d, entry, i < sources.length ? undefined : batch[i - sources.length]);
+        if (provisional.size && entry.seq !== ++confirmed) again = true;
       }
     } else {
       await rejected(res);
@@ -758,11 +816,11 @@ async function push(d: Device, result: Result, canReplace: boolean): Promise<boo
       const res = await d.remote.put(id, base, null, 0);
       if (!res.ok) { await rejected(res); break; }
       sent(d, res.entry);
-      if (provisional.length && res.entry.seq !== ++confirmed) { again = true; break; }
+      if (provisional.size && res.entry.seq !== ++confirmed) { again = true; break; }
     }
     delete d.state.sending;
   }
-  if (again) return true;
-  for (const entry of provisional) sent(d, entry, { path: here.get(entry.id)!, hash: updates.get(entry.id)! });
+  if (again || result.refused) return again;
+  for (const id of provisional) delete d.state.files[id]!.provisional;
   return !(await unchanged(d, here, updates, result));
 }

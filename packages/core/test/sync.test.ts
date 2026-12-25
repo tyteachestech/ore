@@ -630,6 +630,62 @@ describe("devices in step", () => {
     expect(dec.decode((await files.read(to))!)).toBe("edited");
   });
 
+  test.each(["landed", "blocked", "restarted"])("an edit through an open file survives an overlapping move (%s)", async (phase) => {
+    const { closeSync, openSync, readdirSync, readFileSync, writeSync } = await import("node:fs");
+    const to = "page/one.md";
+    const { mac, lib, keys, files } = await incomingMove({ page: "original" }, { [to]: "replacement" });
+    const fd = openSync(join(lib.root, "page"), "a");
+    try {
+      if (phase === "restarted") {
+        await files.displace!("page", enc.encode("original"), await fileId(keys, "page"));
+        writeSync(fd, " and my edit");
+        mac.files = folderFiles(lib);
+        mac.state = checkedState(JSON.parse(JSON.stringify(mac.state)));
+      } else {
+        const write = files.write;
+        files.write = async (p, bytes, prior) => {
+          if (p === to) {
+            writeSync(fd, " and my edit");
+            if (phase === "blocked") {
+              await write("page", enc.encode("another draft"), null);
+              throw new BlockedPath(to);
+            }
+          }
+          await write(p, bytes, prior);
+        };
+      }
+      const result = await sync(mac);
+      expect(result.replaced).toBeUndefined();
+      expect(await mac.files.read(phase === "blocked" ? "page" : to)).toEqual(enc.encode(phase === "blocked" ? "another draft" : "replacement"));
+      const conflicts = join(lib.root, ".ore", "conflicts");
+      const [time] = readdirSync(conflicts);
+      const draft = join(conflicts, time!, "page");
+      expect(result.savedEdits).toEqual([`.ore/conflicts/${time}/page`]);
+      expect(readFileSync(draft, "utf8")).toBe("original and my edit");
+      writeSync(fd, " plus more");
+      expect(readFileSync(draft, "utf8")).toBe("original and my edit plus more");
+      expect((await mac.files.list()).some((p) => p.startsWith(".ore"))).toBe(false);
+    } finally {
+      closeSync(fd);
+    }
+  });
+
+  test("reopening an interrupted move offline still points to the late edit", async () => {
+    const { openSync, closeSync, writeSync, readFileSync } = await import("node:fs");
+    const { mac, lib, files, keys, remote } = await incomingMove({ page: "original" }, { "page/one.md": "replacement" });
+    const fd = openSync(join(lib.root, "page"), "a");
+    try {
+      await files.displace!("page", enc.encode("original"), await fileId(keys, "page"));
+      writeSync(fd, " plus edits");
+    } finally { closeSync(fd); }
+    remote.changes = async () => { throw new Error("Can’t reach Ore Cloud. Check your connection."); };
+    const err = await sync({ ...mac, files: folderFiles(lib) }).then(() => "", (e: Error) => e.message);
+    expect(err).toContain("Can’t reach Ore Cloud");
+    const saved = err.match(/\.ore\/conflicts\/[^/]+\/page/)?.[0];
+    expect(saved).toBeTruthy();
+    expect(readFileSync(join(lib.root, saved!), "utf8")).toBe("original plus edits");
+  });
+
   test.each([["file", "sub/" + "a".repeat(300)], ["folder", "a".repeat(300) + "/b.md"]] as const)("a rejected child name (%s) cannot leave an empty directory in place of the original file", async (_kind, part) => {
     const to = "page/" + part;
     const { mac, files } = await incomingMove({ page: "original" }, { [to]: "replacement" });
@@ -773,7 +829,7 @@ describe("devices in step", () => {
     },
   );
 
-  test.each(["reply lost", "process exit"] as const)("Finder Undo after an unconfirmed removal preserves the only copy (%s)", async (failure) => {
+  test.each(["reply lost", "process exit", "destination missing", "original edited"] as const)("Finder Undo after an unconfirmed removal preserves the only copy (%s)", async (failure) => {
     const s = standIn();
     const [mac, phone, joining] = await devices(3, s.remote, [{ "old.md": "only copy" }]);
     await sync(mac!.d);
@@ -791,18 +847,26 @@ describe("devices in step", () => {
       return res;
     } };
     await expect(sync(mac!.d)).rejects.toThrow("offline");
-    move("new.md", "old.md");
+    if (failure === "destination missing") mac!.map.delete("new.md");
+    else move("new.md", "old.md");
+    if (failure === "original edited") mac!.map.set("old.md", enc.encode("revised"));
     mac!.d.state = checkedState(JSON.parse(failure === "reply lost" ? JSON.stringify(mac!.d.state) : checkpoint));
     mac!.d.remote = s.remote;
+    const path = failure === "destination missing" ? "new.md" : "old.md";
     for (const device of [mac!, phone!, joining!]) {
       await sync(device.d);
-      expect(device.text()).toEqual({ "old.md": "only copy" });
+      expect(device.text()).toEqual({ [path]: failure === "original edited" ? "revised" : "only copy" });
     }
   });
 
-  test.each(["uploaded", "removing"] as const)("a concurrent removal of a second visible name cannot erase both names on an older service (%s)", async (timing) => {
+  test.each([
+    ["uploaded", false], ["removing", false],
+    ["uploaded over an existing file", true], ["removing after replacing an existing file", true],
+  ] as const)("a concurrent removal of a second visible name cannot erase both names on an older service (%s)", async (timing, existing) => {
     const s = standIn();
-    const [mac, phone, joining] = await devices(3, s.remote, [{ "old.md": "original" }]);
+    const original: Record<string, string> = { "old.md": "original" };
+    if (existing) original["new.md"] = "before";
+    const [mac, phone, joining] = await devices(3, s.remote, [original]);
     await sync(mac!.d);
     await sync(phone!.d);
     mac!.map.delete("old.md");
@@ -817,9 +881,9 @@ describe("devices in step", () => {
         await sync(phone!.d);
         removed = true;
       };
-      if (timing === "removing" && !args[2]) await dropDuplicate();
+      if (timing.startsWith("removing") && !args[2]) await dropDuplicate();
       const res = await s.remote.put(...args);
-      if (timing === "uploaded" && args[2]) await dropDuplicate();
+      if (timing.startsWith("uploaded") && args[2]) await dropDuplicate();
       return res;
     } };
     await sync(mac!.d);
@@ -829,6 +893,98 @@ describe("devices in step", () => {
       expect(peer.text()).toEqual({ "new.md": "edited" });
     }
     // An intentional deletion received after the move still applies.
+    phone!.map.delete("new.md");
+    await sync(phone!.d);
+    await sync(mac!.d);
+    expect(mac!.text()).toEqual({});
+  });
+
+  test("a move on hold cannot mark an absent version as an uploaded destination", () => {
+    const missing = { path: "new.md", version: 1, hash: null, blob: null, provisional: true as const };
+    expect(() => checkedState({ ...emptyState(), files: { note: missing } })).toThrow(/sync history/);
+  });
+
+  test.each(["new", "existing"] as const)("a move on hold keeps its %s destination through retries, a restart and a peer cleanup", async (kind) => {
+    const s = standIn();
+    const original: Record<string, string> = { "old.md": "original" };
+    if (kind === "existing") original["new.md"] = "before";
+    const [mac, phone, joining] = await devices(3, s.remote, [original]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    mac!.map.delete("old.md");
+    mac!.map.set("new.md", enc.encode("edited"));
+    mac!.map.set("other.md", enc.encode("unrelated"));
+    const other = await fileId(mac!.d.keys, "other.md");
+    mac!.d.remote = { ...s.remote, put: (...args) => args[0] === other ? Promise.resolve({ ok: false, refused: "Full" }) : s.remote.put(...args) };
+    for (let i = 0; i < 2; i++) {
+      expect((await sync(mac!.d)).refused).toBe("Full");
+      mac!.d.state = checkedState(JSON.parse(JSON.stringify(mac!.d.state)));
+    }
+    await sync(phone!.d);
+    expect(phone!.text()).toEqual({ "old.md": "original", "new.md": "edited" });
+    phone!.map.delete("new.md");
+    await sync(phone!.d);
+    expect((await sync(mac!.d)).refused).toBe("Full");
+    expect(mac!.text()["new.md"]).toBe("edited");
+    mac!.map.delete("other.md");
+    mac!.d.remote = s.remote;
+    for (const device of [mac!, joining!, phone!]) {
+      await sync(device.d);
+      expect(device.text()).toEqual({ "new.md": "edited" });
+    }
+    phone!.map.delete("new.md");
+    await sync(phone!.d);
+    await sync(mac!.d);
+    expect(mac!.text()).toEqual({});
+  });
+
+  test("a move on hold sends its latest edit when the service gains atomic replacements", async () => {
+    const s = standIn();
+    const [mac, phone] = await devices(2, s.remote, [{ "old.md": "original" }]);
+    await sync(mac!.d);
+    mac!.map.delete("old.md");
+    mac!.map.set("new.md", enc.encode("first"));
+    mac!.d.remote = { ...s.remote, put: (...args) => args[2] ? s.remote.put(...args) : Promise.resolve({ ok: false, refused: "Full" }) };
+    expect((await sync(mac!.d)).refused).toBe("Full");
+    mac!.map.set("new.md", enc.encode("latest"));
+    mac!.d.remote = {
+      ...s.remote, changes: async n => ({ ...await s.remote.changes(n), canReplace: true }),
+      async replace([file], [source]) {
+        const a = await s.remote.put(source!.id, source!.base, null, 0);
+        const b = await s.remote.put(file!.id, file!.base, file!.sealed, file!.sealed.length);
+        if (!a.ok || !b.ok) throw new Error("Unexpected version");
+        return { ok: true, entries: [a.entry, b.entry] };
+      },
+    };
+    expect((await sync(mac!.d)).pending).toBeUndefined();
+    await sync(phone!.d);
+    expect(phone!.text()).toEqual({ "new.md": "latest" });
+  });
+
+  test.each(["new edit", "lost removal reply"] as const)("a move on hold accepts a later deletion after a %s", async (why) => {
+    const s = standIn();
+    const [mac, phone] = await devices(2, s.remote, [{ "old.md": "original", "new.md": "before" }]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    mac!.map.delete("old.md");
+    mac!.map.set("new.md", enc.encode("edited"));
+    let checkpoint = "";
+    mac!.d.checkpoint = () => { checkpoint = JSON.stringify(mac!.d.state); };
+    mac!.d.remote = { ...s.remote, async put(...args) {
+      if (!args[2] && why === "new edit") return { ok: false, refused: "Full" };
+      const res = await s.remote.put(...args);
+      if (!args[2]) throw new Error("offline");
+      return res;
+    } };
+    if (why === "new edit") expect((await sync(mac!.d)).refused).toBe("Full");
+    else await expect(sync(mac!.d)).rejects.toThrow("offline");
+    mac!.d.state = checkedState(JSON.parse(checkpoint));
+    mac!.d.remote = s.remote;
+    await sync(phone!.d);
+    if (why === "new edit") {
+      phone!.map.set("new.md", enc.encode("peer's next edit"));
+      await sync(phone!.d);
+    }
     phone!.map.delete("new.md");
     await sync(phone!.d);
     await sync(mac!.d);

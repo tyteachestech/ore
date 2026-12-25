@@ -48,6 +48,13 @@ test("no way to Ore Cloud says nothing in a toast; Settings still has it, and a 
   expect(syncProblem()).toBe("");
 });
 
+test("an edit saved during a Mac move points to the copy even when the move was blocked", () => {
+  const said: string[] = [];
+  const tell = syncTeller("this Mac", (t) => said.push(t));
+  tell({ changed: 0, conflicts: [], savedEdits: [".ore/conflicts/time/notes/draft.md"], pending: true, refused: "A folder has the same name." });
+  expect(said).toEqual(["Saved your edits to draft.md in .ore/conflicts.", "A folder has the same name."]);
+});
+
 test("a copy this device held with no shared history is said once, with where it was set aside (F2163)", () => {
   const said: string[] = [];
   const tell = syncTeller("this Mac", (t) => said.push(t));
