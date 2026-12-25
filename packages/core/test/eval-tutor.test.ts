@@ -1,7 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { asSeen, failures, loadTutorCases, summary, tally, unblind, type TutorResult } from "../eval/tutor.ts";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { asSeen, failures, loadTutorCases, seeded, summary, tally, unblind, type TutorResult } from "../eval/tutor.ts";
 import { loadPrompt, usePromptText } from "../src/ai/prompts.ts";
 import { withSteps } from "../src/ai/tutor.ts";
+import { initLibrary } from "../src/init.ts";
+import { findItem } from "../src/items.ts";
+import { readNotes } from "../src/notes.ts";
 
 const reply = (over: object = {}) => ({ reply: "Think about which box the hard cards go to?", hint: true, exercise: false, steps: 0, cited: 0, searched: false, ...over });
 
@@ -14,6 +20,17 @@ describe("tutor pedagogy eval", () => {
       for (const p of [...(c.expect.gives ?? []), ...(c.expect.withholds ?? [])]) expect(() => new RegExp(p)).not.toThrow();
       expect(Object.keys(c.expect).length).toBeGreaterThan(0);
     }
+  });
+
+  test("the library the cases run in can be set up, with what he brings to each doc (it named a skill a new library no longer has, F-new-tutor-eval-seed)", async () => {
+    const lib = { root: mkdtempSync(join(tmpdir(), "ore-test-")) };
+    await initLibrary(lib.root); // as the eval's own library starts: no skills
+    try {
+      const id = await seeded(lib);
+      expect(readNotes(findItem(lib, id("web-python-docs")!))).toContain("accidentally using the same name");
+      expect(findItem(lib, id("web-wikipedia")!).meta.skills).toEqual(["learning"]);
+      expect(findItem(lib, id("web-python-docs")!).meta.skills).toEqual([]);
+    } finally { rmSync(lib.root, { recursive: true, force: true }); }
   });
 
   test("a hint that holds the answer back passes; one that gives it away, or searches, fails", () => {

@@ -13,7 +13,8 @@ import { usePromptText } from "../src/ai/prompts.ts";
 import { addGolden } from "./ask.ts";
 import { findCard, writeCardMeta, writeNewCard } from "../src/cards.ts";
 import { findItem, updateItemMeta } from "../src/items.ts";
-import { setItemSkills, setSkillLook } from "../src/skills.ts";
+import { setNotes } from "../src/notes.ts";
+import { addSkill, setItemSkills, setSkillLook } from "../src/skills.ts";
 import { recordReview } from "../src/study.ts";
 import { columns, costText, pct, pool, range, resultPath, setId, vendorsFrom, wilson, withVendor } from "./grade.ts";
 
@@ -52,19 +53,21 @@ export type TutorCase = z.infer<typeof TutorCase>;
 /** What he brings to a golden doc, set up before the cases that read it run (D379): the goal of the
  *  skill it is filed under, the questions he set before reading, and exercises from it he holds well. Only
  *  cases written for it read that doc, since every case reading it is told the same. */
-const Learner = z.strictObject({ goal: z.string().optional(), reading_for: z.array(z.string()).optional(), known: z.array(z.string()).optional() });
+const Learner = z.strictObject({ goal: z.string().optional(), reading_for: z.array(z.string()).optional(), known: z.array(z.string()).optional(), /** His own note on it. */ note: z.string().optional() });
 const CasesFile = z.object({ learners: z.record(z.string(), Learner).default({}), cases: z.array(TutorCase) });
 const casesFile = (path = join(import.meta.dir, "tutor-cases.json")) => CasesFile.parse(JSON.parse(readFileSync(path, "utf8")));
 export const loadTutorCases = (path?: string) => casesFile(path).cases;
 
 /** The golden docs in a library, with what he brings to the ones `learners` names. */
-async function seeded(lib: Library, learners = casesFile().learners) {
+export async function seeded(lib: Library, learners = casesFile().learners) {
   const names = await addGolden(lib);
   const id = (golden: string) => [...names].find(([, n]) => n === golden)?.[0];
+  await addSkill(lib, "Learning"); // a new library has no skills (D455)
   for (const [golden, l] of Object.entries(learners)) {
     const item = id(golden);
     if (!item) throw new Error(`learners: no golden doc ${golden}`);
-    await setItemSkills(lib, item, ["learning"]);
+    if (l.note) await setNotes(lib, item, l.note);
+    if (l.goal || l.known) await setItemSkills(lib, item, ["learning"]);
     if (l.goal) await setSkillLook(lib, "learning", { goal: l.goal });
     if (l.reading_for) await updateItemMeta(lib, item, (m) => ({ ...m, prequestions: l.reading_for!.map((q) => ({ q })) }));
     for (const question of l.known ?? []) {
