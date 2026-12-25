@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { AGENTS, awayAndBack, BRIDGE, failNext, hold, isHeld, journey, LIB, loaded, openSource, ore, release, select, settled, TESTING, until } from "../harness";
+import { type Page } from "playwright";
 
 journey("reader width: a recording's transcript keeps about the column an article gets in a narrow pane (D207)", async (page) => {
   await page.setViewportSize({ width: 1180, height: 800 });
@@ -1441,47 +1442,55 @@ journey("reader: a source with pictures above his place reopens on the passage h
   }
 });
 
-journey("reader: a picture above his place that loads as the page scrolls never moves the passage he is on (F2267)", async (page) => {
-  // The pictures wait until asked for, and each load comes with a scroll event before the page has been measured
-  // again, as WebKit's own did: the place taken then was the one the picture had already pushed down.
-  let give = () => {};
-  const asked = new Promise<void>((done) => (give = done));
-  await page.route("https://pictures.test/**", async (r) => {
-    await asked;
-    await r.fulfill({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="700"><rect width="600" height="700" fill="#345"/></svg>` });
-  });
+/** Three pictures come before passage `pictures` of `count`, he is on passage `at` (by way of the passages `by`), and
+ *  they get their height. A scroll event comes with it, before the page has been measured again, as WebKit's own did:
+ *  the place taken then was the one the pictures had already pushed down. */
+async function picturesComeLate(page: Page, title: string, count: number, pictures: number, at: number, by: number[] = []) {
+  await page.route("https://pictures.test/**", (r) =>
+    r.fulfill({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="700"><rect width="600" height="700" fill="#345"/></svg>` }));
   const dir = mkdtempSync(join(tmpdir(), "ore-late-"));
   const file = join(dir, "late.md");
-  writeFileSync(file, `# Pictures that come late\n\n${[1, 2, 3].map((n) => `![Figure ${n}](https://pictures.test/late-${n}.svg)`).join("\n\n")}\n\n${Array.from({ length: 80 }, (_, i) => `Passage ${i + 1} goes on about recall and spacing, long enough to fill a line of the page.`).join("\n\n")}`);
+  const blocks = Array.from({ length: count }, (_, i) => `Passage ${i + 1} goes on about recall and spacing, long enough to fill a line of the page.`);
+  blocks.splice(pictures - 1, 0, ...[1, 2, 3].map((n) => `![Figure ${n}](https://pictures.test/late-${n}.svg)`));
+  writeFileSync(file, `# ${title}\n\n${blocks.join("\n\n")}`);
   const made = (await ore("add", file, "--no-enrich")) as { id: string };
   try {
     await page.reload();
-    await openSource(page, "Pictures that come late");
-    const passage = page.locator(".doc p", { hasText: "Passage 60 " });
-    const offset = () => passage.evaluate((p) => Math.round(p.getBoundingClientRect().top - document.querySelector(".reader-scroll")!.getBoundingClientRect().top));
-    await passage.evaluate((p) => {
-      const pane = document.querySelector<HTMLElement>(".reader-scroll")!;
+    await openSource(page, title);
+    const passage = (n: number) => page.locator(".doc p", { hasText: `Passage ${n} ` });
+    const offset = () => passage(at).evaluate((p) => Math.round(p.getBoundingClientRect().top - document.querySelector(".reader-scroll")!.getBoundingClientRect().top));
+    await passage(at).waitFor({ state: "attached" });
+    await page.locator(".reader-scroll").evaluate((pane: HTMLElement) => {
       pane.style.overflowAnchor = "none"; // as WebKit, which has no scroll anchoring
-      pane.scrollTop += p.getBoundingClientRect().top - pane.getBoundingClientRect().top - 20;
+      for (const img of pane.querySelectorAll<HTMLImageElement>(".doc img")) (img.loading = "eager"), (img.style.display = "none");
     });
-    await page.waitForTimeout(400);
+    await until("the pictures are in", () => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>(".doc img")].filter((i) => i.naturalHeight > 0).length === 3));
+    for (const n of [...by, at]) {
+      await passage(n).evaluate((p) => {
+        const pane = document.querySelector<HTMLElement>(".reader-scroll")!;
+        const box = (p.closest(".slab.away") ?? p).getBoundingClientRect(); // parked: its slab first
+        pane.scrollTop += box.top - pane.getBoundingClientRect().top - 20;
+      });
+      await page.waitForTimeout(400);
+    }
     const was = await offset();
-    await page.evaluate(() => {
-      const pane = document.querySelector<HTMLElement>(".reader-scroll")!;
-      for (const img of document.querySelectorAll<HTMLImageElement>(".doc img")) img.loading = "eager";
-      pane.addEventListener("load", () => pane.dispatchEvent(new Event("scroll")), true);
+    if (Math.abs(was - 20) > 4) throw new Error(`Passage ${at} is ${was}px down before the pictures have a height, not 20`);
+    await page.locator(".reader-scroll").evaluate((pane) => {
+      for (const img of pane.querySelectorAll<HTMLImageElement>(".doc img")) img.style.display = "";
+      pane.dispatchEvent(new Event("scroll"));
     });
-    give();
-    await until("the pictures have loaded", () => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>(".doc img")].filter((i) => i.clientHeight > 300).length === 3));
     await page.waitForTimeout(300);
-    if (Math.abs((await offset()) - was) > 4) throw new Error(`Passage 60 was ${was}px down, and is ${await offset()}px down once the pictures above it loaded`);
+    if (Math.abs((await offset()) - was) > 4) throw new Error(`Passage ${at} was ${was}px down, and is ${await offset()}px down once the pictures above it loaded`);
   } finally {
-    give();
     await ore("archive", made.id).catch(() => {});
     rmSync(dir, { recursive: true, force: true });
     await page.unroute("https://pictures.test/**");
   }
-});
+}
+
+journey("reader: a picture above his place that loads as the page scrolls never moves the passage he is on (F2267)", (page) => picturesComeLate(page, "Pictures that come late", 80, 1, 60));
+
+journey("reader: nor in a long text, where the same scroll parks text around him (F2267)", (page) => picturesComeLate(page, "Pictures that come late in a long text", 1200, 600, 623, [660, 660]));
 
 // F902
 journey("Reader: keyboard passage selection exposes the named reader and the selected text (run 7)", async (page) => {

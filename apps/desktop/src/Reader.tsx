@@ -1765,22 +1765,29 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   useEffect(() => {
     const scroll = scrollRef.current;
     if (!ready || !scroll) return;
-    let back = () => {};
+    let held: ReturnType<typeof placeHeld> | null = null;
     // How far down the page the text starts: what lies above it (the head, the prequestions) moves his place.
     const textTop = () => (docEl.current && pageRef.current ? docEl.current.getBoundingClientRect().top - pageRef.current.getBoundingClientRect().top : 0);
     let textAt = 0;
     let topAt = 0;
     const take = () => {
-      if (docEl.current) back = placeOf(scroll, docEl.current);
+      if (docEl.current) held = placeHeld(scroll, docEl.current);
       textAt = textTop();
       topAt = scroll.scrollTop;
     };
     // A picture above him may have loaded with the observer below not yet told: his place is put back before it is
-    // taken, and a scroll event that finds the page where it was takes nothing. Either took the passage the picture
-    // had pushed down to, and the observer then held him there (F2267).
+    // taken, here and on a scroll event that finds the page where it was. Taken first, it was the passage the
+    // picture had pushed down to, and the observer then held him there (F2267). On a scroll that is now, not left to
+    // the observer: the same scroll lays the text out around him (slabs.ts), and the place is taken again on that.
     holdPlaced.current();
     take();
-    const onScroll = () => void (Math.abs(scroll.scrollTop - topAt) >= 1 && take());
+    const onScroll = () => {
+      if (Math.abs(scroll.scrollTop - topAt) < 1) {
+        if (!held || unfolded.current || Math.abs(held.top() - topAt) < 1) return;
+        held.back();
+      }
+      take();
+    };
     // A book's front matter opened for a passage in it (`unfold`) grows the page the same way.
     const onUnfold = () => {
       unfolded.current = true;
@@ -1793,7 +1800,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       // Not when the page grew because a folded transcript opened to show a passage: the passage is where he
       // was taken, and putting the old place back threw it off the window (Codex UX sweep 12).
       if (unfolded.current) unfolded.current = false;
-      else back(), wayPut();
+      else held?.back(), wayPut();
       take();
     });
     ro.observe(scroll);
