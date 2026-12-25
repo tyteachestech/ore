@@ -46,6 +46,15 @@ test("the coach has a No idea recipe that records the chosen rating without an a
   expect(review).not.toContain("`Reply:`");
 });
 
+// F-new-race-help-no-method. Without --report or a method the race stops before reading an answer.
+test("both setup guides give a runnable offline grading comparison", () => {
+  for (const file of ["AGENTS.md", "CONTRIBUTING.md"]) {
+    const text = readFileSync(join(root, file), "utf8");
+    const example = text.match(/bun run eval:race\b[^`#\n]*/)?.[0]?.trim();
+    expect(example, file).toBe("bun run eval:race --report --split test");
+  }
+});
+
 // F-new-skills-missing-targets. Ore imports a subset of the upstream planning skills (D355).
 test("the engineering guides route to skills and tracker instructions available in this checkout", () => {
   const skills = join(root, ".claude/skills");

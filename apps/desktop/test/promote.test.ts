@@ -15,6 +15,17 @@ afterAll(() => rmSync(tools, { recursive: true, force: true }));
 
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
+function fixtureGitOutput(step: string, result: Bun.SyncSubprocess<"pipe", "pipe">) {
+  // A killed process has a null exit code. Its empty output is not a commit or a clean status.
+  if (!result.success) throw new Error(`Fixture git ${step} failed (${result.signalCode ?? result.exitCode}). ${result.stderr.toString()}`.trim());
+  return result.stdout.toString().trim();
+}
+
+test("the promotion fixture reports a stopped Git command at its own step", () => {
+  const stopped = Bun.spawnSync(["/bin/sh", "-c", "kill -TERM $$"]);
+  expect(() => fixtureGitOutput("rev-parse", stopped)).toThrow("Fixture git rev-parse failed (SIGTERM)");
+});
+
 function fixture() {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "ore install test-")));
   dirs.push(root);
@@ -26,10 +37,7 @@ function fixture() {
   writeFileSync(join(app, "Contents/MacOS/ore"), "old shell", { mode: 0o755 });
   const env = { HOME: root, PATH: process.env.PATH, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" };
   function localGit(cmd: string[], cwd?: string) {
-    const r = Bun.spawnSync(cmd, { cwd, env });
-    // A killed process has a null exit code. Its empty output is not a commit or a clean status.
-    if (!r.success) throw new Error(`Fixture git ${cmd[1]} failed (${r.signalCode ?? r.exitCode}). ${r.stderr.toString()}`.trim());
-    return r.stdout.toString().trim();
+    return fixtureGitOutput(cmd[1]!, Bun.spawnSync(cmd, { cwd, env }));
   }
   const git = (...args: string[]) => localGit(["git", ...args], repo);
   git("init", "-q", "-b", "master");
