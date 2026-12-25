@@ -139,20 +139,25 @@ function jumpTo(scroll: RefObject<HTMLDivElement | null>, h: Heading, onJump?: (
   // Held there for a moment: a picture above it has no height until it loads, and pushed the heading screens down the
   // page (F2198's kind). His own next move ends it, wherever it is: a press on the way back too.
   if (doc) {
+    let [at, tall] = [el.scrollTop, el.scrollHeight];
     const land = () => {
       if (!target && drawn(slab) && !slab.classList.contains("away")) target = realHead(slab, h);
       const off = target?.isConnected && target.getClientRects().length ? under(target.getBoundingClientRect().top) : 0;
       if (Math.abs(off) > 1) el.scrollTop += off;
+      [at, tall] = [el.scrollTop, el.scrollHeight];
     };
     // The page's own hold (Reader.tsx) may answer the same change after this one, by the block above the heading.
     let frame = 0;
-    const grew = () => (land(), cancelAnimationFrame(frame), (frame = requestAnimationFrame(land)));
+    const grew = () => (land(), cancelAnimationFrame(frame), (frame = requestAnimationFrame(() => ((frame = 0), land()))));
+    // Moved with no change of the page's height: VoiceOver's own scroll, which sends none of `own`.
+    const moved = () => void (!frame && el.scrollHeight === tall && Math.abs(el.scrollTop - at) > 1 && stop());
     const ro = new ResizeObserver(grew);
     const own = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
     const stop = () => {
       ro.disconnect();
       cancelAnimationFrame(frame);
       doc.removeEventListener("slabs", land);
+      el.removeEventListener("scroll", moved);
       for (const e of own) window.removeEventListener(e, stop, true);
       clearTimeout(timer);
       landings.delete(el);
@@ -160,6 +165,7 @@ function jumpTo(scroll: RefObject<HTMLDivElement | null>, h: Heading, onJump?: (
     const timer = window.setTimeout(stop, 5000);
     ro.observe(doc);
     doc.addEventListener("slabs", land);
+    el.addEventListener("scroll", moved, { passive: true });
     for (const e of own) window.addEventListener(e, stop, { capture: true, passive: true });
     landings.set(el, stop);
   }

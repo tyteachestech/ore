@@ -59,18 +59,16 @@ export function sourceLists(io: Lists) {
   const unconfirmed = new Map<string, Item>();
   // Just added, and the AI is still filing it: that runs on its own and writes to the library with no word to the app,
   // so its row is read again until it lands. Without this "No skill" kept a source long filed, until a relaunch.
-  const filing = new Map<string, number>();
+  const filing = new Map<string, number>(); // when each was added
   let filingTimer: ReturnType<typeof setTimeout> | undefined;
-  const watchFiling = (rows: Item[], all: boolean) => {
-    if (all) filing.clear();
-    for (const i of rows) {
-      const age = Date.now() - Date.parse(i.captured_at);
-      if (!i.enriched_at && !i.enrich_error && !i.enrich_skipped && !i.archived_at && !i.preview && age < FILING) filing.set(i.id, age);
-      else filing.delete(i.id);
-    }
+  /** `rows` answer a read of `asked`: one asked for with no row has left the library. */
+  const watchFiling = (rows: Item[], asked: Iterable<string>) => {
+    for (const id of [...asked]) filing.delete(id);
+    for (const i of rows) if (!i.enriched_at && !i.enrich_error && !i.enrich_skipped && !i.archived_at && !i.preview) filing.set(i.id, Date.parse(i.captured_at));
+    for (const [id, added] of filing) if (!(Date.now() - added < FILING)) filing.delete(id);
     clearTimeout(filingTimer);
     // Every 5 s at first, then less often the longer it takes.
-    if (filing.size) filingTimer = setTimeout(() => void refresh([...filing.keys()]), Math.max(5000, Math.min(...filing.values()) / 10));
+    if (filing.size) filingTimer = setTimeout(() => void load([...filing.keys()], true), Math.max(5000, (Date.now() - Math.max(...filing.values())) / 10));
   };
   const show = (rows: Item[], ids?: readonly string[], preview = false) => {
     if (ids) for (const id of ids) unconfirmed.delete(id);
@@ -114,8 +112,10 @@ export function sourceLists(io: Lists) {
     });
   };
 
-  const load = async (sources?: readonly string[]) => {
+  /** `quiet`: no one asked for this read, so its failure shows nothing. */
+  const load = async (sources?: readonly string[], quiet = false) => {
     follow();
+    clearTimeout(filingTimer);
     const ids = sources?.length && !missed ? sources : undefined;
     const read = guard.begin();
     missed = true;
@@ -142,7 +142,7 @@ export function sourceLists(io: Lists) {
       opening = "current";
       previewRead = undefined;
       show(rows.items, ids);
-      watchFiling(rows.items, !ids);
+      watchFiling(rows.items, ids ?? filing.keys());
       // A targeted read knows nothing about the other files that failed.
       if (!ids) {
         unavailable = rows.unavailable[0] ?? null;
@@ -150,7 +150,10 @@ export function sourceLists(io: Lists) {
       }
       io.error(unavailable);
     } catch (e) {
-      if (read.newest()) io.error(errorText(e));
+      if (read.newest()) {
+        if (!quiet) io.error(errorText(e));
+        watchFiling([], []);
+      }
     } finally {
       const finish = () => {
         if (!read.newest()) return;

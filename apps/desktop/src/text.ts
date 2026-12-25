@@ -1,6 +1,6 @@
 // DOM half of highlight mapping. Markdown interpretation lives in core for every caller.
 import { MATH, plainSkeleton, skipped, sourceSkeleton, type Skeleton } from "../../../packages/core/src/text-map";
-export { passageText, passagesIn, plainSkeleton, sourceSkeleton, type Skeleton } from "../../../packages/core/src/text-map";
+export { FORMULA, passageText, passagesIn, plainSkeleton, sourceSkeleton, type Skeleton } from "../../../packages/core/src/text-map";
 import { SLICE } from "./slabs";
 
 /** A rendered formula: KaTeX's drawing, or its error showing the TeX it could not draw. */

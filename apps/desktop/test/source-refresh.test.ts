@@ -452,3 +452,39 @@ test("a source the AI files after the add loses No skill by itself, and its row 
     jest.useRealTimers();
   }
 });
+
+test("reading a just-added source again fails quietly and is tried again, and one gone from the library is dropped", async () => {
+  jest.useFakeTimers();
+  try {
+    const saved = { id: "a", title: "A", skills: [], status: "inbox", captured_at: new Date().toISOString() };
+    const calls: string[] = [];
+    const errors: (string | null)[] = [];
+    let fail = false;
+    let library = [saved];
+    const lists = sourceLists({
+      store: createStore(),
+      ore: (async (...args: string[]) => {
+        calls.push(args.join(" "));
+        if (fail) throw new Error("still in iCloud");
+        return structuredClone(args.includes("--all") ? { items: library, unavailable: [] } : library);
+      }) as never,
+      items: () => {}, archived: () => {}, error: (e) => void errors.push(e),
+    });
+    const wait = async (ms: number) => {
+      jest.advanceTimersByTime(ms);
+      for (let n = 0; n < 10; n++) await Promise.resolve();
+    };
+    await lists.refresh();
+    fail = true;
+    await wait(5000);
+    expect({ calls: calls.length, shown: errors.filter(Boolean) }).toEqual({ calls: 2, shown: [] });
+    fail = false;
+    library = [];
+    await wait(5000);
+    expect(calls.length).toBe(3);
+    await wait(60_000);
+    expect(calls.length).toBe(3);
+  } finally {
+    jest.useRealTimers();
+  }
+});

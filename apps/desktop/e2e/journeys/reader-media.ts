@@ -702,6 +702,11 @@ journey("Open in source on an exercise from a recording puts the player at the p
     await page.keyboard.press("Escape");
     await page.locator(".review").waitFor();
     await page.keyboard.press("Escape");
+    // A question's row on the skill page too: it opens the passage with the question on it, and the player goes there.
+    await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+    await page.locator(".skill-col .question-quote", { hasText: "The gap only shows" }).click();
+    await page.getByRole("dialog", { name: "Highlight" }).waitFor();
+    await until("the player is at the question's moment", async () => /^0:3\d/.test((await player.locator(".time").innerText()).trim()), 6000);
   } finally {
     rmSync(card, { force: true });
   }

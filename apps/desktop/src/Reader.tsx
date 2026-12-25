@@ -1719,20 +1719,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     }
   }, [ready, drawnTick, anns, body, popup?.id, hidden, writing, noteOver, repaint, p.jumpTo]);
   useEffect(() => () => unpaintAll(), []);
-  // In something that plays, the player goes to the passage's moment too, paused: Play then starts at the words an
-  // exercise or a citation sent him to, not where he last listened (real-use round 4). Once per jump, when the
-  // word times and the player are both there (they come after the text).
   const toMoment = useRef<{ at: string; range: Range } | null>(null);
-  useEffect(() => {
-    const m = toMoment.current;
-    if (!m || !words || !idx.current || !player.ready) return;
-    toMoment.current = null;
-    if (m.at !== p.jumpTo) return;
-    const w = wordAtOffset(words, skeletonOffset(idx.current, m.range.startContainer, m.range.startOffset));
-    // Only a recording at rest: one that plays keeps playing where it is, and YouTube's player starts by itself
-    // on a seek before its first Play.
-    if (w >= 0 && audio && !player.playing) player.seek(words.time[w]!, true);
-  }, [words, player.ready, p.jumpTo, drawnTick, ready]);
   // A ⌘K match in a highlight or its note: land on it with its popup open, once its range is painted.
   const landed = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -1746,9 +1733,23 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const range = rangeOf(id);
     if (!range && mark?.anchor !== null) return;
     landed.current = at;
+    if (range) toMoment.current = { at, range };
     if (range && jumped.current === at) openPopup(id, range);
     else jumpToHighlight(id);
   }, [painted, p.jumpTo, ready]);
+  // In something that plays, the player goes to the passage's moment too, paused: Play then starts at the words an
+  // exercise or a citation sent him to, not where he last listened (real-use round 4). Once per jump, when the
+  // word times and the player are both there (they come after the text).
+  useEffect(() => {
+    const m = toMoment.current;
+    if (!m || !words || !idx.current || !player.ready) return;
+    toMoment.current = null;
+    if (m.at !== p.jumpTo) return;
+    const w = wordAtOffset(words, skeletonOffset(idx.current, m.range.startContainer, m.range.startOffset));
+    // Only a recording at rest: one that plays keeps playing where it is, and YouTube's player starts by itself
+    // on a seek before its first Play.
+    if (w >= 0 && audio && !player.playing) player.seek(words.time[w]!, true);
+  }, [words, player.ready, p.jumpTo, drawnTick, ready, painted]);
 
   // A new text size or width reflows the page: keep the passage at the top where it was (Books).
   useEffect(() => keepPlace(() => {

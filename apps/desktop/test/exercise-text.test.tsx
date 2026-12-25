@@ -76,6 +76,9 @@ test("an exercise is said with its formulas in words, never as TeX", () => {
   expect(spoken("What does the $d$ in $dx$ mean? ____.")).toBe("What does the d in d, x mean? blank.");
   expect(spoken("The expression $\\int dV$ **adds** `up`.")).toBe("The expression integral, d, V adds up.");
   expect(spoken("Between $5 and $10.")).toBe("Between $5 and $10.");
+  // Whatever is on the screen is said: what looks like a tag, a picture's words, a dollar in code.
+  expect(spoken("What does <div> hold? See ![The attention diagram](a.png).")).toBe("What does <div> hold? See The attention diagram.");
+  expect(spoken("`echo $$` prints it, `kill $$` ends it.\n\n- One\n- Two")).toBe("echo $$ prints it, kill $$ ends it. One Two");
   // What KaTeX has no words for stays its TeX, without the dollars.
   expect(spoken("$\\begin{matrix}1\\end{matrix}$")).toBe("\\begin{matrix}1\\end{matrix}");
   for (const f of ["Review.tsx", "Finish.tsx", "Reader.tsx", "Tutor.tsx"])
@@ -86,4 +89,5 @@ test("a highlight's passage on one line draws its formulas", () => {
   const drawn = (md: string) => renderToStaticMarkup(createElement(Formulas, { text: passageText(md, true) }));
   expect(drawn("**Why** $$\\frac{dy}{dx}$$ is a ratio")).toMatch(/^Why <span><span class="katex">.*<\/span> is a ratio$/);
   expect(drawn("It costs $5 and $10.")).toBe("It costs $5 and $10.");
+  expect(drawn("`echo $$` prints the shell, `kill $$` ends it")).toBe("echo $$ prints the shell, kill $$ ends it");
 });

@@ -227,11 +227,14 @@ export function sourceSkeleton(md: string): Skeleton {
 }
 
 /** A passage's Markdown as it reads on the page, on one line (a highlight in a list): `a [link](…)` is
- *  "a link", `\#` "#", `**bold**` "bold"; code keeps every character. A formula is its TeX, or with `drawn` stays
- *  `$$…$$` for a screen that draws it (`Formulas`). */
+ *  "a link", `\#` "#", `**bold**` "bold"; code keeps every character. A formula is its TeX, or with `drawn` its
+ *  TeX between two marks (`FORMULA`) for a screen that draws it: a `$$` there could as well be code's own. */
 export function passageText(md: string, drawn = false): string {
   return readPassage(md, drawn);
 }
+
+/** A formula in a `drawn` passage: its TeX, between two characters no text holds. */
+export const FORMULA = /\u0002([^\u0003]*)\u0003/g;
 
 /** Read a source's passages with their original code spans, even when the backticks are
  *  outside the selection. Work out the code once per source and the text once per mark.
@@ -282,7 +285,10 @@ function readPassage(md: string, drawn: boolean, context?: Uint8Array): string {
   let out = "";
   for (let i = 0; i < md.length; i++) {
     const tex = math.get(i);
-    if (tex) out += drawn ? md.slice(i, i + tex) : md.slice(i + 2, i + tex - 2);
+    if (tex) {
+      const words = md.slice(i + 2, i + tex - 2);
+      out += drawn ? `\u0002${words}\u0003` : words;
+    }
     if (mask[i]) continue;
     const c = md[i]!;
     if (syntax(i)) {
