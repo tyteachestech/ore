@@ -352,7 +352,7 @@ journey("phone: Recall a part of the skill note in a full sheet: he marks what h
     await sheet.getByRole("heading", { name: "Spacing" }).waitFor();
     await sheet.locator("textarea").fill("Space it out.");
     // Its close is the way back to the note, by the part he recalled; what he wrote waits for him.
-    // The page can stay out of reach for a moment after the sheet goes, and a focus asked for then is dropped (F-new-recall-focus).
+    // The page can stay out of reach for a moment after the sheet goes, and a focus asked for then is dropped (F2325).
     await page.evaluate(() => {
       const root = document.getElementById("root")!, inert = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "inert")!;
       Object.defineProperty(root, "inert", { configurable: true, get: () => inert.get!.call(root), set: (v) => {
