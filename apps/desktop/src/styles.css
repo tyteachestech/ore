@@ -3588,7 +3588,7 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 /* Taller than wide: doubled to outweigh the `.skill-name button` in the list above. */
 .phone :is(.phone-skill, .phone-skill-sheet) .head-tab-btn.head-tab-btn::after { inset: -10px -4px; }
 /* A tab grows with his text size: at the largest its name needs 38 px, more than the Mac's 34 (F2293). */
-.phone :is(.head-tab, .head-tab-after, .head-tab-btn) { height: auto; min-height: 34px; }
+.phone :is(.head-tab, .head-tab-btn) { height: auto; min-height: 34px; }
 /* The head's name and goal line are 44 pt rows of their own (Tyler 2026-11-29, F941): stacked closer, each one's
    unseen margin took taps from the next. */
 .phone :is(.phone-skill, .phone-skill-sheet) :is(.skill-name button, .skill-name input, .skill-goal) { min-height: 44px; } /* the name's rename field too (F2290: it was 43 pt, the goal line under it took the rest) */
