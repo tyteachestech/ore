@@ -13,11 +13,11 @@ function fake(over: (cmd: string) => { code?: number; out?: string } | undefined
     if (o) return { code: o.code ?? 0, out: o.out ?? "" };
     if (c === "git branch --show-current") return { code: 0, out: "claude/x" };
     if (c.endsWith("branch --show-current")) return { code: 0, out: "master" };
-    if (c === "gh pr view --json number -q .number") return { code: 0, out: "431" };
+    if (c.includes("/pulls?head=")) return { code: 0, out: "431" };
     if (c === "git rev-parse origin/master") return { code: 0, out: masters.length > 1 ? masters.shift()! : masters[0]! };
     if (c === "git rev-parse HEAD") return { code: 0, out: "h1" };
-    if (c.includes("/check-runs")) return { code: 0, out: "6" };
-    if (c.startsWith("gh pr view 431 --json mergeable")) return { code: 0, out: "MERGEABLE" };
+    if (c.includes("/check-runs")) return { code: 0, out: "test\tcompleted\tsuccess\ne2e\tcompleted\tskipped" };
+    if (c.startsWith("gh api repos/{owner}/{repo}/pulls/431 -q .mergeable")) return { code: 0, out: "true" };
     return { code: 0, out: "" };
   };
   return { sh, calls, setMasters: (m: string[]) => (masters = m) };
@@ -29,10 +29,10 @@ test("merges after green checks, then numbering, the placeholder check and its p
   const f = fake((c) => (c === "bun run ids" ? ((numbered = true), {}) : c === "git status --porcelain" && numbered ? { out: " M docs/reviews/findings.md" } : undefined));
   expect(await go(f.sh)).toBe(431);
   const at = (s: string) => f.calls.findIndex((c) => c.startsWith(s));
-  expect(at("gh pr checks 431")).toBeLessThan(at("bun run ids"));
+  expect(f.calls.findIndex((c) => c.includes("/check-runs"))).toBeLessThan(at("bun run ids"));
   expect(at("bun run ids")).toBeLessThan(at("bun packages/core/scripts/ids.ts --check"));
   expect(at("bun packages/core/scripts/ids.ts --check")).toBeLessThan(f.calls.findLastIndex((c) => c.startsWith("git push")));
-  expect(f.calls.findLastIndex((c) => c.startsWith("git push"))).toBeLessThan(at("gh pr merge 431 --squash --match-head-commit h1"));
+  expect(f.calls.findLastIndex((c) => c.startsWith("git push"))).toBeLessThan(at("gh api -X PUT repos/{owner}/{repo}/pulls/431/merge -f merge_method=squash -f sha=h1"));
   expect(f.calls.some((c) => c.includes("pull -q --ff-only"))).toBe(true);
 });
 
@@ -40,7 +40,7 @@ test("rows are numbered only once master holds still, so master moving during th
   const f = fake();
   f.setMasters(["m1", "m2", "m2", "m2"]);
   expect(await go(f.sh)).toBe(431);
-  const lastChecks = f.calls.findLastIndex((c) => c.startsWith("gh pr checks"));
+  const lastChecks = f.calls.findLastIndex((c) => c.includes("/check-runs"));
   expect(f.calls.filter((c) => c === "bun run ids").length).toBe(1);
   expect(f.calls.findIndex((c) => c === "bun run ids")).toBeGreaterThan(lastChecks);
 });
@@ -49,53 +49,54 @@ test("a placeholder left after numbering stops it before the numbers are pushed 
   const f = fake((c) => (c.endsWith("ids.ts --check") ? { code: 1, out: "findings.md: an unnumbered finding" } : undefined));
   await expect(go(f.sh)).rejects.toThrow("placeholder");
   expect(f.calls.findLastIndex((c) => c.startsWith("git push"))).toBeLessThan(f.calls.findIndex((c) => c.endsWith("ids.ts --check")));
-  expect(f.calls.some((c) => c.startsWith("gh pr merge"))).toBe(false);
+  expect(f.calls.some((c) => c.includes("/pulls/431/merge"))).toBe(false);
 });
 
 test("refuses without a review, from master, with uncommitted work, or while master is red", async () => {
   await expect(go(fake().sh, false)).rejects.toThrow("/code-review");
   await expect(go(fake((c) => (c === "git branch --show-current" ? { out: "master" } : undefined)).sh)).rejects.toThrow("not master");
   await expect(go(fake((c) => (c === "git status --porcelain" ? { out: " M a.ts" } : undefined)).sh)).rejects.toThrow("Commit");
-  const red = fake((c) => (c.startsWith("gh run list") ? { out: "https://github.com/x/runs/1" } : undefined));
+  const red = fake((c) => (c.includes("/actions/workflows/") ? { out: "https://github.com/x/runs/1" } : undefined));
   await expect(go(red.sh)).rejects.toThrow("red");
-  expect(red.calls.some((c) => c.startsWith("gh pr merge"))).toBe(false);
+  expect(red.calls.some((c) => c.includes("/pulls/431/merge"))).toBe(false);
 });
 
 test("refuses while master's last stress bench is red: it runs on master, not on PRs, so the next merge is where a slowdown stops", async () => {
-  const red = fake((c) => (c.startsWith("gh run list --workflow bench.yml") ? { out: "https://github.com/x/runs/2" } : undefined));
+  const red = fake((c) => (c.includes("/workflows/bench.yml/runs") ? { out: "https://github.com/x/runs/2" } : undefined));
   await expect(go(red.sh)).rejects.toThrow("bench");
-  expect(red.calls.some((c) => c.startsWith("gh pr merge"))).toBe(false);
+  expect(red.calls.some((c) => c.includes("/pulls/431/merge"))).toBe(false);
 });
 
 test("asks again just before merging: a stress run on master that ends red during the PR's checks stops it", async () => {
   let checked = false;
   const f = fake((c) => {
-    if (c.startsWith("gh pr checks")) return (checked = true), {};
-    if (c.startsWith("gh run list --workflow bench.yml") && checked) return { out: "https://github.com/x/runs/3" };
+    if (c.includes("/check-runs")) return (checked = true), undefined;
+    if (c.includes("/workflows/bench.yml/runs") && checked) return { out: "https://github.com/x/runs/3" };
   });
-  await expect(go(f.sh)).rejects.toThrow("gh run rerun");
-  expect(f.calls.some((c) => c.startsWith("gh pr merge"))).toBe(false);
+  await expect(go(f.sh)).rejects.toThrow("rerun-failed-jobs");
+  expect(f.calls.some((c) => c.includes("/pulls/431/merge"))).toBe(false);
 });
 
-test("waits for the pushed commit's checks to register before watching them", async () => {
+test("waits for the pushed commit's checks to register, then for all of them to finish, seen twice so a late workflow isn't missed", async () => {
   let n = 0;
-  const f = fake((c) => (c.includes("/check-runs") ? { out: String(n++ < 2 ? 0 : 3) } : undefined));
+  const f = fake((c) => (c.includes("/check-runs") ? { out: n++ < 2 ? "" : "test\tcompleted\tsuccess" } : undefined));
   expect(await go(f.sh)).toBe(431);
-  expect(f.calls.filter((c) => c.includes("/check-runs")).length).toBe(3);
+  expect(f.calls.filter((c) => c.includes("/check-runs")).length).toBe(4);
 });
 
 test("a cancelled run on master is skipped when asking whether master is red", async () => {
   const f = fake();
   await go(f.sh);
-  expect(f.calls.find((c) => c.startsWith("gh run list"))).toContain('"cancelled"');
+  expect(f.calls.find((c) => c.includes("/actions/workflows/"))).toContain('"cancelled"');
 });
 
 test("failed checks stop it, and master moving during the checks starts it again", async () => {
-  await expect(go(fake((c) => (c.startsWith("gh pr checks") ? { code: 1 } : undefined)).sh)).rejects.toThrow("checks failed");
+  const failing = fake((c) => (c.includes("/check-runs") ? { out: "test\tcompleted\tsuccess\ne2e (3/16)\tcompleted\tfailure" } : undefined));
+  await expect(go(failing.sh)).rejects.toThrow("checks failed: e2e (3/16)");
   const f = fake();
   f.setMasters(["m1", "m2", "m2", "m2"]);
   expect(await go(f.sh)).toBe(431);
-  expect(f.calls.filter((c) => c.startsWith("gh pr checks")).length).toBe(2);
+  expect(f.calls.filter((c) => c.includes("/check-runs")).length).toBe(4); // each pass sees them all done twice
 });
 
 test("after pushing the numbers it waits for GitHub to say the PR can merge again, rather than failing on not mergeable (#562)", async () => {
@@ -104,12 +105,12 @@ test("after pushing the numbers it waits for GitHub to say the PR can merge agai
   const f = fake((c) => {
     if (c === "bun run ids") return (numbered = true), {};
     if (c === "git status --porcelain" && numbered) return { out: " M docs/reviews/findings.md" };
-    if (c.startsWith("gh pr view 431 --json mergeable")) return { out: asked++ < 2 ? "UNKNOWN" : "MERGEABLE" };
+    if (c.endsWith("/pulls/431 -q .mergeable")) return { out: asked++ < 2 ? "null" : "true" };
     return undefined;
   });
   expect(await go(f.sh)).toBe(431);
   expect(asked).toBe(3);
-  expect(f.calls.findLastIndex((c) => c.startsWith("gh pr view 431 --json mergeable"))).toBeLessThan(f.calls.findIndex((c) => c.startsWith("gh pr merge")));
+  expect(f.calls.findLastIndex((c) => c.endsWith("/pulls/431 -q .mergeable"))).toBeLessThan(f.calls.findIndex((c) => c.includes("/pulls/431/merge")));
 });
 
 test("a command's answer is its stdout alone when it works: gh 2.106 writes a hint to stderr on `gh pr view`, which made the PR number NaN (F1239)", async () => {
@@ -123,16 +124,16 @@ test("a merge GitHub refuses after the rows were numbered takes the numbers back
   const f = fake((c) => {
     if (c === "bun run ids") return (numbered = true), {};
     if (c === "git status --porcelain" && numbered) return (numbered = false), { out: " M docs/reviews/findings.md" };
-    if (c.startsWith("gh pr merge") && !refusedOnce) return (refusedOnce = true), { code: 1, out: "Base branch was modified. Review and try the merge again." };
+    if (c.includes("/pulls/431/merge") && !refusedOnce) return (refusedOnce = true), { code: 1, out: "Base branch was modified. Review and try the merge again." };
     return undefined;
   });
   expect(await go(f.sh)).toBe(431);
-  const refused = f.calls.findIndex((c) => c.startsWith("gh pr merge"));
+  const refused = f.calls.findIndex((c) => c.includes("/pulls/431/merge"));
   const revert = f.calls.findIndex((c) => c === "git revert --no-edit HEAD");
   expect(revert).toBeGreaterThan(refused);
   expect(f.calls.slice(revert).findIndex((c) => c.startsWith("git push"))).toBeGreaterThan(0);
   expect(f.calls.filter((c) => c === "bun run ids").length).toBe(2);
-  expect(f.calls.filter((c) => c.startsWith("gh pr merge")).length).toBe(2);
+  expect(f.calls.filter((c) => c.includes("/pulls/431/merge")).length).toBe(2);
 });
 
 test("a merge refused for another reason also takes the numbers back, and says why it stopped (F885)", async () => {
@@ -140,9 +141,29 @@ test("a merge refused for another reason also takes the numbers back, and says w
   const f = fake((c) => {
     if (c === "bun run ids") return (numbered = true), {};
     if (c === "git status --porcelain" && numbered) return { out: " M docs/reviews/findings.md" };
-    if (c.startsWith("gh pr merge")) return { code: 1, out: "Pull request is not mergeable" };
+    if (c.includes("/pulls/431/merge")) return { code: 1, out: "Pull request is not mergeable" };
     return undefined;
   });
   await expect(go(f.sh)).rejects.toThrow("not mergeable");
   expect(f.calls.some((c) => c === "git revert --no-edit HEAD")).toBe(true);
+});
+
+test("waits while a check is still running, and asks GitHub only through `gh api`, the one gh command a cloud thread may run (#881, #898)", async () => {
+  let n = 0;
+  const f = fake((c) => (c.includes("/check-runs") ? { out: n++ < 3 ? "test\tcompleted\tsuccess\ne2e\tin_progress\t" : "test\tcompleted\tsuccess\ne2e\tcompleted\tsuccess" } : undefined));
+  expect(await go(f.sh)).toBe(431);
+  expect(f.calls.filter((c) => c.includes("/check-runs")).length).toBe(5);
+  expect(f.calls.filter((c) => c.startsWith("gh ") && !c.startsWith("gh api ")).length).toBe(0);
+});
+
+test("a red master names the PR already fixing it, or says to claim it, so two threads don't fix the same thing (#785, #787, #788)", async () => {
+  const red = (claimed: string) => fake((c) => (c.includes("/workflows/test.yml/runs") ? { out: "https://github.com/x/runs/9" } : c.includes("labels=master-red") ? { out: claimed } : undefined));
+  await expect(go(red("#788 Wait for the note to save before reloading").sh)).rejects.toThrow("Already being fixed in #788 Wait for the note");
+  await expect(go(red("").sh)).rejects.toThrow("open a draft PR labelled master-red");
+});
+
+test("no open PR for the branch stops it before anything is pushed", async () => {
+  const f = fake((c) => (c.includes("/pulls?head=") ? { out: "" } : undefined));
+  await expect(go(f.sh)).rejects.toThrow("No open PR");
+  expect(f.calls.some((c) => c.startsWith("git push"))).toBe(false);
 });
