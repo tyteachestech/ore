@@ -1105,7 +1105,10 @@ export function App() {
 
   /** Live sources filed under no skill, as the list's No skill filter counts them (`filters.ts`). */
   const looseOnes = useMemo(() => (items ?? []).filter((i) => !i.archived_at && !i.preview && !i.skills.length), [items]);
-  const loose = looseOnes.length > 0;
+  // Until the sources are read, as it was last time, like the skills under it: the row landing late moved every skill
+  // down as he clicked one, which opened the skill above it.
+  const loose = items ? looseOnes.length > 0 : load("ore.loose") === "1";
+  useEffect(() => void (items && save("ore.loose", loose ? "1" : "")), [items, loose]);
   /** The sidebar's No skill row: All sources, narrowed to the sources with no skill by the same tag the
    *  Filter button would put in the search, so what hides the rest is in sight and × lets it go. On a tab
    *  that holds none of them (they are all read, or the list is on Archived) it opens the tab that does. */

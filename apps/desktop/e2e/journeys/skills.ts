@@ -1,7 +1,7 @@
 import { existsSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { type Page } from "playwright";
-import { AGENTS, answered, awayAndBack, BRIDGE, duringReply, failNext, hold, isHeld, journey, loaded, openSource, ore, oreCalls, release, type Rigged, settled, TESTING, toRead, unhold, until } from "../harness";
+import { AGENTS, answered, awayAndBack, BRIDGE, duringReply, failNext, hold, isHeld, journey, loaded, openSource, ore, oreCalls, release, type Rigged, settled, TESTING, toRead, unhold, until, textFile } from "../harness";
 
 // F1621, F1734, F1927
 journey("All sources and a skill: a slow first read shows which lists are still loading (F1615)", async (page) => {
@@ -910,6 +910,25 @@ journey("Edit skill: a click outside with a name already taken stays open and sa
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "detached" });
   await settled(page);
+});
+
+journey("sidebar: the skills stay where they are while the sources are still being read at launch (F-new-sidebar-launch-shift)", async (page) => {
+  const made = (await ore("add", await textFile("loose.md", "# A loose page\n\nFiled under no skill."), "--no-enrich")) as { id: string };
+  try {
+    const learning = page.locator(".sidebar .side-item", { hasText: "Learning" }).first();
+    await page.reload();
+    await page.locator(".sidebar").getByRole("button", { name: "No skill", exact: true }).waitFor();
+    const at = await learning.boundingBox();
+    await page.addInitScript('window.__ORE_HOLD = { "ls --cached": Array(8).fill("manual"), "ls --all": Array(8).fill("manual") }');
+    await page.reload();
+    await learning.waitFor();
+    if ((await learning.boundingBox())!.y !== at!.y) throw new Error("the skills moved when the sources landed");
+    await unhold(page, "ls --cached");
+    await unhold(page, "ls --all");
+    await settled(page);
+  } finally {
+    await ore("archive", made.id);
+  }
 });
 
 journey("no skill: a pasted source opens with no picker, the sidebar's No skill row lists it, and its Importance is set from its menu, undone, and handed back to its skills", async (page) => {
