@@ -999,6 +999,54 @@ test("one failed share retried separately on the Mac and iPhone converges on one
 });
 
 describe("a library that lost its files", () => {
+  const withCards: Record<string, string> = { "skills.yaml": "skills: []\n" };
+  for (let i = 0; i < 12; i++) withCards[`cards/c${i}.md`] = `question: ${i}\n`;
+  const note = "items/2026/a/notes.md";
+  async function linked() {
+    const server = standIn();
+    const [mac, phone] = await devices(2, server.remote, [withCards]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    return { server, mac: mac!, phone: phone! };
+  }
+  const deletes = (server: ReturnType<typeof standIn>) => server.versions.filter((e) => e.blob === null).length;
+
+  test.each(["skills.yaml", "cards/"])("%s lost after the first look, during the pull, is never sent as deletes", async (lost) => {
+    const { server, mac, phone } = await linked();
+    // The folder was whole when sync started; it went while the Mac waited on the server.
+    mac.d.remote = { ...server.remote, changes: async (since) => {
+      for (const path of mac.map.keys()) if (path.startsWith(lost)) mac.map.delete(path);
+      return server.remote.changes(since);
+    } };
+    await expect(sync(mac.d)).rejects.toThrow(LIBRARY_GONE);
+    expect(deletes(server)).toBe(0);
+    await sync(phone.d);
+    expect(phone.text()).toEqual(withCards);
+  });
+
+  test("a note the pull just brought can't pass for a survivor of a lost folder", async () => {
+    const { server, mac, phone } = await linked();
+    mac.map.set(note, enc.encode("new note"));
+    await sync(mac.d);
+    phone.d.progress = () => {
+      for (const path of phone.map.keys()) if (path.startsWith("cards/")) phone.map.delete(path);
+    };
+    await expect(sync(phone.d)).rejects.toThrow(LIBRARY_GONE);
+    expect(deletes(server)).toBe(0);
+  });
+
+  test("the other device's own deletes, and a note with them, still arrive and pass on", async () => {
+    const { server, mac, phone } = await linked();
+    mac.map.set(note, enc.encode("keep this"));
+    await sync(mac.d);
+    // The note already synced from the Mac, so there it is a survivor: these deletes are his.
+    for (const path of mac.map.keys()) if (path.startsWith("cards/")) mac.map.delete(path);
+    await sync(mac.d);
+    await sync(phone.d);
+    expect(phone.text()).toEqual({ "skills.yaml": "skills: []\n", [note]: "keep this" });
+    expect(deletes(server)).toBe(12);
+  });
+
   test("an emptied library folder is never sent as deletes", async () => {
     const server = standIn();
     const start = { "skills.yaml": "skills: []\n", "cards/c1.md": "question: one\n", "items/2026/a/notes.md": "a note\n" };

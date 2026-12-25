@@ -232,22 +232,16 @@ const ROUNDS = 5;
 /** Brings this device and the server into step. `state` is changed in place: save it after, even on a throw. */
 export async function sync(device: Device): Promise<Result> {
   const result: Result = { conflicts: [], changed: 0 };
-  // A file that synced and is no longer listed is sent as a delete. A folder that lost everything (a volume not
-  // mounted, a restore cut off, a folder made again by `ore init`) would delete the library on every device, so it
-  // stops here, before a pull can write into it and make it look alive. Every library has skills.yaml and nothing
-  // in Ore removes it; `ore init` writes only top-level files, so a fresh folder holds none of the rest.
-  const known = Object.values(device.state.files).filter((f) => f.hash !== null);
-  const inFolders = known.filter((f) => f.path.includes("/"));
-  if (known.some((f) => f.path === SETTINGS) || inFolders.length >= MANY) {
-    const listed = new Set(await device.files.list());
-    if ((known.some((f) => f.path === SETTINGS) && !listed.has(SETTINGS)) || (inFolders.length >= MANY && !inFolders.some((f) => listed.has(f.path)))) throw new Error(LIBRARY_GONE);
-  }
+  // Checked before the pull, so a pull never writes into a lost folder and makes it look alive, and again on the
+  // listing push sends deletes from (F-new-sync-folder-rescan), against only these files (F-new-sync-arrival-masks-loss).
+  const before = new Set(Object.entries(device.state.files).filter(([, f]) => f.hash !== null).map(([id]) => id));
+  folderLost(device.state, before, await device.files.list());
   for (let round = 0; round < ROUNDS; round++) {
     await pull(device, result);
     // The next upload can replace the server's only current pointer to the other note. Keep it locally
     // before that PUT: after a lost reply, a fresh pull would see only our own edit (F1640).
     if (result.conflicts.some(notePath)) await device.checkpoint?.();
-    const again = await push(device, result);
+    const again = await push(device, result, before);
     if (!again) break;
     if (round === ROUNDS - 1) result.pending = true;
   }
@@ -257,6 +251,18 @@ export async function sync(device: Device): Promise<Result> {
   if (!result.pending) delete result.pending;
   if (!result.pending && !result.refused) device.state.lastComplete = Date.now();
   return result;
+}
+
+/** A file that synced and is no longer listed is sent as a delete. A folder that lost everything (a volume not
+ *  mounted, a restore cut off, a folder made again by `ore init`) would delete the library on every device, so sync
+ *  stops instead. Every library has skills.yaml and nothing in Ore removes it; `ore init` writes only top-level files,
+ *  so a fresh folder holds none of the rest. `before`: the files synced before this run. One a pull just wrote is no
+ *  sign the folder is there, and one the other device deleted is no longer expected. */
+function folderLost(state: State, before: Set<string>, list: string[]) {
+  const known = Object.entries(state.files).filter(([id, f]) => before.has(id) && f.hash !== null).map(([, f]) => f.path);
+  const inFolders = known.filter((p) => p.includes("/"));
+  const listed = new Set(list);
+  if ((known.includes(SETTINGS) && !listed.has(SETTINGS)) || (inFolders.length >= MANY && !inFolders.some((p) => listed.has(p)))) throw new Error(LIBRARY_GONE);
 }
 
 async function pull(d: Device, result: Result) {
@@ -414,9 +420,11 @@ async function put(d: Device, path: string, bytes: Uint8Array | null, before: Ui
 /** Sends every file that changed here since it last synced, deletes first, so one the server refuses for room
  *  never holds back the rest. False when all went (or were refused); true when another device won a race and its
  *  version was merged here, to send again. */
-async function push(d: Device, result: Result): Promise<boolean> {
+async function push(d: Device, result: Result, before: Set<string>): Promise<boolean> {
+  const list = await d.files.list();
+  folderLost(d.state, before, list);
   const here = new Map<string, string>();
-  for (const path of (await d.files.list()).filter(synced)) here.set(await fileId(d.keys, path), path);
+  for (const path of list.filter(synced)) here.set(await fileId(d.keys, path), path);
   const gone = Object.entries(d.state.files).filter(([id, f]) => f.hash !== null && !here.has(id)).map(([id]) => id);
   let again = false;
   for (const id of [...gone, ...here.keys()]) {
