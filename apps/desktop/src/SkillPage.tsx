@@ -23,7 +23,7 @@ import { DotRing } from "./Ring";
 import { Gem, GEM_WORD, gemCount, gemHint, GemRing, levelRing, levelWords, NearGoal, type GemKind } from "./Gem";
 import { change, valueChange } from "./change";
 import { addedAgain, importHistory } from "./import-actions";
-import { depthText, levelProgress, ore, opt, PHONE, type AddedSource, type Item, type PartRecall as Recalled, type Question, type Research, type Skill, type SkillStats } from "./ore";
+import { depthText, levelProgress, ore, opt, PHONE, type AddedSource, type Item, type PartRecall as Recalled, type Question, type Research, type Skill, type SkillStats, type Tab } from "./ore";
 import { AnswerBox, AskQuestion, announce, questionText, typedQuestion, useQuestionEdits, useQuestions } from "./Questions";
 import { SkillChip, SkillName } from "./Skills";
 import { Roll } from "./Roll";
@@ -42,7 +42,7 @@ import { store } from "./store";
 type Props = {
   skill: Skill;
   /** The Mac's page tabs beside Note (D437): which list of sources shows, whether Archived has any, how to change it, and the rows' details menu. */
-  sources?: { status: string; archived: boolean; go: (s: never, focusList?: boolean) => void; details: ReactNode };
+  sources?: { status: string; archived: boolean; go: (s: Tab, focusList?: boolean) => void; details: ReactNode };
   /** The sources' search (D203): what is typed narrows the list below; `keys` moves from the field into the rows. */
   search: { value: string; set: (v: string) => void; keys: (e: ReactKeyboardEvent<HTMLInputElement>) => void };
   targets: LinkTarget[];
@@ -228,7 +228,7 @@ export function SkillPage({ skill, sources, search, targets, blocked, onOpen, on
     // From the note, the list takes the keys: the note is leaving the page, and focus in it would fall to the window
     // (in WebKit a click gives the row he clicked no focus) (F2182).
     const fromNote = !!noteCol.current?.contains(document.activeElement) || document.activeElement === document.body;
-    if (v !== sources?.status || fromNote) sources?.go(v as never, fromNote);
+    if (v !== sources?.status || fromNote) sources?.go(v as Tab, fromNote);
   };
   const tabList: [string, string, string, "notes" | "go-toread" | "go-done" | undefined][] = [
     ["toread", "To read", "Sources to read", "go-toread"],
@@ -283,13 +283,6 @@ export function SkillPage({ skill, sources, search, targets, blocked, onOpen, on
         const ends = [...box.querySelectorAll<HTMLElement>(".question, .try-now, p.quiet")].map((r) => r.getBoundingClientRect().bottom).filter((b) => b <= limit + 2);
         if (ends.length) box.style.maxHeight = `${Math.round(Math.max(...ends) - top + 34)}px`;
       }
-    }
-    // The outline too: whole rows, the next one fading.
-    const list = el.querySelector<HTMLElement>(".skill-part-list");
-    const row = list?.querySelector<HTMLElement>(".skill-part")?.offsetHeight ?? 0;
-    if (list && row) {
-      list.style.maxHeight = "";
-      if (list.scrollHeight > list.clientHeight + 6) list.style.maxHeight = `${Math.floor((list.clientHeight - 22) / row) * row + 22}px`;
     }
     if (el.scrollTop >= head - 1) el.style.setProperty("--col-min", `${el.clientHeight - 32}px`);
     else if (el.scrollTop <= 0) el.style.setProperty("--col-min", "0px");
@@ -435,17 +428,6 @@ export function SkillPage({ skill, sources, search, targets, blocked, onOpen, on
   };
   const pinned = useRef(0);
   const [part, setPart] = useState(0);
-  // The current part stays in sight in a side column scrolled or too short to show it.
-  useEffect(() => {
-    const r = railRef.current;
-    const row = r?.querySelector<HTMLElement>(".skill-part[aria-current]");
-    const box = r?.querySelector<HTMLElement>(".skill-part-list");
-    if (!row || !box || box.matches(":hover")) return;
-    // Only the outline's own list moves: his try and questions stay where he put them.
-    const a = row.getBoundingClientRect(), b = box.getBoundingClientRect();
-    if (a.bottom > b.bottom) box.scrollTop += a.bottom - b.bottom + 28;
-    else if (a.top < b.top) box.scrollTop -= b.top - a.top + 28;
-  }, [part, railShown, narrow, tab]);
   const spy = (el: HTMLElement) => {
     if (pinned.current && Date.now() - pinned.current < 400) return;
     pinned.current = 0;

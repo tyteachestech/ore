@@ -201,8 +201,6 @@
 .dot-bar { display: flex; align-items: center; gap: 2px; height: 6px; border-radius: 0; background: none; overflow: visible; --fill: var(--c-green); }
 .dot-bar i { flex: none; width: 4px; height: 4px; border-radius: 50%; background: color-mix(in oklab, var(--bg-active), var(--text) 10%); transform: scale(0.65); }
 .dot-bar i.on { background: var(--fill); transform: none; }
-.home-meter.small { --fill: var(--paper); }
-.home-meter.small { display: flex; width: auto; height: 6px; background: none; overflow: visible; }
 .gem-ring-lv { font-weight: 400; }
 
 /* Selection in lists: neutral grey with a white bar on the left edge. */
