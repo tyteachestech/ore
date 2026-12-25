@@ -5223,7 +5223,7 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .part-compare li { overflow-wrap: anywhere; }
 .part-compare li + li { margin-top: 6px; }
 .part-compare li.left-out { border-radius: 4px; background: color-mix(in srgb, var(--skill, var(--accent)) 26%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--skill, var(--accent)) 26%, transparent); }
-.part-verdict { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
+.part-verdict, .part-compare .part-verdict { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
 .mac .skill-main.recall-main { grid-column: 3 / -1; }
 .mac.solo .skill-main.recall-main { grid-column: 2; }
 .part-acts .btn.ghost { background: none; color: var(--muted); }

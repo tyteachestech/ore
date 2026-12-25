@@ -294,6 +294,8 @@ journey("skill note Recall (D441): note and list hidden while he writes a part, 
     const out = page.locator(".part-compare li.left-out");
     await out.waitFor();
     if (!(await out.innerText()).startsWith("Confident mistakes get corrected hardest")) throw new Error(`marked as left out: ${await out.innerText()}`);
+    // The words that say a line was left out sit under that line's note, not under what he wrote (F2302).
+    if (!(await page.locator(".part-compare .pane.theirs .part-verdict").filter({ hasText: "marked this line as left out" }).count())) throw new Error("the left-out verdict is not under his note's lines");
     const next = page.getByRole("button", { name: "Next: recall Spacing" });
     const read = page.getByRole("button", { name: "Read about what you missed" });
     await until("with a line left out, reading about it is the way on, and takes the keys", () => read.evaluate((e) => e === document.activeElement));

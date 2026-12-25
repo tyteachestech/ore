@@ -255,9 +255,10 @@ export function PartRecall({ skill, part, lines, at, next, blocked, add, onRun, 
                 </li>
               ))}
             </ul>
+            {/* Under the lines it means, in the note's pane, not under what he wrote (F2302). */}
+            <p className="quiet part-verdict">{r.left_out.length ? `${r.ai ? "The AI" : "You"} marked ${r.left_out.length === 1 ? "this line" : "these lines"} as left out.` : r.ai ? "Nothing central left out." : "Nothing left out."}</p>
           </div>
         </div>
-        <p className="quiet part-verdict">{r.left_out.length ? `${r.ai ? "The AI" : "You"} marked ${r.left_out.length === 1 ? "this line" : "these lines"} as left out.` : r.ai ? "Nothing central left out." : "Nothing left out."}</p>
         <div className="part-acts">
           {addButton}
           {r.left_out.length ? (
