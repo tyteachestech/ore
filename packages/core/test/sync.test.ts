@@ -1,7 +1,7 @@
 // Ore Sync's core (docs/design/ore-sync.md): sealing, the merge, and devices syncing through a stand-in server.
 import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
-import { Away, Changed, LIBRARY_GONE, SyncError, emptyState, recoverNote, sync, type Device, type Entry, type Files, type Old, type Put, type Remote } from "../src/sync/client.ts";
+import { Away, Changed, LIBRARY_GONE, SyncError, checkedState, emptyState, recoverNote, sync, type Device, type Entry, type Files, type Old, type Put, type Remote } from "../src/sync/client.ts";
 import { restorable, restore } from "../src/sync/restore.ts";
 import { fileId, fromRecoveryCode, keysFrom, newLibraryKey, open, recoveryCode, seal } from "../src/sync/crypto.ts";
 import { merge, mergeLines } from "../src/sync/merge.ts";
@@ -1060,6 +1060,25 @@ describe("a library that lost its files", () => {
       return server.remote.changes(since);
     } };
     await expect(sync(phone!.d)).rejects.toThrow(LIBRARY_GONE);
+    expect(deletes(server)).toBe(0);
+    phone!.d.remote = server.remote;
+    await expect(sync(phone!.d)).rejects.toThrow(LIBRARY_GONE);
+    expect(deletes(server)).toBe(0);
+  });
+
+  test("files a pull cut off midway wrote into a lost folder are no sign it is there on the next sync", async () => {
+    const { server, mac, phone } = await linked();
+    for (let i = 0; i < 12; i++) mac.map.set(`items/2026/n${i}/notes.md`, enc.encode(`note ${i}`));
+    await sync(mac.d);
+    // The folder goes as the pull starts; the app is stopped (iOS suspends it) after twelve notes, the state saved.
+    phone.d.progress = (done) => {
+      if (done === 1) for (const path of phone.map.keys()) if (path.startsWith("cards/")) phone.map.delete(path);
+      if (done === 12) throw new Error("suspended");
+    };
+    await expect(sync(phone.d)).rejects.toThrow("suspended");
+    phone.d.state = checkedState(JSON.parse(JSON.stringify(phone.d.state)));
+    delete phone.d.progress;
+    await expect(sync(phone.d)).rejects.toThrow(LIBRARY_GONE);
     expect(deletes(server)).toBe(0);
   });
 
