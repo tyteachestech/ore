@@ -34,6 +34,61 @@ let launch = 0;
 const answer = (text: string) => ({ reply: "Answered " + text, citations: [], general: true, hint: false, exercise: null, card: null });
 const file = (text: string) => ({ kind: "text" as const, path: "files/" + text, name: text + ".txt" });
 
+for (const delay of ["clipboard read", "file copy"]) test(`Tutor: overlapping pastes keep the fourth file and refuse the fifth during a slow ${delay}`, async () => {
+  const lib = await tempLibrary();
+  const fourth = Promise.withResolvers<void>();
+  const copied: string[] = [], notices: string[] = [];
+  let clipboard: string[] = [];
+  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (call: string, { args = [] }: { args?: string[] } = {}) => {
+    if (call === "clipboard_files") {
+      const paths = clipboard;
+      if (delay === "clipboard read" && paths[0] === "four") await fourth.promise;
+      return paths;
+    }
+    if (call !== "ore") return null;
+    if (args[0] === "settings") return { library: lib.root };
+    if (args[0] !== "chat" || !args[1]?.startsWith("--attach=")) throw new Error("Unexpected command " + args);
+    const name = args[1].slice("--attach=".length);
+    copied.push(name);
+    if (delay === "file copy" && name === "four") await fourth.promise;
+    return { ...file(name), root: lib.root };
+  } } });
+  const { Tutor, useTutorChat }: typeof import("../src/Tutor") = await import("../src/Tutor?launch" + ++launch);
+  const { HintProvider } = await import("../src/Hint");
+  const noop = () => {};
+  const notify: Notify = message => { notices.push(message); return quiet(message); };
+  function Host() {
+    const chat = useTutorChat(notify);
+    return <HintProvider><Tutor chat={chat} docked={false} sources={[]} skills={[]} reading={null} selection={null} skillPage={null}
+      onTakeSelection={noop} onOpen={noop} onClose={noop} onWrite={noop} onQuiz={noop} onFit={noop} /></HintProvider>;
+  }
+  const slot = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(slot);
+  const paste = (...names: string[]) => act(async () => {
+    clipboard = names;
+    const event = Object.assign(new w.Event("paste", { bubbles: true, cancelable: true }), { clipboardData: { types: ["Files"], files: [] } });
+    slot.querySelector("textarea")!.dispatchEvent(event as unknown as Event);
+    expect(event.defaultPrevented).toBe(true);
+  });
+  try {
+    await act(async () => root.render(<Host />));
+    await paste("one", "two", "three");
+    await paste("four");
+    expect(copied).toEqual(delay === "file copy" ? ["one", "two", "three", "four"] : ["one", "two", "three"]);
+    await paste("five");
+    clipboard = [];
+    await act(async () => fourth.resolve());
+    expect([...slot.querySelectorAll(".tutor-chip-title")].map(el => el.textContent)).toEqual(["one.txt", "two.txt", "three.txt", "four.txt"]);
+    expect(copied).toEqual(["one", "two", "three", "four"]);
+    expect(notices).toEqual(["A message takes up to 4 files"]);
+  } finally {
+    fourth.resolve();
+    await act(async () => root.unmount());
+    slot.remove();
+    rmSync(lib.root, { recursive: true, force: true });
+  }
+});
+
 async function firstReply({ early = true, refuse, plain = false }: { early?: boolean; refuse?: "read" | "write"; plain?: boolean }) {
   let refused = false;
   const fail = () => {

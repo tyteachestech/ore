@@ -27,7 +27,7 @@ import { escTaken, Hint, onlyTabbed } from "./Hint";
 import { useSideWidth } from "./Notes";
 import { cancelOre, ore, oreJob, oreWith, opt, whileOut, type AttachedFile, type ChatFile, type ChatRow, type OpenedChat, type SettingsData, type SkillColor } from "./ore";
 import { is, type KeyId } from "./keys";
-import { errorText, kept, load, type Notify } from "./util";
+import { errorText, inOrder, kept, load, type Notify } from "./util";
 import { readingAt, readingNear } from "./Outline";
 import { Working } from "./Working";
 import { mentionMatches, pointedAt, type Mention } from "./mentions";
@@ -925,14 +925,19 @@ export function useTutorChat(notify: Notify) {
   /** Copies files into the library for the message he is writing (D189): paths (picked, or copied in Finder)
    *  or pasted bytes. One the tutor can't read is refused with the reason; at most four a message. */
   const [attaching, setAttaching] = useState(0);
+  const attachmentQueue = useId();
   type Attachment = string | { name: string; data: string };
   const attach = async (read: () => Promise<Attachment[]>, place: Place) => {
     // The file belongs to this message from the paste or picker, before the first byte is read.
     setAttaching(++copying.current);
     try {
-      await attachEach(await read(), place);
-    } catch (e) {
-      notify(errorText(e, "attach that"), "error");
+      // Read the clipboard now, before it changes. Check the limit and copy in paste order,
+      // even when the next read finishes first or the last slot is still being filled.
+      const files = read().catch((e) => {
+        notify(errorText(e, "attach that"), "error");
+        return [];
+      });
+      await inOrder(attachmentQueue, async () => attachEach(await files, place));
     } finally {
       setAttaching(--copying.current);
     }
