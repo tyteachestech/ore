@@ -544,8 +544,14 @@ export async function readCapped(res: Response, onProgress?: (got: number, of: n
   return out;
 }
 
+/** How long a page has to start answering (a big file then takes as long as it takes): a site that refuses apps
+ *  can hold the line open, and he watched Adding… for 95 s before a wrong reason (F2307). */
+const answerMs = () => Number(process.env.ORE_ANSWER_MS) || 30_000;
+
 async function get(url: string, host: string): Promise<Response> {
-  const res = await fetch(url, { headers: { "user-agent": UA }, redirect: "follow" }).catch(unreachable(host));
+  const quiet = new AbortController();
+  const timer = setTimeout(() => quiet.abort(new DOMException("No answer", "TimeoutError")), answerMs());
+  const res = await fetch(url, { headers: { "user-agent": UA }, redirect: "follow", signal: quiet.signal }).catch(unreachable(host)).finally(() => clearTimeout(timer));
   if (!res.ok) {
     // A refusal page says why: archive.today answers every app with a CAPTCHA under HTTP 429, which
     // waiting won't fix; a real 429 is a rate limit that will.

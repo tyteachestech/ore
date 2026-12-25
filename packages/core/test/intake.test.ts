@@ -596,6 +596,22 @@ describe("import coverage: web pages", () => {
     expect(md).not.toContain("|");
   });
 
+  test("F2307: a site that hangs up on Ore, or never answers, is refused with the browser as the next step, not the connection", async () => {
+    const lib = await tempLibrary();
+    globalThis.fetch = (async () => {
+      throw Object.assign(new TypeError("ECONNRESET: The socket connection was closed unexpectedly."), { code: "ECONNRESET" });
+    }) as unknown as typeof fetch;
+    await expect(addSource(lib, "https://www.mckinsey.com/insights/strategy")).rejects.toThrow("www.mckinsey.com hung up on Ore: some sites only answer a web browser. Open the page in your browser and add it from the browser");
+    // One that holds the line open is given up on, not waited on for minutes.
+    globalThis.fetch = ((_: string, init?: RequestInit) => new Promise((_ok, fail) => init?.signal?.addEventListener("abort", () => fail(init.signal!.reason)))) as unknown as typeof fetch;
+    process.env.ORE_ANSWER_MS = "50";
+    try {
+      await expect(addSource(lib, "https://www.mckinsey.com/insights/strategy")).rejects.toThrow("www.mckinsey.com didn’t answer Ore: some sites only answer a web browser.");
+    } finally {
+      delete process.env.ORE_ANSWER_MS;
+    }
+  });
+
   test("F2195: a Stack Exchange question: the question, then every answer under its author, votes and date", async () => {
     // stackoverflow-question.html: a real question's page (2026, CC BY-SA), cut to three of its answers, words rewritten.
     const url = "https://stackoverflow.com/questions/231767/what-does-the-yield-keyword-do-in-python";

@@ -6,7 +6,13 @@
  *  refused the link in its own words (Ore Cloud's guard on private addresses names its error "Refused"): those
  *  are kept, since the connection is not what is wrong (F764). */
 export const unreachable = (host: string) => (e: unknown): never => {
-  throw e instanceof Error && e.name === "Refused" ? e : new Error(`Couldn’t reach ${host}. Check your connection and try again.`);
+  if (e instanceof Error && e.name === "Refused") throw e;
+  // A site reached that hangs up, or never answers, refuses apps that aren't browsers (McKinsey, F2307): checking the
+  // connection would fix nothing.
+  const said = e instanceof Error ? `${(e as { code?: string }).code ?? ""} ${e.name} ${e.message}` : "";
+  if (/ECONNRESET|socket connection was closed|stream error|TimeoutError|timed? ?out/i.test(said))
+    throw new Error(`${host} ${/ECONNRESET|closed|stream/i.test(said) ? "hung up on Ore" : "didn’t answer Ore"}: some sites only answer a web browser. Open the page in your browser and ${FROM_TAB}, or paste its text here instead.`);
+  throw new Error(`Couldn’t reach ${host}. Check your connection and try again.`);
 };
 
 /** Below this many words a page is not something to read: a wall, a shell built in the browser. */
