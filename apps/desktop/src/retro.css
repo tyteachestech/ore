@@ -465,7 +465,7 @@ kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge:
 .phone .phone-sources .phone-thumb.none svg { width: 20px; height: 20px; }
 .phone .phone-sources:not(:has(img.thumb)) .phone-thumb.none { width: 24px; }
 
-/* The Mac's window after Ardia (D459, Tyler's pick of all three mocks, 2026-12-25): the places are tiles,
+/* The Mac's window after Ardia (D-new-ardia-look, Tyler's pick of all three mocks, 2026-12-25): the places are tiles,
    the open skill's row is raised in the page's own material, the window takes that skill's colour, and the
    Reader's page and side panel are two cards on it. A source beside the Feed's list, and one that failed to open,
    stay on the one panel. */

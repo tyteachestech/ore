@@ -45,7 +45,7 @@ Checked 2026-12-07 (license and last push on GitHub). Stars are a rough sign of 
 | AI chat, agents | [OpenBot](https://github.com/CopilotKit/OpenBot) | Agent UI, generative UI | React | MIT |
 | AI chat, agents | [assistant-ui](https://github.com/assistant-ui/assistant-ui) | Chat primitives: streaming, retries, branches | React library | MIT |
 | AI chat, agents | [Jan](https://github.com/janhq/jan) | AI chat in Tauri, model settings, local-first | Tauri + React | Apache-2.0 |
-| Mac app polish | [Ardia](https://github.com/ardia-browser/ardia) | A calm Mac window: pinned tiles, a tinted frame, the page as cards (D459) | Chromium, Rust (GPUI) | GPL-3.0 as shipped, ideas only |
+| Mac app polish | [Ardia](https://github.com/ardia-browser/ardia) | A calm Mac window: pinned tiles, a tinted frame, the page as cards (D-new-ardia-look) | Chromium, Rust (GPUI) | GPL-3.0 as shipped, ideas only |
 | Mac app polish | [Yaak](https://github.com/mountain-loop/yaak) | A polished Tauri Mac app: settings, toasts, ⌘K, updates | Tauri 2 + React | MIT |
 | Sync, encryption | [Notesnook](https://github.com/streetwriters/notesnook) | End-to-end encrypted sync of notes, conflicts | Electron + React, React Native | GPL-3.0, ideas only |
 | Sync, encryption | [Standard Notes](https://github.com/standardnotes/app) | End-to-end encrypted sync, key handling | React | AGPL, ideas only |

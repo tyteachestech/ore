@@ -319,7 +319,7 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
           {shortcut && <kbd aria-hidden="true">{shortcut}</kbd>}
         </button>
       </Hint>
-      {/* The places as a row of tiles over the skills (Ardia's pinned tiles, D459): each says its name on hover. */}
+      {/* The places as a row of tiles over the skills (Ardia's pinned tiles, D-new-ardia-look): each says its name on hover. */}
       <div className="side-places">
         <Hint text="Home" keys="home" side="bottom">
           <button className={`side-item side-main side-tile${home ? " on" : ""}`} aria-pressed={home} onClick={onHome}>

@@ -1144,7 +1144,7 @@ export function App() {
   const pageSkill = onSkillPage && (items ?? []).some((i) => i.skills.includes(skill)) ? skill : null;
   pageSkillRef.current = pageSkill ? skills.find((s) => s.id === pageSkill) : undefined;
   const sideSkill = !openItem ? skill : skill && openItem.skills.includes(skill) ? skill : (openItem.skills.find((k) => skills.some((s) => s.id === k)) ?? null);
-  // The window round the page takes the open skill's colour (D459), so he sees which skill he is in
+  // The window round the page takes the open skill's colour (D-new-ardia-look), so he sees which skill he is in
   // from the edge of his eye. Before paint: the page and its frame change as one.
   const frame = skills.find((s) => s.id === sideSkill)?.color;
   useLayoutEffect(() => {
