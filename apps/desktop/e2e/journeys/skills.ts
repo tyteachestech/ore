@@ -912,7 +912,7 @@ journey("Edit skill: a click outside with a name already taken stays open and sa
   await settled(page);
 });
 
-journey("no skill: its row is in the sidebar from the start of a launch, so the skills under it never move beneath a click (F-new-no-skill-jump)", async (page) => {
+journey("no skill: its row is in the sidebar from the start of a launch, so the skills under it never move beneath a click (F2325)", async (page) => {
   const side = page.locator(".sidebar");
   const noSkill = side.getByRole("button", { name: "No skill", exact: true });
   const skill = side.locator(".side-item", { hasText: "Learning" }).first();

@@ -555,7 +555,7 @@ describe("import coverage: web pages", () => {
     expect(b).not.toContain("Likes");
   });
 
-  test("F-new-web-powers: powers and indices keep their place, an ordinal and small print read as plain text, note marks stay marks", async () => {
+  test("F2324: powers and indices keep their place, an ordinal and small print read as plain text, note marks stay marks", async () => {
     const p = (s: string) => `<p>${s} and enough words around it that the page reads as an article, not a fragment of one.</p>`;
     const page = `<html><head><title>Raised</title></head><body><article><h1>Raised</h1>${[
       "A rate of 10<sup>−4</sup> per year",

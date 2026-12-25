@@ -1109,7 +1109,7 @@ export function App() {
   /** Live sources filed under no skill, as the list's No skill filter counts them (`filters.ts`). */
   const looseOnes = useMemo(() => (items ?? []).filter((i) => !i.archived_at && !i.preview && !i.skills.length), [items]);
   // At launch the skills show at once, from last time: a No skill row that came in later pushed them down a row
-  // under a click (F-new-no-skill-jump).
+  // under a click (F2325).
   const loose = looseOnes.length > 0 || (!sourcesReady && load(LAST_LOOSE) === "1");
   useEffect(() => {
     if (sourcesReady) save(LAST_LOOSE, loose ? "1" : "");
