@@ -13,7 +13,7 @@ A merge updates the source checkout only. The everyday Mac app changes only on a
   - It brings master in and pushes. Checks already green or running are kept, so a ship that was stopped can just be run again.
   - It refuses while master's last finished test or bench run is red.
   - It waits for every check, and reruns once one that died before any test ran.
-  - If master moved meanwhile, it brings it in and runs typecheck and `bun test` here, not the full checks again (D-new-merge-rules).
+  - If master moved meanwhile, it brings it in and runs typecheck and `bun test` here, not the full checks again (D459).
   - It numbers new decisions and findings, pushes the numbers and squash-merges.
 
   Never merge or run `bun run ids` by hand: hand merges skipped the numbering and left placeholders on master twice (#881, #898).
