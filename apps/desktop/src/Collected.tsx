@@ -269,15 +269,18 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
   );
   const row = (i: "keep" | "card" | "apply") => (a: Annotation) => {
     const text = i === "apply" ? markText(a, "apply") : i === "card" || a.point ? markText(a, "keep") : "";
+    // A plain highlight is its passage, with what he wrote on it under it (D64).
+    const note = i === "keep" && !text ? markText(a, "keep").trim() : "";
     const t = timeOf?.(a);
     const Glyph = ICON[i];
     return (
       <WithMenu key={`${i}-${a.id}`} hold actions={actions ? () => actions(a) : []}>
         <div className="cp-line">
-          <button className={`cp-row${a.point ? " point" : ""}`} onClick={() => onJump(a.id)}>
+          <button className={`cp-row${a.point ? " point" : ""}${note ? " noted" : ""}`} onClick={() => onJump(a.id)}>
             {!PHONE && <Glyph size={20} className={`cp-symbol ${i}`} aria-label={LABEL[i]} />}
             <span className="cp-text">{text || <Formulas text={passage(a)} />}</span>
             {t && <span className="cp-time">{t}</span>}
+            {note && <span className="cp-note">{note}</span>}
           </button>
           {actions && !PHONE && <MoreButton label="Highlight actions" actions={() => actions(a)} />}
         </div>
