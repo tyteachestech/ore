@@ -3697,7 +3697,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!PHONE) return;
     let timer = 0;
     // The bar waits for his finger to lift: come up under a long press still held, the lift lands on the bar and
-    // iOS runs the selection from there back to the start of the text (F2323).
+    // iOS runs the selection from there back to the start of the text (F-new-phone-long-press-low).
     let down = false;
     let waiting = false;
     const selected = () => {
@@ -3744,7 +3744,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   }, []);
   // The bar is drawn where a word low on the screen is: a long press there left the word and its handles under
   // the bar, where they can't be seen or dragged, and the next press on the word made a highlight
-  // (F2323). The page moves up until the selection's end and its handle are above the bar.
+  // (F-new-phone-long-press-low). The page moves up until the selection's end and its handle are above the bar.
   const touchBar = useRef<HTMLDivElement>(null);
   /** Until when a scroll is the page's own move, not his: it leaves the bar, the top bars and his way back alone. */
   const clearing = useRef(0);
