@@ -62,6 +62,7 @@ journey("try it: 4 marks a technique, the Forge makes it the one he is trying, e
   if (!(await now.innerText()).includes("I sit down to edit")) throw new Error("the line lost its cue");
   await now.getByRole("checkbox", { name: "I did it" }).click();
   await page.getByLabel("How did it go?").fill("Faster this time");
+  // Save, not "Again", Review's lowest rating: he looked for Save, clicked away and nothing was kept (F2312).
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByLabel("How did it go?").waitFor({ state: "detached" });
   await until("the second use is kept", async () => ((await ore("tries")) as { note?: string; uses?: unknown[] }[]).find((t) => t.note === PLAN)?.uses?.length === 2);

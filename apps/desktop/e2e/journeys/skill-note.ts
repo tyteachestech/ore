@@ -345,8 +345,10 @@ journey("skill note Recall (D441): note and list hidden while he writes a part, 
     await page.getByRole("button", { name: "End with a recap" }).click();
     const did = await page.locator(".recap-did li").allInnerTexts();
     if (!did[0]?.startsWith("Recalled Retrieval") || !did.some((d) => d.startsWith("Left out: “Confident mistakes"))) throw new Error(`the recap says: ${did.join(" | ")}`);
-    const ways = await page.getByRole("group", { name: "What next" }).locator(".recap-choice .t").allInnerTexts();
-    if (ways.at(-1) !== "Back to the note" || !ways.some((w) => w.startsWith("Review only Learning"))) throw new Error(`what next: ${ways.join(" | ")}`);
+    const choices = page.getByRole("group", { name: "What next" }).locator(".recap-choice .t");
+    await choices.filter({ hasText: "Review only Learning" }).waitFor(); // once it knows some are due (F2300)
+    const ways = await choices.allInnerTexts();
+    if (ways.at(-1) !== "Back to the note") throw new Error(`what next: ${ways.join(" | ")}`);
     await page.keyboard.press("Escape");
     await page.locator(".skill-note").waitFor();
     // In a window too narrow for the side column the recall keeps the note's column, not a gutter.

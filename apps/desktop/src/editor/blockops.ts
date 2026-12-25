@@ -245,12 +245,14 @@ export function turnInto(state: EditorState, b: Block, kind: Kind): Transaction 
 }
 
 /** Words selected in the block stay selected in what it becomes, as in Notion, so the key typed next replaces them:
- *  the caret went to the block's start (F2325). The block's words are the same text after. */
+ *  the caret went to the block's start (F2325). */
 function keepWords(state: EditorState, tr: Transaction) {
   const s = state.selection;
   if (!(s instanceof TextSelection) || s.empty || !s.$from.sameParent(s.$to) || !s.$from.parent.isTextblock) return;
   const $at = tr.selection.$from;
-  if (!$at.parent.isTextblock || !$at.parent.content.eq(s.$from.parent.content)) return;
+  const [now, was] = [$at.parent, s.$from.parent];
+  // The same words, as many places long: Code drops their bold.
+  if (!now.isTextblock || now.textContent !== was.textContent || now.content.size !== was.content.size) return;
   tr.setSelection(TextSelection.create(tr.doc, $at.start() + s.$from.parentOffset, $at.start() + s.$to.parentOffset));
 }
 
@@ -462,6 +464,7 @@ export function turnAtCaret(state: EditorState, kind: Kind): Transaction | null 
   while (lead && !lead.isTextblock && (isList(lead) || holds(lead))) lead = lead.firstChild;
   if (lead !== $from.parent) return null;
   const tr = turnInto(state, b, kind);
+  if (tr && !tr.selection.empty) return tr; // words he selected stay selected
   const $c = tr?.selection.$from;
   return tr && $c?.parent.isTextblock ? tr.setSelection(TextSelection.create(tr.doc, Math.min($c.start() + $from.parentOffset, $c.end()))) : tr;
 }

@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { readFileSync } from "node:fs";
 import { type Locator, type Page } from "playwright";
 import { $ } from "bun";
-import { AGENTS, doubleTap, askFieldIsPlain, fits44, itemFile, journey, keyboardUp, layout, longPassages, macChanges, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press as hold, slid, swipe, tap, TESTING, until, phoneTab, skillSheet } from "../harness";
+import { AGENTS, doubleTap, askFieldIsPlain, finger, fits44, itemFile, journey, keyboardUp, layout, longPassages, macChanges, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press as hold, slid, swipe, tap, TESTING, until, phoneTab, skillSheet } from "../harness";
 
 // iPhone sizes, not the Mac's (Tyler 2026-11-13, option A): list titles 17 pt, every tap 44 pt, the bar's buttons round.
 journey("phone: Finish comes straight after a source's text, with the room for the bars under it (F88)", async (page) => {
@@ -816,15 +816,8 @@ journey("phone: the highlight bar waits for a long press to lift (F2323)", async
   // A long press held a second on a word low on the screen: the bar came up under the finger still down, the lift
   // landed on the bar, and iOS ran the selection from the word back to the start of the text.
   await phoneSource(page, TESTING);
-  await until("the source has slid in", () => page.evaluate(() => !!document.elementFromPoint(120, innerHeight / 2)?.closest(".phone-reader .doc")));
-  const touch = (type: string, down: number) => page.evaluate(([type, down]) => {
-    const e = new Event(type as string, { bubbles: true });
-    const at = [{ identifier: 1, clientX: 120, clientY: 600, pageX: 120, pageY: 600, target: document.body }];
-    Object.defineProperty(e, "touches", { value: down ? at : [] });
-    Object.defineProperty(e, "changedTouches", { value: at });
-    document.querySelector(".phone-reader .doc")!.dispatchEvent(e);
-  }, [type, down] as const);
-  await touch("touchstart", 1);
+  await slid(page);
+  await finger(page, "touchstart", 120, 600);
   await page.evaluate(() => {
     const t = document.createTreeWalker(document.querySelector(".phone-reader .doc p")!, NodeFilter.SHOW_TEXT).nextNode() as Text;
     getSelection()!.setBaseAndExtent(t, 0, t, t.data.indexOf(" "));
@@ -832,7 +825,7 @@ journey("phone: the highlight bar waits for a long press to lift (F2323)", async
   await page.waitForTimeout(800);
   const bar = page.locator(".touch-highlight");
   if (await bar.count()) throw new Error("the highlight bar came up under a finger still held down");
-  await touch("touchend", 0);
+  await finger(page, "touchend", 120, 600);
   await bar.waitFor();
 }, "phone");
 
@@ -841,7 +834,7 @@ journey("phone: a word selected where the highlight bar shows is moved clear of 
   // so the selection couldn't be seen or changed, and a second press there made a highlight.
   await phoneSource(page, TESTING);
   const pane = page.locator(".phone-reader .reader-scroll");
-  await until("the source has slid in", () => page.evaluate(() => !!document.elementFromPoint(120, innerHeight / 2)?.closest(".phone-reader .doc")));
+  await slid(page);
   const was = await pane.evaluate((e) => e.scrollTop);
   // The system's selection, as a long press leaves it: the word 100 pt above the screen's foot, where the bar is drawn.
   const select = (up: number) => page.evaluate((up) => {

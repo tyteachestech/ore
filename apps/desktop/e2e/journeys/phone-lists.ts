@@ -2,7 +2,8 @@ import { type Locator, type Page, type Route } from "playwright";
 import { join } from "node:path";
 import { readdirSync, readFileSync } from "node:fs";
 import { addHighlight, createItem, openLibrary, setNotes } from "../../../../packages/core/src/index";
-import { AGENTS, fits44, itemFile, journey, keyboardUp, macChanges, pasteInto, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, press, settled, swipe, tap, TESTING, until, tapFact, phoneTab, skillSheet } from "../harness";
+import { AGENTS, fits44, itemFile, journey, keyboardUp, macChanges, pasteInto, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, press, settled, slid, swipe, tap, TESTING, until, tapFact, phoneTab, skillSheet } from "../harness";
+import { MAX_TYPE } from "../../src/phone/dynamic-type";
 
 journey("phone: Today still shows progress when the lists load before the goal (F1324)", async (page) => {
   await page.addInitScript("window.__ORE_SLOW = { today: 1800 }");
@@ -1962,11 +1963,11 @@ journey("phone: a skill's name being renamed keeps its size and place (F2324)", 
   await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
   const name = page.locator(".phone-full .skill-name button");
   await name.waitFor();
-  await page.waitForTimeout(400);
+  await slid(page);
   const size = (of: Locator) => of.evaluate((el) => getComputedStyle(el).fontSize);
   const goalAt = () => page.locator(".phone-full .skill-goal").evaluate((el) => Math.round(el.getBoundingClientRect().top));
   const field = page.locator(".phone-full .skill-name input");
-  for (const t of [1, 28 / 17]) {
+  for (const t of [1, MAX_TYPE]) {
     await page.evaluate((t) => document.documentElement.style.setProperty("--type", String(t)), t);
     const [was, at] = [await size(name), await goalAt()];
     await tap(page, name);

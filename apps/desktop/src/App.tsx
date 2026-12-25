@@ -593,7 +593,7 @@ export function App() {
   /** New sources go where he works: the skill whose page is open, or inside a source the skill it sits under in
    *  the sidebar (`sideSkill` below; F2314), else no skill. Never an archived one he isn't on the page of: a source
    *  filed there brings the skill back (D173). */
-  const filed = openId ? (items ?? []).find((i) => i.id === openId)?.skills.filter((k) => skills.some((s) => s.id === k && !s.archived)) : undefined;
+  const filed = openId ? [...(items ?? []), ...archived].find((i) => i.id === openId)?.skills.filter((k) => skills.some((s) => s.id === k && !s.archived)) : undefined;
   const here = !openId ? skill : skill && filed?.includes(skill) ? skill : filed?.[0];
   const addTo = here && skills.some((s) => s.id === here) ? here : null;
 

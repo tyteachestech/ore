@@ -652,9 +652,17 @@ function indexChanges(db: Database, lib: Library, scope: Scope) {
     if (now === undefined) return [...new Set([before ?? dir.slice(-26), ...(ID_END.test(dir) && !ids.has(dir.slice(-26)) ? [dir.slice(-26)] : [])])];
     return before !== undefined && before !== now && !ids.has(before) ? [now, before] : [now];
   };
+  const currentPaths = new Set(current.map((f) => f.path));
+  // A folder the scan could not list still owns its rows. Losing a source
+  // here also silently resets the priority and retention of its exercises.
+  const blocked = errors.map(({ path }) => join(lib.root, path));
+  const lost = (path: string) => !currentPaths.has(path) && !blocked.some((p) => path === p || path.startsWith(p + "/"));
+  // A removed folder's ids drop those sources from the queue and search, also when another folder holds one: that
+  // one's doc.md is read again, or its unchanged stamp would keep it out for good (F2221).
+  const gone = new Set([...known].filter(([path, f]) => f.kind === "doc" && lost(path)).flatMap(([path]) => idOf(dirname(path))));
   const own = current.filter((f) => {
-    const k = known.get(f.path);
-    return !k || k.stamp !== f.stamp;
+    const dir = dirname(f.path);
+    return known.get(f.path)?.stamp !== f.stamp || (f.kind === "doc" && (gone.has(dirs.get(dir)!) || gone.has(was.get(dir)!)));
   });
   // Search rows that carry their owner's name go again when it changes: a source's highlights and notes
   // with its doc.md (its title), the skills' notes with skills.yaml (their names), so the index is a rebuild's.
@@ -662,13 +670,9 @@ function indexChanges(db: Database, lib: Library, scope: Scope) {
   const skillsChanged = own.some((f) => f.path === paths.skills(lib));
   const mine = new Set(own);
   const changed = current.filter((f) => mine.has(f) || ((f.kind === "ann" || f.kind === "notes") && docs.has(dirname(f.path))) || (f.kind === "skill-notes" && skillsChanged));
-  const currentPaths = new Set(current.map((f) => f.path));
-  // A folder the scan could not list still owns its rows. Losing a source
-  // here also silently resets the priority and retention of its exercises.
-  const blocked = errors.map(({ path }) => join(lib.root, path));
   const removed: FileStat[] = [], stale: string[] = [];
   for (const [path, file] of known) {
-    if (currentPaths.has(path) || blocked.some((p) => path === p || path.startsWith(p + "/"))) continue;
+    if (!lost(path)) continue;
     // Review hasn't checked these files. Keep their hits until a full scan
     // can replace them, but invalidate the stamp when their owner changed.
     if (scope === "review") {
@@ -685,13 +689,6 @@ function indexChanges(db: Database, lib: Library, scope: Scope) {
       }
     }
     removed.push(file);
-  }
-  // A removed folder's id drops that source from the queue and search, also when another folder ending in the
-  // same id stays: that one is read again, or its unchanged stamp would keep it out for good (F2221).
-  const gone = new Set(removed.filter((f) => f.kind === "doc").flatMap((f) => idOf(dirname(join(lib.root, f.path)))));
-  if (gone.size) for (const f of current) {
-    const id = dirs.get(dirname(f.path));
-    if ((f.kind === "doc" || f.kind === "ann" || f.kind === "notes") && id && gone.has(id) && !changed.includes(f)) changed.push(f);
   }
   const report: SyncReport = { changed: changed.length, removed: removed.length, errors };
   return { version, checkedSearch, report, idOf, current, changed, removed, stale };

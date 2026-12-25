@@ -483,7 +483,7 @@ journey("add box: a skill found by typing and picked with ↵ closes the picker,
 // F2314: adding from inside a source filed under the skill picked in the sidebar started with no skill, so
 // every add from where he works needed Skill, type, ↵, Esc to file it there.
 journey("add: inside a source under the skill picked in the sidebar, Add starts with that skill (F2314)", async (page) => {
-  const sources = (await ore("ls")) as { title: string; skills: string[] }[];
+  const sources = (await ore("ls")) as { id: string; title: string; skills: string[] }[];
   const source = sources.find((s) => s.skills.includes("learning"))!;
   await page.locator(".sidebar div.side-item .side-main").filter({ hasText: "Learning" }).first().click();
   await toRead(page);
@@ -497,13 +497,27 @@ journey("add: inside a source under the skill picked in the sidebar, Add starts 
   } finally {
     await page.keyboard.press("Escape");
   }
+  // The source itself archived, opened from the skill's Archived tab: the sidebar still shows its skill.
+  await ore("archive", source.id);
+  try {
+    await page.reload();
+    await page.locator(".sidebar div.side-item .side-main").filter({ hasText: "Learning" }).first().click();
+    await toRead(page);
+    await page.locator(".skill-tabs").getByRole("tab", { name: "Archived" }).click();
+    await page.locator(".skill-page .row").filter({ hasText: source.title }).first().click();
+    await page.locator(".doc-head").waitFor();
+    await page.keyboard.press("Meta+KeyN");
+    await box.locator(".add-skills").filter({ hasText: "Learning" }).waitFor({ timeout: 3000 });
+    await page.keyboard.press("Escape");
+  } finally {
+    await ore("archive", source.id, "--undo");
+  }
   // Its only skill archived: a new source filed there would bring the skill back (D173), so Add starts with none.
   const only = sources.find((s) => s.skills.length === 1 && s.skills[0] !== "learning")!;
   await ore("skills", "archive", only.skills[0]!);
   try {
     await page.reload();
-    await page.getByRole("button", { name: /^All sources/ }).click();
-    await page.locator(".row").filter({ hasText: only.title }).first().click();
+    await openSource(page, only.title);
     await page.locator(".doc-head").waitFor();
     await page.keyboard.press("Meta+KeyN");
     await box.getByLabel("Link, file path or text").waitFor();

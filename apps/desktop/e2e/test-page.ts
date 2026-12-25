@@ -4,7 +4,7 @@ import type { Browser, BrowserContextOptions } from "playwright";
  *  sound settings, ambience meter, playback clock and end events still work in tests. */
 export async function newMutedPage(browser: Browser, options?: BrowserContextOptions) {
   // The page takes this process's zone by name: on a Mac, WebKit keeps the Mac's own whatever TZ says (F1439).
-  const page = await browser.newPage({ ...(process.env.TZ && { timezoneId: process.env.TZ }), ...options });
+  const page = await browser.newPage({ timezoneId: process.env.TZ || undefined, ...options });
   await page.addInitScript(() => {
     window.AudioContext = class extends AudioContext {
       constructor(options?: AudioContextOptions) {

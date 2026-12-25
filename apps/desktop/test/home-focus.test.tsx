@@ -1,47 +1,13 @@
 import { expect, test } from "bun:test";
+import { withRoot } from "./fixtures/root";
 import { quiet } from "./fixtures/stub";
 import { TooltipProvider } from "@radix-ui/react-tooltip";
-import { Window } from "happy-dom";
 import { act, useState } from "react";
-import { createRoot } from "react-dom/client";
 import { comingBackHome, Home } from "../src/Home";
-import { lastToday, rememberToday } from "../src/ReviewPick";
+import { rememberToday } from "../src/ReviewPick";
 import type { Item, Skill, Today } from "../src/ore";
 
-async function withHome(check: (w: Window, slot: HTMLDivElement, root: ReturnType<typeof createRoot>) => Promise<void>) {
-  const w = new Window();
-  const globals = [
-    "window", "document", "HTMLElement", "Element", "Node", "navigator", "localStorage", "CSS", "ResizeObserver", "MutationObserver",
-    "getComputedStyle", "addEventListener", "removeEventListener", "requestAnimationFrame", "cancelAnimationFrame",
-    "matchMedia", "IS_REACT_ACT_ENVIRONMENT",
-  ] as const;
-  const g = globalThis as Record<string, unknown>;
-  const previous = globals.map((key) => Object.getOwnPropertyDescriptor(g, key));
-  for (const key of globals) {
-    const value = (w as unknown as Record<string, unknown>)[key];
-    Object.defineProperty(g, key, {
-      configurable: true, writable: true,
-      value: key === "IS_REACT_ACT_ENVIRONMENT" ? true : typeof value === "function" && /^[a-z]/.test(key) ? value.bind(w) : value,
-    });
-  }
-  const remembered = lastToday();
-  const slot = document.createElement("div");
-  document.body.append(slot);
-  const root = createRoot(slot);
-  try {
-    await check(w, slot, root);
-  } finally {
-    await act(async () => root.unmount());
-    if (remembered) rememberToday(remembered);
-    await w.happyDOM.close();
-    globals.forEach((key, i) => {
-      if (previous[i]) Object.defineProperty(g, key, previous[i]!);
-      else delete g[key];
-    });
-  }
-}
-
-test("Home returns focus to a clicked source and falls back after skills load", () => withHome(async (w, slot, root) => {
+test("Home returns focus to a clicked source and falls back after skills load", () => withRoot(async (w, slot, root) => {
   const item = { id: "source", title: "Retrieval practice", status: "reading", type: "article", words: 300, skills: [] } as unknown as Item;
   let today = {
     goal_minutes: 10, goal_ms: 600_000, active_ms: 0, counts: true, due: 1,
@@ -71,7 +37,7 @@ const caughtUp = () => ({
   goal_minutes: 10, goal_ms: 600_000, active_ms: 0, counts: true, due: 0, skills: [], week: [], unreadable: [],
 } as unknown as Today);
 
-test("Home opens the newest active plan in its own Forge, even the day it was marked", () => withHome(async (w, slot, root) => {
+test("Home opens the newest active plan in its own Forge, even the day it was marked", () => withRoot(async (w, slot, root) => {
   const item = { id: "source", title: "Story spine", status: "done", type: "article", skills: ["writing", "video"] } as unknown as Item;
   const skills = [{ id: "video", name: "Video" }, { id: "writing", name: "Writing" }] as Skill[];
   const today = caughtUp();
@@ -100,7 +66,7 @@ test("Home opens the newest active plan in its own Forge, even the day it was ma
   expect(document.activeElement?.textContent).toContain(plan.note);
 }));
 
-test("Hide follows only this plan across visits. Undo and Show plan both restore it", () => withHome(async (w, slot, root) => {
+test("Hide follows only this plan across visits. Undo and Show plan both restore it", () => withRoot(async (w, slot, root) => {
   const skills = [{ id: "writing", name: "Writing" }] as Skill[];
   const item = { id: "source", title: "Story spine", status: "done", type: "article", skills: ["writing"] } as unknown as Item;
   const today = caughtUp();
@@ -136,7 +102,7 @@ test("Hide follows only this plan across visits. Undo and Show plan both restore
   expect([...new Set(calls)].sort()).toEqual(["today", "tries --now"]);
 }));
 
-test("Home keeps review, waiting, goal and rest days ahead of a try, and leaves out unavailable skills", () => withHome(async (w, slot, root) => {
+test("Home keeps review, waiting, goal and rest days ahead of a try, and leaves out unavailable skills", () => withRoot(async (w, slot, root) => {
   const skills = [{ id: "retired", name: "Retired", archived: true }] as Skill[];
   const base = caughtUp();
   let today = base;

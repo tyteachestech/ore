@@ -24,7 +24,7 @@ afterAll(async () => {
 const { createRoot } = await import("react-dom/client");
 const { TooltipProvider } = await import("@radix-ui/react-tooltip");
 const { useToast } = await import("../src/Toast");
-const { Did, TryPage, useTries } = await import("../src/Forge");
+const { TryPage, useTries } = await import("../src/Forge");
 
 async function editor() {
   const id = crypto.randomUUID();
@@ -224,19 +224,4 @@ for (const reject of [false, true]) test(`a queued plan save keeps the next draf
     await e.undo();
     expect(e.writes.at(-1)).toBe("Original");
   } finally { await e.close(); }
-});
-
-// F2312: after I did it, the box for how it went had one button, "Again", and he looked for Save, clicked away and
-// nothing was saved. "Again" is also Review's lowest rating. The button that keeps the use says Save.
-test("How did it go? saves with a button named Save, not Again (F2312)", async () => {
-  const host = document.createElement("div");
-  document.body.append(host);
-  const root = createRoot(host);
-  const t = { id: "t1", item: "book", note: "Ask Sam first", status: "open", rev: 1 } as never;
-  await act(async () => root.render(<TooltipProvider><Did t={t} onSave={async () => true} onClose={() => {}} /></TooltipProvider>));
-  const names = [...host.querySelectorAll("button")].map((b) => b.textContent);
-  await act(async () => root.unmount());
-  host.remove();
-  expect(names).toContain("Save");
-  expect(names).not.toContain("Again");
 });

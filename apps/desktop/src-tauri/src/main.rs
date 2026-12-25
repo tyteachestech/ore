@@ -637,6 +637,7 @@ fn set_app_menu(app: AppHandle, window: tauri::WebviewWindow, menus: Vec<Value>)
     }
     let e = |e: tauri::Error| e.to_string();
     let bar = Menu::new(&app).map_err(e)?;
+    let name = app.config().product_name.clone().unwrap_or_else(|| "Ore".into());
     for m in &menus {
         let sub = Submenu::new(&app, m["title"].as_str().unwrap_or(""), true).map_err(e)?;
         for it in m["items"].as_array().into_iter().flatten() {
@@ -650,14 +651,12 @@ fn set_app_menu(app: AppHandle, window: tauri::WebviewWindow, menus: Vec<Value>)
             // and the words he typed just before ⌘Q were lost (F15). This one exits through
             // `app.exit`, which does. The Dock's Quit and a logout still send `terminate:`.
             if it["predef"].as_str() == Some("quit") {
-                let name = app.config().product_name.clone().unwrap_or_else(|| "Ore".into());
                 let item = MenuItem::with_id(&app, "ore:quit", format!("Quit {name}"), true, Some("Cmd+Q")).map_err(e)?;
                 sub.append(&item).map_err(e)?;
                 continue;
             }
             // Brings the window back after ⌘W, as Mail's Message Viewer does (F1397).
             if it["predef"].as_str() == Some("main") {
-                let name = app.config().product_name.clone().unwrap_or_else(|| "Ore".into());
                 sub.append(&MenuItem::with_id(&app, "ore:main", format!("Open {name}"), true, None::<&str>).map_err(e)?).map_err(e)?;
                 continue;
             }
