@@ -39,7 +39,7 @@ import { Settings, useReminderAgent, type SettingsSection } from "./Settings";
 import { Shortcuts } from "./Shortcuts";
 import { SkillIcon } from "./IconPicker";
 import { Hint } from "./Hint";
-import { OnScreen, useLite } from "./Lite";
+import { LongList, OnScreen, useLite } from "./Lite";
 import { citeSources, copyCited } from "./cite";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { Boundary } from "./Boundary";
@@ -1369,7 +1369,7 @@ export function App() {
     if (neighbour) setCursor(lineKey(neighbour));
   }, [listView, lines, neighbour]);
   // Text matches arrive after the title matches: a new view, so they appear without rising as an Undo would.
-  useGlide(listRef, lines, `${listView}|${openId}|${q ? byText.length : ""}`);
+  const rowsDrawn = useGlide(listRef, lines, `${listView}|${openId}|${q ? byText.length : ""}`);
   const itemIds = useMemo(() => lines.flatMap((l) => (l.kind === "item" ? [l.item.id] : [])), [lines]);
   /** The picked sources still in view, in list order. */
   const many = useMemo(() => {
@@ -2211,7 +2211,7 @@ export function App() {
         onDragCancel={() => (setRowDrag(null), setPinDrop(null))}
       >
         {q && byTitle.length > 0 && byText.length > 0 && <div className="list-group">Title</div>}
-        {q ? byTitle.map((r) => row(r)) : lines.map(line)}
+        {q ? byTitle.map((r) => row(r)) : <LongList key={scrollAt} place={scrollAt} upTo={keyed && currentLine ? lines.indexOf(currentLine) : 0} onDrawn={rowsDrawn}>{lines.map(line)}</LongList>}
         {byText.length > 0 && <div className="list-group">In the text, highlights or notes</div>}
         {byText.map((r) => row(r))}
         {pinDrop && <div className="row-drop" style={{ left: pinDrop.left, top: pinDrop.y - 1, width: pinDrop.width }} />}

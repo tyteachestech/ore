@@ -175,9 +175,9 @@ export interface Today {
   unreadable: { dir: string; error: string }[];
 }
 
-function dayInputs(index: LibraryIndex, now: Date, { reviews, undone }: ReturnType<typeof reviewHistory>) {
+function dayInputs(index: LibraryIndex, now: Date, { reviews, undone }: ReturnType<typeof reviewHistory>, start = false) {
   const receipts = readSessions(index.lib);
-  return { reviews, undone, receipts, selected: selectDue(index, now, reviews, receipts), w: loadParams(index.lib) };
+  return { reviews, undone, receipts, selected: selectDue(index, now, reviews, receipts, { start }), w: loadParams(index.lib) };
 }
 
 export function today(lib: Library, now = new Date()): Today {
@@ -188,7 +188,7 @@ export function today(lib: Library, now = new Date()): Today {
  *  Use one clock, one index check and the same ratings for both. A later refresh checks again. */
 export function reviewOpening(lib: Library, now: Date, opts: QueueOptions) {
   return withReviewIndex(lib, undefined, (index, history) => {
-    const day = dayInputs(index, now, history);
+    const day = dayInputs(index, now, history, opts.start);
     const selection = opts.skills || opts.item || opts.early || opts.newLimit === false
       ? selectDueFrom(day.selected, opts)
       : day.selected;

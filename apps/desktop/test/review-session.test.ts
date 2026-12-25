@@ -442,7 +442,26 @@ test("closed before the session began: it ends at once, by its id, when it has",
   t.s.leave();
   t.waiting[0]!.land();
   await tick();
-  expect(t.calls).toEqual(["session start", "session end S1"]);
+  expect(t.calls).toEqual(["session start", "due --review --start --with-today --with-first", "session end S1"]);
+  expect(t.ids()).toBeNull();
+});
+
+test("the queue is asked for beside the session's start, and shown only once the session has its id", async () => {
+  const t = await open({ slow: ["session"] });
+  expect(t.calls).toEqual(["session start", "due --review --start --with-today --with-first"]);
+  expect(t.ids()).toBeNull();
+  t.waiting[0]!.land();
+  await tick();
+  expect(t.ids()).toEqual(["a", "b", "c"]);
+  // A queue that fails to load says so, and Try again keeps the one session.
+  const broken = await open({ slow: ["due"] });
+  broken.waiting[0]!.fail("Library busy");
+  await tick();
+  expect(broken.s.error).toBe("Library busy");
+  broken.s.begin();
+  broken.waiting[1]!.land();
+  await tick();
+  expect([broken.ids(), broken.wrote("session start").length]).toEqual([["a", "b", "c"], 1]);
 });
 
 test("left before rating anything: it closes with no end screen, and with nothing due it says why", async () => {

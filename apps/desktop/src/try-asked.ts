@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
-import type { Try } from "./ore";
+import { ore, type Try } from "./ore";
+import { pickArgs } from "./review-session";
 
 /** "Did you try it?" is asked about one try at most once a day, wherever it comes up (Review's check-in, D324, or
  *  Ten minutes' Your try, D442), and not in the days after he wrote how it went (F2301: in the learning-week
@@ -52,4 +53,35 @@ export const askable = (t: Pick<Try, "id" | "uses" | "done_at">, now = Date.now(
 export function useAskable(t: Pick<Try, "id" | "uses" | "done_at"> | undefined): boolean {
   useSyncExternalStore(listen, () => version);
   return !!t && askable(t);
+}
+
+/** Review's check-in comes once a day (D324). */
+const CHECKED_IN = "ore.try-checkin";
+export function checkedIn(): boolean {
+  try {
+    return localStorage.getItem(CHECKED_IN) === dayOf(Date.now());
+  } catch {
+    return false;
+  }
+}
+export function checkIn() {
+  try {
+    localStorage.setItem(CHECKED_IN, dayOf(Date.now()));
+  } catch {
+    // Asked again next session: no harm.
+  }
+}
+
+/** What he is trying now, asked for as What to review opens: the check-in holds the first exercise until it knows,
+ *  which on a big library was a quarter of the wait. Used once, for the pick it was read for, while it is fresh. */
+let ahead: { pick: string; at: number; plans: Promise<Try[]> } | null = null;
+const readPlans = (pick: string[] | null) => ore<Try[]>("tries", "--now", ...pickArgs(pick)).catch(() => []);
+export function plansAhead(pick: string[] | null) {
+  if (!checkedIn()) ahead = { pick: JSON.stringify(pick), at: Date.now(), plans: readPlans(pick) };
+}
+/** The plans in `pick`; none if they can't be read, which must not hold up a review. */
+export function plansFor(pick: string[] | null): Promise<Try[]> {
+  const had = ahead;
+  ahead = null;
+  return had?.pick === JSON.stringify(pick) && Date.now() - had.at < 60_000 ? had.plans : readPlans(pick);
 }

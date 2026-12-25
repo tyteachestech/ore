@@ -8,6 +8,7 @@ import { more } from "./more";
 import { Trap } from "./Trap";
 import { PHONE, type Skill, type Today } from "./ore";
 import { letDown, sheetLayer, useSwipeDown } from "./phone/sheet";
+import { plansAhead } from "./try-asked";
 import { load, save } from "./util";
 import { NO_SKILL } from "../../../packages/core/src/no-skill";
 import { localDay } from "../../../packages/core/src/ids";
@@ -93,9 +94,15 @@ export function ReviewPick({ today, skills, onStart, onClose }: {
     setOn((cur) => ([...cur].every((id) => ids.includes(id)) ? cur : new Set([...cur].filter((id) => ids.includes(id)))));
   }, [shown]);
   const picked = rows.map((r) => r.skill.id).filter((id) => on.has(id));
+  const pick = picked.length === rows.length ? null : picked;
+  const opened = useRef(pick);
+  useEffect(() => {
+    let live = true;
+    queueMicrotask(() => live && plansAhead(opened.current)); // not for Strict Mode's discarded mount
+    return () => void (live = false);
+  }, []);
   const start = () => {
     if (!picked.length) return;
-    const pick = picked.length === rows.length ? null : picked;
     savePick(pick);
     onStart(pick);
   };

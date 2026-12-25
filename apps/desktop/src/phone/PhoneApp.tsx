@@ -14,7 +14,7 @@ import { AddLink, WaitingLinks, macOnly, retryMessage, type Followed, type Waiti
 import { PhoneFeed } from "./Feed";
 import { closeFeedPost, feedProof, type FeedPost } from "../feed-actions";
 import { useHorizontalDrag, useRowSwipe } from "./row-swipe";
-import { OnScreen } from "../Lite";
+import { LongList, OnScreen } from "../Lite";
 import { usePullToSearch } from "./pull-search";
 import { EmptyStart, Home, rowLine } from "../Home";
 import type { Sub } from "../Forge";
@@ -331,21 +331,23 @@ function CourseRow({ id, line, onCourse, menu }: { id: string; line: Extract<Lin
 
 /** The list stays mounted behind the Reader for its Back swipe. Avoid rebuilding hundreds
  *  of inert rows while reading. Back always renders with current data and handlers. */
-const Rows = memo(function Rows({ lines, row, onOpen }: { lines: Line[]; row: RowActions; onOpen: (id: string) => void }) {
+const Rows = memo(function Rows({ lines, row, onOpen, place }: { lines: Line[]; row: RowActions; onOpen: (id: string) => void; place?: string }) {
   // Keep every title, selection and button available to VoiceOver and scroll restoration.
   // As on the Mac, only build the heavy context menus as their rows approach the screen.
   const list = useId();
   return (
     <ul>
-      {lines.map((l, i) => {
-        const key = l.kind === "course" ? `course:${l.id}` : l.item.id;
-        const id = `${list}-${key}`;
-        return (
-          <OnScreen id={id} key={key} full={i < 24}>
-            {l.kind === "course" ? <CourseRow id={id} line={l} onCourse={row.course} menu={row.courseMenu} /> : <SwipeRow id={id} item={l.item} row={row} onOpen={onOpen} />}
-          </OnScreen>
-        );
-      })}
+      <LongList place={place}>
+        {lines.map((l, i) => {
+          const key = l.kind === "course" ? `course:${l.id}` : l.item.id;
+          const id = `${list}-${key}`;
+          return (
+            <OnScreen id={id} key={key} full={i < 24}>
+              {l.kind === "course" ? <CourseRow id={id} line={l} onCourse={row.course} menu={row.courseMenu} /> : <SwipeRow id={id} item={l.item} row={row} onOpen={onOpen} />}
+            </OnScreen>
+          );
+        })}
+      </LongList>
     </ul>
   );
 }, (_prev, next) => next.row.behindReader);
@@ -387,7 +389,7 @@ function ShelfCard({ line, row, onOpen }: { line: Line; row: RowActions; onOpen:
 }
 
 /** Sources by To read and Done, as one list; `flat`: as given, no sections or courses (Archive, a course's lessons). */
-function SourceList({ title, items, onOpen, row, head, tools, flat, filters = [], empty = "Nothing here yet. Add one with +.", onAdd }: { title?: string; items: Item[] | null; onOpen: (id: string) => void; row: RowActions; head?: ReactNode; /** At the title's right: Filter and Select. */ tools?: ReactNode; flat?: boolean; filters?: Filter[]; empty?: ReactNode; /** An empty library's list opens on the mole and its button, as the Mac's All sources does (D449). */ onAdd?: () => void }) {
+function SourceList({ title, items, onOpen, row, place, head, tools, flat, filters = [], empty = "Nothing here yet. Add one with +.", onAdd }: { title?: string; items: Item[] | null; onOpen: (id: string) => void; row: RowActions; /** Where its scroll is kept (LibraryPage). */ place?: string; head?: ReactNode; /** At the title's right: Filter and Select. */ tools?: ReactNode; flat?: boolean; filters?: Filter[]; empty?: ReactNode; /** An empty library's list opens on the mole and its button, as the Mac's All sources does (D449). */ onAdd?: () => void }) {
   // Pinned first, in the order they were pinned, as on the Mac's lists; then the latest touched.
   const sorted = [...(items ?? [])].sort(toReadOrder);
   return (
@@ -402,7 +404,7 @@ function SourceList({ title, items, onOpen, row, head, tools, flat, filters = []
       ) : !items.length ? (
         <p className="phone-empty">{empty}</p>
       ) : flat ? (
-        <Rows lines={(items ?? []).map((item) => ({ kind: "item", item }))} row={row} onOpen={onOpen} />
+        <Rows lines={(items ?? []).map((item) => ({ kind: "item", item }))} row={row} onOpen={onOpen} place={place} />
       ) : (
         ([
           ["To read", linesOf(sorted, "toread", filters)],
@@ -411,7 +413,7 @@ function SourceList({ title, items, onOpen, row, head, tools, flat, filters = []
           lines.length ? (
             <section key={label}>
               <h2>{label}</h2>
-              <Rows lines={lines} row={row} onOpen={onOpen} />
+              <Rows lines={lines} row={row} onOpen={onOpen} place={place} />
             </section>
           ) : null,
         )
@@ -1464,6 +1466,7 @@ function LibraryApp() {
                 items={shownItems}
                 onOpen={open}
                 row={row}
+                place="phone:sources"
                 filters={filters}
                 tools={
                   <>
@@ -1524,6 +1527,7 @@ function LibraryApp() {
               items={childItems}
               onOpen={open}
               row={row}
+              place={`phone:${child}`}
               flat={child === "archive"}
               tools={select(childItems)}
               empty={child === "archive" ? "Nothing archived. Swipe a source left to archive it." : undefined}
