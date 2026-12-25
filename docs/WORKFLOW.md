@@ -7,7 +7,7 @@ A merge updates the source checkout only. The everyday Mac app changes only on a
 - **Review first.**
   - Run `/code-review` on the diff and fix what it confirms.
   - A risky PR also gets `.claude/skills/second-review/` and merges only on its approval. Risky means the library's file format, sync, Ore Cloud, sign-in, a migration, or anything that deletes or rewrites library files. Why: these are where a missed bug costs his data (the sync incident of 2026-12-07). Reopen it if the second review finds nothing in its first ten PRs.
-- **Tyler questions a PR.** Make it a draft at once (`gh api -X POST repos/tyteachestech/ore/pulls/<n>/ccr/convert_to_draft`). Mark it ready only once his question is settled. Why: a thread merges on green, so a PR he pushed back on could land mid-answer.
+- **Tyler questions a PR.** Make it a draft at once: `gh pr ready --undo <n>` on the Mac, `gh api -X POST repos/tyteachestech/ore/pulls/<n>/ccr/convert_to_draft` in a cloud thread. Mark it ready only once his question is settled. If it can't be made a draft, it doesn't merge until he has his answer. Why: a thread merges on green, so a PR he pushed back on could land mid-answer.
 - **Old work.** Before reviving an old PR, branch or parked thread, run `.claude/skills/catch-up/`.
 - **Merge with `bun run ship --reviewed`** from the PR's worktree (`packages/core/scripts/ship.ts`), on the Mac or in the cloud; it speaks to GitHub only through `gh api`.
   - It brings master in and pushes. A PR that is green already keeps its green.
@@ -33,7 +33,7 @@ A merge updates the source checkout only. The everyday Mac app changes only on a
 ## Development and Nightly
 - **Disposable everything.** Use a worktree and a disposable library. `bun run app:build` builds a Mac bundle in the Cargo target.
 - **Nightly for checks.** [Ore Nightly](guides/nightly.md) has its own bundle id, build folder and scratch library; its result leaves the everyday app alone.
-- **Pulls, commits and merges never touch either device.**
+- **Pulls, commits and merges never touch either device.** Pause pulls while Tyler or a tester is using the checkout.
 
 ## Promote, roll back, publish
 - **Promote the Mac build.** From a clean `~/Developer/ore` on master, on an idle Mac with the display unlocked, run `bun run app:promote "$(git rev-parse HEAD)"`. Quit Ore and keep the Nightly window visible and uncovered while it measures. `--check` verifies without installing.
@@ -42,7 +42,7 @@ A merge updates the source checkout only. The everyday Mac app changes only on a
   - It swaps the app atomically, keeping the old one for `bun run app:rollback <sha>`.
 
   Every step: [promote.md](guides/promote.md).
-- **Publish Ore Cloud.** Merging doesn't change the live service. Actions → cloud-deploy → Run workflow, with the full master SHA, only when publishing is intended ([deploy guide](../packages/cloud/README.md#deploy)).
+- **Publish Ore Cloud.** Merging doesn't change the live service. Actions → cloud-deploy → Run workflow, with the full master SHA, only when publishing is intended ([deploy guide](../packages/cloud/README.md#deploy)). First recheck that the clients already in use support the change. It needs that commit's test, bench and cloud image runs: start the bench or image workflow on master yourself if the commit didn't.
 - **The iPhone.**
   - Use the Simulator for testing.
   - `bun run phone:install --install` in `~/Developer/ore` on master, when Tyler asks (D433, amended 2026-12-16; no way back is kept).

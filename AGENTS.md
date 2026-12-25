@@ -25,26 +25,21 @@ What someone learns from imports as fully as possible: web articles, video, podc
 
 ## Rules
 - **Smallest complete solution.** No speculative features or abstractions.
-- **Build on what exists (Tyler, 2026-12-07).** Before a major build (a new screen or system, or over a day's work), look first:
-  - a library that already does it;
-  - how one or two projects in `docs/references.md` built it (read their code);
-  - shipped apps on Mobbin;
-  - a skill for the process.
-
-  The PR's `Built on:` line names what it took. Copy only permissive code. AGPL and GPL projects are ideas only, because the iPhone bundles the app's code. Why: threads kept rebuilding what proven projects had solved. Reopen it if `Built on:` turns into boilerplate, or if references keep pulling designs off course (`docs/references.md`).
+- **Build on what exists (Tyler, 2026-12-07).** Before a major build (a new screen or system, or over a day's work), look first: a library that does it, how one or two projects in `docs/references.md` built it (read their code), shipped apps on Mobbin, a skill for the process.
+  The PR's `Built on:` line names what it took. Copy only permissive code. AGPL and GPL projects are ideas only, because the iPhone bundles the app's code. Why: threads kept rebuilding what proven projects had solved. Reopen it if `Built on:` turns into boilerplate or references pull designs off course.
 - **The library's files are canonical; `.index` is disposable.** The UI and agents write to the library only through `packages/core` or the `ore` CLI.
 - **One FSRS implementation (ts-fsrs).** Priority never alters FSRS math (D22). The AI never sets the recorded rating (D21). AI output records vendor, model and prompt version.
 - **No streaks, XP, quotas, badges or leaderboards (D23).**
 - **Licenses (D120).** Ore is AGPL-3.0-or-later.
   - A dependency, and its model weights, is MIT, BSD, ISC, Apache-2.0, MPL-2.0, LGPL, GPL-3.0 or AGPL-3.0: never GPL-2.0-only, proprietary, non-commercial or license-key (tldraw).
-  - The iPhone bundles only permissive code; GPL tools run on the Mac and reach it through sync. Big tools (Python, ML models) are optional Mac downloads.
+  - The iPhone bundles only permissive code; GPL tools run on the Mac and reach it through sync. Big tools (Python, ML models) are optional Mac downloads, never needed to add or open a source.
 - **Keep `bun test` green and the repo buildable after every change.** Test anchoring, queue order, review replay and frontmatter round-trips. CI runs typecheck, tests, the build and the journeys (a docs-only PR skips the journeys). Never merge red.
   - A flaky test is a real race until shown otherwise. Give it a findings row and find the cause (`triage-report` step 3), never a rerun, a retry or a skip. (`ship` reruns once a check that died in setup.)
 - **A bug fix starts with a test that fails without it.** Watch it fail, then fix.
   - The test goes where its kind would be caught next time (core test, intake case, journey). If none can reach it (a macOS-only API, pixels), say why in the PR.
   - Every bug found gets a row in `docs/reviews/findings.md` (read it before a sweep; the `triage-report` skill). Hunt none that `bun run claims <id or words>` lists. A new row is `F-new-<slug>`. The PR that fixes it sets the row to `fixed #PR` with its guard, and shows the test's red and green runs.
   - Never number a row or a decision yourself: `bun run ship` does it at merge.
-- **Journeys come out as well as go in (Tyler, 2026-12-06, `docs/reviews/2026-12-06-e2e-audit.md`).** A journey stays only while it is the only test that fails on some planted bug, reaches a screen nothing else reaches, or checks what a unit test can't see (focus, a toast's words, VoiceOver). A refactor that moves a family of bugs into a module with headless tests plants them there and deletes the journeys it made redundant (`docs/guides/e2e.md`). Why: journeys are the slowest checks and were only ever added. Reopen it if a bug reaches Tyler that a deleted journey would have caught.
+- **Journeys come out as well as go in (Tyler, 2026-12-06, `docs/reviews/2026-12-06-e2e-audit.md`).** A journey stays only while it is the only test that fails on some planted bug, reaches a screen nothing else reaches, or checks what a unit test can't see (focus, a toast's words, VoiceOver, one screen reaching another). A refactor that moves a family of bugs into a module with headless tests plants them there and deletes the journeys it made redundant (`docs/guides/e2e.md`). Why: journeys are the slowest checks and were only ever added. Reopen it if a bug reaches Tyler that a deleted journey would have caught.
 - **Intake (D96).** A new content type, or a fix to how one imports, lands with all of these:
   - a saved example in `packages/core/test/fixtures/intake/` we may share (openly licensed, written for Ore, or markup with its words rewritten by `rewrite-page.ts`);
   - a case in `test/intake.test.ts` (title, author, date, phrases start to end, headings, images, code);
@@ -59,7 +54,7 @@ What someone learns from imports as fully as possible: web articles, video, podc
 - **Review pictures stay out of git (they made the repo 1.1 GB).** Put them in the project's shared files and link them. A picture a test reads lives beside its test.
 - **Ship by `docs/WORKFLOW.md`.**
   - Once `/code-review` is clean, `bun run ship --reviewed` merges on green, on the Mac and in the cloud.
-  - Everyday builds change only through `app:promote`. Use Nightly for testing.
+  - Everyday builds change only through `app:promote`. `app:build` and Nightly are for testing.
   - A physical iPhone install happens only when Tyler asks (D433). His yes in the project chat counts as asking.
   - `~/Developer/ore` stays on `master`, and branches live in worktrees. Git housekeeping is yours, never Tyler's.
 
@@ -91,9 +86,8 @@ bun run lint                # oxlint, React's rules of hooks (CI runs it)
 bun run golden:update       # rewrite test/golden/*.md after an import change you mean; read the diff
 bun run e2e                 # journeys in WebKit on a seeded mock library: docs/guides/e2e.md
 bun run bench               # speed of the built app on 950 sources; --stress: the stress library (docs/guides/bench.md)
-bun run release:check       # the built app under the release CSP, in WebKit
+bun run release:check       # the built app (`bun run --cwd apps/desktop build` first) under the release CSP
 ORE_LIBRARY=/tmp/lib ore init   # scratch library, never ~/Ore (PATH: `bun link` in packages/cli)
-bun run app:build           # local Mac build only
 bun run app:promote <sha>   # deliberate Mac upgrade (--check to verify only); app:rollback <sha> undoes it
 ```
 - **Evals** (`bun run eval:*`, each with its guide in `docs/guides/`) spend AI usage or read live sites: run them by hand, never in CI.

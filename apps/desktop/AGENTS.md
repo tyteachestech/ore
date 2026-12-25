@@ -13,8 +13,8 @@ Read with the root `AGENTS.md`. These apply to every change to the app's screens
 - **Style.** Read `docs/design/signature-style.md` (D129) and `DESIGN.md` (tokens, states, "Style rules", "Motion") before style work:
   - one level of boxes, with no line round a raised surface unless a line does a job space can't (D451);
   - round dots only where they mean something (D183);
-  - Geist for the interface, mono only for numbers, code and keys (D409), Charter for a source's text;
-  - colour only for intents, skills, progress and focus;
+  - Geist for the interface (system font for notes), mono only for numbers, code and keys (D409), Charter for a source's text;
+  - colour only for intents, skills, progress and focus (and the colours he picks for his note text);
   - one `paper` primary per view.
 
   CI fails on a new style finding (`style-check.ts`, `impeccable-gate.ts`; `--update` accepts one, say why in the PR).
