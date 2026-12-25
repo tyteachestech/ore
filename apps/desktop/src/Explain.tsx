@@ -191,7 +191,7 @@ export const Explain = forwardRef<HTMLDivElement, ExplainProps>(function Explain
       setActive((a) => (a === null ? (e.key === "ArrowDown" ? 0 : list.length - 1) : Math.max(0, Math.min(list.length - 1, a + (e.key === "ArrowDown" ? 1 : -1)))));
     } else if (e.key === " " && plain && active !== null && list[active]) {
       take();
-      toggle(list[active]!.url);
+      toggle(list[active].url);
     } else if (plain && e.key !== "Tab") e.stopPropagation(); // the reader's keys wait until the list closes
   };
 

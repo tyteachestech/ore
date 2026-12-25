@@ -116,7 +116,7 @@ export function kept<V>(key: string, retentionMs = DRAFT_MS): Kept<V> {
         if (!Array.isArray(row)) continue;
         const [id, e] = row;
         if (typeof id !== "string" || !e || typeof e !== "object" || typeof e.at !== "number") continue;
-        if ("v" in e) out.set(id, e as unknown as Stamped<V>);
+        if ("v" in e) out.set(id, e);
         else {
           // Written before rows were stamped: the draft with its own `at` beside its fields.
           const { at, ...v } = e;
@@ -322,7 +322,7 @@ export function settleFocus(pick: () => HTMLElement | null | undefined, ms = 200
 /** Focuses `el` without the keyboard ring unless the keyboard did what led here ("nothing highlighted until the
  *  keyboard moves"): a control focused after a click shows nothing. */
 export function focusQuietly(el: HTMLElement): void {
-  el.focus({ preventScroll: true, focusVisible: byKeys } as FocusOptions);
+  el.focus({ preventScroll: true, focusVisible: byKeys });
 }
 
 // Whether the last thing he did was a key, not a click: only then does a closing editor move focus.
@@ -375,7 +375,7 @@ export function inOrder<T>(key: string | readonly string[], write: () => Promise
  *  the row itself took focus: Radix leaves it there after a click on the one already focused (it reads
  *  that click as the row's own), and the row can't be seen focused or answer ← →. */
 export const focusPicked = (e: FocusEvent<HTMLElement>) => {
-  if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+  if (e.currentTarget.contains(e.relatedTarget)) return;
   const row = e.currentTarget;
   const to = row.querySelector<HTMLElement>('[aria-checked="true"]') ?? (e.target === row ? row.querySelector<HTMLElement>('[role="radio"]') : null);
   if (to && to !== e.target) to.focus();

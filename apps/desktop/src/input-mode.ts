@@ -19,7 +19,7 @@ export function trackInput(doc: Document) {
   const on = (e: Event) => {
     if (e.type === "pointerdown") last = null;
     else if (!MODIFIERS.has((e as KeyboardEvent).key)) last = (e as KeyboardEvent).key;
-    root.toggleAttribute("data-keys", keyInput(root.hasAttribute("data-keys"), e as KeyboardEvent));
+    root.toggleAttribute("data-keys", keyInput(root.hasAttribute("data-keys"), e));
   };
   doc.addEventListener("keydown", on, true);
   doc.addEventListener("pointerdown", on, true);
