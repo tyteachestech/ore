@@ -903,6 +903,11 @@ journey("reader: a chapter's recall ends with Done and Back to the source as wel
     // Done: recorded, then ⌘Z offers the chapter again.
     await sign.click();
     await page.keyboard.type("Spacing beats cramming; recall beats rereading.");
+    // ↵ moves to the next prompt; his answers stacked under the first (month rehearsal).
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("A night of cramming.");
+    const answers = await page.locator(".note-editor .ghost").allInnerTexts();
+    if (answers.map((a) => a.trim()).join("|") !== "Spacing beats cramming; recall beats rereading.|A night of cramming.|") throw new Error(`↵ did not go to the next prompt: ${JSON.stringify(answers)}`);
     await page.getByRole("button", { name: "Done", exact: true }).click();
     await until("Done recorded the chapter's recall", async () => (await recalls()).some((r) => r.n === 1));
     await page.locator(".doc").click({ position: { x: 5, y: 5 } }).catch(() => {});
