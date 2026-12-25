@@ -55,8 +55,8 @@ const signedInOnly = (host: string) => `${host} only shows this page to signed-i
 export function elsewhere(asked: string, landed: string): string | null {
   if (!URL.canParse(landed)) return null;
   const at = new URL(landed), from = new URL(asked);
-  // The page's own name, or the part of the site it is in: a guide may have a chapter on it ("/docs/sso/how-it-works").
-  const SIGN_IN = /^\/(?:log-?in|sign-?in|sso)(?:[/.]|$)|\/(?:log-?in|sign-?in|sso)(?:\.\w+)?\/?$/i;
+  // The page's own name (or a step of it, "/u/login/identifier"), or the part of the site it is in: a guide may have a chapter on it ("/docs/sso/how-it-works").
+  const SIGN_IN = /^\/(?:log-?in|sign-?in|sso)(?:[/.]|$)|\/(?:log-?in|sign-?in|sso)(?:\.\w+|\/(?:identifier|password|challenge|authorize|oauth2?))?\/?$/i;
   if (SIGN_IN.test(at.pathname) && !SIGN_IN.test(from.pathname)) return signedInOnly(from.host);
   const site = (u: URL) => u.host.replace(/^www\./, "");
   // The site's front page, unless he asked for it under another of its names ("/index.html", "/en") or it says which page to show.

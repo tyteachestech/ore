@@ -5185,7 +5185,7 @@ describe("import rules stop where they should", () => {
       ["https://docs.example/docs/setup-ssh", "https://docs.example/docs/installation"],
       ["https://docs.example/docs/single-logon", "https://docs.example/docs/sso/how-it-works"],
     ] as const) expect(elsewhere(asked, landed)).toBeNull();
-    for (const wall of ["/login", "/accounts/login/", "/login/oauth?next=/a", "/signin.php", "/sso/saml"]) expect(elsewhere("https://news.example/story/12345", `https://news.example${wall}`)).toContain("signed-in visitors");
+    for (const wall of ["/login", "/accounts/login/", "/login/oauth?next=/a", "/signin.php", "/sso/saml", "/u/login/identifier"]) expect(elsewhere("https://news.example/story/12345", `https://news.example${wall}`)).toContain("signed-in visitors");
   });
 
   test("a tutorial that is mostly one long program keeps its code block and its prose", async () => {
@@ -5211,6 +5211,8 @@ describe("import rules stop where they should", () => {
     const player = `<div class="powerpress_player"><audio><source src="https://media.show.example/9.mp3" /></audio></div>`;
     expect(pageAudio(page("An essay", `<article>${prose("rivers")}</article><aside class="sidebar">${player}</aside>`), "https://show.example/an-essay/")).toBeUndefined();
     expect(pageAudio(page("An essay", `<article>${prose("rivers")}</article><div class="widget-area">${player}</div>`), "https://show.example/an-essay/")).toBeUndefined();
+    // A theme that names its layout on the page itself still has an episode in its article.
+    expect(pageAudio(page("Episode one", `<div class="right-sidebar elementor-widget-container"><article>${player}</article></div>`), "https://show.example/one/")).toBe("https://media.show.example/9.mp3");
     // 99% Invisible (2026-12-25): a 16-second thank-you clip was the only <audio>; the recording is the page's own download.
     const thanks = `<audio id="donate-audio" src="https://show.example/uploads/only-if-you-give.mp3"></audio>`;
     expect(pageAudio(page("The namesake", `<article>${prose("names")}</article>${thanks}`), "https://show.example/episode/the-namesake/")).toBeUndefined();
@@ -5292,6 +5294,8 @@ describe("import rules stop where they should", () => {
 
   test("a video site that turns the downloader away says so, not to upgrade it", () => {
     expect(videoError("ERROR: [vimeo] 22439234: Unable to download webpage: HTTP Error 403: Forbidden")).toMatch(/wouldn’t let Ore in \(HTTP 403\).*paste it here instead/);
+    // YouTube's is most often an old downloader.
+    expect(videoError("ERROR: unable to download video data: HTTP Error 403: Forbidden")).toContain("brew upgrade yt-dlp");
   });
 });
 
