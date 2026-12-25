@@ -1,5 +1,6 @@
 import { beforeEach, expect, test } from "bun:test";
-import { askable, askedToday, markAsked, resting, REST_DAYS } from "../src/try-asked";
+import { dropAhead } from "../src/ahead";
+import { askable, askedToday, checkIn, markAsked, plansAhead, plansFor, resting, REST_DAYS } from "../src/try-asked";
 
 const store = new Map<string, string>();
 (globalThis as { localStorage?: unknown }).localStorage = {
@@ -34,4 +35,24 @@ test("a try he wrote up rests a few days before it is asked about again (F2301)"
 test("yesterday's question does not count today", () => {
   store.set("ore.try-asked", JSON.stringify({ day: "2000-01-01", ids: ["t1"] }));
   expect(askedToday("t1")).toBe(false);
+});
+
+test("the check-in uses the plans the picker asked for, and asks for them itself for another pick", async () => {
+  const calls: string[] = [];
+  const g = globalThis as { window?: unknown };
+  const window = g.window;
+  g.window = { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) => (calls.push(args.join(" ")), [{ id: `read ${calls.length}` }]) } };
+  try {
+    plansAhead(null);
+    expect((await plansFor(null))[0]!.id).toBe("read 1");
+    plansAhead(null);
+    await plansFor(["writing"]);
+    expect(calls.at(-1)).toContain("--skill=writing");
+    checkIn();
+    plansAhead(null); // asked today already
+    expect(calls).toHaveLength(3);
+  } finally {
+    dropAhead();
+    g.window = window;
+  }
 });

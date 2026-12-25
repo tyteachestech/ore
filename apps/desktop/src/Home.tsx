@@ -11,7 +11,7 @@ import * as HoverCard from "@radix-ui/react-hover-card";
 import { flushSync } from "react-dom";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { DotBar, ThumbLine, minutes, minutesText, Ring } from "./Ring";
-import { dueSkills, knowsDue, lastToday, pickerSkills, rememberToday, ReviewPick } from "./ReviewPick";
+import { asksWhat, knowsDue, lastToday, pickerSkills, rememberToday, ReviewPick } from "./ReviewPick";
 import { archivedOnly, SkillChips, skillGroups, SkillPicker } from "./Skills";
 import { Thumb, thumbSrc } from "./Thumb";
 import { siteOf } from "./details";
@@ -207,11 +207,12 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, recen
   useEffect(() => store.follow("today", () => refresh()), [refresh]);
 
   const [picking, setPicking] = useState(false);
+  // Fresh numbers can say nothing is due after all: Today says so, not an empty picker.
+  useEffect(() => { if (today?.due === 0) setPicking(false); }, [today]);
   /** Never start every skill unasked if any due skill still lacks its name. */
   const choices = pickerSkills(today, skills, skillsLoading);
   const canStart = !!today && today.due > 0 && knowsDue(today, choices);
-  /** Start review asks what to review (D80) when there is a choice; with one skill due, it just starts. */
-  const ask = useCallback(() => (today && dueSkills(today, choices).length > 1 ? setPicking(true) : onReview(null)), [today, choices, onReview]);
+  const ask = useCallback(() => (today && asksWhat(today, choices) ? setPicking(true) : onReview(null)), [today, choices, onReview]);
 
   // ↵ starts review (D58, D80) unless focus is on something that takes Enter itself.
   useEffect(() => {
