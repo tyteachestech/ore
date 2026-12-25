@@ -88,6 +88,8 @@ test("Home opens the newest active plan in its own Forge, even the day it was ma
   await render();
   const body = slot.querySelector(".home-today")!;
   expect(body.textContent).toContain("Trying now");
+  // The plan takes the place of what to do next, never of the day being done.
+  expect(body.textContent).toContain("All caught up.");
   expect(body.textContent).not.toContain("Read something new");
   expect(body.textContent).not.toContain("Another plan");
   const button = [...body.querySelectorAll("button")].find((b) => b.textContent?.includes(plan.note))!;

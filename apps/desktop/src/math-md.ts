@@ -2,8 +2,10 @@ import type ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
+import renderA11yString from "katex/contrib/render-a11y-string";
 import "katex/dist/katex.min.css";
 import { inProse } from "../../../packages/core/src/markers";
+import { passageText } from "../../../packages/core/src/text-map";
 
 type Props = Parameters<typeof ReactMarkdown>[0];
 
@@ -56,3 +58,14 @@ export function wholeFormulas(shown: string, full: string): string {
   const open = Math.max(shown.split("$$").length % 2 === 0 ? shown.lastIndexOf("$$") : -1, shown.lastIndexOf("\\[") > shown.lastIndexOf("\\]") ? shown.lastIndexOf("\\[") : -1, shown.lastIndexOf("\\(") > shown.lastIndexOf("\\)") ? shown.lastIndexOf("\\(") : -1);
   return open >= 0 ? shown.slice(0, open) : shown;
 }
+
+/** An exercise's words for VoiceOver, where they are said and not drawn (a label, an announcement): its formulas in
+ *  words, or as their TeX where KaTeX has no words for them, and its blank and Markdown as they sound. */
+export const spoken = (text: string): string =>
+  passageText(aiMath(text.replace(/_{4,}/g, "blank")), true).replace(/\$\$([\s\S]+?)\$\$/g, (_, tex: string) => {
+    try {
+      return renderA11yString(tex);
+    } catch {
+      return tex.trim();
+    }
+  });

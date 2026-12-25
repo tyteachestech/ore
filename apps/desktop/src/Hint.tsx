@@ -2,6 +2,7 @@ import * as Tooltip from "@radix-ui/react-tooltip";
 import { useState, type ReactElement, type ReactNode } from "react";
 import { label, useKeymap, type KeyId } from "./keys";
 import { useLite } from "./Lite";
+import { PHONE } from "./ore";
 
 let tabbed = false;
 if (typeof window !== "undefined") {
@@ -30,7 +31,8 @@ export const escTaken = (e: Event) => e.defaultPrevented && !hintEscapes.has(e);
 
 /** Hover hint for a control, Linear-style: what it does and its shortcut, read from the keymap so a
  *  rebinding shows at once. Every control whose action has a binding uses this (AGENTS.md, UI quality
- *  bar); test/hints.test.ts fails when a binding is neither hinted nor listed as having no control. */
+ *  bar); test/hints.test.ts fails when a binding is neither hinted nor listed as having no control. The iPhone,
+ *  with no pointer to rest, never shows one. */
 export function Hint({ text, keys, side = "bottom", align, alignOffset, through, off, children, ...trigger }: { text: ReactNode; keys?: KeyId | KeyId[]; side?: "top" | "bottom" | "left" | "right"; /** Where along a wide trigger (a list row) it sits: at its start, not its middle. */ align?: "start" | "center" | "end"; alignOffset?: number; /** On a row of a list: the pointer passes through it to the row it lies over, and it goes the moment the pointer leaves its own row, so it follows him down the list. */ through?: boolean; /** Shows nothing for now (what it says doesn't hold), keeping the trigger mounted. */ off?: boolean; children: ReactElement }) {
   const map = useKeymap();
   const combos = (Array.isArray(keys) ? keys : keys ? [keys] : []).map((k) => label(map[k])).filter(Boolean);
@@ -38,7 +40,7 @@ export function Hint({ text, keys, side = "bottom", align, alignOffset, through,
   // A row not on screen yet can't be hovered.
   if (useLite()) return children;
   return (
-    <Tooltip.Root open={off ? false : open} onOpenChange={(o) => (o || !keptThroughScroll()) && setOpen(o)} disableHoverableContent={through}>
+    <Tooltip.Root open={off || PHONE ? false : open} onOpenChange={(o) => (o || !keptThroughScroll()) && setOpen(o)} disableHoverableContent={through}>
       {/* Opens on hover, and on focus only when Tab moved it there: focus set by code (a field
           autofocused, a panel opening) must not drop a hint over the label beside it. */}
       {/* What a wrapper hands its child (a row's right-click menu: its ref and handlers) goes on to the trigger. */}

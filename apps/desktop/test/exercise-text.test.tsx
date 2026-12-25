@@ -6,7 +6,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 // convertFileSrc, as the app's asset protocol answers it.
 (globalThis as Record<string, unknown>).window = { __TAURI_INTERNALS__: { convertFileSrc: (p: string) => `asset://${p}` } };
-const { ExerciseText } = await import("../src/ExerciseText");
+const { ExerciseText, Formulas } = await import("../src/ExerciseText");
+const { spoken } = await import("../src/math-md");
+const { passageText } = await import("../src/text");
 // The stand-in is this file's alone: left behind, the next file to load a module that listens on `window` breaks on it (F422).
 afterAll(() => void delete (globalThis as Record<string, unknown>).window);
 const html = (text: string, inline = false, dir: string | null = "/lib/items/agents") => renderToStaticMarkup(createElement(ExerciseText, { text, dir: dir ?? undefined, inline }));
@@ -32,7 +34,7 @@ test("an exercise's math, code and source images are drawn; plain text stays as 
 });
 
 test("every place an exercise's question or answer is shown draws it with ExerciseText", () => {
-  for (const f of ["Review.tsx", "SkillPage.tsx", "Home.tsx"]) {
+  for (const f of ["Review.tsx", "SkillPage.tsx", "Home.tsx", "Forge.tsx", "Exercises.tsx"]) {
     const src = readFileSync(join(import.meta.dir, "../src", f), "utf8");
     expect({ f, raw: src.match(/\{[\w.?]+\.(question|answer)\}\s*</g) }).toEqual({ f, raw: null });
   }
@@ -67,4 +69,21 @@ test("in a one-line spot an exercise is one line: blocks joined by a space, code
 test("an image with no source folder to load from shows its alt text", () => {
   expect(html("See ![Workflow patterns](assets/patterns.svg)", false, null)).toBe("<p>See Workflow patterns</p>");
   expect(html("![A web one](https://example.com/a.png)", false, null)).toContain('src="https://example.com/a.png"');
+});
+
+// Month rehearsal: VoiceOver heard "$dx$" and "\\int" in Review.
+test("an exercise is said with its formulas in words, never as TeX", () => {
+  expect(spoken("What does the $d$ in $dx$ mean? ____.")).toBe("What does the d in d, x mean? blank.");
+  expect(spoken("The expression $\\int dV$ **adds** `up`.")).toBe("The expression integral, d, V adds up.");
+  expect(spoken("Between $5 and $10.")).toBe("Between $5 and $10.");
+  // What KaTeX has no words for stays its TeX, without the dollars.
+  expect(spoken("$\\begin{matrix}1\\end{matrix}$")).toBe("\\begin{matrix}1\\end{matrix}");
+  for (const f of ["Review.tsx", "Finish.tsx", "Reader.tsx", "Tutor.tsx"])
+    expect(readFileSync(join(import.meta.dir, "../src", f), "utf8")).not.toMatch(/aria-label=\{(q\.q|.*\$\{(p|p\.text|c\.answer|t\.card\.question)\})/);
+});
+
+test("a highlight's passage on one line draws its formulas", () => {
+  const drawn = (md: string) => renderToStaticMarkup(createElement(Formulas, { text: passageText(md, true) }));
+  expect(drawn("**Why** $$\\frac{dy}{dx}$$ is a ratio")).toMatch(/^Why <span><span class="katex">.*<\/span> is a ratio$/);
+  expect(drawn("It costs $5 and $10.")).toBe("It costs $5 and $10.");
 });

@@ -491,6 +491,30 @@ journey("search while reading (D219): ⌘F names what it finds in; Collected has
   await until("a second Esc closes the row, focus back on the glass", async () => (await field.count()) === 0 && (await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))) === "Filter collected");
 });
 
+journey("Collected shows a plain highlight's note under its passage, and a filter on the note's words shows what it matched (D64)", async (page) => {
+  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByLabel("Link, file path or text").fill("# Notes on highlights\n\nThe path between any two positions is constant.\n\nNothing is noted here.");
+  await page.keyboard.press("Enter");
+  await page.locator(".doc").getByText("Nothing is noted here.").waitFor();
+  const popup = page.getByRole("dialog", { name: "Highlight" });
+  await select(page, "Nothing is noted here.");
+  await popup.waitFor();
+  await page.keyboard.press("Enter");
+  await popup.waitFor({ state: "hidden" });
+  await select(page, "The path between any two positions is constant.");
+  await popup.getByLabel("Note").fill("Quokkas hop: one step, not n.");
+  await page.keyboard.press("Escape");
+  await popup.waitFor({ state: "hidden" });
+  await page.getByRole("tab", { name: "Collected" }).click();
+  const row = page.locator(".cp-row", { hasText: "The path between any two positions" });
+  await row.getByText("Quokkas hop: one step, not n.").waitFor({ timeout: 5000 });
+  await page.getByRole("button", { name: "Filter collected" }).click();
+  await page.getByRole("textbox", { name: "Filter collected" }).fill("quokkas");
+  await until("the filter leaves the noted highlight alone", async () => (await page.locator(".cp-row").count()) === 1 && (await row.isVisible()));
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+});
+
 journey("highlight: a selection snaps to whole words and the full stop, ⌥ keeps it exact", async (page) => {
   await openSource(page, TESTING);
   const active = () => page.evaluate(() => [...(CSS.highlights.get("hl-active") ?? [])].map((r) => r.toString()).join("|"));

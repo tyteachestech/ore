@@ -1,4 +1,5 @@
 import { Fragment, useMemo } from "react";
+import katex from "katex";
 import ReactMarkdown, { type Components } from "react-markdown";
 import { aiMath, rehypeMath, remarkPlugins, reply } from "./math-md";
 import { withImages } from "./md-images";
@@ -39,4 +40,10 @@ export function ExerciseText({ text, dir, inline }: { text: string; dir?: string
       {aiMath(text)}
     </ReactMarkdown>
   );
+}
+
+/** A highlight's passage on one line (`passageText`, `drawn`) with its formulas drawn, not shown as their TeX. */
+export function Formulas({ text }: { text: string }) {
+  return text.split(/\$\$([\s\S]+?)\$\$/).map((part, i) =>
+    i % 2 ? <span key={i} dangerouslySetInnerHTML={{ __html: katex.renderToString(part, { output: "htmlAndMathml", throwOnError: false }) }} /> : part);
 }

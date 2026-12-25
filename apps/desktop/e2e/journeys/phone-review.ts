@@ -473,6 +473,11 @@ journey("phone: the last rating of a review shows the end screen, not Wrapping u
   }
   await until("the end screen comes up by itself", async () => !(await page.getByText("Wrapping up").count()) && (await page.locator(".phone-full .review-end").count()) > 0);
   if (await page.locator(".phone-full .cart-tip, .phone-full .cart-mole").count()) throw new Error("D255: a cart ride appeared on the phone");
+  // Hints are for a Mac's pointer and keys: the engine's own mouse move after a tap put a "Done" chip over the Done
+  // button (month rehearsal).
+  await page.locator(".phone-full .review-end").getByRole("button", { name: "Done" }).dispatchEvent("pointermove", { pointerType: "mouse", bubbles: true });
+  await page.waitForTimeout(700);
+  if (await page.locator(".hint").count()) throw new Error("a hover hint stands on the iPhone's end screen");
 }, "phone");
 
 // D373 on the phone: the count is a 44 pt tap above Done, and the list has its own Back.

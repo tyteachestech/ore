@@ -227,9 +227,10 @@ export function sourceSkeleton(md: string): Skeleton {
 }
 
 /** A passage's Markdown as it reads on the page, on one line (a highlight in a list): `a [link](…)` is
- *  "a link", `\#` "#", `**bold**` "bold"; code keeps every character. */
-export function passageText(md: string): string {
-  return readPassage(md);
+ *  "a link", `\#` "#", `**bold**` "bold"; code keeps every character. A formula is its TeX, or with `drawn` stays
+ *  `$$…$$` for a screen that draws it (`Formulas`). */
+export function passageText(md: string, drawn = false): string {
+  return readPassage(md, drawn);
 }
 
 /** Read a source's passages with their original code spans, even when the backticks are
@@ -238,18 +239,18 @@ export function passageText(md: string): string {
 export function passagesIn(body: string) {
   let code: Uint8Array | undefined;
   const cache = new Map<string, string>();
-  return (md: string, start?: number) => {
-    const key = start + ":" + md;
+  return (md: string, start?: number, drawn = false) => {
+    const key = start + ":" + drawn + ":" + md;
     let text = cache.get(key);
     if (text === undefined) {
       const context = start !== undefined && start >= 0 && body.startsWith(md, start) ? (code ??= codeOf(body)).subarray(start, start + md.length) : undefined;
-      cache.set(key, text = readPassage(md, context));
+      cache.set(key, text = readPassage(md, drawn, context));
     }
     return text;
   };
 }
 
-function readPassage(md: string, context?: Uint8Array): string {
+function readPassage(md: string, drawn: boolean, context?: Uint8Array): string {
   const { code, mask, sub, math } = shown(md, context);
   // Cut from the body, a passage has no definitions: `[text][label]` shows its text alone, and a
   // footnote mark (a raised number on the page) goes; a note's own "[^3]:" shows its number.
@@ -281,7 +282,7 @@ function readPassage(md: string, context?: Uint8Array): string {
   let out = "";
   for (let i = 0; i < md.length; i++) {
     const tex = math.get(i);
-    if (tex) out += md.slice(i + 2, i + tex - 2); // a formula reads as its TeX
+    if (tex) out += drawn ? md.slice(i, i + tex) : md.slice(i + 2, i + tex - 2);
     if (mask[i]) continue;
     const c = md[i]!;
     if (syntax(i)) {
