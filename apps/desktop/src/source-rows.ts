@@ -22,6 +22,9 @@ export class SavedPin {
   constructor(readonly id: string, readonly at: Item["pinned_at"]) {}
 }
 
+/** How long after an add the AI may still be filing it: past this the run has died (as the Reader's own wait has it). */
+const FILING = 20 * 60_000;
+
 type SetRows = (rows: Item[] | ((before: Item[] | null) => Item[])) => void;
 type Lists = {
   ore: typeof ore;
@@ -54,6 +57,21 @@ export function sourceLists(io: Lists) {
   let previewRead: ReturnType<typeof guard.begin> | undefined;
   let unavailable: string | null = null;
   const unconfirmed = new Map<string, Item>();
+  // Just added, and the AI is still filing it: that runs on its own and writes to the library with no word to the app,
+  // so its row is read again until it lands. Without this "No skill" kept a source long filed, until a relaunch.
+  const filing = new Map<string, number>();
+  let filingTimer: ReturnType<typeof setTimeout> | undefined;
+  const watchFiling = (rows: Item[], all: boolean) => {
+    if (all) filing.clear();
+    for (const i of rows) {
+      const age = Date.now() - Date.parse(i.captured_at);
+      if (!i.enriched_at && !i.enrich_error && !i.enrich_skipped && !i.archived_at && !i.preview && age < FILING) filing.set(i.id, age);
+      else filing.delete(i.id);
+    }
+    clearTimeout(filingTimer);
+    // Every 5 s at first, then less often the longer it takes.
+    if (filing.size) filingTimer = setTimeout(() => void refresh([...filing.keys()]), Math.max(5000, Math.min(...filing.values()) / 10));
+  };
   const show = (rows: Item[], ids?: readonly string[], preview = false) => {
     if (ids) for (const id of ids) unconfirmed.delete(id);
     else unconfirmed.clear();
@@ -124,6 +142,7 @@ export function sourceLists(io: Lists) {
       opening = "current";
       previewRead = undefined;
       show(rows.items, ids);
+      watchFiling(rows.items, !ids);
       // A targeted read knows nothing about the other files that failed.
       if (!ids) {
         unavailable = rows.unavailable[0] ?? null;

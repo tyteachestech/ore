@@ -1,7 +1,8 @@
-import { expect, test } from "bun:test";
+import { expect, jest, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { sourceLists } from "../src/source-rows";
 import { sourceActions } from "../src/list-actions";
+import { createStore } from "../src/store";
 import type { Item } from "../src/ore";
 
 const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
@@ -419,4 +420,35 @@ test("an iPhone inbox retry follows the latest refresh without holding navigatio
   s.held[0]!();
   await retry;
   expect(s.state().error).toBe("Cannot read sources");
+});
+
+// Month rehearsal: "No skill" stayed in the sidebar, and the row kept no skill, until a relaunch.
+test("a source the AI files after the add loses No skill by itself, and its row is then left alone", async () => {
+  jest.useFakeTimers();
+  try {
+    const saved = { id: "a", title: "A", skills: [] as string[], status: "inbox", captured_at: new Date().toISOString(), enriched_at: undefined as string | undefined };
+    const old = { ...saved, id: "old", captured_at: "2026-01-01T00:00:00Z" };
+    const calls: string[] = [];
+    let items: Item[] = [];
+    const lists = sourceLists({
+      store: createStore(),
+      ore: (async (...args: string[]) => {
+        calls.push(args.join(" "));
+        return structuredClone(args.includes("--all") ? { items: [saved, old], unavailable: [] } : [saved]);
+      }) as never,
+      items: (v) => { items = typeof v === "function" ? v(items) : v; },
+      archived: () => {}, error: () => {},
+    });
+    await lists.refresh();
+    expect(items[0]!.skills).toEqual([]);
+    saved.skills = ["math"];
+    saved.enriched_at = new Date().toISOString();
+    jest.advanceTimersByTime(5000);
+    for (let n = 0; n < 10; n++) await Promise.resolve();
+    expect(items.map((i) => i.skills)).toEqual([["math"], []]);
+    jest.advanceTimersByTime(60_000);
+    expect(calls).toEqual(["ls --all", "ls --ids a"]);
+  } finally {
+    jest.useRealTimers();
+  }
 });
