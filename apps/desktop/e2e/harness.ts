@@ -1249,11 +1249,12 @@ export async function run() {
         const log = lines.findIndex((l) => /^\s*Call log/.test(l));
         const why = [...(log < 0 ? lines : lines.slice(0, log)).slice(0, 2), ...(log < 0 ? [] : lines.slice(log + 1).slice(-4))].join("\n      ");
         // The app's server or the browser is stuck, not a journey: timing out each of the rest took a part 27 min (F2239).
-        if (!page && ++shut === 3) {
-          console.log(`FAIL  ${name}\n      ${why}\n::error::stopped: the app did not open three times in a row at ${url} (${engine})`);
-          process.exit(1);
-        }
+        if (!page) shut++;
         console.log(`FAIL  ${name}\n      ${why}${calls ? `\n      ${calls}` : ""}${page ? `\n      screenshot: ${shot}` : ""}`);
+        if (shut === 3) {
+          console.log(`::error::stopped: the app did not open three times in a row at ${url} (${engine})`);
+          break;
+        }
       }
       // A call the app makes as a journey ends (Settings closing, the window taking focus back) was cut off by the
       // close, which WebKit reports as a page error "due to access control checks" (F749): the page closes once no
@@ -1262,6 +1263,7 @@ export async function run() {
       await page?.close();
     }
     await done();
+    if (shut === 3) break;
   }
   await browser.close();
   await safari?.close();
@@ -1269,7 +1271,7 @@ export async function run() {
   shell?.stop(true);
   if (PHONE_LIB && !process.env.ORE_PHONE_LIBRARY) rmSync(PHONE_LIB, { recursive: true, force: true });
   // The style rules a regex can't see (nested frames, off-ramp font sizes), on a fresh library of its own.
-  if (!only && !onlyFile && !onlyNames && shard === shards) {
+  if (!only && !onlyFile && !onlyNames && shard === shards && shut < 3) {
     const done = await library("");
     const style = Bun.spawnSync(["bun", join(MOCK, "style-check.ts"), url], { env: { ...process.env, ORE_BRIDGE: String(BRIDGE) }, stdout: "inherit", stderr: "inherit" });
     if (style.exitCode !== 0) { failed++; console.log("FAIL  style-check"); } else console.log("ok    style-check");
