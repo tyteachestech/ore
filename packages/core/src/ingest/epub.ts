@@ -116,12 +116,33 @@ function linkedNote(a: Element, target: Element, from: string, at: string): Elem
   return note;
 }
 
+/** Joins again the words a book's floated quote splits, set mid-word in the paragraph it stands beside (F2309:
+ *  "“BusinBusiness 101 is surprisingess 101”"). The quote goes when the chapter says it anyway, else after the paragraph. */
+function floatedQuotes(document: Document) {
+  const LETTER = /\p{L}/u;
+  for (const e of Array.from(document.querySelectorAll("p > span"))) {
+    const before = e.previousSibling, after = e.nextSibling;
+    if (before?.nodeType !== 3 || after?.nodeType !== 3) continue;
+    if (!LETTER.test(before.textContent!.slice(-1)) || !LETTER.test(after.textContent!.slice(0, 1))) continue;
+    // A styled phrase that carries its own spaces ("it<i> the idea </i>in") is the sentence's.
+    const text = e.textContent ?? "";
+    if (/^\s|\s$/.test(text) || text.split(/\s+/).length < 3) continue;
+    const p = e.parentElement!;
+    e.remove();
+    if (squash(document.body?.textContent).includes(squash(text))) continue;
+    const own = document.createElement("p");
+    own.append(...e.childNodes);
+    p.after(own);
+  }
+}
+
 /** A chapter as Markdown, its images pointed at saved copies; `image` saves one by its path in the book
  *  (undefined: not one to keep, null: the book names it but doesn't hold it).
  *  A link to a note (`note` finds it, in this file or the book's endnotes) becomes a Markdown footnote,
  *  numbered from `next`, and the note is written under the chapter. `pictures`: the page holds only pictures,
  *  saved or missing (a cover, a plate), and no text. */
 function chapterMarkdown(document: Document, image: (src: string) => string | null | undefined, note: (a: Element) => Element | undefined, next: () => number): { md: string; pictures: boolean } {
+  floatedQuotes(document);
   // An SVG wrapper around a cover or plate (<svg><image xlink:href>) becomes a plain image.
   for (const svg of Array.from(document.querySelectorAll("svg"))) {
     const href = svg.querySelector("image")?.getAttribute("xlink:href") ?? svg.querySelector("image")?.getAttribute("href");
