@@ -1,7 +1,8 @@
 // The public promotion command on a disposable install. Git, the filesystem and the
 // candidate's CLI are real. GitHub, the heavy builds and system tools stay offline.
 import { afterEach, expect, test } from "bun:test";
-import { cpSync, renameSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { chmodSync, cpSync, renameSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { promote, type Run } from "../scripts/promote";
@@ -24,6 +25,7 @@ function fixture() {
     return r.stdout.toString().trim();
   }
   git("init", "-q", "-b", "master");
+  git("commit", "-qm", "before", "--allow-empty");
   writeFileSync(join(repo, "version"), "new");
   git("add", "version");
   git("commit", "-qm", "candidate");
@@ -202,8 +204,17 @@ test("check-only runs both local checks without installing, and a commit no long
   expect(read()).toBe("old");
 });
 
+// The receipt the running app would have left, had this command installed it from `sha`.
+function receiptFor(state: string, app: string, sha: string) {
+  const hash = (name: string) => createHash("sha256").update(readFileSync(join(app, "Contents/MacOS", name))).digest("hex");
+  mkdirSync(join(state, sha), { recursive: true, mode: 0o700 });
+  chmodSync(state, 0o700);
+  writeFileSync(join(state, sha, "receipt.json"), JSON.stringify({ sha, before: "", after: `${hash("ore")}.${hash("ore-cli")}` }));
+}
+
 test("merges go on while a tested build is promoted: newer commits on master neither stop it nor get into the build (#860)", async () => {
-  const { sha, ci, local, repo, git, go, read } = fixture();
+  const { sha, ci, local, app, state, repo, git, go, read } = fixture();
+  receiptFor(state, app, git("rev-parse", "HEAD~1"));
   writeFileSync(join(repo, "version"), "newer");
   git("commit", "-qam", "a merge that landed since");
   ci.master = "ahead";
@@ -213,6 +224,17 @@ test("merges go on while a tested build is promoted: newer commits on master nei
   expect(local.checks).toEqual(["run release:check", "run bench:ux --rounds 5", "staged helper"]);
   expect(read()).toContain("new");
   await go("rollback", sha);
+});
+
+test("a build this command didn't install may be the newer one: only master's newest can replace it, and --check still checks any", async () => {
+  const { sha, ci, repo, app, git, go, read } = fixture();
+  writeFileSync(join(repo, "version"), "newer");
+  git("commit", "-qam", "a later merge");
+  ci.master = "ahead";
+  await expect(go("promote", sha)).rejects.toThrow("Use the HEAD of master");
+  expect(read()).toBe("old");
+  rmSync(app, { recursive: true }); // nothing installed at all
+  await go("promote", sha, "--check");
 });
 
 test("an older tested build cannot replace the newer one installed: going back is the rollback's job", async () => {
@@ -229,8 +251,7 @@ test("an older tested build cannot replace the newer one installed: going back i
   await expect(go("promote", sha)).rejects.toThrow(`app:rollback ${newer}`);
   expect(read()).toContain("new");
   await go("rollback", newer);
-  await go("promote", sha);
-  expect(read()).toContain("new");
+  expect(read()).toBe("old");
 });
 
 test("a commit that reached master only inside a merged branch was never tested as master, and is refused", async () => {

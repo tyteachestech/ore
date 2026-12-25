@@ -33,12 +33,15 @@ function exact(sha: string, cwd: string, run: Run) {
 // An older build could open a library the installed one has already written to. Going back is app:rollback's job.
 function notOlder(sha: string, { repo, applications, state, run }: Machine) {
   const installed = verify(join(applications, "Ore.app"), run);
-  for (const name of readdirSync(state).filter((n) => /^[a-f0-9]{40}$/.test(n) && n !== sha)) {
+  const from = readdirSync(state).find((name) => {
     const receipt = join(state, name, "receipt.json");
-    if (!existsSync(receipt) || JSON.parse(readFileSync(receipt, "utf8")).after !== installed) continue;
-    if (!git(repo, run, "rev-list", "--first-parent", sha).split("\n").includes(name))
-      throw new Error(`The installed build, ${name}, is newer than ${sha}. To go back, use bun run app:rollback ${name}.`);
-  }
+    return /^[a-f0-9]{40}$/.test(name) && existsSync(receipt) && JSON.parse(readFileSync(receipt, "utf8")).after === installed;
+  });
+  // A build this command didn't install (a downloaded one) doesn't say its age, so only master's newest is surely not older.
+  if (!from && git(repo, run, "rev-parse", "HEAD") !== sha)
+    throw new Error("app:promote didn't install the current build, so it can't tell which is newer. Use the HEAD of master.");
+  if (from && !git(repo, run, "rev-list", "--first-parent", sha).split("\n").includes(from))
+    throw new Error(`The installed build, ${from}, is newer than ${sha}. To go back, use bun run app:rollback ${from}.`);
 }
 
 function verify(app: string, run: Run) {
@@ -160,7 +163,7 @@ export async function promote(args: string[], machine: Machine) {
       machine.run(["swiftc", join(import.meta.dir, "swap.swift"), "-o", join(scratch, "swap")]);
       if (action === "rollback") return exchange(sha, scratch, machine);
       checkout(sha, machine);
-      notOlder(sha, machine);
+      if (flag !== "--check") notOlder(sha, machine);
       checkMaster(sha, machine.run);
       const candidate = build(sha, scratch, machine);
       if (flag === "--check") checkMaster(sha, machine.run);
