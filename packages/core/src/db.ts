@@ -684,6 +684,13 @@ function indexChanges(db: Database, lib: Library, scope: Scope) {
     }
     removed.push(file);
   }
+  // A removed folder's id drops that source from the queue and search, also when another folder ending in the
+  // same id stays: that one is read again, or its unchanged stamp would keep it out for good (F2221).
+  const gone = new Set(removed.filter((f) => f.kind === "doc").flatMap((f) => idOf(dirname(join(lib.root, f.path)))));
+  if (gone.size) for (const f of current) {
+    const id = dirs.get(dirname(f.path));
+    if ((f.kind === "doc" || f.kind === "ann" || f.kind === "notes") && id && gone.has(id) && !changed.includes(f)) changed.push(f);
+  }
   const report: SyncReport = { changed: changed.length, removed: removed.length, errors };
   return { version, checkedSearch, report, idOf, current, changed, removed, stale };
 }
