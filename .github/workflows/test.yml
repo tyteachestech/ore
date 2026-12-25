@@ -3,10 +3,13 @@
 name: test
 on:
   pull_request:
+    # A run still going when its PR closes is cancelled: the close starts one in the same group that runs nothing.
+    # 18 of 63 merges left theirs running, up to 19 machines each, while other PRs waited in line (2026-12-25).
+    types: [opened, synchronize, reopened, closed]
   push:
     branches: [master]
 concurrency:
-  group: test-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  group: test-${{ github.event.pull_request.number || github.sha }}
   # A PR's stale run is cancelled by the next push; a master run always completes, so a red master never hides behind "cancelled" (docs/WORKFLOW.md).
   # Each master run is alone in its group (its commit): GitHub keeps only one waiting run per group, so one group for all of
   # master let the next push cancel the run waiting behind a running one (8 of 11 on 2026-12-14).
@@ -16,13 +19,13 @@ permissions:
   contents: read
 jobs:
   test:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # One commit, whole, in one fetch the action tries again if it fails. Fetched without its files' contents, those came
+      # in a second fetch it does not try again: six jobs died there in one night (2026-12-18).
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          # Only the files checked out are fetched: history holds 1.4 GB of old review pictures (CLAUDE.md, "Review pictures stay out of git").
-          filter: blob:none
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
@@ -66,6 +69,7 @@ jobs:
   # running, so one run shows every failing journey.
   e2e:
     name: e2e (${{ matrix.shard }}/10)
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     # A guard against a hang, not a budget: a part is about 11 min with setup, but a slow runner took one of 590 s
     # to 787 s and the old limit of 15 cancelled it as its last journey passed (2026-12-01).
@@ -78,8 +82,6 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 2
-          # Only the files checked out are fetched: history holds 1.4 GB of old review pictures (CLAUDE.md, "Review pictures stay out of git").
-          filter: blob:none
       # A PR that changes only docs (docs/, a top-level .md, .claude/) changes nothing the journeys see, so they are
       # skipped there; the test job still runs every unit test, the findings and decisions tables' too. Master always
       # runs them. Each part still reports, so the checks a merge waits on are the same.
