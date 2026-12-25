@@ -1696,6 +1696,28 @@ describe("import coverage: video", () => {
     expect(item.body).toBe("[00:02] Good morning. Creativity is as important as literacy.\n");
   });
 
+  test("F2194: a public vimeo.com link is read through Vimeo's player, which asks for no sign-in, with its date from Vimeo", async () => {
+    // yt-dlp asks for a sign-in on a vimeo.com page, never on its player's address.
+    const info = JSON.stringify({ title: "Why is Science Important?", uploader: "Alom Shaha", subtitles: { "en-x-autogen": [{ ext: "vtt", url: "https://captions.test/en.vtt" }] } });
+    writeFileSync(join(bin, "yt-dlp"), `#!/bin/sh\ncase "$*" in *player.vimeo.com/video/3531977*) cat <<'JSON'\n${info}\nJSON\n;; *) echo "ERROR: [vimeo] 3531977: The web client only works when logged-in. Use --cookies" >&2; exit 1;; esac\n`);
+    chmodSync(join(bin, "yt-dlp"), 0o755);
+    serve({
+      "https://captions.test/en.vtt": { body: VTT, type: "text/vtt" },
+      "https://vimeo.com/api/oembed.json?url=https%3A%2F%2Fvimeo.com%2F3531977": { body: JSON.stringify({ upload_date: "2009-03-09 10:03:19" }), type: "application/json" },
+    });
+    const item = await addSource(await tempLibrary(), "https://vimeo.com/3531977");
+    expect(item.meta).toMatchObject({ title: "Why is Science Important?", author: "Alom Shaha", published: "2009-03-09", url: "https://vimeo.com/3531977" });
+    expect(item.body).toContain("[00:00] Welcome to the talk.");
+  });
+
+  test("F2192: a Bilibili video comes in as a video, through yt-dlp, not as its page", async () => {
+    ytdlp({ title: "深度学习之神经网络的结构 Part 1", uploader: "3Blue1Brown", upload_date: "20171019", subtitles: { "zh-Hans": [{ ext: "vtt", url: "https://captions.test/zh.vtt" }] } });
+    serve({ "https://captions.test/zh.vtt": { body: VTT, type: "text/vtt" } });
+    const item = await addSource(await tempLibrary(), "https://www.bilibili.com/video/BV1bx411M7Zx");
+    expect(item.meta).toMatchObject({ title: "深度学习之神经网络的结构 Part 1", author: "3Blue1Brown", published: "2017-10-19" });
+    expect(item.body).toContain("[00:00] Welcome to the talk.");
+  });
+
   test("a lesson with a VideoObject keeps the transcript and the written exercise", async () => {
     ytdlp({ title: "Drawing a leaf", webpage_url: "https://www.youtube.com/watch?v=oreGolden02", subtitles: { en: [{ ext: "vtt", url: "https://captions.test/en.vtt" }] } });
     const url = "https://example.com/notebook";

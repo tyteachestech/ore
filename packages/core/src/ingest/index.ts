@@ -120,8 +120,15 @@ async function markdownFile(text: string, fallback: string): Promise<{ title: st
 
 const fileStem = (p: string) => basename(p, extname(p));
 
+/** When a Vimeo video went up, as its oEmbed answer says ("2009-03-09 10:03:19"); none if it won't say. */
+async function vimeoDate(id: string): Promise<string | undefined> {
+  const res = await fetch(`https://vimeo.com/api/oembed.json?url=${encodeURIComponent(`https://vimeo.com/${id}`)}`, { signal: AbortSignal.timeout(10000) }).catch(() => null);
+  const d = res?.ok ? ((await res.json().catch(() => null)) as { upload_date?: unknown } | null)?.upload_date : undefined;
+  return typeof d === "string" && /^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(0, 10) : undefined;
+}
+
 /** Video sites yt-dlp reads besides YouTube: a transcript source like a YouTube video, played on the site. */
-export const VIDEO_SITE = /^https?:\/\/(?:www\.|player\.)?(?:vimeo\.com\/(?:video\/)?\d+|ted\.com\/talks\/|loom\.com\/share\/|dailymotion\.com\/video\/)/;
+export const VIDEO_SITE = /^https?:\/\/(?:www\.|player\.|m\.)?(?:vimeo\.com\/(?:video\/)?\d+|ted\.com\/talks\/|loom\.com\/share\/|dailymotion\.com\/video\/|bilibili\.com\/video\/)/;
 const PLAYLIST = /^https?:\/\/(?:www\.|m\.)?youtube\.com\/playlist\?/;
 const PODCAST = /^https?:\/\/(?:podcasts\.apple\.com\/.+[?&]i=|open\.spotify\.com\/episode\/|overcast\.fm\/|pca\.st\/)/;
 const X_POST = /^https?:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/\w+\/status\//;
@@ -447,8 +454,13 @@ async function fromUrl(url: string, opts: AddOptions): Promise<NewItem> {
   }
   if (VIDEO_SITE.test(url)) {
     // Played on its own site (the reader's player is YouTube's); the transcript reads like an article.
-    const y = await fetchYoutube(url, { listen: true, onProgress: opts.onProgress });
-    return { type: "article", title: y.title, url, author: y.author, published: y.published, body: y.body, source: { ext: "vtt", data: y.vtt } };
+    const o = { listen: true, onProgress: opts.onProgress };
+    // vimeo.com asks yt-dlp for a sign-in even for a video anyone can watch; its player's address doesn't (F2194),
+    // but names no date, which Vimeo's own oEmbed answer does.
+    const vimeo = url.match(/vimeo\.com\/(?:video\/)?(\d+)/)?.[1];
+    const y = vimeo ? await fetchYoutube(`https://player.vimeo.com/video/${vimeo}`, o).catch(() => fetchYoutube(url, o)) : await fetchYoutube(url, o);
+    const published = y.published ?? (vimeo ? await vimeoDate(vimeo) : undefined);
+    return { type: "article", title: y.title, url, author: y.author, published, body: y.body, source: { ext: "vtt", data: y.vtt } };
   }
   const rw = (await import("./links.ts")).rewrite(url);
   if (rw?.kind === "readme") return readme(url, rw.owner, rw.repo);
