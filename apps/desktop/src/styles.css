@@ -894,6 +894,9 @@ img.doc-thumb { cursor: zoom-in; }
 .doc .output-fold:hover { color: var(--text); background: var(--bg-hover); }
 .doc pre:has(+ .output-fold), .doc pre:has(+ pre.output) { margin-bottom: 6px; }
 .doc img { max-width: 100%; height: auto; border-radius: 6px; }
+/* A source's picture was drawn for a white page: a see-through figure's black lines and labels need one behind them
+   here too, wherever it shows. An opaque picture covers it; a missing one's description is dark on it. */
+.doc img, .figure-zoom img, .figure-view img, :is(.review-q, .review-answer, .review-figure) img { background: #fff; color: #17181b; }
 /* Figure zoom (D143): a figure in the text shows it opens; open, it fills the window over the page's own
    colour. It grows from its place (a move on screen: strong ease-in-out, 250ms) as the page fades (ease-out);
    reduced motion opens and closes it at once. A click anywhere puts it back. */
