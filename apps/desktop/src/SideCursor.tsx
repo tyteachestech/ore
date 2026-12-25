@@ -43,8 +43,9 @@ export const ARROW_H = H;
 
 /** The arrow in the sidebar's left gutter that points at the open row (RareUI's Bounce sidebar, as an
  *  8-bit menu cursor, Tyler 2026-11-03). A click makes it hop there in hard frames; a shortcut, the
- *  palette or a link elsewhere moves it at once, as does reduced motion. Hidden while rows drag or when
- *  the open row is in a collapsed group. `at` names the open row; any re-render re-measures. */
+ *  palette or a link elsewhere moves it at once, as does reduced motion. Hidden while rows drag, when the
+ *  open row is in a collapsed group, and when a tile is open (it isn't a row the gutter can point at).
+ *  `at` names the open row; any re-render re-measures. */
 export function useSideCursor(nav: RefObject<HTMLElement | null>, at: string) {
   const cursor = useRef<SVGSVGElement>(null);
   const pressed = useRef(-Infinity);
@@ -55,7 +56,7 @@ export function useSideCursor(nav: RefObject<HTMLElement | null>, at: string) {
     const el = nav.current;
     const arrow = cursor.current;
     if (!el || !arrow) return;
-    const row = el.querySelector('[aria-pressed="true"]')?.closest<HTMLElement>(".side-item");
+    const row = el.querySelector('[aria-pressed="true"]')?.closest<HTMLElement>(".side-item:not(.side-tile)");
     if (!row) {
       arrow.style.visibility = "hidden";
       last.current = null;
