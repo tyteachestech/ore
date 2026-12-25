@@ -30,6 +30,26 @@ journey("Tab shows a focus ring on a control whose hover is a fill (Home's gear)
   if (ring !== "solid") throw new Error(`the focused gear shows outline ${ring}`);
 });
 
+journey("the window takes the open skill's colour, and its source's; Home gives it back, and a tile has no arrow (D-new-ardia-look)", async (page) => {
+  const side = () => page.locator("nav.sidebar").evaluate((n) => getComputedStyle(n).backgroundColor);
+  const arrow = () => page.locator(".side-cursor").evaluate((a) => getComputedStyle(a).visibility);
+  await page.getByRole("button", { name: /^Home/ }).first().click();
+  await until("Home's window has no colour", async () => !(await page.evaluate(() => document.documentElement.dataset.frame)));
+  const plain = await side();
+  await until("no arrow beside a tile", async () => (await arrow()) === "hidden");
+  const seen = new Set([plain]);
+  for (const name of ["Learning", "Teaching"]) {
+    await page.locator(".sidebar .side-item", { hasText: name }).first().click();
+    await until(`the window takes ${name}'s colour`, async () => !seen.has(await side()));
+    seen.add(await side());
+    await until(`the arrow points at ${name}`, async () => (await arrow()) === "visible");
+  }
+  await page.getByRole("button", { name: /^All sources/ }).click();
+  await until("All sources gives the colour back", async () => (await side()) === plain);
+  await openSource(page, "Lecture 4");
+  await until("a source open from there takes its skill's colour", async () => (await side()) !== plain);
+});
+
 journey("⌘K groups commands by task before typing and ↵ on Home starts review, never flips a display setting", async (page) => {
   await page.keyboard.press("Meta+k");
   await page.locator("[cmdk-item]").first().waitFor();
@@ -726,8 +746,13 @@ journey("a11y: a row is one control with its actions beside it (axe nested-inter
   }
   await page.keyboard.press("ArrowDown");
   await until("↓ from Search reaches Home", async () => (await focused()).label === "Home");
+  // The places are a row of tiles (D-new-ardia-look): → and ← move along it, ↓ leaves it for the skills.
+  await page.keyboard.press("ArrowRight");
+  await until("→ moves to the next tile", async () => (await focused()).label === "Feed");
+  await page.keyboard.press("ArrowLeft");
+  await until("← comes back along the tiles", async () => (await focused()).label === "Home");
   await page.keyboard.press("ArrowDown");
-  await until("↓ moves to the next item", async () => (await focused()).label === "Feed");
+  await until("↓ leaves the tiles for the skills", async () => !["Home", "Feed", "All sources", "No skill"].includes((await focused()).label));
   // Down to a skill's row, then → to its ⋯.
   for (let n = 0; n < 12 && !(await focused()).skill; n++) await page.keyboard.press("ArrowDown");
   const skill = (await focused()).label;

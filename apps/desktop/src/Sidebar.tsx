@@ -319,44 +319,35 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
           {shortcut && <kbd aria-hidden="true">{shortcut}</kbd>}
         </button>
       </Hint>
-      <Hint text="Home" keys="home" side="right">
-        <button className={`side-item side-main${home ? " on" : ""}`} aria-pressed={home} onClick={onHome}>
-          {marked && (
-            <span className="mark" aria-hidden="true">
-              <House size={15} weight={home ? "fill" : "regular"} />
-            </span>
-          )}
-          <span className="label">Home</span>
-        </button>
-      </Hint>
-      <Hint text="Feed" keys="go-feed" side="right">
-        <button className={`side-item side-main${feed ? " on" : ""}`} aria-pressed={feed} onClick={onFeed}>
-          {marked && (
-            <span className="mark" aria-hidden="true">
-              <Rss size={15} weight={feed ? "fill" : "regular"} />
-            </span>
-          )}
-          <span className="label">Feed</span>
-        </button>
-      </Hint>
-      <button className={`side-item side-main${skill || home || feed || none ? "" : " on"}${drop === "" ? " drop-on" : ""}`} data-drop-skill="" aria-pressed={!skill && !home && !feed && !none} onClick={() => onOpen(null)}>
-        {marked && (
-          <span className="mark" aria-hidden="true">
-            <Stack size={15} weight={!skill && !home && !feed && !none ? "fill" : "regular"} />
-          </span>
+      {/* The places as a row of tiles over the skills (Ardia's pinned tiles, D-new-ardia-look): each says its name on hover. */}
+      <div className="side-places">
+        <Hint text="Home" keys="home" side="bottom">
+          <button className={`side-item side-main side-tile${home ? " on" : ""}`} aria-pressed={home} onClick={onHome}>
+            <House size={18} weight={home ? "fill" : "regular"} aria-hidden="true" />
+            <span className="label">Home</span>
+          </button>
+        </Hint>
+        <Hint text="Feed" keys="go-feed" side="bottom">
+          <button className={`side-item side-main side-tile${feed ? " on" : ""}`} aria-pressed={feed} onClick={onFeed}>
+            <Rss size={18} weight={feed ? "fill" : "regular"} aria-hidden="true" />
+            <span className="label">Feed</span>
+          </button>
+        </Hint>
+        <Hint text="All sources" side="bottom">
+          <button className={`side-item side-main side-tile${skill || home || feed || none ? "" : " on"}${drop === "" ? " drop-on" : ""}`} data-drop-skill="" aria-pressed={!skill && !home && !feed && !none} onClick={() => onOpen(null)}>
+            <Stack size={18} weight={!skill && !home && !feed && !none ? "fill" : "regular"} aria-hidden="true" />
+            <span className="label">All sources</span>
+          </button>
+        </Hint>
+        {(loose || none) && (
+          <Hint text="No skill" side="bottom">
+            <button className={`side-item side-main side-tile${none ? " on" : ""}`} aria-pressed={none} onClick={onNoSkill}>
+              <FileText size={18} weight={none ? "fill" : "regular"} aria-hidden="true" />
+              <span className="label">No skill</span>
+            </button>
+          </Hint>
         )}
-        <span className="label">All sources</span>
-      </button>
-      {(loose || none) && (
-        <button className={`side-item side-main${none ? " on" : ""}`} aria-pressed={none} onClick={onNoSkill}>
-          {marked && (
-            <span className="mark" aria-hidden="true">
-              <FileText size={15} weight={none ? "fill" : "regular"} />
-            </span>
-          )}
-          <span className="label">No skill</span>
-        </button>
-      )}
+      </div>
       <DndContext sensors={sensors} collisionDetection={collide} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd} onDragCancel={onDragCancel}>
         <SortableContext items={shown.map((g) => groupId(g.collection))} strategy={verticalListSortingStrategy}>
           {shown.map((g) => (
@@ -559,6 +550,7 @@ function RenameField({ value, initial, label = "Collection name", placeholder, t
 /** The sidebar's items, one per row (Search, Home, Feed, All sources, a collection's name, a skill), and the tools at a row's right (⋯, +). */
 const ITEMS = "button.side-main, button.side-label";
 const TOOLS = ".side-tool, .side-more";
+const TILE = ".side-tile";
 /** One Tab stop for the whole sidebar (VS Code's tree, Finder's sidebar): the view shown, or the item last
  *  focused, keeps tabindex 0 and the rest -1, so Tab goes on to the content. ↑↓ (and Home, End) move
  *  between items, → reaches the row's own ⋯ and + tools, ← comes back; on a collection's name → and ← open
@@ -615,7 +607,12 @@ function useRoving(nav: RefObject<HTMLElement | null>) {
     const tools = row ? [...row.querySelectorAll<HTMLElement>(TOOLS)] : [];
     const step = (d: number) => items[Math.max(0, Math.min(items.length - 1, items.indexOf(item) + d))];
     let to: HTMLElement | undefined;
-    if (e.key === "ArrowDown") to = step(1);
+    // The places are one row of tiles: ← → move along it, ↑ ↓ leave it for Search above and the skills under it.
+    const tiles = item.matches(TILE) ? items.filter((s) => s.matches(TILE)) : [];
+    if (tiles.length && /^Arrow(Left|Right)$/.test(e.key)) to = tiles[tiles.indexOf(item) + (e.key === "ArrowRight" ? 1 : -1)];
+    else if (tiles.length && e.key === "ArrowDown") to = items[items.findLastIndex((s) => s.matches(TILE)) + 1];
+    else if (tiles.length && e.key === "ArrowUp") to = items[items.findIndex((s) => s.matches(TILE)) - 1];
+    else if (e.key === "ArrowDown") to = step(1);
     else if (e.key === "ArrowUp") to = step(-1);
     else if (e.key === "Home") to = items[0];
     else if (e.key === "End") to = items[items.length - 1];
