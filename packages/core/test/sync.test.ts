@@ -1033,6 +1033,33 @@ describe("a library that lost its files", () => {
     };
     await expect(sync(phone.d)).rejects.toThrow(LIBRARY_GONE);
     expect(deletes(server)).toBe(0);
+    // The state is saved with the note in it. The next sync, folder still gone, still sends nothing.
+    delete phone.d.progress;
+    await expect(sync(phone.d)).rejects.toThrow(LIBRARY_GONE);
+    expect(deletes(server)).toBe(0);
+    // The folder back: sync goes on and nothing was lost on either device.
+    for (const [path, text] of Object.entries(withCards)) phone.map.set(path, enc.encode(text));
+    await sync(phone.d);
+    await sync(mac.d);
+    expect(deletes(server)).toBe(0);
+    expect(mac.text()).toEqual({ ...withCards, [note]: "new note" });
+  });
+
+  test.each(["cards/c3.md", "skills.yaml"])("an edit to %s the pull writes back into a lost folder is no sign it is there", async (edited) => {
+    const small: Record<string, string> = { "skills.yaml": "skills: []\n", "cards/c1.md": "one\n", [note]: "a note\n" };
+    const server = standIn();
+    const [mac, phone] = await devices(2, server.remote, [edited === "skills.yaml" ? small : withCards]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    mac!.map.set(edited, enc.encode("edited on the Mac\n"));
+    await sync(mac!.d);
+    // Everything but skills.yaml goes, or the whole folder for the small library, while the phone pulls the edit.
+    phone!.d.remote = { ...server.remote, changes: async (since) => {
+      for (const path of phone!.map.keys()) if (edited === "skills.yaml" || path.startsWith("cards/")) phone!.map.delete(path);
+      return server.remote.changes(since);
+    } };
+    await expect(sync(phone!.d)).rejects.toThrow(LIBRARY_GONE);
+    expect(deletes(server)).toBe(0);
   });
 
   test("the other device's own deletes, and a note with them, still arrive and pass on", async () => {
