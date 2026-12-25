@@ -232,8 +232,16 @@ const ROUNDS = 5;
 /** Brings this device and the server into step. `state` is changed in place: save it after, even on a throw. */
 export async function sync(device: Device): Promise<Result> {
   const result: Result = { conflicts: [], changed: 0 };
-  // Before a pull can write into a lost folder and make it look alive, and again on the listing push sends deletes from.
-  folderLost(device.state, await device.files.list());
+  // A file that synced and is no longer listed is sent as a delete. A folder that lost everything (a volume not
+  // mounted, a restore cut off, a folder made again by `ore init`) would delete the library on every device, so it
+  // stops here, before a pull can write into it and make it look alive. Every library has skills.yaml and nothing
+  // in Ore removes it; `ore init` writes only top-level files, so a fresh folder holds none of the rest.
+  const known = Object.values(device.state.files).filter((f) => f.hash !== null);
+  const inFolders = known.filter((f) => f.path.includes("/"));
+  if (known.some((f) => f.path === SETTINGS) || inFolders.length >= MANY) {
+    const listed = new Set(await device.files.list());
+    if ((known.some((f) => f.path === SETTINGS) && !listed.has(SETTINGS)) || (inFolders.length >= MANY && !inFolders.some((f) => listed.has(f.path)))) throw new Error(LIBRARY_GONE);
+  }
   for (let round = 0; round < ROUNDS; round++) {
     await pull(device, result);
     // The next upload can replace the server's only current pointer to the other note. Keep it locally
@@ -249,17 +257,6 @@ export async function sync(device: Device): Promise<Result> {
   if (!result.pending) delete result.pending;
   if (!result.pending && !result.refused) device.state.lastComplete = Date.now();
   return result;
-}
-
-/** A file that synced and is no longer listed is sent as a delete. A folder that lost everything (a volume not
- *  mounted, a restore cut off, a folder made again by `ore init`) would delete the library on every device, so sync
- *  stops instead. Every library has skills.yaml and nothing in Ore removes it; `ore init` writes only top-level files,
- *  so a fresh folder holds none of the rest. */
-function folderLost(state: State, list: string[]) {
-  const listed = new Set(list);
-  const known = Object.values(state.files).filter((f) => f.hash !== null);
-  const inFolders = known.filter((f) => f.path.includes("/"));
-  if ((known.some((f) => f.path === SETTINGS) && !listed.has(SETTINGS)) || (inFolders.length >= MANY && !inFolders.some((f) => listed.has(f.path)))) throw new Error(LIBRARY_GONE);
 }
 
 async function pull(d: Device, result: Result) {
@@ -418,10 +415,8 @@ async function put(d: Device, path: string, bytes: Uint8Array | null, before: Ui
  *  never holds back the rest. False when all went (or were refused); true when another device won a race and its
  *  version was merged here, to send again. */
 async function push(d: Device, result: Result): Promise<boolean> {
-  const list = await d.files.list();
-  folderLost(d.state, list);
   const here = new Map<string, string>();
-  for (const path of list.filter(synced)) here.set(await fileId(d.keys, path), path);
+  for (const path of (await d.files.list()).filter(synced)) here.set(await fileId(d.keys, path), path);
   const gone = Object.entries(d.state.files).filter(([id, f]) => f.hash !== null && !here.has(id)).map(([id]) => id);
   let again = false;
   for (const id of [...gone, ...here.keys()]) {

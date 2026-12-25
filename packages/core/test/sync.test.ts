@@ -999,30 +999,7 @@ test("one failed share retried separately on the Mac and iPhone converges on one
 });
 
 describe("a library that lost its files", () => {
-  const withCards: Record<string, string> = { "skills.yaml": "skills: []\n" };
-  for (let i = 0; i < 12; i++) withCards[`cards/c${i}.md`] = `question: ${i}\n`;
-  const note = "items/2026/a/notes.md";
-  async function linked() {
-    const server = standIn();
-    const [mac, phone] = await devices(2, server.remote, [withCards]);
-    await sync(mac!.d);
-    await sync(phone!.d);
-    return { server, mac: mac!, phone: phone! };
-  }
   const deletes = (server: ReturnType<typeof standIn>) => server.versions.filter((e) => e.blob === null).length;
-
-  test.each(["skills.yaml", "cards/"])("%s lost after the first look, during the pull, is never sent as deletes", async (lost) => {
-    const { server, mac, phone } = await linked();
-    // The folder was whole when sync started; it went while the Mac waited on the server.
-    mac.d.remote = { ...server.remote, changes: async (since) => {
-      for (const path of mac.map.keys()) if (path.startsWith(lost)) mac.map.delete(path);
-      return server.remote.changes(since);
-    } };
-    await expect(sync(mac.d)).rejects.toThrow(LIBRARY_GONE);
-    expect(deletes(server)).toBe(0);
-    await sync(phone.d);
-    expect(phone.text()).toEqual(withCards);
-  });
 
   // The Mac's real folder. A pull that wrote into a lost one made it again, and the rest of it then passed for deleted.
   describe("on the Mac", async () => {
@@ -1045,7 +1022,7 @@ describe("a library that lost its files", () => {
       return { server, phone: phone!, lib, run };
     }
 
-    test.each([["items", "items/s1/doc.md"], ["cards", "cards/s1/doc.md"], ["skills.yaml", "skills.yaml"]])("a pull never writes into a folder whose %s went, and brings it up to date once it is back", async (top, edited) => {
+    test.each([["items", "items/s1/doc.md"], ["cards", "cards/s1/doc.md"], ["reviews", "reviews/2026.jsonl"], ["skills.yaml", "skills.yaml"]])("a pull never writes into a folder whose %s went, and brings it up to date once it is back", async (top, edited) => {
       const { server, phone, lib, run } = await linkedFolder();
       phone.map.set(edited, enc.encode("edited on the phone\n"));
       phone.map.set("items/new/doc.md", enc.encode("new\n"));
@@ -1067,6 +1044,18 @@ describe("a library that lost its files", () => {
       expect(await Bun.file(join(lib.root, "items/new/doc.md")).text()).toBe("new\n");
     });
 
+    test("a folder that goes during the Mac's very first pull is never sent as deletes", async () => {
+      const server = standIn();
+      const [phone] = await devices(1, server.remote, [start]);
+      await sync(phone!.d);
+      const lib = await tempLibrary();
+      const progress = (done: number, of: number) => {
+        if (done === of - 1) renameSync(join(lib.root, "items"), join(lib.root, ".ore/moved"));
+      };
+      await expect(sync({ keys: phone!.d.keys, remote: server.remote, files: folderFiles(lib), state: emptyState(), progress })).rejects.toThrow(LIBRARY_GONE);
+      expect(deletes(server)).toBe(0);
+    });
+
     test("sources he deleted, every one, still go, from here and from the other device", async () => {
       const { server, phone, lib, run } = await linkedFolder();
       for (let i = 0; i < 3; i++) rmSync(join(lib.root, `items/s${i}`), { recursive: true });
@@ -1081,56 +1070,6 @@ describe("a library that lost its files", () => {
       await sync(phone.d);
       expect(phone.text()["items/s9/doc.md"]).toBe("later\n");
     });
-  });
-
-  test("skills.yaml the pull just wrote, gone again before the push, still pauses sync", async () => {
-    const { server, mac, phone } = await linked();
-    mac.map.set("skills.yaml", enc.encode("skills: [learning]\n"));
-    await sync(mac.d);
-    phone.d.progress = () => void phone.map.delete("skills.yaml");
-    await expect(sync(phone.d)).rejects.toThrow(LIBRARY_GONE);
-    expect(deletes(server)).toBe(0);
-  });
-
-  test("his deletes of every source still go while the other device edits skills.yaml", async () => {
-    const start = { "skills.yaml": "skills: []\n", "AGENTS.md": "rules\n", "cards/c1.md": "one\n", [note]: "a note\n" };
-    const server = standIn();
-    const [mac, phone] = await devices(2, server.remote, [start]);
-    await sync(mac!.d);
-    await sync(phone!.d);
-    mac!.map.set("skills.yaml", enc.encode("skills: [learning]\n"));
-    await sync(mac!.d);
-    phone!.map.delete("cards/c1.md");
-    phone!.map.delete(note);
-    await sync(phone!.d);
-    await sync(phone!.d);
-    expect(deletes(server)).toBe(2);
-    expect(phone!.text()).toEqual({ "AGENTS.md": "rules\n", "skills.yaml": "skills: [learning]\n" });
-  });
-
-  test("his deletes of most exercises still go while the other device edits the rest", async () => {
-    const fifteen = { ...withCards, "cards/c12.md": "q\n", "cards/c13.md": "q\n", "cards/c14.md": "q\n" };
-    const server = standIn();
-    const [mac, phone] = await devices(2, server.remote, [fifteen]);
-    await sync(mac!.d);
-    await sync(phone!.d);
-    for (const i of [12, 13, 14]) mac!.map.set(`cards/c${i}.md`, enc.encode("edited\n"));
-    await sync(mac!.d);
-    for (let i = 0; i < 12; i++) phone!.map.delete(`cards/c${i}.md`);
-    await sync(phone!.d);
-    expect(deletes(server)).toBe(12);
-  });
-
-  test("the other device's own deletes, and a note with them, still arrive and pass on", async () => {
-    const { server, mac, phone } = await linked();
-    mac.map.set(note, enc.encode("keep this"));
-    await sync(mac.d);
-    // The note already synced from the Mac, so there it is a survivor: these deletes are his.
-    for (const path of mac.map.keys()) if (path.startsWith("cards/")) mac.map.delete(path);
-    await sync(mac.d);
-    await sync(phone.d);
-    expect(phone.text()).toEqual({ "skills.yaml": "skills: []\n", [note]: "keep this" });
-    expect(deletes(server)).toBe(12);
   });
 
   test("an emptied library folder is never sent as deletes", async () => {

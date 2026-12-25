@@ -43,9 +43,9 @@ function onDisk<T>(path: string, operation: () => T): T {
   }
 }
 
-/** Settings, sources and exercises. Ore never removes these, and its deletes leave the two folders standing, empty:
- *  one that is gone was moved or lost. */
-const OWN = ["skills.yaml", "items", "cards"];
+/** Settings, sources, exercises, reviews and skill notes. Ore never removes these, and its deletes leave the folders
+ *  standing, empty: one that is gone was moved or lost. */
+const OWN = ["skills.yaml", "items", "cards", "reviews", "skills"];
 
 export function folderFiles(lib: Library, known: string[] = []): Files {
   if (lstatSync(join(lib.root, ".ore"), { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error("Check the .ore folder in your library. Ore Sync can’t use a link for its lock.");
@@ -57,9 +57,9 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
     return false;
   };
   // Asked before every read and write, so a pull never makes a lost folder again and its files then pass for deleted.
-  const had = OWN.filter((top) => known.some((p) => p === top || p.startsWith(`${top}/`)));
+  const had = new Set(known.map((p) => p.split("/")[0]!));
   const whole = () => {
-    if (had.some((top) => !existsSync(join(lib.root, top)) && !away(top) && !existsSync(standIn(join(lib.root, top))))) throw new Error(LIBRARY_GONE);
+    for (const top of OWN) if (had.has(top) && !existsSync(join(lib.root, top)) && !away(top) && !existsSync(standIn(join(lib.root, top)))) throw new Error(LIBRARY_GONE);
   };
   const at = (p: string) => {
     whole();
@@ -127,9 +127,9 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
       onDisk(p, () => writeAtomic(join(aside, p), bytes));
     },
     async list() {
-      whole();
       const out: string[] = [];
       walk(lib.root, out);
+      whole();
       // An offloaded directory hides its children. They did not disappear from the other device.
       return offloaded.size ? [...new Set([...out, ...known.filter(away)])] : out;
     },
@@ -142,6 +142,7 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
       withLock(paths.lock(lib), () => {
         const full = unchanged(p, before);
         onDisk(p, () => writeAtomic(full, bytes));
+        had.add(p.split("/")[0]!);
       }),
     remove: (p, before) =>
       withLock(paths.lock(lib), () => {
