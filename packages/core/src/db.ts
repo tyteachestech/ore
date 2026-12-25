@@ -645,18 +645,25 @@ function indexChanges(db: Database, lib: Library, scope: Scope) {
   // The id it was indexed under goes too when no folder holds that source now: on master the old row hid its
   // hits by chance (an archived source's), here nothing would (second review of #860, S4).
   const ids = new Set(current.filter((f) => f.kind === "doc").map((f) => dirs.get(dirname(f.path))));
-  const idOf = (dir: string) => {
-    const now = dirs.get(dir), before = was.get(dir);
-    // A folder gone is known by the id it was indexed under and by the id its name ends in: Review indexes a replaced
-    // doc.md's new id without its notes and highlights, which are still under the old one (F2225).
-    if (now === undefined) return [...new Set([before ?? dir.slice(-26), ...(ID_END.test(dir) && !ids.has(dir.slice(-26)) ? [dir.slice(-26)] : [])])];
-    return before !== undefined && before !== now && !ids.has(before) ? [now, before] : [now];
-  };
   const currentPaths = new Set(current.map((f) => f.path));
   // A folder the scan could not list still owns its rows. Losing a source
   // here also silently resets the priority and retention of its exercises.
   const blocked = errors.map(({ path }) => join(lib.root, path));
   const lost = (path: string) => !currentPaths.has(path) && !blocked.some((p) => path === p || path.startsWith(p + "/"));
+  // A source held by a folder not named after it stays until that folder itself is read again or goes (F2221). "": none.
+  const holders = new Map([...was].map(([dir, id]) => [id, dir]));
+  const mineToDrop = (dir: string) => (id: string) => {
+    const holder = holders.get(id);
+    return holder === undefined || holder === dir || holder.endsWith(id) || lost(join(holder, "doc.md")) ? id : "";
+  };
+  const idOf = (dir: string) => {
+    const now = dirs.get(dir), before = was.get(dir);
+    // A folder gone is known by the id it was indexed under and by the id its name ends in: Review indexes a replaced
+    // doc.md's new id without its notes and highlights, which are still under the old one (F2225).
+    const own = now === undefined ? new Set([before ?? dir.slice(-26), ...(ID_END.test(dir) && !ids.has(dir.slice(-26)) ? [dir.slice(-26)] : [])])
+      : before !== undefined && before !== now && !ids.has(before) ? [now, before] : [now];
+    return [...own].map(mineToDrop(dir));
+  };
   // A removed folder's ids drop those sources from the queue and search, also when another folder holds one: that
   // one's doc.md is read again, or its unchanged stamp would keep it out for good (F2221).
   const gone = new Set([...known].filter(([path, f]) => f.kind === "doc" && lost(path)).flatMap(([path]) => idOf(dirname(path))));

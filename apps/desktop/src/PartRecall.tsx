@@ -4,6 +4,7 @@ import { Grow } from "./Grow";
 import { escTaken, Hint } from "./Hint";
 import { is, label, useKeymap } from "./keys";
 import { ore, opt, PHONE, type Item, type PartRecall as Recalled, type Passage, type ReviewEntry, type Skill } from "./ore";
+import { store } from "./store";
 import { errorText, kept, useFocusWhileMounted } from "./util";
 import { passageText } from "./text";
 import { Working } from "./Working";
@@ -363,13 +364,19 @@ export function RecallRecap({ skill, run, readNext, onDig, onReview, onOpenSourc
   // a review of this skill alone counts it, with no daily limit on new exercises.
   const [due, setDue] = useState(0);
   useEffect(() => {
-    let live = true;
-    ore<ReviewEntry[]>("due", "--review", opt("skill", skill.id)).then((q) => live && setDue(q.length), () => {});
-    return () => void (live = false);
+    const reads = store.reader();
+    const count = () => {
+      const read = reads.begin(["today"]);
+      ore<ReviewEntry[]>("due", "--review", opt("skill", skill.id)).then((q) => read.lands() && setDue(q.length), () => {});
+    };
+    count();
+    const stop = store.follow("today", count);
+    return () => (stop(), void reads.begin([]));
   }, [skill.id]);
-  // Come before Back, it takes the keys Back held as the only choice.
+  // Review comes or goes above Back: the first choice takes the keys that Back had as the only one, or Review as it went.
   useLayoutEffect(() => {
-    if (due && document.activeElement === first.current?.nextElementSibling) first.current?.focus();
+    const at = document.activeElement, top = first.current;
+    if (at === document.body || (due && at && at === top?.nextElementSibling && !at.nextElementSibling)) top?.focus();
   }, [due]);
   const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
   const did = [

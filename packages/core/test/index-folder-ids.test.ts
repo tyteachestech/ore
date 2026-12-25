@@ -35,14 +35,39 @@ test("F2221: a source held by another source's folder stays when the folder name
   const a = await createItem(lib, { type: "markdown", title: "Axolotl notes", body: "Gills outside." });
   const b = await createItem(lib, { type: "markdown", title: "Bonobo notes", body: "Close cousins." });
   const c = await createItem(lib, { type: "markdown", title: "Cassowary notes", body: "Big birds." });
-  // A's document sits in C's folder and B's in A's: then the folder named after A goes.
+  const d = await createItem(lib, { type: "markdown", title: "Dugong notes", body: "Sea grass." });
+  // Each document sits in the next one's folder: C's in D's, A's in C's, B's in A's. Then the folder named after A goes.
+  copyFileSync(c.docPath, d.docPath);
   copyFileSync(a.docPath, c.docPath);
   renameSync(b.docPath, a.docPath);
   rmSync(b.dir, { recursive: true });
-  expect(queued(lib).sort()).toEqual([a.meta.id, b.meta.id].sort());
+  expect(queued(lib).sort()).toEqual([a.meta.id, b.meta.id, c.meta.id].sort());
+  // C's folder can't be read as the first folder goes (iCloud, EBUSY): what it holds stays all the same.
   rmSync(a.dir, { recursive: true });
-  expect(queued(lib)).toEqual([a.meta.id]);
-  expect(search(lib, "Axolotl").map((h) => h.ref)).toEqual([a.meta.id]);
+  expect(readProbe(lib, `
+    mock.module("node:fs", () => ({ ...fs, statSync(p, ...args) {
+      if (String(p) === ${JSON.stringify(c.docPath)}) throw Object.assign(new Error("EBUSY"), { code: "EBUSY" });
+      return stat(p, ...args);
+    } }));
+    const { syncIndex } = await import(core + "db.ts");
+    const { index, report } = syncIndex(lib);
+    index.close();
+    const result = report.errors.length;
+  `).result).toBe(1);
+  expect(queued(lib).sort()).toEqual([a.meta.id, c.meta.id].sort());
+  for (const [q, id] of [["Axolotl", a.meta.id], ["Cassowary", c.meta.id]] as const) expect(search(lib, q).map((h) => h.ref)).toEqual([id]);
+});
+
+test("F2221: sources each held by the next one's folder stay when the first folder goes", async () => {
+  const lib = await tempLibrary();
+  const [a, b, c, d] = await Promise.all(["Axolotl", "Bonobo", "Cassowary", "Dugong"].map((title) => createItem(lib, { type: "markdown", title, body: "A note." })));
+  copyFileSync(c!.docPath, d!.docPath);
+  copyFileSync(a!.docPath, c!.docPath);
+  renameSync(b!.docPath, a!.docPath);
+  rmSync(b!.dir, { recursive: true });
+  syncIndex(lib).index.close();
+  rmSync(a!.dir, { recursive: true });
+  expect(queued(lib).sort()).toEqual([a!.meta.id, c!.meta.id].sort());
 });
 
 test("F2221: a review opened after one of two copies goes leaves the other's notes and highlights for search", async () => {

@@ -521,9 +521,7 @@ journey("add: inside a source under the skill picked in the sidebar, Add starts 
     await page.locator(".doc-head").waitFor();
     await page.keyboard.press("Meta+KeyN");
     await box.getByLabel("Link, file path or text").waitFor();
-    const said = await box.locator(".add-skills").innerText();
-    const name = ((await ore("skills")) as { id: string; name: string }[]).find((k) => k.id === only.skills[0])!.name;
-    if (said.includes(name)) throw new Error(`Add starts with the archived skill: ${said}`);
+    await box.locator(".add-dest").waitFor({ timeout: 3000 }); // the empty picker
     await page.keyboard.press("Escape");
   } finally {
     await ore("skills", "archive", only.skills[0]!, "--undo");

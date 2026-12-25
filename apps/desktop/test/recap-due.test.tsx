@@ -3,29 +3,43 @@ import { TooltipProvider } from "@radix-ui/react-tooltip";
 import { act } from "react";
 import { withRoot } from "./fixtures/root";
 import { newRun, RecallRecap } from "../src/PartRecall";
-import type { Skill } from "../src/ore";
+import type { Item, Skill } from "../src/ore";
+import { store } from "../src/store";
 
 // F2300: the recap after Recall or Ten minutes offered "Review only <skill>'s exercises" with nothing due, and the
 // press opened "All caught up". It offers Review once the skill's own review is known to hold something.
-const recap = (due: number, check: (choices: () => string[]) => void) => withRoot(async (w, slot, root) => {
-  let answer = (_: unknown) => {};
-  let asked: string[] = [];
-  Object.assign(w, { __TAURI_INTERNALS__: { invoke: (_: string, { args }: { args: string[] }) => (asked = args, new Promise((r) => (answer = r))) } });
-  await act(async () => root.render(<TooltipProvider><RecallRecap skill={{ id: "story", name: "Storytelling" } as Skill} run={newRun()} onReview={() => {}} onOpenSource={() => {}} onClose={() => {}} /></TooltipProvider>));
-  const choices = () => [...slot.querySelectorAll(".recap-choice")].map((b) => b.textContent ?? "");
-  expect(choices()).toEqual(["Back to the note"]);
-  expect(asked.slice(0, 2)).toEqual(["due", "--review"]);
-  await act(async () => answer(Array.from({ length: due }, () => ({}))));
-  check(choices);
+type Recap = { choices: () => string[]; focused: () => string; answer: (due: number) => Promise<void> };
+const recap = (check: (r: Recap) => Promise<void>, readNext?: Item) => withRoot(async (w, slot, root) => {
+  let reply = (_: unknown) => {};
+  Object.assign(w, { __TAURI_INTERNALS__: { invoke: (_: string, { args }: { args: string[] }) => {
+    expect(args.slice(0, 2)).toEqual(["due", "--review"]);
+    return new Promise((r) => (reply = r));
+  } } });
+  await act(async () => root.render(<TooltipProvider><RecallRecap skill={{ id: "story", name: "Storytelling", goal: "Tell one" } as Skill} run={newRun()} readNext={readNext} onDig={readNext && (() => {})} onReview={() => {}} onOpenSource={() => {}} onClose={() => {}} /></TooltipProvider>));
+  await check({
+    choices: () => [...slot.querySelectorAll(".recap-choice .t")].map((b) => b.textContent ?? ""),
+    focused: () => document.activeElement?.querySelector(".t")?.textContent ?? "",
+    answer: (due) => act(async () => reply(Array.from({ length: due }, () => ({})))),
+  });
 });
+const REVIEW = "Review only Storytelling’s exercises", BACK = "Back to the note";
 
-test("the recap offers Review only a skill's exercises once some are known to be due (F2300)", () => recap(3, (choices) => {
-  expect(choices()[0]).toContain("Review only Storytelling’s exercises3 due now");
-  // The first choice has the keys, also when it comes after the others.
-  expect(document.activeElement?.textContent).toBe(choices()[0]!);
+test("the recap offers Review only a skill's exercises once some are known to be due (F2300)", () => recap(async (r) => {
+  expect(r.choices()).toEqual([BACK]);
+  await r.answer(3);
+  expect(r.choices()).toEqual([REVIEW, BACK]);
+  expect(r.focused()).toBe(REVIEW); // the first choice has the keys
+  // He reviews them all, by ⌘R from here: Review goes, and the keys stay in the recap.
+  await act(async () => void (await store.writing(["today"], Promise.resolve())));
+  await r.answer(0);
+  expect(r.choices()).toEqual([BACK]);
+  expect(r.focused()).toBe(BACK);
 }));
 
-test("the recap offers no Review with nothing due (F2300)", () => recap(0, (choices) => {
-  expect(choices()).toEqual(["Back to the note"]);
-  expect(document.activeElement?.textContent).toBe("Back to the note");
-}));
+test("the recap's late Review leaves the keys on the choice he tabbed to (F2300)", () => recap(async (r) => {
+  const read = [...document.querySelectorAll<HTMLElement>(".recap-choice")][1]!;
+  read.focus();
+  await r.answer(3);
+  expect(r.choices()).toHaveLength(4);
+  expect(r.focused()).toBe("Read next: Cues");
+}, { id: "cues", title: "Cues" } as Item));
