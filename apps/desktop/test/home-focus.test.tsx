@@ -4,14 +4,15 @@ import { TooltipProvider } from "@radix-ui/react-tooltip";
 import { Window } from "happy-dom";
 import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { dropAhead } from "../src/ahead";
 import { comingBackHome, Home } from "../src/Home";
-import { lastToday, rememberToday } from "../src/ReviewPick";
+import { lastToday, rememberToday, ReviewPick } from "../src/ReviewPick";
 import type { Item, Skill, Today } from "../src/ore";
 
 async function withHome(check: (w: Window, slot: HTMLDivElement, root: ReturnType<typeof createRoot>) => Promise<void>) {
   const w = new Window();
   const globals = [
-    "window", "document", "HTMLElement", "Element", "Node", "navigator", "localStorage", "CSS", "ResizeObserver", "MutationObserver",
+    "window", "document", "Event", "CustomEvent", "HTMLElement", "Element", "Node", "navigator", "localStorage", "CSS", "ResizeObserver", "MutationObserver",
     "getComputedStyle", "addEventListener", "removeEventListener", "requestAnimationFrame", "cancelAnimationFrame",
     "matchMedia", "IS_REACT_ACT_ENVIRONMENT",
   ] as const;
@@ -165,4 +166,22 @@ test("Home keeps review, waiting, goal and rest days ahead of a try, and leaves 
   expect(reads).toBe(0);
   await check({}, "Read something new");
   expect(reads).toBe(1);
+}));
+
+// F2329
+test("a skill that fresh numbers bring to What to review comes ticked, unless he has chosen", () => withHome(async (w, slot, root) => {
+  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async () => [] } });
+  const skills = ["a", "b", "c"].map((id) => ({ id, name: id, color: "gray" })) as unknown as Skill[];
+  const show = (...due: string[]) => act(async () => root.render(
+    <TooltipProvider><ReviewPick today={{ skills: due.map((skill) => ({ skill, due: 1 })), no_skill_due: 0 } as unknown as Today} skills={skills} onStart={() => {}} onClose={() => {}} /></TooltipProvider>));
+  const ticks = () => [...document.querySelectorAll(".pick-row")].map((r) => r.getAttribute("aria-checked")).join();
+  await show("a", "b");
+  await show("a", "b", "c");
+  expect(ticks()).toBe("true,true,true");
+  await show("a", "b");
+  await act(async () => document.querySelector<HTMLElement>(".pick-row")!.click());
+  await show("a", "b", "c");
+  expect(ticks()).toBe("false,true,false");
+  await new Promise((r) => setTimeout(r, 0));
+  dropAhead();
 }));

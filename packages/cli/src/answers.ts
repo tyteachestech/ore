@@ -155,6 +155,12 @@ export function touches(args: readonly string[]): string[] {
       return has("--field") ? (args.includes("--field=question") ? ["questions/list"] : []) : has("--status") ? ["questions/list"] : [];
     case "card":
       return sub === "retire" || sub === "restore" ? ["questions", "today"] : [];
+    // A rating or its undo: no screen reads again for it, but a queue read before it is old (ahead.ts).
+    case "review":
+      return ["reviews"];
+    case "try":
+    case "tried":
+      return ["tries"];
     default:
       return [];
   }
