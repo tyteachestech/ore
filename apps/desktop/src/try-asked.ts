@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { askAhead, askedAhead } from "./ahead";
 import { ore, type Try } from "./ore";
 import { pickArgs } from "./review-session";
 
@@ -72,16 +73,8 @@ export function checkIn() {
   }
 }
 
-/** What he is trying now, asked for as What to review opens: the check-in holds the first exercise until it knows,
- *  which on a big library was a quarter of the wait. Used once, for the pick it was read for, while it is fresh. */
-let ahead: { pick: string; at: number; plans: Promise<Try[]> } | null = null;
-const readPlans = (pick: string[] | null) => ore<Try[]>("tries", "--now", ...pickArgs(pick)).catch(() => []);
-export function plansAhead(pick: string[] | null) {
-  if (!checkedIn()) ahead = { pick: JSON.stringify(pick), at: Date.now(), plans: readPlans(pick) };
-}
+const plans = (pick: string[] | null) => ["tries", "--now", ...pickArgs(pick)];
+/** What he is trying now, asked for as What to review opens: the check-in holds the first exercise until it knows. */
+export const plansAhead = (pick: string[] | null) => void (checkedIn() || askAhead(...plans(pick)));
 /** The plans in `pick`; none if they can't be read, which must not hold up a review. */
-export function plansFor(pick: string[] | null): Promise<Try[]> {
-  const had = ahead;
-  ahead = null;
-  return had?.pick === JSON.stringify(pick) && Date.now() - had.at < 60_000 ? had.plans : readPlans(pick);
-}
+export const plansFor = (pick: string[] | null) => (askedAhead<Try[]>(...plans(pick)) ?? ore<Try[]>(...plans(pick))).catch(() => []);

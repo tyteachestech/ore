@@ -8,6 +8,8 @@ import { more } from "./more";
 import { Trap } from "./Trap";
 import { PHONE, type Skill, type Today } from "./ore";
 import { letDown, sheetLayer, useSwipeDown } from "./phone/sheet";
+import { askAhead } from "./ahead";
+import { openingArgs, pickArgs } from "./review-session";
 import { plansAhead } from "./try-asked";
 import { load, save } from "./util";
 import { NO_SKILL } from "../../../packages/core/src/no-skill";
@@ -109,9 +111,12 @@ export function ReviewPick({ today, skills, onStart, onClose }: {
   const pick = picked.length === rows.length ? null : picked;
   const opened = useRef(pick);
   useEffect(() => {
-    let live = true;
-    queueMicrotask(() => live && plansAhead(opened.current)); // not for Strict Mode's discarded mount
-    return () => void (live = false);
+    // On the phone these run on the screen's own thread, so they wait for the sheet to have risen.
+    const t = setTimeout(() => {
+      plansAhead(opened.current);
+      askAhead(...openingArgs(pickArgs(opened.current)));
+    }, PHONE ? 350 : 0);
+    return () => clearTimeout(t);
   }, []);
   const start = () => {
     if (!picked.length) return;
