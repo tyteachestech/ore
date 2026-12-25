@@ -5089,6 +5089,14 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .mac .skill-rail .try-do, .mac .skill-rail .try-when { white-space: normal; overflow: visible; max-width: none; }
 .mac .skill-rail .try-do, .mac .skill-rail .question-quote .note { color: var(--text-read); }
 .mac .skill-col.side.skill-rail-lists .question-quote .note { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 19px; }
+/* WebKit paints Find only on selectable, unclamped text. Keep clicks and drags on the button. */
+.mac .skill-col.side.skill-rail-lists [data-find] > [data-find-hit] {
+  display: block;
+  white-space: normal;
+  -webkit-user-select: text;
+  user-select: text;
+  pointer-events: none;
+}
 .mac.solo .skill-hero > .hero-strength { grid-column: 3; justify-self: start; margin: -9px 0 -9px 24px; margin-left: 2px; }
 .mac .skill-tabs button { padding: 0 12px; font-size: 13px; white-space: nowrap; }
 .mac .skill-tabs > span:first-child button { margin-right: 6px; }

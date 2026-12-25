@@ -1,5 +1,6 @@
 import { existsSync, renameSync } from "node:fs";
 import { join } from "node:path";
+import { PNG } from "pngjs";
 import { type Locator, type Page } from "playwright";
 import { AGENTS, answered, awayAndBack, BRIDGE, duringReply, failNext, hold, isHeld, journey, loaded, openSource, ore, oreCalls, release, type Rigged, settled, TESTING, toRead, unhold, until } from "../harness";
 
@@ -592,19 +593,36 @@ journey("bulk filing under an archived skill brings it back in the sidebar, and 
 });
 
 journey("skill page Find: a question's words are found, though the question is a button", async (page) => {
-  const q = (await ore("snippet", "--text=Does interleaving help with watercolour washes?", "--intent=question", "--skill=learning")) as { annotation: { id: string } };
+  const text = "Does watercolour practice transfer to other media when the artist alternates between flat washes, drawing fine lines and stippling?";
+  const q = (await ore("snippet", "--text=" + text, "--intent=question", "--skill=learning")) as { annotation: { id: string } };
   try {
     await page.reload();
     await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
-    await page.getByText("Does interleaving help with watercolour washes?").first().waitFor();
+    const label = page.locator("button.question-quote .note", { hasText: text });
+    await label.waitFor();
     await toRead(page);
+    const height = () => label.evaluate(el => el.clientHeight);
+    const folded = await height();
     await page.keyboard.press("Meta+f");
-    await page.locator(".find-bar input").fill("watercolour");
-    await page.waitForTimeout(400);
-    const said = (await page.locator(".find-bar").innerText()).trim();
-    if (/not found/i.test(said)) throw new Error(`Find says “${said}” for a word on the page`);
+    const find = page.locator(".find-bar input");
+    // WebKit counted the right word but painted no orange, even on the first line.
+    for (const word of ["watercolour", "stippling"]) {
+      await find.fill(word);
+      await page.locator(".find-count", { hasText: "1/1" }).waitFor();
+      await until("Find points at " + word, () => page.evaluate(w => [...(CSS.highlights.get("find-on") ?? [])].some(r => r.toString() === w), word));
+      const { data } = PNG.sync.read(await label.screenshot({ scale: "css" }));
+      let orange = 0;
+      for (let i = 0; i < data.length; i += 4) if (data[i]! > 220 && data[i + 2]! < 100) orange++;
+      if (orange < 100) throw new Error(`Find painted only ${orange} orange pixels for ${word}`);
+      if (word === "watercolour") {
+        await find.fill("zzzz");
+        await until("a question that no longer matches folds back", async () => await height() === folded);
+      }
+    }
+    if (await height() <= folded) throw new Error("The last word was still clipped");
     await page.keyboard.press("Escape");
     await until("Esc gives focus to the sources list", () => page.evaluate(() => !!document.activeElement?.matches(".skill-page .list")));
+    if (await height() !== folded) throw new Error("Closing Find left the question expanded");
   } finally {
     await ore("annotate", q.annotation.id, "--status", "deleted").catch(() => {});
   }

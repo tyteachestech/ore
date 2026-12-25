@@ -45,6 +45,20 @@ describe("find in source", () => {
     expect(findAll("が か か\u3099", "が")).toEqual([0, 4]);
   });
 
+  test("Find keeps a visible question when a recount runs under its Mac menu", () => {
+    const page = document.createElement("div");
+    page.className = "skill-page mac";
+    page.innerHTML = '<div class="skill-grid"><button data-find><span>watercolour</span></button><span aria-hidden="true">watercolour</span></div>';
+    document.body.append(page);
+    const grid = page.firstElementChild!;
+    const hits = () => search([page], "watercolour").map((r) => r.toString());
+    expect(hits()).toEqual(["watercolour"]);
+    grid.setAttribute("aria-hidden", "true");
+    expect(hits()).toEqual([]);
+    grid.setAttribute("data-aria-hidden", "true"); // Radix shields the visible page while the menu has focus.
+    expect(hits()).toEqual(["watercolour"]);
+  });
+
   test("a match runs across inline marks, never across paragraphs, left pane before right", () => {
     const left = document.createElement("div");
     left.innerHTML = "<p>desirable <strong>diff</strong>iculties</p><p>end</p><p>start</p><button>end start</button>";
