@@ -7,27 +7,53 @@
  *  are kept, since the connection is not what is wrong (F764). */
 export const unreachable = (host: string) => (e: unknown): never => {
   if (e instanceof Error && e.name === "Refused") throw e;
-  // A site reached that hangs up, or never answers, refuses apps that aren't browsers (McKinsey, F2307): checking the
-  // connection would fix nothing.
-  const said = e instanceof Error ? `${(e as { code?: string }).code ?? ""} ${e.name} ${e.message}` : "";
-  if (/ECONNRESET|socket connection was closed|stream error|TimeoutError|timed? ?out/i.test(said))
-    throw new Error(`${host} ${/ECONNRESET|closed|stream/i.test(said) ? "hung up on Ore" : "didn’t answer Ore"}: some sites only answer a web browser. Open the page in your browser and ${FROM_TAB}, or paste its text here instead.`);
   throw new Error(`Couldn’t reach ${host}. Check your connection and try again.`);
+};
+
+/** The same for a page he is adding: a site reached that hangs up, or never answers, refuses apps that aren't browsers
+ *  (McKinsey, F2307), and checking the connection would fix nothing. Named "Unanswered", so a caller can tell it from
+ *  a page that answered with a refusal. */
+export const unanswered = (host: string) => (e: unknown): never => {
+  const said = e instanceof Error ? `${(e as { code?: string }).code ?? ""} ${e.name} ${e.message}` : "";
+  const hungUp = /ECONNRESET|socket connection was closed|stream error/i.test(said);
+  if (!hungUp && !/TimeoutError|timed? ?out/i.test(said)) return unreachable(host)(e);
+  throw Object.assign(new Error(`${host} ${hungUp ? "hung up on Ore" : "didn’t answer Ore"}: some sites only answer a web browser. Open the page in your browser and ${FROM_TAB}, or paste its text here instead.`), { name: "Unanswered" });
+};
+
+/** An address's text with its %-codes read, or as it stands when one is broken ("50%off"). */
+const plainPath = (s: string) => {
+  try {
+    return decodeURIComponent(s).toLowerCase();
+  } catch {
+    return s.toLowerCase();
+  }
 };
 
 /** Whether a link was sent away from what it named: its last part named the page in words ("thinking-big" in
  *  /2010/02/18/thinking-big/) and the address it landed on keeps none of them, no deeper in the site (F2308: an old
- *  NASA article now redirects to a landing page, saved as the source). A short link, an id or a renamed slug that
- *  keeps a word passes. */
+ *  NASA article now redirects to a landing page, saved as the source). An id, one word (as likely a code: "AbCdEf"), a
+ *  short link's own name for another site's page (tinyurl.com/learn-more) or a renamed slug that keeps a word passes. */
 export function movedAway(asked: string, landed: string): boolean {
   if (!landed || landed === asked) return false;
   const a = new URL(asked), l = new URL(landed);
-  const parts = (u: URL) => u.pathname.split("/").filter(Boolean).map((p) => decodeURIComponent(p).toLowerCase());
+  const parts = (u: URL) => u.pathname.split("/").filter(Boolean).map(plainPath);
   const words = (s: string) => s.replace(/\.[a-z0-9]{2,5}$/, "").split(/[^\p{L}]+/u).filter((w) => w.length >= 4 && !/^(?:html?|php|aspx?|index)$/.test(w));
-  const slug = words(parts(a).at(-1) ?? "");
-  if (!slug.length) return false;
-  const there = decodeURIComponent(l.pathname + l.search).toLowerCase();
+  const last = parts(a).at(-1) ?? "";
+  const slug = words(last);
+  if (!slug.length || !/[-_ ]/.test(last)) return false;
+  if (parts(a).length === 1 && parts(l).length && a.host.replace(/^www\./, "") !== l.host.replace(/^www\./, "")) return false;
+  const there = plainPath(l.pathname + l.search);
   return !slug.some((w) => there.includes(w)) && parts(l).length <= parts(a).length;
+}
+
+const signedInOnly = (host: string) => `${host} only shows this page to signed-in visitors. Open it in your browser and ${FROM_TAB}, or paste its text here instead.`;
+
+/** Why the page a link landed on isn't the one it named, as the message to show; null when it is. */
+export function elsewhere(asked: string, landed: string): string | null {
+  if (!movedAway(asked, landed)) return null;
+  const at = new URL(landed);
+  if (/\/(?:log-?in|sign-?in|auth|sso|accounts?)(?:[/.]|$)/i.test(at.pathname)) return signedInOnly(new URL(asked).host);
+  return `That link now leads to ${at.host}${at.pathname === "/" ? "" : at.pathname}, not the page it named. Find the page on the site, or an archived copy at web.archive.org, and add that link instead.`;
 }
 
 /** Below this many words a page is not something to read: a wall, a shell built in the browser. */
@@ -71,7 +97,7 @@ export function refusal(title: string, markdown: string, host: string): string |
   if (words < 300 && (BOT.test(title) || BOT.test(markdown.slice(0, 2000))))
     return `${host} showed a bot check instead of the page, so Ore couldn’t read it. Open it in your browser and ${FROM_TAB}, or paste its text here instead.`;
   if (words < MIN_WORDS && LOGIN.test(markdown))
-    return `${host} only shows this page to signed-in visitors. Open it in your browser and ${FROM_TAB}, or paste its text here instead.`;
+    return signedInOnly(host);
   if (words < MIN_WORDS)
     return `Found almost no text on ${host} (${words} words): the page may be built in the browser or need a sign-in. Open it in your browser and ${FROM_TAB}, or paste its text here instead.`;
   return null;

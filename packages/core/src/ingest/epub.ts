@@ -130,8 +130,9 @@ function floatedQuotes(document: Document) {
     const before = e.previousSibling, after = e.nextSibling;
     if (before?.nodeType !== 3 || after?.nodeType !== 3) continue;
     if (!LETTER.test(before.textContent!.slice(-1)) || !LETTER.test(after.textContent!.slice(0, 1))) continue;
-    const words = (e.textContent ?? "").trim().split(/\s+/);
-    if (words.length < 3) continue;
+    // A styled phrase that carries its own spaces ("it<i> the idea </i>in") is the sentence's, not a box.
+    if (e.tagName.toLowerCase() === "span" && /^\s|\s$/.test(e.textContent ?? "")) continue;
+    if ((e.textContent ?? "").trim().split(/\s+/).length < 3) continue;
     const p = e.parentElement!;
     const quote = squash(e.textContent);
     e.remove();

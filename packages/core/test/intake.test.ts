@@ -13,7 +13,7 @@ import { cutText } from "../src/cut.ts";
 import { createItem, findItem, listItems, setItemArchived } from "../src/items.ts";
 import { originalViewFile } from "../src/original-view.ts";
 import { doctor } from "../src/doctor.ts";
-import { frontTab } from "../src/ingest/tab.ts";
+import { frontTab, tabText } from "../src/ingest/tab.ts";
 import { ocrMarkdown, recognizedPages, UNSURE } from "../src/ingest/ocr.ts";
 import { openPdf, pageViews } from "../src/ingest/pdf.ts";
 import { regionsFrom, type PaddlePage } from "../src/ingest/paddle.ts";
@@ -572,6 +572,12 @@ describe("import coverage: web pages", () => {
     expect(md).toContain("a mark<sup>α</sup> stays raised");
     expect(md).toContain("\n1\\. This piece of code was written by someone else entirely. and enough");
     expect(md).not.toContain("<sub>");
+    // A long power is still a power, and e is a number: never set flat, which would say another formula.
+    const maths = (await htmlToDoc(`<html lang="en"><body><article><h1>Growth</h1>${["It grows as 2<sup>n log n + O(1)</sup>", "It doubles as 2<sup>e</sup>"].map(p).join("")}</article></body></html>`, "https://example.org/growth")).markdown;
+    expect(maths).toContain("2<sup>n log n + O(1)</sup>");
+    expect(maths).toContain("2<sup>e</sup>");
+    const fr = (await htmlToDoc(`<html lang="fr"><body><article><h1>Paris</h1>${p("Le 2<sup>e</sup> arrondissement")}</article></body></html>`, "https://example.org/paris")).markdown;
+    expect(fr).toContain("Le 2e arrondissement");
   });
 
   test("F2196: a PubMed Central article opens on its journal's citation, with no marks to a hidden list of affiliations", async () => {
@@ -594,6 +600,13 @@ describe("import coverage: web pages", () => {
     const md = (await htmlToDoc(page, "https://www.feynmanlectures.caltech.edu/I_01.html")).markdown;
     expect(md).toContain("Science:\n\nWe are not concerned with where a new idea comes from.\n\nAtoms:\n\nThings are made of myriads of particles.\n\nThey stick");
     expect(md).not.toContain("|");
+    const more = "<p>Enough words follow here that the page is read as an article and not as a fragment of one, whatever its tables hold.</p>".repeat(3);
+    // Its caption and the places links point at stay; a listing laid out one line to a row stays code.
+    const noted = (await htmlToDoc(`<html><body><article><h1>Notes</h1>${more}<p>A claim.<a href="#fn1"><sup>1</sup></a></p><table><caption>Key ideas</caption><tr><td>Space it.</td></tr><tr id="fn1"><td>1. The note.</td></tr></table></article></body></html>`, "https://example.org/notes")).markdown;
+    expect(noted).toContain("Key ideas\n\nSpace it.");
+    expect(noted).toMatch(/\[\^1\]: The note\.|1\\?\. The note\./);
+    const code = (await htmlToDoc(`<html><body><article><h1>Code</h1>${more}<table class="highlight"><tr><td class="blob-code">def f(x):</td></tr><tr><td class="blob-code">    return x*y*z</td></tr></table></article></body></html>`, "https://example.org/code")).markdown;
+    expect(code).toContain("```\ndef f(x):\n    return x*y*z\n```");
   });
 
   test("F2307: a site that hangs up on Ore, or never answers, is refused with the browser as the next step, not the connection", async () => {
@@ -607,6 +620,8 @@ describe("import coverage: web pages", () => {
     process.env.ORE_ANSWER_MS = "50";
     try {
       await expect(addSource(lib, "https://www.mckinsey.com/insights/strategy")).rejects.toThrow("www.mckinsey.com didn’t answer Ore: some sites only answer a web browser.");
+      // A slow Google export is not a deck he forgot to share.
+      await expect(addSource(lib, "https://docs.google.com/presentation/d/abcdefghijklmnopqrstuvwxyz0123456789/edit")).rejects.toThrow("docs.google.com didn’t answer Ore");
     } finally {
       delete process.env.ORE_ANSWER_MS;
     }
@@ -618,6 +633,14 @@ describe("import coverage: web pages", () => {
     const page = `<html><head><title>APPEL Knowledge Services</title></head><body><main><h1>APPEL Knowledge Services</h1>${"<p>Courses, case studies and stories for the NASA workforce, with links to each programme.</p>".repeat(20)}</main></body></html>`;
     globalThis.fetch = (async () => Object.defineProperty(new Response(page, { headers: { "content-type": HTML } }), "url", { value: landed })) as unknown as typeof fetch;
     await expect(addSource(await tempLibrary(), asked)).rejects.toThrow("That link now leads to www.nasa.gov/learning-resources/for-professionals/appel/, not the page it named. Find the page on the site, or an archived copy at web.archive.org, and add that link instead.");
+    // The add box says so before he adds it.
+    expect(await peekLink(asked)).toEqual({ refused: expect.stringContaining("That link now leads to www.nasa.gov/") });
+    // Sent to a sign-in page: that is the reason, and his browser the next step.
+    globalThis.fetch = (async () => Object.defineProperty(new Response(page, { headers: { "content-type": HTML } }), "url", { value: "https://example.com/login" })) as unknown as typeof fetch;
+    await expect(addSource(await tempLibrary(), "https://example.com/my-great-article")).rejects.toThrow("example.com only shows this page to signed-in visitors. Open it in your browser and add it from the browser");
+    expect(movedAway("https://bit.ly/AbCdEf", "https://example.com/spaced-practice")).toBe(false);
+    expect(movedAway("https://tinyurl.com/learn-more", "https://example.com/spaced-practice")).toBe(false);
+    expect(movedAway("https://example.com/great-article", "https://example.com/great-article?utm_campaign=50%off")).toBe(false);
     // A short link, an id, a slug renamed but keeping a word, or the same page at https or with a slash, all pass.
     expect(movedAway("https://bit.ly/3xYz9Q", "https://example.com/2024/05/spaced-practice")).toBe(false);
     expect(movedAway("https://medium.com/p/a64152b37c35", "https://karpathy.medium.com/software-2-0-a64152b37c35")).toBe(false);
@@ -639,6 +662,9 @@ describe("import coverage: web pages", () => {
     expect(b).toContain("\n### Forgetting\n"); // an answer's own heading sits under it
     expect(b).toContain("Later answers aren't here: [read them on Stack Overflow](https://stackoverflow.com/questions/231767/what-does-the-yield-keyword-do-in-python?page=2&tab=scoredesc#tab-top)");
     for (const chrome of ["gold badges", "Want to improve this post", "\n13141\n", "+600", "asked Oct"]) expect(b).not.toContain(chrome);
+    // An answer whose own headings start at the top of the scale still sits whole under its name.
+    const top = (await htmlToDoc(web("stackoverflow-question.html").replace(/<h2>Forgetting<\/h2>/, "<h1>Forgetting</h1><h2>Why</h2>"), url)).markdown;
+    expect(top).toContain("\n### Forgetting\n\n#### Why\n");
   });
 
   test("a Discourse topic's corners: later pages, a page that won't load, link previews, dates, a link partway in", async () => {
@@ -1738,6 +1764,12 @@ describe("import coverage: video", () => {
     const item = await addSource(await tempLibrary(), "https://vimeo.com/3531977");
     expect(item.meta).toMatchObject({ title: "Why is Science Important?", author: "Alom Shaha", published: "2009-03-09", url: "https://vimeo.com/3531977" });
     expect(item.body).toContain("[00:00] Welcome to the talk.");
+    // The player answered, then its captions didn't: that is the reason he is given, not the page's sign-in.
+    serve({});
+    await expect(addSource(await tempLibrary(), "https://vimeo.com/3531977")).rejects.toThrow("Couldn’t download the captions (HTTP 404)");
+    // Neither address can be read: the player's reason, since the page always asks for a sign-in.
+    writeFileSync(join(bin, "yt-dlp"), `#!/bin/sh\ncase "$*" in *player.vimeo.com*) echo "ERROR: [vimeo] 3531977: This video does not exist" >&2;; *) echo "ERROR: [vimeo] 3531977: The web client only works when logged-in" >&2;; esac\nexit 1\n`);
+    await expect(addSource(await tempLibrary(), "https://vimeo.com/3531977")).rejects.toThrow("This video does not exist");
   });
 
   test("F2192: a Bilibili video comes in as a video, through yt-dlp, not as its page", async () => {
@@ -1969,13 +2001,14 @@ describe("import coverage: EPUB", () => {
       "META-INF/container.xml": strToU8(`<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`),
       "OEBPS/content.opf": strToU8(`<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Strategy</dc:title></metadata>
 <manifest><item id="c1" href="ch1.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/></spine></package>`),
-      "OEBPS/ch1.xhtml": strToU8(xhtml(`<h1>One</h1><p class="calibre3">The first lesson is how much of it was “Busin<span class="calibre9"><span class="calibre10">Simple advice is surprisingly rare in practice.</span></span>ess 101” and yet simple advice is surprisingly rare in practice, as every reader of plans has found.</p><p class="calibre3">A second paragraph sets a box in the mid<span class="calibre9">A box of its own words, said nowhere else.</span>dle of its words.</p>`)),
+      "OEBPS/ch1.xhtml": strToU8(xhtml(`<h1>One</h1><p class="calibre3">The first lesson is how much of it was “Busin<span class="calibre9"><span class="calibre10">Simple advice is surprisingly rare in practice.</span></span>ess 101” and yet simple advice is surprisingly rare in practice, as every reader of plans has found.</p><p>He called it<span class="italic"> the most important idea </span>in the book.</p><p class="calibre3">A second paragraph sets a box in the mid<span class="calibre9">A box of its own words, said nowhere else.</span>dle of its words.</p>`)),
     });
     const path = join(lib.root, "strategy.epub");
     writeFileSync(path, epub);
     const item = await addSource(lib, path);
     expect(item.body).toContain("how much of it was “Business 101” and yet simple advice is surprisingly rare in practice, as every");
     expect(item.body).toContain("A second paragraph sets a box in the middle of its words.\n\nA box of its own words, said nowhere else.");
+    expect(item.body).toContain("He called it the most important idea in the book."); // a styled phrase is the sentence's
     expect(item.body.match(/Simple advice is surprisingly/gi)?.length).toBe(1); // the paragraph's own, not the quote
   });
 
@@ -2595,6 +2628,11 @@ describe("import coverage: from the browser tab", () => {
     expect(item.body).toStartWith("Steps of cellular respiration\n\nGoogle Classroom\n\nParagraph 1 of the lesson");
     for (const chrome of ["Skip to main content", "Donate", "Sign up", "Upvote", "Sponsored by"]) expect(item.body).not.toContain(chrome);
     expect(item.body).toContain("Paragraph 5 of the lesson");
+    // Only an ad's own short lines go: a sentence that starts with the word, or the text after an ad, is the page.
+    const trial = "Sponsored by the Ministry of Health, the trial enrolled four hundred patients in nine hospitals over two years.";
+    const kept = tabText([para(1), trial, para(2), "Sponsored by Example Bank", para(3), "Sponsored by Example Bank", "What the cell does next", para(4)].join("\n"))!;
+    for (const said of [trial, para(2), para(3), "What the cell does next"]) expect(kept).toContain(said);
+    expect(kept).not.toContain("Example Bank");
   });
 
   test("a Notion page keeps its headings, images, code and tables", async () => {
@@ -3130,11 +3168,17 @@ describe("import coverage: audio and podcasts", () => {
       // The short link lands on the episode's page, which answers anything but a browser with 403.
       if (url === "https://pca.st/episode/186ac9d7-2562-4293-aa38-d56360adbe98" || url === page) return Object.defineProperty(new Response("Error 403 | Pocket Casts", { status: 403 }), "url", { value: page });
       if (url === "https://podcast-api.pocketcasts.com/podcast/full/c3013770-4267-0139-3353-0acc26574db2") return new Response(JSON.stringify(show), { headers: { "content-type": "application/json" } });
+      // The show's public feed, found by its name, says what language it speaks.
+      if (url === "https://itunes.apple.com/search?media=podcast&entity=podcast&limit=10&term=Science%20Talks") return new Response(JSON.stringify({ results: [{ collectionName: "Science Talks", feedUrl: "https://feeds.test/talks" }] }));
+      if (url === "https://feeds.test/talks") return new Response("<rss><channel><language>es-mx</language><item></item></channel></rss>");
       return new Response("not found", { status: 404 });
     }) as typeof fetch;
     for (const link of ["https://pca.st/episode/186ac9d7-2562-4293-aa38-d56360adbe98", page]) {
-      expect(await episode(link, fetcher)).toMatchObject({ audio: "https://audio.test/ep70.m4a", title: "Episode 70: Mentorship", show: "Science Talks", published: "2025-12-16T01:09:51Z" });
+      expect(await episode(link, fetcher)).toMatchObject({ audio: "https://audio.test/ep70.m4a", title: "Episode 70: Mentorship", show: "Science Talks", published: "2025-12-16T01:09:51Z", language: "es-MX" });
     }
+    // Copied from the address bar or shared as a short link, the add box knows it as an episode.
+    globalThis.fetch = fetcher;
+    expect(await peekLink(page)).toEqual({ title: "Episode 70: Mentorship", author: "Science Talks", type: "article" });
     // A player's page that won't open says so, not that the audio is missing from a page never read.
     const refused = (async () => new Response("no", { status: 403 })) as unknown as typeof fetch;
     await expect(episode("https://overcast.fm/+Refused", refused)).rejects.toThrow("overcast.fm wouldn’t open that page for Ore (it answered 403). Add the episode’s Apple Podcasts link, or its audio file, instead.");
@@ -3677,6 +3721,17 @@ describe("import coverage: videos heard from their sound", () => {
     expect(readFileSync(join(item.dir, "source.vtt"), "utf8")).toBe(VTT);
     expect(readFileSync(join(dir, "args"), "utf8")).toMatch(/sound\.m4a en\n$/);
     expect(seen[0]).toMatch(/No captions, so listening/);
+  });
+
+  test("a Bilibili video is heard in Chinese when its title is, since Bilibili names no language (F2192)", async () => {
+    const info = join(dir, "bili.json");
+    serve({});
+    for (const [title, heard] of [["记忆是怎么形成的", "zh-CN"], ["How memory works", ""]]) {
+      writeFileSync(info, JSON.stringify({ title, webpage_url: "https://www.bilibili.com/video/BV1bx411M7Zx", subtitles: { danmaku: [{ ext: "xml", url: "https://captions.test/danmaku.xml" }] } }));
+      ytdlp(info);
+      await addSource(await tempLibrary(), "https://www.bilibili.com/video/BV1bx411M7Zx");
+      expect(readFileSync(join(dir, "args"), "utf8").trim().split("sound.m4a")[1]!.trim()).toBe(heard!);
+    }
   });
 
   test("a video in another language reads its own captions before listening", async () => {

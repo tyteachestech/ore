@@ -90,14 +90,16 @@ const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 /** A Pocket Casts episode (F2193). Its page answers anything but a browser with 403, but the address it lands on
  *  names the show and the episode, and Pocket Casts' public list of the show's episodes has the audio. */
 async function pocketCasts(landed: string, fetcher: typeof fetch): Promise<Episode | undefined> {
-  const m = landed.match(new RegExp(`/(${UUID})/[^/]+/(${UUID})(?:[/?#]|$)`));
+  const m = landed.match(new RegExp(`/(${UUID})/(?:[^/]+/)?(${UUID})(?:[/?#]|$)`));
   if (!m) return undefined;
   const res = await fetcher(`https://podcast-api.pocketcasts.com/podcast/full/${m[1]}`).catch(() => null);
   type Show = { podcast?: { title?: string; author?: string; episodes?: { uuid?: string; title?: string; url?: string; published?: string }[] } };
   const show = res?.ok ? ((await res.json().catch(() => ({}))) as Show).podcast : undefined;
   const ep = show?.episodes?.find((e) => e.uuid === m[2]);
   if (!ep?.url) return undefined;
-  return { audio: ep.url, title: ep.title, show: show?.title, published: cleanDate(ep.published) };
+  // Its list names no language; the show's public feed does.
+  const feed = show?.title ? await publicFeed(show.title, fetcher) : undefined;
+  return { audio: ep.url, title: ep.title, show: show?.title, published: cleanDate(ep.published), language: feed ? await showLanguage(feed, fetcher) : undefined };
 }
 
 /** An Apple Podcasts episode the lookup no longer lists (it gives a show's newest 200; a daily show
@@ -290,6 +292,13 @@ function ldEpisode(html: string): Partial<Pick<Episode, "audio" | "language" | "
   return title ? { title } : undefined;
 }
 
+/** A show's public feed, found by its name in Apple's directory. */
+async function publicFeed(show: string, fetcher: typeof fetch): Promise<string | undefined> {
+  const search = await fetcher(`https://itunes.apple.com/search?media=podcast&entity=podcast&limit=10&term=${encodeURIComponent(show)}`).catch(() => null);
+  const shows = search?.ok ? (((await search.json()) as { results?: { collectionName?: string; feedUrl?: string }[] }).results ?? []) : [];
+  return shows.find((r) => r.feedUrl && words(r.collectionName ?? "") === words(show))?.feedUrl;
+}
+
 /** Titles compared as words: case, punctuation and "&" vs "and" aside. */
 const words = (s: string) => decodeXml(s).toLowerCase().replace(/&/g, " and ").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const decodeXml = (s: string) =>
@@ -308,9 +317,7 @@ async function spotify(url: string, fetcher: typeof fetch): Promise<Episode> {
   const published = meta("music:release_date");
   if (!title || !show) throw new Error("Couldn’t read that Spotify episode’s page. Check the link, or find the episode on Apple Podcasts and add that link instead.");
   const onlySpotify = `“${show}” has no public feed Ore can find, so it may be only on Spotify, which keeps its audio locked. If it has a transcript, copy it and paste it here instead.`;
-  const search = await fetcher(`https://itunes.apple.com/search?media=podcast&entity=podcast&limit=10&term=${encodeURIComponent(show)}`).catch(() => null);
-  const shows = search?.ok ? (((await search.json()) as { results?: { collectionName?: string; feedUrl?: string }[] }).results ?? []) : [];
-  const feed = shows.find((r) => r.feedUrl && words(r.collectionName ?? "") === words(show))?.feedUrl;
+  const feed = await publicFeed(show, fetcher);
   if (!feed) throw new Error(onlySpotify);
   const found = await inFeed(feed, title, published, fetcher);
   if (!found.audio) throw new Error(`Couldn’t find “${title}” in ${show}’s public feed: it may be only on Spotify. Find the episode on Apple Podcasts or the show’s site and add that link instead.`);

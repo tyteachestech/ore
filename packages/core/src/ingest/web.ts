@@ -354,14 +354,27 @@ function flatTables(document: Document) {
     // A table of one column is a list of lines (the Feynman Lectures' summaries, F2197): the reader ran its cells
     // into one paragraph with no space between them.
     // One with a header, or one that lays out other tables (Hacker News), is kept.
+    const listing = /\b(?:highlight|code|hljs|listing)\b/i.test([table, ...table.querySelectorAll("td")].map((e) => e.className).join(" ")) || !!table.closest("[class*=highlight]");
     if (rows.length > 1 && !table.querySelector("th, table") && !table.closest("table table, td") && rows.every((tr) => tr.querySelectorAll(":scope > td").length <= 1)) {
+      // Code set a line to a row.
+      if (listing) {
+        const pre = document.createElement("pre");
+        pre.append(Object.assign(document.createElement("code"), { textContent: rows.map((tr) => (tr.textContent ?? "").replace(/^\n+|\s+$/g, "")).join("\n") }));
+        table.replaceWith(pre);
+        continue;
+      }
       const lines = rows.map((tr) => {
         const cell = tr.querySelector("td");
         const line = document.createElement(cell?.querySelector("p, div, table, ul, ol, pre, blockquote, h1, h2, h3, h4, h5, h6") ? "div" : "p");
         line.append(...(cell?.childNodes ?? []));
+        // Where a link to the row lands (a note kept in a table).
+        const id = tr.id || cell?.id;
+        if (id) line.id = id;
         return line;
       }).filter((p) => p.textContent?.trim() || p.querySelector("img"));
-      table.replaceWith(...lines);
+      const caption = document.createElement("p");
+      caption.append(...(table.querySelector("caption")?.childNodes ?? []));
+      table.replaceWith(...(caption.textContent?.trim() ? [caption] : []), ...lines);
       continue;
     }
     if (!rows.some((tr) => Array.from(tr.children).some((c) => c.hasAttribute("rowspan") || c.hasAttribute("colspan")))) continue;
@@ -741,9 +754,11 @@ function stackExchange(doc: Document, url: string): string | undefined {
   article.append(...bodyOf(question).childNodes);
   for (const a of answers) {
     const body = bodyOf(a);
-    // An answer's own headings sit under its name.
-    for (const h of [...body.querySelectorAll("h1, h2, h3, h4, h5")]) {
-      const under = mk(`h${Number(h.tagName[1]) + 1}`);
+    // An answer's own headings sit under its name, its highest one level down.
+    const heads = [...body.querySelectorAll("h1, h2, h3, h4, h5, h6")];
+    const down = 3 - Math.min(3, ...heads.map((h) => Number(h.tagName[1])));
+    for (const h of down ? heads : []) {
+      const under = mk(`h${Math.min(6, Number(h.tagName[1]) + down)}`);
       under.append(...h.childNodes);
       h.replaceWith(under);
     }
@@ -786,12 +801,14 @@ const PLAIN = "0123456789+−-=()ni";
  *  ordinal's letters (1<sup>st</sup>) and a line of small print (`<sub>1. This code was…</sub>`) are plain text.
  *  A note's mark (a link, or the target of one) is left to the footnote readers. */
 function raisedText(doc: Document) {
+  const french = /^fr\b/i.test(doc.documentElement.getAttribute("lang") ?? "");
   for (const el of [...doc.querySelectorAll("sup, sub")]) {
     // Wikipedia's inline notices ("[neutrality is disputed]") are the site's, which the reader takes out.
     if (el.closest("math, pre, code, .noprint")) continue;
     const t = (el.textContent ?? "").trim();
-    // Small print, links and all.
-    if (/\s/.test(t) && t.length > 12) {
+    const before = el.previousSibling?.textContent ?? "";
+    // Small print, links and all: never one set right against a word, a long power (2<sup>n log n + 1</sup>).
+    if (/\s/.test(t) && t.length > 12 && !/\S$/.test(before)) {
       el.replaceWith(...el.childNodes);
       continue;
     }
@@ -800,7 +817,8 @@ function raisedText(doc: Document) {
     const letters = [...t].map((c) => PLAIN.indexOf(c));
     const mapped = (kind === "sub" ? letters.every((i) => i >= 0 && i < 16) : letters.every((i) => i >= 0)) && t.length <= 12;
     if (mapped) el.replaceWith(doc.createTextNode([...t].map((_, i) => RAISED[kind]![letters[i]!]).join("")));
-    else if (/^(?:st|nd|rd|th|er|re|e|ème)$/.test(t) && /\d$/.test(el.previousSibling?.textContent ?? "")) el.replaceWith(...el.childNodes);
+    // "2e" is second only in French: elsewhere 2<sup>e</sup> is a power.
+    else if (/^(?:st|nd|rd|th|er|re|e|ème)$/.test(t) && (t !== "e" || french) && /\d$/.test(before)) el.replaceWith(...el.childNodes);
   }
 }
 

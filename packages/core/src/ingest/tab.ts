@@ -102,8 +102,9 @@ export function tabText(text: string | undefined, title?: string): string | null
     .split(/\n\s*\n|\n(?=\S)/)
     .map((p) => p.replace(/[ \t]+/g, " ").trim())
     .filter((p) => p && !CHROME.test(p));
-  // A sponsor's line goes with the one line under it (its pitch).
-  paras = paras.filter((p, i) => !/^Sponsored by\b/i.test(p) && !/^Sponsored by\b/i.test(paras[i - 1] ?? ""));
+  // A sponsor's line, short and no sentence, goes with its pitch: one short sentence right under it.
+  const ad = (p = "") => /^Sponsored by\b[^.!?]*$/i.test(p) && p.split(" ").length <= 8;
+  paras = paras.filter((p, i) => !ad(p) && !(ad(paras[i - 1]) && /[.!?]$/.test(p) && p.split(" ").length <= 15));
   // The site's own lines above the page (its menu, a notice): the page starts at its title, the tab's title without
   // the site's name, when that stands as a line of its own in the first half (F2191).
   const own = title?.split(/\s+[|–—-]\s+|\s+\((?:article|video|lesson)\)/i)[0]?.trim().toLowerCase();

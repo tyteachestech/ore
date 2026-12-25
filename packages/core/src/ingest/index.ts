@@ -20,7 +20,7 @@ import { createFiledItem, fileItemSkills, type ImportFiling } from "../skills.ts
 import { localImageSaves, saveImages, withImages } from "./assets.ts";
 import { recordEnd } from "../cut.ts";
 import { chapterLines } from "../ai/recall.ts";
-import { BOT, cleanAuthor, cleanDate, FROM_TAB, movedAway, refusal, unreachable, wordCount } from "./check.ts";
+import { BOT, cleanAuthor, cleanDate, elsewhere, FROM_TAB, refusal, unanswered, wordCount } from "./check.ts";
 import { academyVideo, isCourseUrl, lessonDraft, planCourse, type CourseLesson } from "./course.ts";
 import { dropTitle, hasText, pageDraft } from "./page.ts";
 import type { Tab } from "./tab.ts";
@@ -130,7 +130,7 @@ async function vimeoDate(id: string): Promise<string | undefined> {
 /** Video sites yt-dlp reads besides YouTube: a transcript source like a YouTube video, played on the site. */
 export const VIDEO_SITE = /^https?:\/\/(?:www\.|player\.|m\.)?(?:vimeo\.com\/(?:video\/)?\d+|ted\.com\/talks\/|loom\.com\/share\/|dailymotion\.com\/video\/|bilibili\.com\/video\/)/;
 const PLAYLIST = /^https?:\/\/(?:www\.|m\.)?youtube\.com\/playlist\?/;
-const PODCAST = /^https?:\/\/(?:podcasts\.apple\.com\/.+[?&]i=|open\.spotify\.com\/episode\/|overcast\.fm\/|pca\.st\/)/;
+const PODCAST = /^https?:\/\/(?:podcasts\.apple\.com\/.+[?&]i=|open\.spotify\.com\/episode\/|overcast\.fm\/|pca\.st\/|(?:play\.)?pocketcasts\.com\/podcasts?\/)/;
 const X_POST = /^https?:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/\w+\/status\//;
 /** File types Ore reads, by extension. */
 export const FILE_TYPES = ["pdf", "epub", "md", "markdown", "txt", "text", "html", "htm", "docx", "pptx", "rtf", "xlsx", "csv", "tsv", "ipynb", "srt", "vtt", "png", "jpg", "jpeg", "heic", "tiff", "webp", "gif", "mp3", "m4a", "wav", "aac", "aiff", "flac", "mp4", "mov", "m4v"];
@@ -458,7 +458,7 @@ async function fromUrl(url: string, opts: AddOptions): Promise<NewItem> {
     // vimeo.com asks yt-dlp for a sign-in even for a video anyone can watch; its player's address doesn't (F2194),
     // but names no date, which Vimeo's own oEmbed answer does.
     const vimeo = url.match(/vimeo\.com\/(?:video\/)?(\d+)/)?.[1];
-    const y = vimeo ? await fetchYoutube(`https://player.vimeo.com/video/${vimeo}`, o).catch(() => fetchYoutube(url, o)) : await fetchYoutube(url, o);
+    const y = vimeo ? await fetchYoutube(`https://player.vimeo.com/video/${vimeo}`, { ...o, or: url }) : await fetchYoutube(url, o);
     const published = y.published ?? (vimeo ? await vimeoDate(vimeo) : undefined);
     return { type: "article", title: y.title, url, author: y.author, published, body: y.body, source: { ext: "vtt", data: y.vtt } };
   }
@@ -470,15 +470,15 @@ async function fromUrl(url: string, opts: AddOptions): Promise<NewItem> {
   // A Google Doc or deck that isn't shared answers its export link with a sign-in page or an error.
   const google = rw?.url.startsWith("https://docs.google.com/") ? `That Google ${rw.url.includes("/presentation/") ? "Slides deck" : rw.url.includes("/spreadsheets/") ? "Sheet" : "Doc"} isn’t shared publicly, so Ore can’t download it. In Google, choose Share › Anyone with the link, then add it again; or open it in your browser and ${FROM_TAB}.` : null;
   const res = await get(rw?.url ?? url, host).catch((e) => {
-    if (google) throw new Error(google);
+    if (google && e.name !== "Unanswered") throw new Error(google);
     return rw?.url.startsWith("https://arxiv.org/html/") ? get(rw.url.replace("/html/", "/pdf/"), host) : Promise.reject(e);
   });
   const ctype = res.headers.get("content-type") ?? "";
   // A page that sends the link somewhere else (a landing page, the site's home) is not the page it named.
-  if (!rw && /html/.test(ctype) && movedAway(url, res.url)) {
+  const gone = !rw && /html/.test(ctype) ? elsewhere(url, res.url) : null;
+  if (gone) {
     await res.body?.cancel();
-    const at = new URL(res.url);
-    throw new Error(`That link now leads to ${at.host}${at.pathname === "/" ? "" : at.pathname}, not the page it named. Find the page on the site, or an archived copy at web.archive.org, and add that link instead.`);
+    throw new Error(gone);
   }
   if (google && (/html/.test(ctype) || /accounts\.google\.com/.test(res.url))) {
     await res.body?.cancel();
@@ -551,13 +551,14 @@ export async function readCapped(res: Response, onProgress?: (got: number, of: n
 }
 
 /** How long a page has to start answering (a big file then takes as long as it takes): a site that refuses apps
- *  can hold the line open, and he watched Adding… for 95 s before a wrong reason (F2307). */
-const answerMs = () => Number(process.env.ORE_ANSWER_MS) || 30_000;
+ *  can hold the line open, and he watched Adding… for 95 s before a wrong reason (F2307). A Google file is made while
+ *  it waits and an archived page looked up, so they get longer. */
+const answerMs = (host: string) => Number(process.env.ORE_ANSWER_MS) || (/^(?:docs\.google\.com|(?:web\.)?archive\.org)$/.test(host) ? 120_000 : 30_000);
 
 async function get(url: string, host: string): Promise<Response> {
   const quiet = new AbortController();
-  const timer = setTimeout(() => quiet.abort(new DOMException("No answer", "TimeoutError")), answerMs());
-  const res = await fetch(url, { headers: { "user-agent": UA }, redirect: "follow", signal: quiet.signal }).catch(unreachable(host)).finally(() => clearTimeout(timer));
+  const timer = setTimeout(() => quiet.abort(new DOMException("No answer", "TimeoutError")), answerMs(new URL(url).host));
+  const res = await fetch(url, { headers: { "user-agent": UA }, redirect: "follow", signal: quiet.signal }).catch(unanswered(host)).finally(() => clearTimeout(timer));
   if (!res.ok) {
     // A refusal page says why: archive.today answers every app with a CAPTCHA under HTTP 429, which
     // waiting won't fix; a real 429 is a rate limit that will.
@@ -798,6 +799,8 @@ export async function peekLink(input: string): Promise<Peek | null> {
     const res = await get(url, host);
     if (!/html/.test(res.headers.get("content-type") ?? "")) return (await res.body?.cancel(), null);
     at = res.url || url;
+    const gone = elsewhere(url, at);
+    if (gone) return (await res.body?.cancel(), { refused: gone });
     html = decodeText(await readCapped(res));
     const article = (await import("./links.ts")).spaceArticle(html, at);
     if (article) {
