@@ -56,7 +56,7 @@ cd apps/desktop
 ORE_LIBRARY=/tmp/lib ORE_SYNC_HOME=/tmp/lib/.ore/sync-home ORE_CLOUD_URL=http://127.0.0.1:9 bun run tauri dev
 ```
 
-`bun run app:build` builds and verifies the Mac bundle locally. Commits, pulls and Nightly leave the everyday apps unchanged. See [promotion and rollback](docs/WORKFLOW.md#promote-the-everyday-mac-build) for the maintainer’s Mac and the pause on physical iPhone installs.
+`bun run app:build` builds and verifies the Mac bundle locally. Commits, pulls and Nightly leave the everyday apps unchanged. See [promotion and rollback](docs/guides/promote.md) for the maintainer’s Mac and the pause on physical iPhone installs.
 
 No Mac or no Rust? The UI also runs in a plain browser against a seeded fake library: see [`apps/desktop/scripts/mock/README.md`](apps/desktop/scripts/mock/README.md).
 
