@@ -84,7 +84,7 @@ const PROBE = `
   wrap(); document.addEventListener("DOMContentLoaded", wrap);
   // From \`start\` to the first frame where \`check\` holds, or the end of the last frame over 100 ms within the 300 ms
   // after it: a screen that shows its rows and then hangs is not there yet (WebKit reports no long tasks).
-  const watchFrames = (start, check, settled) => new Promise((ok) => {
+  const watchFrames = (start, check, settled) => new Promise((ok, no) => {
     ${stepBody(visibility)}
     const holds = new Function("shown", "seen", "return !!(" + check + ")");
     let ready = 0, before = performance.now();
@@ -93,6 +93,7 @@ const PROBE = `
       before = now;
       if (!ready ? holds(shown, seen) : slow && settled) ready = now;
       if (ready && now - ready > 300) return ok(Math.round(ready - start));
+      if (!ready && now - start > 60_000) return no(new Error("never showed: " + check));
       requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
@@ -100,11 +101,11 @@ const PROBE = `
   // A launch reads the library behind the screen it has shown: it counts to the screen.
   window.__fromLoad = (check) => watchFrames(0, check, false);
   window.__fromPress = (check, settled) => {
-    window.__waited = new Promise((ok) => {
+    window.__waited = new Promise((ok, no) => {
       const go = (e) => {
         if (e.type === "keydown" && e.key !== "Enter") return;
         removeEventListener("click", go, true); removeEventListener("keydown", go, true);
-        watchFrames(performance.now(), check, settled).then(ok);
+        watchFrames(performance.now(), check, settled).then(ok, no);
       };
       addEventListener("click", go, true); addEventListener("keydown", go, true);
     });

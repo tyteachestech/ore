@@ -20,7 +20,7 @@ test("the iPhone reads plain exercise headers and hand edits with the same value
     "", "other: True", "number: 4E9309", "number: 49e403029", "number: 49393.e390",
     "id_like: 01E99999999999999999999999", "odd: 0o12", "alias: &a [one, two]\ncopy: *a",
     "tagged: !!str 111", "nested:\n  marker: yes", 'title: "a: b"', "text: |\n  日本語\n  Español",
-    // A source's header (F-new-phone-headers-slow): its title, link, author and hash.
+    // A source's header (F1885): its title, link, author and hash.
     "title: Don't panic, C# (part 2)", "title: C # not", "title: ends:", "title: null", "title: 'it''s'", 'title: ""', 'title: "a \\"b\\" \\u00e9"', 'title: "a" b: c',
     "url: https://www.youtube.com/watch?v=1257atmx#t=3", "author: Zoë Ruiz", "archived_at: 2026-09-09T18:22:01Z",
     `text_sha256: 5${"0a".repeat(31)}b`, `text_sha256: ${"5".repeat(62)}e4`, "none:", "none:\nother: a", "list:\n  - true\n  - b", "list:\n  - a: b",

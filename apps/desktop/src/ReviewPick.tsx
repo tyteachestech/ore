@@ -77,10 +77,13 @@ export function ReviewPick({ today, skills, onStart, onClose }: {
   onClose: () => void;
 }) {
   const rows = dueSkills(today, skills);
-  const [on, setOn] = useState<Set<string>>(() => {
-    const prev = loadPick()?.filter((id) => rows.some((r) => r.skill.id === id));
-    return new Set(prev?.length ? prev : rows.map((r) => r.skill.id));
+  const ids = rows.map((r) => r.skill.id);
+  // Null is every row, also one that fresh numbers bring while he looks (a skill due since last night's numbers).
+  const [ticked, setTicked] = useState<Set<string> | null>(() => {
+    const prev = loadPick()?.filter((id) => ids.includes(id));
+    return prev?.length ? new Set(prev) : null;
   });
+  const on = ticked ?? new Set(ids);
   const box = useRef<HTMLDivElement>(null);
   const back = useRef(document.activeElement as HTMLElement | null);
   useSwipeDown(box, onClose, PHONE);
@@ -91,23 +94,23 @@ export function ReviewPick({ today, skills, onStart, onClose }: {
     return () => to?.focus?.();
   }, []);
 
-  const ids = rows.map((r) => r.skill.id);
   const all = ids.every((id) => on.has(id));
   // ⌥-click solos a row, and ⌥-click on the only one ticked brings every row back (D58's chips, Final Cut and Logic).
   const toggle = (id: string, solo = false) =>
-    setOn((cur) => {
-      if (solo) return cur.size === 1 && cur.has(id) ? new Set(ids) : new Set([id]);
+    setTicked((was) => {
+      const cur = was ?? new Set(ids);
+      if (solo) return cur.size === 1 && cur.has(id) ? null : new Set([id]);
       const next = new Set(cur);
       if (!next.delete(id)) next.add(id);
       return next;
     });
   // Fresh numbers can drop a ticked row: its tick goes, so it comes back unticked if it returns.
-  const shown = rows.map((r) => r.skill.id).join(",");
+  const shown = ids.join(",");
   useEffect(() => {
     const ids = shown.split(",");
-    setOn((cur) => ([...cur].every((id) => ids.includes(id)) ? cur : new Set([...cur].filter((id) => ids.includes(id)))));
+    setTicked((cur) => (!cur || [...cur].every((id) => ids.includes(id)) ? cur : new Set([...cur].filter((id) => ids.includes(id)))));
   }, [shown]);
-  const picked = rows.map((r) => r.skill.id).filter((id) => on.has(id));
+  const picked = ids.filter((id) => on.has(id));
   const pick = picked.length === rows.length ? null : picked;
   const opened = useRef(pick);
   useEffect(() => {
@@ -149,7 +152,7 @@ export function ReviewPick({ today, skills, onStart, onClose }: {
         <div className="review-pick-head">
           <h2>What to review</h2>
           {rows.length > 1 && (
-            <button className="pick-all" onClick={() => setOn(all ? new Set() : new Set(ids))}>
+            <button className="pick-all" onClick={() => setTicked(all ? new Set() : null)}>
               {all ? "Deselect all" : "Select all"}
             </button>
           )}

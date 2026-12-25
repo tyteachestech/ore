@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { askAhead, askedAhead, dropAhead } from "../src/ahead";
 import { ore } from "../src/ore";
+import { wakeOpenScreens } from "../src/util";
 
 const g = globalThis as { window?: unknown };
 const window = g.window;
@@ -38,5 +39,19 @@ test("a read asked ahead is dropped by a change to Today, a failure, or a review
   refuse = false;
   askAhead("due", "--review");
   dropAhead();
+  expect(askedAhead("due", "--review")).toBeUndefined();
+});
+
+// F-new-picker-old-queue
+test("a read asked ahead is dropped by a rating, here or in another window, and by midnight", async () => {
+  setSystemTime(new Date(2026, 11, 24, 23, 59, 40));
+  askAhead("due", "--review");
+  await ore("review", "a", "--rating=3");
+  expect(askedAhead("due", "--review")).toBeUndefined();
+  askAhead("due", "--review");
+  wakeOpenScreens(); // the quick quiz put away, /ore, the other device
+  expect(askedAhead("due", "--review")).toBeUndefined();
+  askAhead("due", "--review");
+  setSystemTime(new Date(2026, 11, 25, 0, 0, 10));
   expect(askedAhead("due", "--review")).toBeUndefined();
 });
