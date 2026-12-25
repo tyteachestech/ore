@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { cleanAuthor, cleanDate, cleanTitle, refusal, wordCount } from "../src/ingest/check.ts";
+import { cleanAuthor, cleanDate, cleanTitle, movedAway, refusal, wordCount } from "../src/ingest/check.ts";
 import { addPageText, addSource, addTab, addText, arxivListing, audioOf, fillOwed, hasPageText, peekLink, redoPageText, reimportSource, undoPageText, undoReimport } from "../src/ingest/index.ts";
 import { addCourse, planCourse } from "../src/ingest/course.ts";
 import { courseLessons } from "../src/courses.ts";
@@ -610,6 +610,20 @@ describe("import coverage: web pages", () => {
     } finally {
       delete process.env.ORE_ANSWER_MS;
     }
+  });
+
+  test("F2308: a link that now redirects to a landing page is refused with where it leads, never saved as the page", async () => {
+    const asked = "https://appel.nasa.gov/2010/02/18/aa_2-7_f_thinking-html/";
+    const landed = "https://www.nasa.gov/learning-resources/for-professionals/appel/";
+    const page = `<html><head><title>APPEL Knowledge Services</title></head><body><main><h1>APPEL Knowledge Services</h1>${"<p>Courses, case studies and stories for the NASA workforce, with links to each programme.</p>".repeat(20)}</main></body></html>`;
+    globalThis.fetch = (async () => Object.defineProperty(new Response(page, { headers: { "content-type": HTML } }), "url", { value: landed })) as unknown as typeof fetch;
+    await expect(addSource(await tempLibrary(), asked)).rejects.toThrow("That link now leads to www.nasa.gov/learning-resources/for-professionals/appel/, not the page it named. Find the page on the site, or an archived copy at web.archive.org, and add that link instead.");
+    // A short link, an id, a slug renamed but keeping a word, or the same page at https or with a slash, all pass.
+    expect(movedAway("https://bit.ly/3xYz9Q", "https://example.com/2024/05/spaced-practice")).toBe(false);
+    expect(movedAway("https://medium.com/p/a64152b37c35", "https://karpathy.medium.com/software-2-0-a64152b37c35")).toBe(false);
+    expect(movedAway("https://blog.example.com/posts/spaced-practice-works", "https://example.com/blog/why-spaced-practice-works")).toBe(false);
+    expect(movedAway("http://example.com/essays/forgetting", "https://www.example.com/essays/forgetting/")).toBe(false);
+    expect(movedAway("https://example.com/2019/old-article-title", "https://example.com/")).toBe(true);
   });
 
   test("F2195: a Stack Exchange question: the question, then every answer under its author, votes and date", async () => {

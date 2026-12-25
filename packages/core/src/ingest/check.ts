@@ -15,6 +15,21 @@ export const unreachable = (host: string) => (e: unknown): never => {
   throw new Error(`Couldn’t reach ${host}. Check your connection and try again.`);
 };
 
+/** Whether a link was sent away from what it named: its last part named the page in words ("thinking-big" in
+ *  /2010/02/18/thinking-big/) and the address it landed on keeps none of them, no deeper in the site (F2308: an old
+ *  NASA article now redirects to a landing page, saved as the source). A short link, an id or a renamed slug that
+ *  keeps a word passes. */
+export function movedAway(asked: string, landed: string): boolean {
+  if (!landed || landed === asked) return false;
+  const a = new URL(asked), l = new URL(landed);
+  const parts = (u: URL) => u.pathname.split("/").filter(Boolean).map((p) => decodeURIComponent(p).toLowerCase());
+  const words = (s: string) => s.replace(/\.[a-z0-9]{2,5}$/, "").split(/[^\p{L}]+/u).filter((w) => w.length >= 4 && !/^(?:html?|php|aspx?|index)$/.test(w));
+  const slug = words(parts(a).at(-1) ?? "");
+  if (!slug.length) return false;
+  const there = decodeURIComponent(l.pathname + l.search).toLowerCase();
+  return !slug.some((w) => there.includes(w)) && parts(l).length <= parts(a).length;
+}
+
 /** Below this many words a page is not something to read: a wall, a shell built in the browser. */
 export const MIN_WORDS = 50;
 

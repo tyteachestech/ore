@@ -20,7 +20,7 @@ import { createFiledItem, fileItemSkills, type ImportFiling } from "../skills.ts
 import { localImageSaves, saveImages, withImages } from "./assets.ts";
 import { recordEnd } from "../cut.ts";
 import { chapterLines } from "../ai/recall.ts";
-import { BOT, cleanAuthor, cleanDate, FROM_TAB, refusal, unreachable, wordCount } from "./check.ts";
+import { BOT, cleanAuthor, cleanDate, FROM_TAB, movedAway, refusal, unreachable, wordCount } from "./check.ts";
 import { academyVideo, isCourseUrl, lessonDraft, planCourse, type CourseLesson } from "./course.ts";
 import { dropTitle, hasText, pageDraft } from "./page.ts";
 import type { Tab } from "./tab.ts";
@@ -474,6 +474,12 @@ async function fromUrl(url: string, opts: AddOptions): Promise<NewItem> {
     return rw?.url.startsWith("https://arxiv.org/html/") ? get(rw.url.replace("/html/", "/pdf/"), host) : Promise.reject(e);
   });
   const ctype = res.headers.get("content-type") ?? "";
+  // A page that sends the link somewhere else (a landing page, the site's home) is not the page it named.
+  if (!rw && /html/.test(ctype) && movedAway(url, res.url)) {
+    await res.body?.cancel();
+    const at = new URL(res.url);
+    throw new Error(`That link now leads to ${at.host}${at.pathname === "/" ? "" : at.pathname}, not the page it named. Find the page on the site, or an archived copy at web.archive.org, and add that link instead.`);
+  }
   if (google && (/html/.test(ctype) || /accounts\.google\.com/.test(res.url))) {
     await res.body?.cancel();
     throw new Error(google);
