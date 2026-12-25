@@ -1,6 +1,6 @@
 import { pageNodes } from "./json-ld.ts";
 import { parseHTML } from "linkedom";
-import { cleanDate } from "./check.ts";
+import { cleanDate, unreachable } from "./check.ts";
 import { AUDIO_TYPES } from "./hear.ts";
 import { episodeHeading } from "./web.ts";
 
@@ -75,11 +75,12 @@ export async function episode(url: string, fetcher: typeof fetch = fetch): Promi
     await res?.body?.cancel().catch(() => {});
     return pocket;
   }
-  const html = res?.ok ? await res.text() : "";
+  if (!res) return unreachable(new URL(url).host)(undefined);
+  const html = res.ok ? await res.text() : "";
   const meta = metaOf(html);
   const audio = pageAudio(html, url, true);
   // A page that wouldn't open was never read, so it doesn't say the audio is missing from it.
-  if (!audio && res && !res.ok) throw new Error(`${new URL(url).host} wouldn’t open that page for Ore (it answered ${res.status}). Add the episode’s Apple Podcasts link, or its audio file, instead.`);
+  if (!audio && !res.ok) throw new Error(`${new URL(url).host} wouldn’t open that page for Ore (it answered ${res.status}). Add the episode’s Apple Podcasts link, or its audio file, instead.`);
   if (!audio) throw new Error("Couldn’t find the episode’s audio on that page. Add the Apple Podcasts link to the episode, or its audio file, instead.");
   return { audio, title: meta("og:title"), show: meta("og:site_name"), published: cleanDate(meta("article:published_time")), artwork: meta("og:image"), language: pageAudioLanguage(html) };
 }
@@ -295,7 +296,7 @@ function ldEpisode(html: string): Partial<Pick<Episode, "audio" | "language" | "
 /** A show's public feed, found by its name in Apple's directory. */
 async function publicFeed(show: string, fetcher: typeof fetch): Promise<string | undefined> {
   const search = await fetcher(`https://itunes.apple.com/search?media=podcast&entity=podcast&limit=10&term=${encodeURIComponent(show)}`).catch(() => null);
-  const shows = search?.ok ? (((await search.json()) as { results?: { collectionName?: string; feedUrl?: string }[] }).results ?? []) : [];
+  const shows = search?.ok ? (((await search.json().catch(() => ({}))) as { results?: { collectionName?: string; feedUrl?: string }[] }).results ?? []) : [];
   return shows.find((r) => r.feedUrl && words(r.collectionName ?? "") === words(show))?.feedUrl;
 }
 

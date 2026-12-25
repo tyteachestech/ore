@@ -354,7 +354,7 @@ function flatTables(document: Document) {
     // A table of one column is a list of lines (the Feynman Lectures' summaries, F2197): the reader ran its cells
     // into one paragraph with no space between them.
     // One with a header, or one that lays out other tables (Hacker News), is kept.
-    const listing = /\b(?:highlight|code|hljs|listing)\b/i.test([table, ...table.querySelectorAll("td")].map((e) => e.className).join(" ")) || !!table.closest("[class*=highlight]");
+    const listing = [table, ...table.querySelectorAll("td")].some((e) => /(?:^|\s)(?:highlight|code|blob-code|hljs|listing)(?:\s|$)/i.test(e.className));
     if (rows.length > 1 && !table.querySelector("th, table") && !table.closest("table table, td") && rows.every((tr) => tr.querySelectorAll(":scope > td").length <= 1)) {
       // Code set a line to a row.
       if (listing) {
@@ -649,6 +649,9 @@ function speakerDeck(html: string, url: string): WebDoc | undefined {
   return { title, author: cleanAuthor(talk.author?.name), published: cleanDate(talk.datePublished), markdown: parts.join("\n\n") + "\n" };
 }
 
+/** Makes elements of a document, with their text. */
+const maker = (doc: Document) => (tag: string, text?: string) => Object.assign(doc.createElement(tag), text === undefined ? {} : { textContent: text });
+
 /** Pages of a Discourse topic read, 20 replies each; past them (or a page that won't load) the doc
  *  says where the rest are. */
 const DISCOURSE_PAGES = 25;
@@ -674,14 +677,13 @@ async function discourse(doc: Document, url: string): Promise<string | undefined
     posts.push(...postsOf(page).filter((p) => !seen.has(position(p))));
     next = page.querySelector('link[rel="next"]')?.getAttribute("href");
   }
-  const el = (tag: string, text?: string) => Object.assign(doc.createElement(tag), text === undefined ? {} : { textContent: text });
+  const el = maker(doc);
   const name = (p: Element) => p.querySelector('[itemprop="author"] [itemprop="name"]')?.textContent?.trim() ?? "";
   const article = el("article");
   article.append(el("h1", doc.querySelector('meta[property="og:title"]')?.getAttribute("content") ?? doc.title));
   posts.forEach((p, i) => {
     const body = p.querySelector(".post")!;
-    const own = body.ownerDocument;
-    const mk = (tag: string, text?: string) => Object.assign(own.createElement(tag), text === undefined ? {} : { textContent: text });
+    const mk = maker(body.ownerDocument);
     const link = (text: string, href: string) => Object.assign(mk("a", text), { href });
     // An image's file name and size under it, and avatars, are the forum's chrome.
     for (const x of body.querySelectorAll(".lightbox-wrapper .meta, img.avatar, .quote-controls")) x.remove();
@@ -740,20 +742,19 @@ function stackExchange(doc: Document, url: string): string | undefined {
   const question = doc.querySelector(".question[data-questionid]");
   const answers = [...doc.querySelectorAll(".answer[data-answerid]")];
   if (!question || !doc.querySelector("#answers")) return undefined;
-  const mk = (tag: string, text?: string) => Object.assign(doc.createElement(tag), text === undefined ? {} : { textContent: text });
-  const bodyOf = (post: Element) => {
-    const body = post.querySelector(".js-post-body") ?? mk("div");
-    for (const x of body.querySelectorAll("aside.post-notice")) x.remove();
-    return body;
-  };
+  const mk = maker(doc);
+  const bodyOf = (post: Element) => post.querySelector(".js-post-body");
+  // A post whose words aren't where they were: the page's own reader has it, never the rest passed off as whole.
+  if (![question, ...answers].every(bodyOf)) return undefined;
+  for (const x of doc.querySelectorAll("aside.post-notice")) x.remove();
   // A post's last signature is who wrote it and when; one before it, who edited it last.
   const dateOf = (post: Element) => [...post.querySelectorAll(".post-signature .relativetime[title]")].pop()?.getAttribute("title") ?? undefined;
   const site = doc.querySelector('meta[property="og:site_name"]')?.getAttribute("content")?.trim() || new URL(url).host;
   const article = mk("article");
   article.append(mk("h1", doc.querySelector("#question-header h1")?.textContent?.trim() ?? doc.title));
-  article.append(...bodyOf(question).childNodes);
+  article.append(...bodyOf(question)!.childNodes);
   for (const a of answers) {
-    const body = bodyOf(a);
+    const body = bodyOf(a)!;
     // An answer's own headings sit under its name, its highest one level down.
     const heads = [...body.querySelectorAll("h1, h2, h3, h4, h5, h6")];
     const down = 3 - Math.min(3, ...heads.map((h) => Number(h.tagName[1])));
@@ -864,7 +865,7 @@ function videoCards(doc: Document) {
  *  of who said what, its pictures, the tweet it quotes, and its date linked to the tweet. Avatars and counts go. */
 function embeddedTweets(doc: Document) {
   const tok = (el: Element, prefix: string) => (el.getAttribute("class") ?? "").split(/\s+/).some((c) => c.startsWith(prefix));
-  const mk = (tag: string, text?: string) => Object.assign(doc.createElement(tag), text === undefined ? {} : { textContent: text });
+  const mk = maker(doc);
   // One tweet's own parts, not those of the tweet it quotes (in `.elevatedTheme-…`).
   const own = (root: Element, sel: string) => [...root.querySelectorAll(sel)].filter((e) => !e.parentElement?.closest('[class*="elevatedTheme"]') || root.closest('[class*="elevatedTheme"]'));
   const quote = (root: Element) => {

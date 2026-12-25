@@ -38,6 +38,8 @@ export function movedAway(asked: string, landed: string): boolean {
   const a = new URL(asked), l = new URL(landed);
   const parts = (u: URL) => u.pathname.split("/").filter(Boolean).map(plainPath);
   const words = (s: string) => s.replace(/\.[a-z0-9]{2,5}$/, "").split(/[^\p{L}]+/u).filter((w) => w.length >= 4 && !/^(?:html?|php|aspx?|index)$/.test(w));
+  // The same page under a new name keeps its number (a Stack Overflow question).
+  if (parts(a).some((p) => /\d{5,}/.test(p) && parts(l).includes(p))) return false;
   const last = parts(a).at(-1) ?? "";
   const slug = words(last);
   if (!slug.length || !/[-_ ]/.test(last)) return false;
@@ -50,9 +52,11 @@ const signedInOnly = (host: string) => `${host} only shows this page to signed-i
 
 /** Why the page a link landed on isn't the one it named, as the message to show; null when it is. */
 export function elsewhere(asked: string, landed: string): string | null {
+  if (!URL.canParse(landed)) return null;
+  const at = new URL(landed), from = new URL(asked);
+  const SIGN_IN = /\/(?:log-?in|sign-?in|sso)(?:[/.]|$)/i;
+  if (SIGN_IN.test(at.pathname) && !SIGN_IN.test(from.pathname)) return signedInOnly(from.host);
   if (!movedAway(asked, landed)) return null;
-  const at = new URL(landed);
-  if (/\/(?:log-?in|sign-?in|auth|sso|accounts?)(?:[/.]|$)/i.test(at.pathname)) return signedInOnly(new URL(asked).host);
   return `That link now leads to ${at.host}${at.pathname === "/" ? "" : at.pathname}, not the page it named. Find the page on the site, or an archived copy at web.archive.org, and add that link instead.`;
 }
 

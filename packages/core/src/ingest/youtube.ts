@@ -176,7 +176,7 @@ interface Info {
 export function pickTrack(info: Pick<Info, "language" | "subtitles" | "automatic_captions">): Track | undefined {
   const manual = info.subtitles ?? {};
   const auto = info.automatic_captions ?? {};
-  const langs = Object.keys(manual).filter((k) => k !== "live_chat");
+  const langs = Object.keys(manual).filter((k) => manual[k]!.some((t) => t.ext === "vtt"));
   const own = (info.language ?? Object.keys(auto).find((k) => k.endsWith("-orig"))?.slice(0, -5) ?? (langs.length === 1 ? langs[0] : undefined))?.split("-")[0];
   const of = (lang: string) => [...langs.filter((k) => k === lang), ...langs.filter((k) => k.startsWith(lang + "-"))].map((k) => manual[k]);
   // For a video in another language, YouTube's automatic "en" is a machine translation: last, after its own captions.

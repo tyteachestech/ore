@@ -92,8 +92,8 @@ function osascript(script: string): Promise<string> {
   });
 }
 
-/** A site's own buttons and links read as lines of a tab's text: a skip link, sign-in, votes, sharing (F2191). */
-const CHROME = /^(?:skip to (?:main )?content|log ?in|sign ?(?:in|up)|donate|search|upvote|downvote|share|follow|reply|more|menu)$/i;
+/** A site's own lines in a tab's text that no page's heading reads as: a skip link, sign-in, votes, an ad's name (F2191). */
+const CHROME = /^(?:skip to (?:main )?content|log ?in|sign ?(?:in|up)|upvote|downvote|sponsored by(?: [^\s.!?]+){1,6})$/i;
 
 /** The tab's visible text as paragraphs, for when its HTML holds no article (an app built in the
  *  browser): only when there is enough of it to read. */
@@ -102,9 +102,6 @@ export function tabText(text: string | undefined, title?: string): string | null
     .split(/\n\s*\n|\n(?=\S)/)
     .map((p) => p.replace(/[ \t]+/g, " ").trim())
     .filter((p) => p && !CHROME.test(p));
-  // A sponsor's line, short and no sentence, goes with its pitch: one short sentence right under it.
-  const ad = (p = "") => /^Sponsored by\b[^.!?]*$/i.test(p) && p.split(" ").length <= 8;
-  paras = paras.filter((p, i) => !ad(p) && !(ad(paras[i - 1]) && /[.!?]$/.test(p) && p.split(" ").length <= 15));
   // The site's own lines above the page (its menu, a notice): the page starts at its title, the tab's title without
   // the site's name, when that stands as a line of its own in the first half (F2191).
   const own = title?.split(/\s+[|–—-]\s+|\s+\((?:article|video|lesson)\)/i)[0]?.trim().toLowerCase();

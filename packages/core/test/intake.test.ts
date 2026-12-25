@@ -607,6 +607,9 @@ describe("import coverage: web pages", () => {
     expect(noted).toMatch(/\[\^1\]: The note\.|1\\?\. The note\./);
     const code = (await htmlToDoc(`<html><body><article><h1>Code</h1>${more}<table class="highlight"><tr><td class="blob-code">def f(x):</td></tr><tr><td class="blob-code">    return x*y*z</td></tr></table></article></body></html>`, "https://example.org/code")).markdown;
     expect(code).toContain("```\ndef f(x):\n    return x*y*z\n```");
+    // A page's own "highlights" box is not a listing.
+    const box = (await htmlToDoc(`<html><body><article><h1>Box</h1>${more}<div class="article-highlights"><table class="highlights"><tr><td>Space it.</td></tr><tr><td>Test it.</td></tr></table></div></article></body></html>`, "https://example.org/box")).markdown;
+    expect(box).toContain("Space it.\n\nTest it.");
   });
 
   test("F2307: a site that hangs up on Ore, or never answers, is refused with the browser as the next step, not the connection", async () => {
@@ -641,6 +644,10 @@ describe("import coverage: web pages", () => {
     expect(movedAway("https://bit.ly/AbCdEf", "https://example.com/spaced-practice")).toBe(false);
     expect(movedAway("https://tinyurl.com/learn-more", "https://example.com/spaced-practice")).toBe(false);
     expect(movedAway("https://example.com/great-article", "https://example.com/great-article?utm_campaign=50%off")).toBe(false);
+    // A sign-in page that remembers where he was headed; a question renamed since, under its same number.
+    globalThis.fetch = (async () => Object.defineProperty(new Response(page, { headers: { "content-type": HTML } }), "url", { value: "https://example.com/login?next=/posts/my-great-article" })) as unknown as typeof fetch;
+    await expect(addSource(await tempLibrary(), "https://example.com/posts/my-great-article")).rejects.toThrow("only shows this page to signed-in visitors");
+    expect(movedAway("https://stackoverflow.com/questions/231767/what-does-yield-do", "https://stackoverflow.com/questions/231767/how-generators-work-python")).toBe(false);
     // A short link, an id, a slug renamed but keeping a word, or the same page at https or with a slash, all pass.
     expect(movedAway("https://bit.ly/3xYz9Q", "https://example.com/2024/05/spaced-practice")).toBe(false);
     expect(movedAway("https://medium.com/p/a64152b37c35", "https://karpathy.medium.com/software-2-0-a64152b37c35")).toBe(false);
@@ -665,6 +672,9 @@ describe("import coverage: web pages", () => {
     // An answer whose own headings start at the top of the scale still sits whole under its name.
     const top = (await htmlToDoc(web("stackoverflow-question.html").replace(/<h2>Forgetting<\/h2>/, "<h1>Forgetting</h1><h2>Why</h2>"), url)).markdown;
     expect(top).toContain("\n### Forgetting\n\n#### Why\n");
+    // A question whose text Ore can't find is never passed off as whole by its answers.
+    const bare = (await htmlToDoc(web("stackoverflow-question.html").replace("js-post-body", "body"), url)).markdown;
+    expect(bare).not.toContain("## Answer by");
   });
 
   test("a Discourse topic's corners: later pages, a page that won't load, link previews, dates, a link partway in", async () => {
@@ -1773,7 +1783,7 @@ describe("import coverage: video", () => {
   });
 
   test("F2192: a Bilibili video comes in as a video, through yt-dlp, not as its page", async () => {
-    ytdlp({ title: "深度学习之神经网络的结构 Part 1", uploader: "3Blue1Brown", upload_date: "20171019", subtitles: { "zh-Hans": [{ ext: "vtt", url: "https://captions.test/zh.vtt" }] } });
+    ytdlp({ title: "深度学习之神经网络的结构 Part 1", uploader: "3Blue1Brown", upload_date: "20171019", subtitles: { danmaku: [{ ext: "xml", url: "https://captions.test/danmaku.xml" }], "zh-Hans": [{ ext: "vtt", url: "https://captions.test/zh.vtt" }] } });
     serve({ "https://captions.test/zh.vtt": { body: VTT, type: "text/vtt" } });
     const item = await addSource(await tempLibrary(), "https://www.bilibili.com/video/BV1bx411M7Zx");
     expect(item.meta).toMatchObject({ title: "深度学习之神经网络的结构 Part 1", author: "3Blue1Brown", published: "2017-10-19" });
@@ -2628,10 +2638,11 @@ describe("import coverage: from the browser tab", () => {
     expect(item.body).toStartWith("Steps of cellular respiration\n\nGoogle Classroom\n\nParagraph 1 of the lesson");
     for (const chrome of ["Skip to main content", "Donate", "Sign up", "Upvote", "Sponsored by"]) expect(item.body).not.toContain(chrome);
     expect(item.body).toContain("Paragraph 5 of the lesson");
-    // Only an ad's own short lines go: a sentence that starts with the word, or the text after an ad, is the page.
+    // Only an ad's own short line goes: a sentence that starts with the word, the text after an ad, and a heading in
+    // the page's text that a button could also be called, are the page.
     const trial = "Sponsored by the Ministry of Health, the trial enrolled four hundred patients in nine hospitals over two years.";
-    const kept = tabText([para(1), trial, para(2), "Sponsored by Example Bank", para(3), "Sponsored by Example Bank", "What the cell does next", para(4)].join("\n"))!;
-    for (const said of [trial, para(2), para(3), "What the cell does next"]) expect(kept).toContain(said);
+    const kept = tabText([para(1), trial, para(2), "Sponsored by Example Bank", para(3), "Sponsored by Example Bank", "What does the cell do next?", "Search", para(4)].join("\n"))!;
+    for (const said of [trial, para(2), para(3), "What does the cell do next?", "\n\nSearch\n\n"]) expect(kept).toContain(said);
     expect(kept).not.toContain("Example Bank");
   });
 
@@ -3179,6 +3190,12 @@ describe("import coverage: audio and podcasts", () => {
     // Copied from the address bar or shared as a short link, the add box knows it as an episode.
     globalThis.fetch = fetcher;
     expect(await peekLink(page)).toEqual({ title: "Episode 70: Mentorship", author: "Science Talks", type: "article" });
+    // The show's language is a nicety: Apple's answer unread, the episode still comes in.
+    const broken = (async (u: string) => (String(u).startsWith("https://itunes.apple.com/") ? new Response("<html>") : fetcher(u))) as unknown as typeof fetch;
+    expect(await episode(page, broken)).toMatchObject({ audio: "https://audio.test/ep70.m4a" });
+    // No connection at all is said as that, not as audio missing from the page.
+    const offline = (async () => Promise.reject(new TypeError("Unable to connect"))) as unknown as typeof fetch;
+    await expect(episode("https://overcast.fm/+Offline", offline)).rejects.toThrow("Couldn’t reach overcast.fm. Check your connection and try again.");
     // A player's page that won't open says so, not that the audio is missing from a page never read.
     const refused = (async () => new Response("no", { status: 403 })) as unknown as typeof fetch;
     await expect(episode("https://overcast.fm/+Refused", refused)).rejects.toThrow("overcast.fm wouldn’t open that page for Ore (it answered 403). Add the episode’s Apple Podcasts link, or its audio file, instead.");
