@@ -555,6 +555,54 @@ describe("import coverage: web pages", () => {
     expect(b).not.toContain("Likes");
   });
 
+  test("F-new-raised-text: powers and indices keep their place, an ordinal and small print read as plain text, note marks stay marks", async () => {
+    const p = (s: string) => `<p>${s} and enough words around it that the page reads as an article, not a fragment of one.</p>`;
+    const page = `<html><head><title>Raised</title></head><body><article><h1>Raised</h1>${[
+      "A rate of 10<sup>−4</sup> per year",
+      "Water is H<sub>2</sub>O at x<sup>n</sup> and e<sup>(i+1)</sup>",
+      "On the 21<sup>st</sup> day the code<sup><strong>1</strong></sup> ran",
+      "A footnote<sup id=\"fnref-1\"><a href=\"#fn-1\">1</a></sup> stays a note and a mark<sup>α</sup> stays raised",
+      "<sub>1. This piece of code was written by someone else entirely.</sub>",
+    ].map(p).join("")}<ol class="footnotes"><li id="fn-1">The note itself, long enough to be read as one.</li></ol></article></body></html>`;
+    const md = (await htmlToDoc(page, "https://example.org/raised")).markdown;
+    expect(md).toContain("A rate of 10⁻⁴ per year");
+    expect(md).toContain("Water is H₂O at xⁿ and e⁽ⁱ⁺¹⁾");
+    expect(md).toContain("On the 21st day the code¹ ran");
+    expect(md).toContain("A footnote[^1] stays a note");
+    expect(md).toContain("a mark<sup>α</sup> stays raised");
+    expect(md).toContain("\n1\\. This piece of code was written by someone else entirely. and enough");
+    expect(md).not.toContain("<sub>");
+  });
+
+  test("F2196: a PubMed Central article opens on its journal's citation, with no marks to a hidden list of affiliations", async () => {
+    // pmc-article.html: a real article's page (2026, CC BY), cut to its abstract, introduction, conclusion and references.
+    const url = "https://pmc.ncbi.nlm.nih.gov/articles/PMC11078833/";
+    serve({ [url]: { body: web("pmc-article.html"), type: HTML } });
+    const item = await addSource(await tempLibrary(), url);
+    expect(item.meta).toMatchObject({ title: "Systematic review of distributed practice and retrieval practice in health professions education", author: "Emma Trumble, Jason Lodge, Allison Mandrusiak, Roma Forbes", published: "2023-08-24" });
+    const b = item.body;
+    expect(b).toStartWith("Adv Health Sci Educ Theory Pract. 2023 Aug 24;29(2):689–714. doi:");
+    expect(b).toContain("\n\nPMCID: PMC11078833 PMID: [37615780](https://pubmed.ncbi.nlm.nih.gov/37615780/)\n\n## Abstract\n");
+    expect(b).not.toContain("Author information");
+    expect(b).toContain("## Introduction\n\nHealth professions education (such as medicine");
+    expect(b).not.toContain("<sup>");
+  });
+
+  test("F2195: a Stack Exchange question: the question, then every answer under its author, votes and date", async () => {
+    // stackoverflow-question.html: a real question's page (2026, CC BY-SA), cut to three of its answers, words rewritten.
+    const url = "https://stackoverflow.com/questions/231767/what-does-the-yield-keyword-do-in-python";
+    serve({ [url]: { body: web("stackoverflow-question.html"), type: HTML } });
+    const item = await addSource(await tempLibrary(), url);
+    expect(item.meta).toMatchObject({ title: 'What does the "yield" keyword do in Python?', author: "Alex. S.", published: "2008-10-23T22:21:11Z" });
+    const b = item.body;
+    expect(b).toStartWith("What ");
+    expect(count(b, /^## Answer by /gm)).toBe(3); // every answer on the page
+    expect(b).toContain("\n## Answer by Bite code\n\n18321 votes · accepted · [2008-10-23](https://stackoverflow.com/a/231855)\n");
+    expect(b).toContain("\n### Forgetting\n"); // an answer's own heading sits under it
+    expect(b).toContain("Later answers aren't here: [read them on Stack Overflow](https://stackoverflow.com/questions/231767/what-does-the-yield-keyword-do-in-python?page=2&tab=scoredesc#tab-top)");
+    for (const chrome of ["gold badges", "Want to improve this post", "\n13141\n", "+600", "asked Oct"]) expect(b).not.toContain(chrome);
+  });
+
   test("a Discourse topic's corners: later pages, a page that won't load, link previews, dates, a link partway in", async () => {
     const post = (n: number, who: string, html: string) =>
       `<div class="topic-body crawler-post"><span itemprop="author"><span itemprop="name">${who}</span></span><time datetime="2025-01-0${n}T10:00:00Z"></time><span itemprop="position">${n}</span><div class="post" itemprop="text">${html}</div><span class="post-likes">3 Likes</span></div>`;
