@@ -912,6 +912,38 @@ journey("Edit skill: a click outside with a name already taken stays open and sa
   await settled(page);
 });
 
+journey("no skill: its row is in the sidebar from the start of a launch, so the skills under it never move beneath a click (F-new-no-skill-jump)", async (page) => {
+  const side = page.locator(".sidebar");
+  const noSkill = side.getByRole("button", { name: "No skill", exact: true });
+  const skill = side.locator(".side-item", { hasText: "Learning" }).first();
+  const made = (await ore("snippet", "--text=Filed nowhere for now")) as { id: string };
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  const slowLs = async (route: import("playwright").Route) => {
+    if ((route.request().postDataJSON() as { args: string[] }).args[0] === "ls") await held;
+    await route.continue();
+  };
+  try {
+    await page.reload();
+    await noSkill.waitFor();
+    await settled(page);
+    await page.route("**/ore", slowLs);
+    await page.reload();
+    await skill.waitFor();
+    const before = (await skill.boundingBox())!.y;
+    release();
+    await settled(page);
+    await noSkill.waitFor();
+    const after = (await skill.boundingBox())!.y;
+    if (after !== before) throw new Error(`the skills moved ${after - before} px once the sources were read`);
+  } finally {
+    release();
+    await page.unroute("**/ore", slowLs);
+    await ore("archive", made.id).catch(() => {});
+    await page.reload();
+  }
+});
+
 journey("no skill: a pasted source opens with no picker, the sidebar's No skill row lists it, and its Importance is set from its menu, undone, and handed back to its skills", async (page) => {
   const side = page.locator(".sidebar");
   const noSkill = side.getByRole("button", { name: "No skill", exact: true });
@@ -985,6 +1017,8 @@ journey("no skill: a pasted source opens with no picker, the sidebar's No skill 
     await side.getByRole("button", { name: /^All sources/ }).click();
     await page.getByPlaceholder("Search").fill("A values guide");
     await until("it is found in All sources", async () => (await rows.count()) === 1);
+    // The No skill row stands from last time until the sources are read.
+    await settled(page);
     if ((await ticked()) !== "Focus Normal Light✓") throw new Error(`under a Light skill: ${await ticked()}`);
     if (await noSkill.count()) throw new Error("the No skill row stayed after its last source was filed");
     await level("Focus");

@@ -91,6 +91,9 @@ function lastSkills(): Skill[] {
   }
 }
 
+/** Whether some source was in no skill last time: it holds the No skill row's place until the sources are read. */
+const LAST_LOOSE = "ore.loose.last";
+
 const TABS: { id: Tab; label: string; key: KeyId }[] = [
   { id: "toread", label: "To read", key: "go-toread" },
   { id: "done", label: "Done", key: "go-done" },
@@ -1105,7 +1108,12 @@ export function App() {
 
   /** Live sources filed under no skill, as the list's No skill filter counts them (`filters.ts`). */
   const looseOnes = useMemo(() => (items ?? []).filter((i) => !i.archived_at && !i.preview && !i.skills.length), [items]);
-  const loose = looseOnes.length > 0;
+  // At launch the skills show at once, from last time: a No skill row that came in later pushed them down a row
+  // under a click (F-new-no-skill-jump).
+  const loose = looseOnes.length > 0 || (!sourcesReady && load(LAST_LOOSE) === "1");
+  useEffect(() => {
+    if (sourcesReady) save(LAST_LOOSE, loose ? "1" : "");
+  }, [sourcesReady, loose]);
   /** The sidebar's No skill row: All sources, narrowed to the sources with no skill by the same tag the
    *  Filter button would put in the search, so what hides the rest is in sight and × lets it go. On a tab
    *  that holds none of them (they are all read, or the list is on Archived) it opens the tab that does. */
@@ -1115,7 +1123,7 @@ export function App() {
     setQuery("");
     setFilters([{ field: "skill", values: [NO_SKILL] }]);
     const has = (t: Tab) => looseOnes.some((i) => inTab(i.status, t));
-    if (!has(status)) setStatus(has("toread") ? "toread" : "done");
+    if (looseOnes.length && !has(status)) setStatus(has("toread") ? "toread" : "done");
   };
   /** All sources, whole: from the No skill list its tag goes too, or the click would change nothing. */
   const openAll = () => {
