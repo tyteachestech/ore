@@ -70,11 +70,34 @@ export async function episode(url: string, fetcher: typeof fetch = fetch): Promi
     return { audio: hit.episodeUrl!, title: hit.trackName, show: hit.collectionName, published: hit.releaseDate, artwork: hit.artworkUrl600 ?? hit.artworkUrl160, language: feed ? await showLanguage(feed, fetcher) : undefined, description: hit.description ?? hit.shortDescription };
   }
   const res = await fetcher(url, { headers: { "user-agent": "Mozilla/5.0 (Macintosh)" } }).catch(() => null);
+  const pocket = POCKET.test(url) ? await pocketCasts(res?.url || url, fetcher) : undefined;
+  if (pocket) {
+    await res?.body?.cancel().catch(() => {});
+    return pocket;
+  }
   const html = res?.ok ? await res.text() : "";
   const meta = metaOf(html);
   const audio = pageAudio(html, url, true);
+  // A page that wouldn't open was never read, so it doesn't say the audio is missing from it.
+  if (!audio && res && !res.ok) throw new Error(`${new URL(url).host} wouldn’t open that page for Ore (it answered ${res.status}). Add the episode’s Apple Podcasts link, or its audio file, instead.`);
   if (!audio) throw new Error("Couldn’t find the episode’s audio on that page. Add the Apple Podcasts link to the episode, or its audio file, instead.");
   return { audio, title: meta("og:title"), show: meta("og:site_name"), published: cleanDate(meta("article:published_time")), artwork: meta("og:image"), language: pageAudioLanguage(html) };
+}
+
+const POCKET = /^https?:\/\/(?:pca\.st|(?:play\.)?pocketcasts\.com)\//;
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+
+/** A Pocket Casts episode (F2193). Its page answers anything but a browser with 403, but the address it lands on
+ *  names the show and the episode, and Pocket Casts' public list of the show's episodes has the audio. */
+async function pocketCasts(landed: string, fetcher: typeof fetch): Promise<Episode | undefined> {
+  const m = landed.match(new RegExp(`/(${UUID})/[^/]+/(${UUID})(?:[/?#]|$)`));
+  if (!m) return undefined;
+  const res = await fetcher(`https://podcast-api.pocketcasts.com/podcast/full/${m[1]}`).catch(() => null);
+  type Show = { podcast?: { title?: string; author?: string; episodes?: { uuid?: string; title?: string; url?: string; published?: string }[] } };
+  const show = res?.ok ? ((await res.json().catch(() => ({}))) as Show).podcast : undefined;
+  const ep = show?.episodes?.find((e) => e.uuid === m[2]);
+  if (!ep?.url) return undefined;
+  return { audio: ep.url, title: ep.title, show: show?.title, published: cleanDate(ep.published) };
 }
 
 /** An Apple Podcasts episode the lookup no longer lists (it gives a show's newest 200; a daily show

@@ -3050,6 +3050,33 @@ describe("import coverage: audio and podcasts", () => {
     expect((await episode(url)).audio).toBe("https://traffic.example.com/jan-1.mp3");
   });
 
+  test("F2193: a Pocket Casts episode, whose page refuses Ore, comes from Pocket Casts' own list of the show's episodes", async () => {
+    const page = "https://pocketcasts.com/podcast/science-talks/c3013770-4267-0139-3353-0acc26574db2/episode-70-mentorship/186ac9d7-2562-4293-aa38-d56360adbe98";
+    const show = {
+      podcast: {
+        title: "Science Talks",
+        author: "University of Arizona, BIO5 Institute",
+        episodes: [
+          { uuid: "0000aaaa-0000-0000-0000-000000000000", title: "Another", url: "https://audio.test/other.m4a" },
+          { uuid: "186ac9d7-2562-4293-aa38-d56360adbe98", title: "Episode 70: Mentorship", url: "https://audio.test/ep70.m4a", published: "2025-12-16T01:09:51Z" },
+        ],
+      },
+    };
+    const fetcher = (async (input: string | URL | Request) => {
+      const url = String(input instanceof Request ? input.url : input);
+      // The short link lands on the episode's page, which answers anything but a browser with 403.
+      if (url === "https://pca.st/episode/186ac9d7-2562-4293-aa38-d56360adbe98" || url === page) return Object.defineProperty(new Response("Error 403 | Pocket Casts", { status: 403 }), "url", { value: page });
+      if (url === "https://podcast-api.pocketcasts.com/podcast/full/c3013770-4267-0139-3353-0acc26574db2") return new Response(JSON.stringify(show), { headers: { "content-type": "application/json" } });
+      return new Response("not found", { status: 404 });
+    }) as typeof fetch;
+    for (const link of ["https://pca.st/episode/186ac9d7-2562-4293-aa38-d56360adbe98", page]) {
+      expect(await episode(link, fetcher)).toMatchObject({ audio: "https://audio.test/ep70.m4a", title: "Episode 70: Mentorship", show: "Science Talks", published: "2025-12-16T01:09:51Z" });
+    }
+    // A player's page that won't open says so, not that the audio is missing from a page never read.
+    const refused = (async () => new Response("no", { status: 403 })) as unknown as typeof fetch;
+    await expect(episode("https://overcast.fm/+Refused", refused)).rejects.toThrow("overcast.fm wouldn’t open that page for Ore (it answered 403). Add the episode’s Apple Podcasts link, or its audio file, instead.");
+  });
+
   test("an older Apple Podcasts episode is found when its feed quotes the audio's address with single quotes (F584)", async () => {
     const url = "https://podcasts.apple.com/us/podcast/retrieval/id123?i=456";
     const feed = "https://feeds.example.com/show";
