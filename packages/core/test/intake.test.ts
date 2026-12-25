@@ -756,7 +756,7 @@ describe("import coverage: web pages", () => {
     ]);
   });
 
-  // F2334. Defuddle marks such TeX only where the page loads MathJax in its own HTML and has no formula drawn already.
+  // F-new-raw-tex. Defuddle marks such TeX only where the page loads MathJax in its own HTML and has no formula drawn already.
   test("TeX a page leaves in its text for MathJax to draw comes in as formulas, unescaped; prices and code stay", async () => {
     const para = "The kiln is loaded from the back, the largest pots first, with a finger's width between them. ".repeat(3);
     const html = `<html><head><title>Volumes</title></head><body><article><h1>Volumes</h1><p>${para}</p><p>A pot holds \\(V = \\pi r_1^2 h_1\\) and costs $5, or $6 with a lid, for $a_1 * b_1 &lt; c_1$ in $[-1, 1]$.</p><p>So \\[ V_1 &lt; V_2 \\] holds.</p><p>$$ x_1 * y_1 $$</p><p>\\begin{align} a_1 &amp;= b_1 \\\\ c &amp;= d \\end{align}</p><p>Write <code>\\(x\\)</code> for it.</p><p>${para}</p></article></body></html>`;
@@ -1391,7 +1391,7 @@ describe("import coverage: files", () => {
     expect((await xlsxToDoc(xml(half))).body).toBe("## Log\n\n| 15% | 1.2% | -15% |\n| --- | --- | --- |\n");
   });
 
-  // F2333. The file keeps a chart's numbers and settings, not a picture of it, so it came in as nothing.
+  // F-new-office-charts. The file keeps a chart's numbers and settings, not a picture of it, so it came in as nothing.
   test("a sheet's charts are drawn and its pictures kept, where they sit; a chart Ore can't draw leaves a line", async () => {
     const item = await addSource(await tempLibrary(), file("charts.xlsx"));
     expect(item.meta).toMatchObject({ title: "A summer of firings", author: "Ore Sample" });
@@ -1405,7 +1405,7 @@ describe("import coverage: files", () => {
     for (const word of ["Hour", "Degrees"]) expect(drawn[2]).toContain(word);
   });
 
-  // F2333, in the two other kinds of Office file: the same chart part, in a slide's frame and in Word's text.
+  // F-new-office-charts, in the two other kinds of Office file: the same chart part, in a slide's frame and in Word's text.
   test("a chart on a PowerPoint slide or in a Word document is drawn in its place", async () => {
     const chart = unzipSync(readFileSync(file("charts.xlsx")))["xl/charts/chart1.xml"]!;
     const rel = (id: string, type: string, target: string) => `<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${type}" Target="${target}"/>`;
@@ -1892,7 +1892,7 @@ describe("import coverage: video", () => {
     expect(item.body).toContain("## Share your learning");
     expect(item.body).toContain("https://example.org/discuss");
     expect(item.body).not.toMatch(/data-block|<div|Hide captions|seq_contents/);
-    // A tab's formulas, figure, table and code (F2334: the formulas came in as `\\(r\_1\\)`).
+    // A tab's formulas, figure, table and code (F-new-raw-tex: the formulas came in as `\\(r\_1\\)`).
     expect(item.body).toContain("its volume is $$V = \\pi r_1^2 h_1$$, where $$r_1$$ is the radius:\n\n$$\nV = \\pi r_1^2 h_1\n$$");
     expect(images(item.body)).toMatchObject([{ alt: "The curve of the water at the first mark" }]);
     expect(item.body).toContain("| Mark | Water |\n| --- | --- |\n| 1 | 50 ml |\n| 2 | 100 ml |");
@@ -2782,7 +2782,7 @@ describe("import coverage: from the browser tab", () => {
     expect((await reimportSource(lib, item.meta.id, { local: true })).changed).toBe(false);
   });
 
-  // F2335. A formula is drawn twice (once for screen readers), and a code block has its language and a Copy
+  // F-new-chat-code. A formula is drawn twice (once for screen readers), and a code block has its language and a Copy
   // button over it: both came in as words of the reply.
   test("a shared chat's code and formulas come in once, as code and as formulas", async () => {
     const { chatMarkdown } = await import("../src/ingest/rendered.ts");
@@ -4388,7 +4388,7 @@ describe("import coverage: other languages", () => {
     const language = () => readFileSync(join(dir, "args"), "utf8").trim().split(" ").slice(1).join(" ");
     const feed = (lang: string, items = "") => `<?xml version="1.0"?><rss><channel><title>Radio Ambulante</title><language>${lang}</language>${items}</channel></rss>`;
 
-    // F2336. A file heard in the Mac's own language when it speaks another comes in as nonsense.
+    // F-new-file-language. A file heard in the Mac's own language when it speaks another comes in as nonsense.
     test("a recording on disk is heard in the language it names: its sound track's, its own tag, its title's script", async () => {
       const lib = await tempLibrary();
       const here = mkdtempSync(join(tmpdir(), "ore-spoken-"));

@@ -182,7 +182,7 @@ describe("attachAudiobook", () => {
     expect(readdirSync(findItem(lib, id).dir).filter((f) => f.startsWith("audiobook."))).toEqual([]);
   });
 
-  // F2336: every book was heard in the Mac's own language, so another's matched nothing after an hour.
+  // F-new-file-language: every book was heard in the Mac's own language, so another's matched nothing after an hour.
   test("a book in Spanish is heard in Spanish and matched; one in Japanese is refused before it is heard", async () => {
     const lib = await tempLibrary();
     const from = mkdtempSync(join(tmpdir(), "ore-md-"));
