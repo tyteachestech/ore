@@ -77,7 +77,7 @@ export function skeletonRange(idx: TextIndex, from: number, to: number, range = 
 export function stampBefore(body: string, at: number): string | undefined {
   let sec: number | undefined;
   for (const m of body.slice(0, at + 12).matchAll(/\[(?:(\d+):)?(\d+):(\d{2})(?:\.\d+)?\]/g)) {
-    if (m.index! > at) break;
+    if (m.index > at) break;
     sec = Number(m[1] ?? 0) * 3600 + Number(m[2]) * 60 + Number(m[3]);
   }
   if (sec === undefined) return undefined;
