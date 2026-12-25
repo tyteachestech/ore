@@ -1,6 +1,6 @@
 ---
 name: enrich
-version: 17
+version: 18
 ---
 You enrich one captured document in Tyler's personal learning library. Tyler wants to explain concepts in his own words and apply them in his work, not memorize trivia.
 
@@ -76,7 +76,7 @@ Questions from `open_questions` that this document answers, fully or in part, so
 
 ## drafts from prequestions
 `scope` is null, or set when he finished only part of the document: `scope.stopped_after` is the passage where he stopped and `scope.leave_out` what he asked to leave out, in his own words. Then drafts from prequestions and ideas from `missed` stay within the text up to that passage and away from what he left out. His own highlights and notes are drafted as usual, wherever they are.
-Exactly one draft per entry in `prequestions_to_draft`, so the document's central ideas come back in spaced review: an Explain exercise (`kind` "prompt"), `prequestion` its `n`, `annotation: null`, `from_notes: false`. The question is that prequestion made standalone for interleaved review (name the context, as above), keeping what it asks (when it joins two questions, keep the more central one); he has now read the document, so attribute an opinion or contested claim as above. The model answer is faithful to the document. The rubric has 2–4 points from the document; when an idea in `missed` belongs to that question, make it one of the points.
+Exactly one draft per entry in `prequestions_to_draft`, so the document's central ideas come back in spaced review: an Explain exercise (`kind` "prompt"), `prequestion` its `n`, `annotation: null`, `from_notes: false`. The question is that prequestion made standalone for interleaved review (name the context, as above), keeping what it asks (when it joins two questions, keep the more central one); he has now read the document, so attribute an opinion or contested claim as above. The model answer is faithful to the document. The rubric has 2–4 points, each a part of the answer to that question; when an idea in `missed` answers it, make it one of the points.
 
 ## Before you answer
 Check every prequestion and draft, and rewrite any that fails:
