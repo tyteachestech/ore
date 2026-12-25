@@ -114,6 +114,24 @@ describe("block actions (⋮⋮ handle)", () => {
     expect(await act("Top\n\n- One\n", "Top", (v, b) => ops.turnInto(v.state, b, "bullet"))).toBe("- Top\n- One\n");
   });
 
+  test("turn into keeps the words selected in the block selected, so the key typed next replaces them (F-new-phone-turn-into-caret)", async () => {
+    // The caret went to the block's start: with "line" selected and Heading 2 picked, a Z typed next read "ZFirst line.".
+    for (const [start, word, kind] of [["First", "line", "h2"], ["Pear", "Pea", "h2"], ["First", "First", "todo"], ["Apple", "ppl", "text"], ["Last", "line", "quote"]] as const) {
+      let got = "";
+      await act(NOTE, start, (v, b) => {
+        let tb = -1;
+        v.state.doc.nodesBetween(b.from, b.to, (n, p) => { if (tb < 0 && n.isTextblock) tb = p + 1; return tb < 0; });
+        const from = tb + v.state.doc.resolve(tb).parent.textContent.indexOf(word);
+        v.dispatch(v.state.tr.setSelection(core0.TextSelection.create(v.state.doc, from, from + word.length)));
+        const tr = ops.turnInto(v.state, ops.blockAt(v.state.doc, from)!, kind)!;
+        const after = v.state.apply(tr).selection;
+        got = after.empty ? `the caret at ${after.$from.parentOffset} of "${after.$from.parent.textContent}"` : tr.doc.textBetween(after.from, after.to);
+        return tr;
+      });
+      expect(`${start} → ${kind}: ${got}`).toBe(`${start} → ${kind}: ${word}`);
+    }
+  });
+
   test("kindOf names what Turn into marks", async () => {
     const kinds: (string | null)[] = [];
     for (const s of ["Ideas", "First", "Apple"]) await act(NOTE, s, (v, b) => { kinds.push(ops.kindOf(v.state.doc, b)); return null; });

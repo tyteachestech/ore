@@ -220,6 +220,7 @@ export function turnInto(state: EditorState, b: Block, kind: Kind): Transaction 
   if (us.length === 1) {
     const tr = turnOne(state, us[0]!, kind);
     if (tr) joinLists(tr, tr.mapping.map(b.from, -1), tr.mapping.map(b.to, 1));
+    if (tr) keepWords(state, tr);
     if (!tr || !(state.selection instanceof BlockSelection)) return tr;
     const at = blockAt(tr.doc, tr.selection.from)!.from;
     return tr.setSelection(selectBlocks(tr.doc, at, at)!);
@@ -241,6 +242,16 @@ export function turnInto(state: EditorState, b: Block, kind: Kind): Transaction 
   const where = (l: { pos: number; at: number }) => blockAt(tr.doc, tr.mapping.slice(l.at).map(l.pos))!.from;
   const sel = selectBlocks(tr.doc, where(landed.at(-1)!), where(landed[0]!));
   return sel ? tr.setSelection(sel) : tr;
+}
+
+/** Words selected in the block stay selected in what it becomes, as in Notion, so the key typed next replaces them:
+ *  the caret went to the block's start (F-new-phone-turn-into-caret). The block's words are the same text after. */
+function keepWords(state: EditorState, tr: Transaction) {
+  const s = state.selection;
+  if (!(s instanceof TextSelection) || s.empty || !s.$from.sameParent(s.$to) || !s.$from.parent.isTextblock) return;
+  const $at = tr.selection.$from;
+  if (!$at.parent.isTextblock || !$at.parent.content.eq(s.$from.parent.content)) return;
+  tr.setSelection(TextSelection.create(tr.doc, $at.start() + s.$from.parentOffset, $at.start() + s.$to.parentOffset));
 }
 
 /** Lists side by side between `from` and `to` (the ones Turn into made, and those they touch) join into one. */
