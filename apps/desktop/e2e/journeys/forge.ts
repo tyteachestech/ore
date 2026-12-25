@@ -275,11 +275,19 @@ journey("try it: a plan written while its highlight is still being made shows on
   await searchPick(page, "spaced repetition scheduling", "Notes on spaced repetition scheduling (FSRS)"); // in Done, so ⌘K finds it
   await page.locator(".doc-head").filter({ hasText: "Notes on spaced repetition scheduling (FSRS)" }).waitFor();
   await hold(page, "highlight"); // the highlight itself is still being made when he goes
+  // Let the drag's deferred selection cleanup run halfway through typing the plan (WebKit, F2243).
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 1000));
   await select(page, "FSRS models stability and difficulty");
   await page.getByRole("dialog", { name: "Highlight" }).waitFor();
   await page.keyboard.press("4");
   await until("the plan field has the caret", async () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Plan"));
-  await page.keyboard.type("Check stability before each exam");
+  await page.keyboard.type("Check stability");
+  await page.clock.runFor(1);
+  await page.clock.resume();
+  await page.keyboard.type(" before each exam");
+  const plan = await page.getByRole("textbox", { name: "Plan" }).inputValue();
+  if (plan !== "Check stability before each exam") throw new Error(`Plan lost keystrokes after the drag: “${plan}”`);
   await page.keyboard.press("Enter");
   const read = answered(page, "tries");
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();

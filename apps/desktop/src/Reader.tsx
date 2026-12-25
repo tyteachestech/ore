@@ -3645,10 +3645,12 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           // After the click, so a link under the mouse does not open; and only the selection it highlighted: a drag
           // begun since (a quick second one, on a busy Mac this runs late) keeps the selection it is making.
           setTimeout(() => {
-            const now = sel.rangeCount ? sel.getRangeAt(0) : null;
-            const same = !!now && now.compareBoundaryPoints(Range.START_TO_START, range) === 0 && now.compareBoundaryPoints(Range.END_TO_END, range) === 0;
+            // In WebKit the selection may already be the caret in Plan. Clearing it leaves the field focused but unable to type.
+            if (sel.isCollapsed || !sel.rangeCount) return;
+            const now = sel.getRangeAt(0);
+            const same = now.compareBoundaryPoints(Range.START_TO_START, range) === 0 && now.compareBoundaryPoints(Range.END_TO_END, range) === 0;
             // One that runs past the text is no drag in it (a triple click on the last paragraph, in WebKit): cleared too.
-            if (!now || same || !el.contains(now.startContainer) || !el.contains(now.endContainer)) sel.removeAllRanges();
+            if (same || !el.contains(now.startContainer) || !el.contains(now.endContainer)) sel.removeAllRanges();
           }, 0);
         };
         if (e.detail === 2) {
