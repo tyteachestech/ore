@@ -39,7 +39,7 @@ import { Settings, useReminderAgent, type SettingsSection } from "./Settings";
 import { Shortcuts } from "./Shortcuts";
 import { SkillIcon } from "./IconPicker";
 import { Hint } from "./Hint";
-import { OnScreen, useLite } from "./Lite";
+import { LongList, OnScreen, useLite } from "./Lite";
 import { citeSources, copyCited } from "./cite";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { Boundary } from "./Boundary";
@@ -47,7 +47,7 @@ import { comingBackHome, EmptyStart, Home } from "./Home";
 import { Feed, feedProof, useFirstFollow, type FeedPost, type FoundFeed } from "./Feed";
 import { closeFeedPost } from "./feed-actions";
 import { Exercises } from "./Exercises";
-import { dueSkills, lastToday, pickerSkills, rememberToday, ReviewPick } from "./ReviewPick";
+import { asksWhat, lastToday, pickerSkills, rememberToday, ReviewPick } from "./ReviewPick";
 import { Review } from "./Review";
 import { useAskChats } from "./Ask";
 import { useToast } from "./Toast";
@@ -898,13 +898,13 @@ export function App() {
   /** ⌘R: ask what to review when more than one skill has cards due, else start. Home's last numbers
    *  open the picker at once; fresh ones replace them when they land. */
   const askReview = useCallback(() => {
-    const show = (t: Today) => (dueSkills(t, pickerSkills(t, skills, skillsLoading)).length > 1 ? setAsking(t) : startReview(null));
+    const show = (t: Today) => (asksWhat(t, pickerSkills(t, skills, skillsLoading)) ? setAsking(t) : startReview(null));
     const seen = lastToday();
     if (seen) show(seen);
     ore<Today>("today").then(
       (t) => {
         rememberToday(t);
-        if (seen) setAsking((cur) => (cur ? t : cur));
+        if (seen) setAsking((cur) => (cur && t.due ? t : null)); // nothing due after all: Home says so
         else show(t);
       },
       () => !seen && startReview(null),
@@ -1390,7 +1390,7 @@ export function App() {
     if (neighbour) setCursor(lineKey(neighbour));
   }, [listView, lines, neighbour]);
   // Text matches arrive after the title matches: a new view, so they appear without rising as an Undo would.
-  useGlide(listRef, lines, `${listView}|${openId}|${q ? byText.length : ""}`);
+  const rowsDrawn = useGlide(listRef, lines, `${listView}|${openId}|${q ? byText.length : ""}`);
   const itemIds = useMemo(() => lines.flatMap((l) => (l.kind === "item" ? [l.item.id] : [])), [lines]);
   /** The picked sources still in view, in list order. */
   const many = useMemo(() => {
@@ -2232,7 +2232,8 @@ export function App() {
         onDragCancel={() => (setRowDrag(null), setPinDrop(null))}
       >
         {q && byTitle.length > 0 && byText.length > 0 && <div className="list-group">Title</div>}
-        {q ? byTitle.map((r) => row(r)) : lines.map(line)}
+        {/* One list, searched or not: a search keeps the rows it finds instead of drawing them again. */}
+        <LongList key={scrollAt} place={scrollAt} upTo={keyed && currentLine ? lines.indexOf(currentLine) : 0} onDrawn={rowsDrawn}>{q ? byTitle.map((r) => row(r)) : lines.map(line)}</LongList>
         {byText.length > 0 && <div className="list-group">In the text, highlights or notes</div>}
         {byText.map((r) => row(r))}
         {pinDrop && <div className="row-drop" style={{ left: pinDrop.left, top: pinDrop.y - 1, width: pinDrop.width }} />}

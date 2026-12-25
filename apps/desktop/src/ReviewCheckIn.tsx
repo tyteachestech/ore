@@ -3,22 +3,13 @@ import { X } from "./icons";
 import { escTaken, Hint } from "./Hint";
 import { change } from "./change";
 import { askMole, Did, Stone, tryLabel, writeUse, usesOf } from "./Forge";
-import { ore, type Try } from "./ore";
-import { pickArgs } from "./review-session";
-import { askable, markAsked } from "./try-asked";
+import type { Try } from "./ore";
+import { askable, checkedIn, checkIn, markAsked, plansFor } from "./try-asked";
 import { Trap } from "./Trap";
 import { useFocusWhileMounted, type Notify } from "./util";
 import { useLate, Working } from "./Working";
 
-const CHECKED_IN = "ore.try-checkin";
 const dayOf = (ts: string | number) => new Date(ts).toLocaleDateString("sv");
-function asked() {
-  try {
-    return localStorage.getItem(CHECKED_IN) === dayOf(Date.now());
-  } catch {
-    return false;
-  }
-}
 
 /** Before a full Review (D324), ask about the active plan he has left alone
  *  longest, once a day, leaving out one asked today or just written up (try-asked.ts). A slow or failed check must not trap him here. Start
@@ -31,7 +22,7 @@ export function ReviewCheckIn({ pick, onClose, notify, giveBack, under, children
   under?: boolean;
   children: ReactNode;
 }) {
-  const [plan, setPlan] = useState<Try | null | undefined>(() => asked() ? null : undefined);
+  const [plan, setPlan] = useState<Try | null | undefined>(() => checkedIn() ? null : undefined);
   const waiting = plan === undefined;
   const later = useLate(waiting, 600);
   const root = useRef<HTMLDivElement>(null);
@@ -44,7 +35,7 @@ export function ReviewCheckIn({ pick, onClose, notify, giveBack, under, children
     // An immediately discarded mount (Strict Mode) starts no library read.
     queueMicrotask(async () => {
       if (!live) return;
-      const plans = await ore<Try[]>("tries", "--now", ...pickArgs(pick)).catch(() => []);
+      const plans = await plansFor(pick);
       if (!live) return;
       const today = dayOf(Date.now());
       setPlan(plans.filter(x => dayOf(x.ts) < today && askable(x)).sort((a, b) => a.ts.localeCompare(b.ts))[0] ?? null);
@@ -56,11 +47,7 @@ export function ReviewCheckIn({ pick, onClose, notify, giveBack, under, children
     // can still answer after he has moved on.
     if (!plan) return;
     markAsked(plan.id);
-    try {
-      localStorage.setItem(CHECKED_IN, dayOf(Date.now()));
-    } catch {
-      // Asked again next session: no harm.
-    }
+    checkIn();
   }, [plan]);
 
   if (plan === null) return children;

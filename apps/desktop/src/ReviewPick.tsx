@@ -8,6 +8,9 @@ import { more } from "./more";
 import { Trap } from "./Trap";
 import { PHONE, type Skill, type Today } from "./ore";
 import { letDown, sheetLayer, useSwipeDown } from "./phone/sheet";
+import { askAhead, dropAhead } from "./ahead";
+import { openingArgs, pickArgs } from "./review-session";
+import { plansAhead } from "./try-asked";
 import { load, save } from "./util";
 import { NO_SKILL } from "../../../packages/core/src/no-skill";
 import { localDay } from "../../../packages/core/src/ids";
@@ -26,10 +29,24 @@ export function loadPick(): string[] | null {
 }
 const savePick = (skills: string[] | null) => save(PICK, JSON.stringify({ day: day(), skills }));
 
-/** Today's numbers as Home last read them, so ⌘R from anywhere opens the picker at once. */
+/** Today's numbers as last read, so ⌘R from anywhere opens the picker at once. Kept through a quit too: Home opens
+ *  on them, with Start review, while the library is still being read (1.5 s on a big one on the iPhone), and the
+ *  fresh ones replace them. On a later day the minutes start at none; with nothing due then, or in a new week, it waits. */
+const TODAY = "ore.today";
 let seen: Today | null = null;
-export const rememberToday = (t: Today) => void (seen = t);
-export const lastToday = () => seen;
+let read = false;
+export const rememberToday = (t: Today) => (save(TODAY, JSON.stringify({ day: day(), today: t })), void ((seen = t), (read = true)));
+export const lastToday = () => (seen ??= savedToday());
+function savedToday(): Today | null {
+  try {
+    const { day: on, today } = JSON.parse(load(TODAY) ?? "null") as { day: string; today: Today };
+    if (on === day()) return today;
+    const now = today.week.find((d) => d.date === day());
+    return today.due && now ? { ...today, counts: now.status !== "off", active_ms: 0, met: false, caught_up: false, away: false } : null;
+  } catch {
+    return null;
+  }
+}
 
 /** Until the first Skills response, use the labels the queue actually read.
  *  A loaded list takes precedence, including deletions and archived skills. */
@@ -47,6 +64,10 @@ export const dueSkills = (today: Today, skills: Skill[]) => [
   ...(today.no_skill_due > 0 ? [{ skill: { id: NO_SKILL, name: "No skill", color: "gray" } as Skill, due: today.no_skill_due, near: 0, loose: 0 }] : []),
 ];
 
+/** Whether Start review asks what to review (D80): when there is a choice, and while what is due is from before he
+ *  quit, as another skill may be due by now. With one skill due, it just starts. */
+export const asksWhat = (today: Today, skills: Skill[]) => (!read && today.due > 0) || dueSkills(today, skills).length > 1;
+
 /** Whether the skill list names every skill with cards due. Today's numbers can land before the
  *  skills do; until then there is no telling whether to ask what to review. */
 export const knowsDue = (today: Today, skills: Skill[]) => today.skills.every((x) => !x.due || skills.some((s) => s.id === x.skill));
@@ -62,10 +83,13 @@ export function ReviewPick({ today, skills, onStart, onClose }: {
   onClose: () => void;
 }) {
   const rows = dueSkills(today, skills);
-  const [on, setOn] = useState<Set<string>>(() => {
-    const prev = loadPick()?.filter((id) => rows.some((r) => r.skill.id === id));
-    return new Set(prev?.length ? prev : rows.map((r) => r.skill.id));
+  const ids = rows.map((r) => r.skill.id);
+  // Null is every row, also one that fresh numbers bring while he looks (a skill due since last night's numbers).
+  const [ticked, setTicked] = useState<Set<string> | null>(() => {
+    const prev = loadPick()?.filter((id) => ids.includes(id));
+    return prev?.length ? new Set(prev) : null;
   });
+  const on = ticked ?? new Set(ids);
   const box = useRef<HTMLDivElement>(null);
   const back = useRef(document.activeElement as HTMLElement | null);
   useSwipeDown(box, onClose, PHONE);
@@ -76,26 +100,39 @@ export function ReviewPick({ today, skills, onStart, onClose }: {
     return () => to?.focus?.();
   }, []);
 
-  const ids = rows.map((r) => r.skill.id);
   const all = ids.every((id) => on.has(id));
   // ⌥-click solos a row, and ⌥-click on the only one ticked brings every row back (D58's chips, Final Cut and Logic).
   const toggle = (id: string, solo = false) =>
-    setOn((cur) => {
-      if (solo) return cur.size === 1 && cur.has(id) ? new Set(ids) : new Set([id]);
+    setTicked((was) => {
+      const cur = was ?? new Set(ids);
+      if (solo) return cur.size === 1 && cur.has(id) ? null : new Set([id]);
       const next = new Set(cur);
       if (!next.delete(id)) next.add(id);
       return next;
     });
   // Fresh numbers can drop a ticked row: its tick goes, so it comes back unticked if it returns.
-  const shown = rows.map((r) => r.skill.id).join(",");
+  const shown = ids.join(",");
   useEffect(() => {
     const ids = shown.split(",");
-    setOn((cur) => ([...cur].every((id) => ids.includes(id)) ? cur : new Set([...cur].filter((id) => ids.includes(id)))));
+    setTicked((cur) => (!cur || [...cur].every((id) => ids.includes(id)) ? cur : new Set([...cur].filter((id) => ids.includes(id)))));
   }, [shown]);
-  const picked = rows.map((r) => r.skill.id).filter((id) => on.has(id));
+  const picked = ids.filter((id) => on.has(id));
+  const pick = picked.length === rows.length ? null : picked;
+  const started = useRef(false);
+  useEffect(() => {
+    // On the phone these run on the screen's own thread, so they wait for the sheet to have risen.
+    const t = setTimeout(() => {
+      plansAhead(pick);
+      askAhead(...openingArgs(pickArgs(pick)));
+    }, PHONE ? 350 : 0);
+    return () => {
+      clearTimeout(t);
+      if (!started.current) dropAhead();
+    };
+  }, []);
   const start = () => {
     if (!picked.length) return;
-    const pick = picked.length === rows.length ? null : picked;
+    started.current = true;
     savePick(pick);
     onStart(pick);
   };
@@ -125,7 +162,7 @@ export function ReviewPick({ today, skills, onStart, onClose }: {
         <div className="review-pick-head">
           <h2>What to review</h2>
           {rows.length > 1 && (
-            <button className="pick-all" onClick={() => setOn(all ? new Set() : new Set(ids))}>
+            <button className="pick-all" onClick={() => setTicked(all ? new Set() : null)}>
               {all ? "Deselect all" : "Select all"}
             </button>
           )}

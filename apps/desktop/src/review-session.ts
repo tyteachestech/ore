@@ -1,4 +1,5 @@
 import { draftAgain, isDrafting } from "./drafting";
+import { dropAhead, orAhead } from "./ahead";
 import { rememberToday } from "./ReviewPick";
 import { waiting } from "./Home";
 import { newSession, rated, sfx, warm } from "./sfx";
@@ -64,6 +65,9 @@ type Again = { forget: Forget; setTs: (ts: string) => void };
 
 /** What `ore due` is asked for: the picked skills, or one source. */
 export const pickArgs = (pick: string[] | null, source?: string) => [...(pick ?? []).map((s) => opt("skill", s)), ...(source ? [opt("source", source)] : [])];
+
+/** The command a review opens with. */
+export const openingArgs = (pick: string[], quick = false) => ["due", "--review", ...(quick ? [] : ["--start"]), "--with-today", "--with-first", ...pick];
 
 /** The remixed version shown, for the CLI calls that act on it (D66). */
 export const variantOpt = (c: CardFull) => (c.variant ? [opt("variant", c.variant)] : []);
@@ -246,21 +250,26 @@ export class ReviewSession<S> {
     newSession();
     warm();
     const { quick, run } = this;
+    // Try again after `due` failed keeps the session already started: a second would be left open.
+    const started = this.session?.open ? null : run<{ id: string }>("session", "start", ...(quick ? ["--stack"] : []));
+    if (started) this.ready = started.catch(() => {});
+    // --start: a session opens on a likely recall (D176); the quick quiz asks the card that is next.
+    // Ask for progress with the queue so the ring and first question see the same ratings. Asked beside
+    // `session start`, not after it: this read waited a whole command for a write it doesn't use.
+    // What to review may have asked already.
+    const args = pickArgs(this.pick, this.source);
+    const opening = orAhead<ReviewOpening>(run, openingArgs(args, quick), started);
+    dropAhead();
+    opening.catch(() => {});
     void (async () => {
       try {
-        // Try again after `due` failed keeps the session already started: a second would be left open.
-        if (!this.session?.open) {
-          const started = run<{ id: string }>("session", "start", ...(quick ? ["--stack"] : []));
-          this.ready = started.catch(() => {});
+        if (started) {
           const s = await started;
           // Closed before the session began: it ends at once, as leaving would have ended it.
           if (!live) return void run("session", "end", s.id).catch(() => {});
           this.session = { id: s.id, open: true };
         }
-        // --start: a session opens on a likely recall (D176); the quick quiz asks the card that is next.
-        // Ask for progress with the queue so the ring and first question see the same ratings.
-        const args = pickArgs(this.pick, this.source);
-        const { today, queue: q, first } = await run<ReviewOpening>("due", "--review", ...(quick ? [] : ["--start"]), "--with-today", "--with-first", ...args);
+        const { today, queue: q, first } = await opening;
         if (!live) return;
         if (today) {
           this.before = today;
