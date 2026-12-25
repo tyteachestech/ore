@@ -177,6 +177,8 @@ journey("reader: the outline opens after a short rest, and ⌘[ after an outline
   await page.locator(".outline-panel button").filter({ hasText: "Part 9" }).click();
   await until("the outline jumps", async () => (await top()) > from + 400);
   const jumped = await top();
+  // The panel lies over the right of the text: with it still up, a press on the words he jumped to lands on it.
+  await until("picking a section puts the outline away, the pointer still over it", async () => !(await shown()));
   await page.mouse.move(640, 400);
   await page.keyboard.press("Meta+BracketLeft");
   await until("⌘[ goes back to where he was", async () => Math.abs((await top()) - from) < 4);

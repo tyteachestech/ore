@@ -197,8 +197,6 @@ export function Position(place: Place) {
     arrowY.current = y;
   }, [current, headings]);
 
-  const jump = (h: Heading) => jumpTo(scroll, h, onJump);
-
   // Hover opens it after a short wait, so a mouse passing to the scrollbar doesn't flash it (Home's skill card waits the same);
   // Tab opens it at once (:focus-within).
   const [hovered, setHovered] = useState(false);
@@ -209,6 +207,8 @@ export function Position(place: Place) {
     intent.current = window.setTimeout(() => (setHovered(true), reveal()), HOVER_OPEN_MS);
   };
   const leave = () => (clearTimeout(intent.current), setHovered(false));
+  // A pick puts it away: it lies over the text he jumped to, so his next press would land on it.
+  const jump = (h: Heading) => (leave(), jumpTo(scroll, h, onJump));
 
   // The Tab stop follows the arrows while he is in the outline; a jump or scroll hands it back to the heading he is in.
   const [stop, setStop] = useState<number | null>(null);
