@@ -22,6 +22,7 @@ import { SkillIcon } from "./IconPicker";
 import { Grow } from "./Grow";
 import { arrayMove } from "@dnd-kit/sortable";
 import { TutorTray, marked } from "./TutorTray";
+import { Stale } from "./history";
 import { escTaken, Hint, onlyTabbed } from "./Hint";
 import { useSideWidth } from "./Notes";
 import { cancelOre, ore, oreJob, oreWith, opt, whileOut, type AttachedFile, type ChatFile, type ChatRow, type OpenedChat, type SettingsData, type SkillColor } from "./ore";
@@ -595,13 +596,18 @@ export function useTutorChat(notify: Notify) {
     sendNow(next.turn, next.page, next.id);
   };
   const changeWaiting = (label: string, change: (all: Queued[]) => Queued[], undo: (all: Queued[]) => Queued[], removed = false) => {
+    // These edits only change the device draft, synchronously. There is no library write for
+    // change() to order. Keep the history handle until the reply lands or he leaves the chat.
     const apply = (f: typeof change) => {
+      // History may already have queued Undo behind another write when endWait forgot this step.
+      if (!waitingSteps.current.has(forget)) throw new Stale("The waiting questions have changed.");
       const next = f(draftNow.current.queued ?? []);
       if (next.length && metaNow.current && !opening.current) owner.current = metaNow.current.id;
       setDraft((d) => ({ ...d, queued: next.length ? next : undefined }));
     };
+    const forget = notify(label, removed ? "info" : "quiet", async () => apply(undo), async () => apply(change));
+    waitingSteps.current.add(forget);
     apply(change);
-    waitingSteps.current.add(notify(label, removed ? "info" : "quiet", async () => apply(undo), async () => apply(change)));
   };
   const moveWaiting = (id: string, over: string) => {
     const list = draftNow.current.queued ?? [];
@@ -631,13 +637,22 @@ export function useTutorChat(notify: Notify) {
     const q = draftNow.current.queued?.find((q) => q.id === id);
     if (q?.editing === undefined || (save && !q.editing.trim())) return;
     const message = save ? q.editing.trim() : q.turn.message;
-    const mentions = q.turn.mentions?.filter((m) => message.includes(`@${m.name}`));
-    const next = { ...q, editing: undefined, turn: { ...q.turn, message, mentions } };
-    setDraft((d) => ({ ...d, queued: d.queued?.map((item) => item === q ? next : item) }));
+    // Close this editor on Save. Undo and Redo follow the question through a move and
+    // leave any newer typing in its editor alone.
+    const revise = (turn: Queued["turn"]) => (all: Queued[]) => all.map((item) =>
+      item.id === id ? { ...item, turn, editing: item === q ? undefined : item.editing } : item);
+    const original = revise(q.turn);
+    if (message === q.turn.message) {
+      setDraft((d) => ({ ...d, queued: original(d.queued!) }));
+    } else {
+      const mentions = q.turn.mentions?.filter((m) => message.includes(`@${m.name}`));
+      changeWaiting("Edited waiting message", revise({ ...q.turn, message, mentions }), original);
+    }
     resume();
   };
   // The preceding reply may have landed while he was editing.
   const resume = () => {
+    if (draftNow.current.queued?.[0]?.editing !== undefined) return;
     const chat = metaNow.current?.id;
     if (chat && !opening.current && !now.current.some((t) => t.reply === undefined && !t.error)) advance(chat);
   };

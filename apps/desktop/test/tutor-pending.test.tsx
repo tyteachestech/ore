@@ -4,6 +4,8 @@ import { rmSync } from "node:fs";
 import { readChat, saveChat } from "../../../packages/core/src/chats";
 import { tempLibrary } from "../../../packages/core/test/helpers";
 import type { TutorChat } from "../src/Tutor";
+import { History, Stale } from "../src/history";
+import type { Notify } from "../src/util";
 import { afterAll, expect, test } from "bun:test";
 import { Window } from "happy-dom";
 import { act } from "react";
@@ -66,11 +68,19 @@ async function firstReply({ early = true, refuse, plain = false }: { early?: boo
     throw new Error("Unexpected command " + args[0]);
   } } });
   const root = createRoot(document.body.appendChild(document.createElement("div")));
+  const stepErrors: unknown[] = [];
+  const steps = new History((_, error) => stepErrors.push(error));
+  const notify: Notify = (message, _, undo, redo) => {
+    if (!undo) return quiet(message);
+    const step = { message, undo, redo };
+    steps.push(step);
+    return Object.assign(() => steps.forget(step), { undo: () => steps.take(step), hold: (p: Promise<unknown>) => steps.hold(step, p) });
+  };
   let chat!: TutorChat;
   async function mount() {
     const { useTutorChat }: typeof import("../src/Tutor") = await import("../src/Tutor?launch" + ++launch);
     function Host() {
-      chat = useTutorChat(quiet);
+      chat = useTutorChat(notify);
       return null;
     }
     await act(async () => root.render(<Host />));
@@ -89,7 +99,7 @@ async function firstReply({ early = true, refuse, plain = false }: { early?: boo
     await ask("C");
   }
   return {
-    type, ask, sent, history, get chat() { return chat; }, get refused() { return refused; },
+    type, ask, sent, history, steps, stepErrors, get chat() { return chat; }, get refused() { return refused; },
     fresh: () => act(async () => chat.fresh()),
     open: () => act(async () => chat.open(id)),
     async startRead() {
@@ -184,6 +194,70 @@ test("Tutor: a moved question being edited during the read still waits its turn"
     expect(view.sent).toEqual(["A", "B", "C", "Edited E", "D"]);
     await view.restart();
     expect(view.chat.turns[3]).toMatchObject({ message: "Edited E", item: "source E", selected: "quote E", files: [file("E")] });
+  } finally {
+    await view.close();
+  }
+});
+
+// A requested Undo can already be waiting behind another write when the queue leaves the screen.
+for (const back of [false, true]) test(`Tutor: a delayed Undo cannot restore a removed question in ${back ? "a reopened queue" : "another chat"}`, async () => {
+  const view = await firstReply({});
+  const slow = Promise.withResolvers<void>();
+  try {
+    const [b, c] = view.chat.draft.queued!;
+    await act(async () => view.chat.removeWaiting(b!.id));
+    view.steps.push({ message: "Another change", undo: () => slow.promise });
+    expect(view.steps.undo()?.message).toBe("Another change");
+    expect(view.steps.undo()?.message).toBe("Removed from queue");
+    await view.fresh();
+    await view.ask("Other project");
+    await view.type("Private draft");
+    if (back) await view.open();
+    await act(async () => slow.resolve());
+    expect(view.stepErrors).toEqual([expect.any(Stale)]);
+    expect(view.steps.canUndo).toBe(false);
+    expect(view.chat.draft.queued ?? []).toEqual(back ? [c!] : []);
+    expect(view.chat.draft.input).toBe(back ? "" : "Private draft");
+    await view.finish(true);
+    expect(view.sent).toEqual(["A", "Other project", "C"]);
+    if (!back) await view.open();
+    expect(view.chat.turns.map(t => t.message)).toEqual(["A", "C"]);
+    expect(view.chat.turns[1]).toMatchObject({ selected: "quote C", files: [file("C")] });
+  } finally {
+    slow.resolve();
+    await view.close();
+  }
+});
+
+for (const paused of [false, true]) test(`Tutor: a saved edit has Undo and Redo while waiting for ${paused ? "an earlier edit" : "a reply"}`, async () => {
+  const view = await firstReply({});
+  try {
+    const [b, c] = view.chat.draft.queued!;
+    await view.type("Newest typing");
+    if (paused) {
+      await act(async () => view.chat.editWaiting(b!.id, "Unfinished B"));
+      await view.finish(true);
+    }
+    const first = view.chat.draft.queued![0]!;
+    await act(async () => view.chat.editWaiting(c!.id, "Discard this"));
+    await act(async () => view.chat.finishWaiting(c!.id, false));
+    expect(view.steps.canUndo).toBe(false);
+    await act(async () => view.chat.editWaiting(c!.id, "Revised C"));
+    await act(async () => view.chat.finishWaiting(c!.id, true));
+    const edited = { ...c!, turn: { ...c!.turn, message: "Revised C" } };
+    expect(view.chat.draft.queued).toEqual([first, edited]);
+    await act(async () => { expect(view.steps.undo()).toBeDefined(); });
+    expect(view.chat.draft.queued).toEqual([first, c!]);
+    await act(async () => { expect(view.steps.redo()).toBeDefined(); });
+    expect(view.stepErrors).toEqual([]);
+    expect(view.chat.draft.queued).toEqual([first, edited]);
+    expect(view.chat.draft.input).toBe("Newest typing");
+    expect(view.sent).toEqual(["A"]);
+    if (paused) await act(async () => view.chat.finishWaiting(b!.id, false));
+    else await view.finish(true);
+    expect(view.sent).toEqual(["A", "B", "Revised C"]);
+    expect(view.chat.turns[2]).toMatchObject({ selected: "quote C", files: [file("C")] });
+    expect(view.steps.canUndo).toBe(false);
   } finally {
     await view.close();
   }
