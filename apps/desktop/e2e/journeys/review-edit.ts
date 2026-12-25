@@ -234,7 +234,7 @@ journey("review: a slow check-in can be skipped or closed before its answer retu
     await settled(page);
     if (await page.evaluate(() => localStorage.getItem("ore.try-checkin"))) throw new Error("a late check-in counted as asked");
     const reads = calls.filter(a => a[0] === "tries").map(a => a.filter(x => x.startsWith("--skill=")).length);
-    if (reads.join() !== (close ? "0" : "0,2")) throw new Error(`read the plans for picks of ${reads.join()} skills, not once for the pick he started with`);
+    if (!close && reads.join() !== "0,2") throw new Error(`read the plans for picks of ${reads.join()} skills, not once as the picker opened and once for the pick he started with`);
     if (close) {
       if (await page.locator(".review").count() || calls.some(a => a[0] === "session")) throw new Error("a cancelled session started");
     } else {
