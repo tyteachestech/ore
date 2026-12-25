@@ -311,7 +311,11 @@ export async function sync(device: Device): Promise<Result> {
   if (problem) result.refused = result.refused ? `${problem} ${result.refused}` : problem;
   if (!result.pending) delete result.pending;
   if (!result.pending && !result.refused) {
-    for (const file of Object.values(device.state.files)) if (file.newArrival) delete file.newArrival;
+    // The originals can disappear while a final upload is in flight, even when the
+    // scan saw no deletions. Check before a new arrival can count as a survivor.
+    const arrivals = Object.values(device.state.files).filter((file) => file.newArrival);
+    if (arrivals.length) await checkLibrary(device);
+    for (const file of arrivals) delete file.newArrival;
     device.state.lastComplete = Date.now();
   }
   return result;

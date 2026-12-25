@@ -1512,6 +1512,31 @@ describe("a library that lost its files", () => {
     expect(phone.text()).toEqual({ ...withCards, [note]: "second draft" });
   });
 
+  test("a note received before the last upload cannot hide losing ten originals during that upload", async () => {
+    const start: Record<string, string> = { ...withCards, "readme.md": "start" };
+    delete start["cards/c10.md"];
+    delete start["cards/c11.md"];
+    const { server, mac, phone } = await linked(start);
+    mac.map.set(note, enc.encode("new note"));
+    await sync(mac.d);
+    phone.map.set("readme.md", enc.encode("saved edit"));
+    phone.d.remote = {
+      ...server.remote,
+      async put(...args) {
+        // The scan found every original. The folder moves while the last edit uploads.
+        expect(phone.text()[note]).toBe("new note");
+        for (const path of phone.map.keys()) if (path.startsWith("cards/")) phone.map.delete(path);
+        return server.remote.put(...args);
+      },
+    };
+    await expect(sync(phone.d)).rejects.toThrow(LIBRARY_GONE);
+    phone.d.state = checkedState(JSON.parse(JSON.stringify(phone.d.state)));
+    await expect(sync(phone.d)).rejects.toThrow(LIBRARY_GONE);
+    expect(server.versions.some((e) => e.blob === null)).toBe(false);
+    await sync(mac.d);
+    expect(mac.text()).toEqual({ ...start, [note]: "new note", "readme.md": "saved edit" });
+  });
+
   test("ten files saved in an interrupted first pull are protected on the next pull", async () => {
     const server = standIn();
     const [mac, phone] = await devices(2, server.remote, [withCards]);
