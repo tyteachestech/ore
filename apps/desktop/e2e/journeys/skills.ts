@@ -923,8 +923,11 @@ journey("sidebar: the skills stay where they are while the sources are still bei
     await page.reload();
     await learning.waitFor();
     if ((await learning.boundingBox())!.y !== at!.y) throw new Error("the skills moved when the sources landed");
+    // Clicked before they are read, the row lists its unread source, not an empty Done.
+    await page.locator(".sidebar").getByRole("button", { name: "No skill", exact: true }).click();
     await unhold(page, "ls --cached");
     await unhold(page, "ls --all");
+    await page.locator(".list .row", { hasText: "A loose page" }).waitFor();
     await settled(page);
   } finally {
     await ore("archive", made.id);

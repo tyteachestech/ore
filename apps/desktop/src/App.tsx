@@ -1118,7 +1118,7 @@ export function App() {
     setQuery("");
     setFilters([{ field: "skill", values: [NO_SKILL] }]);
     const has = (t: Tab) => looseOnes.some((i) => inTab(i.status, t));
-    if (!has(status)) setStatus(has("toread") ? "toread" : "done");
+    if (items && !has(status)) setStatus(has("toread") ? "toread" : "done");
   };
   /** All sources, whole: from the No skill list its tag goes too, or the click would change nothing. */
   const openAll = () => {
