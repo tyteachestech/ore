@@ -20,6 +20,10 @@ export function FigureView({ img, from, onClose }: { img: HTMLImageElement; from
   /** Where the finger went down, and whether it has since moved past a tap's jitter (10 pt, as UIKit allows). */
   const down = useRef<{ x: number; y: number } | null>(null);
   const moved = useRef(false);
+  /** A touch that is no tap of its own: the rest of the double tap that opened it, or a finger stopping a glide. */
+  const idle = useRef(false);
+  const born = useRef(performance.now());
+  const slid = useRef({ t: -Infinity, at: "" });
   const now = useRef<{ zoomed: boolean; back: () => void }>({ zoomed, back: () => {} });
   const swipe = useRef<{ y: number; t: number } | null>(null);
   const close = useRef(onClose);
@@ -55,6 +59,8 @@ export function FigureView({ img, from, onClose }: { img: HTMLImageElement; from
       aria-label={img.alt || "Picture"}
       style={{ background: `color-mix(in srgb, var(--bg) ${Math.round(shade * 100)}%, transparent)`, transition: swipe.current ? "none" : undefined }}
       onTouchStart={(e) => {
+        const t = performance.now();
+        idle.current = t - born.current < 350 || (zoomed && t - slid.current.t < 100);
         moved.current = e.touches.length > 1;
         down.current = e.touches.length === 1 ? { x: e.touches[0]!.clientX, y: e.touches[0]!.clientY } : null;
         swipe.current = !zoomed && e.touches.length === 1 ? { y: e.touches[0]!.clientY, t: e.timeStamp } : null;
@@ -72,6 +78,7 @@ export function FigureView({ img, from, onClose }: { img: HTMLImageElement; from
         const p = e.changedTouches[0];
         if (!moved.current && p && e.touches.length === 0) {
           e.preventDefault(); // no click follows: this handler is the tap
+          if (idle.current) return setDrag(0);
           const last = lastTap.current;
           if (last && e.timeStamp - last.t < 300 && Math.hypot(p.clientX - last.x, p.clientY - last.y) < 40) {
             lastTap.current = null;
@@ -82,11 +89,12 @@ export function FigureView({ img, from, onClose }: { img: HTMLImageElement; from
           } else {
             lastTap.current = { t: e.timeStamp, x: p.clientX, y: p.clientY };
             if (tap.current) clearTimeout(tap.current);
+            const was = zoomed;
             tap.current = window.setTimeout(() => {
               tap.current = null;
               lastTap.current = null;
               // As things are now: a pinch begun since leaves it open.
-              if (!now.current.zoomed && !moved.current) now.current.back();
+              if (now.current.zoomed === was && !moved.current) now.current.back();
             }, 300);
           }
           return setDrag(0);
@@ -108,7 +116,11 @@ export function FigureView({ img, from, onClose }: { img: HTMLImageElement; from
         ref={zoom}
         doubleClick={{ disabled: true }}
         panning={{ disabled: !zoomed, velocityDisabled: false }}
-        onTransformed={(_, s) => setZoomed(s.scale > 1.01)}
+        onTransformed={(_, s) => {
+          const at = `${s.positionX},${s.positionY},${s.scale}`;
+          if (at !== slid.current.at) slid.current = { t: performance.now(), at }; // called on a touch that moves nothing, too
+          setZoomed(s.scale > 1.01);
+        }}
       >
         <TransformComponent wrapperStyle={{ width: "100%", height: "100%" }} contentStyle={{ width: "100%", height: "100%" }}>
           <img
