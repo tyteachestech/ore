@@ -1181,6 +1181,8 @@ const TIMINGS: Record<string, number> = JSON.parse(readFileSync(join(import.meta
 export async function run() {
   const stop = await app();
   let failed = 0;
+  /** Journeys in a row whose page never opened. */
+  let shut = 0;
   const picked = journeys.filter(([name, , , file]) => (!only || name.includes(only)) && (!onlyFile || onlyFile.includes(file)) && (!onlyNames || onlyNames.has(name)));
   const weight = (f: string) => TIMINGS[f] ?? 6 * picked.filter((j) => j[3] === f).length;
   const files = [...new Set(picked.map((j) => j[3]))].sort();
@@ -1203,6 +1205,7 @@ export async function run() {
       const t0 = Date.now();
       try {
         page = await open(url, engine);
+        shut = 0;
         if (MIDDAY_OFFSET !== null && !zoned.has(engine)) {
           // The zone is only worth having if everything took it: each browser's first page, and this process, say so.
           const at = [await page.evaluate(() => new Date().getTimezoneOffset()), new Date().getTimezoneOffset()];
@@ -1245,6 +1248,11 @@ export async function run() {
         const lines = (e as Error).message.split("\n").filter((l) => l.trim());
         const log = lines.findIndex((l) => /^\s*Call log/.test(l));
         const why = [...(log < 0 ? lines : lines.slice(0, log)).slice(0, 2), ...(log < 0 ? [] : lines.slice(log + 1).slice(-4))].join("\n      ");
+        // The app's server or the browser is stuck, not a journey: timing out each of the rest took a part 27 min (F2239).
+        if (!page && ++shut === 3) {
+          console.log(`FAIL  ${name}\n      ${why}\n::error::stopped: the app did not open three times in a row at ${url} (${engine})`);
+          process.exit(1);
+        }
         console.log(`FAIL  ${name}\n      ${why}${calls ? `\n      ${calls}` : ""}${page ? `\n      screenshot: ${shot}` : ""}`);
       }
       // A call the app makes as a journey ends (Settings closing, the window taking focus back) was cut off by the
