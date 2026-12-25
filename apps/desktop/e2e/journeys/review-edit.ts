@@ -201,15 +201,18 @@ journey("review: a slow check-in can be skipped or closed before its answer retu
   const waiting = page.getByRole("dialog", { name: "Review", exact: true });
   const { calls } = oreCalls(page);
   for (const close of [true, false]) {
-    await home.click();
-    await picker.getByRole("checkbox").first().waitFor();
-    for (const row of await picker.getByRole("checkbox").all()) {
-      const want = close || /Teaching|Storytelling/.test(await row.innerText());
-      if ((await row.getAttribute("aria-checked") === "true") !== want) await row.click();
-    }
     await settled(page);
     calls.length = 0;
-    await duringReply(page, "tries", () => page.keyboard.press("Enter"), async () => {
+    // The picker asks for the plans as it opens; a pick he changes is asked for again on Start.
+    await duringReply(page, "tries", async () => {
+      await home.click();
+      await picker.getByRole("checkbox").first().waitFor();
+      for (const row of await picker.getByRole("checkbox").all()) {
+        const want = close || /Teaching|Storytelling/.test(await row.innerText());
+        if ((await row.getAttribute("aria-checked") === "true") !== want) await row.click();
+      }
+      await page.keyboard.press("Enter");
+    }, async () => {
       await waiting.getByRole("status").filter({ hasText: "Checking your plans…" }).waitFor({ timeout: 3000 });
       if (!await waiting.evaluate(el => el.contains(document.activeElement))) throw new Error("focus stayed behind Review");
       if (close) {
@@ -230,11 +233,11 @@ journey("review: a slow check-in can be skipped or closed before its answer retu
     });
     await settled(page);
     if (await page.evaluate(() => localStorage.getItem("ore.try-checkin"))) throw new Error("a late check-in counted as asked");
-    if (calls.filter(a => a[0] === "tries").length !== 1) throw new Error("read the plans more than once");
+    const reads = calls.filter(a => a[0] === "tries").map(a => a.filter(x => x.startsWith("--skill=")).length);
+    if (!close && reads.join() !== "0,2") throw new Error(`read the plans for picks of ${reads.join()} skills, not once as the picker opened and once for the pick he started with`);
     if (close) {
-      if (await page.locator(".review").count() || calls.some(a => a[0] === "due")) throw new Error("a cancelled session started");
+      if (await page.locator(".review").count() || calls.some(a => a[0] === "session")) throw new Error("a cancelled session started");
     } else {
-      if (calls.find(a => a[0] === "tries")?.filter(a => a.startsWith("--skill=")).length !== 2) throw new Error("the selected skills weren’t checked together");
       if (!await page.locator(".review-q").isVisible()) throw new Error("a late check-in took over the exercise");
       await page.keyboard.press("Escape");
     }
@@ -243,10 +246,12 @@ journey("review: a slow check-in can be skipped or closed before its answer retu
   // exit callback cannot accidentally close the new check-in.
   await page.locator(".review").waitFor({ state: "detached" });
   await page.reload();
-  await home.click();
-  await picker.getByRole("checkbox").first().waitFor();
   await settled(page);
-  await duringReply(page, "tries", () => page.keyboard.press("Enter"), async () => {
+  await duringReply(page, "tries", async () => {
+    await home.click();
+    await picker.getByRole("checkbox").first().waitFor();
+    await page.keyboard.press("Enter");
+  }, async () => {
     await page.keyboard.press("Meta+k");
     const palette = page.getByRole("dialog", { name: "Command palette" });
     await palette.waitFor();
