@@ -39,7 +39,7 @@ function fixture() {
     cloud: result(["image"]),
     missing: "",
   };
-  const local = { fail: "", rewritten: false, running: false, busy: false, checks: [] as string[] };
+  const local = { fail: "", rewritten: false, running: false, busy: false, checks: [] as string[], swaps: 0, pull: () => {} };
   const run: Run = (cmd, opts = {}) => {
     if (cmd[0] === "git") {
       const r = Bun.spawnSync(cmd, { cwd: opts.cwd, env });
@@ -59,7 +59,10 @@ function fixture() {
       if (cmd[2] === "view") return JSON.stringify(cmd[3] === "1" ? ci.test : cmd[3] === "2" ? ci.bench : ci.cloud);
     }
     if (cmd[0] === "lsappinfo") return local.running ? "open" : "";
-    if (cmd[0] === "swiftc") return "";
+    if (cmd[0] === "swiftc") {
+      if (!local.swaps++) expect(local.checks).toEqual([]); // before the build, not after it
+      return "";
+    }
     if (cmd[0] === "ditto") {
       if (local.fail === "copy") throw new Error("copy failed");
       cpSync(cmd[1]!, cmd[2]!, { recursive: true });
@@ -121,6 +124,7 @@ function fixture() {
         const bin = step === "run release:check" ? build!.ORE_BRIDGE_BIN! : build!.ORE_BIN!;
         expect(Bun.spawnSync([bin], { cwd, env: build }).stdout.toString().trim()).toBe("new");
         local.checks.push(step);
+        local.pull();
         if (local.rewritten) ci.master = "diverged";
         return "";
       }
@@ -203,10 +207,30 @@ test("merges go on while a tested build is promoted: newer commits on master nei
   writeFileSync(join(repo, "version"), "newer");
   git("commit", "-qam", "a merge that landed since");
   ci.master = "ahead";
+  // Another merge is being pulled into the checkout while the build is checked: its files are there, its commit not yet.
+  local.pull = () => writeFileSync(join(repo, "version"), "newest");
   await go("promote", sha); // each build step in the fixture expects the candidate's own "new"
   expect(local.checks).toEqual(["run release:check", "run bench:ux --rounds 5", "staged helper"]);
   expect(read()).toContain("new");
   await go("rollback", sha);
+});
+
+test("an older tested build cannot replace the newer one installed: going back is the rollback's job", async () => {
+  const { sha, ci, repo, state, git, go, read } = fixture();
+  await go("promote", sha);
+  // The installed build's receipt, as if it had been promoted from the commit after this one.
+  writeFileSync(join(repo, "version"), "newer");
+  git("commit", "-qam", "a later merge");
+  const newer = git("rev-parse", "HEAD");
+  renameSync(join(state, sha), join(state, newer));
+  const receipt = join(state, newer, "receipt.json");
+  writeFileSync(receipt, JSON.stringify({ ...JSON.parse(readFileSync(receipt, "utf8")), sha: newer }));
+  ci.master = "ahead";
+  await expect(go("promote", sha)).rejects.toThrow(`app:rollback ${newer}`);
+  expect(read()).toContain("new");
+  await go("rollback", newer);
+  await go("promote", sha);
+  expect(read()).toContain("new");
 });
 
 test("a commit that reached master only inside a merged branch was never tested as master, and is refused", async () => {
