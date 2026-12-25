@@ -1146,7 +1146,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
                   }
                   if ((e.key === "Enter" || e.key === "Tab") && matches[pick]) {
                     e.preventDefault();
-                    choose(matches[pick]!);
+                    choose(matches[pick]);
                     return;
                   }
                   if (e.key === "Escape") {

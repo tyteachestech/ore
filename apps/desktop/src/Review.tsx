@@ -1295,7 +1295,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                     )}
                     <figcaption>
                       <span>
-                        {passage.quotes[quoteAt]?.time && <span className="review-time">{passage.quotes[quoteAt]!.time} · </span>}
+                        {passage.quotes[quoteAt]?.time && <span className="review-time">{passage.quotes[quoteAt].time} · </span>}
                         {passage.title}
                       </span>
                       <button
@@ -1321,7 +1321,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                     {/* D237: the exercise's own gem, as it is before this rating. */}
                     {gemShown && (
                       <Hint text={GEM_SAYS[gemShown]} side="top">
-                        <span className="review-gem" tabIndex={0} aria-label={GEM_SAYS[gemShown]}><Gem kind={gemShown} size={18} seam={card.history.gem!.seam} polished={card.history.gem!.polished} /></span>
+                        <span className="review-gem" tabIndex={0} aria-label={GEM_SAYS[gemShown]}><Gem kind={gemShown} size={18} seam={card.history.gem.seam} polished={card.history.gem.polished} /></span>
                       </Hint>
                     )}
                     <Timeline history={card.history} rating={(preview ?? suggested ?? 3) as Rating} />
