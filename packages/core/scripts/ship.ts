@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 // Merges this worktree's PR the one way docs/WORKFLOW.md asks: `bun run ship --reviewed`, after /code-review is clean.
 // It waits for the PR's checks (bringing master in first unless they are green or running already), refuses while master's last finished test or bench run is
-// red (and again before merging), tries the mix here if master moved meanwhile (typecheck and unit tests, D-new-merge-rules), then numbers new decisions and findings (`bun run ids`), checks none is
+// red (and again before merging), tries the mix here if master moved meanwhile (typecheck and unit tests, D459), then numbers new decisions and findings (`bun run ids`), checks none is
 // left, pushes the numbers and squash-merges, then pulls ~/Developer/ore without installing a build. (Retro 2026-11-15: #429 merged with an unnumbered
 // finding and turned master red until #430.)
 // It speaks to GitHub only through `gh api` (REST), the one gh command a cloud thread may run: with `gh pr` and `gh run`
