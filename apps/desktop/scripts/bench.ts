@@ -99,12 +99,12 @@ const PROBE = `
   });
   // A launch reads the library behind the screen it has shown: it counts to the screen.
   window.__fromLoad = (check) => watchFrames(0, check, false);
-  window.__fromPress = (check) => {
+  window.__fromPress = (check, settled) => {
     window.__waited = new Promise((ok) => {
       const go = (e) => {
         if (e.type === "keydown" && e.key !== "Enter") return;
         removeEventListener("click", go, true); removeEventListener("keydown", go, true);
-        watchFrames(performance.now(), check, true).then(ok);
+        watchFrames(performance.now(), check, settled).then(ok);
       };
       addEventListener("click", go, true); addEventListener("keydown", go, true);
     });
@@ -160,12 +160,13 @@ async function measure(page: Page, act: () => Promise<unknown>, load = false): P
 
 /** What he waits for: each press, from its event in the page to the frame that shows what it asked for, added up.
  *  `measure` counts the driver's own time too: Playwright looks for a screen again at most every half second, so a
- *  faster Start review read the same to the millisecond. */
-async function waits(page: Page, presses: [press: () => Promise<unknown>, until: string][]): Promise<Result> {
+ *  faster Start review read the same to the millisecond. `animated`: counted to its first frame, as what comes
+ *  after is a sheet sliding in, which a cloud machine without a graphics card draws at 10 frames a second. */
+async function waits(page: Page, presses: [press: () => Promise<unknown>, until: string, animated?: "animated"][]): Promise<Result> {
   const log: string[] = [];
   let ms = 0;
-  for (const [press, until] of presses) {
-    await page.evaluate((u) => (window as any).__fromPress(u), until);
+  for (const [press, until, animated] of presses) {
+    await page.evaluate(([u, settled]) => (window as any).__fromPress(u, settled), [until, !animated] as const);
     await press();
     const waited = await page.evaluate(() => (window as any).__waited as Promise<number>);
     log.push(`${String(waited).padStart(6)}  until ${until}`);
@@ -379,7 +380,7 @@ const phoneSteps: typeof steps = [
     await openPhoneHome(page, phoneUrl);
     await measure(page, async () => {});
     return waits(page, [
-      [() => page.getByRole("button", { name: "Start review" }).first().tap(), 'shown(".review-pick .pick-row")'],
+      [() => page.getByRole("button", { name: "Start review" }).first().tap(), 'shown(".review-pick .pick-row")', "animated"],
       [() => page.locator(".review-pick").getByRole("button", { name: "Start review" }).tap(), 'shown(".review-q")'],
     ]);
   }],

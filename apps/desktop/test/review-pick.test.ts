@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, setSystemTime, test } from "bun:test";
 import type { Skill, Today } from "../src/ore";
 import { dueSkills, knowsDue, pickerSkills } from "../src/ReviewPick";
 
@@ -32,4 +32,38 @@ test("a row carries what a session there could win: gems one Good from cut today
   const skills = [{ id: "a", name: "A" }, { id: "b", name: "B" }] as Skill[];
   const today = { skills: [{ skill: "a", due: 3, ready_today: 2, win_back: 1 }, { skill: "b", due: 5, ready_today: 0, win_back: 0 }], no_skill_due: 1 } as Today;
   expect(dueSkills(today, skills).map((r) => [r.skill.name, r.near, r.loose])).toEqual([["B", 0, 0], ["A", 2, 1], ["No skill", 0, 0]]);
+});
+
+// F931
+test("Home opens on the last numbers it read: the same day as they were, a later day of the week with no minutes yet", async () => {
+  const kept = new Map<string, string>();
+  const g = globalThis as { localStorage?: unknown };
+  const before = g.localStorage;
+  g.localStorage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) };
+  let n = 0;
+  /** The app opened again: nothing in memory, only what was kept. */
+  const launch = async () => (await import(`../src/ReviewPick?launch=${++n}`)) as typeof import("../src/ReviewPick");
+  const at = (day: string) => setSystemTime(new Date(`${day}T10:00:00`));
+  try {
+    at("2026-12-23"); // a Wednesday
+    expect((await launch()).lastToday()).toBeNull();
+    const week = ["21", "22", "23", "24", "25", "26", "27"].map((d) => ({ date: `2026-12-${d}`, status: "open", active_ms: 0 }));
+    const today = { due: 9, active_ms: 300_000, met: true, away: true, caught_up: false, week, skills: [] } as unknown as Today;
+    (await launch()).rememberToday(today);
+    expect((await launch()).lastToday()).toEqual(today);
+    at("2026-12-24");
+    expect((await launch()).lastToday()).toEqual({ ...today, active_ms: 0, met: false, away: false });
+    at("2026-12-28"); // a new week: its days are not the ones kept
+    expect((await launch()).lastToday()).toBeNull();
+    at("2026-12-23");
+    (await launch()).rememberToday({ ...today, due: 0, caught_up: true });
+    expect((await launch()).lastToday()?.caught_up).toBe(true);
+    at("2026-12-24"); // more may be due by now
+    expect((await launch()).lastToday()).toBeNull();
+    kept.set("ore.today", "{half");
+    expect((await launch()).lastToday()).toBeNull();
+  } finally {
+    setSystemTime();
+    g.localStorage = before;
+  }
 });

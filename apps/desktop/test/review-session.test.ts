@@ -464,6 +464,26 @@ test("the queue is asked for beside the session's start, and shown only once the
   expect([broken.ids(), broken.wrote("session start").length]).toEqual([["a", "b", "c"], 1]);
 });
 
+// F1837
+test("a session opens on the queue What to review asked for, and asks itself for any other", async () => {
+  const { askAhead } = await import("../src/ahead");
+  const { openingArgs, pickArgs } = await import("../src/review-session");
+  const w = g.window;
+  g.window = { __TAURI_INTERNALS__: { invoke: async () => ({ queue: [due("ahead")], today: today() }) } };
+  try {
+    askAhead(...openingArgs(pickArgs(null)));
+    const t = await open();
+    await tick();
+    expect(t.calls).toEqual(["session start"]);
+    expect(t.ids()).toEqual(["ahead"]);
+    askAhead(...openingArgs(pickArgs(["writing"])));
+    expect((await open()).ids()).toEqual(["a", "b", "c"]);
+    expect((await open()).wrote("due")).toHaveLength(1);
+  } finally {
+    g.window = w;
+  }
+});
+
 test("left before rating anything: it closes with no end screen, and with nothing due it says why", async () => {
   const t = await open();
   await t.s.finish();

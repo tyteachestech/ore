@@ -8,6 +8,8 @@ Both CI jobs run a second pass only when the first returned complete timings abo
 
 In the phone stress test, launch includes waiting until Home's Start review button can receive a tap. The test returns from the book to that same point before timing Review. The two taps, the skill picker and the first question all count toward Review. An absent loading message alone could mean the page had yet to appear [F1964].
 
+A step that starts with a press (Start review, All sources, Sources) is timed in the page, from the press to the frame that shows what it asked for, and to the end of any frame over 100 ms right after it. The driver’s own look for a screen comes up to half a second late and hid gains of that size. A launch counts to the frame that shows Start review; the library is still being read behind it. The first launch and every later one (“open the app again”, with a saved index and Today’s last numbers) are separate steps.
+
 ## Time to usable content on a Mac
 
 Run `bun run bench:ux --rounds 5` from a clean commit on an idle Mac with an unlocked display. It launches [Ore Nightly](nightly.md), the Tauri test build with the compiled CLI and the Mac's WebKit, in a fresh process per round. The nightly build cache uses the commit ID, so commit the change before comparing revisions. Keep the window visible and leave the controls alone. The default is three rounds.
