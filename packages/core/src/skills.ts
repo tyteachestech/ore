@@ -139,13 +139,13 @@ function parseFile(data: unknown): { file: SkillsFile; dropped: string[] } {
   const dropped: string[] = [];
   for (const issue of first.error.issues) {
     const [top, n, field] = issue.path;
-    const skill = top === "skills" && typeof n === "number" ? ((copy.skills as Record<string, unknown>[])[n] as Record<string, unknown> | undefined) : undefined;
+    const skill = top === "skills" && typeof n === "number" ? (copy.skills as Record<string, unknown>[])[n] : undefined;
     if (skill && typeof field === "string" && LENIENT.has(field)) {
       if (field === "priority" ? skill.priority === DEFAULT_PRIORITY : !(field in skill)) continue; // one field, several issues
       dropped.push(`skill "${String(skill.name ?? skill.id ?? Number(n) + 1)}" has ${field} ${JSON.stringify(skill[field])}, which Ore can't use, so ${field === "priority" ? `${DEFAULT_PRIORITY} is used` : "it is left out"}`);
       if (field === "priority") skill.priority = DEFAULT_PRIORITY;
       else delete skill[field];
-    } else if ((top === "review" || top === "models" || top === "jobs") && typeof n === "string" && copy[top] && typeof copy[top] === "object" && n in (copy[top] as object)) {
+    } else if ((top === "review" || top === "models" || top === "jobs") && typeof n === "string" && copy[top] && typeof copy[top] === "object" && n in copy[top]) {
       dropped.push(`${top}.${n} is ${JSON.stringify((copy[top] as Record<string, unknown>)[n])}, which Ore can't use, so ${top === "jobs" ? "that job runs on the default AI" : "the default is used"}`);
       delete (copy[top] as Record<string, unknown>)[n];
     } else if ((top === "review" || top === "models" || top === "jobs") && issue.path.length === 1 && top in copy) {
@@ -161,7 +161,7 @@ function parseFile(data: unknown): { file: SkillsFile; dropped: string[] } {
   if (second.success) return { file: second.data, dropped };
   const issue = second.error.issues[0]!;
   const [top, n, field] = issue.path;
-  const skill = top === "skills" && typeof n === "number" ? ((copy.skills as Record<string, unknown>[] | undefined)?.[n] as Record<string, unknown> | undefined) : undefined;
+  const skill = top === "skills" && typeof n === "number" ? (copy.skills as Record<string, unknown>[] | undefined)?.[n] : undefined;
   const where = skill && typeof skill === "object"
     ? `skill ${Number(n) + 1}${typeof skill.name === "string" ? ` ("${skill.name}")` : typeof skill.id === "string" ? ` (id ${skill.id})` : ""} ${field ? `has no usable ${String(field)}` : "isn't a skill"}`
     : top === "skills" ? "its skills: list is missing or not a list" : `${issue.path.join(".") || "the file"}: ${issue.message}`;

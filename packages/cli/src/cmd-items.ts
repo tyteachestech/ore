@@ -622,7 +622,7 @@ export const itemCommands: Record<string, Command> = {
         const d = await endDig(lib, id, st.last.id);
         return { data: d, text: line(d) };
       }
-      return { data: st, text: [`${st.goal ?? "(no goal)"}`, `${st.ideas} ideas · ${st.ready ? "ready to dig" : "resting"}`, ...(st.last ? [`last dig ${st.last.at.slice(0, 10)}: ${line(st.last)}`] : [])].join("\n") };
+      return { data: st, text: [st.goal ?? "(no goal)", `${st.ideas} ideas · ${st.ready ? "ready to dig" : "resting"}`, ...(st.last ? [`last dig ${st.last.at.slice(0, 10)}: ${line(st.last)}`] : [])].join("\n") };
     },
   },
 
@@ -643,7 +643,7 @@ export const itemCommands: Record<string, Command> = {
       const marked = str(f["left-out"]);
       const mine = marked === undefined ? undefined : (JSON.parse(marked) as unknown);
       if (mine !== undefined && !(Array.isArray(mine) && mine.every((l) => typeof l === "string"))) throw new Error("--left-out takes a JSON list of the part's lines");
-      const r = await recallPart(lib, id, need(f.part as string | undefined, "--part"), need(f.text as string | undefined, "--text"), place(f.at), mine as string[] | undefined);
+      const r = await recallPart(lib, id, need(f.part as string | undefined, "--part"), need(f.text as string | undefined, "--text"), place(f.at), mine);
       return { data: r, text: [`${r.came.length} of ${r.lines.length} lines came`, ...r.left_out.map((n) => `Left out: ${r.lines[n - 1]}`)].join("\n") };
     },
   },
@@ -676,7 +676,7 @@ export const itemCommands: Record<string, Command> = {
           throw new Error(want);
         }
         if (typeof sent?.set !== "string" || (sent.base !== undefined && typeof sent.base !== "string")) throw new Error(want);
-        [f.set, f.base] = [sent.set, sent.base as string | undefined];
+        [f.set, f.base] = [sent.set, sent.base];
       }
       if ([f.set, f.append, f.attach].filter((v) => v !== undefined).length > 1) throw new Error("give at most one of --set, --append or --attach");
       if ((f.heading !== undefined) !== (f.append !== undefined)) throw new Error("--append and --heading go together");

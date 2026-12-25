@@ -12,7 +12,7 @@ export { linkUrl, type LinkTarget } from "./note-link.ts";
 const LINK = /\[((?:[^\]\\]|\\.)*)\]\((ore:(?:item|skill)\/[^)\s]+)\)/g;
 
 export function parseLinks(text: string): { text: string; target: LinkTarget; index: number }[] {
-  return [...text.matchAll(LINK)].map((m) => ({ text: m[1]!, target: parseLinkUrl(m[2]!)!, index: m.index! }));
+  return [...text.matchAll(LINK)].map((m) => ({ text: m[1]!, target: parseLinkUrl(m[2]!)!, index: m.index }));
 }
 
 type MdNode = { type: string; url?: string; identifier?: string; value?: string; children?: MdNode[]; position?: { start: { line: number } } };
@@ -29,7 +29,7 @@ export function renderedLinks(text: string): { text: string; target: LinkTarget;
   };
   // Loaded on first use, as `yaml` is: every command loads this file, few read links.
   const { fromMarkdown } = require("mdast-util-from-markdown") as typeof import("mdast-util-from-markdown");
-  walk(fromMarkdown(text) as MdNode);
+  walk(fromMarkdown(text));
   const defs = new Map<string, string>();
   for (const n of nodes) if (n.type === "definition" && !defs.has(n.identifier!)) defs.set(n.identifier!, n.url!);
   return nodes.flatMap((n) => {

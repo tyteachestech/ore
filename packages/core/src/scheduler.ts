@@ -75,7 +75,7 @@ export function replay(reviews: Review[], retention: number, w?: number[]): Fsrs
   let s: FsrsState | null = null;
   for (const r of [...reviews].sort((a, b) => a.ts.localeCompare(b.ts))) {
     const at = new Date(r.ts);
-    s = nextState(s ?? emptyState(at), at, r.rating as Grade, retention, w, r.tz);
+    s = nextState(s ?? emptyState(at), at, r.rating, retention, w, r.tz);
   }
   return s;
 }
@@ -102,7 +102,7 @@ export function merged(reviews: Review[], retention: (card: string) => number | 
       }
       const when = new Date(r.ts);
       const before = prev ?? emptyState(when);
-      const after = nextState(before, when, r.rating as Grade, target, w, r.tz);
+      const after = nextState(before, when, r.rating, target, w, r.tz);
       at.set(r.card, after);
       return { ...r, state_before: before, state_after: after };
     });
