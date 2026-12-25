@@ -32,9 +32,6 @@ export function teachRunning(lib: Library, now = Date.now()): boolean {
   return !!started && now - Date.parse(started) < RUN_MS;
 }
 
-/** Whether a run should start: there are posts to ask about and no run is in flight. */
-export const teachDue = (lib: Library, now = Date.now()): boolean => !teachRunning(lib, now) && teachPending(lib).length > 0;
-
 /** Takes the next run, if one should start: the check and the mark in one locked step, so two refreshes close
  *  together start one run. `run` is the mark this call set (pass it to `writeTeachLines`); `busy` when another
  *  run holds it; neither when nothing is waiting to be asked about. */

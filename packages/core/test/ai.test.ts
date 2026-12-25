@@ -30,7 +30,7 @@ import { setItemArchived } from "../src/items.ts";
 import { createItem, findItem, keepPreviewVersion, markOpened, setItemStatus, setPrequestionAttempt, updateItemMeta, updatePrequestion } from "../src/items.ts";
 import { restoreFeed, unkeepPost } from "../src/feeds.ts";
 import { appendNote, setChapterRecall, setNotes, setRecall } from "../src/notes.ts";
-import { acceptSuggestedSkill, addSkill, archiveSkill, dismissSuggestedSkill, loadSkills, setItemSkills, undoSuggestedSkill } from "../src/skills.ts";
+import { acceptSuggestedSkill, addSkill, archiveSkill, dismissSuggestedSkill, loadSkills, fileItemSkills, undoSuggestedSkill } from "../src/skills.ts";
 import { readTopic } from "../src/topics.ts";
 import { tempLibrary } from "./helpers.ts";
 import { usageSummary } from "../src/usage.ts";
@@ -880,7 +880,7 @@ describe("AI adapter", () => {
     // Filed elsewhere since the accept: the skill stays for that; only what the accept filed comes off.
     const again = await acceptSuggestedSkill(lib, item.meta.id);
     const other = (await addSnippet(lib, { text: "Budgets plan spending." })).item;
-    await setItemSkills(lib, other.meta.id, ["personal-finance"]);
+    await fileItemSkills(lib, other.meta.id, ["personal-finance"]);
     await undoSuggestedSkill(lib, item.meta.id, again.undo);
     expect(findItem(lib, item.meta.id).meta.skills).toEqual([]);
     expect(loadSkills(lib).skills.some((k) => k.id === "personal-finance")).toBe(true);

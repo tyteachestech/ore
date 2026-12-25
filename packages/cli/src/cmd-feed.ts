@@ -79,7 +79,7 @@ export const feedCommands: Record<string, Command> = {
         if (expected !== undefined && !/^[0-9a-f]{64}$/.test(expected)) throw new Error("--if-doc needs the previewVersion from the save.");
         if (sub === "keep") {
           const kept = await keepPreviewVersion(lib, need(args[0], "<item>"), expected);
-          if (kept) startEnrich(lib, args[0]!);
+          if (kept) startEnrich(lib, [args[0]!]);
           return { data: keptPost(kept), text: kept ? "Kept as a source" : expected ? "Left as it is" : "Already a source" };
         }
         const r = await unkeepPost(lib, need(args[0], "<item>"), expected);

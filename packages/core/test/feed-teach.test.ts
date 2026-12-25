@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { claimTeach, teachDue, teachPending, teachRunning, writeTeachLines } from "../src/ai/teach.ts";
+import { claimTeach, teachPending, teachRunning, writeTeachLines } from "../src/ai/teach.ts";
 import { feedView, followFeed, markRead, parseFeed, readTeach, refreshFeeds } from "../src/feeds.ts";
 import { addSkill, setSkillLook } from "../src/skills.ts";
 import { tempLibrary } from "./helpers.ts";
@@ -70,7 +70,6 @@ describe("one line per post on what it would teach him (D384)", () => {
     const lib = await followed();
     markRead(lib, ["https://biz.example.com/p/3"]);
     expect(teachPending(lib).map((p) => p.title)).toEqual(["Pricing a newsletter", "Open rates lie"]);
-    expect(teachDue(lib)).toBe(true);
     fakeClaude([{ lines: [{ n: 1, line: "How to pick a first price for a paid newsletter: for Newsletter craft" }, { n: 2, line: null }] }]);
     expect(await writeTeachLines(lib)).toEqual({ written: 1, asked: 2 });
     expect(calls()).toBe(1);
@@ -95,7 +94,6 @@ describe("one line per post on what it would teach him (D384)", () => {
     await writeTeachLines(lib);
     // The one with nothing true to say is not asked again either.
     expect(teachPending(lib)).toEqual([]);
-    expect(teachDue(lib)).toBe(false);
     expect(await writeTeachLines(lib)).toEqual({ written: 0, asked: 0 });
     expect(calls()).toBe(1);
     xml = feedXml(item(0.5, "Welcome emails") + FIRST);
@@ -117,7 +115,7 @@ describe("one line per post on what it would teach him (D384)", () => {
     fakeClaude([]); // every run fails
     await expect(writeTeachLines(lib)).rejects.toThrow();
     expect(lines(lib)).toEqual({ "Pricing a newsletter": undefined, "Open rates lie": undefined, "Office hours": undefined });
-    expect(teachDue(lib)).toBe(true);
+    expect(teachRunning(lib)).toBe(false);
     // The cache is disposable: thrown away, the Feed still reads.
     rmSync(join(lib.root, ".index", "feed-teach.json"), { force: true });
     expect(existsSync(join(lib.root, ".index", "feed-teach.json"))).toBe(false);
@@ -135,7 +133,7 @@ describe("one line per post on what it would teach him (D384)", () => {
     const other = await followed();
     fakeClaude([{ lines: [{ n: 9, line: "No such post" }] }, { lines: [{ n: 9, line: "No such post" }] }]);
     await expect(writeTeachLines(other)).rejects.toThrow(/invalid teach-line output twice/);
-    expect(teachDue(other)).toBe(true); // the failed run cleared its own mark
+    expect(teachRunning(other)).toBe(false); // the failed run cleared its own mark
   });
 
   test("one run at a time: a claim is the check and the mark in one step, a second claim or a run by hand waits, and a run clears only its own mark", async () => {
@@ -143,7 +141,6 @@ describe("one line per post on what it would teach him (D384)", () => {
     const run = await claimTeach(lib);
     expect(run.run).toBeString();
     expect(await claimTeach(lib)).toEqual({ busy: true }); // two refreshes close together start one run
-    expect(teachDue(lib)).toBe(false);
     expect(teachRunning(lib)).toBe(true);
     // `ore feed teach` by hand while that run is in flight asks nothing and leaves its mark alone.
     fakeClaude([{ lines: [{ n: 1, line: "First" }, { n: 2, line: null }, { n: 3, line: null }] }]);

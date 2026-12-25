@@ -8,7 +8,7 @@ import { addSnippet } from "../src/ingest/index.ts";
 import { createItem, findItem, renameItem, updateItemMeta } from "../src/items.ts";
 import { addSkill, removeSkill, setSkillLook } from "../src/skills.ts";
 import { appendNote, appendNoteText, getNotes, notesPath, sectionLines, setChapterRecall, setNotes, setRecall } from "../src/notes.ts";
-import { libraryStats, recordReview, skillStats } from "../src/study.ts";
+import { libraryStats, recordReview, skillReport } from "../src/study.ts";
 import { tempLibrary } from "./helpers.ts";
 
 describe("appendNoteText (D31 append rule)", () => {
@@ -228,8 +228,8 @@ describe("stats: own words vs no note (D34.8)", () => {
     expect(learning).toMatchObject({ retention_n: 5, retention_own_words: null, retention_own_words_n: 2, retention_no_note: null, retention_no_note_n: 1 });
     expect(s.total).toMatchObject({ retention_own_words_n: 2, retention_no_note_n: 1 });
     // A skill page asks for its one skill (`ore stats --skill`): the same row, reading only that skill's sources.
-    for (const row of s.skills) expect(skillStats(lib, row.skill)).toEqual(row);
-    expect(skillStats(lib, "no-such-skill")).toBeUndefined();
+    for (const row of s.skills) expect(skillReport(lib, row.skill)).toMatchObject(row);
+    expect(skillReport(lib, "no-such-skill")).toBeUndefined();
   });
 });
 
