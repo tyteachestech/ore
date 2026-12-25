@@ -2211,7 +2211,8 @@ export function App() {
         onDragCancel={() => (setRowDrag(null), setPinDrop(null))}
       >
         {q && byTitle.length > 0 && byText.length > 0 && <div className="list-group">Title</div>}
-        {q ? byTitle.map((r) => row(r)) : <LongList key={scrollAt} place={scrollAt} upTo={keyed && currentLine ? lines.indexOf(currentLine) : 0} onDrawn={rowsDrawn}>{lines.map(line)}</LongList>}
+        {/* One list, searched or not: a search keeps the rows it finds instead of drawing them again. */}
+        <LongList key={scrollAt} place={scrollAt} upTo={keyed && currentLine ? lines.indexOf(currentLine) : 0} onDrawn={rowsDrawn}>{q ? byTitle.map((r) => row(r)) : lines.map(line)}</LongList>
         {byText.length > 0 && <div className="list-group">In the text, highlights or notes</div>}
         {byText.map((r) => row(r))}
         {pinDrop && <div className="row-drop" style={{ left: pinDrop.left, top: pinDrop.y - 1, width: pinDrop.width }} />}
