@@ -23,7 +23,7 @@ const DEFAULT: Record<Vendor, string> = { claude: "sonnet", codex: "" }; // "" =
 export const JOB_OF: Record<PromptName, AiJob> = {
   tutor: "tutor", chat: "tutor", explain: "tutor", recap: "tutor",
   grade: "grade", check: "grade", "recall-feedback": "grade", "variant-check": "grade", dig: "grade", "try-line": "grade", judge: "grade", compare: "grade", "part-recall": "grade",
-  enrich: "write", "enrich-check": "write", variant: "write", "key-points": "write", "leave-out": "write", "teach-line": "write",
+  enrich: "write", variant: "write", "key-points": "write", "leave-out": "write", "teach-line": "write",
   "ask-library": "ask", research: "ask",
 };
 

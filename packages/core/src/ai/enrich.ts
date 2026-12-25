@@ -11,13 +11,13 @@ import { stringifyFrontmatter } from "../frontmatter.ts";
 import { saveAutomaticUpdate } from "../feed-undo.ts";
 import { sha256 } from "../fsutil.ts";
 import { nowIso, slugify } from "../ids.ts";
-import { findItem, hasAttempts, listItems, parseItemMeta, type AiStamp, type Item } from "../items.ts";
+import { findItem, hasAttempts, listItems, parseItemMeta, type Item } from "../items.ts";
 import { paths, type Library } from "../library.ts";
 import { withLock } from "../lock.ts";
 import { pendingNotes } from "../notes.ts";
 import { cardPriority, loadSkills, matchSkill } from "../skills.ts";
 import { ensureTopic, listTopics } from "../topics.ts";
-import { addUsage, runAgent, type Usage } from "./adapter.ts";
+import { runAgent, type Usage } from "./adapter.ts";
 import { anchorEvidence, finishScope, prequestionEvidence } from "./check.ts";
 
 export const EnrichOutput = z.strictObject({
@@ -192,48 +192,6 @@ export async function enrichItem(lib: Library, ref: string, now = new Date()): P
   }
 }
 
-const SecondLook = z.strictObject({
-  drafts: z.array(z.strictObject({
-    n: z.number().int(),
-    problem: z.string(),
-    fix: z.strictObject({ question: z.string(), answer: z.string(), rubric: z.array(z.string()) }).nullable(),
-  })),
-});
-
-/** Why a draft can't be kept as an exercise, or null. */
-const draftProblem = (d: { kind: "card" | "prompt"; question: string; answer: string; rubric: string[] }): string | null =>
-  cardTextProblem(d) ?? blankProblem(d)
-    ?? (d.kind !== "prompt" ? null : rubricProblem("prompt", d.rubric) ?? (d.rubric.length < 2 || d.rubric.length > 4 ? "every prompt draft needs 2–4 rubric points" : null));
-
-type Draft = EnrichOutput["drafts"][number];
-
-/** A second read of the drafts, by a call that didn't write them: a key point the question never asks for, two
- *  questions in one, a claim the source doesn't make. The writer is told all of this and still slips (F2310).
- *  It only improves them: when it fails, or a fix can't be kept, the draft stays as it was written. */
-async function secondLook(lib: Library, item: Item, drafts: Draft[]): Promise<{ drafts: (Draft & { ai?: AiStamp })[]; usage?: Usage }> {
-  if (!drafts.length) return { drafts };
-  try {
-    const { data, ai, usage } = await runAgent(lib, {
-      prompt: "enrich-check",
-      cwd: lib.root,
-      files: [item.docPath],
-      schema: SecondLook,
-      input: { title: item.meta.title, author: item.meta.author, drafts: drafts.map((d, n) => ({ n: n + 1, kind: d.kind, question: d.question, answer: d.answer, rubric: d.rubric })) },
-    });
-    return {
-      usage,
-      drafts: drafts.map((d, i) => {
-        const fix = data.drafts.find((x) => x.n === i + 1)?.fix;
-        if (!fix) return d;
-        const fixed = { ...d, ...fix, rubric: d.kind === "prompt" ? fix.rubric.map((p) => p.trim()) : [] };
-        return draftProblem(fixed) ? d : { ...fixed, ai };
-      }),
-    };
-  } catch {
-    return { drafts };
-  }
-}
-
 async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichResult> {
   const item = findItem(lib, ref);
   const allCards = listCards(lib);
@@ -316,8 +274,10 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
       if (ungrounded.length) return `drafts for point highlights need evidence: sentences copied exactly from the document (none found for ${ungrounded.join(", ")})`;
       // Only what the exercise file reads back as written is saved (a key point is one line).
       for (const x of d.drafts) x.rubric = x.rubric.map((p) => p.trim());
-      const unreadable = d.drafts.map(draftProblem).find(Boolean);
+      const unreadable = d.drafts.map((x) => cardTextProblem(x) ?? blankProblem(x) ?? (x.kind === "prompt" ? rubricProblem("prompt", x.rubric) : null)).find(Boolean);
       if (unreadable) return unreadable;
+      const prompts = d.drafts.filter((x) => x.kind === "prompt" && (x.rubric.length < 2 || x.rubric.length > 4));
+      if (prompts.length) return "every prompt draft needs 2–4 rubric points";
       const strayQ = d.question_matches.filter((m) => !questionIds.has(m.question));
       if (strayQ.length) return `question_matches reference ids not in open_questions: ${strayQ.map((m) => m.question).join(", ")}`;
       const unknown = d.skills.filter((s) => !skills.some((k) => k.id === s));
@@ -326,8 +286,6 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
       return null;
     },
   });
-
-  const looked = await secondLook(lib, item, data.drafts);
 
   // A suggestion that names an existing skill is just that skill.
   const known = data.suggested_skill && matchSkill(skills, data.suggested_skill.name);
@@ -387,7 +345,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
     const points = new Set(pending.filter((a) => a.point).map((a) => a.id));
     const source = (d: EnrichOutput["drafts"][number]) =>
       d.from_notes ? { from: "notes" as const } : d.prequestion !== null ? { from: "prequestion" as const, prequestion: d.prequestion } : { annotation: d.annotation! };
-    const cards = looked.drafts
+    const cards = data.drafts
       // The reply can arrive after a highlight was deleted. A grouped answer may
       // rely on any of its origins, so omit the whole draft if one is gone.
       .filter((d) => [d.annotation, ...d.also].filter((id): id is string => id !== null).every((id) => liveHighlights.has(id)))
@@ -397,7 +355,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
         return writeNewCard(lib, {
           kind: d.kind, item: meta.id, ...source(d), also: d.from_notes ? undefined : d.also.filter((id) => id !== d.annotation), skills: meta.skills,
           topics: ts.length ? ts : meta.topics.slice(0, 1), content_type: d.content_type, question: d.question, answer: d.answer,
-          rubric: d.kind === "prompt" ? d.rubric : [], ai: d.ai ?? ai,
+          rubric: d.kind === "prompt" ? d.rubric : [], ai,
           evidence: d.annotation && points.has(d.annotation) ? anchorEvidence(fresh.body, d.evidence) : d.prequestion !== null ? prequestionEvidence(fresh, d.prequestion) : undefined,
         });
       });
@@ -410,7 +368,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
       topics_created: created,
       cards: cards.map((c) => ({ id: c.meta.id, kind: c.meta.kind, content_type: c.meta.content_type, question: c.question, answer: c.answer, rubric: c.rubric, annotation: c.meta.annotation, from: c.meta.from, prequestion: c.meta.prequestion })),
       ai,
-      usage: looked.usage ? addUsage(usage, looked.usage) : usage,
+      usage,
     };
   });
 }
