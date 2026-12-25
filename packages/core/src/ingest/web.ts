@@ -787,15 +787,20 @@ const PLAIN = "0123456789+−-=()ni";
  *  A note's mark (a link, or the target of one) is left to the footnote readers. */
 function raisedText(doc: Document) {
   for (const el of [...doc.querySelectorAll("sup, sub")]) {
-    if (el.closest("math, pre, code") || el.querySelector("a, [id], sup, sub, img") || el.id) continue;
+    // Wikipedia's inline notices ("[neutrality is disputed]") are the site's, which the reader takes out.
+    if (el.closest("math, pre, code, .noprint")) continue;
+    const t = (el.textContent ?? "").trim();
+    // Small print, links and all.
+    if (/\s/.test(t) && t.length > 12) {
+      el.replaceWith(...el.childNodes);
+      continue;
+    }
+    if (!t || el.closest("a") || el.querySelector("a, [id], sup, sub, img") || el.id) continue;
     const kind = el.tagName.toLowerCase() as "sup" | "sub";
-    const text = el.textContent ?? "";
-    const t = text.trim();
-    if (!t) continue;
     const letters = [...t].map((c) => PLAIN.indexOf(c));
     const mapped = (kind === "sub" ? letters.every((i) => i >= 0 && i < 16) : letters.every((i) => i >= 0)) && t.length <= 12;
     if (mapped) el.replaceWith(doc.createTextNode([...t].map((_, i) => RAISED[kind]![letters[i]!]).join("")));
-    else if ((/^(?:st|nd|rd|th|er|re|e|ème)$/.test(t) && /\d$/.test(el.previousSibling?.textContent ?? "")) || (/\s/.test(t) && t.length > 12)) el.replaceWith(...el.childNodes);
+    else if (/^(?:st|nd|rd|th|er|re|e|ème)$/.test(t) && /\d$/.test(el.previousSibling?.textContent ?? "")) el.replaceWith(...el.childNodes);
   }
 }
 

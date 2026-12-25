@@ -1959,6 +1959,26 @@ describe("import coverage: what the reader shows", () => {
 });
 
 describe("import coverage: EPUB", () => {
+  test("F2309: a pull quote floated inside a paragraph's words is taken out, and the words it split join again", async () => {
+    // Written for Ore, in the shape of a Calibre book (Good Strategy/Bad Strategy): the quote sits mid-word in the
+    // paragraph it repeats a sentence from. A box set mid-paragraph that repeats nothing goes after the paragraph.
+    const lib = await tempLibrary();
+    const xhtml = (body: string) => `<?xml version="1.0" encoding="utf-8"?>\n<html xmlns="http://www.w3.org/1999/xhtml"><head><title>t</title></head><body>${body}</body></html>`;
+    const epub = zipSync({
+      mimetype: strToU8("application/epub+zip"),
+      "META-INF/container.xml": strToU8(`<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`),
+      "OEBPS/content.opf": strToU8(`<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Strategy</dc:title></metadata>
+<manifest><item id="c1" href="ch1.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/></spine></package>`),
+      "OEBPS/ch1.xhtml": strToU8(xhtml(`<h1>One</h1><p class="calibre3">The first lesson is how much of it was “Busin<span class="calibre9"><span class="calibre10">Simple advice is surprisingly rare in practice.</span></span>ess 101” and yet simple advice is surprisingly rare in practice, as every reader of plans has found.</p><p class="calibre3">A second paragraph sets a box in the mid<span class="calibre9">A box of its own words, said nowhere else.</span>dle of its words.</p>`)),
+    });
+    const path = join(lib.root, "strategy.epub");
+    writeFileSync(path, epub);
+    const item = await addSource(lib, path);
+    expect(item.body).toContain("how much of it was “Business 101” and yet simple advice is surprisingly rare in practice, as every");
+    expect(item.body).toContain("A second paragraph sets a box in the middle of its words.\n\nA box of its own words, said nowhere else.");
+    expect(item.body.match(/Simple advice is surprisingly/gi)?.length).toBe(1); // the paragraph's own, not the quote
+  });
+
   test("EPUB: a link to another place in the book lands on the heading there; one with nowhere to land keeps its words (F1028)", async () => {
     const lib = await tempLibrary();
     const xhtml = (body: string) => `<?xml version="1.0" encoding="utf-8"?>\n<html xmlns="http://www.w3.org/1999/xhtml"><head><title>t</title></head><body>${body}</body></html>`;

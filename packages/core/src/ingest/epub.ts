@@ -121,7 +121,29 @@ function linkedNote(a: Element, target: Element, from: string, at: string): Elem
  *  A link to a note (`note` finds it, in this file or the book's endnotes) becomes a Markdown footnote,
  *  numbered from `next`, and the note is written under the chapter. `pictures`: the page holds only pictures,
  *  saved or missing (a cover, a plate), and no text. */
+/** A pull quote or box a book floats beside its text sits in the markup mid-word, inside the paragraph (F2309:
+ *  "“BusinBusiness 101 is surprisingess 101”"). One that repeats the chapter's words is the page's ornament and goes;
+ *  any other is kept, after the paragraph it split. Either way the word joins again. */
+function floatedQuotes(document: Document) {
+  const LETTER = /\p{L}/u;
+  for (const e of Array.from(document.querySelectorAll("p > span, p > div, p > aside, p > blockquote"))) {
+    const before = e.previousSibling, after = e.nextSibling;
+    if (before?.nodeType !== 3 || after?.nodeType !== 3) continue;
+    if (!LETTER.test(before.textContent!.slice(-1)) || !LETTER.test(after.textContent!.slice(0, 1))) continue;
+    const words = (e.textContent ?? "").trim().split(/\s+/);
+    if (words.length < 3) continue;
+    const p = e.parentElement!;
+    const quote = squash(e.textContent);
+    e.remove();
+    if (squash(document.body?.textContent).includes(quote)) continue;
+    const own = document.createElement("p");
+    own.append(...e.childNodes);
+    p.after(own);
+  }
+}
+
 function chapterMarkdown(document: Document, image: (src: string) => string | null | undefined, note: (a: Element) => Element | undefined, next: () => number): { md: string; pictures: boolean } {
+  floatedQuotes(document);
   // An SVG wrapper around a cover or plate (<svg><image xlink:href>) becomes a plain image.
   for (const svg of Array.from(document.querySelectorAll("svg"))) {
     const href = svg.querySelector("image")?.getAttribute("xlink:href") ?? svg.querySelector("image")?.getAttribute("href");
