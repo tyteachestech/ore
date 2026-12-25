@@ -32,11 +32,9 @@ export const EnrichOutput = z.strictObject({
       prequestion: z.number().int().nullable(),
       kind: CardKind,
       content_type: ContentType,
-      // Written in this order: the answer and its points come first, then the one question they answer, so a point
-      // isn't added after the question that never asked for it.
+      question: z.string().min(1),
       answer: z.string().min(1),
       rubric: z.array(z.string()),
-      question: z.string().min(1),
       topics: z.array(z.string()),
       // D118: the other highlights this draft is planned from, when one idea spans several.
       also: z.array(z.string()).default([]),
