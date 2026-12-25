@@ -207,6 +207,8 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, recen
   useEffect(() => store.follow("today", () => refresh()), [refresh]);
 
   const [picking, setPicking] = useState(false);
+  // Fresh numbers can say nothing is due after all: Today says so, not an empty picker.
+  useEffect(() => { if (today?.due === 0) setPicking(false); }, [today]);
   /** Never start every skill unasked if any due skill still lacks its name. */
   const choices = pickerSkills(today, skills, skillsLoading);
   const canStart = !!today && today.due > 0 && knowsDue(today, choices);

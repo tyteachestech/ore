@@ -57,6 +57,7 @@ test("Home opens on the last numbers it read: the same day as they were, a later
     const app = await launch();
     app.lastToday();
     expect(app.asksWhat(today, [])).toBe(true);
+    expect(app.asksWhat({ ...today, due: 0 }, [])).toBe(false); // nothing to ask about
     app.rememberToday(today);
     expect(app.asksWhat(today, [])).toBe(false);
     at("2026-12-23");

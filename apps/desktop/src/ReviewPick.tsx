@@ -64,9 +64,9 @@ export const dueSkills = (today: Today, skills: Skill[]) => [
   ...(today.no_skill_due > 0 ? [{ skill: { id: NO_SKILL, name: "No skill", color: "gray" } as Skill, due: today.no_skill_due, near: 0, loose: 0 }] : []),
 ];
 
-/** Whether Start review asks what to review (D80): when there is a choice, and while the numbers are from before he
+/** Whether Start review asks what to review (D80): when there is a choice, and while what is due is from before he
  *  quit, as another skill may be due by now. With one skill due, it just starts. */
-export const asksWhat = (today: Today, skills: Skill[]) => !read || dueSkills(today, skills).length > 1;
+export const asksWhat = (today: Today, skills: Skill[]) => (!read && today.due > 0) || dueSkills(today, skills).length > 1;
 
 /** Whether the skill list names every skill with cards due. Today's numbers can land before the
  *  skills do; until then there is no telling whether to ask what to review. */
@@ -125,11 +125,8 @@ export function ReviewPick({ today, skills, onStart, onClose }: {
       plansAhead(pick);
       askAhead(...openingArgs(pickArgs(pick)));
     }, PHONE ? 350 : 0);
-    // In another app he may rate or change something with `ore`, and a short trip there wakes no screen.
-    addEventListener("blur", dropAhead);
     return () => {
       clearTimeout(t);
-      removeEventListener("blur", dropAhead);
       if (!started.current) dropAhead();
     };
   }, []);

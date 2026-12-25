@@ -92,7 +92,7 @@ const STEP = 80;
 export function LongList({ place, upTo = 0, onDrawn, children }: { place?: string; upTo?: number; onDrawn?: () => void; children: ReactNode[] }) {
   // 40 px: the shortest row either device draws, so the rows reach his place and a screen past it.
   const [drawn, setDrawn] = useState(() => FIRST + Math.ceil((place ? (keptScrolls()[place] ?? 0) : 0) / 40));
-  if (drawn < upTo + FIRST) setDrawn(upTo + FIRST);
+  if (drawn < children.length && drawn < upTo + FIRST) setDrawn(upTo + FIRST);
   const more = drawn < children.length;
   useEffect(() => {
     if (more) startTransition(() => setDrawn((n) => n + STEP));

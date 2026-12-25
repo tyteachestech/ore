@@ -699,8 +699,6 @@ function LibraryApp() {
   const [confirmed, setConfirmed] = useState(false);
   const [{ refresh, listChange: changeList, preview }] = useState(() => sourceLists({
     ore, items: setItems, archived: setArchived,
-    // Every tab but Feed shows sources: the last list, until the files are read.
-    cached: start.tab !== "feed",
     error: (reason) => {
       setSourceError(reason);
       // A failed read cannot tell us the saved source is gone. Let the Reader explain (F128).

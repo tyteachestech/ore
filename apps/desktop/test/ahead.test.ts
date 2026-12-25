@@ -42,6 +42,7 @@ test("a read asked ahead is dropped by a rating or another change, here or in an
     ["an exercise retired", () => ore("card", "retire", "a")],
     ["how a try went", () => ore("tried", "t", "It worked")],
     ["the quick quiz put away, /ore, the other device", () => wakeOpenScreens()],
+    ["a trip to Terminal", () => dispatchEvent(new Event("blur"))],
     ["midnight", () => setSystemTime(new Date(2026, 11, 25, 0, 0, 10))],
   ];
   for (const [what, change] of stale) {

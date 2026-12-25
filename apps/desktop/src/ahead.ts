@@ -5,8 +5,8 @@ import { timesWoken } from "./util";
 
 /** What a review will read, asked for while he is still choosing what to review (ReviewPick): on a big library those
  *  reads were most of the wait after Start review. An answer stands for a minute, on the same day, until a rating
- *  or another change to the queue or his plans, in this window or outside it (the quick quiz, /ore, the other
- *  device: they wake the screens). */
+ *  or another change to the queue or his plans, in this window or outside it (the quick quiz, /ore,
+ *  Terminal, the other device: `timesWoken`). */
 const asked = new Map<string, { fresh: () => boolean; answer: Promise<unknown> }>();
 
 export function askAhead(...args: string[]) {

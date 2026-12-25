@@ -93,7 +93,9 @@ test("a long list draws the rows on screen first, down to where he left it or th
   act(() => root.unmount());
   // He types to a row near the end, then moves the pointer: the row he is on stays the same one.
   const jumped = createRoot(at);
-  act(() => jumped.render(<LongList upTo={85}>{rows(100)}</LongList>));
+  let measured = 0;
+  for (const upTo of [84, 85]) act(() => jumped.render(<LongList upTo={upTo} onDrawn={() => void measured++}>{rows(100)}</LongList>));
+  expect(measured).toBe(1); // not again for each row he moves over
   const row = at.children[85];
   flushSync(() => jumped.render(<LongList>{rows(100)}</LongList>));
   expect(at.children[85]).toBe(row!);

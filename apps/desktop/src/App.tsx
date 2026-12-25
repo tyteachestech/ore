@@ -901,7 +901,7 @@ export function App() {
     ore<Today>("today").then(
       (t) => {
         rememberToday(t);
-        if (seen) setAsking((cur) => (cur ? t : cur));
+        if (seen) setAsking((cur) => (cur && t.due ? t : null)); // nothing due after all: Home says so
         else show(t);
       },
       () => !seen && startReview(null),
