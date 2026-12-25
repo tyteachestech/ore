@@ -29,6 +29,7 @@
     "bench": "bun apps/desktop/scripts/bench.ts",
     "bench:ux": "bun apps/desktop/scripts/bench-ux.ts",
     "ids": "bun packages/core/scripts/ids.ts",
+    "claims": "bun packages/core/scripts/claims.ts",
     "sweep": "bun apps/desktop/scripts/sweep.ts",
     "ship": "bun packages/core/scripts/ship.ts",
     "phone:install": "bun apps/phone/scripts/install.ts",

@@ -5,7 +5,8 @@ import { ship, type Run } from "../scripts/ship";
 
 function fake(over: (cmd: string) => { code?: number; out?: string } | undefined = () => undefined) {
   const calls: string[] = [];
-  let masters = ["m1"];
+  // Whether master holds something the branch lacks, asked in order: false once the list runs out.
+  let behind: boolean[] = [];
   const sh: Run = (cmd) => {
     const c = cmd.join(" ");
     calls.push(c);
@@ -14,15 +15,19 @@ function fake(over: (cmd: string) => { code?: number; out?: string } | undefined
     if (c === "git branch --show-current") return { code: 0, out: "claude/x" };
     if (c.endsWith("branch --show-current")) return { code: 0, out: "master" };
     if (c.includes("/pulls?head=")) return { code: 0, out: "431" };
-    if (c === "git rev-parse origin/master") return { code: 0, out: masters.length > 1 ? masters.shift()! : masters[0]! };
-    if (c === "git rev-parse HEAD") return { code: 0, out: "h1" };
+    if (c.startsWith("git merge-base --is-ancestor")) return { code: behind.shift() ? 1 : 0, out: "" };
+    if (c === "git rev-parse HEAD" || c === "git rev-parse origin/claude/x") return { code: 0, out: "h1" };
     if (c.includes("/check-runs")) return { code: 0, out: "test\tcompleted\tsuccess\ne2e\tcompleted\tskipped" };
     if (c.includes("/h1/status")) return { code: 0, out: "none" };
     if (c.startsWith("gh api repos/{owner}/{repo}/pulls/431 -q .mergeable")) return { code: 0, out: "true" };
     return { code: 0, out: "" };
   };
-  return { sh, calls, setMasters: (m: string[]) => (masters = m) };
+  return { sh, calls, setBehind: (b: boolean[]) => (behind = b) };
 }
+/** The PR's checks as they stand each time they're asked for; the last answer repeats. The first ask is whether it is green already. */
+const answers = (...outs: string[]) => { let n = 0; return (c: string) => (c.includes("/check-runs") ? { out: outs[Math.min(n++, outs.length - 1)]! } : undefined); };
+const RUNNING = "test\tin_progress\t\t1";
+const GREEN = "test\tcompleted\tsuccess\t1";
 const go = (sh: Run, reviewed = true) => ship({ sh, log: () => {}, reviewed, wait: async () => {}, live: import.meta.dir });
 
 test("merges after green checks, then numbering, the placeholder check and its push, then pulls the live checkout", async () => {
@@ -37,13 +42,13 @@ test("merges after green checks, then numbering, the placeholder check and its p
   expect(f.calls.some((c) => c.includes("pull -q --ff-only"))).toBe(true);
 });
 
-test("rows are numbered only once master holds still, so master moving during the checks never leaves two rows one number (#562)", async () => {
+test("rows are numbered only once master holds still, so master moving meanwhile never leaves two rows one number (#562)", async () => {
   const f = fake();
-  f.setMasters(["m1", "m2", "m2", "m2"]);
+  f.setBehind([true, true, true, false]); // it moved, and moved again while the PR was tried on it
   expect(await go(f.sh)).toBe(431);
-  const lastChecks = f.calls.findLastIndex((c) => c.includes("/check-runs"));
   expect(f.calls.filter((c) => c === "bun run ids").length).toBe(1);
-  expect(f.calls.findIndex((c) => c === "bun run ids")).toBeGreaterThan(lastChecks);
+  expect(f.calls.filter((c) => c === "bun test").length).toBe(2);
+  expect(f.calls.indexOf("bun run ids")).toBeGreaterThan(f.calls.lastIndexOf("bun test"));
 });
 
 test("a placeholder left after numbering stops it before the numbers are pushed and merged", async () => {
@@ -79,10 +84,9 @@ test("asks again just before merging: a stress run on master that ends red durin
 });
 
 test("waits for the pushed commit's checks to register, then for all of them to finish, seen twice so a late workflow isn't missed", async () => {
-  let n = 0;
-  const f = fake((c) => (c.includes("/check-runs") ? { out: n++ < 2 ? "" : "test\tcompleted\tsuccess" } : undefined));
+  const f = fake(answers("", "", "", GREEN));
   expect(await go(f.sh)).toBe(431);
-  expect(f.calls.filter((c) => c.includes("/check-runs")).length).toBe(4);
+  expect(f.calls.filter((c) => c.includes("/check-runs")).length).toBe(5);
 });
 
 test("a cancelled run on master is skipped when asking whether master is red", async () => {
@@ -91,13 +95,75 @@ test("a cancelled run on master is skipped when asking whether master is red", a
   expect(f.calls.find((c) => c.includes("/actions/workflows/"))).toContain('"cancelled"');
 });
 
-test("failed checks stop it, and master moving during the checks starts it again", async () => {
-  const failing = fake((c) => (c.includes("/check-runs") ? { out: "test\tcompleted\tsuccess\ne2e (3/16)\tcompleted\tfailure" } : undefined));
-  await expect(go(failing.sh)).rejects.toThrow("checks failed: e2e (3/16)");
-  const f = fake();
-  f.setMasters(["m1", "m2", "m2", "m2"]);
+test("failed checks stop it", async () => {
+  const f = fake((c) => (c.includes("/check-runs") ? { out: "test\tcompleted\tsuccess\t1\ne2e (3/16)\tcompleted\tfailure\t2" } : c.includes("/actions/jobs/2") ? { out: "77\t1\tRun bun run e2e" } : undefined));
+  await expect(go(f.sh)).rejects.toThrow("checks failed: e2e (3/16)");
+  expect(f.calls.some((c) => c.includes("rerun-failed-jobs"))).toBe(false);
+});
+
+test("a PR that isn't green yet gets master brought in before its checks run", async () => {
+  const f = fake(answers(RUNNING, GREEN));
+  f.setBehind([true]);
   expect(await go(f.sh)).toBe(431);
-  expect(f.calls.filter((c) => c.includes("/check-runs")).length).toBe(4); // each pass sees them all done twice
+  const merge = f.calls.indexOf("git merge --no-edit origin/master");
+  expect(merge).toBeGreaterThan(-1);
+  expect(f.calls.findIndex((c) => c.startsWith("git push"))).toBeGreaterThan(merge);
+  expect(f.calls).not.toContain("bun test");
+});
+
+test("a green PR keeps its green when master moves: tried on master here, pushed and merged, with no second wait for the checks (#780 went green six times)", async () => {
+  let head = "h1";
+  const f = fake((c) => {
+    if (c === "git merge --no-edit origin/master") return (head = "h2"), {};
+    if (c === "git rev-parse HEAD") return { out: head };
+  });
+  f.setBehind([true]);
+  expect(await go(f.sh)).toBe(431);
+  expect(f.calls.filter((c) => c.includes("/check-runs")).length).toBe(1);
+  const at = (s: string) => f.calls.findIndex((c) => c.startsWith(s));
+  expect(at("git merge --no-edit")).toBeLessThan(at("bun run typecheck"));
+  expect(at("bun run typecheck")).toBeLessThan(at("bun test"));
+  expect(at("bun test")).toBeLessThan(at("git push"));
+  expect(at("git push")).toBeLessThan(at("gh api -X PUT repos/{owner}/{repo}/pulls/431/merge -f merge_method=squash -f sha=h2"));
+});
+
+test("a green PR whose tests fail on the moved master stops before anything is pushed", async () => {
+  for (const [over, why] of [
+    [{ "bun test": "1 fail" }, "`bun test` fails"],
+    [{ "bun run typecheck": "error TS2345" }, "`bun run typecheck` fails"],
+    [{ "git merge --no-edit origin/master": "CONFLICT" }, "doesn't merge in cleanly"],
+  ] as const) {
+    const f = fake((c) => (c in over ? { code: 1, out: (over as Record<string, string>)[c] } : undefined));
+    f.setBehind([true]);
+    await expect(go(f.sh)).rejects.toThrow(why);
+    expect(f.calls.some((c) => c.startsWith("git push") || c.includes("/pulls/431/merge"))).toBe(false);
+  }
+});
+
+test("a check that died before any test ran is rerun once; a second death stops it", async () => {
+  const died = "test\tcompleted\tsuccess\t1\ne2e (3/16)\tcompleted\tfailure\t2";
+  const waiting = "test\tin_progress\t\t1\ne2e (3/16)\tcompleted\tfailure\t2";
+  const reruns = (calls: string[]) => calls.filter((c) => c === "gh api -X POST repos/{owner}/{repo}/actions/runs/77/rerun-failed-jobs").length;
+  const job = (attempt: () => number, step: string) => (c: string) => (c.includes("/actions/jobs/2") ? { out: `77\t${attempt()}\t${step}` } : undefined);
+  // Not rerun until the whole run has ended, and once only while GitHub still lists the old failure.
+  const once = answers(RUNNING, waiting, died, died, GREEN), step = job(() => 1, "Run actions/checkout@11d5960");
+  const f = fake((c) => once(c) ?? step(c));
+  expect(await go(f.sh)).toBe(431);
+  expect(reruns(f.calls)).toBe(1);
+
+  const twice = answers(RUNNING, died), again = job(() => (reruns(g.calls) ? 2 : 1), "Set up job");
+  const g = fake((c) => twice(c) ?? again(c));
+  await expect(go(g.sh)).rejects.toThrow("checks failed: e2e (3/16)");
+  expect(reruns(g.calls)).toBe(1);
+});
+
+test("one real failure beside a check that died setting up is a failure: nothing is rerun", async () => {
+  const f = fake((c) => {
+    if (c.includes("/check-runs")) return { out: "test\tcompleted\tfailure\t1\ne2e (3/16)\tcompleted\tfailure\t2" };
+    if (c.includes("/actions/jobs/")) return { out: `77\t1\t${c.includes("/jobs/1") ? "Run bun test" : "Set up job"}` };
+  });
+  await expect(go(f.sh)).rejects.toThrow("checks failed: test, e2e (3/16)");
+  expect(f.calls.some((c) => c.includes("rerun-failed-jobs"))).toBe(false);
 });
 
 test("after pushing the numbers it waits for GitHub to say the PR can merge again, rather than failing on not mergeable (#562)", async () => {
@@ -150,8 +216,7 @@ test("a merge refused for another reason also takes the numbers back, and says w
 });
 
 test("waits while a check is still running, and asks GitHub only through `gh api`, the one gh command a cloud thread may run (#881, #898)", async () => {
-  let n = 0;
-  const f = fake((c) => (c.includes("/check-runs") ? { out: n++ < 3 ? "test\tcompleted\tsuccess\ne2e\tin_progress\t" : "test\tcompleted\tsuccess\ne2e\tcompleted\tsuccess" } : undefined));
+  const f = fake(answers(RUNNING, RUNNING, RUNNING, GREEN));
   expect(await go(f.sh)).toBe(431);
   expect(f.calls.filter((c) => c.includes("/check-runs")).length).toBe(5);
   expect(f.calls.filter((c) => c.startsWith("gh ") && !c.startsWith("gh api ")).length).toBe(0);
@@ -182,7 +247,7 @@ test("a failed lookup of who is fixing master says so, rather than reading gh's 
 test("checks GitHub can't be asked about stop it after three tries instead of waiting forever; a failed commit status stops it too", async () => {
   const broken = fake((c) => (c.includes("/check-runs") ? { code: 1, out: "gh: Bad credentials (HTTP 401)" } : undefined));
   await expect(go(broken.sh)).rejects.toThrow("Couldn't read the checks");
-  expect(broken.calls.filter((c) => c.includes("/check-runs")).length).toBe(3);
+  expect(broken.calls.filter((c) => c.includes("/check-runs")).length).toBe(4);
   const status = fake((c) => (c.includes("/h1/status") ? { out: "failure" } : undefined));
   await expect(go(status.sh)).rejects.toThrow("commit status is failure");
   expect(status.calls.some((c) => c.includes("/pulls/431/merge"))).toBe(false);
