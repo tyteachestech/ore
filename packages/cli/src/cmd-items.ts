@@ -308,11 +308,8 @@ export const itemCommands: Record<string, Command> = {
           : await renameCourse(lib, id, str(f.title) ?? "");
         return { data: out(lessons), text: `${lessons[0]!.meta.course!.title}: ${lessons.length} lessons under ${lessons[0]!.meta.skills.join(", ") || "no skill"}` };
       }
-      if (sub === "archive") {
-        const changed = await setCourseArchived(lib, id, !f.undo, f.lessons === undefined ? undefined : strs(f.lessons));
-        return { data: { course: id, changed: changed.length, lessons: changed }, text: `${f.undo ? "Restored" : "Archived"} ${changed.length} lessons` };
-      }
-      throw new Error("give preview, set, archive or lessons");
+      const changed = await setCourseArchived(lib, id, !f.undo, f.lessons === undefined ? undefined : strs(f.lessons));
+      return { data: { course: id, changed: changed.length, lessons: changed }, text: `${f.undo ? "Restored" : "Archived"} ${changed.length} lessons` };
     },
   },
 

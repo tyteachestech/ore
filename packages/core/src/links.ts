@@ -11,10 +11,6 @@ export { linkUrl, type LinkTarget } from "./note-link.ts";
 
 const LINK = /\[((?:[^\]\\]|\\.)*)\]\((ore:(?:item|skill)\/[^)\s]+)\)/g;
 
-export function parseLinks(text: string): { text: string; target: LinkTarget; index: number }[] {
-  return [...text.matchAll(LINK)].map((m) => ({ text: m[1]!, target: parseLinkUrl(m[2]!)!, index: m.index }));
-}
-
 type MdNode = { type: string; url?: string; identifier?: string; value?: string; children?: MdNode[]; position?: { start: { line: number } } };
 const textOf = (n: MdNode): string => n.value ?? (n.children ?? []).map(textOf).join("");
 
