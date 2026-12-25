@@ -101,14 +101,24 @@ test("failed checks stop it", async () => {
   expect(f.calls.some((c) => c.includes("rerun-failed-jobs"))).toBe(false);
 });
 
-test("a PR that isn't green yet gets master brought in before its checks run", async () => {
-  const f = fake(answers(RUNNING, GREEN));
+test("a PR with no checks yet, or a failed one, gets master brought in before they run", async () => {
+  for (const before of ["", "test\tcompleted\tfailure\t1"]) {
+    const f = fake(answers(before, GREEN));
+    f.setBehind([true]);
+    expect(await go(f.sh)).toBe(431);
+    const merge = f.calls.indexOf("git merge --no-edit origin/master");
+    expect(merge).toBeGreaterThan(-1);
+    expect(f.calls.findIndex((c) => c.startsWith("git push"))).toBeGreaterThan(merge);
+    expect(f.calls).not.toContain("bun test");
+  }
+});
+
+test("ship stopped while it waited and run again waits on for the same checks: master is brought in after them, not before", async () => {
+  const f = fake(answers(RUNNING, RUNNING, GREEN));
   f.setBehind([true]);
   expect(await go(f.sh)).toBe(431);
-  const merge = f.calls.indexOf("git merge --no-edit origin/master");
-  expect(merge).toBeGreaterThan(-1);
-  expect(f.calls.findIndex((c) => c.startsWith("git push"))).toBeGreaterThan(merge);
-  expect(f.calls).not.toContain("bun test");
+  expect(f.calls.indexOf("git merge --no-edit origin/master")).toBeGreaterThan(f.calls.findLastIndex((c) => c.includes("/check-runs")));
+  expect(f.calls).toContain("bun test");
 });
 
 test("a green PR keeps its green when master moves: tried on master here, pushed and merged, with no second wait for the checks (#780 went green six times)", async () => {

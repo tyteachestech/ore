@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 // Merges this worktree's PR the one way docs/WORKFLOW.md asks: `bun run ship --reviewed`, after /code-review is clean.
-// It waits for the PR's checks (bringing master in first unless the PR is green already), refuses while master's last finished test or bench run is
+// It waits for the PR's checks (bringing master in first unless they are green or running already), refuses while master's last finished test or bench run is
 // red (and again before merging), tries the mix here if master moved meanwhile (typecheck and unit tests, D-new-merge-rules), then numbers new decisions and findings (`bun run ids`), checks none is
 // left, pushes the numbers and squash-merges, then pulls ~/Developer/ore without installing a build. (Retro 2026-11-15: #429 merged with an unnumbered
 // finding and turned master red until #430.)
@@ -67,10 +67,10 @@ function diedSettingUp(sh: Run, jobs: string[]): string[] {
   return [...runs];
 }
 
-/** Whether a commit's checks have all finished and passed already, test.yml's among them: a quicker workflow registers first. */
-function green(sh: Run, sha: string): boolean {
+/** Whether a commit's checks are running or have passed, test.yml's among them (a quicker workflow registers first), with none failed. */
+function underway(sh: Run, sha: string): boolean {
   const { rows, status, error } = read(sh, sha);
-  return !error && rows.some(([name]) => name === "test") && rows.every(([, s, c]) => s === "completed" && PASSED.has(c)) && (status === "none" || status === "success");
+  return !error && rows.some(([name]) => name === "test") && rows.every(([, s, c]) => s !== "completed" || PASSED.has(c)) && status !== "failure" && status !== "error";
 }
 
 /** A commit's check runs (name, status, conclusion, id) and its combined commit status. */
@@ -143,8 +143,9 @@ export async function ship({ sh, log, reviewed, wait = Bun.sleep, tries = 3, liv
 
   fetch();
   masterRed(sh, pr);
-  // A PR that is green already keeps its green: bringing master in here would start its checks over.
-  if (!green(sh, head())) {
+  // Checks already green or running are kept: bringing master in here would start them over, and a cloud thread's ship
+  // is often stopped while it waits and run again.
+  if (!underway(sh, head())) {
     if (behind()) {
       log("bringing master in…");
       mergeMaster();
