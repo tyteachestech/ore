@@ -797,10 +797,17 @@ journey("phone: a selection handle held at the bottom of the screen turns the pa
       if (!end.closest(".doc")!.contains(c.startContainer))
         throw new Error(`the selection ends in ${document.elementFromPoint(x, y)?.outerHTML.slice(0, 100)} at ${x},${y}`);
       getSelection()!.setBaseAndExtent(t, 0, c.startContainer, c.startOffset);
+      // When the page first moves, read frame by frame: the highlight bar comes up 300 ms in, and once moved the page then.
+      const pane = document.querySelector<HTMLElement>(".phone-reader .reader-scroll")!;
+      const [at, top] = [performance.now(), pane.scrollTop];
+      (window as { moved?: Promise<number> }).moved = new Promise((done) => {
+        const look = () => (pane.scrollTop !== top || performance.now() - at > 3000 ? done(performance.now() - at) : void requestAnimationFrame(look));
+        look();
+      });
       return { n, last: Number(end.textContent!.match(/Passage (\d+)/)![1]) };
     }, start);
-    await page.waitForTimeout(300);
-    if ((await top()) !== was) throw new Error("the page turned before any pause");
+    const moved = await page.evaluate(() => (window as { moved?: Promise<number> }).moved!);
+    if (moved < 650) throw new Error(`the page moved ${Math.round(moved)} ms after the handle did, before any pause`);
     await until("held at the bottom, the page turns", async () => (await top()) > was + 300, 3000);
     await page.waitForTimeout(500);
     const sel = await page.evaluate(() => getSelection()!.toString());

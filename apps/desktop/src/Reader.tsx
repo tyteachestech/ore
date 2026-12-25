@@ -88,6 +88,8 @@ import { edgeTurn } from "./edge-turn";
 
 /** The room iOS's selection handle takes under the last line it ends on: its dot, and a finger's reach on it. */
 const HANDLE = 24;
+/** Whether two selections start or end at the same place, as before and after one handle moves. */
+const keepsEnd = (a: Range, b: Range) => a.compareBoundaryPoints(Range.START_TO_START, b) === 0 || a.compareBoundaryPoints(Range.END_TO_END, b) === 0;
 
 /** Enrichment runs he started with Try again, by source, so leaving and opening it again never starts a second. */
 const enriching = new Map<string, Promise<unknown>>();
@@ -3700,6 +3702,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // iOS runs the selection from there back to the start of the text (F-new-phone-long-press-low).
     let down = false;
     let waiting = false;
+    /** The selection at its last change, to tell a handle he moves from a new selection. */
+    let seen: Range | null = null;
     const selected = () => {
       const sel = window.getSelection();
       const el = docEl.current;
@@ -3709,7 +3713,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     };
     const settle = () => {
       clearTimeout(timer);
-      if (!selected()) return setTouchSel(null);
+      const now = selected();
+      // A handle moved before the bar first came up: the page stays under it, as it does after (below).
+      if (now && seen && !down && keepsEnd(seen, now) && String(seen) !== String(now)) cleared.current = seen;
+      seen = now?.cloneRange() ?? null;
+      if (!now) return setTouchSel(null);
       // Clear the full-width bar as soon as the handle moves. Waiting for the colours left the
       // bottom line under a button, so dragging to it could no longer turn the page.
       setTouchSel("moving");
@@ -3764,7 +3772,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const was = cleared.current;
     cleared.current = r;
     // A handle he drags keeps the other end: the page moving under his finger would run the selection on.
-    if (was && (was.compareBoundaryPoints(Range.START_TO_START, r) === 0 || was.compareBoundaryPoints(Range.END_TO_END, r) === 0)) return;
+    if (was && keepsEnd(was, r)) return;
     const rects = [...r.getClientRects()].filter((b) => b.width > 0 && b.height > 0);
     const first = rects[0];
     const end = rects.at(-1);
