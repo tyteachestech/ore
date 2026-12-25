@@ -17,6 +17,7 @@ function fake(over: (cmd: string) => { code?: number; out?: string } | undefined
     if (c === "git rev-parse origin/master") return { code: 0, out: masters.length > 1 ? masters.shift()! : masters[0]! };
     if (c === "git rev-parse HEAD") return { code: 0, out: "h1" };
     if (c.includes("/check-runs")) return { code: 0, out: "test\tcompleted\tsuccess\ne2e\tcompleted\tskipped" };
+    if (c.includes("/h1/status")) return { code: 0, out: "none" };
     if (c.startsWith("gh api repos/{owner}/{repo}/pulls/431 -q .mergeable")) return { code: 0, out: "true" };
     return { code: 0, out: "" };
   };
@@ -166,4 +167,23 @@ test("no open PR for the branch stops it before anything is pushed", async () =>
   const f = fake((c) => (c.includes("/pulls?head=") ? { out: "" } : undefined));
   await expect(go(f.sh)).rejects.toThrow("No open PR");
   expect(f.calls.some((c) => c.startsWith("git push"))).toBe(false);
+});
+
+test("the PR that fixes a red master, labelled master-red, ships through it: it is what turns master green", async () => {
+  const f = fake((c) => (c.includes("/workflows/test.yml/runs") ? { out: "https://github.com/x/runs/9" } : c.includes("labels=master-red") ? { out: "#431 Wait for the note to save" } : undefined));
+  expect(await go(f.sh)).toBe(431);
+});
+
+test("a failed lookup of who is fixing master says so, rather than reading gh's error as a claimed fix", async () => {
+  const f = fake((c) => (c.includes("/workflows/test.yml/runs") ? { out: "https://github.com/x/runs/9" } : c.includes("labels=master-red") ? { code: 1, out: "gh: API rate limit exceeded (HTTP 403)" } : undefined));
+  await expect(go(f.sh)).rejects.toThrow("Couldn't look up who is fixing it");
+});
+
+test("checks GitHub can't be asked about stop it after three tries instead of waiting forever; a failed commit status stops it too", async () => {
+  const broken = fake((c) => (c.includes("/check-runs") ? { code: 1, out: "gh: Bad credentials (HTTP 401)" } : undefined));
+  await expect(go(broken.sh)).rejects.toThrow("Couldn't read the checks");
+  expect(broken.calls.filter((c) => c.includes("/check-runs")).length).toBe(3);
+  const status = fake((c) => (c.includes("/h1/status") ? { out: "failure" } : undefined));
+  await expect(go(status.sh)).rejects.toThrow("commit status is failure");
+  expect(status.calls.some((c) => c.includes("/pulls/431/merge"))).toBe(false);
 });

@@ -32,32 +32,45 @@ export const RED_LABEL = "master-red";
  *  The bench counts too: its stress job runs on master and nightly, not on PRs (bench.yml), so a slowdown a merge
  *  brought stops the merges that start after its run ends. The message names the PR already fixing it: on 2026-12-14
  *  three threads fixed the same red journey at once (#785, #787, #788) because none could see the others. */
-function masterRed(sh: Run) {
+function masterRed(sh: Run, pr: number) {
   for (const [workflow, what] of [["test.yml", "test"], ["bench.yml", "bench"]] as const) {
     const red = sh(["gh", "api", `${REPO}/actions/workflows/${workflow}/runs?branch=master&status=completed&per_page=20`, "-q",
       '[.workflow_runs[] | select(.conclusion != "cancelled" and .conclusion != "skipped")][0] | select(.conclusion != "success") | .html_url']).out;
     if (!red) continue;
     const again = what === "bench" ? ` If it was a busy runner, not a slowdown, run it again: \`gh api -X POST ${REPO}/actions/runs/${red.split("/").pop()}/rerun-failed-jobs\`.` : "";
-    const fixing = sh(["gh", "api", `${REPO}/issues?labels=${RED_LABEL}&state=open`, "-q", '.[] | select(.pull_request) | "#\\(.number) \\(.title)"']).out;
-    const who = fixing
-      ? ` Already being fixed in ${fixing.split("\n").join(", ")}: wait for it, don't fix it again.`
+    const claims = sh(["gh", "api", `${REPO}/issues?labels=${RED_LABEL}&state=open`, "-q", '.[] | select(.pull_request) | "#\\(.number) \\(.title)"']);
+    if (claims.code !== 0) throw new Error(`Master's last finished ${what} run is red (${red}). Couldn't look up who is fixing it:\n${claims.out}`);
+    const fixing = claims.out.split("\n").filter(Boolean);
+    // The fix itself ships through a red master: it is what turns it green.
+    if (fixing.some((l) => l.startsWith(`#${pr} `))) continue;
+    const who = fixing.length
+      ? ` Already being fixed in ${fixing.join(", ")}: wait for it, don't fix it again.`
       : ` Nobody has claimed it: before you start, open a draft PR labelled ${RED_LABEL}, so other threads wait instead of fixing it too.`;
     throw new Error(`Master's last finished ${what} run is red (${red}).${who}${again}`);
   }
 }
 
-/** Waits for every check on a commit to finish; throws naming the ones that failed. */
+/** Waits for every check on a commit to finish; throws naming the ones that failed. Ore's checks are all Actions
+ *  check runs; a commit status (an outside service) would count too, so the commit's combined status must not fail. */
 async function checks(sh: Run, sha: string, wait: (ms: number) => Promise<unknown>, log: (s: string) => void) {
-  let done = 0;
+  let done = 0, errors = 0;
   for (let t = 0; ; t++) {
-    const rows = sh(["gh", "api", `${REPO}/commits/${sha}/check-runs?per_page=100`, "-q", '.check_runs[] | [.name, .status, (.conclusion // "")] | @tsv']).out
-      .split("\n").filter(Boolean).map((l) => l.split("\t") as [string, string, string]);
+    const r = sh(["gh", "api", `${REPO}/commits/${sha}/check-runs?per_page=100`, "-q", '.check_runs[] | [.name, .status, (.conclusion // "")] | @tsv']);
+    const status = sh(["gh", "api", `${REPO}/commits/${sha}/status`, "-q", 'if .total_count == 0 then "none" else .state end']);
+    if (r.code !== 0 || status.code !== 0) {
+      if (++errors >= 3) throw new Error(`Couldn't read the checks of ${sha}:\n${r.code ? r.out : status.out}`);
+      await wait(30_000);
+      continue;
+    }
+    errors = 0;
+    if (status.out === "failure" || status.out === "error") throw new Error(`The PR's checks failed: a commit status is ${status.out}.`);
+    const rows = r.out.split("\n").filter(Boolean).map((l) => l.split("\t") as [string, string, string]);
     // Its checks take a moment to register after a push, longer on a busy Actions queue.
     if (!rows.length && t >= 36) throw new Error(`No checks registered for ${sha} after 6 minutes.`);
     const failed = rows.filter(([, status, c]) => status === "completed" && !PASSED.has(c)).map(([name]) => name);
     if (failed.length) throw new Error(`The PR's checks failed: ${failed.join(", ")}.`);
     // All finished, seen twice in a row: a workflow that starts late registers its checks after the first ones end.
-    done = rows.length && rows.every(([, status]) => status === "completed") ? done + 1 : 0;
+    done = rows.length && rows.every(([, s]) => s === "completed") && status.out !== "pending" ? done + 1 : 0;
     if (done === 2) return;
     if (t % 20 === 19) log(`${rows.filter(([, s]) => s === "completed").length} of ${rows.length} checks done…`);
     await wait(rows.length ? 30_000 : 10_000);
@@ -85,7 +98,7 @@ export async function ship({ sh, log, reviewed, wait = Bun.sleep, tries = 3, liv
       must(["git", "merge", "--no-edit", "origin/master"], "Master doesn't merge in cleanly: resolve it, commit, and ship again.");
     }
     must(["git", "push", "-q", "-u", "origin", branch], "git push failed.");
-    masterRed(sh);
+    masterRed(sh, pr);
     log(`waiting for PR #${pr}'s checks…`);
     await checks(sh, must(["git", "rev-parse", "HEAD"], "No HEAD."), wait, log);
     must(["git", "fetch", "-q", "origin", "master"], "git fetch failed.");
@@ -114,7 +127,7 @@ export async function ship({ sh, log, reviewed, wait = Bun.sleep, tries = 3, liv
       }
     }
     // Again just before merging: a stress run on master that ended red while this PR's checks ran stops it here.
-    masterRed(sh);
+    masterRed(sh, pr);
     const head = must(["git", "rev-parse", "HEAD"], "No HEAD.");
     const merge = sh(["gh", "api", "-X", "PUT", `${REPO}/pulls/${pr}/merge`, "-f", "merge_method=squash", "-f", `sha=${head}`]);
     if (merge.code !== 0) {
