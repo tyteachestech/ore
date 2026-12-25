@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, startTransition, useContext, useEffect, useState, type ReactNode } from "react";
+import { keptScrolls } from "./util";
 
 /** True inside a list row that hasn't been near the screen yet. Its menus, hover hints and skill picker
  *  then render only their button, without Radix: a few Radix roots per row cost ~0.5 ms each, so a
@@ -79,4 +80,23 @@ export function OnScreen({ id, full = false, children }: { id: string; full?: bo
     return watch(el, () => setShown(true));
   }, [id, shown, full]);
   return <Lite.Provider value={!shown && !full}>{children}</Lite.Provider>;
+}
+
+const FIRST = 40;
+const STEP = 80;
+/** The rows of a list that may be thousands long: the first screens at once, the rest behind them a step at
+ *  a time, so opening All sources waits only for what he can see (drawing 1,900 rows held it for half a second).
+ *  Every row is drawn in the end, for VoiceOver, the arrow keys and the scroll bar. `place`: the list's key in
+ *  `keptScrolls`, whose rows are drawn at once down to where he left it. `upTo`: a row wanted now (the one
+ *  under the cursor); a row once drawn stays. `onDrawn`: the last of the rows behind the first are in. */
+export function LongList({ place, upTo = 0, onDrawn, children }: { place?: string; upTo?: number; onDrawn?: () => void; children: ReactNode[] }) {
+  // 40 px: the shortest row either device draws, so the rows reach his place and a screen past it.
+  const [drawn, setDrawn] = useState(() => FIRST + Math.ceil((place ? (keptScrolls()[place] ?? 0) : 0) / 40));
+  if (drawn < children.length && drawn < upTo + FIRST) setDrawn(upTo + FIRST);
+  const more = drawn < children.length;
+  useEffect(() => {
+    if (more) startTransition(() => setDrawn((n) => n + STEP));
+    else if (drawn > FIRST) onDrawn?.();
+  }, [drawn, more]);
+  return more ? children.slice(0, drawn) : children;
 }

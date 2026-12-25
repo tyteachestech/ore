@@ -23,6 +23,8 @@ import { $ } from "bun";
 import { compileCli } from "./compile-cli.ts";
 import { readLimits, RUNNER } from "./bench-limits.ts";
 import { openPhoneHome } from "./bench-phone-ux.ts";
+import { visibility } from "./bench-ux.ts";
+import { stepBody } from "./nightly-walk.ts";
 import { phoneShell, serveShell } from "./mock/phone-shell.ts";
 import { STRESS_TITLES } from "./mock/stress-limits.ts";
 import { stressEpub } from "../../../packages/core/test/fixtures/intake/stress-epub.ts";
@@ -79,6 +81,33 @@ const PROBE = `
     };
   };
   wrap(); document.addEventListener("DOMContentLoaded", wrap);
+  // From \`start\` to the first frame that shows \`selector\`, or the end of the last frame over 100 ms within the 300 ms
+  // after it: a screen that shows its rows and then hangs is not there yet (WebKit reports no long tasks).
+  const watchFrames = (start, selector, settled) => new Promise((ok, no) => {
+    ${stepBody(visibility)}
+    let ready = 0, before = performance.now();
+    const frame = () => {
+      const now = performance.now(), slow = now - before > 100;
+      before = now;
+      if (!ready ? shown(selector) : slow && settled) ready = now;
+      if (ready && now - ready > 300) return ok(Math.round(ready - start));
+      if (now - start > 60_000) return no(new Error((ready ? "never settled: " : "never showed: ") + selector));
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+  // A launch reads the library behind the screen it has shown: it counts to the screen.
+  window.__fromLoad = (selector) => watchFrames(0, selector, false);
+  window.__fromPress = (selector, settled) => {
+    window.__waited = new Promise((ok, no) => {
+      const go = (e) => {
+        if (e.type === "keydown" && e.key !== "Enter") return;
+        removeEventListener("click", go, true); removeEventListener("keydown", go, true);
+        watchFrames(performance.now(), selector, settled).then(ok, no);
+      };
+      addEventListener("click", go, true); addEventListener("keydown", go, true);
+    });
+  };
 `;
 
 /** The runner's speed, in ms: fixed work in a page of its own (sorting and copying numbers, laying out a list), and
@@ -128,6 +157,25 @@ async function measure(page: Page, act: () => Promise<unknown>, load = false): P
   }, { t0, acted });
 }
 
+/** What he waits for: each press, from its event in the page to the frame that shows what it asked for, added up.
+ *  `measure` counts the driver's own time too: Playwright looks for a screen again at most every half second, so a
+ *  faster Start review read the same to the millisecond. `animated`: counted to its first frame, as what comes
+ *  after is a sheet sliding in, which a cloud machine without a graphics card draws at 10 frames a second. */
+async function waits(page: Page, presses: [press: () => Promise<unknown>, selector: string, animated?: "animated"][]): Promise<Result> {
+  const log: string[] = [];
+  let ms = 0;
+  const all = await measure(page, async () => {
+    for (const [press, selector, animated] of presses) {
+      await page.evaluate(([s, settled]) => (window as any).__fromPress(s, settled), [selector, !animated] as const);
+      await press();
+      const waited = await page.evaluate(() => (window as any).__waited as Promise<number>);
+      log.push(`${String(waited).padStart(6)}  until ${selector}`);
+      ms += waited;
+    }
+  });
+  return { ...all, ms, log: [...log, ...all.log!] };
+}
+
 const BOOK = "The Complete Book of Learning";
 const steps: [string, (page: Page) => Promise<Result>][] = [
   ["startup → Home", async (page) => {
@@ -138,7 +186,7 @@ const steps: [string, (page: Page) => Promise<Result>][] = [
     return res;
   }],
   ["skill page", async (page) => measure(page, () => page.locator(".side-item").filter({ hasText: "Learning" }).first().click())],
-  ["All sources", async (page) => measure(page, () => page.getByRole("button", { name: /^All sources/ }).click())],
+  ["All sources", async (page) => waits(page, [[() => page.getByRole("button", { name: /^All sources/ }).click(), ".row"]])],
   ["↓ ×20 in All sources", async (page) => {
     await page.locator(".row").first().waitFor();
     await page.locator("[aria-multiselectable]").focus();
@@ -213,12 +261,10 @@ const steps: [string, (page: Page) => Promise<Result>][] = [
     await page.keyboard.press("Escape");
     await page.locator(".side-item").first().click();
     await measure(page, async () => {});
-    return measure(page, async () => {
-      await page.getByRole("button", { name: "Start review" }).click();
-      await page.getByRole("dialog", { name: "What to review" }).waitFor();
-      await page.keyboard.press("Enter");
-      await page.locator(".review-q").waitFor();
-    });
+    return waits(page, [
+      [() => page.getByRole("button", { name: "Start review" }).click(), ".review-pick .pick-row"],
+      [() => page.keyboard.press("Enter"), ".review-q"],
+    ]);
   }],
   // Real ratings: the scale-4 seed has ~50 cards due; reseed (delete $TMPDIR/ore-bench) once they run out.
   ["review: rate 5 cards", async (page) => {
@@ -296,11 +342,19 @@ const stressSteps: typeof steps = [
 
 // The iPhone build in WebKit as he holds it (390×844, touch), its library mounted through the shell.
 const phoneSteps: typeof steps = [
-  ["iPhone: open the app", (page) => measure(page, () => openPhoneHome(page, phoneUrl), true)],
-  ["iPhone: Sources list", async (page) => measure(page, async () => {
-    await page.getByRole("navigation", { name: "Library" }).getByRole("button", { name: "Sources" }).tap();
-    await page.locator(".phone-sources button").filter({ hasText: BIG }).first().waitFor();
-  })],
+  ["iPhone: open the app", async (page) => {
+    await page.goto(phoneUrl);
+    return { ms: await page.evaluate(() => (window as any).__fromLoad(".home .home-go") as Promise<number>), calls: 0, cli: 0, long: 0 };
+  }],
+  // Every launch but the first: the index and Today's numbers are kept from the last one.
+  ["iPhone: open the app again", async (page) => {
+    await page.waitForTimeout(3500); // the index is saved a moment after Today paints (core.ts `rememberIndex`)
+    await page.goto(phoneUrl);
+    const ms = await page.evaluate(() => (window as any).__fromLoad(".home .home-go") as Promise<number>);
+    await measure(page, async () => {});
+    return { ms, calls: 0, cli: 0, long: 0 };
+  }],
+  ["iPhone: Sources list", (page) => waits(page, [[() => page.getByRole("navigation", { name: "Library" }).getByRole("button", { name: "Sources" }).tap(), ".phone-sources li button"]])],
   ["iPhone: open the 6 MB book", async (page) => measure(page, async () => {
     await page.locator(".phone-sources button").filter({ hasText: BIG }).first().tap();
     // Open is its text on screen, where he left it: the rest of a long book is drawn behind what he reads (slabs.ts).
@@ -326,11 +380,10 @@ const phoneSteps: typeof steps = [
     await page.evaluate(() => localStorage.removeItem("ore-phone-place"));
     await openPhoneHome(page, phoneUrl);
     await measure(page, async () => {});
-    return measure(page, async () => {
-      await page.getByRole("button", { name: "Start review" }).first().tap();
-      await page.locator(".review-pick").getByRole("button", { name: "Start review" }).tap();
-      await page.getByRole("radio", { name: "Think so" }).or(page.locator(".review-q")).first().waitFor();
-    });
+    return waits(page, [
+      [() => page.getByRole("button", { name: "Start review" }).first().tap(), ".review-pick .pick-row", "animated"],
+      [() => page.locator(".review-pick").getByRole("button", { name: "Start review" }).tap(), ".review-q"],
+    ]);
   }],
   ["iPhone: rate 5 exercises", async (page) => measure(page, async () => {
     for (let i = 0; i < 5 && (await page.locator(".review-q").isVisible()); i++) {

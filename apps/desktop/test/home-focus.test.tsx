@@ -3,8 +3,9 @@ import { withRoot } from "./fixtures/root";
 import { quiet } from "./fixtures/stub";
 import { TooltipProvider } from "@radix-ui/react-tooltip";
 import { act, useState } from "react";
+import { dropAhead } from "../src/ahead";
 import { comingBackHome, Home } from "../src/Home";
-import { rememberToday } from "../src/ReviewPick";
+import { rememberToday, ReviewPick } from "../src/ReviewPick";
 import type { Item, Skill, Today } from "../src/ore";
 
 test("Home returns focus to a clicked source and falls back after skills load", () => withRoot(async (w, slot, root) => {
@@ -129,4 +130,22 @@ test("Home keeps review, waiting, goal and rest days ahead of a try, and leaves 
   expect(reads).toBe(0);
   await check({}, "Read something new");
   expect(reads).toBe(1);
+}));
+
+// F2329
+test("a skill that fresh numbers bring to What to review comes ticked, unless he has chosen", () => withRoot(async (w, slot, root) => {
+  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async () => [] } });
+  const skills = ["a", "b", "c"].map((id) => ({ id, name: id, color: "gray" })) as unknown as Skill[];
+  const show = (...due: string[]) => act(async () => root.render(
+    <TooltipProvider><ReviewPick today={{ skills: due.map((skill) => ({ skill, due: 1 })), no_skill_due: 0 } as unknown as Today} skills={skills} onStart={() => {}} onClose={() => {}} /></TooltipProvider>));
+  const ticks = () => [...document.querySelectorAll(".pick-row")].map((r) => r.getAttribute("aria-checked")).join();
+  await show("a", "b");
+  await show("a", "b", "c");
+  expect(ticks()).toBe("true,true,true");
+  await show("a", "b");
+  await act(async () => document.querySelector<HTMLElement>(".pick-row")!.click());
+  await show("a", "b", "c");
+  expect(ticks()).toBe("false,true,false");
+  await new Promise((r) => setTimeout(r, 0));
+  dropAhead();
 }));

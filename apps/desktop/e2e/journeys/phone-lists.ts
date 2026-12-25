@@ -4,7 +4,8 @@ import { AGENTS, fits44, journey, keyboardUp, PHONE_LIB, phoneSource, phoneWith,
 import { MAX_TYPE } from "../../src/phone/dynamic-type";
 
 journey("phone: Today still shows progress when the lists load before the goal (F1324)", async (page) => {
-  await page.addInitScript("window.__ORE_SLOW = { today: 1800 }");
+  // A first launch: later ones open on the last numbers Today read.
+  await page.addInitScript("window.__ORE_SLOW = { today: 1800 }; localStorage.removeItem('ore.today')");
   await page.reload();
   await page.locator(".home").waitFor();
   await page.locator(".phone-opening").waitFor({ state: "detached" });

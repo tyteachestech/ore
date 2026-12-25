@@ -12,6 +12,7 @@ import { endSession, openSessionId, readSessions, reopenSession, sessionMissed, 
 import { paths } from "../src/library.ts";
 import { setReviewSettings } from "../src/skills.ts";
 import { dueQueue, libraryStats, recordReview, undoReview } from "../src/study.ts";
+import { reviewOpening } from "../src/today.ts";
 import { tempLibrary } from "./helpers.ts";
 
 async function setup() {
@@ -604,6 +605,10 @@ describe("two sessions open at once (D76)", () => {
     await recordReview(lib, a.meta.id, { rating: 1, confidence: 1, session: old.id, now: new Date(2026, 5, 1, 21, 10) });
     // ⌘Q: no end receipt. Next morning:
     const now = new Date(2026, 5, 2, 8, 0);
+    // Review asks for its queue beside `session start`: a queue read first, the old session still open, is the same one.
+    expect(dueQueue(lib, now).some((e) => e.relearn)).toBe(true);
+    expect(dueQueue(lib, now, { start: true }).some((e) => e.relearn)).toBe(false);
+    expect(reviewOpening(lib, now, { start: true }).queue.some((e) => e.relearn)).toBe(false);
     const morning = await startSession(lib, now);
     expect(dueQueue(lib, now).some((e) => e.id === a.meta.id && e.relearn)).toBe(false);
     await endSession(lib, now, false, morning.id);
