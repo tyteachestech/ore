@@ -1,4 +1,4 @@
-import { Archive, ArrowLeft, BookOpen, CaretRight, Check, ListBullets, Pickaxe, Plus, Question as QuestionIcon, SidebarRight, Target, X } from "./icons";
+import { Archive, ArrowLeft, BookOpen, Check, ListBullets, Pickaxe, Plus, Question as QuestionIcon, SidebarRight, Target, X } from "./icons";
 import { createPortal } from "react-dom";
 import { PhoneSheet } from "./phone/PhoneSheet";
 import { ranked } from "./match";
@@ -202,9 +202,9 @@ export function SkillPage({ skill, sources, search, targets, blocked, onOpen, on
       tries={tries}
       onSub={onSub}
       head={(action, actions, body) => (
-        <Fold id="tries" title="Trying now" icon={PixelTry} tone="apply" action={action} actions={actions}>
+        <Section title="Trying now" icon={PixelTry} tone="apply" action={action} actions={actions}>
           {body}
-        </Fold>
+        </Section>
       )}
     />
   );
@@ -900,54 +900,23 @@ function initial(name: string): string {
   return [...new Intl.Segmenter().segment(name)][0]?.segment ?? "";
 }
 
-const FOLDS = "ore.skill-folds";
-function foldedIds(): string[] {
-  try {
-    const v: unknown = JSON.parse(load(FOLDS) ?? "[]");
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
-  } catch {
-    return [];
-  }
-}
-
-/** A section that folds to its header (Notion's toggle heading); folds are remembered for every skill. Its
- *  title is a folder tab, or with `menu` the tabs of its views; the caret at the far right folds it. `summary`
- *  stays in the header so a folded section still says what is in it. `actions`: its right-click menu (its
- *  create action), which unfolds it first, as its + does. */
-function Fold({ id, title, icon: I, tone, summary, summaryFolded = false, menu, action, actions = [], children }: { id: string; title: string; icon: typeof PixelBook; tone: string; summary?: ReactNode; summaryFolded?: boolean; menu?: ReactNode; action?: ReactNode; actions?: MenuAction[]; children: ReactNode }) {
-  // On the iPhone a section is a sheet's or the page's, always open (D438).
-  const [open, setOpen] = useState(() => PHONE || !foldedIds().includes(id));
-  const toggle = () => {
-    const next = !open;
-    setOpen(next);
-    const rest = foldedIds().filter((x) => x !== id);
-    save(FOLDS, JSON.stringify(next ? rest : [...rest, id]));
-  };
+/** A section of the side column. Its title is a folder tab, or with `menu` the tabs of its views. `actions`: its
+ *  right-click menu, the Mac's; on the iPhone they are the buttons in its head, and the menu library's own touch
+ *  timer opened it over a held row's menu (F46). */
+function Section({ title, icon: I, tone, menu, action, actions, children }: { title: string; icon: typeof PixelBook; tone: string; menu?: ReactNode; action?: ReactNode; actions: MenuAction[]; children: ReactNode }) {
   return (
-    // A section's right-click menu is the Mac's. On the iPhone its actions are the buttons in its head, and the
-    // menu library's own touch timer opened it over a held row's menu (F46).
-    <WithMenu actions={PHONE ? [] : actions.map((a) => ({ ...a, run: () => (open || toggle(), a.run()) }))}>
+    <WithMenu actions={PHONE ? [] : actions}>
     <section className="skill-card fold" data-tone={tone}>
       <div className="card-head">
-        {/* Picking a view of a folded section opens it, or the pick would show nothing. */}
-        <span className="card-title" onClickCapture={() => menu && !open && toggle()}>{menu ?? <HeadTab icon={I} tone={tone}>{title}</HeadTab>}</span>
-        {summary && !(summaryFolded && open) ? <span className="fold-sum">{summary}</span> : <span className="fold-fill" />}
-        {/* Its + adds into the body, so a folded card opens first, or the new row would be hidden. */}
-        {action && <span className="fold-action" onClickCapture={() => !open && toggle()}>{action}</span>}
-        {/* At the far right, past the section's actions (D226, Tyler 2026-11-12): beside the tabs it read as one more view. */}
-        {!PHONE && <Hint text={open ? "Fold" : "Unfold"}>
-          <button className="fold-head caret-only" aria-expanded={open} aria-label={`${open ? "Fold" : "Unfold"} ${title}`} onClick={toggle}>
-            <CaretRight className="caret" size={10} weight="bold" aria-hidden="true" />
-          </button>
-        </Hint>}
+        <span className="card-title">{menu ?? <HeadTab icon={I} tone={tone}>{title}</HeadTab>}</span>
+        <span className="fold-fill" />
+        {action}
       </div>
-      {open && <div className="fold-body">{children}</div>}
+      <div className="fold-body">{children}</div>
     </section>
     </WithMenu>
   );
 }
-
-
 
 /** `ore stats --skill`: the D23 numbers, strength and its growth line, read again when the library changes under the
  *  open page (an exercise retired in Review over it) and once a write to its `questions` saved (store.ts): a read
@@ -1287,8 +1256,7 @@ function ReadNext({ skill, shelf, onOpenSource, onAddSource, onMore }: { skill: 
   const more = shelf.toread.length - first.length;
   const rest: [string, string] | null = more > 0 ? ["toread", "Everything else to read"] : shelf.finished ? ["done", "Finished"] : shelf.archived ? ["archived", "Archived"] : null;
   return (
-    <Fold
-      id="read-next"
+    <Section
       title="Read next"
       icon={PixelBook}
       tone="read"
@@ -1313,7 +1281,7 @@ function ReadNext({ skill, shelf, onOpenSource, onAddSource, onMore }: { skill: 
           <span className="t">{rest[1]}</span>
         </button>
       )}
-    </Fold>
+    </Section>
   );
 }
 
@@ -1442,13 +1410,10 @@ function Questions({ skill, onMatches, onQuestion, onOpenSource, onAdded, notify
   /** The Answered tab is there once a question is answered; a search looks through both, so it shows one tab. */
   const byStatus = answered.length > 0 && !find;
   return (
-    <Fold
-      id="questions"
+    <Section
       title="Questions"
       icon={PixelQuestion}
       tone="question"
-      summary={open.length && !find ? `${open.length} open` : null}
-      summaryFolded
       menu={<HeadTabs label="Questions shown" tabs={byStatus ? QUESTION_TABS : QUESTION_TABS.slice(0, 1)} value={byStatus && showAnswered ? "answered" : "open"} onChange={(v) => setShowAnswered(v === "answered")} />}
       actions={[{ id: "search", label: "Search questions", run: () => setSearching(true) }, { id: "ask", label: "Add a question", run: () => setAsking(true) }]}
       action={<>
@@ -1502,7 +1467,7 @@ function Questions({ skill, onMatches, onQuestion, onOpenSource, onAdded, notify
       )}
       {(find ? true : byStatus && showAnswered) &&
         answered.map((q) => <QuestionRow key={q.id} q={q} skill={skill} onQuestion={onQuestion} onOpenSource={onOpenSource} onAdded={onAdded} onStatus={setStatus} onRemove={remove} onChanged={reload} onWriting={writing} notify={notify} />)}
-    </Fold>
+    </Section>
   );
 }
 

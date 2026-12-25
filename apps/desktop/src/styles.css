@@ -1785,18 +1785,9 @@ body:has(.hint) .full-text { display: none; }
 .q-ask { padding: 4px 8px 8px; }
 .q-ask .field { width: 100%; height: 32px; padding: 0 10px; }
 .ask-err { margin-top: 4px; color: var(--error); font-size: 12px; }
-.fold-head { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 30px; margin-left: -6px; padding: 0 6px; border-radius: 6px; text-align: left; }
-.fold-head:hover { background: var(--bg-hover); }
-.fold-action { display: contents; }
 /* A section's search (D203): the header's magnifying glass, opened into a field the height of the buttons beside it. */
 .head-search { flex: none; margin-left: 0; width: min(200px, 45%); height: 26px; padding: 0 8px; gap: 6px; }
-.fold-head .caret { flex: none; color: var(--faint); transform: rotate(90deg); transition: transform var(--t-1) ease; }
-.fold-head[aria-expanded="false"] .caret { transform: none; }
-/* The caret sits on the rule's start and the icon after it, as in a fold whose whole head is the button. */
-.fold-head.caret-only { flex: none; width: 30px; justify-content: center; margin: 0 -6px 0 0; padding: 0; }
-.fold-head.caret-only .caret { margin-top: 2px; }
 .fold-fill { flex: 1; }
-.fold-sum { margin-left: auto; display: flex; gap: 10px; color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fold-body { margin: 0 -6px; }
 .fold-body > .quiet { color: var(--faint); margin: 4px 8px; }
 /* His goal under the skill's name (D103, in place of the why), edited in place like a Notion page description;
@@ -4915,7 +4906,6 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .mac .skill-col.note-page .ProseMirror > :first-child { margin-top: 0; }
 .skill-rail-toggle { position: fixed; z-index: 6; top: 6px; right: 12px; color: var(--muted); }
 .mac.solo .skill-rail .skill-rail-lists { padding-bottom: 28px; }
-.mac .skill-rail .fold-head.caret-only { display: none; }
 .mac .skill-rail .forge-door { margin-right: -14px; }
 .mac .skill-rail .skill-card:is(:hover, :focus-within) .card-head :is(.icon-btn, .head-search) { opacity: 1; }
 .mac .skill-rail .try-now { position: relative; align-items: start; }
