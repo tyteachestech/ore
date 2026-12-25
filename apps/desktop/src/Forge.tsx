@@ -326,8 +326,9 @@ export function Did({ t, onSave, onClose, onAgain, skip, onEscape }: { t: Try; o
         }}
       />
       <div className="try-did-actions">
-        <Hint text="Keep using it: it stays the one you’re trying">
-          <button className="settings-btn" onClick={() => save(false)}>{skip ? "Save" : "Again"}</button>
+        {/* Save, not "Again": he looked for Save, and Again is Review's lowest rating (F2312). */}
+        <Hint text={<>{skip ? "Save how it went" : "Save: it stays the one you’re trying"} <kbd>↵</kbd></>}>
+          <button className="settings-btn" onClick={() => save(false)}>Save</button>
         </Hint>
         {canMine && (
           <Hint text="You can do this now: it becomes a tool beside your goal">

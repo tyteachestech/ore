@@ -62,7 +62,7 @@ journey("try it: 4 marks a technique, the Forge makes it the one he is trying, e
   if (!(await now.innerText()).includes("I sit down to edit")) throw new Error("the line lost its cue");
   await now.getByRole("checkbox", { name: "I did it" }).click();
   await page.getByLabel("How did it go?").fill("Faster this time");
-  await page.getByRole("button", { name: "Again" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByLabel("How did it go?").waitFor({ state: "detached" });
   await until("the second use is kept", async () => ((await ore("tries")) as { note?: string; uses?: unknown[] }[]).find((t) => t.note === PLAN)?.uses?.length === 2);
   // The third use: it can be his, and then it is a tool beside the goal.
@@ -203,6 +203,7 @@ journey("forge: ⌘Z while a plan edit is still being written takes back that ed
 });
 
 journey("forge: Again pressed twice while its use is being saved keeps one use (Codex UX sweep)", async (page) => {
+  // The button reads Save since F2312; the title keeps the guard phrase of F460.
   const id = await newTry(page, "Creativity", "Write three bad first lines");
   try {
     const go = page.getByRole("button", { name: "Try this now" });
@@ -210,7 +211,7 @@ journey("forge: Again pressed twice while its use is being saved keeps one use (
     await page.getByRole("button", { name: "I did it" }).first().click();
     await page.getByLabel("How did it go?").fill("Two were usable.");
     await hold(page, "tried");
-    const again = page.getByRole("button", { name: "Again" });
+    const again = page.getByRole("button", { name: "Save", exact: true });
     await again.click();
     await until("the use's write is out", () => isHeld(page, "tried"));
     await again.click({ timeout: 1000 }).catch(() => {});
