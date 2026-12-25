@@ -1,0 +1,2337 @@
+{
+  "eval": "grade",
+  "date": "2026-12-25T19:14:38.364Z",
+  "cases": 143,
+  "sets": [
+    "grade-saf.json",
+    "grade-scientsbank.json"
+  ],
+  "set": "7543787e",
+  "baseline": {
+    "correct": 104,
+    "total": 143
+  },
+  "runs": [
+    {
+      "vendor": "claude",
+      "model": "claude-opus-5-5",
+      "prompt_version": "grade@6",
+      "accuracy": 0.8671328671328671,
+      "ci95": [
+        0.8017929261584589,
+        0.9132632976909134
+      ],
+      "kappa": 0.678,
+      "correct": 124,
+      "total": 143,
+      "false_pass": 11,
+      "false_fail": 8,
+      "by_level": {
+        "saf correct": "16/20",
+        "saf partial": "13/20",
+        "saf incorrect": "19/20",
+        "seb correct": "16/20",
+        "seb contradictory": "20/20",
+        "seb incomplete": "17/20",
+        "seb irrelevant": "20/20",
+        "seb non_domain": "3/3"
+      },
+      "errors": 0,
+      "wall_s": 223.7,
+      "median_ms": 5733,
+      "cost_usd": 2.654031399999999,
+      "input_tokens": 351244,
+      "output_tokens": 63591,
+      "cases": [
+        {
+          "id": "saf-99b483a5",
+          "level": "saf correct",
+          "label": "right",
+          "rating": 3,
+          "got": "right",
+          "correct": true,
+          "feedback": "The reason for dropping at F is unfinished: it should say that F's other neighbors D, E and G don't use F as their next hop to A. The neighbor list for F is mistyped as 'F / E / G'; it should be D / E / G. All seven packets, the hop grouping and the forward/drop decisions match the model answer, and the reasons for dropping at D and H are right. Finish the reason for (C, F, drop): F's remaining neighbors D, E and G don't use F as their next hop to A, so RPB sends them nothing.",
+          "ms": 8256,
+          "usage": {
+            "input_tokens": 2847,
+            "output_tokens": 637,
+            "cost_usd": 0.0255318,
+            "context_tokens": 2847
+          }
+        },
+        {
+          "id": "saf-e4b1b84d",
+          "level": "saf correct",
+          "label": "right",
+          "rating": 2,
+          "got": "wrong",
+          "correct": false,
+          "feedback": "The weakness is muddled. Saying that non-persistent mode 'could further strain the hardware' is not a clear drawback of CSMA/CD, and the claim isn't explained. Missing a real weakness of CSMA/CD under high load: collisions and backoff become frequent, throughput falls and delay is unbounded. Other valid weaknesses: the minimum frame size and limits on cable length. CSMA/CD is a sensible choice, and both of your reasons hold up: aborting a transmission when a collision is detected wastes less channel time, and nodes can be added without any central coordination. For the weakness, use a real limitation, such as frequent collisions and backoff at high load, which lower throughput and leave delay unbounded, instead of the unclear point about non-persistent mode straining the hardware.",
+          "ms": 8052,
+          "usage": {
+            "input_tokens": 2818,
+            "output_tokens": 644,
+            "cost_usd": 0.0254398,
+            "context_tokens": 2818
+          }
+        },
+        {
+          "id": "saf-23b63cac",
+          "level": "saf correct",
+          "label": "right",
+          "rating": 3,
+          "got": "right",
+          "correct": true,
+          "feedback": "Describing extension headers as 'important for IP routing' is imprecise: they carry optional network-layer information, and most are ignored by routers along the path (only Hop-by-Hop is processed by every router). Your location is right, and the main advantage (new options can be added without changing the fixed header) is correct. Make the definition more precise: extension headers carry optional network-layer information, not routing information. Intermediate routers mostly skip them, apart from Hop-by-Hop, and that skipping is another reason processing is faster than with IPv4 options.",
+          "ms": 5682,
+          "usage": {
+            "input_tokens": 2537,
+            "output_tokens": 460,
+            "cost_usd": 0.0195118,
+            "context_tokens": 2537
+          }
+        },
+        {
+          "id": "saf-2a7786c9",
+          "level": "saf correct",
+          "label": "right",
+          "rating": 3,
+          "got": "right",
+          "correct": true,
+          "feedback": "Property is described as 'minimum possible edges' and never states the key point outright: the tree has no loops, so there is exactly one path between any pair of nodes You covered the Link State Routing changes correctly: add group membership to the link state packets, then have each router build the tree once it has the full topology. For the property, say directly that a spanning tree has no loops and only one path between any two nodes. That is the reason no duplicate packets get forwarded.",
+          "ms": 6564,
+          "usage": {
+            "input_tokens": 2670,
+            "output_tokens": 467,
+            "cost_usd": 0.0207158,
+            "context_tokens": 2670
+          }
+        },
+        {
+          "id": "saf-73417bd9",
+          "level": "saf correct",
+          "label": "right",
+          "rating": 3,
+          "got": "right",
+          "correct": true,
+          "feedback": "Connection-oriented service: didn't mention that it provides flow control Unconfirmed service: didn't say outright that data can be lost (only that both sides assume nothing is missing) You named all three classes and got the main differences right: ACK or no ACK, timeout and retransmit causing duplicates and sequence errors, and the three phases. To make it complete, say that connection-oriented service adds flow control and that unconfirmed service can lose data, and write \"no sequencing errors\" rather than just \"no errors\".",
+          "ms": 5838,
+          "usage": {
+            "input_tokens": 2795,
+            "output_tokens": 565,
+            "cost_usd": 0.023675799999999997,
+            "context_tokens": 2795
+          }
+        },
+        {
+          "id": "saf-2c921d86",
+          "level": "saf correct",
+          "label": "right",
+          "rating": 2,
+          "got": "wrong",
+          "correct": false,
+          "feedback": "Trade-off for asynchronous mode not stated: simple and cheap, but low transmission rate Trade-off for synchronous mode not stated: more complex, but higher transmission rate Doesn't say that synchronous mode needs sender and receiver to stay synchronized You described the structure of both modes correctly: a start and stop bit around each byte, versus several bytes in one frame marked by SYN flags. To complete the answer, add the trade-offs: asynchronous is simple and cheap but slow, while synchronous is more complex and faster and needs the sender and receiver to stay synchronized.",
+          "ms": 6734,
+          "usage": {
+            "input_tokens": 2492,
+            "output_tokens": 556,
+            "cost_usd": 0.0210718,
+            "context_tokens": 2492
+          }
+        },
+        {
+          "id": "saf-cdc3b25e",
+          "level": "saf correct",
+          "label": "right",
+          "rating": 3,
+          "got": "right",
+          "correct": true,
+          "feedback": "Doesn't mention that synchronous transmission requires sender and receiver to be synchronized Doesn't mention that frames are delimited by SYN characters or flags You have the core contrast: in asynchronous mode each character stands alone between a start bit and a stop bit, while synchronous mode groups characters into frames and is more complex but faster. To make it complete, add that synchronous mode needs the sender and receiver clocks kept in sync, and that frames are marked by SYN characters or flags.",
+          "ms": 5314,
+          "usage": {
+            "input_tokens": 2474,
+            "output_tokens": 445,
+            "cost_usd": 0.0187078,
+            "context_tokens": 2474
+          }
+        },
+        {
+          "id": "saf-746f2c89",
+          "level": "saf correct",
+          "label": "right",
+          "rating": 3,
+          "got": "right",
+          "correct": true,
+          "feedback": "Definition doesn't say clearly that extension headers extend the fixed IPv6 header with optional network-layer information; most of them are not processed by intermediate devices. You placed extension headers correctly between the fixed header and the payload, and you gave a valid main advantage: new options can be added without changing the fixed header. To tighten the definition, say they are optional network-layer headers that extend the fixed header, and that routers mostly skip them (Hop-by-Hop is the exception), unlike IPv4 options.",
+          "ms": 6617,
+          "usage": {
+            "input_tokens": 2544,
+            "output_tokens": 557,
+            "cost_usd": 0.0215078,
+            "context_tokens": 2544
+          }
+        },
+        {
+          "id": "saf-8b53925e",
+          "level": "saf correct",
+          "label": "right",
+          "rating": 3,
+          "got": "right",
+          "correct": true,
+          "feedback": "Method 2: the stored SeqNo information must stay reliably available even after end systems are switched off or crash Method 3: no mention that the SeqNo basically never resets (a large range, e.g. 48 bit), or that the range has to be sized to the packet rate and packet lifetime You name all three methods correctly and give each a valid advantage and disadvantage, and the well-known TSAP problem is clearly explained. To complete it, add that the connection SeqNo state has to survive an end system shutting down or crashing. Also say that per-PDU sequence numbers practically never wrap, and that the size of the number range depends on the packet rate and how long a packet can live in the network.",
+          "ms": 9681,
+          "usage": {
+            "input_tokens": 2868,
+            "output_tokens": 724,
+            "cost_usd": 0.0274398,
+            "context_tokens": 2868
+          }
+        },
+        {
+          "id": "saf-7ac51695",
+          "level": "saf correct",
+          "label": "right",
+          "rating": 3,
+          "got": "right",
+          "correct": true,
+          "feedback": "Doesn't mention that DHCP has largely replaced RARP and BOOTP Your definition and the list of uses match the model answer: central IP address assignment, simpler setup, manual and automatic assignment, and extra settings like DNS, netmask and default router. You could also say that a DHCP server hands out addresses dynamically to each device, and that DHCP has largely replaced RARP and BOOTP.",
+          "ms": 5870,
+          "usage": {
+            "input_tokens": 2519,
+            "output_tokens": 481,
+            "cost_usd": 0.0197878,
+            "context_tokens": 2519
+          }
+        },
+        {
+          "id": "saf-09ea7603",
+          "level": "saf correct",
+          "label": "right",
+          "rating": 2,
+          "got": "wrong",
+          "correct": false,
+          "feedback": "Second reason is muddled: it credits the small local network of 3 users, when the real reason is the perfect clocks, which rule out clock drift. Doesn't say that self-clocking / clock recovery isn't needed, which is the property binary encoding lacks. Binary encoding is the right choice, and the bandwidth reason is correct: it carries a full bit per baud, which matters on a congested link. For the second reason, tie it to the perfect clocks: they mean no clock drift, so you don't need the self-clocking that Manchester-style encodings provide. The number of users isn't what makes binary encoding safe here.",
+          "ms": 8502,
+          "usage": {
+            "input_tokens": 2502,
+            "output_tokens": 681,
+            "cost_usd": 0.0236518,
+            "context_tokens": 2502
+          }
+        },
+        {
+          "id": "saf-1d29fe5a",
+          "level": "saf correct",
+          "label": "right",
+          "rating": 3,
+          "got": "right",
+          "correct": true,
+          "feedback": "Bandwidth advantage stated only vaguely; not quantified (1 bit per baud vs 0.5 for Manchester) or tied to the congested network Your choice of Binary Encoding and the clock argument are right: with perfect clocks, Manchester's self-clocking adds nothing. To make the bandwidth reason precise, say that Binary sends one bit per baud while Manchester sends only half a bit, and that this matters because the links are congested.",
+          "ms": 5982,
+          "usage": {
+            "input_tokens": 2568,
+            "output_tokens": 501,
+            "cost_usd": 0.020579800000000002,
+            "context_tokens": 2568
+          }
+        },
+        {
+          "id": "saf-0b6061ac",
+          "level": "saf correct",
+          "label": "right",
+          "rating": 4,
+          "got": "right",
+          "correct": true,
+          "feedback": "Correct: the diameter shrinks by the same factor of ten, for example from about 300 m to about 30 m. That's because the minimum frame now takes a tenth as long to send, so a collision has to be detected over a tenth of the distance.",
+          "ms": 4476,
+          "usage": {
+            "input_tokens": 2316,
+            "output_tokens": 267,
+            "cost_usd": 0.013883799999999998,
+            "context_tokens": 2316
+          }
+        },
+        {
+          "id": "saf-068aa7ba",
+          "level": "saf correct",
+          "label": "right",
+          "rating": 4,
+          "got": "right",
+          "correct": true,
+          "feedback": "You named four correct objectives, each with a short reason: supporting billions of end-systems through longer addresses, coexisting with IPv4, using extension headers so the protocol can change later, and simplifying processing with a simpler header. To cover more, you could add smaller routing tables, better security, quality of service through the flow label and traffic class, multicasting, and mobility.",
+          "ms": 6457,
+          "usage": {
+            "input_tokens": 2497,
+            "output_tokens": 353,
+            "cost_usd": 0.0170518,
+            "context_tokens": 2497
+          }
+        },
+        {
+          "id": "saf-8a0857f0",
+          "level": "saf correct",
+          "label": "right",
+          "rating": 3,
+          "got": "right",
+          "correct": true,
+          "feedback": "Doesn't mention that DHCP largely replaced RARP and BOOTP Default router (gateway) is missing from the list of extra parameters Your answer covers the main points: a server assigns IP addresses automatically, manual assignment is still possible, setting up end systems gets simpler, and extra settings like the name server and subnet mask are handed out too. To make it complete, add that DHCP largely replaced RARP and BOOTP, and include the default router among the settings it provides.",
+          "ms": 8463,
+          "usage": {
+            "input_tokens": 2580,
+            "output_tokens": 695,
+            "cost_usd": 0.0245558,
+            "context_tokens": 2580
+          }
+        },
+        {
+          "id": "saf-91c288d2",
+          "level": "saf correct",
+          "label": "right",
+          "rating": 4,
+          "got": "right",
+          "correct": true,
+          "feedback": "You named all three classes and got each difference right: whether there are ACKs, whether data can be lost, how retransmission leads to duplicates and sequence errors, flow control, and the connect/transfer/disconnect phases. The only small gap is under unconfirmed connectionless, where you could say outright that there is no acknowledgement and data can be lost, rather than leaving it implied by \"no feedback\".",
+          "ms": 5316,
+          "usage": {
+            "input_tokens": 2641,
+            "output_tokens": 380,
+            "cost_usd": 0.0187438,
+            "context_tokens": 2641
+          }
+        },
+        {
+          "id": "saf-9bfa0279",
+          "level": "saf correct",
+          "label": "right",
+          "rating": 4,
+          "got": "right",
+          "correct": true,
+          "feedback": "Your answer is correct and your reasoning holds up: with the same minimum frame size, sending a frame takes a tenth as long, while the signal's round-trip time over the cable stays the same, so the diameter has to shrink to a tenth (about 300 m down to 30 m). One wording fix: say \"shrinks by a factor of 10\" or \"shrinks to 1/10\", not \"decreases by a factor of 1/10\".",
+          "ms": 5802,
+          "usage": {
+            "input_tokens": 2413,
+            "output_tokens": 438,
+            "cost_usd": 0.0180798,
+            "context_tokens": 2413
+          }
+        },
+        {
+          "id": "saf-378f95bc",
+          "level": "saf correct",
+          "label": "right",
+          "rating": 3,
+          "got": "right",
+          "correct": true,
+          "feedback": "Doesn't say the sender keeps control of the channel for the whole burst Gives the purpose as increasing CSMA/CD distance instead of reducing overhead when sending small frames You have the core idea, combining several frames into one transmission, plus the right advantage (better efficiency than padding with carrier extension) and disadvantage (frames have to wait to be sent). To sharpen it, say the sender holds the channel for the whole burst without releasing it, and that the main goal is to cut the overhead of sending small frames.",
+          "ms": 6445,
+          "usage": {
+            "input_tokens": 2454,
+            "output_tokens": 527,
+            "cost_usd": 0.0201878,
+            "context_tokens": 2454
+          }
+        },
+        {
+          "id": "saf-24ed4eb8",
+          "level": "saf correct",
+          "label": "right",
+          "rating": 3,
+          "got": "right",
+          "correct": true,
+          "feedback": "RPF: doesn't say the packet goes to all neighbours except the one it came in on RPB: doesn't say how a node learns which neighbours route through it (by watching unicast traffic, so it knows which spanning-tree edges it is on) You have the purpose and the forwarding rule right for both: RPF checks whether the packet came in over the best path back to the source, and RPB forwards only to neighbours whose best path to the source runs through this node. Two things would tighten it: say that RPF forwards on every line except the one the packet arrived on, and say that in RPB a node learns which neighbours route through it by watching unicast traffic.",
+          "ms": 8226,
+          "usage": {
+            "input_tokens": 2857,
+            "output_tokens": 631,
+            "cost_usd": 0.025491800000000002,
+            "context_tokens": 2857
+          }
+        },
+        {
+          "id": "saf-86d18c40",
+          "level": "saf correct",
+          "label": "right",
+          "rating": 1,
+          "got": "wrong",
+          "correct": false,
+          "feedback": "Missing the core problem: a receiver that can't tell a duplicate from a valid packet may act on the same information twice Network overload is a side effect of retransmission, not the reason duplicates are a problem The main problem is at the receiver, not the network: if it can't tell a duplicate from the original packet, it may process the same data twice, for example running a command or recording a transaction twice. Extra traffic is a separate and smaller concern.",
+          "ms": 5007,
+          "usage": {
+            "input_tokens": 2302,
+            "output_tokens": 323,
+            "cost_usd": 0.0148918,
+            "context_tokens": 2302
+          }
+        },
+        {
+          "id": "saf-b1c313aa",
+          "level": "saf partial",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Reason 1 is flawed: having 20 stations does not by itself call for random access, and random access does badly under the high channel load described here. The reasons don't connect to the scenario. Nothing covers expandability (stations can join without reconfiguration), low cost or simple hardware, or throughput compared to ALOHA. Collision detection, the part that makes CSMA/CD distinct (aborting early after a collision saves channel time), is never mentioned. CSMA/CD is a reasonable choice, and \"no maximum waiting time\" is a valid weakness. Your reasons are weak, though: \"20 systems, so random access\" doesn't follow, and it ignores the high load. Give at least one advantage tied to the scenario, such as easy expansion without reconfiguration, cheap hardware, or collision detection saving channel time compared to ALOHA.",
+          "ms": 8804,
+          "usage": {
+            "input_tokens": 2686,
+            "output_tokens": 729,
+            "cost_usd": 0.0260838,
+            "context_tokens": 2686
+          }
+        },
+        {
+          "id": "saf-e0e9a43e",
+          "level": "saf partial",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "The M/M/1/N blocking-probability formula is never given: P_B = (1−ρ)ρ^N / (1−ρ^(N+1)). This is the step the question asks you to justify. The blocking probability value is wrong. With ρ=0.9 and N=10, P_B ≈ 0.0508, not 0.0457, so the expected time is about 56.95 s, not 57.26 s. The arithmetic doesn't agree with itself: 1 − 0.457324 is 0.5427, not 0.9543. It doesn't say why 'fewer than 10 packets' is the same as 'the buffer is not full', which is why you can use 1 − P_B. Your method is right: find the chance the buffer isn't full (1 − P_B) and multiply it by 60 s. But you need to write out the M/M/1/N blocking formula and get its value right. With ρ=0.9 and N=10, P_B ≈ 0.0508, which gives about 56.95 s.",
+          "ms": 12624,
+          "usage": {
+            "input_tokens": 2871,
+            "output_tokens": 1145,
+            "cost_usd": 0.0358838,
+            "context_tokens": 2871
+          }
+        },
+        {
+          "id": "saf-4c290bd0",
+          "level": "saf partial",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "The benefit you gave (stations reach each other transparently) is a property of transparent bridges in general, not a benefit of forwarding with the table; the expected benefit is selective forwarding instead of flooding, which means less duplication, less congestion and better bandwidth use. Missing that entries are timestamped so old entries can be updated or purged. Missing that the table starts empty, so frames are flooded at first. You described the table contents, learning from source addresses in promiscuous mode, and the lookup-or-flood forwarding correctly. For the benefit, name what the table gains you: frames go out only on the needed LAN instead of being flooded, which cuts duplicate traffic and congestion. Also add that entries are timestamped so old ones get purged.",
+          "ms": 6922,
+          "usage": {
+            "input_tokens": 2749,
+            "output_tokens": 559,
+            "cost_usd": 0.0231878,
+            "context_tokens": 2749
+          }
+        },
+        {
+          "id": "saf-58bfe839",
+          "level": "saf partial",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Applies RPF (flood on every link except the incoming one and check on arrival) instead of RPB: in RPB a node sends only to neighbors that use it as their next hop to A, so packets like (B, C), (C, B), (C, D), (C, E), (D, C), (D, F), (E, C), (E, F), (F, …) and (G, F) are never sent. (A, D) should be drop: neither of D's other neighbors, C and F, uses D as its next hop to A. (C, F) should be drop: none of F's other neighbors, D, E and G, uses F as its next hop to A. 'Already received' is not the drop reason in RPB. A packet is dropped when the receiver has no neighbor that uses it as the next hop to A. You got the B→E→G→H chain and the drop at H right, but the rest is Reverse Path Forwarding. In RPB a node sends only to neighbors that use it as their next hop to A, and it drops a packet when no such neighbor exists. Under that rule both (A, D) and (C, F) are drops, and most of your hop-2 and hop-3 packets are never sent at all.",
+          "ms": 12932,
+          "usage": {
+            "input_tokens": 3087,
+            "output_tokens": 1060,
+            "cost_usd": 0.0359118,
+            "context_tokens": 3087
+          }
+        },
+        {
+          "id": "saf-f45994b9",
+          "level": "saf partial",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Slow start: doesn't say cwnd goes up by one for each acknowledged segment; 'langsam erhöht' leaves out the actual rule Slow start: doesn't say ss_thresh stays the same in this phase Slow start: says cwnd grows until congestion happens, but it grows by one per ACK only until it reaches ss_thresh, and after that it grows more slowly Phase 2 is right: ss_thresh is set to cwnd/2, then cwnd goes back to 1. For slow start, add that cwnd goes up by one for each acknowledged segment while ss_thresh stays the same, and that this lasts until cwnd reaches ss_thresh, not until congestion happens. After that, cwnd grows more slowly.",
+          "ms": 7926,
+          "usage": {
+            "input_tokens": 2625,
+            "output_tokens": 748,
+            "cost_usd": 0.0259758,
+            "context_tokens": 2625
+          }
+        },
+        {
+          "id": "saf-55878e05",
+          "level": "saf partial",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Purpose is stated as preventing multicast routing loops; it is actually to broadcast with fewer duplicate packets than flooding False belief: RPF uses a table of routers the packet has already visited. Actually each node checks its unicast routing table to see whether packet from S arrived via the neighbor N it would itself use to reach S Missing: if the check passes, forward to all neighbors except N; otherwise discard RPB is described as forwarding toward routers on the shortest path to the origin. Actually nodes learn from unicast traffic which spanning-tree (best-path) edges they are on and forward only on those edges, excluding the incoming one RPF doesn't keep a list of visited routers. The node checks its own unicast routing table to see if the packet from S came in on the link it would use to send to S. If so, it forwards the packet on all other links; if not, it drops it. For RPB, add that nodes watch unicast traffic to learn which best-path (spanning-tree) edges they're on and forward only on those edges. The purpose is fewer duplicates than flooding.",
+          "ms": 9797,
+          "usage": {
+            "input_tokens": 2713,
+            "output_tokens": 816,
+            "cost_usd": 0.028039800000000004,
+            "context_tokens": 2713
+          }
+        },
+        {
+          "id": "saf-511a59eb",
+          "level": "saf partial",
+          "label": "wrong",
+          "rating": 3,
+          "got": "right",
+          "correct": false,
+          "feedback": "cwnd doubles once per round trip (it grows by one for each ACK), not after each individual ACK Doesn't say that ss_thresh stays the same during slow start You named both phases and got the main behavior right: cwnd grows fast up to ss_thresh, then grows by one at a time, and on congestion ss_thresh is set to cwnd/2 and cwnd goes back to 1. To make it precise, say that cwnd grows by one per ACK, so it doubles once per round trip rather than per ACK, and that ss_thresh doesn't change during slow start.",
+          "ms": 6993,
+          "usage": {
+            "input_tokens": 2567,
+            "output_tokens": 582,
+            "cost_usd": 0.0221918,
+            "context_tokens": 2567
+          }
+        },
+        {
+          "id": "saf-891c052c",
+          "level": "saf partial",
+          "label": "wrong",
+          "rating": 3,
+          "got": "right",
+          "correct": false,
+          "feedback": "False belief: that extension headers make the header smaller and leave more room for payload. The IPv6 fixed header is 40 bytes, and extension headers still take up packet space. The speed gain is explained wrongly. It comes from routers ignoring most extension headers (all except Hop-by-Hop), while IPv4 routers process options at every hop. You have the definition and the location right (between the fixed header and the transport-layer header). Being able to add new options without changing the fixed header is a fully correct advantage on its own. Drop the \"smaller header, more payload space\" reasoning. The real speed benefit is that intermediate routers skip most extension headers (all except Hop-by-Hop), while IPv4 routers process options at every hop.",
+          "ms": 8377,
+          "usage": {
+            "input_tokens": 2620,
+            "output_tokens": 693,
+            "cost_usd": 0.024835799999999998,
+            "context_tokens": 2620
+          }
+        },
+        {
+          "id": "saf-f3ca8adf",
+          "level": "saf partial",
+          "label": "wrong",
+          "rating": 3,
+          "got": "right",
+          "correct": false,
+          "feedback": "Doesn't say that a DHCP server assigns addresses dynamically Doesn't name the practical uses: it makes installing and configuring end systems simpler, and it supports both manual and automatic address assignment Doesn't give examples of the extra parameters (DNS server, netmask, default router) Doesn't mention that DHCP largely replaced RARP and BOOTP Your core definition is right: DHCP is a protocol that gives devices on an IP network an IP address and other settings. To answer the \"used for\" part fully, add that a DHCP server hands these out dynamically. Also say it makes setting up end systems simpler, supports both manual and automatic assignment, and can supply the DNS server, netmask and default router.",
+          "ms": 7814,
+          "usage": {
+            "input_tokens": 2468,
+            "output_tokens": 574,
+            "cost_usd": 0.021239799999999996,
+            "context_tokens": 2468
+          }
+        },
+        {
+          "id": "saf-33fb973f",
+          "level": "saf partial",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Congestion avoidance is described as the loss reaction (halve ss_thresh, reset cwnd to 1) rather than as the phase where cwnd grows slowly after reaching ss_thresh The linear growth in congestion avoidance (e.g. +1 per RTT, once all sent segments are acknowledged) is not stated; only 'much slower' appears, and it is placed under slow start Does not say that slow-start growth is exponential (cwnd roughly doubles each RTT) Does not say the loss reaction (ss_thresh = cwnd/2, cwnd = 1) applies in both phases You have slow start right: cwnd goes up by one per ACK until it reaches ss_thresh or a loss happens, and you have the loss reaction (ss_thresh = cwnd/2, cwnd reset to 1). Fix the second phase: congestion avoidance is when cwnd ≥ ss_thresh and cwnd grows linearly (about +1 per RTT). The halving and reset is what happens on loss in either phase, not what defines congestion avoidance.",
+          "ms": 8568,
+          "usage": {
+            "input_tokens": 2860,
+            "output_tokens": 710,
+            "cost_usd": 0.027095800000000003,
+            "context_tokens": 2860
+          }
+        },
+        {
+          "id": "saf-1cc46e82",
+          "level": "saf partial",
+          "label": "wrong",
+          "rating": 4,
+          "got": "right",
+          "correct": false,
+          "feedback": "Your answer covers all three parts. Extension headers are optional additions to the main header, and they sit between the main header and the payload. You also gave an accepted advantage: new headers can be added later without changing the fixed header. You could also mention that routers along the path ignore most extension headers (except Hop-by-Hop), while IPv4 routers process every option, so IPv6 forwarding is faster.",
+          "ms": 6571,
+          "usage": {
+            "input_tokens": 2510,
+            "output_tokens": 462,
+            "cost_usd": 0.0193358,
+            "context_tokens": 2510
+          }
+        },
+        {
+          "id": "saf-e50cea44",
+          "level": "saf partial",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Purpose is missing: both are ways to broadcast with fewer duplicate packets than flooding. Loop-free multicast and anti-spoofing are other uses, not the point here. Wrong belief: RPB is not 'used to check if the set of shortest paths forms a spanning tree'. The RPB mechanism is muddled. Nodes watch unicast traffic to learn which best paths (spanning-tree edges) they lie on, then forward only on those edges, never back on the incoming line. Wrong belief: in RPB, a packet that took the best route is not sent back toward the source. Your RPF part is right: forward to all neighbours except the incoming one only if the packet came in on the link you'd use to reach the source, and drop it otherwise. You're missing the shared purpose, which is cutting duplicate packets compared with flooding. Also redo RPB: nodes learn from unicast traffic which spanning-tree edges they're on and forward only over those, except the incoming edge.",
+          "ms": 8129,
+          "usage": {
+            "input_tokens": 2884,
+            "output_tokens": 701,
+            "cost_usd": 0.0271078,
+            "context_tokens": 2884
+          }
+        },
+        {
+          "id": "saf-97e3683c",
+          "level": "saf partial",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Property is missing: a spanning tree has exactly one path between any pair of nodes (no loops, yet it reaches every node), so packets aren't duplicated. Wrong belief: the appeal is not that 'subnets of subnets can be displayed'. Not stated clearly: multicast group membership is added to the link state packets themselves. Missing: once full topology and group info are flooded, each node computes the tree locally (e.g. with Prim or Kruskal). The property you gave isn't the right one. The key point is that a spanning tree reaches every node with no loops and only one path between any two nodes, so no duplicate packets get sent. Your link state part is roughly right. To finish it, say that each IS adds its group membership to its link state packets, and that once everything has been flooded, each node computes the multicast tree locally, for example with Prim or Kruskal.",
+          "ms": 7758,
+          "usage": {
+            "input_tokens": 2661,
+            "output_tokens": 603,
+            "cost_usd": 0.0233638,
+            "context_tokens": 2661
+          }
+        },
+        {
+          "id": "saf-fd8bbe71",
+          "level": "saf partial",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Applies Reverse Path Forwarding rather than RPB: in RPB a node sends only to neighbors that use it as their next hop to A, so packets like (B, C), (C, D), (C, E), (D, F), (E, F), (F, E), (F, G) are never sent (A, D) should be a drop: D's remaining neighbors C and F don't use D as next hop to A, so D forwards nothing (C, F) should be a drop: F's remaining neighbors D, E, G don't use F as next hop (G, H) should be a drop: H's only link is the one the packet came in on Drop reasons are about the receiver's path to A (RPF logic). In RPB the reason is that no further neighbor uses this node as next hop This answer describes Reverse Path Forwarding: packets go out on every link and receivers drop the ones that didn't arrive on their best path to A. In RPB, a node sends only to neighbors that use it as their next hop to A, so only A→B, A→C, A→D, B→E, C→F, E→G and G→H are sent. D, F and H drop because none of their other neighbors route to A through them.",
+          "ms": 10104,
+          "usage": {
+            "input_tokens": 2958,
+            "output_tokens": 805,
+            "cost_usd": 0.029779800000000002,
+            "context_tokens": 2958
+          }
+        },
+        {
+          "id": "saf-d320327c",
+          "level": "saf partial",
+          "label": "wrong",
+          "rating": 3,
+          "got": "right",
+          "correct": false,
+          "feedback": "The formula for P(B) uses 0.3 for tails; it should be 0.4 (your 1.38% result is correct, so the formula just doesn't match it) A contains C (exactly three H's) plus the 4-, 5- and 6-H cases, not B P(C) = 20 × 0.013824 ≈ 27.65%, not 27.63% Saying B is '1 of 64 combinations' suggests the outcomes are equally likely, which they aren't when p = 0.6 Your order B → C → A is right, and your probabilities (about 1.38%, 27.6%, 82.08%) back it up. Fix the details: tails have probability 0.4, not 0.3, and A is C plus the 4-, 5- and 6-H cases. Also, the 64 sequences aren't equally likely, so count them and weight each one by 0.6^k·0.4^(6−k).",
+          "ms": 7748,
+          "usage": {
+            "input_tokens": 3093,
+            "output_tokens": 621,
+            "cost_usd": 0.0271798,
+            "context_tokens": 3093
+          }
+        },
+        {
+          "id": "saf-86e6b9ad",
+          "level": "saf partial",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "The benefit is wrong: the table's benefit is selective forwarding instead of flooding, which means less unnecessary duplication and congestion and better bandwidth use, not higher reliability. Timestamps on entries, used to refresh or purge stale entries, are not mentioned. The drop rule is muddled: a frame is dropped when the destination's port matches the port it arrived on, not when the source address and destination are identical. You have the table contents (MAC to port), learning from source addresses and flooding unknown destinations right. Fix the benefit: selective forwarding cuts unnecessary flooding and congestion and uses bandwidth better. Also add that entries are timestamped so old ones get purged, and say the drop happens when the destination's port is the same port the frame arrived on.",
+          "ms": 6612,
+          "usage": {
+            "input_tokens": 2747,
+            "output_tokens": 561,
+            "cost_usd": 0.023211799999999998,
+            "context_tokens": 2747
+          }
+        },
+        {
+          "id": "saf-f1c2ba02",
+          "level": "saf partial",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "The property is never named: a spanning tree has exactly one path between any two nodes (no loops, all nodes included), so packets aren't duplicated. Doesn't say that once group info is flooded with the link state packets, each node has the full topology plus group membership and builds the multicast tree locally (e.g. with Prim or Kruskal). Reverse Path Forwarding with pruning answers a different question, not the Link State modification that was asked about. You got the main change to Link State Routing: put multicast group information into the link state packets. To complete it, name the property, a single unique path between every pair of nodes with no loops so no duplicate packets, and add that each node then computes the tree locally from the complete topology and group information.",
+          "ms": 7915,
+          "usage": {
+            "input_tokens": 2630,
+            "output_tokens": 499,
+            "cost_usd": 0.0210358,
+            "context_tokens": 2630
+          }
+        },
+        {
+          "id": "saf-8b92b2a5",
+          "level": "saf partial",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "False belief: you named a short interval between two sender frames as the requirement. Piggybacking means putting the acknowledgement into an outgoing data frame. It does not mean answering two frames with one ACK, which is a cumulative ACK. The buffer sentence is incomplete and confused. The actual point is that frames need an extra header field to carry the acknowledgement. You got the key requirement right: the connection has to be duplex, meaning two-way. But you put the short gap between frames first and called it the requirement, and that describes combining ACKs, not piggybacking. Drop it, and say that frames need an extra field to carry the ACK alongside the data going the other way.",
+          "ms": 9493,
+          "usage": {
+            "input_tokens": 2426,
+            "output_tokens": 728,
+            "cost_usd": 0.0239838,
+            "context_tokens": 2426
+          }
+        },
+        {
+          "id": "saf-c0495c36",
+          "level": "saf partial",
+          "label": "wrong",
+          "rating": 3,
+          "got": "right",
+          "correct": false,
+          "feedback": "Says equal frame sizes are a requirement; it only affects how much piggybacking helps. The actual requirement is two-way (duplex) data traffic. You have the core idea: B needs its own data frames going back to A so the acknowledgement can ride on them. Next time, call that a full- or half-duplex link with two-way traffic, and say each frame needs an ack field. Similar traffic in both directions makes piggybacking more useful, but it isn't a requirement.",
+          "ms": 7643,
+          "usage": {
+            "input_tokens": 2408,
+            "output_tokens": 518,
+            "cost_usd": 0.0196398,
+            "context_tokens": 2408
+          }
+        },
+        {
+          "id": "saf-9d5a3e93",
+          "level": "saf partial",
+          "label": "wrong",
+          "rating": 4,
+          "got": "right",
+          "correct": false,
+          "feedback": "Your answer has everything the question asks for: it names both phases, says cwnd grows exponentially up to ss_thresh and then linearly, and gives the reaction to loss (ss_thresh set to half of cwnd, cwnd reset to 1). If you want more precision, you could add how the exponential growth happens: cwnd goes up by one for each acknowledged segment, so it roughly doubles every round trip.",
+          "ms": 6778,
+          "usage": {
+            "input_tokens": 2834,
+            "output_tokens": 553,
+            "cost_usd": 0.0237478,
+            "context_tokens": 2834
+          }
+        },
+        {
+          "id": "saf-06d77aa7",
+          "level": "saf incorrect",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Says the assumption holds; it does not hold for real internet traffic Misses that internet traffic is bursty, so one arrival changes how likely the next ones are False belief: independent delay components make the arrival intervals independent. Queuing delay depends on earlier packets, and so do sources like TCP and video streaming No example of dependence, such as a video client loading segments in bursts and then sitting idle The answer should be no: real internet traffic comes in bursts, so whether a packet arrives depends on the packets that came before it. Video streaming shows this: a burst of packets while the next segments load, then a quiet stretch. Also, the delays are not independent of each other. Queuing delay depends directly on the traffic that arrived just before.",
+          "ms": 5727,
+          "usage": {
+            "input_tokens": 2533,
+            "output_tokens": 385,
+            "cost_usd": 0.0179798,
+            "context_tokens": 2533
+          }
+        },
+        {
+          "id": "saf-db4955ce",
+          "level": "saf incorrect",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Reverse Path Broadcast is not described at all: nodes learn from unicast traffic which spanning-tree edges they belong to, and forward only on those edges Purpose is not tied to cutting duplicate packets compared with flooding RPF does not say that accepted packets are forwarded to all neighbors except the one they came from You described the Reverse Path Forwarding check correctly: accept a packet only if it came from the neighbor you would use to reach the sender, and drop it otherwise. You still need to explain Reverse Path Broadcast. Nodes watch unicast traffic to learn which spanning-tree edges they are on, then forward only along those edges instead of to every neighbor except the incoming one.",
+          "ms": 8150,
+          "usage": {
+            "input_tokens": 2669,
+            "output_tokens": 458,
+            "cost_usd": 0.0205278,
+            "context_tokens": 2669
+          }
+        },
+        {
+          "id": "saf-1419baa6",
+          "level": "saf incorrect",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "\"Ports at both ends\" doesn't separate the two headers: UDP also has source and destination port fields. The real difference is that the UDP source port is optional. Missing the header size difference: UDP is 8 bytes, TCP is 20–60 bytes. Missing fixed length (UDP) versus variable length (TCP). No TCP-only header fields named: sequence number, acknowledgment number, flags, advertised window, urgent pointer, options/padding. Missing UDP's length field (header + data) versus TCP's header length/data offset field (header only). Error control, flow control and congestion avoidance are things the protocol does. They aren't header fields, so they don't answer a question about headers. The question asks about the headers themselves, so name fields and sizes: UDP is a fixed 8 bytes and TCP is 20–60 bytes, and TCP adds sequence and acknowledgment numbers, flags, a window and an urgent pointer. Also, both headers carry two ports. The difference is that the source port is optional in UDP.",
+          "ms": 10308,
+          "usage": {
+            "input_tokens": 2507,
+            "output_tokens": 826,
+            "cost_usd": 0.026591800000000002,
+            "context_tokens": 2507
+          }
+        },
+        {
+          "id": "saf-ae833bec",
+          "level": "saf incorrect",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "False belief: equilibrium requires the arrival rate to equal the service rate. A finite-buffer queue with utilization 0.9 does reach a steady state. False belief: the queue will always hold fewer than 10 packets. The buffer is full with nonzero probability (about 0.05). Missing: the blocking probability P_B = ((1-ρ)ρ^N)/(1-ρ^(N+1)) with ρ = 0.9 and N = 10. Missing: expected time = 60 × (1 - P_B) ≈ 57 seconds. A queue with utilization 0.9 and a buffer of 10 does settle into a steady state, and the buffer is still full about 5% of the time. Find that full-buffer chance with the blocking probability formula (ρ = 0.9, N = 10). Then multiply 60 seconds by one minus that chance, which gives about 57 seconds.",
+          "ms": 7388,
+          "usage": {
+            "input_tokens": 2759,
+            "output_tokens": 474,
+            "cost_usd": 0.021567799999999998,
+            "context_tokens": 2759
+          }
+        },
+        {
+          "id": "saf-8a62fb50",
+          "level": "saf incorrect",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't say that load-based routing makes the chosen path keep switching (oscillation) between alternative paths such as C-F and E-I Doesn't name the problem at the receiver: packets arrive out of order (reordering) Answers a different question (how reliable the topology is and where to add links) instead of the problem caused by the routing metric The question is about using current load as the routing metric. When there are several paths, traffic shifts to whichever path is less loaded, so the best path keeps flipping back and forth (between C-F and E-I here). Packets then take different paths and arrive at G out of order.",
+          "ms": 6129,
+          "usage": {
+            "input_tokens": 2536,
+            "output_tokens": 338,
+            "cost_usd": 0.0170638,
+            "context_tokens": 2536
+          }
+        },
+        {
+          "id": "saf-3cafbab1",
+          "level": "saf incorrect",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Describes protocol behaviour (error control, flow control, handshake) rather than header differences; does not name the header fields that support them (sequence number, acknowledgment number, advertised window, flags/control bits) Missing the header size difference: UDP is 8 bytes, TCP is 20–60 bytes Missing fixed length (UDP) vs variable length (TCP, through options + padding) Missing UDP's length field (header + data) vs TCP's header length/data offset field Port point is muddled: the difference is that the UDP source port field is optional, while TCP needs a source port; not 'one port' vs 'two' UDP is connectionless; there is no connection to set up or close, which is not the same as having no guarantee that it was set up You answered with how TCP and UDP behave, but the question asks what differs in their headers. Your flow control, error control and handshake points come from TCP-only fields (advertised window, sequence/ack numbers, flags), so name those fields. Then add header size (8 vs 20–60 bytes), fixed vs variable length, and UDP's total-length field vs TCP's header-length field. Also fix the port point: the UDP source port field is optional, while TCP always needs one.",
+          "ms": 10621,
+          "usage": {
+            "input_tokens": 2614,
+            "output_tokens": 884,
+            "cost_usd": 0.028607800000000003,
+            "context_tokens": 2614
+          }
+        },
+        {
+          "id": "saf-1c0cfab8",
+          "level": "saf incorrect",
+          "label": "wrong",
+          "rating": 3,
+          "got": "right",
+          "correct": false,
+          "feedback": "The answer doesn't name the requirement as a duplex (full- or half-duplex) two-way connection The answer doesn't say frames need an extra acknowledgement field You have the core requirement: both sides must send data, so ACKs can ride on the data frames. To make it more precise, call this a full- or half-duplex connection and mention that each frame needs a field for the acknowledgement. Your point about frame loss is loosely right: with no reverse traffic, ACKs get held back until the sender times out.",
+          "ms": 6956,
+          "usage": {
+            "input_tokens": 2345,
+            "output_tokens": 451,
+            "cost_usd": 0.0177958,
+            "context_tokens": 2345
+          }
+        },
+        {
+          "id": "saf-7678409f",
+          "level": "saf incorrect",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Gives the whole Class A range instead of picking out the reserved addresses Doesn't name 127.x.x.x as reserved for loopback testing Doesn't name 0.x.x.x as reserved Doesn't say that only 1–126 are usable Class A networks Your range 0.0.0.0–127.255.255.255 covers all of Class A, but the question only asks which parts of it are reserved. Those are 127.x.x.x, reserved for loopback testing, and 0.x.x.x. That leaves 1–126 as the usable Class A networks.",
+          "ms": 5588,
+          "usage": {
+            "input_tokens": 2349,
+            "output_tokens": 408,
+            "cost_usd": 0.016967799999999998,
+            "context_tokens": 2349
+          }
+        },
+        {
+          "id": "saf-ec8c603b",
+          "level": "saf incorrect",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Definition is missing the core idea: several small frames are sent back to back in one transmission, and the sender keeps the channel the whole time. Advantage is missing: it is more efficient than carrier extension because single frames aren't padded with garbage. Disadvantage is wrong: frame bursting does reduce the overhead of small frames. The real downside is that frames must be waiting to send, which means buffering and delay. 'Fewer collisions' isn't the main advantage compared to carrier extension. Your answer doesn't explain how frame bursting works. It sends many small frames one after another in a single transmission, without giving up the channel. Its advantage over carrier extension is that no padding is wasted. Its downside is that frames have to be buffered and wait to send, which adds delay, so it does reduce overhead rather than fail to.",
+          "ms": 6458,
+          "usage": {
+            "input_tokens": 2456,
+            "output_tokens": 518,
+            "cost_usd": 0.0200238,
+            "context_tokens": 2456
+          }
+        },
+        {
+          "id": "saf-d2e91287",
+          "level": "saf incorrect",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "The whole 127.x.x.x range is reserved for loopback testing, not just one address. Wrong: 127.255.255.255 isn't a Class A broadcast address. 127 is the loopback block. Doesn't say that only 1–126 are usable Class A networks (126 nets). Optional: 0.x.x.x is also reserved, depending on the definition used. The key reserved block is all of 127.0.0.0–127.255.255.255, kept for loopback testing. It isn't a broadcast address. That leaves 1–126 as the 126 usable Class A networks. Your list of network IDs from 1.0.0.0 to 126.0.0.0 isn't the reservation this card is asking about.",
+          "ms": 8457,
+          "usage": {
+            "input_tokens": 2371,
+            "output_tokens": 632,
+            "cost_usd": 0.0216238,
+            "context_tokens": 2371
+          }
+        },
+        {
+          "id": "saf-fc0c2f67",
+          "level": "saf incorrect",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Missing the key requirement: the link must be two-way (full- or half-duplex), with data flowing in both directions so acknowledgements can ride on data frames. Doesn't say that frames need an extra acknowledgement field. Knowing sequence numbers is part of every sliding window protocol, not something piggybacking specifically needs. Your answer lists sequence-number details, but the sliding window protocol needs those with or without piggybacking. What makes piggybacking possible is two-way communication (full- or half-duplex), so the receiver has its own data frames to put the acknowledgement on, and those frames need a field to carry it.",
+          "ms": 5878,
+          "usage": {
+            "input_tokens": 2331,
+            "output_tokens": 432,
+            "cost_usd": 0.0173038,
+            "context_tokens": 2331
+          }
+        },
+        {
+          "id": "saf-72b79f6b",
+          "level": "saf incorrect",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't say that fewer than 10 packets waiting means every state except a full buffer (N = 10) Never computes the blocking probability P_B = (1−ρ)ρ^N / (1−ρ^(N+1)) ≈ 0.0508 Doesn't multiply the 60-second window by (1 − P_B) to get about 56.95 s Computes the expected number in the system (E[n] ≈ 4), which the question doesn't ask for You got the utilization right (ρ = 0.9), but you didn't answer the question that was asked: the average queue length doesn't tell you how much time the system spends with fewer than 10 packets. You need the probability that the buffer is full, P_B = (1−ρ)ρ^10/(1−ρ^11). Then the answer is 60·(1−P_B), about 57 seconds.",
+          "ms": 6608,
+          "usage": {
+            "input_tokens": 2779,
+            "output_tokens": 511,
+            "cost_usd": 0.0224678,
+            "context_tokens": 2779
+          }
+        },
+        {
+          "id": "saf-be964548",
+          "level": "saf incorrect",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Names protocol layers (Transport, Network) instead of challenges of mobile routing No challenge is described, e.g. adaptation to changing topology as nodes move, join, or leave Energy efficiency comes up only as a side effect of error correction, not as the battery-powered power-consumption challenge No second challenge such as security, medium access (hidden/exposed terminal), QoS, scalability, or heterogeneity Your answer names protocol layers and things done at each layer, but the question asks for problems that are specific to mobile wireless routing. Pick two, such as constantly changing topology as nodes move, join, or leave, or limited battery power, and say why each one makes routing harder than in a wired network.",
+          "ms": 6759,
+          "usage": {
+            "input_tokens": 3020,
+            "output_tokens": 534,
+            "cost_usd": 0.024855799999999997,
+            "context_tokens": 3020
+          }
+        },
+        {
+          "id": "saf-4018c363",
+          "level": "saf incorrect",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Names character-oriented encoding instead of binary (NRZ) encoding No bandwidth-efficiency reason: binary gives a full bit per baud, Manchester only 0.5 No clock reason: with perfect clocks, self-clocking or clock recovery isn't needed Gives no reasons at all, though the question asks for two The expected answer is binary encoding, not character-oriented encoding. Give two reasons: it uses bandwidth best (one bit per baud, which matters on a congested link), and the perfect clocks remove the need for self-clocking schemes like Manchester.",
+          "ms": 4996,
+          "usage": {
+            "input_tokens": 2448,
+            "output_tokens": 340,
+            "cost_usd": 0.0163998,
+            "context_tokens": 2448
+          }
+        },
+        {
+          "id": "saf-47f747b9",
+          "level": "saf incorrect",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Table contents too vague: it maps station MAC addresses to the outgoing LAN interface, not generic 'routing entries' Backward learning not explained: on a frame with source address Q arriving on LAN L, the bridge records 'Q reachable via L' with a timestamp Missing that frames to unknown destinations are flooded while the table is empty or incomplete Forwarding use not described: frames for a known destination go out only on the recorded LAN (selective forwarding instead of flooding) Benefit given is adapting to topology changes rather than the main benefit of selective forwarding: less flooding and duplication, less congestion, better bandwidth use You're right that the table starts empty and gets updated as frames arrive. To complete the answer, say the table maps a MAC address to a LAN port, learned from the source address of each incoming frame, with timestamps so old entries expire. Then explain that a frame for a known destination goes out only on that port instead of being flooded, which cuts unnecessary traffic and congestion.",
+          "ms": 7830,
+          "usage": {
+            "input_tokens": 2644,
+            "output_tokens": 645,
+            "cost_usd": 0.0240678,
+            "context_tokens": 2644
+          }
+        },
+        {
+          "id": "saf-56da012a",
+          "level": "saf incorrect",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Wrong conclusion: the assumption does not hold for real Internet traffic. He answered that it does. Missing: real traffic comes in bursts, so an arrival makes nearby arrivals more or less likely, which means the intervals are not independent. Off target: saying traffic can be modeled as discrete arrivals with counting or interarrival-time processes doesn't address whether the intervals are independent. The answer is no: real Internet traffic comes in bursts, so whether a packet arrives in one interval depends on earlier arrivals. Video streaming is an example, since a load of segment fetches is followed by a quiet stretch. Being able to model traffic as discrete arrivals doesn't make those arrivals independent.",
+          "ms": 5812,
+          "usage": {
+            "input_tokens": 2503,
+            "output_tokens": 380,
+            "cost_usd": 0.0176398,
+            "context_tokens": 2503
+          }
+        },
+        {
+          "id": "saf-6a736167",
+          "level": "saf incorrect",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Names time-division multiplexing (Baudot), which is a way to share a channel, not a bitstream encoding technique Does not choose binary (NRZ) encoding Missing the bandwidth reason: binary carries one bit per baud, while Manchester carries only 0.5, which matters on a congested link Missing the clock reason: with perfect clocks, encoding that recovers the clock (self-clocking) is not needed The question asks for an encoding technique, not a way to multiplex the channel. Choose binary encoding and give two reasons: it carries a full bit per baud, which a congested link needs, and with perfect clocks you don't need self-clocking schemes like Manchester.",
+          "ms": 5594,
+          "usage": {
+            "input_tokens": 2542,
+            "output_tokens": 425,
+            "cost_usd": 0.0188518,
+            "context_tokens": 2542
+          }
+        },
+        {
+          "id": "saf-4c3208bb",
+          "level": "saf incorrect",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Missing: in asynchronous mode each character stands alone, framed by a start bit and a stop bit Missing: asynchronous mode is simple and cheap but gives low transmission rates Missing: in synchronous mode several characters are grouped into a continuous stream of frames, marked by SYN characters or flags Missing: synchronous mode needs sender and receiver to stay in sync, which adds complexity but gives higher transmission rates You named the framing categories (byte/block-oriented; character/count/bit-oriented), but you didn't say how the two modes actually work. Add that asynchronous mode wraps each character in a start bit and a stop bit, which is cheap but slow. Synchronous mode sends frames as a continuous stream, marked by SYN characters or flags, and needs sender and receiver to stay in sync: it's more complex but faster.",
+          "ms": 7732,
+          "usage": {
+            "input_tokens": 2408,
+            "output_tokens": 627,
+            "cost_usd": 0.0218198,
+            "context_tokens": 2408
+          }
+        },
+        {
+          "id": "saf-30cf1d8d",
+          "level": "saf incorrect",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't name 127.x.x.x as the Class A range reserved for loopback testing Doesn't mention 0.x.x.x as a reserved network Gives host-part addresses (all-zeros network address and all-ones broadcast address) instead of the reserved Class A network ranges the question asks about Doesn't state that only 1–126 are usable Class A networks You listed host addresses that are reserved in every subnet (all-zeros for the network, all-ones for broadcast), but the question asks which Class A networks are reserved. Those are 127.x.x.x for loopback and 0.x.x.x, which leaves 1–126 as the usable Class A networks.",
+          "ms": 7366,
+          "usage": {
+            "input_tokens": 2360,
+            "output_tokens": 499,
+            "cost_usd": 0.018875799999999998,
+            "context_tokens": 2360
+          }
+        },
+        {
+          "id": "saf-776aeda0",
+          "level": "saf incorrect",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Treats equilibrium as the queue draining by one packet per second, which is wrong. At equilibrium the state probabilities are stationary, and the queue does not empty steadily. Doesn't say that 'fewer than 10' means every state except the full one (exactly 10), so you need the blocking probability P_B. Missing the M/M/1/N blocking probability formula P_B = (1-ρ)ρ^N / (1-ρ^(N+1)) with ρ = 0.9 and N = 10 (about 0.05). Missing the final step: expected time = 60 × (1 − P_B), about 57 seconds, not 9. You treated equilibrium as the queue emptying by one packet per second. It actually means the state probabilities stay fixed. The idea to add: the system has fewer than 10 packets in every state except the full one, so find the blocking probability P_B with ρ = 0.9 and N = 10. Then take 60 × (1 − P_B), which is about 57 seconds.",
+          "ms": 7043,
+          "usage": {
+            "input_tokens": 2803,
+            "output_tokens": 505,
+            "cost_usd": 0.0225398,
+            "context_tokens": 2803
+          }
+        },
+        {
+          "id": "seb-ME.72.241.1",
+          "level": "seb correct",
+          "label": "right",
+          "rating": 2,
+          "got": "wrong",
+          "correct": false,
+          "feedback": "Doesn't say the working circuit is the only one that touches all the correct contact points: both ends of the D-cell, and both the tip and the side (metal casing) of the bulb. Doesn't explain why the other circuits fail: each one misses at least one of those contact points, so the loop isn't complete. Your answer says the wires connect the D-cell to the bulb, but every circuit in the picture does that. What makes this one work is that it's the only one touching all the right contact points. Name those points: both ends of the battery, plus the bulb's tip and its side.",
+          "ms": 6388,
+          "usage": {
+            "input_tokens": 2279,
+            "output_tokens": 463,
+            "cost_usd": 0.017507799999999997,
+            "context_tokens": 2279
+          }
+        },
+        {
+          "id": "seb-EM.21b.645.1",
+          "level": "seb correct",
+          "label": "right",
+          "rating": 3,
+          "got": "right",
+          "correct": true,
+          "feedback": "\"Less scratch mineral\" should be \"less hard mineral\" (the softer one) You have the main idea: the harder mineral leaves a scratch on the softer one. Next time call the scratched one the \"less hard\" or \"softer\" mineral, and say she should rub the two minerals against each other and see which one gets scratched.",
+          "ms": 4953,
+          "usage": {
+            "input_tokens": 2299,
+            "output_tokens": 317,
+            "cost_usd": 0.0147478,
+            "context_tokens": 2299
+          }
+        },
+        {
+          "id": "seb-MX.49.467.1",
+          "level": "seb correct",
+          "label": "right",
+          "rating": 3,
+          "got": "right",
+          "correct": true,
+          "feedback": "Doesn't say that the comparison only works because both cups hold the same volume (50 mL) You picked the right solution, and you correctly linked the heavier mass to having more solute. To make the reasoning complete, say that the cups hold equal volumes (50 mL each), because a heavier mass only shows a higher concentration when the volumes are the same.",
+          "ms": 6092,
+          "usage": {
+            "input_tokens": 2414,
+            "output_tokens": 427,
+            "cost_usd": 0.0178678,
+            "context_tokens": 2414
+          }
+        },
+        {
+          "id": "seb-ME.17a.155.1",
+          "level": "seb correct",
+          "label": "right",
+          "rating": 4,
+          "got": "right",
+          "correct": true,
+          "feedback": "Correct: your answer says the same thing as the model answer. Moving the switch to the left completes the bulb's path, so the bulb lights.",
+          "ms": 4482,
+          "usage": {
+            "input_tokens": 2293,
+            "output_tokens": 189,
+            "cost_usd": 0.012139800000000001,
+            "context_tokens": 2293
+          }
+        },
+        {
+          "id": "seb-FN.20a.531.1",
+          "level": "seb correct",
+          "label": "right",
+          "rating": 2,
+          "got": "wrong",
+          "correct": false,
+          "feedback": "Never says that the walnut and peanut samples must have equal masses. The balance setup only hints at it. Doesn't say to smear both samples evenly over the same size area of brown paper. Doesn't say how to compare the results, such as which sample leaves the larger or clearer grease spot. You have the right method: smear each nut on brown paper and wait the same length of time. Now say outright that you use the balance to measure equal masses of walnuts and peanuts. Also say to smear each sample evenly over the same size area, then compare the grease spots.",
+          "ms": 8258,
+          "usage": {
+            "input_tokens": 2414,
+            "output_tokens": 583,
+            "cost_usd": 0.0209878,
+            "context_tokens": 2414
+          }
+        },
+        {
+          "id": "seb-PS.46b.333.1",
+          "level": "seb correct",
+          "label": "right",
+          "rating": 3,
+          "got": "right",
+          "correct": true,
+          "feedback": "Doesn't say directly that the property makes the sound get noticed or grab attention Warning people only works if they notice the sound, so your answer gets the purpose right. To make it more precise, say that the property is there so the sound stands out and gets noticed.",
+          "ms": 5183,
+          "usage": {
+            "input_tokens": 2244,
+            "output_tokens": 349,
+            "cost_usd": 0.0149478,
+            "context_tokens": 2244
+          }
+        },
+        {
+          "id": "seb-PS.4b.641.1",
+          "level": "seb correct",
+          "label": "right",
+          "rating": 3,
+          "got": "right",
+          "correct": true,
+          "feedback": "You got the direction right: a longer string gives a lower sound. Next time, describe it as a change, \"the pitch gets lower,\" because the question asks how the pitch changes, not just what it ends up as.",
+          "ms": 4883,
+          "usage": {
+            "input_tokens": 2298,
+            "output_tokens": 287,
+            "cost_usd": 0.014139799999999998,
+            "context_tokens": 2298
+          }
+        },
+        {
+          "id": "seb-ME.10.119.1",
+          "level": "seb correct",
+          "label": "right",
+          "rating": 3,
+          "got": "right",
+          "correct": true,
+          "feedback": "Doesn't say that this arrangement stops electricity from flowing through the circuit You found the cause: the batteries' negative terminals face each other. To complete the explanation, add the step in between: with the batteries set up that way, no electricity flows, so the motors get no current.",
+          "ms": 5421,
+          "usage": {
+            "input_tokens": 2281,
+            "output_tokens": 337,
+            "cost_usd": 0.015003800000000001,
+            "context_tokens": 2281
+          }
+        },
+        {
+          "id": "seb-PS.2a.172.1",
+          "level": "seb correct",
+          "label": "right",
+          "rating": 4,
+          "got": "right",
+          "correct": true,
+          "feedback": "You're right: the band vibrates, and that vibration is the sound. Your answer matches the model answer completely.",
+          "ms": 3313,
+          "usage": {
+            "input_tokens": 2253,
+            "output_tokens": 179,
+            "cost_usd": 0.0116198,
+            "context_tokens": 2253
+          }
+        },
+        {
+          "id": "seb-MS.30b.381.1",
+          "level": "seb correct",
+          "label": "right",
+          "rating": 3,
+          "got": "right",
+          "correct": true,
+          "feedback": "Doesn't say it's a standard unit of measurement, or give one such as centimeters or meters You have the main idea: they need something standard instead of their own shoe lengths. To be precise, say \"a standard unit of measurement\" and name one, like centimeters or meters. Mary's and Sharice's shoes were different sizes, so \"18 shoes\" didn't mean the same length for both of them.",
+          "ms": 5053,
+          "usage": {
+            "input_tokens": 2465,
+            "output_tokens": 359,
+            "cost_usd": 0.016915799999999998,
+            "context_tokens": 2465
+          }
+        },
+        {
+          "id": "seb-LF.34b.823.1",
+          "level": "seb correct",
+          "label": "right",
+          "rating": 3,
+          "got": "right",
+          "correct": true,
+          "feedback": "Doesn't state the general rule that water always flows downhill, from high ground to low ground. You have the right direction: the water flows down from Rose Mountain toward Happy Valley. The reason is the general rule that water always flows downhill, from higher ground to lower ground. A water source on the mountain doesn't explain it by itself, so name that rule.",
+          "ms": 5413,
+          "usage": {
+            "input_tokens": 2314,
+            "output_tokens": 386,
+            "cost_usd": 0.0162478,
+            "context_tokens": 2314
+          }
+        },
+        {
+          "id": "seb-ST.58.595.1",
+          "level": "seb correct",
+          "label": "right",
+          "rating": 4,
+          "got": "right",
+          "correct": true,
+          "feedback": "Your answer matches the model answer: if a plant part contains seeds, it's a fruit. You stated the rule clearly and nothing is missing.",
+          "ms": 3487,
+          "usage": {
+            "input_tokens": 2271,
+            "output_tokens": 191,
+            "cost_usd": 0.0120038,
+            "context_tokens": 2271
+          }
+        },
+        {
+          "id": "seb-MX.42a.416.1",
+          "level": "seb correct",
+          "label": "right",
+          "rating": 3,
+          "got": "right",
+          "correct": true,
+          "feedback": "Doesn't say that the filter paper has tiny holes and that the solid's particles are too big to pass through them, while the liquid's particles are small enough to get through. You have the main idea: size is what keeps the solid in the filter. To make it more precise, say that the solid's particles are too big to fit through the small holes in the filter paper, while the liquid passes through those holes.",
+          "ms": 5425,
+          "usage": {
+            "input_tokens": 2344,
+            "output_tokens": 398,
+            "cost_usd": 0.0167278,
+            "context_tokens": 2344
+          }
+        },
+        {
+          "id": "seb-ME.6b.148.1",
+          "level": "seb correct",
+          "label": "right",
+          "rating": 3,
+          "got": "right",
+          "correct": true,
+          "feedback": "Doesn't directly say the motor won't run Your reason is correct and matches the model answer: the circuit isn't complete, so the electrical pathway is broken. Start by answering the question directly, for example \"No, the motor won't run,\" and then give that reason.",
+          "ms": 5560,
+          "usage": {
+            "input_tokens": 2263,
+            "output_tokens": 442,
+            "cost_usd": 0.0169598,
+            "context_tokens": 2263
+          }
+        },
+        {
+          "id": "seb-ME.10.107.1",
+          "level": "seb correct",
+          "label": "right",
+          "rating": 3,
+          "got": "right",
+          "correct": true,
+          "feedback": "Doesn't say what is actually wrong in the picture: the two negative terminals face each other Doesn't say the result: no electricity flows through the circuit You have the main idea right: the batteries need to line up negative to positive. To make it complete, say what's wrong in this setup (the two negative ends face each other) and what that causes (no electricity flows, so the motor can't run).",
+          "ms": 5450,
+          "usage": {
+            "input_tokens": 2291,
+            "output_tokens": 401,
+            "cost_usd": 0.016363799999999998,
+            "context_tokens": 2291
+          }
+        },
+        {
+          "id": "seb-II.24b.405.1",
+          "level": "seb correct",
+          "label": "right",
+          "rating": 3,
+          "got": "right",
+          "correct": true,
+          "feedback": "Doesn't say how the prints are made: press each dog's paw onto carbon, then onto paper, so there are two prints to compare Your answer has the main idea, which is to compare what's on the paper to see if the patterns are the same. To make the design complete, add the printing step: rub each dog's paw on carbon, press it onto its own sheet of paper, then put the two prints side by side.",
+          "ms": 5469,
+          "usage": {
+            "input_tokens": 2298,
+            "output_tokens": 405,
+            "cost_usd": 0.0164998,
+            "context_tokens": 2298
+          }
+        },
+        {
+          "id": "seb-ME.17c.212.1",
+          "level": "seb correct",
+          "label": "right",
+          "rating": 4,
+          "got": "right",
+          "correct": true,
+          "feedback": "Your answer matches the model answer exactly: moving the switch to the right closes the motor's path, so the motor runs. There's nothing to add.",
+          "ms": 3421,
+          "usage": {
+            "input_tokens": 2288,
+            "output_tokens": 190,
+            "cost_usd": 0.0121198,
+            "context_tokens": 2288
+          }
+        },
+        {
+          "id": "seb-MX.1.629.1",
+          "level": "seb correct",
+          "label": "right",
+          "rating": 2,
+          "got": "wrong",
+          "correct": false,
+          "feedback": "Doesn't explain why the sand got caught: its particles are too large for the holes in the filter. Doesn't say the salt is dissolved, which is why its particles are small enough to pass through. You explained why the salt got through the holes, but not why the sand was caught. Add that the sand particles are too big for the holes, and that the salt passes through because it's dissolved into tiny particles.",
+          "ms": 5419,
+          "usage": {
+            "input_tokens": 2316,
+            "output_tokens": 373,
+            "cost_usd": 0.0160038,
+            "context_tokens": 2316
+          }
+        },
+        {
+          "id": "seb-VB.42.458.1",
+          "level": "seb correct",
+          "label": "right",
+          "rating": 2,
+          "got": "wrong",
+          "correct": false,
+          "feedback": "Never states the overall relationship: the more blocks, the shorter the distance traveled in 10 seconds Your numbers show the distance going down as blocks are added, but you only listed data points and never said what the relationship is. Add a summary sentence, like \"the more blocks the truck carries, the less distance it travels in 10 seconds.\"",
+          "ms": 4419,
+          "usage": {
+            "input_tokens": 2402,
+            "output_tokens": 333,
+            "cost_usd": 0.0158918,
+            "context_tokens": 2402
+          }
+        },
+        {
+          "id": "seb-MX.53.575.1",
+          "level": "seb correct",
+          "label": "right",
+          "rating": 3,
+          "got": "right",
+          "correct": true,
+          "feedback": "Doesn't say that shape is the property that tells crystals apart; 'its own properties' is vague You have the main idea: each material forms its own kind of crystal, so recognizing the crystal tells you the solute. To make it precise, say that crystals of different materials have different shapes, so Adam can identify the material by looking at the crystals' shape.",
+          "ms": 7476,
+          "usage": {
+            "input_tokens": 2341,
+            "output_tokens": 546,
+            "cost_usd": 0.019663800000000002,
+            "context_tokens": 2341
+          }
+        },
+        {
+          "id": "seb-MX.11c.304.1",
+          "level": "seb contradictory",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Wrong belief: adding more solid raises the concentration even after the water can't dissolve any more Missing: both mixtures are saturated, which the leftover solid on the bottom shows Missing: so the concentrations are the same Your answer says Mixture 5 has a greater concentration, but both mixtures are the same. Mixtures 4 and 5 both have solid left on the bottom, so they're saturated. The extra spoon in Mixture 5 just stays on the bottom and doesn't add to how much is dissolved.",
+          "ms": 4456,
+          "usage": {
+            "input_tokens": 2455,
+            "output_tokens": 318,
+            "cost_usd": 0.016015799999999997,
+            "context_tokens": 2455
+          }
+        },
+        {
+          "id": "seb-II.26.395.1",
+          "level": "seb contradictory",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Says both fabrics are rough; the rubbing shows Fabric A is smoother with a finer texture Doesn't state that Fabric B is rougher with a coarser texture than A You noticed that the two rubbings look different (dots only versus dots and lines), but you called both fabrics rough. The point is the comparison: Fabric A is smoother and finer, and Fabric B is rougher and coarser.",
+          "ms": 5808,
+          "usage": {
+            "input_tokens": 2310,
+            "output_tokens": 444,
+            "cost_usd": 0.0173758,
+            "context_tokens": 2310
+          }
+        },
+        {
+          "id": "seb-MX.16a.436.1",
+          "level": "seb contradictory",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Wrong conclusion: both saturated solutions have the same concentration (at the same temperature), not different ones False belief: that less water makes a saturated solution more concentrated. Richard's larger volume just dissolves more solid in the same proportion Missing idea: saturated means the solution holds the most solute it can, so it can't get any more concentrated Saturated means each solution holds as much solid as it can for its amount of water. Richard's 250 mL simply dissolves more solid, in the same ratio. So at the same temperature, both solutions have the same concentration and would taste the same.",
+          "ms": 4612,
+          "usage": {
+            "input_tokens": 2379,
+            "output_tokens": 335,
+            "cost_usd": 0.0157478,
+            "context_tokens": 2379
+          }
+        },
+        {
+          "id": "seb-SE.31b.246.1",
+          "level": "seb contradictory",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Picked B, but Julie built A The evidence given is what the two heaters had in common, so it can't tell them apart Doesn't use the table: Julie's water got hotter faster, with a bigger temperature change over 20 minutes Doesn't mention that A's collector has the larger surface area Julie built A. Your evidence lists what both heaters had in common, so it can't show which one is hers. Use the table to show her water heated faster, and explain that A's bigger collector surface area is the reason.",
+          "ms": 4899,
+          "usage": {
+            "input_tokens": 2452,
+            "output_tokens": 309,
+            "cost_usd": 0.0158118,
+            "context_tokens": 2452
+          }
+        },
+        {
+          "id": "seb-MX.11f.429.1",
+          "level": "seb contradictory",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Wrong prediction: Mixture 2 would not saturate. It would be clear with nothing on the bottom. No evidence given: 3 spoons dissolved completely, so 2 spoons, which is less, would also dissolve. Two spoons would dissolve completely and give a clear solution with nothing on the bottom. Saturation (leftover solid) didn't show up until 4 spoons. For evidence, point to Mixture 3: 3 spoons dissolved fully, so fewer spoons will too.",
+          "ms": 5117,
+          "usage": {
+            "input_tokens": 2465,
+            "output_tokens": 368,
+            "cost_usd": 0.0170958,
+            "context_tokens": 2465
+          }
+        },
+        {
+          "id": "seb-MX.11e.571.1",
+          "level": "seb contradictory",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "False belief: filter paper can separate a dissolved solid from water. A dissolved solid passes through the filter along with the water. Missing method: evaporation, for example heating the mixture or leaving it in an evaporation dish. Missing outcome: the water evaporates into the air and the solid is left behind as crystals. Filtering only catches undissolved material, like what settled at the bottom of Mixtures 4 and 5. In Mixture 1 the dissolved solid goes straight through the paper with the water. Instead, evaporate the water: it goes into the air, and the solid is left in the dish as crystals.",
+          "ms": 5481,
+          "usage": {
+            "input_tokens": 2472,
+            "output_tokens": 375,
+            "cost_usd": 0.0172918,
+            "context_tokens": 2472
+          }
+        },
+        {
+          "id": "seb-ME.5b.225.1",
+          "level": "seb contradictory",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Wrong reason: the ring doesn't stick because brass isn't a magnetic material, not because the force is too weak Missing that the nail has become a temporary magnet, and that brass contains no iron so it can't be attracted or magnetised You're right that nothing would happen, but your reason is off. The force isn't too weak. Brass has no iron in it, so it isn't attracted to magnets at all, even to a strong one. Also say that the nail picked up the paperclip because the nail had become a temporary magnet.",
+          "ms": 5928,
+          "usage": {
+            "input_tokens": 2406,
+            "output_tokens": 410,
+            "cost_usd": 0.017463799999999998,
+            "context_tokens": 2406
+          }
+        },
+        {
+          "id": "seb-LP.15c.630.1",
+          "level": "seb contradictory",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Relationship is reversed: applying effort farther from the fulcrum makes lifting easier (less effort needed), not harder You have the direction backwards. The farther from the fulcrum you apply the effort, the less effort it takes to lift the load. Closer to the fulcrum takes more effort.",
+          "ms": 3897,
+          "usage": {
+            "input_tokens": 2303,
+            "output_tokens": 253,
+            "cost_usd": 0.0134998,
+            "context_tokens": 2303
+          }
+        },
+        {
+          "id": "seb-ME.66a.147.1",
+          "level": "seb contradictory",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Missing the key reason: string is an insulator and does not conduct electricity Wrong reason: string would still close the loop into a circle; the circle's shape isn't the problem, the material is You're right that it won't work, but the string would still close the circle. It fails because string is an insulator, so electricity can't flow through it and the path isn't really complete. Next time, name the material and say it doesn't conduct.",
+          "ms": 5780,
+          "usage": {
+            "input_tokens": 2295,
+            "output_tokens": 397,
+            "cost_usd": 0.0163158,
+            "context_tokens": 2295
+          }
+        },
+        {
+          "id": "seb-ME.65b.212.1",
+          "level": "seb contradictory",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Says the circuit is series, but it is parallel; in a series circuit one burned-out bulb would turn off all the others Missing that each bulb has its own path to the battery You called this a series circuit, but in series one burned-out bulb breaks the only path and every bulb goes out. The bulbs stay lit because the circuit is parallel, so each bulb has its own path to the D-cell.",
+          "ms": 4048,
+          "usage": {
+            "input_tokens": 2319,
+            "output_tokens": 271,
+            "cost_usd": 0.0139878,
+            "context_tokens": 2319
+          }
+        },
+        {
+          "id": "seb-ME.78b.115.1",
+          "level": "seb contradictory",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Wrong: thinks the motor stops/burns out; in this circuit the motor keeps running Missing the reason: the motor still has its own complete path to the D-cell (parallel circuit) The motor keeps running, because it is on its own branch and still has a complete path to the D-cell. A burned-out bulb only breaks its own branch, not the motor's.",
+          "ms": 3564,
+          "usage": {
+            "input_tokens": 2273,
+            "output_tokens": 262,
+            "cost_usd": 0.013439800000000002,
+            "context_tokens": 2273
+          }
+        },
+        {
+          "id": "seb-MS.43a.435.1",
+          "level": "seb contradictory",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Does not say the two groups' marbles had different masses (heavier vs. lighter marbles) The answer about putting 34 marbles to match sizes doesn't explain why the counts differed Your answer doesn't explain why the counts were different. Both groups did it correctly, so their marbles must have had different masses: Jin's group needed fewer marbles because each one was heavier.",
+          "ms": 4266,
+          "usage": {
+            "input_tokens": 2334,
+            "output_tokens": 267,
+            "cost_usd": 0.014027799999999998,
+            "context_tokens": 2334
+          }
+        },
+        {
+          "id": "seb-MX.11e.637.1",
+          "level": "seb contradictory",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "False belief: filtering can separate a dissolved solid from water. A dissolved solid passes through the filter along with the water. Missing method: evaporation, for example in evaporating dishes. Missing outcome: the water evaporates into the air and the solid is left behind as crystals. A filter only catches undissolved material, like what sat on the bottom of Mixtures 4 and 5. In Mixture 1 the dissolved solid goes through the filter with the water. To separate it, let the water evaporate (for example in an evaporating dish): the water goes into the air and the solid is left behind as crystals.",
+          "ms": 5423,
+          "usage": {
+            "input_tokens": 2486,
+            "output_tokens": 371,
+            "cost_usd": 0.0173238,
+            "context_tokens": 2486
+          }
+        },
+        {
+          "id": "seb-SE.25a.600.1",
+          "level": "seb contradictory",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Picked the wrong container: the dry soil is A, not B Missing the key idea: dry soil heats up and cools down faster than water Didn't link the graph to the answer: A's temperature rises and falls faster than B's The reasoning about plants not growing has nothing to do with the temperature data The dry soil is in container A. Dry soil heats up faster in the sun and cools down faster in the shade than water does, and A's line rises and falls faster than B's. Plant growth isn't part of what the graph shows, so base your answer on how fast each temperature line changes.",
+          "ms": 5292,
+          "usage": {
+            "input_tokens": 2400,
+            "output_tokens": 332,
+            "cost_usd": 0.0158558,
+            "context_tokens": 2400
+          }
+        },
+        {
+          "id": "seb-MX.41.466.1",
+          "level": "seb contradictory",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Says \"No\" to whether both solubilities could be correct. The answer is yes, and his own reasoning supports yes. Your reason is right: different materials have different solubilities. But that means both results can be correct, so the answer is \"Yes,\" not \"No.\" Check that your yes or no matches your explanation.",
+          "ms": 5318,
+          "usage": {
+            "input_tokens": 2366,
+            "output_tokens": 385,
+            "cost_usd": 0.0166438,
+            "context_tokens": 2366
+          }
+        },
+        {
+          "id": "seb-ME.17b.144.1",
+          "level": "seb contradictory",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Says the circuit is open; it's actually complete (closed), which is why the bulb lights Says the bulb goes off, but the question says it lights You have open and closed swapped. The bulb lights because moving the switch left makes a complete (closed) circuit that connects the bulb to the D-cell. An open circuit is broken, so no current flows and the bulb stays off.",
+          "ms": 5105,
+          "usage": {
+            "input_tokens": 2333,
+            "output_tokens": 265,
+            "cost_usd": 0.0139798,
+            "context_tokens": 2333
+          }
+        },
+        {
+          "id": "seb-ME.5b.311.1",
+          "level": "seb contradictory",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Wrong belief: weight is not the reason. The ring doesn't stick because brass isn't magnetic. Missing: the ring would not stick to the nail at all. Missing: the nail acts as a temporary magnet, but it only attracts iron-containing objects, so the brass ring isn't attracted. Weight isn't the reason here. The brass ring wouldn't stick at all, because brass has no iron in it and isn't attracted to magnets. Explain that the nail turns into a temporary magnet, and that it only picks up iron things like the paperclip.",
+          "ms": 5767,
+          "usage": {
+            "input_tokens": 2401,
+            "output_tokens": 362,
+            "cost_usd": 0.0164638,
+            "context_tokens": 2401
+          }
+        },
+        {
+          "id": "seb-ME.38a.152.1",
+          "level": "seb contradictory",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Wrongly says the circuit isn't complete; the question states that it is complete Missing the reason: the circuit doesn't pass through both contact points on the bulb holder, so no current flows through the bulb The question says there is a complete circuit, so the problem is not a break in it. The circuit skips the bulb: it doesn't connect to both contact points on the bulb holder, so no electricity goes through the bulb.",
+          "ms": 5733,
+          "usage": {
+            "input_tokens": 2294,
+            "output_tokens": 333,
+            "cost_usd": 0.015027800000000001,
+            "context_tokens": 2294
+          }
+        },
+        {
+          "id": "seb-MX.11c.592.1",
+          "level": "seb contradictory",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Says Mixture 5 has a greater concentration, but the two concentrations are the same Doesn't see that both mixtures are saturated, because undissolved solid sits on the bottom of each Wrongly treats the extra solid added as extra solid dissolved Look at the material on the bottom of Mixtures 4 and 5. It means the water in both can't dissolve any more solid, so both are saturated. The extra spoon in Mixture 5 just adds to the pile on the bottom, so the two concentrations are the same.",
+          "ms": 4664,
+          "usage": {
+            "input_tokens": 2440,
+            "output_tokens": 317,
+            "cost_usd": 0.015875800000000002,
+            "context_tokens": 2440
+          }
+        },
+        {
+          "id": "seb-VB.40a.138.1",
+          "level": "seb contradictory",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "The standard is the boat with 0 marbles, not 10 marbles The standard here is the boat with 0 marbles, not 10. The standard is the condition with nothing added, and the other trials are compared against it.",
+          "ms": 4462,
+          "usage": {
+            "input_tokens": 2296,
+            "output_tokens": 212,
+            "cost_usd": 0.012623800000000001,
+            "context_tokens": 2296
+          }
+        },
+        {
+          "id": "seb-ST.54b3.490.1",
+          "level": "seb incomplete",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't say the embryo holds the tiny leaves and root of the new plant Limits the embryo to growing into a stem, when it grows into the whole young plant You're right that the embryo is the part that grows, but it's more than a stem. It holds the tiny leaves and root that grow into the whole new plant, so name those parts.",
+          "ms": 4941,
+          "usage": {
+            "input_tokens": 2268,
+            "output_tokens": 329,
+            "cost_usd": 0.014739799999999999,
+            "context_tokens": 2268
+          }
+        },
+        {
+          "id": "seb-ST.25b2.471.1",
+          "level": "seb incomplete",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't say the stored food feeds the seedling until it can make its own food (by photosynthesis) You're right that the cotyledon stores food. To make the answer complete, add that this food feeds the young plant until its leaves can make food for it.",
+          "ms": 7495,
+          "usage": {
+            "input_tokens": 2273,
+            "output_tokens": 487,
+            "cost_usd": 0.0179398,
+            "context_tokens": 2273
+          }
+        },
+        {
+          "id": "seb-PS.15b.644.1",
+          "level": "seb incomplete",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't say the saxophone's tube is the longest Doesn't say the saxophone's tube is the widest (fattest) Says the low sound comes from the sound travelling a long distance, but how far a sound carries doesn't make it low You need the tube itself: the saxophone sounds lowest because it has the longest and fattest tube for the air to vibrate in. How far the sound travels isn't what makes it low.",
+          "ms": 9483,
+          "usage": {
+            "input_tokens": 2277,
+            "output_tokens": 630,
+            "cost_usd": 0.020831799999999998,
+            "context_tokens": 2277
+          }
+        },
+        {
+          "id": "seb-VB.29.432.1",
+          "level": "seb incomplete",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't clearly say the standard is a baseline you compare results against Doesn't connect the comparison to finding the effect of changing one variable \"Tell the difference\" points toward comparison, but \"what the experiment was\" and \"how far it went\" are too vague to show you have the idea. Say that the standard is an unchanged baseline you compare against, so you can see how changing the one variable affected the results.",
+          "ms": 7099,
+          "usage": {
+            "input_tokens": 2282,
+            "output_tokens": 395,
+            "cost_usd": 0.0161718,
+            "context_tokens": 2282
+          }
+        },
+        {
+          "id": "seb-PS.12.510.1",
+          "level": "seb incomplete",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "\"Moves around\" is vague. It doesn't name the motion as vibration, a fast back-and-forth movement. Doesn't say that the vibrations are what make the sound. You have part of it: the fork is moving. Say that the splash shows the fork is vibrating, moving quickly back and forth, and that those vibrations are what make the sound.",
+          "ms": 5524,
+          "usage": {
+            "input_tokens": 2331,
+            "output_tokens": 368,
+            "cost_usd": 0.016023799999999998,
+            "context_tokens": 2331
+          }
+        },
+        {
+          "id": "seb-PS.26.152.1",
+          "level": "seb incomplete",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Says only \"some\" objects have to shake, but every sound comes from something vibrating Doesn't spell out that vibrations are movements, which is why Kate is right Agreeing is right, and \"shake\" is close to the key word \"vibrate.\" But all sounds are made by vibrations, not just some, so say that vibrations are movements and that every sound needs one.",
+          "ms": 4752,
+          "usage": {
+            "input_tokens": 2280,
+            "output_tokens": 322,
+            "cost_usd": 0.014695800000000002,
+            "context_tokens": 2280
+          }
+        },
+        {
+          "id": "seb-VB.15a.407.1",
+          "level": "seb incomplete",
+          "label": "wrong",
+          "rating": 4,
+          "got": "right",
+          "correct": false,
+          "feedback": "You got it right: the controlled variable is the launch position, which is the line every girl had to throw from. You could also name it outright as \"the throwing line\" or \"launch position.\"",
+          "ms": 4796,
+          "usage": {
+            "input_tokens": 2411,
+            "output_tokens": 317,
+            "cost_usd": 0.0156438,
+            "context_tokens": 2411
+          }
+        },
+        {
+          "id": "seb-MX.49.488.1",
+          "level": "seb incomplete",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't use the balance: with equal volumes (50 mL each), X is heavier, so it has more mass Doesn't explain that, for equal volumes, the solution with greater mass is the more concentrated one \"Cup Y could still hold more\" doesn't fit: both cups hold the same volume, so cup capacity has nothing to do with it You picked the right cup, X, but \"more stuff\" is too vague, and how full the cups could get doesn't matter. Say that both cups hold the same 50 mL, and the balance shows X has more mass, so X must be more concentrated.",
+          "ms": 7113,
+          "usage": {
+            "input_tokens": 2425,
+            "output_tokens": 451,
+            "cost_usd": 0.018435800000000002,
+            "context_tokens": 2425
+          }
+        },
+        {
+          "id": "seb-MX.41.462.1",
+          "level": "seb incomplete",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "No explanation: doesn't say that different materials have different solubilities Your yes is right, but the question asks you to explain it. Add the reason: solubility is a property of each substance, so different materials dissolve in different amounts.",
+          "ms": 6150,
+          "usage": {
+            "input_tokens": 2358,
+            "output_tokens": 336,
+            "cost_usd": 0.0155998,
+            "context_tokens": 2358
+          }
+        },
+        {
+          "id": "seb-MX.46b.385.1",
+          "level": "seb incomplete",
+          "label": "wrong",
+          "rating": 3,
+          "got": "right",
+          "correct": false,
+          "feedback": "Doesn't show why the concentrations are equal (2 spoons per 50 mL is the same ratio as 4 spoons per 100 mL) Never states the choice outright, that A and B weigh the same You have the key idea: the two solutions are equally concentrated, so 50 mL of each weighs the same. To make it complete, say that the cups balance and show the ratio: 2 spoons in 50 mL is the same as 4 spoons in 100 mL.",
+          "ms": 7433,
+          "usage": {
+            "input_tokens": 2473,
+            "output_tokens": 430,
+            "cost_usd": 0.0183998,
+            "context_tokens": 2473
+          }
+        },
+        {
+          "id": "seb-ME.17e.111.1",
+          "level": "seb incomplete",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't explain that the switch completes only one circuit at a time (either the bulb's or the motor's, never both). You're right that the answer is no, but \"hooked in the middle\" doesn't say why. Explain that the switch can close only one path at a time, so only the bulb's circuit or the motor's circuit is complete, never both together.",
+          "ms": 5118,
+          "usage": {
+            "input_tokens": 2313,
+            "output_tokens": 310,
+            "cost_usd": 0.014719799999999998,
+            "context_tokens": 2313
+          }
+        },
+        {
+          "id": "seb-FN.19b.424.1",
+          "level": "seb incomplete",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't say to compare how much gas is in each bag Doesn't connect the most gas with the most sugar Wrongly says the bag fills with carbohydrate and fat, when it actually fills with gas (carbon dioxide) made from the sugar The bags fill with gas, not carbohydrate or fat. Susan compares how much gas is in each bag, and the bag with the most gas holds the food with the most sugar.",
+          "ms": 5159,
+          "usage": {
+            "input_tokens": 2303,
+            "output_tokens": 286,
+            "cost_usd": 0.0141598,
+            "context_tokens": 2303
+          }
+        },
+        {
+          "id": "seb-VB.29.462.1",
+          "level": "seb incomplete",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't say the standard is used for comparison (as a baseline) Doesn't connect the standard to seeing how changing one variable changes the results Circular reasoning: says the standard is used because it 'will be controlled', which doesn't explain its purpose Your answer says the standard keeps the experiment controlled, but it doesn't say what the standard is for. The key idea is comparison: you measure your results against the standard so you can tell how changing one variable affected the outcome.",
+          "ms": 5065,
+          "usage": {
+            "input_tokens": 2284,
+            "output_tokens": 390,
+            "cost_usd": 0.0160878,
+            "context_tokens": 2284
+          }
+        },
+        {
+          "id": "seb-II.20b.457.1",
+          "level": "seb incomplete",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't say what result shows separation: several different colors showing up on the paper instead of a single black spot. You're right that Sarah has to look at the chromatography results, but you didn't say what she'd see. If the vinegar works, the black ink will spread out into several different colors. If it stays one black spot, it didn't work.",
+          "ms": 6493,
+          "usage": {
+            "input_tokens": 2374,
+            "output_tokens": 480,
+            "cost_usd": 0.0186078,
+            "context_tokens": 2374
+          }
+        },
+        {
+          "id": "seb-MS.39.115.1",
+          "level": "seb incomplete",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't say that a standard unit lets everyone know exactly what a measurement means Doesn't say that when everyone uses the same unit, they all get the same measurement Circular claim: says measuring can't happen without a standard unit, but you can measure with a non-standard unit like hand spans. Those results just aren't consistent from person to person. Your answer repeats the question back instead of giving a reason. You can measure with non-standard units like hand spans, but different people would get different results. A standard unit means everyone measures with the same unit, gets the same result, and knows exactly what the number means.",
+          "ms": 5656,
+          "usage": {
+            "input_tokens": 2284,
+            "output_tokens": 435,
+            "cost_usd": 0.016987799999999997,
+            "context_tokens": 2284
+          }
+        },
+        {
+          "id": "seb-EM.16b.593.1",
+          "level": "seb incomplete",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "No explanation: doesn't say that no tool could scratch topaz while at least one tool scratched each of X, Y, and Z You're right that topaz is the hardest, but the question also asks how you know. Add the reason: none of the tools could scratch topaz, while at least one tool scratched each of X, Y, and Z.",
+          "ms": 4150,
+          "usage": {
+            "input_tokens": 2430,
+            "output_tokens": 283,
+            "cost_usd": 0.0151158,
+            "context_tokens": 2430
+          }
+        },
+        {
+          "id": "seb-MX.19.381.1",
+          "level": "seb incomplete",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't say the gas is a new material that wasn't there before Doesn't connect making a new material to a chemical reaction having occurred You're right that the bubbles mean a gas is forming. To explain why that's evidence, add that the gas is a new material, and that making a new material is what shows a chemical reaction happened.",
+          "ms": 5138,
+          "usage": {
+            "input_tokens": 2334,
+            "output_tokens": 342,
+            "cost_usd": 0.0155278,
+            "context_tokens": 2334
+          }
+        },
+        {
+          "id": "seb-LF.39.394.1",
+          "level": "seb incomplete",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Step 2 doesn't say the features are traced onto the overlay grid; the tape detail isn't part of the method. Step 4 is missing: copy the features square by square into the matching squares of the smaller notebook grid. For step 2 you have the right idea: trace the neighborhood features onto the overlay grid. Step 4 is still missing. That's where you copy what's in each grid square into the matching square of the smaller grid, which is what keeps the map accurate when it shrinks.",
+          "ms": 5439,
+          "usage": {
+            "input_tokens": 2411,
+            "output_tokens": 351,
+            "cost_usd": 0.0163238,
+            "context_tokens": 2411
+          }
+        },
+        {
+          "id": "seb-MX.18.176.1",
+          "level": "seb incomplete",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't say that a chemical reaction occurred, which is the main point Says the precipitate is 'on the sides', but the question says it settles to the bottom You're right that the white solid is a precipitate, but the question asks what it indicates: a chemical reaction happened and made a new material. Also, the solid settles to the bottom, not on the sides.",
+          "ms": 4742,
+          "usage": {
+            "input_tokens": 2330,
+            "output_tokens": 367,
+            "cost_usd": 0.015995799999999998,
+            "context_tokens": 2330
+          }
+        },
+        {
+          "id": "seb-ME.78b.159.1",
+          "level": "seb incomplete",
+          "label": "wrong",
+          "rating": 3,
+          "got": "right",
+          "correct": false,
+          "feedback": "Doesn't say why: the motor still has its own complete path to the D-cell (a parallel branch) You're right that the motor keeps running. To make it complete, add the reason: the motor is on its own path to the D-cell, so a burned-out bulb doesn't break the motor's circuit.",
+          "ms": 4529,
+          "usage": {
+            "input_tokens": 2272,
+            "output_tokens": 325,
+            "cost_usd": 0.014691799999999998,
+            "context_tokens": 2272
+          }
+        },
+        {
+          "id": "seb-SE.4a.327.1",
+          "level": "seb irrelevant",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't say that a heat sink absorbs heat (lots of it) \"Goes slowly\" is vague, and it isn't what defines a heat sink The key idea is missing: a heat sink is a material that absorbs a lot of heat. Your answer talks about energy moving slowly, but it never says the material takes in heat, and that is what makes something a heat sink.",
+          "ms": 3817,
+          "usage": {
+            "input_tokens": 2253,
+            "output_tokens": 267,
+            "cost_usd": 0.013379799999999999,
+            "context_tokens": 2253
+          }
+        },
+        {
+          "id": "seb-LF.39.443.1",
+          "level": "seb irrelevant",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Step 2 should be tracing the photo's features onto the overlay grid. \"Make a model then copy it\" adds a step the method doesn't have. Step 4 should be moving each square's features into the matching square of the smaller notebook grid. \"Trace it then make them closer together\" isn't how the grid shrinks the map. The grid is what makes the method work. In step 2, trace the photo's features onto the overlay grid. In step 4, copy what's in each square into the matching square of the smaller grid, which shrinks the map evenly without pushing things closer together by hand.",
+          "ms": 6707,
+          "usage": {
+            "input_tokens": 2414,
+            "output_tokens": 548,
+            "cost_usd": 0.020287799999999998,
+            "context_tokens": 2414
+          }
+        },
+        {
+          "id": "seb-VB.5a.466.1",
+          "level": "seb irrelevant",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't give the trend: the number of tree rings goes up as time goes on Your sentence says what the graph measures, but not what it shows. Add the relationship: as time goes on, the number of tree rings goes up.",
+          "ms": 4793,
+          "usage": {
+            "input_tokens": 2280,
+            "output_tokens": 286,
+            "cost_usd": 0.0139758,
+            "context_tokens": 2280
+          }
+        },
+        {
+          "id": "seb-SE.45.424.1",
+          "level": "seb irrelevant",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't say the Sun's position in the sky changes during the day (east in the morning, west in the afternoon) Doesn't connect the Sun's position to which way the shadow points (shadows point away from the Sun) You're right that the sign blocks sunlight and makes a shadow, but that doesn't explain why the shadow changes direction. Add that the Sun is in the east in the morning, so shadows point west, and in the west in the afternoon, so shadows point east.",
+          "ms": 5229,
+          "usage": {
+            "input_tokens": 2325,
+            "output_tokens": 298,
+            "cost_usd": 0.0145758,
+            "context_tokens": 2325
+          }
+        },
+        {
+          "id": "seb-LF.34b.254.1",
+          "level": "seb irrelevant",
+          "label": "wrong",
+          "rating": 2,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't say why: water flows downhill, from the high mountain to the low valley 'It empties into Happy Valley' only repeats where the water goes and doesn't explain why it goes there You have the direction right, toward Happy Valley, but your reason only says where the water ends up. Add the cause: water always flows downhill, so it runs from high Rose Mountain down to the lower valley.",
+          "ms": 5803,
+          "usage": {
+            "input_tokens": 2308,
+            "output_tokens": 411,
+            "cost_usd": 0.0166998,
+            "context_tokens": 2308
+          }
+        },
+        {
+          "id": "seb-VB.5b.423.1",
+          "level": "seb irrelevant",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't say that the speed of light stays constant as time increases Mistakes the graph for one about how often the light moves; it shows speed on one axis and time on the other Your answer only names the variables, and it gets the time axis wrong: time isn't \"how many times it goes.\" The main point is that the speed of light stays the same as time goes on, so the line is flat.",
+          "ms": 4626,
+          "usage": {
+            "input_tokens": 2271,
+            "output_tokens": 261,
+            "cost_usd": 0.0134038,
+            "context_tokens": 2271
+          }
+        },
+        {
+          "id": "seb-LP.16d.116.1",
+          "level": "seb irrelevant",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Missing the main point: in this system you have to pull up, but a single fixed pulley lets you pull down because it changes the direction of the force Says a single fixed pulley \"does not change anything\", but it does change the direction of the force, and that is its advantage here The point about 3 times the effort distance is muddled, and it is about the distance trade-off, not the additional disadvantage the question asks for Your answer misses the key disadvantage: this system makes you pull up, while a single fixed pulley lets you pull down. A fixed pulley doesn't change the force, but it does change its direction. Next time, compare which way you pull in each system instead of how far you pull.",
+          "ms": 7898,
+          "usage": {
+            "input_tokens": 2318,
+            "output_tokens": 606,
+            "cost_usd": 0.020679799999999998,
+            "context_tokens": 2318
+          }
+        },
+        {
+          "id": "seb-EM.43b.569.1",
+          "level": "seb irrelevant",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't say to put acid (such as vinegar) on the rock Doesn't say that fizzing shows calcite is present \"Move\" doesn't answer the question. Phil should put a drop of acid, like vinegar, on the rock, and if it fizzes, the rock contains calcite.",
+          "ms": 4043,
+          "usage": {
+            "input_tokens": 2305,
+            "output_tokens": 241,
+            "cost_usd": 0.013275799999999999,
+            "context_tokens": 2305
+          }
+        },
+        {
+          "id": "seb-MX.47b.493.1",
+          "level": "seb irrelevant",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "False belief: more solute added in the same water means a higher concentration (here, cup 2 is more concentrated) Missing: the material on the bottom shows both solutions are saturated Missing: saturated solutions of the same solute in water have the same (maximum) concentration, so the answer is A The material left on the bottom of both cups means neither cup could dissolve any more solute. Both are saturated, so they have the same concentration. The extra spoons in cup 2 just sit undissolved and don't make it more concentrated.",
+          "ms": 5156,
+          "usage": {
+            "input_tokens": 2467,
+            "output_tokens": 351,
+            "cost_usd": 0.0167718,
+            "context_tokens": 2467
+          }
+        },
+        {
+          "id": "seb-MX.36a.176.1",
+          "level": "seb irrelevant",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't say that the eggshells disappeared (dissolved) in the vinegar Doesn't say that the liquid ended up clear Your answer doesn't give a reason from Grace's notes. Point to what she saw: the eggshells disappeared (dissolved) into the vinegar and the liquid ended up clear, and that's what makes it a solution.",
+          "ms": 4138,
+          "usage": {
+            "input_tokens": 2384,
+            "output_tokens": 263,
+            "cost_usd": 0.0143478,
+            "context_tokens": 2384
+          }
+        },
+        {
+          "id": "seb-FN.17a.210.1",
+          "level": "seb irrelevant",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Wrong conclusion: the fizzing shows the food contains sugar, not that yeast has acid Yeast plus water and warmth tests for sugar: yeast ferments the sugar and gives off carbon dioxide gas, which makes the bubbles You said the reaction shows that yeast has acid, but the fizzing shows the food contains sugar. The yeast feeds on the sugar and gives off carbon dioxide, and that gas makes the bubbles. This test tells you about the food, not about the yeast.",
+          "ms": 5008,
+          "usage": {
+            "input_tokens": 2314,
+            "output_tokens": 314,
+            "cost_usd": 0.0148078,
+            "context_tokens": 2314
+          }
+        },
+        {
+          "id": "seb-ME.30.146.1",
+          "level": "seb irrelevant",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't say what it is about the car: it is made of a lot of iron or steel, which a magnet responds to Only says where the magnet might be (under the white line), which isn't what the question asks Your answer says where the magnet might be hidden, but the question asks what about the car sets it off. The key idea is that a car contains a lot of iron or steel, and magnets react to those metals.",
+          "ms": 4689,
+          "usage": {
+            "input_tokens": 2320,
+            "output_tokens": 268,
+            "cost_usd": 0.0139358,
+            "context_tokens": 2320
+          }
+        },
+        {
+          "id": "seb-FN.24c.466.1",
+          "level": "seb irrelevant",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't say that pure sugar is a comparison standard: its gas result shows what 'pure sugar' looks like, so the cookie result can be checked against it Doesn't mention that this makes it a controlled experiment Your answer repeats why Diva got curious, not why she tested pure sugar. The pure-sugar test is her control: it shows how much gas pure sugar makes, and she compares the cookies to that to see if they really are pure sugar.",
+          "ms": 5417,
+          "usage": {
+            "input_tokens": 2390,
+            "output_tokens": 379,
+            "cost_usd": 0.0167158,
+            "context_tokens": 2390
+          }
+        },
+        {
+          "id": "seb-EM.45c.385.1",
+          "level": "seb irrelevant",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't name what identified the crystals as salt: they were square, with X marks on the surface Looking closely is how you checked the crystals, but the question asks what you saw that told you they were salt. Add the identifying features: the crystals were square and had Xs on their surface.",
+          "ms": 4670,
+          "usage": {
+            "input_tokens": 2263,
+            "output_tokens": 315,
+            "cost_usd": 0.0144198,
+            "context_tokens": 2263
+          }
+        },
+        {
+          "id": "seb-EM.47.563.1",
+          "level": "seb irrelevant",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Does not explain the separation: sand particles are larger and settle first Missing that flour particles are smaller and settle more slowly How tough the rock is has nothing to do with why the sand and flour separate in water Your answer is about how tough the rock is, but the question asks why the sand and flour come apart in water. The answer is particle size: the bigger sand grains sink first, and the smaller flour particles sink more slowly and settle on top.",
+          "ms": 4740,
+          "usage": {
+            "input_tokens": 2297,
+            "output_tokens": 287,
+            "cost_usd": 0.0141318,
+            "context_tokens": 2297
+          }
+        },
+        {
+          "id": "seb-II.20b.400.1",
+          "level": "seb irrelevant",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't say what result to look for: several separate colors showing up on the paper (the ink would no longer stay one black spot). The thing to check is the ink mark on the paper, not the vinegar. Your answer doesn't say what Sarah would see. Look at the ink spot on the paper: if vinegar worked, the black would split into several colors instead of staying black.",
+          "ms": 4788,
+          "usage": {
+            "input_tokens": 2370,
+            "output_tokens": 262,
+            "cost_usd": 0.0142158,
+            "context_tokens": 2370
+          }
+        },
+        {
+          "id": "seb-MX.53.528.1",
+          "level": "seb irrelevant",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't say that each material forms crystals with its own shape Weighing the crystals wouldn't tell you which material it is, since the weight depends on how much solid was dissolved Weighing doesn't work here, because the crystals' weight shows how much solid was dissolved, not what the solid was. The key idea is that each material forms crystals with its own shape, so Adam can identify the material by looking at the shape of the crystals.",
+          "ms": 4047,
+          "usage": {
+            "input_tokens": 2321,
+            "output_tokens": 283,
+            "cost_usd": 0.0142438,
+            "context_tokens": 2321
+          }
+        },
+        {
+          "id": "seb-MX.42a.601.1",
+          "level": "seb irrelevant",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Missing the key idea: the solid's particles are too big to pass through the holes in the filter paper Says the reason is that water can't be handled while solids can. That isn't how filtering works Whether you can hold something in your hands doesn't explain filtering. The filter paper has tiny holes, and the solid's particles are too big to fit through them, but the water passes through.",
+          "ms": 5300,
+          "usage": {
+            "input_tokens": 2357,
+            "output_tokens": 262,
+            "cost_usd": 0.0141118,
+            "context_tokens": 2357
+          }
+        },
+        {
+          "id": "seb-LP.16d.351.1",
+          "level": "seb irrelevant",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't say that this system makes you pull upward, against your own weight. Doesn't say that a single fixed pulley changes the direction of the force, so you can pull down. \"More time consuming\" is vague and misses the expected point. With this system you have to pull up, but a single fixed pulley changes the direction of the force so you can pull down. If you meant that you pull more rope, say that directly, and lead with the direction difference.",
+          "ms": 7303,
+          "usage": {
+            "input_tokens": 2307,
+            "output_tokens": 489,
+            "cost_usd": 0.0182518,
+            "context_tokens": 2307
+          }
+        },
+        {
+          "id": "seb-LF.28a2.810.1",
+          "level": "seb irrelevant",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't say that the logs record time: how long the earth materials took to move Gives a conclusion about water speed on the slope, not the kind of information the logs give that the maps don't The question asks what kind of information the logs add, not what happened on the slope. The point to hold onto is that the logs show time: how long it took the earth materials to move, which a map of where things ended up can't show.",
+          "ms": 8540,
+          "usage": {
+            "input_tokens": 2296,
+            "output_tokens": 587,
+            "cost_usd": 0.020123799999999997,
+            "context_tokens": 2296
+          }
+        },
+        {
+          "id": "seb-LF.26a2.481.1",
+          "level": "seb non_domain",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't say that a topographic map shows elevation (how high the land is) along the trail Doesn't say this lets Pam see where the trail is steepest Your answer is hard to follow and doesn't name the main idea. A topographic map shows the elevation of the land along the trail, so Pam can see where the hike gets steepest.",
+          "ms": 5581,
+          "usage": {
+            "input_tokens": 2326,
+            "output_tokens": 330,
+            "cost_usd": 0.0152238,
+            "context_tokens": 2326
+          }
+        },
+        {
+          "id": "seb-ME.69b.682.1",
+          "level": "seb non_domain",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "No reason given for why the outcome is uncertain: the magnets' strength is unknown Doesn't say that a second foam block adds distance, and magnetic attraction gets weaker with distance Doesn't say that weak magnets might not hold across the larger gap, while strong ones might Saying you're unsure isn't the same as explaining why the result can't be predicted. The point to add is that the second foam block puts more distance between the magnets. Weak magnets might not hold across that bigger gap, but strong ones might, and since we don't know how strong they are, we can't tell.",
+          "ms": 4953,
+          "usage": {
+            "input_tokens": 2407,
+            "output_tokens": 376,
+            "cost_usd": 0.0167918,
+            "context_tokens": 2407
+          }
+        },
+        {
+          "id": "seb-MX.19.540.1",
+          "level": "seb non_domain",
+          "label": "wrong",
+          "rating": 1,
+          "got": "wrong",
+          "correct": true,
+          "feedback": "Doesn't say that fizzing means a gas is being produced Doesn't explain that the gas is a new material, and a new material forming is what shows a chemical reaction happened \"Probably\" doesn't explain why. Say that the fizzing shows a gas is being made, that this gas is a new material, and that a new material forming is the sign of a chemical reaction.",
+          "ms": 4244,
+          "usage": {
+            "input_tokens": 2323,
+            "output_tokens": 261,
+            "cost_usd": 0.0138198,
+            "context_tokens": 2323
+          }
+        }
+      ]
+    }
+  ]
+}
