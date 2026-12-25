@@ -1441,6 +1441,48 @@ journey("reader: a source with pictures above his place reopens on the passage h
   }
 });
 
+journey("reader: a picture above his place that loads as the page scrolls never moves the passage he is on (F2267)", async (page) => {
+  // The pictures wait until asked for, and each load comes with a scroll event before the page has been measured
+  // again, as WebKit's own did: the place taken then was the one the picture had already pushed down.
+  let give = () => {};
+  const asked = new Promise<void>((done) => (give = done));
+  await page.route("https://pictures.test/**", async (r) => {
+    await asked;
+    await r.fulfill({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="700"><rect width="600" height="700" fill="#345"/></svg>` });
+  });
+  const dir = mkdtempSync(join(tmpdir(), "ore-late-"));
+  const file = join(dir, "late.md");
+  writeFileSync(file, `# Pictures that come late\n\n${[1, 2, 3].map((n) => `![Figure ${n}](https://pictures.test/late-${n}.svg)`).join("\n\n")}\n\n${Array.from({ length: 80 }, (_, i) => `Passage ${i + 1} goes on about recall and spacing, long enough to fill a line of the page.`).join("\n\n")}`);
+  const made = (await ore("add", file, "--no-enrich")) as { id: string };
+  try {
+    await page.reload();
+    await openSource(page, "Pictures that come late");
+    const passage = page.locator(".doc p", { hasText: "Passage 60 " });
+    const offset = () => passage.evaluate((p) => Math.round(p.getBoundingClientRect().top - document.querySelector(".reader-scroll")!.getBoundingClientRect().top));
+    await passage.evaluate((p) => {
+      const pane = document.querySelector<HTMLElement>(".reader-scroll")!;
+      pane.style.overflowAnchor = "none"; // as WebKit, which has no scroll anchoring
+      pane.scrollTop += p.getBoundingClientRect().top - pane.getBoundingClientRect().top - 20;
+    });
+    await page.waitForTimeout(400);
+    const was = await offset();
+    await page.evaluate(() => {
+      const pane = document.querySelector<HTMLElement>(".reader-scroll")!;
+      for (const img of document.querySelectorAll<HTMLImageElement>(".doc img")) img.loading = "eager";
+      pane.addEventListener("load", () => pane.dispatchEvent(new Event("scroll")), true);
+    });
+    give();
+    await until("the pictures have loaded", () => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>(".doc img")].filter((i) => i.clientHeight > 300).length === 3));
+    await page.waitForTimeout(300);
+    if (Math.abs((await offset()) - was) > 4) throw new Error(`Passage 60 was ${was}px down, and is ${await offset()}px down once the pictures above it loaded`);
+  } finally {
+    give();
+    await ore("archive", made.id).catch(() => {});
+    rmSync(dir, { recursive: true, force: true });
+    await page.unroute("https://pictures.test/**");
+  }
+});
+
 // F902
 journey("Reader: keyboard passage selection exposes the named reader and the selected text (run 7)", async (page) => {
   const title = "Passage selection";
