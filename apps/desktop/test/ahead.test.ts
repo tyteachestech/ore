@@ -35,7 +35,7 @@ test("a read asked ahead answers the same command once, while it is fresh", asyn
   expect(await due()).toBe("read 7");
 });
 
-// F-new-picker-old-queue
+// F2328
 test("a read asked ahead is dropped by a rating or another change, here or in another window, and by midnight", async () => {
   const stale: [string, () => unknown][] = [
     ["a rating", () => ore("review", "a", "--rating=3")],

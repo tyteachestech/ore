@@ -166,7 +166,7 @@ test("Home keeps review, waiting, goal and rest days ahead of a try, and leaves 
   expect(reads).toBe(1);
 }));
 
-// F-new-picker-skips-new-skill
+// F2329
 test("a skill that fresh numbers bring to What to review comes ticked, unless he has chosen", () => withHome(async (w, slot, root) => {
   Object.assign(w, { __TAURI_INTERNALS__: { invoke: async () => [] } });
   const skills = ["a", "b", "c"].map((id) => ({ id, name: id, color: "gray" })) as unknown as Skill[];
