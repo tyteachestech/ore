@@ -24,7 +24,7 @@ const realHead = (slab: HTMLElement, h: Heading): HTMLElement => {
   const same = (x?: HTMLElement) => x?.textContent?.trim() === h.title;
   return (same(heads[h.ghost!]) ? heads[h.ghost!] : heads.find(same)) ?? heads[h.ghost!] ?? slab;
 };
-/** The one landing still waiting for its slab to be drawn, per pane: the next jump or a scroll of his own ends it. */
+/** The one landing still held on its heading, per pane: the next jump or a move of his own ends it. */
 const landings = new WeakMap<HTMLElement, () => void>();
 /** One slab's headings: from the page once it is drawn, before that from its slice of `text`. */
 function headsOf(slab: HTMLElement, text: string): Heading[] {
@@ -125,35 +125,44 @@ function jumpTo(scroll: RefObject<HTMLDivElement | null>, h: Heading, onJump?: (
   onJump?.();
   // Below whatever floats over the scroller's top (the phone's Back bar, its scroll-padding-top).
   const covered = parseFloat(getComputedStyle(el).scrollPaddingTop) || 0;
-  const to = (target: HTMLElement) => {
-    reveal(target);
-    el.scrollTop += target.getBoundingClientRect().top - el.getBoundingClientRect().top - covered - 24;
-  };
   const slab = h.el;
-  const doc = slab.parentElement;
+  const doc = slab.closest<HTMLElement>(".doc");
+  const under = (top: number) => top - el.getBoundingClientRect().top - covered - 24;
+  let target = h.ghost === undefined ? h.el : drawn(slab) ? realHead(slab, h) : null;
   landings.get(el)?.();
-  if (h.ghost !== undefined && doc && !drawn(slab)) {
+  if (target) reveal(target), (el.scrollTop += under(target.getBoundingClientRect().top));
+  else {
     // Its slab is not drawn yet: to where the slab is, drawn next, and onto the heading itself once it is there.
     ask(slab);
-    el.scrollTop += rectOf(slab).top - el.getBoundingClientRect().top - covered - 24;
-    const own = ["wheel", "touchmove", "keydown"] as const;
+    el.scrollTop += under(rectOf(slab).top);
+  }
+  // Held there for a moment: a picture above it has no height until it loads, and pushed the heading screens down the
+  // page (F2198's kind). His own next move ends it, wherever it is: a press on the way back too.
+  if (doc) {
+    const land = () => {
+      if (!target && drawn(slab) && !slab.classList.contains("away")) target = realHead(slab, h);
+      const off = target?.isConnected && target.getClientRects().length ? under(target.getBoundingClientRect().top) : 0;
+      if (Math.abs(off) > 1) el.scrollTop += off;
+    };
+    // The page's own hold (Reader.tsx) may answer the same change after this one, by the block above the heading.
+    let frame = 0;
+    const grew = () => (land(), cancelAnimationFrame(frame), (frame = requestAnimationFrame(land)));
+    const ro = new ResizeObserver(grew);
+    const own = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
     const stop = () => {
+      ro.disconnect();
+      cancelAnimationFrame(frame);
       doc.removeEventListener("slabs", land);
-      for (const e of own) el.removeEventListener(e, stop);
+      for (const e of own) window.removeEventListener(e, stop, true);
       clearTimeout(timer);
       landings.delete(el);
     };
-    const land = () => {
-      if (!drawn(slab) || slab.classList.contains("away")) return;
-      stop();
-      to(realHead(slab, h));
-    };
     const timer = window.setTimeout(stop, 5000);
+    ro.observe(doc);
     doc.addEventListener("slabs", land);
-    for (const e of own) el.addEventListener(e, stop, { passive: true });
+    for (const e of own) window.addEventListener(e, stop, { capture: true, passive: true });
     landings.set(el, stop);
-  } else if (h.ghost !== undefined) to(realHead(slab, h));
-  else to(h.el);
+  }
   el.focus({ preventScroll: true });
 }
 

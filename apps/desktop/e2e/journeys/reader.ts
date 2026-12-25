@@ -1448,6 +1448,35 @@ journey("reader: a source with pictures above his place reopens on the passage h
   }
 });
 
+journey("reader: a section picked from the outline stays under the top while the pictures above it load", async (page) => {
+  // Far enough down that no picture is asked for before the jump, and none has a height until it lands.
+  await page.route("https://pictures.test/**", async (r) => {
+    await new Promise((ok) => setTimeout(ok, 300));
+    await r.fulfill({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="700"><rect width="600" height="700" fill="#345"/></svg>` });
+  });
+  const dir = mkdtempSync(join(tmpdir(), "ore-land-"));
+  const file = join(dir, "pictures.md");
+  const passages = (from: string) => Array.from({ length: 80 }, (_, i) => `${from} ${i + 1} goes on about recall and spacing, long enough to wrap across a couple of lines of the reading column.`).join("\n\n");
+  writeFileSync(file, `# Pictures above a section\n\n## The first part\n\n${passages("Passage")}\n\nThe glyphs: ${Array.from({ length: 6 }, (_, n) => `![Glyph ${n}](https://pictures.test/glyph-${n}.svg)`).join(" and ")}\n\n## The second part\n\n${passages("Later")}\n`);
+  const made = (await ore("add", file, "--no-enrich")) as { id: string };
+  try {
+    await page.reload();
+    await openSource(page, "Pictures above a section");
+    const loaded = () => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>(".doc img")].filter((i) => i.naturalHeight > 0).length);
+    if (await loaded()) throw new Error("the pictures were loaded before the jump: this checks nothing");
+    await page.locator("nav.outline").hover();
+    await page.locator(".outline-panel button").filter({ hasText: "The second part" }).click();
+    await until("the pictures above it load", async () => (await loaded()) === 6);
+    await page.waitForTimeout(300);
+    const down = await page.locator(".doc h2", { hasText: "The second part" }).evaluate((h) => Math.round(h.getBoundingClientRect().top - document.querySelector(".reader-scroll")!.getBoundingClientRect().top));
+    if (down < 0 || down > 120) throw new Error(`the section he picked stands ${down}px down the page`);
+  } finally {
+    await ore("archive", made.id).catch(() => {});
+    rmSync(dir, { recursive: true, force: true });
+    await page.unroute("https://pictures.test/**");
+  }
+});
+
 // F902
 journey("Reader: keyboard passage selection exposes the named reader and the selected text (run 7)", async (page) => {
   const title = "Passage selection";
