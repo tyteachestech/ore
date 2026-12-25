@@ -206,6 +206,23 @@ journey("archiving a skill's last source takes its questions off the open skill 
   }
 });
 
+journey("skill page: a question's row opens its passage with the question on it", async (page) => {
+  const k = (await ore("skills", "add", "Ropework")) as { id: string };
+  const made = (await fetch(`http://localhost:${BRIDGE}/ore`, { method: "POST", body: JSON.stringify({ args: ["add", "--stdin", "--no-enrich", `--skill=${k.id}`], stdin: "# Knots for a ridge line\n\nA taut-line hitch slides to tension and holds under load." }) }).then((r) => r.json())) as { id: string };
+  await ore("highlight", made.id, "--exact", "A taut-line hitch slides to tension", "--intent", "question", "--note", "Does it hold on a wet rope?");
+  try {
+    await page.reload();
+    await page.getByRole("button", { name: /^Ropework/ }).first().click();
+    await page.locator(".skill-col .question-quote", { hasText: "Does it hold on a wet rope?" }).click();
+    const popup = page.getByRole("dialog", { name: "Highlight" });
+    await popup.waitFor({ timeout: 5000 });
+    await until("the popup holds his question", async () => (await popup.locator("textarea, input").evaluateAll((all) => all.map((e) => (e as HTMLTextAreaElement).value))).includes("Does it hold on a wet rope?"));
+  } finally {
+    await ore("archive", made.id).catch(() => {});
+    await ore("skills", "rm", k.id).catch(() => {});
+  }
+});
+
 journey("skill editor: a rename whose save fails keeps the name he typed and the dialog open; Enter again saves it", async (page) => {
   const fail = (why: string | null) => page.evaluate((why) => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = why ? { skills: why } : {}), why);
   await page.locator(".sidebar .side-item", { hasText: "Habits" }).first().click({ button: "right" });

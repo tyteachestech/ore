@@ -210,7 +210,8 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
       )}
     />
   );
-  const questions = <Questions skill={skill} onMatches={onMatches} onQuestion={onQuestion} onOpenSource={onOpenSource} onAdded={onAdded} notify={notify} />;
+  // Its passage, with the highlight's popup open on it: that is where the question is (Reader.tsx `jumpTo`).
+  const questions = <Questions skill={skill} onMatches={onMatches} onQuestion={(q) => onQuestion({ ...q, id: `ann:${q.id}` })} onOpenSource={onOpenSource} onAdded={onAdded} notify={notify} />;
   // Back on the note, it is where he left it.
   useLayoutEffect(() => {
     const el = phone ? null : pageRef.current;
