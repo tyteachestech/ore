@@ -4,7 +4,7 @@ import type { TutorTurn } from "./Tutor";
 // replacing them, so he can flip back (ChatGPT's and Claude's ‹ 2 / 2 ›). The turn itself holds the version
 // shown; `alts` holds the others in order, and `alt` is where the shown one sits among them all.
 
-const PARTS = ["message", "mentions", "pointed", "at", "files", "item", "title", "reply", "citations", "general", "hint", "exercise", "card", "ai", "steps", "stepsShown", "marks", "stopped", "kept", "error"] as const;
+const PARTS = ["message", "mentions", "pointed", "at", "near", "readTo", "selected", "files", "item", "title", "reply", "citations", "general", "hint", "exercise", "card", "ai", "steps", "stepsShown", "marks", "stopped", "kept", "error"] as const;
 /** One message as he sent it and the reply it got. */
 export type Version = Pick<TutorTurn, (typeof PARTS)[number]>;
 
@@ -41,10 +41,10 @@ const same = (a: { kind: string; id: string }, b: { kind: string; id: string }) 
  *  went with (its source, the section on screen, D294, its @s and files), less an @ he took out of the message,
  *  which then no longer points it; the reply it had is set aside as a version (D201). */
 export function askAgain(old: TutorTurn, edited?: string): TutorTurn {
-  const { id, item, at, title, files } = old;
+  const { id, item, at, near, readTo, selected, title, files } = old;
   const message = edited ?? old.message;
   const mentions = old.mentions?.filter((m) => message.includes(`@${m.name}`));
   const gone = (old.mentions ?? []).filter((m) => !mentions?.some((k) => same(k, m)));
   const pointed = old.pointed?.filter((p) => !gone.some((m) => same(m, p)));
-  return { id, message, item, ...(at ? { at } : {}), title, ...(mentions?.length ? { mentions } : {}), ...(pointed ? { pointed } : {}), ...(files?.length ? { files } : {}), ...shelve(old) };
+  return { id, message, item, at, near, readTo, selected, title, ...(mentions?.length ? { mentions } : {}), ...(pointed ? { pointed } : {}), ...(files?.length ? { files } : {}), ...shelve(old) };
 }

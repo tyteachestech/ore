@@ -1,7 +1,62 @@
 import { existsSync, renameSync } from "node:fs";
 import { join } from "node:path";
-import { type Page } from "playwright";
+import { type Locator, type Page } from "playwright";
 import { AGENTS, answered, awayAndBack, BRIDGE, duringReply, failNext, hold, isHeld, journey, loaded, openSource, ore, oreCalls, release, type Rigged, settled, TESTING, toRead, unhold, until } from "../harness";
+
+// F-new-mac-shelf-read. A list that could not be read is different from an empty list.
+for (const skill of [false, true]) {
+  journey(`${skill ? "Read next" : "Home"}: source read failures can be retried where the missing articles belong`, async (page) => {
+    await page.addInitScript('window.__ORE_FAIL = { ls: "Library unavailable" }');
+    await page.reload();
+    if (skill) await page.getByRole("button", { name: /^Learning/ }).first().click();
+    const pane = page.locator(skill ? ".skill-col.side" : ".home");
+    const missing = pane.getByText(/Nothing to read yet/);
+    const error = pane.getByRole("alert").filter({ hasText: "Library unavailable" });
+    const retry = error.getByRole("button", { name: "Try again" });
+    const rows = pane.locator(skill ? ".read-next-row" : ".home-read");
+    await (skill ? pane.locator(".question-quote") : pane.locator(".home-go")).first().waitFor();
+    await settled(page);
+    if (await missing.isVisible()) throw new Error("an unread library was called empty");
+    if (!await retry.isVisible()) throw new Error("no Try again beside the missing articles");
+    // A second failure still gives him a way out.
+    await failNext(page, "ls", "Still unavailable");
+    await retry.press("Enter");
+    const second = pane.getByRole("alert").filter({ hasText: "Still unavailable" });
+    await second.waitFor();
+    await failNext(page, "ls", null);
+    await hold(page, "ls", 8);
+    try {
+      await second.getByRole("button", { name: "Try again" }).press("Enter");
+      await pane.getByRole("status").filter({ hasText: /sources|Trying again/i }).waitFor();
+      if (await missing.isVisible()) throw new Error("a pending retry was called empty");
+    } finally {
+      await unhold(page, "ls");
+    }
+    await rows.first().waitFor();
+    await until("the first recovered article gets the keyboard", () => rows.first().evaluate(el => el.contains(document.activeElement)));
+    if (await pane.getByRole("alert").count() || await missing.isVisible()) throw new Error("a successful read left its warning behind");
+    // A failure after an earlier good read must leave those articles usable.
+    await failNext(page, "ls", "Library unavailable");
+    await awayAndBack(page);
+    await retry.waitFor();
+    const row = rows.first();
+    const before = await row.innerText();
+    await failNext(page, "ls", null);
+    await hold(page, "ls", 8);
+    try {
+      await retry.click();
+      await until("a visible retry above the last known articles", () =>
+        pane.getByRole("status").filter({ hasText: /sources|Trying again/i }).isVisible());
+      // F-new-sources-retry-name. Nested status text alone does not name a button in WebKit.
+      if (!await error.getByRole("button", { name: "Trying again…" }).isVisible()) throw new Error("the pending source retry lost its name");
+      if (before !== await row.innerText()) throw new Error("the last known article disappeared during Try again");
+      await row.click();
+      await page.locator(".reader .doc").waitFor();
+    } finally {
+      await unhold(page, "ls");
+    }
+  });
+}
 
 // F1621, F1734, F1927
 journey("All sources and a skill: a slow first read shows which lists are still loading (F1615)", async (page) => {
@@ -100,6 +155,25 @@ journey("All sources: a slow first read after Try again keeps the wait visible t
     await unhold(page, "search");
   }
   await list.getByText(/Nothing in To read matches/).waitFor();
+  // A failed refresh can leave a real keyboard-selected source behind the retry button.
+  await page.getByRole("textbox", { name: "Search sources" }).fill("");
+  await list.locator(".row").first().waitFor();
+  await list.focus();
+  await page.keyboard.press("ArrowDown");
+  await failNext(page, "ls", "Library unavailable");
+  await awayAndBack(page);
+  await list.getByRole("alert").waitFor();
+  await failNext(page, "ls", null);
+  await hold(page, "ls");
+  try {
+    await list.getByRole("button", { name: "Try again" }).press("Enter");
+    await until("Enter on Try again refreshes the list without opening the selected article", () => isHeld(page, "ls"));
+    if (await page.locator(".reader").count()) throw new Error("Enter on Try again opened an article");
+  } finally {
+    await unhold(page, "ls");
+  }
+  await list.getByRole("alert").waitFor({ state: "detached" });
+  await until("the refreshed list keeps the keyboard", () => list.evaluate(el => el === document.activeElement));
 });
 
 journey("skill page: To read's and Questions' heads line up, caret over caret and icon over icon", async (page) => {
@@ -207,25 +281,39 @@ journey("archiving a skill's last source takes its questions off the open skill 
 });
 
 journey("skill editor: a rename whose save fails keeps the name he typed and the dialog open; Enter again saves it", async (page) => {
-  const fail = (why: string | null) => page.evaluate((why) => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = why ? { skills: why } : {}), why);
   await page.locator(".sidebar .side-item", { hasText: "Habits" }).first().click({ button: "right" });
   await page.getByRole("menuitem", { name: "Edit skill…" }).click();
   const dialog = page.getByRole("dialog", { name: "Edit skill Habits" });
   const field = dialog.getByLabel("Rename Habits");
   await field.fill("Habit loops");
-  await fail("The library is read-only.");
+  await failNext(page, "skills set", "The library is read-only.");
   await field.press("Enter");
   await page.locator(".toast[role=alert]").filter({ hasText: "The library is read-only." }).waitFor();
-  await page.waitForTimeout(200);
+  await settled(page);
   if (!(await dialog.isVisible())) throw new Error("the failed rename closed the dialog");
   if ((await field.inputValue()) !== "Habit loops") throw new Error("the failed rename lost the name he typed");
-  await fail(null);
-  await field.press("Enter");
-  await dialog.waitFor({ state: "detached" });
-  await page.locator(".sidebar .side-item", { hasText: "Habit loops" }).first().waitFor();
-  // Put the name back for the journeys after this one.
-  await page.keyboard.press("Meta+z");
-  await page.locator(".sidebar .side-item", { hasText: /^Habits$/ }).first().waitFor();
+  await failNext(page, "skills set", null);
+  // The write returns the saved name. The sidebar and Undo must use it even
+  // while the list is still being read. Only hold the reads, never the writes.
+  await hold(page, "skills set", 0);
+  await hold(page, "skills", 4);
+  const name = async () => ((await ore("skills")) as { id: string; name: string }[]).find((s) => s.id === "habits")?.name;
+  try {
+    await field.press("Enter");
+    await dialog.waitFor({ state: "detached" });
+    await page.locator(".sidebar .side-item", { hasText: "Habit loops" }).first().waitFor();
+    if ((await name()) !== "Habit loops") throw new Error("the retry did not save the name");
+    await page.keyboard.press("Meta+z");
+    await page.locator(".sidebar .side-item", { hasText: /^Habits$/ }).first().waitFor();
+    if ((await name()) !== "Habits") throw new Error("Undo did not save the original name");
+  } catch (error) {
+    // The following journeys need Habits even if the retry assertion fails.
+    await ore("skills", "set", "habits", "--name=Habits");
+    throw error;
+  } finally {
+    await unhold(page, "skills");
+    await unhold(page, "skills set");
+  }
 });
 
 journey("icon picker: it opens with the caret in Filter, so typing searches at once (Notion), from Edit skill and the skill page", async (page) => {
@@ -281,9 +369,20 @@ journey("icon picker: ↓ past the visible rows scrolls and keeps the picked ico
   await page.keyboard.press("Escape");
 });
 
+// F-new-list-tab-targets: the selected tab and the panel containing what it shows must point to one another.
+async function checkPanel(tabs: Locator, content: Locator) {
+  const tab = await tabs.getByRole("tab", { selected: true }).evaluate((el) => ({ id: el.id, target: el.getAttribute("aria-controls"), name: el.textContent }));
+  const panel = await content.evaluate((el) => {
+    const body = el.closest('[role="tabpanel"]');
+    return { id: body?.id, label: body?.getAttribute("aria-labelledby") };
+  });
+  if (!tab.id || !tab.target || tab.target !== panel.id || panel.label !== tab.id) throw new Error(`the ${tab.name} tab and its content do not point to each other`);
+}
+
 journey("skill page: Mark answered on a question, ⌘Z reopens it", async (page) => {
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
-  const open = () => page.getByText("Does this hold for kids?", { exact: true }).filter({ visible: true }).count();
+  const question = page.getByText("Does this hold for kids?", { exact: true }).filter({ visible: true });
+  const open = () => question.count();
   await until("the question is listed", async () => (await open()) > 0);
   await page.getByText("Does this hold for kids?", { exact: true }).first().click({ button: "right" });
   await page.getByRole("menuitem", { name: "Mark answered" }).click();
@@ -293,11 +392,35 @@ journey("skill page: Mark answered on a question, ⌘Z reopens it", async (page)
   await tabs.getByRole("tab", { name: "Answered" }).click();
   await until("the Answered tab lists it", async () => (await open()) > 0);
   if ((await tabs.getByRole("tab", { name: "Answered" }).getAttribute("aria-selected")) !== "true") throw new Error("the Answered tab is not the open one");
+  await checkPanel(tabs, question.first());
   await page.keyboard.press("ArrowLeft");
   await until("← moves back to the open questions", async () => (await tabs.getByRole("tab", { name: "Questions" }).getAttribute("aria-selected")) === "true" && (await open()) === 0);
   await page.waitForTimeout(300);
   await page.keyboard.press("Meta+z");
   await until("⌘Z reopens it", async () => (await open()) > 0);
+  await checkPanel(tabs, question.first());
+
+  // Check all the questions directly. The search journey may have added another one.
+  // The last row hands the arrow keys to the tabs, just as a menu pick does.
+  const section = page.locator(".skill-card").filter({ has: tabs });
+  const rows = section.locator(".question");
+  const check = (name: string) => rows.first().getByRole("checkbox", { name });
+  const neighbour = async () => (await rows.locator('.question-quote:focus, .q-check[tabindex="0"]:focus').count()) === 1;
+  const total = await rows.count();
+  for (let left = total; left > 0; left--) {
+    await check("Mark answered").click();
+    if (left > 1) await until("the next question takes focus after a check", neighbour);
+  }
+  await until("the Questions tab takes focus after the final check", () => tabs.getByRole("tab", { selected: true }).evaluate((el) => el === document.activeElement));
+  await page.keyboard.press("ArrowRight");
+  await until("→ reaches the answered questions", async () => (await rows.locator(".q-check[aria-checked=true]").count()) === total);
+  await checkPanel(tabs, rows.first());
+  for (let left = total; left > 0; left--) {
+    await check("Reopen").click();
+    await until("the list keeps focus after Reopen", neighbour);
+  }
+  await until("all the open questions return", async () => (await rows.locator(".q-check[aria-checked=false]").count()) === total);
+  await checkPanel(tabs, rows.first());
 });
 
 journey("skill page: the sources' folder tabs show To read, Done and the row details menu", async (page) => {
@@ -313,6 +436,7 @@ journey("skill page: the sources' folder tabs show To read, Done and the row det
       });
       if (!visible) throw new Error(`the ${name} tab needs its icon and visible name`);
     }
+    await checkPanel(tabs, page.locator(".list"));
   };
   await both();
   await tabs.getByRole("tab", { name: "Done" }).click();
@@ -329,6 +453,7 @@ journey("skill page: the sources' folder tabs show To read, Done and the row det
   if (await tabs.count()) throw new Error("the sources' tabs show over the note");
   await page.keyboard.press("Meta+1");
   await until("⌘1 opens To read", async () => (await on("To read")) === "true");
+  await checkPanel(tabs, page.locator(".list"));
   // F36: the gems load after the page; the tabs stay where they were when they land.
   const tabY = async () => (await tabs.getByRole("tab", { name: "To read" }).boundingBox())!.y;
   const y0 = await tabY();
@@ -339,6 +464,7 @@ journey("skill page: the sources' folder tabs show To read, Done and the row det
   await page.getByRole("tooltip").filter({ hasText: "Sources you finished" }).waitFor();
   await tabs.getByRole("tab", { name: "Done" }).click();
   await until("a click opens Done", async () => (await on("Done")) === "true" && (await on("To read")) === "false");
+  await checkPanel(tabs, page.locator(".list"));
   await page.getByRole("button", { name: "Row details" }).click();
   await page.getByRole("menuitemcheckbox").first().waitFor();
   await page.keyboard.press("Escape");

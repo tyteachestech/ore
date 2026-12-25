@@ -1,3 +1,4 @@
+import type { Locator } from "playwright";
 import { matchQuestion, openLibrary } from "../../../../packages/core/src/index";
 import { BRIDGE, failNext, FIXTURES, hold, isHeld, journey, LIB, loaded, openSource, ore, select, settled, TESTING, unhold, until } from "../harness";
 
@@ -39,7 +40,6 @@ journey("answer pieces: one click rewrites a piece in place, ⌘Z puts the old w
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Edit: Yes, from about age 8." }).waitFor();
   await until("focus is back on the piece", () => page.getByRole("button", { name: "Edit: Yes, from about age 8." }).evaluate((el) => el === document.activeElement));
-  await page.locator(".skill-page, main").first().click({ position: { x: 2, y: 2 } }).catch(() => {});
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press("Meta+z");
   await piece.waitFor();
@@ -378,6 +378,42 @@ journey("questions: one asked on a source in no skill is listed there; a highlig
   await page.locator(".qp-line", { hasText: "useful deliberate practice" }).waitFor({ timeout: 3000 }).catch(() => {
     throw new Error("a passage marked as a question is missing from Questions until the tab is reopened");
   });
+  // On the next open the skills can arrive before No skill. Let it appear during a click (F-new-sidebar-source-arrival).
+  await page.addInitScript(() => { Object.assign(window, { __ORE_HOLD: { ls: ["manual", "manual"] } }); });
+  const skill = page.locator('.sidebar [data-drop-skill="learning"]');
+  const pressThroughLoad = async (outside: boolean) => {
+    await page.reload();
+    await until("the first list is held", () => isHeld(page, "ls"));
+    await skill.waitFor();
+    const box = (await skill.boundingBox())!;
+    const x = box.x + box.width / 2, y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    try {
+      await unhold(page, "ls");
+      await loaded(page);
+      const under = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest(".side-item")?.textContent, [x, y] as const);
+      if (under?.trim() !== "Learning") throw new Error(`Learning moved under the pointer from ${y} to ${(await skill.boundingBox())!.y + box.height / 2}. Hit ${under}`);
+      if (outside) {
+        // F308: a single move can start a drag at the old press point, now over a different skill.
+        await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+        await page.getByRole("button", { name: "No skill", exact: true }).waitFor();
+        await page.mouse.move(900, 520);
+      }
+    } finally {
+      await page.mouse.up();
+    }
+    await page.getByRole("button", { name: "No skill", exact: true }).waitFor();
+  };
+  await pressThroughLoad(false);
+  await until("the press still opens Learning", () => skill.locator(".side-main").evaluate((e) => e.getAttribute("aria-pressed") === "true"));
+  await settled(page);
+  const order = () => page.locator(".sidebar [data-drop-skill]").evaluateAll((items) => items.map((n) => n.getAttribute("data-drop-skill")).join(","));
+  const before = await order();
+  await pressThroughLoad(true);
+  await settled(page);
+  const after = await order();
+  if (after !== before) throw new Error(`an outside drop after blur moved skills: ${before} → ${after}`);
 });
 
 journey("questions: a highlight marked as a question joins the list even when its save lands after the list was read", async (page) => {
@@ -509,6 +545,93 @@ journey("questions on a source: Collected lists only this source's questions, no
   }
 });
 
+// The floating menu can hide part of a wrapped line even when every button fits.
+async function checkQuestionText(row: Locator) {
+  const covered = await row.evaluate((el) => {
+    const menu = el.querySelector(".question-actions")!.getBoundingClientRect();
+    return [...el.querySelectorAll(".question-quote .note, .question-quote .from, .question-answers li, .working")].some((line) => {
+      const text = document.createRange();
+      text.selectNodeContents(line);
+      return [...text.getClientRects()].some((r) => menu.left < r.right && menu.right > r.left && menu.top < r.bottom && menu.bottom > r.top);
+    });
+  });
+  if (covered) throw new Error("Question actions cover the question, its answer or the research status");
+}
+
+// F-new-answered-question-inert. Answered text has no disclosure. The existing Reopen control is its keyboard target.
+journey("skill questions: answered text stays readable and the keyboard reaches Reopen or the original passage", async (page) => {
+  const title = "How should I rehearse my monologue?";
+  const other = "What changes each time I practise?";
+  const source = (await ore("ls") as { id: string; title: string }[]).find((s) => s.title === TESTING)!;
+  const mark = await ore("highlight", source.id, "--intent=question", "--exact=Each successful retrieval changes the memory itself.", `--note=${other}`) as { id: string };
+  const { annotation: { id } } = await ore("snippet", `--text=${title}`, "--intent=question", "--skill=learning") as { annotation: { id: string } };
+  try {
+    await ore("annotate", mark.id, "--field=question", "--status", "done");
+    const answer = "Practise from memory, then check the script.";
+    await ore("answer", id, `--text=${answer}`);
+    await page.reload();
+    await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+    await loaded(page);
+    const row = page.locator(".skill-col .question", { hasText: title });
+    const quote = row.locator(".question-quote");
+    const reopen = row.getByRole("checkbox", { name: "Reopen" });
+    const passage = page.locator(".skill-col .question-quote", { hasText: other });
+    const tabs = page.getByRole("tablist", { name: "Questions shown" });
+    await quote.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Mark answered" }).click();
+    await quote.waitFor({ state: "detached" });
+    await tabs.getByRole("tab", { name: "Answered" }).click();
+    await quote.waitFor();
+    if (await quote.evaluate((el) => el.matches('button, [role="button"], [aria-expanded]'))) throw new Error("the answered title is still an inert disclosure");
+    await quote.click();
+    if (!await reopen.isChecked()) throw new Error("clicking the title changed its status");
+    await row.getByText(answer, { exact: true }).waitFor();
+    if (!await reopen.evaluate((el) => el.tabIndex === 0 && !!document.getElementById(el.getAttribute("aria-describedby") ?? "")?.matches(".question-quote"))) throw new Error("the keyboard cannot identify this question’s Reopen control");
+    await reopen.focus();
+    await checkQuestionText(row);
+    await page.keyboard.press("Tab");
+    if (!await row.getByRole("button", { name: "Question actions" }).evaluate((el) => el === document.activeElement)) throw new Error("Tab did not reach Question actions");
+    await page.keyboard.press("Shift+Tab");
+    const hint = page.locator(".hint", { hasText: "Reopen" });
+    await hint.waitFor();
+    if (await hint.evaluate((el) => {
+      const question = document.activeElement?.closest(".question")?.querySelector(".question-quote .note")?.getBoundingClientRect();
+      const h = el.getBoundingClientRect();
+      return !question || (h.left < question.right && h.right > question.left && h.top < question.bottom && h.bottom > question.top);
+    })) throw new Error("the Reopen hint covers the question");
+    const titles = await page.locator(".skill-col .question.done .question-quote .note").allTextContents();
+    const down = titles.indexOf(title) < titles.indexOf(other);
+    await page.keyboard.press(down ? "ArrowDown" : "ArrowUp");
+    if (!await passage.evaluate((el) => el === document.activeElement)) throw new Error("the arrow missed the passage");
+    await page.keyboard.press(down ? "ArrowUp" : "ArrowDown");
+    if (!await reopen.evaluate((el) => el === document.activeElement)) throw new Error("the arrow missed Reopen");
+    await page.getByRole("button", { name: "Search questions" }).click();
+    const search = page.getByLabel("Search questions");
+    await search.fill("monologue");
+    await search.press("Enter");
+    if (!await reopen.evaluate((el) => el === document.activeElement)) throw new Error("search did not focus Reopen");
+    await page.keyboard.press("Space");
+    const reopened = row.getByRole("button", { name: title, exact: true });
+    await reopened.waitFor();
+    if (!await reopened.evaluate((el) => el === document.activeElement)) throw new Error("Reopen lost keyboard focus");
+    await page.keyboard.press("Meta+z");
+    await reopen.waitFor();
+    if (!await reopen.evaluate((el) => el === document.activeElement)) throw new Error("Undo of Reopen did not return focus to Reopen");
+    await search.fill("");
+    await search.press("Escape");
+    await tabs.getByRole("tab", { name: "Answered" }).click();
+    await reopen.press("Enter");
+    await row.waitFor({ state: "detached" });
+    if (!await passage.evaluate((el) => el === document.activeElement)) throw new Error("Reopen did not focus the neighbouring passage");
+    await page.keyboard.press("Enter");
+    await page.locator(".doc").getByText(/Each successful retrieval/).first().waitFor();
+  } finally {
+    await settled(page);
+    await ore("annotate", id, "--status", "deleted");
+    await ore("annotate", mark.id, "--status", "deleted");
+  }
+});
+
 journey("skill page: an answer still names and opens its archived source (F906)", async (page) => {
   const question = "How should I space practice?";
   const title = "A guide to practice gaps";
@@ -537,6 +660,87 @@ journey("skill page: an answer still names and opens its archived source (F906)"
     await page.locator(".doc").getByText(passage, { exact: true }).waitFor();
   } finally {
     await ore("annotate", q.annotation.id, "--status", "deleted");
+  }
+});
+
+// F-new-question-research-repeat. The row and both menus must share a single request per question.
+for (const where of ["on the same row", "after hiding the row"]) journey(`skill questions: Begin research only once ${where}`, async (page) => {
+  const title = "What helps a speaker learn a script?";
+  const { annotation: { id } } = await ore("snippet", `--text=${title}`, "--intent=question", "--skill=learning") as { annotation: { id: string } };
+  const key = `research ${id}`;
+  const row = page.locator(".skill-col .question", { hasText: title });
+  const menu = page.getByRole("menuitem", { name: "Begin research" });
+  const start = async () => {
+    await row.locator(".question-quote").click({ button: "right" });
+    await menu.click();
+  };
+  try {
+    await page.reload();
+    await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+    await loaded(page);
+    await page.evaluate(() => { Object.assign(window, { __ORE_REPLY: { research: { sources: [] } } }); });
+    await hold(page, key, 2);
+    if (where === "on the same row") {
+      await row.locator(".question-quote").focus();
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Enter");
+      await menu.press("Enter");
+    } else await start();
+    await until("one request is waiting", () => isHeld(page, key));
+    if (where === "on the same row") {
+      await until("the question takes focus back", () => row.evaluate((el) => el.contains(document.activeElement)));
+      if (!await row.evaluate((el) => el.querySelector(":focus")?.matches(".question-quote, .more"))) throw new Error("Begin research left Return on Mark answered");
+    }
+    if (where === "after hiding the row") {
+      await page.getByRole("button", { name: "Search questions" }).click();
+      const find = page.getByLabel("Search questions");
+      await find.fill("zzzz");
+      await row.waitFor({ state: "detached" });
+      await find.fill("");
+    }
+    await row.hover();
+    await row.getByRole("button", { name: "Question actions" }).click();
+    await page.getByRole("menuitem", { name: "Mark answered" }).waitFor();
+    if (await menu.isVisible() && await menu.isEnabled()) {
+      await menu.click();
+      await until("another call began", () => page.evaluate((k) =>
+        (window as unknown as { __ORE_HELD: string[] }).__ORE_HELD.filter((s) => s === k).length === 2, key));
+      throw new Error("two research calls for the same question");
+    }
+    await page.keyboard.press("Escape");
+    const status = row.getByText("Finding sources…");
+    const search = page.getByRole("button", { name: "Search questions" });
+    await page.mouse.move(2, 2);
+    await search.focus();
+    if (!await status.isVisible()) throw new Error("leaving the row hid pending research");
+    if (!await status.evaluate((el) => el.matches('[role="status"]') && !el.closest("button"))) throw new Error("the wait is still a button");
+    await row.hover();
+    await checkQuestionText(row);
+    // Research on an unrelated question still works while this one waits.
+    const other = page.locator(".skill-col .question", { hasNotText: title }).first();
+    await other.locator(".question-quote").click({ button: "right" });
+    await menu.click();
+    await other.getByText(/No sources found/).waitFor();
+    await search.focus();
+    await unhold(page, key);
+    await row.getByText(/No sources found/).waitFor();
+    if (await status.count()) throw new Error("research still looks busy");
+    if (!await search.evaluate((el) => el === document.activeElement)) throw new Error("the completed research moved focus out of search");
+    await failNext(page, key, "Research unavailable");
+    await start();
+    await page.locator(".toast", { hasText: "Research unavailable" }).waitFor();
+    await failNext(page, key, null);
+    await hold(page, key);
+    await start();
+    await until("he can try again after a failure", () => isHeld(page, key));
+    if (await row.getByText(/Begin research again/).isVisible()) throw new Error("a pending retry is still asking for another retry");
+    await row.locator(".question-quote").focus();
+    await unhold(page, key);
+    await row.getByText(/No sources found/).waitFor();
+    if (!await row.locator(".question-quote").evaluate((el) => el === document.activeElement)) throw new Error("research moved focus off the question");
+  } finally {
+    await unhold(page, key);
+    await ore("annotate", id, "--status", "deleted");
   }
 });
 

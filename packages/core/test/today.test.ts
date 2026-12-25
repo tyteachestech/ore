@@ -11,7 +11,7 @@ import { localDay } from "../src/ids.ts";
 import { paths } from "../src/library.ts";
 import { DEPTH_CAP_DAYS, endSession, firstEndThisWeek, reopenSession, startSession } from "../src/sessions.ts";
 import { readReviews, reviewLogFiles, type Review } from "../src/reviews.ts";
-import { calibration, raterStats } from "../src/stats.ts";
+import { calibration, exerciseKinds, raterStats } from "../src/stats.ts";
 import { addSkill, archiveSkill, loadSkills, reviewSettings, setAiVendor, setReviewSettings, setSkillLook } from "../src/skills.ts";
 import { NO_SKILL } from "../src/no-skill.ts";
 import { cardHistory, dueQueue, libraryStats, recordReview, undoReview } from "../src/study.ts";
@@ -94,14 +94,24 @@ describe("daily plan and reminder (D67)", () => {
 });
 
 describe("calibration (D69)", () => {
+  const explain = exerciseKinds([{ id: "C", kind: "prompt" }, { id: "F", kind: "card" }]);
   const r = (confidence: number, ai_rating: number | undefined, days = 1, in_head = false) =>
-    ({ ts: new Date(Date.now() - days * 864e5).toISOString(), card: "C", confidence, ai_rating, in_head, rating: 3 }) as unknown as Review;
+    ({ ts: new Date(Date.now() - days * 864e5).toISOString(), card: "C", answer: "My explanation", confidence, ai_rating, in_head, rating: 3 }) as unknown as Review;
   test("Sure answers on typed Explain cards in the last 12 weeks, checked by the AI's marks; null below 20", () => {
     const rs = [...Array.from({ length: 17 }, () => r(3, 4)), ...Array.from({ length: 3 }, () => r(3, 2))];
-    expect(calibration(rs.slice(0, 19))).toMatchObject({ sure_n: 19, sure_right: null });
-    expect(calibration(rs)).toMatchObject({ sure_n: 20, sure_right: 0.85 });
-    // Fact cards (no AI rating), in-head answers, other confidences and old reviews don't count.
-    expect(calibration([...rs, r(3, undefined), r(3, 1, 1, true), r(2, 1), r(3, 1, 90)]).sure_n).toBe(20);
+    expect(calibration(rs.slice(0, 19), explain)).toMatchObject({ sure_n: 19, sure_right: null });
+    expect(calibration(rs, explain)).toMatchObject({ sure_n: 20, sure_right: 0.85 });
+    // A Fact can have a grade now. Missing or blank text cannot count as a typed Explain answer either.
+    const others = [r(3, undefined), r(3, 1, 1, true), r(2, 1), r(3, 1, 90), { ...r(3, 1), card: "F" },
+      { ...r(3, 1), answer: undefined }, { ...r(3, 1), answer: "   " }, { ...r(3, 1), confidence: undefined }];
+    expect(calibration([...rs, ...others], explain).sure_n).toBe(20);
+  });
+
+  test("an invalid AI rating is not a wrong answer in the weekly report or an AI disagreement", () => {
+    const invalid = [null, false, 0, 5, 2.1, "3"].map((ai_rating) =>
+      ({ ...r(3, 3), ai_rating, state_before: { reps: 0 } }) as unknown as Review);
+    expect(calibration(invalid, explain).sure_n).toBe(0);
+    expect(raterStats(invalid, explain).ai_agreement.n).toBe(0);
   });
 
   test("each confidence tap's share right, from 10 answers; Guess and Think so count by the same rules (D165)", () => {
@@ -109,9 +119,9 @@ describe("calibration (D69)", () => {
       ...Array.from({ length: 17 }, () => r(3, 4)), ...Array.from({ length: 3 }, () => r(3, 2)),
       ...Array.from({ length: 6 }, () => r(1, 3)), ...Array.from({ length: 4 }, () => r(1, 1)),
       ...Array.from({ length: 9 }, () => r(2, 3)),
-      r(1, undefined), r(1, 4, 1, true), r(1, 4, 90),
+      r(1, undefined), r(1, 4, 1, true), r(1, 4, 90), { ...r(1, 2), card: "F" }, { ...r(2, 3), card: "F" },
     ];
-    expect(calibration(rs).levels).toEqual([
+    expect(calibration(rs, explain).levels).toEqual([
       { confidence: 1, n: 10, right: 0.6 },
       { confidence: 2, n: 9, right: null },
       { confidence: 3, n: 20, right: 0.85 },
@@ -924,28 +934,30 @@ describe("editing a card in review (D59)", () => {
 });
 
 describe("what the review log can say about the grader and in-head answers (science pass rec 5)", () => {
+  const explain = exerciseKinds([{ id: "C", kind: "prompt" }, { id: "F", kind: "card" }]);
   const r = (over: Partial<Review>) => ({ ts: new Date().toISOString(), card: "C", confidence: 2, rating: 3, state_before: { reps: 3 }, ...over }) as unknown as Review;
   test("how often his rating is the AI's suggestion, and how far apart they fall", () => {
     const rs = [r({ ai_rating: 3 }), r({ ai_rating: 3 }), r({ ai_rating: 2 }), r({ ai_rating: 4, rating: 2 }), r({}), r({ ai_rating: 1, in_head: true })];
-    expect(raterStats(rs).ai_agreement).toEqual({ n: 4, same: 2, share: 0.5, his_higher: 1, his_lower: 1 });
-    expect(raterStats([]).ai_agreement.share).toBeNull();
+    expect(raterStats(rs, explain).ai_agreement).toEqual({ n: 4, same: 2, share: 0.5, his_higher: 1, his_lower: 1 });
+    expect(raterStats([], explain).ai_agreement.share).toBeNull();
   });
   test("ratings one Good from a cut gem against the other growing ones (D246)", () => {
     const at = (stability: number, rating: number) => r({ rating, ts: "2026-03-01T09:00:00.000Z", state_before: { reps: 3, lapses: 0, stability, difficulty: 5, due: "2026-03-01T09:00:00.000Z", last_review: "2026-02-20T09:00:00.000Z", state: 2 } as unknown as Review["state_before"] });
-    const s = raterStats([at(15, 3), at(15, 4), at(15, 2), at(1, 3), at(1, 1), at(60, 3)]).near_cut;
+    const s = raterStats([at(15, 3), at(15, 4), at(15, 2), at(1, 3), at(1, 1), at(60, 3)], explain).near_cut;
     expect(s.near).toMatchObject({ reviews: 3, pass_rate: 2 / 3 });
     expect(s.other).toMatchObject({ reviews: 2, pass_rate: 0.5 });
     expect(s.near.recall).toBeGreaterThan(0);
-    expect(raterStats([]).near_cut.near).toEqual({ reviews: 0, pass_rate: null, recall: null });
+    expect(raterStats([], explain).near_cut.near).toEqual({ reviews: 0, pass_rate: null, recall: null });
   });
   test("pass rates of typed and in-head answers, on cards old enough for either", () => {
     const rs = [
+      r({ answer: "new" }), r({ answer: "second pass" }),
       r({ answer: "typed", rating: 3 }), r({ answer: "typed", rating: 1 }),
+      r({ answer: "relearning" }), r({ answer: "second pass" }),
+      r({ rating: 3 }), r({ answer: "   " }), r({ card: "F", rating: 1, answer: "A typed Fact" }),
       r({ in_head: true, rating: 4 }), r({ in_head: true, rating: 3 }), r({ in_head: true, rating: 2 }),
-      r({ answer: "a new card", state_before: { reps: 1 } as Review["state_before"] }), // not yet allowed in his head (D68)
-      r({ rating: 3 }), // a Fact card: nothing typed
     ];
-    expect(raterStats(rs).explain).toEqual({ typed: { reviews: 2, pass_rate: 0.5 }, in_head: { reviews: 3, pass_rate: 2 / 3 } });
+    expect(raterStats(rs, explain).explain).toEqual({ typed: { reviews: 2, pass_rate: 0.5 }, in_head: { reviews: 3, pass_rate: 2 / 3 } });
   });
 });
 

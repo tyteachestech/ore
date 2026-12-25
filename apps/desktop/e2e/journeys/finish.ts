@@ -1,5 +1,6 @@
 import { type Page } from "playwright";
-import { AGENTS, BRIDGE, hold, isHeld, journey, loaded, openSource, ore, release, type Rigged, select, TESTING, until } from "../harness";
+import { findItem, updateItemMeta } from "../../../../packages/core/src/items";
+import { AGENTS, BRIDGE, duringReply, hold, isHeld, journey, LIB, loaded, openSource, ore, oreCalls, release, type Rigged, select, settled, TESTING, unhold, until } from "../harness";
 
 journey("Done source with prequestions he never answered: Move to To read from its menu keeps the reader open, the questions back (real-use round 5)", async (page) => {
   const item = ((await ore("ls")) as { id: string; title: string; status: string }[]).find((i) => i.title === AGENTS)!;
@@ -408,32 +409,37 @@ journey("finish: drafting that fails after Done stays in front of “Finished”
 
 journey("prequestions: a Try again still running when he leaves and opens the source again shows its wait, and never starts a second run (F185)", async (page) => {
   const title = `Prequestions retried ${Date.now()}`;
-  const fail = (on: Record<string, unknown>) => page.evaluate((on) => Object.assign(window as unknown as Record<string, unknown>, on), on);
-  await fail({ __ORE_FAIL: { enrich: "Codex isn’t installed." } });
+  const why = "Codex isn’t installed.";
+  // A canned add skips enrichment. Give just this source the failed run that
+  // offers Try again, including when it is opened during the retry.
+  await page.evaluate(({ title, why }) => {
+    const show = (doc: { title: string }) => doc.title === title ? { ...doc, enrich_skipped: undefined, enrich_error: why } : doc;
+    Object.assign(window, { __ORE_EDIT: { show } });
+  }, { title, why });
   await page.getByRole("button", { name: "+ Add" }).click();
   await page.getByLabel("Link, file path or text").fill(`# ${title}\n\nA short page whose prequestions failed to be written the first time.`);
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("whose prequestions failed").waitFor();
   await until("the import has settled", () => page.evaluate(() => !(window as unknown as { __ORE_PENDING: number }).__ORE_PENDING));
-  // Past the 20 minutes enrichment gets: opened again, it says it couldn't.
-  await page.evaluate(() => { const real = Date.now; Date.now = () => real() + 21 * 60_000; });
   await page.getByRole("button", { name: /^All sources/ }).click();
   await openSource(page, title);
   const retry = page.locator(".preq-retry");
   await retry.waitFor();
+  // F-new-prequestion-retry-action. Write them uses the same button after a skipped job.
+  if ((await retry.innerText()) !== "Try again") throw new Error("A failed run did not offer Try again");
+  await page.locator(".preq-why").filter({ hasText: why }).waitFor();
   const runs: string[] = [];
   page.on("request", (r) => r.method() === "POST" && (r.postData() ?? "").includes('"args":["enrich"') && runs.push(r.postData()!));
-  await fail({ __ORE_FAIL: {}, __ORE_SLOW: { enrich: 4000 } });
-  await retry.click();
-  await until("the run started", async () => runs.length === 1);
-  await page.getByRole("button", { name: /^All sources/ }).click();
-  await openSource(page, title);
-  await page.waitForTimeout(500);
-  if (await page.getByText("Couldn’t write prequestions").count()) throw new Error("opened again mid-run, it says it couldn't write them");
-  if (await retry.count()) await retry.click();
-  await page.waitForTimeout(300);
-  if (runs.length !== 1) throw new Error(`${runs.length} enrich runs`);
-  await fail({ __ORE_SLOW: {} });
+  await duringReply(page, "enrich", () => retry.click(), async () => {
+    await until("the run started", async () => runs.length === 1);
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await openSource(page, title);
+    await page.locator(".preq .working").waitFor();
+    if (await page.getByText("Couldn’t write prequestions").count()) throw new Error("opened again mid-run, it says it couldn't write them");
+    if (await retry.count()) await retry.click();
+    await page.waitForTimeout(300);
+    if (runs.length !== 1) throw new Error(`${runs.length} enrich runs`);
+  });
 });
 
 journey("quiz check: one click makes a passage a key point, and marks a highlight already there", async (page) => {
@@ -550,6 +556,193 @@ journey("finish quiz: while Check saves, his answer and how sure he is stay as s
   if (sure !== "true") throw new Error("how sure he was changed while it saved");
   if ((await page.locator(".quiz-yours").innerText()) !== "It feels familiar" || !writes[0]!.includes("--confidence=2")) throw new Error(`saved: ${writes[0]}`);
   await page.getByRole("button", { name: "Close quiz" }).click();
+});
+
+journey("finish quiz: a changed question list keeps Continue from applying skips to another question", async (page) => {
+  const lib = { root: LIB };
+  const { id } = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === TESTING)!;
+  const original = findItem(lib, id).meta.prequestions!;
+  // A prior partway finish makes Continue reconsider the skipped question, without asking the AI.
+  const qs = [original[0]!, original[1]!, { ...original[2]!, skipped: "past" as const }];
+  await updateItemMeta(lib, id, (m) => ({ ...m, prequestions: qs }));
+  try {
+    await openSource(page, TESTING);
+    await page.getByRole("button", { name: "Finish", exact: true }).click();
+    await hold(page, "scope");
+    await page.getByRole("button", { name: "Skip to questions" }).click();
+    await until("Finish is choosing questions", () => isHeld(page, "scope"));
+    await updateItemMeta(lib, id, (m) => ({ ...m, prequestions: [...qs].reverse() }));
+    await unhold(page, "scope");
+    await settled(page);
+    if (findItem(lib, id).meta.prequestions![0]!.skipped !== "past") throw new Error("the previous skip was overwritten on a changed source");
+    await page.locator(".toast").filter({ hasText: /questions changed/ }).waitFor();
+    if (!await page.getByLabel("Free recall").isEditable()) throw new Error("Continue advanced to a different question");
+  } finally {
+    await unhold(page, "scope");
+    await updateItemMeta(lib, id, (m) => ({ ...m, prequestions: original }));
+  }
+});
+
+journey("finish quiz: key points arriving for a different question stay out of the answer", async (page) => {
+  const { calls } = oreCalls(page);
+  await openSource(page, TESTING);
+  await hold(page, "key-points", 2);
+  await page.getByRole("button", { name: "Finish", exact: true }).click();
+  await page.getByRole("button", { name: "Skip to questions" }).click();
+  await page.getByLabel("Your answer").fill("Rereading feels familiar.");
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  const answer = page.locator(".quiz-yours").filter({ hasText: "Rereading feels familiar." });
+  await answer.waitFor();
+  await page.evaluate(() => {
+    Object.assign(window, { __ORE_EDIT: { "key-points": () => ({ prequestions: [
+      { q: "What happens after a delay?", points: [{ text: "A different question's point", evidence: [] }] },
+    ] }) } });
+  });
+  await unhold(page, "key-points");
+  const changed = page.locator(".quiz-verdict").filter({ hasText: /changed/ });
+  await until("the pending key points came back", async () => await changed.isVisible() || !!await page.locator(".quiz-point").count());
+  if (await page.locator(".quiz-point,.quiz-stepper").count() || calls.some(([cmd]) => cmd === "check")) throw new Error("another question's points appeared or went to the checker");
+  if (!await answer.isVisible()) throw new Error("his answer disappeared");
+  await page.evaluate(() => { Object.assign(window, { __ORE_EDIT: {} }); });
+  await changed.getByRole("button", { name: "try again" }).click();
+  await page.locator(".quiz-point").filter({ hasText: "Rereading creates fluency" }).waitFor();
+  await page.locator("button.quiz-mark").first().waitFor();
+});
+
+journey("finish quiz: a reordered question cannot take the answer being saved", async (page) => {
+  const lib = { root: LIB };
+  const { id } = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === TESTING)!;
+  const questions = () => findItem(lib, id).meta.prequestions!;
+  const original = questions();
+  const swapped = [original[1]!, original[0]!, ...original.slice(2)];
+  const { calls } = oreCalls(page);
+  await openSource(page, TESTING);
+  await page.getByRole("button", { name: "Finish", exact: true }).click();
+  await page.getByRole("button", { name: "Skip to questions" }).click();
+  const answer = page.getByLabel("Your answer");
+  const text = "Familiar words can sound like knowledge.";
+  await answer.fill(text);
+  await hold(page, "prequestion");
+  try {
+    await page.getByRole("button", { name: "Check", exact: true }).click();
+    await until("answer is waiting to save", () => isHeld(page, "prequestion"));
+    await updateItemMeta(lib, id, (m) => ({ ...m, prequestions: swapped }));
+    await unhold(page, "prequestion");
+    await settled(page);
+    if (JSON.stringify(questions()) !== JSON.stringify(swapped)) throw new Error("the other question received the answer");
+    await page.locator(".toast").filter({ hasText: /changed/ }).waitFor();
+    if (!await answer.isEditable() || await answer.inputValue() !== text || calls.some(([cmd]) => cmd === "check")) throw new Error("the refused answer was lost or checked");
+  } finally {
+    await unhold(page, "prequestion");
+    await updateItemMeta(lib, id, (m) => ({ ...m, prequestions: original }));
+  }
+});
+
+journey("finish quiz: a correction after closing mid-save wins in either write order", async (page) => {
+  const { id } = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === TESTING)!;
+  const saved = () => findItem({ root: LIB }, id).meta.prequestions![0]!.after;
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const field = page.getByLabel("Your answer");
+  await openSource(page, TESTING);
+  await button("Finish").click();
+  await button("Skip to questions").click();
+  for (const [when, correction] of [["last", "The words are familiar."], ["reply", "Reading it again feels easier."], ["first", "I know the words but cannot recall the idea."]] as const) {
+    await field.fill("An earlier answer.");
+    // A delayed reply means the first answer is already on disk when he submits his correction.
+    if (when === "reply") await page.evaluate(() => { Object.assign(window, { __ORE_SLOW: { prequestion: 60000 } }); });
+    else await hold(page, "prequestion");
+    try {
+      await button("Check").click();
+      await until("first answer held", () => isHeld(page, "prequestion"));
+      if (when === "reply") await page.evaluate(() => { Object.assign(window, { __ORE_SLOW: {} }); });
+      await button("Close quiz").click();
+      await button("Finish").click();
+      await field.fill(correction);
+      if (when === "first") {
+        await unhold(page, "prequestion");
+        await settled(page);
+      }
+      await button("Check").click();
+      await until("the correction was saved or refused", async () => !!await page.locator(".quiz-yours,.toast[role=alert]").count());
+      if (await field.isVisible()) throw new Error("the correction was refused while the first save's reply was still on its way");
+      await page.locator(".quiz-yours").filter({ hasText: correction }).waitFor();
+    } finally {
+      await unhold(page, "prequestion");
+    }
+    await settled(page);
+    if (saved() !== correction) throw new Error("the file lost the correction shown on screen");
+    await button("Close quiz").click();
+    if (when !== "first") await button("Finish").click();
+  }
+});
+
+journey("finish quiz: a late Sure cannot replace a newer confidence choice on the same words", async (page) => {
+  const { id } = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === TESTING)!;
+  const text = "A familiar line can feel like knowledge.";
+  await ore("prequestion", id, "1", "--after=" + text);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const radio = (name: string) => page.getByRole("radio", { name, exact: true });
+  await openSource(page, TESTING);
+  await button("Finish").click();
+  await button("Skip to questions").click();
+  // Clear back to the original blank choice, pick another, then clear that one too.
+  for (const pick of ["Sure", "Think so", "Sure"]) {
+    await radio("Sure").click();
+    await hold(page, "prequestion");
+    try {
+      await button("Check").click();
+      await until("Sure is waiting", () => isHeld(page, "prequestion"));
+      await button("Close quiz").click();
+      await button("Finish").click();
+      if (await radio("Sure").getAttribute("aria-checked") !== "true") throw new Error("the pending Sure choice was lost");
+      await radio(pick).click();
+      await button("Check").click();
+      // Let any newer write already sent reach disk before the delayed one.
+      await until("only the original write is in flight", () => page.evaluate(() =>
+        (window as unknown as { __ORE_INFLIGHT: string[] }).__ORE_INFLIGHT.filter((s) => s.startsWith("prequestion ")).length === 1));
+    } finally {
+      await unhold(page, "prequestion");
+    }
+    await page.locator(".quiz-yours").filter({ hasText: text }).waitFor();
+    await settled(page);
+    const p = findItem({ root: LIB }, id).meta.prequestions![0]!;
+    if (p.after !== text || p.confidence !== (pick === "Think so" ? 2 : undefined)) throw new Error("the late Sure replaced the correction");
+    await button("Close quiz").click();
+    await button("Finish").click();
+  }
+});
+
+// F-new-finish-no-idea-sure. Keep the verdict the same while changing only how he submits.
+journey("finish quiz: a sure miss gets the reminder, changing to No idea clears the claim and the selection", async (page) => {
+  await openSource(page, TESTING);
+  const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === TESTING)!;
+  const saved = async () => ((await ore("show", item.id)) as { prequestions: { after?: string; confidence?: number }[] }).prequestions[0]!;
+  await page.evaluate(() => { Object.assign(window, { __ORE_EDIT: { check: () => ({ check: { covered: [false, false] } }) } }); });
+  const finish = page.getByRole("button", { name: "Finish", exact: true });
+  const close = page.getByRole("button", { name: "Close quiz" });
+  const sure = page.getByRole("radio", { name: "Sure", exact: true });
+  const reminder = page.getByText("You were sure about this one.", { exact: false });
+  await finish.click();
+  await page.getByRole("button", { name: "Skip to questions" }).click();
+  await page.getByLabel("Your answer").fill("Seeing it again always makes the memory stronger.");
+  await sure.click();
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await page.locator(".quiz-verdict.no").waitFor();
+  if ((await saved()).confidence !== 3 || !(await reminder.isVisible())) throw new Error("a sure miss lost its reminder");
+  await close.click();
+  await finish.click();
+  await sure.waitFor();
+  if (await sure.getAttribute("aria-checked") !== "true") throw new Error("the quiz did not reopen on Sure");
+  await page.getByRole("button", { name: "No idea", exact: true }).click();
+  await page.locator(".quiz-verdict.no").waitFor();
+  const reply = await saved();
+  if (reply.after !== "no idea" || reply.confidence !== undefined) throw new Error(`No idea saved ${JSON.stringify(reply)}`);
+  if (await reminder.count()) throw new Error("No idea was saved without confidence but the feedback still says Sure");
+  await close.click();
+  await finish.click();
+  await sure.waitFor();
+  if (await sure.getAttribute("aria-checked") !== "false") throw new Error("Sure came back after No idea");
+  await close.click();
 });
 
 journey("Done: Move to To read and ⌘Z puts the source back in Done with the finish date it had", async (page) => {

@@ -7,6 +7,8 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { NoteEditor, type LinkTarget, type NoteEditorHandle } from "./editor/NoteEditor";
 import { Hint } from "./Hint";
+import { useLate, Working } from "./Working";
+import { RetryRead } from "./RetryRead";
 import { usePeek } from "./Peek";
 import { change } from "./change";
 import { ore, opt, oreWith, type Backlink, type Notes } from "./ore";
@@ -343,6 +345,7 @@ export function NoteBody({ notes, editorRef, targets, onOpen, placeholder, label
   const close = useRef(notes.close);
   close.current = notes.close;
   useEffect(() => () => close.current(), []);
+  const opening = useLate(!notes.error && (notes.text === null || notes.dir === null), 300);
   if (notes.error)
     return (
       <div className="empty-state err" role="alert">
@@ -352,7 +355,8 @@ export function NoteBody({ notes, editorRef, targets, onOpen, placeholder, label
         </button>
       </div>
     );
-  if (notes.text === null || notes.dir === null) return <div className="note-editor" />;
+  if (notes.text === null || notes.dir === null)
+    return <div className="note-editor quiet">{opening && <Working stage="read" label="Opening note…" />}</div>;
   return (
     <NoteEditor
       key={notes.version}
@@ -375,9 +379,13 @@ export function NoteBody({ notes, editorRef, targets, onOpen, placeholder, label
   );
 }
 
+const firstLinkOrNote = (note: HTMLElement) =>
+  note.querySelector<HTMLElement>(".backlink") ?? note.querySelector<HTMLElement>(".note-editor [contenteditable=true]");
+
 /** "Linked from" (D39): lines in other notes that link to this source or skill. */
 export function LinkedFrom({ target, onOpen }: { target: NoteRef; /** `note`: the row is his writing in that note, so where it goes is the note (the phone opens it; Codex UX sweep 9). */ onOpen: (t: Omit<LinkTarget, "title">, note?: boolean) => void }) {
-  const [links, setLinks] = useState<Backlink[]>([]);
+  const [attempt, retry] = useState(0);
+  const [result, setResult] = useState<{ key: string; links: Backlink[]; error?: string; attempt: number }>();
   const peek = usePeek(onOpen);
   const key = args(target).join(" ");
   // Read again when the library changes too: a linking skill renamed or deleted from the sidebar (Codex sweep 5).
@@ -385,17 +393,28 @@ export function LinkedFrom({ target, onOpen }: { target: NoteRef; /** `note`: th
   useEffect(() => {
     let live = true;
     ore<Backlink[]>("backlinks", ...key.split(" ")).then(
-      (r) => live && setLinks(r),
-      () => live && setLinks([]),
+      (links) => live && setResult({ key, links, attempt }),
+      (e) => live && setResult((last) => ({
+        key, attempt, error: errorText(e), links: last?.key === key ? last.links : [],
+      })),
     );
     return () => {
       live = false;
     };
-  }, [key, changes]);
-  if (!links.length) return null;
+  }, [key, changes, attempt]);
+  // A failed refresh keeps the last good links for this note alone.
+  if (result?.key !== key || (!result.links.length && !result.error)) return null;
+  const { links, error } = result;
+  const reading = result.attempt !== attempt;
   return (
     <section className="linked-from" aria-label="Linked from">
       <h3>Linked from</h3>
+      {error && (
+        <div role="alert" className="empty-state err">
+          <p>{links.length ? "Couldn’t update links." : "Couldn’t load links."} {error}</p>
+          <RetryRead pending={reading} retry={() => retry((n) => n + 1)} region=".skill-note, .mynotes-text" first={firstLinkOrNote} />
+        </div>
+      )}
       {links.map((l, i) => (
         <button key={i} className="backlink" onClick={() => (peek.close(), onOpen(l.from, true))} onPointerEnter={(e) => peek.hover(e.currentTarget, l.from)} onPointerLeave={peek.leave}>
           <span className="from">

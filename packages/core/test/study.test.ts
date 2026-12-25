@@ -2,8 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { AnswerDrawing } from "../src/answer-drawing.ts";
 import { doctor } from "../src/doctor.ts";
-import { cardStates, findCard, readCardFile, writeNewCard } from "../src/cards.ts";
+import { appendJsonl } from "../src/fsutil.ts";
+import { cardStates, findCard, readCardFile, writeCardContent, writeNewCard } from "../src/cards.ts";
 import { openIndex, rebuildIndex } from "../src/db.ts";
 import { addSnippet } from "../src/ingest/index.ts";
 import { setItemStatus } from "../src/items.ts";
@@ -11,7 +13,8 @@ import { lineId, readReviews, reviewHistory, reviewTimes } from "../src/reviews.
 import { endSession, openSessionId, readSessions, reopenSession, sessionMissed, startSession } from "../src/sessions.ts";
 import { paths } from "../src/library.ts";
 import { setReviewSettings } from "../src/skills.ts";
-import { dueQueue, libraryStats, recordReview, undoReview } from "../src/study.ts";
+import { cardHistory, dueQueue, libraryStats, recordReview, reviewAnswer, reviewDrawing, undoReview } from "../src/study.ts";
+import { calibration, exerciseKinds, raterStats } from "../src/stats.ts";
 import { tempLibrary } from "./helpers.ts";
 
 async function setup() {
@@ -22,7 +25,228 @@ async function setup() {
   return { lib, item, a: mk("What beats restudy?", ["learning"], ["retrieval"]), b: mk("Habit cue?", ["habits"], ["habits"]) };
 }
 
+const drawing: AnswerDrawing = { v: 1, marks: [{ kind: "label", text: "My private axis", at: [60, 42] }] };
+
 describe("review loop", () => {
+  test("a drawn answer with text is one review, without invented confidence or a change in scheduling", async () => {
+    const { lib, a } = await setup();
+    const session = await startSession(lib);
+    const now = new Date();
+    const answer = "The slope rises.";
+    const saved = await recordReview(lib, a.meta.id, { rating: 3, drawing, answer, now, elapsed_ms: 1400 });
+    const [r] = readReviews(lib);
+    expect(r?.drawing).toEqual(drawing);
+    expect(r?.answer).toBe(answer);
+    expect(r?.confidence).toBeUndefined();
+    expect(r?.ai).toBeUndefined();
+    expect(r?.ai_rating).toBeUndefined();
+    expect(r?.session).toBe(session.id);
+    expect(saved.state_after.reps).toBe(1);
+    expect(saved.finishing).toBe(true);
+    expect(JSON.stringify(saved)).not.toContain("private axis");
+    await undoReview(lib, a.meta.id, saved.ts);
+    expect(readReviews(lib)).toHaveLength(0);
+    expect(cardStates(lib)(a)).toBe("draft");
+  });
+
+  test("a malformed drawing, AI suggestion, stamp or in-head flag cannot save a partial review", async () => {
+    const { lib, a } = await setup();
+    const ai = { vendor: "mock", model: "example", prompt_version: "grade@1" };
+    for (const conflict of [{ ai_rating: 3 }, { ai }, { ai_rating: 3, ai }, { in_head: true }, { drawing: { v: 1 as const, marks: [] } }]) {
+      await expect(recordReview(lib, a.meta.id, { rating: 3, confidence: 2, drawing, ...conflict })).rejects.toThrow();
+      expect(readReviews(lib)).toHaveLength(0);
+      expect(cardStates(lib)(a)).toBe("draft");
+    }
+  });
+
+  test("confidence can be absent for text, self-comparison, in-head, AI-checked and drawn answers", async () => {
+    const { lib, item } = await setup();
+    const a = writeNewCard(lib, { kind: "prompt", item: item.meta.id, skills: ["learning"], topics: [], content_type: "concept",
+      question: "Why recall it?", answer: "To practise retrieval.", rubric: ["Practise retrieval"] });
+    const explain = exerciseKinds([a.meta]);
+    const now = new Date(Date.now() - 60_000);
+    const ai = { vendor: "mock", model: "example", prompt_version: "grade@1" };
+    for (const extra of [{ answer: "answer" }, {}, { in_head: true }, { answer: "typed", ai_rating: 3, ai }, { drawing }]) {
+      await recordReview(lib, a.meta.id, { rating: 3, now, ...extra });
+    }
+    const reviews = readReviews(lib);
+    expect(reviews).toHaveLength(5);
+    expect(reviews.every((r) => !("confidence" in r))).toBe(true);
+    expect(calibration(reviews, explain).levels.map((v) => v.n)).toEqual([0, 0, 0]);
+    expect(raterStats(reviews, explain).ai_agreement.n).toBe(1);
+    await recordReview(lib, a.meta.id, { rating: 3, confidence: 3, answer: "typed", ai_rating: 4, ai, now });
+    expect(calibration(readReviews(lib), explain).levels.map((v) => v.n)).toEqual([0, 0, 1]);
+    await expect(recordReview(lib, a.meta.id, { rating: 3, confidence: 0 })).rejects.toThrow();
+    expect(readReviews(lib)).toHaveLength(6);
+  });
+
+  // Replay accepts older ratings that lack a usable answer. Neither the comparison nor
+  // the weekly report should fail the session or count that line as a written answer.
+  for (const days of [1, 35]) test(`an older non-text answer still schedules and never breaks a session (${days} days)`, async () => {
+    const { lib, item } = await setup();
+    const a = writeNewCard(lib, { kind: "prompt", item: item.meta.id, skills: ["learning"], topics: [], content_type: "concept",
+      question: "What changed?", answer: "The slope rose.", rubric: ["Slope rose"] });
+    const now = new Date("2026-11-10T12:00:00Z");
+    const before = new Date(+now - days * 864e5);
+    const ai = { vendor: "mock", model: "test", prompt_version: "grade@1" };
+    await recordReview(lib, a.meta.id, { rating: 3, now: new Date(+before - 2 * 864e5) });
+    await recordReview(lib, a.meta.id, { rating: 3, now: new Date(+before - 864e5), answer: "Rose" });
+    const previous = readReviews(lib).at(-1)!;
+    appendJsonl(paths.reviewLog(lib, before), { ...previous, ts: before.toISOString(), answer: 42,
+      question_hash: days === 35 ? previous.question_hash : undefined, rating: 1, ai_rating: 2, ai, confidence: 3, state_before: previous.state_after });
+    await startSession(lib, now);
+    const last = await recordReview(lib, a.meta.id, { rating: 3, now, answer: "Up" });
+    expect(last.state_after.reps).toBe(4);
+    const ended = await endSession(lib, now, "check");
+    expect(ended.reviews).toBe(1);
+    expect(ended.then_now).toBeUndefined();
+    expect(ended.calibration).toBeNull();
+    const explain = exerciseKinds([a.meta]);
+    const log = readReviews(lib);
+    expect(calibration(log, explain, now).sure_n).toBe(0);
+    expect(raterStats(log.slice(0, 3), explain).explain.typed.reviews).toBe(0);
+  });
+
+  test("Then and now skips a drawing on either side and session totals still count each rating", async () => {
+    for (const mixed of ["then", "now", "neither"]) {
+      const { lib, a } = await setup();
+      const now = new Date();
+      await recordReview(lib, a.meta.id, { rating: 1, answer: "Before", drawing: mixed === "then" ? drawing : undefined, now: new Date(+now - 35 * 864e5) });
+      await startSession(lib, now);
+      await recordReview(lib, a.meta.id, { rating: 3, answer: "After", drawing: mixed === "now" ? drawing : undefined, elapsed_ms: 5600, now });
+      const end = await endSession(lib, now);
+      expect(end.reviews).toBe(1);
+      expect(end.kept).toBe(1);
+      expect(!!end.then_now).toBe(mixed === "neither");
+      expect(JSON.stringify(end)).not.toContain("private axis");
+    }
+  });
+
+  test("a mixed drawing is not counted as a typed-only or in-head answer in Explain statistics", async () => {
+    const { lib, item } = await setup();
+    const a = writeNewCard(lib, { kind: "prompt", item: item.meta.id, skills: ["learning"], topics: [], content_type: "concept",
+      question: "What changed?", answer: "The slope rose.", rubric: ["Slope rose"] });
+    for (const extra of [{}, {}, { drawing, answer: "See arrow" }, { answer: "After" }, { in_head: true }]) {
+      await recordReview(lib, a.meta.id, { rating: 3, ...extra });
+    }
+    const stats = raterStats(readReviews(lib), exerciseKinds([a.meta]));
+    expect(stats.explain.typed.reviews).toBe(1);
+    expect(stats.explain.in_head.reviews).toBe(1);
+  });
+
+  test("history locates written and drawn answers without sending their contents, and Undo removes just one", async () => {
+    const { lib, a, b } = await setup();
+    const first = await recordReview(lib, a.meta.id, { rating: 2, answer: "Text" });
+    const last = await recordReview(lib, a.meta.id, { rating: 3, drawing, answer: "New slope" });
+    const reviews = readReviews(lib);
+    const line = lineId(reviews[1]!);
+    const text = { ts: first.ts, rating: 2, text: lineId(reviews[0]!) } as const;
+    expect(cardHistory(lib, a).reviews).toEqual([text, { ts: last.ts, rating: 3, drawing: line }]);
+    expect(JSON.stringify(cardHistory(lib, a))).not.toContain("Text");
+    expect(JSON.stringify(cardHistory(lib, a))).not.toContain("private axis");
+    const expected = { card: a.meta.id, ts: last.ts, line, rating: 3, drawing, answer: "New slope" } as const;
+    expect(reviewDrawing(lib, a.meta.id, last.ts)).toEqual(expected);
+    expect(reviewDrawing(lib, a.meta.id, last.ts, line)).toEqual(expected);
+    for (const [card, ts, id] of [[b.meta.id, last.ts, line], [a.meta.id.slice(0, 8), last.ts], [a.meta.id, last.ts, "wrong"], [a.meta.id, first.ts]] as const)
+      expect(() => reviewDrawing(lib, card, ts, id)).toThrow();
+    await undoReview(lib, a.meta.id, last.ts);
+    expect(() => reviewDrawing(lib, a.meta.id, last.ts, line)).toThrow();
+    expect(cardHistory(lib, a).reviews).toEqual([text]);
+  });
+
+  test("old ratings and No idea still show their dates without advertising incomplete answers", async () => {
+    const { lib, a } = await setup();
+    const { ts } = await recordReview(lib, a.meta.id, { rating: 1 });
+    const first = readReviews(lib)[0]!;
+    for (const change of [
+      { answer: " \n " }, { answer: 7 }, { answer: "Stale draft", in_head: true },
+      { answer: "Part of a drawing", drawing: null }, { answer: "Future drawing", drawing: { v: 2 } },
+    ]) appendJsonl(paths.reviewLog(lib, new Date(ts)), { ...first, ...change });
+    expect(cardHistory(lib, a).reviews).toEqual(Array(6).fill({ ts, rating: 1 }));
+    for (const r of readReviews(lib)) expect(() => reviewAnswer(lib, a.meta.id, ts, lineId(r))).toThrow();
+  });
+
+  test("history verifies the original and remixed question separately after edits or removal (F-new-review-past-question)", async () => {
+    const { lib, item } = await setup();
+    const a = writeNewCard(lib, { kind: "prompt", item: item.meta.id, skills: [], topics: [], content_type: "concept",
+      question: "What strengthens memory?", answer: "Retrieval practice", rubric: ["Retrieval"] });
+    const card = a.meta.id;
+    const variant = { id: "V1", rev: 1, card, type: "new-case", setting: "a team", question: "What should the team try?",
+      answer: a.answer, rubric: a.rubric, maps: [0], status: "ready", created: new Date().toISOString(),
+      ai: { vendor: "mock", model: "fixture", prompt_version: "variant@1" } };
+    const path = paths.variants(lib, card);
+    appendJsonl(path, variant);
+    await recordReview(lib, card, { rating: 3, answer: "Retrieval" });
+    await recordReview(lib, card, { rating: 3, variant: variant.id, drawing });
+    const [text, sketch] = cardHistory(lib, a).reviews;
+    const original = () => reviewAnswer(lib, card, text!.ts, text!.text!);
+    const remix = () => reviewAnswer(lib, card, sketch!.ts, sketch!.drawing!);
+    expect(original().question).toBe(a.question);
+    expect(remix().question).toBe(variant.question);
+    writeCardContent(a, { question: variant.question });
+    expect(original()).not.toHaveProperty("question");
+    expect(original().answer).toBe("Retrieval");
+    expect(remix().question).toBe(variant.question);
+    appendJsonl(path, { ...variant, rev: 2, question: "Which method did they pick?" });
+    expect(remix()).not.toHaveProperty("question");
+    rmSync(path);
+    expect(remix()).not.toHaveProperty("question");
+    expect(remix().drawing).toEqual(drawing);
+    // A partial ID is fine when typing a command, never when reopening a saved review.
+    appendJsonl(path, { ...variant, id: "V10" });
+    expect(remix()).not.toHaveProperty("question");
+    rmSync(a.path);
+    expect(original()).not.toHaveProperty("question");
+  });
+
+  test("two devices can save text and a sketch for the same exercise at the same instant", async () => {
+    const { lib, a, b } = await setup();
+    const { ts } = await recordReview(lib, a.meta.id, { rating: 3, drawing });
+    const original = readReviews(lib)[0]!;
+    // A synced answer can be for a remix, and have fields this version doesn't know.
+    const typed = { future: "ignored", ...original, variant: "v1", drawing: undefined, answer: "  First.\nThen 雨." };
+    const file = join(lib.root, "reviews", ts.slice(0, 7) + ".peer.jsonl");
+    writeFileSync(file, JSON.stringify(typed) + "\n");
+    const dots = cardHistory(lib, a).reviews;
+    const line = lineId(typed);
+    expect(dots).toHaveLength(2);
+    expect(dots.find(d => d.text)?.text).toBe(line);
+    expect(reviewAnswer(lib, a.meta.id, ts, line)).toEqual({ card: a.meta.id, ts, rating: 3, line, answer: typed.answer });
+    expect(reviewAnswer(lib, a.meta.id, ts, lineId(original))).toEqual({ card: a.meta.id, ts, rating: 3, line: lineId(original), drawing, question: a.question });
+    for (const [card, time, id] of [[b.meta.id, ts, line], [a.meta.id.slice(0, 8), ts, line], [a.meta.id, "wrong", line], [a.meta.id, ts, "wrong"]] as const)
+      expect(() => reviewAnswer(lib, card, time, id)).toThrow();
+    // Undo one at that time without making its old dot point to the survivor.
+    appendJsonl(file, { card: a.meta.id, ts, undo: ts, of: line });
+    expect(() => reviewAnswer(lib, a.meta.id, ts, line)).toThrow();
+    expect(reviewAnswer(lib, a.meta.id, ts, lineId(original)).drawing).toEqual(drawing);
+  });
+
+  test("an unknown drawing version cannot hide a rating, masquerade as a drawing or break line-specific Undo", async () => {
+    const { lib, a } = await setup();
+    const saved = await recordReview(lib, a.meta.id, { rating: 3, drawing });
+    const path = join(lib.root, "reviews", readdirSync(join(lib.root, "reviews"))[0]!);
+    const original = JSON.parse(readFileSync(path, "utf8"));
+    const known = { future: "extended", ...original };
+    writeFileSync(path, JSON.stringify(known) + "\n");
+    const unknown = { ...original, rating: 2, drawing: { v: 20, private: "unrecognized private scene" } };
+    writeFileSync(join(lib.root, "reviews", saved.ts.slice(0, 7) + ".peer.jsonl"), JSON.stringify(unknown) + "\n");
+    const dots = cardHistory(lib, a).reviews;
+    expect(dots).toHaveLength(2);
+    expect(dots.find((r) => r.rating === 2)?.drawing).toBeUndefined();
+    expect(dots.find((r) => r.rating === 3)?.drawing).toBe(lineId(known));
+    expect(() => reviewDrawing(lib, a.meta.id, saved.ts)).toThrow(/line/);
+    expect(() => reviewDrawing(lib, a.meta.id, saved.ts, lineId(unknown))).toThrow();
+    expect(reviewDrawing(lib, a.meta.id, saved.ts, lineId(known)).drawing).toEqual(drawing);
+    await undoReview(lib, a.meta.id, saved.ts);
+    expect(readReviews(lib).map((r) => r.rating)).toEqual([2]);
+    expect(() => reviewDrawing(lib, a.meta.id, saved.ts, lineId(known))).toThrow();
+    await undoReview(lib, a.meta.id, saved.ts);
+    expect(readReviews(lib)).toHaveLength(0);
+    const report = await doctor(lib);
+    expect(report.issues.some((issue) => /drawing.*rating/i.test(issue.message))).toBe(true);
+    expect(JSON.stringify(report)).not.toContain("unrecognized private scene");
+  });
+
   test("reads of the review log within one process see every new review, an undo and a hand edit", async () => {
     // readReviews keeps its last parse while the log files are unchanged (one command reads them several times).
     const { lib, a, b } = await setup();

@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { type Page } from "playwright";
-import { AGENTS, BRIDGE, journey, loaded, openSource, ore, TESTING, until } from "../harness";
+import { AGENTS, BRIDGE, composing, duringReply, journey, loaded, noteSaved, openSource, ore, settled, TESTING, until } from "../harness";
 
 journey("diagram: opens in a sheet centred over the window, ⇧⌘↵ gives it the full window and back, a click outside closes it, and a new one stays linked when its note closes under it", async (page) => {
   await openSource(page, AGENTS);
@@ -67,17 +67,64 @@ journey("diagram: opens in a sheet centred over the window, ⇧⌘↵ gives it t
   if (!(near(f.x, 0) && near(f.width, vw.width) && near(f.y + f.height, vw.height))) throw new Error(`full window is ${JSON.stringify(f)}`);
   await page.keyboard.press("Shift+Meta+Enter");
   await sheet.waitFor();
-  await page.getByRole("button", { name: "Full window" }).click();
-  await full.waitFor();
+  // Key down in the same frame as the click. WebKit can leave focus on the sheet until the next frame.
+  const expand = page.getByRole("button", { name: "Full window" });
+  const pos = (await expand.boundingBox())!;
+  await page.mouse.move(pos.x + pos.width / 2, pos.y + pos.height / 2);
+  // The sheet owns the keys even while the drawing is on its way. Check every stop in both
+  // directions. A timer can bring focus back to the name after it has already left the window.
+  const tabRound = async () => {
+    const stops = sheet.locator(".diagram-name, .diagram-head button:enabled, .draw, .draw-tool:enabled");
+    const n = await stops.count();
+    await sheet.locator(".diagram-done").focus();
+    const start = await stops.evaluateAll((els) => els.findIndex((el) => el === document.activeElement));
+    if (start < 0) throw new Error("Done did not take focus");
+    for (const dir of [1, -1]) {
+      const key = dir === 1 ? "Tab" : "Shift+Tab";
+      for (let i = 1; i <= n; i++) {
+        await page.keyboard.press(key);
+        const missed = await stops.nth((start + dir * i + n) % n).evaluate((el) =>
+          document.hasFocus() && el === document.activeElement ? null : [el.outerHTML.slice(0, 100), document.activeElement?.outerHTML.slice(0, 100)]);
+        if (missed) throw new Error(`${key} should reach ${missed[0]}, got ${missed[1]}`);
+      }
+    }
+  };
+  const name = sheet.locator(".diagram-name");
+  await settled(page); // Let the previous preview finish before holding the next one.
+  // Hold every reply. Closing refreshes the preview, whose cached read can otherwise
+  // put the drawing straight back on screen before the next click.
+  await duringReply(page, "diagram", async () => {
+    await page.clock.install();
+    const now = await page.evaluate(() => Date.now());
+    await page.clock.pauseAt(new Date(now + 100));
+    try {
+      await page.mouse.down();
+      await page.mouse.up();
+      await until("a click expands the sheet", async () => !!(await full.count()));
+      await page.keyboard.press("Escape");
+      await until("Esc immediately after a click closes the full window", async () => (await page.locator(".diagram").count()) === 0);
+    } finally {
+      await page.clock.resume();
+    }
+    await page.locator(".note-editor .note-diagram").click();
+  }, async () => {
+    await sheet.locator(".diagram-opening").waitFor();
+    if (!(await sheet.evaluate((el) => el.contains(document.activeElement)))) throw new Error("Keys stayed behind the opening diagram");
+    // ⇧⌘↵ on Done must expand the opening sheet too, without activating the button.
+    await page.keyboard.press("Shift+Meta+Enter");
+    await full.waitFor();
+    await page.keyboard.press("Shift+Meta+Enter");
+    await sheet.waitFor();
+    await tabRound();
+    await page.keyboard.press("Tab");
+    await name.fill("part"); // Finish typing once the canvas arrives.
+  });
+  await sheet.locator(".draw").waitFor();
+  await page.keyboard.type("ial");
+  if ((await name.inputValue()) !== "partial") throw new Error(`Loading interrupted a rename at ${await name.inputValue()}`);
   await page.keyboard.press("Escape");
-  await until("Esc closes it", async () => (await page.locator(".diagram").count()) === 0);
-  // The next open is the sheet again, and a press outside it closes it.
-  await page.locator(".note-editor .note-diagram").click();
-  await sheet.waitFor();
-  // Tab stays in the sheet (the note behind it can't take keys), and a right-click outside leaves it open.
-  await page.locator(".diagram-done").focus();
-  for (let i = 0; i < 6; i++) await page.keyboard.press("Tab");
-  if (!(await page.evaluate(() => !!document.activeElement?.closest(".diagram")))) throw new Error("Tab left the sheet");
+  await tabRound();
+  // A right-click outside leaves it open.
   await page.mouse.click(vw.width * 0.05, vw.height * 0.9, { button: "right" });
   await Bun.sleep(200);
   if (!(await sheet.count())) throw new Error("a right-click outside closed it");
@@ -219,6 +266,7 @@ journey("diagram: ⌘Z on a rename takes the file back with the link, ⇧⌘Z re
   await until("the note links it once it is saved", async () => (await board.count()) === 1, 6000);
   const name = (await page.locator(".diagram-name").inputValue())!;
   await page.locator(".diagram-name").fill("not-this-name");
+  await composing(page.locator(".diagram-name"));
   await page.keyboard.press("Escape"); // throws the edit away, never renames (D211)
   await until("Esc keeps the old name", async () => (await page.locator(".diagram-name").inputValue()) === name);
   await page.waitForTimeout(300);
@@ -237,6 +285,43 @@ journey("diagram: ⌘Z on a rename takes the file back with the link, ⇧⌘Z re
   await page.reload();
   await openDone(page, "Notes on spaced repetition scheduling");
   await until("a reload shows the same drawing under its new name", shows("spacing-map"));
+  // A diagram can outlive its preview cache. Finish renaming while the saved drawing
+  // and its preview are still on their way, before the editor knows it has a file.
+  const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title.startsWith("Notes on spaced repetition scheduling"))!.id;
+  const revision = async (n: string) => ((await ore("diagram", item, n)) as { rev: string | null }).rev;
+  const before = await revision("spacing-map");
+  await board.click();
+  const sheet = page.locator(".diagram");
+  await sheet.locator(".draw").waitFor();
+  await settled(page);
+  const field = sheet.locator(".diagram-name");
+  await duringReply(page, "diagram", async () => {
+    await sheet.locator(".diagram-done").click();
+    await sheet.waitFor({ state: "detached" });
+    await page.locator(".reader-scroll").focus(); // read the article, then click the preview
+    await board.click();
+  }, async () => {
+    await sheet.locator(".diagram-opening").waitFor();
+    await field.fill("Spacing after load");
+    await field.press("Enter");
+  });
+  await sheet.locator(".draw").waitFor();
+  await until("the committed name is applied", async () => (await field.inputValue()) === "spacing-after-load");
+  if (!before || (await revision("spacing-map")) !== null || (await revision("spacing-after-load")) !== before)
+    throw new Error("The name changed in the field without moving the saved drawing");
+  await sheet.locator(".diagram-done").click();
+  await sheet.waitFor({ state: "detached" });
+  await until("the note links the drawing under the committed name", shows("spacing-after-load"));
+  if (!(await page.locator(".note-editor [contenteditable=true]").first().evaluate((el) => el === document.activeElement)))
+    throw new Error("Done left Undo outside the note that holds the renamed diagram");
+  await page.keyboard.press("ControlOrMeta+z");
+  await until("⌘Z takes back a rename entered while loading", shows("spacing-map"));
+  await page.keyboard.press("Shift+ControlOrMeta+z");
+  await until("⇧⌘Z puts the same drawing back under the new name", shows("spacing-after-load"));
+  await noteSaved(page);
+  await page.reload();
+  await openDone(page, "Notes on spaced repetition scheduling");
+  await until("the renamed drawing survives a reload", shows("spacing-after-load"));
 });
 
 journey("diagram: S styles at the pointer, keys stay on the canvas, Space never sticks, and Esc closes only the drawing", async (page) => {
@@ -1274,4 +1359,5 @@ journey("diagram: its preview in a note is a Tab stop that says Enter opens it, 
   await until("Enter on the preview opens the diagram", async () => (await page.locator(".diagram").count()) === 1);
   await page.locator(".diagram-done").click();
   await until("Done closes it", async () => (await page.locator(".diagram").count()) === 0);
+  if (!(await board.evaluate((el) => el === document.activeElement))) throw new Error("Done lost the preview that had the keyboard");
 });

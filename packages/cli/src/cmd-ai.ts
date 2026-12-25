@@ -33,6 +33,11 @@ function enrichText(r: EnrichResult): string {
   return lines.join("\n");
 }
 
+const openedChat = (lib: ReturnType<typeof openLibrary>, c: ReturnType<typeof readChat>) => ({ ...c, root: lib.root });
+const attachedFile = (lib: ReturnType<typeof openLibrary>, c: Awaited<ReturnType<typeof attachToChat>>) => ({ ...c, root: lib.root });
+export type OpenedChat = ReturnType<typeof openedChat>;
+export type AttachedFile = ReturnType<typeof attachedFile>;
+
 export const aiCommands: Record<string, Command> = {
   usage: {
     usage: "                             what each AI job spent, by month: runs, tokens, dollars where the vendor gives them (#547; read-only, no AI)",
@@ -98,11 +103,11 @@ export const aiCommands: Record<string, Command> = {
   },
 
   grade: {
-    usage: '<card> --answer "<text>" [--variant v]   AI proposes a rating against the rubric (does not log); --variant grades the remixed version shown',
-    options: { answer: { type: "string" }, variant: { type: "string" } },
+    usage: '<card> --answer "<text>" [--variant v] [--shown token]   AI proposes a rating against the rubric (does not log); --variant grades the remixed version shown; --shown requires the same exercise as card show returned',
+    options: { answer: { type: "string" }, variant: { type: "string" }, shown: { type: "string" } },
     async run([ref], f) {
       const lib = openLibrary();
-      const r = await gradeAnswer(lib, need(ref, "<card>"), need(str(f.answer), "--answer"), str(f.variant));
+      const r = await gradeAnswer(lib, need(ref, "<card>"), need(str(f.answer), "--answer"), str(f.variant), str(f.shown));
       const text = [`Proposed rating: ${r.rating}`, ...(r.gaps.length ? ["Gaps:", ...r.gaps.map((g) => `  - ${g}`)] : ["Gaps: none"]), `Feedback: ${r.feedback}`, `(${r.ai.vendor} ${r.ai.model} ${r.ai.prompt_version})`].join("\n");
       return { data: r, text };
     },
@@ -168,7 +173,7 @@ export const aiCommands: Record<string, Command> = {
       if (str(f.attach)) {
         const from = str(f.attach)!;
         const c = await attachToChat(lib, from === "-" ? { name: need(str(f.name), "--name"), data: fromBase64(await readStdin()) } : from);
-        return { data: { ...c, root: lib.root }, text: `Attached ${c.name} as ${c.path}` };
+        return { data: attachedFile(lib, c), text: `Attached ${c.name} as ${c.path}` };
       }
       if (f.set) {
         const json = await readStdin();
@@ -187,7 +192,7 @@ export const aiCommands: Record<string, Command> = {
       }
       if (id) {
         const c = readChat(lib, id);
-        return { data: { ...c, root: lib.root }, text: [c.title, ...c.turns.map((t) => `\n> ${t.message}\n${typeof t.reply === "string" ? t.reply : ""}`)].join("\n") };
+        return { data: openedChat(lib, c), text: [c.title, ...c.turns.map((t) => `\n> ${t.message}\n${typeof t.reply === "string" ? t.reply : ""}`)].join("\n") };
       }
       const rows = listChats(lib);
       return { data: rows, text: rows.map((r) => `${r.id}  ${r.updated.slice(0, 16).replace("T", " ")}  ${r.title}`).join("\n") || "No chats yet." };
@@ -260,20 +265,20 @@ export const aiCommands: Record<string, Command> = {
   },
 
   scope: {
-    usage: "<item> [--reached N] [--leave-out \"text\"]   a partway finish (D100): leaves out prequestions answered only past body offset N, and (AI) those his note rules out",
-    options: { reached: { type: "string" }, "leave-out": { type: "string" } },
+    usage: "<item> [--reached N] [--leave-out \"text\"] [--if-questions <json>]   a partway finish (D100): leaves out prequestions answered only past body offset N, and (AI) those his note rules out",
+    options: { reached: { type: "string" }, "leave-out": { type: "string" }, "if-questions": { type: "string" } },
     async run([ref], f) {
       const lib = openLibrary();
       const reached = int(f.reached, "reached");
-      const r = await scopeFinish(lib, need(ref, "<item>"), { reached, leaveOut: str(f["leave-out"]) });
+      const r = await scopeFinish(lib, need(ref, "<item>"), { reached, leaveOut: str(f["leave-out"]), ifQuestions: str(f["if-questions"]) });
       const text = r.prequestions.map((p, i) => `${i + 1}. ${p.skipped ? `(left out: ${p.skipped === "past" ? "past where you stopped" : "your note"}) ` : ""}${p.q}`).join("\n");
       return { data: r, text };
     },
   },
 
   check: {
-    usage: "<item> <n> [--covered 1,0,1]     AI marks which key points the closed-book answer covers; --covered stores your own marks instead",
-    options: { covered: { type: "string" } },
+    usage: "<item> <n> [--covered 1,0,1] [--if-attempt <json>]     AI marks which key points the closed-book answer covers; --covered stores your own marks instead",
+    options: { covered: { type: "string" }, "if-attempt": { type: "string" } },
     async run([ref, nArg], f) {
       const lib = openLibrary();
       const item = need(ref, "<item>");
@@ -281,7 +286,8 @@ export const aiCommands: Record<string, Command> = {
       if (!Number.isInteger(n)) throw new Error("<n> must be an integer");
       const marks = str(f.covered);
       if (marks !== undefined && !/^[01](,[01])*$/.test(marks)) throw new Error("--covered is a comma list of 1 and 0, one per key point");
-      const r = marks === undefined ? await checkPrequestion(lib, item, n) : await setCovered(lib, item, n, marks.split(",").map((x) => x === "1"));
+      const ifAttempt = str(f["if-attempt"]);
+      const r = marks === undefined ? await checkPrequestion(lib, item, n, ifAttempt) : await setCovered(lib, item, n, marks.split(",").map((x) => x === "1"), ifAttempt);
       const text = [`${n}. ${r.q}`, ...(r.points ?? []).map((k, i) => `  ${r.check?.covered[i] ? "✓" : "○"} ${k.text}`)].join("\n");
       return { data: r, text };
     },

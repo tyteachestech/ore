@@ -1,10 +1,12 @@
 import { spawn } from "node:child_process";
-import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, rmdirSync, unlinkSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, unlinkSync } from "node:fs";
 import { basename, dirname, join, relative, sep } from "node:path";
+import { createAtomic, linkIfFree } from "../create-atomic.ts";
 import { writeAtomic } from "../fsutil.ts";
 import { paths, type Library } from "../library.ts";
 import { withLock } from "../lock.ts";
-import { Away, BlockedPath, Changed, synced, type Files } from "./client.ts";
+import { Away, BlockedPath, Changed, plain, synced, type Files } from "./client.ts";
+import { hashOf } from "./crypto.ts";
 
 // The Mac's library folder as Ore Sync sees it. Each write takes the library's lock, as every core write does, and
 // lands only if the file is still what sync read: the app or an agent may have written it in between.
@@ -109,6 +111,38 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
       else if (e.isFile()) out.push(rel);
     }
   };
+  // A stopped file-to-folder move can leave just the empty directories
+  // from mkdir. Only clean an empty chain where this file used to stand.
+  const empty = (dir: string): boolean => {
+    if (!lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) return false;
+    const children = readdirSync(dir);
+    if (children.length > 1 || (children.length && !empty(join(dir, children[0]!)))) return false;
+    rmdirSync(dir);
+    return true;
+  };
+  const identity = (full: string) => {
+    const s = lstatSync(full, { throwIfNoEntry: false, bigint: true });
+    return s?.isFile() ? `${s.dev}:${s.ino}:${s.birthtimeNs}` : undefined;
+  };
+  const putBack = (held: string, p: string) => {
+    const full = at(p);
+    if (unavailable(p)) throw new Changed(p);
+    // A new draft or a finished rename takes precedence. Link only into a
+    // free name, even if Finder writes between the check and the link.
+    try {
+      mkdirSync(dirname(full), { recursive: true });
+      empty(full);
+      if (!linkIfFree(held, full)) return;
+      if (relative(lib.root, realpathSync(full)) !== p) return identity(held);
+    } catch (e) {
+      const code = (e as NodeJS.ErrnoException).code;
+      if (code !== "EEXIST" && code !== "ENOTDIR") throw e;
+    }
+  };
+  const prune = (full: string) => {
+    // Remove only the empty directories this removal left behind.
+    for (let d = dirname(full); d !== lib.root && d.startsWith(lib.root) && existsSync(d) && !readdirSync(d).length; d = dirname(d)) rmdirSync(d);
+  };
   // One folder per sync, named by when it ran, in what never syncs.
   const aside = join(lib.root, ".ore", "conflicts", new Date().toISOString().replace(/[:.]/g, "-"));
   return {
@@ -130,14 +164,59 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
     write: (p, bytes, before) =>
       withLock(paths.lock(lib), () => {
         const full = unchanged(p, before);
-        onDisk(p, () => writeAtomic(full, bytes));
+        onDisk(p, () => {
+          if (before !== null) writeAtomic(full, bytes);
+          else {
+            // The old spelling can remain when an unrelated local file
+            // still needs that folder. A write would be listed under the
+            // wrong name and sent back as a second rename.
+            let parent = dirname(full);
+            while (parent !== lib.root && !existsSync(parent)) parent = dirname(parent);
+            if (parent !== lib.root && relative(lib.root, realpathSync(parent)) !== relative(lib.root, parent)) {
+              throw new BlockedPath(`Ore Sync is waiting for “${p}”. Give the two folders distinct names to sync both.`);
+            }
+            if (!createAtomic(full, bytes)) throw new Changed(p);
+          }
+        });
       }),
     remove: (p, before) =>
       withLock(paths.lock(lib), () => {
         const full = unchanged(p, before);
         if (existsSync(full)) onDisk(p, () => unlinkSync(full));
-        // Folders the delete left empty go too, as on the device it came from.
-        for (let d = dirname(full); d !== lib.root && d.startsWith(lib.root) && existsSync(d) && !readdirSync(d).length; d = dirname(d)) rmdirSync(d);
+        prune(full);
+      }),
+    retained: (p, expected) => !unavailable(p) && identity(at(p)) === expected,
+    async resumeMoves(state) {
+      const local = join(lib.root, ".ore");
+      if (!existsSync(local)) return;
+      for (const name of readdirSync(local)) {
+        const id = /^\.move-([\w-]{43})\.[\da-f-]+\.tmp$/.exec(name)?.[1];
+        const old = id && state.files[id];
+        if (!old || !old.hash || !plain(old.path)) continue;
+        const held = join(local, name);
+        await withLock(paths.lock(lib), async () => {
+          if (!lstatSync(held, { throwIfNoEntry: false })?.isFile()) return;
+          if (await hashOf(new Uint8Array(readFileSync(held))) !== old.hash) return;
+          const restored = putBack(held, old.path);
+          if (restored) old.retained = restored;
+          unlinkSync(held);
+        });
+      }
+    },
+    displace: (p, before, id) =>
+      withLock(paths.lock(lib), () => {
+        const full = unchanged(p, before);
+        if (!/^[\w-]{43}$/.test(id)) throw new Changed(p);
+        const held = join(lib.root, ".ore", `.move-${id}.${crypto.randomUUID()}.tmp`);
+        const finish = (landed: boolean) => {
+          const restored = landed ? undefined : putBack(held, p);
+          unlinkSync(held);
+          return restored;
+        };
+        renameSync(full, held);
+        try { prune(full); }
+        catch (e) { finish(false); throw e; }
+        return (landed) => withLock(paths.lock(lib), () => finish(landed));
       }),
   };
 }

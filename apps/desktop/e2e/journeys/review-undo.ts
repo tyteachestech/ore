@@ -1,7 +1,7 @@
 // Review's ratings, the end screen, and ⌘Z of a rating, also while it saves and from Home.
 import { join } from "node:path";
 import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { AGENTS, showAnswer, typeFact, hold, isHeld, journey, LIB, ore, oreCalls, release, reveal, startReview, until, openQuiz, emit, withReviewExercise } from "../harness";
+import { AGENTS, typeFact, hold, isHeld, journey, LIB, ore, oreCalls, release, reveal, startReview, closeReviewEnd, until, openQuiz, emit, withReviewExercise } from "../harness";
 
 journey("review: ⌘Z on the end screen takes the last rating back and returns to that card; ⇧⌘Z gives it again", async (page) => {
   await page.getByRole("button", { name: "Start review" }).click();
@@ -110,14 +110,12 @@ journey("review: at a session's end the cart tips its ore into the ring and leav
     for (let n = 0; n < 12 && !(await doneButton.isVisible()); n++) {
       await q.or(doneButton).first().waitFor();
       if (await doneButton.isVisible()) break;
-      await showAnswer(page).catch(() => {});
-      await page.getByRole("button", { name: "Good", exact: true }).click({ timeout: 2000 }).catch(() => {});
-      // Good over No idea waits for a second press (D237).
-      if (await page.locator(".review-guard").isVisible()) {
-        await page.waitForTimeout(550);
-        await page.getByRole("button", { name: "Good", exact: true }).click({ timeout: 2000 }).catch(() => {});
-      }
-      await page.waitForTimeout(300);
+      // F-new-review-typed-locator. Surface the original failure and wait for
+      // the actual transition before answering the next exercise.
+      const current = await page.locator(".review-card").elementHandle();
+      await reveal(page);
+      await page.getByRole("button", { name: "Good", exact: true }).click();
+      await page.waitForFunction(el => !el.isConnected, current);
     }
     await doneButton.waitFor();
   };
@@ -195,9 +193,8 @@ journey("review: a rating always moves the session one step on, and a miss adds 
     await page.getByRole("button", { name: "Good", exact: true }).click();
     await until("every step is rated", async () => log.rated.length === n + 1);
     if (log.rated.filter((r) => r.card === log.rated[0]!.card).length !== 2) throw new Error(`the miss never came back: ${JSON.stringify(log.rated.map((r) => r.card))}`);
+    await closeReviewEnd(page);
   } finally {
-    await page.keyboard.press("Escape");
-    await page.locator(".review").waitFor({ state: "detached" }).catch(() => {});
     await log.undoAll();
   }
 });
@@ -209,6 +206,17 @@ journey("review: when the day's goal closes the mole says so and the session goe
   const q = page.locator(".review-q");
   const note = page.locator('.review-goal');
   await page.addInitScript(() => {
+    // A fresh press after Undo can land on a new Good button in the very same spot.
+    // Keep those two clicks 200 ms apart even if the test machine takes longer to save.
+    let firstGood: number | undefined;
+    document.addEventListener("click", (event) => {
+      if (!(event.target instanceof Element) || !event.target.closest(".review-rate .rate-3")) return;
+      if (firstGood === undefined) firstGood = event.timeStamp;
+      else {
+        Object.defineProperty(event, "timeStamp", { value: firstGood + 200 });
+        firstGood = undefined;
+      }
+    }, true);
     const moods: string[] = [];
     (window as unknown as { __goalMoods: string[] }).__goalMoods = moods;
     new MutationObserver(() => {
@@ -247,6 +255,7 @@ journey("review: when the day's goal closes the mole says so and the session goe
     });
     await reveal(page);
     await good.click();
+    await until("Good after Undo records a fresh rating", async () => log.rated.length === 2);
     await note.waitFor();
     await until("the next exercise again", async () => (await q.innerText()) !== first);
     // The note leaves with the next rating, and the session is still going.
@@ -339,9 +348,9 @@ journey("review: nothing counts the session up top (D246), and a miss still adds
     await page.getByRole("button", { name: "Again", exact: true }).click();
     await until("the miss adds its retry", async () => (await page.locator(".review").getAttribute("data-steps")) === "31");
     if (await page.locator(".review-head [role=progressbar], .review-head .dot-bar, .review-head .quiz-steps").count()) throw new Error("Review's header still counts the session");
-  } finally {
     await page.keyboard.press("Escape");
-    await page.locator(".review").waitFor({ state: "detached" }).catch(() => {});
+    await closeReviewEnd(page);
+  } finally {
     await log.undoAll();
     for (const f of made) rmSync(f, { force: true });
     await ore("goal", "--new-per-day", String(new_per_day));

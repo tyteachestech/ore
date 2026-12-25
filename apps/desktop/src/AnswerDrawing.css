@@ -1,0 +1,45 @@
+/* The surrounding answer surface belongs to Review. */
+.answer-drawing { container-type: inline-size; width: 100%; min-width: 0; color: var(--text); }
+.answer-drawing-tools, .answer-drawing-history { display: flex; align-items: center; gap: 2px; }
+.answer-drawing-tools { padding: 6px 8px; flex-wrap: wrap; }
+.answer-drawing-history { margin-left: auto; }
+.answer-drawing-tools button {
+  display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0;
+  border-radius: 8px; color: var(--muted); touch-action: manipulation;
+}
+.answer-drawing-tools button[aria-pressed="true"] { color: var(--text); background: var(--bg-active); }
+.answer-drawing-tools button:disabled { opacity: .4; cursor: default; }
+@media (hover: hover) {
+  .answer-drawing-tools button:enabled:not([aria-pressed="true"]):hover { color: var(--text); background: var(--bg-hover); }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .answer-drawing-tools button { transition: color var(--t-1) var(--ease-out), background-color var(--t-1) var(--ease-out); }
+}
+.answer-drawing-picture { display: block; width: 100%; height: auto; aspect-ratio: 560 / 272; color: var(--text); }
+.answer-drawing-board { position: relative; }
+.answer-drawing-board .answer-drawing-picture {
+  cursor: crosshair; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--muted) 20%, transparent) .8px, transparent 1px) center / 17px 17px;
+}
+.answer-drawing-picture[aria-disabled="true"] { pointer-events: none; }
+.answer-drawing-board input {
+  --label-width: min(190px, 90%);
+  position: absolute; width: var(--label-width); height: 36px; transform: translateY(-50%);
+  padding: 4px 7px; border-radius: 6px;
+  color: var(--text); background: var(--bg-raised); font-size: 16px;
+}
+.answer-drawing :is(button, svg):focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
+.answer-drawing-error { padding: 4px 10px; color: var(--c-red); font-size: 13px; }
+@media (pointer: coarse) {
+  .answer-drawing-board input { height: 44px; }
+  .answer-drawing-tools button { width: 44px; height: 44px; }
+}
+.phone .answer-drawing-board input { height: 44px; }
+.phone .answer-drawing-tools button { width: 44px; height: 44px; }
+@container (max-width: 336px) {
+  .answer-drawing-tools { padding: 4px; justify-content: space-between; }
+  .answer-drawing-tools, .answer-drawing-history { gap: 0; }
+}
+@container (max-width: 315px) {
+  .answer-drawing-history { margin-inline: auto; }
+}

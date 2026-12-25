@@ -3,7 +3,7 @@ import { Hint } from "./Hint";
 import { MagnifyingGlass } from "./icons";
 import { useFocusBack } from "./util";
 
-type Search = { label: string; value: string; onChange: (v: string) => void; open: boolean; setOpen: (o: boolean) => void; onKeys: (e: ReactKeyboardEvent<HTMLInputElement>) => void };
+type Search = { inputRef?: RefObject<HTMLInputElement | null>; label: string; value: string; onChange: (v: string) => void; open: boolean; setOpen: (o: boolean) => void; onKeys: (e: ReactKeyboardEvent<HTMLInputElement>) => void };
 
 /** A section's search (D203), Linear's: a magnifying glass in the header that becomes a field. What is
  *  typed narrows the section's rows, best match first. Esc clears it, then closes it; so does leaving it empty. */
@@ -27,11 +27,12 @@ export function SearchButton({ label, button, onClick, pressed }: { label: strin
 }
 
 /** The search's field, focused when it opens. */
-export function SearchField({ label, value, onChange, open, setOpen, onKeys, className }: Search & { className: string }) {
-  const field = useRef<HTMLInputElement>(null);
+export function SearchField({ inputRef, label, value, onChange, open, setOpen, onKeys, className }: Search & { className: string }) {
+  const ownField = useRef<HTMLInputElement>(null);
+  const field = inputRef ?? ownField;
   useEffect(() => {
     if (open) field.current?.focus({ preventScroll: true });
-  }, [open]);
+  }, [open, field]);
   return (
     <label className={`filter ${className}`}>
       <MagnifyingGlass size={13} aria-hidden="true" />
@@ -45,6 +46,7 @@ export function SearchField({ label, value, onChange, open, setOpen, onKeys, cla
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing || e.keyCode === 229) return e.stopPropagation();
           if (e.key === "Escape") {
             e.preventDefault();
             e.stopPropagation();

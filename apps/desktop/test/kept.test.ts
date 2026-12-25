@@ -148,3 +148,46 @@ test.each(["change", "delete"])("an older pending %s cannot overwrite a newer an
   await flushKept();
   expect(kept<string>(key).get("id")).toBe("new answer");
 });
+
+test("a Tutor edit is available before any exit hook, while a stale retry leaves newer work in another window alone", async () => {
+  const key = "t.immediate";
+  const now = Date.now();
+  const mine = kept<string>(key, DRAFT_MS, { immediate: true });
+  mine.set("chat", "first question", now);
+  expect(kept<string>(key).get("chat")).toBe("first question");
+  const other = kept<string>(key, DRAFT_MS, { immediate: true });
+  other.set("elsewhere", "another chat", now);
+  const ok = g.localStorage;
+  try {
+    g.localStorage = { getItem: (k: string) => w.localStorage.getItem(k), setItem: () => { throw Error("temporary"); } };
+    mine.set("chat", "older unsaved edit", now + 1);
+  } finally { g.localStorage = ok; }
+  other.set("chat", "newest edit", now + 2);
+  await flushKept();
+  expect([mine.get("chat"), mine.get("elsewhere")]).toEqual(["newest edit", "another chat"]);
+  other.delete("chat");
+  expect(kept<string>(key).get("chat")).toBeUndefined();
+});
+
+// F-new-review-quit-clock. Two windows share a draft. One only updates time spent,
+// while the other saves new work after a clock correction and before a storage event.
+test.each(["time", "answer"])("an answer beats a timer update when %s is saved last", async (last) => {
+  const key = "t.corrected." + last;
+  const now = Date.now();
+  const original = { revision: "first", text: "before", elapsed: 0 };
+  const edited = { revision: "second", text: "after", elapsed: 0 };
+  const timed = { ...original, elapsed: 1300 };
+  const open = () => kept<typeof original>(key, DRAFT_MS, { revision: v => v.revision });
+  open().set("q", original, now);
+  await flushKept();
+  const first = open(), second = open();
+  if (last === "time") {
+    first.set("q", edited, now - 300_000);
+    second.set("q", timed, now);
+  } else {
+    first.set("q", timed, now);
+    second.set("q", edited, now - 300_000);
+  }
+  await flushKept();
+  expect(open().get("q")).toEqual(edited);
+});

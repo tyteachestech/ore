@@ -2,7 +2,7 @@ import { afterAll, expect, test } from "bun:test";
 import { Window } from "happy-dom";
 import { act } from "react";
 import { PLAN_CHANGED } from "../../../packages/core/src/marks";
-import type { Skill } from "../src/ore";
+import type { Skill, Try } from "../src/ore";
 
 // The actual plan, command bridge, and window history. A write and the list read
 // it starts can each finish after another edit or after the skill has reopened.
@@ -24,7 +24,7 @@ afterAll(async () => {
 const { createRoot } = await import("react-dom/client");
 const { TooltipProvider } = await import("@radix-ui/react-tooltip");
 const { useToast } = await import("../src/Toast");
-const { TryPage, useTries } = await import("../src/Forge");
+const { Did, Forge, TryPage, useTries } = await import("../src/Forge");
 
 async function editor() {
   const id = crypto.randomUUID();
@@ -224,4 +224,266 @@ for (const reject of [false, true]) test(`a queued plan save keeps the next draf
     await e.undo();
     expect(e.writes.at(-1)).toBe("Original");
   } finally { await e.close(); }
+});
+
+// A use recorded from Forge, Ten minutes or the start of Review. Only the
+// window bridge is in memory. Each round is saved by the real command.
+async function checkIn() {
+  const { tempLibrary } = await import("../../../packages/core/test/helpers");
+  const { addTry, listTries, markTried, planTry } = await import("../../../packages/core/src/tries");
+  const { itemCommands } = await import("../../../packages/cli/src/cmd-items");
+  const { parseArgs } = await import("node:util");
+  const { writeUse } = await import("../src/Forge");
+  const lib = await tempLibrary();
+  const { tried } = await addTry(lib, { skill: "learning", plan: "Look away before explaining", when: "After reading" });
+  const env = { ORE_LIBRARY: process.env.ORE_LIBRARY, ORE_NO_ENRICH: process.env.ORE_NO_ENRICH };
+  process.env.ORE_LIBRARY = lib.root;
+  process.env.ORE_NO_ENRICH = "1";
+  const read = () => listTries(lib)[0]!;
+  const bridge = Object.getOwnPropertyDescriptor(w, "__TAURI_INTERNALS__");
+  let writes = 0;
+  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_: string, { args }: { args: string[] }) => {
+    expect(args[0]).toBe("tried");
+    const cmd = itemCommands.tried!;
+    const parsed = parseArgs({ args: args.slice(1), options: cmd.options, allowPositionals: true });
+    const result = await cmd.run(parsed.positionals, parsed.values);
+    writes++;
+    return result.data;
+  } } });
+  return {
+    read, lib,
+    saves: () => writes,
+    local: (text: string, mine = false) => writeUse(read(), text, mine),
+    other: (text: string, mine = false) => markTried(lib, tried.id, { reflection: text, again: !mine }),
+    edit: (plan: string) => planTry(lib, tried.id, { plan }),
+    close: () => {
+      for (const [key, value] of Object.entries(env)) if (value === undefined) delete process.env[key]; else process.env[key] = value;
+      if (bridge) Object.defineProperty(w, "__TAURI_INTERNALS__", bridge); else Reflect.deleteProperty(w, "__TAURI_INTERNALS__");
+    },
+  };
+}
+
+for (const mine of [false, true]) test(`Forge: Undo keeps a later ${mine ? "final reflection" : "use from another device"}`, async () => {
+  const e = await checkIn();
+  try {
+    const use = e.local("Local example", mine);
+    await use.run();
+    await e.other("Later example", mine);
+    const current = e.read();
+    const fail = await use.undo().then(() => "", (err: Error) => err.message);
+    expect(e.read()).toEqual(current);
+    expect(fail).toMatch(/changed/);
+  } finally { e.close(); }
+});
+
+test("Forge: undoing one use is one write and leaves a newer plan in place", async () => {
+  const e = await checkIn();
+  try {
+    const use = e.local("A pause helped");
+    await use.run();
+    const first = e.read().uses;
+    await e.edit("Draw a timeline");
+    const revision = e.read().rev;
+    await use.undo();
+    expect(e.read()).toMatchObject({ note: "Draw a timeline", status: "open", rev: revision + 1 });
+    expect(e.read().uses?.length ?? 0).toBe(0);
+    expect(e.saves()).toBe(2);
+    await use.run();
+    expect(e.read()).toMatchObject({ note: "Draw a timeline", status: "open", uses: first });
+    await use.undo();
+    await e.other("My new example");
+    const current = e.read();
+    await expect(use.run()).rejects.toThrow(/changed/);
+    expect(e.read()).toEqual(current);
+  } finally { e.close(); }
+});
+
+test("Forge: a Redo queued behind a failed Undo cannot take the saved use away", async () => {
+  const e = await checkIn();
+  try {
+    const step = e.local("I drew the scene");
+    await step.run();
+    const saved = e.read();
+    const ok = Object.getOwnPropertyDescriptor(w, "__TAURI_INTERNALS__")!;
+    Object.assign(w, { __TAURI_INTERNALS__: { invoke: async () => { throw new Error("No room left"); } } });
+    await expect(step.undo()).rejects.toThrow("No room left");
+    Object.defineProperty(w, "__TAURI_INTERNALS__", ok);
+    await step.run();
+    expect(e.read()).toEqual(saved);
+    await step.undo();
+    expect(e.read().uses?.length ?? 0).toBe(0);
+  } finally { e.close(); }
+});
+
+test("Forge: two uses, a completion and background feedback survive Undo and Redo in order", async () => {
+  const e = await checkIn();
+  try {
+    const { findAnnotation, reviseAnnotation } = await import("../../../packages/core/src/annotations");
+    const first = e.local("It was a slow cut");
+    await first.run();
+    const second = e.local("I shortened the pause");
+    await second.run();
+    const mine = e.local("A short pause worked", true);
+    await mine.run();
+    const { item, annotation } = findAnnotation(e.lib, e.read().id);
+    const line = { text: "The example sounds different now.", ai: { vendor: "fixture", model: "demo", prompt_version: "try-line@1" } };
+    reviseAnnotation(item, annotation, { line });
+    const saved = e.read();
+    for (const step of [mine, second, first]) await step.undo();
+    expect(e.read().uses?.length ?? 0).toBe(0);
+    expect(e.read().status).toBe("open");
+    await e.edit("Add another beat");
+    for (const step of [first, second, mine]) await step.run();
+    expect(e.read()).toMatchObject({ status: "done", done_at: saved.done_at, reflection: saved.reflection, line, uses: saved.uses, note: "Add another beat" });
+  } finally { e.close(); }
+});
+
+test("Forge: saving from an older check-in keeps another device’s completion", async () => {
+  const e = await checkIn();
+  try {
+    const stale = e.local("Not yet done");
+    await e.other("Done on the phone", true);
+    const current = e.read();
+    await expect(stale.run()).rejects.toThrow(/changed/);
+    expect(e.read()).toEqual(current);
+  } finally { e.close(); }
+});
+
+async function formKey(field: HTMLTextAreaElement, key: string, state: Partial<KeyboardEvent> = {}) {
+  const event = new w.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+  for (const [k, v] of Object.entries(state)) Object.defineProperty(event, k, { value: v });
+  await act(async () => { field.dispatchEvent(event as never); });
+  return event.defaultPrevented;
+}
+
+test("Forge: held Return and composition cannot report having used a plan", async () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const t = { id: crypto.randomUUID(), status: "open" } as Try;
+  let uses = 0, exits = 0;
+  try {
+    await act(async () => root.render(<TooltipProvider><Did t={t} onClose={() => exits++}
+      onSave={async () => { uses++; return true; }} /></TooltipProvider>));
+    const field = host.querySelector("textarea")!;
+    expect(await formKey(field, "Enter", { repeat: true })).toBe(true);
+    expect(uses).toBe(0);
+    expect(await formKey(field, "Enter", { shiftKey: true })).toBe(false);
+    expect(await formKey(field, "Enter", { isComposing: true })).toBe(false);
+    expect(await formKey(field, "Enter", { keyCode: 229 })).toBe(false);
+    expect(await formKey(field, "Escape", { isComposing: true })).toBe(false);
+    expect(uses).toBe(0);
+    expect(exits).toBe(0);
+    await formKey(field, "Enter");
+    expect(uses).toBe(1);
+    expect(exits).toBe(1);
+  } finally { await act(async () => root.unmount()); host.remove(); }
+});
+
+test("Forge: composing in a plan keeps the draft and caret until Return confirms the whole line", async () => {
+  const e = await editor();
+  try {
+    await e.type("Paus");
+    expect(await formKey(e.field(), "Enter", { keyCode: 229 })).toBe(false);
+    expect(await formKey(e.field(), "Escape", { isComposing: true })).toBe(false);
+    await formKey(e.field(), "Enter", { repeat: true });
+    expect(e.field()).toBe(document.activeElement as HTMLTextAreaElement);
+    expect(e.field().value).toBe("Paus");
+    expect(e.writes).toEqual([]);
+    await e.save("Pause here");
+    expect(e.writes).toEqual(["Pause here"]);
+  } finally { await e.close(); }
+});
+
+async function addForm() {
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const skill = { id: crypto.randomUUID(), name: "Editing" } as Skill;
+  const pending = Promise.withResolvers<boolean>();
+  const adds: string[][] = [];
+  const tries = { ts: [], error: null, add: (plan: string, when: string) => {
+    adds.push([plan, when]);
+    return pending.promise;
+  } } as unknown as ReturnType<typeof useTries>;
+  await act(async () => root.render(<TooltipProvider><Forge skill={skill} tries={tries} onSub={() => {}} /></TooltipProvider>));
+  const open = () => act(async () => { host.querySelector<HTMLButtonElement>(".forge-head button[aria-label='Add something to try']")!.click(); });
+  const field = (line = 0) => host.querySelectorAll<HTMLTextAreaElement>(".forge-add textarea")[line]!;
+  const type = (value: string, line = 0) => act(async () => {
+    const f = field(line);
+    f.focus();
+    Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, "value")!.set!.call(f, value);
+    f.dispatchEvent(new w.Event("input", { bubbles: true }) as never);
+  });
+  await open();
+  return { field, type, open, adds,
+    settle: (ok: boolean) => act(async () => pending.resolve(ok)),
+    close: async () => { await act(async () => root.unmount()); host.remove(); },
+  };
+}
+
+test("Forge: composing a plan in Add leaves both lines open until a fresh Return", async () => {
+  const f = await addForm();
+  try {
+    await f.type("Pose a question");
+    await formKey(f.field(), "Enter", { isComposing: true });
+    await formKey(f.field(), "Enter", { repeat: true });
+    expect(f.adds).toEqual([]);
+    await f.type("Before the demo", 1);
+    await formKey(f.field(1), "Enter", { keyCode: 229 });
+    expect(f.adds).toEqual([]);
+    await formKey(f.field(1), "Enter");
+    await f.settle(true);
+    expect(f.adds).toEqual([["Pose a question", "Before the demo"]]);
+    expect(f.field()).toBeUndefined();
+  } finally { await f.close(); }
+});
+
+for (const reopened of [false, true]) {
+  for (const ok of [false, true]) test(`Forge Add: a late ${ok ? "save" : "failure"} leaves newer work in the ${reopened ? "reopened" : "same"} form`, async () => {
+    const f = await addForm();
+    try {
+      await f.type("Record the beginning");
+      await formKey(f.field(), "Enter");
+      if (reopened) {
+        await formKey(f.field(), "Escape");
+        await f.open();
+        expect(f.field().value).toBe("");
+      }
+      await f.type("Record the ending");
+      await f.type("At dusk", 1);
+      await f.settle(ok);
+      expect(f.adds).toEqual([["Record the beginning", ""]]);
+      expect(f.field(1) === document.activeElement).toBe(true);
+      await formKey(f.field(1), "Escape");
+      await f.open();
+      expect(f.field().value).toBe("Record the ending");
+      expect(f.field(1).value).toBe("At dusk");
+    } finally { await f.close(); }
+  });
+}
+
+test("Forge Add: clearing the replacement while a save fails leaves an empty draft", async () => {
+  const f = await addForm();
+  try {
+    await f.type("First plan");
+    await formKey(f.field(), "Enter");
+    await f.type("");
+    await f.settle(false);
+    await formKey(f.field(), "Escape");
+    await f.open();
+    expect(f.field().value).toBe("");
+  } finally { await f.close(); }
+});
+
+test("Forge Add: a failure with no later typing returns both original lines", async () => {
+  const f = await addForm();
+  try {
+    await f.type(" Record a scene ");
+    await f.type(" At dawn ", 1);
+    await formKey(f.field(1), "Enter");
+    await formKey(f.field(1), "Escape");
+    await f.settle(false);
+    await f.open();
+    expect(f.field().value).toBe(" Record a scene ");
+    expect(f.field(1).value).toBe(" At dawn ");
+  } finally { await f.close(); }
 });

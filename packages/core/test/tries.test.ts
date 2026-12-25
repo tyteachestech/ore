@@ -8,6 +8,7 @@ import { findItem } from "../src/items.ts";
 import { paths } from "../src/library.ts";
 import { withLock } from "../src/lock.ts";
 import { addTry, listTries, markTried, planTry, reflections, tryingNow, useCount } from "../src/tries.ts";
+import { roundVersion } from "../src/marks.ts";
 import { tempLibrary } from "./helpers.ts";
 
 const ARTICLE = "# Openings\n\nOpen on the moment of change, then rewind to how we got there.\n\nKeep the rest.\n";
@@ -281,4 +282,34 @@ test("Trying now links a shared plan to a visible skill and a typed plan directl
   expect(now.find((t) => t.id === tried.id)?.activeSkill).toBe("learning");
   await archiveSkill(lib, "teaching", true);
   expect(tryingNow(lib).map((t) => t.id).sort()).toEqual([tried.id, a.id].sort()); // Review still sees archived-only plans
+});
+
+test("restoring a use needs the matching previous step of the same try", async () => {
+  const lib = await tempLibrary();
+  const { tried } = await addTry(lib, { skill: "learning", plan: "Take notes" });
+  const original = roundVersion(tried);
+  const a = await markTried(lib, tried.id, { again: true, reflection: "First" });
+  const b = await markTried(lib, tried.id, { again: true, reflection: "Second" });
+  const current = roundVersion(b.tried), one = roundVersion(a.tried);
+  for (const invalid of [
+    { restoreUse: one }, { ifUse: current, restoreUse: "not-a-revision" },
+    { ifUse: current, restoreUse: original }, { ifUse: current, restoreUse: one, again: true },
+    { ifUse: one, restoreUse: original }, { ifUse: "earlier" },
+  ]) await expect(markTried(lib, tried.id, invalid)).rejects.toThrow(/--restore-use|changed/);
+  expect(listTries(lib)[0]).toMatchObject({ rev: b.tried.rev, uses: b.tried.uses });
+});
+
+test("Undo preserves a second mark, a changed cue and new feedback on the previous use", async () => {
+  const lib = await tempLibrary();
+  const src = await addText(lib, ARTICLE);
+  const item = findItem(lib, src.meta.id);
+  const a = addHighlight(item, { exact: "Keep the rest.", intent: "apply", note: "Watch the timing" });
+  const prior = (await markTried(lib, a.id, { again: true, reflection: "Once" })).tried;
+  const latest = (await markTried(lib, a.id, { again: true, reflection: "Twice" })).tried;
+  const line = { text: "Try a pause.", ai: { vendor: "fixture", model: "demo", prompt_version: "try-line@1" } };
+  const [one, two] = latest.uses!;
+  reviseAnnotation(item, latest, { marks: ["apply", "question"], questionText: "Which part?", when: "Monday", uses: [{ ...one!, line }, two!] });
+  const { tried } = await markTried(lib, a.id, { ifUse: roundVersion(latest), restoreUse: roundVersion(prior) });
+  expect(tried).toMatchObject({ when: "Monday", questionText: "Which part?", uses: [{ ...one!, line }] });
+  expect(listTries(lib)[0]).toMatchObject({ status: "open", note: "Watch the timing" });
 });

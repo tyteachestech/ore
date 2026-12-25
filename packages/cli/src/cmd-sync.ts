@@ -5,11 +5,15 @@ import { need } from "./util.ts";
 const codeAnswer = (code: string) => ({ code });
 export type SyncCode = ReturnType<typeof codeAnswer>;
 
+const RESTORE_DELETED = "ore sync restore --deleted skips existing files. For each missing file marked deleted, it restores the newest listed version.";
+const RESTORE_MODES = `ore sync restore <version> can replace an existing local file. ${RESTORE_DELETED}`;
+
 export const syncCommands: Record<string, Command> = {
   sync: {
-    usage: `[on | code | join <recovery code> | off | status | local --confirm | history [blob] | restore [blob | --deleted] | watch]   Ore Sync (docs/design/ore-sync.md). With no subcommand, sync once and return { changed, conflicts, replaced?, refused?, pending? }. local --confirm copies and verifies the iCloud library on this Mac, then switches ~/Ore and keeps the original. on enables sync and prints the recovery code. code shows it without changing the key. join takes another device’s code. off pauses sync here and keeps the key and files. status shows { on, signedIn, folder? }. history opens earlier note versions. watch writes one \`{"watch":"changed"}\` line to stderr after a local or remote change until the parent quits, sync stops or the folder changes.`,
+    usage: `[on | code | join <recovery code> | off | status | local --confirm | history [blob] | restore [<version> | --deleted] | watch]   Ore Sync (docs/design/ore-sync.md). With no subcommand, sync once and return { changed, conflicts, replaced?, refused?, pending? }. local --confirm copies and verifies the iCloud library on this Mac, then switches ~/Ore and keeps the original. on enables sync and prints the recovery code. code shows it without changing the key. join takes another device’s code. off pauses sync here and keeps the key and files. status shows { on, signedIn, folder? }. history opens earlier note versions. ore sync restore lists versions from the last 30 days for paths this Mac knows. ${RESTORE_MODES} watch writes one \`{"watch":"changed"}\` line to stderr after a local or remote change until the parent quits, sync stops or the folder changes.`,
     options: { confirm: { type: "boolean" }, deleted: { type: "boolean" } },
     async run([sub, ...args], flags) {
+      if (flags.deleted && sub !== "restore") throw new Error(`Use --deleted only with restore. ${RESTORE_DELETED}`);
       // Loaded here: the Mac's files and folders, which the iPhone's in-app commands never reach.
       const { joinLibrary, syncNow, syncStatus, turnOff, turnOn } = await import("@ore/core/sync/mac");
       if (sub === "local") {
@@ -24,15 +28,18 @@ export const syncCommands: Record<string, Command> = {
         return { data, text: typeof data === "string" ? data : JSON.stringify(data, null, 2) };
       }
       if (sub === "restore") {
+        if (args.length > (flags.deleted ? 0 : 1) || args[0]?.trim() === "") {
+          throw new Error(`Pass one version or --deleted alone. ${RESTORE_MODES}`);
+        }
         const { restoreList, restoreNow } = await import("@ore/core/sync/mac");
         const lib = openLibrary();
-        if (!args[0] && !flags.deleted) {
+        if (!args.length && !flags.deleted) {
           const list = await restoreList(lib);
           const day = (s: number) => new Date(s * 1000).toISOString().slice(0, 16).replace("T", " ");
-          return { data: list, text: list.length ? list.map((v) => `${day(v.replaced)}  ${v.deleted ? "deleted " : "replaced"}  ${v.path}  ${v.blob}`).join("\n") + "\n\nPut one back: ore sync restore <the last column>. Every deleted file: ore sync restore --deleted." : "Nothing was deleted or replaced by a sync in the last 30 days." };
+          return { data: list, text: list.length ? list.map((v) => `${day(v.replaced)}  ${v.deleted ? "deleted " : "replaced"}  ${v.path}  ${v.blob}`).join("\n") + `\n\nUse the last column for <version>. ${RESTORE_MODES}` : "No versions from the last 30 days are available to restore on this Mac." };
         }
-        const done = await restoreNow(lib, flags.deleted ? undefined : args[0]);
-        return { data: done, text: done.restored.length ? `Restored:\n${done.restored.map((p) => `  ${p}`).join("\n")}\nThe next sync sends ${done.restored.length === 1 ? "it" : "them"} to your other devices.` : "No deleted file to restore." };
+        const done = await restoreNow(lib, args[0]);
+        return { data: done, text: done.restored.length ? `Restored:\n${done.restored.map((p) => `  ${p}`).join("\n")}\nThe next sync sends ${done.restored.length === 1 ? "it" : "them"} to your other devices.` : "No file marked deleted in the list is missing on this Mac." };
       }
       if (sub === "watch") {
         if (!syncStatus().on) throw new Error("Ore Sync is off for this library.");

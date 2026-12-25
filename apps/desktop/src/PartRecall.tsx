@@ -76,8 +76,9 @@ export function PartRecall({ skill, part, lines, at, next, blocked, add, onRun, 
   const live = useRef(true);
   useEffect(() => ((live.current = true), () => void (live.current = false)), []);
   useEffect(() => ten?.onPhase(state.at === "read"), [state.at === "read"]);
-  // Each result hands the keys to its way on once it is drawn: a frame after the answer, it sometimes wasn't yet.
-  const shown = state.at === "compared" ? "compared" : state.at === "read" && state.found ? "read" : state.at === "mark" ? "mark" : null;
+  // The next button takes focus as its step opens. It is there while passages load, and their
+  // arrival must leave the keys where he moved them (F-new-recall-search-focus).
+  const shown = state.at === "compared" || state.at === "read" || state.at === "mark" ? state.at : null;
   // Without scrolling to it: on a long part the button is far down, and the page should open on what came and what didn't.
   useEffect(() => {
     if (!shown) return;

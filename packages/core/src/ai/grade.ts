@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { findCard } from "../cards.ts";
 import type { Library } from "../library.ts";
-import { findVariant } from "../remix.ts";
+import { checkShown, findVariant } from "../remix.ts";
 import { runAgent } from "./adapter.ts";
 
 export const GradeOutput = z.strictObject({
@@ -58,16 +58,17 @@ export function gradeShown(lib: Library, shown: Shown, answer: string) {
 }
 
 /** What the grader is shown for a card, or for the variant he was shown (D66): its key points. */
-export function shownFor(lib: Library, cardRef: string, variantRef?: string): Shown & { card: string } {
+export function shownFor(lib: Library, cardRef: string, variantRef?: string, expected?: string): Shown & { card: string } {
   const card = findCard(lib, cardRef);
   const v = variantRef ? findVariant(lib, card.meta.id, variantRef) : null;
+  checkShown(expected, card, v);
   return v ? { card: card.meta.id, kind: "prompt", question: v.question, model_answer: v.answer, rubric: v.rubric }
     : { card: card.meta.id, kind: card.meta.kind, question: card.question, model_answer: card.answer, rubric: card.rubric };
 }
 
 // Proposes a rating; never logs it (D21).
-export async function gradeAnswer(lib: Library, cardRef: string, answer: string, variantRef?: string) {
-  const { card, ...shown } = shownFor(lib, cardRef, variantRef);
+export async function gradeAnswer(lib: Library, cardRef: string, answer: string, variantRef?: string, expected?: string) {
+  const { card, ...shown } = shownFor(lib, cardRef, variantRef, expected);
   const { data, ai } = await gradeShown(lib, shown, answer);
   // Only words he wrote, for a point marked covered: a quote it can't find in his answer is dropped.
   const evidence = shown.rubric.map((_, i) => (data.covered[i] ? quoteIn(answer, data.evidence[i] ?? "") : ""));

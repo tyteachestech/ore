@@ -20,6 +20,8 @@ export interface AgentTask<T> {
   web?: boolean; // allow web search/fetch
   /** While it runs (claude web tasks): the answer's JSON so far ("" as a run starts over), and a web search starting or done. */
   onProgress?: (p: StreamProgress) => void;
+  /** Per-CLI usage before retries are combined. A failed reply can still report a price. */
+  onUsage?: (usage: Usage) => void;
   cwd: string;
   /** Run as one turn of a conversation the vendor's own program keeps (D338): with an `id`, that
    *  session is picked up and `input` is only what is new; with none, one is started. The result names it. */
@@ -70,10 +72,11 @@ type ClaudeTokens = { input_tokens?: number; output_tokens?: number; cache_creat
 type ClaudeOut = { total_cost_usd?: number; usage?: ClaudeTokens & { iterations?: ClaudeTokens[] } };
 const tokensIn = (u?: ClaudeTokens) => (u?.input_tokens ?? 0) + (u?.cache_creation_input_tokens ?? 0) + (u?.cache_read_input_tokens ?? 0);
 // A run that used a tool calls the model more than once and `usage` sums the calls: the last one's input is the session's size.
-const claudeUsage = (o: ClaudeOut): Usage => ({
+export const claudeUsage = (o: ClaudeOut, resumed = false): Usage => ({
   input_tokens: tokensIn(o.usage),
   output_tokens: o.usage?.output_tokens ?? 0,
-  ...(typeof o.total_cost_usd === "number" ? { cost_usd: o.total_cost_usd } : {}),
+  // A resumed session's price includes earlier turns.
+  ...(!resumed && typeof o.total_cost_usd === "number" ? { cost_usd: o.total_cost_usd } : {}),
   ...(o.usage?.iterations?.length ? { context_tokens: tokensIn(o.usage.iterations.at(-1)) } : {}),
 });
 
@@ -249,13 +252,15 @@ export function vendorFailure(vendor: Vendor, r: Exec): Error {
 }
 
 /** A `claude -p --output-format json` run's result (or, for a stream-json run, its last `result` event), or why it failed. */
-function claudeResult(r: Exec, events?: StreamEvent[]) {
+function claudeResult(r: Exec, events?: StreamEvent[], report?: (reply: ClaudeOut) => void) {
   let out: ClaudeOut & { permission_denials?: { tool_name?: string; tool_input?: { file_path?: string } }[]; is_error?: boolean; subtype?: string; result?: string; structured_output?: unknown; modelUsage?: Record<string, { outputTokens?: number }> };
   try {
     out = events ? (events.findLast((e) => e.type === "result") as typeof out) : JSON.parse(r.stdout);
   } catch {
+    report?.({});
     throw vendorFailure("claude", r);
   }
+  report?.(out ?? {});
   // A stream that ends with no result: its last line is a raw event, so the reason is in stderr if anywhere.
   if (!out) throw vendorFailure("claude", { ...r, stdout: "" });
   if (r.timedOut) throw vendorFailure("claude", r);
@@ -314,17 +319,16 @@ async function runClaude(system: string, message: string, schema: object, task: 
   const onLine = task.web && task.onProgress ? (l: string) => { const p = streamProgress(l, state); if (p) task.onProgress!(p); } : undefined;
   const r = await exec(cmd, task.cwd, onLine, piped ? message : undefined);
   const events = task.web ? streamEvents(r.stdout) : undefined;
-  const out = claudeResult(r, events);
+  const report = task.onUsage;
+  const out = claudeResult(r, events, report && ((reply) => report(claudeUsage(reply, !!resume))));
   // The model that wrote the most is the one that ran, except on a web task, where the search's own
   // helper model can write more: its stream's `system init` event names the model it ran on.
   const usage = Object.entries(out.modelUsage ?? {}).sort((a, b) => (b[1].outputTokens ?? 0) - (a[1].outputTokens ?? 0));
   const ran = events?.find((e) => e.type === "system" && e.subtype === "init" && typeof e.model === "string")?.model as string | undefined;
-  // A session picked up again reports what the whole session has cost so far, not this run: no figure is better than that one.
-  const { cost_usd, ...tokens } = claudeUsage(out);
   // A valid JSON answer can still be a guess after a denied read. Only check the files this job requires.
   const readDenied = out.permission_denials?.some(({ tool_name, tool_input }) =>
     tool_name === "Read" && tool_input?.file_path && task.files?.includes(realFile(resolve(task.cwd, tool_input.file_path))));
-  return { readDenied, output: out.structured_output ?? out.result, model: ran ?? usage[0]?.[0] ?? model ?? "claude-default", usage: resume ? tokens : { ...tokens, ...(cost_usd !== undefined ? { cost_usd } : {}) }, ...(events ? { web: webSeen(events) } : {}), ...(session ? { session } : {}) };
+  return { readDenied, output: out.structured_output ?? out.result, model: ran ?? usage[0]?.[0] ?? model ?? "claude-default", usage: claudeUsage(out, !!resume), ...(events ? { web: webSeen(events) } : {}), ...(session ? { session } : {}) };
 }
 
 type StreamEvent = { type?: string; subtype?: string; model?: unknown; message?: { content?: unknown }; tool_use_result?: unknown; [k: string]: unknown };
@@ -456,10 +460,12 @@ async function runCodex(system: string, message: string, schema: object, task: A
   // The schema and last message are scratch files: one folder per run, removed when it ends.
   try {
     const r = await exec(cmd, task.cwd, task.web && task.onProgress ? (l) => { const p = codexProgress(l); if (p) task.onProgress!(p); } : undefined, piped ? prompt : undefined);
+    const usage = codexUsage(r.stdout);
+    task.onUsage?.(usage);
     if (r.code !== 0 || !existsSync(outPath)) throw vendorFailure("codex", r);
     const session = task.session ? (resume ?? codexThread(r.stdout)) : undefined;
     if (task.session && !session) throw new Error("codex did not report a thread id");
-    return { output: readFileSync(outPath, "utf8"), model: model ?? codexConfiguredModel() ?? "codex-default", usage: codexUsage(r.stdout), ...(task.web ? { web: codexWebSeen(r.stdout) } : {}), ...(session ? { session } : {}) };
+    return { output: readFileSync(outPath, "utf8"), model: model ?? codexConfiguredModel() ?? "codex-default", usage, ...(task.web ? { web: codexWebSeen(r.stdout) } : {}), ...(session ? { session } : {}) };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

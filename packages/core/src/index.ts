@@ -30,6 +30,7 @@ export * from "./feeds.ts";
 export * from "./db.ts";
 export * from "./queue.ts";
 export * from "./remix.ts";
+export * from "./answer-drawing.ts";
 export * from "./reviews.ts";
 export * from "./scheduler.ts";
 export * from "./sessions.ts";

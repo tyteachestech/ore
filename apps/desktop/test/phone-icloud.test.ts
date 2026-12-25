@@ -2,8 +2,11 @@
 // Mac's edits (arriving through Ore Sync) reach the core. The folder here is a map standing in for the
 // phone shell's file commands (apps/phone/src-tauri/src/lib.rs).
 import { expect, test } from "bun:test";
-import { Away } from "../../../packages/core/src/sync/client";
-import fs, { fresh, flush, landed, load, mountDisk, rescan, syncFiles, syncState, wrote } from "../src/phone/fs";
+import { Away, checkedState, emptyState, sync, type Remote } from "../../../packages/core/src/sync/client";
+import { fileId, keysFrom, newLibraryKey, seal } from "../../../packages/core/src/sync/crypto";
+import { library } from "../../../packages/cloud/src/library";
+import { sqlite } from "../../../packages/cloud/src/sqlite";
+import fs, { fresh, flush, landed, load, mountDisk, rescan, saveToDisk, syncFiles, syncState, wrote } from "../src/phone/fs";
 
 const P = "/icloud";
 let clock = 1000;
@@ -338,6 +341,42 @@ test("sync stays pending through in-flight and queued batches, including a faile
   expect(folder.get("pending-b.md")!.text).toBe("B");
 });
 
+test.each(["before retry", "during save"])("a queued deletion waits for the renamed copy, including edits %s", async (when) => {
+  const old = `before-${when}.md`, next = `after-${when}.md`;
+  mac(old, "Original");
+  await mountDisk(P, "/root", invoke);
+  const sync = syncFiles(P, f => f());
+  const started = Promise.withResolvers<void>(), release = Promise.withResolvers<void>();
+  applyHook = async () => {
+    applyHook = null;
+    started.resolve();
+    await release.promise;
+    throw new Error("out of space");
+  };
+  try {
+    await sync.write(next, new TextEncoder().encode("Edited"), null);
+    const first = saveToDisk();
+    await started.promise;
+    await sync.remove(old, await sync.read(old));
+    const second = saveToDisk();
+    if (when === "during save") fs.writeFileSync(`${P}/${next}`, "Newest");
+    release.resolve();
+    expect((await Promise.allSettled([first, second])).map(r => r.status)).toEqual(["rejected", "rejected"]);
+    expect(folder.get(old)?.text).toBe("Original");
+    expect(folder.has(next)).toBe(false);
+    expect(syncState().error).toContain("out of space");
+    if (when === "before retry") fs.writeFileSync(`${P}/${next}`, "Newest");
+  } finally {
+    release.resolve();
+    applyHook = null;
+    sent.length = 0;
+    await saveToDisk();
+  }
+  expect(sent).toEqual([[next, "Newest"], [old, null]]);
+  expect(folder.get(next)?.text).toBe("Newest");
+  expect(folder.has(old)).toBe(false);
+});
+
 test("a folder acknowledgment never reuses an indexed time for a newer local edit (PHONE-07)", async () => {
   const p = `${P}/skills/stamps/notes.md`;
   fs.writeFileSync(p, "alpha");
@@ -660,5 +699,63 @@ test("a command's writes are in the folder before it answers, and a command that
     expect(folder.get("reviews/2026-12.iphone.jsonl")!.text).toBe('{"rating":3}\n');
   } finally {
     applyHook = null;
+  }
+});
+
+test("a phone closed mid-rename resumes a folder spelling change from disk", async () => {
+  const keys = await keysFrom(newLibraryKey());
+  const blobs = new Map<string, Uint8Array>();
+  const server = library(sqlite(":memory:"), {
+    put: async (n, b) => void blobs.set(n, b), get: async n => blobs.get(n) ?? null,
+    remove: async names => names.forEach(n => blobs.delete(n)),
+  });
+  const remote: Remote = {
+    changes: async since => ({ ...server.changes(since), canReplace: true }),
+    put: server.put, replace: server.replace, blob: async n => blobs.get(n)!,
+  };
+  const notes = Array.from({ length: 30 }, (_, i) => `${i}.md`);
+  folder.clear();
+  mac("skills.yaml", "skills: []\n");
+  for (const name of notes) mac("notes/" + name, "Original " + name);
+  const launch = async (visit: string) => {
+    const disk: typeof import("../src/phone/fs") = await import("../src/phone/fs?" + visit);
+    await disk.mountDisk(P, "/phone", invoke, { local: true, syncing: true });
+    return disk;
+  };
+  const first = await launch("before-rename");
+  const state = emptyState();
+  const phone = { keys, remote, files: first.syncFiles(P, f => f(), state), state };
+  await sync(phone);
+  const replacements = await Promise.all(notes.map(async name => {
+    const path = "Notes/" + name, id = await fileId(keys, path);
+    return { id, base: 0, sealed: await seal(keys, id, path, new TextEncoder().encode("Edited " + name)) };
+  }));
+  const originals = await Promise.all(notes.map(async name => ({ id: await fileId(keys, "notes/" + name), base: 1 })));
+  expect((await server.replace(replacements, originals)).ok).toBe(true);
+
+  // As in phone/sync.ts, persist the cursor only after its writes, every 25 files.
+  let saved = JSON.stringify(state), reads = 0;
+  const checkpoint = async () => { await first.saveToDisk(); saved = JSON.stringify(state); };
+  const progress = async (done: number) => { if (done % 25 === 0) await checkpoint(); };
+  let atExit!: { files: typeof folder; saved: string };
+  const interrupted = { ...remote, blob: async (n: string) => {
+    if (++reads !== 26) return remote.blob(n);
+    await first.saveToDisk();
+    atExit = { files: new Map(folder), saved };
+    throw new Error("iOS closed Ore");
+  } };
+  await expect(sync({ ...phone, remote: interrupted, checkpoint, progress })).rejects.toThrow("iOS closed Ore");
+  // A process exit runs no finally. Ignore any rollback queued while unwinding the test.
+  await first.saveToDisk();
+  folder.clear();
+  for (const [path, file] of atExit.files) folder.set(path, file);
+  const next = await launch("after-rename");
+  const history = checkedState(JSON.parse(atExit.saved));
+  const result = await sync({ keys, remote, files: next.syncFiles(P, f => f(), history), state: history, checkpoint: next.saveToDisk });
+  await next.saveToDisk();
+  expect(result.pending || result.refused).toBeUndefined();
+  for (const name of notes) {
+    expect(folder.has("notes/" + name)).toBe(false);
+    expect(folder.get("Notes/" + name)?.text).toBe("Edited " + name);
   }
 });

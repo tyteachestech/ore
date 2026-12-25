@@ -122,7 +122,9 @@ export function levelAt(r: EndRow, here: number, done: boolean, was: ReviewProgr
   // A skill that went up filled the level it was on: its ring stays full.
   // Where the ring stood before the session, on the level it shows (the one it filled, if it went up).
   const base = up ? 5 * b.level ** 2 : from, top = up ? 5 * (b.level + 1) ** 2 : next;
-  return { lv, up, share: up ? 1 : (count - from) / (next - from), since: count > b.peak ? Math.max(0, (b.peak - base) / (top - base)) : undefined, soon: up ? 0 : Math.min(k.ready, next - count) / (next - from) };
+  // The ring already shows the peak. Recoveries up to that peak add no dim dots.
+  const beyondPeak = Math.max(0, k.solid + k.ready - k.peak);
+  return { lv, up, share: up ? 1 : (count - from) / (next - from), since: count > b.peak ? Math.max(0, (b.peak - base) / (top - base)) : undefined, soon: up ? 0 : Math.min(beyondPeak, next - count) / (next - from) };
 }
 
 /** A skill's turn in the end screen's big ring (Tyler, 2026-11-23: "I don't want to read it. I want to feel it

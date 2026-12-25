@@ -20,6 +20,18 @@ const oneLine = () => (tree: MdNode) => {
 };
 const line = { remarkPlugins: [...remarkPlugins, oneLine], rehypePlugins: [rehypeMath] };
 
+// MathML supplies the equation in Review, but browsers drop it from a button's name.
+// Name each formula before KaTeX draws it. Use the exercise's own TeX, with no delimiters.
+const nameMath = () => (tree: MdNode) => {
+  const name = (n: MdNode): MdNode => {
+    if (n.type === "inlineMath") return { type: "span", data: { hName: "span", hProperties: { role: "math", ariaLabel: n.value } }, children: [n] };
+    if (n.children) n.children = n.children.map(name);
+    return n;
+  };
+  name(tree);
+};
+const button = { ...line, remarkPlugins: [...line.remarkPlugins, nameMath] };
+
 /** An image with no folder to load it from is its alt text; a web image loads as it is. */
 const altOnly: Components["img"] = ({ src, alt }) =>
   typeof src === "string" && /^(https?:|data:)/i.test(src) ? <img src={src} alt={alt ?? ""} loading="lazy" draggable={false} /> : <Fragment>{alt}</Fragment>;
@@ -28,14 +40,14 @@ const altOnly: Components["img"] = ({ src, alt }) =>
  *  the images of its source, as the reader draws them (`dir`: the source's folder). Plain text reads as it was
  *  typed: a paragraph keeps its line breaks, and what looks like a tag shows as typed. `inline`: in a one-line
  *  spot, one line: no paragraph wraps it, its blocks run on with a space, an image is its alt text and a link its words. */
-export function ExerciseText({ text, dir, inline }: { text: string; dir?: string; inline?: boolean }) {
+export function ExerciseText({ text, dir, inline }: { text: string; dir?: string; inline?: boolean | "button" }) {
   const parts = useMemo<Components>(() => {
     // One line sits in rows and buttons (a quiz's key point, a prequestion): a link there is its words, never a link inside a button.
     if (inline) return { p: ({ children }) => <Fragment>{children}</Fragment>, img: ({ alt }) => <Fragment>{alt}</Fragment>, a: ({ children }) => <Fragment>{children}</Fragment> };
     return dir ? withImages({}, dir) : { img: altOnly };
   }, [dir, inline]);
   return (
-    <ReactMarkdown {...(inline ? line : reply)} components={parts}>
+    <ReactMarkdown {...(inline === "button" ? button : inline ? line : reply)} components={parts}>
       {aiMath(text)}
     </ReactMarkdown>
   );

@@ -9,8 +9,8 @@ import { localDay, nowIso } from "./ids.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
 import { orderQueue, pace, placeRetries, winFirst, type QueueEntry } from "./queue.ts";
-import { findVariant } from "./remix.ts";
-import { appendReview, appendUndo, lineId, questionHash, readReviews, reviewTimes, type FsrsState, type Review } from "./reviews.ts";
+import { checkShown, findVariant } from "./remix.ts";
+import { appendReview, appendUndo, hasTypedAnswer, lineId, questionHash, readReviews, reviewTimes, ReviewSchema, type FsrsState, type Review } from "./reviews.ts";
 import { emptyState, loadParams, merged, nextState, replay, retrievability, zoneOf } from "./scheduler.ts";
 import { NO_SKILL } from "./no-skill.ts";
 import { openSessionId, openSessionIds, readSessions, type SessionReceipt } from "./sessions.ts";
@@ -20,7 +20,8 @@ import { gemPast, growth, mergedReviews, SOLID_DAYS, strength } from "./today.ts
 
 export interface ReviewInput {
   rating: 1 | 2 | 3 | 4;
-  confidence: number;
+  confidence?: number;
+  drawing?: Review["drawing"];
   answer?: string;
   ai_rating?: number;
   /** Who suggested `ai_rating` (the stamp `ore grade` returned): all AI output records it. */
@@ -30,6 +31,8 @@ export interface ReviewInput {
   session?: string;
   /** The remixed version shown (D66); its review updates the card's one schedule. */
   variant?: string;
+  /** The exercise returned with this attempt. A CLI caller may rate directly by id. */
+  shown?: string;
   /** Answered in his head and self-marked (D68). */
   in_head?: boolean;
   /** How many hints he took before answering, 1 or 2; 0 or none for no hint (D358). */
@@ -70,6 +73,8 @@ export async function recordReview(lib: Library, cardRef: string, input: ReviewI
     const card = findCard(lib, cardRef);
     if (card.meta.state === "retired") throw new Error(`card ${card.meta.id} is retired: \`ore card restore ${card.meta.id}\` puts it back in review`);
     if (input.cued && input.cued !== 1 && input.cued !== 2) throw new Error("--cued is 1 or 2");
+    const variant = input.variant ? findVariant(lib, card.meta.id, input.variant) : undefined;
+    checkShown(input.shown, card, variant);
     // A time this card already has a review at (taken back or not, here or synced) moves on a millisecond:
     // an undo names its review by card and time, so two reviews sharing one would stand or fall together.
     let now = input.now ?? new Date();
@@ -81,23 +86,23 @@ export async function recordReview(lib: Library, cardRef: string, input: ReviewI
     // A draft's first review finishes it; it counts as live from then on (the index reads that from the
     // log), so the card file is only written when its text changes.
     const finishing = card.meta.state === "draft" && prior.length === 0;
-    const variant = input.variant ? findVariant(lib, card.meta.id, input.variant) : undefined;
     const session = input.session ?? openSessionId(lib) ?? undefined;
     const review: Review = {
       ts: nowIso(now),
       card: card.meta.id,
       session,
       confidence: input.confidence,
+      drawing: input.drawing,
       answer: input.answer,
       ai_rating: input.ai_rating,
-      ai: input.ai_rating === undefined ? undefined : input.ai,
+      ai: input.ai_rating !== undefined || input.drawing ? input.ai : undefined,
       rating: input.rating,
       elapsed_ms: input.elapsed_ms,
       state_before: before,
       state_after: after,
       finishing: finishing || undefined,
       variant: variant?.id,
-      question_hash: input.answer?.trim() ? questionHash(variant?.question ?? card.question) : undefined,
+      question_hash: input.drawing || input.answer?.trim() ? questionHash(variant?.question ?? card.question) : undefined,
       in_head: input.in_head || undefined,
       cued: input.cued || undefined,
       retried: input.retried || undefined,
@@ -246,11 +251,11 @@ export function selectDueFrom(inputs: ReturnType<typeof dueInputs>, opts: QueueO
   return { ...inputs, due, retries, drafts };
 }
 
-/** The session receipt also needs the source priorities this check just read. */
+/** Reuse the source priorities and exercise kinds for the receipt and weekly confidence bars. */
 export function sessionQueue(lib: Library, now: Date) {
   return withReviewIndex(lib, undefined, (index, { reviews }) => {
-    const { due, retries, drafts, items } = selectDue(index, now, reviews, readSessions(lib));
-    return { caughtUp: !due.length && !retries.length && !drafts.length, items };
+    const { due, retries, drafts, items, cards } = selectDue(index, now, reviews, readSessions(lib));
+    return { caughtUp: !due.length && !retries.length && !drafts.length, items, cards, reviews };
   });
 }
 
@@ -403,9 +408,59 @@ function stats(lib: Library, open: LibraryIndex | undefined, only?: string) {
 export type CardGem = { kind: "empty" | "rough" | "ready" | "cut" | "dull"; seam?: boolean; polished?: boolean };
 type Rating = 1 | 2 | 3 | 4;
 
+/** Replay accepts older lines. Only offer a complete, readable answer, identified by
+ *  the original line (parsing can drop unknown fields or reorder keys). */
+function savedAnswer(r: Review) {
+  if (r.drawing === undefined && !hasTypedAnswer(r)) return;
+  const saved = ReviewSchema.safeParse(r).data;
+  if (!saved) return;
+  return { card: saved.card, ts: saved.ts, line: lineId(r), rating: saved.rating as Rating,
+    ...(saved.answer !== undefined && { answer: saved.answer }), ...(saved.drawing && { drawing: saved.drawing }) };
+}
+
+// Two devices can rate the same exercise in the same millisecond.
+function liveReview(lib: Library, card: string, ts: string, line?: string) {
+  const at = readReviews(lib).filter((r) => r.card === card && r.ts === ts && (line === undefined || lineId(r) === line));
+  if (at.length > 1) throw new Error("Two reviews have that time. Select the exact review with --line.");
+  return at[0];
+}
+
+// Edits keep their IDs. Only show wording the selected review can verify, never
+// the current exercise in place of a missing remix or an older question.
+function pastQuestion(lib: Library, r: Review) {
+  if (!r.question_hash) return;
+  try {
+    if (r.variant !== undefined) {
+      const v = findVariant(lib, r.card, r.variant);
+      if (v.card === r.card && v.id === r.variant && questionHash(v.question) === r.question_hash) return v.question;
+    } else {
+      const c = findCard(lib, r.card);
+      if (c.meta.id === r.card && questionHash(c.question) === r.question_hash) return c.question;
+    }
+  } catch {
+    // The file may be gone. The saved answer still belongs to this review.
+  }
+}
+
+/** A dot always identifies one exact attempt, even after another device takes a rating back. */
+export function reviewAnswer(lib: Library, card: string, ts: string, line: string) {
+  const review = line && liveReview(lib, card, ts, line);
+  const attempt = review && savedAnswer(review);
+  if (!review || !attempt) throw new Error("No readable answer for that review.");
+  const question = pastQuestion(lib, review);
+  return { ...attempt, ...(question && { question }) };
+}
+
+export function reviewDrawing(lib: Library, card: string, ts: string, line?: string) {
+  const review = liveReview(lib, card, ts, line);
+  const attempt = review && savedAnswer(review);
+  if (!attempt?.drawing) throw new Error("No readable drawing for that review.");
+  return { ...attempt, drawing: attempt.drawing };
+}
+
 /** A card's reviews, where each rating would put the next one (D149), and its gem: as it is now and as each
  *  rating would leave it, with the days of memory (FSRS stability) that rating adds. */
-export function cardHistory(lib: Library, cardRef: string | Card, now = new Date()): { reviews: { ts: string; rating: Rating }[]; next: Record<Rating, string>; gem: CardGem & { after: Record<Rating, CardGem & { days: number }> } } {
+export function cardHistory(lib: Library, cardRef: string | Card, now = new Date()): { reviews: { ts: string; rating: Rating; text?: string; drawing?: string }[]; next: Record<Rating, string>; gem: CardGem & { after: Record<Rating, CardGem & { days: number }> } } {
   const card = typeof cardRef === "string" ? findCard(lib, cardRef) : cardRef;
   const { retention, w, prior, before, at } = stateBefore(lib, card, now);
   const after = (rating: Rating) => nextState(before, at, rating, retention, w, zoneOf(now));
@@ -432,7 +487,11 @@ export function cardHistory(lib: Library, cardRef: string | Card, now = new Date
     return { kind: near(a, new Date(a.due)) ? ("ready" as const) : ("rough" as const), days };
   };
   return {
-    reviews: prior.map((r) => ({ ts: r.ts, rating: r.rating as Rating })),
+    reviews: prior.map((r) => {
+      const attempt = savedAnswer(r);
+      const marker = attempt?.drawing ? { drawing: attempt.line } : attempt && { text: attempt.line };
+      return { ts: r.ts, rating: r.rating as Rating, ...marker };
+    }),
     next: { 1: after(1).due, 2: after(2).due, 3: after(3).due, 4: after(4).due },
     gem: { ...today(), after: { 1: then(1), 2: then(2), 3: then(3), 4: then(4) } },
   };

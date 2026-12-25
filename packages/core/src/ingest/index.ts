@@ -1,3 +1,4 @@
+import { FEED_LINK_REFUSAL, isFeedText } from "../feed-link.ts";
 import { hasMark } from "../marks.ts";
 import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { inlineMath } from "./inline-math.ts";
@@ -20,7 +21,7 @@ import { createFiledItem, fileItemSkills, type ImportFiling } from "../skills.ts
 import { localImageSaves, saveImages, withImages } from "./assets.ts";
 import { recordEnd } from "../cut.ts";
 import { chapterLines } from "../ai/recall.ts";
-import { BOT, cleanAuthor, cleanDate, FROM_TAB, refusal, unreachable, wordCount } from "./check.ts";
+import { BOT, cleanAuthor, cleanDate, FROM_TAB, pageFailure, redirectRefusal, refusal, unreachable, wordCount } from "./check.ts";
 import { academyVideo, isCourseUrl, lessonDraft, planCourse, type CourseLesson } from "./course.ts";
 import { dropTitle, hasText, pageDraft } from "./page.ts";
 import type { Tab } from "./tab.ts";
@@ -282,8 +283,7 @@ async function fromBytes(bytes: Uint8Array, kind: string, name: string, url?: st
     const file = await markdownFile(plain?.body ?? text, plain?.title ?? fileStem(name));
     return { type: "markdown", ...file, author: file.author ?? cleanAuthor(plain?.author), url, source: { ext, data: bytes } };
   }
-  if (/^\s*(?:<\?xml[^>]*>\s*)?(?:<!--[\s\S]*?-->\s*)*<(?:rss|feed)\b/.test(text.slice(0, 2000)))
-    throw new Error("That’s a podcast or blog feed, not one episode or post. Add the link of the episode or post you want instead.");
+  if (isFeedText(text)) throw new Error(FEED_LINK_REFUSAL);
   // An article that embeds a video keeps both: its text, then the video's transcript (D92). A Claude
   // Academy lesson names its video in a script, not the page; the video is the lesson's, so it must load.
   const page = await pageDraft(text, base ?? `file://${name}`, { video: base ? await academyVideo(text, base) : undefined });
@@ -292,7 +292,8 @@ async function fromBytes(bytes: Uint8Array, kind: string, name: string, url?: st
   const heard = !page.video && opts.episode !== false && base && /^https?:/.test(base) ? await asEpisode(text, base, { ...page, url }, opts) : null;
   if (heard) return heard;
   // A page that is only a wall or a shell is refused, never saved as the content.
-  const why = !page.video && refusal(page.title, page.body, url ? new URL(url).host : fileStem(name));
+  const why = !page.video && (refusal(page.title, page.body, url ? new URL(url).host : fileStem(name))
+    ?? (url && base && await redirectRefusal(text, url, base)));
   if (why) throw new Error(why);
   return { ...page, url, source: { ext: "html", data: bytes } };
 }
@@ -422,6 +423,15 @@ function kindOf(name: string, ctype = ""): string | null {
   return null;
 }
 
+const VIDEO_LINK = /\.(ogg|opus|mp4|mov|m4v|webm)$/i;
+
+// A tab can supply the page even when the download breaks. For a known file
+// or a link Ore rewrites to a download, the tab would just fetch it again.
+function pageFailureForLink(url: URL) {
+  if (VIDEO_LINK.test(url.pathname) || /\.(rss|atom|xml)$/i.test(url.pathname)) return;
+  if ((kindOf(url.pathname) ?? "html") === "html") return pageFailure(url.host);
+}
+
 async function fromUrl(url: string, opts: AddOptions): Promise<NewItem> {
   if (opts.type === "youtube" || (!opts.type && isYoutubeUrl(url))) {
     // No yt-dlp and no way to get it (the iPhone): the video now, its transcript owed (D227).
@@ -453,11 +463,13 @@ async function fromUrl(url: string, opts: AddOptions): Promise<NewItem> {
   const rw = (await import("./links.ts")).rewrite(url);
   if (rw?.kind === "readme") return readme(url, rw.owner, rw.repo);
   // Every failure says what to do next: a page that won't open or parse can still be pasted as text.
-  const host = new URL(url).host;
+  const link = new URL(url);
+  const host = link.host;
+  const failed = !rw && (!opts.type || opts.type === "article") ? pageFailureForLink(link) : undefined;
   // An arXiv paper with no HTML version (older ones) is read from its PDF.
   // A Google Doc or deck that isn't shared answers its export link with a sign-in page or an error.
   const google = rw?.url.startsWith("https://docs.google.com/") ? `That Google ${rw.url.includes("/presentation/") ? "Slides deck" : rw.url.includes("/spreadsheets/") ? "Sheet" : "Doc"} isn’t shared publicly, so Ore can’t download it. In Google, choose Share › Anyone with the link, then add it again; or open it in your browser and ${FROM_TAB}.` : null;
-  const res = await get(rw?.url ?? url, host).catch((e) => {
+  const res = await get(rw?.url ?? url, host, failed).catch((e) => {
     if (google) throw new Error(google);
     return rw?.url.startsWith("https://arxiv.org/html/") ? get(rw.url.replace("/html/", "/pdf/"), host) : Promise.reject(e);
   });
@@ -471,24 +483,23 @@ async function fromUrl(url: string, opts: AddOptions): Promise<NewItem> {
   const given = downloadName(res.headers.get("content-disposition"));
   const urlName = (given && kindOf(given) ? given : undefined) ?? decodeURIComponent(new URL(res.url || url).pathname.split("/").pop() || url);
   // Video is never read as a page: the whole file would download and parse as HTML. Audio is transcribed.
-  if ((/^(audio|video)\//.test(ctype) || /\.(ogg|opus|mp4|mov|m4v|webm)$/i.test(urlName)) && !kindOf(urlName, ctype)) {
+  if ((/^(audio|video)\//.test(ctype) || VIDEO_LINK.test(urlName)) && !kindOf(urlName, ctype)) {
     await res.body?.cancel();
     throw new Error(noPaste("That’s a video file, which Ore can’t read. Add the page it plays on instead."));
   }
   if (/(rss|atom)\+xml/.test(ctype) || (/xml/.test(ctype) && /\b(feed|rss|podcast)\b/i.test(url))) {
     await res.body?.cancel();
-    throw new Error("That’s a podcast or blog feed, not one episode or post. Add the link of the episode or post you want instead.");
+    throw new Error(FEED_LINK_REFUSAL);
   }
-  const bytes = await readCapped(res);
   const kind = opts.type ? ({ article: "html", youtube: "html", snippet: "markdown" } as Record<string, string>)[opts.type] ?? opts.type : (kindOf(urlName, ctype) ?? "html");
+  const bytes = await readCapped(res, undefined, kind === "html" ? failed : undefined);
   // Audio is titled by the link he added: a redirect lands on a CDN's opaque file name.
   const name = AUDIO_TYPES.includes(kind) ? decodeURIComponent(new URL(url).pathname.split("/").pop() || urlName) : urlName;
   const article = kind === "html" ? (await import("./links.ts")).spaceArticle(decodeText(bytes), res.url || url) : undefined;
   if (article) {
-    const inner = await get(article, new URL(article).host);
-    const page = await readCapped(inner);
+    const inner = await framedArticle(article);
     // Its share picture sits at the article's own address, not the link's.
-    return { ...(await fromBytes(page, kind, name, url, inner.url || article, opts)), picture: pageImage(decodeText(page), inner.url || article) };
+    return { ...(await fromBytes(inner.bytes, kind, name, url, inner.url, opts)), picture: pageImage(decodeText(inner.bytes), inner.url) };
   }
   const draft = await fromBytes(bytes, kind, name, url, res.url || rw?.url || url, opts);
   if (rw?.kind !== "fetch") return draft;
@@ -504,10 +515,18 @@ async function fromUrl(url: string, opts: AddOptions): Promise<NewItem> {
   return { ...draft, body, author: draft.author ?? rw.author, source: draft.source && rw.base && draft.type === "markdown" ? { ...draft.source, data: body } : draft.source };
 }
 
+// Only the frame is in the tab, so offer to paste the article instead.
+async function framedArticle(article: string) {
+  const host = new URL(article).host;
+  const failed = pageFailure(host, "paste the page’s text here instead");
+  const inner = await get(article, host, failed);
+  return { bytes: await readCapped(inner, undefined, failed), url: inner.url || article };
+}
+
 /** The response's body, refused once it passes MAX_BYTES (a server need not say how big it is). */
 const tooBig = () => `That file is over ${MAX_BYTES / 1024 / 1024} MB, too big to read as a source. Add the part you want instead.`;
 
-export async function readCapped(res: Response, onProgress?: (got: number, of: number) => void): Promise<Uint8Array> {
+export async function readCapped(res: Response, onProgress?: (got: number, of: number) => void, failed?: (error: unknown) => never): Promise<Uint8Array> {
   const of = Number(res.headers.get("content-length") ?? 0);
   if (of > MAX_BYTES) {
     await res.body?.cancel();
@@ -517,10 +536,13 @@ export async function readCapped(res: Response, onProgress?: (got: number, of: n
   let size = 0;
   // The stream's own reader, not `for await`: iOS 26's web view can't iterate a body, so every download failed there.
   const reader = res.body?.getReader();
-  for (let r = await reader?.read(); r && !r.done; r = await reader!.read()) {
+  while (reader) {
+    // The read alone can fail in transit. Keep Ore's own size and progress errors intact.
+    const r = await reader.read().catch(failed);
+    if (r.done) break;
     size += r.value.length;
     if (size > MAX_BYTES) {
-      await reader!.cancel();
+      await reader.cancel();
       throw new Error(tooBig());
     }
     parts.push(r.value);
@@ -532,8 +554,8 @@ export async function readCapped(res: Response, onProgress?: (got: number, of: n
   return out;
 }
 
-async function get(url: string, host: string): Promise<Response> {
-  const res = await fetch(url, { headers: { "user-agent": UA }, redirect: "follow" }).catch(unreachable(host));
+async function get(url: string, host: string, failed = unreachable(host)): Promise<Response> {
+  const res = await fetch(url, { headers: { "user-agent": UA }, redirect: "follow" }).catch(failed);
   if (!res.ok) {
     // A refusal page says why: archive.today answers every app with a CAPTCHA under HTTP 429, which
     // waiting won't fix; a real 429 is a rate limit that will.
@@ -765,21 +787,23 @@ export async function peekLink(input: string): Promise<Peek | null> {
     return ep?.title ? { title: ep.title, author: ep.show, type: "article" } : null;
   }
   if (VIDEO_SITE.test(url) || isCourseUrl(url) || (await readsByLink(url))) return null;
-  const host = new URL(url).host;
+  const link = new URL(url);
+  const host = link.host;
+  const failed = pageFailureForLink(link);
   // The page's own refusals (an HTTP error, a bot check, a page too big) say what to do next, as the add would.
   const said = (e: unknown) => ({ refused: e instanceof Error ? e.message : String(e) });
   let html: string;
   let at: string;
   try {
-    const res = await get(url, host);
+    const res = await get(url, host, failed);
     if (!/html/.test(res.headers.get("content-type") ?? "")) return (await res.body?.cancel(), null);
     at = res.url || url;
-    html = decodeText(await readCapped(res));
+    html = decodeText(await readCapped(res, undefined, failed));
     const article = (await import("./links.ts")).spaceArticle(html, at);
     if (article) {
-      const inner = await get(article, new URL(article).host);
-      at = inner.url || article;
-      html = decodeText(await readCapped(inner));
+      const inner = await framedArticle(article);
+      at = inner.url;
+      html = decodeText(inner.bytes);
     }
   } catch (e) {
     return said(e);
@@ -787,7 +811,7 @@ export async function peekLink(input: string): Promise<Peek | null> {
   // A page Ore finds no article in at all (drawn by its scripts) is refused by the add in these same words.
   const w = await (await import("./web.ts")).htmlToDoc(html, at).catch(said);
   if ("refused" in w) return w;
-  const why = refusal(w.title, w.markdown, host);
+  const why = refusal(w.title, w.markdown, host) ?? await redirectRefusal(html, url, at);
   // An episode's page reads as an article here: only its title and author are shown, as for an episode link.
   return why ? { refused: why } : { title: w.title, author: w.author, words: wordCount(w.markdown), type: "article" };
 }

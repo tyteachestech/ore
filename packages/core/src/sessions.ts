@@ -3,12 +3,13 @@ import { appendJsonl, deviceLog, historyFiles, readJsonl, requireLocal, writeAto
 import { localDay, nowIso, ulid } from "./ids.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
-import { questionHash, readReviews } from "./reviews.ts";
+import { hasTypedAnswer, questionHash, readReviews } from "./reviews.ts";
 import { findCard } from "./cards.ts";
 import { findVariant } from "./remix.ts";
 import { loadParams, merged, retrievability } from "./scheduler.ts";
 import { desiredRetention, loadSkills, reviewSettings, sourcePriority } from "./skills.ts";
 import { ACTIVE_CAP_MS, sessionQueue } from "./study.ts";
+import { calibration, exerciseKinds } from "./stats.ts";
 import { gemGrade, type GemGrade } from "./today.ts";
 
 export interface SessionReceipt {
@@ -146,11 +147,17 @@ export function startSession(lib: Library, now = new Date(), opts: { stack?: boo
 }
 
 /** The first session end with reviews this week (Monday on, local time): where calibration shows, at most weekly (D69). */
-export function firstEndThisWeek(lib: Library, now = new Date()): boolean {
+export function firstEndThisWeek(lib: Library, now = new Date(), endingId?: string): boolean {
   const monday = new Date(now);
   monday.setHours(0, 0, 0, 0);
   monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
-  return readSessions(lib).filter((s) => s.type === "end" && (s.reviews ?? 0) > 0 && Date.parse(s.ts) >= monday.getTime() && Date.parse(s.ts) <= now.getTime()).length === 1;
+  return readSessions(lib).filter((s) => {
+    if (s.type !== "end") return false;
+    // After Undo, nextEndingTime can put this end ahead of the clock to preserve log order.
+    // Only this session is known to be ending now. Other devices' future ends still wait.
+    const time = s.id === endingId ? now.getTime() : Date.parse(s.ts);
+    return (s.reviews ?? 0) > 0 && time >= monday.getTime() && time <= now.getTime();
+  }).length === 1;
 }
 
 /** The most one exercise adds to a session's depth (D246). Uncapped, one Good on an old exercise outweighed
@@ -159,11 +166,16 @@ export function firstEndThisWeek(lib: Library, now = new Date()): boolean {
 export const DEPTH_CAP_DAYS = 30;
 
 /** Ends session `id` (the last one opened by default), taking only its own id out of the open file. */
-export function endSession(lib: Library, now = new Date(), caughtUp: boolean | "check" = false, which?: string): Promise<EndReceipt> {
+export function endSession(lib: Library, now = new Date(), caughtUp: boolean | "check" = false, which?: string): Promise<EndReceipt & { calibration?: ReturnType<typeof calibration> | null }> {
   return withLock(paths.lock(lib), () => {
     // A rating or Undo from another window cannot slip between checking the queue and writing the receipt.
-    const checked = caughtUp === "check" ? sessionQueue(lib, now) : { caughtUp, items: undefined };
-    return receipt(lib, now, checked.caughtUp, which ?? openSessionId(lib), checked.items);
+    const id = which ?? openSessionId(lib);
+    if (caughtUp !== "check") return receipt(lib, now, caughtUp, id);
+    const checked = sessionQueue(lib, now);
+    const r = receipt(lib, now, checked.caughtUp, id, checked.items);
+    // The bars belong to this screen only. Keep them out of the stored receipt and use the same queue snapshot.
+    const cal = r.reviews && firstEndThisWeek(lib, now, r.id) ? calibration(checked.reviews, exerciseKinds(checked.cards), now) : null;
+    return { ...r, calibration: cal?.sure_right != null ? cal : null };
   });
 }
 
@@ -261,8 +273,9 @@ function receipt(lib: Library, now: Date, caughtUp: boolean, id: string | null, 
   let thenNow: SessionReceipt["then_now"];
   if (!shown) {
     for (const x of kept) {
-      if (!x.answer?.trim() || !x.question_hash) continue;
-      const was = all.find((r) => r.card === x.card && r.variant === x.variant && r.question_hash === x.question_hash && r.session !== id && !!r.answer?.trim() && (r.rating === 1 || r.confidence === 1) && at - Date.parse(r.ts) >= THEN_NOW_BACK_DAYS * 864e5);
+      // This comparison shows only words. A drawing can carry part or all of either answer.
+      if (!hasTypedAnswer(x) || !x.question_hash) continue;
+      const was = all.find((r) => r.card === x.card && r.variant === x.variant && r.question_hash === x.question_hash && r.session !== id && hasTypedAnswer(r) && (r.rating === 1 || r.confidence === 1) && at - Date.parse(r.ts) >= THEN_NOW_BACK_DAYS * 864e5);
       if (!was || (thenNow && was.ts >= thenNow.then_ts)) continue;
       try {
         const question = (x.variant ? findVariant(lib, x.card, x.variant) : findCard(lib, x.card)).question;

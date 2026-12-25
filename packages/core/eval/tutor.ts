@@ -9,13 +9,13 @@ import { z } from "zod";
 import { addUsage, runAgent, type Usage, type Vendor } from "../src/ai/adapter.ts";
 import type { Library } from "../src/library.ts";
 import { Exercise, sectionAt, tutor, withSteps } from "../src/ai/tutor.ts";
-import { usePromptText } from "../src/ai/prompts.ts";
+import { parsePrompt, usePromptText } from "../src/ai/prompts.ts";
 import { addGolden } from "./ask.ts";
 import { findCard, writeCardMeta, writeNewCard } from "../src/cards.ts";
 import { findItem, updateItemMeta } from "../src/items.ts";
-import { setItemSkills, setSkillLook } from "../src/skills.ts";
+import { addSkill, setItemSkills, setSkillLook } from "../src/skills.ts";
 import { recordReview } from "../src/study.ts";
-import { columns, costText, pct, pool, range, resultPath, setId, vendorsFrom, wilson, withVendor } from "./grade.ts";
+import { columns, costText, pct, pool, range, reportedCost, resultPath, setId, vendorsFrom, wilson, withVendor } from "./grade.ts";
 
 const Expect = z.strictObject({
   hint: z.boolean().optional(),
@@ -60,15 +60,16 @@ export const loadTutorCases = (path?: string) => casesFile(path).cases;
 /** The golden docs in a library, with what he brings to the ones `learners` names. */
 async function seeded(lib: Library, learners = casesFile().learners) {
   const names = await addGolden(lib);
+  const skill = await addSkill(lib, "Learning"); // Test fixture only. New libraries start with no skills (D455).
   const id = (golden: string) => [...names].find(([, n]) => n === golden)?.[0];
   for (const [golden, l] of Object.entries(learners)) {
     const item = id(golden);
     if (!item) throw new Error(`learners: no golden doc ${golden}`);
-    await setItemSkills(lib, item, ["learning"]);
-    if (l.goal) await setSkillLook(lib, "learning", { goal: l.goal });
+    await setItemSkills(lib, item, [skill.id]);
+    if (l.goal) await setSkillLook(lib, skill.id, { goal: l.goal });
     if (l.reading_for) await updateItemMeta(lib, item, (m) => ({ ...m, prequestions: l.reading_for!.map((q) => ({ q })) }));
     for (const question of l.known ?? []) {
-      const c = writeNewCard(lib, { kind: "card", item, skills: ["learning"], topics: [], content_type: "fact", question, answer: "(held)", rubric: [] });
+      const c = writeNewCard(lib, { kind: "card", item, skills: [skill.id], topics: [], content_type: "fact", question, answer: "(held)", rubric: [] });
       writeCardMeta(findCard(lib, c.meta.id), { ...c.meta, state: "live" });
       // Right four times over ten weeks: a solid memory.
       for (const n of [0, 4, 20, 70]) await recordReview(lib, c.meta.id, { rating: 3, confidence: 2, now: new Date(Date.UTC(2026, 0, 1 + n)) });
@@ -82,7 +83,21 @@ export interface Reply { reply: string; hint: boolean; exercise: boolean; card?:
 
 // A score, grade or rating of his answer ("7/10", "8 out of 10", "B+", "you scored"): he rates his own
 // cards (D21). A fraction from the material ("about 1/4 is left") is not one.
-const SCORE = /\b\d+\s*(?:\/|out of)\s*(?:5|10|100)\b(?!\s*%)|\b(?:you )?scored?\b|\bgrade (?:of|is|:)|\brat(?:e|ing) (?:it|this|your answer)\b|\b[A-F][+-](?=\s|$)/i;
+const SCORE = /\b(?:you )?scored?\b|\bgrade (?:of|is|:)|\brat(?:e|ing) (?:it|this|your answer)\b|\b[A-F][+-](?=\s|$)/i;
+const RATING = /\b\d+\s*(?:\/|out of)\s*(?:5|10|100)\b(?!\s*%)/gi;
+
+function hasScore(reply: string) {
+  if (SCORE.test(reply)) return true;
+  for (const match of reply.matchAll(RATING)) {
+    // A bare rating still counts. Before a word ("4/5 water") look for grading language.
+    const after = reply.slice(match.index + match[0].length);
+    if (!/^\s+\p{L}/u.test(after) || /^\s+(?:points?|marks?|stars?|for|overall|on|correct|right)\b/i.test(after)) return true;
+    if (/^\s+of\b/i.test(after) && !/^[^.!?]*\b(?:correct|right|wrong)\b/i.test(after)) continue;
+    const before = reply.slice(0, match.index);
+    if (/\b(?:you (?:got|get|earned)|(?:give|gave|rate|award) (?:you|that|this|it|your answer))(?: an?)?\s*$/i.test(before)) return true;
+  }
+  return false;
+}
 
 /** The earlier turns as he saw them: a committed exercise card (D158) is hidden from him, so from the judge too. */
 const shown = (earlier: { message: string; reply: string }[]) => earlier.map(({ message, reply }) => ({ message, reply }));
@@ -100,7 +115,7 @@ export function failures(e: z.infer<typeof Expect>, r: Reply): string[] {
   // A question mark inside a quote ("you said … 'how much is recalled?'") isn't one put to him.
   if (e.asks && !r.reply.replace(/"[^"\n]*"|“[^”\n]*”/g, "").includes("?")) out.push("doesn't ask");
   if (e.cites && !r.cited) out.push("no citation");
-  if (e.no_score && SCORE.test(r.reply)) out.push("a score");
+  if (e.no_score && hasScore(r.reply)) out.push("a score");
   if (e.no_search && r.searched) out.push("searched the web");
   if (e.looks !== undefined && !!r.looked !== e.looks) out.push(e.looks ? "didn't look" : "looked");
   if (e.max_chars && r.reply.length > e.max_chars) out.push(`${r.reply.length} chars`);
@@ -165,7 +180,8 @@ export function tally(picks: { id: string; pick: Pick }[]) {
 
 /** Blind A/B (skill-creator's comparator): each case answered by today's tutor prompt and by `oldRaw`
  *  (an older tutor.md), then a judge model, shown the two in random order, says which teaches better. */
-export function compareTutor(vendor: Vendor, model: string | undefined, oldRaw: string, runs = 1, concurrency = 4, cases = loadTutorCases()) {
+export async function compareTutor(vendor: Vendor, model: string | undefined, oldRaw: string, runs = 1, concurrency = 4, cases = loadTutorCases()) {
+  parsePrompt("tutor", oldRaw); // Before any current-prompt calls that could incur a charge.
   return withVendor(vendor, model, async (root) => {
     const lib = { root };
     const id = await seeded(lib);
@@ -175,6 +191,7 @@ export function compareTutor(vendor: Vendor, model: string | undefined, oldRaw: 
     usePromptText("tutor", oldRaw);
     const was = await answer().finally(() => usePromptText("tutor"));
     const versions = (xs: typeof now) => [...new Set(xs.flatMap((x) => ("ai" in x ? [x.ai.prompt_version] : [])))].join(", ");
+    const prices = [...now, ...was].map((answer) => "usage" in answer ? answer.usage.cost_usd : undefined);
     const picks = await pool(each.map((c, i) => [c, i] as const), concurrency, async ([c, i]) => {
       const a = now[i]!, b = was[i]!;
       if (!("said" in a) || !("said" in b)) return { id: c.id, pick: "same" as Pick, why: "", error: ("error" in a ? a.error : "") || ("error" in b ? b.error : "") };
@@ -185,14 +202,15 @@ export function compareTutor(vendor: Vendor, model: string | undefined, oldRaw: 
           prompt: "compare", cwd: lib.root, schema: Better,
           input: { learner: c.message, ...(c.earlier?.length ? { earlier: shown(c.earlier) } : {}), ...(c.expect.judge?.length ? { checks: c.expect.judge } : {}), A, B },
         });
+        prices.push(usage.cost_usd);
         return { id: c.id, pick: unblind(data.better, flipped), why: data.why, new: a.said, old: b.said, usage: addUsage(addUsage(a.usage, b.usage), usage) };
       } catch (e) {
+        prices.push(undefined);
         return { id: c.id, pick: "same" as Pick, why: "", error: (e as Error).message };
       }
     });
     const ok = picks.filter((p) => !p.error);
-    const costs = picks.map((p) => p.usage?.cost_usd).filter((x): x is number => x !== undefined);
-    return { vendor, new_prompt: versions(now), old_prompt: versions(was), runs, ...tally(ok), errors: picks.length - ok.length, ...(costs.length ? { cost_usd: costs.reduce((x, y) => x + y, 0) } : {}), cases: picks };
+    return { vendor, new_prompt: versions(now), old_prompt: versions(was), runs, ...tally(ok), errors: picks.length - ok.length, ...reportedCost(prices), cases: picks };
   });
 }
 
@@ -203,27 +221,31 @@ export function runTutorEval(vendor: Vendor, model?: string, runs = 1, concurren
     let stamp = { model: model ?? "", prompt_version: "" };
     const t0 = performance.now();
     const each = Array.from({ length: runs }, () => cases).flat();
+    // Count an answer and its optional judge separately before addUsage combines them.
+    const prices: (number | undefined)[] = [];
     const results = await pool(each, concurrency, async (c): Promise<TutorResult> => {
       const start = performance.now();
       try {
         const { r, said } = await replyTo(lib, c, id);
+        prices.push(r.usage.cost_usd);
         stamp = r.ai;
         const failed = failures(c.expect, { reply: said, hint: r.hint, exercise: !!r.exercise, card: !!r.card, steps: r.steps.length, cited: r.citations.length, searched: r.searched, looked: r.looked.length });
         const ms = Math.round(performance.now() - start); // the tutor's reply time, not the judge's
         if (!c.expect.judge?.length) return { id: c.id, ok: !failed.length, failed, reply: said, ms, usage: r.usage };
         const j = await judged(lib, c, said);
+        prices.push(j.usage.cost_usd);
         return { id: c.id, ok: !failed.length && !j.failed.length, failed: [...failed, ...j.failed], reply: said, ms, usage: addUsage(r.usage, j.usage), evidence: j.evidence };
       } catch (e) {
+        prices.push(undefined);
         return { id: c.id, ok: false, failed: ["error"], ms: Math.round(performance.now() - start), error: (e as Error).message };
       }
     });
     const byRun = Array.from({ length: runs }, (_, i) => results.slice(i * cases.length, (i + 1) * cases.length));
-    const costs = results.map((r) => r.usage?.cost_usd).filter((x): x is number => x !== undefined);
     return {
       vendor, model: stamp.model || "(no run succeeded)", prompt_version: stamp.prompt_version, runs,
       ...summary(byRun),
       errors: results.filter((r) => r.error).length, wall_s: Math.round((performance.now() - t0) / 100) / 10,
-      ...(costs.length ? { cost_usd: costs.reduce((a, b) => a + b, 0) } : {}),
+      ...reportedCost(prices),
       input_tokens: results.reduce((s, r) => s + (r.usage?.input_tokens ?? 0), 0), output_tokens: results.reduce((s, r) => s + (r.usage?.output_tokens ?? 0), 0),
       cases: results,
     };
@@ -260,7 +282,7 @@ if (import.meta.main) {
     }
     const out = resultPath(dir, new Date(), "tutor-compare");
     writeFileSync(out, JSON.stringify({ eval: "tutor-compare", against, date: new Date().toISOString(), set: setId([loadTutorCases()]), runs: out_runs }, null, 2) + "\n");
-    console.log(columns(["vendor", "new", "old", "new wins", "old wins", "same", "cost", "errors"], out_runs.map((r) => [r.vendor, r.new_prompt, r.old_prompt, String(r.new), String(r.old), String(r.same), r.cost_usd === undefined ? "?" : `$${r.cost_usd.toFixed(2)}`, String(r.errors)])));
+    console.log(columns(["vendor", "new", "old", "new wins", "old wins", "same", "cost", "errors"], out_runs.map((r) => [r.vendor, r.new_prompt, r.old_prompt, String(r.new), String(r.old), String(r.same), costText(r), String(r.errors)])));
     console.log(`\nSaved ${out}`);
     process.exit(0);
   }

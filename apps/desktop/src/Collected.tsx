@@ -172,6 +172,22 @@ export function Collected({ anns, ready, rectOf, onOpen, kind, fit = "all" }: Pr
   );
 }
 
+/** A filtered highlight already matched the note, its passage, or words split between them. Keep the
+ *  usual text on a tie. A passage stays a secondary field for short search terms (D203, D219). */
+function matchingHighlight(find: string, note: string, passage: string, noteFirst: boolean) {
+  // Prefer a direct hit to a typo, ignoring the title bonus. Even a secondary field scores 0.4
+  // for a direct match, while a typo scores at most 0.25 (rankScore).
+  const quality = (fields: string[]) => {
+    const score = rankScore(fields, find);
+    return score >= 0.4 ? 2 : score ? 1 : 0;
+  };
+  const inNote = quality([note]);
+  const inPassage = quality(["", passage]);
+  if (!inNote && !inPassage) return <>{note}<span className="cp-quote">“{passage}”</span></>;
+  if (inNote === inPassage) return noteFirst ? note : passage;
+  return inNote > inPassage ? note : passage;
+}
+
 /** Collected in reading order, grouped by the passage's section. The phone keeps its
  *  folding lists by type. Both use the Reader's jumps, menus and retained drafts. */
 export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk, focusAdd, onAdd, onJump, onAsk, questions, actions, filter, body, kind, onKind, fit }: {
@@ -267,7 +283,11 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
     </h3>
   );
   const row = (i: "keep" | "card" | "apply") => (a: Annotation) => {
-    const text = i === "apply" ? markText(a, "apply") : i === "card" || a.point ? markText(a, "keep") : "";
+    const note = markText(a, "keep");
+    const noteFirst = i === "card" || !!a.point;
+    const text = !PHONE && find && note && i !== "apply"
+      ? matchingHighlight(find, note, passage(a), noteFirst)
+      : (i === "apply" ? markText(a, "apply") : noteFirst ? note : "") || passage(a);
     const t = timeOf?.(a);
     const Glyph = ICON[i];
     return (
@@ -275,7 +295,7 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
         <div className="cp-line">
           <button className={`cp-row${a.point ? " point" : ""}`} onClick={() => onJump(a.id)}>
             {!PHONE && <Glyph size={20} className={`cp-symbol ${i}`} aria-label={LABEL[i]} />}
-            <span className="cp-text">{text || passage(a)}</span>
+            <span className="cp-text">{text}</span>
             {t && <span className="cp-time">{t}</span>}
           </button>
           {actions && !PHONE && <MoreButton label="Highlight actions" actions={() => actions(a)} />}

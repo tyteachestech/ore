@@ -979,6 +979,19 @@ journey("phone: a half-typed answer to What do you already know? survives a rela
   if (!(await field.count())) await tap(page, page.locator(".preq-head"));
   await tap(page, field);
   await page.keyboard.type("Retrieval changes what I can remember");
+  // F-new-phone-prequestion-resize. The first increase also narrows the margins. The second keeps the
+  // same field width, but the text still needs more room. Neither may cause a ResizeObserver error.
+  await page.evaluate(() => {
+    document.documentElement.dataset.width = "wide";
+    document.documentElement.style.setProperty("--type", "1");
+  });
+  for (const points of [23, 28]) {
+    const before = await field.evaluate((el) => el.clientHeight);
+    await page.evaluate((n) => document.documentElement.style.setProperty("--type", String(n / 17)), points);
+    await until(`the answer fits at ${points} pt`, () => field.evaluate((el, was) =>
+      el.clientHeight > was && el.clientHeight >= el.scrollHeight && el === document.activeElement, before,
+    ));
+  }
   await Bun.sleep(500);
   await page.reload();
   await phoneReaderReady(page);
@@ -1270,7 +1283,20 @@ journey("phone: Search shows Key point and Source note on long titles at the lar
   }, async () => {
     await page.evaluate(() => document.documentElement.style.setProperty("--type", String(28 / 17)));
     await tap(page, page.getByRole("button", { name: "Search" }));
-    await page.locator("[cmdk-input]").fill("Nested patterns");
+    // F-new-phone-swipe-search-hint. At the largest text setting the prompt
+    // must fit before typing, with Cancel still beside it.
+    const field = page.locator("[cmdk-input]");
+    const space = await field.evaluate((input: HTMLInputElement) => {
+      const box = getComputedStyle(input);
+      const ink = getComputedStyle(input, "::placeholder");
+      const ctx = document.createElement("canvas").getContext("2d")!;
+      ctx.font = `${ink.fontWeight} ${ink.fontSize} ${ink.fontFamily}`;
+      const text = ctx.measureText(input.placeholder).width;
+      const room = input.clientWidth - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight);
+      return { text, room };
+    });
+    if (space.text > space.room + 1) throw new Error(`Search cuts off its prompt (${space.text} in ${space.room} pt)`);
+    await field.fill("Nested patterns");
     // Both matches are in one source: its row shows the first, and its count unfolds the other under it.
     const more = page.locator("[cmdk-item]").filter({ hasText: title }).getByRole("button", { name: /^2 matches/ });
     await more.waitFor();
@@ -1846,6 +1872,21 @@ journey("phone: Edit exercises… in a source's held menu lists its exercises, a
   await row.waitFor();
   await fits44(page, ".exercise-row", "an exercise's row");
   await tap(page, row);
+  // F-new-exercise-formula-wrap. At the largest text the question mark used to stand alone.
+  await box.getByLabel("Question").fill("**Why** does `square(x)` return $x^2$?");
+  await tap(page, box.getByRole("button", { name: "Save" }));
+  const formatted = box.getByRole("button", { name: /Why does square\(x\) return x\^2\?/ });
+  await formatted.waitFor();
+  await page.evaluate(() => document.documentElement.style.setProperty("--type", String(28 / 17)));
+  await fits44(page, ".exercise-row", "a formatted exercise");
+  const stranded = await formatted.locator(".exercise-q").evaluate((q) => {
+    const mark = document.createRange();
+    mark.selectNodeContents(q.lastChild!);
+    return mark.getBoundingClientRect().left < q.getBoundingClientRect().left + 2;
+  });
+  if (stranded) throw new Error("the final question mark wrapped onto a line by itself");
+  await page.evaluate(() => document.documentElement.style.removeProperty("--type"));
+  await tap(page, formatted);
   await box.getByLabel("Question").fill("What is hypercorrection?");
   await tap(page, box.getByRole("button", { name: "Save" }));
   await box.locator(".exercise-row", { hasText: "What is hypercorrection?" }).waitFor();
@@ -1933,7 +1974,8 @@ journey("phone: a skill sheet's search opens as a 44 pt field across the head, c
     // Closed, focus goes back to the button that opened it, not to the page (F2291).
     await tap(page, sheet.locator(".sheet-close"));
     await sheet.waitFor({ state: "detached" });
-    await until(`focus is back on ${name} after its sheet closes`, () => page.evaluate((n) => document.activeElement?.textContent?.trim() === n, name));
+    const opener = page.locator(".phone-skill-tools").getByRole("button", { name, exact: true });
+    await until(`focus is back on ${name} after its sheet closes`, () => opener.evaluate((el) => document.activeElement === el));
   }
 }, "phone");
 

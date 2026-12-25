@@ -4,11 +4,11 @@
 // imports these and nothing else from here; before this file it kept its own copies, and one had drifted (a search
 // hit's `item` and `snippet`).
 import type {
-  AnchoredAnnotation, archiveSkill, setItemArchived, setItemPinned, askAboutCard, attachAudiobook, chapterRecallFeedback, cardHistory, DiagramResult, explainTerm, gradeAnswer, importOnPhone, importOpml, itemCardSkills, NotesResult, QuestionView, readExerciseChat, recallFeedback, recapAt, research, sourceExcerpt, transcriptOf, TryView,
+  AnchoredAnnotation, archiveSkill, setItemArchived, setItemPinned, askAboutCard, attachAudiobook, chapterRecallFeedback, cardHistory, reviewAnswer, reviewDrawing, DiagramResult, explainTerm, gradeAnswer, importOnPhone, importOpml, itemCardSkills, NotesResult, QuestionView, readExerciseChat, recallFeedback, recapAt, research, sourceExcerpt, transcriptOf, TryView,
 } from "@ore/core";
 import type { Highlighted, ListedSource, ShownSource } from "./cmd-items.ts";
-export type { AddedCourse, AddedSource, AppliedFiling, InboxImports, QuestionList, SavedTry, SourceList, TryList } from "./cmd-items.ts";
-export type { FeedData, KeptPost, ReleasedPost } from "./cmd-feed.ts";
+export type { AddedCourse, AddedSource, AppliedFiling, InboxImports, QuestionList, SavedTry, SavedUse, SourceList, TryList } from "./cmd-items.ts";
+export type { FeedData, OpenedPost, KeptPost, ReleasedPost } from "./cmd-feed.ts";
 import type { DueRow, ReviewOpening, ReviewRow, ShownCard, SkillStatsRow } from "./cmd-study.ts";
 
 /** Whether an archive or restore changed the source or skill. */
@@ -18,9 +18,15 @@ export type PinChange = Awaited<ReturnType<typeof setItemPinned>>;
 /** `ore peek <url>`: what a link will come in as, or why it would be refused; null when there is nothing quick to read. */
 export type { Peek } from "@ore/core";
 export type { Backlink, CardGem, PartRecall, Passage, Evidence, Intent, Prequestion, Priority, ReviewResult, SearchHit, Skill, SkillColor, Strength, Today, TryLine } from "@ore/core";
+/** A previous written or drawn answer selected on the review timeline. */
+export type ReviewAttempt = ReturnType<typeof reviewAnswer>;
+/** `ore review <id> --show-drawing <ts>` reads just one saved answer. */
+export type DrawingAttempt = ReturnType<typeof reviewDrawing>;
 /** One opening passage from `ore excerpt`. */
 export type SourceExcerpt = NonNullable<ReturnType<typeof sourceExcerpt>>;
-export type { SessionEnd } from "./cmd-study.ts";
+export type { SessionEnd, SettingsData } from "./cmd-study.ts";
+export type { ChatRow, ChatFile } from "@ore/core";
+export type { OpenedChat, AttachedFile } from "./cmd-ai.ts";
 export type { BackgroundFailure } from "./background.ts";
 export type BackgroundRetry = ReturnType<typeof import("./background.ts").retryResult>["data"];
 /** `ore feed import`: the feeds an OPML file listed, followed, already followed, or skipped with why. */

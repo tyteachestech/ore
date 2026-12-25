@@ -6,7 +6,7 @@ import type { QuestionList } from "../../src/ore";
 
 const w = new Window({ width: 390, height: 844 });
 w.document.write("<!doctype html><html><body></body></html>");
-for (const k of ["window", "document", "HTMLElement", "HTMLInputElement", "Node", "Element", "Range", "NodeFilter", "MutationObserver", "ResizeObserver", "getComputedStyle", "navigator", "CustomEvent", "requestAnimationFrame", "cancelAnimationFrame", "dispatchEvent", "addEventListener", "removeEventListener"]) {
+for (const k of ["window", "document", "HTMLElement", "HTMLButtonElement", "HTMLInputElement", "Node", "Element", "Range", "NodeFilter", "MutationObserver", "ResizeObserver", "getComputedStyle", "navigator", "CustomEvent", "requestAnimationFrame", "cancelAnimationFrame", "dispatchEvent", "addEventListener", "removeEventListener"]) {
   const v = (w as unknown as Record<string, unknown>)[k];
   (globalThis as Record<string, unknown>)[k] = typeof v === "function" && /^[a-z]/.test(k) ? v.bind(w) : v;
 }
@@ -291,8 +291,13 @@ async function tab() {
   for (const back of [false, true]) {
     const from = buttons[back ? 1 : 2]!;
     from.focus();
-    from.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Tab", altKey: true, shiftKey: back, bubbles: true }) as unknown as Event);
-    from.blur(); // WebKit stepped off the panel.
+    const option = new w.KeyboardEvent("keydown", { key: "Tab", altKey: true, shiftKey: back, bubbles: true, cancelable: true });
+    from.dispatchEvent(option as unknown as Event);
+    assert.ok(option.defaultPrevented, "the browser cannot leave the panel on Option-Tab");
+    assert.equal(document.activeElement?.textContent, back ? "Save" : "Current tab");
+    from.focus();
+    from.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Tab", shiftKey: back, bubbles: true }) as unknown as Event);
+    from.blur(); // WebKit skipped an implicit button and stepped off the panel.
     await new Promise<void>(done => setTimeout(done));
     assert.equal(document.activeElement?.textContent, back ? "Save" : "Current tab");
   }

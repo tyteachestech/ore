@@ -22,6 +22,7 @@ import { join } from "node:path";
 import { $ } from "bun";
 import { compileCli } from "./compile-cli.ts";
 import { readLimits, RUNNER } from "./bench-limits.ts";
+import { rateFive, waitForQuiet } from "./bench-steps.ts";
 import { openPhoneHome } from "./bench-phone-ux.ts";
 import { phoneShell, serveShell } from "./mock/phone-shell.ts";
 import { STRESS_TITLES } from "./mock/stress-limits.ts";
@@ -113,11 +114,7 @@ async function measure(page: Page, act: () => Promise<unknown>, load = false): P
   const acted = load ? 0 : await page.evaluate(() => performance.now());
   // What the step did itself counts until the next frame is drawn.
   await page.evaluate(() => new Promise<void>((ok) => requestAnimationFrame(() => setTimeout(() => { const b = (window as any).__bench; b.last = Math.max(b.last, performance.now()); ok(); }))));
-  for (;;) {
-    const s = await page.evaluate(() => { const b = (window as any).__bench; return { idle: b.inflight === 0, quiet: performance.now() - b.last }; });
-    if (s.idle && s.quiet > 300) break;
-    await page.waitForTimeout(50);
-  }
+  await waitForQuiet(page);
   return page.evaluate(({ t0, acted }) => {
     const b = (window as any).__bench;
     const top = [...b.calls].sort((x: any, y: any) => y.ms - x.ms)[0];
@@ -221,23 +218,7 @@ const steps: [string, (page: Page) => Promise<Result>][] = [
     });
   }],
   // Real ratings: the scale-4 seed has ~50 cards due; reseed (delete $TMPDIR/ore-bench) once they run out.
-  ["review: rate 5 cards", async (page) => {
-    const q = page.locator(".review-q");
-    return measure(page, async () => {
-      for (let i = 0; i < 5 && (await q.isVisible()); i++) {
-        // An Explain card shows its answer on No idea, a Fact card on how sure he is.
-        const noIdea = page.getByRole("button", { name: "No idea" });
-        const none = await noIdea.isVisible();
-        await (none ? noIdea : page.getByRole("radio", { name: "Think so" }).first()).click();
-        // Good over No idea waits for a second press (D237), so the ratings stayed up and the step timed out whenever
-        // an Explain card was among the five (F67). Hard is one step over a miss: one press rates it.
-        await page.getByRole("button", { name: none ? "Hard" : "Good", exact: true }).click();
-        // The next card (it opens on its answer, so the ratings go), or the end of the session. Not the question's
-        // text: the scaled seed repeats questions, so two cards in a row can read the same and the wait never ends.
-        await page.getByRole("button", { name: "Good", exact: true }).waitFor({ state: "detached" });
-      }
-    });
-  }],
+  ["review: rate 5 cards", (page) => rateFive(page, "click", measure)],
 ];
 
 // What only size shows, on the stress library (--stress): its extremes opened, scrolled and typed beside, and a big
@@ -332,15 +313,7 @@ const phoneSteps: typeof steps = [
       await page.getByRole("radio", { name: "Think so" }).or(page.locator(".review-q")).first().waitFor();
     });
   }],
-  ["iPhone: rate 5 exercises", async (page) => measure(page, async () => {
-    for (let i = 0; i < 5 && (await page.locator(".review-q").isVisible()); i++) {
-      const noIdea = page.getByRole("button", { name: "No idea" });
-      const none = await noIdea.isVisible();
-      await (none ? noIdea : page.getByRole("radio", { name: "Think so" }).first()).tap();
-      await page.getByRole("button", { name: none ? "Hard" : "Good", exact: true }).tap();
-      await page.getByRole("button", { name: "Good", exact: true }).waitFor({ state: "detached" });
-    }
-  })],
+  ["iPhone: rate 5 exercises", (page) => rateFive(page, "tap", measure)],
 ];
 
 // Two and a half times his biggest book (638 KB): where a long book is on his phone today.

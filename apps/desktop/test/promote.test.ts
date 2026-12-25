@@ -1,10 +1,17 @@
 // The public promotion command on a disposable install. Git, the filesystem and the
 // candidate's CLI are real. GitHub, the heavy builds and system tools stay offline.
-import { afterEach, expect, test } from "bun:test";
-import { cpSync, renameSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { afterAll, afterEach, expect, test } from "bun:test";
+import { cpSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { promote, type Run } from "../scripts/promote";
+
+// F-new-promote-stub-time: execute the helper at every candidate path, but pay for the first
+// launch of one generated script. Staging still makes an independent copy for every attempt.
+const tools = mkdtempSync(join(tmpdir(), "ore-promotion-helper-"));
+const helper = join(tools, "ore-cli");
+writeFileSync(helper, "#!/bin/sh\necho new\n", { mode: 0o755 });
+afterAll(() => rmSync(tools, { recursive: true, force: true }));
 
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
@@ -18,11 +25,13 @@ function fixture() {
   writeFileSync(cli, "old", { mode: 0o755 });
   writeFileSync(join(app, "Contents/MacOS/ore"), "old shell", { mode: 0o755 });
   const env = { HOME: root, PATH: process.env.PATH, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" };
-  function git(...args: string[]) {
-    const r = Bun.spawnSync(["git", ...args], { cwd: repo, env });
-    if (r.exitCode) throw new Error(r.stderr.toString());
+  function localGit(cmd: string[], cwd?: string) {
+    const r = Bun.spawnSync(cmd, { cwd, env });
+    // A killed process has a null exit code. Its empty output is not a commit or a clean status.
+    if (!r.success) throw new Error(`Fixture git ${cmd[1]} failed (${r.signalCode ?? r.exitCode}). ${r.stderr.toString()}`.trim());
     return r.stdout.toString().trim();
   }
+  const git = (...args: string[]) => localGit(["git", ...args], repo);
   git("init", "-q", "-b", "master");
   writeFileSync(join(repo, "version"), "new");
   git("add", "version");
@@ -41,11 +50,7 @@ function fixture() {
   };
   const local = { fail: "", moved: false, running: false, busy: false, checks: [] as string[] };
   const run: Run = (cmd, opts = {}) => {
-    if (cmd[0] === "git") {
-      const r = Bun.spawnSync(cmd, { cwd: opts.cwd, env });
-      if (r.exitCode) throw new Error(r.stderr.toString());
-      return r.stdout.toString().trim();
-    }
+    if (cmd[0] === "git") return localGit(cmd, opts.cwd);
     if (cmd[0] === "gh") {
       if (cmd[1] === "api" && cmd.includes("repos/tyteachestech/ore/commits/master")) return ci.master;
       expect(cmd).toContain("github.com/tyteachestech/ore");
@@ -114,12 +119,17 @@ function fixture() {
         const bin = join(build!.CARGO_TARGET_DIR!, "release/bundle/macos/Ore.app/Contents/MacOS");
         mkdirSync(bin, { recursive: true });
         writeFileSync(join(bin, "ore"), "new shell", { mode: 0o755 });
-        writeFileSync(join(bin, "ore-cli"), "#!/bin/sh\necho new\n", { mode: 0o755 });
+        linkSync(helper, join(bin, "ore-cli"));
         return "";
       }
       if (step === "run release:check" || step === "run bench:ux --rounds 5") {
         const bin = step === "run release:check" ? build!.ORE_BRIDGE_BIN! : build!.ORE_BIN!;
-        expect(Bun.spawnSync([bin], { cwd, env: build }).stdout.toString().trim()).toBe("new");
+        // F-new-promote-candidate-exit
+        expect(bin).toBe(join(build!.CARGO_TARGET_DIR!, "release/bundle/macos/Ore.app/Contents/MacOS/ore-cli"));
+        const start = performance.now();
+        const result = Bun.spawnSync([bin], { cwd, env: build });
+        expect(result.exitCode, `${step} helper after ${Math.round(performance.now() - start)} ms: ${result.signalCode ?? result.stderr.toString()}`).toBe(0);
+        expect(result.stdout.toString().trim()).toBe("new");
         local.checks.push(step);
         if (local.moved) ci.master = "a".repeat(40);
         return "";
@@ -160,18 +170,22 @@ test("a green PR, old run, missing shard or unfinished stress job cannot qualify
   expect(read()).toBe("old");
 });
 
-// F1860
-test("a signed helper must work in the staged app before it can replace the current one", async () => {
-  for (const [failure, reason] of [
-    ["staged start", "helper failed"],
-    ["moved during check", "Master moved"],
-    ["changed during check", "staged build changed"],
-  ] as const) {
+// F1860. Each independent candidate builds and checks a real Git checkout. Only the
+// successful install and its rollback need to share a fixture and a test deadline.
+for (const [failure, reason] of [
+  ["staged start", "helper failed"],
+  ["moved during check", "Master moved"],
+  ["changed during check", "staged build changed"],
+] as const) {
+  test(`a signed helper must leave the current app intact on failure (${failure})`, async () => {
     const { sha, go, local, read } = fixture();
     local.fail = failure;
     await expect(go("promote", sha)).rejects.toThrow(reason);
     expect(read()).toBe("old");
-  }
+  });
+}
+
+test("a signed helper must work in the staged app before it can replace the current one", async () => {
   const { sha, go, local } = fixture();
   await go("promote", sha);
   await go("rollback", sha);

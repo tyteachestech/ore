@@ -1,7 +1,8 @@
 import { join } from "node:path";
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { type Page } from "playwright";
-import { AGENTS, inLibrary, journey, LIB, openSource, ore, oreCalls, reveal, startReview, TESTING, until } from "../harness";
+import { PNG } from "pngjs";
+import { AGENTS, checkStructure, inLibrary, journey, LIB, loaded, openSource, ore, oreCalls, reveal, startReview, TESTING, until } from "../harness";
 
 journey("Home: a slow first read shows progress until today is ready (F1320)", async (page) => {
   await page.addInitScript('window.__ORE_HOLD = { today: Array(8).fill("manual") }');
@@ -412,11 +413,14 @@ journey("Home: ⇧↓ grows the pick on Continue reading, a click on empty space
   await page.keyboard.press("Shift+Meta+KeyA");
   await until("⇧⌘A archives the row and focus goes to the next", async () => (await page.locator(".home-read .title", { hasText: first }).count()) === 0 && (await page.evaluate(() => !!document.activeElement?.closest(".home-read, .home-skill"))));
   await page.keyboard.press("Meta+z");
-  await page.locator(".home-read .title", { hasText: first }).waitFor();
-  await rows.nth(0).locator(".home-open").click({ button: "right" });
+  const restored = page.locator(".home-read .home-open", { hasText: first });
+  await restored.waitFor();
+  await restored.click({ button: "right" });
   const shown = (await page.getByRole("menuitem", { name: /Rename/ }).innerText()).replace(/\s+/g, "");
   await page.keyboard.press("Escape");
   if (!shown.includes("⌘R")) throw new Error(`Home's menu shows no Rename key: “${shown}”`);
+  // F-new-home-title-focus. The shortcut belongs to the title that opened the menu.
+  await until("Esc returns the keys to the restored title", () => restored.evaluate((el) => el === document.activeElement));
 });
 
 // WebKit leaves a clicked button unfocused, so the first ⇧↓ after a ⌘-click found no row to grow from (F45).
@@ -431,10 +435,17 @@ journey("Home: after a ⌘-click picks a row, the first ⇧↓ grows the pick (F
   await rows.nth(1).waitFor();
   if (!(await page.locator(".home-goal").count())) throw new Error("Continue reading showed before Today, which then pushed it down");
   await page.evaluate(() => delete (window as any).__ORE_SLOW);
+  // A generic row can't announce aria-selected. The focused title must expose the pick (F-new-home-selection-role).
+  const pressed = rows.getByRole("button", { pressed: true }).and(page.locator(".home-open"));
   await rows.nth(0).locator(".home-open").click({ modifiers: ["Meta"] });
   await until("⌘-click picks the row", async () => (await page.locator(".home-read.sel").count()) === 1);
+  await checkStructure(page, "Home with one picked title");
+  if (await pressed.count() !== 1 || !(await pressed.evaluate((b) => b === document.activeElement))) throw new Error("the focused title doesn't announce the pick");
   await page.keyboard.press("Shift+ArrowDown");
   await until("the first ⇧↓ picks two rows", async () => (await page.locator(".home-read.sel").count()) === 2);
+  if (await pressed.count() !== 2 || !(await pressed.nth(1).evaluate((b) => b === document.activeElement))) throw new Error("the second title doesn't announce the extended pick");
+  await page.keyboard.press("Escape");
+  await until("Escape restores plain title buttons", async () => !(await page.locator(".home-read.sel, .home-read .home-open[aria-pressed]").count()));
 }, "webkit");
 
 journey("Home: focus put on a row after an archive never comes back later: a review he starts and leaves ends with it left alone", async (page) => {
@@ -593,6 +604,33 @@ journey("Home: two Continue reading rows picked with ⌘ show the pick's bar, as
   await bar.waitFor({ state: "detached" });
 });
 
+// WebKit laid out every skill but left the second column's icons and gems blank
+// (F-new-home-webkit-second-column). A visible box in the DOM isn't enough.
+// Check for contrast inside each icon, independent of its color, shape or level.
+async function checkSkillPaint(page: Page) {
+  await page.locator(".home-skill-col").scrollIntoViewIfNeeded();
+  let blank: string[] = [];
+  await until("Home draws each skill icon and gem", async () => {
+    const slots = await page.locator(".home-skill .mark, .home-skill .gem-ring, .home-skill .gem").evaluateAll((els) => els.map((el) => {
+      const { top, left, right, bottom } = el.getBoundingClientRect();
+      return { top, left, right, bottom, name: el.closest<HTMLElement>(".home-skill")!.dataset.id + " " + el.getAttribute("class") };
+    }));
+    const { width, data } = PNG.sync.read(await page.screenshot({ scale: "css" }));
+    blank = slots.filter(({ top, left, right, bottom }) => {
+      let dark = 255, light = 0;
+      for (let y = Math.ceil(top); y < Math.floor(bottom); y++) for (let x = Math.ceil(left); x < Math.floor(right); x++) {
+        const i = (y * width + x) * 4;
+        const value = Math.max(data[i]!, data[i + 1]!, data[i + 2]!);
+        dark = Math.min(dark, value);
+        light = Math.max(light, value);
+        if (light - dark > 16) return false;
+      }
+      return true;
+    }).map((s) => s.name);
+    return slots.length > 0 && !blank.length;
+  }, 2500).catch((e) => { throw new Error(`${e.message}. Blank on Home: ${blank.join(", ")}`); });
+}
+
 // F2296 (learning week, 2026-12-22): with every skill in no collection, Home's one Skills group was
 // cut by the two columns into two raised boxes, its heading alone on an empty box on the left. A box broken across
 // columns has a rect per column.
@@ -603,10 +641,12 @@ journey("Home: one group of skills stays one raised box, its skills in two colum
     await page.reload();
     const box = page.locator(".home-skill-col > div");
     await until("Home shows one group of skills", async () => await box.count() === 1 && await box.locator(".home-skill").count() > 2);
+    await loaded(page);
     const rects = await box.evaluate((e) => e.getClientRects().length);
     if (rects !== 1) throw new Error(`the Skills group is drawn as ${rects} boxes`);
     const lefts = new Set(await box.locator(".home-skill").evaluateAll((tiles) => tiles.map((t) => Math.round(t.getBoundingClientRect().left))));
     if (lefts.size !== 2) throw new Error(`the skills sit in ${lefts.size} columns, not two`);
+    await checkSkillPaint(page);
   } finally {
     for (const s of skills) if (s.collection) await ore("skills", "set", s.id, "--collection", s.collection);
   }
@@ -622,6 +662,9 @@ async function moreLifeSkills(page: Page) {
   await page.reload();
   await page.getByRole("button", { name: /^Home/ }).click();
   await page.locator(".home-skill", { hasText: "Sleep" }).waitFor();
+  // The due counts can show Sleep before the sources add Habits above it.
+  // Let both arrive before measuring columns and remembering tile order.
+  await loaded(page);
 }
 
 const skillTiles = (page: Page) =>
@@ -640,6 +683,20 @@ journey("Home: skills in several collections fill both columns, none left empty 
   // The gap sits above each collection after the first, so a column's first one must still start level with the other's.
   const tops = [...new Set(tiles.map((t) => t.left))].map((left) => Math.min(...tiles.filter((t) => t.left === left).map((t) => t.top)));
   if (Math.max(...tops) - Math.min(...tops) > 1) throw new Error(`Home's two columns start at different heights: ${JSON.stringify(tops)}`);
+  await checkSkillPaint(page);
+  // F-new-home-pulse-cost. The seed can have no gem ready today. Give one
+  // existing gem the same motion and check it through the search dialog.
+  const gem = page.locator(".home-skill .gem").first();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await gem.evaluate(el => el.setAttribute("data-breathe", "true"));
+  const moving = () => gem.evaluate(el => el.getAnimations({ subtree: true }).some(a => a.playState === "running"));
+  await until("the gem pulses on Home", moving);
+  await page.keyboard.press("Meta+k");
+  await page.locator("[cmdk-input]").waitFor();
+  if (await moving()) throw new Error("Home keeps pulsing behind the command palette");
+  await page.keyboard.press("Escape");
+  await page.locator("[cmdk-input]").waitFor({ state: "hidden" });
+  await until("the pulse resumes on return to Home", moving);
 });
 
 // ↑↓ go to the nearest tile in the row above or below. In two columns whose collections end at different heights,

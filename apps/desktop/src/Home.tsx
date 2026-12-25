@@ -1,6 +1,6 @@
 import { GearSix } from "./icons";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type HTMLAttributes, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref } from "react";
-import { Gem, gemCount, gemHint, GemRing, NearGoal } from "./Gem";
+import { Gem, gemCount, gemHint, GemRing, nearlyCutToday, NearGoal } from "./Gem";
 import { Mole } from "./Mole";
 import { Hint } from "./Hint";
 import { inTextField, is, label, useKeymap } from "./keys";
@@ -119,10 +119,11 @@ export function EmptyStart({ onAdd, children }: { onAdd?: () => void; children: 
   );
 }
 
-export function Home({ onAdd, items, empty, skills, skillsLoading = false, recent, reload, blocked = false, onReview, onOpenSource: openSource, onOpenSkill: openSkill, onRefile, onCreateSkill, onSettings, sourceMenu, onRename, onCopy, skillMenu, onRetry, notify, manyMenu, onDragSkill, onDropOnSkill}: {
+export function Home({ onAdd, items, empty, readingNotice, skills, skillsLoading = false, recent, reload, blocked = false, onReview, onOpenSource: openSource, onOpenSkill: openSkill, onRefile, onCreateSkill, onSettings, sourceMenu, onRename, onCopy, skillMenu, onRetry, notify, manyMenu, onDragSkill, onDropOnSkill}: {
   items: Item[];
   /** The library has no sources yet (loaded, not loading): Home says how to add the first. */
   empty?: boolean;
+  readingNotice?: ReactNode;
   /** Opens Add: the empty library's button (D449). */
   onAdd?: () => void;
   skills: Skill[];
@@ -464,6 +465,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, recen
     // A click on empty space drops the pick (Finder); not the end of a drag that began on a row.
     <div
       className="home"
+      data-blocked={blocked || undefined}
       ref={root}
       onPointerDown={(e) => (pressedBlank.current = !(e.target as Element).closest(BLANK_NOT))}
       onClick={(e) => picked.length && pressedBlank.current && !(e.target as Element).closest(BLANK_NOT) && setPicked([])}
@@ -560,9 +562,10 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, recen
       <div className="home-cols">
       {/* Once Today is drawn (or has failed), as the skill tiles: drawn before, the rows jumped down under his
           pointer as Today came in, and a click aimed at one landed beside it. */}
-      {reading.length > 0 && (today || error) && (
+      {(reading.length > 0 || (readingNotice && !error)) && (today || error) && (
         <section className="home-cont" aria-label={PHONE ? "Reading" : "Continue reading"}>
           {firstNew !== 0 && <h2 className="home-h">Continue reading</h2>}
+          {!error && readingNotice}
           <DndContext
             sensors={sensors}
             accessibility={{ container: document.body }}
@@ -596,7 +599,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, recen
                 {/* The title is the row's one control (a button inside a button reads as one to a screen reader);
                     the skill chips and ⋯ sit beside it. A click anywhere else on the row still opens it. */}
                 <WithMenu actions={sourceMenu ? () => actionsFor(i) : []} hold>
-                <HomeRow id={i.id} drags={!!onDropOnSkill && renaming !== i.id} className={`home-read${picked.includes(i.id) ? " sel" : ""}`} aria-selected={picked.length ? picked.includes(i.id) : undefined} onClick={(e) => !(e.target as Element).closest("button, a, input, .chips, .more") && clickRow(e, i)}>
+                <HomeRow id={i.id} drags={!!onDropOnSkill && renaming !== i.id} className={`home-read${picked.includes(i.id) ? " sel" : ""}`} onClick={(e) => !(e.target as Element).closest("button, a, input, .chips, .more") && clickRow(e, i)}>
                   {/* One wide box for every picture, so the pictures and the titles line up (D341); a cover
                       shown whole in it stands on a blurred copy of itself. How far he is, as a line on the
                       picture's foot (D327); the hint says it in words. */}
@@ -616,7 +619,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, recen
                       root.current?.querySelector<HTMLElement>(`.home-read[data-id="${CSS.escape(i.id)}"] .home-open`)?.focus({ preventScroll: true });
                     }} />
                   ) : (
-                    <button className="title home-open" onClick={(e) => clickRow(e, i)}><span>{i.title}</span></button>
+                    <button className="title home-open" aria-pressed={picked.length ? picked.includes(i.id) : undefined} onClick={(e) => clickRow(e, i)}><span>{i.title}</span></button>
                   )}
                   {/* Under the title, what he picks a source by (Readwise Reader's row): how long is left of it,
                       where it is from and who made it, then its skills. What doesn't fit drops whole, from the end. */}
@@ -680,6 +683,7 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, recen
 // The name is the tile's one control, its ⋯ beside it (as the reading rows); a click anywhere else on the tile opens it too.
 function SkillTile({ skill: s, strength: k, onOpen, onStart, more, ...trigger }: { skill: Skill; strength?: Today["skills"][number]; onOpen: () => void; onStart: () => void; more?: ReactNode } & ComponentProps<"div">) {
   const lv = k?.level ?? 0;
+  const count = k && gemCount(k);
   const p = levelProgress({ solid: k?.solid ?? 0, level: lv, next_level_at: k?.next_level_at ?? 5 });
   // Its next due questions fan out under the tile while he hovers or focuses it (D154), read once per visit.
   const [fan, setFan] = useState<DueEntry[]>([]);
@@ -700,12 +704,12 @@ function SkillTile({ skill: s, strength: k, onOpen, onStart, more, ...trigger }:
           {k ? (
             <>
               <GemRing k={k} size={26} />
-              {gemCount(k).kind === "ready" ? (
+              {count?.kind === "ready" ? (
                 <>
                   {/* Before a gem is cut, the ones nearly cut in the near-goal column, not a 0 (F2317); the count's
                       column stays, empty, so the rings and gems line up down Home (F439). */}
                   <span className="home-solid" />
-                  <span className="near-goal"><span className="near-glow"><Gem kind="ready" size={14} breathe={k.ready_today > 0} />{k.ready}</span></span>
+                  <span className="near-goal"><span className="near-glow"><Gem kind="ready" size={14} breathe={nearlyCutToday(k) > 0} />{count.n}</span></span>
                 </>
               ) : (
                 <>
@@ -888,10 +892,12 @@ function HomeRow({ id, drags, children, ref, ...props }: { id: string; drags: bo
         props.onPointerDown?.(e);
         listeners?.onPointerDown?.(e);
       }}
-      // A right-click on the row's bare space (beside its title, between its lines) is on the row, as in Finder:
-      // focus goes to its title first, so the menu hands focus back to the row and not to nothing (F433).
+      // WebKit can blur the previous row without focusing the title on a right-click.
+      // Give the menu the same return target for the title and bare space (F433, F-new-home-title-focus).
       onContextMenuCapture={(e) => {
-        if (!(e.target as Element).closest("button, a, input")) e.currentTarget.querySelector<HTMLElement>(".home-open")?.focus({ preventScroll: true });
+        const control = (e.target as Element).closest("button, a, input");
+        if (control && (PHONE || !control.matches(".home-open"))) return;
+        e.currentTarget.querySelector<HTMLElement>(".home-open")?.focus({ preventScroll: true });
       }}
     >
       {children}

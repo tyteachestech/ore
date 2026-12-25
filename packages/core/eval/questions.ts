@@ -8,7 +8,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { z } from "zod";
-import { vendorSchema, type Usage, type Vendor } from "../src/ai/adapter.ts";
+import { claudeUsage, vendorSchema, type Usage, type Vendor } from "../src/ai/adapter.ts";
 import { enrichItem } from "../src/ai/enrich.ts";
 import { loadPrompt } from "../src/ai/prompts.ts";
 import { addHighlight, addPoint, readAnnotations, reviseAnnotation } from "../src/annotations.ts";
@@ -20,7 +20,7 @@ import type { Library } from "../src/library.ts";
 import { sharedRun } from "../src/remix.ts";
 import { addSkill, loadSkills, setItemSkills, setSkillLook } from "../src/skills.ts";
 import { GOLDEN } from "./ask.ts";
-import { columns, costText, pct, pool, range, resultPath, setId, vendorsFrom, wilson, withVendor } from "./grade.ts";
+import { columns, costText, pct, pool, range, reportedCost, resultPath, setId, vendorsFrom, wilson, withVendor, type CostReport } from "./grade.ts";
 
 const Highlight = z.strictObject({
   exact: z.string().min(1), intent: z.enum(["keep", "card", "apply"]), note: z.string().optional(), reflection: z.string().optional(),
@@ -121,13 +121,19 @@ export const judgeFailures = (j: Record<string, unknown>): string[] => Object.en
 
 const JUDGE = readFileSync(join(import.meta.dir, "question-judge.md"), "utf8").trim();
 
+type QuestionUsage = Usage & CostReport;
+const totalUsage = (calls: QuestionUsage[]): QuestionUsage => ({
+  input_tokens: calls.reduce((sum, u) => sum + u.input_tokens, 0),
+  output_tokens: calls.reduce((sum, u) => sum + u.output_tokens, 0),
+  ...reportedCost(calls),
+});
+
 /** One judge call over a source's questions: `claude -p` with only Read, on a model other than the
  *  writer's by default, so it isn't marking its own work. Retried once on bad output. */
-async function judge(cwd: string, docPath: string, input: object, model: string): Promise<{ data: Judged; usage: Usage; model: string }> {
-  const bin = Bun.which("claude");
+export async function judge(cwd: string, docPath: string, input: object, model: string, attempts: Usage[] = []): Promise<{ data: Judged; usage: QuestionUsage; model: string }> {
+  const bin = Bun.which("claude", { PATH: process.env.PATH ?? "" });
   if (!bin) throw new Error("the judge runs on Claude Code: no `claude` on PATH");
   let message = `Task input (JSON):\n${JSON.stringify(input, null, 2)}\n\nFiles to read:\n- ${docPath}`;
-  let usage: Usage = { input_tokens: 0, output_tokens: 0, cost_usd: 0 };
   for (let attempt = 1; ; attempt++) {
     const p = Bun.spawn([
       bin, "-p", message, "--output-format", "json", "--json-schema", JSON.stringify(vendorSchema(Judged, "claude")), "--system-prompt", JUDGE,
@@ -136,13 +142,14 @@ async function judge(cwd: string, docPath: string, input: object, model: string)
     ], { cwd, stdout: "pipe", stderr: "pipe" });
     const [out, err] = [await new Response(p.stdout).text(), await new Response(p.stderr).text()];
     await p.exited;
+    // Even an unreadable reply used a call. Count its price as missing.
+    const index = attempts.push({ input_tokens: 0, output_tokens: 0 }) - 1;
     try {
       const r = JSON.parse(out) as { structured_output?: unknown; result?: string; is_error?: boolean; total_cost_usd?: number; usage?: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number }; modelUsage?: Record<string, unknown> };
-      const u = r.usage ?? {};
-      usage = { input_tokens: usage.input_tokens + (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0), output_tokens: usage.output_tokens + (u.output_tokens ?? 0), cost_usd: (usage.cost_usd ?? 0) + (r.total_cost_usd ?? 0) };
+      attempts[index] = claudeUsage(r ?? {});
       if (r.is_error) throw new Error(r.result ?? "judge failed");
       const data = Judged.parse(r.structured_output ?? JSON.parse(String(r.result)));
-      return { data, usage, model: Object.keys(r.modelUsage ?? {})[0] ?? model };
+      return { data, usage: totalUsage(attempts), model: Object.keys(r.modelUsage ?? {})[0] ?? model };
     } catch (e) {
       if (attempt === 2) throw new Error(`judge: ${(e as Error).message.slice(0, 300)}${err ? ` (${err.trim().split("\n").pop()})` : ""}`);
       message += `\n\nYour previous output was invalid: ${(e as Error).message.slice(0, 300)}. Return only JSON that matches the schema.`;
@@ -155,13 +162,13 @@ const cardFrom = (c: Card, tries: Set<string>, lines: Set<string>): Question["fr
   c.meta.from === "prequestion" ? "prequestion" : c.meta.from === "notes" ? "notes" : c.meta.annotation && tries.has(c.meta.annotation) ? "try" : c.meta.annotation && lines.has(c.meta.annotation) ? "line" : "highlights";
 
 export interface Scored extends Question { case: string; failed: string[]; why: string }
-export interface CaseResult { id: string; questions: Scored[]; plan_failed: string[]; ms: number; usage: Usage; judge_usage?: Usage; prompt_version?: string; model?: string; error?: string }
+export interface CaseResult { id: string; questions: Scored[]; plan_failed: string[]; ms: number; usage: QuestionUsage; judge_usage?: QuestionUsage; prompt_version?: string; model?: string; error?: string }
 
 export async function runCase(root: string, c: QuestionCase, judgeModel: string): Promise<CaseResult> {
   const start = performance.now();
   const lib = { root: join(root, c.id) };
-  let usage: Usage = { input_tokens: 0, output_tokens: 0 };
-  const add = (u?: Usage) => (usage = { input_tokens: usage.input_tokens + (u?.input_tokens ?? 0), output_tokens: usage.output_tokens + (u?.output_tokens ?? 0), ...(u?.cost_usd !== undefined || usage.cost_usd !== undefined ? { cost_usd: (usage.cost_usd ?? 0) + (u?.cost_usd ?? 0) } : {}) });
+  const writers: Usage[] = [], judges: Usage[] = [];
+  const recordWriter = (usage: Usage) => writers.push(usage);
   try {
     await initLibrary(lib.root);
     const item = await addSource(lib, c.source);
@@ -170,11 +177,9 @@ export async function runCase(root: string, c: QuestionCase, judgeModel: string)
       await setSkillLook(lib, s.id, { goal: c.skill.goal });
       await setItemSkills(lib, item.meta.id, [s.id]);
     }
-    const added = await enrichItem(lib, item.meta.id);
-    add(added.usage);
+    const added = await enrichItem(lib, item.meta.id, undefined, recordWriter);
     const skip = await readAndFinish(lib, findItem(lib, item.meta.id), c);
-    const finished = await enrichItem(lib, item.meta.id);
-    add(finished.usage);
+    const finished = await enrichItem(lib, item.meta.id, undefined, recordWriter);
     const cards = listCards(lib).filter((k) => k.meta.item === item.meta.id);
     const anns = readAnnotations(findItem(lib, item.meta.id));
     const tries = new Set(anns.filter((a) => a.intent === "apply").map((a) => a.id));
@@ -189,7 +194,7 @@ export async function runCase(root: string, c: QuestionCase, judgeModel: string)
       skills: loadSkills(lib).skills.filter((s) => meta.skills.includes(s.id)).map((s) => ({ name: s.name, hook: s.hook, goal: s.goal ?? null })),
       prequestions: pre.map(({ n, question }) => ({ n, question })),
       cards: qs.map(({ n, kind, question, answer, rubric, from }) => ({ n, kind, question, answer, rubric, from })),
-    }, judgeModel);
+    }, judgeModel, judges);
     const scored = (list: Question[], judged: Record<string, unknown>[]): Scored[] => list.map((q) => {
       const v = judged.find((x) => x.n === q.n);
       const failed = [...codeFailures(q, meta.author, q.kind === "prequestion" ? undefined : body), ...(v ? judgeFailures(v) : ["judge:missing"])];
@@ -197,10 +202,11 @@ export async function runCase(root: string, c: QuestionCase, judgeModel: string)
     });
     return {
       id: c.id, questions: [...scored(pre, j.data.prequestions), ...scored(qs, j.data.cards)], plan_failed,
-      ms: Math.round(performance.now() - start), usage, judge_usage: j.usage, prompt_version: finished.ai?.prompt_version ?? added.ai?.prompt_version, model: finished.ai?.model ?? added.ai?.model,
+      ms: Math.round(performance.now() - start), usage: totalUsage(writers), judge_usage: j.usage, prompt_version: finished.ai?.prompt_version ?? added.ai?.prompt_version, model: finished.ai?.model ?? added.ai?.model,
     };
   } catch (e) {
-    return { id: c.id, questions: [], plan_failed: [], ms: Math.round(performance.now() - start), usage, error: (e as Error).message };
+    return { id: c.id, questions: [], plan_failed: [], ms: Math.round(performance.now() - start),
+      usage: totalUsage(writers), ...(judges.length ? { judge_usage: totalUsage(judges) } : {}), error: (e as Error).message };
   }
 }
 
@@ -223,17 +229,30 @@ export function runQuestionEval(vendor: Vendor, model: string | undefined, judge
     const t0 = performance.now();
     const results = await pool(cases, concurrency, (c) => runCase(root, c, judgeModel));
     const all = results.flatMap((r) => r.questions);
-    const sum = (k: "input_tokens" | "output_tokens", u: "usage" | "judge_usage") => results.reduce((s, r) => s + (r[u]?.[k] ?? 0), 0);
-    const cost = (u: "usage" | "judge_usage") => results.reduce((s, r) => s + (r[u]?.cost_usd ?? 0), 0);
+    const writer = totalUsage(results.map((r) => r.usage));
+    const judging = totalUsage(results.flatMap((r) => r.judge_usage ?? []));
     return {
       vendor, model: results.find((r) => r.model)?.model ?? "(no run succeeded)", prompt_version: results.find((r) => r.prompt_version)?.prompt_version ?? "", judge: judgeModel,
       all: rate(all), prequestions: rate(all.filter((q) => q.kind === "prequestion")), cards: rate(all.filter((q) => q.kind !== "prequestion")),
       by_check: byCheck(all), plan_failed: results.flatMap((r) => r.plan_failed.map((p) => `${r.id}: ${p}`)),
       errors: results.filter((r) => r.error).length, wall_s: Math.round((performance.now() - t0) / 100) / 10,
-      cost_usd: cost("usage"), judge_cost_usd: cost("judge_usage"), input_tokens: sum("input_tokens", "usage"), output_tokens: sum("output_tokens", "usage"),
+      ...writer, judge_cost_usd: judging.cost_usd, judge_cost_coverage: judging.cost_coverage,
+      judge_input_tokens: judging.input_tokens, judge_output_tokens: judging.output_tokens,
       cases: results,
     };
   });
+}
+
+export function questionCosts(r: Awaited<ReturnType<typeof runQuestionEval>>) {
+  const price = (u: QuestionUsage) => {
+    if (u.cost_coverage?.total === 0) return "—";
+    if (u.cost_usd === undefined && !u.input_tokens && !u.output_tokens) return "?";
+    return costText(u);
+  };
+  return [price(r), price({
+    cost_usd: r.judge_cost_usd, cost_coverage: r.judge_cost_coverage,
+    input_tokens: r.judge_input_tokens, output_tokens: r.judge_output_tokens,
+  })];
 }
 
 if (import.meta.main) {
@@ -259,7 +278,7 @@ if (import.meta.main) {
   writeFileSync(out, JSON.stringify({ eval: "questions", date: new Date().toISOString(), set: setId([loadQuestionCases(), JUDGE]), prompt: loadPrompt("enrich").version, runs }, null, 2) + "\n");
   console.log(columns(["vendor", "model", "all", "95% CI", "prequestions", "cards", "plan misses", "cost", "judge", "time", "errors"], runs.map((r) => [
     r.vendor, r.model, `${pct(r.all.rate)} (${r.all.passed})`, range(r.all.ci95), `${pct(r.prequestions.rate)} (${r.prequestions.passed})`, `${pct(r.cards.rate)} (${r.cards.passed})`,
-    String(r.plan_failed.length), costText({ cost_usd: r.cost_usd || undefined, input_tokens: r.input_tokens, output_tokens: r.output_tokens }), `$${r.judge_cost_usd.toFixed(3)}`, `${r.wall_s}s`, String(r.errors),
+    String(r.plan_failed.length), ...questionCosts(r), `${r.wall_s}s`, String(r.errors),
   ])));
   for (const r of runs) console.log(`\n${r.vendor} failed checks: ${Object.entries(r.by_check).map(([k, n]) => `${k} ${n}`).join(", ") || "none"}`);
   console.log(`\nSaved ${out}`);

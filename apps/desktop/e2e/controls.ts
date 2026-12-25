@@ -12,6 +12,7 @@
 //   dead press    a press on a control changes nothing on screen within a second
 //   low contrast text he reads is under WCAG AA against what is behind it: 4.5:1, or 3:1 for large text (24 px, or
 //                 18.66 px bold). Not a switched-off control's, nor text over a picture or a gradient
+//   double ring   a text field with its own focus border also gets an outline of the same colour (F-new-review-label-ring)
 //   no ring       a control holding the keyboard's focus draws nothing for it: no outline, and no rule for its focus
 //                 that changes its edge, fill or shadow (a field's caret is its mark)
 //   faint ring    the focus outline is under 3:1 against what it is drawn on (WCAG 1.4.11)
@@ -292,8 +293,15 @@ export function sweep(phone: boolean) {
     let shown = false;
     try { shown = el.matches(":focus-visible"); } catch { /* an engine without it */ }
     if (!shown) return;
-    // A field's caret is its mark.
-    if (el.matches("input:not([type='checkbox'], [type='radio'], [type='range'], [type='button'], [type='submit']), textarea, [contenteditable='true']")) return;
+    // A field's caret is its mark. If it also draws an edge, an outline on top doubles it.
+    if (el.matches("input:not([type='checkbox'], [type='radio'], [type='range'], [type='button'], [type='submit']), textarea, [contenteditable='true']")) {
+      const s = getComputedStyle(el);
+      if (s.outlineStyle === "solid" && parseFloat(s.outlineWidth) > 0 && s.borderTopStyle === "solid" &&
+          parseFloat(s.borderTopWidth) > 0 && s.borderTopColor === s.outlineColor && ink(s.outlineColor)[3] > 0) {
+        add("double ring", el, "its outline repeats the field’s focus border");
+      }
+      return;
+    }
     // A row of a menu or a list he arrows through is lit as the row he is on (Radix, cmdk), not ringed.
     if (el.matches('[data-highlighted], [data-selected="true"], [role="option"][aria-selected="true"]')) return;
     const s = getComputedStyle(el);

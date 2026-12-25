@@ -12,7 +12,7 @@ import { Boundary } from "../Boundary";
 import { FillingLine, useFilling } from "../Filling";
 import { AddLink, WaitingLinks, macOnly, retryMessage, type Followed, type Waiting } from "./AddLink";
 import { PhoneFeed } from "./Feed";
-import { closeFeedPost, feedProof, type FeedPost } from "../feed-actions";
+import { closeFeedPost, openFeedPost, type FeedOpening, feedProof, type FeedPost, type FeedPreview } from "../feed-actions";
 import { useHorizontalDrag, useRowSwipe } from "./row-swipe";
 import { OnScreen } from "../Lite";
 import { usePullToSearch } from "./pull-search";
@@ -552,7 +552,7 @@ function LibraryApp() {
   const rootTab = tab === "archive" ? "sources" : tab === "loose" ? "skills" : tab;
   const child = tab === "archive" || tab === "loose" ? tab : null;
   /** Feed posts open as previews; leaving one keeps it if he highlighted or wrote in it, else drops it (as on the Mac). */
-  const previews = useRef(new Map<string, string>(start.openId && start.preview ? [[start.openId, start.preview]] : []));
+  const previews = useRef(new Map<string, FeedPreview>(start.openId && start.preview ? [[start.openId, { title: start.preview }]] : []));
   const [feedTick, setFeedTick] = useState(0);
   const [items, setItems] = useState<Item[] | null>(null);
   const [archived, setArchived] = useState<Item[] | null>(null);
@@ -680,7 +680,7 @@ function LibraryApp() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(PLACE, JSON.stringify({ tab, skill, skillSub, course, settings, openId, preview: (openId && previews.current.get(openId)) || undefined, noting, side, finishing: finishing && !recorded, review: reviewing && { pick: reviewing.pick, source: reviewing.source, short: reviewing.short } } satisfies Place));
+      localStorage.setItem(PLACE, JSON.stringify({ tab, skill, skillSub, course, settings, openId, preview: (openId && previews.current.get(openId)?.title) || undefined, noting, side, finishing: finishing && !recorded, review: reviewing && { pick: reviewing.pick, source: reviewing.source, short: reviewing.short } } satisfies Place));
     } catch {}
   }, [tab, skill, skillSub, course, settings, openId, noting, side, finishing, recorded, reviewing]);
   /** The Mac's changes have come in: every screen reads again, and the reminders follow a goal met there. */
@@ -949,28 +949,15 @@ function LibraryApp() {
   useLayoutEffect(() => { if (adding) destination.current++; }, [adding]);
   /** A post tapped in the Feed opens in the reader as a preview. He went elsewhere, or tapped another
    *  post, while it loaded: it never opens over that, and its preview goes. */
-  const openingPost = useRef<{ url: string; at: number } | null>(null);
+  const openingPost = useRef<FeedOpening | null>(null);
   const openPost = async (post: FeedPost) => {
     if (openingPost.current?.url === post.url) {
       openingPost.current.at = destination.current;
       return;
     }
-    const request = { url: post.url, at: destination.current };
-    openingPost.current = request;
-    try {
-      const r = await ore<{ id: string; title: string; preview: boolean }>("feed", "open", post.url);
-      const mine = openingPost.current === request;
-      if (mine) openingPost.current = null;
-      if (!mine || request.at !== destination.current) {
-        if (r.preview && openingPost.current?.url !== post.url && !previews.current.has(r.id)) void ore("feed", "close", r.id).catch(() => {});
-        return;
-      }
-      if (r.preview) previews.current.set(r.id, r.title);
-      open(r.id);
-    } catch (e) {
-      if (openingPost.current === request) openingPost.current = null;
-      notify(errorText(e), "error");
-    }
+    return openFeedPost(post, {
+      previews: previews.current, opening: openingPost, destination, notify, show: open,
+    });
   };
   const lastOpen = useRef<string | null>(null);
   useEffect(() => {

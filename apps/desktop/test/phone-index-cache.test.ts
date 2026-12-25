@@ -4,9 +4,10 @@ import { Database, ready, restoreIndex, snapshotIndex } from "../src/phone/sqlit
 beforeAll(() => ready(Bun.resolveSync("sql.js/dist/sql-wasm.wasm", import.meta.dir)));
 
 // A fresh process gives each launch an empty file map and isolates the SQLite adapter.
-function launch(script: string) {
+function launch(script: string, input?: string) {
   const result = Bun.spawnSync([process.execPath, "-e", script], {
     cwd: `${import.meta.dir}/..`, stdout: "pipe", stderr: "pipe",
+    stdin: input === undefined ? "ignore" : Buffer.from(input),
   });
   expect(result.exitCode, result.stderr.toString()).toBe(0);
   return result.stdout.toString().trim();
@@ -107,7 +108,7 @@ test("Today reconciles a review written after the phone saved its index, even ac
   expect(JSON.parse(result)).toEqual({ before: 1, restored: true, after: 0, elapsed: 60000 });
 });
 
-function phoneLibrary(script: string) {
+function phoneLibrary(script: string, input?: string) {
   return launch(String.raw`
       import { mock } from "bun:test";
       import * as native from "node:fs";
@@ -151,7 +152,7 @@ function phoneLibrary(script: string) {
         throw Error(cmd);
       };
       ${script}
-  `);
+  `, input);
 }
 
 // F2068
@@ -473,6 +474,46 @@ for (const warm of [true, false]) test(`an open phone search follows Today’s n
     console.log(JSON.stringify({ found, marks }));
   `);
   expect(JSON.parse(result)).toEqual({ found: ["My notes: Atlas", "Notes: Geography"], marks: ["question: Atlas"] });
+});
+
+// F-new-index-phone-deferred. Stats has already scanned these files. A
+// restored index can know about a highlight before even its folder is here.
+for (const restored of [false, true]) test(`a first phone search recovers unchanged files after a blocked ${restored ? "year on reopen" : "folder"}`, () => {
+  const setup = `
+    const { openIndex, withIndex } = await import("../../packages/core/src/db.ts");
+    const { paths } = await import("../../packages/core/src/library.ts");
+    const { dir } = localQuestion();
+    files[dir + "notes.md"] = "Text from my source";
+  `;
+  const snapshot = restored ? phoneLibrary(setup + `
+    const { snapshotIndex } = await import("./src/phone/sqlite");
+    await fs.mountDisk(lib.root, "/folder", shell);
+    openIndex(lib).close();
+    const copy = await snapshotIndex(paths.index(lib), "same");
+    console.log(JSON.stringify({ ...copy, bytes: Buffer.from(copy.bytes).toString("base64") }));
+  `) : undefined;
+  const result = phoneLibrary(setup + `
+    if (${restored}) {
+      const { restoreIndex } = await import("./src/phone/sqlite");
+      const copy = JSON.parse(await Bun.stdin.text());
+      copy.bytes = Buffer.from(copy.bytes, "base64");
+      if (!await restoreIndex(paths.index(lib), "same", copy)) throw new Error("Index restore failed");
+      blocked = ["items/2025"];
+      await fs.mountDisk(lib.root, "/folder", shell);
+    } else {
+      await fs.mountDisk(lib.root, "/folder", shell);
+      openIndex(lib).close();
+      blocked = [dir.slice(0, -1)];
+      await fs.rescan();
+    }
+    const hits = () => withIndex(lib, undefined, i => i.search("Text").map(h => h.kind).sort());
+    hits();
+    blocked = [];
+    await fs.rescan();
+    console.log(JSON.stringify([hits(), hits()]));
+  `, snapshot);
+  const all = ["annotation", "item", "notes"];
+  expect(JSON.parse(result)).toEqual([all, all]);
 });
 
 // A topics download can delay an edit, never a local review (F1912).

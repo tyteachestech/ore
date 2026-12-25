@@ -103,6 +103,28 @@ describe("menu bar", () => {
     window.removeEventListener("keydown", on as unknown as EventListener);
   });
 
+  test("Edit ▸ Undo and Redo reach the focused answer drawing without altering app history", () => {
+    const pad = document.createElement("div");
+    pad.setAttribute("data-answer-drawing", "");
+    const tool = pad.appendChild(document.createElement("button"));
+    document.body.appendChild(pad);
+    const events: string[] = [];
+    pad.addEventListener("keydown", (e) => { events.push(comboOf(e) ?? ""); e.stopPropagation(); });
+    const outside = () => events.push("app");
+    window.addEventListener("keydown", outside);
+    try {
+      tool.focus();
+      runMenu("undo", keymap, 10000);
+      runMenu("redo", keymap, 11000);
+      pad.remove();
+      runMenu("undo", keymap, 12000);
+      expect(events).toEqual([keymap.undo, keymap.redo, "app"]);
+    } finally {
+      pad.remove();
+      window.removeEventListener("keydown", outside);
+    }
+  });
+
   // Found in the real Mac window: with Settings open, Go > Home and Review > Start Review were lit and did nothing,
   // since Settings keeps the keys to itself and a menu click runs as its key.
   test("with Settings open, only what works over it stays lit", () => {

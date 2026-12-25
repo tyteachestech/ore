@@ -72,8 +72,10 @@ export function Gem({ kind, size = 16, breathe, seam, polished, fuse, band }: { 
   const rows = kind === "rough" || kind === "ready" ? (large ? ROUGH_L : ROUGH) : large ? CUT_L : CUT;
   return (
     <svg className="gem" data-kind={kind} data-breathe={breathe || undefined} width={size} height={size} viewBox={large ? "-1 -2.5 16 16" : "-1 -2 12 12"} aria-hidden="true">
-      {dots(rows, fuse ?? FUSE[kind], { outline: kind === "empty", face: kind === "ready" && fuse === undefined, gold: !!seam && (kind === "cut" || kind === "dull"), band })}
-      {shine && sparkle(large ? 12 : 8.5, large ? 0.5 : 0, large)}
+      <g>
+        {dots(rows, fuse ?? FUSE[kind], { outline: kind === "empty", face: kind === "ready" && fuse === undefined, gold: !!seam && (kind === "cut" || kind === "dull"), band })}
+        {shine && sparkle(large ? 12 : 8.5, large ? 0.5 : 0, large)}
+      </g>
     </svg>
   );
 }
@@ -125,26 +127,38 @@ export function Cutting({ go, still, size = 36, seam, polished }: { go: boolean;
   );
 }
 
-/** The hover line for a skill's gems: what a cut gem is, the level, and the near goal. */
 /** The gem breakdown's word after each count (D276): what the stone is, short enough to sit
  *  beside its number and never a noun, so "1 missed" and "214 missed" both read right. */
 export const GEM_WORD = { polished: "polished", mended: "won back", cut: "cut", ready: "nearly cut", dull: "missed", rough: "rough", empty: "new" } as const;
 
-export function gemHint(k: Pick<Strength, "solid" | "ready" | "ready_today" | "win_back">, levelLine: string): string {
+// A forecast includes recoveries. The stones themselves stay loose until won back (D236).
+const nearlyCut = (k: Pick<Strength, "ready" | "ready_again">) => k.ready - (k.ready_again?.all ?? 0);
+export const nearlyCutToday = (k: Pick<Strength, "ready_today" | "ready_again">) => (k.ready_today ?? 0) - (k.ready_again?.today ?? 0);
+
+export function growingGems(k: Pick<Strength, "growing" | "ready" | "ready_again" | "win_back">) {
+  const ready = nearlyCut(k);
+  return { ready, rough: k.growing - ready - k.win_back };
+}
+
+/** The hover line for a skill's gems: what a cut gem is, the level, and the near goal. */
+export function gemHint(k: Pick<Strength, "solid" | "ready" | "ready_today" | "ready_again" | "win_back">, levelLine: string): string {
   const parts = [`${k.solid} cut ${k.solid === 1 ? "gem" : "gems"}: things you'd still recall three weeks from now`, levelLine];
-  if (k.ready) parts.push(`${k.ready} nearly cut: cut if you recall ${k.ready === 1 ? "it" : "them"} at the next review${k.ready_today ? ` (${k.ready_today} due today)` : ""}`);
+  const ready = nearlyCut(k);
+  const due = nearlyCutToday(k);
+  if (ready) parts.push(`${ready} nearly cut: cut if you recall ${ready === 1 ? "it" : "them"} at the next review${due ? ` (${due} due today)` : ""}`);
   if (k.win_back) parts.push(`${k.win_back} came loose: missed since, review to win ${k.win_back === 1 ? "it" : "them"} back`);
   return parts.join(" · ");
 }
 
 /** The count a skill shows beside its gem (D90): its cut gems, or, before the first is cut, the ones nearly cut, so a
  *  skill's first weeks show what he has built and not a 0 (F2317, D457). */
-export function gemCount(k: Pick<Strength, "solid" | "ready">): { kind: "cut" | "ready"; n: number } {
-  return k.solid === 0 && k.ready > 0 ? { kind: "ready", n: k.ready } : { kind: "cut", n: k.solid };
+export function gemCount(k: Pick<Strength, "solid" | "ready" | "ready_again">): { kind: "cut" | "ready"; n: number } {
+  const ready = nearlyCut(k);
+  return k.solid === 0 && ready > 0 ? { kind: "ready", n: ready } : { kind: "cut", n: k.solid };
 }
 
 /** The skill page's level line: "Level 2 · 6 gems to level 3", or before a gem is cut "5 nearly cut · 5 gems to level 1". */
-export function levelWords(k: Pick<Strength, "solid" | "ready" | "level" | "next_level_at">): string {
+export function levelWords(k: Pick<Strength, "solid" | "ready" | "ready_again" | "level" | "next_level_at">): string {
   const line = levelProgress(k).line.replace(/^(\d+) to/, (_, n) => `${n} ${n === "1" ? "gem" : "gems"} to`);
   const c = gemCount(k);
   return `${c.kind === "ready" ? `${c.n} ${GEM_WORD.ready}` : `Level ${k.level}`} · ${line}`;
@@ -157,8 +171,11 @@ export function levelWords(k: Pick<Strength, "solid" | "ready" | "level" | "next
 /** How far the level is, for a ring of dots: the share lit, and the dimmer dots today's nearly cut gems would add. */
 export function levelRing(k: Pick<Strength, "solid" | "ready_today" | "level" | "next_level_at">): { share: number; ghost: number; finishes: boolean } {
   const share = levelProgress(k).share;
-  const span = Math.max(1, k.next_level_at - 5 * k.level ** 2);
-  return { share, ghost: Math.min(1 - share, k.ready_today / span), finishes: k.ready_today > 0 && share + k.ready_today / span >= 1 };
+  // A retained level can start above the current count. Add the forecast
+  // before clamping the ring to its floor so those missing gems still count.
+  const solid = k.solid + k.ready_today;
+  const projected = levelProgress({ ...k, solid }).share;
+  return { share, ghost: projected - share, finishes: k.ready_today > 0 && solid >= k.next_level_at };
 }
 
 /** `ring={false}` leaves the dots out where the skill's icon already wears them (the skill page, D370). */
@@ -175,8 +192,8 @@ export function GemRing({ k, size = 52, badge, ring = true }: { k: Pick<Strength
 
 /** What today's review can do: nearly cut gems due today (one meaning on every screen; the total is in
  *  the hover and popover) and, off Home (`due`), missed ones to win back. */
-export function NearGoal({ k, size = 18, due }: { k: Pick<Strength, "ready" | "ready_today" | "win_back">; size?: number; due?: boolean }) {
-  const glow = k.ready_today;
+export function NearGoal({ k, size = 18, due }: { k: Pick<Strength, "ready_today" | "ready_again" | "win_back">; size?: number; due?: boolean }) {
+  const glow = nearlyCutToday(k);
   const cracked = due ? 0 : k.win_back;
   if (!glow && !cracked) return null;
   return (

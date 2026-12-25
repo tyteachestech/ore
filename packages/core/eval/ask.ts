@@ -14,7 +14,7 @@ import { tutor, tutorPassages, withSteps } from "../src/ai/tutor.ts";
 import { parseFrontmatter } from "../src/frontmatter.ts";
 import { createItem, findItem, ItemType } from "../src/items.ts";
 import type { Library } from "../src/library.ts";
-import { columns, costText, pct, pool, range, resultPath, setId, vendorsFrom, wilson, withVendor } from "./grade.ts";
+import { type CostReport, columns, costText, pct, pool, range, reportedCost, resultPath, setId, vendorsFrom, wilson, withVendor } from "./grade.ts";
 
 // The harder set's extras: `earlier`, a conversation the question follows up; `reading`, the golden doc
 // open in the reader ("this"); `all_sources`, the answer needs every source in `sources`, each cited.
@@ -24,6 +24,7 @@ const Case = z.strictObject({
   earlier: z.array(z.strictObject({ message: z.string(), reply: z.string() })).optional(),
   reading: z.string().optional(),
   all_sources: z.boolean().optional(),
+  evidence_by_source: z.record(z.string(), z.array(z.string().min(1)).min(1)).optional(),
 });
 // `outside`: patterns the answer from outside his library (the web or general knowledge) must hold, when the fact is settled.
 const Absent = z.strictObject({ id: z.string(), question: z.string(), outside: z.array(z.string()).optional() });
@@ -114,17 +115,41 @@ export const asked = (c: AskCase | z.infer<typeof Absent>, names: Map<string, st
   return { question: c.question, earlier: "earlier" in c ? c.earlier : undefined, item: reading };
 };
 
+/** The parts of a comparison can come in separate quotes. Each must come from the right source.
+ *  Earlier sets without per-source patterns still require at least one excerpt per named source. */
+function coversSources(c: AskCase, excerpts: { item: string; text: string }[], names: Map<string, string>): boolean {
+  if (!c.all_sources) return true;
+  return c.sources.every((source) => {
+    const from = excerpts.filter((p) => names.get(p.item) === source);
+    if (!c.evidence_by_source) return from.length > 0;
+    return c.evidence_by_source[source]?.every((pattern) => from.some((p) => new RegExp(pattern, "i").test(p.text))) ?? false;
+  });
+}
+
 /** Retrieval, before any AI: the passages from expected sources hold the evidence and every part of
  *  the answer (all three forms of a list, not just one), and a two-source question gets passages from
  *  each. A miss here is the search's, not the model's. */
 export function retrieved(c: AskCase, ps: Passage[], names: Map<string, string>): boolean {
   const from = ps.filter((p) => c.sources.includes(names.get(p.item) ?? ""));
-  if (c.all_sources && !c.sources.every((s) => from.some((p) => names.get(p.item) === s))) return false;
+  if (!coversSources(c, from, names)) return false;
   const text = from.map((p) => p.text).join("\n\n");
   return [c.evidence, ...c.answer].every((r) => new RegExp(r, "i").test(text));
 }
 
 export interface AskResult { id: string; group?: string; absent: boolean; retrieved?: boolean; found?: boolean; outside?: boolean; general?: boolean; searched?: boolean; answer?: string; cited?: string[]; answer_ok: boolean; citation_ok: boolean; ms: number; usage?: Usage | null; error?: string }
+
+// A directly negated numeric span ("not 111 mm") isn't evidence for that value. The same
+// pattern can still occur affirmatively elsewhere. This check doesn't establish entailment.
+function answers(reply: string, patterns: string[]) {
+  const text = reply.replace(/\[\d+\]/g, " "); // A citation number is not part of the answer.
+  return patterns.every((pattern) => {
+    for (const match of text.matchAll(new RegExp(pattern, "gi"))) {
+      if (/^\d/.test(match[0]) && /(?:\bnot|n['’]t)[*_]*\s+[*_`"“]*$/i.test(text.slice(0, match.index))) continue;
+      return true;
+    }
+    return false;
+  });
+}
 
 /** Answer: every pattern matches. Citations: every quote is really where it says, and one is from an
  *  expected source and holds the evidence. An absent question is right when the reply says the answer
@@ -133,15 +158,15 @@ export interface AskResult { id: string; group?: string; absent: boolean; retrie
  *  its page is one the search returned, its quote words the search gave.) */
 export function scoreAnswer(c: AskCase | z.infer<typeof Absent>, r: Answer, names: Map<string, string>, body: (item: string) => string) {
   const real = r.citations.every((x) => body(x.item).slice(x.start, x.end) === x.quote);
-  if (!("answer" in c)) return { answer_ok: r.outside && (c.outside ?? []).every((p) => new RegExp(p, "i").test(r.answer)), citation_ok: real };
-  const answer_ok = r.found && c.answer.every((p) => new RegExp(p, "i").test(r.answer));
+  if (!("answer" in c)) return { answer_ok: r.outside && answers(r.answer, c.outside ?? []), citation_ok: real };
+  const answer_ok = r.found && answers(r.answer, c.answer);
   const hit = r.citations.some((x) => c.sources.includes(names.get(x.item) ?? "") && new RegExp(c.evidence, "i").test(x.quote));
-  // A two-source answer cites each of them.
-  const each = !c.all_sources || c.sources.every((s) => r.citations.some((x) => names.get(x.item) === s));
+  // A citation's text can include the entire passage. Only the quoted words support this answer.
+  const each = coversSources(c, r.citations.map((x) => ({ item: x.item, text: x.quote })), names);
   return { answer_ok, citation_ok: r.found && r.citations.length > 0 && real && hit && each };
 }
 
-export interface AskRun { vendor: Vendor; chat: Chat; library: "golden" | "big"; model: string; prompt_version: string; retrieval: string; answer_accuracy: number; answer_ci95: [number, number]; citation_accuracy: number; citation_ci95: [number, number]; says_absent: string; then_answers: number; web_cited: number; searched_needlessly: number; harder: { retrieval: string; answered: string; cited: string; groups: Record<string, { retrieval: string; answered: string; cited: string }> }; answered: string; cited: string; errors: number; wall_s: number; median_ms: { answerable: number; absent: number }; cost_usd?: number; input_tokens: number; output_tokens: number; cases: AskResult[] }
+export interface AskRun extends CostReport { vendor: Vendor; chat: Chat; library: "golden" | "big"; model: string; prompt_version: string; retrieval: string; answer_accuracy: number; answer_ci95: [number, number]; citation_accuracy: number; citation_ci95: [number, number]; says_absent: string; then_answers: number; web_cited: number; searched_needlessly: number; harder: { retrieval: string; answered: string; cited: string; groups: Record<string, { retrieval: string; answered: string; cited: string }> }; answered: string; cited: string; errors: number; wall_s: number; median_ms: { answerable: number; absent: number }; input_tokens: number; output_tokens: number; cases: AskResult[] }
 
 export function runAsk(vendor: Vendor, model?: string, chat: Chat = "tutor", concurrency = 4, big = false, casesPath?: string): Promise<AskRun> {
   const { cases, hard, absent, docs } = loadAskCases(casesPath);
@@ -177,7 +202,6 @@ export function runAsk(vendor: Vendor, model?: string, chat: Chat = "tutor", con
       return [g, { retrieval: `${xs.filter((r) => r.retrieved).length}/${xs.length}`, answered: `${n(xs, "answer_ok")}/${xs.length}`, cited: `${n(xs, "citation_ok")}/${xs.length}` }];
     }));
     const none = results.filter((r) => r.absent);
-    const costs = results.map((r) => r.usage?.cost_usd).filter((x): x is number => x !== undefined);
     const sum = (k: "input_tokens" | "output_tokens") => results.reduce((s, r) => s + (r.usage?.[k] ?? 0), 0);
     return {
       vendor, chat, library: big ? "big" : "golden", model: stamp.model || "(no run succeeded)", prompt_version: stamp.prompt_version,
@@ -189,7 +213,7 @@ export function runAsk(vendor: Vendor, model?: string, chat: Chat = "tutor", con
       median_ms: { answerable: median(answerable.map((x) => x.ms)), absent: median(none.map((x) => x.ms)) },
       harder: { retrieval: `${harder.filter((r) => r.retrieved).length}/${harder.length}`, answered: `${n(harder, "answer_ok")}/${harder.length}`, cited: `${n(harder, "citation_ok")}/${harder.length}`, groups },
       errors: results.filter((r) => r.error).length, wall_s: Math.round((performance.now() - t0) / 100) / 10,
-      ...(costs.length ? { cost_usd: costs.reduce((a, b) => a + b, 0) } : {}), input_tokens: sum("input_tokens"), output_tokens: sum("output_tokens"),
+      ...reportedCost(results.map((r) => r.usage?.cost_usd)), input_tokens: sum("input_tokens"), output_tokens: sum("output_tokens"),
       cases: results,
     };
   });

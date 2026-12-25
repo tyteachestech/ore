@@ -1040,6 +1040,53 @@ journey("phone: a book's publisher pages sit under one shut row a finger can hit
   });
 }, "phone");
 
+// F-new-finish-passage-taps. A previously checked answer shows the passages on the phone without a new AI call.
+journey("phone: Finish gives each passage control its own 44 pt tap, even at the largest text", async (page) => {
+  const { createItem, openLibrary, updateItemMeta } = await import("../../../../packages/core/src/index");
+  const title = "Spacing practice";
+  const lines = ["Try the idea from memory.", "Wait a day before trying again.", "Space practice over several days."];
+  const body = lines.join("\n\n");
+  await phoneWith(page, async () => {
+    const lib = openLibrary(PHONE_LIB);
+    const source = await createItem(lib, { type: "markdown", title, body });
+    const evidence = lines.map((exact) => ({ exact, prefix: "", suffix: "", start: body.indexOf(exact), end: body.indexOf(exact) + exact.length }));
+    const check = { covered: [false], ai: { vendor: "fake", model: "fixture", prompt_version: "check@1" } };
+    const q = { q: "How should you space practice?", before: "Try again tomorrow.", points: [{ text: "Space practice", evidence }], after: "no idea", check };
+    await updateItemMeta(lib, source.meta.id, (m) => ({ ...m, prequestions: [q] }));
+    return source.dir;
+  }, async () => {
+    await phoneSource(page, title);
+    await tap(page, page.getByRole("button", { name: "Source actions" }));
+    await tap(page, page.locator(".action-sheet button").filter({ hasText: /^Finish/ }));
+    await tap(page, page.getByRole("button", { name: "Skip to questions" }));
+    await tap(page, page.getByRole("button", { name: "No idea", exact: true }));
+    const bar = page.locator(".quiz-stepper");
+    const count = bar.locator(".quiz-count");
+    const key = bar.locator(".quiz-key");
+    await key.waitFor();
+    // A touch just either side of a boundary must reach the right control.
+    const edge = async (name: string, dx: number) => {
+      const b = (await bar.getByRole("button", { name }).boundingBox())!;
+      await page.touchscreen.tap(b.x + b.width / 2 + dx, b.y + b.height / 2);
+    };
+    for (const scale of [1, 28 / 17]) {
+      await page.evaluate((n) => document.documentElement.style.setProperty("--type", String(n)), scale);
+      await bar.scrollIntoViewIfNeeded();
+      for (const label of ["Key point", "Previous passage", "Next passage"]) await fits44(page, `.quiz-stepper button[aria-label="${label}"]`, label);
+      if (await bar.evaluate((el) => el.scrollWidth > el.clientWidth)) throw new Error("the passage controls spill off the phone");
+      await edge("Key point", 20);
+      await until("the first passage is a key point", async () => (await key.getAttribute("aria-pressed")) === "true");
+      await edge("Previous passage", scale === 1 ? -20 : 20);
+      await until("previous wraps to the third passage", async () => (await count.innerText()) === "3 of 3");
+      await edge("Next passage", -20);
+      await until("next returns to the first passage", async () => (await count.innerText()) === "1 of 3");
+      await tap(page, key);
+      await until("the first passage is unmarked", async () => (await key.getAttribute("aria-pressed")) === "false");
+    }
+    await tap(page, page.getByRole("button", { name: "Close quiz" }));
+  });
+}, "phone");
+
 journey("phone: Finish holds the questions it has no key points for: the recall is saved, they wait for the Mac, and the source stays in To read (F738)", async (page) => {
   // The phone asked them anyway: after an answer or "No idea" it said "Not checked here", with no key point or passage
   // to learn from (AI runs on the Mac, D78.3).

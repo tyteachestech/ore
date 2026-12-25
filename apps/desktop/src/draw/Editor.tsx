@@ -350,7 +350,6 @@ export default function Editor({ initial, files: initialFiles, name, history, no
   useLayoutEffect(() => {
     const b = boundsOf(live.current.els);
     fit(b, 1);
-    root.current?.focus({ preventScroll: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -1846,29 +1845,29 @@ export default function Editor({ initial, files: initialFiles, name, history, no
       )}
 
       {/* The bars never take focus on a click, so Backspace, ⌘Z and the rest keep working after a swatch or
-          a zoom button (Excalidraw); Tab still reaches them. */}
+          a zoom button (Excalidraw). Explicit stops let plain Tab reach them in WebKit. */}
       <div className="draw-tools" role="toolbar" aria-label="Tools" onMouseDown={keepFocus}>
         {TOOLS.map((t) => (
           <Hint key={t.tool} text={t.label} keys={t.key}>
-            <button className="draw-tool" aria-pressed={tool === t.tool} aria-label={t.label} onClick={() => { setTool(t.tool); if (t.tool !== "select") setSel([]); root.current?.focus(); }}>
+            <button tabIndex={0} className="draw-tool" aria-pressed={tool === t.tool} aria-label={t.label} onClick={() => { setTool(t.tool); if (t.tool !== "select") setSel([]); root.current?.focus(); }}>
               {t.icon}
               <span className="draw-key" aria-hidden>{label(keys[t.key])}</span>
             </button>
           </Hint>
         ))}
         <Hint text={toolLock ? "Tool stays after drawing" : "Keep the tool after drawing"} keys="d-lock">
-          <button className="draw-tool quiet" aria-pressed={toolLock} aria-label="Keep the tool" onClick={() => setToolLock((x) => !x)}>
+          <button tabIndex={0} className="draw-tool quiet" aria-pressed={toolLock} aria-label="Keep the tool" onClick={() => setToolLock((x) => !x)}>
             {toolLock ? <LockSimple size={16} /> : <LockSimpleOpen size={16} />}
           </button>
         </Hint>
         <span className="draw-sep" />
         <Hint text="Type a map: one link per line" keys="d-map">
-          <button className="draw-tool wide" aria-label="Type a map" onClick={() => setPanel("map")}>
+          <button tabIndex={0} className="draw-tool wide" aria-label="Type a map" onClick={() => setPanel("map")}>
             <TreeStructure size={16} /> <span className="draw-tool-label">Map</span>
           </button>
         </Hint>
         <Hint text="Compare matrix" keys="d-matrix">
-          <button className="draw-tool wide" aria-label="Compare matrix" onClick={insertMatrix}>
+          <button tabIndex={0} className="draw-tool wide" aria-label="Compare matrix" onClick={insertMatrix}>
             <Table size={16} /> <span className="draw-tool-label">Matrix</span>
           </button>
         </Hint>
@@ -1889,20 +1888,20 @@ export default function Editor({ initial, files: initialFiles, name, history, no
       )}
 
       <div className="draw-zoom" role="group" aria-label="Zoom and history" onMouseDown={keepFocus}>
-        <Hint text="Undo" keys="undo"><button className="draw-tool" aria-label="Undo" onClick={undo} disabled={!hist.current.past.length}><ArrowCounterClockwise size={15} /></button></Hint>
-        <Hint text="Redo" keys="redo"><button className="draw-tool" aria-label="Redo" onClick={redo} disabled={!hist.current.future.length}><Redo size={15} /></button></Hint>
+        <Hint text="Undo" keys="undo"><button tabIndex={0} className="draw-tool" aria-label="Undo" onClick={undo} disabled={!hist.current.past.length}><ArrowCounterClockwise size={15} /></button></Hint>
+        <Hint text="Redo" keys="redo"><button tabIndex={0} className="draw-tool" aria-label="Redo" onClick={redo} disabled={!hist.current.future.length}><Redo size={15} /></button></Hint>
         <span className="draw-sep" />
-        <Hint text="Zoom out" keys="d-zoom-out"><button className="draw-tool" aria-label="Zoom out" onClick={() => zoomTo(z / 1.25)}><Minus size={15} /></button></Hint>
-        <Hint text="Zoom to 100%" keys="d-zoom-reset"><button className="draw-tool zoom-pct" aria-label="Zoom to 100%" onClick={() => zoomTo(1)}>{Math.round(z * 100)}%</button></Hint>
-        <Hint text="Zoom in" keys="d-zoom-in"><button className="draw-tool" aria-label="Zoom in" onClick={() => zoomTo(z * 1.25)}><Plus size={15} /></button></Hint>
-        <Hint text="Zoom to fit everything" keys="d-fit"><button className="draw-tool" aria-label="Zoom to fit" onClick={() => fit(boundsOf(els), 2)}><CornersOut size={15} /></button></Hint>
+        <Hint text="Zoom out" keys="d-zoom-out"><button tabIndex={0} className="draw-tool" aria-label="Zoom out" onClick={() => zoomTo(z / 1.25)}><Minus size={15} /></button></Hint>
+        <Hint text="Zoom to 100%" keys="d-zoom-reset"><button tabIndex={0} className="draw-tool zoom-pct" aria-label="Zoom to 100%" onClick={() => zoomTo(1)}>{Math.round(z * 100)}%</button></Hint>
+        <Hint text="Zoom in" keys="d-zoom-in"><button tabIndex={0} className="draw-tool" aria-label="Zoom in" onClick={() => zoomTo(z * 1.25)}><Plus size={15} /></button></Hint>
+        <Hint text="Zoom to fit everything" keys="d-fit"><button tabIndex={0} className="draw-tool" aria-label="Zoom to fit" onClick={() => fit(boundsOf(els), 2)}><CornersOut size={15} /></button></Hint>
       </div>
       <div className="draw-help" onMouseDown={keepFocus}>
         <Hint text="All diagram commands" keys="d-commands" side="top">
-          <button className="draw-tool wide" aria-label="All diagram commands" onClick={() => setPanel("commands")}>/</button>
+          <button tabIndex={0} className="draw-tool wide" aria-label="All diagram commands" onClick={() => setPanel("commands")}>/</button>
         </Hint>
         <Hint text="Diagram shortcuts" keys="d-help" side="top">
-          <button className="draw-tool" aria-label="Diagram shortcuts" onClick={() => setPanel("help")}><Question size={15} /></button>
+          <button tabIndex={0} className="draw-tool" aria-label="Diagram shortcuts" onClick={() => setPanel("help")}><Question size={15} /></button>
         </Hint>
       </div>
 

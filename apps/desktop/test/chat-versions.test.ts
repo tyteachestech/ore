@@ -64,3 +64,15 @@ test("flipping back to an earlier reply keeps the section he asked from, so Try 
   expect(back.at).toBe("The second chapter");
   expect(again1(back).at).toBe("The second chapter");
 });
+
+// F-new-tutor-retry-selection. A heading may occur twice. The selected words and both reading
+// positions belong to the original question even when he retries it from a different page.
+test("retry, edit and version changes keep the passage and the reading boundary", () => {
+  const place = { item: "s1", at: "Introduction", near: 0, selected: "a particular opening", readTo: 920 };
+  const original = turn("What makes this work?", "The cut.", place);
+  const retried = again1({ ...original, reply: undefined, error: "Interrupted" });
+  const edited = { ...again1(original, "Why so early?"), reply: "A change of pace." };
+  const back = flip(edited, 0);
+  expect([retried, edited, back, flip(back, 1), again1(back)].map(({ item, at, near, selected, readTo }) =>
+    ({ item, at, near, selected, readTo }))).toEqual(Array(5).fill(place));
+});

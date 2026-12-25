@@ -32,7 +32,22 @@ function parse(xhtml: string): Document {
     // After a note's number ("1 .&amp;#9;From the introduction"): a space too.
     .replace(/([>.)\d][ \t\r\n]*)&amp;#x?9;/gi, "$1 ")
     .replace(/(>[ \t]*)&amp;#x?9;((?:[\da-z]{1,3}[.)]|[•·–-])?)(?:&amp;#x?9;)?/gi, "$1$2 ").replace(new RegExp(`<(?!(?:${VOID})\\b)([a-zA-Z][\\w:-]*)([^<>]*?)\\s*/>`, "g"), "<$1$2></$1>");
-  return parseHTML(html).document as unknown as Document;
+  const page = parseHTML(html).document as unknown as Document;
+  // A pull quote can float beside a paragraph even though its anchor splits a word.
+  // Move only explicitly marked inline quotes between letters. Inserting the last one
+  // first keeps their order after the paragraph (F-new-epub-inline-pullquote).
+  if (/pull[-_]?quote/i.test(html)) {
+    for (const quote of Array.from(page.querySelectorAll("p > span, p > q")).reverse()) {
+      if (!/(?:^|\s)(?:doc-)?pull[-_]?quote(?:\s|$)/i.test(`${kind(quote)} ${quote.className}`) || !quote.textContent?.trim()) continue;
+      const before = quote.previousSibling, after = quote.nextSibling;
+      if (before?.nodeType !== 3 || after?.nodeType !== 3
+        || !/\p{L}\p{M}*$/u.test(before.textContent ?? "") || !/^\p{L}/u.test(after.textContent ?? "")) continue;
+      const block = page.createElement("blockquote");
+      quote.parentElement!.after(block);
+      block.append(quote);
+    }
+  }
+  return page;
 }
 
 const kind = (e: Element) => `${e.getAttribute("epub:type") ?? ""} ${e.getAttribute("role") ?? ""}`;

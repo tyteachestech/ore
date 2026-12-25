@@ -1,9 +1,13 @@
-import { Archive, ArrowCounterClockwise, ArrowSquareOut, CaretLeft, CaretRight, ChatCircleDots, Check, Circle, Clock, PencilSimple, ThumbsDown, Trash, X } from "./icons";
+import { Archive, ArrowCounterClockwise, ArrowSquareOut, CaretLeft, CaretRight, ChatCircleDots, Check, Circle, Clock, PencilSimple, TextT, ThumbsDown, Trash, X } from "./icons";
 import { listen } from "@tauri-apps/api/event";
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import { Children, useEffect, useImperativeHandle, useReducer, useRef, useState, type MutableRefObject } from "react";
+import { AnswerDrawingSchema, type AnswerDrawing } from "../../../packages/core/src/answer-drawing";
+import { ulid } from "../../../packages/core/src/ids";
+import { DrawingPad, DrawingPicture, finishDrawingEdit } from "./AnswerDrawing";
 import { Grow } from "./Grow";
-import { reviewChecks, suggestedRating } from "./review-checks";
+import { sessionDrafts } from "./review-drafts";
+import { changedExercise, requiredMarks, reviewChecks, suggestedRating } from "./review-checks";
 import { Ask, type useAskChats } from "./Ask";
 import { Cutting, Gem } from "./Gem";
 import { EndMark } from "./EndMark";
@@ -18,8 +22,7 @@ import { askFirst, MoreButton } from "./Menu";
 import { inTextField, is, label, reviewDigit, useKeymap, type KeyId } from "./keys";
 import { keydownFor } from "./menubar";
 import { ownsUndo } from "./history";
-import { change } from "./change";
-import { nothingDue, ReviewSession, variantOpt, type End } from "./review-session";
+import { nothingDue, ReviewSession, shownOpts, variantOpt, type End } from "./review-session";
 import { cardQuotes, ore, opt, PHONE, rereadLocal, rescuedWorthSaying, type Annotation, type CardFull, type CardGem, type Grade, type Skill, type ReviewProgress } from "./ore";
 import { tick } from "./phone/haptics";
 import { Stone } from "./Forge";
@@ -29,7 +32,7 @@ import { HOLD_MS, MoleSays } from "./MoleSays";
 import { DotNumber, minutes, minutesText, Ring, ringDots } from "./Ring";
 import { endPlan, type EndProg, LapCentre, lapPlan, lapTickUp, levelAt, SkillRows, SkillStage, overDots, Sparkles, useLap } from "./Lap";
 import { SkillChip } from "./Skills";
-import { beforeFlushKept, DRAFT_MS, errorText, focusPicked, missedOf, kept, LIBRARY_BACK, useDay, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
+import { beforeFlushKept, count, DRAFT_MS, errorText, focusPicked, missedOf, kept, LIBRARY_BACK, useDay, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
 import { useLate, Working } from "./Working";
 import { Timeline } from "./Timeline";
 import { ExerciseText } from "./ExerciseText";
@@ -63,23 +66,33 @@ type Phase = "answer" | "checked" | "edit";
 /** The passage a card came from, shown after the answer (see `passage` in Review). */
 type Passage = { item: string; title: string; quotes: { text: string; at: string; time?: string }[] };
 /** An exercise as he had it on screen when he put it off: ⌘Z brings it back so (D192). */
-type Shown = {
+type Ink = { drawing?: AnswerDrawing; drawingOpen?: boolean };
+type Shown = Ink & {
   card: CardFull; phase: "answer" | "checked"; answer: string; skippedFact?: string; conf?: number; inHead: boolean; cued: number; tried: boolean; firstTry: string; grade: Grade | null; read: Grade | null; marks: (boolean | undefined)[] | null;
   remark: boolean; gradeError: string | null; passage: Passage | null; quoteAt: number; passageGone: string | null; asking: boolean;
 };
 type Rating = 1 | 2 | 3 | 4;
-type EarlierAnswer = { text: string; conf?: number; at: number };
 /** `firstTry`: what a Fact's first Check missed with, while its second try is open (D372). */
-type AnswerDraft = { text: string; conf?: number; asked: string; elapsedMs?: number; earlier?: EarlierAnswer; firstTry?: string };
+type ResponseDraft = Ink & { text: string; conf?: number; cued?: number; firstTry?: string };
+const hintCount = (draft?: ResponseDraft) => draft?.cued === 1 || draft?.cued === 2 ? draft.cued : 0;
+type EarlierAnswer = ResponseDraft & { at: number };
+type AnswerDraft = ResponseDraft & { asked: string; revision?: string; controlsRevision?: string; elapsedMs?: number; earlier?: EarlierAnswer };
+// A comparison belongs to the answer *and* the controls he used. A change of
+// mode or confidence alone must still yield to a pending edit in another window.
+const comparisonRevision = (draft?: AnswerDraft) => draft?.controlsRevision ?? draft?.revision;
 // A month lets him recover unfinished work after a break without keeping abandoned attempts indefinitely.
 const ANSWER_RETENTION_MS = 30 * DRAFT_MS;
-const drafts = kept<AnswerDraft>("ore.review-drafts", ANSWER_RETENTION_MS);
+const drafts = kept<AnswerDraft>("ore.review-drafts", ANSWER_RETENTION_MS, { revision: draft => draft?.revision });
 /** An exercise he checked and has not rated yet, by exercise: the app opened again shows it checked, its ratings
  *  there, with no second Check (F1183). For the question as it was asked; gone once it is rated or he answers again. */
-const checkedKept = kept<{ asked: string; shown: Omit<Shown, "card" | "passage" | "passageGone" | "quoteAt" | "asking"> }>("ore.review-checked", DRAFT_MS);
+// Save each mark immediately. A grade completing in another window must see it
+// even if it arrives before the usual 300 ms autosave.
+const checkedKept = kept<{ asked: string; token?: string; revision?: string | null; shown: Omit<Shown, "card" | "passage" | "passageGone" | "quoteAt" | "asking"> }>("ore.review-checked", DRAFT_MS, { immediate: true });
 /** The exercises shown since the app opened. A kept check is for the app opened again: in one run an exercise that
  *  comes round again (after Later, a miss, a rating given again) is asked afresh, and ⌘Z has its own copy (D192). */
 const shownThisRun = new Set<string>();
+// A Restore step stays in this window's history when Review closes and reopens.
+const restoredAnswers = new Set<(id: string, asked: string, saved: ResponseDraft) => void>();
 /** What a kept check was made against: the question as asked, its answer and its key points. */
 const checkedOf = (c: CardFull) => [askedOf(c), c.answer, ...c.rubric].join("\n");
 type EditText = { question: string; answer: string; points: string };
@@ -87,24 +100,37 @@ type EditText = { question: string; answer: string; points: string };
  *  after Ore reopens. `was` is the saved text it was typed over; saved text that has changed since wins. */
 export const editDrafts = kept<EditText & { was: EditText }>("ore.exercise-edit-drafts", ANSWER_RETENTION_MS);
 export const sameText = (a: EditText, b: EditText) => a.question === b.question && a.answer === b.answer && a.points === b.points;
-/** A draft belongs to the exact question he saw, including its remixed version (D66). */
-const askedOf = (c: CardFull) => `${c.variant ?? ""}\n${c.question}`;
+/** Keep existing text drafts. On a figure, the image and covered region are part of the
+ *  question (D166). JSON escapes newlines, so it can't collide with the text format. */
+const askedOf = (c: CardFull, question = c.question) => c.figure
+  ? JSON.stringify([c.variant, question, c.figure.src, c.figure.box])
+  : `${c.variant ?? ""}\n${question}`;
 
-function answerDrafts(c: CardFull) {
-  const draft = drafts.get(c.id);
-  const at = drafts.at(c.id);
-  if (!draft || at === undefined || draft.asked !== askedOf(c)) return {};
-  const active = Date.now() - at <= DRAFT_MS ? draft : undefined;
-  const earlier = draft.earlier && Date.now() - draft.earlier.at <= ANSWER_RETENTION_MS
-    ? draft.earlier
-    : !active && draft.text.trim() ? { text: draft.text, conf: draft.conf, at } : undefined;
-  return { active, earlier, at };
+// Two windows can be answering different questions with the same exercise ID.
+// Leave the first draft where it is, including its expiry. A changed question
+// gets its own slot until it is rated, even if the first draft expires meanwhile.
+function draftKey(c: CardFull) {
+  const first = drafts.get(c.id);
+  const asked = askedOf(c);
+  const other = `${c.id}\n${asked}`;
+  return (first && first.asked !== asked) || drafts.get(other) ? other : c.id;
 }
 
-// Typing a fresh answer keeps the set-aside one available. Only a fresh draft carries time.
-function keepDraft(c: CardFull, text: string, conf?: number, firstTry?: string) {
-  const { active, earlier } = answerDrafts(c);
-  drafts.set(c.id, { text, conf, asked: askedOf(c), elapsedMs: active?.elapsedMs, earlier, firstTry: firstTry ?? active?.firstTry });
+// Drafts are local JSON, including older text-only entries. Validate only at the point a
+// drawing is opened, not on every keystroke. A damaged sketch can't suppress the typed part.
+const readDrawing = (value: unknown) => value == null ? undefined : AnswerDrawingSchema.safeParse(value).data;
+function answerDrafts(c: CardFull) {
+  const key = draftKey(c);
+  const draft = drafts.get(key);
+  const at = drafts.at(key);
+  if (!draft || at === undefined || draft.asked !== askedOf(c)) return {};
+  const active = Date.now() - at <= DRAFT_MS ? draft : undefined;
+  // If two visits have both aged out, offer the newest work. Clearing a fresh
+  // answer still leaves the previous one available until its own expiry.
+  const earlier = !active && (draft.text.trim() || readDrawing(draft.drawing))
+    ? { text: draft.text, conf: draft.conf, drawing: draft.drawing, drawingOpen: draft.drawingOpen, cued: draft.cued, firstTry: draft.firstTry, at }
+    : draft.earlier && Date.now() - draft.earlier.at <= ANSWER_RETENTION_MS ? draft.earlier : undefined;
+  return { active, earlier, at };
 }
 
 /** Review mode (D59), full window like Raycast's command view: one card at a time, typed answers for
@@ -152,15 +178,27 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   const [elsewhere, setElsewhere] = useState<{ id: string; turn: number } | null>(null);
   const [phase, setPhase] = useState<Phase>("answer");
   const [answer, setAnswer] = useState("");
+  const [drawing, setDrawing] = useState<AnswerDrawing>();
+  const [drawingOpen, setDrawingOpen] = useState(false);
   // No idea keeps a partial Fact for comparison only. The review itself still has no answer.
   const [skippedFact, setSkippedFact] = useState<string>();
   const [conf, setConf] = useState<number | undefined>();
-  const [askSure, setAskSure] = useState(false);
+  const response: ResponseDraft = { text: answer, drawing, drawingOpen, conf };
+  const [localAnswers] = useState(() => sessionDrafts(drafts));
+  const [localChecks] = useState(() => sessionDrafts(checkedKept));
+  const restoreResponse = (saved?: ResponseDraft) => {
+    const valid = readDrawing(saved?.drawing);
+    setDrawing(valid);
+    setDrawingOpen(saved?.drawingOpen === true && (!saved.drawing || !!valid));
+    setAnswer(saved?.text ?? "");
+    setConf(saved?.conf);
+  };
   const [grade, setGrade] = useState<Grade | null>(null);
   /** The key point under the pointer, and the one whose mark has focus: its evidence is marked in his answer (D141). */
   const [hoverPoint, setHoverPoint] = useState<number | null>(null);
   const [focusPoint, setFocusPoint] = useState<number | null>(null);
   const [gradeError, setGradeError] = useState<string | null>(null);
+  const staleCheck = changedExercise(gradeError);
   /** One per key point: got, missed, or not marked yet (an in-head answer starts unmarked, D68). */
   const [marks, setMarks] = useState<(boolean | undefined)[] | null>(null);
   /** A key point changed under his marks: nothing is suggested until he marks again. */
@@ -176,6 +214,22 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   const [read, setRead] = useState<Grade | null>(null);
   const [reading, setReading] = useState(false);
   const [checks] = useState(() => reviewChecks(setReading));
+  const resumeDraft = (draft?: ResponseDraft, seen = 0) => {
+    restoreResponse(draft);
+    setCued(Math.max(seen, hintCount(draft)));
+    if (draft?.firstTry) {
+      setTried(true);
+      checks.restore(draft.firstTry);
+    }
+  };
+  // Typing a fresh answer keeps the set-aside one available. Only a fresh draft carries time.
+  const keepDraft = (c: CardFull, response: ResponseDraft, change: "answer" | "controls" = "answer") => {
+    const key = draftKey(c);
+    if (change === "controls" && !localAnswers.owns(key)) return;
+    const { active, earlier } = answerDrafts(c);
+    const version = change === "answer" ? { revision: ulid() } : { revision: localAnswers.last(key)?.revision, controlsRevision: ulid() };
+    localAnswers.set(key, { ...response, ...version, asked: askedOf(c), elapsedMs: active?.elapsedMs, earlier, cued: cued || undefined, firstTry: tried ? checks.firstTry : undefined });
+  };
   /** What answers the card in its source, shown after the answer: the passage it came from, or for a line
    *  he typed (D99) the quotes the AI found, one at a time. `at` opens the source there. A card with no
    *  passage (one the tutor kept, or whose highlight is gone) has no quotes and opens the source at the top. */
@@ -231,16 +285,36 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
    *  Another key is his rating, however fast (F1005: ⌘⌫ then 1 lost the 1). */
   const shownAnswerAt = useRef(0);
   const lastKey = useRef("");
+  // A button can move on the first tap. Catch a second tap in the same spot before the
+  // new occupant gets either its pointerdown (ink) or click (a rating or No idea).
+  const lastTap = useRef<{ button: Element; x: number; y: number; at: number } | null>(null);
+  const protectTap = (e: React.MouseEvent) => {
+    const click = e.type === "click";
+    if (click && !e.detail) return void (lastTap.current = null); // keyboard or assistive activation
+    if (!(e.target instanceof Element) || e.button !== 0) return;
+    const button = e.target.closest("button");
+    const prev = lastTap.current;
+    if (prev && prev.button !== button && e.timeStamp - prev.at < 350 && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) < (PHONE ? 16 : 5)) {
+      const box = prev.button.getBoundingClientRect();
+      if (!prev.button.isConnected || prev.x < box.left || prev.x > box.right || prev.y < box.top || prev.y > box.bottom) {
+        e.preventDefault();
+        if (click) e.stopPropagation(); // Pointer events still reach the document for popover dismissal.
+        return;
+      }
+    }
+    if (click) lastTap.current = button?.closest(".review-modes, .review-rate, .review-foot")
+      ? { button, x: e.clientX, y: e.clientY, at: e.timeStamp } : null;
+  };
   const field = useRef<HTMLTextAreaElement>(null);
   const line = useRef<HTMLInputElement>(null);
-  const sureRef = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   // Closed (Esc, Done, Later on the last one), focus goes back to what started it, else to `giveBack`.
   // The phone's screens move focus their own way as it opens; closed, it still gives focus back, never to the page
   // itself (Codex sweep 3, a11y).
   useFocusWhileMounted(root, giveBack, true, !PHONE);
-  const now = useRef({ card, answer, inHead, phase, marks, grade, draft });
-  now.current = { card, answer, inHead, phase, marks, grade, draft };
+  const view = { card, answer, drawing, inHead, phase, marks, grade, draft, tried, conf, cued };
+  const now = useRef(view);
+  now.current = view;
   /** The card's words as the editor last loaded them: an undo refreshes the editor only if he hasn't typed since. */
   const loaded = useRef(draft);
   const entry = queue?.[0];
@@ -255,10 +329,11 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     onLogged,
     shown: () => shownNowRef.current(),
     keepDraftTime: (elapsedMs) => {
-      if (!card || !answer.trim()) return;
+      if (!card || (!answer.trim() && !drawing)) return;
       const { active, at } = answerDrafts(card);
       // The clock moving does not renew the draft's day.
-      if (active?.text === answer) drafts.set(card.id, { ...active, elapsedMs }, at);
+      const key = draftKey(card);
+      if (active?.text === answer && localAnswers.unchanged(key)) localAnswers.set(key, { ...active, elapsedMs }, at);
     },
     unrated: () => setMoment(null),
     press: (key) => document.body.dispatchEvent(typeof key === "string" ? keydownFor(keymap[key]) : new KeyboardEvent("keydown", { ...key, bubbles: true, cancelable: true })),
@@ -269,7 +344,10 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   // Try again keeps the session it started.
   useEffect(() => () => s.leave(), [pick, source]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => s.gone(), [s]);
-  useEffect(() => beforeFlushKept(s.keepDraftTime), [s]);
+  useEffect(() => beforeFlushKept(() => {
+    finishDrawingEdit();
+    s.keepDraftTime();
+  }), [s]);
 
   // The quick quiz (D76) rated cards while this window waited: the ones no longer due drop out, so none
   // comes up twice. Past the day's new-card limits, so a draft it didn't rate stays; the card on screen
@@ -277,10 +355,17 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   // Back after time away does the same, since the CLI, `/ore` or the phone may have rated, changed or deleted one
   // (F173); the next card loads again, and the one on screen too if he hasn't started on it.
   useEffect(() => {
+    // Even an empty field can have a first try, a confidence choice or a hint to log.
+    // A stroke or a label can still belong to the pad when a refresh answers.
+    const hasWork = () => {
+      const on = now.current;
+      return on.phase !== "answer" || !!on.answer.trim() || on.tried || on.conf !== undefined || on.cued > 0
+        || !!on.drawing || !!root.current?.querySelector("[data-answer-drawing][data-editing]");
+    };
     const reconcile = (outside: boolean) =>
       s.availableExercises().then((due) => {
         const on = now.current;
-        const started = on.phase !== "answer" || !!on.answer.trim();
+        const started = hasWork();
         s.stillDue(due, outside, started);
         // Only when its history has a rating this screen doesn't: one retired or moved elsewhere has its own words.
         if (started && on.card && !due.has(on.card.id)) {
@@ -288,8 +373,10 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
           s.load(id).then((c) => (c.history?.reviews.length ?? 0) > had && s.turn === turn && now.current.card?.id === id && setElsewhere({ id, turn }), () => {});
         } else setElsewhere(null);
         if (outside && !started && on.card && due.has(on.card.id)) {
-          const id = on.card.id;
-          s.load(id).then((c) => now.current.card?.id === id && now.current.phase === "answer" && !now.current.answer.trim() && setCard(c), () => {});
+          const { id } = on.card, turn = s.turn;
+          s.load(id).then((c) => {
+            if (turn === s.turn && now.current.card?.id === id && !hasWork()) setCard(c);
+          }, () => {});
         }
       }, () => {});
     const back = () => void reconcile(true);
@@ -312,10 +399,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   const reset = () => {
     checks.reset();
     setPhase("answer");
-    setAnswer("");
+    restoreResponse();
     setSkippedFact(undefined);
-    setConf(undefined);
-    setAskSure(false);
     setGrade(null);
     setHoverPoint(null);
     setFocusPoint(null);
@@ -337,9 +422,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   const showAgain = (s: Shown) => {
     setCard(s.card);
     setPhase(s.phase);
-    setAnswer(s.answer);
+    restoreResponse({ text: s.answer, conf: s.conf, drawing: s.drawing, drawingOpen: s.drawingOpen });
     setSkippedFact(s.skippedFact);
-    setConf(s.conf);
     setInHead(s.inHead);
     setCued(s.cued);
     setTried(s.tried);
@@ -369,33 +453,48 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     const body = root.current?.querySelector(".review-body");
     if (body) body.scrollTop = 0;
     const back = s.takeRestored(entry.id);
-    if (back) return void showAgain(back);
+    if (back) {
+      // Undo separates two deliberate clicks, even when the same button is
+      // remounted under the pointer inside the double-click interval.
+      lastTap.current = null;
+      return void showAgain(back);
+    }
     // The card loaded ahead, if a rating or Later just moved on to it; one whose early load failed loads again.
     const early = s.takeAhead(entry.id);
     (early ? early.catch(() => loadCard(entry.id)) : loadCard(entry.id)).then(
       (c) => {
         if (!live) return;
         setCard(c);
-        const saved = drafts.get(c.id);
-        if (saved && saved.asked !== askedOf(c)) drafts.delete(c.id);
-        const { active: draft } = answerDrafts(c);
+        const { active: draft, at } = answerDrafts(c);
+        const key = draftKey(c);
+        localAnswers.remember(key);
+        const saved = localAnswers.last(key);
         const checked = checkedKept.get(c.id);
         // Rated since it was kept (on the phone, by ⇧⌘Z), or its answer or key points edited: it is asked afresh.
         const ratedSince = Math.max(0, ...(c.history?.reviews ?? []).map((r) => Date.parse(r.ts))) > (checkedKept.at(c.id) ?? 0);
         const reopened = !shownThisRun.has(c.id);
         shownThisRun.add(c.id);
-        if (checked && reopened && checked.asked === checkedOf(c) && !ratedSince) {
+        // The old joined lines cannot tell whether a line belonged to the question or the example.
+        // Without a token, require the matching text draft found by the exact question above.
+        const sameExercise = checked && checked.asked === checkedOf(c) && (checked.token !== undefined
+          ? checked.token === c.shown
+          : !c.figure && draft && !draft.drawing && !checked.shown.drawing && draft.text === checked.shown.answer);
+        // A result can land after the other window edited the answer. Only reopen the
+        // comparison of this draft. Older saves have only a time and the answer to match.
+        // A draft set aside again by Undo is still saved, with its original
+        // revision. Never attach a restored comparison to that older answer.
+        const sameDraft = checked?.revision !== undefined
+          ? !saved || checked.revision === (comparisonRevision(saved) ?? null)
+          : !draft || (checked && !comparisonRevision(draft) && at !== undefined && at <= (checkedKept.at(c.id) ?? 0)
+            && draft.text === checked.shown.answer && draft.conf === checked.shown.conf
+            && JSON.stringify(draft.drawing) === JSON.stringify(checked.shown.drawing));
+        if (checked && reopened && sameExercise && sameDraft && !ratedSince && (!checked.shown.drawing || readDrawing(checked.shown.drawing))) {
+          localChecks.remember(c.id);
           s.clock(draft?.elapsedMs);
           return showAgain({ ...checked.shown, card: c, passage: null, passageGone: null, quoteAt: 0, asking: false });
         }
         if (checked) checkedKept.delete(c.id);
-        setAnswer(draft?.text ?? "");
-        setConf(draft?.conf);
-        // A second try he left is still his one second try when the exercise comes back.
-        if (draft?.firstTry && draft.conf !== undefined) {
-          setTried(true);
-          checks.restore(draft.firstTry);
-        }
+        resumeDraft(draft);
         s.clock(draft?.elapsedMs);
       },
       (e) => live && setError(errorText(e)),
@@ -414,9 +513,34 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   useEffect(() => s.aside(paused), [s, paused]);
   useEffect(() => {
     if (paused) return;
-    if (card && phase === "answer") (PHONE ? root.current : card.kind === "prompt" ? field.current : line.current)?.focus({ preventScroll: true });
-    if (phase === "checked") root.current?.focus({ preventScroll: true });
-  }, [card, phase, paused]);
+    if (card && phase === "answer" && !PHONE) focusInput(drawingOpen);
+    if (phase === "checked" || (PHONE && card && phase === "answer")) root.current?.focus({ preventScroll: true });
+    // A manual mode switch focuses its own input. Opening a question on iPhone keeps the keyboard closed.
+  }, [card, phase, paused]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Compare can open below a full drawing. Show the whole example when it fits,
+  // otherwise its start. Follow a late figure or a resize until the learner scrolls.
+  useEffect(() => {
+    if (paused || phase !== "checked" || !drawing) return;
+    const body = root.current?.querySelector(".review-body");
+    const example = body?.querySelector('.review-part[data-part="answer"]');
+    if (!body || !example) return;
+    let placed = body.scrollTop;
+    const fit = () => {
+      if (Math.abs(body.scrollTop - placed) > 1) return observer?.disconnect();
+      const box = example.getBoundingClientRect();
+      const frame = body.getBoundingClientRect();
+      // Keep as much as possible of the learner’s work above the example.
+      body.scrollTop += Math.min(box.top - frame.top - 12, box.bottom - frame.bottom + 12);
+      placed = body.scrollTop;
+    };
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fit);
+    fit();
+    observer?.observe(body);
+    observer?.observe(example);
+    observer?.observe(example.parentElement!);
+    return () => observer?.disconnect();
+  }, [paused, phase, drawing]);
 
   /** The passage the card came from, shown only after the answer (D59). */
   const loadPassage = (c: CardFull) => {
@@ -437,18 +561,67 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     );
   };
 
-  /** What a confidence pick finishes when ⌘↵ or ⌥↵ asked for it first. */
-  const pending = useRef<"check" | "head">("check");
+  const invalidLabel = () => {
+    const invalid = root.current?.querySelector<HTMLInputElement>('[data-answer-drawing] input[aria-invalid="true"]');
+    invalid?.focus();
+    return !!invalid;
+  };
+
+  const typeAnswer = (text: string) => {
+    setAnswer(text);
+    if (card) keepDraft(card, { ...response, text });
+  };
+
+  const focusInput = (open: boolean) => {
+    const input = open
+      ? root.current?.querySelector<SVGSVGElement>(".answer-drawing-board svg")
+      : field.current ?? line.current;
+    input?.focus({ preventScroll: true });
+  };
+  // A mode change or Restore can hide the old input. Focus the one on screen
+  // after the switch, keeping it in view in Quick Quiz's short window.
+  const focusResponse = (id: string) => requestAnimationFrame(() => {
+    if (now.current.card?.id !== id || now.current.phase !== "answer") return;
+    const response = root.current?.querySelector<HTMLElement>(".review-response");
+    if (!response) return;
+    focusInput(response.hasAttribute("data-drawing"));
+    response.scrollIntoView({ block: "nearest" });
+    // Leave the Restore button or the edited answer clear of Undo and Redo.
+    // The phone's confirmation sits above the controls in the same column.
+    const target = response.parentElement?.querySelector<HTMLElement>(".review-draft") ?? response;
+    const body = response.closest(".review-body");
+    const notice = document.querySelector(".toasts .toast:last-child")?.parentElement;
+    if (!notice || !body) return;
+    const { top, height } = notice.getBoundingClientRect();
+    if (target.getBoundingClientRect().bottom <= top - 8) return;
+    target.style.marginBottom = `${height + 16}px`;
+    body.scrollTop += Math.max(0, target.getBoundingClientRect().bottom - top + 8);
+  });
+  useEffect(() => {
+    const show = (id: string, asked: string, saved: ResponseDraft) => {
+      if (!root.current || phase === "edit" || card?.id !== id || askedOf(card) !== asked) return;
+      localAnswers.remember(draftKey(card));
+      // Cancel pending checks before returning the field. Hints already
+      // seen still count and the exercise clock keeps running.
+      reset();
+      lastTap.current = null;
+      resumeDraft(saved, cued);
+      if (!paused && !under) focusResponse(id);
+      draw();
+    };
+    restoredAnswers.add(show);
+    return () => { restoredAnswers.delete(show); };
+  });
+  const chooseMode = (open: boolean) => {
+    if (!card || invalidLabel()) return;
+    setDrawingOpen(open);
+    if (drawing || answer.trim() || conf !== undefined || drafts.get(draftKey(card))) keepDraft(card, { ...response, drawingOpen: open }, "controls");
+    focusResponse(card.id);
+  };
 
   /** ⌥↵ on a card he has passed twice (D68): show the answer and key points for him to mark. */
   const answerInHead = () => {
-    if (!card || phase !== "answer" || !card.in_head_ok) return;
-    if (conf === undefined) {
-      pending.current = "head";
-      setAskSure(true);
-      sureRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
-      return;
-    }
+    if (!card || phase !== "answer" || drawing || !card.in_head_ok || invalidLabel()) return;
     setAnswer("");
     checks.cancelFact();
     setInHead(true);
@@ -461,25 +634,35 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
 
   /** `show`: Show answer on a second try (D372): the answer, with what he typed kept as his. */
   const check = async (noIdea = false, show = false) => {
-    if (!card || phase !== "answer") return;
-    if (show && !answer.trim()) setAnswer(checks.firstTry);
-    // ⌘↵ with nothing typed does what the disabled Check button does: nothing (⌘⌫ is No idea).
-    if (!noIdea && !show && !answer.trim()) return;
-    if (!noIdea && conf === undefined && !tried) {
-      // ⌘↵ before saying how sure: ask, and 1–3 then checks.
-      pending.current = "check";
-      setAskSure(true);
-      sureRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
-      return;
+    if (!card || phase !== "answer" || invalidLabel()) return;
+    if (drawing) {
+      // A drawing can complete or qualify every word he typed. Comparing either part in
+      // isolation would give a false result, even for a Fact that happens to match.
+      if (noIdea) return;
+      checks.cancelFact();
+      setRead(null);
     }
-    if (!noIdea && card.kind === "card") {
-      const result = await checks.fact({ typed: answer, expected: card.answer, show, tried },
-        PHONE ? undefined : () => ore<Grade | null>("grade", card.id, opt("answer", answer), ...variantOpt(card)));
+    if (!drawing && show && !answer.trim()) setAnswer(checks.firstTry);
+    // ⌘↵ on a blank response does what the disabled Check button does.
+    if (!drawing && !noIdea && !show && !answer.trim()) return;
+    if (!drawing && !noIdea && card.kind === "card") {
+      const result = await checks.fact({ typed: answer, expected: card.answer, show, tried, firstRead: read },
+        PHONE ? undefined : () => ore<Grade | null>("grade", card.id, opt("answer", answer), ...shownOpts(card)));
       if (!result || now.current.phase !== "answer") return;
-      if (result.asked) setRead(result.read);
+      setRead(result.read);
+      setGradeError(result.error ?? null);
       if (result.retry) {
         setTried(true);
-        keepDraft(card, answer, conf, answer);
+        // This is a result for the answer he checked. Keep its revision and
+        // age so the other window's edit still wins if it hasn't saved yet.
+        const key = draftKey(card);
+        if (localAnswers.owns(key)) {
+          const { active, at } = answerDrafts(card);
+          if (active?.text === answer) {
+            localAnswers.set(key, { ...active, firstTry: answer }, at);
+            drafts.sync();
+          }
+        }
         line.current?.focus({ preventScroll: true });
         line.current?.select();
         return;
@@ -489,13 +672,13 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       checks.cancelFact();
       if (answerBar && card.kind === "card") setSkippedFact(answer.trim());
       setAnswer("");
-      setConf(1);
+      setConf(undefined); // No idea makes no confidence claim, as in Finish.
     }
     setPhase("checked");
     sfx("tap");
     shownAnswerAt.current = Date.now();
     loadPassage(card);
-    if (card.kind !== "prompt") return;
+    if (drawing || card.kind !== "prompt") return;
     if (noIdea) {
       setMarks(card.rubric.map(() => false));
       return;
@@ -510,7 +693,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     setGradeError(null);
     setMarks(null);
     setRemark(false);
-    const result = await checks.explain(card.rubric.length, () => ore<Grade>("grade", card.id, opt("answer", answer), ...variantOpt(card)));
+    const result = await checks.explain(card.rubric.length, () => ore<Grade>("grade", card.id, opt("answer", answer), ...shownOpts(card)));
     if (!result) return;
     if (result.grade) {
       setGrade(result.grade);
@@ -530,8 +713,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
    *  and its source and Open in source stay (D446). */
   const passageRepeats = !!passage && passage.quotes.length === 1 && addsNothing(passage.quotes[0]!.text, card?.answer ?? "");
 
-  const suggested = card && phase === "checked" ? suggestedRating({
-    kind: card.kind, answer, expected: card.answer, read, tried, grade, failed: !!gradeError, inHead, marks, remark, cued,
+  const suggested = card && phase === "checked" && !drawing ? suggestedRating({
+    kind: card.kind, answer, expected: card.answer, rubric: card.rubric, read, tried, grade, failed: !!gradeError, inHead, marks, remark, cued,
   }) : undefined;
   // The mole after a miss (D363): one wave, on the session's first miss only, once the answer has
   // settled. After that he sits quiet in his corner; a wave at every miss would be a nag.
@@ -569,34 +752,24 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   );
   /** An exercise with something to hint from (D358): an Explain's first key point, a Fact's answer. */
   const hints = card ? cueLevels(cueSource(card)) : 0;
-  const earlier = card && phase === "answer" && !tried && !answer.trim() ? answerDrafts(card).earlier : undefined;
+  const earlier = card && phase === "answer" && !tried && !drawing && !answer.trim() ? answerDrafts(card).earlier : undefined;
   const earlierLine = card && earlier && (
     <div className="review-draft">
       <span id="review-draft-status">Your earlier answer was set aside.</span>
       <button className="quiz-ghost" aria-label="Restore earlier answer" onClick={() => {
         const asked = askedOf(card);
-        const { active, at } = answerDrafts(card);
-        const before = { ...active, text: "", conf, asked, earlier };
-        const restored = { text: earlier.text, conf: earlier.conf, asked };
-        const showingAnswer = () => {
-          const current = now.current;
-          return root.current && current.phase === "answer" && current.card?.id === card.id && askedOf(current.card) === asked;
-        };
-        void change(notify, {
-          message: "Restore earlier answer",
-          kind: "quiet",
-          show: (on) => {
-            if (!showingAnswer()) return;
-            const draft = on ? restored : before;
-            setAnswer(draft.text);
-            setConf(draft.conf);
-            setAskSure(on ? false : askSure);
-            (card.kind === "prompt" ? field.current : line.current)?.focus({ preventScroll: true });
-          },
-          write: async (on) => {
-            drafts.set(card.id, on ? restored : before, on ? undefined : active ? at : earlier.at);
-          },
-          settled: () => { if (showingAnswer()) draw(); },
+        const restored = { revision: ulid(), text: earlier.text, conf: earlier.conf, drawing: earlier.drawing, drawingOpen: earlier.drawingOpen,
+          cued: Math.max(cued, hintCount(earlier)) || undefined, firstTry: earlier.firstTry, asked };
+        void localAnswers.restore(draftKey(card), restored, notify, (on, previous) => {
+          // Undo also retires this restored answer's comparison, even after
+          // closing Review. A different answer has a different revision.
+          if (!on) {
+            // Hints taken after Restore stay with that answer through Redo.
+            restored.cued = hintCount(previous) || undefined;
+            checkedKept.sync();
+            if (checkedKept.get(card.id)?.revision === restored.revision) checkedKept.delete(card.id);
+          }
+          for (const show of restoredAnswers) show(card.id, asked, on ? restored : response);
         });
       }}>
         Restore
@@ -613,13 +786,25 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   const answerBar = !PHONE && !quick;
   const shortcut = (id: KeyId) => {
     if (!answerBar) return null;
-    const key = id === "finish" && card?.kind === "card" && answer.trim() ? "↵" : label(keymap[id]);
+    const key = id === "finish" && card?.kind === "card" && !drawingOpen && answer.trim() ? "↵" : label(keymap[id]);
     return key ? <kbd aria-hidden="true">{key}</kbd> : null;
   };
   // No ⌘Z for a hint: what it showed can't be unseen, so taking it back would only hide that he saw it.
+  const takeHint = () => {
+    if (!card || cued >= hints) return;
+    const next = cued + 1;
+    setCued(next);
+    // A hint can precede the first word. Like a timer tick it cannot renew
+    // an existing answer's age or replace an edit in the other window.
+    const key = draftKey(card);
+    if (!localAnswers.owns(key)) return;
+    const { active, at, earlier } = answerDrafts(card);
+    const draft = active ?? { ...response, asked: askedOf(card), earlier };
+    localAnswers.set(key, { ...draft, cued: next }, active ? at : undefined);
+  };
   const hintButton = cued < hints && (
     <Hint text={cued ? "Another hint" : "A hint: the first letters"} keys="hint" side="top">
-      <button className="quiz-ghost" onClick={() => setCued(cued + 1)}>
+      <button tabIndex={0} className="quiz-ghost" onClick={takeHint}>
         {cued ? "More" : "Hint"}{shortcut("hint")}
       </button>
     </Hint>
@@ -641,14 +826,14 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     const after = momentFor(card.history, rating as 1 | 2 | 3 | 4, { sure: conf === 3, remix: !!card.variant });
     const color = entry ? skillOf(entry.skills[0] ?? "").color : undefined;
     void s.rate({
-      card, rating, conf, answer, grade: grade ?? read, inHead, cued, retried: tried && answer.trim() !== checks.firstTry.trim(),
+      card, rating, conf, answer, drawing, grade: drawing ? null : grade ?? read, inHead, cued, retried: tried && (!!drawing || answer.trim() !== checks.firstTry.trim()),
       noteSeen: !moment,
       saved: () => {
         tick.rate();
         // An everyday rating leaves a moment still showing to run its time.
         if (after) setMoment({ ...after, n: Date.now(), color });
-        drafts.delete(card.id);
-        checkedKept.delete(card.id);
+        localAnswers.clear(draftKey(card));
+        localChecks.clear(card.id);
       },
     });
   };
@@ -656,8 +841,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   /** What he has on screen, for ⌘Z after a Later. An Explain answer still being checked comes back to check
    *  again (that grade is dropped as it moves on), with what he typed and how sure he was. */
   const shownNow = (c: CardFull): Shown => {
-    const base = { card: c, answer, skippedFact, conf, cued, tried, firstTry: checks.firstTry, read };
-    if (phase !== "checked" || (c.kind === "prompt" && !inHead && !marks && !gradeError))
+    const base = { card: c, answer, drawing, drawingOpen, skippedFact, conf, cued, tried, firstTry: checks.firstTry, read };
+    if (phase !== "checked" || (c.kind === "prompt" && !drawing && !inHead && !marks && !gradeError))
       return { ...base, phase: "answer", inHead: false, grade: null, marks: null, remark: false, gradeError: null, passage: null, quoteAt: 0, passageGone: null, asking: false };
     // Ask open (D192): it comes back open, its chat kept as closing and opening it keeps it.
     return { ...base, phase: "checked", inHead, grade, marks, remark, gradeError, passage, quoteAt, passageGone, asking };
@@ -667,20 +852,35 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   useEffect(() => {
     if (!card || card.id !== entry?.id || phase === "edit") return;
     const shown = shownNow(card);
-    if (shown.phase !== "checked") return checkedKept.delete(card.id);
+    if (shown.phase !== "checked") return localChecks.clear(card.id);
     const { card: _c, passage: _p, passageGone: _g, quoteAt: _q, asking: _a, ...rest } = shown;
-    checkedKept.set(card.id, { asked: checkedOf(card), shown: rest });
-  }, [card, entry, phase, answer, skippedFact, conf, cued, tried, read, inHead, grade, marks, remark, gradeError]); // eslint-disable-line react-hooks/exhaustive-deps
+    // A delayed grade must not replace a comparison of a newer answer.
+    const key = draftKey(card);
+    if (!localAnswers.owns(key)) return;
+    const asked = checkedOf(card);
+    const revision = comparisonRevision(localAnswers.last(key)) ?? null;
+    if (!localChecks.owns(card.id)) {
+      // Only a fresh answer can replace the other window's comparison. A
+      // second grade of the same answer would drop his manual corrections.
+      const other = checkedKept.get(card.id);
+      if (other?.asked !== asked || other.revision === revision) return;
+    }
+    // Reopening the same comparison in Quick Quiz is a read. A new timestamp
+    // would make Review discard the next correction to its own key points.
+    const previous = localChecks.last(card.id);
+    const next = { asked, token: card.shown, revision, shown: rest };
+    if (!previous || JSON.stringify(previous) !== JSON.stringify(next)) localChecks.set(card.id, next);
+  }, [card, entry, phase, answer, drawing, drawingOpen, skippedFact, conf, cued, tried, read, inHead, grade, marks, remark, gradeError]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Later (D192): the session puts it off; this is the exercise as he has it, kept for ⌘Z. None while it loads or its editor is open.
   // `answered`: he typed an answer or it was checked, so ⌘Z on its rating brings it back as it is (review-session.ts).
-  shownNowRef.current = () => (card && card.id === entry?.id && phase !== "edit" ? { id: card.id, shown: shownNow(card), answered: phase === "checked" && (!!answer.trim() || !!grade || !!marks) } : null);
-  const later = () => s.later();
+  shownNowRef.current = () => (card && card.id === entry?.id && phase !== "edit" ? { id: card.id, shown: shownNow(card), answered: phase === "checked" && (!!answer.trim() || !!drawing || !!grade || !!marks) } : null);
+  const later = () => { if (!invalidLabel()) s.later(); };
 
   const retire = async () => {
     if (!card) return;
     // What he typed goes with it.
-    if (await s.retire(card, entry?.state === "draft")) (drafts.delete(card.id), checkedKept.delete(card.id));
+    if (await s.retire(card, entry?.state === "draft")) (drafts.delete(draftKey(card)), checkedKept.delete(card.id));
   };
 
   /** B, Bad version (D66): drops the remix without logging a review and shows the original. */
@@ -731,10 +931,28 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     dropAhead();
     const saved = await ore<CardFull>("card", "set", c.id, ...changed, ...(ai !== undefined ? [opt("ai", JSON.stringify(ai))] : []), ...variantOpt(c));
     const s = now.current;
-    setCard((cur) => (cur?.id === c.id ? saved : cur));
+    // A deliberate rewording keeps this attempt, including its draft and expiry.
+    // Never replace a separate answer that another window has already started.
+    if (s.card?.id === c.id && question !== from.question && s.card.question !== saved.question
+        && askedOf(s.card, saved.question) === askedOf(saved)) {
+      const key = draftKey(s.card);
+      const draft = drafts.get(key), at = drafts.at(key);
+      if (draft && localAnswers.unchanged(key) && !drafts.get(draftKey(saved))) {
+        localAnswers.clear(key);
+        localAnswers.set(draftKey(saved), { ...draft, asked: askedOf(saved) }, at);
+      }
+    }
+    setCard((cur) => {
+      if (cur?.id !== c.id) return cur;
+      // Only a deliberate rewording here (including Undo) changes the prompt.
+      // A move of the hidden region elsewhere also belongs to a different attempt.
+      const prompt = question === from.question ? cur.question : saved.question;
+      return askedOf(cur, prompt) === askedOf(saved) ? saved
+        : { ...saved, question: prompt, figure: cur.figure, figure_file: cur.figure_file, shown: "changed" };
+    });
     // New key points: the AI's grade was for the old ones, so it goes (and one still on its way). A point
     // whose words stayed keeps its mark; a changed one waits for his. "No idea" still missed them all.
-    if (rubric && s.card?.id === c.id && s.phase !== "answer" && saved.rubric.join("\n") !== s.card.rubric.join("\n")) {
+    if (rubric && !s.drawing && s.card?.id === c.id && s.phase !== "answer" && saved.rubric.join("\n") !== s.card.rubric.join("\n")) {
       const noIdea = !s.answer.trim() && !s.inHead;
       const marked = new Map(s.card.rubric.map((p, i) => [p, s.marks?.[i]]));
       checks.edited();
@@ -785,20 +1003,18 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     setPhase("checked");
   };
 
-  const pickSure = (n: number) => {
+  // While a Fact is being read or retried, its status replaces both the choices and their shortcuts.
+  const showFactStatus = card?.kind === "card" && (reading || (tried && !drawing));
+  const pickSure = (n: number | undefined) => {
     setConf(n);
-    if (card) keepDraft(card, answer, n);
-    if (askSure) {
-      setAskSure(false);
-      // Check (or reveal for an in-head answer) with the confidence just picked.
-      setTimeout(() => document.getElementById(pending.current === "head" ? "review-head" : "review-check")?.click());
-    }
+    if (card) keepDraft(card, { ...response, conf: n }, "controls");
   };
 
   // A later check-in has no session to finish. Release the old handler on unmount.
   useImperativeHandle(leave, () => () => s.finish(false), [s]);
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
   keyRef.current = (e: KeyboardEvent) => {
+    if (e.target instanceof Element && e.target.closest("[data-answer-drawing]")) return;
     const was = lastKey.current;
     if (!e.repeat) lastKey.current = e.key;
     // WebKit can clear isComposing on the confirmation key; 229 still belongs to the IME.
@@ -833,8 +1049,9 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     // Enter on a focused control (Again, Edit card, Open in source, Undo) is that control's; Enter's
     // shortcuts below are for the Review surface itself.
     const onSurface = e.target === root.current || e.target === document.body;
-    // A held ↵ gave the last rating once; its repeats never press Done (focused) or Try again.
-    if ((end || !card) && e.key === "Enter" && e.repeat) return e.preventDefault();
+    // WebKit clicks the focused button on each repeat. Holding Return must never
+    // confirm a rating over a miss or press Done or Try again on the next screen.
+    if (e.key === "Enter" && e.repeat && (end || !card || (e.target instanceof Element && e.target.closest(".review button")))) return e.preventDefault();
     if (end) {
       if (e.key === "Enter" && onSurface) {
         e.preventDefault();
@@ -876,19 +1093,19 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       if (is(e, "hint") && hints > 0) {
         e.preventDefault();
         // A held ⌘' gives one hint, never both at once.
-        if (!e.repeat && cued < hints) setCued(cued + 1);
+        if (!e.repeat) takeHint();
       } else if (is(e, "no-idea")) {
         e.preventDefault();
-        void check(!tried, tried);
+        if (!e.repeat && !drawing) void check(!tried, tried);
       } else if (is(e, "in-head") && card.in_head_ok) {
         e.preventDefault();
-        answerInHead();
+        if (!e.repeat) answerInHead();
       } else if (is(e, "finish")) {
         e.preventDefault();
-        void check();
-      } else if (!inTextField(e) && digit !== null && digit <= 3) {
+        if (!e.repeat) void check();
+      } else if (!showFactStatus && !inTextField(e) && digit !== null && digit <= 3) {
         e.preventDefault();
-        pickSure(digit);
+        if (!e.repeat) pickSure(digit);
       }
       return;
     }
@@ -928,15 +1145,28 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   // and a generous Good here costs the memory the gem stands for.
   const gemNow = card?.kind === "card" ? undefined : card?.history?.gem?.kind;
   const gemShown = gemNow === "ready" ? "rough" : gemNow;
+  const scored = card && marks ? requiredMarks(card.rubric, marks) : [];
   const sureMiss = phase === "checked" && conf === 3 && suggested !== undefined && suggested <= 2;
   // The four ratings and the warning an unexpected one gets (D237). They are the bottom bar once the answer is
   // shown, on the Mac and the iPhone (D364, F887): nothing that loads above them, the passage first, can move them.
   const rateRow = phase === "checked" && card && entry && !end && (
     <>
-      <div className="review-rate" role="group" aria-label="How well did you remember it?" onMouseLeave={() => setPreview(undefined)} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setPreview(undefined)}>
+      <div className="review-rate" role="group" aria-label="How well did you remember it?"
+        onMouseLeave={(e) => {
+          // Leaving a hover puts the dot back on the rating Enter would press, if there is one.
+          const focused = e.currentTarget.querySelector<HTMLButtonElement>("button:enabled:focus");
+          setPreview(focused ? Number(focused.value) : undefined);
+        }}
+        onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setPreview(undefined)}
+      >
         {RATINGS.map((r, i) => (
           <Hint key={r} text={<>{i + 1 === suggested ? `${r}, suggested` : r} <kbd>{i + 1}</kbd>{i + 1 === suggested && <kbd>↵</kbd>}</>} side="top">
-            <button className={`rate-${i + 1}${i + 1 === suggested ? " suggested" : ""}`} data-armed={guard === i + 1 || undefined} disabled={busy} onClick={() => void rate(i + 1)} onMouseEnter={() => setPreview(i + 1)} onFocus={() => setPreview(i + 1)}>
+            <button tabIndex={0} value={i + 1} className={`rate-${i + 1}${i + 1 === suggested ? " suggested" : ""}`}
+              data-armed={guard === i + 1 || undefined} data-preview={preview === i + 1 || undefined}
+              disabled={busy} onClick={() => void rate(i + 1)} onFocus={() => setPreview(i + 1)}
+              // A mouseenter can just mean Easy replaced No idea under a still pointer.
+              onPointerMove={(e) => e.pointerType !== "touch" && preview !== i + 1 && setPreview(i + 1)}
+            >
               <span className="rate-dot" aria-hidden="true" />
               {r}
             </button>
@@ -945,7 +1175,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       </div>
       {guard !== undefined && (
         <p className="review-guard" role="status">
-          {marks?.some((m) => m === false) ? missedOf(marks) : "This one is down as a miss."} Press {RATINGS[guard - 1]} again to keep it.
+          {scored.some((m) => m === false) ? missedOf(scored) : "This one is down as a miss."} Press {RATINGS[guard - 1]} again to keep it.
         </p>
       )}
     </>
@@ -955,58 +1185,64 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   // window instead of over an empty lower half. The iPhone and the quick quiz keep them under the answer: on the
   // phone the keyboard covers the foot of the screen, and the quick quiz's window is too short for two bars.
   const comparison = answer.trim() || (answerBar && skippedFact);
-  const directAnswer = answerBar && card?.kind === "card" && !comparison;
+  const directAnswer = answerBar && card?.kind === "card" && !comparison && !drawing;
   const controls = phase === "answer" && card && (
     <>
-      {card.kind === "card" && reading ? (
-        <p className="review-retry" id="review-retry" role="status">Reading your answer…</p>
-      ) : card.kind === "card" && tried ? (
-        // How sure he was is already said: the second try asks only for the answer.
-        <p className="review-retry" id="review-retry" role="status">Not a match. One more try.</p>
+      {showFactStatus ? (
+        <p className="review-retry" id="review-retry" role="status">{reading ? "Reading your answer…" : "Not a match. One more try."}</p>
       ) : (
         <>
-          <div className={`quiz-label${askSure ? " ask" : ""}`} id="review-sure">
-            {askSure ? SURE_FIRST : "How sure are you?"}
-          </div>
-          <Sure refEl={sureRef} conf={conf} onPick={(n) => (conf === n ? (setConf(undefined), keepDraft(card, answer)) : pickSure(n))} />
+          <div className="quiz-label" id="review-sure">How sure are you?</div>
+          <Sure conf={conf} onPick={(n) => pickSure(conf === n ? undefined : n)} />
         </>
       )}
       <div className="review-foot">
-        {card.kind === "prompt" && card.in_head_ok && (
+        {!drawing && card.kind === "prompt" && card.in_head_ok && (
           <Hint text="Answered in my head" keys="in-head" side="top">
-            <button id="review-head" className="quiz-ghost" onClick={answerInHead}>
+            <button tabIndex={0} id="review-head" className="quiz-ghost" onClick={answerInHead}>
               In my head{shortcut("in-head")}
             </button>
           </Hint>
         )}
         {hintButton}
-        <Hint text={tried ? "Show the answer" : "No idea"} keys="no-idea" side="top">
-          <button className="quiz-ghost" onClick={() => void check(!tried, tried)}>
+        {!drawing && <Hint text={tried ? "Show the answer" : "No idea"} keys="no-idea" side="top">
+          <button tabIndex={0} className="quiz-ghost" onClick={() => void check(!tried, tried)}>
             {tried ? "Show answer" : "No idea"}{shortcut("no-idea")}
           </button>
-        </Hint>
+        </Hint>}
         {answerBar && (
           <Hint text="Later: at the end of this session" keys="later" side="top">
-            <button className="quiz-ghost" onClick={later}>
+            <button tabIndex={0} className="quiz-ghost" onClick={later}>
               Later{shortcut("later")}
             </button>
           </Hint>
         )}
-        <Hint text="Check your answer" keys="finish" side="top">
-          <button id="review-check" className="pill-btn quiz-go" disabled={!answer.trim()} onClick={() => void check()}>
-            Check{shortcut("finish")}
+        <Hint text={drawing ? "Compare with the example" : "Check your answer"} keys="finish" side="top">
+          <button tabIndex={0} id="review-check" className="pill-btn quiz-go" disabled={!drawing && !answer.trim()} onClick={() => void check()}>
+            {drawing ? "Compare" : "Check"}{shortcut("finish")}
           </button>
         </Hint>
       </div>
     </>
   );
+  const spokenStep = staleCheck ? gradeError
+    : card?.kind === "card" ? "Rate your recall."
+    : gradeError ? `${PHONE && gradeError !== KEY_POINTS_CHANGED ? "Checking answers runs on your Mac for now." : gradeError} Mark what you got, then rate your recall.`
+    : "";
+  const spoken = card && !end && queue?.length ? [
+    `Exercise ${done + 1}`,
+    card.question.replace(/_{4,}/g, "blank"),
+    ...(phase === "checked" ? [`Answer: ${card.answer}`, spokenStep] : []),
+    scored.some((m) => m !== undefined) ? `Marked ${scored.filter(Boolean).length} of ${count(scored.length, "key point")}` : "",
+  ].filter((text): text is string => !!text).map(text => /[\p{Sentence_Terminal}…]["'”’»)]*\s*$/u.test(text) ? text : text + ".").join(" ") : "";
   const quickGoalLabel = start ? `${minutes(start.active_ms + s.activeMs, start.goal_ms)} of ${start.goal_minutes} minutes today` : "";
 
   return (
     // A full-window sheet: Tab and ⇧Tab stay on the card, never in the hidden app behind it. Let go while a
     // layer sits over it (⌘K, ⌘/) or it is paused on a source, so that layer owns focus and Esc.
     <Trap off={paused || under}>
-    <div className="review" ref={root} tabIndex={-1} role="dialog" aria-modal={!paused} aria-label="Review" hidden={paused} data-gives-back="" data-done={done} data-steps={done + left}>
+    <div className="review" ref={root} onPointerDownCapture={protectTap} onClickCapture={protectTap}
+      tabIndex={-1} role="dialog" aria-modal={!paused} aria-label="Review" hidden={paused} data-gives-back="" data-done={done} data-steps={done + left}>
       <div className="review-head" data-tauri-drag-region>
         {moment && !end && (
           // D271: a chip in the head bar, clear of the question and of every button he presses.
@@ -1073,9 +1309,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       </div>
 
       {/* VoiceOver hears each new card and the key points as marked (by the AI, or by him), not only the end screen. */}
-      <div className="sr-only" aria-live="polite">
-        {card && !end && queue?.length ? `Exercise ${done + 1}. ${card.question.replace(/_{4,}/g, "blank")}${phase === "checked" ? (card.kind === "card" ? `. Answer: ${card.answer}. Rate your recall.` : `. Answer: ${card.answer}.${gradeError ? ` ${PHONE && gradeError !== KEY_POINTS_CHANGED ? "Checking answers runs on your Mac for now." : gradeError} Mark what you got, then rate your recall.` : ""}`) : ""}${marks?.some((m) => m !== undefined) ? `. Marked ${marks.filter(Boolean).length} of ${marks.length} key points` : ""}` : ""}
-      </div>
+      <div className="sr-only" aria-live="polite">{spoken}</div>
       <div className="review-body">
         {error && (
           <p className="err" role="alert">
@@ -1148,61 +1382,64 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
             )}
             {card.figure && card.figure_file && phase !== "edit" && <Occluded file={card.figure_file} box={card.figure.box} shown={phase === "checked"} />}
 
-            {phase === "answer" && card.kind === "prompt" && (
+            {phase === "answer" && (
               <>
                 {cueLine}
-                <Grow
-                  ref={field}
-                  // In the empty answer field there is no text to undo, so ⌘Z walks the app history.
-                  data-app-undo={answer ? undefined : ""}
-                  className="field quiz-answer"
-                  aria-label="Your answer"
-                  aria-describedby={earlier ? "review-draft-status" : undefined}
-                  placeholder="In your own words…"
-                  value={answer}
-                  onChange={(e) => {
-                    setAnswer(e.target.value);
-                    keepDraft(card, e.target.value, conf);
-                  }}
-                />
+                <div className="review-response" data-drawing={drawingOpen || undefined} data-tried={tried && !drawingOpen || undefined}>
+                  {card.kind === "prompt" ? (
+                    <Grow
+                      ref={field}
+                      hidden={drawingOpen}
+                      data-app-undo={answer ? undefined : ""}
+                      className="field quiz-answer"
+                      aria-label="Your answer"
+                      aria-describedby={earlier ? "review-draft-status" : undefined}
+                      placeholder="Your answer"
+                      value={answer}
+                      onChange={e => typeAnswer(e.target.value)}
+                    />
+                  ) : (
+                    <input
+                      ref={line}
+                      hidden={drawingOpen}
+                      data-app-undo={answer ? undefined : ""}
+                      className="field quiz-answer quiz-answer-line"
+                      data-tried={tried || undefined}
+                      aria-label="Your answer"
+                      aria-describedby={showFactStatus ? "review-retry" : earlier ? "review-draft-status" : undefined}
+                      readOnly={reading}
+                      placeholder="Your answer"
+                      autoComplete="off"
+                      autoCorrect="off"
+                      autoCapitalize="off"
+                      spellCheck={false}
+                      enterKeyHint="done"
+                      value={answer}
+                      onChange={e => typeAnswer(e.target.value)}
+                      onKeyDown={e => {
+                        if (e.key !== "Enter" || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
+                        e.preventDefault();
+                        // An empty line is No idea unless he drew his answer or is on a second try.
+                        if (!e.repeat) void check(!drawing && !tried && !answer.trim(), tried);
+                      }}
+                    />
+                  )}
+                  {/* Keep both inputs mounted. Changing how he answers must preserve native text Undo and pad history. */}
+                  <div hidden={!drawingOpen}>
+                    <DrawingPad value={drawing} disabled={reading || busy || !drawingOpen} onChange={next => {
+                      setDrawing(next);
+                      keepDraft(card, { ...response, drawing: next });
+                    }} />
+                  </div>
+                  <ToggleGroup.Root type="single" aria-label="Answer with" className="review-modes"
+                    value={drawingOpen ? "Draw" : "Text"} disabled={reading || busy} onFocus={focusPicked}
+                    onValueChange={value => { if (value) chooseMode(value === "Draw"); }}>
+                    <AnswerMode draw={false} included={drawingOpen && !!answer.trim()} />
+                    <AnswerMode draw included={!drawingOpen && !!drawing} />
+                  </ToggleGroup.Root>
+                </div>
                 {earlierLine}
-                {!answerBar && controls}
-              </>
-            )}
-
-            {phase === "answer" && card.kind === "card" && (
-              <>
-                {/* D359: a Fact is typed too, so recognising the answer can't pass for recalling it.
-                    One line, as a short answer is; ↵ checks, and ↵ on an empty box is No idea. */}
-                {cueLine}
-                <input
-                  ref={line}
-                  data-app-undo={answer ? undefined : ""}
-                  className="field quiz-answer quiz-answer-line"
-                  data-tried={tried || undefined}
-                  aria-label="Your answer"
-                  aria-describedby={tried || reading ? "review-retry" : earlier ? "review-draft-status" : undefined}
-                  readOnly={reading}
-                  placeholder="Your answer…"
-                  autoComplete="off"
-                  autoCorrect="off"
-                  autoCapitalize="off"
-                  spellCheck={false}
-                  enterKeyHint="done"
-                  value={answer}
-                  onChange={(e) => {
-                    setAnswer(e.target.value);
-                    keepDraft(card, e.target.value, conf);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key !== "Enter" || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
-                    e.preventDefault();
-                    // On a second try an emptied box shows the answer, with his first try as his.
-                    void check(!tried && !answer.trim(), tried);
-                  }}
-                />
-                {earlierLine}
-                {!answerBar && controls}
+                {quick ? <div className="answer-row">{controls}</div> : !answerBar && controls}
               </>
             )}
 
@@ -1212,11 +1449,12 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                 {!inHead && !directAnswer && (
                   <div className="review-part">
                     <div className="quiz-kicker">Your answer</div>
-                    <p className="quiz-yours">{comparison ? <Evidence answer={comparison} quote={shownQuote} /> : <span className="quiz-faint">No idea</span>}</p>
+                    {(comparison || !drawing) && <p className="quiz-yours">{comparison ? <Evidence answer={comparison} quote={shownQuote} /> : <span className="quiz-faint">No idea</span>}</p>}
+                    {drawing && <DrawingPicture value={drawing} />}
                   </div>
                 )}
                 <div className="review-part" data-part="answer" data-direct={directAnswer || undefined}>
-                  {!directAnswer && <div className="quiz-kicker">Answer</div>}
+                  {!directAnswer && <div className="quiz-kicker">{drawing ? "Example answer" : "Answer"}</div>}
                   <div className="review-answer"><ExerciseText text={card.answer} dir={card.source_dir} /></div>
                 </div>
                 {card.kind === "prompt" && card.rubric.length > 0 && (
@@ -1228,7 +1466,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                         const quote = quoteFor(i);
                         return (
                           <li key={i} className={mark === false ? "missed" : mark ? "got" : ""} onMouseEnter={() => setHoverPoint(i)} onMouseLeave={() => setHoverPoint(null)}>
-                            {marks ? (
+                            {drawing ? <span className="quiz-mark" aria-hidden="true">•</span> : marks ? (
                               <Hint text={mark ? "Mark as missed" : "Mark as got"}>
                                 <button
                                   className="quiz-mark"
@@ -1251,11 +1489,13 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                     </ul>
                   </>
                 )}
-                {card.kind === "prompt" && !marks && !gradeError && (
+                {card.kind === "prompt" && !drawing && !marks && !gradeError && (
                   <p className="loading review-grading"><Working stage="check" label="Checking your answer…" slow="This can take about 20 seconds." long="You can compare it with the answer and rate it yourself." /></p>
                 )}
                 {grade?.feedback && <div className="review-feedback"><ExerciseText text={grade.feedback} /></div>}
-                {gradeError && PHONE ? (
+                {staleCheck ? (
+                  <p className="review-grade-failed">{gradeError}</p>
+                ) : gradeError && PHONE ? (
                   // The phone can't run the AI that checks answers (D7); a retry would fail the same way.
                   <p className="review-grade-failed">{gradeError === KEY_POINTS_CHANGED ? gradeError : "Checking answers runs on your Mac for now."} Mark what you got.</p>
                 ) : gradeError && (
@@ -1279,13 +1519,13 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                     {passageRepeats ? null : passage.quotes.length > 1 ? (
                       <div className="review-quotes">
                         <Hint text="Previous passage" keys="passage-prev" side="top">
-                          <button aria-label="Previous passage" disabled={quoteAt === 0} onClick={() => setQuoteAt(quoteAt - 1)}>
+                          <button tabIndex={0} aria-label="Previous passage" disabled={quoteAt === 0} onClick={() => setQuoteAt(quoteAt - 1)}>
                             <CaretLeft size={14} weight="bold" aria-hidden="true" />
                           </button>
                         </Hint>
                         <blockquote>{passage.quotes[quoteAt]!.text}</blockquote>
                         <Hint text="Next passage" keys="passage-next" side="top">
-                          <button aria-label="Next passage" disabled={quoteAt === passage.quotes.length - 1} onClick={() => setQuoteAt(quoteAt + 1)}>
+                          <button tabIndex={0} aria-label="Next passage" disabled={quoteAt === passage.quotes.length - 1} onClick={() => setQuoteAt(quoteAt + 1)}>
                             <CaretRight size={14} weight="bold" aria-hidden="true" />
                           </button>
                         </Hint>
@@ -1298,7 +1538,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                         {passage.quotes[quoteAt]?.time && <span className="review-time">{passage.quotes[quoteAt]!.time} · </span>}
                         {passage.title}
                       </span>
-                      <button
+                      <button tabIndex={0}
                         // The session stays open: leaving the source picks it up again on this card.
                         onClick={() => onOpenSource(passage.item, passage.quotes[quoteAt]?.at)}
                       >
@@ -1324,42 +1564,42 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                         <span className="review-gem" tabIndex={0} aria-label={GEM_SAYS[gemShown]}><Gem kind={gemShown} size={18} seam={card.history.gem!.seam} polished={card.history.gem!.polished} /></span>
                       </Hint>
                     )}
-                    <Timeline history={card.history} rating={(preview ?? suggested ?? 3) as Rating} />
+                    <Timeline key={card.id} card={card} history={card.history} rating={(preview ?? suggested ?? 3) as Rating} />
                   </div>
                 )}
                 {!PHONE && <div className="review-tools">
                   {/* The quick quiz window is too small for the mole's panel: there the chat stays under the ratings. */}
                   {quick && <Hint text="Ask about this" keys="ask" side="top">
-                    <button aria-label="Ask about this" aria-pressed={asking} onClick={() => setAsking((v) => !v)}>
+                    <button tabIndex={0} aria-label="Ask about this" aria-pressed={asking} onClick={() => setAsking((v) => !v)}>
                       <ChatCircleDots size={14} aria-hidden="true" />
                     </button>
                   </Hint>}
                   <Hint text="Edit exercise" keys="edit-card" side="top">
-                    <button aria-label="Edit exercise" onClick={edit}>
+                    <button tabIndex={0} aria-label="Edit exercise" onClick={edit}>
                       <PencilSimple size={14} aria-hidden="true" />
                     </button>
                   </Hint>
                   {card.variant && (
                     <Hint text="Bad version: show the original exercise" keys="bad-version" side="top">
-                      <button aria-label="Bad version" disabled={busy} onClick={() => void badVersion()}>
+                      <button tabIndex={0} aria-label="Bad version" disabled={busy} onClick={() => void badVersion()}>
                         <ThumbsDown size={14} aria-hidden="true" />
                       </button>
                     </Hint>
                   )}
                   <Hint text="Later: at the end of this session" keys="later" side="top">
-                    <button aria-label="Later" disabled={busy} onClick={() => later()}>
+                    <button tabIndex={0} aria-label="Later" disabled={busy} onClick={() => later()}>
                       <Clock size={14} aria-hidden="true" />
                     </button>
                   </Hint>
                   {entry.state === "draft" ? (
                     <Hint text="Delete exercise" keys="retire-card" side="top">
-                      <button aria-label="Delete exercise" onClick={() => void retire()}>
+                      <button tabIndex={0} aria-label="Delete exercise" onClick={() => void retire()}>
                         <Trash size={14} aria-hidden="true" />
                       </button>
                     </Hint>
                   ) : (
                     <Hint text="Retire exercise: it won’t come back" keys="retire-card" side="top">
-                      <button aria-label="Retire exercise" onClick={() => void retire()}>
+                      <button tabIndex={0} aria-label="Retire exercise" onClick={() => void retire()}>
                         <Archive size={14} aria-hidden="true" />
                       </button>
                     </Hint>
@@ -1377,7 +1617,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
         <TutorBubble wave={wave} name="Ask about this" label="Ask about this" keys="ask" onOpen={() => setAsking(true)} />
       ))}
       {!end && card && entry && answerBar && controls && <div className="review-bar answer-bar"><div className="answer-row">{controls}</div></div>}
-      {!end && card && entry && (rateRow ? <div className="review-bar">{rateRow}</div> : (!answerBar || phase === "edit") && <KeyFoot phase={phase} kind={card.kind} hint={cued < hints} inHead={!!card.in_head_ok} tried={tried} />)}
+      {!end && card && entry && (rateRow ? <div className="review-bar">{rateRow}</div> : (!answerBar || phase === "edit") && <KeyFoot phase={phase} kind={card.kind} hint={cued < hints} inHead={!!card.in_head_ok} tried={tried} typed={!!answer.trim()} drawing={!!drawing} />)}
     </div>
     </Trap>
   );
@@ -1385,32 +1625,54 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
 
 /** The review footer while he answers or edits: the keys for this step, Raycast's action bar (DESIGN.md). Once the
  *  answer is shown the Mac's bar is the four ratings instead (D364); the iPhone shows no key bar. */
-function KeyFoot({ phase, kind, hint, inHead, tried }: { phase: Phase; kind: CardFull["kind"]; hint: boolean; inHead: boolean; tried: boolean }) {
+function KeyFoot({ phase, kind, hint, inHead, tried, typed, drawing }: {
+  phase: Phase; kind: CardFull["kind"]; hint: boolean; inHead: boolean; tried: boolean; typed: boolean; drawing: boolean;
+}) {
   const map = useKeymap();
   const k = (id: KeyId) => label(map[id]);
-  const rows: [string, string][] =
+  const reveal = tried ? "Show answer" : "No idea";
+  const rows: [key: string, what: string, also?: string][] =
     phase === "edit"
       ? [[k("finish"), "Save"], ["Esc", "Cancel"]]
+      : drawing ? [[k("finish"), "Compare"], [k("later"), "Later"], ["Esc", "Leave"]]
       : kind === "prompt"
-        ? // No "1 2 3" here: digits type into the answer; ⌘↵ asks how sure, and then 1–3 work.
+        ? // Digits typed in the field are part of the answer.
           [[k("finish"), "Check"], ...(inHead ? [[k("in-head"), "In my head"] as [string, string]] : []), ...(hint ? [[k("hint"), "Hint"] as [string, string]] : []), [k("no-idea"), "No idea"], [k("later"), "Later"], ["Esc", "Leave"]]
-        : // A Fact's one line (D359): ↵ checks, and on an empty box is No idea.
-          [["↵", "Check"], ...(hint ? [[k("hint"), "Hint"] as [string, string]] : []), [k("no-idea"), tried ? "Show answer" : "No idea"], [k("later"), "Later"], ["Esc", "Leave"]];
+        : // A blank Fact takes No idea, or Show answer on a retry (D359, D372).
+          [
+            typed ? ["↵", "Check"] : ["↵", reveal, k("no-idea")],
+            ...(hint ? [[k("hint"), "Hint"] as [string, string]] : []),
+            ...(typed ? [[k("no-idea"), reveal] as [string, string]] : []),
+            [k("later"), "Later"], ["Esc", "Leave"],
+          ];
   return (
     <div className="review-keys" aria-hidden="true">
-      {rows.map(([key, what]) => (
-        <span key={what}>
-          <kbd>{key}</kbd> {what}
+      {rows.map(([key, what, also]) => (
+        <span key={what} data-compare={what === "Compare" || undefined}>
+          <kbd>{key}</kbd>{also && <kbd>{also}</kbd>} {what}
         </span>
       ))}
     </div>
   );
 }
 
-function Sure({ refEl, conf, onPick }: { refEl: React.RefObject<HTMLDivElement | null>; conf?: number; onPick: (n: number) => void }) {
+function AnswerMode({ draw, included }: { draw: boolean; included: boolean }) {
+  const Icon = draw ? PencilSimple : TextT;
+  const name = draw ? "Draw" : "Text";
+  return (
+    <Hint text={draw ? "Drawing included" : "Text included"} off={!included}>
+      <ToggleGroup.Item value={name} aria-label={name}>
+        <Icon size={16} aria-hidden="true" />{name}
+        {included && <span className="review-filled" aria-hidden="true" />}
+      </ToggleGroup.Item>
+    </Hint>
+  );
+}
+
+function Sure({ conf, onPick }: { conf?: number; onPick: (n: number) => void }) {
   return (
     // One Tab stop, ← → between the three (Radix, as Settings' segmented rows); a click on the one picked picks it again.
-    <ToggleGroup.Root type="single" className="quiz-sure" aria-labelledby="review-sure" ref={refEl} value={conf ? String(conf) : ""} onValueChange={(v) => onPick(v ? Number(v) : conf!)} onFocus={focusPicked}>
+    <ToggleGroup.Root type="single" className="quiz-sure" aria-labelledby="review-sure" value={conf ? String(conf) : ""} onValueChange={(v) => onPick(v ? Number(v) : conf!)} onFocus={focusPicked}>
       {SURE.map((label, i) => (
         <Hint key={label} text={<>{label} <kbd>{i + 1}</kbd></>} side="top">
           {/* Keeps focus in the answer, so on iPhone the keyboard stays up and Check doesn't move under the finger. */}
@@ -1450,12 +1712,12 @@ export function EditCard({ draft, setDraft, points, ok, busy, onSave, onCancel }
       <div className="review-foot">
         {/* While it saves, Esc waits (and so does Cancel), so the hint doesn't promise it. */}
         <Hint text={<>Cancel <kbd>Esc</kbd></>} side="top" off={busy}>
-          <button className="quiz-ghost" aria-disabled={busy || undefined} onClick={() => !busy && onCancel()}>
+          <button tabIndex={0} className="quiz-ghost" aria-disabled={busy || undefined} onClick={() => !busy && onCancel()}>
             Cancel
           </button>
         </Hint>
         <Hint text="Save exercise" keys="finish" side="top">
-          <button className="pill-btn quiz-go" disabled={busy || !ok} onClick={onSave}>
+          <button tabIndex={0} className="pill-btn quiz-go" disabled={busy || !ok} onClick={onSave}>
             Save
           </button>
         </Hint>
@@ -2043,7 +2305,7 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
             </button>
           </Hint>
         )}
-        {!missedOpen && t.due > 0 && (
+        {!missedOpen && end.canContinue && (
           <button className="quiz-ghost" onClick={onAgain}>
             Keep going
           </button>
@@ -2058,10 +2320,6 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
   );
 }
 
-
-/** Check pressed with no confidence picked: the label says what is missing.
- *  Orange alone read as nothing happening (real-use rounds 10 and 13). */
-const SURE_FIRST = "How sure are you? Pick one to check.";
 
 export function Review(props: Parameters<typeof Session>[0]) {
   const session = <Session {...props} />;

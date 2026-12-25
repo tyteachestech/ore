@@ -15,7 +15,7 @@ import { escTaken, Hint } from "./Hint";
 import { onBackdrop, Trap } from "./Trap";
 import { comboOf, inTextField, is, label, rebind, useKeymap } from "./keys";
 import { change, valueChange } from "./change";
-import { ore, opt, PHONE, type SyncHistory, type SyncStatus } from "./ore";
+import { ore, opt, PHONE, type SettingsData as Data, type SyncHistory, type SyncStatus } from "./ore";
 import { cloud } from "./cloud";
 import { MoreButton } from "./Menu";
 import { setSounds, setVoice, useSounds, useVoice } from "./sfx";
@@ -28,12 +28,10 @@ import { errorText, inOrder, kept, load, save, useFocusWhileMounted, useLibraryC
 import { bigger, DEFAULT_SIZE, FONTS, PAGES, setFont, setPage, setSize, setSpacing, setWidth, SIZES, smaller, SPACINGS, useReading, WIDTHS, type Font, type Page, type Spacing, type Width } from "./reading";
 import * as RadioGroup from "@radix-ui/react-radio-group";
 
-type Vendor = "claude" | "codex";
-type Review = { goal_minutes: number; weekdays_only: boolean; new_per_day: number; remix: boolean; plan: string; reminder: string };
-/** `problems`: values in skills.yaml Ore left out for their defaults (a hand edit it can't use). */
-type Job = "tutor" | "grade" | "write" | "ask";
-type JobAi = { ai: Vendor; model: string } | null;
-type Data = { library: string; ai: Vendor; ai_env: string | null; model: string; model_env: string | null; jobs: Record<Job, JobAi>; review: Review; problems?: string[] };
+type Vendor = Data["ai"];
+type Review = Data["review"];
+type Job = keyof Data["jobs"];
+type JobAi = Data["jobs"][Job];
 /** `group`: the heading it sits under in a menu. */
 type Model = { id: string; label: string; description?: string; group?: string };
 
@@ -1267,7 +1265,7 @@ function SelectMenu({ label, value, options, disabled, onChange }: { label: stri
   const current = options.find((o) => o.id === value)?.label ?? value;
   return (
     <DropdownMenu.Root onOpenChange={open}>
-      <DropdownMenu.Trigger ref={button} className="settings-btn settings-select" aria-label={label} disabled={disabled}>
+      <DropdownMenu.Trigger ref={button} className="settings-btn settings-select" aria-label={`${label}, ${current}`} disabled={disabled}>
         <span className="settings-select-label">{current}</span>
         <CaretUpDown size={12} aria-hidden="true" />
       </DropdownMenu.Trigger>

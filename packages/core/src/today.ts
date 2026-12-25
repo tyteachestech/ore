@@ -59,6 +59,9 @@ export interface Strength {
   growing: number;
   ready: number;
   ready_today: number;
+  /** The part of ready and ready_today already in win_back. Count toward the level forecast,
+   *  but show each as a loose gem until it is cut again (D236). */
+  ready_again?: { all: number; today: number };
   new: number;
   win_back: number;
   mended: number;
@@ -114,11 +117,14 @@ export function strength(cards: CardRow[], reviews: Review[], skill: string, w?:
   const ready = live.filter((c) => c.fsrs && !isSolid(c) && nextState(c.fsrs, next(c), 3, c.retention, w, zoneOf(next(c))).stability >= SOLID_DAYS);
   const tonight = new Date(now);
   tonight.setHours(24, 0, 0, 0);
+  const byTonight = (c: CardRow) => new Date(c.fsrs!.due) < tonight;
+  const again = ready.filter((c) => wasSolid.has(c.id));
   return {
     solid: solid.length,
     growing: live.length - solid.length,
     ready: ready.length,
-    ready_today: ready.filter((c) => new Date(c.fsrs!.due) < tonight).length,
+    ready_today: ready.filter(byTonight).length,
+    ...(again.length > 0 && { ready_again: { all: again.length, today: again.filter(byTonight).length } }),
     new: mine.filter((c) => c.state === "draft").length,
     win_back: live.filter((c) => !isSolid(c) && wasSolid.has(c.id)).length,
     mended: solid.filter((c) => fell.has(c.id) && !applied.has(c.id)).length,

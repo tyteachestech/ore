@@ -2,7 +2,8 @@ import { draftAgain, isDrafting } from "./drafting";
 import { rememberToday } from "./ReviewPick";
 import { waiting } from "./Home";
 import { newSession, rated, sfx, warm } from "./sfx";
-import { afterAnswer, lastWin, opt, ore, PHONE, putOff, type CardFull, type ReviewEntry, type ReviewOpening, type ReviewProgress, type Grade, type ReviewResult, type SessionEnd, type Today } from "./ore";
+import type { AnswerDrawing } from "../../../packages/core/src/answer-drawing";
+import { afterAnswer, lastWin, opt, ore, oreWith, PHONE, putOff, type CardFull, type ReviewEntry, type ReviewOpening, type ReviewProgress, type Grade, type ReviewResult, type SessionEnd, type Today } from "./ore";
 import { Stale } from "./history";
 import { errorText, type Forget, type Notify } from "./util";
 
@@ -19,7 +20,10 @@ const ACTIVE_CAP_MS = 3 * 60_000;
 
 /** The session receipt, and today before and after it (for the ring and level-ups). `dig`: a skill ready to be
  *  explained whole (D325), offered once on the end screen; null when none. */
-export type End = { session: SessionEnd; today: Today; before: ReviewProgress | null; dig?: { skill: string; goal: string } | null; /** It crossed midnight: the ring's minutes are the new day's alone, and say so. */ turned?: boolean };
+export type End = { session: SessionEnd; today: Today; canContinue: boolean; before: ReviewProgress | null; dig?: { skill: string; goal: string } | null; /** It crossed midnight: the ring's minutes are the new day's alone, and say so. */ turned?: boolean };
+
+// Redo repeats exactly what he rated, even after the pad and Review have closed.
+type ReviewWrite = { args: string[]; drawing?: string };
 
 /** A rating as he gave it: the exercise, his answer and how sure he was, and the AI's grade if it gave one (D21). */
 export type Answer = {
@@ -27,6 +31,7 @@ export type Answer = {
   rating: number;
   conf?: number;
   answer: string;
+  drawing?: AnswerDrawing;
   grade: Grade | null;
   inHead: boolean;
   /** Hints he took before answering (D358); 0 for none. */
@@ -67,6 +72,7 @@ export const pickArgs = (pick: string[] | null, source?: string) => [...(pick ??
 
 /** The remixed version shown, for the CLI calls that act on it (D66). */
 export const variantOpt = (c: CardFull) => (c.variant ? [opt("variant", c.variant)] : []);
+export const shownOpts = (c: CardFull) => [opt("shown", c.shown), ...variantOpt(c)];
 
 /** Why a session has no cards, honestly: the pick leaves out skills with cards due, or the daily limits hold
  *  new cards back (D65), and only then "nothing is due". */
@@ -183,7 +189,7 @@ export class ReviewSession<S> {
   short = 0;
   /** Active time rated in this session, whatever day it fell on: `activeMs` starts again at midnight. */
   private ratedMs = 0;
-  constructor(private quick = false, private run: typeof ore = ore) {}
+  constructor(private quick = false, private run: typeof ore = ore, private pipe: typeof oreWith = oreWith) {}
 
   /** `draw` runs whenever what the screen draws has changed. */
   watch(draw: () => void) {
@@ -548,13 +554,20 @@ export class ReviewSession<S> {
       }
       // So is the dig a finished session may offer (D325): one skill, of the ones he reviewed; the Mac's mole reads it.
       const dig = quick || source || PHONE ? null : run<{ skill: string; goal: string } | null>("dig", "--ready", ...(pick ?? []).map((s) => opt("skill", s))).catch(() => null);
+      // Keep going reopens this source (including new exercises past the limit), or
+      // the picked skills on the phone. Elsewhere it reopens the whole day. A source
+      // that disappeared meanwhile must never take the receipt down with it.
+      const scope = pickArgs(PHONE ? pick : null, source);
+      const remaining = scope.length
+        ? run<ReviewEntry[]>("due", "--review", "--limit=1", ...scope).then((q) => q.length > 0).catch(() => false)
+        : null;
       // Home draws the Today it last read until a fresh one lands (F125): hand it this one,
       // so Done doesn't show the morning's progress and then push the list down when the goal line appears.
       const today = await run<Today>("today");
       rememberToday(today);
       // Left after midnight: the ring is the new day's, which this session added only what it rated since to.
       if (this.dayTurned()) this.newDay(today, Math.min(this.turnedMs, today.active_ms));
-      this.end = { session: receipt, today, before: this.before, dig: await dig, turned: this.turned };
+      this.end = { session: receipt, today, canContinue: (await remaining) ?? today.due > 0, before: this.before, dig: await dig, turned: this.turned };
       this.changed();
     } catch (e) {
       // The end itself wasn't written: his ratings and minutes are, and Try again ends this same session, so it
@@ -591,22 +604,24 @@ export class ReviewSession<S> {
     let goalClosed = false, saved = false;
     try {
       const elapsed = this.elapsed();
+      const drawing = a.drawing && JSON.stringify(a.drawing);
       await this.ready;
       const args = [
         card.id,
         opt("rating", String(rating)),
-        opt("confidence", String(a.conf ?? 2)),
+        ...(a.conf !== undefined ? [opt("confidence", String(a.conf))] : []),
+        ...(drawing ? ["--drawing"] : []),
         ...(a.answer.trim() ? [opt("answer", a.answer)] : []),
         // The AI's rating goes with its stamp or not at all (D21; the CLI refuses one without the other).
-        ...(a.grade?.ai ? [opt("ai-rating", String(a.grade.rating)), opt("ai-by", `${a.grade.ai.vendor} ${a.grade.ai.model} ${a.grade.ai.prompt_version}`)] : []),
+        ...(!drawing && a.grade?.ai ? [opt("ai-rating", String(a.grade.rating)), opt("ai-by", `${a.grade.ai.vendor} ${a.grade.ai.model} ${a.grade.ai.prompt_version}`)] : []),
         opt("elapsed-ms", String(elapsed)),
-        ...variantOpt(card),
-        ...(a.inHead ? ["--in-head"] : []),
+        ...shownOpts(card),
+        ...(!drawing && a.inHead ? ["--in-head"] : []),
         ...(a.cued ? [opt("cued", String(a.cued))] : []),
         ...(a.retried ? ["--retried"] : []),
         ...(this.session ? [opt("session", this.session.id)] : []),
       ];
-      await this.submit(args, rating, elapsed);
+      await this.submit({ args, drawing }, rating, elapsed);
       saved = true;
       // Its sound, once it is saved: a rating that failed to save is silent.
       rated(rating);
@@ -690,7 +705,7 @@ export class ReviewSession<S> {
 
   /** Writes a rating and moves on. The first time (`again` absent) it goes on the app history, so
    *  ⌘Z takes it back and ⇧⌘Z gives it again: the same rating, answer and time. Throws if the write fails. */
-  private async submit(args: string[], rating: number, elapsed: number, again?: Again) {
+  private async submit({ args, drawing }: ReviewWrite, rating: number, elapsed: number, again?: Again) {
     const { run } = this;
     const was = { queue: this.queue ?? [], done: this.done, activeMs: this.activeMs, off: new Set(this.off), won: this.wonLast, told: this.goalTold };
     // An Undo on the end screen whose reopen failed (F618): open the session again before the next rating. If
@@ -704,7 +719,10 @@ export class ReviewSession<S> {
         args = args.filter((a) => !a.startsWith("--session="));
       }
     }
-    const writing = run<ReviewResult>("review", ...args);
+    const write = (parts: string[]) => drawing
+      ? this.pipe<ReviewResult>(drawing, "review", ...parts)
+      : run<ReviewResult>("review", ...parts);
+    const writing = write(args);
     this.ratingWrite = writing;
     const r = await writing.finally(() => { if (this.ratingWrite === writing) this.ratingWrite = null; });
     this.reviewed++;
@@ -723,8 +741,8 @@ export class ReviewSession<S> {
         (): Promise<unknown> => (this.mounted && this.undoRated(ts)) || run("review", id, opt("undo", ts)).then(() => this.screen.onLogged?.(), staleIfGone),
         // Given again after Review closed: its session has ended, so the rating goes in with none.
         (): Promise<unknown> =>
-          (this.mounted && this.redoRated(id, args, rating, elapsed, { forget, setTs })) ||
-          run<{ ts: string }>("review", ...args.filter((a) => !a.startsWith("--session="))).then((x) => (setTs(x.ts), this.screen.onLogged?.())),
+          (this.mounted && this.redoRated(id, { args, drawing }, rating, elapsed, { forget, setTs })) ||
+          write(args.filter((a) => !a.startsWith("--session="))).then((x) => (setTs(x.ts), this.screen.onLogged?.())),
       );
     // What he typed and its check go with the step: ⌘Z to change a rating brings them back, never a blank field to
     // type and check again (real-use round 4). One he only revealed comes back unanswered, as Anki's does.
@@ -830,13 +848,13 @@ export class ReviewSession<S> {
     return this.busy ? Promise.reject(new Error("Still saving. Try again in a moment.")) : this.undoRating();
   };
   // ⇧⌘Z right after ⌘Z: that card is showing again, so the rating goes in again and Review moves on.
-  private redoRated(id: string, args: string[], rating: number, elapsed: number, again: Again) {
+  private redoRated(id: string, command: ReviewWrite, rating: number, elapsed: number, again: Again) {
     if (this.end || this.busy || this.queue?.[0]?.id !== id) return null;
     this.setBusy(true);
     // Busy until what follows the rating is under way too: an ending it brings (the goal in the quick quiz, two
     // minutes at their end) begins as the session comes to rest, never a moment after, where a held ⌘Z slipped in
     // ahead of it and was then refused mid-ending (F1220).
-    return this.submit(args, rating, elapsed, again).then(async () => this.flowOn(rating, await this.closes(elapsed))).finally(() => this.setBusy(false));
+    return this.submit(command, rating, elapsed, again).then(async () => this.flowOn(rating, await this.closes(elapsed))).finally(() => this.setBusy(false));
   }
 
   /** A two-minute session (D365) ends itself at the rating, given or given again, that brings its time

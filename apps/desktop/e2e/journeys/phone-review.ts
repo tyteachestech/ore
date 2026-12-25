@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { doubleTap, journey, keyboardUp, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press, settled, slid, swipe, tap, TESTING, until, tapFact, phoneTab } from "../harness";
+import { doubleTap, fits44, journey, keyboardUp, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press, settled, slid, swipe, tap, TESTING, until, tapFact, phoneTab } from "../harness";
 
 // F2059. The phone's commands share a runtime. Confirm
 // that a pending answer leaves the actual queue usable and the buttons reachable.
@@ -188,7 +188,11 @@ journey("phone: Review's confidence labels stay in their buttons at the largest 
     if (spill.length) throw new Error(`a confidence label spills out of its button: ${spill.join("; ")}`);
     const field = page.locator(".phone-full .quiz-answer:visible");
     if (await field.count()) (await tap(page, field), await page.keyboard.type("Retrieval makes the memory stronger."));
+    // F-new-review-confidence-hover. WebKit keeps :hover under the tap until the next touch.
+    const ink = () => sure.evaluate((b) => getComputedStyle(b).color);
+    const before = await ink();
     await tap(page, sure);
+    if (!(await sure.isChecked()) || (await ink()) === before) throw new Error("Think so looks unselected after the tap");
     const check = page.locator(".phone-full button:visible").filter({ hasText: /^Check/ });
     if (await check.count()) await tap(page, check);
     // A short Fact answered wrong gets its second try first (D372): Check again shows the answer.
@@ -244,9 +248,80 @@ journey("phone: a long press on a skill, on Today or in Skills, opens the skill'
   if (await page.getByRole("menuitem", { name: /Delete/ }).count()) throw new Error("Delete skill is on the phone's menu");
   await page.keyboard.press("Escape");
   await phoneTab(page, "Skills");
-  await press(page, page.locator(".phone-skills section button").first());
+  // Even an empty skill briefly mounts Review. Wait for its explanation and for a real
+  // question from a skill with work, so list order and a glimpse of Loading cannot decide this.
+  const skills = page.locator(".phone-skills section");
+  const review = page.getByRole("menuitem", { name: "Review this skill" });
+  await press(page, skills.getByRole("button", { name: "Creator Business", exact: true }));
+  await tap(page, review);
+  await page.locator(".toast").filter({ hasText: "Nothing is due in the skills you picked today." }).waitFor();
+  await press(page, skills.getByRole("button", { name: "AI", exact: true }));
+  await tap(page, review);
+  await page.locator(".phone-full .review .review-q").filter({ hasText: "What distinguishes an agent from a workflow?" }).waitFor();
+}, "phone");
+
+journey("phone: finishing the last exercise of a picked skill leaves Done, even when other skills are due", async (page) => {
+  // Give this page's one due AI exercise two saved answers. The long gap puts the
+  // latest answer under the hollow date, even though they are several days apart.
+  const question = "What distinguishes an agent from a workflow?";
+  await page.evaluate(async ({ root, question }) => {
+    const lib = { root: "/lib" };
+    const { listCards } = await import(`/@fs${root}/packages/core/src/cards.ts`) as typeof import("../../../../packages/core/src/cards");
+    const { recordReview } = await import(`/@fs${root}/packages/core/src/study.ts`) as typeof import("../../../../packages/core/src/study");
+    const id = listCards(lib).find(c => c.question === question)!.meta.id;
+    const past = (days: number) => new Date(Date.now() - days * 86400_000);
+    await recordReview(lib, id, { rating: 3, answer: "My older answer", now: past(2200) });
+    await recordReview(lib, id, { rating: 1, answer: "My recent answer", now: past(2) });
+  }, { root: join(import.meta.dir, "../../../.."), question });
+  await press(page, page.locator('.home-skill[data-id="ai"]'));
   await tap(page, page.getByRole("menuitem", { name: "Review this skill" }));
-  await page.locator(".phone-full .review, .phone-full .empty-state, .phone-full .loading").first().waitFor();
+  const review = page.locator(".phone-full .review");
+  const current = review.locator(".review-q").filter({ hasText: question });
+  await current.waitFor();
+  await review.locator(".quiz-answer:visible").fill("In an agent the model directs its own process and tool use; a workflow follows predefined code paths.");
+  // Leave confidence blank. The example and rating still have to be reachable.
+  await tap(page, review.locator("#review-check"));
+  const sheet = page.getByRole("dialog", { name: /^Past answers/ });
+  const older = sheet.getByText("My older answer");
+  const recent = sheet.getByText("My recent answer");
+  const close = sheet.getByRole("button", { name: "Close", exact: true });
+  const dates = review.locator(".timeline-list").filter({ hasText: "Next" });
+  const track = review.locator(".timeline");
+  const gap = await track.evaluate(el => {
+    const center = (node: Element) => { const r = node.getBoundingClientRect(); return r.x + r.width / 2; };
+    return center(el.querySelector(".next")!) - center([...el.querySelectorAll(".timeline-response i")].at(-1)!);
+  });
+  if (Math.abs(gap) > 4) throw new Error(`expected overlapping review dates, got ${gap}px`);
+  await fits44(page, ".timeline-history", "Past answers");
+  await fits44(page, ".timeline-dates", "Dates beside saved answers");
+  await tap(page, track.locator(".next"));
+  await dates.or(sheet).waitFor();
+  if (!(await dates.isVisible())) throw new Error(`tapping the hollow date ${gap}px from an answer opened the answer`);
+  await tap(page, review.getByRole("button", { name: "Past answers" }));
+  await recent.waitFor();
+  // The first arrow lands on the sheet itself. It must work on a control too.
+  await page.keyboard.press("ArrowLeft");
+  await older.waitFor();
+  await close.focus();
+  await page.keyboard.press("ArrowRight");
+  await recent.waitFor();
+  await tap(page, sheet.getByRole("button", { name: "Older answer" }));
+  await older.waitFor();
+  await tap(page, close);
+  await sheet.waitFor({ state: "detached" });
+  await tap(page, track.locator(".timeline-response").first());
+  await older.waitFor();
+  await tap(page, close);
+  await sheet.waitFor({ state: "detached" });
+  await current.waitFor();
+  await tap(page, review.getByRole("button", { name: "Good", exact: true }));
+  const end = review.locator(".review-end");
+  const done = end.getByRole("button", { name: "Done", exact: true });
+  await done.waitFor();
+  if (process.env.ORE_E2E_SHOT) await page.screenshot({ path: process.env.ORE_E2E_SHOT });
+  if (await end.getByRole("button", { name: "Keep going" }).count()) throw new Error("Keep going would reopen the empty skill");
+  await tap(page, done);
+  await page.locator(".home .home-go").waitFor();
 }, "phone");
 
 journey("phone: Undo of Archive course brings back the lessons it archived, not one archived before (F573)", async (page) => {
@@ -524,7 +599,7 @@ journey("phone: Review's ⋯ on an Explain being typed opens over the keyboard's
   await tap(page, page.locator(".review-pick").getByRole("button", { name: "Start review" }));
   await page.locator(".review-q").waitFor();
   const more = page.getByRole("button", { name: "Exercise actions" });
-  const field = page.getByLabel("Your answer");
+  const field = page.getByRole("textbox", { name: "Your answer", exact: true });
   for (let i = 0; i < 10 && !(await field.count()); i++) {
     const was = await page.locator(".review-q").innerText();
     await tap(page, more);
@@ -819,6 +894,25 @@ journey("phone: a skill's note opens again where he was in it, and the Dig's but
   await page.getByLabel("What you remember").fill("Testing beats rereading.");
   const small = await page.locator(".skill-recall").evaluate((root) => [...root.querySelectorAll<HTMLElement>(".skill-recall-close, .skill-recall-foot button")].map((b) => b.getBoundingClientRect()).filter((r) => r.width && r.height < 44).length);
   if (small) throw new Error(`${small} of the Dig's buttons are under 44 pt`);
+  // The header can shrink Close horizontally as the skill and hint grow.
+  await page.evaluate(() => document.documentElement.style.setProperty("--type", String(28 / 17)));
+  await fits44(page, ".skill-recall-close", "Dig's Close with large text");
+  // A draft changes the toolbar's third label. It used to push the row past both screen edges.
+  await tap(page, page.locator(".skill-recall-close"));
+  const tools = page.locator(".phone-skill-tools");
+  const resume = tools.getByRole("button", { name: "Continue Dig" });
+  await resume.waitFor();
+  await slid(page);
+  const outside = await tools.evaluate((bar) => {
+    const box = bar.getBoundingClientRect();
+    return [...bar.querySelectorAll("button")].filter((button) => {
+      const r = button.getBoundingClientRect();
+      return r.left < box.left || r.top < box.top || r.right > box.right || r.bottom > box.bottom || r.right > innerWidth || r.bottom > innerHeight;
+    }).map((b) => b.textContent);
+  });
+  if (outside.length) throw new Error(`large text puts these buttons outside the toolbar: ${outside.join(", ")}`);
+  await tap(page, resume);
+  if (await page.getByLabel("What you remember").inputValue() !== "Testing beats rereading.") throw new Error("Continue Dig lost the draft");
 }, "phone");
 
 journey("phone: ⌘Z pressed while a skill's note slides away undoes the note, not the step before it (real-use round 9)", async (page) => {
@@ -948,8 +1042,50 @@ journey("phone: a tap on an exercise's history line lists each review's rating a
   }
   const line = page.locator(".timeline-tap").first();
   await line.waitFor({ timeout: 3000 });
+  // F-new-phone-history-column. Listing the dates must leave the dots at their full spacing.
+  const track = line.locator(".timeline");
+  const width = () => track.evaluate((el) => el.getBoundingClientRect().width);
+  const before = await width();
+  const dots = await track.locator("i:not(.next)").count();
+  await fits44(page, ".timeline-tap", "Review history");
   await tap(page, line);
-  await page.locator(".timeline-list").filter({ hasText: /(Again|Hard|Good|Easy) · / }).waitFor();
+  const list = page.locator(".timeline-list").filter({ hasText: /(Again|Hard|Good|Easy) · / });
+  await list.waitFor();
+  if (Math.abs(await width() - before) > 1) throw new Error("the dates squeezed the timeline");
+  const text = await list.innerText();
+  const label = await line.getAttribute("aria-label");
+  const next = text.split("\n")[0]!;
+  if (!/^Next .+ if (Again|Hard|Good|Easy) · .+/.test(next) || !label?.includes(next.replace(/^Next/, "next")) || (text.match(/(Again|Hard|Good|Easy) · /g) ?? []).length !== dots + 1) {
+    throw new Error(`expected the active date and ${dots} past reviews. Saw ${text} for ${label}`);
+  }
+  await tap(page, line);
+  if (await list.count() || await line.getAttribute("aria-expanded") !== "false" || await page.locator(".review-memory").innerText()) {
+    throw new Error("dates stayed visible after the history line was closed");
+  }
+  // F-new-phone-history-fold. At the bottom of a short screen the date opened behind the ratings.
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.evaluate(() => document.documentElement.style.setProperty("--type", String(28 / 17)));
+  await fits44(page, ".timeline-tap", "Review history with large text");
+  await tap(page, track.locator(".next"));
+  await list.waitFor();
+  const visible = await list.evaluate((el) => {
+    // F-new-phone-history-wrap. A day number by itself on another line loses its rating.
+    const range = document.createRange();
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+      for (const pair of node.textContent!.matchAll(/(Again|Hard|Good|Easy) · [^,]+/g)) {
+        range.setStart(node, pair.index);
+        range.setEnd(node, pair.index + pair[0].length);
+        if (range.getClientRects().length > 1) throw new Error(`rating and date split across lines: ${pair[0]}`);
+      }
+    }
+    range.selectNodeContents(el);
+    range.setEndBefore(el.querySelector("br")!);
+    const date = range.getBoundingClientRect();
+    const body = el.closest(".review-body")!.getBoundingClientRect();
+    return date.height > 0 && date.top >= body.top && date.bottom <= body.bottom + 1;
+  });
+  if (!visible || !(await list.innerText()).startsWith(next)) throw new Error("tapping the hollow dot did not bring its date into view");
 }, "phone");
 
 journey("phone: after a rating scrolled down a long answer, the next exercise opens at the top of its question (F740)", async (page) => {
@@ -1001,7 +1137,8 @@ journey("phone: back after days away the mole offers two minutes on Today, a 44 
 journey("phone: under an answer longer than the screen the four ratings stay at the foot, and nothing in the page moves them (F887)", async (page) => {
   // The ratings sat in the page after the answer and passage: a long one put them a scroll away, and anything
   // landing above them (the passage, a picture) moved them under his thumb. Every exercise here is made tall.
-  await page.addStyleTag({ content: ".phone-full .review-card::before { content: ''; display: block; flex: none; height: 1400px; order: 1; }" });
+  // The spacer must not take taps from the history line where its 46 pt target reaches below the last row.
+  await page.addStyleTag({ content: ".phone-full .review-card::before { content: ''; display: block; flex: none; height: 1400px; order: 1; pointer-events: none; }" });
   await tap(page, page.getByRole("button", { name: "Start review" }).first());
   await tap(page, page.locator(".review-pick").getByRole("button", { name: "Start review" }));
   const sure = page.getByRole("radio", { name: "Think so" });
@@ -1020,6 +1157,29 @@ journey("phone: under an answer longer than the screen the four ratings stay at 
   for (const b of await rate.locator("button").all()) {
     const h = (await b.boundingBox())!.height;
     if (h < 44) throw new Error(`a rating is ${h} pt tall`);
+  }
+  // F-new-phone-rating-overlap. The end of Again ran into Hard's dot with the largest text.
+  const regular = await rate.locator("button").first().evaluate((b) => parseFloat(getComputedStyle(b).fontSize));
+  await page.setViewportSize({ width: 320, height: 568 });
+  for (const bold of [0, 1]) {
+    await rate.evaluate(async (row, bold) => {
+      document.documentElement.style.setProperty("--type", String(28 / 17));
+      document.documentElement.style.setProperty("--bold", String(bold));
+      const buttons = [...row.querySelectorAll("button")];
+      await document.fonts.ready;
+      for (const button of buttons) {
+        const box = button.getBoundingClientRect();
+        const parts = document.createRange();
+        parts.selectNodeContents(button);
+        const content = parts.getBoundingClientRect();
+        if (box.width < 44 || box.height < 44 || box.left < 0 || box.right > innerWidth ||
+            content.left < box.left - 0.5 || content.right > box.right + 0.5) {
+          throw new Error(`${button.textContent} spans ${content.left}–${content.right} in a button at ${box.left}–${box.right}`);
+        }
+      }
+    }, bold);
+    const large = await rate.locator("button").first().evaluate((b) => parseFloat(getComputedStyle(b).fontSize));
+    if (large < regular * 28 / 17 - 0.1) throw new Error("shrinking the ratings defeated Larger Text");
   }
 }, "phone");
 

@@ -1,5 +1,6 @@
 import { lastKey } from "./input-mode";
 import { useLate, Working } from "./Working";
+import { RetryRead } from "./RetryRead";
 import { isDrafting } from "./drafting";
 import { addedAgain, importHistory } from "./import-actions";
 import { sourceLists } from "./source-rows";
@@ -7,7 +8,7 @@ import { ranked } from "./match";
 import { Eye, Archive, ArrowLeft, ArrowRight, CaretDown, CaretRight, Check, Folder, GraduationCap, Pin, Tick, MagnifyingGlass, QuestionMark, SidebarSimple, X } from "./icons";
 import { ThumbLine } from "./Ring";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { HeadTabs, type HeadTab } from "./HeadTabs";
+import { HeadTabs, type HeadTab, type TabPanel, useTabPanel } from "./HeadTabs";
 import { PixelBook } from "./PixelIcon";
 import { DndContext, useDraggable, useSensor, useSensors, type DragMoveEvent } from "@dnd-kit/core";
 import { RowSensor } from "./drag";
@@ -45,7 +46,7 @@ import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { Boundary } from "./Boundary";
 import { comingBackHome, EmptyStart, Home } from "./Home";
 import { Feed, feedProof, useFirstFollow, type FeedPost, type FoundFeed } from "./Feed";
-import { closeFeedPost } from "./feed-actions";
+import { closeFeedPost, openFeedPost, type FeedOpening, type FeedPreview } from "./feed-actions";
 import { Exercises } from "./Exercises";
 import { dueSkills, lastToday, pickerSkills, rememberToday, ReviewPick } from "./ReviewPick";
 import { Review } from "./Review";
@@ -108,13 +109,13 @@ const added = (iso: string) => {
 
 /** Which sources the list shows, as folder tabs on the list's rule (D226): To read, Done, and Archived once
  *  there is any. The compact skill view keeps its row options in the open tab. */
-function ViewMenu({ status, archived, go, after }: { status: Tab; archived: boolean; go: (s: Tab, focusList?: boolean) => void; after?: ReactNode }) {
+function ViewMenu({ status, archived, go, after, panel }: { panel: TabPanel; status: Tab; archived: boolean; go: (s: Tab, focusList?: boolean) => void; after?: ReactNode }) {
   const views: HeadTab<Tab>[] = [
     { id: "toread", label: "To read", icon: PixelBook, tone: "read", keys: "go-toread" },
     { id: "done", label: "Done", icon: Check, tone: "done", keys: "go-done" },
     ...(archived || status === "archived" ? [{ id: "archived" as Tab, label: "Archived", icon: Archive, tone: "archived" }] : []),
   ];
-  return <HeadTabs label="Sources shown" tabs={views} value={status} onChange={(s) => go(s, false)} after={after} />;
+  return <HeadTabs panel={panel} label="Sources shown" tabs={views} value={status} onChange={(s) => go(s, false)} after={after} />;
 }
 
 function RowDetails({ details, toggle, compact }: { details: Detail[]; toggle: (d: Detail) => void; compact: boolean }) {
@@ -185,10 +186,15 @@ function lastView(): { status: Tab; skill: string | null; sub: Sub } {
 /** A list of sources' order: pinned first, in the order he pinned them (Raycast), then last touched (added or opened) first, D110. */
 const listOrder = (a: Item, b: Item) => Number(!a.pinned_at) - Number(!b.pinned_at) || (a.pinned_at ?? "").localeCompare(b.pinned_at ?? "") || touched(b).localeCompare(touched(a));
 
+const firstSourceOrList = (panel: HTMLElement) =>
+  panel.matches(".list") ? panel : panel.querySelector<HTMLElement>(".home-read .home-open, .read-next-row")
+    ?? panel.querySelector<HTMLElement>("button:not(:disabled)");
+
 export function App() {
   useReminderAgent();
   const [items, setItems] = useState<Item[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
+  const [retryingSources, setRetryingSources] = useState(false);
   const [sourcesReady, setSourcesReady] = useState(false);
   // The skills as last seen stand in until this launch's answer comes (D299): the sidebar opens
   // whole, where it used to open as three bare words and jump when the icons arrived (F300).
@@ -267,14 +273,8 @@ export function App() {
   const leaveReview = useRef<(() => Promise<void>) | null>(null);
   // The tutor (D128): open, and the thread so far (kept while he moves around the app).
   const [tutorOpen, setTutorOpen] = useState(false);
-  // What he has selected in the Reader (the highlight whose popup is open), for the tutor's "Selected" chip
-  // (D380). The popup shuts as he clicks into the tutor's field, so the last one is kept with when it shut.
-  const [chosen, setChosen] = useState<string | null>(null);
-  const lastChosen = useRef<{ words: string; at: number } | null>(null);
-  const choose = useCallback((words: string | null) => setChosen((was) => {
-    if (was && !words) lastChosen.current = { words: was, at: Date.now() };
-    return words;
-  }), []);
+  // The popup closes on mouse down. The button passes the words selected at that press (D380).
+  const [chosen, choose] = useState<string | null>(null);
   const [radioOpen, setRadioOpen] = useState(false);
   // Floating over the corner (Notion AI's default) or docked at the right, as he last chose (D128).
   const [tutorDock, setTutorDock] = useState(() => load("ore.tutor.fit") === "dock");
@@ -384,6 +384,12 @@ export function App() {
     );
   }, [notify]);
   useEffect(() => store.follow("skills", reloadSkills), [reloadSkills]);
+
+  // The store already asks for the list after a save. A second request would discard
+  // its answer. Show the confirmed name now, leaving other pending edits alone.
+  const skillSaved = (renamed?: Skill) => {
+    if (renamed) setSkills((all) => all.map((s) => s.id === renamed.id ? { ...s, name: renamed.name } : s));
+  };
 
   /** Loads the sources and the skills, at launch, on return and on a Try again after `ore` failed. */
   const reload = useCallback(() => {
@@ -815,37 +821,25 @@ export function App() {
     }
   };
   /** Feed posts open as previews; leaving one keeps it if he highlighted or wrote in it, else drops it. */
-  const previews = useRef(new Map<string, string>());
+  const previews = useRef(new Map<string, FeedPreview>());
   /** The post last opened from the Feed, which reads beside the list while it is open (D289). */
   const [feedPost, setFeedPost] = useState<{ url: string; id: string } | null>(null);
   const feedStep = useRef<((by: 1 | -1) => void) | null>(null);
   const feedCheck = useRef<(() => void) | null>(null);
   const [feedTick, setFeedTick] = useState(0);
-  const opening = useRef<{ url: string; from: unknown } | null>(null);
+  const opening = useRef<FeedOpening | null>(null);
   const openPost = useCallback(async (post: FeedPost) => {
-    const from = viewRef.current;
-    // A second click or Enter on the post already loading waits for the first. (Asked again after going
-    // away and coming back, it is a new ask: the first one is let go.)
-    if (opening.current?.url === post.url && opening.current.from === from) return;
-    const ask = (opening.current = { url: post.url, from });
-    try {
-      const r = await ore<{ id: string; title: string; preview: boolean }>("feed", "open", post.url);
-      // He went elsewhere, or opened another post, while it loaded: it never opens over that, and its preview goes.
-      const mine = opening.current === ask;
-      if (mine) opening.current = null;
-      // (Unless he has asked for this same post again: that ask opens this preview.)
-      if (viewRef.current !== from || !mine) return void (r.preview && opening.current?.url !== post.url && ore("feed", "close", r.id).catch(() => {}));
-      if (r.preview) previews.current.set(r.id, r.title);
-      // The post beside the list gives way to this one: if it holds the keys, the list takes them until this one
-      // shows, as when J is pressed in the post itself (`onStep`). A post that showed after J was pressed in the
-      // list had taken them, and they fell to <body> with it until the next had loaded (F966).
-      if (document.activeElement?.closest(".feed-read")) document.querySelector<HTMLElement>(".feed-col .feed-list")?.focus({ preventScroll: true });
-      setFeedPost({ url: post.url, id: r.id });
-      openSource(r.id);
-    } catch (e) {
-      if (opening.current === ask) opening.current = null;
-      notify(errorText(e), "error");
-    }
+    // A second click waits for the first. Leaving and coming back makes it a new request.
+    if (opening.current?.url === post.url && opening.current.at === viewRef.current) return;
+    return openFeedPost(post, {
+      previews: previews.current, opening, destination: viewRef, notify,
+      show: (id) => {
+        // Keep focus in the list when the previous article gives way to this one (F966).
+        if (document.activeElement?.closest(".feed-read")) document.querySelector<HTMLElement>(".feed-col .feed-list")?.focus({ preventScroll: true });
+        setFeedPost({ url: post.url, id });
+        openSource(id);
+      },
+    });
   }, [openSource, notify]);
   useEffect(() => {
     if ((load("ore.writing") || null) !== openId && load("ore.writing")) save("ore.writing", "");
@@ -1018,7 +1012,11 @@ export function App() {
     clearTimeout(peekTimer.current);
     setPeek(false);
     if (!collapsed) leaveSidebar();
-    if (autoHide && !hideSidebar) return setShowAnyway((v) => !v);
+    if (autoHide) {
+      // When both the saved preference and the split hide the sidebar, Show lifts both.
+      setShowAnyway(collapsed);
+      if (!hideSidebar) return;
+    }
     setHideSidebar((v) => {
       save("ore.sidebar", v ? "open" : "collapsed");
       return !v;
@@ -1261,7 +1259,14 @@ export function App() {
   /** Each source whose text, highlights or notes hold the words: its best match's line and where opening it lands
    *  (as ⌘K's does). Every source that has one, so a tab or filter is never left with only those that made a
    *  cut across the whole library. `error`: why searching the text failed, so it never reads as "nothing matches". */
-  const [hits, setHits] = useState<{ q: string; snip: Map<string, string>; at: Map<string, string | undefined>; error?: string }>({ q: "", snip: new Map(), at: new Map() });
+  const [hits, setHits] = useState<{ q: string; snip: Map<string, string>; at: Map<string, string | undefined>; error?: string; retrying?: boolean }>({ q: "", snip: new Map(), at: new Map() });
+  const [searchAttempt, setSearchAttempt] = useState(0);
+  const retryText = useRef<HTMLButtonElement>(null);
+  const searchAgain = () => {
+    filterRef.current?.focus({ preventScroll: true });
+    setHits(h => ({ ...h, retrying: true }));
+    setSearchAttempt(n => n + 1);
+  };
   const fieldsOf = useMemo(() => searchFieldsOf(tabRows, skills), [tabRows, skills]);
   const byTitle = useMemo(() => (q ? ranked(tabRows, q, fieldsOf) : tabRows), [tabRows, q, fieldsOf]);
   const titled = useMemo(() => new Set(byTitle), [byTitle]);
@@ -1302,7 +1307,7 @@ export function App() {
       live = false;
       clearTimeout(t);
     };
-  }, [q, rest, sourcesReady]);
+  }, [q, rest, sourcesReady, searchAttempt]);
   const wantSnippet = useCallback(
     (id: string) => {
       if (asked.current.has(id)) return;
@@ -1534,7 +1539,8 @@ export function App() {
   }, [listShown, scrollAt]);
 
   const onListKey = (e: ReactKeyboardEvent) => {
-    if (!lines.length || !currentLine) return;
+    // Retry lives above the last readable rows. Enter belongs to that button, not the selected article.
+    if ((e.target as HTMLElement).closest(".empty-state button") || !lines.length || !currentLine) return;
     const now = Date.now();
     const begun = now - typed.current.at < TYPE_GAP && typed.current.text !== "";
     // Any key but a letter of a title ends the title being typed (an arrow, Esc, a shortcut).
@@ -1862,7 +1868,7 @@ export function App() {
       ...CHANNELS.filter((c) => ambienceState().playing !== c.id).map((c) => ({ id: `ambience-${c.id}`, label: `Play ${c.name}`, keywords: ["sound", "music", "radio"], typed: true, run: () => void playAmbience(c.id) })),
       ...(ambienceState().playing ? [{ id: "ambience-stop", label: "Stop ambience", keywords: ["sound", "music", "silence", "mute"], run: stopAmbience }] : []),
     ]),
-    ...(tutor.turns.length ? [{ id: "tutor-new", label: "New tutor chat", keywords: ["ask", "chat", "clear"], run: () => { tutor.fresh(); openTutor(); } }] : []),
+    ...(tutor.turns.length && tutor.canSwitch ? [{ id: "tutor-new", label: "New tutor chat", keywords: ["ask", "chat", "clear"], run: () => { tutor.fresh(); openTutor(); } }] : []),
     ...(onHome ? [] : [{ id: "home", label: "Go to Home", hint: label(keys.home), run: goHome }]),
     // The menus' words find their action here too (F1207): the Feed's view menu, and View ▸ Toggle Note while reading.
     ...(onFeed || feedSplit ? [{ id: "feed-check", label: "Check for new posts", keywords: ["refresh", "reload", "update", "rss", "feeds"], run: () => feedCheck.current?.() }] : []),
@@ -1919,7 +1925,8 @@ export function App() {
   /** The other skills a row is under, under its title (D114): its skill pills, as everywhere else. */
   const skillsOf = (ids: string[]) => <SkillChips ids={ids} skills={skills} />;
   const rowDetails = <RowDetails details={details} toggle={toggleDetail} compact={onSkillPage} />;
-  const view = <ViewMenu status={status} archived={archivedInSkill.length > 0} go={go} after={onSkillPage ? rowDetails : undefined} />;
+  const sourcePanel = useTabPanel(status);
+  const view = <ViewMenu panel={sourcePanel} status={status} archived={archivedInSkill.length > 0} go={go} after={onSkillPage ? rowDetails : undefined} />;
   // What a row's handlers and menus call, read when they run: a row re-renders only when what it
   // shows changes (below), so ↑↓ through a long list repaints two rows, not all of them.
   const live = useRef({ openSource, openRow, pickRange, pickToggle, retitle, doneRenaming, refile, createSkill, manyActions, rowActions, many, picked, boxPick });
@@ -2125,6 +2132,24 @@ export function App() {
   };
   const waitingForList = !listError && !rows.length && (!sourcesReady || (!!q && hits.q !== q));
   const listLate = useLate(waitingForList, 300);
+  // A failed read can hide Continue reading and make Read next look empty (F-new-mac-shelf-read).
+  // Keep the last good rows usable while a repeat read is pending, even across a write.
+  const retrySources = async () => {
+    setRetryingSources(true);
+    reloadSkills();
+    try {
+      await refresh(undefined, { retry: true });
+    } finally {
+      setRetryingSources(false);
+    }
+  };
+  const sourceFailure = listError && (
+    <div className="empty-state err" role="alert">
+      <p>{listError}</p>
+      <RetryRead pending={retryingSources} retry={retrySources} region=".home, .skill-card, .list" first={firstSourceOrList} />
+    </div>
+  );
+  const readingNotice = sourceFailure || (!sourcesReady && listLate && <Working stage="read" label="Loading sources…" />);
   const line = (l: Line) => (l.kind === "course" ? courseRow(l) : row(l.item, l.lesson));
   const list = (
     // Right-click between or below the rows offers the list's create action (Finder's New Folder).
@@ -2150,21 +2175,20 @@ export function App() {
       onPointerMove={() => keyed && setKeyed(false)}
     >
       {waitingForList && listLate && <div className="empty-state"><Working stage={sourcesReady ? "search" : "read"} label={sourcesReady ? "Searching sources…" : "Loading sources…"} /></div>}
-      {listError && (
-        <div className="empty-state err" role="alert">
-          <p>{listError}</p>
-          {/* After he fixes it in Terminal, the list comes back without a relaunch. */}
-          <button className="pill-btn" onClick={() => { setSourcesReady(false); setListError(null); reload(); }}>
-            Try again
-          </button>
-        </div>
-      )}
+      {sourceFailure}
       {!listError && sourcesReady && !q && rows.length === 0 && (filters.length ? (
         <div className="empty-state">
           Nothing in {TABS.find((s) => s.id === status)?.label ?? "Archived"} matches these filters. <button className="link" onClick={() => setFilters([])}>Clear them</button>
         </div>
       ) : status === "toread" && items?.length === 0 ? <EmptyStart onAdd={() => setAdding(true)}>{empty(status, keys)}</EmptyStart> : <div className="empty-state">{empty(status, keys)}</div>)}
-      {q && hits.q === q && hits.error && <div className="empty-state err" role="alert">Couldn’t search the text: {hits.error} Titles still filter.</div>}
+      {q && hits.q === q && hits.error && !listError && (
+        <div className="empty-state err" role="alert">
+          <p>Couldn’t search the text: {hits.error} Titles still filter.</p>
+          <button className="pill-btn" ref={retryText} disabled={hits.retrying} onClick={searchAgain}>
+            {hits.retrying ? <Working stage="search" label="Searching sources…" /> : "Try again"}
+          </button>
+        </div>
+      )}
       {!listError && sourcesReady && q && hits.q === q && !hits.error && rows.length === 0 && (
         <div className="empty-state">
           Nothing in {TABS.find((s) => s.id === status)?.label ?? "Archived"} matches “{q}”.{" "}
@@ -2233,7 +2257,10 @@ export function App() {
   );
   /** From a search field: ↓ moves into the rows it found, ↵ opens the first (Linear, Raindrop). */
   const searchKeys = (e: ReactKeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "ArrowDown" && rows.length) {
+    if (e.key === "Tab" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && retryText.current && !retryText.current.disabled) {
+      e.preventDefault();
+      retryText.current.focus();
+    } else if (e.key === "ArrowDown" && rows.length) {
       e.preventDefault();
       setKeyed(true);
       setCursor(rows[0]!.id);
@@ -2261,6 +2288,7 @@ export function App() {
                 setCursor(null);
               }}
               onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing || e.keyCode === 229) return e.stopPropagation();
                 if (e.key === "Escape") {
                   e.preventDefault();
                   if (query) setQuery("");
@@ -2277,11 +2305,11 @@ export function App() {
         </div>
         {rowDetails}
       </div>
-      {list}
+      <div className="source-tab-panel" {...sourcePanel.body}>{list}</div>
     </>
   );
 
-  const tutorButton = !tutorOpen && !overlay && <TutorBubble onOpen={() => openTutor()} said={unheard.said} failed={unheard.failed} thinking={unheard.thinking} onHush={unheard.hush} />;
+  const tutorButton = !tutorOpen && !overlay && <TutorBubble selection={openItem ? chosen : null} onOpen={(words) => { choose(words); openTutor(); }} said={unheard.said} failed={unheard.failed} thinking={unheard.thinking} onHush={unheard.hush} />;
   return (
     <div className={`app${collapsed ? " collapsed" : ""}${tutorDocked ? " tutoring" : ""}${sideWidth.dragging ? " sizing" : ""}${sideWidth.folding ? " folding" : ""}`}>
       <div className="titlebar" data-tauri-drag-region />
@@ -2462,9 +2490,9 @@ export function App() {
             onReview={(item) => startReview(null, item)}
             view={view}
             sources={{ status, archived: archivedInSkill.length > 0, go, details: rowDetails }}
-            shelf={shelf}
+            shelf={{ ...shelf, confirmed: sourcesReady && !listError, notice: readingNotice }}
             onReviewSkill={() => startReview([skill])}
-            search={{ value: query, set: (v) => (setQuery(v), setCursor(null)), keys: searchKeys }}
+            search={{ value: query, set: (v) => (setQuery(v), setCursor(null)), keys: searchKeys, inputRef: filterRef }}
             targets={targets}
             blocked={overlay}
             onOpen={openLink}
@@ -2474,7 +2502,7 @@ export function App() {
             onOpenAt={openSource}
             onAdded={reload}
             onAddSource={() => setAdding(true)}
-            onSkillChanged={reloadSkills}
+            onSkillChanged={skillSaved}
             importance={importanceActions(skillOf(skill), setImportance)}
             onBringBack={() => archiveSkill(skillOf(skill), false)}
             notify={notify}
@@ -2490,6 +2518,7 @@ export function App() {
             onAdd={() => setAdding(true)}
             items={items ?? []}
             empty={sourcesReady && !listError && items?.length === 0}
+            readingNotice={readingNotice}
             skills={skills}
             skillsLoading={skillsLoading}
             recent={recent}
@@ -2526,7 +2555,7 @@ export function App() {
         </Box>
         <DropOverlay drop={dropping && ({ kinds: dropping.kinds, skill: dropping.skill ? skillOf(dropping.skill) : null } satisfies Dropping)} />
       </main>
-      {tutorOpen && <Tutor chat={tutor} docked={tutorDock} onFit={() => setTutorDock((d) => (save("ore.tutor.fit", d ? "float" : "dock"), !d))} sources={(items ?? []).map((i) => ({ id: i.id, title: i.title }))} skills={skills.map((k) => ({ id: k.id, name: k.name, icon: k.icon, color: k.color }))} reading={openItem ? { id: openItem.id, title: openItem.title, skills: openItem.skills ?? [] } : null} selection={openItem ? chosen : null} lastSelection={() => (openItem && lastChosen.current && Date.now() - lastChosen.current.at < 600 ? lastChosen.current.words : null)} skillPage={pageSkill} onQuiz={(pick) => startReview(pick.length ? pick : null)} onWrite={(ex, source) => {
+      {tutorOpen && <Tutor chat={tutor} docked={tutorDock} onFit={() => setTutorDock((d) => (save("ore.tutor.fit", d ? "float" : "dock"), !d))} sources={(items ?? []).map((i) => ({ id: i.id, title: i.title }))} skills={skills.map((k) => ({ id: k.id, name: k.name, icon: k.icon, color: k.color }))} reading={openItem ? { id: openItem.id, title: openItem.title, skills: openItem.skills ?? [] } : null} selection={openItem ? chosen : null} onTakeSelection={() => choose(null)} skillPage={pageSkill} onQuiz={(pick) => startReview(pick.length ? pick : null)} onWrite={(ex, source) => {
         // The note takes the room while he writes; the tutor comes back with what he sent (D128.6).
         // The exercise belongs to the source it was asked about: that one opens first if he has moved on.
         const done = (text: string | null) => {
@@ -2658,7 +2687,7 @@ export function App() {
           skill={skillOf(editing)}
           rename={renaming}
           collections={collections}
-          onSaved={reloadSkills}
+          onSaved={skillSaved}
           onClose={() => setEditing(null)}
           onDelete={() => {
             setDeleting(editing);

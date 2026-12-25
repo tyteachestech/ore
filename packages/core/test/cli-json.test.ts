@@ -42,6 +42,41 @@ function saved(lib: Library): Record<string, string> {
   return files;
 }
 
+test("Finish refuses a replaced question, answer or set of marks before writing or grading", async () => {
+  const lib = await tempLibrary();
+  const { meta: { id }, docPath } = await createItem(lib, { type: "markdown", title: "Learning", body: "Recall improves memory." });
+  const q = "What helps?", after = "Practice.";
+  const points = ["Recall", "Spacing"];
+  const check = { covered: [true, false], ai: { vendor: "claude", model: "fake", prompt_version: "check@1" } };
+  await updateItemMeta(lib, id, (m) => ({ ...m, prequestions: [{ q, after, points: points.map(text => ({ text, evidence: [] })), check }] }));
+  const guard = (...shown: unknown[]) => "--if-attempt=" + JSON.stringify(shown);
+  const before = readFileSync(docPath, "utf8");
+  for (const args of [
+    ["prequestion", id, "1", "--after=Draft", guard("Rewritten?", after)],
+    ["prequestion", id, "1", "--after=no idea", guard(q, null), guard(q, "Earlier answer.")],
+    ["check", id, "1", guard(q, "Earlier answer.", points)],
+    ["check", id, "1", "--covered=0,1", guard("Rewritten?", after, points)],
+    ["check", id, "1", "--covered=0,1", guard(q, after, [...points].reverse())],
+  ]) {
+    const result = await ore(lib, args, { background: true });
+    expect(result.code).toBe(1);
+    expect(result.data.error).toMatch(/changed/);
+    expect(result.data.error).not.toMatch(/Practice|Draft|Earlier answer/);
+  }
+  expect(readFileSync(docPath, "utf8")).toBe(before);
+  const marked = await ore(lib, ["check", id, "1", "--covered=0,1", guard(q, after, points)]);
+  expect(marked.data.check).toMatchObject({ covered: [false, true], edited: true });
+  const corrected = await ore(lib, ["prequestion", id, "1", "--after=Corrected", "--confidence=2", guard(q, null), guard(q, after)]);
+  expect(corrected.data.after).toBe("Corrected");
+  expect(corrected.data.check).toBeUndefined();
+  const late = await ore(lib, ["prequestion", id, "1", "--after=Corrected", "--confidence=3", guard(q, "Corrected")]);
+  expect(late.code).toBe(1);
+  expect(findItem(lib, id).meta.prequestions![0]!.confidence).toBe(2);
+  const cleared = await ore(lib, ["prequestion", id, "1", "--after=Corrected", guard(q, "Corrected", 2)]);
+  expect(cleared.code).toBe(0);
+  expect(cleared.data.confidence).toBeUndefined();
+});
+
 test("try validates the expected plan lines and never echoes them on failure", async () => {
   const lib = await tempLibrary();
   const { id } = (await ore(lib, ["try", "--skill=learning", "--plan=Private words"])).data;
@@ -401,6 +436,28 @@ function addVariant(lib: Library, card: string) {
   appendJsonl(paths.variants(lib, card), v);
   return v.id;
 }
+
+for (const variant of [false, true]) test(`a stale exercise cannot receive a grade or a rating (${variant ? "variant" : "original"}, F-new-review-displayed-question)`, async () => {
+  const lib = await tempLibrary();
+  const id = await reviewedExercise(lib);
+  const which = variant ? ["--variant", addVariant(lib, id)] : [];
+  const { shown } = (await ore(lib, ["card", "show", id, ...which])).data;
+  const changed = (await ore(lib, ["card", "set", id, ...which, "--point", "Recall before rereading"])).data;
+  expect(changed.shown).not.toBe(shown);
+  const before = readReviews(lib);
+  for (const cmd of ["grade", "review"]) {
+    const args = [cmd, id, ...which, "--answer=First try", "--shown=" + shown];
+    if (cmd === "review") args.push("--rating=3");
+    const result = await ore(lib, args, { background: true });
+    expect(result.code).toBe(1);
+    expect(result.data.error).toMatch(/exercise changed elsewhere/i);
+  }
+  expect(readReviews(lib)).toEqual(before);
+  const ok = await ore(lib, ["review", id, ...which, "--answer=New answer", "--rating=3", "--shown=" + changed.shown]);
+  expect(ok.code).toBe(0);
+  expect(readReviews(lib)).toHaveLength(before.length + 1);
+  expect(readReviews(lib).at(-1)?.variant).toBe(variant ? "V1" : undefined);
+});
 
 for (const variant of [false, true]) test(`an exercise edit waits for its review history before saving (${variant ? "variant" : "original"}, F1848)`, async () => {
   const lib = await tempLibrary();

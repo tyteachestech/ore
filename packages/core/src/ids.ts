@@ -57,3 +57,6 @@ export function localDay(d: Date | string): string {
   const x = new Date(d);
   return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
 }
+
+/** The day a moment falls on, numbered, on a clock `tz` minutes ahead of UTC (this computer's when a review saved none). */
+export const dayNumber = (iso: string, tz = -new Date(iso).getTimezoneOffset()) => Math.floor((Date.parse(iso) + tz * 60_000) / 86_400_000);

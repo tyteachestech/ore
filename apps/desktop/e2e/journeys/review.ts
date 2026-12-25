@@ -1,5 +1,5 @@
-import type { Page } from "playwright";
-import { withReviewExercise, armGood, failNext, hold, loaded, unhold, isFact, showAnswer, typeFact, journey, openSource, ore, oreCalls, reveal, startReview, TESTING, until } from "../harness";
+import type { Locator, Page } from "playwright";
+import { withReviewExercise, armGood, failNext, hold, isHeld, loaded, release, unhold, isFact, showAnswer, typeFact, journey, openSource, ore, oreCalls, reveal, settled, startReview, TESTING, until } from "../harness";
 
 journey("Add, Settings and What to review: Tab and ⇧Tab stay inside the panel, as a Mac sheet's do", async (page) => {
   const inside = (sel: string) => page.evaluate((sel) => !!document.activeElement?.closest(sel), sel);
@@ -22,7 +22,31 @@ journey("Add, Settings and What to review: Tab and ⇧Tab stay inside the panel,
   await page.getByRole("button", { name: "Start review" }).click();
   const pick = page.getByRole("dialog", { name: "What to review" });
   await pick.waitFor();
-  await pick.getByRole("checkbox").first().focus();
+  // F-new-review-pick-background. Focus could stay trapped on the same row or land on Home.
+  const first = pick.getByRole("checkbox").first();
+  const all = pick.locator(".pick-all");
+  const start = pick.locator(".review-pick-foot button");
+  const keys = page.context().browser()?.browserType().name() === "webkit" ? ["Tab", "Alt+Tab"] : ["Tab"];
+  for (const key of keys) {
+    await all.focus();
+    await page.keyboard.press(key);
+    if (!await first.evaluate(b => b === document.activeElement)) throw new Error(`${key} from Select all missed the first skill`);
+    await page.keyboard.press("Shift+" + key);
+    if (!await all.evaluate(b => b === document.activeElement)) throw new Error(`Shift+${key} from the first skill missed Select all`);
+    await page.keyboard.press("Shift+" + key);
+    if (!await start.evaluate(b => b === document.activeElement)) throw new Error(`Shift+${key} did not wrap to Start review`);
+    await page.keyboard.press(key);
+    if (!await all.evaluate(b => b === document.activeElement)) throw new Error(`${key} from Start review did not loop to Select all`);
+    await page.keyboard.press("Space");
+    await until("Start is disabled with nothing picked", () => start.isDisabled());
+    await page.keyboard.press("Shift+" + key);
+    if (!await pick.getByRole("checkbox").last().evaluate(b => b === document.activeElement)) throw new Error(`Shift+${key} did not skip the disabled Start button`);
+    await page.keyboard.press(key);
+    if (!await all.evaluate(b => b === document.activeElement)) throw new Error(`${key} did not wrap from the last skill`);
+    await page.keyboard.press("Space");
+    await until("Start is enabled again", () => start.isEnabled());
+  }
+  await first.focus();
   for (let n = 0; n < 12; n++) {
     await page.keyboard.press(n % 2 ? "Tab" : "Shift+Tab");
     await page.keyboard.press("Shift+Tab");
@@ -33,7 +57,7 @@ journey("Add, Settings and What to review: Tab and ⇧Tab stay inside the panel,
 
 // D359: a Fact exercise asked only how sure he was, then showed the answer, so recognising it could
 // pass for recalling it (the Learning Science guidebook, ch. 5: "Every review prompt should require generation").
-journey("review: a Fact exercise is typed: keys go in the box, ↵ asks how sure, and ↵ suggests Good only when it is the answer", async (page) => {
+journey("review: a Fact exercise is typed: keys go in the box, ↵ skips confidence, and a match alone suggests Good", async (page) => {
   await page.getByRole("button", { name: "Start review" }).click();
   const pick = page.getByRole("dialog", { name: "What to review" });
   const q = page.locator(".review-q");
@@ -47,18 +71,14 @@ journey("review: a Fact exercise is typed: keys go in the box, ↵ asks how sure
     await until("the next exercise", async () => (await page.locator(".review-card").getAttribute("data-id")) !== was);
   }
   if (!(await isFact(page))) throw new Error("no Fact exercise came up");
-  const box = page.getByLabel("Your answer");
+  const box = page.getByRole("textbox", { name: "Your answer", exact: true });
   await until("the answer box has focus", () => box.evaluate((b) => b === document.activeElement));
   // A digit is part of the answer, never a confidence that shows it.
   await page.keyboard.type("2 wrong guess");
   if ((await box.inputValue()) !== "2 wrong guess") throw new Error(`typed: ${await box.inputValue()}`);
   if (await page.locator(".review-answer").count()) throw new Error("a key showed the answer before he checked");
   await page.keyboard.press("Enter");
-  await until("↵ asks how sure first", async () => (await page.locator("#review-sure.ask").count()) > 0);
-  // In words, not by colour alone (real-use rounds 10 and 13).
-  await until("and says to pick one", async () => (await page.locator("#review-sure").innerText()).includes("Pick one to check"));
-  await page.keyboard.press("2");
-  await page.locator(".review-answer").waitFor();
+  await until("↵ checks directly without choosing a confidence", async () => (await page.locator(".review-answer").count()) > 0);
   if (!(await page.locator(".quiz-yours").innerText()).includes("2 wrong guess")) throw new Error("his answer isn't shown beside the answer");
   if (await page.locator(".review-rate .suggested").count()) throw new Error("a wrong answer suggested a rating");
   // The next Fact one, with its own answer typed: ↵ suggests Good.
@@ -67,7 +87,7 @@ journey("review: a Fact exercise is typed: keys go in the box, ↵ asks how sure
     const was = await page.locator(".review-card").getAttribute("data-id");
     await page.keyboard.press("Meta+KeyL");
     await until("the next exercise", async () => (await page.locator(".review-card").getAttribute("data-id")) !== was);
-    if ((await isFact(page)) && (await page.locator(".review-card").getAttribute("data-id")) !== first && (await page.getByLabel("Your answer").count())) break;
+    if ((await isFact(page)) && (await page.locator(".review-card").getAttribute("data-id")) !== first && (await page.getByRole("textbox", { name: "Your answer", exact: true }).count())) break;
   }
   await typeFact(page);
   await until("Good is suggested", async () => ((await page.getByRole("button", { name: "Good", exact: true }).getAttribute("class")) ?? "").includes("suggested"));
@@ -349,6 +369,14 @@ journey("review: the end screen's Done stays in sight when the screen runs longe
   }
 });
 
+function buttonColors(button: Locator) {
+  return button.evaluate(async (el) => {
+    await Promise.all(el.getAnimations().map((a) => a.finished));
+    const style = getComputedStyle(el);
+    return [style.backgroundColor, style.color].join(" / ");
+  });
+}
+
 // D373: the end screen said what he kept and never what he missed (Babbel's "Correct my mistakes",
 // Codecademy's "Review your answers").
 journey("review: the end screen's quiet count of misses opens each missed question with its answer; Esc is its Back, not the screen's", async (page) => {
@@ -357,6 +385,23 @@ journey("review: the end screen's quiet count of misses opens each missed questi
   try {
     const question = (await page.locator(".review-q").innerText()).trim();
     await page.getByRole("button", { name: "No idea" }).click();
+    // F-new-review-rating-hover. Easy replaces No idea under a still pointer. Even after the
+    // double-click guard expires, only an actual move within Easy should preview its interval.
+    const easy = page.locator(".review-rate .rate-4");
+    await until("Easy came up under the pointer", () => easy.evaluate((el) => el.matches(":hover")));
+    await page.waitForTimeout(400);
+    const next = await page.locator(".timeline i.next").getAttribute("aria-label");
+    const inherited = await buttonColors(easy);
+    const rect = (await easy.boundingBox())!;
+    await page.mouse.move(rect.x + 16, rect.y + 16);
+    await page.locator(".timeline i.next.rate-4").waitFor();
+    const moved = await buttonColors(easy);
+    await page.mouse.move(4, 4);
+    await page.locator(".timeline i.next.rate-1").waitFor();
+    const rest = await buttonColors(easy);
+    if (!next?.includes("if Again") || inherited !== rest || moved === rest) {
+      throw new Error(`After No idea: ${next}. Easy before movement: ${inherited}, after: ${moved}, away: ${rest}`);
+    }
     await page.getByRole("button", { name: "Again", exact: true }).click();
     await until("the miss is saved", async () => app.calls.some((a) => a[0] === "review" && a.includes("--rating=1")));
     await page.waitForTimeout(400);
@@ -383,7 +428,7 @@ journey("review: the end screen's quiet count of misses opens each missed questi
 journey("Review: ⌘K and ⌘/ open over it, Esc goes back to the card, and a palette action leaves Review as Esc does (controls-08)", async (page) => {
   await startReview(page, /Teaching/); // its one due card is an Explain card, answered by typing
   const question = await page.locator(".review-q").innerText();
-  const field = page.getByLabel("Your answer");
+  const field = page.getByRole("textbox", { name: "Your answer", exact: true });
   await field.fill("half an answ");
   const palette = page.getByRole("dialog", { name: "Command palette" });
   await page.keyboard.press("Meta+k");
@@ -422,7 +467,15 @@ journey("review: Esc keeps a half-typed answer and how sure he was, for when the
   await start(/Teaching/);
   const field = page.getByRole("textbox", { name: "Your answer" });
   await field.fill("half an answer");
-  await page.getByRole("radio", { name: "Think so" }).click();
+  // F-new-review-confidence-hover. A click must look selected before the pointer leaves.
+  const sure = page.getByRole("radio", { name: "Think so" });
+  await sure.hover();
+  const unpicked = await buttonColors(sure);
+  await sure.click();
+  const picked = await buttonColors(sure);
+  await page.mouse.move(4, 4);
+  const away = await buttonColors(sure);
+  if (picked === unpicked || picked !== away) throw new Error(`Think so before click: ${unpicked}, after: ${picked}, away: ${away}`);
   await page.keyboard.press("Escape");
   await page.locator(".review").waitFor({ state: "detached" });
   await start(/Teaching/);
@@ -503,6 +556,33 @@ journey("review: after two days an unfinished answer starts blank and can be res
     await until("redo restores the earlier answer again", async () => (await field.inputValue()) === words);
     await restore.waitFor({ state: "detached" });
     await page.evaluate(() => ((window as unknown as { __ORE_REPLY: unknown }).__ORE_REPLY = { grade: { rating: 3, gaps: [], feedback: "", covered: [true, true] } }));
+    await page.getByRole("button", { name: "Check", exact: true }).click();
+    await page.setViewportSize({ width: 720, height: 480 });
+    // F-new-review-undo-checked-restore. Check shows a comparison. It hasn't
+    // rated the answer or taken Restore off the history.
+    await page.getByRole("button", { name: "Good", exact: true }).waitFor();
+    await page.keyboard.press("Meta+z");
+    await until("Undo closes the example and focuses the empty field", () => field.evaluate(el =>
+      document.activeElement === el && !(el as HTMLTextAreaElement).value && !document.querySelector(".review-rate")));
+    await restore.waitFor();
+    // F-new-review-restore-covered. At minimum height the Undo confirmation
+    // must leave Restore visible immediately, before the toast disappears.
+    await page.locator(".toasts .toast").filter({ hasText: "Undone: Restore earlier answer" }).last().waitFor();
+    await restore.evaluate(async button => {
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const b = button.getBoundingClientRect();
+      const frame = button.closest(".review-body")!.getBoundingClientRect();
+      const covers = [...document.querySelectorAll(".toasts .toast")].some(t => {
+        const r = t.getBoundingClientRect();
+        return r.top < b.bottom && b.top < r.bottom && r.left < b.right && b.left < r.right;
+      });
+      if (b.bottom > frame.bottom + 1 || covers || !button.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)))
+        throw new Error("Restore was off screen or covered by the Undo confirmation");
+    });
+    await page.keyboard.press("Meta+Shift+z");
+    await until("Redo brings the words back without opening the example", async () => await field.inputValue() === words);
+    if (app.rated.length || await page.getByRole("radio", { name: "Think so" }).getAttribute("aria-checked") !== "true")
+      throw new Error("Undo and Redo changed the rating or confidence");
     await page.getByRole("button", { name: "Check", exact: true }).click();
     await page.getByRole("button", { name: "Good", exact: true }).click();
     await until("the rating was saved", async () => app.rated.length === 1);
@@ -585,8 +665,16 @@ journey("review: Practise anyway reviews a source early and counts the time", as
     await page.getByRole("button", { name: "Good", exact: true }).click();
     await until("the early rating is saved", async () => app.rated.length === 1);
     if (!due.some((exercise) => exercise.id === app.rated[0]?.card)) throw new Error("another source's exercise came up");
-    const after = await ore("today") as { active_ms: number };
+    const after = await ore("today") as { active_ms: number; due: number };
     if (after.active_ms - before.active_ms < 65_000) throw new Error("the early review's time didn't count");
+    // Keep going reopens this source. Work in the rest of the library can't fill it.
+    const end = page.locator(".review-end");
+    await until("a fresh question or the receipt", async () => await end.isVisible() || await page.locator("#review-check").isVisible());
+    if (!(await end.isVisible())) await page.keyboard.press("Escape");
+    await end.getByRole("button", { name: "Done" }).waitFor();
+    if (!after.due) throw new Error("the rest of the library needs work due");
+    if (process.env.ORE_E2E_SHOT) await page.screenshot({ path: process.env.ORE_E2E_SHOT });
+    if (await end.getByRole("button", { name: "Keep going" }).count()) throw new Error("Keep going would reopen an empty source");
   } finally {
     await app.undoAll();
     for (const record of setup.reverse()) await ore("review", record.card, `--undo=${record.ts}`);
@@ -603,6 +691,94 @@ journey("review: the screen reader's summary counts the key points as he has mar
   await until("the AI's marks are read out", async () => (await live.innerText()).includes("Marked 2 of 2 key points"));
   await page.getByRole("button", { name: /^Got: .*Mark as missed$/ }).first().click();
   await until("his correction is read out", async () => (await live.innerText()).includes("Marked 1 of 2 key points"));
+  await page.keyboard.press("Escape");
+  await page.locator(".review").waitFor({ state: "detached" });
+});
+
+journey("review: the keyboard reads each past rating and date, and leaving a hovered rating previews the focused one", async (page) => {
+  const now = new Date();
+  now.setHours(12, 0, 0, 0);
+  await page.clock.install({ time: now });
+  const at = (days: number) => {
+    const date = new Date(now);
+    date.setDate(date.getDate() + days);
+    return date.toISOString();
+  };
+  const reviews = [{ ts: at(-10), rating: 2 }, { ts: at(-7), rating: 3 }, { ts: at(-4), rating: 1 }] as const;
+  await withReviewExercise(page, ({ history }) => {
+    history.reviews = [...reviews];
+    history.next = { 1: at(0), 2: at(4), 3: at(12), 4: at(27) };
+  });
+  const log = oreCalls(page);
+  await page.evaluate(() => ((window as unknown as { __ORE_REPLY: unknown }).__ORE_REPLY = { grade: { rating: 3, gaps: [], feedback: "", covered: [true, true] } }));
+  await startReview(page, /Teaching/);
+  await page.getByRole("textbox", { name: "Your answer" }).fill("Familiarity is misleading.");
+  await page.getByRole("radio", { name: "Think so" }).click();
+  await hold(page, "grade");
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await until("the grade is in flight", () => isHeld(page, "grade"));
+  const line = page.locator(".timeline");
+  await line.waitFor();
+  // F-new-review-history-keys. One Tab reaches the latest review. Arrows visit every dot.
+  const dates = await page.evaluate((rs) => Object.fromEntries(rs.map(([offset, ts]) =>
+    [offset, new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric" })])), [-10, -7, -4, 4, 12, 27].map((days) => [days, at(days)] as const));
+  const gem = page.locator(".review-gem");
+  const point = async (label: string) => {
+    const dot = line.locator("i:focus-visible");
+    if (await line.locator('i[tabindex="0"]').count() !== 1 || await dot.count() !== 1 || await dot.getAttribute("aria-label") !== label) throw new Error(`no focused point named ${label}`);
+    if (await dot.evaluate((el) => getComputedStyle(el).outlineStyle === "none")) throw new Error("no ring on the focused dot");
+    await page.getByRole("tooltip", { name: label, exact: true }).waitFor();
+  };
+  // Crossing several dots can close a hint while its entrance is still running.
+  const slowHint = await page.addStyleTag({ content: ".hint { animation-duration: 4s !important }" });
+  await gem.focus();
+  await page.keyboard.press("Tab");
+  await point(`Again · ${dates[-4]}`);
+  await page.keyboard.press("Shift+ArrowLeft");
+  await point(`Again · ${dates[-4]}`);
+  await page.keyboard.press("ArrowLeft");
+  await point(`Good · ${dates[-7]}`);
+  if (await page.getByRole("tooltip", { name: `Again · ${dates[-4]}`, exact: true }).isVisible()) throw new Error("the previous dot’s hint stayed over the next one");
+  await slowHint.evaluate((style) => (style as HTMLStyleElement).remove());
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await point(`Hard · ${dates[-10]}`);
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
+  await point(`Next in 12 days if Good · ${dates[12]}`);
+  await page.keyboard.press("Tab");
+  if (await line.locator("i:focus").count()) throw new Error("Tab stopped twice on one timeline");
+  await line.locator("i").nth(1).hover();
+  await page.getByRole("tooltip", { name: `Good · ${dates[-7]}`, exact: true }).waitFor();
+  await page.mouse.move(4, 4);
+  // F-new-review-preview-focus. While the check is pending, the preview starts at Good.
+  // Moving from one rating to another never records one, and leaving the bar restores keyboard focus.
+  const preview = async (rating: number, name: string, days: number) => {
+    const words = `in ${days} days if ${name}`;
+    const label = await line.getAttribute("aria-label");
+    const when = await line.locator(`.next.rate-${rating}`).getAttribute("aria-label");
+    const caption = await page.locator(".review-memory").innerText();
+    if (caption || label !== `3 reviews; next ${words}` || when !== `Next ${words} · ${dates[days]}`) {
+      throw new Error(`expected ${name} on the dot alone, saw “${caption}” with ${when} and ${label}`);
+    }
+  };
+  const hard = page.locator(".review-rate .rate-2");
+  const easy = page.locator(".review-rate .rate-4");
+  await preview(3, "Good", 12);
+  await hard.focus();
+  await preview(2, "Hard", 4);
+  await easy.hover();
+  await preview(4, "Easy", 27);
+  await page.mouse.move(4, 4);
+  await preview(2, "Hard", 4);
+  await line.locator("i.next").hover();
+  await page.getByRole("tooltip", { name: `Next in 4 days if Hard · ${dates[4]}`, exact: true }).waitFor();
+  await page.mouse.move(4, 4);
+  if (log.calls.some(([cmd]) => cmd === "review")) throw new Error("previewing a rating recorded a review");
+  await release(page, "grade");
+  await page.locator(".review-rate .rate-3.suggested").waitFor();
+  await preview(2, "Hard", 4);
+  await gem.focus();
+  await preview(3, "Good", 12);
   await page.keyboard.press("Escape");
   await page.locator(".review").waitFor({ state: "detached" });
 });
@@ -642,6 +818,16 @@ journey("review: Good over a miss takes a second press, and a cut gem he misses 
   await page.getByRole("button", { name: "Easy", exact: true }).dblclick();
   await page.waitForTimeout(300);
   if ((await q.innerText()) !== was || !(await guard.innerText()).includes("Press Easy again")) throw new Error("a double click on Easy over a miss recorded it");
+  // F-new-review-held-rating: the browser clicks a focused button again on Return's repeats.
+  await page.getByRole("button", { name: "Good", exact: true }).focus();
+  await page.keyboard.down("Enter");
+  const armed = page.locator(".review-rate .rate-3[data-armed]");
+  await armed.waitFor();
+  await page.waitForTimeout(550); // past the half-second guard against double clicks
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await settled(page);
+  if (!(await armed.isVisible())) throw new Error("holding Return confirmed Good over a miss");
   // Marking both points as got means Good no longer goes over the marks: the wait and its reason go.
   const got = page.getByRole("button", { name: /Mark as got$/ });
   const missed = page.getByRole("button", { name: /Mark as missed$/ });
@@ -809,9 +995,11 @@ journey("review: Enter activates the focused button (Again, Edit exercise, Open 
     await page.locator(".review").focus();
     for (let n = 0; n < 40; n++) {
       await page.keyboard.press("Tab");
-      if (await page.evaluate((name) => (document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.textContent ?? "").trim().startsWith(name), name)) break;
+      if (await page.evaluate((name) => (document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.textContent ?? "").trim().startsWith(name), name)) {
+        return page.keyboard.press("Enter");
+      }
     }
-    await page.keyboard.press("Enter");
+    throw new Error("Tab never reached " + name);
   };
   await enterOn("Edit exercise");
   await until("Enter on Edit exercise opens the editor", async () => !(await q.isVisible()));
@@ -832,7 +1020,7 @@ journey("review: Enter activates the focused button (Again, Edit exercise, Open 
   await until("the card is back", async () => (await q.isVisible()) && (await q.innerText()) === card);
   // As he answered it, to rate again: never a blank field to type and check a second time (F1020).
   await good.waitFor();
-  if (await page.getByLabel("Your answer").isVisible()) throw new Error("Undo brought the exercise back unanswered");
+  if (await page.getByRole("textbox", { name: "Your answer", exact: true }).isVisible()) throw new Error("Undo brought the exercise back unanswered");
   await page.waitForTimeout(350);
   await page.locator(".review").focus();
   await page.keyboard.press("Enter");
@@ -953,7 +1141,7 @@ journey("review: Again pressed right after No idea rates it; only the key that s
   if (!(await isFact(page))) throw new Error("no Fact exercise in this session");
   const id = () => page.locator(".review-card").first().getAttribute("data-id");
   const was = await id();
-  await page.getByLabel("Your answer").waitFor();
+  await page.getByRole("textbox", { name: "Your answer", exact: true }).waitFor();
   await page.keyboard.press("Meta+Backspace");
   await page.keyboard.press("1");
   await until("the rating he pressed is recorded and the next exercise shows", async () => (await id()) !== was, 3000);

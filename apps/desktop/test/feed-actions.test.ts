@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { closeFeedPost, emptyRecent, feedReads, postDay, screenFeedsIo, feedGroups, markFeedLater, markFeedRead, moveFeed, muteFeedWord, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost } from "../src/feed-actions";
+import { closeFeedPost, closingFeedPost, openFeedPost, type FeedOpening, emptyRecent, feedReads, postBeside, postDay, screenFeedsIo, feedGroups, markFeedLater, markFeedRead, moveFeed, muteFeedWord, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost } from "../src/feed-actions";
 import { History } from "../src/history";
 import { createStore } from "../src/store";
 import { touches } from "../../../packages/cli/src/answers";
@@ -243,10 +243,26 @@ test("By feed lists each feed's five newest of what the view shows, in the feeds
   expect(groups.map((g) => [g.feed.url, g.posts.map((p) => p.url)])).toEqual([["f2", []], ["f1", ["p0", "p1", "p2", "p3", "p4"]]]);
 });
 
+test("J and K from a saved post step to the nearest remaining row in that direction, without wrapping (F-new-feed-neighbors)", () => {
+  const a = post("a"), b = post("b"), c = post("c"), d = post("d"), e = post("e");
+  const before = [a, b, c, d, e];
+  expect(postBeside("a", -1, [b, c], before)).toBeUndefined();
+  expect(postBeside("a", 1, [b, c], before)).toBe(b);
+  expect(postBeside("e", 1, [c, d], before)).toBeUndefined();
+  expect(postBeside("e", -1, [c, d], before)).toBe(d);
+  // Other rows disappeared too. Use the post as it is now, and follow the new order if his row returns.
+  const updated = post("e", { title: "A new title" });
+  expect(postBeside("c", -1, [a, updated], before)).toBe(a);
+  expect(postBeside("c", 1, [a, updated], before)).toBe(updated);
+  expect(postBeside("c", 1, [updated, c, a], before)).toBe(a);
+  expect(postBeside("c", -1, [], before)).toBeUndefined();
+  expect(postBeside("missing", 1, [a], before)).toBeUndefined();
+});
+
 test("leaving a post he highlighted keeps it and says so; one he left untouched is dropped with nothing said", async () => {
   for (const result of ["kept", "dropped"]) {
     const { said, notify } = steps();
-    const previews = new Map([["01A", "A post"]]);
+    const previews = new Map([["01A", { title: "A post", url: "post" }]]);
     const calls: string[][] = [];
     let kept = 0;
     const closed = await closeFeedPost(previews, "01A", { notify, settle: async () => true, kept: () => void kept++, run: async (...args) => (calls.push(args), { result }) });
@@ -258,25 +274,65 @@ test("leaving a post he highlighted keeps it and says so; one he left untouched 
   }
 });
 
+test("a pending Feed close yields to a new destination or a new post before opening", async () => {
+  for (const leave of [true, false]) {
+    const next = { url: "next", at: 2 };
+    const opening: { current: FeedOpening | null } = { current: null };
+    const destination = { current: 1 };
+    const { promise, resolve } = Promise.withResolvers<boolean>();
+    const previews = new Map([["one", { title: "One", url: "a", closing: promise }]]);
+    const shown: string[] = [];
+    const { said, notify } = steps();
+    const pending = openFeedPost(post("a"), { previews, opening, destination,
+      show: (id) => shown.push(id), notify });
+    expect(opening.current).toEqual({ url: "a", at: 1 });
+    if (leave) destination.current++;
+    else opening.current = next;
+    resolve(true);
+    await pending;
+    expect(opening.current).toBe(leave ? null : next);
+    expect(shown).toEqual([]);
+    expect(said).toEqual([]);
+  }
+});
+
+test("a Feed preview stays identifiable until its note and close have both settled", async () => {
+  const { notify } = steps();
+  const previews = new Map([["01A", { title: "A post", url: "post" }]]);
+  let done!: (value: boolean) => void;
+  let dropped!: (value: unknown) => void;
+  const note = new Promise<boolean>((r) => { done = r; });
+  const close = new Promise((r) => { dropped = r; });
+  const pending = closeFeedPost(previews, "01A", { notify, settle: () => note, kept: () => {}, run: () => close });
+  expect(closingFeedPost(previews, { url: "post" })).toBe(pending);
+  expect(closingFeedPost(previews, { url: "other" })).toBeUndefined();
+  done(true);
+  await tick();
+  expect(closingFeedPost(previews, { url: "alias", preview: "01A" })).toBe(pending);
+  dropped({ result: "dropped" });
+  expect(await pending).toBe(true);
+  expect(previews.has("01A")).toBe(false);
+});
+
 test("leaving a post whose note has not saved keeps its preview for the next leave; a source that is no preview is left alone", async () => {
   const { notify } = steps();
-  const previews = new Map([["01A", "A post"]]);
+  const previews = new Map([["01A", { title: "A post", url: "post" }]]);
   const calls: string[][] = [];
   const io = { notify, settle: async () => false, kept: () => {}, run: async (...args: string[]) => (calls.push(args), { result: "dropped" }) };
   expect(await closeFeedPost(previews, "01A", io)).toBe(false);
   expect(await closeFeedPost(previews, "01B", io)).toBe(false);
   expect(calls).toEqual([]);
-  expect(previews.get("01A")).toBe("A post");
+  expect(previews.get("01A")).toEqual({ title: "A post", url: "post" });
 });
 
 test("leaving a post when the close write fails keeps its preview, so the next leave tries again (F976)", async () => {
   const { said, notify } = steps();
-  const previews = new Map([["01A", "A post"]]);
+  const previews = new Map([["01A", { title: "A post", url: "post" }]]);
   let fail = true;
   const io = { notify, settle: async () => true, kept: () => {}, run: async () => { if (fail) throw new Error("The disk is busy."); return { result: "dropped" }; } };
   expect(await closeFeedPost(previews, "01A", io)).toBe(false);
   expect(said).toEqual(["error: The disk is busy."]);
-  expect(previews.get("01A")).toBe("A post");
+  expect(previews.get("01A")).toEqual({ title: "A post", url: "post" });
   fail = false;
   expect(await closeFeedPost(previews, "01A", io)).toBe(true);
   expect(previews.size).toBe(0);

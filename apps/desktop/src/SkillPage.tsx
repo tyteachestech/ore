@@ -6,8 +6,8 @@ import { kindLabel } from "./filters";
 import { HeadSearch } from "./HeadSearch";
 import { ImportanceIcon, levelOf } from "./importance";
 import { PixelBook, PixelQuestion, PixelTry } from "./PixelIcon";
-import { HeadTab, HeadTabs, toOpenTab } from "./HeadTabs";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { HeadTab, HeadTabs, type TabPanel, toOpenTab, useTabPanel } from "./HeadTabs";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Grow } from "./Grow";
 import type { LinkTarget, NoteEditorHandle } from "./editor/NoteEditor";
 import * as Popover from "@radix-ui/react-popover";
@@ -20,14 +20,15 @@ import { escTaken, Hint } from "./Hint";
 import { useLate, Working } from "./Working";
 import { askFirst, MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { DotRing } from "./Ring";
-import { Gem, GEM_WORD, gemCount, gemHint, GemRing, levelRing, levelWords, NearGoal, type GemKind } from "./Gem";
+import { Gem, GEM_WORD, gemCount, gemHint, GemRing, growingGems, levelRing, levelWords, NearGoal, type GemKind } from "./Gem";
 import { change, valueChange } from "./change";
 import { addedAgain, importHistory } from "./import-actions";
 import { depthText, levelProgress, ore, opt, PHONE, type AddedSource, type Item, type PartRecall as Recalled, type Question, type Research, type Skill, type SkillStats } from "./ore";
 import { AnswerBox, AskQuestion, announce, questionText, typedQuestion, useQuestionEdits, useQuestions } from "./Questions";
 import { SkillChip, SkillName } from "./Skills";
 import { Roll } from "./Roll";
-import { errorText, focusQuietly, kept, load, save, usable, useFocusBack, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
+import { keepFocusNear } from "./focus-near";
+import { count, errorText, focusQuietly, kept, load, save, usable, useFocusBack, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
 import { Trap } from "./Trap";
 import { Did, Forge, Tools, TryingNow, TryPage, tryLabel, useTries, type Sub } from "./Forge";
 import { afterStep, MINUTES, pickPart, planTen, type Ten, type TenStep } from "./ten-minutes";
@@ -46,7 +47,7 @@ type Props = {
   /** The Mac's page tabs beside Note (D437): which list of sources shows, whether Archived has any, how to change it, and the rows' details menu. */
   sources?: { status: string; archived: boolean; go: (s: never, focusList?: boolean) => void; details: ReactNode };
   /** The sources' search (D203): what is typed narrows the list below; `keys` moves from the field into the rows. */
-  search: { value: string; set: (v: string) => void; keys: (e: ReactKeyboardEvent<HTMLInputElement>) => void };
+  search: { value: string; set: (v: string) => void; keys: (e: ReactKeyboardEvent<HTMLInputElement>) => void; inputRef?: RefObject<HTMLInputElement | null> };
   targets: LinkTarget[];
   blocked: boolean;
   onOpen: (t: Omit<LinkTarget, "title">) => void;
@@ -64,8 +65,8 @@ type Props = {
   onAdded: () => void;
   /** Opens the add-source panel, filing into this skill. */
   onAddSource: () => void;
-  /** After the icon or color changed from the badge. */
-  onSkillChanged: () => void;
+  /** After editing the skill. A rename includes the saved name so the sidebar can show it immediately. */
+  onSkillChanged: (renamed?: Skill) => void;
   /** Its importance levels to pick (D173), and Bring back once it is archived. */
   importance: MenuAction[];
   onBringBack: () => void;
@@ -76,7 +77,7 @@ type Props = {
   /** The skill's sources, in the view the title names. */
   children: ReactNode;
   /** The Mac's side column (D440): the sources to read, in the list's order (its first few are Read next), and how many are finished and archived. */
-  shelf?: { toread: Item[]; finished: number; archived: number };
+  shelf?: { toread: Item[]; finished: number; archived: number; confirmed?: boolean; notice?: ReactNode };
   /** Review only this skill's exercises (the strength popover). */
   onReviewSkill?: () => void;
   /** Where the page is (D322): itself, its Forge, or one try's page. */
@@ -134,9 +135,22 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
   /** Bumped when the strip goes back to Recall: the recall starts again from its field, not where it was. */
   const [round, setRound] = useState(0);
   // The iPhone's sheets: one open at a time, at its medium height first.
-  const [sheet, setSheetState] = useState<"sources" | "questions" | "contents" | null>(null);
+  const [sheet, setSheet] = useState<"sources" | "questions" | "contents" | null>(null);
   const [large, setLarge] = useState(false);
-  const setSheet = (s: typeof sheet) => (setLarge(false), setSheetState(s));
+  // WebKit doesn't focus a tapped button. Remember the actual one, even through a visit to a source
+  // that hides the sheet, and return after the sheet and its focus trap have left the page (F2291).
+  const sheetButton = useRef<HTMLButtonElement>(null);
+  const openSheet = (s: NonNullable<typeof sheet>, button: HTMLButtonElement) => {
+    sheetButton.current = button;
+    setLarge(false);
+    setSheet(s);
+  };
+  useLayoutEffect(() => {
+    if (sheet) return;
+    const button = sheetButton.current;
+    sheetButton.current = null;
+    if (usable(button) && document.activeElement === document.body) focusQuietly(button);
+  }, [sheet]);
   /** The sheet on screen: none while a screen it led to is over the page; back with Back, as he left it. */
   const onTop = phone?.covered ? null : sheet;
   // A session that ended by offering this skill's dig opens it here.
@@ -221,6 +235,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
     return holdScroll(el, want, restoring, "wheel");
   }, [tab]);
   const cur = tab === "note" ? "note" : (sources?.status ?? "toread");
+  const sourcePanel = useTabPanel(cur);
   const pick = (v: string) => {
     // A search belongs to the list it was typed over.
     if (v !== cur) (search.set(""), setSearching(false));
@@ -243,7 +258,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
         {tabList.map(([id, name, hint, k]) => (
           <span key={id} style={{ display: "contents" }} onFocusCapture={(e) => id !== cur && e.target instanceof HTMLElement && e.target.matches("[role=tab]") && pick(id)}>
             <Hint text={hint} keys={k}>
-              <Tabs.Trigger value={id} tabIndex={id === cur ? 0 : -1}>{name}</Tabs.Trigger>
+              <Tabs.Trigger value={id} {...sourcePanel.tab(id)} tabIndex={id === cur ? 0 : -1}>{name}</Tabs.Trigger>
             </Hint>
           </span>
         ))}
@@ -333,7 +348,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
     else (save("ore.skill-rail-shown", railPref ? "0" : "1"), setRailPref(!railPref));
   };
   useEffect(() => setRailPeek(false), [narrow]);
-  const railRef = useRef<HTMLElement>(null);
+  const railRef = useRef<HTMLDivElement>(null);
   const railBtn = useRef<HTMLButtonElement>(null);
   const floating = narrow && railPeek;
   useEffect(() => {
@@ -485,7 +500,9 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
     let n = 0;
     const back = () => {
       const mark = noteCol.current?.querySelector<HTMLElement>(`.part-recall-mark[data-part="${i}"]`);
-      if (!mark) return void (++n < 120 ? requestAnimationFrame(back) : toPart(i));
+      // On the phone the heading stays mounted. A frame can arrive before the closing
+      // sheet has let go of the page, when even a visible button cannot take focus.
+      if (!mark || (phone && !usable(mark))) return void (++n < 120 ? requestAnimationFrame(back) : toPart(i));
       mark.scrollIntoView({ block: "center" });
       mark.focus({ preventScroll: true });
     };
@@ -723,15 +740,15 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
             {!skill.archived && <RecallMarks host={noteCol} parts={noteParts_} onRecall={(i) => (dropHeld(`${skill.id} `), setRun(newRun()), setPartAt(i))} />}
           </section>
           {phone.bar && parts.length > 1 && createPortal(
-            <button className="phone-icon" aria-label="Contents" onClick={() => setSheet("contents")}>
+            <button className="phone-icon" aria-label="Contents" onClick={(e) => openSheet("contents", e.currentTarget)}>
               <ListBullets size={18} aria-hidden="true" />
             </button>,
             phone.bar,
           )}
           {/* Liquid Glass's floating toolbar: what sits beside the note, one tap away. */}
           <nav className="phone-skill-tools" aria-label={`${skill.name} tools`}>
-            <button onClick={() => setSheet("sources")}><BookOpen size={20} aria-hidden="true" />Sources</button>
-            <button className="lav" onClick={() => setSheet("questions")}><QuestionIcon size={20} aria-hidden="true" />Questions</button>
+            <button onClick={(e) => openSheet("sources", e.currentTarget)}><BookOpen size={20} aria-hidden="true" />Sources</button>
+            <button className="lav" onClick={(e) => openSheet("questions", e.currentTarget)}><QuestionIcon size={20} aria-hidden="true" />Questions</button>
             {skill.goal && <button onClick={() => setRecalling("goal")}><Pickaxe size={20} aria-hidden="true" />{digLeft(skill.id) ? "Continue Dig" : "Dig"}</button>}
           </nav>
           {/* A recall, its recap or Ten minutes: a full sheet over the note, which stays out of sight until he compares (D441). */}
@@ -786,7 +803,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
               <span className="fold-fill" />
               {tab === "read" && (
                 <>
-                  <HeadSearch label="Search sources" value={search.value} onChange={search.set} open={searching} setOpen={setSearching} onKeys={search.keys} />
+                  <HeadSearch label="Search sources" inputRef={search.inputRef} value={search.value} onChange={search.set} open={searching} setOpen={setSearching} onKeys={search.keys} />
                   {sources?.details}
                   <Hint text={`Add a source to ${skill.name}`} keys="add">
                     <button className="icon-btn" aria-label={`Add a source to ${skill.name}`} onClick={onAddSource}>
@@ -797,7 +814,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
               )}
             </div>
             {tab === "read" ? (
-              <div className="skill-col side skill-sources" data-tone="read"><div className="fold-body">{children}</div></div>
+              <div className="skill-col side skill-sources" data-tone="read" {...sourcePanel.body}><div className="fold-body">{children}</div></div>
             ) : (
               <div
                 className={`skill-col note-page${parts.length > 1 ? " long" : ""}`}
@@ -823,7 +840,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
             )}
           </div>
           {railShown && (
-            <aside className="skill-rail" ref={railRef} role={floating ? "dialog" : undefined} aria-label={`${skill.name} side panel`}>
+            <div className="skill-rail" ref={railRef} role={floating ? "dialog" : "complementary"} aria-label={`${skill.name} side panel`}>
               {/* One list, in the order it needs him (D440): his try, his open questions, what to read next. */}
               <div className="skill-col side skill-rail-lists">
                 {trying}
@@ -831,7 +848,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
                 {shelf && <ReadNext skill={skill} shelf={shelf} onOpenSource={onOpenSource} onAddSource={onAddSource} onMore={pick} />}
               </div>
               {stats && stats.strength.solid + stats.strength.growing + stats.strength.new > 0 && <StrengthLine s={stats} skill={skill} onReview={onReviewSkill} />}
-            </aside>
+            </div>
           )}
         </div>
       )}
@@ -935,7 +952,7 @@ function foldedIds(): string[] {
  *  title is a folder tab, or with `menu` the tabs of its views; the caret at the far right folds it. `summary`
  *  stays in the header so a folded section still says what is in it. `actions`: its right-click menu (its
  *  create action), which unfolds it first, as its + does. */
-function Fold({ id, title, icon: I, tone, summary, summaryFolded = false, menu, action, actions = [], children }: { id: string; title: string; icon: typeof PixelBook; tone: string; summary?: ReactNode; summaryFolded?: boolean; menu?: ReactNode; action?: ReactNode; actions?: MenuAction[]; children: ReactNode }) {
+function Fold({ id, title, icon: I, tone, summary, summaryFolded = false, menu, panel, action, actions = [], children }: { id: string; title: string; icon: typeof PixelBook; tone: string; summary?: ReactNode; summaryFolded?: boolean; menu?: ReactNode; panel?: TabPanel; action?: ReactNode; actions?: MenuAction[]; children: ReactNode }) {
   // On the iPhone a section is a sheet's or the page's, always open (D438).
   const [open, setOpen] = useState(() => PHONE || !foldedIds().includes(id));
   const toggle = () => {
@@ -962,7 +979,7 @@ function Fold({ id, title, icon: I, tone, summary, summaryFolded = false, menu, 
           </button>
         </Hint>}
       </div>
-      {open && <div className="fold-body">{children}</div>}
+      {(open || panel) && <div className="fold-body" {...panel?.body} hidden={!open}>{open && children}</div>}
     </section>
     </WithMenu>
   );
@@ -1108,6 +1125,7 @@ const EXPLAIN_SHOWN = 5;
  *  new, what he forgot to win back, the 12-week growth line, and the ideas he can now explain. */
 function Strength({ s, color }: { s: SkillStats; color?: string }) {
   const k = s.strength;
+  const { ready, rough } = growingGems(k);
   const [all, setAll] = useState(false);
   const [open, setOpen] = useState(false);
   const p = levelProgress(k);
@@ -1116,9 +1134,9 @@ function Strength({ s, color }: { s: SkillStats; color?: string }) {
     ["cut", k.polished ?? 0, GEM_WORD.polished, "Polished: cut, and passed as a remix", { polished: true }],
     ["cut", k.mended ?? 0, GEM_WORD.mended, "Won back: cut, missed, and cut again", { seam: true }],
     ["cut", k.solid - (k.polished ?? 0) - (k.mended ?? 0), GEM_WORD.cut, "Cut: you'd still recall these three weeks from now"],
-    ["ready", k.ready, GEM_WORD.ready, "Nearly cut: cut if you recall them at their next review"],
+    ["ready", ready, GEM_WORD.ready, "Nearly cut: cut if you recall them at their next review"],
     ["dull", k.win_back, GEM_WORD.dull, "Missed: cut once, then missed. Review to win them back"],
-    ["rough", k.growing - k.ready - k.win_back, GEM_WORD.rough, "Rough: reviewed, not near solid yet"],
+    ["rough", rough, GEM_WORD.rough, "Rough: reviewed, not near solid yet"],
     ["empty", k.new, GEM_WORD.empty, "Not reviewed yet"],
   ];
   const shown = all ? k.explain : k.explain.slice(0, EXPLAIN_SHOWN);
@@ -1132,7 +1150,7 @@ function Strength({ s, color }: { s: SkillStats; color?: string }) {
           <button className="hero-strength" aria-label={gemHint(k, p.line)}>
             {/* The iPhone's header (D272): the rocks in the order they grow, walking into the level ring and the cut count. */}
             <span className="strength-line" aria-hidden="true">
-              {([["rough", k.growing - k.ready - k.win_back], ["dull", k.win_back], ["ready", k.ready]] as const).map(([kind, n]) =>
+              {([["rough", rough], ["dull", k.win_back], ["ready", ready]] as const).map(([kind, n]) =>
                 n > 0 ? <span key={kind} className="strength-step"><Gem kind={kind} size={18} />{n}</span> : null,
               )}
               {/* Before a gem is cut, the nearly cut count above leads: no 0 and no Lv 0 (F2317). */}
@@ -1322,7 +1340,8 @@ function ReadNext({ skill, shelf, onOpenSource, onAddSource, onMore }: { skill: 
         </Hint>
       }
     >
-      {!first.length && !rest && <p className="quiet">Nothing to read yet. Add a source with +, or file one here from All sources.</p>}
+      {shelf.notice}
+      {shelf.confirmed !== false && !first.length && !rest && <p className="quiet">Nothing to read yet. Add a source with +, or file one here from All sources.</p>}
       {first.map((i) => (
         <button key={i.id} className="read-next-row" data-find="" onKeyDown={moveRow} onClick={() => onOpenSource(i.id)}>
           <span className="t">{i.title}</span>
@@ -1347,6 +1366,7 @@ export function readLine(i: Pick<Item, "status" | "type" | "author">): string {
  *  they mean, in the words Review and Home use (D249), with a review of only this skill. */
 function StrengthLine({ s, skill, onReview }: { s: SkillStats; skill: Skill; onReview?: () => void }) {
   const k = s.strength;
+  const { ready, rough } = growingGems(k);
   const [open, setOpen] = useState(false);
   const p = levelProgress(k);
   const level = levelWords(k); // before a gem is cut, the ones nearly cut lead (F2317)
@@ -1354,9 +1374,9 @@ function StrengthLine({ s, skill, onReview }: { s: SkillStats; skill: Skill; onR
     ["cut", k.polished ?? 0, "Polished", "cut, and passed as a remix", { polished: true }],
     ["cut", k.mended ?? 0, "Won back", "cut, came loose, and cut again", { seam: true }],
     ["cut", k.solid - (k.polished ?? 0) - (k.mended ?? 0), "Cut", "you'd still recall these three weeks from now"],
-    ["ready", k.ready, "Nearly cut", "one good answer in Review from cut"],
-    ["dull", k.win_back, "Came loose", "was cut, then slipped; one good answer wins it back"],
-    ["rough", k.growing - k.ready - k.win_back, "Rough", "reviewed, not near cut yet"],
+    ["ready", ready, "Nearly cut", "one good answer in Review from cut"],
+    ["dull", k.win_back, "Came loose", "was cut, then slipped"],
+    ["rough", rough, "Rough", "reviewed, not near cut yet"],
     ["empty", k.new, "New", "waiting for its first review"],
   ];
   const shown = rows.filter(([, n]) => n > 0);
@@ -1403,9 +1423,9 @@ function StrengthLine({ s, skill, onReview }: { s: SkillStats; skill: Skill; onR
   );
 }
 
-/** Solid memories over the last 12 weeks: an area line with the latest point marked; nothing at
+/** Weekly solid memories including the current week: an area line with the latest point marked; nothing at
  *  all until two weeks differ, so a new skill shows no flat line (D23: no trend at small n). */
-function Growth({ points }: { points: SkillStats["growth"] }) {
+export function Growth({ points }: { points: SkillStats["growth"] }) {
   if (points.length < 2 || new Set(points.map((p) => p.solid)).size < 2) return null;
   const w = 300;
   const h = 56;
@@ -1414,15 +1434,16 @@ function Growth({ points }: { points: SkillStats["growth"] }) {
   const line = xy.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
   const [lx, ly] = xy.at(-1)!;
   const first = points[0]!;
+  const span = count(points.length - 1, "week"); // The final sample is today.
   return (
     <figure className="strength-growth">
-      <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" role="img" aria-label={`Solid memories over 12 weeks: ${first.solid} to ${points.at(-1)!.solid}`}>
+      <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" role="img" aria-label={`Solid memories over ${span}: ${first.solid} to ${points.at(-1)!.solid}`}>
         <polygon points={`2,${h - 3} ${line} ${w - 2},${h - 3}`} className="area" />
         <polyline points={line} className="stroke" vectorEffect="non-scaling-stroke" />
       </svg>
       <span className="dot" style={{ left: `${(lx / w) * 100}%`, top: ly }} aria-hidden="true" />
       <figcaption>
-        <span>12 weeks ago</span>
+        <span>{span} ago</span>
         <span>Now</span>
       </figcaption>
     </figure>
@@ -1462,6 +1483,9 @@ function Questions({ skill, onMatches, onQuestion, onOpenSource, onAdded, notify
   const answered = found.filter((q) => q.status === "done");
   /** The Answered tab is there once a question is answered; a search looks through both, so it shows one tab. */
   const byStatus = answered.length > 0 && !find;
+  const current = byStatus && showAnswered ? "answered" : "open";
+  const links = useTabPanel(current);
+  const panel = PHONE ? undefined : links;
   return (
     <Fold
       id="questions"
@@ -1470,7 +1494,8 @@ function Questions({ skill, onMatches, onQuestion, onOpenSource, onAdded, notify
       tone="question"
       summary={open.length && !find ? `${open.length} open` : null}
       summaryFolded
-      menu={<HeadTabs label="Questions shown" tabs={byStatus ? QUESTION_TABS : QUESTION_TABS.slice(0, 1)} value={byStatus && showAnswered ? "answered" : "open"} onChange={(v) => setShowAnswered(v === "answered")} />}
+      panel={panel}
+      menu={<HeadTabs panel={panel} label="Questions shown" tabs={byStatus ? QUESTION_TABS : QUESTION_TABS.slice(0, 1)} value={current} onChange={(v) => setShowAnswered(v === "answered")} />}
       actions={[{ id: "search", label: "Search questions", run: () => setSearching(true) }, { id: "ask", label: "Add a question", run: () => setAsking(true) }]}
       action={<>
         <HeadSearch
@@ -1482,7 +1507,7 @@ function Questions({ skill, onMatches, onQuestion, onOpenSource, onAdded, notify
           onKeys={(e) => {
             if (e.key !== "ArrowDown" && e.key !== "Enter") return;
             e.preventDefault();
-            e.currentTarget.closest(".skill-card")?.querySelector<HTMLElement>(".question-quote")?.focus();
+            e.currentTarget.closest(".skill-card")?.querySelector<HTMLElement>(QUESTION_CONTROL)?.focus();
           }}
         />
         <Hint text="Add a question">
@@ -1534,15 +1559,22 @@ const QUESTION_TABS: HeadTab<"open" | "answered">[] = [
 
 /** Open questions shown before "Show all", so Sources stays in view below them. */
 const QUESTION_CAP = 5;
+/** An answered typed question shows its answer directly. Its control is Reopen (D75).
+ *  A question from a highlight still opens the passage, even after it is answered. */
+const QUESTION_CONTROL = 'button.question-quote, .q-check[tabindex="0"]';
 
 /** ↑ ↓ move between the questions (or the sources to read) in this section, as in any list here; Enter or a click opens one. */
 function moveRow(e: ReactKeyboardEvent<HTMLButtonElement>) {
   if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-  const rows = [...(e.currentTarget.closest(".fold-body")?.querySelectorAll<HTMLButtonElement>(".question-quote, .read-next-row") ?? [])];
+  const rows = [...(e.currentTarget.closest(".fold-body")?.querySelectorAll<HTMLButtonElement>(`${QUESTION_CONTROL}, .read-next-row`) ?? [])];
   const next = rows[rows.indexOf(e.currentTarget) + (e.key === "ArrowDown" ? 1 : -1)];
   e.preventDefault();
   next?.focus();
 }
+
+// Like Reader's enrichment, a Mac research request belongs to its question even if search
+// hides and remounts the row. Keep only the current wait, never a completed result.
+const researching = new Map<string, Promise<Research["sources"] | null>>();
 
 function QuestionRow({ q, skill, onQuestion, onOpenSource, onAdded, onStatus, onRemove, onChanged, onWriting, notify }: {
   q: Question;
@@ -1558,28 +1590,59 @@ function QuestionRow({ q, skill, onQuestion, onOpenSource, onAdded, onStatus, on
   notify: Notify;
 }) {
   const [found, setFound] = useState<Research["sources"] | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [request, setRequest] = useState(() => researching.get(q.id));
+  const busy = !!request;
+  const researchStatus = busy && <Working stage="search" label="Finding sources…" />;
   const [added, setAdded] = useState<string[]>([]);
   /** Suggested sources being added now: each shows it is working, and a second click does nothing. */
   const [adding, setAdding] = useState<string[]>([]);
   const [answering, setAnswering] = useState(false);
   const done = q.status === "done";
   const own = typedQuestion(q);
+  const controlId = !PHONE && own ? `skill-question-${q.id}` : undefined;
+  const answeredTitle = done && controlId ? `${controlId}-title` : undefined;
+  // Reopen and Undo move the row between two lists. Follow this question in search,
+  // or its neighbour on the same tab, unless a different control already took focus.
+  useLayoutEffect(() => {
+    if (!controlId) return;
+    return () => {
+      const focused = document.activeElement;
+      if (!(focused instanceof HTMLElement) || focused.id !== controlId) return;
+      const panel = focused.closest(".skill-card");
+      if (!panel) return;
+      const controls = () => [...panel.querySelectorAll<HTMLElement>(QUESTION_CONTROL)];
+      const at = controls().indexOf(focused);
+      queueMicrotask(() => {
+        if (!panel.isConnected || document.activeElement !== document.body) return;
+        const rows = controls();
+        const to = document.getElementById(controlId) ?? rows[at] ?? rows.at(-1) ?? panel.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+        if (usable(to)) focusQuietly(to);
+      });
+    };
+  }, [controlId]);
   // A typed question is his own text, kept as typed; a highlight's passage reads as the page shows it.
   const exact = own ? q.exact.replace(/\s+/g, " ").trim() : passageText(q.exact);
   // Sources that may answer it and that he hasn't written from yet (D75).
   const credited = new Set(q.answers.map((c) => c.item));
   const maybe = q.matches.filter((m) => !credited.has(m.item));
 
-  const research = async () => {
-    setBusy(true);
-    try {
-      setFound((await ore<Research>("research", q.id)).sources);
-    } catch (e) {
+  const research = () => {
+    // Menu picks can run after the menu returns focus. Check the request itself, even before a repaint.
+    if (researching.has(q.id)) return;
+    const run = ore<Research>("research", q.id).then((r) => r.sources).catch((e) => {
       notify(errorText(e, "find sources"), "error");
-    }
-    setBusy(false);
+      return null;
+    }).finally(() => researching.delete(q.id));
+    if (!PHONE) researching.set(q.id, run);
+    setRequest(run);
   };
+  useEffect(() => {
+    if (!request) return;
+    void request.then((sources) => {
+      if (sources) setFound(sources);
+      setRequest(undefined);
+    });
+  }, [request]);
 
   // D17: one click adds one source, filed under this skill and linked to the question; never auto-added.
   const add = async (url: string) => {
@@ -1608,7 +1671,7 @@ function QuestionRow({ q, skill, onQuestion, onOpenSource, onAdded, onStatus, on
     ...(maybe.length && !done ? [{ id: "lead", label: `Open “${maybe[0]!.title}”`, run: () => onOpenSource(maybe[0]!.item) }] : []),
     ...(done ? [] : [
       { id: "answer", label: "Answer…", run: () => setAnswering(true) },
-      { id: "research", label: "Begin research", run: () => void research() },
+      ...(!PHONE && busy ? [] : [{ id: "research", label: "Begin research", run: research }]),
     ]),
     { id: "status", label: done ? "Reopen" : "Mark answered", run: () => onStatus(q, done ? "open" : "done") },
     askFirst({ id: "delete", label: "Delete question", danger: true, divider: true, run: () => onRemove(q) }, "Delete this question"),
@@ -1618,19 +1681,28 @@ function QuestionRow({ q, skill, onQuestion, onOpenSource, onAdded, onStatus, on
     <WithMenu actions={actions} hold>
     <div className={`question${done ? " done" : ""}`}>
       {/* D131: the question is the row; a circle at the left is Answered (Things), as a try's box is Tried. */}
-      <Hint text={done ? "Reopen" : "Mark answered"}>
-        <button className="q-check" tabIndex={-1} role="checkbox" aria-checked={done} aria-label={done ? "Reopen" : "Mark answered"} onClick={() => onStatus(q, done ? "open" : "done")}>
+      <Hint text={done ? "Reopen" : "Mark answered"} side={answeredTitle ? "left" : "bottom"}>
+        <button className="q-check" id={done ? controlId : undefined} tabIndex={answeredTitle ? 0 : -1} role="checkbox" aria-checked={done}
+          aria-label={done ? "Reopen" : "Mark answered"} aria-describedby={answeredTitle}
+          onKeyDown={answeredTitle ? moveRow : undefined} onClick={(e) => {
+            // As with a menu pick, give the keys to the next row or, after the last, to the tabs.
+            const row = !PHONE && e.currentTarget.closest<HTMLElement>(".question");
+            if (row) keepFocusNear(row);
+            onStatus(q, done ? "open" : "done");
+          }}>
           {done && <Check size={12} aria-hidden="true" />}
         </button>
       </Hint>
-      {own ? (
-        <button className="question-quote" data-find="" onKeyDown={moveRow} onClick={() => !done && setAnswering(!answering)} aria-expanded={answering}>
+      {answeredTitle ? (
+        <span className="question-quote" id={answeredTitle} data-find=""><span className="note">{exact}</span></span>
+      ) : own ? (
+        <button id={controlId} tabIndex={0} className="question-quote" data-find="" onKeyDown={moveRow} onClick={() => !done && setAnswering(!answering)} aria-expanded={answering}>
           <span className="note">{exact}</span>
         </button>
       ) : (
         // The passage it came from is in the hint and one click away; the row keeps to the question and its source.
         <Hint text={q.note ? `“${exact}”` : "Open this passage"}>
-          <button className="question-quote" data-find="" onKeyDown={moveRow} onClick={() => onQuestion(q)}>
+          <button tabIndex={0} className="question-quote" data-find="" onKeyDown={moveRow} onClick={() => onQuestion(q)}>
             <span className={q.note ? "note" : "note passage"}>{q.note || exact}</span>
             <span className="from">{q.item_title}</span>
           </button>
@@ -1663,8 +1735,8 @@ function QuestionRow({ q, skill, onQuestion, onOpenSource, onAdded, onStatus, on
             <button tabIndex={-1} onClick={() => setAnswering(!answering)} aria-expanded={answering}>
               Answer
             </button>
-            <button tabIndex={-1} onClick={() => void research()} disabled={busy}>
-              {busy ? <Working stage="search" label="Finding sources…" /> : "Begin research"}
+            <button tabIndex={-1} onClick={research} disabled={busy}>
+              {PHONE && busy ? researchStatus : "Begin research"}
             </button>
           </>
         )}
@@ -1685,7 +1757,9 @@ function QuestionRow({ q, skill, onQuestion, onOpenSource, onAdded, onStatus, on
           }}
         />
       )}
-      {found && !found.length && <p className="quiet">No sources found for this question. Begin research again to try once more.</p>}
+      {/* The Mac menu comes and goes on hover. Its pending status stays beside the result. */}
+      {!PHONE && researchStatus}
+      {(PHONE || !busy) && found && !found.length && <p className="quiet">No sources found for this question. Begin research again to try once more.</p>}
       {found && found.length > 0 && (
         <ul className="found">
           {found.map((s) => (

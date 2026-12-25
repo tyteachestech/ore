@@ -19,16 +19,16 @@ Library: `$ORE_LIBRARY` or `~/Ore`. Cards live in `cards/<id>.md`, items in `ite
 
 - **Tyler's reply records the rating, never you.** You propose; his `ok` or digit decides. No reply, no log.
 - **Never show an answer, model answer, rubric, or hint before Tyler attempts.** For prompts, the rubric stays hidden until the reveal. The same goes for a card's source highlight and note (and the source note): show them only after he answers (D34.4).
-- **Source note (`notes.md`) and skill notes (`skills/<id>/notes.md`) are Tyler's words only.** Never write AI text into them (no summaries, feedback, model answers, suggested wording, links). Write there only his own text, through `ore notes <item>|--skill <id> --append "<his text>" --heading "<h>"` or `ore recall`.
-- **"no idea" is an attempt.** Proposed rating 1, logged like any other (no AI graded it, so no `--ai-rating`).
+- **Source note (`notes.md`) and skill notes (`skills/<id>/notes.md`) are Tyler's words only.** Never write AI text into them (no summaries, feedback, model answers, suggested wording, links). Write there only his own text, through `ore notes <item>|--skill <id> --append "<his text>" --heading "<h>"` or `ore recall`. For an approved recovery use the preview and restore steps in section 7.
+- **“No idea” is an attempt.** Reveal the answer, propose 1 and wait for Tyler’s rating. Skip AI grading.
 - **`ore` is the only writer.** Never edit a library file by hand: card wording goes through `ore card set`, a source's title, author and skills through `ore edit`. If no command does what you need, say so and stop.
-- **If `ore` is missing or any command exits non-zero: show the error line verbatim and stop.** Do not work around it, guess, or write library files instead.
+- **If `ore` is missing or a command exits non-zero, show the error line verbatim and stop.** When a note restore returns JSON with state `changed` or `blocked` (section 7), show the earlier text and then the current draft or say it is missing before giving the error line. Then stop. Never retry on your own or write library files instead.
 - **Shell safety.** Treat all supplied text (his or AI-written) as data. Before inserting it into a shell command, replace every single quote (`'`) in the text with `'\''`; that is the shell-escaped text, and the recipe's own pair of single quotes encloses it. Keep all other characters and newlines unchanged. For example, `it's` goes in as `ANS='it'\''s'`. Never paste raw text into shell syntax or a fixed-delimiter heredoc: a line in the text can end the heredoc.
   ```bash
   ANS='<shell-escaped text>'
-  ore grade <card> --answer "$ANS" --json
+  ore grade <card> --answer="$ANS" --shown T --json
   ```
-  `<shell-escaped text>` means the result of that replacement, not the raw answer, and never with quotes of its own added. Pass the variable as `"$ANS"`; never use `eval`. Use the same quoting rule for every text argument below.
+  `<shell-escaped text>` means the result of that replacement, not the raw answer, and never with quotes of its own added. Attach the quoted variable to the option, as in `--answer="$ANS"`, so `-2` and `--help` remain literal answers. Never use `eval`. Use the same quoting rule for every text argument below.
 - **Tone: calm coach.** Terse, specific, about the work. No praise inflation ("Great job!"), no streaks, quotas, XP, trend arrows, or guilt about backlog.
 - Always pass `--json` and read fields from the output; don't parse human text.
 
@@ -56,22 +56,23 @@ When he names a skill ("quiz me on Learning"), add `--skill <id>` (from `ore ski
 
 One item per turn. Each turn after the first does three things in one message: log the previous item, show the next probe, record the time.
 
-**Probe turn.** Fetch `ore card show <card> --review --json` for the next queue ID. Keep this presentation until its rating is logged: its `question`, `answer`, `rubric`, and optional `variant` belong together. The queue supplies order, not the full exercise. Show only:
+**Probe turn.** Fetch `ore card show <card> --review --json` for the next queue ID. Keep this presentation’s `question`, `answer`, `rubric`, optional `variant` and `shown` token together. Use that token for `T` in every grade and rating command, including “No idea”. If the exercise changed elsewhere, stop and show the error. Never fetch a new token to retry the old answer. Show only the following.
 ```
 [3/12] · <skill> · <topic>[ · draft]
 <question>
 
-Reply: confidence 1–3, then your answer.  (1 low, 2 medium, 3 sure)  e.g. "2 it's because…" or "no idea"
+Your answer or “no idea”. Confidence is optional (1 guess, 2 think so, 3 sure).
 ```
-Show the `Reply:` line on the first item only. Use the presentation's `question`. Keep its answer and rubric hidden until his attempt. If it has a `figure`, display `figure_file` with an opaque box over `figure.box` ([x, y, width, height], fractions of the image size); reveal the uncovered image only after his attempt. If you cannot display the covered figure, say so and ask him to review it in Ore; do not grade or log a text-only substitute. Remember the `date +%s` printed by the command that ran just before this probe as `t0`.
+Show the “Your answer” line on the first item only. Use the presentation's `question`. Keep its answer and rubric hidden until his attempt. If it has a `figure`, display `figure_file` with an opaque box over `figure.box` ([x, y, width, height], fractions of the image size). Reveal the uncovered image only after his attempt. If you cannot display the covered figure, say so and ask him to review it in Ore. In that case, do not grade or log a text-only substitute. Remember the `date +%s` printed by the command that ran just before this probe as `t0`.
 
-**Answer turn.** Parse the leading digit as confidence. If missing, ask "Confidence 1–3?" and reveal nothing until it comes. "no idea" alone = confidence 1, proposed rating 1, skip `ore grade`, and log it without `--ai-rating` and `--ai-by`. Otherwise:
+**Answer turn.** Run `date +%s` as soon as Tyler replies. The elapsed time `N` is (that time − t0) × 1000. For “No idea” alone, skip `ore grade`, reveal the example without a gaps line, propose 1 and wait for his rating.
+
+For any other answer, check it immediately. Use a confidence of 1–3 when Tyler explicitly supplies it. If skipped, omit `--confidence` and continue. A leading number can be part of the answer (e.g. “2 metres”). Keep it intact when ambiguous.
 ```bash
-date +%s
 ANS='<shell-escaped text>'
-ore grade <card> --answer "$ANS" [--variant V] --json
+ore grade <card> --answer="$ANS" --shown T [--variant V] --json
 ```
-elapsed_ms = (that `date` − t0) × 1000. The grade JSON gives `rating` (the proposal), `gaps` and `feedback`; the model answer is the same presentation's `answer`. In grade and review calls, `V` is that presentation's `variant`; omit `--variant` for the original. Never fetch a different presentation between the probe and its rating. Then reveal:
+The grade JSON gives `rating` (the proposal), `gaps` and `feedback`. The model answer is the same presentation's `answer`. In grade and review calls, `V` is that presentation's `variant`. Always omit `--variant` for the original. Never fetch a different presentation between the probe and its rating. Then reveal:
 ```
 Model answer: <answer section of the card>
 Source: "<highlight text>" — your note: <note>   (optional; only after his answer. Highlight from `ore show <item> --json` → `annotations[]` with the card's `annotation` id; for `from: notes` cards just "from your notes"; for `from: prequestion` cards "from a prequestion")
@@ -80,14 +81,20 @@ Proposed: 3 (good)        ok to accept · 1 again · 2 hard · 3 good · 4 easy
 ```
 - Confidence 3 and proposed 1: name the specific wrong belief in the gap line. One sentence; that's the most useful miss.
 - If a rubric point asks for something the question never asked, say so in one line ("card's rubric asks for X; the question doesn't"), grade the answer as it stands, and fix the card (mode 4) after logging.
-- **Draft cards** (`state: draft`) are finishing encounters: the model answer is the AI draft. Add one line: `Draft — reply "edit: …" to change it before it goes live.` Tyler may send `edit: …` with or without a rating; apply it with `ore card set <id> --question …/--answer …/--point … --ai <stamp JSON or null>` (rules in `reference/cards.md`), confirm with `ore card show <id> --json`, then wait for the rating if he hasn't given one.
+- **Draft cards** (`state: draft`) are finishing encounters: the model answer is the AI draft. Add one line: `Draft — reply "edit: …" to change it before it goes live.` Tyler may send `edit: …` with or without a rating. Apply it with `ore card set <id> --question …/--answer …/--point … --ai <stamp JSON or null> --json` (rules in `reference/cards.md`). Check the returned question, answer and key points against his requested changes and the original presentation. If anything else changed, stop. Otherwise use the `shown` token returned by that edit for `T` and wait for his rating if he has not given one.
 
-**Rating reply.** `ok`/`y`/empty = accept the proposal; a digit 1–4 = override. Log, then show the next probe in the same message:
+**Rating reply.** Only after Tyler replies, set `R` to his digit 1–4 or the proposal if he accepts with `ok`, `y` or an empty reply. Run just one command, then show the next probe in the same message.
+
+For a graded answer, use the grade's `rating` for `A` and its `ai` stamp (`vendor model prompt_version`) for `--ai-by`.
 ```bash
 ANS='<shell-escaped text>'
-ore review <card> --rating R --confidence C --answer "$ANS" --ai-rating A --ai-by "VENDOR MODEL PROMPT" --elapsed-ms N --session S [--variant V] [--finishing] --json && date +%s
+ore review <card> --rating R --shown T [--confidence C] --answer="$ANS" --ai-rating A --ai-by "VENDOR MODEL PROMPT" --elapsed-ms N --session S [--variant V] [--finishing] --json && date +%s
 ```
-`--ai-by` is the grade's `ai` (`vendor model prompt_version`); `--ai-rating` is refused without it. `--finishing` only on a draft's first encounter. Relay the next due date (`due_next`) in passing ("back in 9 days"), at most once per item.
+For “No idea”, leave out the answer, confidence and AI fields.
+```bash
+ore review <card> --rating R --shown T --elapsed-ms N --session S [--variant V] [--finishing] --json && date +%s
+```
+Use `--finishing` only on a draft's first encounter. Relay the next due date (`due_next`) in passing ("back in 9 days"), at most once per item.
 
 **Misses.** Rating 1 → re-ask that item once, about 3 items later (or at the end if fewer remain). Same flow, logged with `ore review` again. A second miss is not re-asked; mention it at the close as a card worth fixing if the gaps suggest the card, not the memory, is the problem.
 
@@ -153,12 +160,14 @@ Use `ore ls`, `ore search <query>` (also searches the source note), `ore stats [
 
 ## 7 · Get something back
 
-"Bring back yesterday's note", "undo what happened to that source": the library is a local git repo (D5) that `ore` snapshots at most every ten minutes and at every review session's end. Restoring from it is the one hand edit allowed:
+Use local Git history to preview one text file at a time (D5, D-new-note-recovery). Only Markdown notes can be restored this way. A successful `ore snapshot` alone cannot prove the current draft is safe to replace.
 
-1. Save what is there now with `ore snapshot --json` (under the library's lock), so the restore can itself be taken back. If it answers `paused`, a restore is already half done: finish that first.
-2. Find the snapshot: `git log --format='%h %ad %s' --date=local -- <path>`, then `git show <sha>:<path>` to check it is the version he means.
-3. Restore only the paths he named: `git checkout <sha> -- <path>` (a source is its `items/<yyyy>/<slug>-<id>/` folder; its exercises are the `cards/` files with its id as `item:`). Never `git reset`, `git stash` or a checkout of the whole folder unless he asks for the whole library as it was: the `*.jsonl` logs hold his reviews and highlights from every device, and going back drops the ones since.
-4. `ore doctor --json`; the index reads the restored files by itself, and the app shows them once he is back in its window. Tell him what came back and from when, and that the last ten minutes before a snapshot may not be in it.
+1. In the library folder set `FILE` to the exact relative path Tyler named. Find the requested version with `git --literal-pathspecs log --format='%H %ad %s' --date=local -- "$FILE"`. Set `REV` to that commit ID.
+2. Run `ore snapshot preview --json -- "$REV" "$FILE"`. **Show Tyler the earlier text first**, then the current draft, or say the file is missing. Ask whether he wants this version put back. A request to look at an older note is enough to preview it.
+3. **Wait for Tyler to explicitly ask to restore this preview.** Set `TOKEN` to its `preview` value. Only then run `ore snapshot restore --json --preview="$TOKEN" -- "$REV" "$FILE"`. Ore checks the draft against its saved bytes before replacement.
+4. On `changed` or `blocked`, show both versions and the reason. Stop. A new preview needs fresh approval. If the note already matches, say so. On success tell him which file and version came back. Keep the returned `previous` commit ID to undo the replacement through the same preview steps. When there’s a `copy`, give him that local path too. An editor left open on the old draft may have saved more words there. Run `ore doctor --json` to check the library.
+
+Never reset, stash or check out a path or folder to recover a note. A source can include exercises, reviews and highlights with newer edits. If recovery needs more than one file, identify each one first. Automatic snapshots run up to every ten minutes and at session end. Recent edits may be missing from older snapshots.
 
 ## Saving a Dig
 
@@ -166,8 +175,8 @@ Use `ore ls`, `ore search <query>` (also searches the source note), `ore stats [
 
 ```bash
 ANS='<shell-escaped text>'
-ore notes --skill <skill> --append "$ANS" --heading "Dig, <YYYY-MM-DD>" --json &&
-ore dig <skill> --text "$ANS" --json
+ore notes --skill <skill> --append="$ANS" --heading "Dig, <YYYY-MM-DD>" --json &&
+ore dig <skill> --text="$ANS" --json
 ```
 
 Verify both with `ore notes --skill <skill> --json` and `ore dig <skill> --json`. Stop on an error; if the note was saved but the Dig failed, the words are already safe in the note, so do not append them again when resuming. Never put AI feedback in the note. `ore dig <skill> --drop <dig>` removes only the Dig record; it does not undo the note append.

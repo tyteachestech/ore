@@ -1,4 +1,5 @@
 import { hasMark } from "../../../packages/core/src/marks";
+import { answerVersion, askedIn, checkVersion, QUESTIONS_CHANGED } from "../../../packages/core/src/finish-attempt";
 import { CaretDown, CaretUp, Check, Circle, CircleHalf, MagnifyingGlass, X } from "./icons";
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -47,14 +48,14 @@ type Props = NotesSync & {
 const SURE = ["Guess", "Think so", "Sure"] as const;
 
 // Typed text survives closing the panel (Esc) and reopening it while the reader stays open (D52).
-type Draft = { step: number; recall: string; answers: string[]; conf: (number | undefined)[]; use: string; leave: string; qs: Prequestion[]; feedback?: boolean };
+type AnswerWrite = Pick<Prequestion, "after" | "confidence"> & { pending?: Promise<Prequestion> };
+type Draft = { step: number; recall: string; answers: string[]; conf: (number | undefined)[]; use: string; leave: string; qs: Prequestion[]; feedback?: boolean; writes?: Set<AnswerWrite>[] };
 const drafts = new Map<string, Draft>();
 /** It survives quitting the app too (for a day, `kept`), once he has typed something: kept without the questions
  *  (they are read from the source again) but with what they were and when it was written, so a draft for questions
  *  since rewritten, or older than a recall recorded since, goes instead of answering something else. */
-type KeptDraft = Omit<Draft, "qs"> & { asked: string };
+type KeptDraft = Omit<Draft, "qs" | "writes"> & { asked: string };
 const keptDrafts = kept<KeptDraft>("ore.finish-drafts");
-const askedIn = (qs: Prequestion[]) => JSON.stringify(qs.map((q) => q.q));
 function keptDraft(doc: Doc): Draft | undefined {
   const k = keptDrafts.get(doc.id);
   if (!k) return undefined;
@@ -96,6 +97,9 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
   const burstColor = doc.skills.map((id) => skills?.find((s) => s.id === id)?.color).find(Boolean);
   const draft = drafts.get(doc.id) ?? keptDraft(doc);
   const [qs, setQs] = useState<Prequestion[]>(draft?.qs ?? doc.prequestions ?? []);
+  // A save can finish after he closes and reopens the quiz. On disk this question can
+  // have the last confirmed answer or one he sent whose reply hasn't arrived yet.
+  const writes = useRef<Set<AnswerWrite>[]>(draft?.writes ?? qs.map(({ after, confidence }) => new Set([{ after, confidence }])));
   /** "Skip a part of this source?" (D100): his words, sent to the AI with the recall. */
   const [leave, setLeave] = useState(draft?.leave ?? doc.leave_out?.text ?? "");
   // Stopped before the last few lines: the finish covers what he reached, shown as where he stopped.
@@ -111,8 +115,8 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
   const [checked, setChecked] = useState<boolean[]>(() => qs.map(() => false));
   const [busy, setBusy] = useState(false);
   const [pointsError, setPointsError] = useState<string | null>(null);
-  const [checking, setChecking] = useState<Set<number>>(new Set());
-  const [checkError, setCheckError] = useState<string | null>(null);
+  const checking = useRef(new Set<number>());
+  const [checkErrors, setCheckErrors] = useState<Record<number, string | undefined>>({});
   const [feedback, setFeedback] = useState<Feedback | string | null>(null); // a string is an error
   const feedbackRun = useRef<Promise<unknown> | null>(null);
   /** His recall is saved and wants feedback, which starts on the closing card: it reads the quiz's answers too, and
@@ -134,7 +138,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
   const isChecked = qi >= 0 && checked[qi]!;
 
   useEffect(() => {
-    drafts.set(doc.id, { step, recall, answers, conf, use, leave, qs, feedback: wantFeedback });
+    drafts.set(doc.id, { step, recall, answers, conf, use, leave, qs, feedback: wantFeedback, writes: writes.current });
     // Once the source is Done only the closing card's line is his unsaved work.
     const typed = marked ? !!use.trim() : wantFeedback || recall !== (doc.recall?.text ?? "") || answers.some((a, i) => a !== (qs[i]?.after ?? "")) || !!use.trim() || leave !== (doc.leave_out?.text ?? "");
     if (typed) keptDrafts.set(doc.id, marked ? { step, recall: "", answers: [], conf: [], use, leave: "", asked: askedIn(qs) } : { step, recall, answers, conf, use, leave, feedback: wantFeedback, asked: askedIn(qs) });
@@ -153,7 +157,15 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
       (r) => {
         // An empty reply would leave "Finding the key points…" up forever; say it failed instead.
         if (!r?.prequestions?.some((p) => p.points?.length)) return setPointsError("No key points came back.");
-        setQs((cur) => cur.map((p, i) => ({ ...p, points: p.points ?? r.prequestions[i]?.points })));
+        // The reply follows the order now on disk. Never attach another question's
+        // points or passages to the answer he has in front of him.
+        if (qs.some((p, i) => !p.points && p.q !== r.prequestions[i]?.q)) {
+          setPointsError(QUESTIONS_CHANGED);
+        }
+        setQs((cur) => cur.map((p, i) => {
+          const next = r.prequestions[i];
+          return !p.points && next?.q === p.q ? { ...p, points: next.points } : p;
+        }));
       },
       (e) => setPointsError(errorText(e)),
     );
@@ -162,15 +174,17 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
 
   // Once a question is checked and its key points exist, the AI marks what the answer covered.
   const runCheck = (i: number) => {
-    setCheckError(null);
-    setChecking((s) => new Set(s).add(i));
-    ore<Prequestion>("check", doc.id, String(i + 1)).then(
+    // Next is available while this runs. Each question owns its request and its error.
+    if (checking.current.has(i)) return;
+    checking.current.add(i);
+    setCheckErrors((errors) => errors[i] ? { ...errors, [i]: undefined } : errors);
+    ore<Prequestion>("check", doc.id, String(i + 1), opt("if-attempt", checkVersion(qs[i]!))).then(
       (p) => setQs((cur) => cur.map((x, j) => (j === i ? { ...x, check: p.check } : x))),
-      (e) => setCheckError(errorText(e)),
-    ).finally(() => setChecking((s) => (s.delete(i), new Set(s))));
+      (e) => setCheckErrors((errors) => ({ ...errors, [i]: errorText(e) })),
+    ).finally(() => checking.current.delete(i));
   };
   useEffect(() => {
-    if (qi < 0 || !isChecked || !q?.points?.length || q.check || checking.has(qi)) return;
+    if (qi < 0 || !isChecked || !q?.points?.length || q.check) return;
     runCheck(qi);
   }, [qi, isChecked, q?.points, q?.check]);
 
@@ -266,10 +280,13 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
     await pointsRun.current?.catch(() => {});
     let r: { prequestions: Prequestion[] };
     try {
-      r = await ore<{ prequestions: Prequestion[] }>("scope", doc.id, ...(partway ? [opt("reached", String(reached))] : []), ...(leave.trim() ? [opt("leave-out", leave.trim())] : []));
+      const asked = askedIn(qs);
+      r = await ore<{ prequestions: Prequestion[] }>("scope", doc.id, opt("if-questions", asked), ...(partway ? [opt("reached", String(reached))] : []), ...(leave.trim() ? [opt("leave-out", leave.trim())] : []));
+      if (askedIn(r.prequestions) !== asked) throw new Error(QUESTIONS_CHANGED);
     } catch (e) {
       // His recall and note stay; Continue tries again.
-      notify(`Couldn’t leave that out: ${errorText(e)} Try again, or clear “Skip a part of this source?”.`, "error");
+      const why = errorText(e);
+      notify(why === QUESTIONS_CHANGED ? why : `Couldn’t leave that out: ${why} Try again, or clear “Skip a part of this source?”.`, "error");
       return null;
     }
     setQs((cur) => cur.map((p, i) => ({ ...p, points: p.points ?? r.prequestions[i]?.points, skipped: r.prequestions[i]?.skipped })));
@@ -300,28 +317,43 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
   /** One answer write at a time: ⌘⌫ while Check saves would replace his answer with "no idea". */
   const answering = useRef(false);
   async function check(noIdea = false) {
-    if (qi < 0 || answering.current) return;
+    if (!q || answering.current) return;
     const text = noIdea ? "no idea" : answers[qi]!.trim();
     if (!text) return field.current?.focus();
     answering.current = true;
     setBusy(true);
+    const possible = writes.current[qi]!;
+    const earlier = [...possible];
+    const writing: AnswerWrite = { after: text, confidence: noIdea ? undefined : conf[qi] };
+    possible.add(writing);
     try {
-      const args = ["prequestion", doc.id, String(qi + 1), opt("after", text)];
-      if (conf[qi] && !noIdea) args.push(opt("confidence", String(conf[qi])));
-      const p = await ore<Prequestion>(...args);
+      const versions = earlier.map((old) => answerVersion(q.q, old));
+      const args = ["prequestion", doc.id, String(qi + 1), opt("after", text), ...versions.map((v) => opt("if-attempt", v))];
+      if (writing.confidence) args.push(opt("confidence", String(writing.confidence)));
+      // Clearing Sure can return to exactly what was on disk before he chose it.
+      // Only then can a late write still match after the correction. Let it land first.
+      const send = () => ore<Prequestion>(...args);
+      const pending = earlier.flatMap((old) => old.pending ?? []);
+      writing.pending = pending.length && versions.includes(answerVersion(q.q, writing)) ? Promise.allSettled(pending).then(send) : send();
+      const p = await writing.pending;
+      // A success supersedes only earlier writes. A late reply cannot put one back.
+      for (const old of earlier) possible.delete(old);
       setQs((cur) => cur.map((x, j) => (j === qi ? { ...x, after: p.after, confidence: p.confidence, check: p.check } : x)));
+      // No idea saves no confidence, even if he picked Sure first. Reopen on what was saved.
+      setConf((v) => v.map((x, j) => (j === qi ? p.confidence : x)));
       if (noIdea) setAnswers((v) => v.map((x, j) => (j === qi ? "no idea" : x)));
       setChecked((v) => v.map((x, j) => (j === qi ? true : x)));
     } catch (e) {
-      notify(errorText(e), "error");
+      // A newer save in the reopened quiz already won. Its answer needs no recovery.
+      if (possible.delete(writing)) notify(errorText(e), "error");
     } finally {
+      delete writing.pending;
       answering.current = false;
       setBusy(false);
     }
   }
 
   function next() {
-    setCheckError(null);
     setStep(step + 1);
   }
 
@@ -425,7 +457,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
     setMarking(true);
     setQs((cur) => cur.map((x, j) => (j === k ? { ...x, check: { ...x.check!, covered, edited: true } } : x)));
     try {
-      await ore("check", doc.id, String(k + 1), opt("covered", covered.map((c) => (c ? "1" : "0")).join(",")));
+      await ore("check", doc.id, String(k + 1), opt("covered", covered.map((c) => (c ? "1" : "0")).join(",")), opt("if-attempt", checkVersion(q)));
     } catch (e) {
       setQs((cur) => cur.map((x, j) => (j === k ? { ...x, check: was } : x)));
       notify(errorText(e), "error");
@@ -489,7 +521,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
   const got = cov?.filter(Boolean).length ?? 0;
   const verdict = !cov ? null : got === cov.length ? "yes" : got > 0 ? "part" : "no";
   // The AI step failed (its error shows below): stop saying it is still working.
-  const why = q?.points ? checkError : pointsError;
+  const why = q?.points ? checkErrors[qi] : pointsError;
   const failed = !verdict && !!why;
   // Still waiting on the AI: the badge spins, and past 5 s it says how long this takes.
   const waiting = isChecked && !verdict && !failed;
@@ -568,12 +600,12 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
           <div className="quiz-grow" />
           <div className="quiz-foot">
             <Hint text="No idea" keys="no-idea" side="top">
-              <button className="quiz-ghost" onClick={() => void check(true)} disabled={busy}>
+              <button tabIndex={0} className="quiz-ghost" onClick={() => void check(true)} disabled={busy}>
                 No idea
               </button>
             </Hint>
             <Hint text="Check your answer" keys="finish" side="top">
-              <button className="pill-btn quiz-go" onClick={primary} disabled={busy || !answers[qi]!.trim()}>
+              <button tabIndex={0} className="pill-btn quiz-go" onClick={primary} disabled={busy || !answers[qi]!.trim()}>
                 {busy ? "Saving…" : "Check"}
               </button>
             </Hint>
@@ -618,7 +650,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
               </span>
             </div>
           </div>
-          {verdict && verdict !== "yes" && conf[qi] === 3 && <p className="quiz-sure-miss">You were sure about this one. Worth a careful look.</p>}
+          {verdict && verdict !== "yes" && q.confidence === 3 && <p className="quiz-sure-miss">You were sure about this one. Worth a careful look.</p>}
           <div className="quiz-mini"><ExerciseText text={q.q} inline /></div>
           <p className="quiz-yours">{q.after}</p>
           {q.points && (

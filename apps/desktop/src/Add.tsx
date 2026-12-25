@@ -1,8 +1,9 @@
 import { Rss, BookOpenText, FilePdf, FileText, FileX, Globe, GraduationCap, Headphones, Image as ImageIcon, LinkSimple, NotePencil, Paperclip, PlayCircle, Plus, TextAlignLeft, Stack, YoutubeLogo, type Icon } from "./icons";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { FEED_LINK_REFUSAL } from "../../../packages/core/src/feed-link";
 import { Grow } from "./Grow";
 import { feedProof, type FoundFeed } from "./Feed";
-import { Hint } from "./Hint";
+import { escTaken, Hint } from "./Hint";
 import { Trap } from "./Trap";
 import { is } from "./keys";
 import { hasIcon, SkillIcon } from "./IconPicker";
@@ -111,7 +112,9 @@ function Detected({ list, peek }: { list: Entry[]; peek: Peek | null }) {
 /** What he typed and left with Esc or a click outside, by box (Add, Follow): the next ⌘N shows it selected, so
  *  ↵ adds it and typing replaces it (F449). In memory only: gone when Ore quits, and once it goes in. */
 type Left = { value: string; pasted: Pasted | null; picked: string[]; files: string[] };
-const left: { add?: Left; follow?: Left } = {};
+// Keep the last box's own draft slot. A late reply updates only that slot. Closing a newer
+// box, even one he emptied, replaces the slot so the old reply can't overwrite it.
+const left: Partial<Record<"add" | "follow", RefObject<Left | undefined>>> = {};
 
 export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, following, onPickFiles, onClose, giveBack, notify }: {
   skill: Skill | null;
@@ -133,18 +136,18 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
   notify: Notify;
 }) {
   const box = following ? "follow" : "add";
-  const [value, setValue] = useState(() => left[box]?.value ?? "");
+  const [value, setValue] = useState(() => left[box]?.current?.value ?? "");
   // The skills he picked for a draft he left come back with it (Codex UX sweep 4), else the open skill's.
-  const [picked, setPicked] = useState<string[]>(() => left[box]?.picked ?? (skill ? [skill.id] : []));
+  const [picked, setPicked] = useState<string[]>(() => left[box]?.current?.picked ?? (skill ? [skill.id] : []));
   /** Files chosen in the file panel: their lines go in as those files, beside any text (Codex UX sweep 4). */
-  const [files, setFiles] = useState<string[]>(() => left[box]?.files ?? []);
-  const [busy, setBusy] = useState(false);
+  const [files, setFiles] = useState<string[]>(() => left[box]?.current?.files ?? []);
+  const [pending, setPending] = useState<"draft" | "tab" | null>(null);
+  const busy = pending !== null;
   const [error, setError] = useState<string | null>(null);
   const ref = useRef<HTMLTextAreaElement>(null);
   const skillsRef = useRef<HTMLSpanElement>(null);
   useFocusWhileMounted(ref, giveBack);
   const open = useRef(true);
-  /** What to keep if the box closes now: nothing while an add runs or once it went in. */
   /** It went in (or was followed): the box closes with nothing to keep. */
   const went = useRef(false);
   const close = () => ((went.current = true), (leaving.current = undefined), onClose());
@@ -154,7 +157,7 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
     if (value) ref.current?.select();
     return () => {
       open.current = false;
-      left[box] = leaving.current;
+      left[box] = leaving;
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // A link or file he just copied in another app: the first row while the field is empty; ↵ adds it.
@@ -162,8 +165,34 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
   useEffect(() => void takeCopied(have).then(setCopied), []); // eslint-disable-line react-hooks/exhaustive-deps
   const offer = !value.trim() && !busy && !error && (!following || copied?.kind === "link") ? copied : null;
   // A page's text pasted into the empty box (a ChatGPT answer) goes in as its HTML, images and tables kept.
-  const [pasted, setPasted] = useState<Pasted | null>(() => left[box]?.pasted ?? null);
-  leaving.current = value.trim() && !busy && !went.current ? { value, pasted, picked, files } : undefined;
+  const [pasted, setPasted] = useState<Pasted | null>(() => left[box]?.current?.pasted ?? null);
+  // Browser tab is a separate source. Keep the unsent paste even if Add closes during the import.
+  leaving.current = value.trim() && pending !== "draft" && !went.current ? { value, pasted, picked, files } : undefined;
+  const afterClose = (failure: string | null, retry: string, to: string[]) => {
+    if (retry.trim()) leaving.current = { value: retry, pasted, picked: to, files };
+    if (failure) notify(failure, "error");
+  };
+
+  // A skill he asked to create can still be on its way when he dismisses the picker and presses
+  // Enter. Wait for its id before sending the source. A failed creation already explains why.
+  const creating = useRef(new Set<Promise<Skill | undefined>>());
+  const create = async (name: string) => {
+    const made = onCreate(name);
+    creating.current.add(made);
+    try { return await made; } finally { creating.current.delete(made); }
+  };
+  const begin = async (kind: "draft" | "tab") => {
+    setPending(kind);
+    setError(null);
+    if (!creating.current.size) return picked;
+    const made = await Promise.all(creating.current);
+    const to = [...new Set([...picked, ...made.flatMap((k) => k ? [k.id] : [])])];
+    if (made.every(Boolean)) return to;
+    if (!open.current) return afterClose(null, value, to);
+    setPending(null);
+    ref.current?.focus();
+  };
+
   const list = withHtml(entries(value, files), pasted);
   const one = list.length === 1 && list[0]!.kind === "link" && (following || !isCourseLink(list[0]!.url)) ? list[0]!.url : null;
   const feed = useFeedOf(busy ? null : one);
@@ -171,13 +200,13 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
   /** The link is the feed itself: adding it would be refused, so ↵ follows it. */
   const isFeed = !!feed && feed.url === one;
   /** `link`: the feed, when it isn't the one in the box (the link he copied, offered and taken with ↵). */
-  const follow = async (link = one) => {
+  const follow = async (link = one, chosen?: string[]) => {
     if (!link || busy) return;
-    setBusy(true);
-    setError(null);
-    const why = await onFollow(link, picked);
-    if (!open.current) return why ? notify(why, "error") : undefined;
-    setBusy(false);
+    const to = chosen ?? await begin("draft");
+    if (!to) return;
+    const why = await onFollow(link, to);
+    if (!open.current) return why ? afterClose(why, value, to) : undefined;
+    setPending(null);
     if (!why) return close();
     setError(why);
   };
@@ -197,21 +226,30 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
 
   const submit = async (what = list) => {
     if (!what.length || busy) return;
-    setBusy(true);
-    setError(null);
-    const { failure, failed, cancelled } = await onAdd(what, picked, false);
-    if (!open.current) return failure ? notify(failure, "error") : undefined;
+    const tab = what[0]?.kind === "tab";
+    const to = await begin(tab ? "tab" : "draft");
+    if (!to) return;
+    const { failure, failed, cancelled } = await onAdd(what, to, false);
+    // Keep only failed entries after partial success. A wholly failed paste keeps its exact text.
+    const retry = tab || (failed.length === what.length && what === list) ? value : failed.map(entryText).join("\n");
     // ↵ before the preview knew the link is a feed itself, which can't be added as a source: follow it (D107).
-    // Still busy while it looks, so nothing else starts meanwhile.
+    // Only this refusal needs a feed lookup before we can finish. If an article
+    // failed, leave its link ready for correction while the normal preview runs.
     const link = what.length === 1 && what[0]!.kind === "link" ? what[0]!.url : null;
-    if (failure && !cancelled && link && (await ore<FoundFeed>("feed", "find", link).catch(() => null))?.url === link) return open.current ? follow(link) : notify(failure, "error");
-    if (!open.current) return notify(failure ?? "", "error");
-    setBusy(false);
+    const ownFeed = open.current && failure?.endsWith(FEED_LINK_REFUSAL) && !cancelled && link &&
+      (await ore<FoundFeed>("feed", "find", link).catch(() => null))?.url === link;
+    if (!open.current) return afterClose(failure, retry, to);
+    if (ownFeed) return follow(link, to);
+    setPending(null);
+    if (tab) {
+      if (!failure && !failed.length) return onClose(); // The draft didn't go in. Keep it for next time.
+      setError(failure);
+      return ref.current?.focus();
+    }
     // Cancelled from the toast: the box stays with what didn't go in, to fix or add again.
-    if (cancelled && !failure) return failed.length ? (setValue(failed.map(entryText).join("\n")), ref.current?.focus()) : close();
+    if (cancelled && !failure) return failed.length ? (setValue(retry), ref.current?.focus()) : close();
     if (!failure) return close();
-    // Keep only what didn't go in: the rest is already added, and a retry mustn't add it twice.
-    if (failed.length < what.length || what !== list) setValue(failed.map(entryText).join("\n"));
+    setValue(retry);
     setError(failed.length < what.length ? `Added ${what.length - failed.length} of ${what.length}. ${failure}` : failure);
   };
 
@@ -226,7 +264,19 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <Trap>
-      <div className="panel add-box" role="dialog" aria-modal="true" aria-label={following ? "Follow a feed" : "Add a source"} data-gives-back={giveBack ? "" : undefined}>
+      <div
+        className="panel add-box"
+        role="dialog"
+        aria-modal="true"
+        aria-label={following ? "Follow a feed" : "Add a source"}
+        data-gives-back={giveBack ? "" : undefined}
+        onKeyDown={(e) => {
+          if (e.key !== "Escape" || escTaken(e.nativeEvent) || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+          e.preventDefault();
+          e.stopPropagation();
+          onClose();
+        }}
+      >
         <Grow
           ref={ref}
           className="panel-input add-input"
@@ -267,10 +317,6 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
               // Tab goes to the skills and opens them (the field and its skills are the box's two choices).
               e.preventDefault();
               skillsRef.current?.querySelector("button")?.click();
-            } else if (e.key === "Escape") {
-              e.preventDefault();
-              e.stopPropagation();
-              onClose();
             } else if (is(e.nativeEvent, "file")) {
               // ⌘O here picks into the box, not past it (the app's ⌘O would close it).
               e.preventDefault();
@@ -295,7 +341,7 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
           ) : <Detected list={list} peek={peek} />}
           <span className="right">
             <span className="add-skills" ref={skillsRef}>
-              <SkillPicker skills={skills} value={picked} title="the new source" onChange={(next) => setPicked(next)} onCreate={onCreate} returnFocus={ref}>
+              <SkillPicker skills={skills} value={picked} disabled={busy} title="the new source" onChange={(next) => setPicked(next)} onCreate={create} returnFocus={ref}>
                 {picked.length ? (
                   picked.map((id) => <SkillChip key={id} skill={skills.find((k) => k.id === id) ?? { id, name: id }} />)
                 ) : (

@@ -10,7 +10,7 @@ import { answerQuestion } from "../src/questions";
 import { dueQueue, libraryStats } from "../src/study";
 import { addHighlight, reviseAnnotation } from "../src/annotations";
 import { addSnippet } from "../src/ingest";
-import { createItem, findItem, readItemDir, renameItem, setItemArchived } from "../src/items";
+import { createItem, findItem, readItemDir, renameItem, setItemArchived, setItemPinned } from "../src/items";
 import type { Library } from "../src/library";
 import { tempLibrary } from "./helpers";
 import { ulid } from "../src/ids";
@@ -607,6 +607,61 @@ test("an older scan cannot remove a source a second command just indexed", async
     index.close();
   `);
   expect(result).toEqual({ restored: true, titles: ["Returned"], hits: [item.meta.id] });
+});
+
+// F2222. Read the first folder, then change it while visiting the second.
+// Review can also finish its own scan without anything having gone away.
+for (const during of ["first launch", "pin", "Finder deletion", "deletion before Review"]) test(`a delayed list saves the surviving sources and pins (${during})`, async () => {
+  const lib = await tempLibrary();
+  const a = await createItem(lib, { type: "markdown", title: "Antelope", body: "Grasslands." });
+  const b = await createItem(lib, { type: "markdown", title: "Zebra", body: "Stripes." });
+  if (during !== "first launch") {
+    sourceCatalog(lib);
+    syncIndex(lib).index.close();
+  }
+  const pinned = await setItemPinned(lib, b.meta.id, true);
+  const deleted = during.includes("deletion");
+  const { result } = readProbe(lib, `
+    const list = fs.readdirSync;
+    let started = false, interrupted = false;
+    mock.module("node:fs", () => ({ ...fs, readdirSync(p, ...args) {
+      if (p === ${JSON.stringify(a.dir)}) started = true;
+      if (started && !interrupted && p === ${JSON.stringify(b.dir)}) {
+        interrupted = true;
+        if (${deleted}) fs.rmSync(${JSON.stringify(a.dir)}, { recursive: true });
+        if (${during !== "Finder deletion"}) dueQueue(lib, new Date());
+      }
+      return list(p, ...args);
+    }}));
+    const { sourceCatalog, cachedCatalog } = await import(core + "catalog.ts");
+    const { dueQueue } = await import(core + "study.ts");
+    const pins = rows => rows?.map(row => [row.meta.title, row.meta.pinned_at]);
+    const current = pins(sourceCatalog(lib));
+    const result = { interrupted, current, saved: pins(cachedCatalog(lib)) };
+  `);
+  const expected = [...(deleted ? [] : [["Antelope", null]]), ["Zebra", pinned.pinned_at]];
+  expect(result).toEqual({ interrupted: true, current: expected, saved: expected });
+});
+
+for (const whole of [false, true]) test(`a directory removed while the list opens it is handled as a missing ${whole ? "items folder" : "year"}`, async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "markdown", title: "Forest", body: "Leaves." });
+  sourceCatalog(lib);
+  const { result } = readProbe(lib, `
+    const target = ${JSON.stringify(whole ? paths.items(lib) : dirname(item.dir))};
+    const list = fs.readdirSync;
+    mock.module("node:fs", () => ({ ...fs, readdirSync(p, ...args) {
+      if (p === target) fs.renameSync(p, lib.root + "/elsewhere");
+      return list(p, ...args);
+    }}));
+    const { sourceCatalog, cachedCatalog } = await import(core + "catalog.ts");
+    const warnings = [];
+    const current = sourceCatalog(lib, warnings).map(row => [row.meta.title, !!row.unavailable]);
+    const result = { current, warnings, saved: cachedCatalog(lib)?.map(row => row.meta.title) };
+  `);
+  expect(result).toEqual(whole
+    ? { current: [["Forest", true]], warnings: [expect.stringContaining("items folder is missing")], saved: ["Forest"] }
+    : { current: [], warnings: [], saved: [] });
 });
 
 // F2167

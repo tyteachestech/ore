@@ -2,6 +2,7 @@ import { AGENTS, failNext, hold, isHeld, journey, LIB, loaded, openSource, ore, 
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import type { Page } from "playwright";
 
 journey("Feed: ⌘-click and ⇧-click pick posts, ⋯ marks them all read at once, ⇧⌘U marks the selected one, Esc clears (F9)", async (page) => {
   const day = new Date(Date.now() - 864e5).toUTCString();
@@ -178,16 +179,24 @@ journey("feed: a post that opens slowly never takes him away from where he went 
     // (Read posts stay listed for this, as with the view's All.)
     await page.evaluate(() => localStorage.setItem("ore.feed.show", "all"));
     const other = page.locator(".row.post", { hasText: "Another post" });
-    await slow(true);
+    await loaded(page);
+    const { calls } = oreCalls(page);
+    // Its file is already here. Hold only the answer to that first open, until after a second open.
+    await page.evaluate(() => { Object.assign(window, { __ORE_SLOW: { feed: 60000 } }); });
     await other.click();
+    await until("the original open is on its way back", () => isHeld(page, "feed"));
+    await slow(false);
     await page.getByRole("button", { name: /^Home/ }).click();
     await page.getByRole("button", { name: /^Feed/ }).click();
     await other.click();
     await page.locator(".doc-head h1", { hasText: "Another post" }).waitFor({ timeout: 6000 }).catch(() => {
       throw new Error("a post asked for again while its first open still loads never opens");
     });
+    await release(page, "feed");
+    await loaded(page);
+    if (calls.some(([cmd, action]) => cmd === "feed" && action === "close"))
+      throw new Error("the older answer closed the preview he is reading");
     // A preview he only looked at is dropped when he goes back, so Forward has nowhere to go and says so.
-    await page.evaluate(() => void ((window as unknown as Rigged).__ORE_SLOW = undefined));
     await page.keyboard.press("Meta+BracketLeft");
     await page.locator(".feed, .row.post, .list").first().waitFor();
     const forward = page.locator(".nav-arrows button").nth(1);
@@ -198,6 +207,7 @@ journey("feed: a post that opens slowly never takes him away from where he went 
       if (!(await page.locator(".doc-head h1").count()) && (await forward.isEnabled())) throw new Error("Forward stays lit and does nothing after a dropped preview");
     }
   } finally {
+    await release(page, "feed");
     await page.evaluate(() => (void ((window as unknown as Rigged).__ORE_SLOW = undefined), localStorage.removeItem("ore.feed.show")));
     await ore("feed", "unfollow", feed).catch(() => {});
     server.stop(true);
@@ -235,6 +245,60 @@ journey("Feed: ⇧⌘U marks a single ⌘-clicked post read before any arrow key
     feed.server.stop(true);
   }
 });
+
+journey("feed: reopening a post while its close waits gives the new note a real source", (page) => reopenPost(page, "left"));
+journey("feed: reopening a post while a late opening is discarded also protects the new note", (page) => reopenPost(page, "late"));
+
+async function reopenPost(page: Page, first: "left" | "late") {
+  const feed = noteFeed();
+  try {
+    await ore("feed", "follow", feed.url);
+    await page.getByRole("button", { name: "Feed", exact: true }).click();
+    const row = page.locator(".row.post", { hasText: feed.title });
+    const title = page.locator(".doc-head h1", { hasText: feed.title });
+    const editor = page.getByRole("textbox", { name: "Source note", exact: true });
+    await hold(page, "feed close");
+    if (first === "late") {
+      await hold(page, "feed open");
+      await row.click();
+      await until("the first open is waiting to run", () => isHeld(page, "feed open"));
+      await page.getByRole("button", { name: "Home", exact: true }).click();
+      await release(page, "feed open");
+    } else {
+      await row.click();
+      await title.waitFor();
+      await editor.waitFor();
+      await page.keyboard.press("Escape");
+    }
+    await until("the close is waiting to run", () => isHeld(page, "feed close"));
+    if (first === "late") await page.getByRole("button", { name: "Feed", exact: true }).click();
+    await page.getByRole("button", { name: "Recent", exact: true }).click();
+    await page.getByRole("menuitemradio", { name: "All", exact: true }).click();
+    await page.keyboard.press("Escape");
+
+    // The old close must finish before the next open can reuse the very file it will drop.
+    await hold(page, "feed open");
+    await row.click();
+    await row.getByRole("status").filter({ hasText: "Opening…" }).waitFor();
+    if (await isHeld(page, "feed open")) throw new Error("the new open reached the library before the old close");
+    await release(page, "feed close");
+    await until("the reopen reaches the library", () => isHeld(page, "feed open"));
+    await release(page, "feed open");
+    await title.waitFor();
+    await loaded(page);
+    const { posts } = (await ore("feed")) as { posts: { title: string; preview?: string }[] };
+    const id = posts.find((p) => p.title === feed.title)?.preview;
+    if (!id) throw new Error("the open article has no preview on disk");
+    const words = "Save these words on the reopened post.";
+    await editor.fill(words);
+    await until("the reopened article saves its note", async () => ((await ore("notes", id)) as { text: string }).text.includes(words));
+  } finally {
+    await release(page, "feed close");
+    await release(page, "feed open");
+    await ore("feed", "unfollow", feed.url);
+    feed.server.stop();
+  }
+}
 
 journey("feed: leaving and reopening waits for the pending note (F143)", async (page) => {
   const feed = noteFeed();
@@ -435,8 +499,10 @@ journey("feed: a post reads beside the list, J and K step through the posts, and
   try {
     await ore("feed", "follow", url);
     await page.getByRole("button", { name: "Feed", exact: true }).click();
-    await page.locator(".row.post").filter({ hasText: titles[0] }).click();
+    const first = page.locator(".row.post").filter({ hasText: titles[0] });
+    await first.click();
     const open = page.locator(".feed-col .row.post.open");
+    const secondHasKeys = () => page.evaluate((t) => document.activeElement?.getAttribute("aria-label") === t && !!document.activeElement.querySelector(".doc"), titles[1]!);
     await until("the post opens beside the list, the sidebar folded", async () => (await open.innerText().catch(() => "")).includes(titles[0]!) && (await page.locator(".app.collapsed").count()) === 1);
     // From J until the next post's text has the keys, focus is never nowhere for a painted frame: the post he left
     // had taken focus, and went with it (F962).
@@ -451,7 +517,7 @@ journey("feed: a post reads beside the list, J and K step through the posts, and
     await page.keyboard.press("j");
     await page.evaluate(() => document.querySelector<HTMLElement>(".feed-read .reader-scroll")?.focus());
     await until("J in the list opens the next post", async () => (await open.innerText().catch(() => "")).includes(titles[1]!));
-    await until("the next post's text has the keys", () => page.evaluate((t) => document.activeElement?.getAttribute("aria-label") === t && !!document.activeElement.querySelector(".doc"), titles[1]!));
+    await until("the next post's text has the keys", secondHasKeys);
     const nowhere = await page.evaluate(() => (window as unknown as { __nowhere?: number }).__nowhere);
     if (nowhere) throw new Error(`focus was nowhere for a frame ${nowhere} time(s) between J and the next post's text`);
     await page.locator(".feed-read p").filter({ hasText: "Space the practice" }).first().click();
@@ -460,6 +526,27 @@ journey("feed: a post reads beside the list, J and K step through the posts, and
     await until("a post read meanwhile stays in the list", async () => (await page.locator(".feed-col .row.post").filter({ hasText: titles[1] }).count()) === 1);
     await page.keyboard.press("Escape");
     await until("Esc gives the whole list back", async () => (await page.locator(".feed-split").count()) === 0 && (await page.locator(".feed-list").count()) === 1);
+    // F-new-feed-sidebar-once. The preference and the post can both fold the sidebar.
+    const show = page.getByRole("button", { name: "Show sidebar" });
+    const hide = page.getByRole("button", { name: "Hide sidebar" });
+    await hide.click();
+    await first.click();
+    await page.locator(".feed-read .reader-scroll").waitFor();
+    await show.click();
+    if (await show.count() || await page.locator(".app.collapsed").count()) throw new Error("Show sidebar took a second press inside the post");
+    await hide.click();
+    await page.keyboard.press("Shift+Meta+KeyS");
+    await hide.waitFor();
+    await page.keyboard.press("Escape");
+    await until("leaving the feed split respects the explicit Show", async () => !await open.count() && await hide.isVisible());
+    // F-new-feed-neighbors. The first line of a note keeps the post as a source, taking its row out of Feed.
+    await first.click();
+    await page.getByRole("textbox", { name: "Source note", exact: true }).fill("Practice before looking back.");
+    await first.waitFor({ state: "detached" });
+    await page.locator(".feed-read p").filter({ hasText: "Space the practice" }).first().click();
+    await page.keyboard.press("j");
+    await until("J from the saved post opens its neighbor", secondHasKeys);
+    await page.keyboard.press("Escape");
   } finally {
     await ore("feed", "unfollow", url);
     server.stop();

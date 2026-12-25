@@ -1,4 +1,4 @@
-import { type Page } from "playwright";
+import { type Locator, type Page } from "playwright";
 import { join } from "node:path";
 import { readFileSync, writeFileSync } from "node:fs";
 import { hold, isHeld, journey, LIB, loaded, ore, oreCalls, release, reveal, settled, startReview, until } from "../harness";
@@ -57,21 +57,42 @@ journey("Settings: a first open lands on General, the first section in its list"
 
 journey("Settings: General's switches hold their place while the library's settings load, so a click as it opens lands (F2199)", async (page) => {
   const sw = page.getByRole("switch", { name: "Sound effects" });
-  await page.evaluate(() => void ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = { settings: 1500 }));
-  try {
+  // A fixed fixture catches paths that wrap either the description or the whole control,
+  // regardless of the test machine's temporary folder.
+  for (const [width, library] of [
+    [1280, "/Volumes/Study materials/Notes and exercises/Video lessons and scripts/Research/Ore"],
+    [720, "/Users/learner/Documents/Research and practice/Ore"],
+    [780, "/Users/learner/Ore"],
+    [320, "/Users/learner/Ore"], // The loading line wraps beside General at 200% in a small window.
+  ] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.evaluate((library) => {
+      Object.assign(window, { __ORE_EDIT: { settings: (data: object) => ({ ...data, library }) } });
+    }, library);
+    await hold(page, "settings");
     await page.keyboard.press("Meta+Comma");
     await page.getByRole("tab", { name: "General" }).click();
-    // Measured once it says it is loading: that line came and went too.
+    await until("the settings read is held", () => isHeld(page, "settings"));
     await page.getByText("Loading your settings").waitFor();
-    const before = (await sw.boundingBox())!.y;
-    await page.locator(".settings-path").waitFor();
-    const after = (await sw.boundingBox())!.y;
-    if (Math.abs(after - before) > 1) throw new Error(`Sound effects moved ${Math.round(after - before)} px as the settings came in: a click there as Settings opened missed it`);
-  } finally {
-    await page.evaluate(() => void ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = undefined));
+    const before = (await sw.boundingBox())!;
+    const checked = await sw.getAttribute("aria-checked");
+    await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+    await page.mouse.down();
+    try {
+      await release(page, "settings");
+      await page.locator(".settings-path").filter({ hasText: library.replace("/Users/learner", "~") }).waitFor();
+    } finally {
+      await page.mouse.up();
+    }
+    const after = (await sw.boundingBox())!;
+    const missed = (await sw.getAttribute("aria-checked")) === checked;
+    if (Math.abs(after.y - before.y) > 1 || missed) {
+      throw new Error(`At ${width}px Sound effects moved ${Math.round(after.y - before.y)} px on loading ${library}. Click missed: ${missed}`);
+    }
+    await sw.click(); // restore the original setting
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog", { name: "Settings" }).waitFor({ state: "detached" });
   }
-  await page.keyboard.press("Escape");
-  await page.getByRole("dialog", { name: "Settings" }).waitFor({ state: "detached" });
 });
 
 // Tyler's ultrawide, 2026-12-11: the sheet grew with the window, 3,100px wide around a 680px page.
@@ -453,6 +474,15 @@ journey("Settings: the reading sample follows each choice as it is made (D312)",
   await page.keyboard.press("Escape");
 });
 
+// F-new-settings-menu-value. With the menu closed, its button gives both the setting and the visible choice.
+async function namedChoice(button: Locator, label: string) {
+  const value = (await button.innerText()).trim();
+  const name = `${label}, ${value}`;
+  if (!value || !(await button.and(button.page().getByRole("button", { name, exact: true })).isVisible())) {
+    throw new Error(`expected “${name}”, got ${await button.ariaSnapshot()}`);
+  }
+}
+
 journey("Settings: one job gets its own AI from one menu, saved in skills.yaml; ⌘Z puts it back on the default (D356)", async (page) => {
   const settings = page.getByRole("dialog", { name: "Settings" });
   await page.keyboard.press("Meta+Comma");
@@ -462,6 +492,9 @@ journey("Settings: one job gets its own AI from one menu, saved in skills.yaml; 
   const shown = async () => (await job.innerText()).trim();
   const saved = () => /^jobs:\n {2}grade:\n {4}ai: claude\n {4}model: haiku$/m.test(readFileSync(join(LIB, "skills.yaml"), "utf8"));
   await until("the job starts on the default AI", async () => (await shown()) === "Default");
+  for (const label of ["Checking answers", "Tutor", "Writing exercises", "Ask your library"]) {
+    await namedChoice(settings.getByRole("button", { name: label }), label);
+  }
   // By keys: Enter opens the menu on the current pick, and the providers' models are listed under their names.
   await job.focus();
   await page.keyboard.press("Enter");
@@ -472,10 +505,12 @@ journey("Settings: one job gets its own AI from one menu, saved in skills.yaml; 
   await menu.getByRole("menuitemradio", { name: "Haiku" }).click();
   await until("the row shows the job's own model", async () => (await shown()) === "Haiku");
   await until("skills.yaml holds it", async () => saved());
+  await namedChoice(job, "Checking answers");
   if ((await settings.getByRole("button", { name: "Tutor" }).innerText()).trim() !== "Default") throw new Error("another job moved off the default");
   await page.waitForTimeout(300);
   await page.keyboard.press("Meta+z");
   await until("⌘Z puts the job back on the default", async () => (await shown()) === "Default");
+  await namedChoice(job, "Checking answers");
   await until("and takes it out of skills.yaml", async () => !/^jobs:/m.test(readFileSync(join(LIB, "skills.yaml"), "utf8")));
   await page.keyboard.press("Escape");
   await settled(page);
@@ -489,8 +524,9 @@ journey("Settings: with the AI forced by ORE_AI, Model lists that AI's models, n
   try {
     await page.keyboard.press("Meta+Comma");
     await settings.getByRole("tab", { name: "AI" }).click();
-    const model = settings.getByRole("button", { name: "Model", exact: true });
+    const model = settings.getByRole("button", { name: "Model, Codex default", exact: true });
     await model.waitFor();
+    await namedChoice(model, "Model");
     await until("the provider shown is the one that runs", async () => (await settings.getByRole("radio", { name: "ChatGPT" }).getAttribute("aria-checked")) === "true", 3000);
     await model.click();
     const menu = page.getByRole("menu");
@@ -519,7 +555,9 @@ journey("Settings: a Model menu opened before the models have come keeps the key
     await page.evaluate(() => void ((window as unknown as W).__ORE_SLOW = { models: 60_000 }));
     await page.keyboard.press("Meta+Comma");
     await settings.getByRole("tab", { name: "AI" }).click();
-    const model = settings.getByRole("button", { name: "Model", exact: true });
+    const model = settings.getByRole("button", { name: /^Model, / });
+    await namedChoice(model, "Model");
+    const trigger = await model.elementHandle();
     await model.click();
     const menu = page.getByRole("menu");
     await menu.waitFor();
@@ -539,13 +577,13 @@ journey("Settings: a Model menu opened before the models have come keeps the key
     // page only for the hand-back to the screen behind. They used to sit on the page until a timer put them
     // back, and an Esc in that gap closed Settings with nothing focused for the whole of its closing (CI, once:
     // "focus fell to <body> when the focused … “Sonnet” left the page").
-    type Seen = { __after?: string; __bare?: number; __all?: number };
-    await page.evaluate(() => {
+    type Seen = { __after?: boolean; __bare?: number; __all?: number };
+    await page.evaluate((button) => {
       const w = window as unknown as Seen;
       const seen = new MutationObserver(() => {
         if (document.querySelector('[role="menu"]')) return;
         seen.disconnect();
-        w.__after = document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName;
+        w.__after = document.activeElement === button;
         // How long the keys are on the page between the second Esc and their landing on the screen behind.
         const t0 = performance.now();
         let bare = 0, since = document.activeElement === document.body ? t0 : 0;
@@ -563,14 +601,14 @@ journey("Settings: a Model menu opened before the models have come keeps the key
         (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
       });
       seen.observe(document.body, { childList: true, subtree: true });
-    });
+    }, trigger);
     await page.keyboard.press("Escape");
     await settings.waitFor({ state: "detached" });
     await until("closing Model and Settings gives the keys back", () => page.evaluate(() => (window as unknown as Seen).__all !== undefined));
     const { after, bare, all } = await page.evaluate(() => { const w = window as unknown as Seen; return { after: w.__after, bare: Math.round(w.__bare ?? 0), all: Math.round(w.__all ?? 0) }; });
     // A share of the closing, not a count of ms: a slow runner stretches both.
     if (bare > all / 2) throw new Error(`two quick Escapes left the keys on the page for ${bare} of the ${all} ms Settings took to close`);
-    if (after !== "Model") throw new Error(`as the Model menu left, the keys were on ${after}, not on its button`);
+    if (!after) throw new Error("closing the Model menu did not return focus to its original button");
   } finally {
     await page.evaluate(() => (((window as unknown as W).__ORE_SLOW = {}), (window as unknown as W).__ORE_RELEASE?.("models")));
     await page.keyboard.press("Escape");
@@ -893,6 +931,7 @@ journey("Settings search: ⌘F finds a setting in another section, Enter jumps t
   await until("Review is open with the reminder's menu focused", async () =>
     (await settings.getByRole("tab", { selected: true }).innerText()).trim() === "Review" &&
     (await page.evaluate(() => !!document.activeElement?.closest('[data-setting="reminder"]'))));
+  await namedChoice(settings.getByRole("button", { name: "Reminder time" }), "Reminder time");
   // A shortcut is found too, in the shortcut list.
   await page.keyboard.press("Meta+f");
   await page.keyboard.type("zzzz");

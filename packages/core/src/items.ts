@@ -5,6 +5,7 @@ import { validRevision, type Annotation } from "./annotations.ts";
 import { catalogStamp, hasListedLogs, keepsListedFile, lastListing, versionOf, type ListedFolder } from "./catalog-cache.ts";
 import { parseFrontmatter, stringifyFrontmatter } from "./frontmatter.ts";
 import { redoVersion, saveAutomaticUpdate, saveKeptPost } from "./feed-undo.ts";
+import { answerVersion } from "./finish-attempt.ts";
 import { errorLine, fileStamp, localStat, logFiles, readJsonl, requireLocal, revisionKey, sha256, subdirs, waitingForHighlights, writeAtomic } from "./fsutil.ts";
 import { isUlid, nowIso, slugify, ulid } from "./ids.ts";
 import { paths, type Library } from "./library.ts";
@@ -334,13 +335,17 @@ export function sourceFile(item: Item): string | undefined {
 /** Candidate folders only: a lookup filters their names before probing doc.md.
  *  A list or an exact lookup can report a blocked year and still read its neighbors.
  *  A partial id or a write needing every item must wait for the whole list. */
-export function itemFolders(lib: Library, blocked?: (error: unknown, dir: string) => void): string[] {
+export function itemFolders(lib: Library, blocked?: (error: unknown, dir: string) => void, visiting?: (dir: string) => void): string[] {
   const root = paths.items(lib);
   const waiting = blocked && ((path: string) => blocked(new Error(sourceWaiting(path)), path));
   const folders = (dir: string) => {
+    visiting?.(dir);
     try { return subdirs(dir, waiting); }
     catch (e) {
-      if (!blocked || (e as { code?: string } | null)?.code !== "EBUSY") throw e;
+      const code = (e as { code?: string } | null)?.code;
+      // Only a list that checks the directories again can resolve a mid-read move.
+      const moved = visiting && code === "ENOENT";
+      if (!blocked || (code !== "EBUSY" && !moved)) throw e;
       blocked(e, dir);
       return [];
     }
@@ -348,6 +353,20 @@ export function itemFolders(lib: Library, blocked?: (error: unknown, dir: string
   return folders(root)
     .flatMap((y) => folders(join(root, y)).map((d) => join(root, y, d)))
     .sort();
+}
+
+/** A Finder move changes the items or year directory. Check just those
+ *  parents after a walk, without touching each document a second time. */
+export function scanItemFolders(lib: Library, blocked: (error: unknown, dir: string) => void, stampFailed = blocked) {
+  const parents = new Map<string, string | undefined>();
+  const stamp = (dir: string) => {
+    try {
+      const info = statSync(dir, { throwIfNoEntry: false });
+      return info && fileStamp(info);
+    } catch (e) { stampFailed(e, dir); }
+  };
+  const folders = itemFolders(lib, blocked, dir => parents.set(dir, stamp(dir)));
+  return { folders, moved: () => [...parents].some(([dir, was]) => stamp(dir) !== was) };
 }
 
 export function itemDirs(lib: Library): string[] {
@@ -742,14 +761,17 @@ export function missingDocument(dir: string): boolean {
   return readdirSync(dir, { withFileTypes: true }).some((e) => !e.isFile() || e.name !== ".DS_Store");
 }
 
-function keptOverPreview(candidate: ItemMeta, current: ItemMeta) {
+// The catalog has the preview timestamp. The queue stores its presence as 0 or 1.
+type CopyMeta = { id: string; preview?: string | number };
+
+function keptOverPreview(candidate: CopyMeta, current: CopyMeta) {
   return candidate.id === current.id && !candidate.preview && !!current.preview;
 }
 
 /** Prefer a kept source over a preview, then the folder ending in its ID.
  *  Only after that choice can Reader and the list check whether the
  *  selected document is still downloading beside another copy. */
-export const oncePerId = <T extends Pick<Item, "meta" | "dir">>(items: T[], checkCopy?: (selected: T, copy: T) => void): T[] => {
+export const oncePerId = <T extends { dir: string; meta: CopyMeta }>(items: T[], checkCopy?: (selected: T, copy: T) => void): T[] => {
   const best = new Map<string, T>();
   for (const i of items) {
     const had = best.get(i.meta.id);
@@ -914,7 +936,7 @@ export async function updatePrequestion(lib: Library, ref: string, n: number, f:
 
 // Record one prequestion attempt (n is 1-based). Exactly one of before/after; a confidence only
 // with after. A new after answer drops the check of the old one.
-export async function setPrequestionAttempt(lib: Library, ref: string, n: number, attempt: { before?: string; after?: string; confidence?: number }) {
+export async function setPrequestionAttempt(lib: Library, ref: string, n: number, attempt: { before?: string; after?: string; confidence?: number; ifAttempts?: string[] }) {
   const given = (["before", "after"] as const).filter((k) => attempt[k] !== undefined);
   if (given.length !== 1) throw new Error("give exactly one of --before or --after");
   const key = given[0]!;
@@ -922,8 +944,12 @@ export async function setPrequestionAttempt(lib: Library, ref: string, n: number
   if (!text) throw new Error(`--${key} is empty (use "no idea" if you have no answer)`);
   const c = attempt.confidence;
   if (c !== undefined && (key !== "after" || !Number.isInteger(c) || c < 1 || c > 3)) throw new Error("--confidence is 1, 2 or 3 and goes with --after");
+  if (attempt.ifAttempts !== undefined && key !== "after") throw new Error("--if-attempt goes with --after");
   return updatePrequestion(lib, ref, n, (p) => {
     if (key === "before") return { ...p, before: text };
+    if (attempt.ifAttempts !== undefined && !attempt.ifAttempts.includes(answerVersion(p.q, p))) {
+      throw new Error("This question, its answer or your confidence changed. Copy your answer before quitting and reopening Ore.");
+    }
     const { check: _old, confidence: _c, ...rest } = p;
     return { ...rest, after: text, ...(c !== undefined ? { confidence: c } : {}), ...(p.after === text && p.check ? { check: p.check } : {}) };
   });

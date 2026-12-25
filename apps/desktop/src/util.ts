@@ -67,10 +67,17 @@ export const DRAFT_MS = 24 * 3600_000;
 
 /** What he typed and hasn't sent, by id, kept in localStorage under `key`: an app quit, or iOS ending a web view left
  *  in the background, never loses it (daily-session.md: nothing is lost when a session is cut short; Notes). Each
- *  lasts for the store’s retention period from its last change (`at`). Written a moment after the last change, and at once (flushKept) as
+ *  lasts for the store’s retention period from its last change (`at`). Written after the last change (at once for immediate drafts), and again (flushKept) as
  *  the page is hidden or goes, or the app quits (the shell's "quitting" event: ⌘Q sends the page neither). Each write
  *  puts only its own changes over what is stored, so another window (the quick quiz) keeps its own. */
-export type Kept<V> = { get(id: string): V | undefined; at(id: string): number | undefined; set(id: string, v: V, at?: number): void; delete(id: string): void };
+export type Kept<V> = {
+  get(id: string): V | undefined;
+  at(id: string): number | undefined;
+  sync(): void;
+  set(id: string, v: V, at?: number): void;
+  replace(id: string, matches: (current: V, at: number) => boolean, v: V, at?: number): boolean;
+  delete(id: string): void;
+};
 type Stamped<V> = { v: V; at: number };
 const beforeKeptFlush = new Set<() => void>();
 const flushers = new Set<() => unknown>();
@@ -99,7 +106,11 @@ if (typeof window !== "undefined") {
   // The shell quits once every page has answered (`quit_ready`, main.rs), so a write is never cut off mid-way.
   if ("__TAURI_INTERNALS__" in window) void listen("quitting", () => void flushKept().then(() => invoke("quit_ready"))).catch(() => {});
 }
-export function kept<V>(key: string, retentionMs = DRAFT_MS): Kept<V> {
+export function kept<V>(key: string, retentionMs = DRAFT_MS, { immediate = false, revision }: {
+  immediate?: boolean;
+  /** Time, mode and confidence leave the answer's revision alone. An edit always wins over those updates. */
+  revision?: (v: V) => string | undefined;
+} = {}): Kept<V> {
   const fresh = (e: Stamped<V>) => Date.now() - e.at <= retentionMs;
   const read = (): Map<string, Stamped<V>> | null => {
     let raw: string | null;
@@ -139,14 +150,25 @@ export function kept<V>(key: string, retentionMs = DRAFT_MS): Kept<V> {
     if (!now) return null;
     for (const [id, base] of mine) {
       const own = m.get(id), other = now.get(id);
-      if (JSON.stringify(other) !== JSON.stringify(base) && (!other || !own || other.at >= own.at)) {
-        mine.delete(id);
-        continue;
+      if (JSON.stringify(other) !== JSON.stringify(base)) {
+        // The clock may have moved back since he answered. When only one window
+        // edited the answer, its work takes precedence in either write order.
+        // A confidence choice can be the first save, before he has typed anything.
+        const unchanged = (entry: Stamped<V>) => revision && revision(entry.v) === (base && revision(base.v));
+        if (!other || !own || unchanged(own) || (!unchanged(other) && other.at >= own.at)) {
+          mine.delete(id);
+          continue;
+        }
       }
       if (own) now.set(id, own);
       else now.delete(id);
     }
     return now;
+  };
+  const save = (now: Map<string, Stamped<V>>) => {
+    for (const [id, e] of now) if (!fresh(e)) now.delete(id);
+    localStorage.setItem(key, JSON.stringify([...now]));
+    mine.clear();
   };
   const flush = () => {
     clearTimeout(later);
@@ -155,10 +177,8 @@ export function kept<V>(key: string, retentionMs = DRAFT_MS): Kept<V> {
     if (!now) return;
     m = now;
     if (!mine.size) return;
-    for (const [id, e] of now) if (!fresh(e)) now.delete(id);
     try {
-      localStorage.setItem(key, JSON.stringify([...now]));
-      mine.clear();
+      save(now);
     } catch {
       // Stay dirty for the next change, background or quit.
     }
@@ -171,6 +191,12 @@ export function kept<V>(key: string, retentionMs = DRAFT_MS): Kept<V> {
     if (!mine.has(id)) mine.set(id, m.get(id));
     if (entry) m.set(id, entry);
     else m.delete(id);
+    // A Tutor question can be the only copy of a selection, files and text. Commit before the
+    // input event ends, even if this web view never gets an exit event. Retry a failed write as usual.
+    if (immediate) {
+      flush();
+      if (!mine.size) return;
+    }
     clearTimeout(later);
     later = window.setTimeout(flush, 300);
   };
@@ -184,7 +210,30 @@ export function kept<V>(key: string, retentionMs = DRAFT_MS): Kept<V> {
   return {
     get: (id) => live(id)?.v,
     at: (id) => live(id)?.at,
+    // A delayed result can arrive before the storage event for an edit elsewhere.
+    sync() {
+      if (mine.size) flush();
+      else m = read() ?? m;
+    },
     set: (id, v, at = Date.now()) => change(id, { v, at }),
+    // A history step must check the latest saved draft even before another
+    // window's storage event. Commit in this turn, before painting the change.
+    replace(id, matches, v, at = Date.now()) {
+      const now = merge();
+      if (!now) throw new Error("Couldn’t read the draft. Try again.");
+      m = now;
+      const current = live(id);
+      if (!current || !matches(current.v, current.at)) return false;
+      const next = new Map(now);
+      next.set(id, { v, at });
+      try {
+        save(next);
+      } catch {
+        throw new Error("Couldn’t save the draft. Try again.");
+      }
+      m = next;
+      return true;
+    },
     delete: (id) => void (m.has(id) && change(id)),
   };
 }

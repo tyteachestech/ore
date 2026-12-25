@@ -7,7 +7,7 @@ import { nowIso, ulid } from "./ids.ts";
 import { AiStamp } from "./items.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
-import { readReviews, type Review } from "./reviews.ts";
+import { originalPasses, readReviews, type Review } from "./reviews.ts";
 import { loadSkills, reviewSettings } from "./skills.ts";
 import { runAgent } from "./ai/adapter.ts";
 
@@ -59,13 +59,25 @@ export const originalPoints = (c: Card) => (c.rubric.length ? c.rubric : [c.answ
 /** The original as a variant is written from: its question, answer and key points (D66.2). */
 const madeFrom = (c: Card) => sha256(JSON.stringify([c.question, c.answer, originalPoints(c)]));
 
+/** The exercise on screen, independent of its schedule. A remix can change separately from its original. */
+export function shownExercise(c: Card, v?: Variant | null) {
+  return sha256(JSON.stringify([c.meta.id, c.meta.kind, c.question, c.answer, c.rubric, c.meta.figure,
+    v && [v.id, v.status, v.question, v.answer, v.rubric]]));
+}
+
+export function checkShown(expected: string | undefined, c: Card, v?: Variant | null) {
+  if (expected !== undefined && expected !== shownExercise(c, v))
+    throw new Error("This exercise changed elsewhere. Reopen Review to answer the updated question.");
+}
+
 /** Variants written from the card as it is now: an edit to its question, answer or key points leaves the
  *  old ones testing what it no longer says. One saved before `from` was recorded counts while each of its
  *  points still names one of the card's. */
 function current(c: Card, variants: Variant[]): Variant[] {
   const from = madeFrom(c);
   const n = originalPoints(c).length;
-  return variants.filter((v) => (v.from ? v.from === from : v.maps.every((i) => i < n)));
+  // Check the latest revision here. Discarding blank rows before latestRevs could revive an earlier edit.
+  return variants.filter((v) => !textProblem(v, v.rubric) && (v.from ? v.from === from : v.maps.every((i) => i < n)));
 }
 
 export function readVariants(lib: Library, cardId: string): Variant[] {
@@ -77,9 +89,7 @@ const usesOf = (id: string, reviews: Review[]) => reviews.filter((r) => r.varian
 /** His last two reviews of the original since its last miss were Good or Easy. `reviews` are this
  *  card's, oldest first. */
 export function passedTwice(reviews: Review[]): boolean {
-  const miss = reviews.findLastIndex((r) => r.rating === 1);
-  const orig = reviews.slice(miss + 1).filter((r) => !r.variant);
-  return orig.length >= 2 && orig.slice(-2).every((r) => r.rating >= 3);
+  return reviews.reduce(originalPasses, 0) >= 2;
 }
 
 /** A card in review (passing twice means it is past its draft) he has passed twice on the original since its last miss (D66). */
@@ -164,6 +174,14 @@ const CheckOutput = z.strictObject({
   reason: z.string(),
 });
 
+// Variants live in JSONL, so keep valid line breaks and Markdown that have special meaning in the original's file.
+function textProblem(v: Pick<Variant, "question" | "answer">, rubric: string[]): string | null {
+  if (!v.question.trim()) return "give a nonblank question";
+  if (!v.answer.trim()) return "give a nonblank answer";
+  if (!rubric.length || rubric.some((p) => !p.trim())) return "give text for each key point";
+  return null;
+}
+
 /** The plain checks in code (no AI): an allowed type, 2–4 key points that each map to a real
  *  original point, a new setting, and no shared 5-word run with the original. */
 export function variantProblem(c: Card, v: WriterOutput, earlier: Pick<Variant, "type" | "setting">[], avoidType?: VariantType): string | null {
@@ -171,6 +189,9 @@ export function variantProblem(c: Card, v: WriterOutput, earlier: Pick<Variant, 
   if (!types.includes(v.type)) return `type must be one of ${types.join(", ")}`;
   if (avoidType && types.length > 1 && v.type === avoidType) return `type must differ from the last one (${avoidType})`;
   if (v.points.length < 2 || v.points.length > 4) return "give 2 to 4 key points";
+  if (!v.setting.trim()) return "give a nonblank setting";
+  const problem = textProblem(v, v.points.map((p) => p.text));
+  if (problem) return problem;
   const n = originalPoints(c).length;
   const bad = v.points.find((p) => p.tests < 0 || p.tests >= n);
   if (bad) return `each point's "tests" must be an original point index from 0 to ${n - 1}`;

@@ -4,6 +4,9 @@ import type { Annotation, AnnotationStatus, Intent } from "./annotations.ts";
 export const PICK_CHANGED = "This choice changed. Check the latest plan.";
 export const PLAN_CHANGED = "This plan changed. Check the latest version before saving.";
 
+export const USE_CHANGED = "This use changed. Check the latest reflection.";
+export const roundVersion = (a: Pick<Annotation, "rev" | "ts">) => `${a.rev}/${a.ts}`;
+
 export const MARKS = ["card", "question", "apply"] as const;
 export type Mark = typeof MARKS[number];
 export type MarkField = "keep" | "question" | "apply";

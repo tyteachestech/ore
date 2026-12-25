@@ -5,7 +5,7 @@ import {
   closestCenter, defaultDropAnimationSideEffects, DndContext, DragOverlay, pointerWithin, useSensor, useSensors,
   type CollisionDetection, type DragEndEvent, type DragOverEvent, type DragStartEvent, type DropAnimation, type UniqueIdentifier,
 } from "@dnd-kit/core";
-import { RowSensor, dropWithin } from "./drag";
+import { RowSensor, dropWithin, watchPointerEnd } from "./drag";
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
@@ -87,6 +87,7 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
   onDeleteCollection: (collection: string) => void;
 }) {
   const sensors = useSensors(useSensor(RowSensor, { activationConstraint: { distance: 4 } }));
+  const interrupted = useRef(false);
   // D173: archived skills leave the list for a folded Archived group at the bottom; every layout written
   // puts them back in their collections (`arrange`), so a drag or rename never loses one.
   // The skills in no collection come first here (D36 as amended 2026-11-20): a new skill is named at the
@@ -177,7 +178,8 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
   };
   const onDragEnd = ({ active: a, over }: DragEndEvent) => {
     // Let go over nothing (off the sidebar): nothing moves, not even a group it crossed on the way.
-    if (!over) return onDragCancel();
+    // After a window blur, the first movement can start a drag at the old press point over a different row.
+    if (!over || interrupted.current) return onDragCancel();
     let next = draft ?? groups;
     if (isGroup(a.id)) {
       const from = groupOf(next, a.id);
@@ -289,6 +291,23 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
 
   const nav = useRef<HTMLElement>(null);
   const none = noSkill && !home && !feed && !skill;
+  // The first list of sources can put No skill above a row between mouse down and mouse up.
+  // Keep the sidebar still through that click, even if he releases outside it or cancels a drag.
+  const [heldRow, holdRow] = useState<boolean | null>(null);
+  useLayoutEffect(() => {
+    if (heldRow === null) return;
+    const release = () => holdRow(null);
+    const unwatch = watchPointerEnd(release);
+    const blur = () => {
+      interrupted.current = true;
+      release();
+    };
+    window.addEventListener("blur", blur);
+    return () => {
+      unwatch();
+      window.removeEventListener("blur", blur);
+    };
+  }, [heldRow]);
   const cursor = useSideCursor(nav, home ? "home" : feed ? "feed" : skill ?? (none ? "none" : "all"));
   const roving = useRoving(nav);
   const shortcut = label(useKeymap().palette);
@@ -298,7 +317,13 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
     <WithMenu actions={spaceMenu}>
     <nav
       ref={nav}
-      onPointerDown={cursor.onPointerDown}
+      onPointerDown={(e) => {
+        cursor.onPointerDown();
+        if (e.isPrimary && e.button === 0) {
+          interrupted.current = false;
+          holdRow(loose || none);
+        }
+      }}
       onFocus={roving.onFocus}
       onKeyDown={roving.onKeyDown}
       className={`sidebar${peek ? " peek" : ""}${within ? " within" : ""}${active !== null ? " sorting" : ""}`}
@@ -347,7 +372,7 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
         )}
         <span className="label">All sources</span>
       </button>
-      {(loose || none) && (
+      {(heldRow ?? (loose || none)) && (
         <button className={`side-item side-main${none ? " on" : ""}`} aria-pressed={none} onClick={onNoSkill}>
           {marked && (
             <span className="mark" aria-hidden="true">

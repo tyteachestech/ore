@@ -73,7 +73,7 @@ export class Library extends DurableObject<Env> {
       },
       remove: async (names) => (names.length ? env.SYNC.delete(names.map((n) => prefix + n)) : undefined),
     };
-    const db = objectSql(ctx.storage.sql);
+    const db = objectSql(ctx.storage);
     this.log = library(db, blobs);
     this.devices = devices(db);
     const kept = { get: async () => (await ctx.storage.get<{ jwt: string; at: number }>("apnsToken")) ?? null, set: (v: { jwt: string; at: number }) => ctx.storage.put("apnsToken", v) };
@@ -195,7 +195,7 @@ export class Ore extends DurableObject<Env> {
   private auth: ReturnType<typeof authFromEnv>;
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    const db = objectSql(ctx.storage.sql);
+    const db = objectSql(ctx.storage);
     // The session secret is made here on first start and never leaves the Durable Object's own storage, so nobody
     // has to make, paste or keep one; a Worker secret ORE_SESSION_SECRET, if set, wins. Deleting the row signs everyone out.
     db.run("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)");

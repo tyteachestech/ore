@@ -1,7 +1,7 @@
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Locator } from "playwright";
-import { BRIDGE, FIXTURES, journey, LIB, openSource, ore, type Rigged, settled, TESTING, until, toRead } from "../harness";
+import { BRIDGE, failNext, FIXTURES, hold, isHeld, journey, LIB, openSource, ore, settled, TESTING, unhold, until, toRead } from "../harness";
 
 journey("add pasted text: it opens in the reader", async (page) => {
   await page.getByRole("button", { name: "+ Add" }).click();
@@ -220,6 +220,37 @@ journey("add: a draft left with Esc comes back with the skills he picked for it 
   }
 });
 
+// The article and its optional feed discovery are independent. A refusal
+// belongs in the box while a background search for Feed is still outstanding.
+journey("Add: a refused article is ready to correct while feed discovery is still waiting", async (page) => {
+  const failed = "The site could not send the page. Paste its text instead.";
+  const link = "https://reading.test/unfinished";
+  const look = Promise.withResolvers<void>();
+  await page.route("**/ore", async (r) => {
+    const [cmd, action] = r.request().postDataJSON().args;
+    if (cmd === "feed" && action === "find") {
+      await look.promise;
+      return r.fulfill({ status: 500, json: "No feed." });
+    }
+    if (cmd === "add" || cmd === "peek") return r.fulfill({ status: 500, json: failed });
+    return r.continue();
+  });
+  await page.getByRole("button", { name: "+ Add" }).click();
+  const field = page.getByLabel("Link, file path or text");
+  try {
+    await field.fill(link);
+    await field.press("Enter");
+    await until("Add shows the refusal without waiting for Feed", () => page.locator("#add-error").filter({ hasText: failed }).isVisible());
+    if (await field.inputValue() !== link || !await field.isEditable()) throw new Error("the failed link is not ready to edit");
+    await field.fill("My replacement draft.");
+  } finally {
+    look.resolve();
+  }
+  await settled(page);
+  if (await field.inputValue() !== "My replacement draft.") throw new Error("the late lookup replaced a new draft");
+  await field.press("Escape");
+});
+
 journey("add box: a feed's own link followed by ↵ at once follows it, without waiting for the preview", async (page) => {
   const day = new Date(Date.now() - 864e5).toUTCString();
   const server = Bun.serve({ port: 0, fetch: () => new Response(`<?xml version="1.0"?><rss version="2.0"><channel><title>Quick Notes</title><link>http://localhost/</link><item><title>One post</title><link>http://localhost/a.html</link><pubDate>${day}</pubDate></item></channel></rss>`, { headers: { "content-type": "application/rss+xml" } }) });
@@ -244,16 +275,152 @@ journey("add box: a feed's own link followed by ↵ at once follows it, without 
   }
 });
 
+// F-new-add-tab-draft, F-new-add-tab-escape. The tab is a separate source. The paste was never submitted.
+journey("Add: a failed Browser tab leaves the pasted draft in place and on reopening", async (page) => {
+  const draft = "# Voiceover\n\nSay what changed after the edit. 🎙️";
+  const field = page.getByLabel("Link, file path or text");
+  await page.getByRole("button", { name: "+ Add" }).click();
+  await field.fill(draft);
+  await failNext(page, "add", "The browser tab is unavailable.");
+  await page.getByRole("button", { name: "Browser tab" }).click();
+  await page.getByRole("alert").filter({ hasText: "browser tab is unavailable" }).waitFor();
+  if (await field.inputValue() !== draft) throw new Error("The failed tab erased a separate draft");
+  const focused = await field.evaluate((el) => el === document.activeElement);
+  await page.keyboard.press("Escape");
+  await field.waitFor({ state: "hidden" });
+  if (!focused) throw new Error("The failed tab left the keyboard outside the text field");
+  await page.keyboard.press("Meta+KeyN");
+  if (await field.inputValue() !== draft) throw new Error("Reopening lost the paste");
+  const file = page.getByRole("button", { name: "File", exact: true });
+  await file.focus();
+  await file.hover();
+  await page.getByRole("tooltip").filter({ hasText: "Choose a file" }).waitFor();
+  await page.keyboard.press("Escape");
+  await field.waitFor({ state: "hidden" });
+});
+
+// Simulate a tab that is already in the seed. Never read a tab on the tester’s machine.
+journey("Add: saving a Browser tab leaves the unsubmitted paste, even if closed while adding", async (page) => {
+  const source = (await ore("ls") as { id: string; title: string }[]).find(({ title }) => title === TESTING)!;
+  await page.evaluate((row) => void Object.assign(window, { __ORE_REPLY: { add: { ...row, kept: true } } }), source);
+  const field = page.getByLabel("Link, file path or text");
+  const draft = "Explain why a rough edit helps.";
+  await page.getByRole("button", { name: "+ Add" }).click();
+  await field.fill(draft);
+  for (const early of [true, false]) {
+    if (early) await hold(page, "add");
+    await page.getByRole("button", { name: "Browser tab" }).click();
+    if (early) {
+      await until("the tab is being added", () => isHeld(page, "add"));
+      await field.press("Escape");
+      await unhold(page, "add");
+    }
+    await field.waitFor({ state: "hidden" });
+    await page.locator(".doc-head").filter({ hasText: TESTING }).waitFor();
+    await page.keyboard.press("Meta+KeyN");
+    if (await field.inputValue() !== draft) throw new Error(`The paste was lost when Add closed ${early ? "during" : "after"} a tab import`);
+  }
+});
+
+// F-new-add-late-draft. The request finishes after the box is gone.
+journey("Add: a late failure brings back only its own draft and leaves a newer one alone", async (page) => {
+  const field = page.getByLabel("Link, file path or text");
+  const draft = "# Rough cut\n\nShow the original mistake.\n\nThen show the fix.  ";
+  let failed = 0;
+  await page.route("**/ore", (r) => r.request().postDataJSON()?.args?.[0] === "add"
+    ? r.fulfill({ status: 500, json: `No space on disk (attempt ${++failed}).` }) : r.continue());
+  await page.keyboard.press("Meta+KeyN");
+  for (const [i, next] of [null, "A different paste.", ""].entries()) {
+    await field.fill(draft);
+    await hold(page, "add");
+    await field.press("Enter");
+    await until("the write is pending", () => isHeld(page, "add"));
+    await page.keyboard.press("Escape");
+    await field.waitFor({ state: "hidden" });
+    if (next !== null) {
+      await page.keyboard.press("Meta+KeyN");
+      if (!next) await field.fill("Another thought");
+      await field.fill(next);
+      await page.keyboard.press("Escape");
+      await field.waitFor({ state: "hidden" });
+    }
+    await unhold(page, "add");
+    await page.locator(".toast").filter({ hasText: `attempt ${i + 1}` }).waitFor();
+    await page.keyboard.press("Meta+KeyN");
+    if (await field.inputValue() !== (next ?? draft)) throw new Error(`After a late failure, expected ${JSON.stringify(next ?? draft)}, found ${JSON.stringify(await field.inputValue())}`);
+  }
+});
+
+// F-new-add-late-skill. A skill chosen before submission still belongs on that source.
+journey("Add: pressing Enter while a new skill is being made files the source under it", async (page) => {
+  const field = page.getByLabel("Link, file path or text");
+  const title = "A new editing exercise";
+  const name = "Editing practice";
+  await page.keyboard.press("Meta+KeyN");
+  const draft = `# ${title}\n\nShow what changed.`;
+  await field.fill(draft);
+  const picker = page.locator(".skill-picker");
+  let refuse = true;
+  await page.route("**/ore", (r) => refuse && r.request().postDataJSON()?.args?.slice(0, 2).join(" ") === "skills add"
+    ? r.fulfill({ status: 500, json: "Could not save this skill." }) : r.continue());
+  for (const attempt of [1, 2]) {
+    refuse = attempt === 1;
+    await field.press("Tab");
+    await picker.locator("input").fill(name);
+    await hold(page, "skills add");
+    await hold(page, "add");
+    try {
+      await picker.getByRole("option", { name: /Create/ }).click();
+      await until("the new skill is being created", () => isHeld(page, "skills add"));
+      await page.keyboard.press("Escape");
+      await picker.waitFor({ state: "hidden" });
+      await field.press("Enter");
+      await page.locator(".add-box").getByText("Adding…").waitFor();
+      await unhold(page, "skills add");
+      if (refuse) {
+        await page.locator(".toast").filter({ hasText: "Could not save this skill." }).waitFor();
+        if (await isHeld(page, "add") || !(await field.isEditable()) || await field.inputValue() !== draft) throw new Error("A failed skill creation did not leave a draft to retry");
+      } else {
+        await until("the source is being added", () => isHeld(page, "add"));
+        await page.locator(".add-skills").filter({ hasText: name }).waitFor();
+      }
+    } finally {
+      await unhold(page, "skills add");
+      await unhold(page, "add");
+    }
+  }
+  await page.locator(".doc-head").filter({ hasText: title }).waitFor();
+  const source = (await ore("ls") as { id: string; title: string; skills: string[] }[]).find((s) => s.title === title)!;
+  const skill = (await ore("skills") as { id: string; name: string }[]).find((s) => s.name === name)!;
+  await ore("archive", source.id);
+  await ore("skills", "rm", skill.id);
+  if (!source.skills.includes(skill.id)) throw new Error(`Add showed ${name}, but saved ${source.skills.join() || "no skill"}`);
+});
+
+// F-new-add-busy-skills
 journey("add box: File waits while an add is going in, so nothing picked meanwhile is dropped", async (page) => {
   await page.getByRole("button", { name: "+ Add" }).click();
-  await page.getByLabel("Link, file path or text").fill("# A slow add\n\nIt takes its time going in.");
-  await page.evaluate(() => void ((window as unknown as Rigged).__ORE_SLOW = { add: 1200 }));
-  await page.keyboard.press("Enter");
-  const file = page.getByRole("button", { name: "File", exact: true });
-  const usable = await file.isEnabled();
-  await page.evaluate(() => void ((window as unknown as Rigged).__ORE_SLOW = undefined));
+  const field = page.getByLabel("Link, file path or text");
+  await field.fill("# A slow add\n\nIt takes its time going in.");
+  const skills = page.getByRole("button", { name: "Skills for the new source" });
+  await field.press("Tab");
+  await page.getByRole("option", { name: /Learning/ }).first().click();
+  await page.keyboard.press("Escape");
+  await skills.filter({ hasText: "Learning" }).waitFor();
+  await hold(page, "add");
+  try {
+    await field.press("Enter");
+    await until("the import is in progress", () => isHeld(page, "add"));
+    if (await page.getByRole("button", { name: "File", exact: true }).isEnabled()) throw new Error("File can be picked during an import");
+    if (await skills.isEnabled()) throw new Error("The picker offers changes after the skills have been sent");
+    await field.press("Tab");
+    if (await page.getByRole("option", { name: /Teaching/ }).isVisible()) throw new Error("Tab reopened the skill picker");
+  } finally {
+    await unhold(page, "add");
+  }
   await page.locator(".doc").getByText("It takes its time going in").waitFor();
-  if (usable) throw new Error("File can be picked while an add is going in, and what is picked is dropped");
+  const saved = (await ore("ls") as { title: string; skills: string[] }[]).find((s) => s.title === "A slow add");
+  if (saved?.skills.join() !== "learning") throw new Error(`Saved under ${saved?.skills} instead of Learning`);
 });
 
 journey("course added again: the toast's Undo archives only the lessons the add brought back, Redo brings back only those (F576)", async (page) => {

@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
 import type { Usage, Vendor } from "../src/ai/adapter.ts";
-import { gradeShown } from "../src/ai/grade.ts";
+import { gradeShown, type GradeOutput } from "../src/ai/grade.ts";
 import { initLibrary } from "../src/init.ts";
 
 const Case = z.strictObject({
@@ -46,8 +46,29 @@ export const setId = (cases: unknown[]) => createHash("sha256").update(JSON.stri
 /** Good or Easy counts as right; Again or Hard as wrong. */
 export const verdict = (rating: number) => (rating >= 3 ? "right" : "wrong");
 
-export interface CaseResult { id: string; level: Case["level"]; label: Case["label"]; rating?: number; got?: "right" | "wrong"; correct: boolean; feedback?: string; ms: number; usage?: Usage; error?: string }
-export interface VendorRun { vendor: Vendor; model: string; prompt_version: string; accuracy: number; ci95: [number, number]; kappa: number; correct: number; total: number; false_pass: number; false_fail: number; by_level: Record<string, string>; errors: number; wall_s: number; cost_usd?: number; input_tokens: number; output_tokens: number; cases: CaseResult[] }
+type Grade = z.infer<typeof GradeOutput>;
+export interface CaseResult {
+  id: string; level: Case["level"]; label: Case["label"]; rating?: number; got?: "right" | "wrong"; correct: boolean;
+  feedback?: string; // Combined gaps and feedback for existing readers.
+  grade?: Grade; review_flags?: string[];
+  ms: number; usage?: Usage; error?: string;
+}
+
+/** Leads to read alongside the rubric. Only the suggested rating determines the verdict. */
+export function feedbackFlags(grade: Grade): string[] {
+  const flags: string[] = [];
+  if (grade.covered.length && grade.covered.every(Boolean)) {
+    if (grade.gaps.some((s) => s.trim())) flags.push("all points marked, gaps listed");
+    if (/\bto make (?:it|this|your answer) complete,?\s+(?:add|include|mention|explain)\b/i.test(grade.feedback))
+      flags.push("all points marked, feedback asks for more");
+  }
+  // Match an isolated scale value in advice. “To get a 4 mm gap” and “To get a 4.5” are quantities.
+  if (/\bto (?:get|earn|score) a [1-4](?=$|[,.](?!\d)|[!?…])/i.test(grade.feedback)) flags.push("numbered rating advice");
+  return flags;
+}
+
+export interface CostReport { cost_usd?: number; cost_coverage?: { priced: number; total: number } }
+export interface VendorRun extends CostReport { vendor: Vendor; model: string; prompt_version: string; accuracy: number; ci95: [number, number]; kappa: number; correct: number; total: number; false_pass: number; false_fail: number; by_level: Record<string, string>; errors: number; wall_s: number; input_tokens: number; output_tokens: number; cases: CaseResult[] }
 
 /** The 95% Wilson interval for k right out of n: with 20 cases one miss moves accuracy 5 points, so a
  *  score is only as sharp as this range (20/20 means at least 84%). */
@@ -82,7 +103,6 @@ export function score(vendor: Vendor, model: string, prompt_version: string, cas
     const of = cases.filter((c) => c.level === lvl);
     by_level[lvl] = `${of.filter((c) => c.correct).length}/${of.length}`;
   }
-  const costs = cases.map((c) => c.usage?.cost_usd).filter((x): x is number => x !== undefined);
   const sum = (k: "input_tokens" | "output_tokens") => cases.reduce((n, c) => n + (c.usage?.[k] ?? 0), 0);
   return {
     vendor, model, prompt_version,
@@ -91,7 +111,7 @@ export function score(vendor: Vendor, model: string, prompt_version: string, cas
     false_fail: cases.filter((c) => c.label === "right" && c.got === "wrong").length,
     by_level,
     errors: cases.filter((c) => c.error).length, wall_s,
-    ...(costs.length ? { cost_usd: costs.reduce((a, b) => a + b, 0) } : {}),
+    ...reportedCost(cases.map((c) => c.usage?.cost_usd)),
     input_tokens: sum("input_tokens"), output_tokens: sum("output_tokens"),
     cases,
   };
@@ -143,7 +163,10 @@ export function runVendor(vendor: Vendor, cases: Case[], model?: string, concurr
         const r = await gradeShown({ root }, { kind: c.kind, question: c.question, model_answer: c.model_answer, rubric: c.rubric }, c.answer);
         stamp = r.ai;
         const got = verdict(r.data.rating);
-        return { ...base, rating: r.data.rating, got, correct: got === c.label, feedback: [...r.data.gaps, r.data.feedback].join(" "), ms: Math.round(performance.now() - start), usage: r.usage };
+        return {
+          ...base, rating: r.data.rating, got, correct: got === c.label, feedback: [...r.data.gaps, r.data.feedback].join(" "),
+          grade: r.data, review_flags: feedbackFlags(r.data), ms: Math.round(performance.now() - start), usage: r.usage,
+        };
       } catch (e) {
         return { ...base, correct: false, ms: Math.round(performance.now() - start), error: (e as Error).message };
       }
@@ -163,8 +186,26 @@ export function resultPath(dir: string, now = new Date(), name = "grade"): strin
 
 export const pct = (x: number) => `${Math.round(x * 100)}%`;
 export const range = ([lo, hi]: [number, number]) => `${Math.round(lo * 100)}–${Math.round(hi * 100)}%`;
-export const costText = (r: { cost_usd?: number; input_tokens: number; output_tokens: number }) =>
-  r.cost_usd === undefined ? `${r.input_tokens + r.output_tokens} tokens` : `$${r.cost_usd.toFixed(3)}`;
+/** Count the vendor prices we received, including an explicit zero. When combining reports
+ *  keep their original call counts. Never infer a price from tokens. */
+export function reportedCost(prices: (number | CostReport | undefined)[]): CostReport {
+  let cost = 0, priced = 0, total = 0;
+  for (const value of prices) {
+    const report: CostReport | undefined = typeof value === "number" ? { cost_usd: value } : value;
+    total += report?.cost_coverage?.total ?? 1;
+    if (report?.cost_usd === undefined || !Number.isFinite(report.cost_usd)) continue;
+    cost += report.cost_usd;
+    priced += report.cost_coverage?.priced ?? 1;
+  }
+  return { ...(priced ? { cost_usd: cost } : {}), cost_coverage: { priced, total } };
+}
+
+export function costText(r: CostReport & { input_tokens?: number; output_tokens?: number }) {
+  if (r.cost_usd === undefined) return r.input_tokens === undefined || r.output_tokens === undefined ? "?" : `${r.input_tokens + r.output_tokens} tokens`;
+  const coverage = r.cost_coverage;
+  const amount = `$${r.cost_usd.toFixed(3)}`;
+  return coverage && coverage.priced < coverage.total ? `${amount} subtotal (${coverage.priced}/${coverage.total} priced)` : amount;
+}
 
 export function table(runs: VendorRun[]): string {
   return columns(["vendor", "model", "accuracy", "95% CI", "kappa", "false pass", "false fail", "by level", "cost", "time", "errors"], runs.map((r) => [
@@ -216,9 +257,11 @@ if (import.meta.main) {
     for (let n = 1; n <= times; n++) {
       console.error(`Grading ${cases.length} cards with ${v}${times > 1 ? ` (run ${n} of ${times})` : ""}…`);
       const r = await runVendor(v, cases, args.includes("--model") ? model : undefined);
-      // Each miss with the label's reason and the grader's, to read side by side (error analysis).
-      for (const c of r.cases.filter((c) => !c.correct)) {
-        console.error(`  miss ${c.id}: labeled ${c.label}, ${c.error ? `error: ${c.error}` : `rated ${c.rating}`}`);
+      // Read flagged advice even when the suggested rating matches the label.
+      for (const c of r.cases) {
+        if (c.correct && !c.review_flags?.length) continue;
+        console.error(`  ${c.correct ? "review" : "miss"} ${c.id}: labeled ${c.label}, ${c.error ? `error: ${c.error}` : `rated ${c.rating}`}`);
+        if (c.review_flags?.length) console.error(`    ${c.review_flags.join(" · ")}`);
         console.error(`    label: ${cases.find((x) => x.id === c.id)?.why}${c.feedback ? `\n    grader: ${c.feedback}` : ""}`);
       }
       mine.push(r);

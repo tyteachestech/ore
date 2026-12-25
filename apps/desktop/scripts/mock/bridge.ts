@@ -5,7 +5,7 @@ import { callsAi } from "../../src/ai-commands";
 import { testSyncEnv } from "./sync-env";
 const CLI = `${import.meta.dir}/../../../../packages/cli/src/ore.ts`;
 // ORE_BRIDGE_BIN=<compiled ore>: run that instead of the source (bench.ts --compiled, as a release app does).
-const RUN = process.env.ORE_BRIDGE_BIN ? [process.env.ORE_BRIDGE_BIN] : ["bun", CLI];
+const RUN = process.env.ORE_BRIDGE_BIN ? [process.env.ORE_BRIDGE_BIN] : [process.execPath, CLI];
 const jobs = new Map<string, ReturnType<typeof Bun.spawn>>();
 Bun.serve({
   port: Number(process.env.PORT ?? 1421),
@@ -70,8 +70,18 @@ async function answer(req: Request): Promise<Response> {
     // Real AI is ChatGPT (codex) unless ORE_AI names one (Tyler, 2026-11-30): a run on the bridge tests the app, not
     // which AI answers, and a seeded library's `ai:` would leave it on claude. Not for Settings: ORE_AI there locks
     // its AI picker ("set by ORE_AI"), and a canned run calls no AI, so it gets none.
+    // The PDF journey needs the local page reader in the background. Only that add can start a
+    // worker, and --no-enrich keeps it from also asking a vendor to write exercises.
+    const tables = process.env.ORE_MOCK_TABLES && process.env.ORE_PADDLE && args[0] === "add" && args.includes(process.env.ORE_MOCK_TABLES);
+    // F-new-highlight-prequestions. ORE_NO_ENRICH stops workers. The flag also tells
+    // Reader that no prequestions are coming for a new source in a canned run.
+    const cannedAdd = args[0] === "add" && process.env.ORE_MOCK_AI && !process.env.ORE_MOCK_REAL_AI && !process.env.ORE_MOCK_ENRICH;
+    if ((tables || cannedAdd) && !args.includes("--no-enrich")) args.splice(1, 0, "--no-enrich");
     const codex = (process.env.ORE_MOCK_REAL_AI || process.env.ORE_MOCK_ENRICH) && !process.env.ORE_AI && !["settings", "models"].includes(args[0]);
-    const env = { ...process.env, ...testSyncEnv(process.env.ORE_LIBRARY ?? ""), ORE_NO_ENRICH: process.env.ORE_MOCK_ENRICH ? "" : "1", ...(codex && { ORE_AI: "codex" }), ...(Math.abs(gap) > 60_000 && { ORE_CLOCK_OFFSET_MS: String(gap) }) };
+    const env: Record<string, string | undefined> = { ...process.env, ...testSyncEnv(process.env.ORE_LIBRARY ?? ""), ORE_NO_ENRICH: tables || process.env.ORE_MOCK_ENRICH ? "" : "1", ...(codex && { ORE_AI: "codex" }), ...(Math.abs(gap) > 60_000 && { ORE_CLOCK_OFFSET_MS: String(gap) }) };
+    // F-new-fixture-model-list. A catalog refresh may go online. Exercise the CLI's
+    // installed-without-Codex path for this call only, retaining the saved pick.
+    if (args[0] === "models" && process.env.ORE_MOCK_AI && !process.env.ORE_MOCK_REAL_AI) env.PATH = "";
     const p = Bun.spawn([...RUN, ...args, "--json"], { env, stdin: stdin == null ? "ignore" : new TextEncoder().encode(stdin), stdout: "pipe", stderr: "pipe" });
     if (job) jobs.set(job, p);
     const [out, err, code] = [await new Response(p.stdout).text(), await new Response(p.stderr).text(), await p.exited];

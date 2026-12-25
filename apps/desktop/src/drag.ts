@@ -27,6 +27,18 @@ export const dropWithin = (el: () => Element | null, detect: CollisionDetection)
   return detect(args);
 };
 
+/** Watch a press end anywhere on the page without taking pointer capture from a button or a sortable row.
+ *  A resize handle takes capture itself. A system cancellation has no drop point. */
+export function watchPointerEnd(end: (ev: globalThis.PointerEvent | null) => void) {
+  const cancel = () => end(null);
+  window.addEventListener("pointerup", end, true);
+  window.addEventListener("pointercancel", cancel, true);
+  return () => {
+    window.removeEventListener("pointerup", end, true);
+    window.removeEventListener("pointercancel", cancel, true);
+  };
+}
+
 /** A drag from a handle's pointer-down (the video's edges, a side panel's divider, a note diagram's grips, a
  *  note block's or table row's handle): `move` while the button is down, then `end` once, with the pointer-up, or with null when Esc or the
  *  system cancels it (put the size back). Esc is taken here, so it never also closes the page under the drag.
@@ -36,14 +48,11 @@ export function resizeDrag(e: { pointerId: number; currentTarget: Element }, on:
   handle.setPointerCapture(e.pointerId);
   const stop = (ev: globalThis.PointerEvent | null) => {
     window.removeEventListener("pointermove", on.move, true);
-    window.removeEventListener("pointerup", up, true);
-    window.removeEventListener("pointercancel", cancel, true);
+    unwatch();
     window.removeEventListener("keydown", key, true);
     if (handle.hasPointerCapture(e.pointerId)) handle.releasePointerCapture(e.pointerId);
     on.end(ev);
   };
-  const up = (ev: globalThis.PointerEvent) => stop(ev);
-  const cancel = () => stop(null);
   const key = (ev: KeyboardEvent) => {
     if (ev.key !== "Escape") return;
     ev.preventDefault();
@@ -51,7 +60,6 @@ export function resizeDrag(e: { pointerId: number; currentTarget: Element }, on:
     stop(null);
   };
   window.addEventListener("pointermove", on.move, true);
-  window.addEventListener("pointerup", up, true);
-  window.addEventListener("pointercancel", cancel, true);
+  const unwatch = watchPointerEnd(stop);
   window.addEventListener("keydown", key, true);
 }

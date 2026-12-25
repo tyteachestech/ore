@@ -1,8 +1,10 @@
 // What an agent relies on when it drives `ore` (Codex sweep 3, cli): a command that fails changes nothing
 // and exits non-zero, `--json` stays JSON, and what doctor suggests clears what it found.
 import { describe, expect, test } from "bun:test";
+import { touches } from "../../cli/src/answers.ts";
 import { addHighlight, reviseAnnotation } from "../src/annotations.ts";
-import { appendFileSync, chmodSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { findCard, writeNewCard } from "../src/cards.ts";
 import { doctor } from "../src/doctor.ts";
@@ -10,7 +12,8 @@ import { addText } from "../src/ingest/index.ts";
 import { findItem, listItems, updateItemMeta } from "../src/items.ts";
 import { anchorEvidence } from "../src/ai/check.ts";
 import { paths } from "../src/library.ts";
-import { readReviews } from "../src/reviews.ts";
+import { lineId, readReviews } from "../src/reviews.ts";
+import { endSession, readSessions, startSession } from "../src/sessions.ts";
 import { recordReview } from "../src/study.ts";
 import { tempLibrary } from "./helpers.ts";
 
@@ -23,6 +26,58 @@ async function ore(root: string, args: string[], opts: { stdin?: string; env?: R
 }
 
 describe("the CLI as an agent drives it", () => {
+  // F-new-sync-restore-help
+  test("sync restore help distinguishes replacing one existing file from skipping existing files", async () => {
+    const home = mkdtempSync(join(tmpdir(), "ore-restore-help-"));
+    try {
+      const env = { HOME: home, ORE_SYNC_HOME: join(home, "app"), ORE_CLOUD_URL: "http://127.0.0.1:9" };
+      const help = await ore(join(home, "missing"), ["sync", "--help"], { env });
+      expect(help.code).toBe(0);
+      expect(help.out).toMatch(/restore lists [^.]*30 days[^.]*this Mac/i);
+      expect(help.out).toMatch(/restore <version> can replace an existing (local )?file/i);
+      expect(help.out).toMatch(/restore --deleted skips existing files/i);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  // F-new-sync-restore-both-modes
+  test("sync restore refuses mixed modes and extra or empty versions before opening the library", async () => {
+    const home = mkdtempSync(join(tmpdir(), "ore-restore-"));
+    const env = { HOME: home, ORE_SYNC_HOME: join(home, "app"), ORE_CLOUD_URL: "http://127.0.0.1:9" };
+    const version = "a".repeat(21) + "A";
+    try {
+      for (const args of [[version, "--deleted"], ["--deleted", version], [version, "b".repeat(21) + "A"], ["", "--deleted"], [""], [" "]]) {
+        const r = await ore(join(home, "missing"), ["sync", "restore", ...args, "--json"], { env });
+        expect(r.code).toBe(1);
+        expect(JSON.parse(r.out).error).toContain("ore sync restore --deleted");
+        expect(r.err).toContain("ore sync restore <version>");
+        expect(r.err).not.toContain("all deleted files");
+      }
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  // F-new-sync-deleted-other-command
+  test("sync refuses --deleted outside restore without running a transfer or turning sync off", async () => {
+    const { root } = await tempLibrary();
+    const env = { HOME: root, ORE_SYNC_HOME: join(root, ".ore", "app"), ORE_CLOUD_URL: "http://127.0.0.1:9" };
+    const sync = (...args: string[]) => ore(root, ["sync", ...args, "--json"], { env });
+    try {
+      expect((await sync("on")).code).toBe(0);
+      const off = await sync("off", "--deleted");
+      expect(JSON.parse((await sync("status")).out).on).toBe(true);
+      for (const r of [off, await sync("--deleted")]) {
+        expect(r.code).toBe(1);
+        expect(JSON.parse(r.out).error).toContain("ore sync restore --deleted");
+        expect(r.err).not.toContain("all deleted files");
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   test("a saved Sources list can be read while the library is arriving, with live commands still blocked", async () => {
     const lib = await tempLibrary();
     const item = await addText(lib, "# Spacing\n\nSpaced practice beats massed practice.");
@@ -35,6 +90,46 @@ describe("the CLI as an agent drives it", () => {
     expect(JSON.parse(last.out).items[0].id).toBe(item.meta.id);
     expect((await ore(lib.root, live)).code).not.toBe(0);
     expect(() => readFileSync(join(lib.root, "skills.yaml"))).toThrow();
+  });
+
+  // D69 and D165. The grader now checks some typed Facts too (D388).
+  for (const typed of [19, 20]) test(`weekly confidence counts only typed Explain answers with ${typed} marked Sure`, async () => {
+    const lib = await tempLibrary();
+    const item = await addText(lib, "# Editing\n\nSound and picture can change at different times.");
+    const common = { item: item.meta.id, skills: ["learning"], topics: [] };
+    const explain = writeNewCard(lib, { ...common, kind: "prompt", content_type: "concept", question: "How is a J-cut made?",
+      answer: "The incoming sound starts before the next picture.", rubric: ["Incoming sound starts first."] });
+    const fact = writeNewCard(lib, { ...common, kind: "card", content_type: "fact", question: "Which cut?", answer: "J-cut", rubric: [] });
+    const ai = { vendor: "mock", model: "test", prompt_version: "grade@1" };
+    const start = Date.now() - 60_000;
+    // The Fact has enough reviews to enter the typed vs in-head comparison if only age is checked.
+    for (const days of [3, 2]) await recordReview(lib, fact.meta.id, { rating: 3, now: new Date(start - days * 864e5) });
+    await startSession(lib, new Date(start));
+    for (let i = 0; i < typed; i++) {
+      await recordReview(lib, explain.meta.id, { confidence: 3, rating: 3, answer: "Sound first", ai_rating: 3, ai, now: new Date(start + 1 + i) });
+    }
+    await recordReview(lib, fact.meta.id, { confidence: 3, rating: 1, answer: "The outgoing one", ai_rating: 1, ai, now: new Date(start + 25) });
+    const stats = await ore(lib.root, ["stats", "--json"]);
+    const end = await ore(lib.root, ["session", "end", "--json"]);
+    expect(stats.code).toBe(0);
+    expect(end.code).toBe(0);
+    const summary = JSON.parse(stats.out);
+    const session = JSON.parse(end.out);
+    expect(session.reviews).toBe(typed + 1);
+    expect(summary.ai_agreement.n).toBe(typed + 1);
+    expect(summary.explain.typed.reviews).toBe(typed - 2);
+    expect({ stats: summary.calibration.sure_n, weekly: session.calibration?.sure_n ?? null })
+      .toEqual({ stats: typed, weekly: typed === 20 ? typed : null });
+    expect(summary.calibration.sure_right).toBe(typed === 20 ? 1 : null);
+    expect(readSessions(lib).some((r) => "calibration" in r)).toBe(false);
+    if (typed === 20) {
+      expect(session.calibration).toEqual(summary.calibration);
+      // Hold the clock in the same week, including when this test starts just before Monday.
+      const at = new Date(session.ts);
+      await startSession(lib, at);
+      await recordReview(lib, explain.meta.id, { confidence: 3, rating: 3, answer: "Audio first", ai_rating: 3, ai, now: at });
+      expect((await endSession(lib, at, "check")).calibration).toBeNull();
+    }
   });
 
   // F1836
@@ -194,6 +289,142 @@ echo "Edited" >> "$1"
     expect(r.code).not.toBe(0);
     expect(() => JSON.parse(r.out)).not.toThrow();
     expect(JSON.parse(r.out).error).toContain("editor");
+  });
+
+  async function exercise() {
+    const lib = await tempLibrary();
+    const item = await addText(lib, "# Spacing\n\nSpaced practice beats massed practice.");
+    const { meta: { id } } = writeNewCard(lib, { kind: "prompt", item: item.meta.id, skills: [], topics: [], content_type: "concept", question: "Why space practice?", answer: "Recall over time", rubric: ["Recall", "Time"] });
+    return { lib, id };
+  }
+
+  test("omitting confidence records no tap for typed, in-head and graded answers", async () => {
+    const { lib, id } = await exercise();
+    for (const flags of [["--answer=Recall"], ["--in-head"], ["--answer=Time", "--ai-rating=2", "--ai-by=mock grade@1"], []]) {
+      const r = await ore(lib.root, ["review", id, "--rating=3", ...flags, "--json"]);
+      expect(r.code).toBe(0);
+    }
+    expect((await ore(lib.root, ["review", id, "--rating=3", "--confidence=0", "--json"])).code).toBe(1);
+    expect(readReviews(lib).map((r) => "confidence" in r)).toEqual([false, false, false, false]);
+    expect((await ore(lib.root, ["review", "--help"])).out).toContain("[--confidence 1-3]");
+  });
+
+  const scene: import("../src/answer-drawing").AnswerDrawing = { v: 1, marks: [{ kind: "arrow", a: [0, 0], b: [560, 272] }, { kind: "label", at: [30, 40], text: "Private axis · 水" }] };
+  test("drawing input reaches one review via stdin and the Mac go-ahead, never ordinary responses", async () => {
+    const { lib, id } = await exercise();
+    for (const app of [false, true]) {
+      const saved = await ore(lib.root, [...(app ? ["--from-app"] : []), "review", id, "--rating=3", "--drawing", ...(app ? ["--answer=Rises"] : []), "--json"],
+        { stdin: (app ? "G" : "") + JSON.stringify(scene) + "\n" });
+      expect(saved.code).toBe(0);
+      expect(saved.out + saved.err).not.toContain("Private axis");
+      expect(JSON.parse(app ? saved.out.slice(1) : saved.out).card).toBe(id);
+      const review = readReviews(lib).at(-1)!;
+      expect(review.drawing).toEqual(scene);
+      expect(review.answer).toBe(app ? "Rises" : undefined);
+      expect(review.confidence).toBeUndefined();
+    }
+    expect(readReviews(lib)).toHaveLength(2);
+    const show = await ore(lib.root, ["card", "show", id, "--review", "--json"]);
+    expect(show.out).not.toContain("Private axis");
+    expect(JSON.parse(show.out).history.reviews[0].drawing).toMatch(/^[a-f0-9]{16}$/);
+  });
+
+  test("bad drawing input neither saves nor undoes a review and never echoes scene data", async () => {
+    const { lib, id } = await exercise();
+    const kept = await recordReview(lib, id, { rating: 3 });
+    const serialized = JSON.stringify(scene);
+    const bad: [string[], string][] = [
+      [["--undo=" + kept.ts], serialized], [["--in-head"], serialized], [["--ai-rating=3", "--ai-by=mock check@1"], serialized],
+      [["--ai-by=mock check@1"], serialized], [[], "Private axis"], [[], ""], [[], JSON.stringify({ ...scene, "Private axis": true })],
+      [[], JSON.stringify({ v: 1, marks: [] })], [[], JSON.stringify({ ...scene, v: 2 })],
+    ];
+    for (const [flags, stdin] of bad) {
+      const r = await ore(lib.root, ["review", id, "--drawing", "--rating=2", ...flags, "--json"], { stdin });
+      expect(r.code).toBe(1);
+      expect(JSON.parse(r.out).error).toContain("--drawing");
+      expect(r.out + r.err).not.toContain("Private axis");
+      expect(readReviews(lib).map((x) => x.ts)).toEqual([kept.ts]);
+    }
+  });
+
+  // F-new-review-ambiguous-dot
+  for (const flag of ["--show-drawing", "--show-answer"]) test(`${flag} rejects ambiguous or write requests before reading a saved answer`, async () => {
+    const { lib, id } = await exercise();
+    const { ts } = await recordReview(lib, id, { rating: 3, drawing: scene });
+    const line = lineId(readReviews(lib)[0]!);
+    const read = [flag, ts, "--line", line];
+    const bad = [
+      ["--line=wrong", ...read], [flag, "wrong", ...read], ["--rating=2", ...read],
+      [...read, "--undo", ts], [...read, "--answer=unrelated"], [...read, "--drawing"],
+      [...read, flag === "--show-answer" ? "--show-drawing" : "--show-answer", ts], [...read, "extra"],
+      [flag, ts, "--line="], [flag, ts, "--line=wrong"],
+    ];
+    if (flag === "--show-answer") bad.push([flag, ts]);
+    for (const flags of bad) {
+      const r = await ore(lib.root, ["review", id, ...flags, "--json"]);
+      expect(r.code).toBe(1);
+      expect(r.out + r.err).not.toContain("Private axis");
+      expect(JSON.parse(r.out).error).toBeTruthy();
+    }
+    expect(readReviews(lib).map(lineId)).toEqual([line]);
+    expect(readSessions(lib)).toEqual([]);
+  });
+
+  test("--show-answer reads exact attempts on demand without updating the library or session", async () => {
+    const { lib, id } = await exercise();
+    const answer = "First line\n  second line 雨";
+    await recordReview(lib, id, { rating: 2, answer, elapsed_ms: 72, confidence: 3 });
+    await recordReview(lib, id, { rating: 3, drawing: scene, answer: "Slope" });
+    const show = await ore(lib.root, ["card", "show", id, "--review", "--json"]);
+    const dots: import("../../cli/src/answers").CardHistory["reviews"] = JSON.parse(show.out).history.reviews;
+    expect(show.out).not.toContain("First line");
+    expect(show.out).not.toContain("Private axis");
+    const text = dots[0]!, mixed = dots[1]!;
+    expect(text.text).toMatch(/^[a-f0-9]{16}$/);
+    expect(mixed.text).toBeUndefined();
+    writeFileSync(paths.agents(lib), "previous rules");
+    writeFileSync(join(lib.root, ".ore", "agents-written"), "old");
+    for (const dot of dots) {
+      const line = (dot.drawing ?? dot.text)!;
+      const args = ["review", id, "--show-answer", dot.ts, "--line", line];
+      expect(touches(args)).toEqual([]);
+      const r = await ore(lib.root, [...args, "--json"]);
+      expect(r.code).toBe(0);
+      expect(r.err).toBe("");
+      const got: import("../../cli/src/answers").ReviewAttempt = JSON.parse(r.out);
+      expect(got).toEqual({ card: id, ts: dot.ts, line, rating: dot.rating, question: "Why space practice?",
+        ...(dot.drawing ? { drawing: scene, answer: "Slope" } : { answer }) });
+      expect(readFileSync(paths.agents(lib), "utf8")).toBe("previous rules");
+    }
+    expect(readReviews(lib)).toHaveLength(2);
+    expect(readSessions(lib)).toEqual([]);
+    expect((await ore(lib.root, ["review", id, "--undo", mixed.ts, "--json"])).code).toBe(0);
+    const gone = await ore(lib.root, ["review", id, "--show-answer", mixed.ts, "--line", mixed.drawing!, "--json"]);
+    expect(gone.code).toBe(1);
+    expect(gone.out + gone.err).not.toContain("Private axis");
+  });
+
+  test("--show-drawing reads one exact live attempt and leaves the library and session alone", async () => {
+    const { lib, id } = await exercise();
+    const { ts } = await recordReview(lib, id, { rating: 3, answer: "Rises", drawing: scene });
+    const line = lineId(readReviews(lib)[0]!);
+    writeFileSync(paths.agents(lib), "previous rules");
+    writeFileSync(join(lib.root, ".ore", "agents-written"), "old");
+    for (const flags of [[], ["--line", line]]) {
+      const args = ["review", id, "--show-drawing", ts, ...flags];
+      expect(touches(args)).toEqual([]);
+      const r = await ore(lib.root, [...args, "--json"]);
+      expect(r.code).toBe(0);
+      expect(r.err).toBe("");
+      const attempt: import("../../cli/src/answers").DrawingAttempt = JSON.parse(r.out);
+      expect(attempt).toEqual({ card: id, ts, line, rating: 3, answer: "Rises", drawing: scene });
+      expect(readFileSync(paths.agents(lib), "utf8")).toBe("previous rules");
+    }
+    expect((await ore(lib.root, ["review", id, "--line", line, "--rating=2", "--json"])).code).toBe(1);
+    expect(readReviews(lib)).toHaveLength(1);
+    expect(readSessions(lib)).toEqual([]);
+    expect((await ore(lib.root, ["review", id, "--undo", ts, "--json"])).code).toBe(0);
+    expect((await ore(lib.root, ["review", id, "--show-drawing", ts, "--line", line, "--json"])).code).toBe(1);
   });
 
   test("an AI rating without its stamp is refused before anything is logged (D21)", async () => {

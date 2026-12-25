@@ -1,7 +1,8 @@
 // Review's exercise once answered: its passage, editing it, key points, retiring, failures to load, and the try check-in.
 import { type Page } from "playwright";
+import { FIGURE_QUESTION, findCard, openLibrary, writeCardMeta } from "../../../../packages/core/src/index";
 import type { ReviewOpening } from "../../src/ore";
-import { answered, duringReply, settled, typeFact, awayAndBack, hold, isHeld, journey, openSource, ore, oreCalls, passageIn, release, reveal, startReview, TESTING, type TryRec, until } from "../harness";
+import { answered, duringReply, failNext, settled, typeFact, awayAndBack, hold, isHeld, journey, LIB, openSource, ore, oreCalls, passageIn, release, reveal, startReview, TESTING, type TryRec, until } from "../harness";
 
 for (const ratedBefore of [false, true]) journey(`review: a Tutor card with no passage still offers Open in source after the answer, and it opens that source; ${ratedBefore ? "earned end screen" : "no ratings"} (F107)`, async (page) => {
   const log = oreCalls(page);
@@ -85,11 +86,14 @@ journey("review: editing an Explain card corrects a key point too; it's there wh
 });
 
 journey("review: saving an edit to the question keeps an answer changed outside meanwhile (F174)", async (page) => {
+  const log = oreCalls(page);
   await startReview(page, /Teaching/);
   const entry = ((await ore("due")) as { id: string; question: string }[]).find((e) => e.question.startsWith("Explain why rereading"))!;
   const show = async () => (await ore("card", "show", entry.id)) as { question: string; answer: string };
   const original = await show();
-  await reveal(page);
+  const text = "Familiarity can feel like recall.";
+  await page.getByRole("textbox", { name: "Your answer" }).fill(text);
+  await page.getByRole("button", { name: "Check", exact: true }).click();
   await page.getByRole("button", { name: "Edit exercise" }).click();
   const field = page.locator(".review textarea").first();
   await until("the editor has the question", async () => (await field.inputValue()) === original.question);
@@ -101,10 +105,16 @@ journey("review: saving an edit to the question keeps an answer changed outside 
     await until("the question saved", async () => (await show()).question === `${original.question} (edited)`);
     const now = await show();
     if (now.answer !== "An answer written outside") throw new Error(`the outside answer was written over: ${now.answer}`);
+    await page.getByRole("button", { name: "Hard", exact: true }).click();
+    // F-new-review-edited-draft. An intentional rewording follows this attempt through rating.
+    await until("the deliberately edited exercise was rated", async () => log.rated.length === 1);
+    await settled(page);
+    await page.reload();
+    if (await page.evaluate(text => localStorage.getItem("ore.review-drafts")?.includes(text), text))
+      throw new Error("A deliberate edit left the rated answer as a draft under the old wording");
   } finally {
+    await log.undoAll();
     await ore("card", "set", entry.id, "--question", original.question, "--answer", original.answer);
-    await page.keyboard.press("Escape");
-    await page.locator(".review").waitFor({ state: "detached" });
   }
 });
 
@@ -118,6 +128,15 @@ journey("review: back from time away, the exercise on screen shows a question ch
     await ore("card", "set", entry.id, "--question", `${original} (rewritten outside)`);
     await awayAndBack(page);
     await until("the new question shows", async () => (await q.innerText()).includes("(rewritten outside)"));
+    // F-new-review-stale-check. Once he starts, a second edit must not invite a retry against the wrong question.
+    await page.getByRole("textbox", { name: "Your answer" }).fill("Reading feels easy.");
+    await ore("card", "set", entry.id, "--question", original);
+    await failNext(page, "grade", "This exercise changed elsewhere. Reopen Review to answer the updated question.");
+    await page.getByRole("button", { name: "Check", exact: true }).click();
+    const warning = page.locator(".review-grade-failed");
+    await warning.waitFor();
+    if (!/Reopen Review/.test(await warning.innerText()) || /try again|mark what you got/i.test(await warning.innerText()))
+      throw new Error(`Conflicting next steps after a changed question: ${await warning.innerText()}`);
   } finally {
     await ore("card", "set", entry.id, "--question", original);
     await page.keyboard.press("Escape");
@@ -147,6 +166,290 @@ journey("review: an exercise he has answered that was rated elsewhere says so, a
     if (await page.locator(".review").count()) await page.keyboard.press("Escape");
     await page.locator(".review").waitFor({ state: "detached" });
     await ore("review", outside.card, `--undo=${outside.ts}`);
+  }
+});
+
+// F-new-review-drawing-reconcile. The typed field stays empty in both cases.
+for (const change of ["rating", "question"] as const) journey(`review: a drawing stays with its question during an outside ${change} change`, async (page) => {
+  await startReview(page, /Teaching/);
+  await settled(page);
+  const id = (await page.locator(".review-card").getAttribute("data-id"))!;
+  const q = page.locator(".review-q");
+  const shown = await q.innerText();
+  const pad = page.getByRole("application", { name: "Draw your answer" });
+  const draw = page.getByRole("radio", { name: "Draw", exact: true });
+  const compare = page.getByRole("button", { name: "Compare" });
+  if (change === "question") {
+    const { question } = await ore("card", "show", id) as { question: string };
+    try {
+      await ore("card", "set", id, "--question", "A different question?");
+      // Nothing was started when Review requested the exercise. He draws before the answer lands.
+      const label = page.getByRole("textbox", { name: "Diagram label" });
+      await duringReply(page, "card", () => awayAndBack(page), async () => {
+        await draw.click();
+        await page.getByRole("button", { name: "Label", exact: true }).click();
+        await pad.press("Enter");
+        await label.fill("Start");
+      });
+      await settled(page);
+      if (await q.innerText() !== shown || !await label.isVisible() || await label.inputValue() !== "Start")
+        throw new Error("A late question update broke a label in progress");
+      await label.press("Enter");
+    } finally {
+      await ore("card", "set", id, "--question", question);
+    }
+  } else {
+    await draw.click();
+    await pad.click();
+    await compare.waitFor();
+    const { ts } = await ore("review", id, "--rating=3") as { ts: string };
+    try {
+      await awayAndBack(page);
+      await page.locator(".review-elsewhere").getByRole("button", { name: "Move on" }).waitFor();
+    } finally {
+      await ore("review", id, `--undo=${ts}`);
+    }
+  }
+  await compare.click();
+  await page.getByRole("img", { name: change === "question" ? "Your drawing, Start" : "Your drawing", exact: true }).waitFor();
+  if (await q.innerText() !== shown) throw new Error("The drawing moved to a different question");
+  if (change === "question") {
+    // A second window updates the question while he edits only the example.
+    // The disk keeps both edits. This attempt still belongs to the question he saw.
+    const show = () => ore("card", "show", id) as Promise<{ question: string; answer: string; history: { reviews: unknown[] } }>;
+    const log = oreCalls(page);
+    const before = await show();
+    const outside = "What if the picture changes first?";
+    const mine = "The sound carries over.";
+    try {
+      await page.getByRole("button", { name: "Edit exercise" }).click();
+      await page.locator(".review #edit-a").fill(mine);
+      await ore("card", "set", id, "--question", outside);
+      await page.getByRole("button", { name: "Save" }).click();
+      await page.getByRole("img", { name: "Your drawing, Start", exact: true }).waitFor();
+      const saved = await show();
+      if (saved.question !== outside || saved.answer !== mine) throw new Error("One window overwrote the other edit");
+      if (await q.innerText() !== shown) throw new Error("Saving just the example moved a drawing to an outside question");
+      await page.locator(".review-answer").getByText(mine).waitFor();
+      await until("the comparison still belongs to its original question", () => page.evaluate(({ id, original, mine }) => {
+        const saved = new Map<string, { v: { asked: string } }>(JSON.parse(localStorage.getItem("ore.review-checked") ?? "[]")).get(id);
+        return saved?.v.asked.includes("\n" + original + "\n" + mine + "\n") ?? false;
+      }, { id, original: before.question, mine }));
+      // F-new-review-displayed-question. Leave the other window's edit in place through the write.
+      await page.getByRole("button", { name: "Good", exact: true }).click();
+      const changed = page.getByText(/exercise changed elsewhere/i).first();
+      await until("the exercise changed warning or a saved rating", async () => !!log.rated.length || await changed.isVisible());
+      const after = await show();
+      if (after.history.reviews.length !== before.history.reviews.length || log.rated.length)
+        throw new Error(`A drawing for “${shown}” scheduled “${after.question}”`);
+      if (await q.innerText() !== shown || !await page.getByRole("img", { name: "Your drawing, Start", exact: true }).isVisible())
+        throw new Error("The failed rating took away the original question or drawing");
+      // F-new-review-changed-draft. Reopening must let him answer the changed exercise from scratch,
+      // without importing his drawing or losing it when he rates the new answer.
+      await page.reload();
+      await startReview(page, /Teaching/);
+      const field = page.getByRole("textbox", { name: "Your answer" });
+      if (await q.innerText() !== outside || await field.inputValue() || await compare.isVisible())
+        throw new Error("The updated question did not open for a fresh answer");
+      await field.fill("This answers the new question");
+      await page.getByRole("button", { name: "Check", exact: true }).click();
+      await page.getByRole("button", { name: "Hard", exact: true }).click();
+      await until("the new answer was rated", async () => log.rated.length === 1);
+      await settled(page);
+      if ((await show()).history.reviews.length !== before.history.reviews.length + 1)
+        throw new Error("The updated exercise was not rated once");
+      await page.reload();
+      const kept = await page.evaluate(() => localStorage.getItem("ore.review-drafts") ?? "");
+      if (!kept.includes("Start") || !kept.includes(before.question) || kept.includes("This answers the new question"))
+        throw new Error("Rating the update lost the original drawing or kept the rated answer");
+    } finally {
+      await log.undoAll();
+      await ore("card", "set", id, "--question", before.question, "--answer", before.answer);
+    }
+  }
+  if (change === "question") return;
+  await page.keyboard.press("Escape");
+  await page.locator(".review").waitFor({ state: "detached" });
+});
+
+// F-new-review-resume-lines. A one-line move preserves the old newline-joined comparison key.
+// Older builds also kept an answer draft under the same exercise ID.
+for (const legacy of [false, true]) journey(`review: reopening a ${legacy ? "legacy text" : "mixed"} comparison after a question line moved to the example`, async (page) => {
+  const [exercise] = await ore("due", "--skill=teaching") as { id: string }[];
+  const id = exercise!.id;
+  const original = await ore("card", "show", id) as { question: string; answer: string; rubric: string[] };
+  const set = (q: string, a: string) => ore("card", "set", id, "--question", q, "--answer", a);
+  const question = "What comes next?", line = "Test recall.", answer = "Compare to the source.";
+  const full = question + "\n" + line;
+  const text = "I would check the source.";
+  const field = page.getByRole("textbox", { name: "Your answer" });
+  const compare = page.getByRole("button", { name: "Compare", exact: true });
+  try {
+    await set(full, answer);
+    await startReview(page, /Teaching/);
+    await field.fill(text);
+    if (legacy) await page.getByRole("button", { name: "Check", exact: true }).click();
+    else {
+      await page.getByRole("radio", { name: "Draw", exact: true }).click();
+      await page.getByRole("application", { name: "Draw your answer" }).click();
+      await compare.click();
+    }
+    await page.locator(".review-answer").waitFor();
+    await settled(page);
+    await page.reload();
+    if (legacy) {
+      await settled(page);
+      // The old draft is real evidence only for the exact question it names.
+      await page.evaluate(({ id, full, answer, rubric, text }) => {
+        const at = Date.now();
+        const checked = new Map<string, { v: { shown: unknown } }>(JSON.parse(localStorage.getItem("ore.review-checked")!));
+        const shown = checked.get(id)!.v.shown;
+        localStorage.setItem("ore.review-checked", JSON.stringify([[id, { at, v: { asked: ["", full, answer, ...rubric].join("\n"), shown } }]]));
+        localStorage.setItem("ore.review-drafts", JSON.stringify([[id, { at, asked: "\n" + full, text }]]));
+      }, { id, full, answer, rubric: original.rubric, text });
+      await page.reload();
+    }
+    await set(question, line + "\n" + answer);
+    await startReview(page, /Teaching/);
+    if (await page.locator(".review-q").innerText() !== question || await page.locator(".review-answer").count()
+        || await compare.isVisible() || await field.inputValue()) throw new Error("The shorter question inherited the old comparison or draft");
+    if (legacy) {
+      await page.reload();
+      await set(full, answer);
+      await startReview(page, /Teaching/);
+      if (await field.inputValue() !== text) throw new Error("Lost the original text draft on returning to its question");
+    }
+  } finally {
+    await set(original.question, original.answer);
+  }
+});
+
+// F-new-review-resume-figure. Every covered region of a figure uses the same question text.
+for (const edit of [false, true]) journey(`review: a moved figure mask keeps its own answer on ${edit ? "editing the example" : "reopen"}`, async (page) => {
+  const [entry] = await ore("due", "--skill=storytelling-writing") as { id: string }[];
+  const id = entry!.id;
+  const original = findCard(openLibrary(LIB), id);
+  const src = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="64"><text x="8" y="38">A</text><text x="160" y="38">B</text></svg>');
+  const move = (x: number) => writeCardMeta(original, { ...original.meta, figure: { src, box: [x, 0, .25, 1] } });
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const side = () => page.locator(".review-figure-box").evaluate((el: HTMLElement) => el.style.left);
+  const log = oreCalls(page);
+  const text = "The first block";
+  try {
+    await ore("card", "set", id, "--question", FIGURE_QUESTION, "--answer", "A");
+    move(0);
+    await startReview(page, /Storytelling/);
+    if (await side() !== "0%") throw new Error("Expected the left block");
+    await page.getByRole("textbox", { name: "Your answer" }).fill(text);
+    await page.getByRole("radio", { name: "Draw", exact: true }).click();
+    await page.getByRole("application", { name: "Draw your answer" }).click();
+    await button("Compare").click();
+    await page.locator(".review-answer").waitFor();
+    await settled(page);
+    if (edit) {
+      await button("Edit exercise").click();
+      await page.locator(".review #edit-a").fill("First block");
+      move(.75);
+      await button("Save").click();
+      await page.locator(".review-answer").waitFor();
+      const displayed = await side();
+      await button("Good").click();
+      const changed = page.getByText(/exercise changed elsewhere/i).first();
+      await until("the write was refused or saved", async () => !!log.rated.length || await changed.isVisible());
+      if (log.rated.length || displayed !== "0%") throw new Error("Editing only the example carried the answer to a different region");
+    } else {
+      await page.reload();
+      move(.75);
+      await startReview(page, /Storytelling/);
+      if (await side() !== "75%" || await page.locator(".review-answer").count() || await button("Compare").isVisible()
+          || await page.getByRole("textbox", { name: "Your answer" }).inputValue())
+        throw new Error("The right block inherited the answer to the left block");
+      await page.reload();
+      move(0);
+      await startReview(page, /Storytelling/);
+      await button("Compare").click();
+      await page.getByRole("img", { name: "Your drawing", exact: true }).waitFor();
+      if (await page.locator(".quiz-yours").innerText() !== text) throw new Error("Lost the original drawing or words");
+    }
+  } finally {
+    await log.undoAll();
+    writeCardMeta(original, original.meta);
+    await ore("card", "set", id, "--question", original.question, "--answer", original.answer);
+  }
+});
+
+// Quick Quiz compared the first sketch. The already open Review then saved a second
+// draft before quitting. The first comparison might even have finished saving last.
+journey("review: the comparison in Quick Quiz cannot take the next drawing's place on reopen", async (page) => {
+  await startReview(page, /Teaching/);
+  const id = (await page.locator(".review-card").getAttribute("data-id"))!;
+  const board = page.getByRole("application", { name: "Draw your answer" });
+  await page.getByRole("radio", { name: "Draw", exact: true }).click();
+  await board.click();
+  await page.getByRole("button", { name: "Compare" }).click();
+  await page.getByRole("img", { name: "Your drawing", exact: true }).waitFor();
+  // Hold the first comparison aside while the other window draws on the same exercise.
+  const first = await page.evaluate(() => {
+    const key = "ore.review-checked";
+    (window as unknown as { __emit: (event: string) => void }).__emit("quitting");
+    const saved = localStorage.getItem(key);
+    localStorage.removeItem(key);
+    return saved;
+  });
+  if (!first) throw new Error("The first comparison didn't save");
+  await page.reload();
+  await startReview(page, /Teaching/);
+  await page.getByRole("button", { name: "Label", exact: true }).click();
+  await board.press("Enter");
+  const label = page.getByRole("textbox", { name: "Diagram label" });
+  await label.fill("Second drawing");
+  await label.press("Enter");
+  await board.locator("text", { hasText: "Second drawing" }).waitFor();
+  await page.evaluate(({ first, id }) => {
+    (window as unknown as { __emit: (event: string) => void }).__emit("quitting");
+    const checks = new Map<string, { at: number }>(JSON.parse(first));
+    checks.get(id)!.at = Date.now();
+    localStorage.setItem("ore.review-checked", JSON.stringify([...checks]));
+  }, { first, id });
+  await page.reload();
+  await startReview(page, /Teaching/);
+  if ((await board.locator("text").allTextContents()).join("") !== "Second drawing" || await page.locator(".review-answer").count())
+    throw new Error("The first comparison hid the new drawing and would erase it on rating");
+});
+
+// F-new-review-other-window. Quick Quiz writes a different drawing for the same exercise, then
+// checks it while the main window's rating is still saving. Both answers have an empty text field.
+journey("review: saving a drawing leaves a newer draft and comparison in the other window", async (page) => {
+  const log = oreCalls(page);
+  try {
+    await startReview(page, /Teaching/);
+    const id = (await page.locator(".review-card").getAttribute("data-id"))!;
+    await page.getByRole("radio", { name: "Draw", exact: true }).click();
+    await page.getByRole("application", { name: "Draw your answer" }).click();
+    await page.getByRole("button", { name: "Compare" }).click();
+    const keys = ["ore.review-drafts", "ore.review-checked"];
+    await until("the answer and comparison are both kept", () => page.evaluate(({ keys, id }) =>
+      keys.every(key => new Map(JSON.parse(localStorage.getItem(key) ?? "[]")).has(id)), { keys, id }));
+    const otherWindow = (key: string) => page.evaluate(({ key, id }) => {
+      type Row = { at: number; v: { drawing?: unknown; shown?: { drawing?: unknown } } };
+      const rows = new Map<string, Row>(JSON.parse(localStorage.getItem(key)!));
+      const row = rows.get(id)!;
+      row.at = Date.now();
+      (row.v.shown ?? row.v).drawing = { v: 1, marks: [{ kind: "label", at: [40, 80], text: "Quick Quiz drawing" }] };
+      const newValue = JSON.stringify([...rows]);
+      localStorage.setItem(key, newValue);
+      window.dispatchEvent(new StorageEvent("storage", { key, newValue }));
+    }, { key, id });
+    await otherWindow("ore.review-drafts");
+    await duringReply(page, "review", () => page.getByRole("button", { name: "Good", exact: true }).click(),
+      () => otherWindow("ore.review-checked"));
+    await page.locator(`.review-card[data-id="${id}"]`).waitFor({ state: "detached" });
+    await settled(page);
+    await page.reload(); // Flush pending local changes, including a mistaken delete.
+    const lost = await page.evaluate(keys => keys.filter(key => !localStorage.getItem(key)?.includes("Quick Quiz drawing")), keys);
+    if (lost.length) throw new Error(`The rating erased the other window's work in ${lost.join(", ")}`);
+  } finally {
+    await log.undoAll();
   }
 });
 
@@ -386,14 +689,21 @@ journey("review: a first day with no exercises yet says how to get one, not that
 
 journey("how sure: one Tab stop in Review and the finish quiz, ← → move between the three, Space picks", async (page) => {
   const focused = () => page.evaluate(() => ({ role: document.activeElement?.getAttribute("role"), name: (document.activeElement as HTMLElement | null)?.innerText.trim() }));
-  const walk = async (field: ReturnType<Page["getByRole"]>) => {
+  const walk = async (field: ReturnType<Page["getByRole"]>, modes = false) => {
+    const tabToConfidence = async () => {
+      await field.focus();
+      await page.keyboard.press("Tab");
+      if (modes) {
+        if ((await focused()).name !== "Text") throw new Error("Tab missed the answer mode");
+        await page.keyboard.press("Tab");
+      }
+    };
     // The library is shared: the finish quiz journey before this one saved Think so on this question,
     // and the quiz opens with it picked. Start from Guess, so Tab lands on a known one.
     await page.getByRole("radio", { name: "Guess" }).click();
     await until("Guess is picked first", async () => (await page.getByRole("radio", { name: "Guess" }).getAttribute("aria-checked")) === "true");
     await field.fill("an answer");
-    await field.focus();
-    await page.keyboard.press("Tab");
+    await tabToConfidence();
     // Checked before → so the wait below sees focus move, not the Tab's own landing on Think so
     // (which passed only when it looked before Radix moved it on).
     const first = await focused();
@@ -412,29 +722,26 @@ journey("how sure: one Tab stop in Review and the finish quiz, ← → move betw
     await until("⇧Tab lands on Sure", async () => (await focused()).name === "Sure", 2000);
     await page.getByRole("radio", { name: "Guess" }).click();
     await until("Guess is picked", async () => (await page.getByRole("radio", { name: "Guess" }).getAttribute("aria-checked")) === "true");
-    await field.focus();
-    await page.keyboard.press("Tab");
+    await tabToConfidence();
     await until("Tab lands on Guess", async () => (await focused()).name === "Guess", 2000);
     await page.getByRole("radio", { name: "Think so" }).click();
-    await field.focus();
-    await page.keyboard.press("Tab");
+    await tabToConfidence();
     await until("Tab lands on Think so, the one picked", async () => (await focused()).name === "Think so", 2000);
     // A click on the one picked clears it; Tab back in still lands on one of the three, so ← → work.
     await page.getByRole("radio", { name: "Think so" }).click();
     await until("Think so is cleared", async () => (await page.getByRole("radio", { name: "Think so" }).getAttribute("aria-checked")) === "false");
-    await field.focus();
-    await page.keyboard.press("Tab");
+    await tabToConfidence();
     await until("Tab after clearing lands on one of the three", async () => (await focused()).role === "radio", 2000);
   };
   await startReview(page, /Teaching/);
-  await walk(page.getByRole("textbox", { name: "Your answer" }));
+  await walk(page.getByRole("textbox", { name: "Your answer" }), true);
   await page.getByRole("textbox", { name: "Your answer" }).fill("");
   await page.keyboard.press("Escape");
   await page.locator(".review").waitFor({ state: "detached" });
   await openSource(page, TESTING);
   await page.getByRole("button", { name: "Finish", exact: true }).click();
   await page.getByRole("button", { name: "Skip to questions" }).click();
-  await walk(page.getByLabel("Your answer"));
+  await walk(page.getByRole("textbox", { name: "Your answer", exact: true }));
   await page.getByRole("button", { name: "Close quiz" }).click();
 });
 
@@ -510,6 +817,7 @@ journey("review: a card that fails to load offers Try again, focused, which load
 });
 
 journey("review: once an Explain exercise is checked, the bottom bar is the four ratings; the suggested one (Hard) and Retire name their keys on hover", async (page) => {
+  const log = oreCalls(page);
   await page.route(/\/ore$/, async (route) => {
     if (!(route.request().postData() ?? "").includes('"grade",')) return route.fallback();
     await route.fulfill({ contentType: "application/json", body: JSON.stringify({ rating: 2, gaps: [], feedback: "", covered: [true, false] }) });
@@ -521,6 +829,11 @@ journey("review: once an Explain exercise is checked, the bottom bar is the four
     await page.getByRole("button", { name: "Check", exact: true }).click();
     const suggested = page.locator(".review-rate .suggested");
     await suggested.waitFor();
+    // F-new-review-displayed-question. The mock answers grades without running the CLI.
+    const id = (await page.locator(".review-card").getAttribute("data-id"))!;
+    const { shown } = await ore("card", "show", id, "--review") as { shown: string };
+    if (!log.calls.some(a => a[0] === "grade" && a.includes("--shown=" + shown)))
+      throw new Error("The grader was not told which exercise was on screen");
     const name = (await suggested.innerText()).trim();
     if (name !== "Hard") throw new Error(`the suggested button reads ${name}, not Hard`);
     // The ratings took the key bar's place (F865), so each key is said where its button is, on hover.

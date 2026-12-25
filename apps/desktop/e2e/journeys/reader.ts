@@ -265,6 +265,25 @@ journey("reader: after a jump or a long scroll a chip goes back to where he was,
   await until("and is gone", async () => !(await chip.count()));
   await page.waitForTimeout(500);
   if (await chip.count()) throw new Error("the scroll back brought the chip up again");
+  // The head can lose a line again before the scroll event from putting the passage
+  // back has reached the reader. Collapse it in that event, before its listener (F2264).
+  await page.evaluate(() => {
+    const scroll = document.querySelector(".reader-scroll")!;
+    const head = document.querySelector<HTMLElement>(".doc-head")!;
+    const from = scroll.scrollTop;
+    const shrink = () => {
+      if (scroll.scrollTop === from) return;
+      scroll.removeEventListener("scroll", shrink, true);
+      head.style.paddingTop = "";
+    };
+    scroll.addEventListener("scroll", shrink, true);
+    head.style.paddingTop = "19px";
+  });
+  await until("the head shrinks inside the scroll that kept his place", () => page.locator(".doc-head").evaluate((el) => !el.style.paddingTop));
+  await until("that same scroll leaves the passage in place", isBack, 2000).catch(async (e) => {
+    throw new Error(`${(e as Error).message}: ${JSON.stringify(left)} became ${JSON.stringify(await passage())}`);
+  });
+
   // The source's head above the text changes height (a line in the byline comes or goes as the library is read
   // again): the passage at the top stays put, as it does for a picture loading in the text (F2236).
   const still = await passage();
@@ -1100,20 +1119,34 @@ journey("byline: a suggested skill stands where the faint Skill would, and editi
     await chip.waitFor();
     // One thing in the skill's place: the suggestion, not a blank "Skill" beside it.
     if (await head.locator(".chips-blank").count()) throw new Error("the faint Skill shows beside a suggested skill");
-    await head.locator(".by-add").click();
+    const at = async () => ({ chip: (await chip.boundingBox())!.x, row: (await head.locator(".chips").boundingBox())!.height });
+    const edit = async (selector: string) => {
+      const by = head.locator(selector);
+      await by.waitFor();
+      const rest = await at();
+      await by.click();
+      await page.getByLabel("Author").waitFor();
+      const editing = await at();
+      if (Math.abs(editing.chip - rest.chip) > 1 || editing.row !== rest.row) throw new Error(`editing the author moved what follows it: ${JSON.stringify(rest)} → ${JSON.stringify(editing)}`);
+      return rest;
+    };
+    await edit(".by-add");
     await page.getByLabel("Author").fill("Mark Manson");
     await page.keyboard.press("Enter");
-    const by = head.locator("button.by");
-    await by.waitFor();
-    const at = async () => ({ chip: (await chip.boundingBox())!.x, row: (await head.locator(".chips").boundingBox())!.height });
-    const rest = await at();
-    await by.click();
-    await page.getByLabel("Author").waitFor();
-    const editing = await at();
-    if (Math.abs(editing.chip - rest.chip) > 1 || editing.row !== rest.row) throw new Error(`editing the author moved what follows it: ${JSON.stringify(rest)} → ${JSON.stringify(editing)}`);
+    const rest = await edit("button.by");
     // The field grows with the name as he types.
     await page.getByLabel("Author").fill("Mark Manson and a second author");
     if ((await at()).chip - rest.chip < 40) throw new Error("the author field did not grow with a longer name");
+    await page.keyboard.press("Escape");
+    // A short name with a date keeps the separator when he edits it (F-new-reader-author-width).
+    await page.evaluate(() => {
+      Object.assign(window, { __ORE_EDIT: { show: (d: object) => ({ ...d, author: "Li", published: "2026-01-20" }) } });
+    });
+    await page.keyboard.press("Meta+BracketLeft");
+    await head.waitFor({ state: "detached" });
+    await page.keyboard.press("Meta+BracketRight");
+    await head.locator(".when").waitFor();
+    await edit("button.by");
     await page.keyboard.press("Escape");
     // Dismissed, the blank Skill is back, so a skill can still be picked.
     await chip.getByRole("button", { name: "Dismiss suggested skill Personal Development" }).click();

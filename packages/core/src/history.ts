@@ -32,8 +32,8 @@ function paused(lib: Library): string | null {
   const gitDir = dir.stdout.toString().trim();
   const op = [["MERGE_HEAD", "merge"], ["REVERT_HEAD", "revert"], ["CHERRY_PICK_HEAD", "cherry-pick"], ["rebase-merge", "rebase"], ["rebase-apply", "rebase"]].find(([f]) => existsSync(join(gitDir, f!)));
   if (op) return `a git ${op[1]} in the library isn't finished: finish it (git ${op[1]} --continue) or take it back (git ${op[1]} --abort)`;
-  if (git(lib, "ls-files", "-u").stdout.length) return "a restore left files in conflict: settle them and commit, or take it back with git checkout HEAD -- <file>";
-  if (git(lib, "symbolic-ref", "-q", "HEAD").exitCode !== 0) return "the library is checked out at an old snapshot: go back with git switch - (restore a file with git checkout <sha> -- <path> instead)";
+  if (git(lib, "ls-files", "-u").stdout.length) return "A restore left files in conflict. Compare the drafts and finish the restore before saving another snapshot.";
+  if (git(lib, "symbolic-ref", "-q", "HEAD").exitCode !== 0) return "The library is checked out at an old snapshot. Protect any edits before going back with git switch -. To view an earlier file, use ore snapshot preview <commit> <path>.";
   return null;
 }
 

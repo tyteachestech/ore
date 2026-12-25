@@ -4,8 +4,8 @@ import { join } from "node:path";
 
 // A field or popover that stops every key press also stops ⌘Z on its way to the app history: adding two
 // skills in the skill picker and pressing ⌘Z did nothing (2026-11-12). Such handlers use keepKeysIn.
-// The diagram editor (its sheet too) and the shortcut recorder own every key on purpose.
-const OWN_KEYS = ["draw/", "Diagram.tsx", "Shortcuts.tsx"];
+// Diagrams, answer drawings (their own Undo) and the shortcut recorder own every key on purpose.
+const OWN_KEYS = ["draw/", "Diagram.tsx", "AnswerDrawing.tsx", "Shortcuts.tsx"];
 const src = join(import.meta.dir, "../src");
 const files = (readdirSync(src, { recursive: true }) as string[]).filter((f) => f.endsWith(".tsx") && !OWN_KEYS.some((o) => f.startsWith(o)));
 

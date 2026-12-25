@@ -73,7 +73,6 @@ journey("try it: 4 marks a technique, the Forge makes it the one he is trying, e
   await tool.waitFor();
   if (await now.count()) throw new Error("a try that is his is still the one in the works");
   // ⌘Z takes it back: it is the one he is trying again, with its two uses.
-  await page.locator(".skill-page, main").first().click({ position: { x: 2, y: 2 } }).catch(() => {});
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press("Meta+z");
   await until("⌘Z puts it back in the works", async () => (await tool.count()) === 0 && (await now.count()) === 1);

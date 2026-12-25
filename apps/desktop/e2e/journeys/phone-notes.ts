@@ -2,7 +2,7 @@ import { dirname, join } from "node:path";
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { $ } from "bun";
 import type { Locator, Page } from "playwright";
-import { AGENTS, fits44, itemFile, journey, keyboardUp, macChanges, NOTED, NOTED_TEXT, pasteInto, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, skillSheet, press as hold, settled, slid, tap, TESTING, textFile, until, phoneTab } from "../harness";
+import { AGENTS, failNext, fits44, itemFile, journey, keyboardUp, macChanges, NOTED, NOTED_TEXT, pasteInto, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, skillSheet, press as hold, settled, slid, tap, TESTING, textFile, until, phoneTab } from "../harness";
 import { phoneSkillReady } from "../../scripts/bench-phone-ux";
 import { visibility } from "../../scripts/bench-ux";
 import { stepBody } from "../../scripts/nightly-walk";
@@ -251,16 +251,19 @@ journey("phone: a skill's sheet keeps the page behind out of reach, closes by Es
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
   const sheet = await skillSheet(page, "Sources");
-  const state = () => page.evaluate(() => ({ inert: !!document.getElementById("root")?.inert, inSheet: !!document.activeElement?.closest(".phone-sheet"), on: document.activeElement?.textContent?.trim() }));
-  let s = await state();
+  const opener = async (how: string, name = "Sources") => {
+    const button = page.locator(".phone-skill-tools, .phone-bar-tools").getByRole("button", { name, exact: true });
+    if (!(await button.evaluate((el) => document.activeElement === el && !el.closest("[inert]")))) throw new Error(`after ${how} the ${name} button is not back in focus`);
+  };
+  const s = await page.evaluate(() => ({ inert: !!document.getElementById("root")?.inert, inSheet: !!document.activeElement?.closest(".phone-sheet"), on: document.activeElement?.textContent?.trim().slice(0, 60) }));
   if (!s.inert || !s.inSheet) throw new Error(`with the sheet open the page is ${s.inert ? "" : "not "}out of reach and focus is on “${s.on}”`);
   await page.keyboard.press("Escape");
   await sheet.waitFor({ state: "detached" });
-  s = await state();
-  if (s.inert || s.on !== "Sources") throw new Error(`after Escape the page is ${s.inert ? "still out of reach" : "back"} and focus is on “${s.on}”, not Sources`);
+  await opener("Escape");
   await skillSheet(page, "Sources");
-  await page.mouse.click(195, 120); // the dimmed page above it
+  await page.touchscreen.tap(195, 120); // the dimmed page above it
   await sheet.waitFor({ state: "detached" });
+  await opener("a tap outside");
   // A shelf card opens its source over the page; Back is on the page with the sheet open again.
   await skillSheet(page, "Sources");
   await tap(page, sheet.locator(".shelf-card").first());
@@ -270,7 +273,7 @@ journey("phone: a skill's sheet keeps the page behind out of reach, closes by Es
   await sheet.waitFor();
   await tap(page, sheet.getByRole("button", { name: "Close" }));
   await sheet.waitFor({ state: "detached" });
-  if ((await state()).inert) throw new Error("Close left the page out of reach");
+  await opener("Close after Back from the source");
   // With headings in the note, Contents by Back lists them and a tap goes to one.
   const note = page.locator(".phone-skill-note [contenteditable=true]");
   await tap(page, note);
@@ -294,6 +297,7 @@ journey("phone: a skill's sheet keeps the page behind out of reach, closes by Es
   await parts.locator('[aria-current="location"]').filter({ hasText: "Second part" }).waitFor();
   await page.keyboard.press("Escape");
   await parts.waitFor({ state: "detached" });
+  await opener("Escape from Contents", "Contents");
   // The note is empty again for the journeys below.
   await tap(page, note);
   await page.keyboard.press("Meta+a");
@@ -322,6 +326,10 @@ journey("phone: Recall a part of the skill note in a full sheet: he marks what h
     await openLearning(page);
     const mark = page.getByRole("button", { name: "Recall Retrieval from memory" });
     await fits44(page, ".part-recall-mark", "Recall beside a heading");
+    // Returning from a recalled part can scroll the note just one point. The scrollbar
+    // then took the right edge of Importance's touch target in WebKit.
+    await page.locator(".phone-page.phone-skill").evaluate((el) => { el.scrollTop = 1; });
+    await fits44(page, ".phone-skill .skill-importance", "Importance with the scroll bar up");
     await tap(page, mark);
     const sheet = page.locator(".phone-sheet[aria-label='Recall in Learning']");
     await sheet.waitFor();
@@ -982,7 +990,14 @@ journey("phone: a skill's note lists the notes that link to it under Linked from
   await tap(page, page.locator(".phone-full .phone-back").first()).catch(() => {});
   await tap(page, page.locator(".phone-full .phone-back").first()).catch(() => {});
   await phoneTab(page, "Skills");
+  await failNext(page, "backlinks", "Notes are downloading.");
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
+  const alert = page.locator(".phone-skill-note .linked-from").getByRole("alert");
+  await alert.filter({ hasText: "Notes are downloading." }).waitFor({ timeout: 3000 });
+  await fits44(page, ".phone-skill-note .linked-from .empty-state.err button", "Retry reading links");
+  await failNext(page, "backlinks", null);
+  await tap(page, alert.getByRole("button", { name: "Try again" }));
+  await alert.waitFor({ state: "hidden" });
   const row = page.locator(".phone-skill-note .linked-from .backlink").filter({ hasText: AGENTS }).first();
   await row.waitFor({ timeout: 5000 }).catch(() => { throw new Error("the skill's note shows no Linked from row for the note that links to it"); });
   await tap(page, row);

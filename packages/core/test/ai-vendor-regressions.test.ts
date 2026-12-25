@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { markTried } from "../src/tries.ts";
@@ -9,25 +9,20 @@ import { addHighlight, findAnnotation } from "../src/annotations.ts";
 import { digAnswer, digAsk } from "../src/ai/dig.ts";
 import { endDig, readDigs, startDig } from "../src/digs.ts";
 import { addText } from "../src/ingest/index.ts";
-import { checkPrequestion } from "../src/ai/check.ts";
+import { checkPrequestion, scopeFinish } from "../src/ai/check.ts";
 import { recallFeedback } from "../src/ai/recall.ts";
 import { updateItemMeta, findItem } from "../src/items.ts";
 import { setSkillLook } from "../src/skills.ts";
 import { tempLibrary } from "./helpers.ts";
+import { fakeExecutable } from "./fake-executable.ts";
 
 let dir: string;
 let lib: Awaited<ReturnType<typeof tempLibrary>>;
 let env: { PATH?: string; ORE_AI?: string; ORE_AI_MODEL?: string };
-beforeEach(async () => {
-  env = { PATH: process.env.PATH, ORE_AI: process.env.ORE_AI, ORE_AI_MODEL: process.env.ORE_AI_MODEL };
-  dir = mkdtempSync(join(tmpdir(), "ore-ai-regression-"));
-  lib = await tempLibrary();
-  process.env.PATH = `${dir}:${env.PATH}`;
-  process.env.ORE_AI = "claude";
-  delete process.env.ORE_AI_MODEL;
-  const script = `#!${process.execPath}
+
+const vendor = fakeExecutable(`#!${process.execPath}
 const fs = require('node:fs');
-const dir = ${JSON.stringify(dir)};
+const dir = process.env.PATH.split(":")[0];
 const count = Number(fs.readFileSync(dir+'/count','utf8'));
 fs.writeFileSync(dir+'/count',String(count+1));
 const cases = JSON.parse(fs.readFileSync(dir+'/cases','utf8'));
@@ -46,11 +41,17 @@ if (process.argv[1].endsWith('codex')) {
 }
 if(c.stderr) console.error(c.stderr);
 process.exit(c.exit??0);
-`;
-  for (const name of ["claude", "codex"]) {
-    writeFileSync(join(dir, name), script);
-    chmodSync(join(dir, name), 0o755);
-  }
+`);
+afterAll(vendor.cleanup);
+
+beforeEach(async () => {
+  env = { PATH: process.env.PATH, ORE_AI: process.env.ORE_AI, ORE_AI_MODEL: process.env.ORE_AI_MODEL };
+  dir = mkdtempSync(join(tmpdir(), "ore-ai-regression-"));
+  lib = await tempLibrary();
+  process.env.PATH = `${dir}:${env.PATH}`;
+  process.env.ORE_AI = "claude";
+  delete process.env.ORE_AI_MODEL;
+  for (const name of ["claude", "codex"]) vendor.link(join(dir, name));
 });
 afterEach(() => {
   for (const [key, value] of Object.entries(env)) {
@@ -136,7 +137,36 @@ test.each(["after", "before", "question", "skipped", "removed", "reordered", "un
   }
 });
 
-test.each(["more", "text", "order", "question", "unchanged", "evidence"])("a late prequestion check matches the current question and ordered points (%s)", async (change) => {
+test("a partway Finish keeps the original scope when questions change before or during selection", async () => {
+  const { meta: { id } } = await addText(lib, "Recall strengthens memory.");
+  const qs = [{ q: "What helps?" }, { q: "What hurts?" }];
+  await updateItemMeta(lib, id, (m) => ({ ...m, prequestions: qs }));
+  const words = "Leave out the benefits.";
+  fake([{ data: { drop: [1] }, hold: true }]);
+  const result = await during(scopeFinish(lib, id, { leaveOut: words }), () =>
+    updateItemMeta(lib, id, (m) => ({ ...m, prequestions: [...qs].reverse() })));
+  expect(String(result.error)).toMatch(/questions changed/);
+  fake([{ data: { drop: [1] } }]);
+  await expect(scopeFinish(lib, id, { leaveOut: words, ifQuestions: JSON.stringify(qs.map(p => p.q)) })).rejects.toThrow(/questions changed/);
+  expect(existsSync(join(dir, "ready"))).toBe(false);
+  const { prequestions, leave_out } = findItem(lib, id).meta;
+  expect(prequestions).toEqual([...qs].reverse());
+  expect(leave_out).toBeUndefined();
+});
+
+test("a prequestion check never starts on an answer that changed before dispatch", async () => {
+  const { meta: { id } } = await addText(lib, "Recall strengthens memory.");
+  const q = "What helps?", after = "My correction.";
+  const points = ["Retrieval", "Spacing"];
+  await updateItemMeta(lib, id, m => ({ ...m, prequestions: [{ q, after, points: points.map(text => ({ text, evidence: [] })) }] }));
+  fake([{ data: { covered: [true, false] } }]);
+  await expect(checkPrequestion(lib, id, 1, JSON.stringify([q, "Old answer.", points]))).rejects.toThrow(/changed/);
+  expect(existsSync(join(dir, "ready"))).toBe(false);
+  expect(findItem(lib, id).meta.prequestions![0]!.check).toBeUndefined();
+  expect((await checkPrequestion(lib, id, 1, JSON.stringify([q, after, points]))).check?.covered).toEqual([true, false]);
+});
+
+test.each(["more", "text", "order", "question", "after", "unchanged", "evidence"])("a late prequestion check matches the current question and ordered points (%s)", async (change) => {
   const item = await addText(lib, "Recall strengthens memory.");
   await updateItemMeta(lib, item.meta.id, m => ({ ...m, prequestions: [{ q: "What helps?", after: "Practice.", points: [
     { text: "Retrieval", evidence: [] }, { text: "Spacing", evidence: [] },
@@ -149,6 +179,7 @@ test.each(["more", "text", "order", "question", "unchanged", "evidence"])("a lat
       else if (change === "text") p.points![0]!.text = "Sleep";
       else if (change === "order") p.points!.reverse();
       else if (change === "question") p.q = "What hurts?";
+      else if (change === "after") p.after = "My correction.";
       else if (change === "evidence") p.points![0]!.evidence = [{ exact: "Recall", prefix: "", suffix: " strengthens", start: 0, end: 6 }];
       return m;
     });

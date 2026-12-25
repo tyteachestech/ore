@@ -6,8 +6,9 @@ import { focusQuietly } from "./util";
 
 const LAYER = '[role="dialog"], [role="menu"], [role="listbox"], .popover';
 const CONTROL = 'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
-/** A ⋯ or + shown only on hover: it can't hold focus, its row's own control does. */
-const HOVER_ONLY = ".more, .side-more, .side-tool";
+/** A ⋯ or + shown on hover, or a secondary checkbox. The question itself takes focus,
+ *  unless Reopen is the row's keyboard stop on an answered typed question. */
+const SECONDARY = '.more, .side-more, .side-tool, .mac .q-check[tabindex="-1"]';
 /** What a row's list is: the nearest of these around it that holds others of its kind. */
 const LIST = 'section, nav, [role="grid"], [role="list"], [role="listbox"], [role="group"]';
 /** An action that opens nothing has this long to remove its row; one that opened a field or a dialog, this long. */
@@ -23,7 +24,7 @@ const shown = (el: Element) => el.getClientRects().length > 0;
 /** The control that stands for a row: the row itself when it takes focus, else its first visible button or link. */
 function rowControl(row: Element): HTMLElement | null {
   if (row instanceof HTMLElement && row.matches('[tabindex="0"]')) return row;
-  return [...row.querySelectorAll<HTMLElement>(CONTROL)].find((el) => !el.matches(HOVER_ONLY) && shown(el)) ?? null;
+  return [...row.querySelectorAll<HTMLElement>(CONTROL)].find((el) => !el.matches(SECONDARY) && shown(el)) ?? null;
 }
 
 export { focusQuietly };

@@ -32,7 +32,8 @@ journey("ambience radio: the mole's twin at the bottom left; its pads play a cha
   const vp = page.viewportSize()!;
   const b = (await orb.boundingBox())!;
   if (Math.abs(b.x - 16) > 1 || Math.abs(vp.height - (b.y + b.height) - 16) > 1) throw new Error(`the radio is not 16px in from the bottom left corner (${b.x}, ${b.y})`);
-  const room = await page.locator(".sidebar").evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom));
+  // The whole scrolling area stops above the button, even when the last item is still far below.
+  const room = vp.height - await page.locator(".sidebar").evaluate((el) => el.getBoundingClientRect().bottom);
   if (room < vp.height - b.y) throw new Error(`the sidebar keeps ${room}px at its foot, less than the radio's ${vp.height - b.y}px`);
   await orb.click();
   const pop = page.locator(".popover.radio");
@@ -108,14 +109,15 @@ journey("ambience radio over Review: its button stays at the bottom left and one
   await page.locator(".review").waitFor({ state: "detached" });
 });
 
-/** What the mole and the ambience radio cover once every scroller on screen is at its end: text, a control or a picture
+/** What the mole and ambience radio cover at the end of every scroll, or partway down just the sidebar:
+ * text, a control or a picture
  * a person would need, drawn where the pointer would land on the round button instead (Notion's ? and Intercom's bubble
  * keep their corner clear the same way). */
-async function underTheCorners(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
-    for (const el of document.querySelectorAll<HTMLElement>("*")) {
+async function underTheCorners(page: Page, sidebarAt?: number): Promise<string[]> {
+  return page.evaluate((at) => {
+    for (const el of document.querySelectorAll<HTMLElement>(at === undefined ? "*" : ".sidebar")) {
       const o = getComputedStyle(el).overflowY;
-      if ((o === "auto" || o === "scroll") && el.scrollHeight > el.clientHeight) el.scrollTop = el.scrollHeight;
+      if ((o === "auto" || o === "scroll") && el.scrollHeight > el.clientHeight) el.scrollTop = at === undefined ? el.scrollHeight : (el.scrollHeight - el.clientHeight) * at;
     }
     const corners = [...document.querySelectorAll<HTMLElement>(".tutor-bubble, .radio-orb")].filter((c) => c.getClientRects().length);
     const hit: string[] = [];
@@ -126,6 +128,7 @@ async function underTheCorners(page: Page): Promise<string[]> {
           if (Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2)) > r.width / 2) continue;
           for (const el of document.elementsFromPoint(x, y)) {
             if (el === document.documentElement || el === document.body || c.contains(el) || el.closest(".radio-tag")) continue;
+            if (at !== undefined && !el.closest(".sidebar")) continue;
             const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim());
             const thing = own || el.matches("button, a, input, textarea, img, svg, [role=button], [role=checkbox]");
             if (!thing || getComputedStyle(el).visibility === "hidden") continue;
@@ -135,7 +138,7 @@ async function underTheCorners(page: Page): Promise<string[]> {
         }
     }
     return hit;
-  });
+  }, sidebarAt);
 }
 
 journey("the mole and the ambience radio never cover the last of a screen: every scroller ends clear of the bottom corners (round 6 pick 11)", async (page) => {
@@ -148,6 +151,15 @@ journey("the mole and the ambience radio never cover the last of a screen: every
       // the top bar, F450), which on a busy runner came after 300 ms and after two frames: read until the screen at this
       // size is clear, so what fails is a screen that stays covered, never one still moving.
       let hit: string[] = [];
+      // At the end the padding always cleared the radio. Earlier rows still ran under it
+      // as he scrolled the sidebar (F-new-sidebar-ambience-overlap).
+      if (where === "Home" && width === 720) {
+        await until("the skills have filled the sidebar", () => page.locator(".sidebar").evaluate((el) => el.scrollHeight > el.clientHeight));
+        for (const at of [0, 0.5]) {
+          await until(`sidebar at ${at * 100}% clears Ambience`, async () => !(hit = await underTheCorners(page, at)).length)
+            .catch(() => { throw new Error(`Ambience covers the sidebar at ${at * 100}%: ${hit.join("; ")}`); });
+        }
+      }
       await until(`${where} at ${width} × ${height} ends clear of the corners`, async () => !(hit = await underTheCorners(page)).length).catch(() => {});
       if (hit.length) throw new Error(`${where} at ${width} × ${height}: under the corners at the end: ${hit.join("; ")}`);
     }

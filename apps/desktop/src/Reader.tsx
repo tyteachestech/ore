@@ -1763,10 +1763,14 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     let back = () => {};
     // How far down the page the text starts: what lies above it (the head, the prequestions) moves his place.
     const textTop = () => (docEl.current && pageRef.current ? docEl.current.getBoundingClientRect().top - pageRef.current.getBoundingClientRect().top : 0);
-    let textAt = 0;
-    const take = () => {
+    let textAt = 0, savedTop = 0;
+    const take = (event?: Event) => {
+      // A resize puts the passage back and takes its place immediately. Its scroll event can
+      // arrive after the next change above the text, before that resize is handled (F2264).
+      if (event?.type === "scroll" && scroll.scrollTop === savedTop) return;
       if (docEl.current) back = placeOf(scroll, docEl.current);
       textAt = textTop();
+      savedTop = scroll.scrollTop;
     };
     take();
     // A book's front matter opened for a passage in it (`unfold`) grows the page the same way.
@@ -5164,6 +5168,7 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
                   }
                 }}
                 className="field preq-input"
+                followType={PHONE}
                 value={vals[i] ?? ""}
                 placeholder={PHONE ? "Your best guess, or ? for no idea" : "Your best guess…"}
                 aria-label={q.q}

@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { change } from "./change";
+import { ExerciseText } from "./ExerciseText";
 import { escTaken, Hint } from "./Hint";
 import { is } from "./keys";
 import { WithMenu, type MenuAction } from "./Menu";
@@ -7,7 +8,10 @@ import { ore, opt, type CardFull } from "./ore";
 import { X } from "./icons";
 import { EditCard, editDrafts, sameText } from "./Review";
 import { onBackdrop, Trap } from "./Trap";
-import { errorText, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
+import { errorText, typedLast, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
+
+// Typing in one exercise should not parse every other row's Markdown and formulas again.
+const RowText = memo(ExerciseText);
 
 type Card = Pick<CardFull, "id" | "state" | "kind" | "question" | "answer" | "rubric" | "item">;
 type Text = { question: string; answer: string; points: string };
@@ -26,6 +30,16 @@ export function Exercises({ of, sourceOf, notify, onClose }: { of: { item: strin
   const [again, setAgain] = useState(0);
   const panel = useRef<HTMLDivElement>(null);
   useFocusWhileMounted(panel);
+  // The editor replaces its row. On a keyboard close the trap can already have put focus on
+  // the sheet itself. Give it back to the row, unless he moved to another control during Save.
+  const previousEditor = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const id = previousEditor.current;
+    previousEditor.current = editing;
+    if (id && !editing && typedLast() && (document.activeElement === document.body || document.activeElement === panel.current)) {
+      panel.current?.querySelector<HTMLButtonElement>(`.exercise-row[data-id="${CSS.escape(id)}"]`)?.focus();
+    }
+  }, [editing]);
   const changes = useLibraryChanges();
   const key = "item" in of ? `--item=${of.item}` : `--skill=${of.skill}`;
   useEffect(() => {
@@ -41,10 +55,11 @@ export function Exercises({ of, sourceOf, notify, onClose }: { of: { item: strin
 
   const put = (id: string, t: Text) => setCards((cs) => cs && cs.map((c) => (c.id === id ? { ...c, question: t.question, answer: t.answer, rubric: t.points.split("\n").map((p) => p.trim()).filter(Boolean) } : c)));
   const points = (t: Text) => t.points.split("\n").map((p) => p.trim()).filter(Boolean);
-  const ok = !!draft.question.trim() && !!draft.answer.trim();
+  const draftPoints = points(draft);
+  const ok = (c: Card) => !!draft.question.trim() && !!draft.answer.trim() && (c.kind !== "prompt" || draftPoints.length > 0);
   const save = async (c: Card) => {
-    const was = textOf(c), now = { ...draft, points: points(draft).join("\n") };
-    if (!ok || (c.kind === "prompt" && !points(draft).length)) return;
+    const was = textOf(c), now = { ...draft, points: draftPoints.join("\n") };
+    if (!ok(c)) return;
     if (now.question === was.question && now.answer === was.answer && now.points === was.points) return cancel();
     setBusy(true);
     // Only what changed is written, so a field edited elsewhere meanwhile keeps its edit (F174).
@@ -93,6 +108,12 @@ export function Exercises({ of, sourceOf, notify, onClose }: { of: { item: strin
     { id: "edit-card", label: "Edit exercise", run: () => edit(c) },
     { id: "retire-card", label: "Retire exercise", divider: true, run: () => void retire(c) },
   ];
+  const moveRow = (e: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if ((e.key !== "ArrowDown" && e.key !== "ArrowUp") || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.nativeEvent.isComposing) return;
+    const rows = [...panel.current!.querySelectorAll<HTMLButtonElement>(".exercise-row")];
+    e.preventDefault();
+    rows[rows.indexOf(e.currentTarget) + (e.key === "ArrowDown" ? 1 : -1)]?.focus();
+  };
   const onKeyDown = (e: ReactKeyboardEvent) => {
     if (open && is(e.nativeEvent, "finish")) return e.preventDefault(), void save(open);
     if (e.key !== "Escape" || escTaken(e.nativeEvent)) return;
@@ -110,7 +131,7 @@ export function Exercises({ of, sourceOf, notify, onClose }: { of: { item: strin
           <header className="exercises-head">
             <h2>Exercises</h2>
             <Hint text={<>Close <kbd>Esc</kbd></>}>
-              <button className="skill-recall-close" aria-label="Close" onClick={() => !busy && onClose()}>
+              <button tabIndex={0} className="skill-recall-close" aria-label="Close" onClick={() => !busy && onClose()}>
                 <X size={14} weight="bold" aria-hidden="true" />
               </button>
             </Hint>
@@ -118,7 +139,7 @@ export function Exercises({ of, sourceOf, notify, onClose }: { of: { item: strin
           {error ? (
             <div className="exercises-none" role="alert">
               <span>Couldn’t read the exercises: {error}</span>
-              <button className="settings-btn" onClick={() => (setError(""), setAgain((n) => n + 1))}>Try again</button>
+              <button tabIndex={0} className="settings-btn" onClick={() => (setError(""), setAgain((n) => n + 1))}>Try again</button>
             </div>
           ) : !cards ? (
             slow && <p className="exercises-none" role="status">Opening…</p>
@@ -129,12 +150,12 @@ export function Exercises({ of, sourceOf, notify, onClose }: { of: { item: strin
               {cards.map((c) => (
                 <li key={c.id}>
                   {editing === c.id ? (
-                    <EditCard draft={draft} setDraft={setDraft} points={c.kind === "prompt"} ok={ok} busy={busy} onSave={() => void save(c)} onCancel={cancel} />
+                    <EditCard draft={draft} setDraft={setDraft} points={c.kind === "prompt"} ok={ok(c)} busy={busy} onSave={() => void save(c)} onCancel={cancel} />
                   ) : (
                     <WithMenu actions={() => actions(c)}>
-                      <button className="exercise-row" onClick={() => edit(c)}>
-                        <span className="exercise-q">{c.question}</span>
-                        <span className="exercise-a">{c.answer}</span>
+                      <button tabIndex={0} className="exercise-row" data-id={c.id} onKeyDown={moveRow} onClick={() => edit(c)}>
+                        <span className="exercise-q"><RowText text={c.question} inline="button" /></span>
+                        <span className="exercise-a"><RowText text={c.answer} inline="button" /></span>
                         {/* A skill's exercises come from many sources, some worded alike: which one a row is from. */}
                         {"skill" in of && sourceOf?.(c.item ?? "") && <span className="exercise-from">{sourceOf(c.item!)}</span>}
                       </button>

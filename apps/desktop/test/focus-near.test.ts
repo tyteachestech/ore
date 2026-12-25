@@ -33,6 +33,28 @@ const focused = () => (document.activeElement === document.body ? "body" : docum
 afterEach(() => focusLimits(8000, 120000));
 
 describe("focus after a row's menu action", () => {
+  test("a Mac skill question keeps Return off Mark answered after its menu action", async () => {
+    const $ = page();
+    const row = $("a");
+    row.className = "question";
+    row.closest("section")!.classList.add("mac");
+    for (const [controls, target] of [
+      ['<button class="q-check" tabindex="-1">Mark answered</button><button tabindex="0">Question?</button>', "Question?"],
+      ['<button class="q-check" tabindex="0">Reopen</button><span>Question?</span>', "Reopen"],
+    ] as const) {
+      row.innerHTML = controls;
+      const menu = document.createElement("button");
+      document.body.append(menu);
+      menu.focus();
+      keepFocusNear(row);
+      menu.remove();
+      await frames();
+      expect(focused()).toBe(target);
+    }
+    $("other").focus();
+    await frames();
+  });
+
   test("a removed row hands focus to the next, then the watch ends", async () => {
     const $ = page();
     keepFocusNear($("b"));

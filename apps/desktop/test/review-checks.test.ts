@@ -26,6 +26,25 @@ test("a first try belongs only to this Fact and returning restores only the save
   expect(calls).toBe(0);
 });
 
+// F-new-review-retry-grade
+test("a Fact retry keeps the first grade only when it keeps the first answer", async () => {
+  const checks = reviewChecks(() => {});
+  const first = grade(1);
+  expect((await checks.fact(fact, async () => first))?.retry).toBe(true);
+  let calls = 0;
+  const second = grade(3);
+  const retry = (typed: string, show = false) =>
+    checks.fact({ ...fact, typed, tried: true, show, firstRead: first }, async () => (calls++, second));
+  expect((await retry(fact.expected))?.read).toBeNull();
+  expect((await retry(fact.expected, true))?.read).toBeNull();
+  expect((await retry(fact.typed))?.read).toBe(first);
+  expect((await retry(fact.typed, true))?.read).toBe(first);
+  expect((await retry("  ", true))?.read).toBe(first); // Show answer restores his first words.
+  expect(calls).toBe(0);
+  expect((await retry("new wording", true))?.read).toBe(second);
+  expect(calls).toBe(1);
+});
+
 // F1684
 test("a late Fact cannot hold the next answer, clear its wait or supply its mark", async () => {
   const states: boolean[] = [];
@@ -55,6 +74,13 @@ test("a typo without a grader goes straight to comparison, without a verdict or 
   expect(await checks.fact(typo, async () => null)).toMatchObject({ retry: false, read: null });
   expect(await checks.fact(typo, async () => grade(3))).toMatchObject({ retry: false, read: { rating: 3 } });
   expect(await checks.fact({ ...fact, typed: "m/a", expected: "m*a" })).toMatchObject({ retry: true, asked: false });
+});
+
+test("a changed Fact keeps its next step instead of silently losing the verdict (F-new-review-stale-check)", async () => {
+  const checks = reviewChecks(() => {});
+  const why = "This exercise changed elsewhere. Reopen Review to answer the updated question.";
+  const result = await checks.fact(fact, async () => { throw new Error(why); });
+  expect(result).toMatchObject({ retry: false, read: null, error: why });
 });
 
 test("a manual reveal cancels the outstanding check and an ungraded answer stays his to judge", async () => {
@@ -94,18 +120,44 @@ test("Explain accepts only the latest grade for exactly the current key points",
 });
 
 test("the suggestion follows his marks and hints, never records a rating", () => {
-  const base = { kind: "card" as const, answer: "wrong", expected: "right", tried: false, read: null, inHead: false, failed: false, remark: false, marks: null, grade: null, cued: 0 };
+  const base = { kind: "card" as const, answer: "wrong", expected: "right", rubric: [], tried: false, read: null, inHead: false, failed: false, remark: false, marks: null, grade: null, cued: 0 };
   expect(suggestedRating(base)).toBeUndefined();
   expect(suggestedRating({ ...base, answer: "" })).toBe(1);
   expect(suggestedRating({ ...base, read: grade(4) })).toBe(3);
   expect(suggestedRating({ ...base, read: grade(4), tried: true })).toBe(2);
   expect(suggestedRating({ ...base, answer: "right", cued: 2 })).toBe(2);
-  const explain = { ...base, kind: "prompt" as const, grade: grade(4, [true, true]) };
+  const explain = { ...base, kind: "prompt" as const, rubric: ["One", "Two"], grade: grade(4, [true, true]) };
   expect(suggestedRating({ ...explain, marks: [true, true] })).toBe(4);
   expect(suggestedRating({ ...explain, marks: [false, true] })).toBe(2);
   expect(suggestedRating({ ...explain, marks: [false, false] })).toBe(1);
   expect(suggestedRating({ ...explain, marks: [true, true], inHead: true })).toBe(3);
   expect(suggestedRating({ ...explain, marks: [true, true], failed: true, remark: true })).toBeUndefined();
+});
+
+// F-new-review-optional-marks. Keep each mark in its original position for evidence,
+// but apply the same optional-point rule as the grader when calculating a suggestion.
+test("manual marks and offline Review count only required points, even with an optional one in the middle", () => {
+  const state = { kind: "prompt" as const, answer: "An apple", expected: "apple", read: null, tried: false,
+    grade: null, failed: true, inHead: false, remark: false, cued: 0,
+    rubric: ["Names the fruit", "Optionally: mentions the color", "Avoids naming a different fruit"] };
+  for (const extra of [true, false, undefined]) {
+    expect(suggestedRating({ ...state, marks: [true, extra, true] })).toBe(3);
+    expect(suggestedRating({ ...state, marks: [true, extra, true], cued: 1 })).toBe(2);
+    expect(suggestedRating({ ...state, marks: [true, extra, false] })).toBe(2);
+    expect(suggestedRating({ ...state, marks: [false, extra, false] })).toBe(1);
+    expect(suggestedRating({ ...state, marks: [undefined, extra, undefined] })).toBeUndefined();
+  }
+  expect(suggestedRating({ ...state, rubric: ["Optionally gives an example"], marks: [true] })).toBeUndefined();
+  expect(suggestedRating({ ...state, rubric: ["The word optionally is defined"], marks: [false] })).toBe(1);
+});
+
+test("correcting an optional point leaves the original grade intact until a required mark changes", () => {
+  const state = { kind: "prompt" as const, answer: "apple", expected: "apple", read: null, tried: false,
+    grade: grade(4, [true, true]), failed: false, inHead: false, remark: false, cued: 0,
+    rubric: ["  Optionally gives its color", "Names the fruit"] };
+  expect(suggestedRating({ ...state, marks: [false, true] })).toBe(4);
+  expect(suggestedRating({ ...state, marks: [true, false] })).toBe(1);
+  expect(suggestedRating({ ...state, grade: grade(1, [false, false]), marks: [false, true] })).toBe(3);
 });
 
 test("a failed wording check never suggests a rating (F1106)", async () => {
@@ -117,7 +169,7 @@ test("a failed wording check never suggests a rating (F1106)", async () => {
   expect(calls).toBe(1);
   expect(final?.retry).toBe(false);
   expect(suggestedRating({
-    kind: "card", answer: wording.typed, expected: wording.expected, tried: false, read: final!.read,
+    kind: "card", answer: wording.typed, expected: wording.expected, rubric: [], tried: false, read: final!.read,
     grade: null, cued: 0, marks: null, inHead: false, failed: false, remark: false,
   })).toBeUndefined();
 });

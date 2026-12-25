@@ -325,14 +325,15 @@ export const IN_REVIEW: ReadonlySet<string> = new Set<KeyId>(["hint", "no-idea",
 /** App keys that work in Review too (⌘↵, the passage arrows, Undo and Redo, by its button and the toast), and the quick quiz, which works from any app. */
 const IN_REVIEW_TOO: ReadonlySet<string> = new Set<KeyId>(["finish", "passage-next", "passage-prev", "undo", "redo", "quick-quiz"]);
 
-/** Review's fixed digits, with a keypad in numeric mode treated like the top row.
- *  Keypad bindings were already allowed: an assigned command keeps its key. */
+/** Some layouts need Shift to type a number. A command already bound to a shifted
+ *  number or a keypad key keeps it. A keypad in navigation mode never rates. */
 export function reviewDigit(e: KeyboardEvent): number | null {
   if (e.metaKey || e.ctrlKey || e.altKey) return null;
-  if (/^Digit[1-4]$/.test(e.code)) return Number(e.code.slice(-1));
-  if (!/^Numpad[1-4]$/.test(e.code) || e.key !== e.code.slice(-1)) return null;
+  const topRow = /^Digit[1-4]$/.test(e.code);
+  const keypad = /^Numpad[1-4]$/.test(e.code) && e.key === e.code.slice(-1);
+  if (!topRow && !keypad) return null;
   if (DEFAULTS.some((b) => (IN_REVIEW.has(b.id) || IN_REVIEW_TOO.has(b.id)) && is(e, b.id))) return null;
-  return Number(e.key);
+  return Number(e.code.slice(-1));
 }
 
 const scope = (x: Binding) => (x.scope === "diagram" ? "diagram" : IN_REVIEW.has(x.id) ? "review" : "app");

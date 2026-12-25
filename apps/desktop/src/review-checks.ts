@@ -2,7 +2,10 @@ import { exactOnly, factMatches, secondTry } from "./fact-check";
 import type { Grade } from "./ore";
 import { errorText } from "./util";
 
-type Fact = { typed: string; expected: string; tried: boolean; show: boolean };
+type Fact = { typed: string; expected: string; tried: boolean; show: boolean; firstRead?: Grade | null };
+
+// Core's checkShown refused this particular attempt. Retrying the same question cannot fix it.
+export const changedExercise = (why?: string | null) => !!why?.includes("This exercise changed elsewhere.");
 
 /** Attempts and pending feedback belong to one showing, including when Later brings back
  *  the same exercise. A late reply must never finish a newer check or change its suggestion. */
@@ -18,11 +21,13 @@ export function reviewChecks(reading: (busy: boolean) => void, limit = 12_000) {
     reading(false);
   }
 
-  async function fact({ typed, expected, tried, show }: Fact, check?: () => Promise<Grade | null>) {
+  async function fact({ typed, expected, tried, show, firstRead }: Fact, check?: () => Promise<Grade | null>) {
     if (pending) return;
-    // Equations and code must match as written. A second try with unchanged words keeps its first reading.
-    const ask = check && typed.trim() && typed !== firstTry && !factMatches(typed, expected) && !exactOnly(expected);
-    let read: Grade | null = null;
+    // Show answer restores the first words if he cleared the box. Only those words keep their grade.
+    const same = tried && (typed === firstTry || (show && !typed.trim()));
+    const ask = check && typed.trim() && !same && !factMatches(typed, expected) && !exactOnly(expected);
+    let read = same ? firstRead ?? null : null;
+    let error: string | undefined;
     if (ask) {
       let cancel!: () => void;
       const stopped = new Promise<undefined>((resolve) => { cancel = () => resolve(undefined); });
@@ -32,8 +37,10 @@ export function reviewChecks(reading: (busy: boolean) => void, limit = 12_000) {
       try {
         const g = await Promise.race([check(), stopped]);
         if (g && typeof g.rating === "number") read = g;
-      } catch {
+      } catch (e) {
         // No verdict. Show both answers and let the learner rate recall (D388).
+        const why = errorText(e);
+        if (changedExercise(why)) error = why;
       } finally {
         clearTimeout(timer);
       }
@@ -44,7 +51,7 @@ export function reviewChecks(reading: (busy: boolean) => void, limit = 12_000) {
     // Only a graded miss or an exact exercise warrants another try (D372, D388).
     const retry = !show && !tried && (read ? read.rating < 3 : exactOnly(expected)) && secondTry(typed, expected);
     if (retry) firstTry = typed;
-    return { retry, read, asked: !!ask };
+    return { retry, read, asked: !!ask, error };
   }
 
   async function explain(points: number, check: () => Promise<Grade>) {
@@ -58,6 +65,7 @@ export function reviewChecks(reading: (busy: boolean) => void, limit = 12_000) {
     } catch (e) {
       if (at !== grading) return;
       const why = errorText(e);
+      if (changedExercise(why)) return { error: why };
       return { error: e instanceof TypeError || e instanceof SyntaxError ? "Couldn’t check this one: got an unexpected reply." : `Couldn’t check this one. ${why}${/[.!?]$/.test(why) ? "" : "."}` };
     }
   }
@@ -78,7 +86,7 @@ export function reviewChecks(reading: (busy: boolean) => void, limit = 12_000) {
 }
 
 type Feedback = {
-  kind: "card" | "prompt"; answer: string; expected: string; read: Grade | null; tried: boolean;
+  kind: "card" | "prompt"; answer: string; expected: string; rubric: string[]; read: Grade | null; tried: boolean;
   grade: Grade | null; failed: boolean; inHead: boolean; marks: (boolean | undefined)[] | null; remark: boolean; cued: number;
 };
 
@@ -88,20 +96,29 @@ export function suggestedRating(feedback: Feedback): number | undefined {
   return feedback.cued && rating ? Math.min(rating, 2) : rating;
 }
 
-function fromMarks({ kind, answer, expected, read, tried, grade, failed, inHead, marks, remark }: Feedback) {
+// Optional details keep their individual marks and evidence but never lower
+// the rating (grade.md). Use the same subset in the warning and spoken total.
+export function requiredMarks(rubric: string[], marks: (boolean | undefined)[]) {
+  return marks.filter((_, i) => !/^\s*optionally\b/i.test(rubric[i] ?? ""));
+}
+
+function fromMarks({ kind, answer, expected, rubric, read, tried, grade, failed, inHead, marks, remark }: Feedback) {
   if (kind === "card") {
     if (!answer.trim()) return 1;
     if (factMatches(answer, expected) || (read?.rating ?? 0) >= 3) return tried ? 2 : 3;
     return read?.rating;
   }
-  if (inHead || failed) {
-    if (remark || !marks || marks.every((m) => m === undefined)) return undefined;
-    const got = marks.filter(Boolean).length;
-    return got === marks.length ? 3 : got ? 2 : 1;
+  const manual = inHead || failed;
+  if (!manual && !answer.trim()) return 1;
+  if (!marks || (manual ? remark : !grade)) return undefined;
+
+  const points = requiredMarks(rubric, marks);
+  if (!manual && grade) {
+    const covered = requiredMarks(rubric, grade.covered);
+    if (points.every((m, i) => m === covered[i])) return grade.rating;
   }
-  if (!answer.trim()) return 1;
-  if (!grade || !marks) return undefined;
-  if (marks.every((m, i) => m === grade.covered[i])) return grade.rating;
-  const got = marks.filter(Boolean).length;
-  return got === marks.length ? Math.max(3, grade.rating) : got ? 2 : 1;
+  if (points.every(m => m === undefined)) return undefined;
+  const got = points.filter(Boolean).length;
+  if (got < points.length) return got ? 2 : 1;
+  return manual ? 3 : Math.max(3, grade?.rating ?? 3);
 }

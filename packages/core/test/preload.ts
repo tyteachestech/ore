@@ -4,6 +4,13 @@
 // reproduced by running twelve copies of the intake tests beside them). A test that hangs still fails, at 30 s.
 // Reopen if a run of the whole suite gets slow because a hanging test now waits 30 s to fail.
 import { setDefaultTimeout } from "bun:test";
+import { tmpdir } from "node:os";
+import { delimiter, resolve } from "node:path";
+
+// Tests put their simulated commands first on PATH. A relative folder stops
+// working as soon as a child changes directory. A colon splits the PATH entry.
+process.env.TMPDIR = resolve(tmpdir());
+if (process.env.TMPDIR.includes(delimiter)) throw new Error("Choose a TMPDIR without a PATH separator before running tests.");
 
 setDefaultTimeout(30_000);
 
