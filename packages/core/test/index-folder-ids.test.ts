@@ -70,6 +70,30 @@ test("F2221: sources each held by the next one's folder stay when the first fold
   expect(queued(lib).sort()).toEqual([a!.meta.id, c!.meta.id].sort());
 });
 
+test("F2221: a document moved into another folder keeps its source when its old folder goes", async () => {
+  const lib = await tempLibrary();
+  const [a, b, c, d] = await Promise.all(["Axolotl", "Bonobo", "Cassowary", "Dugong"].map((title) => createItem(lib, { type: "markdown", title, body: "A note." })));
+  copyFileSync(c!.docPath, b!.docPath);
+  copyFileSync(d!.docPath, c!.docPath);
+  rmSync(d!.dir, { recursive: true });
+  syncIndex(lib).index.close();
+  copyFileSync(b!.docPath, a!.docPath);
+  rmSync(b!.dir, { recursive: true });
+  expect(queued(lib).sort()).toEqual([c!.meta.id, d!.meta.id].sort());
+});
+
+test("F2224: two documents swapped by hand, then put back, each show once in search", async () => {
+  const lib = await tempLibrary();
+  const [a, b] = await Promise.all(["Axolotl", "Bonobo"].map((title) => createItem(lib, { type: "markdown", title, body: "A note." })));
+  for (let i = 0; i < 2; i++) {
+    const [x, y] = [readFileSync(a!.docPath, "utf8"), readFileSync(b!.docPath, "utf8")];
+    writeFileSync(a!.docPath, y);
+    writeFileSync(b!.docPath, x);
+    syncIndex(lib).index.close();
+  }
+  for (const x of [a!, b!]) expect(search(lib, x.meta.title).map((h) => h.ref)).toEqual([x.meta.id]);
+});
+
 test("F2221: a review opened after one of two copies goes leaves the other's notes and highlights for search", async () => {
   const lib = await tempLibrary();
   const a = await createItem(lib, { type: "markdown", title: "Capybara notes", body: "Large rodents." });

@@ -5,7 +5,7 @@ import { escTaken, Hint } from "./Hint";
 import { is, label, useKeymap } from "./keys";
 import { ore, opt, PHONE, type Item, type PartRecall as Recalled, type Passage, type ReviewEntry, type Skill } from "./ore";
 import { store } from "./store";
-import { errorText, kept, useFocusWhileMounted } from "./util";
+import { errorText, kept, useFocusWhileMounted, useLibraryChanges } from "./util";
 import { passageText } from "./text";
 import { Working } from "./Working";
 
@@ -363,21 +363,18 @@ export function RecallRecap({ skill, run, readNext, onDig, onReview, onOpenSourc
   // Review is offered once something is known to be due: with nothing due it opened "All caught up" (F2300). Counted as
   // a review of this skill alone counts it, with no daily limit on new exercises.
   const [due, setDue] = useState(0);
+  const reads = useRef(store.reader()).current;
+  const changes = useLibraryChanges(); // a review done from here
   useEffect(() => {
-    const reads = store.reader();
-    const count = () => {
-      const read = reads.begin(["today"]);
-      ore<ReviewEntry[]>("due", "--review", opt("skill", skill.id)).then((q) => read.lands() && setDue(q.length), () => {});
-    };
-    count();
-    const stop = store.follow("today", count);
-    return () => (stop(), void reads.begin([]));
-  }, [skill.id]);
+    const read = reads.begin(["today"]);
+    ore<ReviewEntry[]>("due", "--review", opt("skill", skill.id)).then((q) => read.lands() && setDue(q.length), () => {});
+    return () => void reads.begin([]);
+  }, [skill.id, changes]);
   // Review comes or goes above Back: the first choice takes the keys that Back had as the only one, or Review as it went.
   useLayoutEffect(() => {
     const at = document.activeElement, top = first.current;
     if (at === document.body || (due && at && at === top?.nextElementSibling && !at.nextElementSibling)) top?.focus();
-  }, [due]);
+  }, [due > 0]);
   const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
   const did = [
     ...(run.recalled.length ? [`Recalled ${list([...new Set(run.recalled)])} from memory, then compared with your note`] : ten ? [] : ["Nothing recalled this time. Your note is as you left it."]),

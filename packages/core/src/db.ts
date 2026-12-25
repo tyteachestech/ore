@@ -650,27 +650,19 @@ function indexChanges(db: Database, lib: Library, scope: Scope) {
   // here also silently resets the priority and retention of its exercises.
   const blocked = errors.map(({ path }) => join(lib.root, path));
   const lost = (path: string) => !currentPaths.has(path) && !blocked.some((p) => path === p || path.startsWith(p + "/"));
-  // A source held by a folder not named after it stays until that folder itself is read again or goes (F2221). "": none.
-  const holders = new Map([...was].map(([dir, id]) => [id, dir]));
-  const mineToDrop = (dir: string) => (id: string) => {
-    const holder = holders.get(id);
-    return holder === undefined || holder === dir || holder.endsWith(id) || lost(join(holder, "doc.md")) ? id : "";
-  };
+  const indexed = new Set(was.values());
   const idOf = (dir: string) => {
-    const now = dirs.get(dir), before = was.get(dir);
-    // A folder gone is known by the id it was indexed under and by the id its name ends in: Review indexes a replaced
-    // doc.md's new id without its notes and highlights, which are still under the old one (F2225).
-    const own = now === undefined ? new Set([before ?? dir.slice(-26), ...(ID_END.test(dir) && !ids.has(dir.slice(-26)) ? [dir.slice(-26)] : [])])
-      : before !== undefined && before !== now && !ids.has(before) ? [now, before] : [now];
-    return [...own].map(mineToDrop(dir));
+    const now = dirs.get(dir), before = was.get(dir), named = dir.slice(-26);
+    // A folder gone is known by the id it was indexed under, and by the id its name ends in when no folder holds that
+    // source: Review indexes a replaced doc.md's new id without its notes and highlights, still under the old one (F2225).
+    if (now === undefined) return before === undefined ? [named] : ID_END.test(dir) && !ids.has(named) && !indexed.has(named) ? [before, named] : [before];
+    return before !== undefined && before !== now && !ids.has(before) ? [now, before] : [now];
   };
-  // A removed folder's ids drop those sources from the queue and search, also when another folder holds one: that
-  // one's doc.md is read again, or its unchanged stamp would keep it out for good (F2221).
-  const gone = new Set([...known].filter(([path, f]) => f.kind === "doc" && lost(path)).flatMap(([path]) => idOf(dirname(path))));
-  const own = current.filter((f) => {
-    const dir = dirname(f.path);
-    return known.get(f.path)?.stamp !== f.stamp || (f.kind === "doc" && (gone.has(dirs.get(dir)!) || gone.has(was.get(dir)!)));
-  });
+  // A removed folder takes its source out of the queue and search. A second folder of that source is read again,
+  // or its unchanged stamp would keep it out for good (F2221).
+  const gone = new Set([...known].filter(([path, f]) => f.kind === "doc" && lost(path)).map(([path]) => idOf(dirname(path))[0]));
+  const twin = (dir: string) => gone.has(dirs.get(dir)) && (was.get(dir) ?? dirs.get(dir)) === dirs.get(dir);
+  const own = current.filter((f) => known.get(f.path)?.stamp !== f.stamp || (f.kind === "doc" && twin(dirname(f.path))));
   // Search rows that carry their owner's name go again when it changes: a source's highlights and notes
   // with its doc.md (its title), the skills' notes with skills.yaml (their names), so the index is a rebuild's.
   const docs = new Set(own.filter((f) => f.kind === "doc").map((f) => dirname(f.path)));

@@ -4,7 +4,7 @@ import { act } from "react";
 import { withRoot } from "./fixtures/root";
 import { newRun, RecallRecap } from "../src/PartRecall";
 import type { Item, Skill } from "../src/ore";
-import { store } from "../src/store";
+import { wakeOpenScreens } from "../src/util";
 
 // F2300: the recap after Recall or Ten minutes offered "Review only <skill>'s exercises" with nothing due, and the
 // press opened "All caught up". It offers Review once the skill's own review is known to hold something.
@@ -29,8 +29,14 @@ test("the recap offers Review only a skill's exercises once some are known to be
   await r.answer(3);
   expect(r.choices()).toEqual([REVIEW, BACK]);
   expect(r.focused()).toBe(REVIEW); // the first choice has the keys
-  // He reviews them all, by ⌘R from here: Review goes, and the keys stay in the recap.
-  await act(async () => void (await store.writing(["today"], Promise.resolve())));
+  // A count that only changes leaves the keys on Back, where he tabbed.
+  document.querySelector<HTMLElement>(".recap-choice:last-child")!.focus();
+  await act(async () => wakeOpenScreens());
+  await r.answer(2);
+  expect(r.focused()).toBe(BACK);
+  // He reviews them all, by ⌘R from here: Review goes, and the keys it held stay in the recap.
+  document.querySelector<HTMLElement>(".recap-choice")!.focus();
+  await act(async () => wakeOpenScreens());
   await r.answer(0);
   expect(r.choices()).toEqual([BACK]);
   expect(r.focused()).toBe(BACK);
