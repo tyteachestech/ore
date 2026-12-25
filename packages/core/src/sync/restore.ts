@@ -7,7 +7,7 @@ import { Changed, SyncError, plain, type Device, type Old } from "./client.ts";
 
 export interface Restorable extends Old {
   path: string;
-  /** True when the file isn't in the library now: restoring brings it back. Else it replaces what is there. */
+  /** Deleted at the last sync. A local draft may have since appeared at this path. */
   deleted: boolean;
 }
 
@@ -29,12 +29,18 @@ export async function restorable(d: Pick<Device, "state" | "remote">): Promise<R
   return out;
 }
 
+type RestoreDevice = Pick<Device, "state" | "remote" | "keys" | "files">;
+
 /** Writes one earlier version back into the library and answers its path. Refuses a version the server no longer
  *  lists, and a file that changed while it was being fetched. Nothing is synced here: the next sync sends it. */
-export async function restore(d: Pick<Device, "state" | "remote" | "keys" | "files">, blob: string): Promise<string> {
+export function restore(d: RestoreDevice, blob: string): Promise<string>;
+export function restore(d: RestoreDevice, blob: string, mode: "missing"): Promise<string | null>;
+export async function restore(d: RestoreDevice, blob: string, mode?: "missing"): Promise<string | null> {
   const v = (await restorable(d)).find((r) => r.blob === blob);
   if (!v) throw new Error("That version is no longer kept. Run the list again to see what can be restored.");
   const before = await d.files.read(v.path);
+  // A batch may be waiting on an earlier download. A new draft must never become the bytes we agree to replace.
+  if (mode === "missing" && before !== null) return null;
   const file = await open(d.keys, v.id, await d.remote.blob(v.blob));
   // The path is sealed with the bytes: one that isn't this file's own never lands.
   if (file.path !== v.path) throw new Error("That version belongs to a different file.");

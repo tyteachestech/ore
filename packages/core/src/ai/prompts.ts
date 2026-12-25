@@ -25,11 +25,11 @@ export type PromptName = "enrich" | "grade" | "research" | "explain" | "recap" |
 
 const TEXT: Record<PromptName, string> = { enrich, grade, research, explain, recap, "recall-feedback": recallFeedback, "key-points": keyPoints, check, chat, variant, "variant-check": variantCheck, "leave-out": leaveOut, "ask-library": askLibrary, tutor, judge, compare, "try-line": tryLine, dig, "teach-line": teachLine, "part-recall": partRecall };
 
-const OVERRIDE: Partial<Record<PromptName, string>> = {};
+const OVERRIDE: Partial<Record<PromptName, Prompt>> = {};
 /** Evals only (`eval:tutor --against`): run `name` with this text, an older version to compare against; no text restores it. */
 export function usePromptText(name: PromptName, raw?: string) {
   if (raw === undefined) delete OVERRIDE[name];
-  else OVERRIDE[name] = raw;
+  else OVERRIDE[name] = parsePrompt(name, raw);
 }
 
 export interface Prompt {
@@ -39,8 +39,18 @@ export interface Prompt {
 }
 
 export function loadPrompt(name: PromptName): Prompt {
-  const raw = OVERRIDE[name] ?? TEXT[name];
-  const { data, body } = parseFrontmatter<{ name: string; version: number | string }>(raw);
-  if (data.name !== name || data.version === undefined) throw new Error(`prompt ${name}: missing name/version header`);
-  return { name, version: `${name}@${data.version}`, text: body.trim() };
+  const override = OVERRIDE[name];
+  return override ? { ...override } : parsePrompt(name, TEXT[name]);
+}
+
+export function parsePrompt(name: PromptName, raw: string): Prompt {
+  const { data, body } = parseFrontmatter(raw);
+  const version = typeof data.version === "string" ? data.version.trim() : data.version;
+  const validVersion = typeof version === "string" ? version.length > 0 : Number.isFinite(version);
+  if (data.name !== name || !validVersion) {
+    throw new Error(`prompt ${name}: missing or invalid name/version header`);
+  }
+  const text = body.trim();
+  if (!text) throw new Error(`prompt ${name}: empty body`);
+  return { name, version: `${name}@${version}`, text };
 }

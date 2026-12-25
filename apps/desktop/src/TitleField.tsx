@@ -1,11 +1,16 @@
 import { useRef, useState } from "react";
 import { keepKeysIn } from "./keys";
 
-/** Sets a field to its text's width (its CSS min-width holds an empty one open for the placeholder); 1px more keeps the caret after the last letter in view. */
+/** Older web views lack field-sizing. Measure the label, since WebKit's input scrollWidth
+ *  includes extra space and rounds to whole pixels (F-new-reader-author-width). */
 const fitted = (field: HTMLInputElement | null) => {
-  if (!field) return;
-  field.style.width = "0";
-  field.style.width = `${field.scrollWidth + 1}px`;
+  if (!field || CSS.supports("field-sizing", "content")) return;
+  const text = document.createElement("span");
+  Object.assign(text.style, { position: "absolute", visibility: "hidden", whiteSpace: "pre", font: getComputedStyle(field).font });
+  text.textContent = field.value || field.placeholder;
+  field.before(text);
+  field.style.width = `${text.getBoundingClientRect().width}px`;
+  text.remove();
 };
 
 /** A title edited in place (Finder's Rename, Notion's page title), one field for every list and the reader.

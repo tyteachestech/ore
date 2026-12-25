@@ -1,5 +1,5 @@
 import * as Tooltip from "@radix-ui/react-tooltip";
-import { useState, type ReactElement, type ReactNode } from "react";
+import { Fragment, useState, type ReactElement, type ReactNode } from "react";
 import { label, useKeymap, type KeyId } from "./keys";
 import { useLite } from "./Lite";
 
@@ -31,28 +31,30 @@ export const escTaken = (e: Event) => e.defaultPrevented && !hintEscapes.has(e);
 /** Hover hint for a control, Linear-style: what it does and its shortcut, read from the keymap so a
  *  rebinding shows at once. Every control whose action has a binding uses this (AGENTS.md, UI quality
  *  bar); test/hints.test.ts fails when a binding is neither hinted nor listed as having no control. */
-export function Hint({ text, keys, side = "bottom", align, alignOffset, through, off, children, ...trigger }: { text: ReactNode; keys?: KeyId | KeyId[]; side?: "top" | "bottom" | "left" | "right"; /** Where along a wide trigger (a list row) it sits: at its start, not its middle. */ align?: "start" | "center" | "end"; alignOffset?: number; /** On a row of a list: the pointer passes through it to the row it lies over, and it goes the moment the pointer leaves its own row, so it follows him down the list. */ through?: boolean; /** Shows nothing for now (what it says doesn't hold), keeping the trigger mounted. */ off?: boolean; children: ReactElement }) {
+export function Hint({ text, keys, side = "bottom", align, alignOffset, through, off, roving, inline, children, ...trigger }: { text: ReactNode; keys?: KeyId | KeyId[]; side?: "top" | "bottom" | "left" | "right"; /** Where along a wide trigger (a list row) it sits: at its start, not its middle. */ align?: "start" | "center" | "end"; alignOffset?: number; /** On a row of a list: the pointer passes through it to the row it lies over, and it goes the moment the pointer leaves its own row, so it follows him down the list. */ through?: boolean; /** Shows nothing for now (what it says doesn't hold), keeping the trigger mounted. */ off?: boolean; /** One tab stop with arrow keys moving focus between its points. */ roving?: boolean; inline?: boolean; children: ReactElement }) {
   const map = useKeymap();
   const combos = (Array.isArray(keys) ? keys : keys ? [keys] : []).map((k) => label(map[k])).filter(Boolean);
   const [open, setOpen] = useState(false);
   // A row not on screen yet can't be hovered.
   if (useLite()) return children;
+  // A native modal sits above the entire document, including a hint portalled to the body.
+  const Portal = inline ? Fragment : Tooltip.Portal;
   return (
     <Tooltip.Root open={off ? false : open} onOpenChange={(o) => (o || !keptThroughScroll()) && setOpen(o)} disableHoverableContent={through}>
-      {/* Opens on hover, and on focus only when Tab moved it there: focus set by code (a field
+      {/* Opens on hover, Tab or roving focus: focus set by code (a field
           autofocused, a panel opening) must not drop a hint over the label beside it. */}
       {/* What a wrapper hands its child (a row's right-click menu: its ref and handlers) goes on to the trigger. */}
-      <Tooltip.Trigger asChild {...trigger} onFocus={onlyTabbed}>
+      <Tooltip.Trigger asChild {...trigger} onFocus={roving ? undefined : onlyTabbed}>
         {children}
       </Tooltip.Trigger>
-      <Tooltip.Portal>
+      <Portal>
         <Tooltip.Content className={through ? "hint through" : "hint"} onEscapeKeyDown={(e) => hintEscapes.add(e)} side={side} align={align} alignOffset={alignOffset} sideOffset={6} collisionPadding={8}>
           {text}
           {combos.map((c) => (
             <kbd key={c}>{c}</kbd>
           ))}
         </Tooltip.Content>
-      </Tooltip.Portal>
+      </Portal>
     </Tooltip.Root>
   );
 }

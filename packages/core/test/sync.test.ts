@@ -1,18 +1,18 @@
 // Ore Sync's core (docs/design/ore-sync.md): sealing, the merge, and devices syncing through a stand-in server.
 import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
-import { Away, Changed, LIBRARY_GONE, SyncError, emptyState, recoverNote, sync, type Device, type Entry, type Files, type Old, type Put, type Remote } from "../src/sync/client.ts";
+import { Away, BlockedPath, Changed, LIBRARY_GONE, SyncError, checkedState, emptyState, recoverNote, sync, type Device, type Entry, type Files, type Old, type Put, type Remote } from "../src/sync/client.ts";
 import { restorable, restore } from "../src/sync/restore.ts";
 import { fileId, fromRecoveryCode, keysFrom, newLibraryKey, open, recoveryCode, seal } from "../src/sync/crypto.ts";
 import { merge, mergeLines } from "../src/sync/merge.ts";
 import { folderFiles } from "../src/sync/folder.ts";
 import { addSnippet } from "../src/ingest/index.ts";
 import { writeNewCard } from "../src/cards.ts";
-import { recordReview, undoReview } from "../src/study.ts";
-import { reviewHistory } from "../src/reviews.ts";
+import { recordReview, reviewDrawing, undoReview } from "../src/study.ts";
+import { lineId, reviewHistory } from "../src/reviews.ts";
 import { readSessions, startSession } from "../src/sessions.ts";
 import { tempLibrary } from "./helpers.ts";
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
 const enc = new TextEncoder();
@@ -306,6 +306,44 @@ describe("devices in step", () => {
     }
   });
 
+  test("drawings made offline in the same millisecond reopen by line, and Undo removes only this device’s answer", async () => {
+    const { remote } = standIn();
+    const keys = await keysFrom(newLibraryKey());
+    const mac = await tempLibrary();
+    const phone = await tempLibrary();
+    const a = { keys, remote, files: folderFiles(mac), state: emptyState() };
+    const b = { keys, remote, files: folderFiles(phone), state: emptyState() };
+    const { item } = await addSnippet(mac, { text: "Recall helps." });
+    const exercise = writeNewCard(mac, { kind: "card", item: item.meta.id, question: "What helps?", answer: "Recall", skills: [], topics: [], content_type: "fact", rubric: [] }).meta.id;
+    await sync(a);
+    await sync(b);
+    const now = new Date("2026-11-15T12:00:00.000Z");
+    const { ts } = await recordReview(mac, exercise, { now, rating: 3, drawing: { v: 1, marks: [{ kind: "box", a: [0, 0], b: [20, 30] }] } });
+    const before = process.env.ORE_DEVICE;
+    try {
+      process.env.ORE_DEVICE = "second-drawing-device";
+      await recordReview(phone, exercise, { now, rating: 3, answer: "One step", drawing: { v: 1, marks: [{ kind: "label", at: [10, 10], text: "Étape" }] } });
+    } finally {
+      if (before === undefined) delete process.env.ORE_DEVICE;
+      else process.env.ORE_DEVICE = before;
+    }
+    await sync(a);
+    await sync(b);
+    await sync(a);
+    for (const lib of [mac, phone]) {
+      expect(() => reviewDrawing(lib, exercise, ts)).toThrow(/line/);
+      const attempts = reviewHistory(lib).reviews.map((r) => reviewDrawing(lib, exercise, ts, lineId(r)));
+      expect(attempts.map((r) => r.drawing.marks[0]!.kind).sort()).toEqual(["box", "label"]);
+    }
+    await undoReview(mac, exercise, ts);
+    await sync(a);
+    await sync(b);
+    for (const lib of [mac, phone]) {
+      expect(reviewHistory(lib).reviews).toHaveLength(1);
+      expect(reviewDrawing(lib, exercise, ts)).toMatchObject({ answer: "One step", drawing: { v: 1, marks: [{ kind: "label", at: [10, 10], text: "Étape" }] } });
+    }
+  });
+
   test("a file made on one device reaches the other, and the server never holds a name or a word of it", async () => {
     const s = standIn();
     const [mac, phone] = await devices(2, s.remote, [{ "items/a/notes.md": "secret words" }]);
@@ -517,7 +555,581 @@ describe("devices in step", () => {
     expect(s.head.size).toBe(1);
   });
 
-  test("a file refused for room never holds back the others: a delete that makes room and a small edit still go", async () => {
+  test.each(["blocked", "edited again", "interrupted"] as const)("a receiver keeps the old file until the replacement lands (%s)", async (when) => {
+    const s = standIn();
+    const [mac, phone] = await devices(2, s.remote, [{ "old.md": "original" }]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    mac!.map.delete("old.md");
+    mac!.map.set("new.md", enc.encode("edited"));
+    await sync(mac!.d);
+    if (when !== "blocked") {
+      // The log coalesces by path. Now the old removal precedes the new file.
+      mac!.map.set("new.md", enc.encode("again"));
+      await sync(mac!.d);
+    }
+    const write = phone!.d.files.write;
+    phone!.d.files.write = async () => { throw new BlockedPath("new.md"); };
+    if (when === "interrupted") {
+      phone!.d.progress = () => { throw new Error("quit"); };
+      await expect(sync(phone!.d)).rejects.toThrow("quit");
+      delete phone!.d.progress;
+    } else {
+      expect((await sync(phone!.d)).refused).toContain("new.md");
+    }
+    expect(phone!.text()).toEqual({ "old.md": "original" });
+    const removal = s.versions.find((e) => !e.blob)!;
+    expect(phone!.d.state.seq).toBeLessThan(removal.seq);
+    phone!.d.state = checkedState(JSON.parse(JSON.stringify(phone!.d.state)));
+    phone!.d.files.write = write;
+    expect((await sync(phone!.d)).pending).toBeUndefined();
+    expect(phone!.text()).toEqual(mac!.text());
+    expect(s.versions[s.versions.length - 1]!.seq).toBe(phone!.d.state.seq);
+  });
+
+  // A committed move arrives with removals before the new versions. Use
+  // the real folder adapter here so the platform enforces name collisions.
+  async function incomingMove(originals: Record<string, string>, replacements: Record<string, string>) {
+    const { remote } = standIn();
+    const [sender] = await devices(1, remote, [originals]);
+    await sync(sender!.d);
+    const keys = sender!.d.keys;
+    const lib = await tempLibrary();
+    const files = folderFiles(lib);
+    const mac = { keys, remote, files, state: emptyState() };
+    await sync(mac);
+    for (const p of Object.keys(originals)) if (!(p in replacements)) {
+      expect((await remote.put(await fileId(keys, p), 1, null, 0)).ok).toBe(true);
+    }
+    for (const [p, text] of Object.entries(replacements)) {
+      const id = await fileId(keys, p);
+      const packet = await seal(keys, id, p, enc.encode(text));
+      expect((await remote.put(id, p in originals ? 1 : 0, packet, packet.length)).ok).toBe(true);
+    }
+    return { mac, lib, files, keys, remote, before: mac.state.seq };
+  }
+
+  test.each([
+    ["old.md", "OLD.md"], ["é.md", "e\u0301.md"], ["n", "n/a.md"], ["n/a.md", "n"], ["notes/one.md", "Notes/two.md"],
+  ] as const)("a blocked overlapping move keeps %s intact until %s can land", async (from, to) => {
+    const { mac, files, before } = await incomingMove({ [from]: "original" }, { [to]: "edited" });
+    const write = files.write;
+    files.write = async (p, b, prior) => {
+      if (p === to) throw new BlockedPath(p);
+      await write(p, b, prior);
+    };
+    expect((await sync(mac)).refused).toContain(to);
+    expect(await files.list()).toContain(from);
+    expect(dec.decode((await files.read(from))!)).toBe("original");
+    expect(mac.state.seq).toBe(before);
+    mac.state = checkedState(JSON.parse(JSON.stringify(mac.state)));
+    files.write = write;
+    expect((await sync(mac)).pending).toBeUndefined();
+    expect(await files.list()).not.toContain(from);
+    expect(await files.list()).toContain(to);
+    expect(dec.decode((await files.read(to))!)).toBe("edited");
+  });
+
+  test.each(["landed", "blocked", "restarted"])("an edit through an open file survives an overlapping move (%s)", async (phase) => {
+    const { closeSync, openSync, readdirSync, readFileSync, writeSync } = await import("node:fs");
+    const to = "page/one.md";
+    const { mac, lib, keys, files } = await incomingMove({ page: "original" }, { [to]: "replacement" });
+    const fd = openSync(join(lib.root, "page"), "a");
+    try {
+      if (phase === "restarted") {
+        await files.displace!("page", enc.encode("original"), await fileId(keys, "page"));
+        writeSync(fd, " and my edit");
+        mac.files = folderFiles(lib);
+        mac.state = checkedState(JSON.parse(JSON.stringify(mac.state)));
+      } else {
+        const write = files.write;
+        files.write = async (p, bytes, prior) => {
+          if (p === to) {
+            writeSync(fd, " and my edit");
+            if (phase === "blocked") {
+              await write("page", enc.encode("another draft"), null);
+              throw new BlockedPath(to);
+            }
+          }
+          await write(p, bytes, prior);
+        };
+      }
+      const result = await sync(mac);
+      expect(result.replaced).toBeUndefined();
+      expect(await mac.files.read(phase === "blocked" ? "page" : to)).toEqual(enc.encode(phase === "blocked" ? "another draft" : "replacement"));
+      const conflicts = join(lib.root, ".ore", "conflicts");
+      const [time] = readdirSync(conflicts);
+      const draft = join(conflicts, time!, "page");
+      expect(result.savedEdits).toEqual([`.ore/conflicts/${time}/page`]);
+      expect(readFileSync(draft, "utf8")).toBe("original and my edit");
+      writeSync(fd, " plus more");
+      expect(readFileSync(draft, "utf8")).toBe("original and my edit plus more");
+      expect((await mac.files.list()).some((p) => p.startsWith(".ore"))).toBe(false);
+    } finally {
+      closeSync(fd);
+    }
+  });
+
+  test("reopening an interrupted move offline still points to the late edit", async () => {
+    const { openSync, closeSync, writeSync, readFileSync } = await import("node:fs");
+    const { mac, lib, files, keys, remote } = await incomingMove({ page: "original" }, { "page/one.md": "replacement" });
+    const fd = openSync(join(lib.root, "page"), "a");
+    try {
+      await files.displace!("page", enc.encode("original"), await fileId(keys, "page"));
+      writeSync(fd, " plus edits");
+    } finally { closeSync(fd); }
+    remote.changes = async () => { throw new Error("Can’t reach Ore Cloud. Check your connection."); };
+    const err = await sync({ ...mac, files: folderFiles(lib) }).then(() => "", (e: Error) => e.message);
+    expect(err).toContain("Can’t reach Ore Cloud");
+    const saved = err.match(/\.ore\/conflicts\/[^/]+\/page/)?.[0];
+    expect(saved).toBeTruthy();
+    expect(readFileSync(join(lib.root, saved!), "utf8")).toBe("original plus edits");
+  });
+
+  test.each([["file", "sub/" + "a".repeat(300)], ["folder", "a".repeat(300) + "/b.md"]] as const)("a rejected child name (%s) cannot leave an empty directory in place of the original file", async (_kind, part) => {
+    const to = "page/" + part;
+    const { mac, files } = await incomingMove({ page: "original" }, { [to]: "replacement" });
+    expect((await sync(mac)).refused).toContain(to);
+    expect(await files.list()).toContain("page");
+    expect(await files.read("page")).toEqual(enc.encode("original"));
+  });
+
+  test.each(["changed", "blocked", "disk full"] as const)("a draft arriving while the destination is %s survives the rollback", async (failure) => {
+    const to = "page/one.md";
+    const { mac, keys, files } = await incomingMove({ page: "original" }, { [to]: "replacement" });
+    const write = files.write;
+    files.write = async (p, bytes, prior) => {
+      if (p !== to) return write(p, bytes, prior);
+      await write("page", enc.encode("new draft"), null);
+      if (failure === "changed") throw new Changed(to);
+      if (failure === "blocked") throw new BlockedPath(to);
+      throw new Error("disk full");
+    };
+    if (failure === "disk full") await expect(sync(mac)).rejects.toThrow("disk full");
+    else expect((await sync(mac)).pending).toBe(true);
+    expect(await files.read("page")).toEqual(enc.encode("new draft"));
+    expect(mac.state.files[await fileId(keys, "page")]?.hash).toBeTruthy();
+  });
+
+  test.each(["before writing", "directory created", "draft saved"] as const)("a Mac reopened offline after the name was cleared (%s) has its file", async (phase) => {
+    const path = "notes/one.md";
+    const { mac, lib, files, keys, remote } = await incomingMove({ [path]: "original" }, { "Notes/one.md": "new" });
+    const saved = JSON.stringify(mac.state);
+    // Termination after setting the first name aside. No finally or network is available.
+    await files.displace!(path, enc.encode("original"), await fileId(keys, path));
+    if (phase === "draft saved") await files.write(path, enc.encode("draft"), null);
+    if (phase === "directory created") mkdirSync(join(lib.root, path, "child"), { recursive: true });
+    remote.changes = async () => { throw new Error("offline"); };
+    const reopened = { keys, remote, files: folderFiles(lib), state: checkedState(JSON.parse(saved)) };
+    await expect(sync(reopened)).rejects.toThrow("offline");
+    expect(await reopened.files.read(path)).toEqual(enc.encode(phase === "draft saved" ? "draft" : "original"));
+  });
+
+  test("a folder spelling change waits for both notes even when the second one is blocked", async () => {
+    const { mac, files, before } = await incomingMove(
+      { "notes/a.md": "a", "notes/b.md": "b" }, { "Notes/a.md": "new Notes/a.md", "Notes/b.md": "new Notes/b.md" },
+    );
+    const write = files.write;
+    files.write = async (p, bytes, prior) => {
+      if (p === "Notes/b.md") throw new BlockedPath(p);
+      await write(p, bytes, prior);
+    };
+    expect((await sync(mac)).refused).toContain("Notes/b.md");
+    const listed = (await files.list()).filter((p) => p.toLowerCase().startsWith("notes/"));
+    expect(listed).toHaveLength(2);
+    expect(await files.read(listed.find((p) => p.endsWith("/b.md"))!)).toEqual(enc.encode("b"));
+    expect(mac.state.seq).toBeLessThanOrEqual(before + 1);
+    mac.state = checkedState(JSON.parse(JSON.stringify(mac.state)));
+    files.write = write;
+    expect((await sync(mac)).pending).toBeUndefined();
+    for (const p of ["Notes/a.md", "Notes/b.md"]) expect(await files.read(p)).toEqual(enc.encode("new " + p));
+    expect((await files.list()).filter((p) => p.toLowerCase().startsWith("notes/")).sort()).toEqual(["Notes/a.md", "Notes/b.md"]);
+  });
+
+  test.each(["present", "missing"] as const)("ten held siblings during a mixed-case folder retry are %s", async (status) => {
+    const paths = Array.from({ length: 11 }, (_, i) => i + ".md");
+    const { mac, files } = await incomingMove(
+      Object.fromEntries(paths.map((p) => ["notes/" + p, p])),
+      Object.fromEntries(paths.map((p) => ["Notes/" + p, "edited " + p])),
+    );
+    const write = files.write;
+    files.write = async (p, b, prior) => {
+      if (p !== "Notes/0.md") throw new BlockedPath(p);
+      await write(p, b, prior);
+    };
+    expect((await sync(mac)).refused).toContain("Notes/1.md");
+    expect((await files.list()).filter((p) => p.includes("/"))).toHaveLength(11);
+    mac.state = checkedState(JSON.parse(JSON.stringify(mac.state)));
+    files.write = write;
+    if (status === "missing") {
+      for (const p of (await files.list()).filter((p) => p.includes("/") && !p.endsWith("/0.md"))) {
+        await files.remove(p, await files.read(p));
+      }
+      // A brand-new download and a new local file cannot stand in for any original.
+      await files.write("Notes/fresh.md", enc.encode("fresh"), null);
+      await expect(sync(mac)).rejects.toThrow(LIBRARY_GONE);
+      return;
+    }
+    expect((await sync(mac)).pending).toBeUndefined();
+    for (const p of paths) expect(await files.read("Notes/" + p)).toEqual(enc.encode("edited " + p));
+  });
+
+  test("a checkpoint for a concurrent review merge retains the originals still changing names", async () => {
+    const log = "reviews/2026-12.jsonl";
+    const { mac, files, keys } = await incomingMove(
+      { "notes/a.md": "a", "notes/b.md": "b", [log]: "1\n" },
+      { "Notes/a.md": "new a", [log]: "1\n2\n", "Notes/b.md": "new b" },
+    );
+    await files.write(log, enc.encode("1\n3\n"), enc.encode("1\n"));
+    const id = await fileId(keys, "notes/b.md");
+    const original = mac.state.files[id]!.hash;
+    const checkpoints: (string | null)[] = [];
+    await sync({ ...mac, checkpoint: () => { checkpoints.push(mac.state.files[id]!.hash); } });
+    expect(checkpoints.length).toBeGreaterThanOrEqual(2);
+    expect(checkpoints[0]).toBe(original);
+    expect(checkpoints.at(-1)).toBeNull();
+    expect(await files.read(log)).toEqual(enc.encode("1\n2\n3\n"));
+  });
+
+  test("a local sibling that keeps the original directory spelling never reverses the rename upstream", async () => {
+    const { mac, files, remote, keys } = await incomingMove({ "notes/one.md": "one" }, { "Notes/one.md": "updated" });
+    await files.write("notes/mine.md", enc.encode("personal"), null);
+    const aliases = !!(await files.read("Notes/one.md"));
+    const result = await sync(mac);
+    if (aliases) expect(result.refused).toContain("Notes/one.md");
+    const heads = (await remote.changes(0)).entries.filter((e) => e.blob).map((e) => e.id);
+    expect(heads).toContain(await fileId(keys, "Notes/one.md"));
+    expect(heads).not.toContain(await fileId(keys, "notes/one.md"));
+    expect(await files.read("notes/mine.md")).toEqual(enc.encode("personal"));
+  });
+
+  test("another file blocking a folder-to-file move leaves the earlier notes readable on this Mac", async () => {
+    const { mac, files, before } = await incomingMove({ "notes/one.md": "one", "notes/two.md": "two" }, { notes: "both" });
+    await files.write("notes/other.md", enc.encode("personal"), null);
+    expect((await sync(mac)).refused).toContain("notes");
+    expect(dec.decode((await files.read("notes/other.md"))!)).toBe("personal");
+    expect(await files.read("notes/one.md")).toEqual(enc.encode("one"));
+    expect(await files.read("notes/two.md")).toEqual(enc.encode("two"));
+    expect(mac.state.seq).toBe(before);
+  });
+
+  test.each([["a.md", "A.md"], ["é.md", "e\u0301.md"], ["n", "n/a.md"], ["n/a.md", "n"]] as const)(
+    "an old service cannot expose a partial change between overlapping paths %s and %s",
+    async (old, next) => {
+      const s = standIn();
+      const [mac, phone] = await devices(2, s.remote, [{ [old]: "original" }]);
+      await sync(mac!.d);
+      await sync(phone!.d);
+      mac!.map.delete(old);
+      mac!.map.set(next, enc.encode("edited"));
+      expect((await sync(mac!.d)).refused).toContain(next);
+      await sync(phone!.d);
+      expect(phone!.text()).toEqual({ [old]: "original" });
+      expect(s.versions).toHaveLength(1);
+    },
+  );
+
+  test.each(["reply lost", "process exit", "destination missing", "original edited"] as const)("Finder Undo after an unconfirmed removal preserves the only copy (%s)", async (failure) => {
+    const s = standIn();
+    const [mac, phone, joining] = await devices(3, s.remote, [{ "old.md": "only copy" }]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    const move = (a: string, b: string) => {
+      mac!.map.set(b, mac!.map.get(a)!);
+      mac!.map.delete(a);
+    };
+    move("old.md", "new.md");
+    let checkpoint = JSON.stringify(mac!.d.state);
+    mac!.d.checkpoint = () => { checkpoint = JSON.stringify(mac!.d.state); };
+    mac!.d.remote = { ...s.remote, async put(...args) {
+      const res = await s.remote.put(...args);
+      if (!args[2]) throw new Error("offline");
+      return res;
+    } };
+    await expect(sync(mac!.d)).rejects.toThrow("offline");
+    if (failure === "destination missing") mac!.map.delete("new.md");
+    else move("new.md", "old.md");
+    if (failure === "original edited") mac!.map.set("old.md", enc.encode("revised"));
+    mac!.d.state = checkedState(JSON.parse(failure === "reply lost" ? JSON.stringify(mac!.d.state) : checkpoint));
+    mac!.d.remote = s.remote;
+    const path = failure === "destination missing" ? "new.md" : "old.md";
+    for (const device of [mac!, phone!, joining!]) {
+      await sync(device.d);
+      expect(device.text()).toEqual({ [path]: failure === "original edited" ? "revised" : "only copy" });
+    }
+  });
+
+  test.each([
+    ["uploaded", false], ["removing", false],
+    ["uploaded over an existing file", true], ["removing after replacing an existing file", true],
+  ] as const)("a concurrent removal of a second visible name cannot erase both names on an older service (%s)", async (timing, existing) => {
+    const s = standIn();
+    const original: Record<string, string> = { "old.md": "original" };
+    if (existing) original["new.md"] = "before";
+    const [mac, phone, joining] = await devices(3, s.remote, [original]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    mac!.map.delete("old.md");
+    mac!.map.set("new.md", enc.encode("edited"));
+    let removed = false;
+    mac!.d.remote = { ...s.remote, async put(...args) {
+      const dropDuplicate = async () => {
+        if (removed) return;
+        await sync(phone!.d);
+        expect(Object.keys(phone!.text()).sort()).toEqual(["new.md", "old.md"]);
+        phone!.map.delete("new.md");
+        await sync(phone!.d);
+        removed = true;
+      };
+      if (timing.startsWith("removing") && !args[2]) await dropDuplicate();
+      const res = await s.remote.put(...args);
+      if (timing.startsWith("uploaded") && args[2]) await dropDuplicate();
+      return res;
+    } };
+    await sync(mac!.d);
+    expect(removed).toBe(true);
+    for (const peer of [joining!, mac!, phone!]) {
+      await sync(peer.d);
+      expect(peer.text()).toEqual({ "new.md": "edited" });
+    }
+    // An intentional deletion received after the move still applies.
+    phone!.map.delete("new.md");
+    await sync(phone!.d);
+    await sync(mac!.d);
+    expect(mac!.text()).toEqual({});
+  });
+
+  test("a move on hold cannot mark an absent version as an uploaded destination", () => {
+    const missing = { path: "new.md", version: 1, hash: null, blob: null, provisional: true as const };
+    expect(() => checkedState({ ...emptyState(), files: { note: missing } })).toThrow(/sync history/);
+  });
+
+  test.each(["new", "existing"] as const)("a move on hold keeps its %s destination through retries, a restart and a peer cleanup", async (kind) => {
+    const s = standIn();
+    const original: Record<string, string> = { "old.md": "original" };
+    if (kind === "existing") original["new.md"] = "before";
+    const [mac, phone, joining] = await devices(3, s.remote, [original]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    mac!.map.delete("old.md");
+    mac!.map.set("new.md", enc.encode("edited"));
+    mac!.map.set("other.md", enc.encode("unrelated"));
+    const other = await fileId(mac!.d.keys, "other.md");
+    mac!.d.remote = { ...s.remote, put: (...args) => args[0] === other ? Promise.resolve({ ok: false, refused: "Full" }) : s.remote.put(...args) };
+    for (let i = 0; i < 2; i++) {
+      expect((await sync(mac!.d)).refused).toBe("Full");
+      mac!.d.state = checkedState(JSON.parse(JSON.stringify(mac!.d.state)));
+    }
+    await sync(phone!.d);
+    expect(phone!.text()).toEqual({ "old.md": "original", "new.md": "edited" });
+    phone!.map.delete("new.md");
+    await sync(phone!.d);
+    expect((await sync(mac!.d)).refused).toBe("Full");
+    expect(mac!.text()["new.md"]).toBe("edited");
+    mac!.map.delete("other.md");
+    mac!.d.remote = s.remote;
+    for (const device of [mac!, joining!, phone!]) {
+      await sync(device.d);
+      expect(device.text()).toEqual({ "new.md": "edited" });
+    }
+    phone!.map.delete("new.md");
+    await sync(phone!.d);
+    await sync(mac!.d);
+    expect(mac!.text()).toEqual({});
+  });
+
+  test("a move on hold sends its latest edit when the service gains atomic replacements", async () => {
+    const s = standIn();
+    const [mac, phone] = await devices(2, s.remote, [{ "old.md": "original" }]);
+    await sync(mac!.d);
+    mac!.map.delete("old.md");
+    mac!.map.set("new.md", enc.encode("first"));
+    mac!.d.remote = { ...s.remote, put: (...args) => args[2] ? s.remote.put(...args) : Promise.resolve({ ok: false, refused: "Full" }) };
+    expect((await sync(mac!.d)).refused).toBe("Full");
+    mac!.map.set("new.md", enc.encode("latest"));
+    mac!.d.remote = {
+      ...s.remote, changes: async n => ({ ...await s.remote.changes(n), canReplace: true }),
+      async replace([file], [source]) {
+        const a = await s.remote.put(source!.id, source!.base, null, 0);
+        const b = await s.remote.put(file!.id, file!.base, file!.sealed, file!.sealed.length);
+        if (!a.ok || !b.ok) throw new Error("Unexpected version");
+        return { ok: true, entries: [a.entry, b.entry] };
+      },
+    };
+    expect((await sync(mac!.d)).pending).toBeUndefined();
+    await sync(phone!.d);
+    expect(phone!.text()).toEqual({ "new.md": "latest" });
+  });
+
+  test.each(["new edit", "lost removal reply"] as const)("a move on hold accepts a later deletion after a %s", async (why) => {
+    const s = standIn();
+    const [mac, phone] = await devices(2, s.remote, [{ "old.md": "original", "new.md": "before" }]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    mac!.map.delete("old.md");
+    mac!.map.set("new.md", enc.encode("edited"));
+    let checkpoint = "";
+    mac!.d.checkpoint = () => { checkpoint = JSON.stringify(mac!.d.state); };
+    mac!.d.remote = { ...s.remote, async put(...args) {
+      if (!args[2] && why === "new edit") return { ok: false, refused: "Full" };
+      const res = await s.remote.put(...args);
+      if (!args[2]) throw new Error("offline");
+      return res;
+    } };
+    if (why === "new edit") expect((await sync(mac!.d)).refused).toBe("Full");
+    else await expect(sync(mac!.d)).rejects.toThrow("offline");
+    mac!.d.state = checkedState(JSON.parse(checkpoint));
+    mac!.d.remote = s.remote;
+    await sync(phone!.d);
+    if (why === "new edit") {
+      phone!.map.set("new.md", enc.encode("peer's next edit"));
+      await sync(phone!.d);
+    }
+    phone!.map.delete("new.md");
+    await sync(phone!.d);
+    await sync(mac!.d);
+    expect(mac!.text()).toEqual({});
+  });
+
+  test("a lost reply from an old log cannot acknowledge the same filename in a new library", async () => {
+    const server = standIn();
+    const [mac] = await devices(1, { ...server.remote, changes: async n => ({ ...await server.remote.changes(n), log: "first" }) }, [{ "old.md": "original" }]);
+    await sync(mac!.d);
+    mac!.map.delete("old.md");
+    mac!.map.set("new.md", enc.encode("edited"));
+    mac!.d.remote.put = async (...args) => {
+      const res = await server.remote.put(...args);
+      if (!args[2]) throw new Error("offline");
+      return res;
+    };
+    await expect(sync(mac!.d)).rejects.toThrow("offline");
+
+    const next = standIn();
+    const phone = memFiles({ "new.md": "edited" });
+    await sync({ keys: mac!.d.keys, files: phone.files, remote: next.remote, state: emptyState() });
+    mac!.d.remote = { ...next.remote, changes: async n => ({ ...await next.remote.changes(n), log: "second" }) };
+    mac!.map.set("new.md", enc.encode("an old local draft"));
+    expect((await sync(mac!.d)).replaced).toEqual(["new.md"]);
+    expect(mac!.text()).toEqual(phone.text());
+    expect(mac!.kept.get("new.md")).toBe("an old local draft");
+  });
+
+  test("a draft edited during the upload reaches the peer before the move reports success", async () => {
+    const s = standIn();
+    const [mac, phone] = await devices(2, s.remote, [{ "old.md": "original" }]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    mac!.map.delete("old.md");
+    mac!.map.set("new.md", enc.encode("edited"));
+    mac!.d.remote = { ...s.remote, async put(...args) {
+      const res = await s.remote.put(...args);
+      if (args[2]) mac!.map.set("new.md", enc.encode("revised"));
+      return res;
+    } };
+    expect((await sync(mac!.d)).pending).toBeUndefined();
+    await sync(phone!.d);
+    expect(phone!.text()).toEqual({ "new.md": "revised" });
+  });
+
+  test("a device saves incoming replacements before removing a local original", async () => {
+    const s = standIn();
+    const [mac, phone] = await devices(2, s.remote, [{ "old.md": "original" }]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    mac!.map.delete("old.md");
+    mac!.map.set("new.md", enc.encode("edited"));
+    await sync(mac!.d);
+    phone!.d.checkpoint = () => { throw new Error("disk full"); };
+    await expect(sync(phone!.d)).rejects.toThrow("disk full");
+    expect(phone!.text()["old.md"]).toBe("original");
+    delete phone!.d.checkpoint;
+    await sync(phone!.d);
+    expect(phone!.text()).toEqual({ "new.md": "edited" });
+  });
+
+  test("a refused move keeps the old file on a peer and a new device until the edited replacement lands", async () => {
+    const s = standIn();
+    const [mac, phone, joining] = await devices(3, s.remote, [{ "old.md": "original" }]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    mac!.map.delete("old.md");
+    mac!.map.set("new.md", enc.encode("rewritten"));
+    const before = mac!.d.state.lastComplete;
+    mac!.d.remote = { ...s.remote, put: (...args) => args[2] ? Promise.resolve({ ok: false, refused: "Full" }) : s.remote.put(...args) };
+    for (const peer of [phone!, joining!]) {
+      expect((await sync(mac!.d)).refused).toBe("Full");
+      mac!.d.state = checkedState(JSON.parse(JSON.stringify(mac!.d.state)));
+      expect(mac!.d.state.lastComplete).toBe(before);
+      await sync(peer.d);
+      expect(peer.text()).toEqual({ "old.md": "original" });
+    }
+    expect(s.versions).toHaveLength(1);
+    mac!.d.remote = s.remote;
+    await sync(mac!.d);
+    for (const peer of [phone!, joining!]) {
+      await sync(peer.d);
+      expect(peer.text()).toEqual({ "new.md": "rewritten" });
+    }
+    expect(s.versions.map((e) => !!e.blob)).toEqual([true, true, false]);
+  });
+
+  test.each(["evicted", "vanished", "offline", "refused", "conflict"] as const)("a move onto an existing note waits for the destination when it is %s", async (why) => {
+    const s = standIn();
+    const original = { "old.md": "one", "new.md": "two" };
+    const [mac, phone] = await devices(2, s.remote, [original]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    mac!.map.delete("old.md");
+    mac!.map.set("new.md", enc.encode("three"));
+    const read = mac!.d.files.read;
+    if (why === "evicted" || why === "vanished") mac!.d.files.read = async () => {
+      if (why === "evicted") throw new Away();
+      return null;
+    };
+    mac!.d.remote = { ...s.remote, async put(...args) {
+      if (!args[2]) return s.remote.put(...args);
+      if (why === "offline") throw new Error("offline");
+      if (why === "conflict") return { ok: false, current: s.head.get(args[0])! };
+      return { ok: false, refused: "Full" };
+    } };
+    if (why === "offline") await expect(sync(mac!.d)).rejects.toThrow("offline");
+    else if (why === "refused") expect((await sync(mac!.d)).refused).toBe("Full");
+    else expect((await sync(mac!.d)).pending).toBe(true);
+    await sync(phone!.d);
+    expect(phone!.text()).toEqual(original);
+    mac!.d.files.read = read;
+    mac!.d.remote = s.remote;
+    await sync(mac!.d);
+    await sync(phone!.d);
+    expect(phone!.text()).toEqual({ "new.md": "three" });
+  });
+
+  test("a new path or a restored source appearing during an upload forces another scan before any removal", async () => {
+    const s = standIn();
+    const [mac, phone] = await devices(2, s.remote, [{ "old.md": "one", "other.md": "two" }]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    mac!.map.delete("old.md");
+    mac!.map.set("other.md", enc.encode("keep"));
+    const other = await fileId(mac!.d.keys, "other.md");
+    mac!.d.remote = { ...s.remote, async put(...args) {
+      if (args[0] === other) mac!.map.set("new.md", enc.encode("three"));
+      else if (args[2]) return { ok: false, refused: "Full" };
+      return s.remote.put(...args);
+    } };
+    const result = await sync(mac!.d);
+    expect(result.refused || result.pending).toBeTruthy();
+    await sync(phone!.d);
+    expect(phone!.text()).toEqual({ "old.md": "one", "other.md": "keep" });
+    mac!.map.set("old.md", enc.encode("restored"));
+    mac!.d.remote = s.remote;
+    await sync(mac!.d);
+    await sync(phone!.d);
+    expect(phone!.text()).toEqual({ "old.md": "restored", "new.md": "three", "other.md": "keep" });
+    expect(s.versions.some((e) => e.blob === null)).toBe(false);
+  });
+
+  test("a refused file can be the replacement for a missing one, but a small edit still goes", async () => {
     const s = standIn(250);
     const [mac] = await devices(1, s.remote, [{ "old.md": "o".repeat(100), "n.md": "a" }]);
     expect((await sync(mac!.d)).refused).toBeUndefined();
@@ -527,9 +1139,13 @@ describe("devices in step", () => {
     const r = await sync(mac!.d);
     expect(r.refused).toMatch(/1 GB/);
     const ids = new Set([...s.head.values()].filter((e) => e.blob).map((e) => e.id));
-    expect(ids.size).toBe(1);
-    expect(mac!.d.state.files[[...ids][0]!]!.path).toBe("n.md");
-    expect(mac!.d.state.files[[...ids][0]!]!.version).toBe(2);
+    expect(ids.size).toBe(2);
+    const note = await fileId(mac!.d.keys, "n.md");
+    expect(mac!.d.state.files[note]!.version).toBe(2);
+    expect(ids.has(await fileId(mac!.d.keys, "old.md"))).toBe(true);
+    mac!.map.delete("aaa-big.md");
+    expect((await sync(mac!.d)).refused).toBeUndefined();
+    expect([...s.head.values()].filter((e) => e.blob).map((e) => e.id)).toEqual([note]);
   });
 
   for (const [where, here, there] of [
@@ -999,6 +1615,156 @@ test("one failed share retried separately on the Mac and iPhone converges on one
 });
 
 describe("a library that lost its files", () => {
+  const withCards: Record<string, string> = { "skills.yaml": "skills: []\n" };
+  for (let i = 0; i < 12; i++) withCards[`cards/c${i}.md`] = `question: ${i}\n`;
+
+  const note = "items/2026/a/notes.md";
+  async function linked(start = withCards) {
+    const server = standIn();
+    const [mac, phone] = await devices(2, server.remote, [start]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    return { server, mac: mac!, phone: phone! };
+  }
+
+  test.each(["skills.yaml", "cards/"])("losing %s during a pull pauses sync before sending deletes", async (missing) => {
+    const { server, mac, phone } = await linked();
+
+    // F-new-sync-folder-rescan. The first listing was complete. Files disappear while the Mac waits for changes.
+    mac.d.remote = {
+      ...server.remote,
+      async changes(since) {
+        for (const path of mac.map.keys()) if (path.startsWith(missing)) mac.map.delete(path);
+        return server.remote.changes(since);
+      },
+    };
+    await expect(sync(mac.d)).rejects.toThrow(LIBRARY_GONE);
+    expect([...server.head.values()].filter((e) => e.blob === null)).toEqual([]);
+    await sync(phone.d);
+    expect(phone.text()).toEqual(withCards);
+  });
+
+  // F-new-sync-arrival-masks-loss. The phone saves incoming files and history even if a pull stops.
+  test("a new note cannot hide the loss of every original exercise, even across a restart", async () => {
+    const { server, mac, phone } = await linked();
+    mac.map.set(note, enc.encode("first draft"));
+    await sync(mac.d);
+    phone.d.progress = () => {
+      for (const path of phone.map.keys()) if (path.startsWith("cards/")) phone.map.delete(path);
+    };
+    await expect(sync(phone.d)).rejects.toThrow(LIBRARY_GONE);
+    expect(phone.text()[note]).toBe("first draft");
+
+    delete phone.d.progress;
+    phone.d.state = checkedState(JSON.parse(JSON.stringify(phone.d.state)));
+    await expect(sync(phone.d)).rejects.toThrow(LIBRARY_GONE);
+    expect(server.versions.some((e) => e.blob === null)).toBe(false);
+
+    // Restoring the missing folder unblocks sync without losing the shared version of the note.
+    mac.map.set(note, enc.encode("second draft"));
+    await sync(mac.d);
+    for (const [path, text] of Object.entries(withCards)) phone.map.set(path, enc.encode(text));
+    await sync(phone.d);
+    expect(phone.text()).toEqual({ ...withCards, [note]: "second draft" });
+  });
+
+  test("a note received before the last upload cannot hide losing ten originals during that upload", async () => {
+    const start: Record<string, string> = { ...withCards, "readme.md": "start" };
+    delete start["cards/c10.md"];
+    delete start["cards/c11.md"];
+    const { server, mac, phone } = await linked(start);
+    mac.map.set(note, enc.encode("new note"));
+    await sync(mac.d);
+    phone.map.set("readme.md", enc.encode("saved edit"));
+    phone.d.remote = {
+      ...server.remote,
+      async put(...args) {
+        // The scan found every original. The folder moves while the last edit uploads.
+        expect(phone.text()[note]).toBe("new note");
+        for (const path of phone.map.keys()) if (path.startsWith("cards/")) phone.map.delete(path);
+        return server.remote.put(...args);
+      },
+    };
+    await expect(sync(phone.d)).rejects.toThrow(LIBRARY_GONE);
+    phone.d.state = checkedState(JSON.parse(JSON.stringify(phone.d.state)));
+    await expect(sync(phone.d)).rejects.toThrow(LIBRARY_GONE);
+    expect(server.versions.some((e) => e.blob === null)).toBe(false);
+    await sync(mac.d);
+    expect(mac.text()).toEqual({ ...start, [note]: "new note", "readme.md": "saved edit" });
+  });
+
+  test("ten files saved in an interrupted first pull are protected on the next pull", async () => {
+    const server = standIn();
+    const [mac, phone] = await devices(2, server.remote, [withCards]);
+    await sync(mac!.d);
+    phone!.d.progress = (done) => {
+      if (done === 11) throw new Error("quit after settings and ten exercises");
+    };
+    await expect(sync(phone!.d)).rejects.toThrow("quit after settings and ten exercises");
+    phone!.d.state = checkedState(JSON.parse(JSON.stringify(phone!.d.state)));
+    expect(phone!.map.size).toBe(11);
+    phone!.d.progress = () => {
+      for (let i = 0; i < 10; i++) phone!.map.delete(`cards/c${i}.md`);
+    };
+    await expect(sync(phone!.d)).rejects.toThrow(LIBRARY_GONE);
+    expect(server.versions.some((e) => e.blob === null)).toBe(false);
+  });
+
+  test("ten exercises reached on one round are protected when a competing edit forces another", async () => {
+    const start: Record<string, string> = { "readme.md": "start" };
+    for (let i = 0; i < 9; i++) start[`cards/c${i}.md`] = withCards[`cards/c${i}.md`]!;
+    const { server, mac, phone } = await linked(start);
+    mac.map.set("cards/c9.md", enc.encode("tenth"));
+    await sync(mac.d);
+    phone.map.set("readme.md", enc.encode("phone"));
+    let race = true;
+    phone.d.remote = {
+      ...server.remote,
+      async put(...args) {
+        if (race) {
+          race = false;
+          expect(phone.map.has("cards/c9.md")).toBe(true);
+          mac.map.set("readme.md", enc.encode("mac"));
+          mac.map.set(note, enc.encode("new"));
+          await sync(mac.d);
+        }
+        return server.remote.put(...args);
+      },
+    };
+    phone.d.progress = () => {
+      if (race) return;
+      for (const path of phone.map.keys()) if (path.startsWith("cards/")) phone.map.delete(path);
+    };
+    await expect(sync(phone.d)).rejects.toThrow(LIBRARY_GONE);
+    expect(server.versions.some((e) => e.blob === null)).toBe(false);
+  });
+
+  test.each([2, 3])("after the Mac removes %i exercises only the remaining originals count toward ten", async (removed) => {
+    const { server, mac, phone } = await linked();
+    for (let i = 0; i < removed; i++) mac.map.delete(`cards/c${i}.md`);
+    mac.map.set(note, enc.encode("new"));
+    await sync(mac.d);
+    phone.d.progress = () => {
+      for (const path of phone.map.keys()) if (path.startsWith("cards/")) phone.map.delete(path);
+    };
+    if (removed === 2) await expect(sync(phone.d)).rejects.toThrow(LIBRARY_GONE);
+    else await sync(phone.d);
+    expect(server.versions.filter((e) => e.blob === null)).toHaveLength(removed === 2 ? 2 : 12);
+  });
+
+  test("a new note and the peer’s intentional deletions can arrive together", async () => {
+    const { server, mac, phone } = await linked();
+    mac.map.set(note, enc.encode("keep this"));
+    await sync(mac.d);
+    // This note is now a survivor on the Mac. The phone has not yet seen it.
+    for (const path of mac.map.keys()) if (path.startsWith("cards/")) mac.map.delete(path);
+    await sync(mac.d);
+    await sync(phone.d);
+    expect(phone.text()).toEqual({ "skills.yaml": "skills: []\n", [note]: "keep this" });
+    expect(mac.text()).toEqual(phone.text());
+    expect(server.versions.filter((e) => e.blob === null)).toHaveLength(12);
+  });
+
   test("an emptied library folder is never sent as deletes", async () => {
     const server = standIn();
     const start = { "skills.yaml": "skills: []\n", "cards/c1.md": "question: one\n", "items/2026/a/notes.md": "a note\n" };
@@ -1022,9 +1788,7 @@ describe("a library that lost its files", () => {
 
   test("a folder made again with only a new settings file is never sent as deletes", async () => {
     const server = standIn();
-    const start: Record<string, string> = { "skills.yaml": "skills: []\n" };
-    for (let i = 0; i < 12; i++) start[`cards/c${i}.md`] = `question: ${i}\n`;
-    const [mac, phone] = await devices(2, server.remote, [start]);
+    const [mac, phone] = await devices(2, server.remote, [withCards]);
     await sync(mac!.d);
     await sync(phone!.d);
     // The folder was lost and `ore init` wrote a fresh settings file into an empty one.
@@ -1033,7 +1797,7 @@ describe("a library that lost its files", () => {
     await expect(sync(mac!.d)).rejects.toThrow(LIBRARY_GONE);
     expect([...server.head.values()].filter((e) => e.blob === null)).toEqual([]);
     // All but one deleted by hand is his to do.
-    mac!.map.set("cards/c0.md", enc.encode(start["cards/c0.md"]!));
+    mac!.map.set("cards/c0.md", enc.encode(withCards["cards/c0.md"]!));
     await sync(mac!.d);
     await sync(phone!.d);
     expect(Object.keys(phone!.text())).toEqual(["cards/c0.md", "skills.yaml"]);

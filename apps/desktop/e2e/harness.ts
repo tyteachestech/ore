@@ -1,9 +1,10 @@
 // What every file of journeys in e2e/journeys/ shares: the mock the app runs on, how a page is opened, the rules
 // every journey is held to, the helpers more than one file uses, and the run itself. How to run: e2e/journeys.ts.
-import { newMutedPage } from "./test-page";
+import { newMutedPage, tap } from "./test-page";
+import { fixtureAI } from "./fixture-ai";
 import { controlsScript, KNOWN } from "./controls";
 import { middayZone } from "./midday";
-import { chromium, devices, webkit, type Browser, type Locator, type Page } from "playwright";
+import { chromium, devices, webkit, type Browser, type BrowserContextOptions, type Locator, type Page } from "playwright";
 import type { CardFull, ReviewOpening } from "../src/ore";
 import { appendFileSync, chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -28,12 +29,14 @@ const PORT = Number(process.env.ORE_E2E_PORT ?? 1450);
 
 export const BRIDGE = process.env.E2E_URL ? Number(process.env.E2E_BRIDGE ?? 1421) : Number(process.env.ORE_E2E_MOCK_PORT ?? 1451);
 
-const only = process.argv[2];
+const args = process.argv.slice(2);
+const listOnly = args.includes("--list");
+const only = args.find((arg) => arg !== "--list");
 
 /** ORE_E2E_FILE=reader,highlights: only those files of journeys, each on its own fresh library. */
 const onlyFile = process.env.ORE_E2E_FILE?.split(",");
 /** ORE_E2E_NAMES=<file>: only the journeys named there, one name a line (a mutant's journeys, e2e/overlap.ts). */
-const onlyNames = process.env.ORE_E2E_NAMES ? new Set(readFileSync(process.env.ORE_E2E_NAMES, "utf8").split("\n").filter(Boolean)) : undefined;
+const onlyNames = process.env.ORE_E2E_NAMES ? new Set(readFileSync(process.env.ORE_E2E_NAMES, "utf8").split(/\r?\n/).filter(Boolean)) : undefined;
 
 const [shard, shards] = (process.env.ORE_E2E_SHARD ?? "1/1").split("/").map(Number) as [number, number];
 
@@ -106,7 +109,7 @@ async function library(file: string): Promise<() => Promise<void>> {
   writeFileSync(paddle, `#!/bin/sh\nsleep 1\nif cmp -s "$2" "${FIXTURES}/tables.pdf"; then cp "${FIXTURES}/tables.paddle.json" "$3"; else echo "[]" > "$3"; fi\n`);
   chmodSync(paddle, 0o755);
   // Ports of their own, so a mock left running for screenshots (1420, 1421) never answers instead.
-  const bridge = Bun.spawn(["bun", join(MOCK, "bridge.ts")], { env: { ...process.env, ORE_LIBRARY: lib, ORE_PADDLE: paddle, PORT: String(BRIDGE), ORE_MOCK_AI: join(import.meta.dir, "ai"), ORE_MOCK_DELAY: "50", ORE_MOCK_ENRICH: "1" }, stdout: "ignore", stderr: "inherit" });
+  const bridge = Bun.spawn(["bun", join(MOCK, "bridge.ts")], { env: { ...process.env, ORE_LIBRARY: lib, ORE_PADDLE: paddle, PORT: String(BRIDGE), ...fixtureAI }, stdout: "ignore", stderr: "inherit" });
   // The last file's bridge has gone by now (its end waits for that), so an answer on the port is this one's.
   let up = false;
   for (const end = Date.now() + 30_000; !up && Date.now() < end; up || (await Bun.sleep(50))) up = await fetch(`http://localhost:${BRIDGE}/`, { method: "OPTIONS" }).then((r) => r.ok, () => false);
@@ -117,9 +120,41 @@ async function library(file: string): Promise<() => Promise<void>> {
   return async () => {
     bridge.kill();
     await bridge.exited;
-    // As far as it goes: a background `ore enrich` an add started may still be writing its log there.
+    // The background PDF reader can still be finishing up.
     try { rmSync(lib, { recursive: true, force: true }); } catch {}
   };
+}
+
+// A WebKit run stalled between Notes journeys (F-new-mac-browser-stall).
+// The page's action timeouts don't bound newPage or addInitScript. Keep app
+// navigation and readiness outside this deadline so their failures stay local.
+class PageSetupError extends Error {}
+
+async function within<T>(work: Promise<T>, ms: number): Promise<T> {
+  let alarm: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<never>((_, reject) => {
+    alarm = setTimeout(() => reject(new Error(`no response within ${ms / 1000} s`)), ms);
+  });
+  try {
+    return await Promise.race([work, expired]);
+  } finally {
+    clearTimeout(alarm);
+  }
+}
+
+async function journeyPage(engine: Browser, options?: BrowserContextOptions, setup?: (page: Page) => Promise<void>): Promise<Page> {
+  let phase = "newPage or installing the audio mute";
+  const open = async () => {
+    const page = await newMutedPage(engine, options);
+    phase = "page setup before navigation";
+    await setup?.(page);
+    return page;
+  };
+  try {
+    return await within(open(), 30_000);
+  } catch (cause) {
+    throw new PageSetupError(`${engine.browserType().name()} ${phase}: ${cause instanceof Error ? cause.message : cause}`, { cause });
+  }
 }
 
 /** WebKit, launched the first time a journey needs it; not installed, that journey fails saying how to get it. */
@@ -170,7 +205,7 @@ async function phoneApp(): Promise<string> {
   }
   phoneVite = { url, stop: () => vite.kill() };
   // Loaded once first: what vite bundles on a first load (and the reload that follows) lands before any journey.
-  const warm = await newMutedPage(await safariBrowser());
+  const warm = await journeyPage(await safariBrowser());
   await warm.goto(url);
   await warm.locator(".phone-app").waitFor({ timeout: 30000 }).catch(() => {});
   await Bun.sleep(1000);
@@ -189,7 +224,16 @@ export const phoneOnMacLibrary = (afterShell = "") => openPhone((shell ??= serve
  *  `shellPort`: a stand-in for the shell's library commands, so the phone mounts a folder instead of the snapshot. */
 async function openPhone(shellPort?: number, afterShell = ""): Promise<Page> {
   const url = await phoneApp();
-  const page = await newMutedPage(await safariBrowser(), { ...devices["iPhone 14"], viewport: { width: 390, height: 844 }, colorScheme: "dark" });
+  const page = await journeyPage(await safariBrowser(), { ...devices["iPhone 14"], viewport: { width: 390, height: 844 }, colorScheme: "dark" }, (p) => setupPhone(p, shellPort, afterShell));
+  await page.goto(url);
+  await page.locator(".phone-app").waitFor();
+  // Opened means the library is read: a journey that relaunches at once (page.reload) cut the read of
+  // /library.json in half, and WebKit reported it as a page error after every journey passed (F86).
+  await page.locator(".phone-opening").waitFor({ state: "detached" });
+  return page;
+}
+
+async function setupPhone(page: Page, shellPort: number | undefined, afterShell: string) {
   page.setDefaultTimeout(8000);
   if (COVERAGE) await page.coverage.startJSCoverage({ resetOnNavigation: false });
   // Named for the journey, as `open` does: a page error on a phone page once came with no name (F86).
@@ -205,12 +249,6 @@ async function openPhone(shellPort?: number, afterShell = ""): Promise<Page> {
   if (process.env.ORE_E2E_SLABS) await page.addInitScript(`window.__ORE_SLABS = { slice: 400, reach: 0.5 }`);
   await page.addInitScript(CHECKED_IN);
   if (process.env.ORE_E2E_TYPE) await page.addInitScript(`addEventListener("DOMContentLoaded", () => { const set = () => document.documentElement.style.setProperty("--type", "${Number(process.env.ORE_E2E_TYPE)}"); set(); setInterval(set, 200); })`);
-  await page.goto(url);
-  await page.locator(".phone-app").waitFor();
-  // Opened means the library is read: a journey that relaunches at once (page.reload) cut the read of
-  // /library.json in half, and WebKit reported it as a page error after every journey passed (F86).
-  await page.locator(".phone-opening").waitFor({ state: "detached" });
-  return page;
 }
 
 // The check-in before a session (D324) asks once a day about a try last touched before today: read as asked on the
@@ -227,7 +265,13 @@ const CHECKED_IN = `try {
 
 async function open(url: string, engine: Engine): Promise<Page> {
   if (engine === "phone") return openPhone();
-  const page = await newMutedPage(engine === "webkit" ? await safariBrowser() : browser, { viewport: { width: 1280, height: 800 } });
+  const page = await journeyPage(engine === "webkit" ? await safariBrowser() : browser, { viewport: { width: 1280, height: 800 } }, (p) => setupMac(p, engine));
+  await page.goto(url);
+  await page.locator(".side-item").first().waitFor();
+  return page;
+}
+
+async function setupMac(page: Page, engine: Engine) {
   page.setDefaultTimeout(8000);
   if (COVERAGE) await page.coverage.startJSCoverage({ resetOnNavigation: false });
   // Named for the journey that opened the page, also when it comes as the page closes (a request still in flight).
@@ -249,9 +293,6 @@ async function open(url: string, engine: Engine): Promise<Page> {
   await page.addInitScript(CHECKED_IN);
   if (process.env.ORE_E2E_SLOW) await page.addInitScript(`window.__ORE_SLOW = ${process.env.ORE_E2E_SLOW}`);
   if (process.env.ORE_E2E_CPU && engine === "chromium") await (await page.context().newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: Number(process.env.ORE_E2E_CPU) });
-  await page.goto(url);
-  await page.locator(".side-item").first().waitFor();
-  return page;
 }
 
 // Four rules every journey checks as it runs, whatever it is about:
@@ -417,7 +458,8 @@ export const errors: string[] = [];
 /** The journey running now, which names the page errors of the pages it opens. */
 export let running = "";
 
-export const browser = await chromium.launch();
+// A list or stale selector must finish without starting the app or a browser.
+export let browser: Browser;
 
 /** ORE_E2E_COVERAGE=<folder>: each journey that passes writes the app code it ran there (Chromium's block coverage,
  *  WebKit journeys and the iPhone's run in Chromium for it), for `e2e/overlap.ts`, which finds journeys whose code
@@ -492,45 +534,7 @@ export async function openSource(page: Page, title: string) {
   await page.locator(".doc-head").filter({ hasText: title }).waitFor();
 }
 
-/** Drags across a phrase in the reader, as he selects with the mouse. */
-export async function select(page: Page, phrase: string) {
-  const find = () => page.evaluate((phrase) => {
-    const walk = document.createTreeWalker(document.querySelector(".doc")!, NodeFilter.SHOW_TEXT);
-    for (let n = walk.nextNode() as Text | null; n; n = walk.nextNode() as Text | null) {
-      const i = n.data.indexOf(phrase);
-      if (i < 0) continue;
-      n.parentElement!.scrollIntoView({ block: "center" });
-      const r = document.createRange();
-      r.setStart(n, i);
-      r.setEnd(n, i + phrase.length);
-      const rects = r.getClientRects();
-      const a = rects[0]!, z = rects[rects.length - 1]!;
-      // A picture on screen still loading has no height yet: it lands a moment later and pushes the words down.
-      const loading = [...document.querySelectorAll<HTMLImageElement>(".doc img")].some((img) => {
-        const b = img.getBoundingClientRect();
-        return !img.complete && b.bottom > -innerHeight && b.top < 2 * innerHeight;
-      });
-      return { x1: a.left + 1, y1: a.top + a.height / 2, x2: z.right - 1, y2: z.top + z.height / 2, loading };
-    }
-    return null;
-  }, phrase);
-  // Found where it rests (F888): read while a picture above it was still loading, the press
-  // landed on the picture that took the words' place and opened it instead of selecting.
-  let box = await find();
-  // The source's head shows before its text has loaded (F913): wait for the words.
-  for (const until = Date.now() + 5000; !box && Date.now() < until; box = await find()) await page.waitForTimeout(50);
-  for (let last = ""; box; box = await find()) {
-    const now = `${Math.round(box.y1)},${Math.round(box.x1)}`;
-    if (!box.loading && now === last) break;
-    last = box.loading ? "" : now;
-    await page.waitForTimeout(50);
-  }
-  if (!box) throw new Error(`“${phrase}” is not in the reader`);
-  await page.mouse.move(box.x1, box.y1);
-  await page.mouse.down();
-  await page.mouse.move(box.x2, box.y2, { steps: 5 });
-  await page.mouse.up();
-}
+export { select } from "./test-page";
 
 /** Waits until every title is back in the library, not only on screen: rows come back the moment ⌘Z is
  *  pressed, while its write may still wait behind the archive's. A journey that ended there closed its
@@ -703,6 +707,14 @@ export async function withReviewExercise(page: Page, edit: (exercise: CardFull) 
   });
 }
 
+/** After a rating, Esc or the last step opens the receipt. Esc there returns to the app.
+ *  Waiting for Review to detach on the receipt used the entire timeout (F-new-journey-receipt). */
+export async function closeReviewEnd(page: Page) {
+  await page.locator(".review-end").waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator(".review").waitFor({ state: "detached" });
+}
+
 /** Starts a review of the skills whose row in "What to review" matches `only` (null: every skill). */
 export async function startReview(page: Page, only: RegExp | null, keys = false, first: "question" | "check-in" = "question") {
   const pick = page.getByRole("dialog", { name: "What to review" });
@@ -736,7 +748,7 @@ export const isFact = async (page: Page) => (await page.locator(".review-card").
 export async function typeFact(page: Page, text?: string, sure = "Think so") {
   // The id of the card holding the box: read at once after a rating, on a busy runner, `.review-card` was still the
   // one just rated, so its answer went into the next one's box, a miss that left the session stuck on a second try.
-  const box = page.getByLabel("Your answer");
+  const box = page.getByRole("textbox", { name: "Your answer", exact: true });
   await box.waitFor();
   const id = await page.locator(".review-card", { has: box }).getAttribute("data-id");
   const said = text ?? ((await ore("card", "show", id!)) as { answer: string }).answer;
@@ -750,14 +762,14 @@ export async function typeFact(page: Page, text?: string, sure = "Think so") {
 /** Checks the exercise on screen as fast as he can: No idea on an Explain one, its own answer typed on a Fact one. */
 export async function showAnswer(page: Page) {
   // Whichever exercise is next, once it is up for an answer: not the one just rated (see typeFact).
-  await page.getByLabel("Your answer").or(page.getByRole("button", { name: "No idea" })).first().waitFor();
+  await page.getByRole("textbox", { name: "Your answer", exact: true }).or(page.getByRole("button", { name: "No idea" })).first().waitFor();
   return (await isFact(page)) ? typeFact(page) : page.getByRole("button", { name: "No idea" }).click();
 }
 
 /** Shows the answer of the exercise on screen: No idea on an Explain one, its own answer typed on a Fact one. */
 export async function reveal(page: Page) {
   // Brought back by ⌘Z as he answered it (his words and the check, F1020): it is revealed already.
-  if (!(await page.getByLabel("Your answer").isVisible()) && (await page.getByRole("button", { name: "Good", exact: true }).isVisible()) && !(await page.getByRole("button", { name: "No idea" }).isVisible()) && !(await page.getByRole("radio", { name: "Think so" }).isVisible())) return;
+  if (!(await page.getByRole("textbox", { name: "Your answer", exact: true }).isVisible()) && (await page.getByRole("button", { name: "Good", exact: true }).isVisible()) && !(await page.getByRole("button", { name: "No idea" }).isVisible()) && !(await page.getByRole("radio", { name: "Think so" }).isVisible())) return;
   if (await isFact(page)) {
     await typeFact(page);
     await page.getByRole("button", { name: "Good", exact: true }).waitFor();
@@ -791,7 +803,7 @@ export function oreCalls(page: Page) {
   const rated: { card: string; ts: string }[] = [];
   const argsOf = (r: { postData(): string | null }) => (JSON.parse(r.postData() ?? "{}") as { args: string[] }).args;
   const isRating = (r: { method(): string; url(): string; postData(): string | null }) =>
-    r.method() === "POST" && r.url().endsWith("/ore") && argsOf(r)[0] === "review" && !argsOf(r).some((a) => a.startsWith("--undo"));
+    r.method() === "POST" && r.url().endsWith("/ore") && argsOf(r)[0] === "review" && argsOf(r).some((a) => a === "--rating" || a.startsWith("--rating="));
   // Ratings sent whose answer isn't read yet. A rating is known here only then, so `undoAll` waits for them:
   // run in a journey's `finally` right after the press, it found none and left a real review in the library (F866).
   let out = 0;
@@ -827,6 +839,25 @@ export async function awayAndBack(page: Page) {
     Date.now = real;
   });
 }
+
+// An IME can still own Enter or Escape when WebKit reports only code 229 (F-new-tutor-composition).
+export async function composing(field: Locator) {
+  await field.focus();
+  for (const key of ["Enter", "Escape"]) {
+    for (const isComposing of [true, false]) {
+      const taken = await field.evaluate((el, { key, isComposing }) => {
+        const e = new KeyboardEvent("keydown", { key, code: key, isComposing, bubbles: true, cancelable: true });
+        if (!isComposing) Object.defineProperty(e, "keyCode", { value: 229 });
+        el.dispatchEvent(e);
+        return e.defaultPrevented;
+      }, { key, isComposing });
+      if (taken || !await field.isVisible() || !await field.evaluate((el) => el === document.activeElement)) {
+        throw new Error(`The app took ${key} from the input method (${isComposing ? "composing" : "229"})`);
+      }
+    }
+  }
+}
+
 
 export type TryRec = { id: string; when?: string; uses?: unknown[] };
 
@@ -870,28 +901,7 @@ export const failNext = (page: Page, command: string, why: string | null) => pag
 
 // —— the iPhone build (D78): WebKit at 390×844, every press a real touch ——
 
-/** A real touch on the middle of what the locator finds, once it has stopped moving (a page or sheet sliding in). */
-export async function tap(page: Page, target: Locator) {
-  const el = target.first();
-  await el.scrollIntoViewIfNeeded();
-  let b = await el.boundingBox();
-  for (let i = 0; i < 20; i++) {
-    await Bun.sleep(50);
-    const now = await el.boundingBox();
-    if (now && b && now.x === b.x && now.y === b.y) break;
-    b = now;
-  }
-  if (!b) throw new Error(`nothing on screen to tap: ${target}`);
-  // A finger taps what it sees: while a toast lies over a row at the list's foot, it waits for it to go
-  // (a list of 52 pt skill rows put New skill under the toast of a refusal a moment before).
-  for (let i = 0; i < 30 && b && await el.evaluate((e, [x, y]) => !e.contains(document.elementFromPoint(x, y)) && !!document.elementFromPoint(x, y)?.closest(".toasts"), [b.x + b.width / 2, b.y + b.height / 2] as const); i++) {
-    await Bun.sleep(200);
-    await el.scrollIntoViewIfNeeded();
-    b = await el.boundingBox();
-  }
-  if (!b) throw new Error(`nothing on screen to tap: ${target}`);
-  await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
-}
+export { tap };
 
 /** On the phone: answers the Fact exercise on screen with touches (D359). The phone's library lives in
  *  the page, out of the bridge's reach, so it types `text`, not the answer: Good is tapped, not suggested. */
@@ -1149,12 +1159,13 @@ export async function askFieldIsPlain(page: Page, panel: Locator) {
 
 /** The quick quiz window (D76), as a second page on the same library; `quiz-open` shows it. */
 export async function openQuiz(): Promise<Page> {
-  const quiz = await newMutedPage(browser, { viewport: { width: 680, height: 520 } });
-  quiz.setDefaultTimeout(8000);
-  const of = running;
-  quiz.on("pageerror", (e) => errors.push(`${of}: ${e.message}`));
-  await quiz.addInitScript(`window.__ORE_BRIDGE = ${BRIDGE}; window.__ORE_LABEL = "quiz"`);
-  await quiz.addInitScript({ path: join(MOCK, "tauri.js") });
+  const quiz = await journeyPage(browser, { viewport: { width: 680, height: 520 } }, async (quiz) => {
+    quiz.setDefaultTimeout(8000);
+    const of = running;
+    quiz.on("pageerror", (e) => errors.push(`${of}: ${e.message}`));
+    await quiz.addInitScript(`window.__ORE_BRIDGE = ${BRIDGE}; window.__ORE_LABEL = "quiz"`);
+    await quiz.addInitScript({ path: join(MOCK, "tauri.js") });
+  });
   await quiz.goto(url);
   await quiz.locator(".quick").waitFor({ state: "attached" });
   await quiz.waitForTimeout(300); // its event listeners register
@@ -1172,13 +1183,36 @@ export const emit = (page: Page, event: string) => page.evaluate((e) => (window 
  *  longer than the others; a stale number only makes the parts uneven, never fails a run. */
 const TIMINGS: Record<string, number> = JSON.parse(readFileSync(join(import.meta.dir, "timings.json"), "utf8"));
 
+async function closeBrowsers(release?: Promise<void>) {
+  // A lost browser can reject close before its sibling or the file's bridge has exited.
+  const closing = await Promise.allSettled([browser.close(), safari?.close(), release]);
+  for (const result of closing) if (result.status === "rejected") throw result.reason;
+}
+
+function stopPhone() {
+  phoneVite?.stop();
+  shell?.stop(true);
+  if (PHONE_LIB && !process.env.ORE_PHONE_LIBRARY) rmSync(PHONE_LIB, { recursive: true, force: true });
+}
+
 /** Runs the journeys picked (a name given on the command line, ORE_E2E_FILE), file by file, each file on a fresh
  *  library. ORE_E2E_SHARD=i/n takes whole files: the longest first, each to the part with the least time so far,
  *  so the parts stay even and a file never splits across two. */
 export async function run() {
-  const stop = await app();
-  let failed = 0;
+  // Check the full registry before taking the intersection. A shared list may
+  // deliberately include names from other files or shards (F-new-journey-selection).
+  if (onlyNames) {
+    const known = new Set(journeys.map(([name]) => name));
+    const missing = [...onlyNames].filter((name) => !known.has(name));
+    if (missing.length) throw new Error("Unknown ORE_E2E_NAMES entries:\n" + missing.join("\n"));
+  }
+  if (onlyFile) {
+    const known = new Set(journeys.map((j) => j[3]));
+    const missing = onlyFile.filter((f) => !known.has(f));
+    if (missing.length) throw new Error(`Unknown ORE_E2E_FILE: ${missing.join(", ")} (the files: ${[...known].join(", ")})`);
+  }
   const picked = journeys.filter(([name, , , file]) => (!only || name.includes(only)) && (!onlyFile || onlyFile.includes(file)) && (!onlyNames || onlyNames.has(name)));
+  if (!picked.length) throw new Error(`no journey picked${only ? ` by “${only}”` : ""}${onlyFile ? ` in ORE_E2E_FILE=${onlyFile}` : ""}`);
   const weight = (f: string) => TIMINGS[f] ?? 6 * picked.filter((j) => j[3] === f).length;
   const files = [...new Set(picked.map((j) => j[3]))].sort();
   const load: number[] = Array(shards).fill(0);
@@ -1188,13 +1222,26 @@ export async function run() {
     load[least]! += weight(f);
     if (least === shard - 1) mine.add(f);
   }
+
+  const count = process.env.ORE_E2E_REPEAT ?? "1";
+  const repeat = Number(count);
+  if (!/^\d+$/.test(count) || !Number.isSafeInteger(repeat) || repeat < 1)
+    throw new Error("ORE_E2E_REPEAT must be a positive whole number.");
+  if (!mine.size && (only || onlyFile || onlyNames))
+    throw new Error(`No matching journey in ORE_E2E_SHARD=${shard}/${shards}. Unset ORE_E2E_SHARD to run all matches.`);
+  if (listOnly) {
+    for (const [name, , , file] of picked) if (mine.has(file)) console.log(name);
+    return;
+  }
+  browser = await chromium.launch();
+  const stop = await app();
   const took: Record<string, number> = {};
-  if (!picked.length) throw new Error(`no journey picked${only ? ` by “${only}”` : ""}${onlyFile ? ` in ORE_E2E_FILE=${onlyFile} (the files: ${[...new Set(journeys.map((j) => j[3]))].join(", ")})` : ""}`);
+  let failed = 0;
   for (const f of files.filter((f) => mine.has(f))) {
     // A file of phone journeys takes no bridge: its fresh library is the phone's own.
     const done = picked.some((j) => j[3] === f && j[2] !== "phone") ? await library(f) : (await phoneLibrary(f), async () => {});
     console.log(`\n${f}`);
-    for (const [name, journey, engine] of picked.filter((j) => j[3] === f).flatMap((j) => Array(Number(process.env.ORE_E2E_REPEAT ?? 1)).fill(j) as typeof journeys)) {
+    for (const [name, journey, engine] of picked.filter((j) => j[3] === f)) for (let n = 0; n < repeat; n++) {
       let page: Page | undefined;
       running = name;
       const t0 = Date.now();
@@ -1228,6 +1275,17 @@ export async function run() {
         console.log(`ok    ${name} (${Date.now() - t0} ms)`);
         took[f] = (took[f] ?? 0) + (Date.now() - t0) / 1000;
       } catch (e) {
+        // A browser that can't issue a page must not turn every remaining journey
+        // into a test failure. Don't ask it for a screenshot or wait forever on close.
+        const lost = [browser, safari].find((b) => b?.isConnected() === false)?.browserType().name();
+        if (e instanceof PageSetupError || lost) {
+          const reason = e instanceof PageSetupError ? e.message : `${lost} disconnected. ${e}`;
+          console.error(`FAIL  ${name}\n      ${f}: ${reason}\n      Stopping this run. Remaining journeys did not run.`);
+          stop();
+          stopPhone();
+          await within(closeBrowsers(done()), 5_000).catch((err) => console.error(`Browser cleanup: ${err}`));
+          process.exit(1);
+        }
         failed++;
         const shot = join(tmpdir(), `ore-e2e-${name.replace(/\W+/g, "-")}.png`);
         await page?.screenshot({ path: shot }).catch(() => {});
@@ -1252,11 +1310,8 @@ export async function run() {
     }
     await done();
   }
-  await browser.close();
-  await safari?.close();
-  phoneVite?.stop();
-  shell?.stop(true);
-  if (PHONE_LIB && !process.env.ORE_PHONE_LIBRARY) rmSync(PHONE_LIB, { recursive: true, force: true });
+  await closeBrowsers();
+  stopPhone();
   // The style rules a regex can't see (nested frames, off-ramp font sizes), on a fresh library of its own.
   if (!only && !onlyFile && !onlyNames && shard === shards) {
     const done = await library("");
@@ -1312,4 +1367,19 @@ export async function layout(page: Page, what: string, allow: RegExp[] = []) {
   });
   const real = found.filter((f) => !allow.some((a) => a.test(f)));
   if (real.length) throw new Error(`${what}: ${real.join("; ")}`);
+}
+
+// axe-core (MPL-2.0) checks row and dialog roles and selected tabs' references to their panels (F-new-list-tab-targets).
+export async function checkStructure(page: Page, where: string) {
+  const rules = ["nested-interactive", "aria-required-children", "aria-required-parent", "aria-allowed-attr", "aria-allowed-role", "aria-valid-attr-value"];
+  if (!await page.evaluate(() => "axe" in window)) await page.addScriptTag({ path: join(import.meta.dir, "../../../node_modules/axe-core/axe.min.js") });
+  const bad = await page.evaluate(async (rules) => {
+    const { axe } = window as unknown as { axe: typeof import("axe-core") };
+    const { violations } = await axe.run(document.body, { runOnly: rules });
+    return violations.flatMap((v) => v.nodes.map((n) => {
+      const related = n.any.flatMap((a) => (a.relatedNodes ?? []).map((r) => r.html.slice(0, 120)));
+      return `${v.id} ${n.target.join(" ")} (${n.failureSummary?.replace(/\s+/g, " ")}: ${related.join(" | ")})`;
+    }));
+  }, rules);
+  if (bad.length) throw new Error(`${where}: ${bad.length} axe findings: ${bad.slice(0, 4).join("; ")}`);
 }

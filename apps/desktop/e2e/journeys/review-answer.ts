@@ -1,5 +1,5 @@
 import type { Page } from "playwright";
-import { isFact, typeFact, hold, isHeld, journey, ore, oreCalls, passageIn, release, reveal, startReview, until } from "../harness";
+import { awayAndBack, duringReply, isFact, typeFact, hold, isHeld, journey, ore, oreCalls, passageIn, release, reveal, settled, startReview, closeReviewEnd, until } from "../harness";
 
 // Answering an exercise in Review: hints, a Fact's second try, the rating bar. Split from review.ts when it passed
 // 3,000 lines and its CI part ran into the 15-minute limit (#608).
@@ -40,10 +40,10 @@ journey("review: Hint before No idea shows first letters, then half the words; t
     await until("Hard is suggested", async () => (await page.locator(".rate-2.suggested").count()) === 1);
     await page.getByRole("button", { name: "Hard", exact: true }).click();
     await until("the rating is sent with its hints", async () => calls.calls.some((a) => a[0] === "review" && a.includes("--cued=2") && a.includes("--rating=2")));
+    await page.keyboard.press("Escape");
+    await closeReviewEnd(page);
   } finally {
     await calls.undoAll();
-    if (await page.locator(".review").count()) await page.keyboard.press("Escape");
-    await page.locator(".review").waitFor({ state: "detached" }).catch(() => {});
   }
 });
 
@@ -63,7 +63,7 @@ const skipFact = (attempt: string) => async (page: Page) => {
     await until("the next exercise", async () => (await page.locator(".review-card").getAttribute("data-id")) !== was);
   }
   if (!(await isFact(page))) throw new Error("no Fact exercise came up");
-  await page.getByLabel("Your answer").fill(attempt);
+  await page.getByRole("textbox", { name: "Your answer", exact: true }).fill(attempt);
   await factCheckKey(page, attempt ? "↵" : "⌘↵");
   await page.getByRole("button", { name: "No idea", exact: true }).click();
   await page.locator(".review-rate .rate-1.suggested").waitFor();
@@ -94,7 +94,7 @@ journey("review: a Fact exercise has the same Hint: its answer as first letters,
     const id = (await page.locator(".review-card").getAttribute("data-id"))!;
     const { answer } = (await ore("card", "show", id)) as { answer: string };
     // ⌘' from the answer box, as on an Explain one.
-    await page.getByLabel("Your answer").focus();
+    await page.getByRole("textbox", { name: "Your answer", exact: true }).focus();
     await page.keyboard.press("Meta+Quote");
     const shown = page.getByLabel("Hint", { exact: true });
     const first = await shown.innerText();
@@ -103,17 +103,17 @@ journey("review: a Fact exercise has the same Hint: its answer as first letters,
     await page.getByRole("button", { name: "More", exact: true }).click();
     await until("the second hint shows more", async () => (await shown.innerText()) !== first);
     if (await page.getByRole("button", { name: /^(Hint|More)$/ }).count()) throw new Error("a third hint was offered");
-    await page.getByLabel("Your answer").fill(answer);
+    await page.getByRole("textbox", { name: "Your answer", exact: true }).fill(answer);
     await page.getByRole("radio", { name: "Think so" }).click();
     await page.getByRole("button", { name: "Check", exact: true }).click();
     await until("Hard is suggested, not Good", async () => (await page.locator(".rate-2.suggested").count()) === 1);
     await passageIn(page);
     await page.getByRole("button", { name: "Hard", exact: true }).click();
     await until("the rating is sent with its hints", async () => calls.calls.some((a) => a[0] === "review" && a.includes("--cued=2") && a.includes("--rating=2")));
+    await page.keyboard.press("Escape");
+    await closeReviewEnd(page);
   } finally {
     await calls.undoAll();
-    if (await page.locator(".review").count()) await page.keyboard.press("Escape");
-    await page.locator(".review").waitFor({ state: "detached" }).catch(() => {});
   }
 });
 
@@ -140,9 +140,10 @@ journey("review: a wrong typed Fact with a short answer gets one more try before
       answer = await short();
     }
     if (!answer) throw new Error("no Fact exercise with a short answer came up");
-    const box = page.getByLabel("Your answer");
+    const box = page.getByRole("textbox", { name: "Your answer", exact: true });
     await factGrade(page, 1);
-    await typeFact(page, "wrongword");
+    await box.fill("wrongword");
+    await page.keyboard.down("Enter"); // confidence was skipped
     const retry = page.locator(".review-retry");
     await retry.waitFor();
     // The same line says "Reading your answer…" first, while the grader reads other wording (D388).
@@ -150,21 +151,34 @@ journey("review: a wrong typed Fact with a short answer gets one more try before
     if (await page.locator(".review-answer").count()) throw new Error("the answer showed before his second try");
     if ((await box.getAttribute("data-tried")) === null) throw new Error("the box isn't marked as a second try");
     await until("the box has focus again", () => box.evaluate((b) => b === document.activeElement));
+    // F-new-review-held-return: holding the first Check is not a second attempt.
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    await settled(page);
+    if (!(await box.isVisible()) || await page.locator(".review-answer").count()) throw new Error("holding Return used up the second try");
     if (await page.getByRole("radio", { name: "Think so" }).count()) throw new Error("how sure is asked a second time");
     if (!(await page.getByRole("button", { name: "Show answer", exact: true }).count())) throw new Error("No idea did not become Show answer");
     // His first try is selected, so typing replaces it; ↵ checks again and this time shows the answer.
     await page.keyboard.type(answer);
+    // F-new-review-hidden-confidence: a digit outside the box cannot fill in a choice he skipped.
+    await page.getByRole("button", { name: "Show answer", exact: true }).press("3");
+    await box.focus();
     await page.keyboard.press("Enter");
     await page.locator(".review-answer").waitFor();
     await until("Hard is suggested, not Good", async () => (await page.locator(".rate-2.suggested").count()) === 1);
     await passageIn(page);
     await page.getByRole("button", { name: "Hard", exact: true }).click();
     await until("the rating is sent with its second try", async () => calls.calls.some((a) => a[0] === "review" && a.includes("--retried") && a.includes("--rating=2")));
+    if (calls.calls.some(a => a[0] === "review" && a.some(x => x.startsWith("--confidence=")))) throw new Error("recorded a confidence he skipped");
+    // F-new-review-retry-grade: only the first attempt went to the grader.
+    const saved = calls.calls.find((a) => a[0] === "review" && a.includes("--retried"))!;
+    if (!saved.includes(`--answer=${answer}`)) throw new Error("the retry lost the exact answer");
+    if (saved.some((arg) => /^--ai-(rating|by)=/.test(arg))) throw new Error("the exact retry kept the grade for the first answer");
+    await page.keyboard.press("Escape");
+    await closeReviewEnd(page);
   } finally {
     await page.evaluate(() => void delete (window as unknown as MockReplyWindow).__ORE_REPLY);
     await calls.undoAll();
-    if (await page.locator(".review").count()) await page.keyboard.press("Escape");
-    await page.locator(".review").waitFor({ state: "detached" }).catch(() => {});
   }
 });
 
@@ -200,7 +214,7 @@ journey("review: on a second try, Show answer shows the answer and keeps what he
     if ((await page.locator(".review-card").getAttribute("data-id")) !== id) throw new Error("another exercise came up");
     await page.locator(".review-retry").waitFor();
     // He clears the box and asks for the answer: his first try is what shows as his.
-    await page.getByLabel("Your answer").fill("");
+    await page.getByRole("textbox", { name: "Your answer", exact: true }).fill("");
     await factCheckKey(page, "⌘↵");
     await page.getByRole("button", { name: "Show answer", exact: true }).click();
     await page.locator(".review-answer").waitFor();
@@ -211,11 +225,65 @@ journey("review: on a second try, Show answer shows the answer and keeps what he
     await page.getByRole("button", { name: "Again", exact: true }).click();
     await until("the rating is sent", async () => calls.calls.some((a) => a[0] === "review" && a.includes("--rating=1")));
     if (calls.calls.some((a) => a[0] === "review" && a.includes("--retried"))) throw new Error("Show answer was logged as a second try");
+    await page.keyboard.press("Escape");
+    await closeReviewEnd(page);
   } finally {
     await page.evaluate(() => void delete (window as unknown as MockReplyWindow).__ORE_REPLY);
     await calls.undoAll();
-    if (await page.locator(".review").count()) await page.keyboard.press("Escape");
-    await page.locator(".review").waitFor({ state: "detached" }).catch(() => {});
+  }
+});
+
+// F-new-review-started-empty. Each of these counts as work even when both Text and Draw are blank.
+for (const started of ["cleared retry", "confidence choice", "hint"] as const) journey(`review: an outside rewrite after a ${started} cannot receive the old attempt`, async (page) => {
+  const calls = oreCalls(page);
+  const retry = started === "cleared retry";
+  const q = page.locator(".review-q");
+  await startReview(page, retry ? /Storytelling/ : /Teaching/);
+  // One of the two Story Spine exercises has a short answer.
+  if (retry && !(await q.innerText()).includes("Which word")) {
+    await page.keyboard.press("Meta+KeyL");
+    await q.filter({ hasText: "Which word" }).waitFor();
+  }
+  const id = (await page.locator(".review-card").getAttribute("data-id"))!;
+  const show = () => ore("card", "show", id) as Promise<{ question: string; history: { reviews: unknown[] } }>;
+  const before = await show();
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  try {
+    if (retry) {
+      await factGrade(page, 1);
+      const box = page.getByRole("textbox", { name: "Your answer", exact: true });
+      await box.fill("firstword");
+      await box.press("Enter"); // no confidence or hint to protect this attempt
+      await page.locator(".review-retry", { hasText: "One more try" }).waitFor();
+      await box.clear();
+    } else if (started === "hint") await button("Hint").click();
+    await settled(page);
+    await ore("card", "set", id, "--question", "Which planets have rings?");
+    if (started === "confidence choice") {
+      // The refresh has already requested the new exercise when he picks Sure.
+      await duringReply(page, "card", () => awayAndBack(page), () => page.getByRole("radio", { name: "Sure" }).click());
+    } else await awayAndBack(page);
+    await settled(page);
+    const displayed = await q.innerText();
+    if (retry) await button("Show answer").click();
+    else {
+      await page.getByRole("radio", { name: "Draw", exact: true }).click();
+      await page.getByRole("application", { name: "Draw your answer" }).click();
+      await button("Compare").click();
+    }
+    await page.locator(".review-answer").waitFor();
+    await button("Good").click();
+    const changed = page.getByText(/exercise changed elsewhere/i).first();
+    await until("the write was refused or saved", async () => !!calls.rated.length || await changed.isVisible());
+    const flag = retry ? "--answer=firstword" : started === "confidence choice" ? "--confidence=3" : "--cued=1";
+    if (!calls.calls.some(a => a[0] === "review" && a.includes(flag))) throw new Error(`Lost the ${started}`);
+    if (calls.rated.length || (await show()).history.reviews.length !== before.history.reviews.length)
+      throw new Error(`The ${started} was recorded against “${displayed}”`);
+    if (displayed !== before.question || await q.innerText() !== displayed)
+      throw new Error(`Lost the original question after a ${started}`);
+  } finally {
+    await calls.undoAll();
+    await ore("card", "set", id, "--question", before.question);
   }
 });
 
@@ -273,7 +341,19 @@ journey("review: a Fact answered in other words is read by the grader: right sug
     if (!answer) throw new Error("no Fact exercise with a short answer came up");
     // Wrong, the grader says: the second try, as before.
     await factGrade(page, 1);
-    await typeFact(page, "wrongword entirely");
+    const noIdea = page.getByRole("button", { name: "No idea", exact: true });
+    await noIdea.press("2");
+    await until("2 picks Think so while the choices are visible", async () => (await page.getByRole("radio", { name: "Think so" }).getAttribute("aria-checked")) === "true");
+    await hold(page, "grade");
+    try {
+      await typeFact(page, "wrongword entirely", "Think so");
+      await until("the grader is reading", () => isHeld(page, "grade"));
+      await page.locator(".review-retry", { hasText: "Reading your answer…" }).waitFor();
+      // F-new-review-hidden-confidence: a digit while the grader reads cannot change his choice.
+      await noIdea.press("1");
+    } finally {
+      await release(page, "grade");
+    }
     await page.locator(".review-retry", { hasText: "Not a match. One more try." }).waitFor();
     // Right in his own words on that try: the answer shows and Hard is suggested (a second try, D372), not nothing.
     await factGrade(page, 3);
@@ -284,11 +364,13 @@ journey("review: a Fact answered in other words is read by the grader: right sug
     // His rating says which AI read the answer, as an Explain's does (D21).
     await page.keyboard.press("2");
     await until("the rating names the grader", async () => calls.calls.some((a) => a[0] === "review" && a.includes("--ai-by=mock reader 7")));
+    if (!calls.calls.some((a) => a[0] === "review" && a.includes("--ai-rating=3"))) throw new Error("the reworded retry lost its own grade");
+    if (!calls.calls.some((a) => a[0] === "review" && a.includes("--confidence=2"))) throw new Error("a key while reading replaced Think so");
+    await page.keyboard.press("Escape");
+    await closeReviewEnd(page);
   } finally {
     await page.evaluate(() => void delete (window as unknown as MockReplyWindow).__ORE_REPLY);
     await calls.undoAll();
-    if (await page.locator(".review").count()) await page.keyboard.press("Escape");
-    await page.locator(".review").waitFor({ state: "detached" }).catch(() => {});
   }
 });
 
@@ -321,12 +403,12 @@ journey("review: No idea pressed while the grader is still reading his Fact show
     await page.keyboard.press("1");
     await until("the rating is sent", async () => calls.calls.some((a) => a[0] === "review" && a.includes("--rating=1")));
     if (calls.calls.some((a) => a[0] === "review" && a.includes("--retried"))) throw new Error("No idea was logged as a second try");
-    if (calls.calls.some((a) => a[0] === "review" && (!a.includes("--confidence=1") || a.some((arg) => /^--(answer|ai-rating|ai-by)=/.test(arg))))) throw new Error("No idea recorded an answer or a grade");
+    if (calls.calls.some((a) => a[0] === "review" && a.some((arg) => /^--(confidence|answer|ai-rating|ai-by)=/.test(arg)))) throw new Error("No idea recorded confidence, an answer or a grade");
+    await page.keyboard.press("Escape");
+    await closeReviewEnd(page);
   } finally {
     await page.evaluate(() => void delete (window as unknown as MockReplyWindow).__ORE_REPLY);
     await calls.undoAll();
-    if (await page.locator(".review").count()) await page.keyboard.press("Escape");
-    await page.locator(".review").waitFor({ state: "detached" }).catch(() => {});
   }
 });
 
@@ -359,10 +441,10 @@ journey("review: a checked Fact he left before rating comes back checked after t
     await until("the rating is sent once, as Sure", async () => calls.calls.filter((a) => a[0] === "review" && a.includes(id!)).length === 1 && calls.calls.some((a) => a[0] === "review" && a.includes("--rating=3")));
     // Rated: nothing of it is kept for a later day.
     await until("the rated exercise's check is no longer kept", () => page.evaluate((id) => !(localStorage.getItem("ore.review-checked") ?? "").includes(id!), id));
+    await page.keyboard.press("Escape");
+    await closeReviewEnd(page);
   } finally {
     await calls.undoAll();
-    if (await page.locator(".review").count()) await page.keyboard.press("Escape");
-    await page.locator(".review").waitFor({ state: "detached" }).catch(() => {});
   }
 });
 

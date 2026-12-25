@@ -178,11 +178,11 @@ export function enrichLogs(lib: Library): (id: string) => { enrich_error?: strin
   };
 }
 
-export async function enrichItem(lib: Library, ref: string, now = new Date()): Promise<EnrichResult> {
+export async function enrichItem(lib: Library, ref: string, now = new Date(), onUsage?: (usage: Usage) => void): Promise<EnrichResult> {
   const id = findItem(lib, ref).meta.id;
   rmSync(skipFile(lib, id), { force: true });
   try {
-    const r = await enrichOnce(lib, id, now);
+    const r = await enrichOnce(lib, id, now, onUsage);
     rmSync(errorFile(lib, id), { force: true });
     return r;
   } catch (e) {
@@ -192,7 +192,7 @@ export async function enrichItem(lib: Library, ref: string, now = new Date()): P
   }
 }
 
-async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichResult> {
+async function enrichOnce(lib: Library, ref: string, now: Date, onUsage?: (usage: Usage) => void): Promise<EnrichResult> {
   const item = findItem(lib, ref);
   const allCards = listCards(lib);
   const submitted = pendingHighlights(item, allCards, now);
@@ -216,6 +216,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
   const questionIds = new Set(questions.map((q) => q.id));
   const { data, ai, usage } = await runAgent(lib, {
     prompt: "enrich",
+    onUsage,
     cwd: lib.root,
     files: [item.docPath],
     schema: EnrichOutput,

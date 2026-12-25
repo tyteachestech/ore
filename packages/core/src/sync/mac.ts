@@ -172,7 +172,10 @@ export const restoreNow = (lib: Library, blob?: string) => exclusive(async () =>
   // Only a file that isn't in the folder now: one already put back, or made again since, is never written over.
   for (const v of await restorable(d)) if (v.deleted && !newest.has(v.path) && !(await d.files.read(v.path))) newest.set(v.path, v.blob);
   const restored: string[] = [];
-  for (const b of newest.values()) restored.push(await restore(d, b));
+  for (const b of newest.values()) {
+    const path = await restore(d, b, "missing");
+    if (path !== null) restored.push(path);
+  }
   return { restored: restored.sort() };
 });
 

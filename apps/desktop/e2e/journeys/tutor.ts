@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { type Locator, type Page } from "playwright";
-import { AGENTS, BRIDGE, FIXTURES, journey, LIB, openSource, ore, reveal, select, settled, startReview, TESTING, unchip, until } from "../harness";
+import { AGENTS, BRIDGE, composing, FIXTURES, journey, LIB, openSource, ore, reveal, select, settled, startReview, TESTING, unchip, until } from "../harness";
 
 // Quiz me starts Review for exactly the requested skills, independent of other flags (F1838).
 function quizRequest(page: Page, ...skills: string[]) {
@@ -242,8 +242,11 @@ journey("tutor: ⌘J opens it over the source it sees, a reply shows its sources
   await tutor.locator(".cite").first().waitFor();
   await tutor.getByRole("button", { name: "Sources" }).click();
   await tutor.locator(".library-sources li").nth(1).waitFor();
+  // F-new-tutor-sources-escape. WebKit can put the keys on the page body after a button click.
+  if (!await tutor.evaluate((el) => el.contains(document.activeElement))) throw new Error("Sources left focus outside Tutor");
   await page.keyboard.press("Escape");
   await until("Esc closes it", async () => (await tutor.count()) === 0);
+  if (!await page.locator(".doc-head").filter({ hasText: TESTING }).count()) throw new Error("Escape also closed the source");
   await page.getByRole("button", { name: "Open the tutor" }).click();
   await tutor.locator(".ask-me").getByText("Why does this work?").waitFor();
   // It floats by default; docked, it takes the side panel's place, and the panel comes back when it closes.
@@ -536,14 +539,75 @@ journey("tutor scroll: a reply streaming in while he reads higher up leaves his 
 journey("tutor @: typing @ lists skills and sources, Enter writes the name in, and the message goes out pointed at it", async (page) => {
   await page.keyboard.press("Meta+j");
   const field = page.getByRole("textbox", { name: "Message the tutor" });
-  await field.pressSequentially("What does @agen");
+  // F-new-tutor-mention-active. Focus stays in the field while arrows choose a result.
   const list = page.getByRole("listbox", { name: "Point the tutor at" });
+  const check = async (index?: number) => {
+    const problem = await field.evaluate((input, i) => {
+      if (document.activeElement !== input) return "the field lost keyboard focus";
+      const controls = input.getAttribute("aria-controls");
+      const active = input.getAttribute("aria-activedescendant");
+      if (i === undefined) return controls || active ? "the closed list still owns the field" : "";
+      const list = controls && document.getElementById(controls);
+      if (!list || list.getAttribute("role") !== "listbox" || input.getAttribute("aria-autocomplete") !== "list") return "the field does not identify its list";
+      const options = [...list.querySelectorAll('[role="option"]')];
+      const picked = options[i];
+      if (!picked || !picked.matches('[aria-selected="true"].active')) return `the arrow key did not select option ${i + 1}`;
+      if (!active || document.getElementById(active) !== picked) return "the announced result differs from the highlighted one";
+      if (options.some((o) => (o as HTMLElement).tabIndex !== -1) || list.querySelectorAll('[aria-selected="true"]').length !== 1) return "there should be one active result and no extra Tab stops";
+      return "";
+    }, index);
+    if (problem) throw new Error(problem);
+  };
+  await field.pressSequentially("@");
+  // F-new-tutor-mention-load-check. The eight skills arrive separately from the sources.
+  await list.getByRole("option", { name: "Learning Skill" }).waitFor();
+  // F-new-tutor-menu-overlap. No partly covered actions behind the list.
+  const starterBehindList = await list.evaluate(menu => {
+    const area = menu.getBoundingClientRect();
+    return [...menu.closest(".tutor")!.querySelectorAll(".tutor-starters button")].some(b => {
+      const r = b.getBoundingClientRect();
+      return r.bottom > area.top && r.top < area.bottom && r.height > 0;
+    });
+  });
+  if (starterBehindList) throw new Error("the mention list overlaps starter buttons");
+  await composing(field);
+  const last = (await list.getByRole("option").count()) - 1;
+  await check(0);
+  for (const [key, index] of [["ArrowDown", 1], ["ArrowUp", 0], ["ArrowUp", last], ["ArrowDown", 0]] as const) {
+    await page.keyboard.press(key);
+    await check(index);
+  }
+  await field.pressSequentially("testing");
+  await list.getByRole("option", { name: new RegExp(TESTING) }).waitFor();
+  await check(0);
+  const selected = await list.locator('[aria-selected="true"] .tutor-mention-name').innerText();
+  await page.keyboard.press("Tab");
+  await list.waitFor({ state: "detached" });
+  await check();
+  if (await field.inputValue() !== `@${selected} `) throw new Error("Tab did not insert the active source");
+  await page.locator(".tutor-starters button").first().waitFor();
+  await field.fill("@zzzz-nothing");
+  // F-new-tutor-mention-empty. An empty result is a status, not a list of options.
+  await page.getByRole("status").filter({ hasText: "No source or skill matches" }).waitFor();
+  await check();
+  // F-new-tutor-mention-arrow. Replacing a query could reset the first arrow press.
+  await field.fill("@");
+  await list.getByRole("option").nth(1).waitFor();
+  await page.keyboard.press("ArrowUp");
+  await check(last);
+  await page.keyboard.press("Escape");
+  await list.waitFor({ state: "detached" });
+  await check();
+  await field.fill("");
+  await field.pressSequentially("What does @agen");
   await list.getByRole("option", { name: new RegExp(AGENTS) }).waitFor();
+  await check(0);
   // Every row leads with an icon: a skill's own (or its dot), a page for a source.
   if ((await list.locator(".skill-icon, .tutor-mention-icon").count()) !== (await list.getByRole("option").count())) throw new Error("an @ row has no icon");
   await page.keyboard.press("Enter");
   await until("the list closes", async () => (await list.count()) === 0);
   await until("the name is in the text", async () => (await field.inputValue()) === `What does @${AGENTS} `);
+  await check();
   await field.pressSequentially("say?");
   const sent = page.waitForRequest((r) => new RegExp(`"tutor","What does @${AGENTS} say\\?","--source=`).test(r.postData() ?? ""));
   await page.keyboard.press("Enter");
@@ -1233,10 +1297,13 @@ journey("tutor steps: a reopened worked answer keeps its revealed steps and send
     const next = tutor.getByRole("button", { name: "Next step" });
     await next.click();
     await until("Next step shows the second", async () => (await shown.count()) === 2 && (await shown.nth(1).innerText()).includes("stronger"));
+    if (!(await next.evaluate((b) => b === document.activeElement))) throw new Error("Next step left the keyboard outside the step controls");
     await until("the track moved to step 2", async () => (await tutor.getByRole("group", { name: "Step 2 of 3" }).locator("[aria-current=step]").getAttribute("aria-label")) === "Step 2");
     await tutor.getByRole("button", { name: "Step 1", exact: true }).click(); // a shown mark is a way back to its step
     // Closed and opened again, the steps he showed stay shown.
+    if (!(await tutor.evaluate((pane) => pane.contains(document.activeElement)))) throw new Error("Step 1 left the keyboard outside Tutor");
     await page.keyboard.press("Escape");
+    await until("Escape closes Tutor and keeps the article", async () => !(await tutor.isVisible()) && await page.locator(".reader .doc").isVisible());
     await page.keyboard.press("Meta+j");
     await until("the steps came back as he left them", async () => (await shown.count()) === 2);
     await settled(page);
@@ -1491,6 +1558,7 @@ journey("tutor versions: Try another reply keeps the first under ‹ 1 / 2 ›, 
   await field.focus();
   await page.keyboard.press("ArrowUp");
   await edit.fill("Why does this work, simply?");
+  await composing(edit);
   sent = asked();
   await page.keyboard.press("Enter");
   if (!(await sent).postData()!.includes('"Why does this work, simply?"')) throw new Error("the edited message was not what was sent");
@@ -1605,11 +1673,15 @@ journey("tutor: a chat whose save keeps failing stays at the first New chat, and
 
 journey("tutor: a chat whose save failed and a question he had not sent are both there after the app opens again (real-use round 14)", async (page) => {
   await page.getByRole("button", { name: "Open the tutor" }).click();
-  await page.evaluate(() => {
+  const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === TESTING)!;
+  const quote = "Each successful retrieval changes the memory itself.";
+  const start = ((await ore("show", item.id)) as { body: string }).body.indexOf(quote);
+  if (start < 0) throw new Error("the test passage has changed");
+  await page.evaluate((cite) => {
     const g = window as unknown as Record<string, unknown>;
     g.__ORE_FAIL = { chat: "Test: chat write refused" };
-    g.__ORE_REPLY = { tutor: { reply: "Test yourself the next morning.", citations: [], general: true, steps: [], marks: [], title: "Kept through a restart", ai: { vendor: "codex", model: "mock", prompt: "tutor", version: 1 } } };
-  });
+    g.__ORE_REPLY = { tutor: { reply: "Test yourself the next morning. [1]", citations: [cite], general: false, steps: [], marks: [], title: "Kept through a restart", ai: { vendor: "codex", model: "mock", prompt_version: "tutor@1" } } };
+  }, { n: 1, item: item.id, title: TESTING, heading: "", quote, text: quote, start, end: start + quote.length });
   try {
     const field = page.getByRole("textbox", { name: "Message the tutor" });
     await field.fill("When should I test myself?");
@@ -1623,10 +1695,20 @@ journey("tutor: a chat whose save failed and a question he had not sent are both
     await page.getByRole("button", { name: "Open the tutor" }).click();
     await until("the question he had not sent is in the field", async () => (await page.getByRole("textbox", { name: "Message the tutor" }).inputValue()) === "And how long should the gap after that be?");
     await until("the chat is saved now", async () => ((await ore("chat")) as { title: string }[]).some((c) => c.title === "Kept through a restart"));
+    const intact = async () => {
+      await page.getByRole("button", { name: "Chats: Kept through a restart" }).waitFor();
+      await page.getByText("When should I test myself?").waitFor();
+      await page.getByText("Test yourself the next morning.").waitFor();
+      await page.getByRole("button", { name: `Source 1: ${TESTING}` }).waitFor();
+      if (await field.inputValue() !== "And how long should the gap after that be?" || await page.locator(".tutor-turns .library-turn").count() !== 1) {
+        throw new Error("the follow-up was lost or sent on reopen");
+      }
+    };
+    await intact();
+    await page.getByRole("button", { name: "New chat", exact: true }).click();
     await page.getByRole("button", { name: "Chats", exact: true }).click();
-    await page.getByText("Kept through a restart").first().waitFor({ timeout: 4000 });
-    await page.getByText("Kept through a restart").first().click();
-    await page.getByText("Test yourself the next morning.").waitFor();
+    await page.locator(".tutor-chats").getByText("Kept through a restart", { exact: true }).click();
+    await intact();
   } finally {
     await page.evaluate(() => { const g = window as unknown as Record<string, unknown>; g.__ORE_FAIL = {}; delete g.__ORE_REPLY; });
     await page.getByRole("textbox", { name: "Message the tutor" }).fill("").catch(() => {});
@@ -1652,8 +1734,10 @@ journey("tutor: a chat list that can't be read says so with Try again, not No ch
 });
 
 // Last: they add headings and a diagram to AGENTS' note, which earlier journeys lay out.
-/** Clicks just inside the end of an element's last line of text, where a click puts the caret after its last letter. */
-async function clickAtEnd(page: Page, el: Locator) {
+/** Click just past the last letter. A new note pane can move between measuring the
+ *  text and pressing, so use the heading's coordinates and let Playwright wait for a stable target. */
+async function clickAtEnd(el: Locator) {
+  await el.scrollIntoViewIfNeeded();
   const at = await el.evaluate((e) => {
     const walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
     let last: Text | null = null;
@@ -1663,10 +1747,11 @@ async function clickAtEnd(page: Page, el: Locator) {
     r.setStart(last, last.data.length - 1);
     r.setEnd(last, last.data.length);
     const b = r.getBoundingClientRect();
-    return { x: b.right - 1, y: b.top + b.height / 2 };
+    const bounds = e.getBoundingClientRect();
+    return { x: Math.min(b.right - bounds.left + 3, e.clientWidth - 1), y: b.top - bounds.top + b.height / 2 };
   });
   if (!at) throw new Error("no text to click the end of");
-  await page.mouse.click(at.x, at.y);
+  await el.click({ position: at });
 }
 
 /** Whether the caret sits after the last letter of `el`. */
@@ -1708,7 +1793,7 @@ journey("tutor Practice: an answer under a renamed heading, and a diagram-only a
   await head.waitFor();
   // The caret goes where he would click, checked each time: line-end keys differ by platform, and on CI's
   // Linux an End once left it at the heading's start, so the rename and the answer both went into the heading.
-  await clickAtEnd(page, head);
+  await clickAtEnd(head);
   await until("the caret is at the heading's end", () => caretAtEndOf(head));
   await page.keyboard.type(" (my words)");
   const answer = page.locator(".note-editor .ghost").first();
@@ -1866,7 +1951,7 @@ journey("a chat he had elsewhere: nothing is asked before it, and its first step
   }
 });
 
-journey("tutor: a message sent while a reply is being written waits, goes when the reply lands, and comes back to the field if he edits it or stops the reply (D301)", async (page) => {
+journey("tutor: a message sent while a reply is being written waits, goes when the reply lands, can be edited in place and comes back to the field if he stops the reply (D301)", async (page) => {
   const held: (() => void)[] = [];
   const asked: string[] = [];
   await page.route(/\/ore$/, async (route) => {
@@ -1893,11 +1978,14 @@ journey("tutor: a message sent while a reply is being written waits, goes when t
     await waiting.filter({ hasText: "Second question" }).waitFor();
     if ((await field.inputValue()) !== "") throw new Error("the field kept the message that is waiting");
     if (asked.length !== 1) throw new Error(`the waiting message was asked early: ${asked.join(", ")}`);
-    // The pencil puts it back in the field; sent again, it waits again.
+    // A click edits this row. Escape restores the original question without changing the composer.
     await waiting.getByRole("button", { name: "Edit the waiting message" }).click();
-    await until("the waiting message is back in the field", async () => (await field.inputValue()) === "Second question" && (await waiting.count()) === 0);
-    await page.keyboard.press("Enter");
-    await waiting.waitFor();
+    const edit = waiting.getByRole("textbox", { name: "Edit waiting message" });
+    if (await edit.inputValue() !== "Second question") throw new Error("the edit did not start with its own question");
+    await edit.fill("Discard this edit");
+    await edit.press("Escape");
+    await waiting.filter({ hasText: "Second question" }).waitFor();
+    if (await field.inputValue()) throw new Error("a cancelled edit went into the composer");
     // The reply lands: the waiting message goes as his next turn.
     held.shift()!();
     await tutor.getByText("Reply to First question").waitFor();

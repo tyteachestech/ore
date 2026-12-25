@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { $ } from "bun";
 import { phoneFeedSite } from "../../scripts/mock/phone-shell";
 import { testSyncEnv } from "../../scripts/mock/sync-env";
-import { AGENTS, TESTING, FIXTURES, journey, LIB, ore, openSource, phoneOnMacLibrary, phoneReaderReady, phoneSource, phoneTab, press, skillSheet, tap, until } from "../harness";
+import { AGENTS, TESTING, FIXTURES, journey, LIB, ore, openSource, phoneOnMacLibrary, phoneReaderReady, phoneSource, phoneTab, press, settled, skillSheet, tap, until } from "../harness";
 
 const STORY = "The Story Spine";
 const idOf = async (title: string) => ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === title)!.id;
@@ -176,11 +176,20 @@ journey("two devices: a shared file opens on the iPhone before a stalled sync re
 
 // F1693, F1727, F1728
 // F1729, F1730, F1788
-// F1789
+// F1789, F-new-phone-reader-return-warning
 journey("two devices: an article the scan couldn't check holds only itself, and Try again reads it locally", async () => {
   const source = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === TESTING)!;
+  const other = await idOf(AGENTS);
   const phone = await phoneOnMacLibrary(`
     const bridge = window.__TAURI_INTERNALS__, invoke = bridge.invoke;
+    // With a saved row the warning lives on that row. Reproduce first launch without the disposable index.
+    if (sessionStorage.getItem("noIndex")) {
+      const open = IDBFactory.prototype.open;
+      IDBFactory.prototype.open = function (name, version) {
+        if (name === "ore-phone-index") throw new Error("Index unavailable");
+        return open.call(this, name, version);
+      };
+    }
     const scanGate = new Promise(done => addEventListener("release-scan", done, { once: true }));
     bridge.invoke = async (cmd, ...args) => {
       const out = await invoke(cmd, ...args);
@@ -193,13 +202,19 @@ journey("two devices: an article the scan couldn't check holds only itself, and 
         out.files = out.files.filter(([p]) => !p.startsWith("reviews/"));
         out.blocked = ["reviews"];
       }
+      if (cmd === "library_scan" && sessionStorage.getItem("otherBlocked")) {
+        const file = out.files.find(([p]) => p.endsWith("-${other}/doc.md"));
+        if (!file) throw new Error("missing second fixture");
+        out.files = out.files.filter((f) => f !== file);
+        out.blocked = [...(out.blocked ?? []), file[0]];
+      }
       if (cmd === "library_scan" && !sessionStorage.getItem("arrived")) {
         const file = out.files.find(([p]) => p.endsWith("-${source.id}/doc.md"));
         if (!file) throw new Error("missing fixture");
         if (sessionStorage.getItem("blocked")) {
           const folder = file[0].slice(0, -"/doc.md".length);
           out.files = out.files.filter(([p]) => !p.startsWith(folder + "/"));
-          out.blocked = [folder];
+          out.blocked = [...(out.blocked ?? []), folder];
         } else {
           out.files = out.files.filter((f) => f !== file);
           out.blocked = [...(out.blocked ?? []), file[0]];
@@ -239,11 +254,16 @@ journey("two devices: an article the scan couldn't check holds only itself, and 
     await phone.evaluate(() => {
       sessionStorage.removeItem("arrived");
       sessionStorage.setItem("blocked", "yes");
+      sessionStorage.setItem("noIndex", "yes");
     });
     await phone.reload();
     const alert = phone.locator(".phone-reader [role=alert]");
     await alert.waitFor({ timeout: 3500 });
     if (/back to sources|Finder/i.test(await alert.innerText())) throw new Error("The phone reader showed Mac instructions");
+    // Wait for the list's own warning before opening the file again. A quick retry can beat it.
+    const listError = phone.locator(".phone-shell .phone-error");
+    await listError.waitFor({ state: "attached" });
+    await settled(phone);
     await phone.evaluate(() => sessionStorage.setItem("arrived", "yes"));
     const again = alert.getByRole("button", { name: "Try again" });
     const target = (await again.boundingBox())!;
@@ -253,11 +273,36 @@ journey("two devices: an article the scan couldn't check holds only itself, and 
     if (text !== ink) throw new Error(`The reader's message uses ${text} on a page with ${ink} text`);
     await tap(phone, again);
     await note.waitFor();
-    await phone.locator(".phone-error").waitFor({ state: "detached" });
+    await listError.waitFor({ state: "detached", timeout: 4500 });
+
+    // A second file can still be unreadable. Keep the real warning when returning to Sources.
+    await phone.evaluate(() => {
+      sessionStorage.removeItem("arrived");
+      sessionStorage.setItem("otherBlocked", "yes");
+    });
+    await phone.reload();
+    await alert.waitFor({ timeout: 3500 });
+    await listError.waitFor({ state: "attached" });
+    await settled(phone);
+    await phone.evaluate(() => sessionStorage.setItem("arrived", "yes"));
+    await tap(phone, again);
+    await note.waitFor();
+    const back = phone.locator(".phone-reader .phone-back");
+    await tap(phone, back.filter({ hasText: "Source" }));
+    await tap(phone, back.filter({ hasText: "Back" }));
+    await phone.locator(".phone-reader").waitFor({ state: "detached" });
+    await row(TESTING).waitFor();
+    await listError.waitFor();
+    if (await row(AGENTS).count()) throw new Error("A second unreadable file was shown as available");
+    await phone.evaluate(() => sessionStorage.removeItem("otherBlocked"));
+    await tap(phone, retry);
+    await listError.waitFor({ state: "detached" });
+    await row(AGENTS).waitFor();
 
     // A saved Review this source needs the same confirmation before it's discarded.
     await phone.evaluate((id) => {
       sessionStorage.removeItem("arrived");
+      sessionStorage.removeItem("noIndex");
       localStorage.setItem("ore-phone-place", JSON.stringify({ tab: "sources", review: { pick: null, source: id } }));
     }, source.id);
     await phone.reload();

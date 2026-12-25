@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { AGENTS, FIXTURES, journey, loaded, noteSaved, openSource, ore, hold, isHeld, unhold, select, TESTING, until } from "../harness";
+import { AGENTS, FIXTURES, journey, loaded, noteSaved, openSource, ore, failNext, hold, isHeld, unhold, select, TESTING, until } from "../harness";
 
 journey("notebook: a cell's output is folded until he opens it, a click or Enter shows it, and a highlight on the text around it still lands (D199)", async (page) => {
   const made = (await ore("add", join(FIXTURES, "numpy.ipynb"), "--no-enrich")) as { id: string };
@@ -556,14 +556,41 @@ journey("Linked from: a linking skill renamed from the sidebar shows its new nam
     await page.getByRole("menuitem", { name: "Edit skill…" }).click();
     const dialog = page.getByRole("dialog", { name: "Edit skill Habits" });
     await dialog.getByLabel("Rename Habits").fill("Habit loops");
+    await failNext(page, "backlinks", "Index is busy");
     await dialog.getByLabel("Rename Habits").press("Enter");
     await dialog.waitFor({ state: "detached" });
     await page.locator(".sidebar .side-item", { hasText: "Habit loops" }).first().waitFor();
+    const links = page.getByRole("region", { name: "Linked from" });
+    const alert = links.getByRole("alert");
+    await alert.filter({ hasText: "Index is busy" }).waitFor({ timeout: 2400 });
+    if (!(await named("Habits"))) throw new Error("the last good links vanished on a failed refresh");
+    const retry = alert.getByRole("button", { name: "Try again" });
+    await failNext(page, "backlinks", "Still busy");
+    await retry.press("Enter");
+    await alert.filter({ hasText: "Still busy" }).waitFor();
+    if (!(await retry.evaluate((b) => b === document.activeElement))) throw new Error("retry lost the keyboard when the read failed again");
+    await failNext(page, "backlinks", null);
+    await hold(page, "backlinks");
+    try {
+      await retry.press("Enter");
+      await until("the retry is waiting", () => isHeld(page, "backlinks"));
+      if (!(await named("Habits"))) throw new Error("retry hid the last good links");
+      // F-new-note-backlinks-progress. Keep the keyboard on the button as it shows the wait.
+      const pending = alert.getByRole("button", { name: "Trying again…" });
+      if (!await pending.getByRole("status").isVisible()) throw new Error("Linked from gave no feedback while retrying");
+      if (!await pending.isDisabled()) throw new Error("another retry is available while this one runs");
+      if (!await pending.evaluate(b => b === document.activeElement)) throw new Error("the pending retry lost the keyboard");
+    } finally {
+      await unhold(page, "backlinks");
+    }
     await until("Linked from names the skill by its new name", () => named("Habit loops"));
+    await alert.waitFor({ state: "hidden" });
+    await until("the keyboard reaches the recovered links", () => links.locator(".backlink:first-of-type").evaluate((e) => e === document.activeElement));
     await page.keyboard.press("Meta+z");
     await page.locator(".sidebar .side-item", { hasText: /^Habits$/ }).first().waitFor();
     await until("and by its old one after ⌘Z", () => named("Habits"));
   } finally {
+    await failNext(page, "backlinks", null);
     await ore(["notes", "--skill=habits", `--set=${was}`]);
   }
 });
@@ -572,8 +599,18 @@ journey("skill note: coming back to a long note puts it where he left it", async
   const ore = (args: string[]) => page.evaluate((args) => (window as unknown as { __TAURI_INTERNALS__: { invoke: (c: string, a: unknown) => Promise<{ text: string }> } }).__TAURI_INTERNALS__.invoke("ore", { args }), args);
   const was = (await ore(["notes", "--skill=learning"])).text;
   await ore(["notes", "--skill=learning", `--set=${Array.from({ length: 80 }, (_, i) => `Line ${i + 1} of a long note.`).join("\n\n")}`]);
-  await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+  await hold(page, "notes --skill=learning");
+  const opening = page.locator(".skill-note .note-editor").getByRole("status").filter({ hasText: "Opening note…" });
+  try {
+    await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+    await until("the skill note is being read", () => isHeld(page, "notes --skill=learning"));
+    await opening.waitFor({ timeout: 2500 });
+    if (await page.locator(".skill-note .ProseMirror").count()) throw new Error("an editor opened on the empty skill");
+  } finally {
+    await unhold(page, "notes --skill=learning");
+  }
   await page.locator(".skill-note .ProseMirror").waitFor();
+  if (await opening.count()) throw new Error("the opening message stayed over the skill note");
   // The note is the page (D437): the page is what scrolls.
   const col = page.locator(".skill-page");
   await page.getByText("Line 80 of a long note.").waitFor();
@@ -1336,9 +1373,12 @@ journey("source note: N pressed while the note is still loading puts the caret i
     await tab.focus();
     await until("the note is still loading from Collected", () => isHeld(page, "notes"));
     await page.keyboard.press("n");
-    await page.locator(".mynotes-text .note-editor:empty").waitFor({ state: "attached" });
+    const opening = page.locator(".mynotes-text .note-editor").getByRole("status").filter({ hasText: "Opening note…" });
+    await opening.waitFor({ timeout: 2500 });
+    if (await editor.count()) throw new Error("the note is editable before its text has arrived");
     await unhold(page, "notes");
     await editor.waitFor();
+    if (await opening.count()) throw new Error("the opening message stayed over the loaded note");
     await until("the caret is in the note once it has loaded", () => editor.evaluate((e) => e.contains(document.activeElement)), 4000);
   } finally {
     await unhold(page, "notes");

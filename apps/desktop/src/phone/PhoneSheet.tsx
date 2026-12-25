@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type KeyboardEventHandler, type ReactNode } from "react";
 import { X } from "../icons";
 import { letDown, sheetLayer } from "./sheet";
 import { Trap } from "../Trap";
@@ -8,7 +8,7 @@ import { Trap } from "../Trap";
  *  opaque. A grabber and a close at its top; Escape, the close, a tap above it or a pull down close it.
  *  While it is open the page behind is out of reach (inert) and focus is in the sheet; it goes back to
  *  what opened it. `head` replaces the title when the content brings its own (tabs, search, +). */
-export function PhoneSheet({ label, title, head, large, onLarge, onClose, className, color, children }: {
+export function PhoneSheet({ label, title, head, large, onLarge, onClose, onKeyDown, className, color, children }: {
   label: string;
   /** The screen's own rules that reach into its sheets, and the skill colour it carries. */
   className?: string;
@@ -18,6 +18,7 @@ export function PhoneSheet({ label, title, head, large, onLarge, onClose, classN
   large: boolean;
   onLarge: (large: boolean) => void;
   onClose: () => void;
+  onKeyDown?: KeyboardEventHandler<HTMLElement>;
   children: ReactNode;
 }) {
   const box = useRef<HTMLElement>(null);
@@ -73,7 +74,7 @@ export function PhoneSheet({ label, title, head, large, onLarge, onClose, classN
     <div className={`phone-sheet-layer${className ? ` ${className}` : ""}`} data-color={color} data-large={large || undefined}>
       <div className="phone-sheet-scrim" ref={scrim} onClick={shut} />
       <Trap>
-      <section className="phone-sheet" ref={box} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}>
+      <section className="phone-sheet" ref={box} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} onKeyDown={onKeyDown}>
         <div className="sheet-top">
           <button className="sheet-grab" aria-label={large ? "Shrink sheet" : "Expand sheet"} onClick={() => onLarge(!large)}><i /></button>
           <div className="sheet-head">

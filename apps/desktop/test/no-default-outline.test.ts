@@ -36,7 +36,7 @@ function untagged(file: string) {
 }
 
 test("every 1px edge left names its job", () => {
-  expect([...untagged("styles.css"), ...untagged("retro.css")]).toEqual([]);
+  expect([...untagged("styles.css"), ...untagged("retro.css"), ...untagged("AnswerDrawing.css")]).toEqual([]);
 });
 
 // D448 (amends D369): a floating layer keeps its one deep shadow and gains the faint edge every raised

@@ -1,7 +1,8 @@
 import { History } from "../src/history";
 import { expect, setSystemTime, test } from "bun:test";
 import fc from "fast-check";
-import type { CardFull, ReviewEntry, SessionEnd, Today } from "../src/ore";
+import type { AnswerDrawing } from "../../../packages/core/src/answer-drawing";
+import type { CardFull, ReviewEntry, SessionEnd, Today, ore, oreWith } from "../src/ore";
 import type { Forget } from "../src/util";
 
 // A review session (review-session.ts) through what the screen calls, with no screen: when one rating becomes the
@@ -51,8 +52,13 @@ async function open(o: { queue?: ReviewEntry[]; first?: CardFull; quick?: boolea
     if (o.failReopen && args[0] === "session" && args[1] === "reopen") return Promise.reject(new Error("reopen refused"));
     if (args[0] === "card" && args[1] === "show" && o.deleted?.includes(args[2]!)) return Promise.reject(new Error(`no card matches "${args[2]}"`));
     if (!slow.has(args[0]!)) return Promise.resolve(answer(args));
-    return new Promise((ok, no) => waiting.push({ args, land: (v) => ok(answer(args, v)), fail: (why) => no(new Error(why)) }));
-  }) as never;
+    return new Promise<unknown>((ok, no) => waiting.push({ args, land: (v) => ok(answer(args, v)), fail: (why) => no(new Error(why)) }));
+  }) as typeof ore;
+  const piped: { stdin: string | null; args: string[] }[] = [];
+  const pipe: typeof oreWith = (stdin, ...args) => {
+    piped.push({ stdin, args });
+    return run(...args);
+  };
   /** Every step put on the app history, oldest first: what ⌘Z and ⇧⌘Z would run. `gone`: taken off it. */
   const steps: { name: string; undo?: () => Promise<unknown>; redo?: () => Promise<unknown>; gone?: boolean }[] = [];
   const said: string[] = [];
@@ -61,7 +67,7 @@ async function open(o: { queue?: ReviewEntry[]; first?: CardFull; quick?: boolea
   const offered: (() => void)[] = [];
   let closed = 0, logged = 0;
   let shown: { id: string; shown: string; answered?: boolean } | null = null;
-  const s = new ReviewSession<string>(!!o.quick, run);
+  const s = new ReviewSession<string>(!!o.quick, run, pipe);
   s.screen = {
     notify: (name, kind, undo, redo, show) => {
       const step: (typeof steps)[number] = { name, undo, redo };
@@ -79,7 +85,7 @@ async function open(o: { queue?: ReviewEntry[]; first?: CardFull; quick?: boolea
   const stop = o.begin === false ? () => {} : s.begin();
   await tick();
   return {
-    s, calls, waiting, steps, said, pressed, stop, offered,
+    s, calls, waiting, steps, said, pressed, stop, offered, piped,
     /** From here on every command goes through `r`, which says when it lands and what it answers. */
     route: (r: Route) => void (route = r),
     get closed() { return closed; },
@@ -100,6 +106,69 @@ test("it starts a session, reads today and what is due, and names the session in
   expect(t.ids()).toEqual(["b", "c"]);
   expect([t.s.done, t.s.reviewed, t.s.canUndo, t.s.busy]).toEqual([1, 1, true, false]);
   expect(t.steps.map((x) => x.name)).toEqual(["Rating"]);
+});
+
+test("skipping confidence sends no confidence, while an explicit pick is recorded", async () => {
+  const t = await open();
+  await t.rate("a");
+  expect(t.wrote("review a")[0]).not.toContain("--confidence");
+  await t.s.rate({ card: card("b"), rating: 4, answer: "written", conf: 2, grade: null, inHead: false, noteSeen: true });
+  expect(t.wrote("review b")[0]).toContain("--confidence=2");
+  expect(t.piped).toEqual([]);
+});
+
+const sketch = (): AnswerDrawing => ({ v: 1, marks: [{ kind: "pen", points: [[1, 2], [40, 72]] }] });
+
+test("one drawn answer keeps its text and drawing through Undo, Redo and closing Review", async () => {
+  for (const quick of [true, false]) {
+    const t = await open({ quick });
+    t.on("a", "both parts", true);
+    const drawing = sketch();
+    const answer = quick ? "" : "--my answer";
+    await t.s.rate({ card: card("a"), rating: 3, answer, drawing, grade: null, inHead: false, noteSeen: true });
+    expect(t.piped).toHaveLength(1);
+    const { stdin, args } = t.piped[0]!;
+    expect(stdin).toBe(JSON.stringify(drawing));
+    expect(args.slice(0, 2)).toEqual(["review", "a"]);
+    expect(args).toContain("--drawing");
+    expect(args).toContain("--rating=3");
+    expect(args).toContain("--session=S1");
+    expect(args.filter(a => a.startsWith("--answer="))).toEqual(answer ? ["--answer=--my answer"] : []);
+    expect(args.join(" ")).not.toMatch(/--in-head|--ai-|--confidence|marks/);
+    expect(t.ids()).toEqual(["b", "c"]);
+    drawing.marks.length = 0; // The history owns the snapshot from the press.
+    await t.steps[0]!.undo!();
+    expect(t.s.takeRestored("a")).toBe("both parts");
+    await t.steps[0]!.redo!();
+    expect(t.piped[1]).toEqual({ stdin, args });
+    t.stop();
+    await t.steps[0]!.undo!();
+    await t.steps[0]!.redo!();
+    expect(t.piped[2]).toEqual({ stdin, args: args.filter(x => !x.startsWith("--session=")) });
+  }
+});
+
+test("a failed drawn rating preserves both parts and can be retried once", async () => {
+  const t = await open({ slow: ["review"] });
+  let saves = 0;
+  const send = () => t.s.rate({ card: card("a"), rating: 2, conf: 1, answer: "slope", drawing: sketch(), grade: null, inHead: false, noteSeen: true, saved: () => { saves++; } });
+  const first = send();
+  await tick();
+  await send();
+  expect(t.waiting).toHaveLength(1);
+  t.waiting.shift()!.fail("No room");
+  await first;
+  expect(t.ids()).toEqual(["a", "b", "c"]);
+  expect(saves).toBe(0);
+  expect(t.said).toContain("error: No room");
+  const next = send();
+  await tick();
+  t.waiting.shift()!.land();
+  await next;
+  expect(t.piped.map(x => x.stdin)).toEqual([JSON.stringify(sketch()), JSON.stringify(sketch())]);
+  expect(t.piped[1]!.args).toContain("--confidence=1");
+  expect(t.steps).toHaveLength(1);
+  expect(saves).toBe(1);
 });
 
 // F2075
@@ -333,6 +402,51 @@ test("⌘Z then ⇧⌘Z pressed while a save is out go to the history in that or
   t.waiting[0]!.land();
   await tick(); await tick();
   expect(t.pressed).toEqual([undo, redo]);
+});
+
+test("Keep going only offers the exercises that reopening the review would actually bring up", async () => {
+  for (const [all, here] of [[3, 0], [0, 1], [3, 1]] as const) {
+    const t = await open({ begin: false, queue: [due("a")], today: today({ due: all }) });
+    t.s.source = "I";
+    const stop = t.s.begin();
+    await tick();
+    t.route(async (args, answer) => args[0] === "due" ? (here ? [due("b")] : []) : answer());
+    await t.rate("a");
+    await tick();
+    expect(t.s.end?.today.due).toBe(all); // Home still gets the whole day.
+    expect(t.s.end?.canContinue).toBe(here > 0);
+    expect(t.wrote("due").slice(1).some(a => a.includes("--source=I") && !a.includes("--early"))).toBe(true);
+    stop();
+  }
+});
+
+test("a source disappearing while the session ends never hides the receipt", async () => {
+  const t = await open({ begin: false, queue: [due("a")] });
+  t.s.source = "I";
+  const stop = t.s.begin();
+  await tick();
+  t.route(async (args, answer) => {
+    if (args[0] === "due") throw new Error("Source no longer available");
+    return answer();
+  });
+  await t.rate("a");
+  await tick();
+  expect(t.s.end?.session).toBe(receipt);
+  expect(t.s.end?.canContinue).toBe(false);
+  expect(t.closed).toBe(0);
+  stop();
+});
+
+test("Keep going after a Mac skill session reopens the whole day without a separate queue read", async () => {
+  const t = await open({ begin: false, queue: [due("a")] });
+  t.s.pick = ["s"];
+  const stop = t.s.begin();
+  await tick();
+  await t.rate("a");
+  await tick();
+  expect(t.s.end?.canContinue).toBe(true);
+  expect(t.wrote("due")).toHaveLength(1);
+  stop();
 });
 
 test("the last rating ends the session on the end screen, and ⌘Z there opens it again on that exercise", async () => {

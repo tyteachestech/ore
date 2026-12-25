@@ -2,7 +2,7 @@ import { HUNG } from "./reads";
 import { store as windowStore, type Store } from "./store";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { allOrNone, change, type Change } from "./change";
-import { ore, rereadLocal, type FeedData } from "./ore";
+import { ore, rereadLocal, type FeedData, type OpenedPost } from "./ore";
 import { count, errorText, singleFlight, useLibraryChanges, type Notify } from "./util";
 
 type Io<T> = {
@@ -271,27 +271,90 @@ export const shownPosts = (posts: FeedPost[], { view, show, kept, reading }: { v
 /** By feed: each feed, in his order, with its newest shown posts. */
 export const feedGroups = (feeds: FeedInfo[], shown: FeedPost[]) => feeds.map((f) => ({ feed: f, posts: shown.filter((p) => p.feed === f.url).slice(0, PER_GROUP) }));
 
-/** Leaving a post opened from the Feed (`previews`: the previews open, by id, with their titles): kept as a source if
- *  he highlighted or wrote in it, and said so; else dropped. Its note's last save lands first: one that failed keeps
- *  the preview and its draft, and leaving again retries. True once it is closed. */
-export async function closeFeedPost(previews: Map<string, string>, id: string, io: { notify: Notify; run: (...args: string[]) => Promise<unknown>; settle: (id: string) => Promise<boolean>; /** It became a source: the lists read again. */ kept: () => void }): Promise<boolean> {
-  const title = previews.get(id);
-  if (title === undefined) return false;
-  previews.delete(id);
+/** J and K follow the list on screen. Once his post leaves it, step to the nearest row still there. */
+export function postBeside(reading: string, by: 1 | -1, order: FeedPost[], before: FeedPost[]) {
+  const at = order.findIndex((p) => p.url === reading);
+  if (at >= 0) return order[at + by];
+  const was = before.findIndex((p) => p.url === reading);
+  if (was < 0) return;
+  const visible = new Map(order.map((p) => [p.url, p]));
+  for (let i = was + by; before[i]; i += by) {
+    const next = visible.get(before[i]!.url);
+    if (next) return next;
+  }
+}
+
+export type FeedPreview = { title: string; url?: string; closing?: Promise<boolean> };
+
+/** Opening the same post reuses its file until a close drops it. The Feed can still be showing
+ *  the row from before it had a preview id. A restored phone page can have only that id. */
+export function closingFeedPost(previews: Map<string, FeedPreview>, post: Pick<FeedPost, "url" | "preview">) {
+  for (const [id, p] of previews) if (p.closing && (id === post.preview || p.url === post.url)) return p.closing;
+}
+
+export type FeedOpening = { url: string; at: unknown };
+
+/** The Mac and phone decide when a second click or tap is a new request. Both wait
+ *  for the last close and protect any newer request for the very same preview. */
+export async function openFeedPost(post: FeedPost, io: {
+  previews: Map<string, FeedPreview>;
+  opening: { current: FeedOpening | null };
+  destination: { readonly current: unknown };
+  show: (id: string) => void;
+  notify: Notify;
+}) {
+  const { previews, opening, destination } = io;
+  const request = { url: post.url, at: destination.current };
+  opening.current = request;
   try {
-    if (!(await io.settle(id))) return previews.set(id, title), false;
+    const closing = closingFeedPost(previews, post);
+    if (closing) {
+      await closing;
+      if (opening.current !== request) return;
+      if (request.at !== destination.current) return void (opening.current = null);
+    }
+    const r = await ore<OpenedPost>("feed", "open", post.url);
+    const mine = opening.current === request;
+    if (mine) opening.current = null;
+    if (!mine || request.at !== destination.current) {
+      if (opening.current?.url !== post.url) discardFeedPost(previews, post.url, r);
+      return;
+    }
+    if (r.preview) previews.set(r.id, { title: r.title, url: post.url });
+    io.show(r.id);
+  } catch (e) {
+    if (opening.current === request) opening.current = null;
+    io.notify(errorText(e), "error");
+  }
+}
+
+/** Its answer arrived after he left. A new request might also arrive during this cleanup. */
+function discardFeedPost(previews: Map<string, FeedPreview>, url: string, post: OpenedPost) {
+  if (!post.preview || previews.has(post.id)) return;
+  const closing = ore("feed", "close", post.id).then(() => true, () => false).finally(() => previews.delete(post.id));
+  previews.set(post.id, { url, title: post.title, closing });
+}
+
+/** Leaving a post keeps it if he highlighted or wrote in it, else drops it. Its note's last save
+ *  lands first. A failed save or close keeps the preview and draft for the next leave. */
+export function closeFeedPost(previews: Map<string, FeedPreview>, id: string, io: { notify: Notify; run: (...args: string[]) => Promise<unknown>; settle: (id: string) => Promise<boolean>; /** It became a source: the lists read again. */ kept: () => void }): Promise<boolean> {
+  const preview = previews.get(id);
+  if (!preview || preview.closing) return Promise.resolve(false);
+  const close = async () => {
+    if (!(await io.settle(id))) return false;
     const r = (await io.run("feed", "close", id)) as { result: string };
     if (r.result === "kept") {
-      io.notify(`Kept “${title}” in your library`);
+      io.notify(`Kept “${preview.title}” in your library`);
       io.kept();
     }
+    previews.delete(id);
     return true;
-  } catch (e) {
-    // Still a preview: the next leave tries again, as one whose note has not saved does.
-    previews.set(id, title);
+  };
+  preview.closing = close().catch((e) => {
     io.notify(errorText(e), "error");
     return false;
-  }
+  }).finally(() => { delete preview.closing; });
+  return preview.closing;
 }
 
 /** What a change to the feeds themselves needs of its screen: the data it shows, and a read of it again. */

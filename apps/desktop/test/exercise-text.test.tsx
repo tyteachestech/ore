@@ -31,8 +31,17 @@ test("an exercise's math, code and source images are drawn; plain text stays as 
   expect(html("See [MDN on `Promise.all`](https://developer.mozilla.org/x)", true)).toBe("See MDN on <code>Promise.all</code>");
 });
 
+test("an exercise button keeps each formula in its name, including a block", () => {
+  const text = "Compare **$x^2$** and\n\n$$\ny^2\n$$";
+  const row = renderToStaticMarkup(<ExerciseText text={text} inline="button" />);
+  expect(row).toContain('aria-label="x^2"');
+  expect(row).toContain('aria-label="y^2"');
+  expect(row).toContain('class="katex"');
+  expect(html(text)).not.toContain('aria-label="x^2"');
+});
+
 test("every place an exercise's question or answer is shown draws it with ExerciseText", () => {
-  for (const f of ["Review.tsx", "SkillPage.tsx", "Home.tsx"]) {
+  for (const f of ["Review.tsx", "SkillPage.tsx", "Home.tsx", "Exercises.tsx"]) {
     const src = readFileSync(join(import.meta.dir, "../src", f), "utf8");
     expect({ f, raw: src.match(/\{[\w.?]+\.(question|answer)\}\s*</g) }).toEqual({ f, raw: null });
   }

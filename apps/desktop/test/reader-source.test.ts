@@ -157,6 +157,7 @@ test("Try again checks the folder once before reopening, even when another wake 
   await tick();
   expect(scanned).toBe(0);
   await s.answer(0, new Error("still downloading"));
+  expect(s.changes()).toBe(0);
   s.open("book", 1);
   await tick();
   expect(scanned).toBe(1);
@@ -165,6 +166,8 @@ test("Try again checks the folder once before reopening, even when another wake 
   await tick();
   await s.answer(2, book());
   expect(scanned).toBe(1);
+  // F-new-phone-reader-return-warning. A row refresh cannot resolve the list's warning.
+  expect(s.changes()).toBe(1);
   expect(s.doc()?.body).toBe("First chapter");
 });
 

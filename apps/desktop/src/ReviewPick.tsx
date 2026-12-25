@@ -1,5 +1,5 @@
 import { Check } from "./icons";
-import { Gem } from "./Gem";
+import { Gem, nearlyCutToday } from "./Gem";
 import { Hint } from "./Hint";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { SkillIcon } from "./IconPicker";
@@ -41,7 +41,7 @@ export const pickerSkills = (today: Today | null, skills: Skill[], loading: bool
 export const dueSkills = (today: Today, skills: Skill[]) => [
   ...today.skills
     .filter((x) => x.due > 0)
-    .flatMap((x) => skills.filter((s) => s.id === x.skill && !s.archived).map((s) => ({ skill: s, due: x.due, near: x.ready_today ?? 0, loose: x.win_back ?? 0 })))
+    .flatMap((x) => skills.filter((s) => s.id === x.skill && !s.archived).map((s) => ({ skill: s, due: x.due, near: nearlyCutToday(x), loose: x.win_back ?? 0 })))
     // Focus first, then Normal, then Light (D173), most due first within each.
     .sort((a, b) => (a.skill.priority ?? "P2").localeCompare(b.skill.priority ?? "P2") || b.due - a.due),
   ...(today.no_skill_due > 0 ? [{ skill: { id: NO_SKILL, name: "No skill", color: "gray" } as Skill, due: today.no_skill_due, near: 0, loose: 0 }] : []),
@@ -122,17 +122,18 @@ export function ReviewPick({ today, skills, onStart, onClose }: {
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && letDown(box.current, onClose)}>
       <Trap>
       <div ref={box} className="panel review-pick" role="dialog" aria-modal="true" aria-label="What to review" tabIndex={-1} onKeyDown={onKey}>
+        {/* WebKit skips implicit button stops with plain Tab. This dialog has only buttons. */}
         <div className="review-pick-head">
           <h2>What to review</h2>
           {rows.length > 1 && (
-            <button className="pick-all" onClick={() => setOn(all ? new Set() : new Set(ids))}>
+            <button tabIndex={0} className="pick-all" onClick={() => setOn(all ? new Set() : new Set(ids))}>
               {all ? "Deselect all" : "Select all"}
             </button>
           )}
         </div>
         <div className="pick-list" ref={more}>
           {rows.map(({ skill: s, due, near, loose }) => (
-            <button key={s.id} className="pick-row" role="checkbox" aria-checked={on.has(s.id)} onClick={(e) => toggle(s.id, e.altKey)}>
+            <button tabIndex={0} key={s.id} className="pick-row" role="checkbox" aria-checked={on.has(s.id)} onClick={(e) => toggle(s.id, e.altKey)}>
               <Hint through side="left" off={PHONE || rows.length < 2} text={on.size === 1 && on.has(s.id) ? "Option-click to select all" : "Option-click to select only this skill"}>
                 <span className="pick-choice">
                   <span className="pick-box" aria-hidden="true">
@@ -157,7 +158,7 @@ export function ReviewPick({ today, skills, onStart, onClose }: {
           ))}
         </div>
         <div className="review-pick-foot">
-          <button className="pill-btn home-go" data-color="green" disabled={!picked.length} onClick={start}>
+          <button tabIndex={0} className="pill-btn home-go" data-color="green" disabled={!picked.length} onClick={start}>
             {picked.length ? "Start review" : "Pick a skill"}
             {picked.length > 0 && <kbd>↵</kbd>}
           </button>

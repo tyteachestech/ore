@@ -6,6 +6,7 @@ import { openIndex, syncIndex } from "../src/db.ts";
 import { addSnippet } from "../src/ingest/index.ts";
 import { appendReview, appendUndo, lineId, readReviews, reviewLogFiles, type FsrsState, type Review } from "../src/reviews.ts";
 import { emptyState, nextState, replay, zoneOf } from "../src/scheduler.ts";
+import { retentionMetric } from "../src/stats.ts";
 import { recordReview } from "../src/study.ts";
 import { tempLibrary } from "./helpers.ts";
 
@@ -103,6 +104,30 @@ test("a review saved before zones were (no `tz`) replays as it always did, by UT
   const now = rate(steps);
   expect(now.state.due).toBe(new Date(steps[1]![0].getTime() + now.state.scheduled_days * 86_400_000).toISOString());
   expect(now.state.last_review).toBe(steps[1]![0].toISOString());
+});
+
+// F-new-retention-saved-day. The same exercise can be reviewed before the
+// due hour but still on the due day. Travelling later cannot change that.
+test("retention compares both dates on the clock saved by the later rating", () => {
+  function pair(zone: string, hour: string, minutesBefore: number, tagged = true) {
+    const first = at(zone, `2026-01-20T${hour}:00`);
+    const due = rate([[first, 3]]).state.due;
+    const second = new Date(Date.parse(due) - minutesBefore * 60_000);
+    return rate([[first, 3], [second, 3]], tagged).log;
+  }
+  const sameDay = pair("America/Los_Angeles", "17:05", 90); // 15:35 and 17:05 cross UTC midnight
+  sameDay[0]!.tz = 0; // first review made elsewhere
+  const dayBefore = pair("Asia/Kolkata", "00:05", 15); // 23:50 and 00:05 share a UTC date
+  const midnight = pair("UTC", "00:00", 1);
+  const old = pair("America/Los_Angeles", "17:05", 90, false);
+  for (const reader of ["UTC", "America/Los_Angeles", "Asia/Kolkata"]) {
+    process.env.TZ = reader;
+    expect(retentionMetric(sameDay).n).toBe(1);
+    expect(retentionMetric(dayBefore).n).toBe(0);
+    expect(retentionMetric(midnight).n).toBe(0);
+    // Older reviews had no saved zone. Keep their existing local-day rule.
+    expect(retentionMetric(old).n).toBe(reader === "UTC" ? 0 : 1);
+  }
 });
 
 // F1948

@@ -43,11 +43,21 @@ iCloud Drive stays a way to sync. Ore Sync is free up to 1 GB of library per per
 2. If the base is the current version, the object accepts it, adds a version and tells every connected device.
 3. If not, another device wrote first. The object refuses and returns the current version, and the device merges (Conflicts) and sends again.
 
+### Moving a file in Finder
+
+If a move or edit fails to upload, keep the new file on the device that made the change. Keep the old file visible on other devices. Make room or resolve the blocked path, then sync again. The old path can disappear once its replacement is available. A deletion on its own still syncs. A new name plus different contents can also be an unrelated addition and deletion. In that case the deletion may have to wait.
+
+- **Sending.** Check the folder, the original set of ten or more files and the proposed changes again before sending removals. Before counting new files as survivors, check for loss of the originals during the final upload. Confirm any changed paths again after the reply. Save the proposed versions and fingerprints locally so that a lost reply followed by Finder Undo cannot remove both names.
+- **Publishing.** A service advertising `canReplace` can publish the removals and new sealed bytes in one transaction. Check the versions of every source and destination and the total space needed after replacing them. Stage the bytes and check again at commit. A stale version, failed upload or quota refusal leaves the set unpublished. Other edits to existing files can still sync. The server sees opaque IDs, versions and sizes. New paths and text stay inside the sealed bytes.
+- **Receiving.** Try new files before removing old copies. Keep a blocked removal pending through a restart. On the phone, wait for the disk save before retiring independent old names. When a path overlaps the old file or its parent folder, the Mac opens the incoming bytes and moves the unchanged originals aside locally. On failure, it puts them back where the names are still free. If an editor writes to a displaced file and its name is taken, the Mac keeps the edited file in `.ore/conflicts`. The sync result gives its local path in `savedEdits`. On the next sync it checks interrupted moves against the device’s history before asking the server, even offline. A surviving original under a differently spelled parent counts toward the ten-file safeguard only if its identity on disk still matches. The iPhone can save two names differing only in case side by side on its [local filesystem](https://developer.apple.com/library/archive/documentation/FileManagement/Conceptual/APFS_Guide/FAQ/FAQ.html). It keeps the old names until the new files are on disk. The service orders removals before the new names inside the single commit so older receivers can also apply changes of case.
+- **Compatibility.** The service accepts existing clients. A new client with an older service uploads distinct destinations first and checks that they remain available. Both names may briefly appear. Until the source removal succeeds, the sender remembers an uploaded destination, even across a refusal and restart. Removing the apparent duplicate on another device during that move leaves the sender’s edit available. A later change on the other device or an intentional deletion after the move still applies. Ambiguous removals can wait for extra space. If paths overlap, use a distinct intermediate name and finish syncing before renaming it again. The same fallback applies outside the request limits of 128 file entries including removals and 100 MB of sealed data. The entry limit keeps the URL within the transport budget. The size limit matches a normal upload. Revisit if large moves regularly need more than one request.
+- **Release order.** Update the service before the devices to enable the transaction. Older senders can still remove the original first until they update. Replaced versions remain subject to the normal history limits. A move has no effect on the rules for a missing library below.
+
 ### Encryption
 - One random 256-bit library key, made on the first device that turns Ore Sync on.
 - On the Mac, Settings › Ore Cloud › Recovery code › Show displays the active key. Keep it on paper or in a password manager. Type or paste it on the iPhone, which saves it in the device's Keychain. Losing both the code and every device holding a copy makes the synced library unreadable.
 - Each file is encrypted with AES-256-GCM through WebCrypto (in WebKit on both devices and in Bun), with no new dependency.
-- The file id is an HMAC of its path under the library key, so the server never sees names. A rename is a delete and an add.
+- The file id is an HMAC of its path under the library key, so the server never sees names. A rename changes the file ID. The old and new paths are separate entries.
 
 ### Conflicts
 Ore merges on the device, where the words can be read, from three versions: the base both devices started from (fetched from the server, which keeps old versions, so a device keeps only each file's version number and fingerprint), and the two edits.
@@ -62,7 +72,8 @@ To reconcile a note, open Settings › Ore Cloud › Note history on the device 
 ### Restore
 The server keeps every replaced or deleted version for 30 days, so a sync that deleted or replaced the wrong thing is put right from the Mac:
 - `ore sync restore` lists what a sync replaced or deleted, newest first: when, the file's path and the version's name. The path comes from this Mac's own sync history, since the server holds no names; a file this Mac never synced is not listed.
-- `ore sync restore <name>` writes that version back into the library. `ore sync restore --deleted` brings back the newest version of every file that is gone, and never writes over a file that is there.
+- `ore sync restore <version>` writes that version at its original path. It can replace an existing file without the preview used for local note history.
+- `ore sync restore --deleted` takes the newest listed version of each path marked deleted. It skips paths where a local file exists.
 - A restore is an ordinary edit: the next sync sends it to the other devices. It holds sync's lock, refuses a version the server no longer lists and one whose sealed path is another file's, and leaves a file that changed meanwhile.
 - A copy a device set aside (Conflicts) is not on the server: it is in that device's `.ore/conflicts/`.
 

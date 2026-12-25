@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { statSync } from "node:fs";
 import { z } from "zod";
 import { appendJsonl, deviceLog, fileStamp, historyFiles, readJsonl } from "./fsutil.ts";
+import { AnswerDrawingSchema } from "./answer-drawing.ts";
 import { AiStamp } from "./items.ts";
 import { paths, type Library } from "./library.ts";
 
@@ -23,7 +24,8 @@ export const ReviewSchema = z.object({
   ts: z.string(),
   card: z.string(),
   session: z.string().optional(),
-  confidence: z.number().int().min(1).max(3),
+  confidence: z.number().int().min(1).max(3).optional(),
+  drawing: AnswerDrawingSchema.optional(),
   answer: z.string().optional(),
   ai_rating: z.number().int().min(1).max(4).optional(),
   ai: AiStamp.optional(), // who suggested ai_rating: vendor, model, prompt version
@@ -34,13 +36,32 @@ export const ReviewSchema = z.object({
   state_after: FsrsStateSchema,
   finishing: z.boolean().optional(),
   variant: z.string().optional(), // the remixed version shown (D66); absent for the original
-  question_hash: z.string().optional(), // wording at the time of a written answer, for Then and now
+  question_hash: z.string().optional(), // verify the wording for past answers and Then and now
   in_head: z.boolean().optional(), // an Explain card answered in his head, self-marked (D68)
   cued: z.number().int().min(1).max(2).optional(), // how many hints he took before answering (D358)
   retried: z.boolean().optional(), // a typed Fact that did not match on the first Check and got its second try (D372)
   tz: z.number().int().min(-900).max(900).optional(), // his clock at the review, minutes ahead of UTC: the days since the last review are counted on it (D419)
-});
+}).refine((r) => !r.drawing || (r.ai_rating === undefined && r.ai === undefined && !r.in_head),
+  "A drawn answer cannot have an AI grade or an in-head rating.");
 export type Review = z.infer<typeof ReviewSchema>;
+
+/** An old log can replay a rating even if its optional text is unusable. A drawing
+ *  can carry part of the answer, so its words alone cannot stand in for it. */
+export function hasTypedAnswer(r: Review): r is Review & { answer: string } {
+  return !r.in_head && !r.drawing && typeof r.answer === "string" && !!r.answer.trim();
+}
+
+export function hasAiRating(r: Review): r is Review & { ai_rating: number } {
+  return r.ai_rating === 1 || r.ai_rating === 2 || r.ai_rating === 3 || r.ai_rating === 4;
+}
+
+/** D66 and D68 use the same two passes. A miss on any version resets them.
+ *  Otherwise only a review of the original changes the count. */
+export function originalPasses(previous: number, r: Review): number {
+  if (r.rating === 1) return 0;
+  if (r.variant) return previous;
+  return r.rating >= 3 ? previous + 1 : 0;
+}
 
 /** A taken-back review (`ore review --undo`): appended, so the log is never rewritten (a synced
  *  folder would turn a rewrite racing another device's append into a conflicted copy). `of` names the one

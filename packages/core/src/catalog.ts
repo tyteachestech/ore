@@ -9,7 +9,7 @@ import {
 import { openDb } from "./db.ts";
 import { diskStampOf, errorLine, latestRevs } from "./fsutil.ts";
 import { courseCoverFile, thumbnailFile } from "./ingest/thumbnail.ts";
-import { findItem, itemFolders, oncePerId, readItemDir, sourceFile, sourceWaiting, unavailableOriginals, wordCount, type Item } from "./items.ts";
+import { findItem, oncePerId, readItemDir, scanItemFolders, sourceFile, sourceWaiting, unavailableOriginals, wordCount, type Item } from "./items.ts";
 import { paths, type Library } from "./library.ts";
 import { readNotes } from "./notes.ts";
 import { linkLines } from "./links.ts";
@@ -92,13 +92,16 @@ export function documentDiskStamp(stamp: string): string | undefined {
 
 /** Both lists use one walk. A missing, busy or damaged index never makes the files inaccessible. */
 export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceRow[] {
-  let db: Database | undefined;
+  let db: Database | undefined, before: ReturnType<typeof previous> | undefined;
   try {
-    let before: ReturnType<typeof previous> | undefined;
-    try {
-      db = openDb(lib, 30);
-      before = previous(db, lib);
-    } catch { /* no usable cache */ }
+    db = openDb(lib, 30);
+    before = previous(db, lib);
+  } catch { /* no usable cache */ }
+  try { return walk(true); }
+  finally { db?.close(); }
+
+  function walk(recheck: boolean): SourceRow[] {
+    const priorWarnings = unavailable.length;
     const readError = (dir: string, e: unknown) => (e as { code?: string } | null)?.code === "EBUSY"
       ? errorLine(e) : `Couldn’t read ${relative(lib.root, dir)}/doc.md or its notes. ${errorLine(e)}`;
     const remaining = new Set(before?.rows.keys());
@@ -125,7 +128,7 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
     // A library that had sources and has no items folder has lost it (moved, a restore half done, a disk not there):
     // its sources are not available, which is not the same as none. Saved as none, the list said so (F2167).
     if ((before?.folders || before?.rows.size) && !existsSync(paths.items(lib))) lost(new Error("The items folder is missing from your library. Put it back, or restore it from the library’s history."), paths.items(lib));
-    const folders = itemFolders(lib, lost);
+    const { folders, moved } = scanItemFolders(lib, lost, () => { complete = false; });
     for (const dir of folders) {
       const known = before?.rows.get(dir);
       let item: Item | undefined;
@@ -252,16 +255,21 @@ export function sourceCatalog(lib: Library, unavailable: string[] = []): SourceR
         changed.set(row, "");
       }
     });
+    const writes: (Stored & { id: string })[] = [];
+    if (complete && before) for (const [row, stamp] of changed) {
+      const known = before.rows.get(row.dir), data = encode(lib, row);
+      if (known?.stamp !== stamp || known.data !== data) writes.push({ dir: row.dir, id: row.meta.id, stamp, data });
+    }
+    if (moved()) {
+      if (!recheck) return selected; // Still moving. Leave the last complete list intact.
+      unavailable.length = priorWarnings;
+      return walk(false);
+    }
     if (complete && db && before) {
-      const writes: (Stored & { id: string })[] = [];
-      for (const [row, stamp] of changed) {
-        const known = before.rows.get(row.dir), data = encode(lib, row);
-        if (known?.stamp !== stamp || known.data !== data) writes.push({ dir: row.dir, id: row.meta.id, stamp, data });
-      }
       // Even an unchanged complete list supersedes a targeted read still
       // in flight. Only the generation changes on that path.
       try { saveListing(db, lib, before.rev, writes, [...remaining], !before.saved, folders.length); } catch { /* a later read can cache it */ }
     }
     return selected;
-  } finally { db?.close(); }
+  }
 }

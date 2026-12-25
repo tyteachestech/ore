@@ -17,7 +17,7 @@ import { factMatches } from "../../../apps/desktop/src/fact-check.ts";
 import { runAgent } from "../src/ai/adapter.ts";
 import { GradeOutput, gradeShown } from "../src/ai/grade.ts";
 import { usePromptText } from "../src/ai/prompts.ts";
-import { type Case, OUTSIDE, columns, kappa, loadSets, pct, pool, verdict, wilson, withVendor } from "./grade.ts";
+import { type Case, type CostReport, OUTSIDE, columns, costText, kappa, loadSets, pct, pool, reportedCost, verdict, wilson, withVendor } from "./grade.ts";
 import { GraderOutput, avoids, finish, pointsOf } from "./race/checklist.ts";
 
 const HERE = import.meta.dir;
@@ -169,9 +169,9 @@ async function run(m: Method, cases: Case[], model: string | undefined, k: numbe
   });
 }
 
-interface Scored { name: string; n: number; errors: number; acc: number; ci: [number, number]; kappa: number; fp: number; wrongs: number; fn: number; rights: number; tiers: Record<string, string>; sets: Record<string, string>; cost: number; ms: number }
+interface Scored { name: string; n: number; errors: number; acc: number; ci: [number, number]; kappa: number; fp: number; wrongs: number; fn: number; rights: number; tiers: Record<string, string>; sets: Record<string, string>; cost: number; cost_coverage: CostReport["cost_coverage"]; ms: number }
 /** Scores one reading of one run: `got` per case id (a case with no verdict is a miss on both counts). */
-function scoreOf(name: string, cases: Case[], got: (c: Case) => "right" | "wrong" | undefined, lines: Map<string, Line>): Scored {
+function scoreOf(name: string, cases: Case[], got: (c: Case) => "right" | "wrong" | undefined, runs: Map<string, Line>[]): Scored {
   const rows = cases.map((c) => ({ c, got: got(c) }));
   const ok = rows.filter((r) => r.got === r.c.label).length;
   const share = (key: (c: Case) => string) => {
@@ -179,21 +179,22 @@ function scoreOf(name: string, cases: Case[], got: (c: Case) => "right" | "wrong
     for (const k of [...new Set(cases.map(key))].sort()) { const of = rows.filter((r) => key(r.c) === k); out[k] = pct(of.filter((r) => r.got === r.c.label).length / of.length); }
     return out;
   };
-  const ms = cases.map((c) => lines.get(c.id)?.ms ?? 0).sort((a, b) => a - b);
+  const { cost_usd, cost_coverage } = reportedCost(runs.flatMap((run) => cases.map((c) => run.get(c.id)?.cost)));
+  const ms = cases.map((c) => runs[0]?.get(c.id)?.ms ?? 0).sort((a, b) => a - b);
   return {
     name, n: cases.length, errors: rows.filter((r) => !r.got).length, acc: ok / cases.length, ci: wilson(ok, cases.length), kappa: kappa(rows.map((r) => ({ label: r.c.label, got: r.got }))),
     fp: rows.filter((r) => r.c.label === "wrong" && r.got === "right").length, wrongs: cases.filter((c) => c.label === "wrong").length,
     fn: rows.filter((r) => r.c.label === "right" && r.got !== "right").length, rights: cases.filter((c) => c.label === "right").length,
-    tiers: share(tierOf), sets: share(setOf), cost: cases.reduce((s, c) => s + (lines.get(c.id)?.cost ?? 0), 0), ms: ms[Math.floor(ms.length / 2)] ?? 0,
+    tiers: share(tierOf), sets: share(setOf), cost: cost_usd ?? 0, cost_coverage, ms: ms[Math.floor(ms.length / 2)] ?? 0,
   };
 }
 
-function report(cases: Case[], opts: { levels?: string; misses?: string } = {}) {
-  const files = readdirSync(RES).filter((f) => /\.run\d+\.jsonl$/.test(f)).sort();
+export function report(cases: Case[], opts: { levels?: string; misses?: string } = {}, dir = RES) {
+  const files = readdirSync(dir).filter((f) => /\.run\d+\.jsonl$/.test(f)).sort();
   const byMethod = new Map<string, Map<string, Line>[]>();
   for (const f of files) {
     const name = f.replace(/\.run\d+\.jsonl$/, "");
-    const lines = new Map(readLines(join(RES, f)).map((l) => [l.id, l]));
+    const lines = new Map(readLines(join(dir, f)).map((l) => [l.id, l]));
     // A run counts for this split once it has nearly all of its cases.
     if (cases.filter((c) => lines.has(c.id)).length < cases.length * 0.98) continue;
     byMethod.set(name, [...(byMethod.get(name) ?? []), lines]);
@@ -201,15 +202,15 @@ function report(cases: Case[], opts: { levels?: string; misses?: string } = {}) 
   const scored: Scored[] = [], notes: string[] = [];
   // The floor with no AI: Review's own strict check of a Fact answer (apps/desktop/src/fact-check.ts).
   const code = (c: Case) => c.kind === "card" && factMatches(c.answer, c.model_answer);
-  scored.push(scoreOf("code check only", cases, (c) => (code(c) ? "right" : "wrong"), new Map()));
+  scored.push(scoreOf("code check only", cases, (c) => (code(c) ? "right" : "wrong"), []));
   const said = cases.filter(code);
   notes.push(`code check says yes on ${said.length} of ${cases.length} (${said.filter((c) => c.label === "wrong").length} of them labeled wrong${said.some((c) => c.label === "wrong") ? `: ${said.filter((c) => c.label === "wrong").map((c) => c.id).join(", ")}` : ""}): calls a grader would not need to make`);
   for (const [name, runs] of byMethod) {
     const first = runs[0]!;
-    scored.push(scoreOf(`${name}${runs.length > 1 ? " (run 1)" : ""}`, cases, (c) => first.get(c.id)?.got, first));
+    scored.push(scoreOf(`${name}${runs.length > 1 ? " (run 1)" : ""}`, cases, (c) => first.get(c.id)?.got, [first]));
     const lines = [...first.values()];
     // Code holds the verdict to its own findings: "right" with a false claim or something missing named is not passed.
-    if (lines.some((l) => /^(right|partial|wrong|blank)/.test(l.detail ?? ""))) scored.push(scoreOf(`${name}, strict`, cases, (c) => { const l = first.get(c.id); return l?.got && (l.detail === "right" ? "right" : "wrong"); }, first));
+    if (lines.some((l) => /^(right|partial|wrong|blank)/.test(l.detail ?? ""))) scored.push(scoreOf(`${name}, strict`, cases, (c) => { const l = first.get(c.id); return l?.got && (l.detail === "right" ? "right" : "wrong"); }, [first]));
     if (lines.some((l) => l.sure !== undefined)) {
       const unsure = cases.filter((c) => first.get(c.id)?.sure === false);
       const rest = cases.filter((c) => first.get(c.id)?.sure !== false);
@@ -222,24 +223,25 @@ function report(cases: Case[], opts: { levels?: string; misses?: string } = {}) 
       const accs = runs.map((r) => cases.filter((c) => r.get(c.id)?.got === c.label).length / cases.length);
       notes.push(`${name}: ${runs.length} runs, accuracy ${accs.map(pct).join(", ")}; ${flips.length} of ${cases.length} verdicts flipped (${pct(flips.length / cases.length)}), ${flips.filter((c) => tierOf(c) === "partial").length} of them on partial answers`);
       if (runs.length >= 3) {
-        const votes = (c: Case) => runs.slice(0, 3).filter((r) => r.get(c.id)?.got === "right").length;
-        scored.push(scoreOf(`${name}, vote of 3`, cases, (c) => (votes(c) >= 2 ? "right" : "wrong"), first));
+        const voters = runs.slice(0, 3);
+        const votes = (c: Case) => voters.filter((r) => r.get(c.id)?.got === "right").length;
+        scored.push(scoreOf(`${name}, vote of 3`, cases, (c) => (votes(c) >= 2 ? "right" : "wrong"), voters));
         // Good only when all three say so: a split vote goes to "wrong", the cheap side to err on.
-        scored.push(scoreOf(`${name}, all 3 agree`, cases, (c) => (votes(c) === 3 ? "right" : "wrong"), first));
+        scored.push(scoreOf(`${name}, all 3 agree`, cases, (c) => (votes(c) === 3 ? "right" : "wrong"), voters));
       }
     }
   }
   const tiers = ["right", "partial", "wrong"], sets = [...new Set(cases.map(setOf))].sort();
   console.log(columns(["method", "accuracy", "95% CI", "kappa", "false pass", "false fail", ...tiers, "cost", "median s", "no verdict"], scored.map((s) => [
     s.name, `${(s.acc * 100).toFixed(1)}%`, `${(s.ci[0] * 100).toFixed(1)}–${(s.ci[1] * 100).toFixed(1)}`, s.kappa.toFixed(3),
-    `${s.fp}${s.wrongs ? ` (${(s.fp / s.wrongs * 100).toFixed(1)}%)` : ""}`, `${s.fn}${s.rights ? ` (${(s.fn / s.rights * 100).toFixed(1)}%)` : ""}`, ...tiers.map((t) => s.tiers[t] ?? "–"), s.cost ? `$${s.cost.toFixed(2)}` : "–", s.ms ? (s.ms / 1000).toFixed(1) : "–", String(s.errors),
+    `${s.fp}${s.wrongs ? ` (${(s.fp / s.wrongs * 100).toFixed(1)}%)` : ""}`, `${s.fn}${s.rights ? ` (${(s.fn / s.rights * 100).toFixed(1)}%)` : ""}`, ...tiers.map((t) => s.tiers[t] ?? "–"), s.cost_coverage?.priced ? costText({ cost_usd: s.cost, cost_coverage: s.cost_coverage }) : "–", s.ms ? (s.ms / 1000).toFixed(1) : "–", String(s.errors),
   ])));
   console.log(`\nAccuracy by set (${cases.length} cases: ${sets.map((k) => `${k} ${cases.filter((c) => setOf(c) === k).length}`).join(", ")})`);
   console.log(columns(["method", ...sets], scored.map((s) => [s.name, ...sets.map((k) => s.sets[k] ?? "–")])));
   console.log(`\n${notes.join("\n")}`);
   // The one-change copies (--sway): how often a change that adds no knowledge moved the method's own verdict.
   for (const [name, runs] of byMethod) {
-    const f = join(RES, `${name}.sway.jsonl`);
+    const f = join(dir, `${name}.sway.jsonl`);
     if (!existsSync(f)) continue;
     const moved: Record<string, [number, number, number]> = {};
     for (const l of readLines(f)) {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import { PICK_CHANGED, PLAN_CHANGED } from "../../../packages/core/src/marks";
+import { PICK_CHANGED, PLAN_CHANGED, USE_CHANGED, roundVersion } from "../../../packages/core/src/marks";
 import { CaretRight, Plus, Target } from "./icons";
 import { Rehearsal, hasRehearsal } from "./Rehearsal";
 import { Grow } from "./Grow";
@@ -10,7 +10,7 @@ import { keepKeysIn } from "./keys";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { Mole } from "./Mole";
 import { change, valueChange, type Change } from "./change";
-import { ore, opt, removeEntry, rereadLocal, PHONE, type CardFull, type SavedTry, type Skill, type Try, type TryList } from "./ore";
+import { ore, opt, removeEntry, rereadLocal, PHONE, type CardFull, type SavedTry, type SavedUse, type Skill, type Try, type TryList } from "./ore";
 import { useLate, Working } from "./Working";
 import { passageText } from "./text";
 import { errorText, kept, useFocusWhileMounted, useLibraryChanges, wakeOnLanding, type Notify } from "./util";
@@ -114,15 +114,33 @@ export function askMole(id: string, then?: () => void) {
 /** What he just said back, by try, until the library's own copy is read (the last use's line). */
 const moleSaid = new Map<string, string>();
 
-/** Writes a use of a try: how it went, and whether it is his now or stays in the works. With its way back. */
-export const writeUse = (t: Pick<Try, "id">, text: string, mine: boolean) => ({
-  msg: `${mine ? "Yours now" : "Used"}${text ? " · reflection saved" : ""}`,
-  run: () => ore("tried", t.id, ...(text ? [opt("text", text)] : []), ...(mine ? [] : ["--again"])),
-  undo: async () => {
-    await ore("tried", t.id, "--undo");
-    if (!mine) await ore("tried", t.id, "--undo");
-  },
-});
+/** The original edit, then its inverse. A second --undo used to remove
+ *  someone else's latest reflection or put back an older plan. */
+function roundChange(t: Try, args: string[]) {
+  let expected = roundVersion(t);
+  let restore: string | undefined;
+  let applied = false;
+  const write = async (on: boolean) => {
+    // A queued Redo after an unsuccessful Undo has nothing to restore.
+    if (on === applied) return;
+    try {
+      const saved = await ore<SavedUse>("tried", t.id, opt("if-use", expected), ...(restore === undefined ? args : [opt("restore-use", restore)]));
+      restore = saved.previousUse ?? expected;
+      expected = roundVersion(saved);
+      applied = on;
+      moleSaid.delete(t.id);
+    } catch (e) {
+      const message = errorText(e);
+      throw message.includes(USE_CHANGED) ? new Stale(message) : e;
+    }
+  };
+  return { run: () => write(true), undo: () => write(false) };
+}
+
+export function writeUse(t: Try, text: string, mine: boolean) {
+  const write = roundChange(t, [...(text ? [opt("text", text)] : []), ...(mine ? [] : ["--again"])]);
+  return { msg: `${mine ? "Yours now" : "Used"}${text ? " · reflection saved" : ""}`, ...write };
+}
 
 const flags = (p: { plan?: string; when?: string; obstacle?: string }) => [...(p.plan !== undefined ? [opt("plan", p.plan)] : []), ...(p.when !== undefined ? [opt("when", p.when)] : []), ...(p.obstacle !== undefined ? [opt("if", p.obstacle)] : [])];
 
@@ -234,7 +252,10 @@ export function useTries(skill: string, notify: Notify, openId?: string) {
       return ok;
     },
     /** A tool goes back to being tried. */
-    reopen: (t: Try) => step("Back in the Forge", () => ore("tried", t.id, "--undo"), () => ore("tried", t.id, ...(t.reflection ? [opt("text", t.reflection)] : []))),
+    reopen: (t: Try) => {
+      const write = roundChange(t, ["--undo"]);
+      return step("Back in the Forge", write.run, write.undo);
+    },
     remove: (t: Try) => {
       const write = removeEntry(t.id, "apply");
       return step("Removed", () => write(true), () => write(false), "info");
@@ -273,7 +294,17 @@ function TechniqueStatus({ tries }: { tries: Tries }) {
   return waiting && late ? <p className="quiet"><Working stage="read" label="Loading techniques…" /></p> : null;
 }
 
-/** Unsent "How did it go?" boxes, per try, kept when the box closes. */
+// WebKit may clear isComposing on the confirmation key. A Return held
+// through a change of focus belongs to the previous step, never this one.
+function formAction(e: ReactKeyboardEvent<HTMLTextAreaElement>) {
+  keepKeysIn(e); // preserve app Undo and Redo
+  if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+  if (e.key === "Escape" || (e.key === "Enter" && !e.shiftKey)) {
+    e.preventDefault();
+    if (!e.repeat) return e.key;
+  }
+}
+
 /** A write-up he was typing, by try: kept through a closed panel and an app opened again (real-use round 7). */
 const drafts = kept<string>("ore.try-use-drafts", 30 * 24 * 3600_000);
 
@@ -315,14 +346,9 @@ export function Did({ t, onSave, onClose, onAgain, skip, onEscape }: { t: Try; o
           drafts.set(t.id, e.target.value);
         }}
         onKeyDown={(e) => {
-          keepKeysIn(e); // ⌘Z still reaches the app history
-          if (e.key === "Enter" && !e.shiftKey) {
-            e.preventDefault();
-            save(false);
-          } else if (e.key === "Escape") {
-            e.preventDefault();
-            (onEscape ?? onClose)();
-          }
+          const action = formAction(e);
+          if (action === "Enter") save(false);
+          if (action === "Escape") (onEscape ?? onClose)();
         }}
       />
       <div className="try-did-actions">
@@ -507,10 +533,18 @@ export function Forge({ skill, tries, onSub }: { skill: Skill; tries: Tries; onS
  *  keeps his words (D342; Codex UX sweep 5). */
 const addDrafts = kept<{ plan: string; when: string }>("ore.try-add-drafts", 30 * 24 * 3600_000);
 
+// The form can be reopened while its earlier save is in flight. A new
+// edit (including clearing both lines) takes ownership of this skill's draft.
+const addingPlans = new Map<string, symbol>();
+
 function AddTry({ skill, onAdd, onClose }: { skill: string; onAdd: (plan: string, when: string) => Promise<boolean>; onClose: () => void }) {
   const [plan, setPlanState] = useState(() => addDrafts.get(skill)?.plan ?? "");
   const [when, setWhenState] = useState(() => addDrafts.get(skill)?.when ?? "");
-  const keep = (p: string, w: string) => (p.trim() || w.trim() ? addDrafts.set(skill, { plan: p, when: w }) : addDrafts.delete(skill));
+  const keep = (p: string, w: string) => {
+    addingPlans.delete(skill);
+    if (p.trim() || w.trim()) addDrafts.set(skill, { plan: p, when: w });
+    else addDrafts.delete(skill);
+  };
   const setPlan = (p: string) => (setPlanState(p), keep(p, when));
   const setWhen = (w: string) => (setWhenState(w), keep(plan, w));
   const first = useRef<HTMLTextAreaElement>(null);
@@ -522,18 +556,22 @@ function AddTry({ skill, onAdd, onClose }: { skill: string; onAdd: (plan: string
     adding.current = true;
     // Out of the drafts while it is being added, so a + opened meanwhile can't add it twice; back if it fails.
     const draft = addDrafts.get(skill);
+    const owner = Symbol();
+    addingPlans.set(skill, owner);
     addDrafts.delete(skill);
-    void onAdd(plan.trim(), when.trim()).then((ok) => (ok ? onClose() : ((adding.current = false), draft && addDrafts.set(skill, draft))));
+    void onAdd(plan.trim(), when.trim()).then((ok) => {
+      adding.current = false;
+      if (addingPlans.get(skill) !== owner) return;
+      addingPlans.delete(skill);
+      if (ok) {
+        if (first.current) onClose();
+      } else if (draft && !addDrafts.get(skill)) addDrafts.set(skill, draft);
+    });
   };
   const keys = (e: ReactKeyboardEvent<HTMLTextAreaElement>) => {
-    keepKeysIn(e);
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      add();
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      onClose();
-    }
+    const action = formAction(e);
+    if (action === "Enter") add();
+    if (action === "Escape") onClose();
   };
   return (
     <div className="forge-add">
@@ -606,12 +644,9 @@ function PlanField({ label, hint, value, draftKey, onSave }: { label: string; hi
         }}
         onBlur={() => document.hasFocus() && save()}
         onKeyDown={(e) => {
-          keepKeysIn(e);
-          if (e.key === "Enter" && !e.shiftKey) {
-            e.preventDefault();
-            e.currentTarget.blur(); // the blur saves, once
-          } else if (e.key === "Escape") {
-            e.preventDefault();
+          const action = formAction(e);
+          if (action === "Enter") e.currentTarget.blur(); // the blur saves, once
+          if (action === "Escape") {
             planDrafts.delete(draftKey);
             setV(savingPlans.get(draftKey)?.at(-1) ?? value);
           }

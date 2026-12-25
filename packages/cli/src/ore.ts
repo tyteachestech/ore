@@ -61,7 +61,8 @@ async function main(argv: string[]): Promise<number> {
   // On macOS an ordinary filename can be cloud-only. A display command must not wait for a
   // download on another source. This is the CLI process's policy only (Darwin sys/resource.h).
   // Explicit imports, sync, writes and other tools keep their normal download behavior.
-  const display = ["ls", "show", "excerpt", "questions", "tries", "backlinks", "search", "today", "due", "stats"].includes(name)
+  const answerRead = name === "review" && (values["show-answer"] !== undefined || values["show-drawing"] !== undefined);
+  const display = answerRead || ["ls", "show", "excerpt", "questions", "tries", "backlinks", "search", "today", "due", "stats"].includes(name)
     || (!positionals.length && (name === "skills" || (name === "feed" && !values.refresh)));
   if (display && process.platform === "darwin") {
     const { dlopen } = await import("bun:ffi");
@@ -75,7 +76,7 @@ async function main(argv: string[]): Promise<number> {
   const out = await cmd.run(positionals, values as Record<string, unknown>);
   // Library history (D5): best effort. Moving through Search results never changes the library.
   // A sync settings or history read must leave the library alone, including its hidden files.
-  if (name !== "excerpt" && !values.cached && !(name === "sync" && positionals.length)) {
+  if (!answerRead && name !== "excerpt" && !values.cached && !((name === "sync" || name === "snapshot") && positionals.length)) {
     try {
       const lib = openLibrary();
       refreshAgents(lib); // an old library gets today's rules for agents (F814), before the snapshot records them

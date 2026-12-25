@@ -43,6 +43,9 @@ export function readerSource(io: {
           return;
         }
         if (at !== generation) return;
+        // Recheck the list as well. Stamping this source as opened updates only
+        // its row, which cannot tell whether other files still need a warning.
+        page.changed();
       }
       // A write to it from anywhere (the lists' filing, the terminal's `ore`) reads its row again once it lands:
       // followed from before the read, so one that settles while it is out is read again too.

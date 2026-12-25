@@ -491,6 +491,44 @@ journey("search while reading (D219): ⌘F names what it finds in; Collected has
   await until("a second Esc closes the row, focus back on the glass", async () => (await field.count()) === 0 && (await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))) === "Filter collected");
 });
 
+journey("Collected: the row names the matching note or passage and Enter opens its own highlight", async (page) => {
+  const title = "Testing delayed recall";
+  const keep = "Spacing reviews strengthens memory";
+  const note = "Space the lighthouse examples across reviews";
+  const point = "The tested group remembered roughly half";
+  const idea = "The tester repeated this after a delay";
+  const source = await createItem(openLibrary(LIB), { type: "article", title, body: `## Recall\n\n${keep}.\n\n${point}.` });
+  addHighlight(source, { intent: "keep", exact: keep, note });
+  addHighlight(source, { intent: "card", exact: point, note: idea });
+  await page.reload();
+  await openSource(page, title);
+  await page.getByRole("tab", { name: "Collected" }).click();
+  const rows = page.locator(".cp-row");
+  const defaults = () => until("passage first for a highlight, note first for a Key point", async () => (await rows.allTextContents()).join("|") === [keep, idea].join("|"));
+  await defaults();
+  await page.getByRole("button", { name: "Filter collected" }).click();
+  const field = page.getByRole("textbox", { name: "Filter collected" });
+  const popup = page.getByRole("dialog", { name: "Highlight" });
+  for (const [query, text, saved] of [["lighthouse", note, note], ["roughly", point, idea], ["space", note, note], ["tested", point, idea]] as const) {
+    await field.fill(query);
+    await until(`only the match for ${query} remains`, async () => (await rows.count()) === 1);
+    if ((await rows.innerText()) !== text || !(await rows.ariaSnapshot()).includes(text)) throw new Error(`“${query}” found a row named ${await rows.ariaSnapshot()}`);
+    await field.press("ArrowDown");
+    await until("the matching row takes focus", () => rows.evaluate((el) => el === document.activeElement));
+    await page.keyboard.press("Enter");
+    if ((await popup.getByRole("textbox", { name: "Note", exact: true }).inputValue()) !== saved) throw new Error("the match opened another highlight");
+    await page.keyboard.press("Escape");
+    await popup.waitFor({ state: "detached" });
+  }
+  await field.fill("reviews");
+  await until("a match in both keeps the usual passage", async () => (await rows.allTextContents()).join() === keep);
+  await field.fill("lighthouse memory");
+  await until("when neither alone matches the whole query, both parts are visible in one row", async () =>
+    (await rows.count()) === 1 && (await rows.innerText()).includes(note) && (await rows.locator(".cp-quote").allTextContents()).join() === `“${keep}”`);
+  await field.press("Escape");
+  await defaults();
+});
+
 journey("highlight: a selection snaps to whole words and the full stop, ⌥ keeps it exact", async (page) => {
   await openSource(page, TESTING);
   const active = () => page.evaluate(() => [...(CSS.highlights.get("hl-active") ?? [])].map((r) => r.toString()).join("|"));
@@ -1635,9 +1673,8 @@ journey("highlight: three marks on one passage keep their own words in the popup
   await page.getByLabel("Link, file path or text").fill(`# ${title}\n\nFor a useful demonstration, ${phrase}. The audience can then see why the tool matters.`);
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("For a useful demonstration").waitFor();
-  // The prequestions above the text turn from "Writing…" (one line) to their result (here two lines: Couldn't write
-  // them, and why) at the Reader's next 4 s check, pushing the text down a line: a drag or a click on the popup at
-  // that moment landed a line off (F2176). Wait for the block to have its result before touching the text.
+  // A prequestion result can push the passage down during selection or a popup click (F2176).
+  // Wait for the result. A canned add reports that it skipped the job (F-new-highlight-prequestions).
   await until("the prequestions have their result", async () => (await page.locator(".preq").count()) > 0 && !(await page.locator(".preq .working").count()));
   const popup = page.getByRole("dialog", { name: "Highlight" });
   const marks = popup.locator('.intents [aria-pressed="true"]');

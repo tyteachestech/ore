@@ -31,6 +31,41 @@ will do: a fixture in `packages/core/test/fixtures/`). Why a kept set: no sweep 
 his 638 KB book (F922), because every sweep ran on small libraries on the Mac and checked whether things worked, not
 how fast they felt.
 
+## Fast local checks
+
+Run `bun run check:focus list` in the repository root to see the available groups and file counts.
+
+| During work on | Run | Covers |
+| --- | --- | --- |
+| Review | `bun run check:focus review` | Typed and drawn answers, drafts, dates, grading, rating and Undo |
+| Tutor | `bun run check:focus tutor` | Queued questions, attachments, saved chats and replies from test doubles |
+| Rewards | `bun run check:focus rewards` | Session progress, gems, memory estimates and simulated reviews across time zones |
+| Sync | `bun run check:focus sync` | Merging edits, lost folders, interrupted renames, note recovery, phone storage and the service |
+
+Combine the areas you touched in one command, such as `bun run check:focus review rewards`.
+Each file runs once, including files the groups share. A misspelled area stops the command before any test starts.
+A successful run removes its own temporary files. If a check fails, the command prints the folder it kept for inspection.
+
+Each group runs whole headless test files. New tests in [matching filename families](../../packages/core/scripts/check-focus.ts)
+join automatically. For example, `review-history.test.tsx` runs with Review. These groups leave out browser journeys,
+native integration and longer checks such as Mac transfer, folder migration and live sync reconnects. Run the usual
+full tests, type checks and journeys before shipping. CI is unchanged.
+
+For a small browser check, list the actual registered journeys, including generated titles,
+then run the ones you just listed. A missing title or file stops the run before a browser launches.
+Some journeys depend on earlier steps in their file. Use `ORE_E2E_FILE` alone for the full sequence.
+Clear `ORE_E2E_SHARD` for local checks if that shard has no matches. Set `ORE_E2E_REPEAT` to a positive
+whole number to run each match that many times. The list still shows each journey once.
+
+```bash
+(
+  names=$(mktemp) || exit 1
+  trap 'rm -f "$names"' EXIT
+  ORE_E2E_FILE=tutor-queue bun run e2e -- --list 'background read' > "$names" &&
+    ORE_E2E_NAMES="$names" bun run e2e
+)
+```
+
 ## The stress bench
 
 `bun run bench --stress` seeds the stress library once (about 4 minutes, kept in `$TMPDIR/ore-stress`; delete it to

@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmdirSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { afterAll, afterEach, describe, expect, test } from "bun:test";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { addHighlight, readAnnotations } from "../src/annotations.ts";
@@ -272,13 +272,22 @@ describe("reimport", () => {
   // (D167), a Word file or a screenshot read again, by a better reader.
   const FILES = join(import.meta.dir, "fixtures/intake/files");
   const vtt = (lines: string[]) => "WEBVTT\n\n" + lines.map((w, i) => `00:00:${String(i * 10).padStart(2, "0")}.000 --> 00:00:${String(i * 10 + 9).padStart(2, "0")}.000\n${w}`).join("\n\n") + "\n";
-  /** A stand-in for the Mac's transcriber that prints `out`, or fails with `code` (3: macOS too old). */
+  // F-new-reimport-recording: launching a freshly written script for each reply took
+  // most of the test's time on the Mac. Run the same helper with a new reply instead.
+  const dir = mkdtempSync(join(tmpdir(), "ore-tx-"));
+  const transcribe = join(dir, "transcribe");
+  writeFileSync(transcribe, `#!/bin/sh
+exec < "$0.out"
+read -r code
+[ "$code" = 0 ] || exit "$code"
+exec cat
+`, { mode: 0o755 });
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  /** The first line is the exit code (3: macOS too old), followed by the transcript. */
   const hears = (out: string | { code: number }) => {
-    const dir = mkdtempSync(join(tmpdir(), "ore-tx-"));
-    writeFileSync(join(dir, "out.vtt"), typeof out === "string" ? out : "");
-    writeFileSync(join(dir, "transcribe"), typeof out === "string" ? `#!/bin/sh\ncat '${join(dir, "out.vtt")}'\n` : `#!/bin/sh\nexit ${out.code}\n`);
-    chmodSync(join(dir, "transcribe"), 0o755);
-    process.env.ORE_TRANSCRIBE = join(dir, "transcribe");
+    writeFileSync(`${transcribe}.out`, typeof out === "string" ? `0\n${out}` : `${out.code}\n`);
+    process.env.ORE_TRANSCRIBE = transcribe;
   };
   const was = process.env.ORE_TRANSCRIBE;
   afterEach(() => {

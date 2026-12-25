@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 // steps, so screens built months apart still match. Before this the stylesheets held 31 corner sizes, raw shadows on
 // a dozen floating layers and text at 9, 10, 12.5 and 22px. A value off its steps is either moved onto one or named
 // here with why it must differ.
-const css = ["styles.css", "retro.css"].map((f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8")).join("\n");
+const css = ["styles.css", "retro.css", "AnswerDrawing.css"].map((f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8")).join("\n");
 const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1]!.trim().split("\n").pop()!.trim(), body: m[2]! }));
 
 // The group names in the command menu and Collected have the same job as the section names on Today.

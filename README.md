@@ -21,7 +21,7 @@ You need a Mac with Apple Silicon (M1 or later, macOS 13 or newer) and a paid Cl
    Then type `claude`, press Return, and sign in with your Claude account in the browser window it opens. Close Terminal when it says you're signed in. (Using ChatGPT instead: install [Codex](https://github.com/openai/codex), sign in, and pick Codex in Ore's Settings › AI.)
 4. **Add 5 sources.** In Ore press ⌘N, paste a link to an article or a YouTube video, and press Return. Do it 5 times, or drop PDFs, EPUBs, Word files or slides onto the window. Each one lands in **To read**, and after a few seconds the AI adds a few questions to think about before you read it.
 5. **Read one and mark a key point.** Open a source, select a sentence worth remembering, and pick **Key point**. When you reach the end, press ⇧⌘Return to finish it: write what you remember and answer its questions. The AI then writes exercises from your highlights, in about a minute.
-6. **Do a review.** Press ⌘R. Answer the exercise, say how sure you were (1 to 3), and rate how it went (1 Again to 4 Easy). Ore brings it back just before you'd forget it.
+6. **Do a review.** Press ⌘R. Type an answer, draw one or do both. Saying how sure you are is optional. Choose **Check** for text or **Compare** if you drew anything. Then rate how it went (1 Again to 4 Easy). Ore brings it back just before you'd forget it.
 
 Your library is the folder `Ore` in your home folder: plain files you own. Nothing leaves your Mac except what the AI reads to help you.
 

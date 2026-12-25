@@ -17,7 +17,7 @@ import { entries } from "./paste";
 import { inTextField, is, keepKeysIn, label, useKeymap } from "./keys";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { change } from "./change";
-import { arrangeFeeds, emptyRecent, EMPTY_RECENT, feedGroups, useFeedRead, FEED_VIEWS as VIEWS, markFeedLater, markFeedRead, moveFeed, postDay as when, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost, type FeedShow as Show, type FeedViewId as View } from "./feed-actions";
+import { arrangeFeeds, emptyRecent, EMPTY_RECENT, feedGroups, useFeedRead, FEED_VIEWS as VIEWS, markFeedLater, markFeedRead, moveFeed, postBeside, postDay as when, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost, type FeedShow as Show, type FeedViewId as View } from "./feed-actions";
 import { ore, opt, type Skill } from "./ore";
 import { SkillChips, SkillPicker, unfile } from "./Skills";
 import { errorText, load, save, typedLast, type Notify } from "./util";
@@ -219,9 +219,14 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
   /** The posts in screen order, for the arrow keys. */
   const order = view === "byfeed" ? groups.flatMap((g) => g.posts) : shown;
   const current = keyed ? order.find((p) => p.url === cursor) : undefined;
+  // Keeping a post as a source removes its row while he is still reading it (D107, D289).
+  const orderWithPost = useRef<FeedPost[]>([]);
+  useEffect(() => {
+    if (!reading || order.some((p) => p.url === reading)) orderWithPost.current = order;
+  }, [reading, order]);
   const step = (by: 1 | -1) => {
-    const at = order.findIndex((p) => p.url === reading);
-    if (at >= 0 && order[at + by]) open(order[at + by]!);
+    const next = reading && postBeside(reading, by, order, orderWithPost.current);
+    if (next) open(next);
   };
   if (stepOut) stepOut.current = reading ? step : null;
   if (checkOut) checkOut.current = checking ? null : () => void check();

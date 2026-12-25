@@ -17,6 +17,7 @@ import { $prose, $view, callCommand } from "@milkdown/kit/utils";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { forwardRef, Fragment, lazy, Suspense, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { flushSync } from "react-dom";
 import type { Scene } from "../Diagram";
 import { CalendarBlank, Callout, CaretRight, CheckSquare, Code, Heading1, Heading2, Heading3, Image, LinkSimple, ListBullets, ListNumbers, Minus, Quotes, Sigma, Table, TextT, TreeStructure, type Icon } from "../icons";
 import { ore, oreWith, PHONE, type Diagram } from "../ore";
@@ -644,11 +645,13 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
   };
   const closeDiagram = (scene: Scene | null, name: string) => {
     const d = drawing;
-    setDrawing(null);
+    // Let the sheet release the keyboard before giving it to the note. Its cleanup
+    // otherwise restores the Reader over this focus and ⌘Z misses a diagram rename.
+    flushSync(() => setDrawing(null));
     lastRead.delete(`${p.dir}/${name}`);
     const v = view();
-    // Closing the overlay returns focus to the note, where it came from.
-    v?.focus();
+    // Enter on the preview goes back to that same preview.
+    if (v && !v.dom.contains(document.activeElement)) v.focus();
     if (!d || !scene) return;
     window.dispatchEvent(new CustomEvent(SAVED, { detail: `${p.dir}/${name}` }));
     linkDiagram(name);

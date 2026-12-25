@@ -1,25 +1,26 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { afterAll, afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gradeAnswer } from "../src/ai/grade.ts";
 import { blankProblem, findCard, writeCardContent, writeNewCard } from "../src/cards.ts";
 import { addSnippet } from "../src/ingest/index.ts";
+import { shownExercise } from "../src/remix.ts";
+import { fakeExecutable } from "./fake-executable.ts";
 import { tempLibrary } from "./helpers.ts";
 
 // Editing an Explain card in review corrects the key points the grader marks against, not only the words shown.
 let binDir = "";
 const savedPath = process.env.PATH;
+const grader = fakeExecutable(`#!/usr/bin/env bun
+const dir = process.env.PATH.split(":")[0];
+require("fs").appendFileSync(dir + "/args.jsonl", JSON.stringify(process.argv.slice(2)) + "\\n");
+console.log(JSON.stringify({ is_error: false, structured_output: { rating: 3, gaps: [], feedback: "Good.", covered: [true, false], evidence: ["forgetting", ""] }, modelUsage: { "claude-fake-1": { outputTokens: 10 } } }));
+`);
+afterAll(grader.cleanup);
 beforeEach(() => {
   binDir = mkdtempSync(join(tmpdir(), "ore-fakebin-"));
-  writeFileSync(
-    join(binDir, "claude"),
-    `#!/usr/bin/env bun
-require("fs").appendFileSync(${JSON.stringify(binDir)} + "/args.jsonl", JSON.stringify(process.argv.slice(2)) + "\\n");
-console.log(JSON.stringify({ is_error: false, structured_output: { rating: 3, gaps: [], feedback: "Good.", covered: [true, false], evidence: ["forgetting", ""] }, modelUsage: { "claude-fake-1": { outputTokens: 10 } } }));
-`,
-  );
-  chmodSync(join(binDir, "claude"), 0o755);
+  grader.link(join(binDir, "claude"));
   process.env.PATH = `${binDir}:${savedPath}`;
   process.env.ORE_AI = "claude";
 });
@@ -36,6 +37,17 @@ async function explain() {
 }
 
 describe("editing an Explain card's key points", () => {
+  test("another window's question never reaches the grader with my old answer (F-new-review-displayed-question)", async () => {
+    const { lib, c } = await explain();
+    const seen = shownExercise(c);
+    const changed = writeCardContent(c, { question: "Why interleave?" });
+    await expect(gradeAnswer(lib, c.meta.id, "forgetting", undefined, seen)).rejects.toThrow(/exercise changed elsewhere/i);
+    expect(existsSync(join(binDir, "args.jsonl"))).toBe(false);
+    const current = await gradeAnswer(lib, c.meta.id, "choose a strategy", undefined, shownExercise(changed));
+    expect(current.rating).toBe(3);
+    expect(readFileSync(join(binDir, "args.jsonl"), "utf8")).toContain("Why interleave?");
+  });
+
   test("saves the corrected points with the answer, and grading marks against them", async () => {
     const { lib, c } = await explain();
     const e = writeCardContent(findCard(lib, c.meta.id), { answer: "Some forgetting makes retrieval effortful.", rubric: [" names forgetting ", "names retrieval effort"] });

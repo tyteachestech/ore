@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { emitTo, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { finishDrawingEdit } from "./AnswerDrawing";
 import { Boundary } from "./Boundary";
 import { loadPick } from "./ReviewPick";
 import { loadSkills, type Skill } from "./ore";
@@ -29,6 +30,7 @@ export function QuickQuiz() {
   /** `back`: hand focus back to the app he was in (he dismissed it). */
   const close = useCallback((back: boolean) => {
     if (!runRef.current) return;
+    finishDrawingEdit();
     // Review ends its own session, by its id, as it closes.
     setRun(0);
     void invoke("quiz_hide", { back });

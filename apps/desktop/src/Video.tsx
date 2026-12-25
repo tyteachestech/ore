@@ -606,7 +606,6 @@ export function VideoPlayer({ player, title, onFinish, onOpen, audio = false, bo
           setScrub(null);
           player.seek(v ?? 0);
         }}
-        aria-label="Position"
         onPointerMove={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
           // At the pinned edge there isn't room for the preview above the track.
@@ -625,7 +624,7 @@ export function VideoPlayer({ player, title, onFinish, onOpen, audio = false, bo
           <span key={i} className={mark ? "scrub-tick marked" : "scrub-tick"} aria-hidden="true"
             style={{ left: `${(t / total) * 100}%`, background: mark && `var(--${mark.intent}-solid)` }} />
         ))}
-        <Slider.Thumb className="scrub-thumb" aria-valuetext={`${clock(shown)} of ${clock(total)}`} />
+        <Slider.Thumb className="scrub-thumb" aria-label="Position" aria-valuetext={`${clock(shown)} of ${clock(total)}`} />
         {over && canSeek && (() => {
           const t = scrub ?? over.at * total;
           // While dragging, always show the time the slider will seek to.
@@ -708,12 +707,11 @@ export function Speed({ rate, onRate }: { rate: number; onRate: (r: number) => v
             onPointerDown={() => (dragging.current = true)}
             onValueChange={([v]) => v && onRate(dragging.current ? snapRate(v) : v)}
             onValueCommit={() => (dragging.current = false)}
-            aria-label="Playback speed"
           >
             <Slider.Track className="scrub-track">
               <Slider.Range className="scrub-range" />
             </Slider.Track>
-            <Slider.Thumb className="scrub-thumb" aria-valuetext={rateLabel(rate)} />
+            <Slider.Thumb className="scrub-thumb" aria-label="Playback speed" aria-valuetext={rateLabel(rate)} />
           </Slider.Root>
           <div className="speed-ticks" aria-hidden="true">
             <span>0.5x</span>

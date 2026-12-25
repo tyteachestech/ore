@@ -10,6 +10,12 @@ test("ids: placeholders take the next free numbers in the order their rows appea
   expect(renumber("guard `F-new-drop-undo` (D-new-home-list), F-new-tab-focus, F-new-x.", map)).toBe("guard `F4` (D8), F3, F5.");
 });
 
+test("ids: a union merge cannot give two distinct rows the same permanent number", () => {
+  expect(() => numbers(findings + "| F-new-tab-focus | copied with edits |\n", decisions)).toThrow(/F-new-tab-focus/);
+  expect(() => numbers(findings, decisions + "- D-new-home-list. edited\n")).toThrow(/D-new-home-list/);
+  expect(numbers(findings + "| F-new-check | see F-new-tab-focus |\n", decisions).get("F-new-check")).toBe("F6");
+});
+
 test("ids: a placeholder with no row is refused", () => {
   expect(() => renumber("see F-new-missing", numbers(findings, decisions))).toThrow(/no row/);
 });

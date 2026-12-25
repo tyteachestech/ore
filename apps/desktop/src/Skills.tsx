@@ -65,7 +65,7 @@ export function SkillChips({ ids, skills }: { ids: string[]; skills: Skill[] }) 
  *  name no skill has creates one. With no skills, a quiet + on hover stands where the pills would be
  *  in a list's row; the reader's byline shows a faint "Skill" instead (`blank`), as its blank Author does.
  *  The caller writes `next` and offers Undo back to `before`. */
-export function SkillPicker({ skills, value, title, onChange, onCreate, returnFocus, inRow, blank, children }: {
+export function SkillPicker({ skills, value, title, onChange, onCreate, returnFocus, disabled, inRow, blank, children }: {
   skills: Skill[];
   value: string[];
   /** The source's title, for the button's label. */
@@ -79,6 +79,8 @@ export function SkillPicker({ skills, value, title, onChange, onCreate, returnFo
   inRow?: boolean;
   /** Where focus goes when it closes, instead of back to the pills (the add box's text field, so ↵ adds). */
   returnFocus?: RefObject<HTMLElement | null>;
+  /** Once an import is under way its skill list has already been sent. */
+  disabled?: boolean;
   /** The word that stands where its skills go while it has none, as the reader's blank Author does (D210); without it, a + on hover. */
   blank?: string;
   /** The pills (or their names); none (on a skill page, the page's own is left out) shows `blank` or the +. */
@@ -137,6 +139,7 @@ export function SkillPicker({ skills, value, title, onChange, onCreate, returnFo
       {...(bare && { type: "button", "aria-haspopup": "dialog", "aria-expanded": false })}
       className={children ? "chips-button" : blank ? "chips-blank" : "chips-add"}
       aria-label={`Skills for ${title}`}
+      disabled={disabled}
       tabIndex={inRow ? -1 : undefined}
       data-no-drag
       onClick={stop}
@@ -243,7 +246,7 @@ export function SkillName({ skill, as: Tag = "h1", editing = false, inputRef, co
   inputRef?: RefObject<HTMLInputElement | null>;
   /** Set to save the name being typed, for a dialog closing around it: true once saved (or nothing to save). */
   commitRef?: MutableRefObject<(() => Promise<boolean>) | null>;
-  onRenamed: () => void;
+  onRenamed: (saved: Skill) => void;
   /** Enter saved the name: a dialog around it closes, as a Mac dialog's default button does. */
   onEnter?: () => void;
   notify: Notify;
@@ -274,7 +277,7 @@ export function SkillName({ skill, as: Tag = "h1", editing = false, inputRef, co
       message: `Renamed “${skill.name}” to “${v}”`,
       key: `skill ${skill.id}`,
       slot: `rename-${skill.id}`,
-      write: (name) => ore("skills", "set", skill.id, opt("name", name)).then(onRenamed),
+      write: (name) => ore<Skill>("skills", "set", skill.id, opt("name", name)).then(onRenamed),
     }));
     setSaving((busy.current = false));
     return ok && close();
@@ -346,7 +349,7 @@ export function SkillEditor({ skill, rename, collections, onSaved, onClose, onDe
   /** Opened from Rename…: the name starts in edit. */
   rename?: boolean;
   collections: string[];
-  onSaved: () => void;
+  onSaved: (renamed?: Skill) => void;
   onClose: () => void;
   /** None on the iPhone: deleting a skill stays on the Mac, and with it this foot (Esc is a key it has none of). */
   onDelete?: () => void;
@@ -370,7 +373,7 @@ export function SkillEditor({ skill, rename, collections, onSaved, onClose, onDe
       kind: "quiet",
       key: `skill ${skill.id}`,
       show: (v) => setLook((l) => ({ ...l, [key]: v })),
-      write: (v) => ore("skills", "set", skill.id, opt(key, v)).then(onSaved),
+      write: (v) => ore("skills", "set", skill.id, opt(key, v)).then(() => onSaved()),
     }));
   };
 

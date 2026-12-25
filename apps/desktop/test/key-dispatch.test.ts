@@ -6,7 +6,9 @@ import { inTextField, is, keepKeysIn, rebind, resetKeys, reviewDigit } from "../
 // AI or library writes. This tests dispatch; native composition delivery needs a device check.
 function callback(file: string, start: string, end: string, scope: Record<string, unknown>, after = "") {
   const source = readFileSync(new URL(`../src/${file}.tsx`, import.meta.url), "utf8");
-  const from = source.indexOf(start, after ? source.indexOf(after) : 0);
+  const anchor = source.indexOf(after);
+  if (anchor < 0) throw Error(`Missing ${file} control ${after}`);
+  const from = source.indexOf(start, anchor);
   const to = source.indexOf(end, from + start.length);
   if (from < 0 || to < 0) throw Error(`Missing ${file} callback`);
   const js = new Bun.Transpiler({ loader: "tsx" }).transformSync(`const fn = ${source.slice(from + start.length, to + (start === "onKeyDown={" ? 1 : 0))};`);
@@ -17,11 +19,19 @@ function event(key: string, extra: Record<string, unknown> = {}) {
     isComposing: false, defaultPrevented: false, stopPropagation() {}, preventDefault() { this.defaultPrevented = true; }, ...extra };
   return Object.assign(e, { nativeEvent: e });
 }
-const surface = { tagName: "DIV", contains: () => false, closest: () => null };
+// No other test has to install a DOM first. The actual callback uses
+// instanceof Element before asking whether the drawing board owns the key.
+class KeyTarget {
+  readonly tagName = "DIV";
+  constructor(private readonly inDrawing = false) {}
+  contains() { return false; }
+  closest(selector: string) { return this.inDrawing && selector === "[data-answer-drawing]" ? this : null; }
+}
+const surface = new KeyTarget();
 function review(scope: Record<string, unknown> = {}) {
   return callback("Review", "keyRef.current = ", ";\n  useEffect", {
-    paused: false, under: false, root: { current: surface }, document: { body: surface, querySelectorAll: () => [] },
-    is, inTextField, reviewDigit, s: { busy: false }, phase: "checked", asking: false, end: null, quick: false,
+    Element: KeyTarget, paused: false, under: false, root: { current: surface }, document: { body: surface, querySelectorAll: () => [] },
+    is, inTextField, reviewDigit, s: { busy: false }, showFactStatus: false, phase: "checked", asking: false, end: null, quick: false,
     card: { id: "A", kind: "card" }, shownAnswerAt: { current: Date.now() - 1000 }, lastKey: { current: "" }, suggested: 3, PHONE: false, passage: null,
     ...scope,
   });
@@ -32,7 +42,7 @@ describe("KEYS-01 composition stays in text editing", () => {
   for (const composition of [{ isComposing: true, keyCode: 13 }, { isComposing: false, keyCode: 229 }]) {
     test(`Add, Tutor, Review and TitleField ignore composition commands ${JSON.stringify(composition)}`, () => {
       const calls: string[] = [];
-      const add = callback("Add", "onKeyDown={", "}}\n", { is, go: () => calls.push("add"), skillsRef: { current: null }, onClose: () => calls.push("close add") });
+      const add = callback("Add", "onKeyDown={", "}}\n", { is, go: () => calls.push("add"), skillsRef: { current: null }, onClose: () => calls.push("close add") }, 'aria-label={following ? "Link" : "Link, file path or text"}');
       const tutor = callback("Tutor", "onKeyDown={", "}}\n", { at: null, input: "日本", send: () => calls.push("send"), files: [], busy: false, lastTurn: null }, 'aria-label="Message the tutor"');
       const settled = { current: false };
       const title = callback("TitleField", "onKeyDown={", "}}\n", { keepKeysIn, busy: { current: false }, settled, onClose: () => calls.push("close title"), commit: () => calls.push("save") });
@@ -56,7 +66,7 @@ describe("KEYS-01 composition stays in text editing", () => {
   test("Tutor's mention picker leaves composing navigation and confirmation to the IME", () => {
     const calls: string[] = [];
     const on = callback("Tutor", "onKeyDown={", "}}\n", {
-      at: {}, matches: ["source"], pick: 0, input: "日本", files: [], busy: false, lastTurn: null,
+      at: {}, matches: ["source"], active: 0, input: "日本", files: [], busy: false, lastTurn: null,
       setPick: () => calls.push("pick"), choose: () => calls.push("choose"), setAt: () => calls.push("close"), send: () => calls.push("send"),
     }, 'aria-label="Message the tutor"');
     for (const key of ["Enter", "Tab", "ArrowDown", "Escape"]) on(event(key, { keyCode: 229 }));
@@ -137,6 +147,60 @@ test("KEYS-04 one held Retire press removes only one exercise after its save com
   expect((s.queue as { id: string }[] | null)?.map((c) => c.id)).toEqual(["C"]);
 });
 
+describe("Review: a held key belongs to the step where he pressed it", () => {
+  test("holding Return cannot reveal the next blank Fact or use up a retry", () => {
+    const calls: [boolean, boolean][] = [];
+    for (const tried of [false, true]) {
+      const field = callback("Review", "onKeyDown={", "}}\n", {
+        tried, drawing: undefined, answer: tried ? "wrong" : "",
+        check: (noIdea: boolean, show: boolean) => calls.push([noIdea, show]),
+      }, 'className="field quiz-answer quiz-answer-line"');
+      field(event("Enter", { repeat: true }));
+      field(event("Enter"));
+    }
+    expect(calls).toEqual([[true, false], [false, true]]);
+  });
+
+  // F-new-review-held-reveal
+  test("a key held on the board cannot reveal an answer when Text takes focus", () => {
+    const calls: string[] = [];
+    const field = { tagName: "TEXTAREA" };
+    const on = review({
+      phase: "answer", card: { kind: "prompt", in_head_ok: true }, tried: false, drawing: undefined,
+      check: (noIdea: boolean) => calls.push(noIdea ? "No idea" : "Check"),
+      answerInHead: () => calls.push("In my head"),
+    });
+    for (const key of ["Backspace", "Enter"]) {
+      const modifier = key === "Backspace" ? { metaKey: true } : { altKey: true };
+      on(event(key, { ...modifier, target: new KeyTarget(true) }));
+      const held = event(key, { ...modifier, target: field, repeat: true });
+      on(held);
+      expect(held.defaultPrevented).toBe(true);
+      const plain = event(key, { target: field, repeat: true });
+      on(plain);
+      expect(plain.defaultPrevented).toBe(false);
+      on(event(key, { ...modifier, target: field }));
+    }
+    const retry = review({
+      phase: "answer", tried: true, drawing: undefined,
+      check: (_: boolean, show: boolean) => { if (show) calls.push("Show answer"); },
+    });
+    for (const repeat of [true, false]) retry(event("Backspace", { metaKey: true, target: { tagName: "INPUT" }, repeat }));
+    expect(calls).toEqual(["No idea", "In my head", "Show answer"]);
+  });
+
+  test("holding Check or a rating cannot check the retry or choose confidence on the next exercise", () => {
+    const calls: string[] = [];
+    const retry = review({ phase: "answer", tried: true, showFactStatus: true, check: () => calls.push("check") });
+    const next = review({ phase: "answer", pickSure: () => calls.push("confidence") });
+    for (const repeat of [true, false]) {
+      retry(event("Enter", { metaKey: true, target: { tagName: "INPUT" }, repeat }));
+      next(event("3", { code: "Digit3", target: surface, repeat }));
+    }
+    expect(calls).toEqual(["check", "confidence"]);
+  });
+});
+
 describe("KEYS-05 Review accepts keypad confidence and ratings", () => {
   test("top-row and keypad digits choose confidence 1–3 and ratings 1–4", () => {
     resetKeys();
@@ -153,6 +217,18 @@ describe("KEYS-05 Review accepts keypad confidence and ratings", () => {
       expect(ratings).toEqual([1, 2, 3, 4]);
     }
   });
+  test("the drawing board and a hidden confidence choice leave digits alone", () => {
+    const confidence: number[] = [];
+    const answer = { phase: "answer", pickSure: (n: number) => confidence.push(n) };
+    for (const prefix of ["Digit", "Numpad"]) {
+      for (const target of [surface, new KeyTarget(true)]) {
+        const e = event("2", { code: prefix + "2", target });
+        review({ ...answer, showFactStatus: target === surface })(e);
+        expect(e.defaultPrevented).toBe(false);
+      }
+    }
+    expect(confidence).toEqual([]);
+  });
   test("keypad navigation, modifiers, typing and held ratings do not rate", () => {
     const ratings: number[] = [], confidence: number[] = [];
     const on = review({ rate: (n: number) => ratings.push(n) });
@@ -167,6 +243,26 @@ describe("KEYS-05 Review accepts keypad confidence and ratings", () => {
     expect(confidence).toEqual([]);
     on(event("Enter", { code: "NumpadEnter", target: surface }));
     expect(ratings).toEqual([3]);
+  });
+  test("a shifted number bound to Edit still edits instead of rating or choosing confidence", () => {
+    resetKeys();
+    expect(rebind("edit-card", "Shift+Digit3")).toBeNull();
+    const calls: string[] = [];
+    const answer = review({ phase: "answer", pickSure: (n: number) => calls.push("confidence " + n) });
+    const checked = review({ edit: () => calls.push("edit"), rate: (n: number) => calls.push("rate " + n) });
+    const edit = (target: unknown) => event("#", { code: "Digit3", shiftKey: true, target });
+    for (const field of [{ tagName: "INPUT" }, { tagName: "TEXTAREA" }]) {
+      const typing = edit(field);
+      answer(typing);
+      checked(typing);
+      expect(typing.defaultPrevented).toBe(false);
+    }
+    answer(edit(surface));
+    checked(edit(surface));
+    // The plain 3 still works, as does Shift on a layout that needs it to type a number.
+    checked(event("3", { code: "Digit3", target: surface }));
+    answer(event("2", { code: "Digit2", shiftKey: true, target: surface }));
+    expect(calls).toEqual(["edit", "rate 3", "confidence 2"]);
   });
   test("an existing custom keypad shortcut still runs instead of rating or choosing confidence", () => {
     resetKeys();

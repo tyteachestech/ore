@@ -10,7 +10,7 @@ import { errorLine, fileStamp, logFiles, requireLocal, REVIEW_LOG, visible } fro
 import { ulid } from "./ids.ts";
 import { readCardFile } from "./cards.ts";
 import { parseFrontmatter } from "./frontmatter.ts";
-import { ID_END, itemFolders, readItemDir, sourceWaiting } from "./items.ts";
+import { oncePerId, readItemDir, scanItemFolders, sourceWaiting, type Item } from "./items.ts";
 import { paths, type Library } from "./library.ts";
 import { diagramPath, parseScene, sceneOutline } from "./diagrams.ts";
 import { readReviews, reviewHistory, reviewLogFiles, type FsrsState, type Review } from "./reviews.ts";
@@ -20,7 +20,7 @@ import { desiredRetention, loadSkills, type Priority } from "./skills.ts";
 // .index/library.sqlite is a disposable cache of the files: FTS5 search plus
 // card states replayed from the review log. Every open syncs it by comparing
 // each file's stamp, including each log in a group, so same-size edits are picked up.
-const SCHEMA_VERSION = "14"; // 14: one sources table for the lists and the queue (the catalog table and items gone); 13: hide unsaved Feed previews; 12: paths relative to the library; 11: per-file stamps; 10: fts.chars keeps runs apart; 9: items.priority, the importance he set on a source; 5: card_state.sig, so a new review replays only its own card; 6: rebuilt once to drop doubled search rows; 7: again, for rows from copied folders; 8: fts.chars, words inside Chinese, Japanese and Thai
+const SCHEMA_VERSION = "15"; // 15: discard orphaned search hits from replaced documents; 14: one sources table for the lists and the queue (the catalog table and items gone); 13: hide unsaved Feed previews; 12: paths relative to the library; 11: per-file stamps; 10: fts.chars keeps runs apart; 9: items.priority, the importance he set on a source; 5: card_state.sig, so a new review replays only its own card; 6: rebuilt once to drop doubled search rows; 7: again, for rows from copied folders; 8: fts.chars, words inside Chinese, Japanese and Thai
 
 const SCHEMA = `
 create table meta(key text primary key, value text);
@@ -39,31 +39,44 @@ interface FileStat { path: string; kind: FileKind; stamp: string }
 // from before an offset or tie changed. Refresh just those logs once on upgrade.
 const reviewStamp = (s: Parameters<typeof fileStamp>[0]) => "2|" + fileStamp(s);
 
-/** The source folders the index reads, each with its source's id: one folder per id, as `listItems` lists
- *  them. A folder named as Ore names it (`<slug>-<id>`) is the one; a folder renamed in Finder, whose name
- *  no longer ends in its id, is read for the id its doc.md names, and counts unless a folder ending in that
- *  id is there (then it is a Finder or iCloud copy, "… 2", which would show every hit twice). `ore doctor`
- *  names both. */
-function sourceDirs(lib: Library, blocked: (error: unknown, dir: string) => void): Map<string, string> {
-  const dirs = new Map<string, string>();
-  const renamed: string[] = [];
-  for (const dir of itemFolders(lib, blocked)) {
-    if (ID_END.test(dir)) dirs.set(dir, dir.slice(-26));
-    else if (existsSync(join(dir, "doc.md"))) renamed.push(dir);
-    else if (existsSync(join(dir, ".doc.md.icloud"))) blocked(sourceWaiting(dir), dir);
-  }
-  const named = new Set(dirs.values());
-  for (const dir of renamed.sort()) {
-    let id: string;
+type Owner = { id: string; preview: number };
+type Scanned = FileStat & { doc?: Item; invalid?: unknown };
+
+/** A folder's name can be left over from a different source. Use the id on its last
+ *  indexed document while the stamp holds, and read changed documents once before
+ *  choosing between copies by the same rules as the list. */
+function sourceDocs(folders: string[], known: Map<string, FileStat>, was: Map<string, Owner>,
+  blocked: (error: unknown, dir: string) => void, invalid: Scanned[]) {
+  const candidates: { dir: string; meta: Owner | Item["meta"]; file: Scanned }[] = [];
+  for (const dir of folders) {
+    const path = join(dir, "doc.md");
+    let stamp: string | undefined;
     try {
-      id = readItemDir(dir).meta.id;
+      const s = statSync(path, { throwIfNoEntry: false });
+      if (!s) {
+        if (existsSync(join(dir, ".doc.md.icloud"))) blocked(sourceWaiting(dir), dir);
+        continue;
+      }
+      if ("unavailable" in s && s.unavailable) {
+        blocked(s.unavailable, dir);
+        continue;
+      }
+      stamp = fileStamp(s);
+      const previous = known.get(path)?.stamp === stamp ? was.get(dir) : undefined;
+      if (previous) candidates.push({ dir, meta: previous, file: { path, kind: "doc", stamp } });
+      else {
+        const doc = readItemDir(dir);
+        candidates.push({ dir, meta: doc.meta, file: { path, kind: "doc", stamp, doc } });
+      }
     } catch (e) {
-      if ((e as { code?: string } | null)?.code) blocked(e, dir);
-      continue;
+      // A temporary failure preserves the previous rows. A malformed document can't
+      // keep supplying a source's importance or making its text searchable.
+      if (!stamp || ((e as { code?: string })?.code && was.has(dir))) blocked(e, dir);
+      // Home names unreadable documents from the files the index couldn't parse.
+      else invalid.push({ path, kind: "doc", stamp, invalid: e });
     }
-    if (!named.has(id)) (named.add(id), dirs.set(dir, id));
   }
-  return dirs;
+  return oncePerId(candidates);
 }
 
 /** A note as search reads it: its words, then the words in each diagram it links (a label he wrote in a drawing
@@ -82,11 +95,10 @@ function noteBody(path: string): string {
 
 type Scope = "all" | "review";
 
-function scan(lib: Library, errors: SyncReport["errors"], scope: Scope): { dirs: Map<string, string>; files: FileStat[] } {
+function scan(lib: Library, errors: SyncReport["errors"], scope: Scope, known: Map<string, FileStat>, was: Map<string, Owner>, recheck = true): Scanned[] {
   // Busy sources, drawings and topics can wait for the next scan. Never apply
   // this to reviews or exercises: the queue needs their complete history.
   const blocked = (error: unknown, dir: string) => errors.push({ path: relative(lib.root, dir), error: errorLine(error) });
-  const dirs = sourceDirs(lib, blocked);
   const searchFiles = (dir: string) => {
     try { return visible(dir); }
     catch (e) {
@@ -95,15 +107,11 @@ function scan(lib: Library, errors: SyncReport["errors"], scope: Scope): { dirs:
       return [];
     }
   };
-  const out: FileStat[] = [];
+  const out: Scanned[] = [];
   const add = (path: string, kind: FileKind) => {
     // Files can disappear after listing, including any of thousands of exercises.
     // Ask once for both presence and the current stamp.
     const s = statSync(path, { throwIfNoEntry: false });
-    if (kind === "doc") {
-      if (!s && existsSync(join(dirname(path), ".doc.md.icloud"))) return blocked(sourceWaiting(dirname(path)), path);
-      if (s && "unavailable" in s && s.unavailable) return blocked(s.unavailable, path);
-    }
     if (s) out.push({ path, kind, stamp: kind === "review" ? reviewStamp(s) : fileStamp(s) });
   };
   const together = (files: string[]) => files.length === 1 ? fileStamp(statSync(files[0]!))
@@ -114,19 +122,37 @@ function scan(lib: Library, errors: SyncReport["errors"], scope: Scope): { dirs:
     const files = [path, ...searchFiles(join(dirname(path), "diagrams")).filter((f) => f.endsWith(".excalidraw")).map((f) => join(dirname(path), "diagrams", f))];
     out.push({ path, kind, stamp: together(files) });
   };
-  for (const dir of dirs.keys()) {
-    const doc = join(dir, "doc.md");
-    try { add(doc, "doc"); }
-    catch (e) {
-      if (!(e as { code?: string } | null)?.code) throw e;
-      blocked(e, doc);
+  const { folders, moved } = scanItemFolders(lib, blocked);
+  if (!folders.length && existsSync(join(lib.root, ".items.icloud")) && !existsSync(paths.items(lib)))
+    blocked(sourceWaiting(paths.items(lib)), paths.items(lib));
+  const rescan = () => {
+    if (!recheck) throw new Error("The source folders are still changing. Try again in a moment.");
+    errors.length = 0;
+    return scan(lib, errors, scope, known, was, false);
+  };
+  const documents = sourceDocs(folders, known, was, blocked, out);
+  // An offloaded source still owns its last indexed rows. A readable copy must
+  // not replace that source while the original or its year is downloading.
+  const waiting = new Set<string>();
+  if (errors.length) {
+    const missing = new Set(errors.map(({ path }) => join(lib.root, path)));
+    for (const [dir, { id }] of was) if (missing.has(dir) || missing.has(dirname(dir)) || missing.has(paths.items(lib))) waiting.add(id);
+  }
+  try {
+    for (const { dir, meta, file } of documents) {
+      if (waiting.has(meta.id)) continue;
+      out.push(file);
+      // Today and the queue need source priority, never the notes or passages indexed for search.
+      if (scope === "review") continue;
+      // One entry for a source's highlight log however many device files it spans (they are indexed together).
+      const logs = logFiles(annotationsPath(dir), searchFiles(dir));
+      if (logs.length) out.push({ path: annotationsPath(dir), kind: "ann", stamp: together(logs) });
+      addNote(join(dir, "notes.md"), "notes");
     }
-    // Today and the queue need source priority, never the notes or passages indexed for search.
-    if (scope === "review") continue;
-    // One entry for a source's highlight log however many device files it spans (they are indexed together).
-    const logs = logFiles(annotationsPath(dir), searchFiles(dir));
-    if (logs.length) out.push({ path: annotationsPath(dir), kind: "ann", stamp: together(logs) });
-    addNote(join(dir, "notes.md"), "notes");
+  } catch (e) {
+    // A note or highlight log can move with the source between stat calls.
+    if ((e as { code?: string } | null)?.code !== "ENOENT" || !moved()) throw e;
+    return rescan();
   }
   if (scope === "all") {
     // A removed skill's notes stay on disk for recovery, but out of search: they can't be opened.
@@ -146,7 +172,7 @@ function scan(lib: Library, errors: SyncReport["errors"], scope: Scope): { dirs:
   for (const f of visible(paths.reviews(lib))) if (REVIEW_LOG.test(f)) add(join(paths.reviews(lib), f), "review");
   add(paths.skills(lib), "config");
   add(paths.fsrsParams(lib), "config");
-  return { dirs, files: out };
+  return moved() ? rescan() : out;
 }
 
 export interface CardRow {
@@ -422,14 +448,44 @@ export function openDb(lib: Library, waitMs = 5000): Database {
     // An index copied in from another library (a copied folder) is not this library's: its rows of a folder here
     // that can't be read yet would stay in search and the queue (second review of #860).
     const owner = realRoot(lib);
-    const current = () => version() === SCHEMA_VERSION && db.query<{ value: string }, [string]>("select value from meta where key = ?").get(LISTING.library)?.value === owner;
+    const ours = () => db.query<{ value: string }, [string]>("select value from meta where key = ?").get(LISTING.library)?.value === owner;
+    const current = () => version() === SCHEMA_VERSION && ours();
     if (!current()) {
       // A new or outdated index is rebuilt in place under a write lock, checked again once held: deleting
       // the file instead pulled it from under another process opening it at the same moment (first launch,
       // or the first after an update), which failed with "disk I/O error" or "database is locked".
       db.exec("begin immediate");
       try {
-        if (!current()) {
+        if (version() === "14" && ours()) {
+          // V14 could delete another source's note or highlight hits and
+          // leave their file stamps current. An ID on a different folder
+          // could also leave a deleted highlight as the only hit for its ref.
+          // A deferred phone index has no search rows yet by design.
+          if (!searchLater(db)) db.run(`with hits as (
+              select kind, item, count(*) as copies from fts where kind in ('item','notes','annotation')
+              group by kind, item, ref
+            ), missing(kind, item) as (
+              select 'notes', id from sources where indexed = 1 and preview = 0
+              union all select 'annotation', id from sources where indexed = 1 and preview = 0
+              except select kind, item from hits
+            )
+            update files set stamp = 'recheck' where path in (
+              select s.path || case h.kind
+                when 'notes' then '/notes.md' when 'annotation' then '/annotations.jsonl' else '/doc.md' end
+              from sources s join (
+                select kind, item from hits where copies > 1
+                union all select kind, item from missing
+                union all select 'annotation', id from sources
+                  where indexed = 1 and substr(path, -26) != id
+                  and id in (select substr(path, -26) from sources where substr(path, -27, 1) = '-')
+              ) h on h.item = s.id where s.indexed = 1)`);
+          db.run(`delete from fts where kind in ('item','notes','annotation') and not exists (
+            select 1 from sources s join files d on d.path = s.path || '/doc.md'
+            join files f on f.path = s.path || case fts.kind
+              when 'notes' then '/notes.md' when 'annotation' then '/annotations.jsonl' else '/doc.md' end
+            where s.indexed = 1 and s.id = fts.item and d.stamp != 'recheck' and f.stamp != 'recheck')`);
+          db.run("update meta set value = ? where key = 'schema'", [SCHEMA_VERSION]);
+        } else if (!current()) {
           const tables = db.query<{ name: string }, []>("select name from sqlite_master where type = 'table' and name not like 'sqlite_%' and name not like 'fts_%'").all();
           for (const { name } of tables) db.exec(`drop table if exists "${name}"`);
           db.exec(SCHEMA);
@@ -480,17 +536,20 @@ function indexSource(db: Database, folder: string, [id, ...values]: [string, ...
     enriched_at = excluded.enriched_at, archived = excluded.archived, priority = excluded.priority, preview = excluded.preview`, [folder, id, ...values] as never[]);
 }
 
+type SearchOwner = Owner & { title: string };
+
 /** `part`: the file's rows (what the lists and the queue read), its search rows, or both (`SEARCH_LATER`). */
-function indexFile(db: Database, lib: Library, f: Pick<FileStat, "path" | "kind">, part: "rows" | "search" | "both", doc?: ReturnType<typeof readItemDir>): void {
+function indexFile(db: Database, lib: Library, f: Pick<Scanned, "path" | "kind" | "doc">, part: "rows" | "search" | "both", saved?: SearchOwner): void {
   const dir = dirname(f.path);
   const rows = part !== "search", search = part !== "rows";
   if (f.kind === "doc") {
-    const item = doc ?? readItemDir(dir);
+    const item = f.doc ?? readItemDir(dir);
     const m = item.meta;
     if (rows) indexSource(db, relative(lib.root, dir), [
       m.id, m.title, m.type, m.status, JSON.stringify(m.skills), JSON.stringify(m.topics), m.finished_at ?? null, m.enriched_at ?? null, m.archived_at ? 1 : 0, m.priority ?? null, m.preview ? 1 : 0,
     ]);
-    if (search && !m.preview) addFts(db, ["item", m.id, m.id, m.title, item.body]);
+    // Deferred search reads the document again. A replacement belongs to the next scan.
+    if (search && !m.preview && (rows || saved?.id === m.id)) addFts(db, ["item", m.id, m.id, m.title, item.body]);
   } else if (f.kind === "card") {
     const c = readCardFile(f.path);
     const m = c.meta;
@@ -500,16 +559,15 @@ function indexFile(db: Database, lib: Library, f: Pick<FileStat, "path" | "kind"
     if (search) addFts(db, ["card", m.id, m.item, c.question, [c.answer, ...c.rubric].join("\n")]);
   } else if (!search) {
     // Everything else is search rows only.
-  } else if (f.kind === "ann") {
-    const item = readItemDir(dir);
-    if (item.meta.preview) return;
-    for (const a of readAnnotations(item)) {
-      addFts(db, ["annotation", a.id, item.meta.id, `${marksOf(a).join(",") || "keep"}: ${item.meta.title}`, [a.exact, visibleWords(a)].filter(Boolean).join("\n")]);
+  } else if (f.kind === "ann" || f.kind === "notes") {
+    // A folder can change hands between checking its document and indexing its
+    // notes. Each hit must belong to the same source the next scan can remove.
+    const owner = rows ? db.query<SearchOwner, [string]>("select id, title, preview from sources where indexed = 1 and path = ?").get(relative(lib.root, dir)) : saved;
+    if (!owner || owner.preview) return;
+    if (f.kind === "notes") addFts(db, ["notes", owner.id, owner.id, `My notes: ${owner.title}`, noteBody(f.path)]);
+    else for (const a of readAnnotations({ dir })) {
+      addFts(db, ["annotation", a.id, owner.id, `${marksOf(a).join(",") || "keep"}: ${owner.title}`, [a.exact, visibleWords(a)].filter(Boolean).join("\n")]);
     }
-  } else if (f.kind === "notes") {
-    const item = readItemDir(dir);
-    if (item.meta.preview) return;
-    addFts(db, ["notes", item.meta.id, item.meta.id, `My notes: ${item.meta.title}`, noteBody(f.path)]);
   } else if (f.kind === "skill-notes") {
     // The skill the folder is marked as: after a rename in Finder its name is no longer the id (real-use round 16).
     const id = skillIdOf(dir);
@@ -534,9 +592,18 @@ const searchScan = (db: Database) => db.query<{ value: string }, []>("select val
 function buildSearch(db: Database, lib: Library): void {
   db.transaction(() => {
     db.run("delete from fts");
+    // On the phone, avoid a separate SQL statement per source on the first search.
+    const owners = new Map(db.query<SearchOwner & { path: string }, []>("select path, id, title, preview from sources where indexed = 1")
+      .all().map(row => [row.path, row]));
     for (const f of db.query<{ path: string; kind: FileKind }, []>("select path, kind from files").all()) {
-      // One that can't be read has no rows either: the sync that indexed it said so (`ore doctor`).
-      try { indexFile(db, lib, { ...f, path: join(lib.root, f.path) }, "search"); } catch (e) { if (corruptIndex(e)) throw e; }
+      try {
+        indexFile(db, lib, { ...f, path: join(lib.root, f.path) }, "search", owners.get(dirname(f.path)));
+      } catch (e) {
+        if (corruptIndex(e)) throw e;
+        // A saved index can know the stamp before the phone has the bytes.
+        // Retry a failed read on the next scan even if the file is unchanged.
+        if ((e as { code?: string } | null)?.code) db.run("update files set stamp = '' where path = ?", [f.path]);
+      }
     }
     db.run("delete from meta where key = 'fts'");
   })();
@@ -567,19 +634,21 @@ function searchRemovals(db: Database, count: number): DropHits {
   };
 }
 
-/** `idsOf`: a source folder's id, from its name or, for a folder renamed in Finder, from its doc.md, and the id it was
- *  indexed under when that source is nowhere else now (its doc.md replaced by another source's). */
-function dropFile(db: Database, dropHits: DropHits, path: string, kind: FileKind, idsOf: (dir: string) => string[]): void {
-  if (kind === "doc" || kind === "ann" || kind === "notes") for (const [n, id] of idsOf(dirname(path)).entries()) {
-    // A source no folder holds now goes whole with its document, notes and highlights too: Review reads only the
-    // document, and the next full read knows the folder only by its new id. A note or highlight edit drops only its own.
-    if (n > 0 && kind === "doc") for (const gone of ["notes", "annotation"] as const) dropHits(gone, id);
+/** Remove by the id that actually owned the rows, even if the document and folder name now disagree. */
+function dropFile(db: Database, dropHits: DropHits, path: string, kind: FileKind, was: Map<string, Owner>, replacement?: Item): void {
+  if (kind === "doc" || kind === "ann" || kind === "notes") {
+    const id = was.get(dirname(path))?.id;
+    if (id === undefined) return;
     if (kind === "doc") {
-      // Its row stays for the list, which keeps a folder it can't read as not available.
+      // Only the list may still need this folder. Review doesn't scan notes or highlights,
+      // so remove those here too if a different source takes the folder or the folder goes.
       db.run("update sources set indexed = 0 where id = ?", [id]);
       dropHits("item", id);
-    } else if (kind === "notes") dropHits("notes", id);
-    else dropHits("annotation", id);
+      if (replacement?.meta.id !== id) {
+        dropHits("notes", id);
+        dropHits("annotation", id);
+      }
+    } else dropHits(kind === "notes" ? "notes" : "annotation", id);
   } else if (kind === "skill-notes") {
     // By the skill the folder is marked as, and by its name for a folder that is gone.
     for (const ref of new Set([skillIdOf(dirname(path)), basename(dirname(path))])) dropHits("skill-notes", ref);
@@ -639,20 +708,14 @@ function indexChanges(db: Database, lib: Library, scope: Scope) {
     db.query<FileStat, []>("select * from files").all().map((r) => [join(lib.root, r.path), r]),
   );
   const errors: SyncReport["errors"] = [];
-  const { dirs, files: current } = scan(lib, errors, scope);
-  // A folder gone or renamed away is known by the id it was indexed under.
-  const was = new Map(db.query<{ id: string; path: string }, []>("select id, path from sources where indexed = 1").all().map((r) => [join(lib.root, r.path), r.id]));
-  // The id it was indexed under goes too when no folder holds that source now: on master the old row hid its
-  // hits by chance (an archived source's), here nothing would (second review of #860, S4).
-  const ids = new Set(current.filter((f) => f.kind === "doc").map((f) => dirs.get(dirname(f.path))));
-  const idOf = (dir: string) => {
-    const now = dirs.get(dir), before = was.get(dir);
-    if (now === undefined) return [before ?? dir.slice(-26)];
-    return before !== undefined && before !== now && !ids.has(before) ? [now, before] : [now];
-  };
+  const was = new Map(db.query<Owner & { path: string }, []>("select id, path, preview from sources where indexed = 1")
+    .all().map((r) => [join(lib.root, r.path), r]));
+  const current = scan(lib, errors, scope, known, was);
+  // A lost source row can leave a valid stamp behind. Reading its document
+  // again restores the row even when that file has not changed (F2221).
   const own = current.filter((f) => {
     const k = known.get(f.path);
-    return !k || k.stamp !== f.stamp;
+    return !k || k.stamp !== f.stamp || !!f.doc;
   });
   // Search rows that carry their owner's name go again when it changes: a source's highlights and notes
   // with its doc.md (its title), the skills' notes with skills.yaml (their names), so the index is a rebuild's.
@@ -666,10 +729,11 @@ function indexChanges(db: Database, lib: Library, scope: Scope) {
   const blocked = errors.map(({ path }) => join(lib.root, path));
   const removed: FileStat[] = [], stale: string[] = [];
   for (const [path, file] of known) {
-    if (currentPaths.has(path) || blocked.some((p) => path === p || path.startsWith(p + "/"))) continue;
-    // Review hasn't checked these files. Keep their hits until a full scan
-    // can replace them, but invalidate the stamp when their owner changed.
-    if (scope === "review") {
+    if (currentPaths.has(path)) continue;
+    const waiting = blocked.some((p) => path === p || path.startsWith(p + "/"));
+    // Review skips search files. A full scan can also miss them if the
+    // folder is busy. Recheck them when their owner has changed meanwhile.
+    if (scope === "review" || waiting) {
       if (file.kind === "topic") continue;
       if (file.kind === "skill-notes") {
         if (skillsChanged) stale.push(file.path);
@@ -679,13 +743,14 @@ function indexChanges(db: Database, lib: Library, scope: Scope) {
         const dir = dirname(path);
         const doc = join(dir, "doc.md");
         if (docs.has(dir)) stale.push(file.path);
-        if (currentPaths.has(doc) || blocked.includes(doc)) continue;
+        if (currentPaths.has(doc)) continue;
       }
+      if (waiting) continue;
     }
     removed.push(file);
   }
   const report: SyncReport = { changed: changed.length, removed: removed.length, errors };
-  return { version, checkedSearch, report, idOf, current, changed, removed, stale };
+  return { version, checkedSearch, report, was, current, changed, removed, stale };
 }
 
 /** Refresh an open connection. The caller owns it even if a file or the write lock is busy. */
@@ -699,21 +764,21 @@ function syncFiles(lib: Library, scope: Scope, db: Database, deferSearch = !!pro
       // A second command can finish a refresh between our scan and this lock.
       // Never apply the older removals or repeat a rebuild it already completed.
       if (revision(db) !== changes.version) changes = indexChanges(db, lib, scope);
-      const { changed, removed, current, idOf, report, stale } = changes;
+      const { changed, removed, current, was, report, stale } = changes;
       // Publish this marker in the same commit as the affected rows.
       // Even a moved document can bring notes the old path didn't have.
       if (scope === "all") db.run("delete from meta where key = 'search-scan'");
       else if ([...changed, ...removed].some(f => f.kind === "doc" || f.kind === "config")) {
         db.run("insert or replace into meta values ('search-scan', ?)", [ulid()]);
-        for (const path of stale) db.run("update files set stamp = '' where path = ?", [path]);
       }
+      for (const path of stale) db.run("update files set stamp = '' where path = ?", [path]);
       if (!changed.length && !removed.length) return;
       // The sources he set an importance on: a change there moves their cards' retention, as a skill's does.
       const set = () => db.query<{ p: string }, []>("select coalesce(group_concat(id || priority), '') as p from (select id, priority from sources where indexed = 1 and priority is not null order by id)").get()!.p;
       const before = set();
       const dropHits = searchRemovals(db, changed.length + removed.length);
       for (const k of removed) {
-        dropFile(db, dropHits, join(lib.root, k.path), k.kind, idOf);
+        dropFile(db, dropHits, join(lib.root, k.path), k.kind, was);
         db.run("delete from files where path = ?", [k.path]);
       }
       // A skill's folder renamed by hand and then removed: its row is under the skill's id, which the gone
@@ -727,16 +792,14 @@ function syncFiles(lib: Library, scope: Scope, db: Database, deferSearch = !!pro
       const fresh = !db.query("select 1 where exists (select 1 from fts) or exists (select 1 from sources where indexed = 1) or exists (select 1 from cards)").get();
       if (fresh) db.run(deferSearch ? `insert or replace into meta values ('fts', '${SEARCH_LATER}')` : "delete from meta where key = 'fts'");
       const part = searchLater(db) ? "rows" : "both";
+      // Retire old rows as a batch before inserting any. Otherwise a document that just
+      // moved can lose its new rows when we get to the folder it came from.
+      if (!fresh) for (const f of changed) dropFile(db, dropHits, f.path, f.kind, was, f.doc);
       for (const f of changed) {
-        // Otherwise always, not only for files this process saw before: several `ore` processes sync at once (the
-        // app's launch), and one that read the files table before another committed would index a file twice.
         let stamp = f.stamp;
         try {
-          // A Mac file can look present until the read itself (EDEADLK).
-          // Read it before dropping its last known importance and search row.
-          const doc = f.kind === "doc" ? readItemDir(dirname(f.path)) : undefined;
-          if (!fresh) dropFile(db, dropHits, f.path, f.kind, idOf);
-          indexFile(db, lib, f, part, doc);
+          if (f.invalid) throw f.invalid;
+          indexFile(db, lib, f, part);
         } catch (e) {
           if (corruptIndex(e)) throw e;
           // An incomplete exercise set cannot tell Today or a session that
@@ -745,7 +808,6 @@ function syncFiles(lib: Library, scope: Scope, db: Database, deferSearch = !!pro
           if (f.kind === "card" && code && ["EBUSY", "EACCES", "EPERM", "EIO", "EDEADLK", "EDEADLOCK"].includes(code)) throw e;
           // A temporary I/O failure may clear without a file edit. A syntax error waits for an edit.
           if (code) stamp = "";
-          else if (!fresh && f.kind === "doc") dropFile(db, dropHits, f.path, f.kind, idOf);
           report.errors.push({ path: relative(lib.root, f.path), error: errorLine(e) });
         }
         db.run("insert or replace into files values (?,?,?)", [relative(lib.root, f.path), f.kind, stamp]);
@@ -862,7 +924,9 @@ function copyReviewRows(db: Database, path: string, owner: string) {
     db.transaction(() => {
       if (!db.query("select 1 from previous.sqlite_master where type='table' and name='meta'").get()) return;
       const schema = db.query<{ value: string }, []>("select value from previous.meta where key = 'schema'").get();
-      if (schema?.value !== SCHEMA_VERSION) return;
+      // Version 14 has the same scheduling tables. A first launch with a busy
+      // writer may not have cleaned up its old search hits yet.
+      if (schema?.value !== SCHEMA_VERSION && schema?.value !== "14") return;
       // Another library's index (a copied folder) has no rows for this one.
       if (db.query<{ value: string }, [string]>("select value from previous.meta where key = ?").get(LISTING.library)?.value !== owner) return;
       for (const table of ["files", "sources", "cards", "card_state"]) db.exec(`insert into ${table} select * from previous.${table}`);

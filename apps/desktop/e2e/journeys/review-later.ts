@@ -2,7 +2,7 @@
 import { join } from "node:path";
 import { readdirSync, readFileSync } from "node:fs";
 import { type Page } from "playwright";
-import { showAnswer, hold, loaded, unhold, journey, LIB, ore, oreCalls, reveal, startReview, until, openQuiz, emit } from "../harness";
+import { showAnswer, hold, loaded, unhold, journey, LIB, ore, oreCalls, reveal, startReview, until, openQuiz, emit, withReviewExercise } from "../harness";
 
 /** The library's review log as it is on disk, every device's file: what Later must leave as it was. */
 const reviewLog = () => {
@@ -18,11 +18,11 @@ async function laterAll(page: Page, total: number): Promise<number> {
   const review = page.locator(".review");
   let n = 0;
   for (; n <= total && (await review.count()); n++) {
-    const shown = await page.locator(".review-card").elementHandle({ timeout: 4000 }).catch(() => null);
-    if (!shown) break;
+    const shown = await page.locator(".review-card").elementHandle({ timeout: 4000 });
     await page.keyboard.press("Meta+l");
-    await page.waitForFunction((el) => !el.isConnected, shown, { timeout: 5000 });
-    await page.locator(".review-q").or(page.locator(".review-end")).first().waitFor({ timeout: 5000 }).catch(() => {});
+    // F-new-journey-later-closed. Quick Quiz closes without a receipt on the last Later.
+    await page.waitForFunction(el => !el.isConnected &&
+      (!document.querySelector(".review") || !!document.querySelector(".review-q")?.getClientRects().length), shown, { timeout: 5000 });
   }
   await review.waitFor({ state: "detached" });
   return n;
@@ -425,6 +425,102 @@ journey("review: when the quick quiz closes, a new card it didn't rate stays, ev
   }
   await page.keyboard.press("Escape");
   await page.locator(".review").waitFor({ state: "detached" });
+});
+
+// F-new-quick-drawing. Match the fixed quiz window in tauri.conf.json. A locator click
+// scrolls its target into view, hiding this regression, so check hit targets first.
+journey("quick quiz: Draw keeps Compare in reach and shows the example in the 640 × 460 window", async () => {
+  const quiz = await openQuiz();
+  const calls = oreCalls(quiz);
+  try {
+    await quiz.setViewportSize({ width: 640, height: 460 });
+    await withReviewExercise(quiz, exercise => { exercise.kind = "card"; });
+    await emit(quiz, "quiz-open");
+    // F-new-quick-blank-return. Return reveals a blank Fact and checks a typed one.
+    const field = quiz.getByRole("textbox", { name: "Your answer" });
+    const returnHint = quiz.locator(".review-keys span:visible").filter({ has: quiz.getByText("↵", { exact: true }) });
+    await field.waitFor();
+    await loaded(quiz);
+    if (!(await returnHint.innerText()).includes("No idea")) throw new Error(`Blank Fact advertises ${await returnHint.innerText()}`);
+    await field.fill("From memory");
+    if (!(await returnHint.innerText()).includes("Check")) throw new Error(`Typed Fact advertises ${await returnHint.innerText()}`);
+    const press = (key: string) => quiz.keyboard.press(key);
+    const focus = (name: string) => until(`focus on ${name}`, () => quiz.evaluate(n => document.activeElement?.getAttribute("aria-label") === n, name));
+    await press("Tab");
+    await press("ArrowRight");
+    await focus("Draw");
+    await press("Space");
+    await focus("Draw your answer");
+    // F-new-quick-drawing-keys. The board keeps Enter, Escape, Hint and Later local.
+    const unavailable = async () => (await quiz.locator(".review-keys span:visible").allInnerTexts())
+      .filter(row => /\b(?:Hint|Later|Leave|No idea|Show answer|In my head)\b|^↵\s+Check\b/.test(row));
+    const blocked = await unavailable();
+    await press("Enter");
+    await press("ArrowRight");
+    await press("Enter");
+    const compare = quiz.getByRole("button", { name: "Compare", exact: true });
+    await compare.waitFor();
+    const inView = (el: Element) => {
+      const b = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(b.left + b.width / 2, b.top + Math.min(14, b.height / 2)));
+    };
+    const visible = await compare.evaluate(inView);
+    blocked.push(...await unavailable());
+    if (blocked.length) throw new Error(`The focused drawing advertises blocked keys: ${blocked.join(", ")}`);
+    await press("Meta+Enter");
+    await press("Enter");
+    await quiz.getByRole("img", { name: /^Your drawing/ }).waitFor();
+    const example = quiz.locator(".review-answer");
+    await example.waitFor();
+    await loaded(quiz);
+    const shown = await example.evaluate(inView);
+    if (!visible || !shown) throw new Error(`Visible without a scroll: Compare ${visible}, example ${shown}`);
+    if (calls.calls.some(a => a[0] === "review" || a[0] === "grade")) throw new Error("Enter rated or graded a drawing");
+  } finally {
+    await calls.undoAll();
+    await quiz.close();
+  }
+});
+
+// F-new-quick-drawing-away. A system shortcut can unmount the board without
+// first moving focus in the page. Never press Enter or click to commit these edits.
+journey("quick quiz: putting it away finishes a valid diagram label and keyboard stroke", async () => {
+  const quiz = await openQuiz();
+  try {
+    await quiz.setViewportSize({ width: 640, height: 460 });
+    const board = quiz.getByRole("application", { name: "Draw your answer" });
+    const reopen = async (event: string) => {
+      await emit(quiz, event);
+      await quiz.locator(".review").waitFor({ state: "detached" });
+      await emit(quiz, "quiz-open");
+      await board.waitFor();
+    };
+    await emit(quiz, "quiz-open");
+    const text = quiz.getByRole("textbox", { name: "Your answer" });
+    await text.fill("From memory");
+    // F-new-quick-drawing-twice. The first click moves Draw and exposes the board underneath.
+    await quiz.getByRole("radio", { name: "Draw", exact: true }).dblclick({ delay: 26 });
+    await until("the board has focus", () => board.evaluate(el => el === document.activeElement));
+    if (await board.locator("path").count()) throw new Error("Double-clicking Draw left an accidental mark");
+    await quiz.getByRole("button", { name: "Label", exact: true }).click();
+    await board.press("Enter");
+    await quiz.getByRole("textbox", { name: "Diagram label" }).fill("A decision");
+    await reopen("quiz-away");
+    const label = await board.locator("text").allTextContents();
+    await board.press("Space");
+    await board.press("ArrowRight");
+    await reopen("tauri://blur");
+    const strokes = await board.locator("path").count();
+    if (label.join("") !== "A decision" || strokes !== 1 || await board.locator("text").count() !== 1)
+      throw new Error(`The shortcut kept labels [${label}] and window blur kept ${strokes} strokes`);
+    await board.press("Escape");
+    const review = quiz.getByRole("dialog", { name: "Review" });
+    if (!await review.evaluate(el => el === document.activeElement)) throw new Error("Escape did not return focus to Review");
+    await quiz.getByRole("radio", { name: "Text", exact: true }).click();
+    if ((await text.inputValue()) !== "From memory") throw new Error("The drawing replaced the text");
+  } finally {
+    await quiz.close();
+  }
 });
 
 journey("quick quiz: put away and shown again in one go, it shows afresh with its own session; Esc closes quietly", async (page) => {

@@ -105,6 +105,8 @@ function scan(name: string, raw: string): { found: string[]; balanced: boolean }
     const inner = open.endsWith("/>") ? "" : s.slice(end + 1, s.indexOf("</button>", end));
     const words = inner
       .replace(/\{\s*\/\*[\s\S]*?\*\/\s*\}|\{\s+\}/g, "") // comments
+      // Working prints its label. When the idle branch also prints the label, neither state is icon-only.
+      .replace(/\?\s*<Working\b[^<>]*\slabel=\{(\w+)\}[^<>]*\/>\s*:\s*\1\s*\}/g, '? "text" : $1}')
       .replace(/<[A-Z][\w.]*\b[^<>]*\/>/g, "") // icons
       .replace(/\{[^{}<"'`]*(\?|&&|\|\|)[^{}<"'`]*\}/g, "") // what is left of {on ? <A/> : <B/>}
       .trim()
@@ -148,6 +150,14 @@ describe("icon-only buttons", () => {
   // The scan counts <Hint> and </Hint> before a button, so a stray one (in a string) would exempt the rest.
   test("every file's hints balance, so the count can be trusted", () => {
     expect(unbalanced).toEqual([]);
+  });
+  test("visible status and text count as words, but switching icons and conditional icons still need hints", () => {
+    const src = `<button aria-label={label}>{pending ? <Working stage="read" label={label} /> : label}</button>
+<button aria-label="Send">{pending ? <Working label={label} /> : <Send />}</button>
+<button aria-label="Pin">{pinned ? <Pin /> : <Unpin />}</button>
+<button aria-label="Add">{ready && <Plus />}</button>
+<button aria-label="Undo">{undo ? <Undo /> : null}</button>`;
+    expect(scan("x.tsx", src).found).toEqual(["x.tsx Send", "x.tsx Pin", "x.tsx Add", "x.tsx Undo"]);
   });
   test("a <Hint in a comment doesn't hint the buttons after it", () => {
     const src = `// wrap it in <Hint text="…"> later\n/* or <Hint> */\nconst a = <button aria-label="Close"><X /></button>;`;

@@ -120,7 +120,7 @@ function append(item: Item, a: Annotation) {
 }
 
 // Latest rev of each live annotation (deleted ones omitted).
-export function readAnnotations(item: Item, latest = latestRevs(annotationRevs(item.dir))): Annotation[] {
+export function readAnnotations(item: Pick<Item, "dir">, latest = latestRevs(annotationRevs(item.dir))): Annotation[] {
   return latest.filter((a) => a.status !== "deleted").sort((a, b) => a.start - b.start);
 }
 

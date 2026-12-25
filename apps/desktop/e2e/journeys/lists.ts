@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { writeFileSync } from "node:fs";
 import { type Locator, type Page } from "playwright";
-import { AGENTS, answered, BRIDGE, failNext, foundOnScreen, hasCaret, hold, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, oreCalls, pickWithKeys, release, settled, TESTING, textFile, toRead, unhold, until } from "../harness";
+import { AGENTS, answered, BRIDGE, composing, failNext, foundOnScreen, hasCaret, hold, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, oreCalls, pickWithKeys, release, settled, TESTING, textFile, toRead, unhold, until } from "../harness";
 
 /** The text of the focused control, or null with focus on <body>. */
 const focusedOn = (page: Page) => page.evaluate(() => (document.activeElement === document.body ? null : (document.activeElement?.textContent ?? "").trim()));
@@ -172,45 +172,49 @@ journey("All sources: a row dragged from a long list he has scrolled down still 
   try {
     // A long list: a dozen more sources, in a short window.
     for (let n = 1; n <= 12; n++) made.push(((await ore("add", await textFile(`long-list-${n}.md`, `# Long list source ${n}\n\nOne of many.`), "--no-enrich")) as { id: string }).id);
+    // Start with a fresh list. If the short preview wins first, its last rows already
+    // have their menus before the new sources push them off screen.
+    await page.addInitScript('window.__ORE_HOLD = { "ls --cached": ["manual"] }');
     await page.reload();
     await page.setViewportSize({ width: size.width, height: 460 });
     await page.getByRole("button", { name: /^All sources/ }).click();
-    await page.locator(".row").first().waitFor();
+    await page.locator(`#row-${made.at(-1)}`).waitFor({ state: "attached" });
+    await unhold(page, "ls --cached");
     const row = page.locator(".row:not(.lesson)").last();
-    // Scrolled with the wheel, as he does: a scroll from script is not his, so the list's own putting back of
-    // where it was left (a place kept by a journey above, the list still loading) takes it back in WebKit.
-    await page.locator(".list").hover();
-    // The list first shows the library as it was last read, then the fresh read replaces it: a row only the
-    // old read had goes, so the last row measured mid-swap can be gone (no box). Wheel on until one holds.
-    await until("the list is scrolled to its last row", async () => {
-      await page.mouse.wheel(0, 2000);
-      const r = await row.boundingBox();
-      return !!r && r.y + r.height <= (page.viewportSize()?.height ?? 0);
-    });
     const title = (await row.locator(".title").first().innerText()).trim();
-    const under = ((await ore("ls")) as { id: string; title: string; skills: string[] }[]).find((i) => i.title === title)!;
-    const id = under.id;
+    const id = (await row.getAttribute("id"))!.slice("row-".length);
+    const under = (await ore("show", id)) as { skills: string[] };
     const targets = page.locator(".sidebar .side-item[data-drop-skill]:not([data-drop-skill=''])");
     const ids = await targets.evaluateAll((els) => els.map((el) => el.getAttribute("data-drop-skill")!));
     const k = ids.findIndex((x) => !under.skills.includes(x));
-    const from = (await row.boundingBox())!;
     const to = (await targets.nth(k).boundingBox())!;
-    const scrolled = () => row.evaluate((el) => {
-      for (let up = el.parentElement; up; up = up.parentElement) if (up.scrollTop > 0) return up.scrollTop;
-      return 0;
-    });
+    // Wheel once. A second scroll hides the jump when the last rows gain their menus.
+    const list = page.locator(".list");
+    const scrolled = () => list.evaluate((el) => el.scrollTop);
+    await list.hover();
+    await page.mouse.wheel(0, await list.evaluate((el) => el.scrollHeight));
+    await page.locator(`#row-${id}[data-menu-row]`).waitFor({ state: "attached" });
+    // Menus arrive ahead of the viewport. WebKit can still move the row between measuring it and pressing it.
+    await until("one wheel leaves the list at the bottom after its menus appear", () => list.evaluate(async (el) => {
+      const atEnd = () => el.scrollTop > 0 && Math.abs(el.scrollHeight - el.clientHeight - el.scrollTop) <= 1;
+      if (!atEnd()) return false;
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      return atEnd();
+    }));
     const was = await scrolled();
-    if (!was) throw new Error("the list is not scrolled: the window is too tall for this journey");
+    const from = await row.evaluate((el, id) => {
+      const { x, y, height } = el.getBoundingClientRect();
+      if (el.id !== `row-${id}` || !el.contains(document.elementFromPoint(x + 26, y + height / 2)))
+        throw new Error(`the last source left the pointer after scrolling (row at ${y}, window height ${innerHeight})`);
+      return { x, y, height };
+    }, id);
     await page.mouse.move(from.x + 26, from.y + from.height / 2);
     await page.mouse.down();
     await page.mouse.move(from.x + 100, from.y + from.height / 2, { steps: 4 });
-    await page.locator(".row-ghost").waitFor();
+    await page.locator(".row-ghost", { hasText: title }).waitFor();
     // Up the list first, as a hand does on its way to a skill near the top: near the list's top edge the list
     // scrolls under the drag, and the drag's own count of how far it moved takes that scroll in.
-    const top = await row.evaluate((el) => {
-      for (let up = el.parentElement; up; up = up.parentElement) if (up.scrollTop > 0) return up.getBoundingClientRect().top;
-      return 0;
-    });
+    const top = await list.evaluate((el) => el.getBoundingClientRect().top);
     await page.mouse.move(from.x + 100, top + 12, { steps: 6 });
     await page.waitForTimeout(500);
     await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
@@ -497,9 +501,56 @@ journey("search: when searching the text fails, ⌘K and the sources filter say 
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: /^All sources/ }).click();
   await page.keyboard.press("Meta+f");
-  await page.getByLabel("Search sources").fill("plausible");
-  await page.getByRole("alert").filter({ hasText: "Couldn’t search the text: The index is busy." }).waitFor();
-  await page.evaluate(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = {}));
+  const filter = page.getByRole("textbox", { name: "Search sources" });
+  const list = page.locator(".list");
+  const alert = list.getByRole("alert").filter({ hasText: "Couldn’t search the text: The index is busy." });
+  const again = alert.getByRole("button", { name: "Try again" });
+  const article = list.locator(".row", { hasText: TESTING }).first();
+  // F-new-source-search-retry. A passage-only match is missing until the same search is retried.
+  await filter.fill("plausible");
+  await alert.waitFor();
+  if (!await again.isVisible()) throw new Error("All sources has no retry for text search");
+  await composing(filter);
+  await failNext(page, "search", null);
+  await again.click();
+  await article.waitFor();
+  if (await alert.count() || await filter.inputValue() !== "plausible" || !await filter.evaluate(el => el === document.activeElement)) {
+    throw new Error("retry lost the text, field or recovered passage");
+  }
+});
+
+journey("skill search: retry keeps title matches, returns to the field and discards a late answer after typing", async (page) => {
+  await page.getByRole("button", { name: /^Learning/ }).first().click();
+  await toRead(page);
+  const list = page.locator(".list");
+  await list.locator(".row").first().waitFor();
+  await failNext(page, "search", "The index is busy.");
+  await page.getByRole("button", { name: "Search sources" }).click();
+  const field = page.getByRole("textbox", { name: "Search sources" });
+  await field.fill("The Testing");
+  const error = list.getByRole("alert").filter({ hasText: "The index is busy." });
+  await error.waitFor();
+  const row = list.locator(".row", { hasText: TESTING }).first();
+  await row.waitFor();
+  const retry = error.getByRole("button", { name: "Try again" });
+  if (!await retry.isVisible()) throw new Error("the skill’s list has no retry while showing matches by title");
+  await composing(field);
+  await page.keyboard.press("Tab");
+  if (!await retry.evaluate(b => b === document.activeElement)) throw new Error("Tab missed the search retry");
+  await failNext(page, "search", null);
+  await hold(page, "search");
+  try {
+    await page.keyboard.press("Enter");
+    await until("the same passage search is out", () => isHeld(page, "search"));
+    await list.getByRole("status").waitFor();
+    if (!await row.isVisible() || await field.inputValue() !== "The Testing" || !await field.evaluate(b => b === document.activeElement)) throw new Error("retry lost the title or keyboard");
+    await field.fill("plausible");
+    await row.locator(".snip").waitFor();
+  } finally {
+    await unhold(page, "search");
+  }
+  await settled(page);
+  if (!await row.isVisible() || await list.getByRole("alert").count() || await field.inputValue() !== "plausible") throw new Error("the older retry replaced a newer search");
 });
 
 /** The titles of the rows picked in the list (⇧-click, ⌘-click or the box), in list order. */
@@ -1559,6 +1610,56 @@ journey("All sources: Edit exercises… on a source lists its exercises, one is 
   const box = page.getByRole("dialog", { name: "Exercises" });
   const rows = box.locator(".exercise-row");
   await until("its exercises are listed", async () => (await rows.count()) === before.length);
+  // F-new-exercise-list-arrows. These buttons work like the questions in Collected. Up and Down
+  // stay within the list, Enter opens the focused row, and the editor keeps its own arrow keys.
+  const focusAt = () => rows.evaluateAll((rs) => rs.indexOf(document.activeElement as HTMLButtonElement));
+  await page.keyboard.press("Tab");
+  if (!(await box.getByRole("button", { name: "Close" }).evaluate((el) => el === document.activeElement))) throw new Error("Tab missed Close in Exercises");
+  await page.keyboard.press("Tab");
+  if (await focusAt() !== 0) throw new Error("Tab missed the first exercise");
+  await page.keyboard.press("Shift+ArrowDown");
+  if (await focusAt() !== 0) throw new Error("a modified arrow moved the row");
+  await page.keyboard.press("ArrowDown");
+  if (await focusAt() !== 1) throw new Error("Down did not reach the second exercise");
+  await page.keyboard.press("ArrowUp");
+  if (await focusAt() !== 0) throw new Error("Up did not return to the first exercise");
+  await page.keyboard.press("ArrowUp");
+  if (await focusAt() !== 0) throw new Error("Up left the first exercise");
+  await rows.last().focus();
+  await page.keyboard.press("ArrowDown");
+  if (await focusAt() !== before.length - 1) throw new Error("Down left the last exercise");
+  await page.keyboard.press("Enter");
+  const question = box.getByLabel("Question");
+  await question.waitFor();
+  await page.keyboard.press("ArrowUp");
+  if (!(await question.evaluate((el) => el === document.activeElement))) throw new Error("Up left the editor");
+  await page.keyboard.press("Escape");
+  await until("Escape returns to the edited row", async () => await focusAt() === before.length - 1);
+  await page.keyboard.press("Enter");
+  await question.waitFor();
+  const last = before.at(-1)!;
+  // F-new-exercise-list-format. A row draws the same Markdown as Review. The editor keeps the source.
+  const prompt = "**Why** does `square(x)` return $x^2$?";
+  const answer = "**Multiply** the number by itself. `x * x` means $x^2$. See the [lesson](#examples). " + "Three times three gives nine. ".repeat(10) + "Last example.";
+  await question.fill(prompt);
+  await box.getByLabel("Answer").fill(answer);
+  await page.keyboard.press("Meta+Enter");
+  await until("a keyboard save returns to its row", async () => await focusAt() === before.length - 1);
+  if (((await ore("card", "show", last.id)) as C).question !== prompt) throw new Error("⌘↵ missed the edited row");
+  const edited = rows.last();
+  for (const part of [".exercise-q", ".exercise-a"]) {
+    for (const tag of ["strong", "code", ".katex .katex-html"]) {
+      if (!(await edited.locator(`${part} ${tag}`).isVisible())) throw new Error(`${part} did not draw ${tag}`);
+    }
+  }
+  if (await edited.locator("a, img, pre, p").count()) throw new Error("a row holds blocks or a nested link");
+  if (!(await box.getByRole("button", { name: /Why does square\(x\) return x\^2\? Multiply.*x \* x means x\^2\. See the lesson.*Last example/ }).count())) throw new Error(`incomplete row name: ${await edited.ariaSnapshot()}`);
+  if (!(await edited.locator(".exercise-a").evaluate((el) => el.scrollHeight > el.clientHeight && getComputedStyle(el).webkitLineClamp === "2"))) throw new Error("the long answer no longer stops at two lines");
+  await page.keyboard.press("Enter");
+  if (await question.inputValue() !== prompt || await box.getByLabel("Answer").inputValue() !== answer) throw new Error("the editor lost the original markup");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Meta+z");
+  await until("⌘Z put that wording back", async () => ((await ore("card", "show", last.id)) as C).question === last.question);
   // Reworded in place, with Review's own editor.
   await rows.filter({ hasText: one.question }).click();
   await box.getByLabel("Question").fill("What is hypercorrection?");
@@ -1632,13 +1733,38 @@ journey("Edit exercises…: a slow read says it is opening, a failed one offers 
   await page.evaluate(() => void ((window as unknown as { __ORE_SLOW?: Record<string, number> }).__ORE_SLOW = {}));
   await box.locator(".exercise-row").first().waitFor();
   await box.locator(".exercise-row .exercise-from", { hasText: TESTING }).first().waitFor();
+  // F-new-exercise-empty-points. An Explain exercise needs a key point, just as it does in Review.
+  await box.locator(".exercise-row", { hasText: "Explain why rereading" }).click();
+  const points = box.getByRole("textbox", { name: "Key points" });
+  const save = box.getByRole("button", { name: "Save", exact: true });
+  const original = await points.inputValue();
+  const log = oreCalls(page);
+  for (const blank of ["", "  \n \t "]) {
+    await points.fill(blank);
+    if (await save.isEnabled()) throw new Error("Save is enabled without a key point");
+    await page.keyboard.press("Meta+Enter");
+    await settled(page);
+    if ((await points.inputValue()) !== blank || log.calls.some(([cmd, sub]) => cmd === "card" && sub === "set")) throw new Error("⌘↵ submitted an empty key point");
+  }
+  await points.fill(original);
+  if (await save.isDisabled()) throw new Error("Save stayed disabled after restoring the points");
+  await page.keyboard.press("Tab");
+  if (!(await box.getByRole("button", { name: "Cancel" }).evaluate((el) => el === document.activeElement))) throw new Error("Tab missed Cancel in the editor");
+  await page.keyboard.press("Tab");
+  if (!(await save.evaluate((el) => el === document.activeElement))) throw new Error("Tab missed Save in the editor");
+  await save.click();
+  await points.waitFor({ state: "detached" });
   await box.getByRole("button", { name: "Close" }).click();
   await box.waitFor({ state: "detached" });
   await failNext(page, "cards", "Disk temporarily unavailable");
   await openSheet();
   await box.getByRole("alert").filter({ hasText: "Disk temporarily unavailable" }).waitFor();
   await failNext(page, "cards", null);
-  await box.getByRole("button", { name: "Try again" }).click();
+  await box.getByRole("button", { name: "Close" }).focus();
+  await page.keyboard.press("Tab");
+  const retry = box.getByRole("button", { name: "Try again" });
+  if (!(await retry.evaluate((el) => el === document.activeElement))) throw new Error("Tab missed Try again");
+  await retry.click();
   await box.locator(".exercise-row").first().waitFor();
   await box.getByRole("button", { name: "Close" }).click();
 });

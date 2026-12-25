@@ -1,6 +1,8 @@
 import { afterEach, expect, test } from "bun:test";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { parseArgs } from "node:util";
+import { commands, errorLine } from "../../../packages/cli/src/commands";
 import { tempLibrary } from "../../../packages/core/test/helpers";
 import { writeCardMeta, writeNewCard } from "../../../packages/core/src/cards";
 import { importQueued, queueLink, queuedLinks } from "../../../packages/core/src/inbox";
@@ -21,11 +23,43 @@ afterEach(() => {
   for (const root of scratch.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
-/** The same CLI used by the Mac, with local files, no AI and a disposable library. */
-async function library() {
+// Only one direct command can own ORE_LIBRARY. Any overlapping request gets
+// its own process with its own environment.
+let inProcess = false;
+
+// Keep every command and flag combination in a real CLI case, including
+// refusals and overlapping writes. For repeated Undo and Redo scenarios use
+// the phone's approach: the same command table and JSON boundary, without
+// a new Bun process and a git snapshot check on each press.
+async function library(mode: "direct" | "cli" = "direct") {
   const lib = await tempLibrary();
   scratch.push(lib.root);
   const ore = async <T,>(...args: string[]): Promise<T> => {
+    if (mode === "direct" && !inProcess) {
+      const [name, ...rest] = args;
+      const command = commands[name ?? ""];
+      if (!command) throw new Error(`unknown command "${name}"`);
+      const { positionals, values } = parseArgs({
+        args: [...rest, "--json"], options: { json: { type: "boolean" }, ...command.options }, allowPositionals: true, strict: true,
+      });
+      const root = process.env.ORE_LIBRARY, enrich = process.env.ORE_NO_ENRICH;
+      inProcess = true;
+      try {
+        process.env.ORE_LIBRARY = lib.root;
+        process.env.ORE_NO_ENRICH = "1";
+        const out = await command.run(positionals, values);
+        if (out.exitCode) throw new Error(JSON.stringify(out.data));
+        return JSON.parse(JSON.stringify(out.data));
+      } catch (e) {
+        throw new Error("ore: " + errorLine(e));
+      } finally {
+        inProcess = false;
+        if (root === undefined) delete process.env.ORE_LIBRARY;
+        else process.env.ORE_LIBRARY = root;
+        if (enrich === undefined) delete process.env.ORE_NO_ENRICH;
+        else process.env.ORE_NO_ENRICH = enrich;
+      }
+    }
     const child = Bun.spawn(["bun", join(import.meta.dir, "../../../packages/cli/src/ore.ts"), ...args, "--json"], {
       env: { ...process.env, ORE_LIBRARY: lib.root, ORE_NO_ENRICH: "1" }, stdout: "pipe", stderr: "pipe",
     });
@@ -38,13 +72,15 @@ async function library() {
     await Bun.write(path, `# ${name}\n\nRecall ${name} the following day.\n`);
     return ore<AddedSource>("add", path, "--no-enrich", ...skills.map((id) => "--skill=" + id));
   };
-  const show = async (id: string) => findItem(lib, id).meta;
+  // Bun's toMatchObject can replace a matched value with expect.any(String).
+  // Never let a matcher edit the item that the next command reads from cache.
+  const show = async (id: string) => structuredClone(findItem(lib, id).meta);
   return { lib, ore, add, show };
 }
 
 // F1627
 test("import Undo and Redo keep later filings and the exercise's original skill", async () => {
-  const { lib, ore, add, show } = await library();
+  const { lib, ore, add, show } = await library("cli");
   const { id } = await add("Rehearsal", "ai");
   const exercise = writeNewCard(lib, { kind: "card", item: id, skills: ["learning"], topics: [], content_type: "fact", question: "When?", answer: "Tomorrow", rubric: [] });
   await ore("archive", id);
@@ -63,7 +99,7 @@ test("import Undo and Redo keep later filings and the exercise's original skill"
 });
 
 test("a malformed import filing refuses the entire change", async () => {
-  const { ore, add, show } = await library();
+  const { ore, add, show } = await library("cli");
   const { id } = await add("Filing", "ai");
   for (const filing of [{ filed: ["learning", "missing"] }, { filed: ["learning"], preserved: { xyz: false } }]) {
     await expect(ore("edit", id, "--filing=" + JSON.stringify(filing))).rejects.toThrow(/filing|unknown skill/);
@@ -98,7 +134,7 @@ for (const device of ["Mac", "iPhone"]) {
   });
 
   test(`a shared file carries both changes back to ${device} Undo`, async () => {
-    const { lib, ore, add, show } = await library();
+    const { lib, ore, add, show } = await library(device === "Mac" ? "cli" : "direct");
     const { id } = await add("Shared", "ai");
     await ore("archive", id);
     await ore("inbox", "--add-file", join(lib.root, "Shared.md"), "--skill=learning");
@@ -172,7 +208,7 @@ test("Undo and Redo of a new lesson leave an exercise created after import alone
 
 // F1735
 test("Undo pauses automatic retrieval of a partial shared playlist until Redo", async () => {
-  const { lib, ore, add, show } = await library();
+  const { lib, ore, add, show } = await library("cli");
   const { id, title, type } = await add("Spacing", "learning");
   const shared = queueLink(lib, "https://www.youtube.com/playlist?list=PLabc", ["learning"]);
   const first = await importQueued(lib, async () => ({
@@ -208,8 +244,8 @@ test("Undo pauses automatic retrieval of a partial shared playlist until Redo", 
   expect(queuedLinks(lib)).toEqual([replacement]);
 });
 
-async function openFeedPost(skills: string[] = []) {
-  const { lib, ore, show } = await library();
+async function openFeedPost(skills: string[] = [], mode: "direct" | "cli" = "direct") {
+  const { lib, ore, show } = await library(mode);
   const feed = "http://127.0.0.1:9/feed", url = "http://127.0.0.1:9/post", title = "Spacing";
   await restoreFeed(lib, { url: feed, title: "Learning", followed_at: new Date().toISOString(), skills }, 0);
   await Bun.write(join(lib.root, ".index", "feeds.json"), JSON.stringify({
@@ -235,7 +271,7 @@ test("Undo of Keep as source survives opening the post and a later enrichment st
 
 // F1810
 test("Redo of Keep as source survives leaving the Reader after Undo", async () => {
-  const { lib, ore, show, id, url } = await openFeedPost();
+  const { lib, ore, show, id, url } = await openFeedPost([], "cli");
   const kept = await ore<KeptPost>("feed", "keep", id);
   const search = () => ore<{ item: string }[]>("search", "practice");
   expect(await search()).toMatchObject([{ item: id }]);
@@ -421,7 +457,7 @@ test("a failed batch Undo or Redo leaves every source as it was and permits retr
 });
 
 test("overlapping filing and import Undo settle in the order asked", async () => {
-  const { ore, add, show } = await library();
+  const { ore, add, show } = await library("cli");
   const { id } = await add("Overlap", "ai");
   const receipt = await add("Overlap", "learning");
   let release!: () => void;
@@ -442,7 +478,7 @@ test("overlapping filing and import Undo settle in the order asked", async () =>
 
 // F1709, F2062
 test("a refused source save rolls back exercise, topic and archived skill edits before import retry", async () => {
-  const { lib, ore, add } = await library();
+  const { lib, ore, add } = await library("cli");
   const { id } = await add("Group practice", "ai");
   const topic = ensureTopic(lib, { slug: "group", name: "Group", status: "active", skills: ["ai"] }).topic;
   await updateItemMeta(lib, id, (meta) => ({ ...meta, topics: [topic.slug] }));
@@ -469,7 +505,7 @@ test("a refused source save rolls back exercise, topic and archived skill edits 
 
 // F1711
 for (const kind of ["new source", "kept source", "iPhone share"]) test(`Undo and Redo restore only the skills revived by a ${kind}`, async () => {
-  const { lib, ore, add } = await library();
+  const { lib, ore, add } = await library("cli");
   if (kind !== "new source") await add("Revived", "ai");
   await ore("skills", "archive", "learning");
   await ore("skills", "archive", "teaching");
@@ -489,7 +525,7 @@ for (const kind of ["new source", "kept source", "iPhone share"]) test(`Undo and
 });
 
 test("a failed import Redo restores the skill archive as well as the source", async () => {
-  const { lib, ore, add } = await library();
+  const { lib, ore, add, show } = await library();
   const { id } = await add("Archived", "ai");
   await ore("archive", id);
   await ore("skills", "archive", "learning");
@@ -502,7 +538,7 @@ test("a failed import Redo restores the skill archive as well as the source", as
   await step.undo!();
   await expect(step.redo!()).rejects.toThrow("Disk full");
   expect(loadSkills(lib).skills.find((k) => k.id === "learning")!.archived).toBe(true);
-  expect(findItem(lib, id).meta).toMatchObject({ skills: ["ai"], archived_at: expect.any(String) });
+  expect(await show(id)).toMatchObject({ skills: ["ai"], archived_at: expect.any(String) });
 });
 
 // F1780
@@ -587,7 +623,7 @@ test("replaying a filing does not revive a skill archived after the import", asy
 for (const edit of ["rename", "archive", "pin", "text", "rename with an enrichment stamp"]) {
   // F1785
   test(`Undo of a Feed import keeps the other device’s ${edit} through close and cleanup`, async () => {
-    const { lib, ore, url, id } = await openFeedPost();
+    const { lib, ore, url, id } = await openFeedPost([], edit === "rename" || edit === "pin" ? "cli" : "direct");
     const receipt = await ore<AddedSource>("add", url, "--no-enrich");
     const step = importHistory([receipt], ore, async () => {});
     const path = findItem(lib, id).docPath;

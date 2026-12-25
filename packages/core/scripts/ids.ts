@@ -17,7 +17,11 @@ export function numbers(findings: string, decisions: string): Map<string, string
   const out = new Map<string, string>();
   const take = (text: string, defined: RegExp, used: RegExp, prefix: string) => {
     let next = Math.max(0, ...[...text.matchAll(used)].map((m) => Number(m[1]))) + 1;
-    for (const [, name] of text.matchAll(defined)) if (!out.has(name!)) out.set(name!, `${prefix}${next++}`);
+    // A union merge may keep both versions of an edited row. Stop before writing either.
+    for (const [, name] of text.matchAll(defined)) {
+      if (out.has(name!)) throw new Error(`Duplicate ${name} in ${prefix === "F" ? FINDINGS : DECISIONS}. Reconcile both rows before numbering.`);
+      out.set(name!, `${prefix}${next++}`);
+    }
   };
   take(findings, new RegExp(`^\\| (F-${NAME}) \\|`, "gm"), /^\| F(\d+) \|/gm, "F");
   take(decisions, new RegExp(`^- (D-${NAME})\\. `, "gm"), /^- D(\d+)\. /gm, "D");

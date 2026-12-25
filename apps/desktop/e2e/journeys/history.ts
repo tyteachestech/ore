@@ -1,7 +1,7 @@
 // Recovering from the library's history (D5, coverage queue 9): an agent restores files with git while the app is
 // open, and the screens must show what the files now hold and never write the screen's older view back over it.
 import { $ } from "bun";
-import { AGENTS, awayAndBack, highlightMenu, journey, LIB, loaded, openSource, ore, oreCalls, reveal, select, startReview, TESTING, until } from "../harness";
+import { AGENTS, awayAndBack, highlightMenu, journey, LIB, loaded, openSource, ore, oreCalls, reveal, select, startReview, closeReviewEnd, TESTING, until } from "../harness";
 
 const git = (...args: string[]) => $`git -C ${LIB} -c user.name=Test -c user.email=t@t ${args}`.quiet().text();
 const commit = async () => (await git("add", "-A"), await git("commit", "-qm", "test", "--allow-empty"), (await git("rev-parse", "HEAD")).trim());
@@ -73,7 +73,7 @@ journey("a whole day rolled back from the history while Home is open: what was d
   await page.getByRole("button", { name: "Good", exact: true }).click();
   await until("the rating is logged", async () => app.rated.length === 1);
   await page.keyboard.press("Escape");
-  await page.locator(".review").waitFor({ state: "detached" }).catch(() => {});
+  await closeReviewEnd(page);
   await loaded(page);
   await git("checkout", good, "--", ".");
   await awayAndBack(page);

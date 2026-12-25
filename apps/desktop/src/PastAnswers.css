@@ -1,0 +1,91 @@
+.timeline-history {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 32px; padding: 0 8px; margin: -8px 0 -8px -6px; border-radius: 8px;
+  color: var(--muted); font-size: 13px; font-weight: 500;
+}
+.timeline-history[aria-expanded="true"] { background: var(--bg-hover); color: var(--text); }
+.timeline:has(.timeline-response) { container-type: inline-size; }
+.timeline .timeline-response {
+  position: absolute; top: 50%; transform: translate(-50%, -50%);
+  width: 8px; height: 34px; display: grid; place-items: center; border-radius: 8px;
+}
+/* Clip only the extra 9px of click area on each side. Clipping the button
+   itself cuts through its focus ring and pencil when two answers coincide. */
+.timeline-response::before { content: ""; position: absolute; inset: 0 -9px; clip-path: var(--hit); }
+.timeline .timeline-response i { position: static; margin: 0; }
+.timeline-response svg { position: absolute; bottom: calc(50% + 8px); color: var(--muted); pointer-events: none; }
+.timeline-response:is(:focus-visible, [aria-expanded="true"]) { z-index: 1; outline: none; }
+.timeline-response:is(:focus-visible, [aria-expanded="true"]) i {
+  outline: 1.5px solid; outline-color: var(--rate); outline-offset: 3px;
+}
+@media (hover: hover) {
+  .timeline-history:hover, .past-head button:enabled:hover { color: var(--text); background: var(--bg-hover); }
+  .timeline-response:hover i { outline: 1px solid var(--rate); outline-offset: 3px; }
+}
+.phone .timeline-history { width: 44px; height: 44px; margin: -12px -4px -12px -8px; }
+/* A date and a saved answer can share a pixel. The line is a dates button,
+   the saved answers sit over it, and the visible hollow dot belongs to dates. */
+.timeline-dates { position: absolute; inset: -17px 0; width: 100%; }
+.timeline-dates::before { content: ""; position: absolute; inset: 0 -20px; }
+.phone .timeline .timeline-response { width: 44px; height: 44px; z-index: 1; clip-path: var(--hit); }
+.phone .timeline-response::before { content: none; }
+.phone .timeline-dates i.next { top: 18px; z-index: 2; }
+.phone div.timeline-tap .timeline { margin-inline: 20px; }
+
+.past-popover {
+  display: flex; flex-direction: column; width: min(356px, 100vw - 24px);
+  max-height: min(100dvh - 24px, var(--radix-popover-content-available-height));
+  color: var(--text);
+}
+.past-head { flex: none; display: flex; align-items: center; gap: 4px; padding: 10px 10px 6px 16px; }
+.past-stamp { flex: 1; display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; font-size: calc(14px * var(--type, 1)); font-weight: 600; }
+.past-stamp span { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-weight: 500; }
+.past-stamp .rate-1 { --rate: var(--c-red); }
+.past-stamp .rate-2 { --rate: var(--c-orange); }
+.past-stamp .rate-3 { --rate: var(--c-green); }
+.past-stamp .rate-4 { --rate: var(--c-blue); }
+.past-stamp i { width: 7px; height: 7px; border-radius: 50%; background: var(--rate); }
+.past-head button { flex: none; width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; color: var(--muted); }
+.past-head button:disabled { opacity: .4; cursor: default; }
+.past-head button:focus-visible, .timeline-history:focus-visible, .past-art:focus-visible, .past-canvas button:focus-visible {
+  outline: 2px solid var(--focus); outline-offset: -2px;
+}
+.past-content, .past-status { padding: 4px 16px 16px; }
+.past-content { overflow: auto; overscroll-behavior: contain; display: grid; gap: 12px; }
+.past-content p, .past-zoom p {
+  white-space: pre-wrap; overflow-wrap: anywhere; font-size: calc(15px * var(--type, 1)); line-height: 1.5;
+  text-align: start; margin: 0; user-select: text; -webkit-user-select: text;
+}
+.past-question { font-weight: 600; }
+.past-missing { font-size: calc(13px * var(--type, 1)); color: var(--muted); }
+.past-art, .past-canvas { position: relative; display: block; width: 100%; overflow: hidden; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; cursor: zoom-in; }
+.past-art > svg:last-child { position: absolute; right: 8px; top: 8px; color: var(--muted); }
+.past-status { display: flex; align-items: center; gap: 10px; min-height: 56px; font-size: 14px; }
+.past-status button { color: var(--accent); min-height: 36px; }
+.past-sheet .phone-sheet { background: var(--bg-raised); }
+.past-sheet:not([data-large]) .phone-sheet {
+  top: auto; max-height: min(75dvh, 100% - env(safe-area-inset-top) - 24px); border-radius: 24px;
+}
+.past-sheet:not([data-large]) .sheet-body { flex: 0 1 auto; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+.past-sheet:not([data-large]) .phone-sheet::after { content: none; }
+.past-sheet .past-head { flex: 1; padding: 0; }
+.past-sheet .sheet-head { padding-inline: 16px; }
+.past-sheet .sheet-body { padding-inline: 16px; }
+.past-sheet .past-content, .past-sheet .past-status { padding-inline: 0; }
+.past-sheet .past-content p { font-size: calc(17px * var(--type, 1)); }
+.past-sheet .past-head button, .phone .past-zoom .past-head button { width: 44px; height: 44px; }
+.phone .past-status button { flex: none; min-height: 44px; }
+.past-zoom {
+  margin: auto; width: min(960px, 100vw - 24px); max-width: none; max-height: calc(100dvh - 40px);
+  color: var(--text); background: var(--bg-raised); border: 0; border-radius: 16px; padding: 0 12px 12px;
+  box-shadow: var(--float); overscroll-behavior: contain;
+}
+.past-zoom[open] { display: flex; flex-direction: column; }
+.past-zoom::backdrop { background: rgba(0, 0, 0, .55); }
+.past-zoom .past-head { padding: 8px 0; }
+.past-zoom strong { flex: 1; padding-inline-start: 4px; font-size: 14px; font-weight: 600; }
+.past-zoom p { margin: 12px 4px 4px; max-height: 20dvh; overflow: auto; }
+.past-canvas { overflow: auto; overscroll-behavior: contain; min-height: min(120px, 40dvh); }
+.past-canvas button { display: block; width: 100%; cursor: zoom-in; }
+.past-canvas button[aria-pressed="true"] { width: 200%; cursor: zoom-out; }
+.past-canvas button[aria-pressed="false"] .answer-drawing-picture { max-height: calc(100dvh - 180px); }

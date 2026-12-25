@@ -5,18 +5,26 @@
 // wrong (a required point missing). Read-only: `bun run eval:mine` (ORE_LIBRARY picks the library).
 import { shownFor } from "../src/ai/grade.ts";
 import { openLibrary, type Library } from "../src/library.ts";
-import { readReviews } from "../src/reviews.ts";
+import { hasAiRating, hasTypedAnswer, lineId, readReviews } from "../src/reviews.ts";
 import { verdict, type Case } from "./grade.ts";
 
 export function disagreements(lib: Library): Case[] {
   const out: Case[] = [];
-  for (const r of readReviews(lib)) {
-    if (r.ai_rating === undefined || !r.answer?.trim() || r.in_head || verdict(r.ai_rating) === verdict(r.rating)) continue;
+  // Keep the original ID for the first candidate in a second. Two devices can rate at the
+  // exact same time, so break ties by the review line rather than the order the files arrived.
+  const used = new Set<string>();
+  const reviews = readReviews(lib).sort((a, b) => a.ts.localeCompare(b.ts) || lineId(a).localeCompare(lineId(b)));
+  for (const r of reviews) {
+    if (!hasAiRating(r) || !hasTypedAnswer(r) || verdict(r.ai_rating) === verdict(r.rating)) continue;
     let shown: Pick<Case, "kind" | "question" | "model_answer" | "rubric">;
     try { const { card: _, ...s } = shownFor(lib, r.card, r.variant); shown = s as typeof shown; } catch { continue; } // the card or its variant is gone
+    const base = `real-${r.card.slice(-6).toLowerCase()}-${r.ts.replace(/\D/g, "").slice(0, 14)}`;
+    const line = lineId(r);
+    const id = used.has(base) ? `${base}-${line}` : base;
+    used.add(base);
     out.push({
-      id: `real-${r.card.slice(-6).toLowerCase()}-${r.ts.replace(/\D/g, "").slice(0, 14)}`, level: "tricky", ...shown, answer: r.answer,
-      label: verdict(r.rating), why: `From review ${r.ts}: the grader proposed ${r.ai_rating}, Tyler recorded ${r.rating}.`,
+      id, level: "tricky", ...shown, answer: r.answer,
+      label: verdict(r.rating), why: `From review ${r.ts}: the grader proposed ${r.ai_rating}, Tyler recorded ${r.rating}. Exercise ${r.card}, line ${line}.`,
     });
   }
   return out;

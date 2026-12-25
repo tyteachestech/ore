@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { afterAll, afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { addHighlight } from "../src/annotations.ts";
@@ -8,22 +8,26 @@ import { addSkill } from "../src/skills.ts";
 import { askLibrary, NOT_FOUND, queryTerms, retrieve, splitPassages } from "../src/ai/ask.ts";
 import { createItem, findItem, setItemArchived } from "../src/items.ts";
 import { tempLibrary } from "./helpers.ts";
+import { fakeExecutable } from "./fake-executable.ts";
 
 // A fake `claude` that replays canned outputs in order and keeps what it was sent.
 let binDir = "";
 const savedPath = process.env.PATH;
-function fakeClaude(outputs: unknown[]) {
-  writeFileSync(join(binDir, "queue.json"), JSON.stringify(outputs));
-  writeFileSync(join(binDir, "count"), "0");
-  writeFileSync(join(binDir, "claude"), `#!/usr/bin/env bun
+const helper = fakeExecutable(`#!/usr/bin/env bun
 const fs = require("fs");
-const dir = ${JSON.stringify(binDir)};
+const dir = process.env.PATH.split(":")[0];
 const n = Number(fs.readFileSync(dir + "/count", "utf8"));
 fs.writeFileSync(dir + "/count", String(n + 1));
 fs.appendFileSync(dir + "/msgs.jsonl", JSON.stringify(process.argv[process.argv.indexOf("-p") + 1]) + "\\n");
 console.log(JSON.stringify({ is_error: false, structured_output: JSON.parse(fs.readFileSync(dir + "/queue.json", "utf8"))[n], modelUsage: { "claude-fake-1": { outputTokens: 5 } } }));
 `);
-  chmodSync(join(binDir, "claude"), 0o755);
+afterAll(helper.cleanup);
+
+function fakeClaude(outputs: unknown[]) {
+  writeFileSync(join(binDir, "queue.json"), JSON.stringify(outputs));
+  writeFileSync(join(binDir, "count"), "0");
+  const path = join(binDir, "claude");
+  if (!existsSync(path)) helper.link(path);
 }
 const sent = (): { question: string; passages: { id: string; source: string; heading: string; text: string }[] }[] =>
   readFileSync(join(binDir, "msgs.jsonl"), "utf8").trim().split("\n").map((l) => { const m = JSON.parse(l) as string; return JSON.parse(m.slice(m.indexOf("{"), m.lastIndexOf("}") + 1)); });

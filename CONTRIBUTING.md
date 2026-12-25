@@ -48,7 +48,7 @@ Prompts live in `packages/core/src/ai/prompts/`; bump a prompt's `version` heade
 | `bun run eval:tutor` | [`docs/guides/tutor-eval.md`](docs/guides/tutor-eval.md) |
 | `bun run eval:questions` | [`docs/guides/question-eval.md`](docs/guides/question-eval.md) |
 | `bun run eval:transcripts` | [`docs/guides/transcript-eval.md`](docs/guides/transcript-eval.md) (Mac only) |
-| `bun run eval:race` | [`docs/guides/grading-eval.md`](docs/guides/grading-eval.md) (`--report` prints the saved tables, no AI) |
+| `bun run eval:race --report --split test` | [`docs/guides/grading-eval.md`](docs/guides/grading-eval.md) (saved results on held-out answers, no AI) |
 | `bun run eval:mine` | [`docs/guides/grading-eval.md`](docs/guides/grading-eval.md) (read-only, no AI) |
 | `bun run eval:mine:tutor` | [`docs/guides/tutor-eval.md`](docs/guides/tutor-eval.md) (read-only, no AI) |
 

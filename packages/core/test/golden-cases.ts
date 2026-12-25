@@ -29,6 +29,7 @@ export const CASES: { name: string; add: string; serve?: Record<string, [string,
   { name: "pdf-scripts", add: join(FIX, "files/scripts.pdf") }, // Russian, Greek, Japanese, Chinese, Arabic
   { name: "pdf-code", add: join(FIX, "files/code.pdf") }, // code blocks and typewriter words (make-code-pdf.py)
   { name: "epub", add: join(FIX, "files/book.epub") }, // make-book-epub.ts
+  { name: "epub-pull-quotes", add: join(FIX, "files/pull-quotes.epub") }, // make-study-epubs.ts
   { name: "office-word-merged", add: join(FIX, "office/word-merged.docx") },
   { name: "office-rtf-cp1251", add: join(FIX, "office/rtf-cp1251.rtf") },
   { name: "office-slides-table", add: join(FIX, "office/slides-table.pptx") },

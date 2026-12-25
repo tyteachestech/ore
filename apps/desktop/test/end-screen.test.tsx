@@ -54,6 +54,18 @@ async function mount(e: never, roll = 0) {
 /** The mole is reacting to the day. These sessions cut a gem, which pleases him: the hop is a new level's alone (D258). */
 const reacted = (body: HTMLElement, mood = "happy") => body.querySelector(".review-mole .mole")?.getAttribute("data-mood") === mood;
 
+test("Keep going follows the actual next queue, even when the rest of the library has different work due", async () => {
+  for (const canContinue of [true, false]) {
+    const e = end([]) as { today: { due: number }; canContinue: boolean };
+    e.today.due = canContinue ? 0 : 3;
+    e.canContinue = canContinue;
+    const s = await mount(e as never);
+    expect(s.body.textContent!.includes("Keep going")).toBe(canContinue);
+    expect(s.q(".quiz-go")).toBe(1);
+    await s.done();
+  }
+});
+
 test("a session that filled the ring and cut a gem: the cart is there, the mole and the gem wait, then all of it settles", async () => {
   jest.useFakeTimers();
   // The roll picks the ending where he comes up out of the ground (the cart nap has its own test below).
@@ -654,8 +666,30 @@ test("on the full end screen the mole never says a number the row under the ring
   expect(endSays({ ...base, closed: true, session: session({ longest_days: 18, then_now: { then_ts: new Date(Date.now() - 28 * 864e5).toISOString() } }) })[0]!.rare?.kind).toBe("then");
 });
 
+// F-new-strength-first-week. The last sample is today, so twelve samples span eleven weeks.
+// The two-sample cases cross each Los Angeles clock change.
+for (const [now, samples, first, span] of [
+  ["2026-12-22", 12, "2026-10-06", "11 weeks"],
+  ["2026-03-10", 2, "2026-03-03", "1 week"],
+  ["2026-11-03", 2, "2026-10-27", "1 week"],
+] as const) {
+  test(`the strength chart ending ${now} shows and announces ${span}`, async () => {
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { growth } = await import("../../../packages/core/src/today");
+    const { Growth } = await import("../src/SkillPage");
+    const points = growth([], [], "learning", new Date(`${now}T12:00:00`), samples);
+    expect(points[0]!.week_end).toBe(first);
+    expect(points.at(-1)!.week_end).toBe(now);
+    expect(renderToStaticMarkup(<Growth points={points} />)).toBe("");
+    points.at(-1)!.solid = 1;
+    const chart = renderToStaticMarkup(<Growth points={points} />);
+    expect(chart).toContain(`<span>${span} ago</span><span>Now</span>`);
+    expect(chart).toContain(`aria-label="Solid memories over ${span}: 0 to 1"`);
+  });
+}
+
 // F134
-test("the memory line ends by saying in words when the next review falls for the rating in hand", async () => {
+test("the next review date stays on the hollow dot for the active rating without a permanent caption", async () => {
   const { Timeline } = await import("../src/Timeline");
   // Days are counted on the calendar, so the dates sit at noon: a minute past now is tomorrow in the day's last
   // minute, and "21 days" read 22 on a run at 23:59 (F398).
@@ -665,14 +699,18 @@ test("the memory line ends by saying in words when the next review falls for the
   const body = document.createElement("div");
   document.body.appendChild(body);
   const root = createRoot(body);
-  const said = async (rating: 1 | 2 | 3 | 4) => {
-    await act(async () => root.render(<TooltipProvider><Timeline history={history} rating={rating} /></TooltipProvider>));
-    const el = body.querySelector(".timeline-next")!;
-    return [el.textContent, el.getAttribute("aria-hidden")];
-  };
-  expect(await said(3)).toEqual(["next in 21 days", "true"]);
-  expect(await said(4)).toEqual(["next in 1 month", "true"]);
-  await act(async () => (root.unmount(), body.remove()));
+  const date = (days: number) => new Date(at(days)).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  try {
+    for (const [rating, days, words] of [[1, 0, "later today if Again"], [2, 4, "in 4 days if Hard"], [3, 21, "in 21 days if Good"], [4, 40, "in 1 month if Easy"]] as const) {
+      await act(async () => root.render(<TooltipProvider><Timeline history={history} rating={rating} /></TooltipProvider>));
+      expect(body.textContent).toBe("");
+      expect(body.querySelector(".timeline")?.getAttribute("aria-label")).toBe(`1 review; next ${words}`);
+      expect(body.querySelector("i:not(.next)")?.getAttribute("aria-label")).toBe(`Good · ${date(-9)}`);
+      expect(body.querySelector(`.next.rate-${rating}`)?.getAttribute("aria-label")).toBe(`Next ${words} · ${date(days)}`);
+    }
+  } finally {
+    await act(async () => (root.unmount(), body.remove()));
+  }
 });
 
 // Tyler, 2026-11-19, of the try line: "i cant tell if its telling me what to do or something i already did", then

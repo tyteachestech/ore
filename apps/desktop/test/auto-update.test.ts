@@ -1,6 +1,6 @@
 // Never let these tests talk to launchd, GitHub or a phone, even if the old updater returns.
 import { afterAll, expect, test } from "bun:test";
-import { copyFileSync, symlinkSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -45,23 +45,43 @@ test("a failed Nightly build on master cannot retry the everyday install", () =>
   writeFileSync(join(repo, ".githooks/post-commit"), 'echo retried > "$HOME/retry"');
   const tools = join(home, "nightly");
   mkdirSync(tools);
-  for (const [name, action] of Object.entries({
-    memory_pressure: 'echo "System-wide memory free percentage: 80%"', ps: "exit 0", osascript: "exit 0",
-    git: 'case "$*" in *--abbrev-ref*) echo master ;; *) echo new ;; esac',
-    bun: 'case "$*" in *"tauri build"*) echo "$CARGO_TARGET_DIR $*" > "$HOME/nightly-build"; exit 1 ;; esac',
-  })) writeFileSync(join(tools, name), `#!/bin/sh\n${action}\n`, { mode: 0o755 });
-  const nightly = () => Bun.spawnSync([process.execPath, join(scripts, "nightly.ts"), "--mac"], {
-    cwd: repo, env: { HOME: home, PATH: tools, ORE_LIBRARY: join(home, "lib"), ORE_SYNC_HOME: join(home, "sync"), ORE_CLOUD_URL: "http://127.0.0.1:9" },
-  });
-  expect(nightly().exitCode).toBe(0);
+  // F-new-nightly-stub-time: first launch of each fresh script can take seconds on Mac.
+  // Exercise every PATH lookup and child process with one executable under all six names.
+  const stub = join(home, "nightly-tool");
+  writeFileSync(stub, `#!/bin/sh
+case "\${0##*/}" in
+  memory_pressure) echo "System-wide memory free percentage: 80%" ;;
+  ps|osascript|codesign) exit 0 ;;
+  git) case "$*" in *--abbrev-ref*) echo master ;; *) echo new ;; esac ;;
+  bun)
+    if [ "$1 $2 $3" = "run tauri build" ] && [ "$TEST_BUILD" = fail ]; then
+      echo "$CARGO_TARGET_DIR $*" > "$HOME/nightly-build"
+      exit 1
+    fi
+    if [ "$1" = scripts/check-bundle.ts ]; then
+      echo "Checked bundled helper in 1247 ms."
+      echo "Checked bundled app in 877 ms."
+    fi ;;
+  *) exit 1 ;;
+esac
+`, { mode: 0o755 });
+  for (const name of ["memory_pressure", "ps", "osascript", "git", "bun", "codesign"]) linkSync(stub, join(tools, name));
+  const nightly = (build: "fail" | "check") => {
+    const start = performance.now();
+    const result = Bun.spawnSync([process.execPath, join(scripts, "nightly.ts"), "--mac"], {
+      cwd: repo, env: { HOME: home, PATH: tools, TEST_BUILD: build, ORE_LIBRARY: join(home, "lib"), ORE_SYNC_HOME: join(home, "sync"), ORE_CLOUD_URL: "http://127.0.0.1:9" },
+    });
+    expect(result.exitCode, `Nightly ${build} after ${Math.round(performance.now() - start)} ms: ${result.signalCode ?? result.stderr.toString()}`).toBe(0);
+    return result.stdout.toString();
+  };
+  // F-new-nightly-failure-message
+  expect(nightly("fail")).toContain("the build failed:");
   expect(readFileSync(join(home, "nightly-build"), "utf8")).toContain("target-nightly run tauri build --features webdriver");
   expect(existsSync(join(home, "retry"))).toBe(false);
 
   // The build checks both signed executables before the first window. Keep their times in the
   // report even though this test deliberately supplies no actual Mac app to launch.
-  writeFileSync(join(tools, "codesign"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
-  writeFileSync(join(tools, "bun"), '#!/bin/sh\nif [ "$1" = scripts/check-bundle.ts ]; then echo "Checked bundled helper in 1247 ms."; echo "Checked bundled app in 877 ms."; fi\n');
-  const report = nightly().stdout.toString();
+  const report = nightly("check");
   expect(report).toContain("Checked bundled helper in 1247 ms.");
   expect(report).toContain("Checked bundled app in 877 ms.");
   expect(existsSync(join(home, "retry"))).toBe(false);

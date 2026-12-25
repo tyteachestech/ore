@@ -38,18 +38,27 @@ export const onBackdrop = (close: () => void, commit?: () => Promise<boolean> | 
 
 const CONTROLS = "a[href], button, input, select, textarea, [tabindex], [contenteditable=true]";
 
-/** Radix loops only at the controls it counts as ends, on a plain Tab. WebKit's plain Tab skips buttons and its ⌥Tab
- *  reaches them, so either one could step off the last control onto the page (Codex sweep 3, a11y). Once the browser
- *  has moved focus, if it fell off onto the page it comes back at the far end. */
+// A roving tab's neighbours and inert pages can still have bounds, but Tab must pass them by.
+function edge(panel: HTMLElement, last: boolean) {
+  const all = [...panel.querySelectorAll<HTMLElement>(CONTROLS)];
+  const reachable = (el: HTMLElement) =>
+    (!el.hasAttribute("tabindex") || el.tabIndex >= 0) && usable(el) && getComputedStyle(el).visibility !== "hidden";
+  return last ? all.findLast(reachable) : all.find(reachable);
+}
+
 function wrap(e: KeyboardEvent, panel: HTMLElement) {
-  if (e.key !== "Tab" || e.metaKey || e.ctrlKey) return;
+  if (e.key !== "Tab" || e.metaKey || e.ctrlKey || e.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
   const back = e.shiftKey;
+  // Radix loops plain Tab only. At a button on either end, ⌥Tab can leave focus stuck on
+  // that same button in WebKit. Loop before the browser moves it, without taking editing keys.
+  if (e.altKey && e.target instanceof HTMLButtonElement && e.target.closest("[data-trap]") === panel && e.target === edge(panel, !back)) {
+    e.preventDefault();
+    edge(panel, back)?.focus();
+    return;
+  }
+  // If WebKit skipped an implicit stop and landed on the page, re-enter at the far end.
   setTimeout(() => {
     if (!panel.isConnected || (document.activeElement && document.activeElement !== document.body)) return;
-    // A roving tab's neighbours and inert pages can still have bounds, but Tab must pass them by.
-    const all = [...panel.querySelectorAll<HTMLElement>(CONTROLS)];
-    const reachable = (el: HTMLElement) =>
-      (!el.hasAttribute("tabindex") || el.tabIndex >= 0) && usable(el) && getComputedStyle(el).visibility !== "hidden";
-    (back ? all.findLast(reachable) : all.find(reachable))?.focus();
+    edge(panel, back)?.focus();
   });
 }

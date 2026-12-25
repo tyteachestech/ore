@@ -7,6 +7,8 @@ import { int, need, str, strs, table } from "./util.ts";
 
 const SUBS = ["find", "follow", "import", "unfollow", "restore", "arrange", "set", "read", "unread", "later", "open", "close", "keep", "unkeep", "teach"] as const;
 
+const openedPost = (item: Awaited<ReturnType<typeof openPost>>) => ({ id: item.meta.id, title: item.meta.title, preview: !!item.meta.preview });
+export type OpenedPost = ReturnType<typeof openedPost>;
 const keptPost = (previewVersion?: string) => ({ kept: !!previewVersion, previewVersion });
 const releasedPost = (preview: boolean) => ({ preview });
 const feedData = (view: ReturnType<typeof feedView>, refreshed: Awaited<ReturnType<typeof refreshFeeds>> | undefined, teaching: boolean) =>
@@ -68,7 +70,7 @@ export const feedCommands: Record<string, Command> = {
       }
       if (sub === "open") {
         const item = await openPost(lib, need(args[0], "<post url>"));
-        return { data: { id: item.meta.id, title: item.meta.title, preview: !!item.meta.preview }, text: `${item.meta.preview ? "Reading" : "Already a source"}: ${item.meta.title} (${item.meta.id})` };
+        return { data: openedPost(item), text: `${item.meta.preview ? "Reading" : "Already a source"}: ${item.meta.title} (${item.meta.id})` };
       }
       if (sub === "close") {
         const r = await closePost(lib, need(args[0], "<item>"));

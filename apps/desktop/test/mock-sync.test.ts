@@ -33,5 +33,6 @@ test("the mock bridge's ore never sees the Mac's real Ore Sync key or session", 
     expect(status).toEqual({ on: false, signedIn: false });
   } finally {
     bridge.kill();
+    await bridge.exited;
   }
 }, 30_000);

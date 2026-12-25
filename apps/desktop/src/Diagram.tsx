@@ -1,6 +1,6 @@
 // Diagrams in the source note (D40, D103): the in-house editor in an overlay, and the static preview the
 // note shows. Loaded only when a note has a diagram or one is being drawn, so it stays out of the main bundle.
-import { createElement, useCallback, useEffect, useRef, useState } from "react";
+import { createElement, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLate } from "./Working";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createPortal } from "react-dom";
@@ -9,6 +9,7 @@ import { svgMarkup } from "./draw/export";
 import { fromScene, merge3, toScene, type El } from "./draw/model";
 import { Hint } from "./Hint";
 import { Trap } from "./Trap";
+import { is } from "./keys";
 import { Collapse, CornersOut, Expand } from "./icons";
 import { ore, oreWith, PHONE, type Diagram } from "./ore";
 import { errorText, kept, type Notify } from "./util";
@@ -73,6 +74,7 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
   const [failed, setFailed] = useState<string | null>(null);
   const [initial, setInitial] = useState<{ els: El[]; files: Files } | null>(null);
   const opening = useLate(!initial, 300);
+  const firstRead = useRef<Promise<Diagram> | null>(null);
   const onDisk = useRef<Scene | null>(null);
   /** The mark of the file as last read or written here: a save names it, and is refused if the file changed elsewhere. */
   const rev = useRef<string | null>(null);
@@ -93,14 +95,23 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
   // Each open starts in the sheet, as asked; the full window is a step for this drawing only.
   const [full, setFull] = useState(PHONE);
   const box = useRef<HTMLDivElement>(null);
+  const toCanvas = useCallback(() => box.current?.querySelector<HTMLElement>(".draw")?.focus({ preventScroll: true }), []);
   const toggle = useCallback(() => {
     setFull((f) => !f);
-    requestAnimationFrame(() => box.current?.querySelector<HTMLElement>(".draw")?.focus());
-  }, []);
+    // The canvas stays mounted. Give it the keys before a quick Esc can land on the sheet itself.
+    toCanvas();
+  }, [toCanvas]);
+
+  // Take the keys from Done when the drawing arrives, unless he moved on to a field or button.
+  // Moving them mid-rename would save half a name and run the rest as drawing shortcuts.
+  useLayoutEffect(() => {
+    if (initial && !box.current?.querySelector(".diagram-head :focus:not(.diagram-done)")) toCanvas();
+  }, [initial, toCanvas]);
 
   useEffect(() => {
     let live = true;
-    (loaded ? Promise.resolve(loaded) : ore<Diagram>("diagram", ...args, name)).then(
+    firstRead.current = loaded ? Promise.resolve(loaded) : ore<Diagram>("diagram", ...args, name);
+    firstRead.current.then(
       (d) => {
         if (!live) return;
         onDisk.current = d.scene;
@@ -201,8 +212,6 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
   /** Renames the file (once one is saved) and the note's link; the name is a slug, as files are. */
   /** Enter or Esc settled the name: the blur they end with saves nothing more. */
   const nameSettled = useRef(false);
-  /** The name settled, the drawing takes the keys again: a bare blur left them on the page, where R drew nothing and Esc closed nothing (real-use round 10). */
-  const toCanvas = () => box.current?.querySelector<HTMLElement>(".draw")?.focus({ preventScroll: true });
   const rename = useCallback(
     async (raw: string) => {
       const to = raw.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
@@ -210,11 +219,17 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
       if (!to || to === from) return setCurrent(from);
       // In the same line as the saves: a save asked for meanwhile (he draws at once) waits, and writes under the
       // new name, never the old one the link no longer points at (F990).
+      let movedFile = false;
       const step = async () => {
-        if (onDisk.current) await ore<Diagram>("diagram", ...args, from, "--rename", to);
-        // Nothing saved yet, so only the name changes: never onto a diagram that exists, which the
-        // first autosave would overwrite.
-        else if ((await ore<Diagram>("diagram", ...args, to)).scene) throw new Error(`a diagram named ${to} already exists`);
+        // A pending read looks like an unsaved drawing. Keep this rename in line while it
+        // answers, even if the note has closed and the sheet will never show that scene.
+        if (onDisk.current || (await firstRead.current)?.scene) {
+          await ore<Diagram>("diagram", ...args, from, "--rename", to);
+          movedFile = true;
+        } else if ((await ore<Diagram>("diagram", ...args, to)).scene) {
+          // A first autosave must never overwrite another drawing.
+          throw new Error(`a diagram named ${to} already exists`);
+        }
         nameRef.current = to;
       };
       try {
@@ -230,7 +245,7 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
         props.current.notify(`Couldn't rename: ${errorText(e)}`, "error");
         return;
       }
-      if (!onDisk.current || props.current.onRenamed?.(from, to) !== false) return;
+      if (!movedFile || props.current.onRenamed?.(from, to) !== false) return;
       // The rename itself is done, so a failure here is said as what it is: the name stays, the link is owed.
       // The closed note's last words land first, or the old link is not in the file yet and a second one is added.
       try {
@@ -289,20 +304,26 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
 
   useEffect(() => {
     const prev = document.activeElement;
+    // The sheet owns the keys from the start, even if the drawing is still on disk.
+    box.current?.querySelector<HTMLButtonElement>(".diagram-done")?.focus({ preventScroll: true });
     // The editor handles its own keys; stopping them at document keeps the app's window-level keys
     // (palette, finish, Esc back to sources) out while it is open.
     // Esc on the head's buttons (after a click on ⤢) closes it too, as it does on the canvas.
     const contain = (e: KeyboardEvent) => {
       e.stopPropagation();
       const t = e.target instanceof Element ? e.target : null;
-      if (e.key === "Escape" && t?.closest(".diagram-head button:not(.diagram-failed button)")) void props.current.close();
+      if (!t?.closest(".diagram-head button:not(.diagram-failed button)")) return;
+      if (!PHONE && is(e, "d-expand")) {
+        e.preventDefault(); // ⇧⌘↵ on Done must not click it while the drawing is loading.
+        toggle();
+      } else if (e.key === "Escape") void props.current.close();
     };
     document.addEventListener("keydown", contain);
     return () => {
       document.removeEventListener("keydown", contain);
       if (prev instanceof HTMLElement && prev.isConnected) prev.focus({ preventScroll: true });
     };
-  }, []);
+  }, [toggle]);
 
   return createPortal(
     // The app shows dimmed around the sheet, and a press there closes it, as Settings does.
@@ -318,6 +339,8 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
           aria-label="Diagram name"
           onChange={(e) => setCurrent(e.target.value)}
           onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing || e.keyCode === 229) return e.stopPropagation();
+            if (e.key === "Tab") return; // Let the sheet loop ⇧Tab from its first field.
             e.stopPropagation();
             if (e.key === "Enter") {
               e.preventDefault();
@@ -337,20 +360,21 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
           onFocus={() => (nameSettled.current = false)}
           onBlur={() => (!nameSettled.current && document.hasFocus() && current !== nameRef.current ? void rename(current) : setCurrent(nameRef.current))}
         />
+        {/* WebKit skips implicit button stops with plain Tab, even before the canvas is ready. */}
         {failed && (
           <span className="diagram-failed" role="alert">
             Not saved: {failed}
-            <button onClick={() => void save().catch(() => {})}>Retry</button>
+            <button tabIndex={0} onClick={() => void save().catch(() => {})}>Retry</button>
           </span>
         )}
         {!PHONE && (
           <Hint text={full ? "Exit full window" : "Full window"} keys="d-expand">
-            <button className="diagram-expand" aria-label={full ? "Exit full window" : "Full window"} onClick={toggle}>
+            <button tabIndex={0} className="diagram-expand" aria-label={full ? "Exit full window" : "Full window"} onClick={toggle}>
               {full ? <Collapse size={16} aria-hidden="true" /> : <Expand size={16} aria-hidden="true" />}
             </button>
           </Hint>
         )}
-        <button className="diagram-done" onClick={() => void close()}>
+        <button tabIndex={0} className="diagram-done" onClick={() => void close()}>
           {saving ? "Saving…" : <>Done <kbd>Esc</kbd></>}
         </button>
       </div>

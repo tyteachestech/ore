@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { afterAll, afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { notesPath, skillNotesPath } from "../src/notes.ts";
@@ -13,16 +13,14 @@ import { recordReview } from "../src/study.ts";
 import { createItem, findItem, renameItem, setItemArchived, updateItemMeta } from "../src/items.ts";
 import { addSkill, setItemSkills, setSkillLook } from "../src/skills.ts";
 import { tempLibrary } from "./helpers.ts";
+import { fakeExecutable } from "./fake-executable.ts";
 
-// A fake `claude` that replays canned outputs in order and keeps what it was sent.
+// Each conversation gets its own queue and records every simulated Claude invocation.
 let binDir = "";
 const savedPath = process.env.PATH;
-function fakeClaude(outputs: unknown[]) {
-  writeFileSync(join(binDir, "queue.json"), JSON.stringify(outputs));
-  writeFileSync(join(binDir, "count"), "0");
-  writeFileSync(join(binDir, "claude"), `#!/usr/bin/env bun
+const helper = fakeExecutable(`#!/usr/bin/env bun
 const fs = require("fs");
-const dir = ${JSON.stringify(binDir)};
+const dir = process.env.PATH.split(":")[0];
 const n = Number(fs.readFileSync(dir + "/count", "utf8"));
 fs.writeFileSync(dir + "/count", String(n + 1));
 // A long message comes on stdin, as the real one takes it; a short one is the argument after -p.
@@ -39,7 +37,13 @@ if (q?.fail) { console.error(q.fail); console.log(JSON.stringify({ type: "result
 for (const e of q?.web ?? []) console.log(JSON.stringify(e));
 console.log(JSON.stringify({ type: "result", is_error: false, structured_output: q?.web ? q.out : q, modelUsage: { "claude-fake-1": { outputTokens: 5 } } }));
 `);
-  chmodSync(join(binDir, "claude"), 0o755);
+afterAll(helper.cleanup);
+
+function fakeClaude(outputs: unknown[]) {
+  writeFileSync(join(binDir, "queue.json"), JSON.stringify(outputs));
+  writeFileSync(join(binDir, "count"), "0");
+  const path = join(binDir, "claude");
+  if (!existsSync(path)) helper.link(path);
 }
 type Sent = { message: string; reading?: { title: string; whole?: boolean; outline?: string[] }; earlier: unknown[]; passages: { id: string; source: string; heading: string; text: string }[] };
 const sent = (): Sent[] =>

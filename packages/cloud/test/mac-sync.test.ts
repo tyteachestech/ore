@@ -8,7 +8,7 @@ import { Away, Changed } from "@ore/core/sync/client";
 import { folderFiles } from "@ore/core/sync/folder";
 import { initLibrary } from "@ore/core/init";
 import { TYLER_SKILLS } from "@ore/core/skills";
-import { openIndex, openLibrary, readReviews, replay } from "@ore/core";
+import { lineId, openIndex, openLibrary, questionHash, readReviews, replay } from "@ore/core";
 import type { Sync } from "../src/handler.ts";
 import { library, syncRoute, type Blobs, type Library } from "../src/library.ts";
 import { makeHandler } from "../src/server.ts";
@@ -373,9 +373,10 @@ test("two offline libraries keep every rating, highlight, exercise and both edit
   const { code } = await a.ore("sync", "on");
   const source = await a.ore("snippet", "--text", "Recall a fact before checking your notes.", "--skill", "learning");
   const { writeNewCard } = await import("@ore/core/cards");
+  const question = "What comes before checking?";
   const card = writeNewCard(openLibrary(a.root), {
     item: source.id, kind: "card", skills: ["learning"], topics: [], content_type: "concept",
-    question: "What comes before checking?", answer: "Recall.", rubric: [],
+    question, answer: "Recall.", rubric: [],
   }).meta.id;
   const { path } = await a.ore("notes", source.id, "--set", "Base note");
   await a.ore("sync");
@@ -392,6 +393,11 @@ test("two offline libraries keep every rating, highlight, exercise and both edit
   const undo = await a.ore("review", card, "--rating", "1", "--confidence", "1");
   await a.ore("review", card, "--undo", undo.ts);
   const next = await b.ore("review", card, "--rating", "3", "--confidence", "2", "--answer", "Second attempt");
+  // Each dot must still open its original review after the question changes and the logs merge.
+  const dots = [
+    { ts: first.ts, rating: 2, text: lineId(readReviews(openLibrary(a.root))[0]!) },
+    { ts: next.ts, rating: 3, text: lineId(readReviews(openLibrary(b.root))[0]!) },
+  ];
   const ha = await a.ore("highlight", source.id, "--exact", "Recall", "--intent", "card", "--note", "Desktop highlight");
   const hb = await b.ore("highlight", source.id, "--exact", "a fact", "--intent", "keep", "--note", "Phone highlight");
   const extra = await b.ore("snippet", "--text", "New while offline.");
@@ -420,13 +426,14 @@ test("two offline libraries keep every rating, highlight, exercise and both edit
     await device.ore("reindex");
     const exercise = await device.ore("card", "show", card);
     expect(exercise.question).toBe("What comes first?");
-    expect(exercise.history.reviews).toEqual([{ ts: first.ts, rating: 2 }, { ts: next.ts, rating: 3 }]);
+    expect(exercise.history.reviews).toEqual(dots);
     const lib = openLibrary(device.root);
     const index = openIndex(lib);
     try {
       const [row] = index.cards();
       const log = readReviews(lib);
       expect(log.map((r) => r.answer)).toEqual(["First attempt", "Second attempt"]);
+      expect(log.map((r) => r.question_hash)).toEqual([questionHash(question), questionHash(question)]);
       expect(row!.fsrs?.reps).toBe(2);
       expect(row!.fsrs).toEqual(replay(log, row!.retention));
     } finally { index.close(); }
@@ -528,5 +535,31 @@ test("ore sync restore lists what a sync deleted or replaced and brings it back 
   await b.ore("sync");
   expect(readFileSync(b.file("items/2026/lesson/doc.md"), "utf8")).toBe("the lesson");
   expect(readFileSync(b.file("items/2026/lesson/notes.md"), "utf8")).toBe("first");
+  expect(await a.ore("sync", "restore", "--deleted")).toEqual({ restored: [] });
+});
+
+// F-new-sync-bulk-recovery-draft
+test("restoring deleted files leaves a new draft at the next path and only reports files it brought back", async () => {
+  const a = await mac();
+  await a.ore("sync", "on");
+  const paths = ["First.md", "Second.md"];
+  for (const p of paths) writeFileSync(a.file(p), "saved " + p);
+  await a.ore("sync");
+  for (const p of paths) rmSync(a.file(p));
+  await a.ore("sync");
+  const list: { path: string; blob: string }[] = await a.ore("sync", "restore");
+  expect(list.map(v => v.path).sort()).toEqual(paths);
+  const [first, next] = list;
+  // An editor saves a file that was missing when the batch began. The first download is still in flight.
+  hold = async (req, answer) => {
+    if (answer.ok && new URL(req.url).pathname === "/sync/blobs/" + first!.blob) {
+      writeFileSync(a.file(next!.path), "unsynced draft", { flag: "wx" });
+      hold = undefined;
+    }
+  };
+  const result = await a.ore("sync", "restore", "--deleted");
+  expect(readFileSync(a.file(next!.path), "utf8")).toBe("unsynced draft");
+  expect(readFileSync(a.file(first!.path), "utf8")).toBe("saved " + first!.path);
+  expect(result).toEqual({ restored: [first!.path] });
   expect(await a.ore("sync", "restore", "--deleted")).toEqual({ restored: [] });
 });

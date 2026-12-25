@@ -67,7 +67,9 @@ export function findRanges(hay: string, needle: string): [number, number][] {
 const parked = (el: Element) => !!slabOf(el)?.classList.contains("away");
 // Text that is not the source or the note: overlays, controls, the find bar. A button whose words are his
 // own (a question, a try's passage) says data-find, and is searched like any text.
-const SKIP = ".marks, .margin, .popup, .tip, .player-pin, .find-bar, button:not([data-find]), [aria-hidden=true]";
+// A Radix menu briefly hides the Mac skill grid from VoiceOver. Keep the visible text in the
+// count since dismissing the menu doesn't change the text or trigger another count.
+const SKIP = ".marks, .margin, .popup, .tip, .player-pin, .find-bar, button:not([data-find]), [aria-hidden=true]:not(.skill-grid[data-aria-hidden=true])";
 const BLOCK = "p, li, h1, h2, h3, h4, h5, h6, blockquote, pre, td, th, figcaption, dt, dd, div";
 // Never inside a match: it stops one from running across two paragraphs.
 const BREAK = "\u0000";
@@ -171,6 +173,15 @@ function show(all: Range[], on: Range | undefined) {
   paint("find-on", on ? [on] : [], OVER); // the two never overlap
 }
 
+// Unfold only the matching labels before measuring a jump. The observer below ignores data-find-hit.
+function unfoldLabels(within: HTMLElement | null, matches: Range[]) {
+  if (!within?.matches(".skill-page.mac")) return;
+  const hits = new Set(matches.flatMap((r) => [r.startContainer.parentElement, r.endContainer.parentElement]));
+  for (const label of within.querySelectorAll<HTMLElement>(".skill-rail [data-find] > span")) {
+    label.toggleAttribute("data-find-hit", hits.has(label));
+  }
+}
+
 /** The find bar at the top right of the source. `roots` lists what it searches, left to right;
  *  `within` is watched so typing in the note or the source finishing loading updates the count. */
 export function FindBar({ roots, scope, within, query, near, onQuery, focus, onClose, onJump }: {
@@ -205,6 +216,7 @@ export function FindBar({ roots, scope, within, query, near, onQuery, focus, onC
   useEffect(() => {
     const all = roots().filter((r): r is HTMLElement => !!r);
     const rs = search(all, query);
+    unfoldLabels(within, rs);
     let i = 0;
     const first = rs[0] && scrollerOf(rs[0].startContainer);
     if (first) {
@@ -242,6 +254,7 @@ export function FindBar({ roots, scope, within, query, near, onQuery, focus, onC
       t = 0;
       // The latest `roots`: a tab opened or closed beside it changes what is searched (`scope`).
       const rs = search(rootsRef.current().filter((r): r is HTMLElement => !!r), query);
+      unfoldLabels(within, rs);
       setFound(rs);
       setAt((i) => Math.min(i, Math.max(0, rs.length - 1)));
       const first = none.current && rs[0];
@@ -256,6 +269,7 @@ export function FindBar({ roots, scope, within, query, near, onQuery, focus, onC
     return () => {
       mo.disconnect();
       clearTimeout(t);
+      unfoldLabels(within, []);
     };
   }, [within, query]);
 

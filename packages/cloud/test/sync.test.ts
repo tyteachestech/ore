@@ -72,7 +72,7 @@ describe("Ore Sync's routes", () => {
 
   test("every Ore Sync route wants a session, and one person never reaches another's library", async () => {
     const t = await setup();
-    for (const [path, method] of [["/sync/changes", "GET"], ["/sync/blobs/aaaaaaaaaaaaaaaaaaaaaa", "GET"], [`/sync/files/${"a".repeat(43)}?base=0`, "PUT"]] as const)
+    for (const [path, method] of [["/sync/changes", "GET"], ["/sync/blobs/aaaaaaaaaaaaaaaaaaaaaa", "GET"], [`/sync/files/${"a".repeat(43)}?base=0`, "PUT"], ["/sync/replace", "PUT"]] as const)
       expect((await t.handle(new Request(`http://x${path}`, { method, body: method === "PUT" ? "x" : undefined }))).status).toBe(401);
     const mac = t.device({ "a.md": "mine" });
     await sync(mac.d);
@@ -113,6 +113,284 @@ describe("Ore Sync's routes", () => {
     const phone = t.device();
     await sync(phone.d);
     expect([...phone.map.keys()]).toEqual(["a.md"]);
+  });
+
+  test.each(["accepted", "full", "lost reply", "edited", "undo", "missing"] as const)("a move and its only replacement stay in step (%s)", async (result) => {
+    const t = await setup({ room: result === "full" ? 60 : 200 });
+    const original = { "old.md": "original" };
+    const mac = t.device(original), phone = t.device();
+    await sync(mac.d);
+    await sync(phone.d);
+    mac.map.delete("old.md");
+    mac.map.set("new.md", enc.encode(result === "full" ? "x".repeat(90) : "original"));
+    const { remote } = mac.d;
+    let requests = 0, saved = JSON.stringify(mac.d.state);
+    mac.d.checkpoint = () => { saved = JSON.stringify(mac.d.state); };
+    mac.d.remote = { ...remote, async replace(files, sources) {
+      requests++;
+      expect(files).toHaveLength(1);
+      expect(sources).toHaveLength(1);
+      expect(Object.keys(files[0]!).sort()).toEqual(["base", "id", "sealed"]);
+      const res = await remote.replace!(files, sources);
+      if (result === "edited") mac.map.set("new.md", enc.encode("newer draft"));
+      if (["lost reply", "undo", "missing"].includes(result)) throw new Error("offline");
+      return res;
+    } };
+    if (["lost reply", "undo", "missing"].includes(result)) {
+      await expect(sync(mac.d)).rejects.toThrow("offline");
+      if (result !== "lost reply") mac.map.delete("new.md");
+      if (result === "undo") mac.map.set("old.md", enc.encode("original"));
+      mac.d.state = JSON.parse(saved);
+      mac.d.remote = remote;
+      await sync(mac.d);
+    } else {
+      const { refused, pending } = await sync(mac.d);
+      expect(refused).toBe(result === "full" ? OVER_ROOM : undefined);
+      expect(pending).toBeUndefined();
+    }
+    expect(requests).toBe(1);
+    for (const peer of [phone, t.device()]) {
+      await sync(peer.d);
+      const expected = result === "full" || result === "undo" ? original : { "new.md": result === "edited" ? "newer draft" : "original" };
+      expect(Object.fromEntries([...peer.map].map(([p, b]) => [p, dec.decode(b)]))).toEqual(expected);
+    }
+  });
+
+  test("a multi-file rename does not depend on which absent file synced first", async () => {
+    const t = await setup({ room: 270 });
+    const mac = t.device({ "tiny.md": "a", "large.md": "b".repeat(180) });
+    const phone = t.device();
+    await sync(mac.d);
+    await sync(phone.d);
+    mac.map.clear();
+    mac.map.set("new.md", enc.encode("c".repeat(170)));
+    expect((await sync(mac.d)).refused).toBeUndefined();
+    await sync(phone.d);
+    expect(phone.map).toEqual(mac.map);
+    expect((await mac.d.remote.changes(2)).entries.map((e) => !!e.blob)).toEqual([false, false, true]);
+  });
+
+  test("an unreadable candidate holds the removal while an existing note still updates", async () => {
+    const t = await setup();
+    const mac = t.device({ "old.md": "original", "notes.md": "before" });
+    const phone = t.device();
+    await sync(mac.d);
+    await sync(phone.d);
+    mac.map.delete("old.md");
+    mac.map.set("new.md", enc.encode("edited"));
+    mac.map.set("notes.md", enc.encode("after"));
+    const read = mac.d.files.read;
+    mac.d.files.read = (path) => path === "new.md" ? Promise.resolve(null) : read(path);
+    expect((await sync(mac.d)).pending).toBe(true);
+    await sync(phone.d);
+    expect(dec.decode(phone.map.get("old.md")!)).toBe("original");
+    expect(dec.decode(phone.map.get("notes.md")!)).toBe("after");
+    mac.d.files.read = read;
+    await sync(mac.d);
+    await sync(phone.d);
+    expect(phone.map).toEqual(mac.map);
+  });
+
+  test("a renamed and edited file fits on its own, replaces the original in one request, and leaves the old bytes restorable", async () => {
+    const t = await setup({ room: 80 });
+    const mac = t.device({ "old.md": "original" });
+    const phone = t.device();
+    await sync(mac.d);
+    await sync(phone.d);
+    const { remote } = mac.d;
+    const from = { id: await fileId(t.keys, "old.md"), base: 1 };
+    const id = await fileId(t.keys, "OLD.md");
+    const bytes = await seal(t.keys, id, "OLD.md", enc.encode("edited"));
+    const before = await remote.changes(0);
+    expect(before.canReplace).toBe(true);
+    expect(await remote.put(id, 0, bytes, bytes.length)).toEqual({ ok: false, refused: OVER_ROOM, room: true });
+    expect(await remote.replace!([{ id, base: 0, sealed: bytes }], [from])).toMatchObject({
+      ok: true,
+      entries: [{ id: from.id, version: 2, seq: 2, blob: null }, { id, version: 1, seq: 3 }],
+    });
+    // Older receivers need the old spelling gone before opening the new one on case-insensitive disks.
+    const after = await remote.changes(before.seq);
+    expect(after.entries.map((e) => e.id)).toEqual([from.id, id]);
+    expect(after.seq).toBe(3);
+    expect(await remote.versions!()).toMatchObject([{ id: from.id, blob: before.entries[0]!.blob }]);
+    expect((await remote.blob(before.entries[0]!.blob!)).length).toBe(before.entries[0]!.size);
+    await sync(phone.d);
+    expect([...phone.map]).toEqual([["OLD.md", enc.encode("edited")]]);
+  });
+
+  test("a folder rename retires every old spelling before either child appears, using their combined space", async () => {
+    const t = await setup({ room: 115 });
+    const mac = t.device({ "notes/a.md": "one", "notes/b.md": "two" });
+    const phone = t.device();
+    await sync(mac.d);
+    await sync(phone.d);
+    const { remote } = mac.d;
+    const before = await remote.changes(0);
+    const sources = before.entries.map((e) => ({ id: e.id, base: e.version }));
+    const wanted = { "Notes/a.md": "different", "Notes/b.md": "also changed" };
+    const files = await Promise.all(Object.entries(wanted).map(async ([path, text]) => {
+      const id = await fileId(t.keys, path);
+      return { id, base: 0, sealed: await seal(t.keys, id, path, enc.encode(text)) };
+    }));
+    expect(await remote.replace!(files, sources.slice(0, 1))).toMatchObject({ ok: false, room: true });
+    expect(await remote.changes(0)).toEqual(before);
+    const result = await remote.replace!(files, sources);
+    if (!result.ok) throw new Error("both files together should fit");
+    expect(result.entries.map((e) => [e.seq, !!e.blob])).toEqual([[3, false], [4, false], [5, true], [6, true]]);
+    expect(result.entries.map((e) => e.id)).toEqual([...sources, ...files].map((e) => e.id));
+    expect((await remote.changes(before.seq)).entries).toEqual(result.entries);
+    await sync(phone.d);
+    expect(Object.fromEntries([...phone.map].map(([key, bytes]) => [key, dec.decode(bytes)]))).toEqual(wanted);
+  });
+
+  test("a replacement must name a different, still-current original and include the new bytes", async () => {
+    const t = await setup();
+    const { remote } = t.device().d;
+    const id = "a".repeat(43);
+    const from = "b".repeat(43);
+    const bytes = new Uint8Array(40);
+    const replace = (query: string, method = "PUT") => t.handle(new Request(`http://x/sync/replace?${query}`, {
+      method, body: method === "PUT" ? bytes : undefined, headers: { authorization: `Bearer ${t.session}`, "content-length": "40" },
+    }));
+    const old = `from=${from}.1`;
+    const file = `file=${id}.0.40`;
+    for (const query of [old, file, `from=${id}.1&${file}`, `from=${from}.0&${file}`, `from=short.1&${file}`, `${old}&${old}&${file}`, `${old}&file=${id}.0.41`]) {
+      expect((await replace(query)).status).toBe(400);
+    }
+    expect((await replace(`${old}&file=${id}.0.${MAX_FILE + 1}`)).status).toBe(413);
+    const over = Array.from({ length: 128 }, (_, i) => `from=${String(i).padStart(43, "0")}.1`);
+    expect((await replace([...over, file].join("&"))).status).toBe(400);
+    expect((await replace(`${old}&${file}`, "DELETE")).status).toBe(405);
+    const move = (base: number) => remote.replace!([{ id, base: 0, sealed: bytes }], [{ id: from, base }]);
+    expect(await move(1)).toMatchObject({ ok: false, current: { id: from, version: 0 } });
+    await remote.put(from, 0, bytes, bytes.length);
+    await remote.put(from, 1, null, 0);
+    expect(await move(2)).toMatchObject({ ok: false, current: { id: from, blob: null, version: 2 } });
+    expect((await remote.changes(0)).seq).toBe(2);
+  });
+
+  test("a client meeting a legacy server never retries half a replacement or mistakes an account wipe for a full library", async () => {
+    const calls: string[] = [];
+    const go = (async (input: string) => {
+      const url = new URL(input);
+      calls.push(url.pathname.split("/")[2]!);
+      if (url.pathname === "/sync/changes") return Response.json({ entries: [], seq: 0 });
+      expect(url.searchParams.get("device")).toBe("phone");
+      if (url.pathname === "/sync/replace") return new Response(null, { status: 404 });
+      return Response.json({ refused: GONE }, { status: 507 });
+    }) as unknown as typeof fetch;
+    const remote = httpRemote("http://x", "test", go, "phone");
+    const id = "a".repeat(43);
+    expect((await remote.changes(0)).canReplace).toBeUndefined();
+    await expect(remote.replace!([{ id, base: 0, sealed: new Uint8Array(40) }], [{ id: "b".repeat(43), base: 1 }])).rejects.toMatchObject({ status: 404 });
+    expect(await remote.put(id, 0, new Uint8Array(40), 40)).toEqual({ ok: false, refused: GONE });
+    expect(calls).toEqual(["changes", "replace", "files"]);
+  });
+
+  test("an incomplete or mismatched confirmation cannot advance a replacement", async () => {
+    const old = { id: "a".repeat(43), version: 2, seq: 2, blob: null, size: 0 };
+    const next = { id: "b".repeat(43), version: 1, seq: 3, blob: "stored", size: 40 };
+    const files = [{ id: next.id, base: 0, sealed: new Uint8Array(40) }];
+    for (const entries of [[old], [next, old], [old, { ...next, seq: 4 }], [old, { ...next, size: 41 }]]) {
+      const go = (async () => Response.json({ entries })) as unknown as typeof fetch;
+      const remote = httpRemote("http://x", "test", go);
+      await expect(remote.replace!(files, [{ id: old.id, base: 1 }])).rejects.toThrow("confirm");
+    }
+  });
+
+  test("a failed second upload leaves every original current and no staged copies", async () => {
+    const { map, blobs } = memBlobs();
+    const lib = library(sqlite(":memory:"), {
+      ...blobs,
+      async put(name, bytes) {
+        await blobs.put(name, bytes);
+        if (bytes.length === 42) throw new Error("second upload interrupted");
+      },
+    });
+    const sources = ["a", "b"].map((letter) => ({ id: letter.repeat(43), base: 1 }));
+    for (const source of sources) await lib.put(source.id, 0, new Uint8Array(40));
+    const files = ["c", "d"].map((letter, i) => ({ id: letter.repeat(43), base: 0, sealed: new Uint8Array(41 + i) }));
+    const before = lib.changes(0);
+    await expect(lib.replace(files, sources)).rejects.toThrow("second upload interrupted");
+    expect(lib.changes(0)).toEqual(before);
+    expect(lib.versions()).toEqual([]);
+    expect([...map.keys()]).toEqual(before.entries.map((e) => e.blob!));
+  });
+
+  test.each(["source", "destination", "quota", "new log"])("an in-flight replacement rechecks the %s after storing the bytes", async (race) => {
+    const { map, blobs } = memBlobs();
+    let release!: () => void;
+    let started!: () => void;
+    const second = new Promise<void>((r) => (started = r));
+    const lib = library(sqlite(":memory:"), {
+      ...blobs,
+      async put(name, bytes) {
+        if (bytes.length === 90) {
+          started();
+          await new Promise<void>((r) => (release = r));
+        }
+        await blobs.put(name, bytes);
+      },
+    }, { room: 140 });
+    const from = { id: "a".repeat(43), base: 1 };
+    const id = "b".repeat(43);
+    const first = { id: "d".repeat(43), base: 1 };
+    await lib.put(first.id, 0, new Uint8Array(40));
+    await lib.put(from.id, 0, new Uint8Array(40));
+    const seed = lib.changes(0);
+    const pending = lib.replace([
+      { id: "e".repeat(43), base: 0, sealed: new Uint8Array(40) },
+      { id, base: 0, sealed: new Uint8Array(90) },
+    ], [first, from]);
+    await second;
+    expect(lib.changes(0)).toEqual(seed);
+    if (race === "new log") {
+      await lib.wipe(); // A new library can reuse the same ids and version numbers.
+      await lib.put(first.id, 0, new Uint8Array(40));
+    }
+    const other = race === "destination" ? id : race === "quota" ? "c".repeat(43) : from.id;
+    const winner = await lib.put(other, race === "source" ? 1 : 0, new Uint8Array(41));
+    if (!winner.ok) throw new Error("the competing write should fit");
+    const before = lib.changes(0);
+    const committed = [...before.entries, ...lib.versions()].map((e) => e.blob!).sort();
+    release();
+    const result = await pending;
+    if (race === "new log") expect(result).toEqual({ ok: false, refused: GONE });
+    else if (race === "quota") expect(result).toEqual({ ok: false, refused: OVER_ROOM, room: true });
+    else expect(result).toEqual({ ok: false, current: winner.entry });
+    expect(lib.changes(0)).toEqual(before);
+    expect([...map.keys()].sort()).toEqual(committed);
+  });
+
+  test("both files and their history survive a failed commit, then a retry can use exactly the final space", async () => {
+    const { map, blobs } = memBlobs();
+    const db = sqlite(":memory:");
+    let fail = false;
+    const lib = library({
+      ...db,
+      transactionSync: (write) => db.transactionSync(() => {
+        const result = write();
+        if (fail) throw new Error("commit failed");
+        return result;
+      }),
+    }, blobs, { room: 100 });
+    const from = { id: "a".repeat(43), base: 1 };
+    const id = "b".repeat(43);
+    await lib.put(from.id, 0, new Uint8Array(40));
+    await lib.put(id, 0, new Uint8Array(60));
+    const before = lib.changes(0);
+    const move = (size: number) => lib.replace([{ id, base: 1, sealed: new Uint8Array(size) }], [from]);
+    expect(await move(101)).toMatchObject({ ok: false, room: true });
+    fail = true;
+    await expect(move(100)).rejects.toThrow("commit failed");
+    expect(lib.changes(0)).toEqual(before);
+    expect(lib.versions()).toEqual([]);
+    expect(map.size).toBe(2);
+    fail = false;
+    expect(await move(100)).toMatchObject({ ok: true, entries: [{ seq: 3 }, { seq: 4 }] });
+    expect(lib.used()).toBe(100);
+    expect(lib.versions().map((v) => v.blob).sort()).toEqual(before.entries.map((e) => e.blob!).sort());
+    expect(map.size).toBe(3);
   });
 
   test("two writes of one file racing: the log takes one, the other is told to merge, and no orphan blob is left", async () => {

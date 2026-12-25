@@ -1763,10 +1763,14 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     let back = () => {};
     // How far down the page the text starts: what lies above it (the head, the prequestions) moves his place.
     const textTop = () => (docEl.current && pageRef.current ? docEl.current.getBoundingClientRect().top - pageRef.current.getBoundingClientRect().top : 0);
-    let textAt = 0;
-    const take = () => {
+    let textAt = 0, savedTop = 0;
+    const take = (event?: Event) => {
+      // A resize puts the passage back and takes its place immediately. Its scroll event can
+      // arrive after the next change above the text, before that resize is handled (F2264).
+      if (event?.type === "scroll" && scroll.scrollTop === savedTop) return;
       if (docEl.current) back = placeOf(scroll, docEl.current);
       textAt = textTop();
+      savedTop = scroll.scrollTop;
     };
     take();
     // A book's front matter opened for a passage in it (`unfold`) grows the page the same way.
@@ -3641,10 +3645,12 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           // After the click, so a link under the mouse does not open; and only the selection it highlighted: a drag
           // begun since (a quick second one, on a busy Mac this runs late) keeps the selection it is making.
           setTimeout(() => {
-            const now = sel.rangeCount ? sel.getRangeAt(0) : null;
-            const same = !!now && now.compareBoundaryPoints(Range.START_TO_START, range) === 0 && now.compareBoundaryPoints(Range.END_TO_END, range) === 0;
+            // In WebKit the selection may already be the caret in Plan. Clearing it leaves the field focused but unable to type.
+            if (sel.isCollapsed || !sel.rangeCount) return;
+            const now = sel.getRangeAt(0);
+            const same = now.compareBoundaryPoints(Range.START_TO_START, range) === 0 && now.compareBoundaryPoints(Range.END_TO_END, range) === 0;
             // One that runs past the text is no drag in it (a triple click on the last paragraph, in WebKit): cleared too.
-            if (!now || same || !el.contains(now.startContainer) || !el.contains(now.endContainer)) sel.removeAllRanges();
+            if (same || !el.contains(now.startContainer) || !el.contains(now.endContainer)) sel.removeAllRanges();
           }, 0);
         };
         if (e.detail === 2) {
@@ -5164,6 +5170,7 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
                   }
                 }}
                 className="field preq-input"
+                followType={PHONE}
                 value={vals[i] ?? ""}
                 placeholder={PHONE ? "Your best guess, or ? for no idea" : "Your best guess…"}
                 aria-label={q.q}

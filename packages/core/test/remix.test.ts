@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { afterAll, afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gradeAnswer } from "../src/ai/grade.ts";
@@ -11,30 +11,32 @@ import {
   cardsToRemix, inHeadOk, pickVariant, readVariants, rejectVariant, remixable, remixCard, remixStats, remixTypes, reviewVersion, setVariant, sharedRun, variantProblem, type Variant,
 } from "../src/remix.ts";
 import { readReviews } from "../src/reviews.ts";
+import { calibration, exerciseKinds, raterStats } from "../src/stats.ts";
 import { setReviewSettings } from "../src/skills.ts";
 import { recordReview } from "../src/study.ts";
 import { withLock } from "../src/lock.ts";
 import { tempLibrary } from "./helpers.ts";
+import { fakeExecutable } from "./fake-executable.ts";
 
 let binDir = "";
 const savedPath = process.env.PATH;
-function fakeClaude(outputs: unknown[]) {
-  writeFileSync(join(binDir, "queue.json"), JSON.stringify(outputs));
-  writeFileSync(join(binDir, "count"), "0");
-  writeFileSync(
-    join(binDir, "claude"),
-    `#!/usr/bin/env bun
+const helper = fakeExecutable(`#!/usr/bin/env bun
 const fs = require("fs");
-const dir = ${JSON.stringify(binDir)};
+const dir = process.env.PATH.split(":")[0];
 const n = Number(fs.readFileSync(dir + "/count", "utf8"));
 fs.writeFileSync(dir + "/count", String(n + 1));
 fs.appendFileSync(dir + "/args.jsonl", JSON.stringify(process.argv.slice(2)) + "\\n");
 const out = JSON.parse(fs.readFileSync(dir + "/queue.json", "utf8"))[n];
 if (n === 0 && fs.existsSync(dir + "/while.js")) require(dir + "/while.js"); // what happens in the library while the first AI call runs
 console.log(JSON.stringify({ is_error: false, structured_output: out, modelUsage: { "claude-fake-1": { outputTokens: 10 } } }));
-`,
-  );
-  chmodSync(join(binDir, "claude"), 0o755);
+`);
+afterAll(helper.cleanup);
+
+function fakeClaude(outputs: unknown[]) {
+  writeFileSync(join(binDir, "queue.json"), JSON.stringify(outputs));
+  writeFileSync(join(binDir, "count"), "0");
+  const path = join(binDir, "claude");
+  if (!existsSync(path)) helper.link(path);
 }
 beforeEach(() => {
   binDir = mkdtempSync(join(tmpdir(), "ore-fakebin-"));
@@ -94,6 +96,38 @@ describe("card remixing (D66)", () => {
     expect(remixTypes(await concept(lib, { kind: "card", content_type: "definition", question: "____ direct attention.", rubric: [] }))).toEqual([]);
   });
 
+  test("the Name it remix is checked as Explain and its definition original as a Fact", async () => {
+    const lib = await tempLibrary();
+    const c = await concept(lib, { kind: "card", content_type: "definition", rubric: [] });
+    const v = variant(lib, c.meta.id, "name-it", "a lesson");
+    appendJsonl(paths.variants(lib, c.meta.id), { ...v, rev: 2, maps: [0, 0] }); // a definition has one point
+    const answer = { rating: 3 as const, ai_rating: 3, confidence: 3, answer: "Prequestions. They focus attention on the material asked about." };
+    await recordReview(lib, c.meta.id, { ...answer, now: day() });
+    await recordReview(lib, c.meta.id, { ...answer, now: day() });
+    expect(reviewVersion(lib, c)?.id).toBe(v.id);
+    await recordReview(lib, c.meta.id, { ...answer, now: day(), variant: v.id });
+    const reviews = readReviews(lib);
+    const kinds = exerciseKinds([c.meta]);
+    expect(calibration(reviews, kinds, new Date(t0)).sure_n).toBe(1);
+    expect(calibration(reviews, exerciseKinds([]), new Date(t0)).sure_n).toBe(0);
+    expect(raterStats(reviews, kinds).explain.typed.reviews).toBe(0);
+  });
+
+  test("the typed comparison counts only reviews where In my head was available on the original", async () => {
+    const lib = await tempLibrary();
+    const c = await concept(lib);
+    const v = variant(lib, c.meta.id, "new-case", "a lesson");
+    const kinds = exerciseKinds([c.meta]);
+    let eligible = 0;
+    const attempts: [1 | 2 | 3 | 4, boolean?][] = [[1], [1], [3], [2], [4], [3], [3, true], [3], [1, true], [3], [4], [3]];
+    for (const [rating, remix] of attempts) {
+      if (!remix && inHeadOk(lib, c)) eligible++;
+      await recordReview(lib, c.meta.id, { rating, answer: "Asked parts.", now: day(), variant: remix ? v.id : undefined });
+      expect(raterStats(readReviews(lib), kinds).explain.typed.reviews).toBe(eligible);
+    }
+    expect(eligible).toBe(2);
+  });
+
   test("starts after two passes on the original, rotates variant, variant, original, and uses each variant twice at most", async () => {
     const lib = await tempLibrary();
     const c = await concept(lib);
@@ -119,6 +153,32 @@ describe("card remixing (D66)", () => {
     const rs = own(lib, c.meta.id);
     expect(rs.map((r) => r.variant ?? null).filter(Boolean)).toHaveLength(4);
     rs.slice(1).forEach((r, i) => expect(r.state_before).toEqual(rs[i]!.state_after));
+  });
+
+  // F-new-variant-blank-after-trim
+  test("a blank saved revision leaves the original in review and a free place for a new example", async () => {
+    const lib = await tempLibrary();
+    const c = await concept(lib);
+    const id = c.meta.id;
+    await review(lib, id, 3);
+    await review(lib, id, 3);
+    const old = variant(lib, id, "new-case", "a lesson");
+    const other = variant(lib, id, "predict", "a video");
+    const file = paths.variants(lib, id);
+    appendJsonl(file, { ...old, rev: 2, question: "" });
+    appendJsonl(file, { ...other, rev: 2, rubric: ["A real point", " \t"] });
+    const before = readFileSync(file, "utf8");
+    const reviews = own(lib, id);
+    expect(reviewVersion(lib, c)).toBeNull();
+    expect(cardsToRemix(lib, [c])).toEqual([id]);
+    expect(pickVariant(c, reviews, [{ ...old, answer: "　" }])).toBeNull();
+    expect(pickVariant(c, reviews, [{ ...old, rubric: [] }])).toBeNull();
+    expect(readVariants(lib, id).map((v) => v.rev)).toEqual([2, 2]);
+    expect(readFileSync(file, "utf8")).toBe(before);
+    expect(own(lib, id)).toEqual(reviews);
+    const ready = variant(lib, id, "choose", "a course");
+    expect(reviewVersion(lib, c)?.id).toBe(ready.id);
+    expect(cardsToRemix(lib, [c])).toEqual([id]);
   });
 
   test("a miss goes back to the original until two passes again", async () => {
@@ -151,6 +211,9 @@ describe("card remixing (D66)", () => {
     await setVariant(lib, c.meta.id, a.id, { rubric: a.rubric.map((p) => `${p}, reworded`) });
     expect(readVariants(lib, c.meta.id)[0]!.rubric).toEqual(a.rubric.map((p) => `${p}, reworded`));
     await expect(setVariant(lib, c.meta.id, a.id, { rubric: [a.rubric[0]!] })).rejects.toThrow(/keeps its 2 key points/);
+    await expect(setVariant(lib, c.meta.id, a.id, { rubric: ["　", "Another point"] })).rejects.toThrow(/empty/);
+    const unchanged = await setVariant(lib, c.meta.id, a.id, { question: "\n ", answer: "\t" });
+    expect(unchanged).toMatchObject({ question: edited.question, answer: a.answer, maps: a.maps, ai: a.ai });
     await setReviewSettings(lib, { remix: false });
     expect(reviewVersion(lib, findCard(lib, c.meta.id))).toBeNull();
     expect(cardsToRemix(lib, [findCard(lib, c.meta.id)])).toEqual([]);
@@ -167,12 +230,33 @@ describe("card remixing (D66)", () => {
     expect(sharedRun("Two broad questions open the video. What sticks?", c)).toBeNull();
     const ok = goodWriter("planning a YouTube explainer");
     expect(variantProblem(c, ok, [])).toBeNull();
+    for (const blank of ["", " \n\t", "　"]) {
+      expect(variantProblem(c, { ...ok, question: blank }, [])).toContain("question");
+      expect(variantProblem(c, { ...ok, answer: blank }, [])).toContain("answer");
+      expect(variantProblem(c, { ...ok, setting: blank }, [])).toContain("setting");
+      expect(variantProblem(c, { ...ok, points: [ok.points[0]!, { text: blank, tests: 1 }] }, [])).toContain("point");
+    }
     expect(variantProblem(c, { ...ok, points: [{ text: "x", tests: 0 }, { text: "y", tests: 7 }] }, [])).toContain("index");
     expect(variantProblem(c, { ...ok, points: [{ text: "x", tests: 0 }] }, [])).toContain("2 to 4");
     expect(variantProblem(c, { ...ok, type: "name-it" }, [])).toContain("type");
     expect(variantProblem(c, ok, [{ type: "predict", setting: "Planning a YouTube explainer" }])).toContain("setting");
     expect(variantProblem(c, ok, [], "new-case")).toContain("differ");
     expect(variantProblem(c, { ...ok, question: `${CONCEPT.question} Think of a video.` }, [])).toContain("repeats");
+  });
+
+  // F-new-variant-blank-after-trim
+  test("a blank variant question is corrected before checking and only the corrected version reaches review", async () => {
+    const lib = await tempLibrary();
+    const c = await concept(lib);
+    await review(lib, c.meta.id, 3);
+    await review(lib, c.meta.id, 3);
+    const corrected = { ...goodWriter("a podcast"), question: "どの部分が残りますか？", answer: "The parts asked about.\nOther parts get no boost." };
+    fakeClaude([{ ...corrected, question: " \t\n " }, corrected, pass, goodWriter("a newsletter", "predict"), pass]);
+    const result = await remixCard(lib, c.meta.id);
+    expect(result.dropped).toEqual([]);
+    expect(result.written).toHaveLength(2);
+    expect(readVariants(lib, c.meta.id)[0]).toMatchObject({ question: corrected.question, answer: corrected.answer, maps: [0, 1] });
+    expect(reviewVersion(lib, c)?.question).toBe(corrected.question);
   });
 
   test("remixCard writes two ahead: a failed code check is retried, a checker no is kept with its reason", async () => {

@@ -1,4 +1,4 @@
-import { MAX_FILE, TOO_BIG, type Entry, type Old, type Put } from "@ore/core/sync/client";
+import { MAX_FILE, MAX_REPLACEMENT_FILES, TOO_BIG, type Entry, type FileBase, type Old, type Put, type Replaced, type Replacement } from "@ore/core/sync/client";
 
 export { MAX_FILE, TOO_BIG };
 import type { Sql } from "./sql.ts";
@@ -35,6 +35,7 @@ export interface Library {
   /** The sealed bytes of a version this library still keeps, or null. */
   blob(name: string): Promise<Uint8Array | null>;
   put(id: string, base: number, sealed: Uint8Array | null): Promise<Put>;
+  replace(files: Replacement[], sources: FileBase[]): Promise<Replaced>;
   /** Replaced and deleted versions still kept, newest replaced first: ids and sizes, never a name. */
   versions(): Old[];
   /** Drops what was replaced more than KEEP_DAYS ago; answers how many versions went. */
@@ -61,8 +62,15 @@ export function library(db: Sql, blobs: Blobs, opts: { room?: number; history?: 
   // `log` names this log; a new one when it is emptied, so a device knows to send everything again.
   db.run("CREATE TABLE IF NOT EXISTS sync_head (one INTEGER PRIMARY KEY CHECK (one = 1), seq INTEGER NOT NULL, log TEXT NOT NULL)");
   db.run("INSERT OR IGNORE INTO sync_head (one, seq, log) VALUES (1, 0, ?)", name());
-  const head = () => db.get<{ seq: number }>("SELECT seq FROM sync_head")!.seq;
+  const head = () => db.get<{ seq: number; log: string }>("SELECT seq, log FROM sync_head")!;
   const current = (id: string) => db.get<Entry>("SELECT seq, id, version, blob, size FROM sync_files WHERE id = ?", id);
+  const save = (entry: Entry) => {
+    const { id, version, blob, size, seq } = entry;
+    const prev = current(id);
+    if (prev?.blob) db.run("UPDATE sync_versions SET replaced = ? WHERE blob = ?", now(), prev.blob);
+    db.run("INSERT INTO sync_files (id, version, blob, size, seq) VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET version = excluded.version, blob = excluded.blob, size = excluded.size, seq = excluded.seq", id, version, blob, size, seq);
+    if (blob) db.run("INSERT INTO sync_versions (blob, id, version, size, replaced) VALUES (?, ?, ?, ?, NULL)", blob, id, version, size);
+  };
   const used = () => db.get<{ n: number | null }>("SELECT SUM(size) AS n FROM sync_files")!.n ?? 0;
   /** Old versions' rows go before their bytes, so a version is never listed without them. */
   const drop = async (gone: string[]) => {
@@ -85,47 +93,79 @@ export function library(db: Sql, blobs: Blobs, opts: { room?: number; history?: 
     await drop(gone);
   };
 
+  // A single write uses the same transaction as a folder move. A source can only pay for
+  // new bytes in the transaction that retires it, and only once at the exact version seen.
+  const publish = async (files: Replacement[], sources: FileBase[]): Promise<Replaced> => {
+    const changes = [...sources.map(({ id, base }) => ({ id, base, sealed: null })), ...files];
+    if (new Set(changes.map((c) => c.id)).size !== changes.length) throw new Error("Each file must appear once.");
+    const check = (): Replaced | null => {
+      if (wiping) return { ok: false, refused: GONE };
+      let delta = 0;
+      for (const { id, base, sealed } of changes) {
+        const was = current(id);
+        if ((was?.version ?? 0) !== base || (!sealed && !was?.blob)) {
+          const entry = was ?? { seq: 0, id, version: 0, blob: null, size: 0 };
+          // A plain delete of an absent file is already done. A replacement needs every source.
+          if (!files.length && entry.version === base) return { ok: true, entries: [entry] };
+          return { ok: false, current: entry };
+        }
+        delta += (sealed?.byteLength ?? 0) - (was?.size ?? 0);
+      }
+      if (files.length && used() + delta > room) return { ok: false, refused: OVER_ROOM, room: true };
+      return null;
+    };
+    const early = check();
+    if (early) return early;
+    const started = head().log;
+    const staged: string[] = [];
+    let result: Replaced;
+    try {
+      // R2 can let other requests through on every await. No row points at these bytes yet.
+      for (const file of files) {
+        const blob = name();
+        staged.push(blob);
+        await blobs.put(blob, file.sealed);
+      }
+      result = db.transactionSync<Replaced>(() => {
+        const after = head();
+        if (started !== after.log) return { ok: false, refused: GONE };
+        const late = check();
+        if (late) return late;
+        // Older devices replay in sequence. Remove every child of the old folder before
+        // opening its new spelling on a case-insensitive disk. All rows commit together.
+        const entries = changes.map(({ id, base, sealed }, i) => ({
+          seq: after.seq + i + 1, id, version: base + 1,
+          blob: sealed ? staged[i - sources.length]! : null, size: sealed?.byteLength ?? 0,
+        }));
+        for (const entry of entries) save(entry);
+        db.run("UPDATE sync_head SET seq = ?", after.seq + entries.length);
+        return { ok: true, entries };
+      });
+    } catch (e) {
+      if (staged.length) await blobs.remove(staged);
+      throw e;
+    }
+    if (result.ok) await trim();
+    else if (staged.length) await blobs.remove(staged);
+    return result;
+  };
+
   return {
     changes(since) {
       const entries = db.all<Entry>("SELECT seq, id, version, blob, size FROM sync_files WHERE seq > ? ORDER BY seq", since);
-      return { entries, ...db.get<{ seq: number; log: string }>("SELECT seq, log FROM sync_head")! };
+      return { entries, ...head() };
     },
     async blob(blob) {
       if (!db.get("SELECT 1 FROM sync_versions WHERE blob = ?", blob)) return null;
       return blobs.get(blob);
     },
     async put(id, base, sealed) {
-      const size = sealed?.byteLength ?? 0;
-      const check = (): Put | null => {
-        if (wiping) return { ok: false, refused: GONE };
-        const now = current(id);
-        if ((now?.version ?? 0) !== base) return { ok: false, current: now ?? { seq: 0, id, version: 0, blob: null, size: 0 } };
-        if (sealed && used() - (now?.size ?? 0) + size > room) return { ok: false, refused: OVER_ROOM };
-        return null;
-      };
-      const early = check();
-      if (early) return early;
-      // A delete of what isn't there is already done.
-      const was = current(id);
-      if (!sealed && !was?.blob) return { ok: true, entry: was ?? { seq: 0, id, version: 0, blob: null, size: 0 } };
-      // The bytes go first; the log takes them only if nobody wrote this file meanwhile (a Durable Object lets
-      // other requests in while it waits on R2), all in one step with no wait in it.
-      const blob = sealed ? name() : null;
-      if (sealed && blob) await blobs.put(blob, sealed);
-      const late = check();
-      if (late) {
-        if (blob) await blobs.remove([blob]);
-        return late;
-      }
-      const seq = head() + 1;
-      db.run("UPDATE sync_head SET seq = ?", seq);
-      const prev = current(id);
-      if (prev?.blob) db.run("UPDATE sync_versions SET replaced = ? WHERE blob = ?", now(), prev.blob);
-      const entry: Entry = { seq, id, version: base + 1, blob, size };
-      db.run("INSERT INTO sync_files (id, version, blob, size, seq) VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET version = excluded.version, blob = excluded.blob, size = excluded.size, seq = excluded.seq", id, entry.version, blob, size, seq);
-      if (blob) db.run("INSERT INTO sync_versions (blob, id, version, size, replaced) VALUES (?, ?, ?, ?, NULL)", blob, id, entry.version, size);
-      await trim();
-      return { ok: true, entry };
+      const result = sealed ? await publish([{ id, base, sealed }], []) : await publish([], [{ id, base }]);
+      return result.ok ? { ok: true, entry: result.entries[0]! } : result;
+    },
+    replace(files, sources) {
+      if (!files.length || !sources.length) throw new Error("A replacement needs both original and new files.");
+      return publish(files, sources);
     },
     versions: () => db.all<Old>("SELECT id, version, blob, size, replaced FROM sync_versions WHERE replaced IS NOT NULL ORDER BY replaced DESC, rowid DESC LIMIT ?", LISTED),
     async prune() {
@@ -156,9 +196,39 @@ const json = (body: unknown, status = 200) => Response.json(body, { status, head
 const ID = /^[\w-]{43}$/;
 const BLOB = /^[\w-]{22}$/;
 
+/** Only opaque ids, versions and byte counts travel outside the seal. Read the boundaries
+ *  before the body so a large or malformed batch can be refused without buffering it. */
+function replacement(params: URLSearchParams) {
+  const from = params.getAll("from");
+  const file = params.getAll("file");
+  if (!from.length || !file.length || from.length + file.length > MAX_REPLACEMENT_FILES) return null;
+  const sources: FileBase[] = [];
+  const files: (FileBase & { size: number })[] = [];
+  const seen = new Set<string>();
+  let total = 0;
+  for (const [i, value] of [...from, ...file].entries()) {
+    const parts = value.split(".");
+    const [id, version, length] = parts;
+    const base = Number(version);
+    if (!id || !ID.test(id) || seen.has(id) || !version || !/^\d+$/.test(version) || !Number.isSafeInteger(base)) return null;
+    seen.add(id);
+    if (i < from.length) {
+      if (parts.length !== 2 || !base) return null;
+      sources.push({ id, base });
+    } else {
+      const size = Number(length);
+      if (parts.length !== 3 || !length || !/^\d+$/.test(length) || !Number.isSafeInteger(size) || size < 33) return null;
+      files.push({ id, base, size });
+      total += size;
+    }
+  }
+  return { sources, files, total };
+}
+
 /** Ore Sync's routes for one signed-in person's library, under /sync:
- *  GET /sync/changes?since=N → `{ entries, seq }`; GET /sync/blobs/<name> → the sealed bytes;
+ *  GET /sync/changes?since=N → `{ entries, seq, log, canReplace }`; GET /sync/blobs/<name> → the sealed bytes;
  *  PUT /sync/files/<id>?base=N with the sealed bytes, or DELETE /sync/files/<id>?base=N → `{ entry }`,
+ *  PUT /sync/replace?from=<id>.<base>&file=<id>.<base>.<size> (repeat each) → `{ entries }` in one transaction,
  *  409 `{ current }` when another device wrote first, 507 `{ refused }` past the library's room. */
 export async function syncRoute(lib: Library, req: Request, url: URL): Promise<Response> {
   const path = url.pathname;
@@ -166,7 +236,7 @@ export async function syncRoute(lib: Library, req: Request, url: URL): Promise<R
     if (req.method !== "GET") return json({ error: "use GET" }, 405);
     const since = Number(url.searchParams.get("since") ?? 0);
     if (!Number.isSafeInteger(since) || since < 0) return json({ error: "since is a whole number" }, 400);
-    return json(lib.changes(since));
+    return json({ ...lib.changes(since), canReplace: true });
   }
   if (path === "/sync/versions") {
     if (req.method !== "GET") return json({ error: "use GET" }, 405);
@@ -178,24 +248,38 @@ export async function syncRoute(lib: Library, req: Request, url: URL): Promise<R
     const bytes = BLOB.test(blob) ? await lib.blob(blob) : null;
     return bytes ? new Response(bytes as Uint8Array<ArrayBuffer>, { headers: { ...HEADERS, "content-type": "application/octet-stream" } }) : json({ error: "not found" }, 404);
   }
+  // A separate route ensures an older server can never mistake a replacement for an ordinary PUT.
+  const batch = path === "/sync/replace";
   const id = path.match(/^\/sync\/files\/([^/]+)$/)?.[1];
-  if (id === undefined) return json({ error: "not found" }, 404);
-  if (!ID.test(id)) return json({ error: "a file's id is 43 letters, digits, - or _" }, 400);
-  if (req.method !== "PUT" && req.method !== "DELETE") return json({ error: "use PUT or DELETE" }, 405);
+  if (!batch && !id) return json({ error: "not found" }, 404);
+  if (req.method !== "PUT" && (batch || req.method !== "DELETE")) return json({ error: batch ? "use PUT" : "use PUT or DELETE" }, 405);
+  const plan = batch ? replacement(url.searchParams) : null;
+  if (batch && !plan) return json({ error: "send each file and its version once, with the new files’ sizes" }, 400);
   const base = Number(url.searchParams.get("base"));
-  if (!url.searchParams.has("base") || !Number.isSafeInteger(base) || base < 0) return json({ error: "base is the version this was made from" }, 400);
+  if (id && !ID.test(id)) return json({ error: "a file's id is 43 letters, digits, - or _" }, 400);
+  if (id && (!url.searchParams.get("base") || !Number.isSafeInteger(base) || base < 0)) return json({ error: "base is the version this was made from" }, 400);
   let sealed: Uint8Array | null = null;
   if (req.method === "PUT") {
     // Its length is said up front, so a file over the limit is refused unread and one under it is read in one
     // piece: a Durable Object has 128 MB, and a body read in chunks and joined would need twice its size.
     const length = Number(req.headers.get("content-length"));
     if (!req.headers.has("content-length") || !Number.isSafeInteger(length)) return json({ error: "send the file's length" }, 411);
-    if (length > MAX_FILE) return json({ refused: TOO_BIG }, 413);
+    if (length > MAX_FILE || (plan && plan.total > MAX_FILE)) return json({ refused: TOO_BIG }, 413);
+    if (plan && plan.total !== length) return json({ error: "sizes do not match the body" }, 400);
     sealed = new Uint8Array(await req.arrayBuffer());
     if (sealed.byteLength > MAX_FILE) return json({ refused: TOO_BIG }, 413);
-    if (sealed.byteLength < 33) return json({ error: "that isn't a sealed file" }, 400);
+    if (sealed.byteLength < 33 || sealed.byteLength !== length) return json({ error: "that isn't a complete sealed file" }, 400);
   }
-  const res = await lib.put(id, base, sealed);
-  if (res.ok) return json({ entry: res.entry });
-  return "current" in res ? json({ current: res.current }, 409) : json({ refused: res.refused }, 507);
+  let res: Put | Replaced;
+  if (plan && sealed) {
+    let offset = 0;
+    const files = plan.files.map(({ id, base, size }) => {
+      const start = offset;
+      offset += size;
+      return { id, base, sealed: sealed.subarray(start, offset) };
+    });
+    res = await lib.replace(files, plan.sources);
+  } else res = await lib.put(id!, base, sealed);
+  if (res.ok) return json("entries" in res ? { entries: res.entries } : { entry: res.entry });
+  return "current" in res ? json({ current: res.current }, 409) : json({ refused: res.refused, room: res.room }, 507);
 }

@@ -36,8 +36,11 @@ journey("highlight popup: on a recording, each type's name stays on one line, an
 
 journey("PDF tables: read in the background after adding, Undo puts the lines back, one click reads them again", async (page) => {
   await page.getByRole("button", { name: "+ Add" }).click();
-  await page.getByLabel("Link, file path or text").fill(join(FIXTURES, "tables.pdf"));
+  const add = page.getByRole("dialog", { name: "Add a source", exact: true });
+  await add.getByLabel("Link, file path or text").fill(join(FIXTURES, "tables.pdf"));
   await page.keyboard.press("Enter");
+  // On a busy Mac the import alone outlasted the reader's wait for its first line (F-new-pdf-tables-add).
+  await add.waitFor({ state: "detached", timeout: 15000 });
   const doc = page.locator(".doc");
   await doc.getByText("Each successful review raises S", { exact: false }).waitFor();
   // The reader is installed, so the PDF's table is read as soon as it is added; the line says so meanwhile.
@@ -667,7 +670,18 @@ journey("a recording whose file can't be read says so with Try again, and it pla
   });
   if (covered) throw new Error("the note covers playback speed after Try again");
   await speed.click();
-  await page.locator(".popover.speed").waitFor();
+  const popup = page.locator(".popover.speed");
+  await popup.waitFor();
+  // F-new-player-slider-names. The slider that gets the keys needs both the label and the current value.
+  const position = player.getByRole("slider", { name: "Position", exact: true });
+  const rate = popup.getByRole("slider", { name: "Playback speed", exact: true });
+  if (!(await position.isVisible()) || !(await rate.isVisible())) throw new Error(
+    `unnamed player sliders: ${await player.getByRole("slider").ariaSnapshot()}, ${await popup.getByRole("slider").ariaSnapshot()}`,
+  );
+  await until("Position gives the elapsed and total time", async () =>
+    /^\d+:\d{2} of 1:00$/.test((await position.getAttribute("aria-valuetext")) ?? ""),
+  );
+  if ((await rate.getAttribute("aria-valuetext")) !== (await speed.innerText()).trim()) throw new Error("wrong playback speed");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Hide side panel" }).click(); // The length shows in the wider player.
   await until("the recording loads and its length shows", async () => (await player.locator(".time").innerText()).includes("1:00"));

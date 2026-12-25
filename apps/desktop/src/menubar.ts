@@ -182,8 +182,9 @@ export function runMenu(id: KeyId, keymap: Record<KeyId, Combo>, now = performan
   const global = "global" in binding(id) && binding(id).global;
   const e: CommandEvent = keydownFor(combo);
   e.command = id; // with no keys the handler matches the command; with keys, never one its own can't meet
-  // Undo in the note or diagram editor is theirs: the press goes to where he is.
-  const here = global || ((id === "undo" || id === "redo") && (document.activeElement as HTMLElement | null)?.isContentEditable);
+  // Notes and answer drawings each keep their own history.
+  const active = document.activeElement as HTMLElement | null;
+  const here = global || ((id === "undo" || id === "redo") && (active?.isContentEditable || active?.closest("[data-answer-drawing]")));
   ((here && document.activeElement) || document.body).dispatchEvent(e);
 }
 

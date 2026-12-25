@@ -1,5 +1,5 @@
 import { type Page } from "playwright";
-import { failNext, journey, ore, textFile, until } from "../harness";
+import { checkStructure, failNext, hold, journey, ore, settled, textFile, unhold, until } from "../harness";
 
 // The Mac's skill page with the note as the page (D437, D440): one list beside it, the one scroll, the side column.
 
@@ -233,6 +233,7 @@ journey("skill page side panel: its button and ⌥⌘S hide it and the note keep
     if (await side.isVisible()) throw new Error("the side column came back after a reload");
     await page.getByRole("button", { name: "Show side panel" }).click();
     await side.waitFor();
+    await page.getByRole("complementary", { name: "Learning side panel" }).waitFor();
     // Narrow: no room beside a readable note, so the same button opens it over the page.
     await page.setViewportSize({ width: 1000, height: 700 });
     await until("the side column leaves a narrow window", async () => !(await side.isVisible()));
@@ -240,6 +241,8 @@ journey("skill page side panel: its button and ⌥⌘S hide it and the note keep
     await button.focus();
     await page.keyboard.press("Enter");
     await until("it opens as a dialog holding the focus", async () => (await side.getAttribute("role")) === "dialog" && (await side.evaluate((e) => e.contains(document.activeElement))));
+    await page.getByRole("dialog", { name: "Learning side panel" }).waitFor();
+    await checkStructure(page, "Floating skill panel"); // F-new-skill-rail-dialog
     await page.keyboard.press("Escape");
     await until("one Esc closes it, focus back on its button", async () => !(await side.isVisible()) && (await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))) === "Show side panel");
     await button.click();
@@ -286,6 +289,8 @@ journey("skill note Recall (D441): note and list hidden while he writes a part, 
     await failNext(page, "recall-part", "The AI is busy. Try again in a moment.");
     await page.keyboard.press("Meta+Enter");
     await page.getByRole("alert").filter({ hasText: "The AI is busy" }).waitFor();
+    await compare.waitFor();
+    if (!(await compare.isEnabled())) throw new Error("a failed compare left no way to try again");
     await failNext(page, "recall-part", null);
     if (!(await field.inputValue())) throw new Error("a failed compare emptied his recall");
 
@@ -308,9 +313,21 @@ journey("skill note Recall (D441): note and list hidden while he writes a part, 
     await until("⌘Z takes the wording back out", async () => !(await note()).includes("what makes it stick"));
 
     // Where his sources say what he left out: a search, no AI; its source opens at that passage.
-    await read.press("Enter");
+    // F-new-recall-search-focus. The button he pressed goes away before his sources answer.
+    const recap = page.getByRole("button", { name: "End with a recap" });
+    await hold(page, "recall-part");
+    try {
+      await read.press("Enter");
+      await page.getByRole("status").filter({ hasText: "Looking in Learning’s sources" }).waitFor();
+      await until("Next has the keys while the passages are on their way", () => next.evaluate((e) => e === document.activeElement));
+      await page.keyboard.press(page.context().browser()?.browserType().name() === "webkit" ? "Alt+Tab" : "Tab");
+      await until("Tab reaches the recap while the search waits", () => recap.evaluate((e) => e === document.activeElement));
+    } finally {
+      await unhold(page, "recall-part");
+    }
     const missed = page.locator(".part-missed");
     await missed.locator(".part-passage", { hasText: "hypercorrection effect" }).waitFor();
+    if (!(await recap.evaluate((e) => e === document.activeElement))) throw new Error("the passages took the keys back from the recap");
     if (!(await missed.locator("blockquote").innerText()).startsWith("Confident mistakes")) throw new Error("the passage is not under the line he left out");
     await missed.locator(".part-missed-source").click();
     await page.locator(".doc-head").waitFor();
@@ -330,6 +347,7 @@ journey("skill note Recall (D441): note and list hidden while he writes a part, 
     await page.keyboard.press("Meta+Enter");
     await page.locator(".part-compare li.left-out").waitFor();
     await read.click();
+    await missed.locator(".part-passage").waitFor();
     await until("after reading, Next takes the keys", () => next.evaluate((e) => e === document.activeElement));
     await page.keyboard.press("Enter");
     await page.getByRole("textbox", { name: "Spacing" }).waitFor();
@@ -340,7 +358,7 @@ journey("skill note Recall (D441): note and list hidden while he writes a part, 
     await marks.first().click();
     await page.getByRole("textbox", { name: "Retrieval" }).fill("Pulling it out of memory is what makes it stick.");
     await page.keyboard.press("Meta+Enter");
-    await page.getByRole("button", { name: "End with a recap" }).click();
+    await recap.click();
     const did = await page.locator(".recap-did li").allInnerTexts();
     if (!did[0]?.startsWith("Recalled Retrieval") || !did.some((d) => d.startsWith("Left out: “Confident mistakes"))) throw new Error(`the recap says: ${did.join(" | ")}`);
     const ways = await page.getByRole("group", { name: "What next" }).locator(".recap-choice .t").allInnerTexts();
@@ -415,11 +433,18 @@ journey("skill page Ten minutes (D442): a button, never the opening; a strip of 
     await page.locator(".part-passage", { hasText: "hypercorrection effect" }).waitFor();
     const onward = page.getByRole("button", { name: "Next: your try" });
     await until("Next: your try takes the keys", () => onward.evaluate((e) => e === document.activeElement));
-    await page.keyboard.press("Enter");
+    // A held Return on Next must never claim he used the plan.
+    await page.keyboard.down("Enter");
+    try {
+      await page.getByRole("heading", { name: "Open my next video with a question" }).waitFor();
+      await until("the check-in takes the keys", () => how.evaluate((e) => e === document.activeElement));
+      await page.keyboard.down("Enter");
+    } finally { await page.keyboard.up("Enter"); }
+    await settled(page);
+    const plan = (await ore("tries") as { id: string; uses?: unknown[] }[]).find(t => t.id === id);
+    if (!plan || plan.uses?.length || !await how.isVisible()) throw new Error("holding Return reported a use without an answer");
 
-    // His try: how it went, saved as a use; Enter goes on to the recap.
-    await page.getByRole("heading", { name: "Open my next video with a question" }).waitFor();
-    await until("the check-in takes the keys", () => how.evaluate((e) => e === document.activeElement));
+    // His try: how it went, saved as a use; a fresh Enter goes on to the recap.
     await page.keyboard.type("Asked first, then waited.");
     await page.keyboard.press("Enter");
     await page.getByText("Ten minutes done").waitFor();

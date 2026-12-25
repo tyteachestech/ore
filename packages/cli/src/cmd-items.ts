@@ -127,6 +127,8 @@ export type TryList = ReturnType<typeof tryList>;
 
 const savedTry = ({ tried, item, undoPick }: Awaited<ReturnType<typeof planTry>>) => ({ ...tryView(item, tried), undoPick });
 export type SavedTry = ReturnType<typeof savedTry>;
+const savedUse = ({ tried, item, previousUse }: Awaited<ReturnType<typeof markTried>>) => ({ ...tryView(item, tried), previousUse });
+export type SavedUse = ReturnType<typeof savedUse>;
 
 async function importedInbox(lib: Library, owe: boolean) {
   const r = await importQueued(lib, async (url, skills, capture) => {
@@ -573,18 +575,22 @@ export const itemCommands: Record<string, Command> = {
   },
 
   tried: {
-    usage: '<try> [--text "<how it went>"] [--next "<plan>" | --again] [--undo] | <try> --line   check off a try: it is his (D127); with --text, a card is drafted from how it went in the background; --next "Next time I\'ll…" (D148) keeps the round and opens the try again with that plan, --again with the same plan; --undo steps back; --line: the mole\'s one line on the last use he wrote up (AI, never a grade)',
-    options: { text: { type: "string" }, next: { type: "string" }, again: { type: "boolean" }, undo: { type: "boolean" }, line: { type: "boolean" } },
+    usage: '<try> [--text "<how it went>"] [--next "<plan>" | --again] [--undo] [--if-use <rev/time> [--restore-use <rev/time>]] | <try> --line   check off a try: it is his (D127); with --text, a card is drafted from how it went in the background; --next "Next time I\'ll…" (D148) keeps the round and opens the try again with that plan, --again with the same plan; --undo steps back; --if-use checks the saved uses before writing, --restore-use reverses one use without changing the plan; --line: the mole\'s one line on the last use he wrote up (AI, never a grade)',
+    options: { text: { type: "string" }, next: { type: "string" }, again: { type: "boolean" }, undo: { type: "boolean" }, "if-use": { type: "string" }, "restore-use": { type: "string" }, line: { type: "boolean" } },
     async run([ref], f) {
       const lib = openLibrary();
       if (f.line) {
-        if (f.text !== undefined || f.next !== undefined || f.again || f.undo) throw new Error("--line goes alone");
+        if (f.text !== undefined || f.next !== undefined || f.again || f.undo || f["if-use"] !== undefined || f["restore-use"] !== undefined) throw new Error("--line goes alone");
         const r = await tryLine(lib, need(ref, "<try>"));
         return { data: r, text: `${r.line.text}\n(${r.line.ai.vendor} ${r.line.ai.model} ${r.line.ai.prompt_version})` };
       }
-      const { tried, item, card } = await markTried(lib, need(ref, "<try>"), { reflection: str(f.text), next: str(f.next), again: !!f.again, undo: !!f.undo });
+      const saved = await markTried(lib, need(ref, "<try>"), {
+        reflection: str(f.text), next: str(f.next), again: !!f.again, undo: !!f.undo,
+        ifUse: str(f["if-use"]), restoreUse: str(f["restore-use"]),
+      });
+      const { tried, item, card } = saved;
       const enrich = card ? startEnrich(lib, item.meta.id) : "skipped";
-      const view = tryView(item, tried);
+      const view = savedUse(saved);
       return { data: { ...view, enrich }, text: `Try ${tried.id}: ${view.status === "done" ? "tried" : "to try"}${card ? `; card draft ${enrich}` : ""}` };
     },
   },
@@ -744,14 +750,14 @@ export const itemCommands: Record<string, Command> = {
   },
 
   prequestion: {
-    usage: '<item> <n> --before "<text>" | --after "<text>" [--confidence 1-3]   record an attempt before reading / closed-book at finish ("no idea" is fine; confidence 1 guess, 2 think so, 3 sure)',
-    options: { before: { type: "string" }, after: { type: "string" }, confidence: { type: "string" } },
+    usage: '<item> <n> --before "<text>" | --after "<text>" [--confidence 1-3] [--if-attempt <json>]...   record an attempt before reading / closed-book at finish ("no idea" is fine; confidence 1 guess, 2 think so, 3 sure)',
+    options: { before: { type: "string" }, after: { type: "string" }, confidence: { type: "string" }, "if-attempt": { type: "string", multiple: true } },
     async run([ref, nArg], f) {
       const lib = openLibrary();
       const item = need(ref, "<item>");
       const n = Number(need(nArg, "<n>"));
       if (!Number.isInteger(n)) throw new Error("<n> must be an integer");
-      const r = await setPrequestionAttempt(lib, item, n, { before: str(f.before), after: str(f.after), confidence: int(f.confidence, "confidence") });
+      const r = await setPrequestionAttempt(lib, item, n, { before: str(f.before), after: str(f.after), confidence: int(f.confidence, "confidence"), ifAttempts: f["if-attempt"] as string[] | undefined });
       return { data: r, text: `${n}. ${r.q}${r.before !== undefined ? `\n  before: ${r.before}` : ""}${r.after !== undefined ? `\n  after: ${r.after}` : ""}` };
     },
   },

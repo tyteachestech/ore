@@ -678,7 +678,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
               setError(null);
             }}
             readOnly={busy}
-            placeholder={placeholder}
+            placeholder={PHONE && !page ? "Search" : placeholder}
             spellCheck={false}
             autoComplete="off"
             enterKeyHint={PHONE ? "search" : undefined}

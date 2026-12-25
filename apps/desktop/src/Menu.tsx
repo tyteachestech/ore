@@ -231,7 +231,7 @@ export function MoreButton({ label, actions, className = "more", icon, hint = "M
   // Off screen in a long list (Lite.tsx): the same button as the trigger renders, its menu and hint once it scrolls in.
   const lite = useLite() && !open;
   const button = (
-    <button ref={self} {...(lite && { type: "button", "aria-haspopup": "menu", "aria-expanded": false })} className={className} aria-label={label} tabIndex={inRow ? -1 : undefined} data-no-drag onClick={(e) => e.stopPropagation()} onPointerDown={onPointerDown}>
+    <button ref={self} {...(lite && { type: "button", "aria-haspopup": "menu", "aria-expanded": false })} className={className} aria-label={label} tabIndex={inRow ? -1 : 0} data-no-drag onClick={(e) => e.stopPropagation()} onPointerDown={onPointerDown}>
       {icon ?? <DotsThree size={16} aria-hidden="true" />}
     </button>
   );

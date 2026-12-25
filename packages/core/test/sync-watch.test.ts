@@ -74,3 +74,15 @@ test("a name the system gives whole is read from the library's own path, or its 
   expect(worthSyncing("/Users/t/Ore", "/elsewhere/x.md")).toBe(false);
   expect(worthSyncing("/Users/t/Ore", null)).toBe(true);
 });
+
+// F-new-watch-absolute-dot-prefix. A name beginning with two dots can be a file or an ordinary folder.
+test("a synced name beginning with two dots has the same result in relative and full watch events", () => {
+  const lib = "/Users/t/Ore", real = "/private/real/Ore";
+  for (const path of ["..plan.md", "..scratch/one.md", ".../schedule.md", "..notes.tmp", "..name.icloud"]) {
+    const relative = worthSyncing(lib, path, real);
+    expect(relative).toBe(!path.endsWith(".tmp") && !path.endsWith(".icloud"));
+    for (const root of [lib, real]) expect({ path, sync: worthSyncing(lib, join(root, path), real) }).toEqual({ path, sync: relative });
+  }
+  expect(worthSyncing(lib, "/Users/t", real)).toBe(false);
+  expect(worthSyncing(lib, "/Users/t/Ore-other/..plan.md", real)).toBe(false);
+});

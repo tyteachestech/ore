@@ -326,10 +326,10 @@ journey("every-control sweep: a slow call left out two seconds with nothing in v
 // A trigger is still visible with its menu closed. A selected tab still needs keyboard focus.
 journey("every-control sweep: visible closed triggers, selected tabs and transparent outlines", async (page) => {
   await page.setContent(`<main class="app" style="background:white">
-    <button data-state="closed" style="background:white;color:#777"><span>probe contrast</span></button>
+    <button tabindex="0" data-state="closed" style="background:white;color:#777"><span>probe contrast</span></button>
     <kbd aria-hidden="true" class="probe-key" style="background:white;color:#777">⌘K</kbd>
-    <button role="tab" aria-selected="true" style="outline:none">probe tab</button>
-    <button style="outline:2px solid transparent">probe outline</button>
+    <button tabindex="0" role="tab" aria-selected="true" style="outline:none">probe tab</button>
+    <button tabindex="0" style="outline:2px solid transparent">probe outline</button>
     <table class="doc"><tbody><tr><td class="covered" style="color:transparent">probe hidden answer</td></tr></tbody></table>
     <div class="row dragged" style="opacity:0.4;color:black"><span>probe dragged</span></div>
     <div class="mynotes folding" style="color:black"><span style="opacity:0.35">probe folding</span></div>

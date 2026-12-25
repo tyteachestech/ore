@@ -1,26 +1,32 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { readFileSync } from "node:fs";
 import { findItem } from "../src/items.ts";
 import { parseFrontmatter } from "../src/frontmatter.ts";
 import { addBig, addGolden, ask, asked, loadAskCases, passagesFor, retrieved, saysNotThere, scoreAnswer } from "../eval/ask.ts";
 import { tempLibrary } from "./helpers.ts";
 
 const saved = { path: process.env.PATH, ai: process.env.ORE_AI };
+let vendorDir: string | undefined;
 afterEach(() => {
   process.env.PATH = saved.path;
+  if (vendorDir) rmSync(vendorDir, { recursive: true, force: true });
+  vendorDir = undefined;
   if (saved.ai === undefined) delete process.env.ORE_AI;
   else process.env.ORE_AI = saved.ai;
 });
-/** A fake `claude` that always gives this structured output, after these stream-json events (a web search's). */
+// F-new-ask-eval-stub-time. A new executable for every reply cost more than the test's
+// five seconds on macOS. Launch the same fake each time with the next stream of events.
 function fakeClaude(out: unknown, events: unknown[] = []) {
-  const dir = mkdtempSync(join(tmpdir(), "ore-fakebin-"));
-  writeFileSync(join(dir, "claude"), `#!/usr/bin/env bun\n${events.map((e) => `console.log(${JSON.stringify(JSON.stringify(e))});\n`).join("")}console.log(JSON.stringify({ type: "result", is_error: false, structured_output: ${JSON.stringify(out)}, modelUsage: { "claude-fake-1": { outputTokens: 5 } } }));\n`);
-  chmodSync(join(dir, "claude"), 0o755);
-  process.env.PATH = `${dir}:${saved.path}`;
-  process.env.ORE_AI = "claude";
+  if (!vendorDir) {
+    vendorDir = mkdtempSync(join(tmpdir(), "ore-fakebin-"));
+    writeFileSync(join(vendorDir, "claude"), '#!/usr/bin/env bun\nimport {readFileSync} from "node:fs";\nprocess.stdout.write(readFileSync(process.argv[1] + ".out"));\n', { mode: 0o755 });
+    process.env.PATH = `${vendorDir}:${saved.path}`;
+    process.env.ORE_AI = "claude";
+  }
+  const result = { type: "result", is_error: false, structured_output: out, modelUsage: { "claude-fake-1": { outputTokens: 5 } } };
+  writeFileSync(join(vendorDir, "claude.out"), [...events, result].map((e) => JSON.stringify(e)).join("\n") + "\n");
 }
 
 describe("ask-your-library eval", () => {
@@ -30,7 +36,10 @@ describe("ask-your-library eval", () => {
     expect(hard).toHaveLength(14);
     expect(absent.length).toBeGreaterThanOrEqual(9);
     expect(new Set([...cases, ...hard, ...absent].map((c) => c.id)).size).toBe(cases.length + hard.length + absent.length);
-    for (const c of [...cases, ...hard]) for (const p of [...c.answer, c.evidence]) expect(() => new RegExp(p)).not.toThrow();
+    for (const c of [...cases, ...hard]) {
+      if (c.all_sources) expect(Object.keys(c.evidence_by_source ?? {}).sort()).toEqual([...c.sources].sort());
+      for (const p of [...c.answer, c.evidence, ...Object.values(c.evidence_by_source ?? {}).flat()]) expect(() => new RegExp(p)).not.toThrow();
+    }
     for (const c of absent) for (const p of c.outside ?? []) expect(() => new RegExp(p)).not.toThrow();
   });
 
@@ -73,6 +82,38 @@ describe("ask-your-library eval", () => {
     expect(retrieved(c, ps.filter((p) => names.get(p.item) !== c.sources[0]), names)).toBe(false);
   });
 
+  // F-new-ask-eval-source-evidence. Even an unrelated quote can be verbatim and have the right offsets.
+  for (const id of ["two-spacing", "two-retrieval-size"]) test(`${id} needs evidence from both sources in passages and in quotes`, () => {
+    const c = loadAskCases().hard.find((x) => x.id === id)!;
+    const names = new Map([["book", c.sources[0]!], ["other", c.sources[1]!]]);
+    const spacing = id === "two-spacing";
+    const answer = spacing ? "Both spread tests over days [1][2]." : "Recall rebuilds the path [1]. Retrieval 0.61, rereading 0.13 [2].";
+    const book = spacing ? "Practice spread over days beats cramming." : "Recall helps rebuild the path.";
+    const other = spacing ? ["Space the tests out over days."] : ["Retrieval 0.61", "Rereading 0.13"];
+    function check(first: string[], second: string[], citeOnlyFirstLine = false, exercise = c) {
+      const docs = new Map([["book", first], ["other", second]]);
+      const body = (item: string) => docs.get(item)!.join("\n");
+      const ps = [...docs].flatMap(([item, lines]) => lines.map((text, i) => {
+        const start = body(item).indexOf(text);
+        return { id: item + i, item, title: item, heading: "", text, start, end: start + text.length };
+      }));
+      const citations = ps.filter((p) => !citeOnlyFirstLine || p.start === 0)
+        .map((p, i) => ({ ...p, n: i + 1, quote: p.text, text: body(p.item) }));
+      return { retrieved: retrieved(exercise, ps, names), ...scoreAnswer(exercise, { found: true, answer, citations, web: [], outside: false }, names, body) };
+    }
+    const pass = { retrieved: true, answer_ok: true, citation_ok: true };
+    const miss = { retrieved: false, answer_ok: true, citation_ok: false };
+    expect(check([book], other)).toEqual(pass);
+    expect(check([book], ["01:00 Fighting it", ...other], true)).toEqual({ ...pass, citation_ok: false });
+    expect(check(["A delightful book."], other)).toEqual(miss);
+    expect(check([book, ...other], ["01:00 Fighting it"])).toEqual(miss);
+    if (!spacing) expect(check([book, other[1]!], [other[0]!])).toEqual(miss);
+    // Earlier sets checked only that each source appeared.
+    const earlier = { ...c, evidence_by_source: undefined };
+    expect(check(["A delightful book."], other, false, earlier)).toEqual(pass);
+    expect(check([], other, false, earlier)).toEqual(miss);
+  });
+
   test("at scale too: with ~240 other sources around them, many on the same topics, every question's evidence still reaches the AI", async () => {
     const lib = await tempLibrary();
     addBig(lib.root);
@@ -90,9 +131,9 @@ describe("ask-your-library eval", () => {
     expect(r.ai?.prompt_version).toMatch(/^tutor@/);
     // A plain refusal counts too; a second uncited answer is labeled by the tutor.
     fakeClaude({ reply: "Your sources don't say when he was born.", citations: [], general: null, hint: false, steps: [], exercise: null, card: null });
-    expect((await ask(lib, "tutor", "In what year was Hermann Ebbinghaus born?")).outside).toBe(true);
+    expect(await ask(lib, "tutor", "In what year was Hermann Ebbinghaus born?")).toMatchObject({ outside: true, answer: "Your sources don't say when he was born." });
     fakeClaude({ reply: "He was born in 1850.", citations: [], general: false, hint: false, steps: [], exercise: null, card: null });
-    expect((await ask(lib, "tutor", "In what year was Hermann Ebbinghaus born?")).outside).toBe(true);
+    expect(await ask(lib, "tutor", "In what year was Hermann Ebbinghaus born?")).toMatchObject({ outside: true, answer: "He was born in 1850." });
     // A web page's link says so too: it is plainly not one of his sources.
     const page = { url: "https://www.britannica.com/biography/Hermann-Ebbinghaus", title: "Hermann Ebbinghaus" };
     fakeClaude({ reply: "He was born in 1850 [1].", citations: [{ passage: page.url, quote: "born on January 24, 1850" }], general: false, hint: false, steps: [], exercise: null, card: null }, [
@@ -108,6 +149,37 @@ describe("ask-your-library eval", () => {
       expect({ t, says: saysNotThere(t) }).toEqual({ t, says: true });
     for (const t of ["FSRS defaults to 90% retention [1].", "Your source says consolidation happens during sleep [1].", "Sebastian Leitner was born in 1919."])
       expect({ t, says: saysNotThere(t) }).toEqual({ t, says: false });
+  });
+
+  // F-new-ask-eval-contradiction. A real quote may accompany an incorrect answer.
+  test("directly denying a required number fails the answer independently of its quote", () => {
+    const c = { id: "depth", question: "How deep?", answer: ["\\b111\\b"], sources: ["spec"], evidence: "111" };
+    const quote = "The fixture depth is 111 mm.";
+    const cite = { n: 1, item: "x", title: "Spec", heading: "Depth", quote, text: quote, start: 0, end: quote.length };
+    const score = (answer: string, start = 0) => scoreAnswer(c, { found: true, answer, web: [], outside: false,
+      citations: [{ ...cite, start }] }, new Map([["x", "spec"]]), () => quote);
+    for (const text of [
+      "The fixture depth is not 111 mm. It is 113 mm [1].", "It isn't 111 mm [1].",
+      "It wasn’t **111** mm [1].", "113 mm, not 111 [1].", "Actually 113 mm [1]."
+    ]) expect(score(text)).toEqual({ answer_ok: false, citation_ok: true });
+    for (const text of [
+      "It is 111 mm [1].", "Not 113 mm. It's 111 mm [1].", "111 mm, not 113 [1].",
+      "It is not only 111 mm deep, it is also 111 mm wide [1]."
+    ]) expect(score(text)).toEqual({ answer_ok: true, citation_ok: true });
+    expect(score("It is 111 mm [1].", 1)).toEqual({ answer_ok: true, citation_ok: false });
+  });
+
+  // F-new-ask-eval-marker. The book's one-day gap and the source number are independent.
+  test("a citation marker cannot supply the number the answer omitted or explicitly denied", () => {
+    const c = loadAskCases().hard.find((x) => x.id === "para-forgot-gap")!;
+    const quote = "gap * 2.5 if remembered else 1";
+    const cite = { n: 1, item: "x", title: "Book", heading: "", quote, text: quote, start: 0, end: quote.length };
+    const score = (answer: string) => scoreAnswer(c, { found: true, answer, web: [], outside: false,
+      citations: [cite] }, new Map([["x", "epub"]]), () => quote);
+    expect(score("It goes to 3 days [1].")).toEqual({ answer_ok: false, citation_ok: true });
+    expect(score("It is not 1 day [1].")).toEqual({ answer_ok: false, citation_ok: true });
+    expect(score("It goes to 1 day [1].")).toEqual({ answer_ok: true, citation_ok: true });
+    expect(score("One day [1].")).toEqual({ answer_ok: true, citation_ok: true });
   });
 
   test("scoring: the answer must hold every pattern; a citation must be real and one must hold the evidence; an absent question must say so", async () => {
@@ -132,5 +204,6 @@ describe("ask-your-library eval", () => {
     const born = loadAskCases().absent.find((x) => x.id === "absent-ebbinghaus-born")!;
     expect(scoreAnswer(born, r({ found: false, citations: [], outside: true, answer: "Your sources don't say; he was born in 1850 [1]." }), names, body).answer_ok).toBe(true);
     expect(scoreAnswer(born, r({ found: false, citations: [], outside: true, answer: "Your sources don't say; he was born in 1856." }), names, body).answer_ok).toBe(false);
+    expect(scoreAnswer(born, r({ found: false, citations: [], outside: true, answer: "Your sources don't say. It wasn’t 1850." }), names, body).answer_ok).toBe(false);
   });
 });

@@ -1,13 +1,30 @@
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import {
-  checkAiModel, prequestionEvidence,
-  AiStamp, CardState, cardStates, calibration, raterStats, loadParams, addCellCard, addFigureCard, figureFile, findItem, findItemDir, cardsToRemix, firstEndThisWeek, readReviews, doctor, findVariant, inHeadOk, cardHistory, loadSkills, rejectVariant, remixCard, restoreVariant, remixStats, reviewVersion, writeVariantContent, dueQueue, reviewOpening, endSession, sessionMissed, findCard, libraryStats, skillReport, listCards, openIndex, openLibrary, optimize, paths,
-  mergedReviews, readCardFile, rebuildIndex, recordReview, reminderNote, reviewSettings, skillsFileProblems, setAiVendor, setAiModel, setJobAi, jobAi, AI_JOBS, savedModel, listModels, chooseVendor, setReviewSettings, snapshot, historyPaused, startSession, reopenSession, today, undoReview, withLock, writeCardContent, writeCardMeta, type AiJob, type Card, type Library, type QueueEntry, type EndReceipt, type Variant,
+  AnswerDrawingSchema, reviewAnswer, reviewDrawing, checkAiModel, prequestionEvidence, shownExercise,
+  AiStamp, CardState, cardStates, calibration, raterStats, loadParams, addCellCard, addFigureCard, figureFile, findItem, findItemDir, cardsToRemix, exerciseKinds, readReviews, doctor, findVariant, inHeadOk, cardHistory, loadSkills, rejectVariant, remixCard, restoreVariant, remixStats, reviewVersion, writeVariantContent, dueQueue, reviewOpening, endSession, sessionMissed, findCard, libraryStats, skillReport, listCards, openIndex, openLibrary, optimize, paths,
+  mergedReviews, readCardFile, rebuildIndex, recordReview, reminderNote, reviewSettings, skillsFileProblems, setAiVendor, setAiModel, setJobAi, jobAi, AI_JOBS, savedModel, listModels, chooseVendor, setReviewSettings, snapshot, historyPaused, startSession, reopenSession, today, undoReview, withLock, writeCardContent, writeCardMeta, type AiJob, type Card, type Library, type QueueEntry, type Variant,
 } from "@ore/core";
 import { retryResult, startCatchUp, startRemix, studyResult } from "./background.ts";
 import type { Command } from "./types.ts";
 import { int, need, oneOf, readStdin, str, strs, table } from "./util.ts";
+
+// The argument parser otherwise keeps the last of two different attempts.
+function reviewSelector(value: unknown, name: string) {
+  if (!Array.isArray(value)) return str(value);
+  if (value.length !== 1) throw new Error(`Give --${name} just once.`);
+  return str(value[0]);
+}
+
+async function readDrawing() {
+  const input = await readStdin();
+  try {
+    return AnswerDrawingSchema.parse(JSON.parse(input));
+  } catch {
+    // JSON and schema errors can quote his words or include a whole list of bad points.
+    throw new Error("--drawing needs one valid answer drawing as JSON on stdin.");
+  }
+}
 
 const cardJson = (lib: Library, c: Card, state: CardState) => ({ ...c.meta, state, question: c.question, answer: c.answer, rubric: c.rubric, path: relative(lib.root, c.path) });
 /** With a figure card (D166), where its image is, so review can show it. */
@@ -34,6 +51,7 @@ const progress = (lib: Library, c: Card, variant: boolean) => ({
  *  the next (D149); in_head_ok: review may offer "In my head" on this Explain card (D68; never on a variant);
  *  source_dir (below). */
 const shownJson = (lib: Library, c: Card, v?: Variant | null, { state, history, in_head_ok } = progress(lib, c, !!v)) => ({
+  shown: shownExercise(c, v),
   ...(v ? variantJson(lib, c, v, state) : { ...cardJson(lib, c, state), ...figureJson(lib, c), in_head_ok }),
   history,
   ...sourceDir(lib, c),
@@ -88,16 +106,23 @@ export type DueRow = ReturnType<typeof dueJson>;
 export type SkillStatsRow = NonNullable<ReturnType<typeof skillReport>>;
 /** `ore session end`: the receipt, with calibration on the week's first end screen only, never during a card (D69),
  *  and what he missed in it, for the end screen's list (D373). */
-const sessionEndJson = (lib: Library, r: EndReceipt) => {
-  const cal = (r.reviews ?? 0) > 0 && firstEndThisWeek(lib) ? calibration(readReviews(lib)) : null;
-  return { ...r, calibration: cal?.sure_right != null ? cal : null, missed: sessionMissed(lib, r.id) };
-};
+const sessionEndJson = (lib: Library, r: Awaited<ReturnType<typeof endSession>>) =>
+  ({ ...r, calibration: r.calibration ?? null, missed: sessionMissed(lib, r.id) });
 export type SessionEnd = ReturnType<typeof sessionEndJson>;
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const oneLine = (s: string, n = 90) => {
   const t = s.replace(/\s+/g, " ").trim();
   return t.length > n ? t.slice(0, n - 1) + "…" : t;
 };
+
+// Settings names problems in skills.yaml alongside the values that replaced them.
+const settingsData = (lib: Library, vendor: ReturnType<typeof chooseVendor>) => ({
+  library: lib.root, ai: loadSkills(lib).ai ?? "claude", ai_env: process.env.ORE_AI || null,
+  model: savedModel(lib, vendor), model_env: process.env.ORE_AI_MODEL || null,
+  jobs: Object.fromEntries(AI_JOBS.map((j) => [j, jobAi(lib, j)])) as Record<AiJob, ReturnType<typeof jobAi>>,
+  review: reviewSettings(lib), problems: skillsFileProblems(lib),
+});
+export type SettingsData = ReturnType<typeof settingsData>;
 
 export const studyCommands: Record<string, Command> = {
   cards: {
@@ -218,24 +243,37 @@ export const studyCommands: Record<string, Command> = {
   },
 
   review: {
-    usage: "<card> --rating 1-4 --confidence 1-3 [--answer a] [--ai-rating r --ai-by 'vendor model prompt@n'] [--elapsed-ms n] [--finishing] [--session id] [--variant v] [--in-head] [--cued 1-2] [--retried] | <card> --undo <ts>   --variant: the remixed version shown (D66); --in-head: answered in his head, self-marked (D68); --cued: how many hints he took first; --retried: a typed Fact's second try; --undo: takes back the card's latest review (its ts from the review's output)",
+    usage: "<card> --rating 1-4 [--shown token] [--confidence 1-3] [--answer a] [--drawing] [--ai-rating r --ai-by 'vendor model prompt@n'] [--elapsed-ms n] [--finishing] [--session id] [--variant v] [--in-head] [--cued 1-2] [--retried] | <card> --undo <ts> | <full-id> --show-answer <ts> --line <id> | <card> --show-drawing <ts> [--line <id>]   --shown: require the same exercise as card show returned; --show-answer: read one saved answer by time and line ID, including the question when its wording can be verified; --show-drawing: use the full exercise ID and its history time, plus the line ID if two reviews share that time; --drawing: vector drawing JSON on stdin, rated by you; --variant: the remixed version shown (D66); --in-head: answered in his head, self-marked (D68); --cued: how many hints he took first; --retried: a typed Fact's second try; --undo: takes back the card's latest review (its ts from the review's output)",
     options: {
-      undo: { type: "string" },
+      undo: { type: "string" }, drawing: { type: "boolean" }, shown: { type: "string" },
+      "show-answer": { type: "string", multiple: true }, "show-drawing": { type: "string", multiple: true }, line: { type: "string", multiple: true },
       rating: { type: "string" }, confidence: { type: "string" }, answer: { type: "string" }, "ai-rating": { type: "string" }, "ai-by": { type: "string" },
       "elapsed-ms": { type: "string" }, finishing: { type: "boolean" }, session: { type: "string" }, variant: { type: "string" }, "in-head": { type: "boolean" }, cued: { type: "string" }, retried: { type: "boolean" },
     },
-    async run([ref], f) {
+    async run([ref, ...extra], f) {
       const lib = openLibrary();
-      need(ref, "<card>");
+      const card = need(ref, "<card>");
+      const read = f["show-answer"] !== undefined ? "show-answer" : f["show-drawing"] !== undefined ? "show-drawing" : null;
+      if (read) {
+        if (extra.length || Object.keys(f).some((k) => ![read, "line", "json"].includes(k)))
+          throw new Error(`--${read} reads one review. Give only its full exercise ID, time and --line.`);
+        const ts = need(reviewSelector(f[read], read), `--${read}`);
+        const line = reviewSelector(f.line, "line");
+        const data = read === "show-answer" ? reviewAnswer(lib, card, ts, need(line, "--line")) : reviewDrawing(lib, card, ts, line);
+        return { data, text: JSON.stringify(data) };
+      }
+      if (f.line !== undefined) throw new Error("--line needs --show-answer or --show-drawing.");
+      if (f.drawing && (extra.length || f.undo !== undefined || f["in-head"] || f["ai-rating"] !== undefined || f["ai-by"] !== undefined))
+        throw new Error("--drawing takes JSON on stdin and cannot be combined with Undo, in-head or AI grading.");
       if (f.undo !== undefined) {
-        await undoReview(lib, ref!, str(f.undo)!);
+        await undoReview(lib, card, str(f.undo)!);
         return { data: { card: ref, undone: f.undo }, text: `Took back the review of ${ref} at ${f.undo}` };
       }
       const rating = need(int(f.rating, "rating"), "--rating");
-      const confidence = need(int(f.confidence, "confidence"), "--confidence");
+      const confidence = int(f.confidence, "confidence");
       const aiRating = int(f["ai-rating"], "ai-rating");
       if (rating < 1 || rating > 4) throw new Error("--rating must be 1-4");
-      if (confidence < 1 || confidence > 3) throw new Error("--confidence must be 1-3");
+      if (confidence !== undefined && (confidence < 1 || confidence > 3)) throw new Error("--confidence must be 1-3");
       if (aiRating !== undefined && (aiRating < 1 || aiRating > 4)) throw new Error("--ai-rating must be 1-4");
       // A proposed rating is AI output, so it records who proposed it (D21): no stamp, no proposal.
       if (aiRating !== undefined && !str(f["ai-by"])?.trim()) throw new Error('--ai-rating needs --ai-by "vendor model prompt@n", as `ore grade` prints them; leave both out when no AI proposed it');
@@ -243,7 +281,9 @@ export const studyCommands: Record<string, Command> = {
       // The model is whatever sits between the two (a name with a space, or none): a rating is never lost to its stamp.
       const by = str(f["ai-by"])?.trim().split(/\s+/);
       if (by && by.length < 2) throw new Error('--ai-by takes "vendor model prompt@n", as `ore grade` prints them');
-      const r = await recordReview(lib, need(ref, "<card>"), {
+      const drawing = f.drawing ? await readDrawing() : undefined;
+      const r = await recordReview(lib, card, {
+        drawing, shown: str(f.shown),
         rating: rating as 1 | 2 | 3 | 4, confidence, answer: str(f.answer), ai_rating: aiRating, ai: by && { vendor: by[0]!, model: by.slice(1, -1).join(" "), prompt_version: by.at(-1)! },
         elapsed_ms: int(f["elapsed-ms"], "elapsed-ms"), finishing: Boolean(f.finishing), session: str(f.session), variant: str(f.variant), in_head: Boolean(f["in-head"]), cued: int(f.cued, "cued"), retried: Boolean(f.retried),
       });
@@ -280,7 +320,9 @@ export const studyCommands: Record<string, Command> = {
         if (one) return { data: [one], text };
         const w = loadParams(lib);
         const reviews = readReviews(lib);
-        return { data: { skills: s.skills, total: s.total!, remix: remixStats(lib), calibration: calibration(reviews), ...raterStats(mergedReviews(index.cards(), reviews, w), w) }, text };
+        const cards = index.cards();
+        const kinds = exerciseKinds(cards);
+        return { data: { skills: s.skills, total: s.total!, remix: remixStats(lib), calibration: calibration(reviews, kinds), ...raterStats(mergedReviews(cards, reviews, w), kinds, w) }, text };
       } finally {
         index.close();
       }
@@ -351,10 +393,8 @@ export const studyCommands: Record<string, Command> = {
       if (ai) await setAiVendor(lib, ai);
       const vendor = chooseVendor(lib);
       if (!job && typeof f.model === "string") await setAiModel(lib, vendor, f.model);
-      const env = process.env.ORE_AI || null;
-      const modelEnv = process.env.ORE_AI_MODEL || null;
-      // `problems`: values in skills.yaml it had to leave out for their defaults, so Settings names them instead of showing the default as his.
-      const r = { library: lib.root, ai: loadSkills(lib).ai ?? "claude", ai_env: env, model: savedModel(lib, vendor), model_env: modelEnv, jobs: Object.fromEntries(AI_JOBS.map((j) => [j, jobAi(lib, j)])) as Record<AiJob, ReturnType<typeof jobAi>>, review: reviewSettings(lib), problems: skillsFileProblems(lib) };
+      const r = settingsData(lib, vendor);
+      const { ai_env: env, model_env: modelEnv } = r;
       return { data: r, text: `Library ${r.library}\nAI ${r.ai}${env ? ` (ORE_AI=${env} overrides)` : ""}\nModel ${modelEnv ?? (r.model || "default")}${modelEnv ? " (ORE_AI_MODEL overrides)" : ""}${AI_JOBS.map((j) => (r.jobs[j] ? `\n${j}: ${r.jobs[j].ai} ${r.jobs[j].model || "default"}` : "")).join("")}` };
     },
   },
@@ -449,12 +489,30 @@ export const studyCommands: Record<string, Command> = {
   },
 
   snapshot: {
-    usage: "                              commit the library's history now (D5), as every command does once ten minutes have passed; before restoring anything from it. Waits (committed false, paused says why) while a restore is unfinished",
-    async run() {
+    usage: "[preview <commit> <path> | restore <commit> <path> --preview <token>]   request a snapshot now, compare one earlier text file, or restore the reviewed version",
+    options: { preview: { type: "string" } },
+    async run(args, flags) {
       const lib = openLibrary();
+      if (args.length || flags.preview !== undefined) {
+        const [action, revision, path] = args;
+        const token = str(flags.preview);
+        if (args.length !== 3 || !revision || !path || !(action === "preview" && token === undefined || action === "restore" && token)) {
+          throw new Error("Use ore snapshot preview <commit> <path> first. To restore that version, pass its token with --preview.");
+        }
+        const { previewNote, restoreNote } = await import("@ore/core/restore-note");
+        const data = token ? restoreNote(lib, revision, path, token) : previewNote(lib, revision, path);
+        if (data.state === "unchanged") return { data, text: `${data.path} already matches the earlier version.` };
+        if (data.state === "restored") return { data, text: `Restored ${data.path}.` + (data.previous ? ` Your previous draft is in snapshot ${data.previous}. A local copy remains at ${data.copy} for any late saves from an open editor.` : "") };
+        const compare = `Earlier version\n${data.earlier}\n\nCurrent draft\n${data.current ?? "(missing)"}\n\nPreview ${data.preview}`;
+        if ("error" in data) {
+          console.error(`ore: ${data.error.replace(/[\r\n]+/g, " ")}`);
+          return { data, text: compare, exitCode: 1 };
+        }
+        return { data, text: compare };
+      }
       const r = snapshot(lib, { force: true });
       const paused = historyPaused(lib);
-      return { data: { ...r, paused }, text: paused ? `History is paused: ${paused}` : r.committed ? "Snapshot saved" : "Nothing changed since the last snapshot" };
+      return { data: { ...r, paused }, text: paused ? `History is paused: ${paused}` : r.committed ? "Snapshot saved" : "No new snapshot was saved. Check local history before replacing anything." };
     },
   },
 

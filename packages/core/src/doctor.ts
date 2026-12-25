@@ -169,11 +169,16 @@ export async function doctor(lib: Library, opts: { fix?: boolean } = {}): Promis
   }
 
   for (const f of reviewLogFiles(lib)) {
-    for (const l of readJsonlLines(f)) {
+    for (const l of readJsonlLines<Record<string, unknown>>(f)) {
       if (l.error) add("error", f, `line ${l.line}: ${CUT}`);
       else {
         if (UndoSchema.safeParse(l.value).success) continue;
-        const r = ReviewSchema.safeParse(l.value);
+        let r = ReviewSchema.safeParse(l.value);
+        if (!r.success && l.value && "drawing" in l.value) {
+          // A drawing from another build must never invite deleting the original rating or changing its Undo ID.
+          r = ReviewSchema.safeParse({ ...l.value, drawing: undefined });
+          if (r.success) add("warn", f, `line ${l.line}: the drawing cannot be read by this version. Keep the line for its rating and Undo history.`);
+        }
         if (!r.success) add("error", f, `line ${l.line}: not a valid review (${errorLine(r.error)}), so it is skipped; fix or delete that line`);
         else if (!cardIds.has(r.data.card)) add("warn", f, `line ${l.line}: card ${r.data.card} not found`);
         // A device whose clock ran ahead: the card's schedule counts from that review until the day it names.

@@ -1,6 +1,6 @@
 import { type Locator } from "playwright";
 import { join } from "node:path";
-import { AGENTS, BRIDGE, failNext, foundOnScreen, hasCaret, highlightMenu, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, pickWithKeys, release, searchPick, select, settled, startReview, TESTING, textFile, until, typeFact, toRead } from "../harness";
+import { AGENTS, BRIDGE, checkStructure, failNext, foundOnScreen, hasCaret, highlightMenu, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, pickWithKeys, release, searchPick, select, settled, startReview, TESTING, textFile, until, typeFact, toRead } from "../harness";
 import { MAC_WALK, stepBody } from "../../scripts/nightly-walk";
 import { skillReady, visibility } from "../../scripts/bench-ux";
 
@@ -395,9 +395,24 @@ journey("in-place editors give focus back on Esc: the author, a skill's goal, a 
   await goal.focus();
   const was = (await goal.innerText()).trim();
   await page.keyboard.press("Enter");
-  await page.locator("textarea.skill-goal").waitFor();
+  const editor = page.locator("textarea.skill-goal");
+  await editor.waitFor();
+  // Escape can close the field before the every-control sweep sees its focus border.
+  const edge = await editor.evaluate((el) => {
+    const s = getComputedStyle(el);
+    if (!el.matches(":focus-visible") || s.outlineStyle !== "none" || s.borderTopStyle !== "solid")
+      throw new Error(`Goal editor needs just its focus border, got ${s.borderTop} and outline ${s.outline}`);
+    if (parseFloat(s.paddingLeft) <= 0 || s.paddingLeft !== s.paddingRight || s.cursor === "default")
+      throw new Error(`Goal editor inherited button styling: padding ${s.padding}, cursor ${s.cursor}`);
+    return s.borderTopColor;
+  });
   await page.keyboard.press("Escape");
   await until("focus is back on the goal", () => on(was));
+  const ring = await goal.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return s.outlineStyle === "solid" && s.outlineColor;
+  });
+  if (ring !== edge) throw new Error("The goal lost its focus ring after Escape");
   await page.getByRole("textbox", { name: "Skill note" }).waitFor({ state: "attached" });
   const add = page.getByRole("button", { name: "Add a question" });
   await add.focus();
@@ -444,7 +459,6 @@ journey("undo that fails: the toast says why, and ⌘Z tries the same step again
   await page.locator(".toast").filter({ hasText: "Couldn’t undo “Archived" }).filter({ hasText: "The library is read-only." }).waitFor();
   await until("the row stays archived", async () => !(await row.isVisible()));
   await fail(null);
-  await page.locator(".list").click({ position: { x: 5, y: 5 } }).catch(() => {});
   await page.keyboard.press("Meta+z");
   await row.waitFor();
   await inLibrary(page, [AGENTS]);
@@ -673,22 +687,11 @@ journey("undo that fails, quiet step: a rename's failed ⌘Z stays on the histor
 });
 
 journey("a11y: a row is one control with its actions beside it (axe nested-interactive), and the sidebar is one Tab stop", async (page) => {
-  // axe-core (MPL-2.0) runs in the page on the rules a row's shape can break: a button inside a button or an
-  // option, and a grid's rows and cells. The whole app under every rule is another pass (keyboard-a11y memo).
-  const rules = ["nested-interactive", "aria-required-children", "aria-required-parent", "aria-allowed-attr", "aria-allowed-role"];
-  await page.addScriptTag({ path: join(import.meta.dir, "../../../../node_modules/axe-core/axe.min.js") });
-  const check = async (where: string) => {
-    const bad = await page.evaluate(async (rules) => {
-      const r = await (window as unknown as { axe: { run: (c: Element, o: unknown) => Promise<{ violations: { id: string; nodes: { target: string[]; failureSummary: string; any: { relatedNodes: { html: string }[] }[] }[] }[] }> } }).axe.run(document.body, { runOnly: rules });
-      return r.violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${n.target.join(" ")} (${n.failureSummary.replace(/\s+/g, " ")}: ${n.any.flatMap((a) => a.relatedNodes.map((r) => r.html.slice(0, 120))).join(" | ")})`));
-    }, rules);
-    if (bad.length) throw new Error(`${where}: ${bad.length} axe findings: ${bad.slice(0, 4).join("; ")}`);
-  };
   await openSource(page, TESTING);
   await page.getByRole("button", { name: /^Home/ }).click();
   await page.locator(".home-read").first().waitFor();
   await page.locator(".home-skill").first().waitFor();
-  await check("Home");
+  await checkStructure(page, "Home");
   // The whole row still opens on a click: on its picture, not only its title.
   const read = page.locator(".home-read").first();
   const r = (await read.boundingBox())!;
@@ -696,11 +699,11 @@ journey("a11y: a row is one control with its actions beside it (axe nested-inter
   await page.locator(".reader-scroll").waitFor();
   await page.getByRole("button", { name: /^All sources/ }).click();
   await page.locator(".list .row").first().waitFor();
-  await check("All sources");
+  await checkStructure(page, "All sources");
   // An empty grid (nothing matches) is still a grid.
   await page.getByRole("searchbox").or(page.locator(".filter input")).first().fill("zzzz-nothing");
   await page.locator(".list .empty-state").waitFor();
-  await check("All sources, empty");
+  await checkStructure(page, "All sources, empty");
   await page.getByRole("searchbox").or(page.locator(".filter input")).first().fill("");
   // One Tab stop: Tab from inside the sidebar leaves it, ⇧Tab comes back to the item he left, ↑↓ move
   // between its items, → reaches a row's own ⋯ and + tools, ← comes back (VS Code's tree, Finder's sidebar).
@@ -793,6 +796,15 @@ journey("a11y: gem counts say their meaning and reveal hints by keyboard (F114)"
   for (let i = 0; i < 4 && !(await home.evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press("Tab");
   if (!(await home.evaluate((e) => e === document.activeElement))) throw new Error("Home count cannot be reached by Tab");
   await page.getByRole("tooltip").filter({ hasText: "recall" }).waitFor();
+  // Two loose gems, only one within reach today, plus one rough and one nearly cut.
+  const path = /\/ore$/;
+  await page.route(path, async (route) => {
+    if (route.request().postDataJSON().args[0] !== "stats") return route.fallback();
+    const response = await route.fetch();
+    const json = await response.json();
+    for (const row of json) Object.assign(row.strength, { growing: 4, ready: 2, ready_today: 1, ready_again: { all: 1, today: 1 }, win_back: 2 });
+    await route.fulfill({ response, json });
+  });
   await page.getByRole("button", { name: "Learning", exact: true }).first().click();
   // The Mac's strength is one line at the foot of the side column (D440); what each gem means is written out in its popover.
   const trigger = page.locator(".skill-strength-line");
@@ -802,6 +814,10 @@ journey("a11y: gem counts say their meaning and reveal hints by keyboard (F114)"
   const pop = page.getByRole("dialog", { name: "How strong Learning is" });
   await pop.waitFor();
   const states = await pop.locator(".states li").allInnerTexts();
+  await page.unroute(path);
+  if (!states.some(t => /Nearly cut\s*1\b/.test(t)) || !states.some(t => /Came loose\s*2\b/.test(t)) ||
+      !states.some(t => /Rough\s*1\b/.test(t)) || states.some(t => /one good answer wins/.test(t)))
+    throw new Error(`The breakdown must count each gem once without promising a one-answer recovery: ${JSON.stringify(states)}`);
   if (!states.length || states.some((t) => !/Polished|Won back|Cut|Nearly cut|Came loose|Rough|New/.test(t) || t.split("\n").length < 2)) throw new Error(`a gem state has no words: ${JSON.stringify(states)}`);
   await page.keyboard.press("Escape");
   await pop.waitFor({ state: "hidden" });
@@ -843,11 +859,15 @@ journey("a11y: the suggested rating has a keyboard focus ring (F115)", async (pa
   const good = page.locator(".review-rate .suggested");
   await good.waitFor();
   const before = await good.evaluate((e) => getComputedStyle(e).boxShadow);
-  await page.locator(".review-rate .rate-2").focus();
-  await page.keyboard.press("Tab");
-  if (!(await good.evaluate((e) => e === document.activeElement && e.matches(":focus-visible")))) throw new Error("Tab did not focus suggested rating");
-  const after = await good.evaluate((e) => ({ shadow: getComputedStyle(e).boxShadow, outline: getComputedStyle(e).outlineStyle }));
-  if (after.shadow === before && after.outline === "none") throw new Error(`Suggested rating has no focus indicator: ${before}`);
+  // F-new-review-rating-tab. Both ordinary Tab and WebKit's ⌥Tab must reach Good.
+  const keys = page.context().browser()?.browserType().name() === "webkit" ? ["Tab", "Alt+Tab"] : ["Tab"];
+  for (const key of keys) {
+    await page.locator(".review-rate .rate-2").focus();
+    await page.keyboard.press(key);
+    if (!(await good.evaluate((e) => e === document.activeElement && e.matches(":focus-visible")))) throw new Error(`${key} did not focus suggested rating`);
+    const after = await good.evaluate((e) => ({ shadow: getComputedStyle(e).boxShadow, outline: getComputedStyle(e).outlineStyle }));
+    if (after.shadow === before && after.outline === "none") throw new Error(`Suggested rating has no focus indicator: ${before}`);
+  }
   await page.keyboard.press("Escape");
 });
 

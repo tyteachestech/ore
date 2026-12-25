@@ -2,9 +2,8 @@
 // page with next to no text is refused with what to do next, never saved as if it were the content.
 // Metadata a page gets wrong (a sentence as the author, a list of dates) is left blank instead.
 
-/** What a failed `fetch` says: the host wasn't reached, so check the connection. Unless whoever wraps `fetch`
- *  refused the link in its own words (Ore Cloud's guard on private addresses names its error "Refused"): those
- *  are kept, since the connection is not what is wrong (F764). */
+/** Advice for an unreachable host. A wrapper may have refused the link itself (Ore Cloud's guard on
+ *  private addresses names its error "Refused"), so keep its own explanation in that case (F764). */
 export const unreachable = (host: string) => (e: unknown): never => {
   throw e instanceof Error && e.name === "Refused" ? e : new Error(`Couldn’t reach ${host}. Check your connection and try again.`);
 };
@@ -41,6 +40,23 @@ export const escapeMarkdown = (s: string) => s.replace(/([\\`*_[\]<>])/g, "\\$1"
 /** The next step for a page only his browser can open (D96). */
 export const FROM_TAB = "add it from the browser (Browser tab in the add box, or `ore add --tab`)";
 
+/** An interrupted download (including an HTTP/2 reset) doesn't tell us who closed it.
+ *  Fetch may report the cause on the error itself or under a generic TypeError (F2307). */
+export const pageFailure = (host: string, next = FROM_TAB) => (error: unknown): never => {
+  let detail = "";
+  for (const cause of [error, error instanceof Error ? error.cause : null]) {
+    if (!cause || typeof cause !== "object") continue;
+    if ("code" in cause) detail += ` ${cause.code}`;
+    if (!(cause instanceof Error)) continue;
+    if (cause.name === "Refused" || cause.name === "AbortError") throw cause;
+    detail += ` ${cause.name} ${cause.message}`;
+  }
+  if (/\s(?:ENETDOWN|ENETUNREACH|EHOSTUNREACH|ENOTFOUND|EAI_AGAIN|NetworkUnreachable|network (?:is )?(?:unreachable|down)|offline)\b/i.test(detail))
+    return unreachable(host)(error);
+  const why = /\s(?:ETIMEDOUT|TimeoutError|timed out)\b/i.test(detail) ? `Loading ${host} timed out.` : `Couldn’t load the page from ${host}.`;
+  throw new Error(`${why} Try again, or ${next}.`, { cause: error });
+};
+
 export const BOT = /client challenge|just a moment|attention required|verify (?:to continue|you are human)|are you a (?:robot|human)|checking (?:if the site connection is secure|your browser)|security check|access denied|enable javascript and cookies|a required part of this site couldn.t load/i;
 const LOGIN = /\b(?:log ?in|sign ?in|sign up|create (?:an|your) account|subscribe to (?:continue|read))\b/i;
 
@@ -54,6 +70,42 @@ export function refusal(title: string, markdown: string, host: string): string |
   if (words < MIN_WORDS)
     return `Found almost no text on ${host} (${words} words): the page may be built in the browser or need a sign-in. Open it in your browser and ${FROM_TAB}, or paste its text here instead.`;
   return null;
+}
+
+/** A dated post can vanish into a site's home page (F2308). Keep an index he asked for,
+ *  a short link, a moved article and even a home page with reading of its own. */
+export async function redirectRefusal(html: string, requested: string, final: string): Promise<string | null> {
+  if (requested === final) return null;
+  const [, date, slug] = new URL(requested).pathname.match(/\/(\d{4}\/\d\d?\/\d\d?)\/([^/]+-[^/]+)\/?$/) ?? [];
+  const at = new URL(final);
+  if (!slug || !cleanDate(date) || at.search || at.pathname.includes(slug)) return null;
+
+  const { document } = (await import("linkedom")).parseHTML(html);
+  const main = document.querySelector('main, [role="main"], [role="feed"]');
+  if (!main || document.querySelector('article, [role="article"], [itemprop="articleBody"]')) return null;
+  if (document.querySelector('meta[name="author"], meta[property="og:type"][content="article" i], meta[property="article:published_time"]')) return null;
+  const home = document.querySelector('link[rel~="home"]')?.getAttribute("href");
+  if (at.pathname !== "/" && main.getAttribute("role") !== "feed" && !(home && URL.parse(home, at)?.href === at.href)) return null;
+
+  // Each section sends him to a different page with only a short introduction.
+  // Any text outside those links and summaries could be the article itself.
+  for (const part of main.querySelectorAll("h1, script, style, nav")) part.remove();
+  const targets = new Set<string>();
+  for (const heading of main.querySelectorAll("h2, h3, h4")) {
+    const anchor = heading.querySelector("a[href]");
+    if (!anchor || anchor.textContent?.trim() !== heading.textContent?.trim()) return null;
+    const href = anchor.getAttribute("href");
+    const link = href && URL.parse(href, at);
+    if (!link || !/^https?:$/.test(link.protocol) || (link.origin === at.origin && link.pathname === at.pathname)) return null;
+    const intro = heading.nextElementSibling;
+    if (intro?.tagName !== "P" || wordCount(intro.textContent ?? "") >= MIN_WORDS) return null;
+    targets.add(link.origin + link.pathname);
+    heading.remove();
+    intro.remove();
+  }
+  return targets.size >= 3 && !main.textContent?.trim()
+    ? `That article link led to a page of links. Find the article in your browser and ${FROM_TAB}, or paste its text here instead.`
+    : null;
 }
 
 /** A file's author unless it is only a tool's or a template's default name ("anonymous" is ReportLab's). */

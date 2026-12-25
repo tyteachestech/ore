@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { locate, quoteSelector } from "../anchoring.ts";
 import { sentenceAt } from "../annotations.ts";
-import { findItem, updateItemMeta, updatePrequestion, type AiStamp, type Evidence, type Item, type KeyPoint } from "../items.ts";
+import { askedIn, checkVersion, QUESTIONS_CHANGED } from "../finish-attempt.ts";
+import { findItem, updateItemMeta, updatePrequestion, type AiStamp, type Evidence, type Item, type KeyPoint, type Prequestion } from "../items.ts";
 import type { Library } from "../library.ts";
 import { runAgent } from "./adapter.ts";
 
@@ -70,11 +71,16 @@ export async function writeKeyPoints(lib: Library, ref: string) {
   return { item: meta.id, prequestions: meta.prequestions ?? [], ai };
 }
 
+function verifyAttempt(p: Prequestion, expected?: string) {
+  if (expected !== undefined && expected !== checkVersion(p)) throw new Error("The question, answer or key points changed. Reopen Ore to check the current answer.");
+}
+
 // D56: which key points his closed-book answer covers. Proposed by AI; his flips (setCovered) win.
-export async function checkPrequestion(lib: Library, ref: string, n: number) {
+export async function checkPrequestion(lib: Library, ref: string, n: number, ifAttempt?: string) {
   const item = findItem(lib, ref);
   const p = item.meta.prequestions?.[n - 1];
   if (!p) throw new Error(`prequestion ${n} out of range (1-${item.meta.prequestions?.length ?? 0})`);
+  verifyAttempt(p, ifAttempt);
   if (!p.after) throw new Error(`record an answer first (ore prequestion ${item.meta.id} ${n} --after)`);
   if (!p.points?.length) throw new Error(`prequestion ${n} has no key points yet (ore key-points ${item.meta.id})`);
   const points = p.points;
@@ -97,8 +103,9 @@ export async function checkPrequestion(lib: Library, ref: string, n: number) {
 }
 
 /** His own marks after the AI check: one boolean per key point. */
-export async function setCovered(lib: Library, ref: string, n: number, covered: boolean[]) {
+export async function setCovered(lib: Library, ref: string, n: number, covered: boolean[], ifAttempt?: string) {
   return updatePrequestion(lib, ref, n, (p) => {
+    verifyAttempt(p, ifAttempt);
     if (!p.check) throw new Error(`prequestion ${n} has not been checked yet`);
     if (covered.length !== (p.points?.length ?? 0)) throw new Error(`give one mark per key point (${p.points?.length ?? 0})`);
     return { ...p, check: { ...p.check, covered, edited: true } };
@@ -110,9 +117,11 @@ const LeaveOutOutput = z.strictObject({ drop: z.array(z.number().int().positive(
 /** D100: what a finish covers. `reached` (a body offset) drops prequestions whose every key-point passage
  *  lies past it; `leaveOut`, his own words, has the AI drop the ones it rules out. Each call starts over,
  *  so finishing again after reading further brings questions back. */
-export async function scopeFinish(lib: Library, ref: string, opts: { reached?: number; leaveOut?: string }) {
+export async function scopeFinish(lib: Library, ref: string, opts: { reached?: number; leaveOut?: string; ifQuestions?: string }) {
   const item = findItem(lib, ref);
   const qs = item.meta.prequestions ?? [];
+  const asked = askedIn(qs);
+  if (opts.ifQuestions !== undefined && asked !== opts.ifQuestions) throw new Error(QUESTIONS_CHANGED);
   // The last few lines (credits, a sign-off) left unread still count as the whole.
   const reached = opts.reached !== undefined && item.body.length - opts.reached > 400 ? opts.reached : undefined;
   const past = (p: (typeof qs)[number]) => {
@@ -135,16 +144,21 @@ export async function scopeFinish(lib: Library, ref: string, opts: { reached?: n
     drop = new Set(r.data.drop);
     ai = r.ai;
   }
-  const meta = await updateItemMeta(lib, item.meta.id, (m) => ({
-    ...m,
-    reached,
-    leave_out: text ? { text, ai } : undefined,
-    prequestions: (m.prequestions ?? []).map((p, i) => {
-      const { skipped: _, ...rest } = p;
-      const skipped = past(p) ? ("past" as const) : drop.has(i + 1) ? ("left_out" as const) : undefined;
-      return skipped ? { ...rest, skipped } : rest;
-    }),
-  }));
+  const meta = await updateItemMeta(lib, item.meta.id, (m) => {
+    // The numbers the AI left out refer to the list it read, in that order.
+    const current = m.prequestions ?? [];
+    if (askedIn(current) !== asked) throw new Error(QUESTIONS_CHANGED);
+    return {
+      ...m,
+      reached,
+      leave_out: text ? { text, ai } : undefined,
+      prequestions: current.map((p, i) => {
+        const { skipped: _, ...rest } = p;
+        const skipped = past(p) ? ("past" as const) : drop.has(i + 1) ? ("left_out" as const) : undefined;
+        return skipped ? { ...rest, skipped } : rest;
+      }),
+    };
+  });
   return { item: meta.id, reached: meta.reached ?? null, leave_out: meta.leave_out ?? null, prequestions: meta.prequestions ?? [] };
 }
 

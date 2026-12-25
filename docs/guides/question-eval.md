@@ -10,6 +10,8 @@ bun run eval:questions --vendor claude --model haiku --judge opus
 
 About $1.40 and under two minutes a run on Sonnet (writer ~$0.65, judge ~$0.80).
 
+The table separates writer and judge charges. A subtotal like `$0.002 subtotal (1/2 priced)` means only one of two calls reported a price. Counts include retries and failed replies. If no price came back, the table shows reported tokens or `?` for unknown usage. A dash means the role made no calls. The saved JSON keeps these counts in `cost_coverage` and `judge_cost_coverage`.
+
 ## How it works
 
 - **Set** (`packages/core/eval/question-cases.json`): six sources used the way he uses them. Two are real pages from the golden docs (Wikipedia's *Spaced repetition*, Python's *Classes* tutorial); four were written for this eval (`eval/question-sources/`): an opinion essay, a mechanism explainer outside his skills (sourdough), a talk transcript, and a reference page full of exact things (Git commands, a default number, a term), where a fact or a blank is tempting. Each is added (enrich writes the prequestions), read with highlights (plain ones, a key point, a Card here line, a try with its reflection, a stray word, an aside), and finished (enrich plans the cards and turns each prequestion into a review prompt). Each case runs in its own library, so no case sees another's cards.

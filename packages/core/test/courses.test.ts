@@ -28,12 +28,15 @@ afterEach(() => {
 });
 /** Serves each lesson page; `down` lessons fail as an unreachable page would. */
 function serve(down: Set<string>) {
+  const requests: string[] = [];
   globalThis.fetch = (async (input: string | URL | Request) => {
-    const url = String(input);
+    const url = input instanceof Request ? input.url : String(input);
+    requests.push(url);
     const slug = url.split("/").pop()!;
     if (down.has(slug)) return new Response("nope", { status: 503 });
     return new Response(page(slug), { headers: { "content-type": "text/html" } });
   }) as typeof fetch;
+  return requests;
 }
 
 const plan: CoursePlan = {
@@ -265,10 +268,13 @@ test("changed course plans match URLs, retain removed lessons and preserve saved
 
 test("a saved video lesson is the plan's by its video, however its link is written: it is not added twice", async () => {
   const lib = await tempLibrary();
+  // Reusing every lesson can still fetch the playlist page for its cover.
+  const requests = serve(new Set());
   const url = "https://www.youtube.com/playlist?list=PLabc";
   const saved = await createItem(lib, { type: "youtube", title: "One", url: "https://youtu.be/abcdefghijk", body: "[00:00] words", skills: [], course: { id: "c1", title: "List", part: 1, url } });
   const again = await addCourse(lib, { title: "List", url, lessons: [{ title: "One", url: "https://www.youtube.com/watch?v=abcdefghijk" }] });
   expect([again.added, again.failed, again.kept]).toEqual([[], [], 1]);
+  expect(requests.filter((link) => link !== url)).toEqual([]);
   expect(listItems(lib).map((i) => i.meta.id)).toEqual([saved.meta.id]);
 });
 

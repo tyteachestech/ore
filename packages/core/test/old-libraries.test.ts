@@ -21,7 +21,7 @@ import { openLibrary } from "../src/library.ts";
 import { brokenLinks } from "../src/links.ts";
 import { readNotes, setNotes } from "../src/notes.ts";
 import { readReviews } from "../src/reviews.ts";
-import { cardHistory, dueQueue, libraryStats, recordReview } from "../src/study.ts";
+import { cardHistory, dueQueue, libraryStats, recordReview, reviewAnswer } from "../src/study.ts";
 import { today } from "../src/today.ts";
 
 const root = join(import.meta.dir, "fixtures/old-libraries");
@@ -143,7 +143,13 @@ describe.each(dates)("a library Ore wrote on %s", (date) => {
     expect(reviews.map((r) => [r.card === explain.meta.id ? "explain" : "fact", r.rating])).toEqual([["explain", 3], ["fact", 1], ["fact", 3], ["explain", 4]]);
     expect(reviews[3]!.in_head).toBe(true);
     const last = new Date(reviews.at(-1)!.ts);
-    expect(cardHistory(lib, explain.meta.id, last).reviews.map((r) => r.rating)).toEqual([3, 4]);
+    const prior = cardHistory(lib, explain.meta.id, last).reviews;
+    expect(prior.map((r) => r.rating)).toEqual([3, 4]);
+    const past = reviewAnswer(lib, explain.meta.id, prior[0]!.ts, prior[0]!.text!);
+    expect(past.answer).toBe("luck fades");
+    if (reviews[0]!.question_hash) expect(past.question).toBe(explain.question);
+    else expect(past).not.toHaveProperty("question");
+    expect(prior[1]!.text).toBeUndefined();
     expect(cardHistory(lib, fact.meta.id, last).reviews.map((r) => r.rating)).toEqual([1, 3]);
 
     // Each exercise comes back on the day its last review set, not before.

@@ -29,7 +29,7 @@ export function syncAttempt(report: ReturnType<typeof syncTeller>): typeof repor
 
 export function syncTeller(device: string, say: SyncSay) {
   const told = new Set<string>();
-  return (r: Pick<Result, "changed" | "conflicts" | "replaced" | "refused" | "pending"> | Error) => {
+  return (r: Result | Error) => {
     problem = r instanceof Error ? r.message : r.refused || (r.pending ? "Some changes are waiting. Ore will retry automatically." : "");
     if (typeof window !== "undefined") window.dispatchEvent(new window.Event(SYNC_UPDATED));
     if (r instanceof Error) {
@@ -49,6 +49,10 @@ export function syncTeller(device: string, say: SyncSay) {
       say(n === 1
         ? `The synced copy of ${r.replaced[0]!.split("/").pop()} replaced the one on ${device}. ${own}’s copy is set aside ${where}.`
         : `The synced copies of ${n} files replaced the ones on ${device}. ${own}’s copies are set aside ${where}.`, "info");
+    }
+    if (r.savedEdits?.length) {
+      const name = r.savedEdits.length === 1 ? r.savedEdits[0]!.split("/").pop() : `${r.savedEdits.length} files`;
+      say(`Saved your edits to ${name} in .ore/conflicts.`, "info");
     }
     if (!r.pending) told.delete("pending");
     else if (!r.refused && !told.has("pending")) (told.add("pending"), say(problem, "info"));

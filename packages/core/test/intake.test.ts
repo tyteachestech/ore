@@ -93,12 +93,14 @@ afterEach(() => {
   expect(unserved).toEqual([]);
 });
 /** Serves saved pages by URL, with a content type; anything else is a 404. */
-function serve(pages: Record<string, { body: BodyInit; type: string; headers?: Record<string, string> }>) {
+function serve(pages: Record<string, { body: BodyInit; type: string; headers?: Record<string, string>; redirectedTo?: string }>) {
   globalThis.fetch = (async (input: string | URL | Request) => {
     const url = String(input instanceof Request ? input.url : input);
     const p = pages[url];
     if (!p) return new Response("not found", { status: 404 });
-    return new Response(p.body, { headers: { "content-type": p.type, ...p.headers } });
+    const res = new Response(p.body, { headers: { "content-type": p.type, ...p.headers } });
+    if (p.redirectedTo) Object.defineProperties(res, { url: { value: p.redirectedTo }, redirected: { value: true } });
+    return res;
   }) as typeof fetch;
 }
 const HTML = "text/html; charset=utf-8";
@@ -801,6 +803,142 @@ describe("import coverage: web pages", () => {
 });
 
 describe("import coverage: junk is refused with the next step", () => {
+  const essay = "https://workshop.example.org/paper";
+  const failedPage = async (reply: () => Promise<Response>, why: RegExp) => {
+    globalThis.fetch = reply as unknown as typeof fetch;
+    const lib = await tempLibrary();
+    const peek = await peekLink(essay);
+    if (!peek || !("refused" in peek)) throw new Error("Expected a reason the page could not load");
+    expect(peek.refused).toMatch(why);
+    await expect(addSource(lib, essay)).rejects.toThrow(peek.refused);
+    expect(listItems(lib)).toHaveLength(0);
+    return lib;
+  };
+
+  test("F2307: an interrupted article offers Browser tab without guessing why", async () => {
+    for (const failure of [
+      Object.assign(new Error("HTTP/2 stream reset"), { code: "ERR_HTTP2_STREAM_ERROR" }),
+      new TypeError("fetch failed", { cause: new Error("HTTP/2 GOAWAY") }),
+      Object.assign(new Error("The server unexpectedly closed the connection"), { code: "ECONNRESET" }),
+      new TypeError("Load failed"),
+      new TypeError("Unable to fetch https://workshop.example.org/offline"),
+    ]) {
+      await failedPage(async () => { throw failure; }, /^Couldn’t load the page from workshop\.example\.org\. Try again.*Browser tab/);
+    }
+  });
+
+  // F-new-article-stream: even the partial response here is long enough to be saved as a page.
+  test("F2307: a broken stream never saves half an article and the whole page can still come from its tab", async () => {
+    const html = web("paper-folding.html");
+    const partial = new TextEncoder().encode(html.split("<h2>")[0]);
+    const lib = await failedPage(async () => new Response(new ReadableStream({
+      start(c) { c.enqueue(partial); },
+      pull(c) { c.error(new Error("HTTP/2 stream 3 reset: INTERNAL_ERROR")); },
+    }), { headers: { "content-type": HTML } }), /^Couldn’t load the page from workshop\.example\.org\. Try again.*Browser tab/);
+
+    const item = await addTab(lib, { tab: { browser: "Example", url: essay, html } });
+    expect(listItems(lib)).toHaveLength(1);
+    expect(item.meta.title).toBe("What a folded corner remembers");
+    expect(item.meta.author).toBe("Mina Vale");
+    expect(item.meta.published).toStartWith("2026-12-21");
+    expect(item.body).toContain("Place a square sheet");
+    expect(item.body).toContain("## Lift the edge");
+    expect(item.body).toContain("in front of a window");
+  });
+
+  test("F2307: an article timeout says what happened, and an offline device keeps its connection advice", async () => {
+    await failedPage(async () => { throw new DOMException("The operation timed out", "TimeoutError"); }, /timed out.*Try again.*Browser tab/);
+    await failedPage(async () => { throw Object.assign(new Error("Network unavailable"), { code: "ENETUNREACH" }); }, /Check your connection/);
+    await failedPage(async () => { throw new Error("The Internet connection appears to be offline."); }, /Check your connection/);
+    await failedPage(async () => { throw new TypeError("fetch failed", { cause: Object.assign(new Error("No DNS"), { code: "ENOTFOUND" }) }); }, /Check your connection/);
+  });
+
+  test("F2307: a named refusal, cancellation, size limit and sign-in response keep their own explanations", async () => {
+    await failedPage(async () => { throw Object.assign(new Error("Private links are unavailable."), { name: "Refused" }); }, /^Private links are unavailable\.$/);
+    await failedPage(async () => { throw new DOMException("Cancelled.", "AbortError"); }, /^Cancelled\.$/);
+    await failedPage(async () => new Response("", { headers: { "content-type": HTML, "content-length": "300000000" } }), /over 200 MB/);
+    await failedPage(async () => new Response("Forbidden", { status: 403 }), /HTTP 403.*sign-in.*Browser tab/);
+  });
+
+  test("F2307: a file download never recommends opening the article in a browser tab", async () => {
+    globalThis.fetch = (async () => { throw new TypeError("Load failed"); }) as unknown as typeof fetch;
+    for (const ext of ["pdf", "mp3", "mp4", "rss", "atom", "xml"]) {
+      await expect(addSource(await tempLibrary(), `${essay}.${ext}`)).rejects.toThrow(/^Couldn’t reach workshop\.example\.org\. Check your connection and try again\.$/);
+    }
+  });
+
+  const oldPost = "https://journal.example.org/2016/03/08/why-a-failed-survey-helped-the-next-crew/";
+
+  test("F2308: an old article that redirects to a page of links is refused in both Add and its preview", async () => {
+    const index = web("field-lab-index.html");
+    const why = /page of links.*add it from the browser.*Browser tab/;
+    const lib = await tempLibrary();
+    for (const [redirectedTo, body] of [
+      ["https://example.org/training/", index],
+      ["https://example.org/", index],
+      ["https://example.org/latest/", index.replace("<main>", '<main role="feed">')],
+    ] as const) {
+      serve({ [oldPost]: { body, type: HTML, redirectedTo } });
+      await expect(addSource(lib, oldPost)).rejects.toThrow(why);
+      expect(listItems(lib)).toHaveLength(0);
+      expect(await peekLink(oldPost)).toMatchObject({ refused: expect.stringMatching(why) });
+    }
+  });
+
+  test("F2308: an explicit home page, a redirected index and a short link can all name that page of links", async () => {
+    const home = "https://example.org/";
+    for (const url of [
+      home,
+      "https://old.example.org/training/field-lab/index.html",
+      "https://journal.example.org/2016/03/08/",
+      "https://catalog.example/1042/72/65/field-lab",
+      "https://short.example/lab",
+    ]) {
+      serve({ [url]: { body: web("field-lab-index.html"), type: HTML, redirectedTo: url === home ? undefined : home } });
+      expect(await peekLink(url)).toMatchObject({ title: "Field Lab" });
+      const item = await addSource(await tempLibrary(), url);
+      expect(item.meta.url).toBe(url);
+      expect(item.body).toContain("Course calendar");
+      expect(item.body).toContain("registration");
+    }
+  });
+
+  test("F2308: a moved article can occupy the home page and keep its words and byline", async () => {
+    serve({ [oldPost]: { body: web("paper-related-work.html"), type: HTML, redirectedTo: "https://research.example.org/" } });
+    const item = await addSource(await tempLibrary(), oldPost);
+    expect(item.meta).toMatchObject({ url: oldPost, title: "Comparing river gauges", author: "Maya Reed", published: "2026-11-27" });
+    expect(item.body).toContain("A river gauge records the water level at a fixed point.");
+    expect(item.body).toContain("### 1.1 Related Work");
+    expect(item.body).toContain("The final plot shows the change at each station over the season.");
+  });
+
+  test("F2308: a redirected news roundup with linked headings keeps its own writing", async () => {
+    const index = web("field-lab-index.html");
+    const note = "Our survey changed how we teach.";
+    for (const body of [
+      index.replace("<main>", `<main><p>${note}</p>`),
+      index.replace("</p>", `</p><p>${note}</p>`),
+      index.replace("<h2>", `<h2>${note} `),
+    ]) {
+      serve({ [oldPost]: { body, type: HTML, redirectedTo: "https://news.example.org/" } });
+      const item = await addSource(await tempLibrary(), oldPost);
+      expect(item.body).toContain(note);
+    }
+  });
+
+  test("F2308: a news article can itself be a list of links", async () => {
+    const index = web("field-lab-index.html");
+    for (const body of [
+      index.replace("<main>", '<main role="article">'),
+      index.replace('content="website"', 'content="article"'),
+      index.replace("<head>", '<head><meta name="author" content="Maya Reed">'),
+    ]) {
+      serve({ [oldPost]: { body, type: HTML, redirectedTo: "https://news.example.org/" } });
+      expect(await peekLink(oldPost)).toMatchObject({ title: "Field Lab" });
+      expect((await addSource(await tempLibrary(), oldPost)).body).toContain("registration");
+    }
+  });
+
   test("a bot check is never saved as the page", async () => {
     const url = "https://www.khanacademy.org/science/biology/a/overview-of-transcription";
     serve({ [url]: { body: web("wall-khan.html"), type: HTML } });
@@ -2344,6 +2482,25 @@ describe("import coverage: EPUB", () => {
     expect(item.meta.published).toBeUndefined();
     // Its title set over two lines is one heading, not "# THE" (Strunk's title page).
     expect(item.body.split("\n").filter((l) => /^#{1,6} /.test(l))).toEqual(["# THE SMALL GARDEN", "## I. Beds", "## II. Water"]);
+  });
+
+  test("EPUB: marked pull quotes inside words follow the intact paragraph in order", async () => {
+    const input = file("pull-quotes.epub");
+    const item = await addSource(await tempLibrary(), input);
+    expect(item.meta.title).toBe("A Potter's Notebook");
+    expect(item.meta.author).toBe("Ada Learner");
+    expect(item.meta.published).toBeUndefined();
+    expect(item.body.match(/^#+ .+$/gm)).toEqual(["## Bisque firing", "### Glaze tests"]);
+    expect(item.body).toContain("The potter checked the thickness of the foot and set the stoneware on a shelf.\n\n> Turn the bowl *slowly*.\n\n> Keep a [glaze chart](#glaze-tests).");
+    expect(item.body).toContain("The **rim** was thin, as thin as a leaf, and the [base](#glaze-tests) was broad.\n\nMark the shelf with chalk.");
+    expect(item.body).toContain("Her notebook was labelled céramique.\n\n> Test a tile first.");
+    // The symbol ends in a variation selector. It is not the first half of a word.
+    expect(item.body).toContain("The kiln label read ⚠️Overfired.");
+    expect(item.body.match(/^> /gm)).toHaveLength(3);
+    // A float alone or a longer class name is no evidence that a word contains a pull quote.
+    expect(item.body).toContain("The stone had a reddish edge. She called it rust.");
+    expect(item.body.trim()).toEndWith("She carried the finished bowl outdoors.");
+    expect(readFileSync(join(item.dir, "source.epub"))).toEqual(readFileSync(input));
   });
 
   test("EPUB: a chapter heading set in bold over two lines is one plain heading (F2303)", async () => {
@@ -4479,6 +4636,15 @@ test("feed intake preserves plain Atom titles and reads HTML and XHTML titles as
   expect(parsed.posts.map((p) => p.title)).toEqual(["Use <T> in TypeScript", "Use <U> by default", "Use <V> & practice", "Use <W> & practice"]);
 });
 
+test("Add recognises a prefixed Atom link without a feed extension or feed content type", async () => {
+  const url = "https://streams.example.test/latest";
+  const xml = readFileSync(join(FIX, "feeds/prefixed-atom.xml"), "utf8");
+  serve({ [url]: { body: xml, type: "application/xml" } });
+  const { findFeed } = await import("../src/feeds.ts");
+  expect((await findFeed(url)).posts).toBe(1);
+  await expect(addSource(await tempLibrary(), url)).rejects.toThrow(/feed, not one episode/);
+});
+
 test("feed intake discovers and refreshes prefixed Atom while rejecting a truncated root (feeds-09)", async () => {
   const { parseFeed, findFeed, followFeed, refreshFeeds, feedView } = await import("../src/feeds.ts");
   const xml = readFileSync(join(FIX, "feeds/prefixed-atom.xml"), "utf8");
@@ -4604,6 +4770,16 @@ describe("a Hugging Face Space that is an article", () => {
     expect(item.body).toContain("a person reading a hundred pages by eye");
     // Reimport follows the same link to the same article.
     expect((await reimportSource(lib, item.meta.id)).changed).toBe(false);
+  });
+
+  test("F2307: a failed article inside a frame offers paste because the tab would fetch the same article", async () => {
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      if (input === link) return new Response(frame, { headers: { "content-type": HTML } });
+      throw new TypeError("Load failed");
+    }) as typeof fetch;
+    const why = /Couldn’t load the page from acme-blogpost-demo\.static\.hf\.space\. Try again, or paste/;
+    expect(await peekLink(link)).toMatchObject({ refused: expect.stringMatching(why) });
+    await expect(addSource(await tempLibrary(), link)).rejects.toThrow(why);
   });
 
   test("a Space added from the browser tab is read by its link: the tab holds only the frame", async () => {

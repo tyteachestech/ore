@@ -1,5 +1,5 @@
-import { hasMark, markStatus, markText, markView, PICK_CHANGED, PLAN_CHANGED } from "./marks.ts";
-import { findAnnotation, readAnnotations, reviseAnnotation, type Annotation, type AnnotationPatch } from "./annotations.ts";
+import { hasMark, markStatus, markText, markView, PICK_CHANGED, PLAN_CHANGED, USE_CHANGED, roundVersion } from "./marks.ts";
+import { annotationRevs, findAnnotation, readAnnotations, reviseAnnotation, type Annotation, type AnnotationPatch } from "./annotations.ts";
 import { addSnippet } from "./ingest/index.ts";
 import { listItems, type Item } from "./items.ts";
 import { paths, type Library } from "./library.ts";
@@ -156,6 +156,11 @@ export async function addTry(lib: Library, input: { skill: string; plan: string;
 }
 
 export interface TriedInput {
+  /** Apply the step only to the uses he saw. A later plan or a line from the mole
+   *  can arrive in the meantime without changing the uses. */
+  ifUse?: string;
+  /** Undo or Redo the last use in one revision, preserving the rest of the highlight. */
+  restoreUse?: string;
   /** How it went, in his words. Empty or missing: checked off with no reflection, so no card. */
   reflection?: string;
   /** "Next time I'll…": the round closes into `uses` and the try is open again with this as its plan. */
@@ -167,12 +172,63 @@ export interface TriedInput {
   undo?: boolean;
 }
 
+type Round = NonNullable<Annotation["uses"]>[number];
+
+// Compare the learner's record, independent of the order of keys on disk
+// and of AI lines that can land in the background.
+function sameRounds(left: Round[], right: Round[]) {
+  return left.every((u, i) => {
+    const v = right[i];
+    return v && u.ts === v.ts && u.plan === v.plan && u.reflection === v.reflection && u.when === v.when;
+  });
+}
+
+function sameUses(a: Annotation, b: Annotation) {
+  return markStatus(a, "apply") === markStatus(b, "apply") && a.reflection === b.reflection && a.done_at === b.done_at
+    && useCount(a) === useCount(b) && sameRounds(a.uses ?? [], b.uses ?? []);
+}
+
+// The history lives in the existing append-only log. Never copy the old
+// plan, other marks or a previous round's background feedback over newer data.
+function useStep(current: Annotation, target: Annotation): AnnotationPatch {
+  const from = current.uses ?? [], to = target.uses ?? [];
+  const shorter = Math.min(from.length, to.length);
+  const wasOpen = markStatus(current, "apply") === "open";
+  const willOpen = markStatus(target, "apply") === "open";
+  // A saved use either appends one round to an open plan, or changes
+  // completion without altering the earlier rounds.
+  const round = wasOpen && willOpen && Math.abs(from.length - to.length) === 1;
+  const completion = wasOpen !== willOpen && from.length === to.length;
+  if ((!round && !completion) || !sameRounds(from.slice(0, shorter), to)) throw new Error(USE_CHANGED);
+  const uses = [...from.slice(0, shorter), ...to.slice(shorter)];
+  return { status: markStatus(target, "apply"), done_at: target.done_at, reflection: target.reflection, line: target.line,
+    uses: uses.length ? uses : target.uses };
+}
+
 /** Checks a try off with how it went, plans the next round, or steps back (D127, D148). */
-export async function markTried(lib: Library, ref: string, input: TriedInput): Promise<{ tried: Annotation; item: Item; card: boolean }> {
+export async function markTried(lib: Library, ref: string, input: TriedInput): Promise<{ tried: Annotation; item: Item; card: boolean; previousUse?: string }> {
   return withLock(paths.lock(lib), () => {
     const { item, annotation } = findAnnotation(lib, ref);
-    if (annotation.status === "deleted" || !hasMark(annotation, "apply")) throw new Error(`${annotation.id} is a ${annotation.intent} highlight, not a try`);
+    if (annotation.status === "deleted" || !hasMark(annotation, "apply")) {
+      if (input.ifUse !== undefined) throw new Error(USE_CHANGED);
+      throw new Error(`${annotation.id} is a ${annotation.intent} highlight, not a try`);
+    }
     const save = (patch: AnnotationPatch) => reviseAnnotation(item, annotation, patch, annotation.marks ? "apply" : undefined);
+    const previousUse = input.ifUse === undefined ? undefined : roundVersion(annotation);
+    if (input.restoreUse !== undefined && (input.ifUse === undefined || input.undo || input.again || input.reflection !== undefined || input.next !== undefined))
+      throw new Error("--restore-use needs only --if-use and the previous use.");
+    if (input.ifUse !== undefined) {
+      const rows = annotationRevs(item.dir).filter(a => a.id === annotation.id && a.item === annotation.item);
+      const version = (key: string) => {
+        const matches = rows.filter(a => roundVersion(a) === key);
+        const first = matches[0];
+        if (!first || matches.some(a => a.status === "deleted" || !hasMark(a, "apply") || !sameUses(first, a))) throw new Error(USE_CHANGED);
+        return first;
+      };
+      if (!sameUses(version(input.ifUse), annotation)) throw new Error(USE_CHANGED);
+      if (input.restoreUse !== undefined)
+        return { tried: save(useStep(annotation, version(input.restoreUse))), item, card: false, previousUse };
+    }
     const status = markStatus(annotation, "apply");
     const plan = markText(annotation, "apply") || undefined;
     const reflection = input.reflection?.trim() || undefined;
@@ -182,11 +238,11 @@ export async function markTried(lib: Library, ref: string, input: TriedInput): P
       const tried = last
         ? save({ status: "done", note: last.plan, reflection: last.reflection, line: last.line, done_at: last.ts, uses: annotation.uses!.slice(0, -1) })
         : save({ status: "open", reflection: undefined, line: undefined, done_at: undefined });
-      return { tried, item, card: false };
+      return { tried, item, card: false, previousUse };
     }
     const tried = next || input.again
       ? save({ status: "open", note: next ?? plan, reflection: undefined, line: undefined, done_at: undefined, uses: [...(annotation.uses ?? []), { ts: nowIso(), plan, reflection, ...(annotation.when ? { when: annotation.when } : {}), ...(annotation.line && reflection === annotation.reflection ? { line: annotation.line } : {}) }] })
       : save({ status: "done", done_at: status === "done" ? annotation.done_at : nowIso(), ...(reflection ? { reflection, ...(reflection !== annotation.reflection ? { line: undefined } : {}) } : {}) });
-    return { tried, item, card: !!reflection };
+    return { tried, item, card: !!reflection, previousUse };
   });
 }

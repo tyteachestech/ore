@@ -1,6 +1,6 @@
 // D222's actual path layout inside an isolated home. No system app, Keychain, iCloud or network.
 import { afterEach, expect, test } from "bun:test";
-import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { initLibrary } from "../src/init.ts";
@@ -444,3 +444,46 @@ function identityOf(path: string) {
   const s = lstatSync(path, { bigint: true });
   return [s.dev, s.ino, s.birthtimeNs].join(":");
 }
+
+// F-new-sync-create-last-step
+test("a new local draft wins even if it arrives at the last step of creating a missing file", () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "ore-create-")));
+  homes.push(root);
+  mkdirSync(join(root, ".ore"));
+  // In a child so the extra editor write can't affect any other test. Both operations are real.
+  const script = `
+    import { mock } from "bun:test";
+    import * as fs from "node:fs";
+    const at = ${JSON.stringify(join(root, "Draft.md"))};
+    const editFirst = publish => (from, to) => {
+      if (to === at) fs.writeFileSync(at, "unsynced draft", { flag: "wx" });
+      return publish(from, to);
+    };
+    const renameSync = editFirst(fs.renameSync), linkSync = editFirst(fs.linkSync);
+    mock.module("node:fs", () => ({ ...fs, renameSync, linkSync, default: { ...fs.default, renameSync, linkSync } }));
+    const { folderFiles } = await import(${JSON.stringify(join(import.meta.dir, "../src/sync/folder.ts"))});
+    const { Changed } = await import(${JSON.stringify(join(import.meta.dir, "../src/sync/client.ts"))});
+    try {
+      await folderFiles({ root: ${JSON.stringify(root)} }).write("Draft.md", new TextEncoder().encode("earlier note"), null);
+    } catch (error) {
+      if (!(error instanceof Changed)) throw error;
+      console.log("changed");
+    }
+  `;
+  const run = Bun.spawnSync([process.execPath, "-e", script]);
+  expect(run.exitCode).toBe(0);
+  expect(readFileSync(join(root, "Draft.md"), "utf8")).toBe("unsynced draft");
+  expect(run.stdout.toString().trim()).toBe("changed");
+  expect(readdirSync(root).sort()).toEqual([".ore", "Draft.md"]);
+});
+
+// F-new-sync-missing-name-length
+test("creating a missing file still works when its own name fills a directory entry", async () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "ore-create-")));
+  homes.push(root);
+  mkdirSync(join(root, ".ore"));
+  const name = "d".repeat(252) + ".md";
+  await folderFiles({ root }).write(name, new TextEncoder().encode("whole note"), null);
+  expect(readFileSync(join(root, name), "utf8")).toBe("whole note");
+  expect(readdirSync(root).sort()).toEqual([".ore", name]);
+});

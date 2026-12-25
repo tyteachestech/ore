@@ -10,16 +10,18 @@ Never edit a library file by hand: `ore` checks what it writes and keeps the loc
 
 For AI-written replacement exercise wording, `--ai` is its actual author's `{vendor, model, prompt_version}` JSON. `ore ask` returns the rewrite as `proposal` with its `ai` stamp; use them together when your own model and prompt version are unknown. Never reuse the previous author's stamp. For Tyler's own wording, use `--ai null`.
 
-**`notes.md` (the source note, and each skill note in `skills/<id>/notes.md`) is Tyler's own writing.** Never edit it except through `ore notes` (when Tyler gives you his words) and `ore recall`. Never write AI text into it: no summaries, suggestions, corrections, links or "cleaned up" versions. Read it freely for questions about his library. A link in a note is `[text](ore:item/<id>)` or `[text](ore:skill/<id>)`; `ore backlinks <item>` (or `--skill <id>`) lists the notes that link somewhere.
+**`notes.md` (the source note, and each skill note in `skills/<id>/notes.md`) is Tyler's own writing.** Use `ore notes` for Tyler’s words and `ore recall` for recall. For an approved recovery use the preview and restore steps below. Never write AI text into it: no summaries, suggestions, corrections, links or "cleaned up" versions. Read it freely for questions about his library. A link in a note is `[text](ore:item/<id>)` or `[text](ore:skill/<id>)`; `ore backlinks <item>` (or `--skill <id>`) lists the notes that link somewhere.
 
 ## Getting something back
 
-The folder is a local git repo, never pushed (D5): `ore` commits a snapshot at most every ten minutes, and at the end of every review session. When Tyler asks for an earlier version of something, this is the one hand edit allowed:
+Use local Git history to preview one text file at a time (D5, D-new-note-recovery). Only Markdown notes can be restored this way. A successful `ore snapshot` alone cannot prove the current draft is safe to replace.
 
-1. Save what is there now first with `ore snapshot --json` (under the library's lock, so it never holds half a write), so the restore can itself be taken back. If it answers `paused`, a restore is already half done: finish that first.
-2. Find the snapshot with `git log --format='%h %s' -- <path>` and look at it with `git show <sha>:<path>`.
-3. Bring back only the files he asked for: `git checkout <sha> -- <path>` (a source is its whole `items/<yyyy>/<slug>-<id>/` folder; its exercises are the `cards/` files whose `item:` is its id). Never `git reset`, `git stash` or a checkout of the whole folder unless he asks for the whole library as it was: the `*.jsonl` logs are his reviews and highlights from every device, and going back drops the ones since.
-4. Run `ore doctor`; the index reads the restored files by itself. Tell him what came back and from when. The app shows it the next time he comes back to its window.
+1. In the library folder set `FILE` to the exact relative path Tyler named. Find the requested version with `git --literal-pathspecs log --format='%H %ad %s' --date=local -- "$FILE"`. Set `REV` to that commit ID.
+2. Run `ore snapshot preview --json -- "$REV" "$FILE"`. **Show Tyler the earlier text first**, then the current draft, or say the file is missing. Ask whether he wants this version put back. A request to look at an older note is enough to preview it.
+3. **Wait for Tyler to explicitly ask to restore this preview.** Set `TOKEN` to its `preview` value. Only then run `ore snapshot restore --json --preview="$TOKEN" -- "$REV" "$FILE"`. Ore checks the draft against its saved bytes before replacement.
+4. On `changed` or `blocked`, show both versions and the reason. Stop. A new preview needs fresh approval. If the note already matches, say so. On success tell him which file and version came back. Keep the returned `previous` commit ID to undo the replacement through the same preview steps. When there’s a `copy`, give him that local path too. An editor left open on the old draft may have saved more words there. Run `ore doctor --json` to check the library.
+
+Never reset, stash or check out a path or folder to recover a note. A source can include exercises, reviews and highlights with newer edits. If recovery needs more than one file, identify each one first.
 
 Changes from the last ten minutes may be in no snapshot yet; a cut's removed text is in `.ore/cuts/` (`ore cut --undo`), not in the history.
 
@@ -62,8 +64,8 @@ Highlight intents: keep (a plain highlight), card (a ★ key point), question (o
 
 ```bash
 ANS='<shell-escaped text>'
-ore notes --skill <skill> --append "$ANS" --heading "Dig, <YYYY-MM-DD>" --json &&
-ore dig <skill> --text "$ANS" --json
+ore notes --skill <skill> --append="$ANS" --heading "Dig, <YYYY-MM-DD>" --json &&
+ore dig <skill> --text="$ANS" --json
 ```
 
 Verify both with `ore notes --skill <skill> --json` and `ore dig <skill> --json`. Stop on an error; if the note was saved but the Dig failed, the words are already safe in the note, so do not append them again when resuming. Never put AI feedback in the note. `ore dig <skill> --drop <dig>` removes only the Dig record; it does not undo the note append.

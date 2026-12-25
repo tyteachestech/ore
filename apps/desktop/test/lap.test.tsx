@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, jest, test } from "bun:test";
 import { Window } from "happy-dom";
 import { act } from "react";
 
@@ -168,6 +168,13 @@ test("a line's level is the skill's true level: a gem won back below its best ad
   const was = [{ ...str("a", 10, 1), peak: 19 }] as never, now = [{ ...str("a", 11, 1), peak: 19 }] as never;
   const row = endPlan(["a"], [{ skill: "a", n: 1 }], was, now).rows[0]!;
   expect([false, true].map((done) => { const l = levelAt(row, 1, done, was, now); return [l.lv, l.up]; })).toEqual([[1, false], [1, false]]);
+  // The medal still shows the best of 19. A recovery to 19 cannot light the last dot toward 20.
+  const before = [{ ...str("a", 17, 1), peak: 19 }] as never;
+  const recovering = (ready: number) => [{ ...str("a", 18, 1, ready), peak: 19 }] as never;
+  for (const done of [false, true]) {
+    expect(levelAt(row, 1, done, before, recovering(1))).toMatchObject({ share: 14 / 15, soon: 0, up: false });
+    expect(levelAt(row, 1, done, before, recovering(2)).soon).toBe(1 / 15);
+  }
   // Where the day stood before is unknown: the after state stands for it, and the session's gems are not added again.
   const after = [str("a", 18, 1)] as never, three = endPlan(["a", "a", "a"], [], after, after).rows[0]!;
   expect([levelAt(three, 3, false, after, after).lv, levelAt(three, 3, false, after, after).up, levelAt(three, 3, true, after, after).lv]).toEqual([1, false, 1]);
@@ -225,9 +232,17 @@ test("the end screen's sounds are layered: a gem chimes on the ring, each stone 
   reduce = false;
   const now = today(16, { skills: [str("ai", 45, 3), str("learning", 9, 1)] });
   const was = today(4, { skills: [str("ai", 44, 2), str("learning", 6, 1)] });
-  const body = await screen(was, now, { depth_days: 41 });
-  for (let i = 0; i < 80 && !body.querySelector(".end-tally li:last-child:not([data-wait])"); i++) await act(async () => void (await new Promise((r) => setTimeout(r, 100))));
-  setPlayer(null);
+  jest.useFakeTimers();
+  try {
+    const body = await screen(was, now, { depth_days: 41 });
+    // Give React a commit between beats, with the same eight seconds to show the last result.
+    const settled = () => body.querySelector(".end-tally li:last-child:not([data-wait])");
+    for (let t = 0; t < 8000 && !settled(); t += 20) await act(async () => void jest.advanceTimersByTime(20));
+    expect(settled()).not.toBeNull();
+  } finally {
+    jest.useRealTimers();
+    setPlayer(null);
+  }
   const layers = heard.filter((h) => h.includes("+"));
   // The skill that went up has the big ring: its gem lands with a chime, and the new level's chime over it.
   expect(layers.slice(0, 2)).toEqual(["right+0", "goal+0"]);

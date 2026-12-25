@@ -233,9 +233,9 @@ let blocked: string[] = [];
 let agentLink = false;
 const blockedPath = (path: string) => blocked.some((p) => !p || path === p || path.startsWith(p + "/"));
 let sending: Promise<void> = Promise.resolve();
-// A later note must not create the source folder, or remove its inbox entry,
-// if the shell fails to publish the whole folder first.
-let publishing: Promise<boolean> | undefined;
+// A later note must wait for its source folder to publish. A deletion must
+// also wait for any replacement still on its way to disk.
+let prior: { saved: Promise<boolean>; publishing: boolean } | undefined;
 // Includes a folder still queued for its first save or a retry.
 const unpublished = new Set<string>();
 /** Operations handed to the flush chain, including batches waiting behind the current native call. */
@@ -254,10 +254,13 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 
 const rel = (p: string) => p.slice(disk!.prefix.length + 1);
 function queue(p: string, op: Op) {
-  // The newest write of a path goes to the end of the line. Left in an older write's place, a file put back after
-  // its folder's delete was sent before that delete, and the folder lost it.
-  unsent.delete(rel(p));
-  unsent.set(rel(p), op);
+  const r = rel(p);
+  // Edits keep the write's place ahead of any deletion that depends on it.
+  // Deleting a file (also by deleting its folder) ends that write. An Undo
+  // then belongs after the folder deletion, even if the first write fails.
+  if (op === null) sentBy.delete(r);
+  if (op === null || unsent.get(r) === null) unsent.delete(r);
+  unsent.set(r, op);
   writes++;
   timer ??= setTimeout(flush, 0);
 }
@@ -268,8 +271,9 @@ const HEAVY = /\.(mp3|m4a|wav|aac|aiff|flac|mp4|mov|m4v)$/i;
 export function flush(): Promise<void> {
   clearTimeout(timer);
   timer = undefined;
-  if (publishing && unsent.size) return publishing.then((saved) => saved ? flush() : undefined);
   const ops = [...unsent].filter(([r, op]) => op !== null || known.has(r) || sent.has(r));
+  if (prior && ops.length && (prior.publishing || ops.some(([, op]) => op === null)))
+    return prior.saved.then((saved) => saved ? flush() : undefined);
   unsent.clear();
   if (!ops.length || !disk) return sending;
   inFlight += ops.length;
@@ -332,9 +336,9 @@ export function flush(): Promise<void> {
       for (const [r, op] of ops) if (op === null) for (const k of [...known.keys()]) if (k === r || k.startsWith(r + "/")) known.delete(k);
       return true;
     } catch (e) {
-      // Retry in the original order, ahead of edits made during the save.
-      // A newer write to the same path still wins, even if already sent.
-      const retry = ops.filter(([r]) => !published.has(r) && !unsent.has(r) && sentBy.get(r) === n);
+      // Map keeps the first position and the newest bytes. Only retry a
+      // deletion if no newer edit has taken its place.
+      const retry = ops.filter(([r, op]) => !published.has(r) && sentBy.get(r) === n && (op !== null || !unsent.has(r)));
       unsent = new Map([...retry, ...unsent]);
       lastError = String(e);
       dispatchEvent(new CustomEvent("ore:save-failed", { detail: String(e) }));
@@ -343,8 +347,8 @@ export function flush(): Promise<void> {
       inFlight -= ops.length;
     }
   });
-  if (ops.some(([, op]) => op && "publish" in op)) publishing = saving;
-  sending = saving.then(() => { if (publishing === saving) publishing = undefined; });
+  prior = { saved: saving, publishing: ops.some(([, op]) => !!op && "publish" in op) };
+  sending = saving.then(() => { if (prior?.saved === saving) prior = undefined; });
   return sending;
 }
 
@@ -739,6 +743,9 @@ export function syncFiles(prefix: string, turn: <T>(f: () => Promise<T>) => Prom
   const changed = () => new Changed("changed here meanwhile");
   const aside = `${prefix}/.ore/conflicts/${new Date().toISOString().replace(/[:.]/g, "-")}`;
   return {
+    // Ore Sync uses the local iOS volume. Names differing only in case
+    // can coexist until the new files have been saved and checkpointed.
+    caseSensitive: true,
     // Straight to the folder: what is under .ore is otherwise kept in memory only, and this copy must outlast the app.
     keep: (r, bytes) => turn(async () => {
       const p = `${aside}/${r}`;

@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 
 /** True inside a list row that hasn't been near the screen yet. Its menus, hover hints and skill picker
  *  then render only their button, without Radix: a few Radix roots per row cost ~0.5 ms each, so a
@@ -42,14 +43,23 @@ const watch = (el: Element, on: () => void) => {
           for (const f of waiting.get(row) ?? []) f();
           stop(root, row);
         };
-        for (const e of entries) {
-          if (!e.isIntersecting || !rows.has(e.target)) continue;
-          reveal(e.target);
-          for (const step of ["previousElementSibling", "nextElementSibling"] as const) {
-            let row = e.target[step];
-            for (let i = 0; row && i < 5; i++, row = row[step]) reveal(row);
+        const prepare = () => {
+          for (const e of entries) {
+            if (!e.isIntersecting || !rows.has(e.target)) continue;
+            reveal(e.target);
+            for (const step of ["previousElementSibling", "nextElementSibling"] as const) {
+              let row = e.target[step];
+              for (let i = 0; row && i < 5; i++, row = row[step]) reveal(row);
+            }
           }
-        }
+        };
+        // In WebKit, replacing the bottom rows can shorten the list during the swap.
+        // Keep this one batch and its scroll correction together, before another wheel.
+        if (!entries.some((e) => e.isIntersecting && rows.has(e.target))) return;
+        if (!root?.matches(".list") || !root.scrollTop) return prepare();
+        const top = root.scrollTop, height = root.scrollHeight;
+        flushSync(prepare);
+        if (root.isConnected && root.scrollHeight === height && root.scrollTop < top) root.scrollTop = top;
       },
       { root, rootMargin: "100% 0px" },
     );

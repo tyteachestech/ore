@@ -1,4 +1,5 @@
 // Makes the small EPUBs the EPUB picture and chapter cases read (intake.test.ts):
+// - files/pull-quotes.epub: inline pull quotes anchored inside words, with their own emphasis and links.
 // - files/plates.epub: a cover page whose picture the book doesn't hold, a chapter with a figure the book names
 //   but doesn't hold, a plate page after it (img/discovery.png, a name with "cover" inside a word), a second
 //   chapter, and a last plate page whose picture is missing.
@@ -91,6 +92,18 @@ ${ncx.map(([label, id], i) => `  <navPoint id="n${i}" playOrder="${i + 1}"><navL
   const mtime = new Date("2024-03-01T00:00:00Z");
   writeFileSync(join(import.meta.dir, "files", name), zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, [v, { mtime, level: k === "mimetype" ? 0 : 6 }]]))));
 }
+
+book("pull-quotes.epub", "A Potter's Notebook", [
+  { id: "kiln", title: "Bisque firing", body: `<h2><b>Bisque<br/>firing</b></h2>
+<p>The potter checked the thick<span epub:type="pullquote" style="float:right">Turn the bowl <em>slowly</em>.</span>ness of the foot and set the stone<span class="margin pull-quote" style="float:left">Keep a <a href="#chart">glaze chart</a>.</span>ware on a shelf.</p>
+<p>The <strong>rim</strong> was thin, <span class="aside">as thin as a leaf</span>, and the <a href="#chart">base</a> was broad.</p>
+<aside epub:type="sidebar"><p>Mark the shelf with chalk.</p></aside>
+<h3 id="chart">Glaze tests</h3>
+<p>Her notebook was labelled cé<q role="doc-pullquote" style="float:right">Test a tile first.</q>ramique.</p>
+<p>The s<span class="calibre7" style="float:left">to</span>ne had a re<span class="pullquote-caption">d</span>dish edge. She called it <q>rust</q>.</p>
+<p>The kiln label read ⚠️<span class="pullquote">Over</span>fired.</p>
+<p>She carried the finished bowl outdoors.</p>` },
+]);
 
 book(
   "plates.epub",

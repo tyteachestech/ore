@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdtempSync, readFileSync, rmSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { afterAll, afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
@@ -32,6 +32,7 @@ import { restoreFeed, unkeepPost } from "../src/feeds.ts";
 import { appendNote, setChapterRecall, setNotes, setRecall } from "../src/notes.ts";
 import { acceptSuggestedSkill, addSkill, archiveSkill, dismissSuggestedSkill, loadSkills, setItemSkills, undoSuggestedSkill } from "../src/skills.ts";
 import { readTopic } from "../src/topics.ts";
+import { fakeExecutable } from "./fake-executable.ts";
 import { tempLibrary } from "./helpers.ts";
 import { usageSummary } from "../src/usage.ts";
 import { paths } from "../src/library.ts";
@@ -39,22 +40,24 @@ import { paths } from "../src/library.ts";
 // A fake `claude` on PATH that replays canned structured outputs in order.
 let binDir = "";
 const savedPath = process.env.PATH;
-function fakeClaude(outputs: unknown[], denied: string[] = []) {
-  const queue = join(binDir, "queue.json");
-  writeFileSync(queue, JSON.stringify(outputs));
-  writeFileSync(join(binDir, "count"), "0");
-  const script = `#!/usr/bin/env bun
+const replies = fakeExecutable(`#!/usr/bin/env bun
 const fs = require("fs");
-const dir = ${JSON.stringify(binDir)};
+const dir = process.env.PATH.split(":")[0];
 const n = Number(fs.readFileSync(dir + "/count", "utf8"));
 fs.writeFileSync(dir + "/count", String(n + 1));
 fs.appendFileSync(dir + "/args.jsonl", JSON.stringify(process.argv.slice(2)) + "\\n");
-const out = JSON.parse(fs.readFileSync(dir + "/queue.json", "utf8"))[n];
+const { outputs, permission_denials } = JSON.parse(fs.readFileSync(dir + "/queue.json", "utf8"));
 if (fs.existsSync(dir + "/while.js")) require(dir + "/while.js"); // what happens in the library while the AI runs
-console.log(JSON.stringify({ type: "result", is_error: false, structured_output: out, permission_denials: ${JSON.stringify(denied.map((file_path) => ({ tool_name: "Read", tool_input: { file_path } })))}, modelUsage: { "claude-fake-1": { outputTokens: 10 } } }));
-`;
-  writeFileSync(join(binDir, "claude"), script);
-  chmodSync(join(binDir, "claude"), 0o755);
+console.log(JSON.stringify({ type: "result", is_error: false, structured_output: outputs[n], permission_denials, modelUsage: { "claude-fake-1": { outputTokens: 10 } } }));
+`);
+afterAll(replies.cleanup);
+
+function fakeClaude(outputs: unknown[], denied: string[] = []) {
+  const permission_denials = denied.map((file_path) => ({ tool_name: "Read", tool_input: { file_path } }));
+  writeFileSync(join(binDir, "queue.json"), JSON.stringify({ outputs, permission_denials }));
+  writeFileSync(join(binDir, "count"), "0");
+  const command = join(binDir, "claude");
+  if (!existsSync(command)) replies.link(command);
 }
 const calls = () => Number(readFileSync(join(binDir, "count"), "utf8"));
 
@@ -204,6 +207,23 @@ console.log(JSON.stringify({ type: "thread.started", thread_id: "codex-thread-1"
 });
 
 describe("AI adapter", () => {
+  // A Mac can report a sibling link in argv[1]. The current child's PATH owns
+  // the replies. Force that mismatch so it cannot silently consume another case.
+  test("a shared test program uses only this case’s replies even through another link", () => {
+    const other = join(binDir, "other");
+    mkdirSync(other);
+    const alias = join(other, "claude");
+    replies.link(alias);
+    writeFileSync(join(other, "count"), "0");
+    writeFileSync(join(other, "queue.json"), JSON.stringify({ outputs: [{ rating: 1 }], permission_denials: [] }));
+    fakeClaude([{ rating: 3 }]);
+    const run = Bun.spawnSync([alias, "-p", "isolated"], { env: process.env });
+    expect(run.exitCode, run.stderr.toString()).toBe(0);
+    expect(JSON.parse(run.stdout.toString()).structured_output).toEqual({ rating: 3 });
+    expect(calls()).toBe(1);
+    expect(readFileSync(join(other, "count"), "utf8")).toBe("0");
+  });
+
   // #547: only the tutor logged what it spent, so Ore Cloud's price rested on an estimate.
   test("every run logs its job, vendor, model, prompt and tokens to usage.jsonl, a failed one too, and ore usage sums them by month", async () => {
     const lib = await tempLibrary();
@@ -337,9 +357,13 @@ describe("AI adapter", () => {
   // F1562: Claude turns back a reply that breaks a size limit; out of its own corrections, it ends the run with an error.
   test("Claude running out of its own corrections still gets Ore's second try, and its cost is counted", async () => {
     const lib = await tempLibrary();
-    fakeClaude([{ rating: 3 }]);
-    const ok = readFileSync(join(binDir, "claude"), "utf8");
-    writeFileSync(join(binDir, "claude"), ok.replace("console.log(", `if (n === 0) { console.log(JSON.stringify({ type: "result", subtype: "error_max_structured_output_retries", is_error: true, usage: { input_tokens: 7, output_tokens: 1 } })); process.exit(1); }\nfs.writeFileSync(dir + "/queue.json", "[]");\nconsole.log(`).replace("[n];", "[0];"));
+    fakeClaude([{}, { rating: 3 }]);
+    writeFileSync(join(binDir, "while.js"), `
+      if (require("fs").readFileSync(${JSON.stringify(join(binDir, "count"))}, "utf8") === "1") {
+        console.log(JSON.stringify({ type: "result", subtype: "error_max_structured_output_retries", is_error: true, usage: { input_tokens: 7, output_tokens: 1 } }));
+        process.exit(1);
+      }
+    `);
     const r = await runAgent(lib, { prompt: "grade", cwd: lib.root, schema: Schema, input: {} });
     expect(r).toMatchObject({ data: { rating: 3 }, runs: 2 });
     expect(r.usage.input_tokens).toBeGreaterThanOrEqual(7);
