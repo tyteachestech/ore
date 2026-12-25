@@ -255,10 +255,6 @@ export function sessionQueue(lib: Library, now: Date) {
   });
 }
 
-export function isCaughtUp(lib: Library, now: Date): boolean {
-  return sessionQueue(lib, now).caughtUp;
-}
-
 // Order the selected exercises, opening on a likely recall (D176), spacing likely
 // misses (D360) and putting today's retries near the front (placeRetries).
 export function dueQueue(lib: Library, now = new Date(), opts: QueueOptions = {}, open?: LibraryIndex): QueueEntry[] {

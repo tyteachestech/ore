@@ -618,7 +618,7 @@ type VideoCard = { head: ReactNode; foot?: ReactNode; box: RefObject<HTMLDivElem
 /** The document body, rendered in slices so a 100k-word book stays responsive while it mounts. With a
  *  video card, the transcript before VIDEO_END goes in the card and the page's text follows it. */
 /** `place`: where he left this text (`placeAt`); `onPlaced` once the page is there, before the rest is drawn. */
-const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onReady, card, place, onPlaced, onDrawn }: { markdown: string; video: boolean; dir: string; cells?: boolean; pages?: boolean; book?: boolean; onReady: (el: HTMLElement) => void; card?: VideoCard; place?: string; onPlaced?: () => void; onDrawn?: (el: HTMLElement) => void }) {
+const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onReady, card, place, onPlaced, onDrawn }: { markdown: string; video: boolean; dir: string; cells?: boolean; pages?: boolean; book?: boolean; onReady: (el: HTMLElement) => void; card?: VideoCard; place?: string; onPlaced?: (hold: () => void) => void; onDrawn?: (el: HTMLElement) => void }) {
   // A book's front matter (its title page, copyright, contents) folds under one row, shut, so it opens on its text;
   // the publisher's last pages (also by, about the author) fold the same way under the text.
   // Drawing another slice must not scan the entire book again for the two fold markers.
@@ -668,17 +668,20 @@ const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onRe
     const scroll = ref.current?.closest<HTMLElement>(".reader-scroll");
     const doc = ref.current;
     if (!place || slabOfPlace(place) === null || !scroll || !doc || !toPlace(scroll, doc, place)) return;
-    onPlaced?.();
     let at = scroll.scrollTop;
-    const ro = new ResizeObserver(() => {
+    let on = true;
+    const hold = () => {
+      if (!on) return;
       if (Math.abs(scroll.scrollTop - at) > 1) return stop();
       toPlace(scroll, doc, place);
       at = scroll.scrollTop;
-    });
+    };
+    onPlaced?.(hold);
+    const ro = new ResizeObserver(hold);
     const moved = () => void (Math.abs(scroll.scrollTop - at) > 1 && stop());
-    // The text above him laid out as it is drawn scrolls the page by itself (slabs.ts): not his move (F2267).
+    // The text above him laid out as it is drawn scrolls the page by itself (slabs.ts): not his move (F2264).
     const laidOut = (e: Event) => void (at += (e as CustomEvent<number | undefined>).detail ?? 0);
-    const stop = () => (ro.disconnect(), scroll.removeEventListener("scroll", moved), doc.removeEventListener("slabs", laidOut));
+    const stop = () => ((on = false), ro.disconnect(), scroll.removeEventListener("scroll", moved), doc.removeEventListener("slabs", laidOut));
     ro.observe(doc);
     doc.addEventListener("slabs", laidOut);
     scroll.addEventListener("scroll", moved, { passive: true });
@@ -1515,7 +1518,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // Only with a distance saved too: back at the very top there is no block to save, so the place is an older one.
   const savedPlace = useMemo(() => (Number(load(scrollKey) ?? 0) > 0 ? (load(placeKey) ?? undefined) : undefined), [placeKey, scrollKey]);
   const placed = useRef("");
-  const onPlaced = useCallback(() => void (placed.current = placeKey), [placeKey]);
+  /** Puts the page back at that place, while he has not moved from it. */
+  const holdPlaced = useRef(() => {});
+  const onPlaced = useCallback((hold: () => void) => void ((placed.current = placeKey), (holdPlaced.current = hold)), [placeKey]);
   const onReady = useCallback((el: HTMLElement) => {
     docEl.current = el;
     idx.current = indexText(el);
@@ -1763,29 +1768,27 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   useEffect(() => {
     const scroll = scrollRef.current;
     if (!ready || !scroll) return;
-    let back = () => {};
+    let held: ReturnType<typeof placeHeld> | null = null;
     // How far down the page the text starts: what lies above it (the head, the prequestions) moves his place.
     const textTop = () => (docEl.current && pageRef.current ? docEl.current.getBoundingClientRect().top - pageRef.current.getBoundingClientRect().top : 0);
-    const shape = () => `${textTop()} ${docEl.current?.offsetHeight} ${scroll.clientWidth} ${scroll.clientHeight}`;
     let textAt = 0;
-    /** The page as it was laid out, and scrolled, when his place was last taken. */
-    let was = "", y = 0;
+    let topAt = 0;
     const take = () => {
-      if (docEl.current) back = placeOf(scroll, docEl.current);
+      if (docEl.current) held = placeHeld(scroll, docEl.current);
       textAt = textTop();
-      was = shape();
-      y = scroll.scrollTop;
+      topAt = scroll.scrollTop;
     };
-    // The text above him can have grown since (a picture just loaded) and the watcher below not been told yet, which
-    // comes last in a frame: taken as it stands, his place would be the passage the growth pushed there (F2264, F2267).
-    // So he is put back first, and then goes as far as he scrolled. A scroll the app made (a jump, a new text size's
-    // own putting back) was measured on the page as it is now, and is his place as it stands.
-    let wheeled = -Infinity;
-    const wheel = () => void (wheeled = performance.now());
-    const scrolled = () => {
-      if (!was) return;
-      const by = scroll.scrollTop - y;
-      if (shape() !== was && !unfolded.current && (Math.abs(by) < 1 || performance.now() - wheeled < 200)) back(), (scroll.scrollTop += by);
+    // A picture above him may have loaded with the observer below not yet told: his place is put back before it is
+    // taken, here and on a scroll event that finds the page where it was. Taken first, it was the passage the
+    // picture had pushed down to, and the observer then held him there (F2267). On a scroll that is now, not left to
+    // the observer: the same scroll lays the text out around him (slabs.ts), and the place is taken again on that.
+    holdPlaced.current();
+    take();
+    const onScroll = () => {
+      if (Math.abs(scroll.scrollTop - topAt) < 1) {
+        if (!held || unfolded.current || Math.abs(held.top() - topAt) < 1) return;
+        held.back();
+      }
       take();
     };
     // A book's front matter opened for a passage in it (`unfold`) grows the page the same way.
@@ -1795,15 +1798,12 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     };
     docEl.current?.addEventListener("unfold", onUnfold);
     const ro = new ResizeObserver((changed) => {
-      // Told once as it starts: the text's own hold (`Body`) has just put him in his place, so it is taken here, not as
-      // this effect runs, when something above him may already have grown.
-      if (!was) return take();
       // The page alone changed and the text starts where it did: the change is below him (room made for a jump).
       if (changed.every((c) => c.target === pageRef.current) && Math.abs(textTop() - textAt) < 1) return;
       // Not when the page grew because a folded transcript opened to show a passage: the passage is where he
       // was taken, and putting the old place back threw it off the window (Codex UX sweep 12).
       if (unfolded.current) unfolded.current = false;
-      else back(), wayPut();
+      else held?.back(), wayPut();
       take();
     });
     ro.observe(scroll);
@@ -1812,19 +1812,16 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // source's head changes height too, as the library is read again (F2236).
     if (docEl.current) ro.observe(docEl.current);
     if (pageRef.current) ro.observe(pageRef.current);
-    for (const hand of ["wheel", "touchmove"]) scroll.addEventListener(hand, wheel, { passive: true });
-    scroll.addEventListener("scroll", scrolled, { passive: true });
+    scroll.addEventListener("scroll", onScroll, { passive: true });
     const doc = docEl.current;
     // And once the text he scrolled to is laid out (slabs.ts): taken on the scroll alone, a place in text still
     // parked was a guess, and the next reflow put the page there (F969).
-    const laidOut = () => void (was && take());
-    doc?.addEventListener("slabs", laidOut);
+    doc?.addEventListener("slabs", take);
     return () => {
-      doc?.removeEventListener("slabs", laidOut);
+      doc?.removeEventListener("slabs", take);
       doc?.removeEventListener("unfold", onUnfold);
       ro.disconnect();
-      for (const hand of ["wheel", "touchmove"]) scroll.removeEventListener(hand, wheel);
-      scroll.removeEventListener("scroll", scrolled);
+      scroll.removeEventListener("scroll", onScroll);
     };
   }, [ready]);
 
