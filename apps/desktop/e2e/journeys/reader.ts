@@ -998,8 +998,7 @@ journey("reader toolbar at a narrow window: it never covers the sidebar toggle o
   await page.locator(".reader-tools .collected").waitFor();
   for (const width of [700, 800, 1280]) {
     await page.setViewportSize({ width, height: 700 });
-    await page.waitForTimeout(200);
-    const clash = await page.evaluate(() => {
+    const clash = () => page.evaluate(() => {
       const tools = document.querySelector(".reader-tools")!.getBoundingClientRect();
       for (const sel of [".side-toggle", ".nav-arrows button"]) {
         const r = document.querySelector(sel)!.getBoundingClientRect();
@@ -1008,7 +1007,12 @@ journey("reader toolbar at a narrow window: it never covers the sidebar toggle o
       }
       return tools.left < 0 ? `the toolbar starts at x=${tools.left}` : null;
     });
-    if (clash) throw new Error(`at ${width}px: ${clash}`);
+    // It fits itself to the new width on the next frame, which a busy machine draws late: read 200 ms on, it was
+    // once still the wide window's toolbar.
+    let seen: string | null = null;
+    await until("the toolbar fits", async () => !(seen = await clash())).catch(() => {
+      throw new Error(`at ${width}px: ${seen}`);
+    });
   }
   // F1550: Collected's search button still leaves one line for both tabs at 280px.
   await page.getByRole("tab", { name: "Collected" }).press("Enter");
