@@ -351,7 +351,20 @@ journey("phone: Recall a part of the skill note in a full sheet: he marks what h
     await tap(page, sheet.getByRole("button", { name: "Next: recall Spacing" }));
     await sheet.getByRole("heading", { name: "Spacing" }).waitFor();
     await sheet.locator("textarea").fill("Space it out.");
-    // Its close is the way back to the note, by the part he recalled; what he wrote waits for him.
+    // Its close is the way back to the note, by the part he recalled; what he wrote waits for him. The page is let go
+    // of 100 ms late here: on a busy phone a frame can come before the sheet has gone (F-new-recall-close-focus).
+    await page.evaluate(() => {
+      const root = document.getElementById("root")!;
+      Object.defineProperty(root, "inert", {
+        configurable: true,
+        get: () => root.hasAttribute("inert"),
+        set: (on: boolean) => {
+          if (on) return void root.setAttribute("inert", "");
+          delete (root as { inert?: boolean }).inert;
+          setTimeout(() => root.removeAttribute("inert"), 100);
+        },
+      });
+    });
     await tap(page, sheet.getByRole("button", { name: "Close" }));
     await sheet.waitFor({ state: "detached" });
     await until("Recall beside Spacing has the focus", () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Recall Spacing from memory"));

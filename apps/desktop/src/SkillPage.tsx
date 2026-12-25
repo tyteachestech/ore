@@ -485,9 +485,10 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
     let n = 0;
     const back = () => {
       const mark = noteCol.current?.querySelector<HTMLElement>(`.part-recall-mark[data-part="${i}"]`);
-      if (!mark) return void (++n < 120 ? requestAnimationFrame(back) : toPart(i));
+      // On the iPhone the page is out of reach until its sheet has gone, and drops a focus asked for before that.
+      mark?.focus({ preventScroll: true });
+      if (!mark || document.activeElement !== mark) return void (++n < 120 ? requestAnimationFrame(back) : toPart(i));
       mark.scrollIntoView({ block: "center" });
-      mark.focus({ preventScroll: true });
     };
     requestAnimationFrame(back);
   };
