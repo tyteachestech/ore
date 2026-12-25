@@ -3904,7 +3904,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     ore,
     here: true,
     skills: p.skills,
-    items: (f) => setDoc((cur) => (cur ? { ...cur, ...f([cur as Item])[0] } as Doc : cur)),
+    items: (f) => setDoc((cur) => (cur ? { ...cur, ...f([cur])[0] } : cur)),
     archived: () => {},
     change: (c) => change(p.notify, { out: (w) => windowStore.writing(sourceKeys(c.sources ?? [p.id]), w), ...c, write: (on) => c.write(on).then(() => setFiled((n) => n + 1)) }),
     reloadSkills: p.onSkillsChanged,
@@ -4008,7 +4008,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   };
 
   /** Files the source under exactly `skills` (its exercises follow), with Undo naming the one that changed. */
-  const fileUnder = (skills: string[], changed: Skill) => doc && sourceList.refile(doc as Item, skills, doc.skills, changed);
+  const fileUnder = (skills: string[], changed: Skill) => doc && sourceList.refile(doc, skills, doc.skills, changed);
   /** A skill typed into the skill picker: made at once, so the picker can tick it. */
   const createSkill = async (name: string) => {
     try {
@@ -4323,7 +4323,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             </>
           )}
           {/* What he has collected sits in the toolbar (Reeder's article tools), never over the text he reads. */}
-          {readingFor && !PHONE && <ReadingFor qs={doc.prequestions!} onOpen={() => setPreqAsk((n) => n + 1)} />}
+          {readingFor && !PHONE && <ReadingFor qs={doc.prequestions} onOpen={() => setPreqAsk((n) => n + 1)} />}
           {!PHONE && collected}
           {/* Not on the phone: its note is a page of its own, the source already out of sight. */}
           {!PHONE && (
@@ -4754,7 +4754,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           <button className={`phone-note-tool${notes.text?.trim() ? " has" : ""}`} onClick={() => p.onShowSide("note")}>
             <NotePencil size={16} aria-hidden="true" />Note
           </button>
-          {readingFor && <PhoneReadingFor qs={doc.prequestions!} onOpen={() => setPreqAsk((n) => n + 1)} />}
+          {readingFor && <PhoneReadingFor qs={doc.prequestions} onOpen={() => setPreqAsk((n) => n + 1)} />}
           <button aria-label="Find in source" onClick={openFind}>
             <MagnifyingGlass size={16} aria-hidden="true" />Find
           </button>

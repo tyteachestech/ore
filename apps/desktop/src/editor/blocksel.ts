@@ -81,7 +81,7 @@ export const blockSelPlugin = $prose(
             // Lets go and leaves the note, so Tab and the page's keys work again (the reader also moves
             // focus to its text); a click or Enter on a block goes back in.
             view.dispatch(state.tr.setSelection(edit(state)));
-            (view.dom as HTMLElement).blur();
+            view.dom.blur();
             return true;
           }
           if ((e.key === "ArrowUp" || e.key === "ArrowDown") && !mod && !e.altKey) return go(step(state, e.key === "ArrowUp" ? -1 : 1, e.shiftKey, (p) => folded(view, p)));

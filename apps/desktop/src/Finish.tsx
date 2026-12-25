@@ -601,7 +601,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
                           "Checking answers runs on your Mac for now. Compare your answer with the source when you’re back in it."
                         : failed
                         ? // Why (Codex missing, Claude signed out), so he knows whether a retry can work, as Review says it.
-                          `${why}${/[.!?]$/.test(why!) ? "" : "."} The source is open; compare your answer with it, or `
+                          `${why}${/[.!?]$/.test(why) ? "" : "."} The source is open; compare your answer with it, or `
                         : over
                           ? "This is taking longer than usual. The source is open; have a look meanwhile."
                         : late

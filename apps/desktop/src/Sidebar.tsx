@@ -598,7 +598,7 @@ function useRoving(nav: RefObject<HTMLElement | null>) {
     return () => (removeEventListener("pointerdown", away, true), removeEventListener("focusin", away, true));
   }, [nav]);
   const onFocus = (e: FocusEvent<HTMLElement>) => {
-    const t = e.target as HTMLElement;
+    const t = e.target;
     held.current = t.matches(ITEMS) ? { el: t, at: kind(t).indexOf(t) } : null;
     if (!t.matches(`${ITEMS}, ${TOOLS}`)) return;
     // The stop is the row's item, so ⇧Tab back from the content lands on it, not on a hover-only ⋯.

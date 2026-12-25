@@ -201,7 +201,7 @@ export function KeyboardBar({ view, targets, onPicture }: { view: () => EditorVi
         }}
       />}
       </div>
-      <button className="kb-btn kb-hide" aria-label="Hide the keyboard" onMouseDown={(e) => e.preventDefault()} onClick={() => (v.dom as HTMLElement).blur()}>
+      <button className="kb-btn kb-hide" aria-label="Hide the keyboard" onMouseDown={(e) => e.preventDefault()} onClick={() => v.dom.blur()}>
         <Keyboard size={16} />
       </button>
     </div>,
