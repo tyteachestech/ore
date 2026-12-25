@@ -1141,7 +1141,7 @@ export function App() {
     panel: !!openId && sideShown, note: !!openId && sideShown && sideTab === "note",
     pinned: !!openItem?.pinned_at, listening: !!openId && listening });
   /** The skill whose page is the tutor's context (D191): none when it has no sources, which would leave it nothing to search. */
-  const pageSkill = onSkillPage && (items ?? []).some((i) => i.skills.includes(skill!)) ? skill : null;
+  const pageSkill = onSkillPage && (items ?? []).some((i) => i.skills.includes(skill)) ? skill : null;
   pageSkillRef.current = pageSkill ? skills.find((s) => s.id === pageSkill) : undefined;
   const sideSkill = !openItem ? skill : skill && openItem.skills.includes(skill) ? skill : (openItem.skills.find((k) => skills.some((s) => s.id === k)) ?? null);
   // The window round the page takes the open skill's colour (D459), so he sees which skill he is in
@@ -1504,7 +1504,7 @@ export function App() {
 
   // Each list keeps where it was scrolled (Finder, Linear): back from a source, by Esc or ⌘[, or after
   // a relaunch, he is where he left it. On a skill page the sources column scrolls, not the list.
-  const scrollAt = `${onSkillPage ? `skill:${skill}` : onHome ? "" : status}`;
+  const scrollAt = onSkillPage ? `skill:${skill}` : onHome ? "" : status;
   const listShown = !openId && !onHome && items !== null;
   useLayoutEffect(() => {
     const list = listRef.current;
@@ -2386,7 +2386,7 @@ export function App() {
         {(onFeed || feedSplit) && (
           <div className={feedSplit ? "feed-col" : "contents"}>
             <Boundary onBack={goHome}>
-              <Feed skills={skills} tick={feedTick} blocked={overlay} onOpen={openPost} follow={firstFollow} onFollow={() => (setFollowing(true), setAdding(true))} onCreateSkill={createSkill} notify={notify} reading={feedSplit ? feedPost!.url : null} stepOut={feedStep} checkOut={feedCheck} />
+              <Feed skills={skills} tick={feedTick} blocked={overlay} onOpen={openPost} follow={firstFollow} onFollow={() => (setFollowing(true), setAdding(true))} onCreateSkill={createSkill} notify={notify} reading={feedSplit ? feedPost.url : null} stepOut={feedStep} checkOut={feedCheck} />
             </Boundary>
           </div>
         )}

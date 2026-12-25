@@ -84,7 +84,7 @@ export function stringifyColor(node: MdNode, _: unknown, state: { containerPhras
 /** A highlight: `<mark>` (yellow, as everywhere else) or `<mark data-color="…">`. */
 export const highlightSchema = $markSchema("ore_highlight", () => ({
   attrs: { color: { default: null as Color | null } },
-  parseDOM: [{ tag: "mark", getAttrs: (dom) => ({ color: (dom as HTMLElement).dataset.color ?? null }) }],
+  parseDOM: [{ tag: "mark", getAttrs: (dom) => ({ color: dom.dataset.color ?? null }) }],
   toDOM: (mark) => ["mark", { "data-color": mark.attrs.color ?? "yellow" }, 0],
   parseMarkdown: {
     match: (n) => n.type === "oreColor" && (n as MdNode).tag === "mark",
@@ -103,7 +103,7 @@ export const highlightSchema = $markSchema("ore_highlight", () => ({
 /** Coloured text: `<span data-color="…">`. */
 export const textColorSchema = $markSchema("ore_text_color", () => ({
   attrs: { color: { default: "gray" as Color } },
-  parseDOM: [{ tag: "span[data-color]", getAttrs: (dom) => ({ color: (dom as HTMLElement).dataset.color }) }],
+  parseDOM: [{ tag: "span[data-color]", getAttrs: (dom) => ({ color: dom.dataset.color }) }],
   toDOM: (mark) => ["span", { class: "text-color", "data-color": mark.attrs.color }, 0],
   parseMarkdown: {
     match: (n) => n.type === "oreColor" && (n as MdNode).tag === "span",

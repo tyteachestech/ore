@@ -149,7 +149,7 @@ export function nameRank(name: string, query: string): number {
   }
   if (rank) return rank;
   const initials = words.map((w) => w[0]).join("");
-  return terms.length === 1 && terms[0]!.length >= 2 && /^\p{L}+$/u.test(terms[0]!) && initials.startsWith(terms[0]!) ? RANK.ACRONYM : RANK.NONE;
+  return terms.length === 1 && terms[0].length >= 2 && /^\p{L}+$/u.test(terms[0]) && initials.startsWith(terms[0]) ? RANK.ACRONYM : RANK.NONE;
 }
 
 /** Where a query's words sit in a name, for Search to mark them (Obsidian marks what matched): each word once,
@@ -174,8 +174,8 @@ export function matchSpans(name: string, query: string): [number, number][] {
   // Greek's final sigma folds apart one letter at a time from the whole word: one sigma for both.
   t = t.replace(/ς/g, "σ");
   // A word as nameRank reads one (WORDS: an underscore joins), and a word part after any letter or digit too.
-  const words = [...t.matchAll(WORDS)].map((m) => m.index!);
-  const starts = [...new Set([...words, ...[...t.matchAll(/[\p{L}\p{N}]+/gu)].map((m) => m.index!)])].sort((x, y) => x - y);
+  const words = [...t.matchAll(WORDS)].map((m) => m.index);
+  const starts = [...new Set([...words, ...[...t.matchAll(/[\p{L}\p{N}]+/gu)].map((m) => m.index)])].sort((x, y) => x - y);
   const spans: [number, number][] = [];
   const taken = (s: number) => spans.some(([a, b]) => s >= a && s < b);
   if (rank === RANK.ACRONYM) for (const s of words.slice(0, terms[0]!.length)) spans.push([s, s + 1]);

@@ -210,10 +210,10 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
       if (!editor.current) return void (wantFocus.current = true);
       editor.current.action((ctx) => {
         const v = ctx.get(editorViewCtx);
-        const last = (v.dom as HTMLElement).lastElementChild?.getBoundingClientRect();
+        const last = v.dom.lastElementChild?.getBoundingClientRect();
         // Beside a line, not under the note: the caret at that line, as Notion puts it.
         if (at && last && at.y < last.bottom) {
-          const r = (v.dom as HTMLElement).getBoundingClientRect();
+          const r = v.dom.getBoundingClientRect();
           const hit = v.posAtCoords({ left: Math.min(Math.max(at.x, r.left + 1), r.right - 1), top: at.y });
           if (hit) v.dispatch(v.state.tr.setSelection(TextSelection.near(v.state.doc.resolve(hit.pos))));
         } else v.dispatch(lineAtEnd(v.state).scrollIntoView());
@@ -227,7 +227,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
         const last = doc.lastChild;
         // An empty last line is reused, as Notion does, so repeated clicks never stack blank lines.
         const reuse = !!last && last.type === schema.nodes.paragraph && last.content.size === 0;
-        const at = reuse ? doc.content.size - last!.nodeSize : doc.content.size;
+        const at = reuse ? doc.content.size - last.nodeSize : doc.content.size;
         let tr = v.state.tr;
         if (!reuse) tr = tr.insert(at, schema.nodes.paragraph!.create());
         tr = tr.insertText("/", at + 1);
@@ -457,7 +457,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
     const turn = (kind: Kind, there: () => void) => () => {
       const v = clear(menu);
       const tr = v && turnAtCaret(v.state, kind);
-      if (tr) v!.dispatch(tr.scrollIntoView());
+      if (tr) v.dispatch(tr.scrollIntoView());
       else there();
     };
     const all: Row[] = [
@@ -602,7 +602,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
                 run: () => {
                   const v = clear(menu);
                   const tr = v && paintCaretBlock(v.state, p);
-                  if (tr) v!.dispatch(tr);
+                  if (tr) v.dispatch(tr);
                 },
               };
             }),
@@ -1533,7 +1533,7 @@ const toggleView = $view(toggleSchema.node, () => (node) => {
   const content = document.createElement("div");
   content.className = "toggle-body";
   dom.append(caret, content);
-  const ignoreMutation = (m: ViewMutationRecord) => (m.type === "attributes" && m.target === dom) || m.target === caret || caret.contains(m.target as Node);
+  const ignoreMutation = (m: ViewMutationRecord) => (m.type === "attributes" && m.target === dom) || m.target === caret || caret.contains(m.target);
   return { dom, contentDOM: content, ignoreMutation };
 });
 

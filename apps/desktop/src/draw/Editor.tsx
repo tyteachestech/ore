@@ -1699,10 +1699,10 @@ export default function Editor({ initial, files: initialFiles, name, history, no
       if (e.type === "rectangle" && lbl?.verticalAlign === "top") c[1] = lbl.y + (lines * lh) / 2;
       // An empty link label is as wide as its cue (drawn at three quarters of the size).
       const width = isLinear(e) ? Math.max(60, measureText(wrapped, fs, fam).width + 12, draft || !editing.then ? 0 : measureText(LINK_CUE, fs * 0.75, fam).width + 4) : w;
-      return { left: (c[0] - width / 2 - view.x) * z, top: (c[1] - (lines * lh) / 2 - view.y) * z, width: width * z, height: lines * lh * z, font: fs * z, fam, align: (e.type === "rectangle" ? lbl?.textAlign ?? "center" : "center") as "left" | "center" | "right", angle: isLinear(e) ? 0 : e.angle, colour: dark(e.strokeColor), wrap: true };
+      return { left: (c[0] - width / 2 - view.x) * z, top: (c[1] - (lines * lh) / 2 - view.y) * z, width: width * z, height: lines * lh * z, font: fs * z, fam, align: e.type === "rectangle" ? lbl?.textAlign ?? "center" : "center", angle: isLinear(e) ? 0 : e.angle, colour: dark(e.strokeColor), wrap: true };
     }
     const m = measureText(draft || " ", fs, fam);
-    return { left: (e.x - view.x) * z, top: (e.y - view.y) * z, width: (m.width + fs) * z, height: m.height * z, font: fs * z, fam, align: (e.textAlign ?? "left") as "left" | "center" | "right", angle: e.angle, colour: dark(e.strokeColor), wrap: false };
+    return { left: (e.x - view.x) * z, top: (e.y - view.y) * z, width: (m.width + fs) * z, height: m.height * z, font: fs * z, fam, align: e.textAlign ?? "left", angle: e.angle, colour: dark(e.strokeColor), wrap: false };
   })();
 
   // Editing text already there starts with all of it selected, so typing replaces it and ⌘→ or a click
@@ -1940,7 +1940,7 @@ export default function Editor({ initial, files: initialFiles, name, history, no
         const left = (b.x + b.w - view.x) * z - 2;
         const top = (b.y - view.y) * z - 18;
         return (
-          <Hint key={e.id} text={e.link!}>
+          <Hint key={e.id} text={e.link}>
             <button className="draw-link" style={{ left, top }} aria-label={`Open link ${e.link}`} onClick={() => onLink(e.link!)}>↗</button>
           </Hint>
         );
@@ -2212,7 +2212,7 @@ function QuickStyle({ at, avoid, box, root, onMore, children }: { at: { x: numbe
       role="group"
       aria-label="Style"
       onMouseDown={keepFocus}
-      style={{ left: pos?.left ?? at.x, top: pos?.top ?? at.y, visibility: pos ? undefined : "hidden", transformOrigin: pos?.origin } as CSSProperties}
+      style={{ left: pos?.left ?? at.x, top: pos?.top ?? at.y, visibility: pos ? undefined : "hidden", transformOrigin: pos?.origin }}
     >
       {children}
       <button className="draw-quick-more" aria-expanded={at.more} onClick={onMore}>{at.more ? "Less" : "More"}</button>

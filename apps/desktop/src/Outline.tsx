@@ -235,7 +235,7 @@ export function Position(place: Place) {
         </div>
       )}
       {headings.length > 1 && (
-        <nav className={hovered ? "outline open" : "outline"} aria-label="Outline" onMouseEnter={enter} onMouseLeave={leave} onFocus={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && reveal()}>
+        <nav className={hovered ? "outline open" : "outline"} aria-label="Outline" onMouseEnter={enter} onMouseLeave={leave} onFocus={(e) => !e.currentTarget.contains(e.relatedTarget) && reveal()}>
           <div className="outline-lines" ref={lines} aria-hidden="true" style={{ "--n": headings.length } as CSSProperties}>
             {headings.map((h, i) => (
               <span key={i} className={i === current ? "on" : i < current ? "past" : undefined} style={{ width: 16 - (h.level - top) * 4 }} />
