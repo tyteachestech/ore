@@ -193,8 +193,14 @@ journey("All sources: a row dragged from a long list he has scrolled down still 
     const scrolled = () => list.evaluate((el) => el.scrollTop);
     await list.hover();
     await page.mouse.wheel(0, await list.evaluate((el) => el.scrollHeight));
-    await until("the list scrolled", async () => (await scrolled()) > 0);
     await page.locator(`#row-${id}[data-menu-row]`).waitFor({ state: "attached" });
+    // Menus arrive ahead of the viewport. WebKit can still move the row between measuring it and pressing it.
+    await until("one wheel leaves the list at the bottom after its menus appear", () => list.evaluate(async (el) => {
+      const atEnd = () => el.scrollTop > 0 && Math.abs(el.scrollHeight - el.clientHeight - el.scrollTop) <= 1;
+      if (!atEnd()) return false;
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      return atEnd();
+    }));
     const was = await scrolled();
     const from = await row.evaluate((el, id) => {
       const { x, y, height } = el.getBoundingClientRect();
