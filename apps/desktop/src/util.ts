@@ -420,8 +420,15 @@ export function wakeScreens() {
  *  an exercise retired in Review over it): every screen that reads the library reads it again. Review and the note
  *  editor aren't among them, so the screen making the change isn't reloaded under him. */
 export function wakeOpenScreens() {
+  woken++;
   for (const wake of screens.keys()) wake();
 }
+
+/** Grows each time the screens are woken, and as he leaves the window (he may rate in Terminal, and a short trip
+ *  wakes no screen): what was read before then may be old. */
+export const timesWoken = () => woken;
+let woken = 0;
+globalThis.addEventListener?.("blur", () => void woken++);
 
 /** Today's local date ("2026-11-14"): changes when midnight passes, checked every 30 s and when the window comes
  *  back, so a screen left open overnight (Home's Today) reads the new day instead of keeping yesterday's (F172). */

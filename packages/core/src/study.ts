@@ -180,17 +180,18 @@ const RECENT_MS = 7 * 864e5;
 // Home needs the same exercises as Review, including today's choice of drafts, but no
 // recall predictions or ordering. Keep the original rows so Home can reuse them for strength.
 export function selectDue(index: LibraryIndex, now: Date, reviews: Review[], receipts: SessionReceipt[], opts: QueueOptions = {}) {
-  return selectDueFrom(dueInputs(index, now, reviews, receipts), opts);
+  return selectDueFrom(dueInputs(index, now, reviews, receipts, opts.start), opts);
 }
 
-function dueInputs(index: LibraryIndex, now: Date, reviews: Review[], receipts: SessionReceipt[]) {
+function dueInputs(index: LibraryIndex, now: Date, reviews: Review[], receipts: SessionReceipt[], start = false) {
   const lib = index.lib;
   const file = loadSkills(lib);
   const items = new Map(index.items().map((i) => [i.id, i]));
   const today = localDay(now);
   // Relearn passes are owed for misses today, or since an open session began if that was earlier (a
-  // session running past midnight, even while the quick quiz has one open too).
-  const openIds = new Set(openSessionIds(lib, receipts));
+  // session running past midnight, even while the quick quiz has one open too). A session's first fetch runs beside
+  // its `session start`, which drops one ⌘Q left open: which of the two lands first must not change the queue.
+  const openIds = new Set(start ? [] : openSessionIds(lib, receipts));
   const began = receipts.find((s) => s.type === "start" && openIds.has(s.id))?.ts;
   const ownToday = new Map<string, Review[]>();
   for (const r of reviews) {
