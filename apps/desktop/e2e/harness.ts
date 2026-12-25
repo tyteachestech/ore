@@ -1171,8 +1171,8 @@ export const emit = (page: Page, event: string) => page.evaluate((e) => (window 
 
 /** Seconds each file of journeys took in CI (e2e/timings.json), so the parts are shared out by time, not by how many
  *  journeys they hold: by count, CI's six parts ran from 8.5 to 12.7 minutes (2026-11-29). A file missing from it
- *  counts 6 s a journey, the median then being 5. Refresh it from a CI run's `timings:` lines when a part runs minutes
- *  longer than the others; a stale number only makes the parts uneven, never fails a run. */
+ *  counts 6 s a journey, the median then being 5 (a unit test fails while one is missing). `bun e2e/timings.ts` refreshes it
+ *  from master's last green runs; a stale number only makes the parts uneven, never fails a run. */
 const TIMINGS: Record<string, number> = JSON.parse(readFileSync(join(import.meta.dir, "timings.json"), "utf8"));
 
 /** Runs the journeys picked (a name given on the command line, ORE_E2E_FILE), file by file, each file on a fresh
