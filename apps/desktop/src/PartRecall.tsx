@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft } from "./icons";
 import { Grow } from "./Grow";
 import { escTaken, Hint } from "./Hint";
@@ -369,6 +369,10 @@ export function RecallRecap({ skill, run, readNext, onDig, onReview, onOpenSourc
     ore<Today>("today").then((t) => (rememberToday(t), live && setDue(dueOf(t))), () => {});
     return () => void (live = false);
   }, [skill.id]);
+  // Review was the first choice and held the keys as it went: the new first one takes them.
+  useLayoutEffect(() => {
+    if (due === 0 && document.activeElement === document.body) first.current?.focus();
+  }, [due]);
   const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
   const did = [
     ...(run.recalled.length ? [`Recalled ${list([...new Set(run.recalled)])} from memory, then compared with your note`] : ten ? [] : ["Nothing recalled this time. Your note is as you left it."]),

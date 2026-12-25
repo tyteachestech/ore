@@ -3609,8 +3609,8 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 /* The head's name and goal line are 44 pt rows of their own (Tyler 2026-11-29, F941): stacked closer, each one's
    unseen margin took taps from the next. */
 .phone :is(.phone-skill, .phone-skill-sheet) :is(.skill-name button, .skill-name input, .skill-goal) { min-height: 44px; } /* the name's rename field too (F2290: it was 43 pt, the goal line under it took the rest) */
-/* ...typed in the name's own size: the phone's 16 px floor for fields is there to stop iOS zooming in, which a 34 px name never needs, and 44 pt tall as the name is (WebKit draws a 34 px field 46 tall) (F-new-phone-skill-rename-size). */
-.phone :is(.phone-skill, .phone-skill-sheet) .skill-name input { height: 44px; font-size: inherit !important; }
+/* ...typed in the name's own size: the phone's 16 px floor for fields is there to stop iOS zooming in, which a 34 px name never needs, and as tall as the name's own line, 44 pt at least (WebKit draws a 34 px field 46 tall) (F-new-phone-skill-rename-size). */
+.phone :is(.phone-skill, .phone-skill-sheet) .skill-name input { height: calc(1lh + 2px); font-size: inherit !important; }
 .phone :is(.phone-skill, .phone-skill-sheet) :is(.skill-name.skill-name button, .skill-goal.skill-goal)::after { inset: 0 -4px; }
 .phone :is(.phone-skill, .phone-skill-sheet) .skill-goal-row { margin-top: 0; }
 .phone :is(.phone-skill, .phone-skill-sheet) .skill-goal-row .pill-btn { position: relative; }

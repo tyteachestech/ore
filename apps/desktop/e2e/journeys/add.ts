@@ -497,4 +497,21 @@ journey("add: inside a source under the skill picked in the sidebar, Add starts 
   } finally {
     await page.keyboard.press("Escape");
   }
+  // Its only skill archived: a new source filed there would bring the skill back (D173), so Add starts with none.
+  const only = sources.find((s) => s.skills.length === 1 && s.skills[0] !== "learning")!;
+  await ore("skills", "archive", only.skills[0]!);
+  try {
+    await page.reload();
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await page.locator(".row").filter({ hasText: only.title }).first().click();
+    await page.locator(".doc-head").waitFor();
+    await page.keyboard.press("Meta+KeyN");
+    await box.getByLabel("Link, file path or text").waitFor();
+    const said = await box.locator(".add-skills").innerText();
+    const name = ((await ore("skills")) as { id: string; name: string }[]).find((k) => k.id === only.skills[0])!.name;
+    if (said.includes(name)) throw new Error(`Add starts with the archived skill: ${said}`);
+    await page.keyboard.press("Escape");
+  } finally {
+    await ore("skills", "archive", only.skills[0]!, "--undo");
+  }
 });

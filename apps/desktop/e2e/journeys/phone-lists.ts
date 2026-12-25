@@ -1965,13 +1965,16 @@ journey("phone: a skill's name being renamed keeps its size and place (F-new-pho
   await page.waitForTimeout(400);
   const size = (of: Locator) => of.evaluate((el) => getComputedStyle(el).fontSize);
   const goalAt = () => page.locator(".phone-full .skill-goal").evaluate((el) => Math.round(el.getBoundingClientRect().top));
-  const [was, at] = [await size(name), await goalAt()];
-  await tap(page, name);
   const field = page.locator(".phone-full .skill-name input");
-  await field.waitFor();
-  if ((await size(field)) !== was) throw new Error(`the skill's name is ${was}; renamed, it is typed at ${await size(field)}`);
-  if ((await goalAt()) !== at) throw new Error(`renaming moved the line under the name from ${at} to ${await goalAt()}`);
-  await fits44(page, ".phone-full .skill-name input", "the skill's name being renamed");
-  await page.keyboard.press("Escape");
-  await name.waitFor();
+  for (const t of [1, 28 / 17]) {
+    await page.evaluate((t) => document.documentElement.style.setProperty("--type", String(t)), t);
+    const [was, at] = [await size(name), await goalAt()];
+    await tap(page, name);
+    await field.waitFor();
+    if ((await size(field)) !== was) throw new Error(`the skill's name is ${was}; renamed, it is typed at ${await size(field)}`);
+    if ((await goalAt()) !== at) throw new Error(`at text ×${t.toFixed(2)} renaming moved the line under the name from ${at} to ${await goalAt()}`);
+    await fits44(page, ".phone-full .skill-name input", "the skill's name being renamed");
+    await page.keyboard.press("Escape");
+    await name.waitFor();
+  }
 }, "phone");

@@ -43,3 +43,19 @@ test("the recap offers Review only a skill's exercises when some are due, and no
   const due = (await recap(3)).find((c) => c.startsWith("Review only"));
   expect(due).toContain("3 due");
 });
+
+test("the recap keeps the keys when Review, its first choice, goes away with nothing due (F2300)", async () => {
+  let answer = (_: unknown) => {};
+  Object.assign(w, { __TAURI_INTERNALS__: { invoke: () => new Promise((r) => (answer = r)) } });
+  localStorage.clear();
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const skill = { id: "none-due", name: "Storytelling" } as Skill;
+  await act(async () => root.render(<TooltipProvider><RecallRecap skill={skill} run={newRun()} onReview={() => {}} onOpenSource={() => {}} onClose={() => {}} /></TooltipProvider>));
+  expect(document.activeElement?.textContent).toContain("Review only");
+  await act(async () => (answer({ skills: [{ skill: "none-due", due: 0 }], no_skill_due: 0 }), await Bun.sleep(5)));
+  expect(document.activeElement?.textContent).toBe("Back to the note");
+  await act(async () => root.unmount());
+  host.remove();
+});
