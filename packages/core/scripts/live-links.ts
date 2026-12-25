@@ -1,6 +1,7 @@
 // Real links of every kind people learn from, for the live import check (`bun run intake:live`). None is in the saved
 // corpora (packages/core/corpus/), so a run also meets pages Ore's fixes were never made against. Each is `address` or
-// `address least-words` (300 when left out); one under `refused` must be refused with a next step, never half-read.
+// `address least-words` (300 when left out); one under `refused` must be refused with a next step, never half-read, for the
+// reason written after it (its message says those words).
 
 export const LINKS: Record<string, string[]> = {
   Essay: [
@@ -248,19 +249,19 @@ export const LINKS: Record<string, string[]> = {
     "https://vimeo.com/22439234 1",
   ],
   refused: [
-    "https://openreview.net/forum?id=YicbFdNTTy",
-    "https://podcasts.apple.com/us/podcast/id1434243584",
-    "https://www.khanacademy.org/science/biology/gene-expression-central-dogma/transcription-of-dna-into-rna/a/overview-of-transcription",
-    "https://x.com/karpathy/status/1617979122625712128",
-    "https://www.reddit.com/r/explainlikeimfive/comments/1twlcet/eli5_when_you_delete_a_50gb_video_file_from_a/",
-    "https://www.quora.com/How-do-transistors-work",
-    "https://open.spotify.com/episode/4rOoJ6Egrf8K2IrywzwOMk",
-    "https://feeds.megaphone.fm/hubermanlab",
-    "https://www.youtube.com/playlist?list=PLAqhIrjkxbuWI23v9cThsA9GvCAUhRvKZ",
-    "https://www.nytimes.com/2014/10/05/magazine/better-ways-to-learn.html",
-    "https://www.instagram.com/p/CUbHfhpswxt/",
-    "https://chatgpt.com/share/67a5f0c2-0000-8000-0000-000000000000",
-    "https://paulgraham.com/this-page-does-not-exist.html",
-    "https://no-such-host.example/article",
+    "https://openreview.net/forum?id=YicbFdNTTy signed-in visitors",
+    "https://podcasts.apple.com/us/podcast/id1434243584 whole show, not one episode",
+    "https://www.khanacademy.org/science/biology/gene-expression-central-dogma/transcription-of-dna-into-rna/a/overview-of-transcription browser",
+    "https://x.com/karpathy/status/1617979122625712128 signed-in browsers",
+    "https://www.reddit.com/r/explainlikeimfive/comments/1twlcet/eli5_when_you_delete_a_50gb_video_file_from_a/ need a sign-in",
+    "https://www.quora.com/How-do-transistors-work browser",
+    "https://open.spotify.com/episode/4rOoJ6Egrf8K2IrywzwOMk Spotify episode",
+    "https://feeds.megaphone.fm/hubermanlab feed, not one episode",
+    "https://www.youtube.com/playlist?list=PLAqhIrjkxbuWI23v9cThsA9GvCAUhRvKZ playlist",
+    "https://www.nytimes.com/2014/10/05/magazine/better-ways-to-learn.html browser",
+    "https://www.instagram.com/p/CUbHfhpswxt/ browser",
+    "https://chatgpt.com/share/67a5f0c2-0000-8000-0000-000000000000 HTTP 404",
+    "https://paulgraham.com/this-page-does-not-exist.html home page, not the page it named",
+    "https://no-such-host.example/article Couldn’t reach",
   ],
 };

@@ -30,9 +30,10 @@ const plainPath = (s: string) => {
 };
 
 /** Whether a link was sent away from what it named: its last part named the page in words ("thinking-big" in
- *  /2010/02/18/thinking-big/) and the address it landed on keeps none of them, no deeper in the site (F2308: an old
+ *  /2010/02/18/thinking-big/) and the address it landed on keeps none of them, higher in the site (F2308: an old
  *  NASA article now redirects to a landing page, saved as the source). An id, one word (as likely a code: "AbCdEf"), a
- *  short link's own name for another site's page (tinyurl.com/learn-more) or a renamed slug that keeps a word passes. */
+ *  short link's own name for another site's page (tinyurl.com/learn-more), a renamed slug that keeps a word, or a page
+ *  as deep in the site as it was ("/docs/setup-ssh" to "/docs/installation") passes. */
 export function movedAway(asked: string, landed: string): boolean {
   if (!landed || landed === asked) return false;
   const a = new URL(asked), l = new URL(landed);
@@ -45,7 +46,7 @@ export function movedAway(asked: string, landed: string): boolean {
   if (!slug.length || !/[-_ ]/.test(last)) return false;
   if (parts(a).length === 1 && parts(l).length && a.host.replace(/^www\./, "") !== l.host.replace(/^www\./, "")) return false;
   const there = plainPath(l.pathname + l.search);
-  return !slug.some((w) => there.includes(w)) && parts(l).length <= parts(a).length;
+  return !slug.some((w) => there.includes(w)) && parts(l).length < parts(a).length;
 }
 
 const signedInOnly = (host: string) => `${host} only shows this page to signed-in visitors. Open it in your browser and ${FROM_TAB}, or paste its text here instead.`;
@@ -54,10 +55,14 @@ const signedInOnly = (host: string) => `${host} only shows this page to signed-i
 export function elsewhere(asked: string, landed: string): string | null {
   if (!URL.canParse(landed)) return null;
   const at = new URL(landed), from = new URL(asked);
-  const SIGN_IN = /\/(?:log-?in|sign-?in|sso)(?:[/.]|$)/i;
+  // The page's own name, or the part of the site it is in: a guide may have a chapter on it ("/docs/sso/how-it-works").
+  const SIGN_IN = /^\/(?:log-?in|sign-?in|sso)(?:[/.]|$)|\/(?:log-?in|sign-?in|sso)(?:\.\w+)?\/?$/i;
   if (SIGN_IN.test(at.pathname) && !SIGN_IN.test(from.pathname)) return signedInOnly(from.host);
-  if (!movedAway(asked, landed)) return null;
-  return `That link now leads to ${at.host}${at.pathname === "/" ? "" : at.pathname}, not the page it named. Find the page on the site, or an archived copy at web.archive.org, and add that link instead.`;
+  const site = (u: URL) => u.host.replace(/^www\./, "");
+  // The site's front page, unless he asked for it under another of its names ("/index.html", "/en") or it says which page to show.
+  const home = at.pathname === "/" && !at.search && site(at) === site(from) && !/^\/(?:(?:index|home|default)(?:\.\w+)?|[a-z]{2}(?:-[a-z]{2})?)?\/?$/i.test(from.pathname);
+  if (!home && !movedAway(asked, landed)) return null;
+  return `That link now leads to ${at.host}${at.pathname === "/" ? "’s home page" : at.pathname}, not the page it named. Find the page on the site, or an archived copy at web.archive.org, and add that link instead.`;
 }
 
 /** Where a page that is only a forwarding note sends the reader (`<meta http-equiv="refresh" content="0; url=…">`); none
@@ -70,6 +75,9 @@ export function forwardsTo(html: string, url: string): string | undefined {
   const at = URL.parse(to, url);
   return at && /^https?:$/.test(at.protocol) && at.href.replace(/#.*/, "") !== url.replace(/#.*/, "") ? at.href : undefined;
 }
+
+/** Who wrote a paper, as it is cited: "A", "A and B", or "A et al." past two. */
+export const byline = (names: string[]): string | undefined => (names.length > 2 ? `${names[0]} et al.` : names.join(" and ") || undefined);
 
 /** Below this many words a page is not something to read: a wall, a shell built in the browser. */
 export const MIN_WORDS = 50;

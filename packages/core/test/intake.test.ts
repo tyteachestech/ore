@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { cleanAuthor, cleanDate, cleanTitle, forwardsTo, movedAway, refusal, wordCount } from "../src/ingest/check.ts";
+import { cleanAuthor, cleanDate, cleanTitle, elsewhere, forwardsTo, movedAway, refusal, wordCount } from "../src/ingest/check.ts";
 import { addPageText, addSource, addTab, addText, arxivListing, audioOf, fillOwed, hasPageText, peekLink, redoPageText, reimportSource, undoPageText, undoReimport } from "../src/ingest/index.ts";
 import { addCourse, planCourse } from "../src/ingest/course.ts";
 import { courseLessons } from "../src/courses.ts";
@@ -34,9 +34,9 @@ import { ommlToTex } from "../src/ingest/omml.ts";
 import { pdfToDoc, SCAN_UNREAD } from "../src/ingest/pdf.ts";
 import { parseHTML } from "linkedom";
 import { chapterLines } from "../src/ai/recall.ts";
-import { srtToVtt, vttToBody } from "../src/ingest/youtube.ts";
+import { srtToVtt, videoError, vttToBody } from "../src/ingest/youtube.ts";
 import { strFromU8, strToU8, unzlibSync, unzipSync, zipSync } from "fflate";
-import { liveLinks } from "../src/ingest/epub.ts";
+import { epubToDoc, liveLinks } from "../src/ingest/epub.ts";
 import { tempLibrary } from "./helpers.ts";
 import { paths } from "../src/library.ts";
 
@@ -5141,6 +5141,158 @@ describe("import rules stop where they should", () => {
   test("a podcast's front page with one player is not its episode", () => {
     expect(pageAudio(page("The show", `<div class="powerpress_player"><audio><source src="https://media.show.example/9.mp3" /></audio></div>`), "https://show.example/")).toBeUndefined();
   });
+
+  test("a page's data gives the text only of the article he asked for", async () => {
+    const article = (about: string) => `## Why ${about}\n\n${`A long account of ${about} that runs to many lines and says a good deal. `.repeat(20)}\n\n## How ${about}\n\n${`More about ${about}, one step after another until the end. `.repeat(20)}`;
+    const sent = (slug: string, text: string) => `<script>self.__next_f.push([1,${JSON.stringify(`1a:T${new TextEncoder().encode(text).length.toString(16)},${text}\n2b:{"post":{"slug":"${slug}","title":"${slug}","content":"$1a"}}`)}])</script>`;
+    const post = (script: string) => htmlToDoc(page("A short note", `<main><article><h1>A short note</h1>${prose("one small thing", 4)}</article>${script}</main>`), "https://notes.example/a-short-note");
+    expect((await post(sent("another-story", article("otters")))).markdown).toContain("Paragraph 4 about one small thing");
+    expect((await post(sent("another-story", article("otters")))).markdown).not.toContain("otters");
+    expect((await post(sent("a-short-note", article("otters")))).markdown).toContain("## How otters");
+    // An old link sent on to the page's new address still names it by its title.
+    const moved = sent("a-short-note-2", article("otters")).replace('\\"title\\":\\"a-short-note-2\\"', '\\"title\\":\\"A short note\\"');
+    expect((await post(moved)).markdown).toContain("## How otters");
+  });
+
+  test("a chart with a series the file saved no numbers for says so, and one in a 1904 workbook has its own dates", async () => {
+    const pts = (values: (string | number)[]) => values.map((v, idx) => `<c:pt idx="${idx}"><c:v>${v}</c:v></c:pt>`).join("");
+    const cache = (tag: string, values: number[], code = "General") => `<c:${tag}><c:numRef><c:f>S!A1</c:f><c:numCache><c:formatCode>${code}</c:formatCode>${pts(values)}</c:numCache></c:numRef></c:${tag}>`;
+    const chart = (series: string, head = "") => officeChart(`<c:chartSpace>${head}<c:chart><c:title><c:tx><a:t>Yearly rain</a:t></c:tx></c:title><c:plotArea><c:lineChart>${series}</c:lineChart></c:plotArea></c:chart></c:chartSpace>`);
+    const half = await chart(`<c:ser>${cache("val", [1, 5])}</c:ser><c:ser><c:val><c:numRef><c:f>S!B1:B2</c:f></c:numRef></c:val></c:ser>`);
+    expect(half.asset).toBeUndefined();
+    expect(half.markdown).toBe("*A chart was here: Yearly rain. Open the original to see it.*");
+    const old = await chart(`<c:ser>${cache("cat", [43830, 43861], "mmm yyyy")}${cache("val", [1, 5])}</c:ser>`, `<c:date1904 val="1"/>`);
+    expect(new TextDecoder().decode(old.asset!.data)).toContain("2024-02");
+  });
+
+  test("a PDF drawn as a web page marks the figures and picture pages it can't bring", async () => {
+    const line = (y: number, text: string) => `<div class="t m0 x0 h1 y${y} ff1 fs0 fc0">${text}</div>`;
+    const css = `.x0{left:100px;}${[0, 1, 2, 3, 4, 5].map((n) => `.y${n}{bottom:${700 - n * 40}px;}`).join("")}.fs0{font-size:12px;}`;
+    const sheet = (n: number, words: string[]) => `<div id="pf${n}" class="pf"><div class="pc"><img class="bi x0 y0" src="bg${n}.png"/>${words.map((w, i) => line(i, w)).join("")}</div></div>`;
+    const text = (n: number) => [1, 2, 3, 4, 5].map((i) => `Page ${n} says its line number ${i} in words of its own, as the others do.`);
+    const doc = await htmlToDoc(page("", [sheet(1, text(1)), sheet(2, [...text(2), "Figure 1.2: Each layer reads the one below it."]), sheet(3, []), sheet(4, text(4)), sheet(5, text(5)), sheet(6, text(6))].join(""), `<meta name="generator" content="pdf2htmlEX"/><style>${css}</style>`), "https://book.example/intro.html");
+    expect(doc.markdown).toContain("[missing figure: it is in the original]\n\nFigure 1.2: Each layer reads the one below it.");
+    expect(doc.markdown).toMatch(/Figure 1\.2:.*\n\n\[missing figure: page 3 is a picture, in the original\]\n\nPage 4 says/);
+    expect(doc.markdown.match(/\[missing figure/g)).toHaveLength(2);
+  });
+
+  test("a link that leads to the site's front page is refused however it is sent, and a renamed page is not", () => {
+    expect(elsewhere("https://news.example/story/12345", "https://news.example/")).toMatch(/now leads to news\.example’s home page.*add that link instead/);
+    for (const [asked, landed] of [
+      ["https://news.example/index.html", "https://news.example/"],
+      ["https://news.example/en", "https://news.example/"],
+      ["https://news.example/story/12345", "https://news.example/?p=12345"],
+      ["https://docs.example/docs/setup-ssh", "https://docs.example/docs/installation"],
+      ["https://docs.example/docs/single-logon", "https://docs.example/docs/sso/how-it-works"],
+    ] as const) expect(elsewhere(asked, landed)).toBeNull();
+    for (const wall of ["/login", "/accounts/login/", "/login/oauth?next=/a", "/signin.php", "/sso/saml"]) expect(elsewhere("https://news.example/story/12345", `https://news.example${wall}`)).toContain("signed-in visitors");
+  });
+
+  test("a tutorial that is mostly one long program keeps its code block and its prose", async () => {
+    const code = Array.from({ length: 40 }, (_, i) => `const step${i} = await run(${i}); // step ${i}`).join("\n");
+    const doc = await htmlToDoc(page("One long script", `<article><h1>One long script</h1><p>Run this.</p><pre><code class="language-js">${code}</code></pre></article>`), "https://code.example/script");
+    expect(doc.markdown).toContain("Run this.");
+    expect(doc.markdown).toMatch(/```js\nconst step0/);
+  });
+
+  test("a phrase in another script stays in its sentence", () => {
+    const read = (body: string) => {
+      const book = zipSync({
+        "META-INF/container.xml": strToU8(`<container><rootfiles><rootfile full-path="c.opf"/></rootfiles></container>`),
+        "c.opf": strToU8(`<package><metadata><dc:title>会話</dc:title></metadata><manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/></spine></package>`),
+        "a.xhtml": strToU8(`<html xmlns="http://www.w3.org/1999/xhtml"><head><title>t</title></head><body>${body}</body></html>`),
+      });
+      return epubToDoc(book).body;
+    };
+    expect(read(`<p>彼は<span lang="en">how are you</span>と言って、部屋を出ていった。</p>`)).toContain("彼はhow are youと言って、部屋を出ていった。");
+  });
+
+  test("a sidebar's podcast player does not make an article an episode, nor a donation clip the episode", () => {
+    const player = `<div class="powerpress_player"><audio><source src="https://media.show.example/9.mp3" /></audio></div>`;
+    expect(pageAudio(page("An essay", `<article>${prose("rivers")}</article><aside class="sidebar">${player}</aside>`), "https://show.example/an-essay/")).toBeUndefined();
+    expect(pageAudio(page("An essay", `<article>${prose("rivers")}</article><div class="widget-area">${player}</div>`), "https://show.example/an-essay/")).toBeUndefined();
+    // 99% Invisible (2026-12-25): a 16-second thank-you clip was the only <audio>; the recording is the page's own download.
+    const thanks = `<audio id="donate-audio" src="https://show.example/uploads/only-if-you-give.mp3"></audio>`;
+    expect(pageAudio(page("The namesake", `<article>${prose("names")}</article>${thanks}`), "https://show.example/episode/the-namesake/")).toBeUndefined();
+    expect(pageAudio(page("The namesake", `<article><a class="download" href="/episode/the-namesake/download">Download</a><a class="download" href="/episode/another/download">Download</a></article>${thanks}`), "https://show.example/episode/the-namesake/")).toBe("https://show.example/episode/the-namesake/download");
+  });
+
+  test("a video file is heard in the language it names, not its file name's", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "ore-lang-"));
+    const box = (type: string, ...inside: Uint8Array[]) => {
+      const body = Buffer.concat(inside);
+      const head = Buffer.alloc(8);
+      head.writeUInt32BE(body.length + 8);
+      head.write(type, 4, "latin1");
+      return Buffer.concat([head, body]);
+    };
+    const mdhd = Buffer.alloc(24);
+    // "spa": three letters of five bits each.
+    mdhd.writeUInt16BE((("s".charCodeAt(0) - 0x60) << 10) | (("p".charCodeAt(0) - 0x60) << 5) | ("a".charCodeAt(0) - 0x60), 20);
+    const hdlr = Buffer.alloc(24);
+    hdlr.write("soun", 8, "latin1");
+    const video = join(dir, "記憶のしくみ.mp4");
+    writeFileSync(video, Buffer.concat([box("ftyp", Buffer.from("isom0000")), box("moov", box("trak", box("mdia", box("mdhd", mdhd), box("hdlr", hdlr))))]));
+    const bin = join(dir, "transcribe");
+    writeFileSync(bin, `#!/bin/sh\necho "$2" > '${join(dir, "language")}'\nprintf 'WEBVTT\\n\\n00:00:00.000 --> 00:00:04.000\\nHola a todos.\\n'\n`, { mode: 0o755 });
+    const was = process.env.ORE_TRANSCRIBE;
+    process.env.ORE_TRANSCRIBE = bin;
+    try {
+      const heard = async (opts = {}) => {
+        await addSource(await tempLibrary(), video, opts);
+        return readFileSync(join(dir, "language"), "utf8").trim();
+      };
+      expect(await heard()).toBe("es");
+      expect(await heard({ language: "fr" })).toBe("fr");
+    } finally {
+      if (was === undefined) delete process.env.ORE_TRANSCRIBE;
+      else process.env.ORE_TRANSCRIBE = was;
+    }
+  });
+
+  test("a README's link named by code is made whole, and one shown in code is left", () => {
+    const base = "https://raw.githubusercontent.com/a/b/HEAD/README.md";
+    expect(absolutize("See [`api`](docs/api.md), [the *`cli`*](docs/cli.md \"CLI\") and `[x](y.md)`.\n\n[![Build `ok`](img/ok.svg)](docs/ci.md)", base)).toBe(
+      "See [`api`](https://github.com/a/b/blob/HEAD/docs/api.md), [the *`cli`*](https://github.com/a/b/blob/HEAD/docs/cli.md \"CLI\") and `[x](y.md)`.\n\n[![Build `ok`](https://raw.githubusercontent.com/a/b/HEAD/img/ok.svg)](https://github.com/a/b/blob/HEAD/docs/ci.md)",
+    );
+  });
+
+  test("a frame set inside an HTML paragraph is a link, not its Markdown spelled out", async () => {
+    expect(await markdownFile(`# Demo\n\n<p align="center">Try it: <iframe src="https://a.example/x_y" title="The demo"></iframe></p>\n`)).toContain("Try it: [The demo](https://a.example/x_y)");
+  });
+
+  test("a row that holds only a demo or a drawing stays in a one-column table", async () => {
+    const doc = await read(`<table><tr><td>First, the setup.</td></tr><tr><td><iframe src="https://demo.example/a" title="The demo"></iframe></td></tr><tr><td><svg width="300" height="200" viewBox="0 0 300 200"><rect width="200" height="90"/><text x="5" y="20">Flow</text></svg></td></tr></table>${prose("tables")}`);
+    expect(doc.markdown).toContain("[The demo](https://demo.example/a)");
+    expect(doc.markdown).toMatch(/!\[\]\(assets\/[^)]+\.svg\)/);
+  });
+
+  test("a reply's heading named for a language stays above its code", () => {
+    const { document } = parseHTML(`<div class="standard-markdown"><section><h2>Python</h2><div><div>python</div><pre><code class="language-python">print(1)</code></pre></div></section><pre><code class="language-">plain</code></pre></div>`);
+    const md = replyMarkdown(document.querySelector(".standard-markdown") as unknown as Parameters<typeof replyMarkdown>[0]);
+    expect(md).toMatch(/^#+ Python$/m);
+    expect(md).not.toMatch(/^python$/m);
+    expect(md).toContain("plain");
+  });
+
+  test("two prices on two lines are not a formula, and one broken over a line is", async () => {
+    const doc = await read(`<p>He paid $10 for milk.\nThe tag says US$ on the back.</p><p>So $a_1 +\nb_1$ holds.</p>${prose("prices")}`);
+    expect(doc.markdown).not.toContain("$$10");
+    expect(doc.markdown).toContain("$$a_1 + b_1$$");
+  });
+
+  test("a site that asks for a second is asked again, once", async () => {
+    let asked = 0;
+    globalThis.fetch = (async () => (++asked === 1 ? new Response("Too many requests", { status: 429, headers: { "retry-after": "1" } }) : new Response(page("Memory", `<article><h1>Memory</h1>${prose("memory")}</article>`), { headers: { "content-type": HTML } }))) as unknown as typeof fetch;
+    expect((await addSource(await tempLibrary(), "https://wiki.example/memory")).body).toContain("Paragraph 6 about memory");
+    // A long wait is told, not sat through.
+    globalThis.fetch = (async () => new Response("Too many requests", { status: 429, headers: { "retry-after": "600" } })) as unknown as typeof fetch;
+    await expect(addSource(await tempLibrary(), "https://wiki.example/learning")).rejects.toThrow(/too many requests right now/);
+  });
+
+  test("a video site that turns the downloader away says so, not to upgrade it", () => {
+    expect(videoError("ERROR: [vimeo] 22439234: Unable to download webpage: HTTP Error 403: Forbidden")).toMatch(/wouldn’t let Ore in \(HTTP 403\).*paste it here instead/);
+  });
 });
 
 // What the live check of 218 real links found (2026-12-25): each page's shape, its words written for Ore.
@@ -5201,7 +5353,7 @@ describe("shapes the live check found", () => {
 
   test("an article sent only as the page's data comes in, its code and lists whole", async () => {
     const article = `## Step 1 — Log in\n\nLog in as the root user with the password you were sent.\n\n\`\`\`\nssh root@your_server_ip\n\`\`\`\n\n${"Each step leaves the server a little safer than the one before it, so take them in order. ".repeat(12)}\n\n## Step 2 — Add a user\n\n- Pick a name\n- Give it a password\n\n${"A daily account keeps one wrong command from breaking the whole machine. ".repeat(12)}`;
-    const row = `1a:T${new TextEncoder().encode(article).length.toString(16)},${article}`;
+    const row = `1a:T${new TextEncoder().encode(article).length.toString(16)},${article}2b:{"tutorial":{"slug":"server","content":"$1a"}}`;
     const doc = await htmlToDoc(page("Server Setup", `<main><h1>Server Setup</h1><p>By Ada Reed. This guide sets up a new server in two steps, and it takes about ten minutes from start to end.</p><p>${"The introduction says what the server is for and who should follow along. ".repeat(4)}</p></main><script>self.__next_f.push([1,${JSON.stringify(row)}])</script>`), "https://guides.example/server");
     expect(doc.markdown).toContain("## Step 1 — Log in");
     expect(doc.markdown).toContain("```\nssh root@your_server_ip\n```");

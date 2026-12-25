@@ -1,12 +1,12 @@
 import { Readability } from "@mozilla/readability";
-import { inlineMath } from "./inline-math.ts";
+import { inlineMath, priced } from "./inline-math.ts";
 export { inlineMath };
 import { Defuddle } from "defuddle/node";
 import { parseHTML } from "linkedom";
 import type { Asset } from "../items.ts";
 import { assetName, MAX_IMAGE, MAX_TOTAL } from "./assets.ts";
 import { chartLinks, drawCharts, HELD } from "./charts.ts";
-import { cleanAuthor, cleanDate, escapeMarkdown, flattenRuby, FROM_TAB, raised } from "./check.ts";
+import { byline, cleanAuthor, cleanDate, escapeMarkdown, flattenRuby, FROM_TAB, raised } from "./check.ts";
 import { frameLinks, htmlToMarkdown, td, unlinkFileNames } from "./markdown.ts";
 import { pdfPage } from "./pdf-page.ts";
 import { plainText } from "./plain.ts";
@@ -382,7 +382,7 @@ function flatTables(document: Document) {
         const id = tr.id || cell?.id;
         if (id) line.id = id;
         return line;
-      }).filter((p) => p.textContent?.trim() || p.querySelector("img"));
+      }).filter((p) => p.textContent?.trim() || p.querySelector("img, svg, iframe, video, audio, math"));
       const caption = document.createElement("p");
       caption.append(...(table.querySelector("caption")?.childNodes ?? []));
       table.replaceWith(...(caption.textContent?.trim() ? [caption] : []), ...lines);
@@ -570,9 +570,6 @@ function paperAuthors(doc: Document): string | undefined {
   return byline(names);
 }
 
-/** Who wrote a paper, as it is cited: "A", "A and B", or "A et al." past two. */
-const byline = (names: string[]): string | undefined => (names.length > 2 ? `${names[0]} et al.` : names.join(" and ") || undefined);
-
 /** The authors and date of a page built on Distill's template (FineWeb's and other articles in Hugging Face Spaces):
  *  its script writes them on the page from a JSON block, so the HTML shows neither. */
 function distillFront(doc: Document): { author?: string; published?: string } {
@@ -667,7 +664,7 @@ function texMarks(doc: Document) {
   walk(doc.body);
   for (const node of nodes) {
     const text = node.textContent!;
-    const found = [...text.matchAll(TEX)].filter((m) => !WORDS.test(m.slice(3).find((g) => g !== undefined) ?? ""));
+    const found = [...text.matchAll(TEX)].filter((m) => !WORDS.test(m.slice(3).find((g) => g !== undefined) ?? "") && !priced(m.at(-1) ?? ""));
     if (!found.length) continue;
     let at = 0;
     for (const m of found) {
@@ -1153,6 +1150,8 @@ function prePage(html: string, url: string): WebDoc | undefined {
   if (!/<pre\b/i.test(html)) return undefined;
   const { document } = parseHTML(html);
   const pres = [...document.querySelectorAll("pre")].filter((p) => !p.parentElement?.closest("pre"));
+  // A block marked with its language is code, however much of the page it is.
+  if (document.querySelector("pre[class*=language-], pre[class*=highlight], pre.sourceCode, pre code[class*=language-], pre code.hljs")) return undefined;
   const size = (el?: Element | null) => (el?.textContent ?? "").replace(/\s+/g, " ").length;
   const inPre = pres.reduce((n, p) => n + size(p), 0);
   // Its scripts are not its text: they hid that a page is all one memo (datatracker's RFCs, saved as 96 blocks of code).
@@ -1171,10 +1170,14 @@ function prePage(html: string, url: string): WebDoc | undefined {
 }
 
 /** An article a Next.js page sends only in its script's data, for the browser to draw (DigitalOcean's tutorials: the page
- *  itself held the site's promotions, which were saved in its place): the longest text there, when it is Markdown with
- *  an outline and none of it is on the page. */
-function sentArticle(html: string): string | undefined {
+ *  itself held the site's promotions, which were saved in its place): the longest text the data files under this page's
+ *  own name, when it is Markdown with an outline and none of it is on the page. */
+function sentArticle(html: string, url: string): string | undefined {
   if (!html.includes("self.__next_f.push")) return undefined;
+  // An old link may have been sent on to the page's new address, so its title says which article it is too.
+  const slug = URL.parse(url)?.pathname.split("/").filter(Boolean).at(-1);
+  const titled = html.match(/<title[^>]*>([^<]+)/i)?.[1]?.trim() ?? "";
+  const named = (near: string) => (!!slug && near.includes(`"${slug}"`)) || [...near.matchAll(/"title":"((?:[^"\\]|\\.){6,})"/g)].some((m) => titled.startsWith(m[1]!));
   let data = "";
   for (const m of html.matchAll(/self\.__next_f\.push\((\[1,"(?:[^"\\]|\\.)*"\])\)/g)) {
     try {
@@ -1184,11 +1187,14 @@ function sentArticle(html: string): string | undefined {
   // A long text is a row of its own: its number, "T", its size in bytes, a comma.
   const utf8 = new TextEncoder(), bytes = utf8.encode(data);
   let best = "", read = 0, at = 0;
-  for (const m of data.matchAll(/(?:^|\n|(?<=[\]}"]))[0-9a-f]+:T([0-9a-f]+),/g)) {
+  for (const m of data.matchAll(/(?:^|\n|(?<=[\]}"]))([0-9a-f]+):T([0-9a-f]+),/g)) {
     const start = m.index! + m[0].length;
     at += utf8.encode(data.slice(read, start)).length;
     read = start;
-    const text = new TextDecoder().decode(bytes.subarray(at, at + parseInt(m[1]!, 16)));
+    const text = new TextDecoder().decode(bytes.subarray(at, at + parseInt(m[2]!, 16)));
+    // Another article's text (the next one to read) is there too: this page's is named beside it.
+    const used = data.indexOf(`"$${m[1]}"`);
+    if (used < 0 || !named(data.slice(Math.max(0, used - 2000), used + 500))) continue;
     if (text.length > best.length) best = text;
   }
   if (best.length < 1500 || (best.match(/^#{1,4} \S/gm) ?? []).length < 2 || /^\s*[<{[]/.test(best)) return undefined;
@@ -1309,7 +1315,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
       if (plainLength(again.content) > plainLength(first) * 2) r = { ...again, content: plainLength(first) > 200 && !again.content.includes(first.slice(0, 80)) ? `${first}\n\n${again.content}` : again.content };
     }
     // A page that holds its article may send others beside it (ai-2027.com's supplements).
-    const data = sentArticle(html);
+    const data = sentArticle(html, url);
     const sent = data && plainLength(data) > plainLength(r.content) * 2 ? data : undefined;
     const markdown = sent ? htmlToMarkdown(inlineMath(sent)) : strayMarks(chartLinks(inlineMath(cellBreaks(htmlTables(r.content.trim())))));
     if (markdown.length > (sequence || lecture ? 0 : min)) {

@@ -20,11 +20,11 @@ import { createFiledItem, fileItemSkills, type ImportFiling } from "../skills.ts
 import { localImageSaves, saveImages, withImages } from "./assets.ts";
 import { recordEnd } from "../cut.ts";
 import { chapterLines } from "../ai/recall.ts";
-import { BOT, cleanAuthor, cleanDate, elsewhere, forwardsTo, FROM_TAB, refusal, unanswered, wordCount } from "./check.ts";
+import { BOT, byline, cleanAuthor, cleanDate, elsewhere, forwardsTo, FROM_TAB, refusal, unanswered, wordCount } from "./check.ts";
 import { academyVideo, isCourseUrl, lessonDraft, planCourse, type CourseLesson } from "./course.ts";
 import { dropTitle, hasText, pageDraft } from "./page.ts";
 import type { Tab } from "./tab.ts";
-import { languageTag, scriptLanguage } from "./language.ts";
+import { languageTag, scriptLanguage, soundLanguage } from "./language.ts";
 import { makeThumbnail, pageImage, prepareWebPicture } from "./thumbnail.ts";
 import { fetchYoutube, isYoutubeUrl, owedVideo, ytDlp, srtToVtt, vttToBody, vttWords, youtubeId } from "./youtube.ts";
 export { courseCoverFile, epubCover, makeCourseCover, makeThumbnail, pageImage, thumbnailFile } from "./thumbnail.ts";
@@ -444,9 +444,7 @@ function kindOf(name: string, ctype = ""): string | null {
 function forwarded(html: string, at: string, asked: string): string | undefined {
   const next = forwardsTo(html, at);
   if (!next) return undefined;
-  const to = new URL(next), from = new URL(asked);
-  const home = to.pathname === "/" && from.pathname !== "/" && to.host === from.host;
-  const away = elsewhere(asked, next) ?? (home ? `That link now leads to ${to.host}’s home page, not the page it named. Find the page on the site, or an archived copy at web.archive.org, and add that link instead.` : null);
+  const away = elsewhere(asked, next);
   if (away) throw new Error(away);
   return next;
 }
@@ -597,10 +595,17 @@ export async function readCapped(res: Response, onProgress?: (got: number, of: n
  *  it waits and an archived page looked up, so they get longer. */
 const answerMs = (host: string) => Number(process.env.ORE_ANSWER_MS) || (/^(?:docs\.google\.com|(?:web\.)?archive\.org)$/.test(host) ? 120_000 : 30_000);
 
-async function get(url: string, host: string): Promise<Response> {
+async function get(url: string, host: string, again = true): Promise<Response> {
   const quiet = new AbortController();
   const timer = setTimeout(() => quiet.abort(new DOMException("No answer", "TimeoutError")), answerMs(new URL(url).host));
   const res = await fetch(url, { headers: { "user-agent": UA }, redirect: "follow", signal: quiet.signal }).catch(unanswered(host)).finally(() => clearTimeout(timer));
+  // A site that asks for a moment gets it, once: Wikipedia does by the third page added in a row.
+  const wait = res.status === 429 && again ? Number(res.headers.get("retry-after") || NaN) : NaN;
+  if (wait <= 10) {
+    await res.body?.cancel();
+    await new Promise((done) => setTimeout(done, wait * 1000));
+    return get(url, host, false);
+  }
   if (!res.ok) {
     // A refusal page says why: archive.today answers every app with a CAPTCHA under HTTP 429, which
     // waiting won't fix; a real 429 is a rate limit that will.
@@ -663,7 +668,7 @@ async function fromFile(path: string, opts: AddOptions, input = path): Promise<N
     // A lecture recording or a downloaded course video: heard from its sound where it lies, never
     // read into memory, so no size limit (D122). The video is the original, copied in beside its transcript
     // (Tyler 2026-11-27: one added from the inbox was deleted with only its transcript kept).
-    const vtt = await (await import("./audio.ts")).transcribeFile(path, opts.onProgress, scriptLanguage(fileStem(path)));
+    const vtt = await (await import("./audio.ts")).transcribeFile(path, opts.onProgress, opts.language ?? soundLanguage(path) ?? scriptLanguage(fileStem(path)));
     return { type: "article", title: fileStem(path), body: vttToBody(vtt), source: { ext, file: path }, transcript: vtt };
   }
   if (stat.size > MAX_BYTES) throw new Error(tooBig());
@@ -730,7 +735,7 @@ export async function arxivListing(url: string, draft: NewItem): Promise<NewItem
   const xmlText = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&apos;|&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
   const names = [...entry.matchAll(/<author>\s*<name>([^<]+)<\/name>/g)].map((m) => xmlText(m[1]!)).filter(Boolean);
   const published = entry.match(/<published>([^<]+)<\/published>/)?.[1]?.trim();
-  const author = names.length === 1 ? names[0] : names.length === 2 ? names.join(" and ") : names.length ? `${names[0]} et al.` : undefined;
+  const author = byline(names);
   const title = xmlText(entry.match(/<title>([^<]+)<\/title>/)?.[1] ?? "") || undefined;
   return { ...draft, title: stamp && title ? title : draft.title, author: draft.author ?? author, published: draft.published ?? published };
 }

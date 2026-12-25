@@ -150,7 +150,7 @@ export async function xlsxToDoc(data: Uint8Array): Promise<SheetDoc> {
       const chart = of(/<chart\b[^>]*\br:id="([^"]+)"/);
       const picture = of(/<blip\b[^>]*\br:embed="([^"]+)"/);
       if (chart) {
-        const c = await officeChart(read(chart));
+        const c = await officeChart(read(chart), epoch);
         if (c.asset) assets.set(c.asset.name, c.asset);
         out.push(c.markdown);
       } else if (picture && files[picture]) {

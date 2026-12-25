@@ -60,10 +60,24 @@ export function absolutize(md: string, base: string): string {
       return href;
     }
   };
+  // Where each link's and picture's address stands, last first. Read from the text's own structure: a link may be
+  // named by code ("[`api`](docs/api.md)") or by a picture.
+  const { fromMarkdown } = require("mdast-util-from-markdown") as typeof import("mdast-util-from-markdown");
+  type Node = { type: string; children?: Node[]; position?: { start: { offset?: number }; end: { offset?: number } } };
+  const found: { at: number; href: string; against: string }[] = [];
+  const walk = (n: Node) => {
+    if (n.type === "link" || n.type === "image") {
+      const from = n.children?.at(-1)?.position?.end.offset ?? n.position!.start.offset!;
+      const text = md.slice(from, n.position!.end.offset!);
+      const m = n.type === "link" ? text.match(/^(\]\(\s*<?)([^)\s>]+)/) : text.match(/^(!\[(?:\\.|`[^`]*`|[^\]\\])*\]\(\s*<?)([^)\s>]+)/);
+      if (m) found.push({ at: from + m[1]!.length, href: m[2]!, against: n.type === "link" ? page : base });
+    }
+    n.children?.forEach(walk);
+  };
+  walk(fromMarkdown(md));
+  for (const { at, href, against } of found.sort((a, b) => b.at - a.at)) md = md.slice(0, at) + resolve(href, against) + md.slice(at + href.length);
   return outsideCode(md, (text) =>
     text
-      .replace(/(!\[(?:\\.|[^\]\\])*\]\()([^)\s]+)/g, (_, pre, href) => pre + resolve(href, base))
-      .replace(/((?:^|[^!])\[[^\]]*\]\()([^)\s]+)/g, (_, pre, href) => pre + resolve(href, page))
       .replace(/(<img\b[^>]*\bsrc=["'])([^"']+)/gi, (_, pre, href) => pre + resolve(href, base))
       .replace(/(<a\b[^>]*\bhref=["'])([^"']+)/gi, (_, pre, href) => pre + resolve(href, page)),
   );

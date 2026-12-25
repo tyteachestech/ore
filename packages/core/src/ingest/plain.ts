@@ -4,6 +4,8 @@
 // page's running head and foot, a drawing made of spaces. Only layout that says so is read; text that already
 // has Markdown's own headings or fences is left exactly as written.
 
+import { byline } from "./check.ts";
+
 /** A real Roman numeral, in capitals or small letters throughout: "I", "xiv", never "did" or "mild". */
 const ROMAN = "(?=[IVXLCDM])M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})|(?=[ivxlcdm])m{0,3}(?:cm|cd|d?c{0,3})(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})";
 const WORDS = "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty\\S*|thirty\\S*|forty\\S*|fifty\\S*|the (?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last)";
@@ -47,7 +49,7 @@ function standardHead(block = "", under = ""): { title?: string; author?: string
   const title = under.split("\n");
   return {
     title: title.length <= 3 && title.every((l) => /^ {4,}\S/.test(l)) ? flat(under) : undefined,
-    author: names.length > 2 ? `${names[0]} et al.` : names.join(" and ") || undefined,
+    author: byline(names),
     published: Number.isNaN(at) ? undefined : new Date(at).toISOString().slice(0, /^\d/.test(month!) ? 10 : 7),
   };
 }

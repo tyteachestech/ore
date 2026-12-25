@@ -1,4 +1,5 @@
 import { parseHTML } from "linkedom";
+import { outsideCode } from "./check.ts";
 import { td } from "./markdown.ts";
 
 // A Notion page as the browser rendered it (D96, D122): Notion builds its pages from div blocks
@@ -116,8 +117,6 @@ function asHeading(message: El): string {
   if (first.length <= 120) return first;
   return `${first.slice(0, 120).replace(/\s+\S*$/, "")}…`;
 }
-/** `f` on the Markdown outside its fenced code, which is kept as written. */
-const outsideCode = (md: string, f: (text: string) => string) => md.split(/(^(?:```|~~~)[\s\S]*?^(?:```|~~~).*$)/m).map((part, i) => (i % 2 ? part : f(part))).join("");
 /** A reply's prose as the library writes it: a list's marker one space from its text (Turndown pads it to four
  *  columns), and its own headings two levels down, under the question it answers. */
 export const replyMarkdown = (prose: El) => {
@@ -125,10 +124,11 @@ export const replyMarkdown = (prose: El) => {
   // Copy button and the name of its language over it are the page's, not the code's.
   for (const n of [...prose.querySelectorAll(".katex-html, button")]) n.remove();
   for (const code of prose.querySelectorAll("pre code[class*=language-]") as unknown as El[]) {
-    const lang = code.className.match(/language-(\S+)/)![1]!;
-    // Only in the block's own box: the reply's words may be the language's name too ("**Python**" over it in a list).
+    const lang = code.className.match(/language-(\S+)/)?.[1];
+    if (!lang) continue;
+    // Only in the block's own box: the reply's words may be the language's name too ("**Python**" over it in a list, a heading).
     for (let box = code.parentElement; box?.parentElement && box.parentElement !== prose && !/^(?:LI|UL|OL|BLOCKQUOTE|TD|TH)$/.test(box.parentElement.tagName); box = box.parentElement)
-      for (const n of [...box.parentElement.children]) if (n !== box && oneLine(n.textContent ?? "").toLowerCase() === lang) n.remove();
+      for (const n of [...box.parentElement.children]) if (n !== box && !/^(?:H[1-6]|P)$/.test(n.tagName) && oneLine(n.textContent ?? "").toLowerCase() === lang) n.remove();
   }
   return outsideCode(td.turndown(prose as unknown as HTMLElement).trim(), (text) => text.replace(/^(\s*(?:-|\d+\.)) {2,}/gm, "$1 ").replace(/^(#{1,6})(?= )/gm, (h) => "#".repeat(Math.min(6, h.length + 2))));
 };

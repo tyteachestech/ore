@@ -139,15 +139,15 @@ export function htmlBlocksToMarkdown(md: string, before: (html: string) => strin
 
 const attr = (tag: string, name: string) => tag.match(new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, "i"))?.slice(1).find((v) => v !== undefined)?.replace(/&amp;/g, "&").replace(/&quot;/g, '"').trim() ?? "";
 /** Another page set in this one (a simulation, a chart) as a link to it where it stood: the reader shows no raw HTML, so
- *  "Try toggling the green checkbox" had nothing above it. */
-export const frameLinks = (md: string): string =>
+ *  "Try toggling the green checkbox" had nothing above it. `keep` holds the link back from what reads the text next. */
+export const frameLinks = (md: string, keep = (link: string) => link): string =>
   !/<iframe\b/i.test(md) ? md : outsideCode(md, (s) =>
     // One named in a sentence (`\<iframe>`) is a word; one written without its end stops at its own tag.
     s.replace(/(?<!\\)<iframe\b[^>]*\bsrc\s*=[^>]*>(?:(?<!\/>)(?:(?!<iframe\b|\n\s*\n)[\s\S])*?<\/iframe>)?/gi, (tag) => {
       const src = attr(tag, "src").replace(/ /g, "%20").replace(/\(/g, "%28").replace(/\)/g, "%29");
       const page = URL.parse(src);
       if (!page || !/^https?:$/.test(page.protocol)) return "";
-      return `[${attr(tag, "title").replace(/[[\]\n]/g, " ").trim() || `Interactive on ${page.hostname.replace(/^www\./, "")}`}](${src})`;
+      return keep(`[${attr(tag, "title").replace(/[[\]\n]/g, " ").trim() || `Interactive on ${page.hostname.replace(/^www\./, "")}`}](${src})`);
     }));
 
 /** The pictures a Markdown file writes as HTML (a README centring its diagrams: `<p align="center"><img src="…">`) as
@@ -155,13 +155,14 @@ export const frameLinks = (md: string): string =>
  *  missing without a word. Code is left as written. */
 export function htmlToMarkdown(md: string): string {
   const pictures: string[] = [];
+  const hold = (md: string) => `ORE0PICTURE${pictures.push(md) - 1}ORE0`;
   const held = outsideCode(md, (s) =>
     s.replace(/<img\b[^>]*>/gi, (tag) => {
       const src = attr(tag, "src").replace(/ /g, "%20").replace(/\(/g, "%28").replace(/\)/g, "%29");
-      return src ? `ORE0PICTURE${pictures.push(`![${attr(tag, "alt").replace(/[[\]\n]/g, " ")}](${src})`) - 1}ORE0` : "";
+      return src ? hold(`![${attr(tag, "alt").replace(/[[\]\n]/g, " ")}](${src})`) : "";
     }).replace(/<picture\b[^>]*>([\s\S]*?)<\/picture>/gi, (_, inside: string) => inside.replace(/<source\b[^>]*>/gi, "").trim()),
   );
-  const blocks = htmlBlocksToMarkdown(frameLinks(held));
+  const blocks = htmlBlocksToMarkdown(frameLinks(held, hold));
   // A linked picture outside any block.
   const linked = outsideCode(blocks, (s) => s.replace(/<a\b[^>]*>\s*(ORE0PICTURE\d+ORE0)\s*<\/a>/gi, (tag, p: string) => (/^https?:/i.test(attr(tag, "href")) ? `[${p}](${attr(tag, "href")})` : p)));
   return linked.replace(/ORE0PICTURE(\d+)ORE0/g, (_, n) => pictures[+n]!);

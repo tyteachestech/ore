@@ -7,6 +7,7 @@ import { mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { audit } from "../corpus/audit.ts";
+import { wordCount } from "../src/ingest/check.ts";
 import { addSource } from "../src/ingest/index.ts";
 import { initLibrary } from "../src/init.ts";
 import { LINKS } from "./live-links.ts";
@@ -15,7 +16,7 @@ const option = (name: string) => process.argv[process.argv.indexOf(`--${name}`) 
 const only = option("only")?.toLowerCase().split(",");
 const links = Object.entries(LINKS)
   .filter(([kind]) => !only || only.some((o) => kind.toLowerCase().includes(o)))
-  .flatMap(([kind, all]) => all.map((l) => ({ kind, url: l.split(" ")[0]!, words: Number(l.split(" ")[1] ?? 300) })));
+  .flatMap(([kind, all]) => all.map((l) => ({ kind, url: l.split(" ")[0]!, words: Number(l.split(" ")[1] ?? 300), why: l.slice(l.indexOf(" ") + 1) })));
 
 /** A refusal that says what to do instead (D96): it names a step, not only what went wrong. */
 const NEXT = /open it|open the|add (?:it|the|that|its|a)\b|paste|copy|download|try again|check (?:the|your)|use |instead|browser/i;
@@ -27,9 +28,9 @@ let bad = 0;
 let shut = 0;
 /** The site keeps this machine out (a bot check, a sign-in, too many requests), which another machine or his browser
  *  may not meet: said on its own, neither whole nor a fault of the import. */
-const SHUT = /bot check|checking for bots|too many requests|wouldn’t let Ore in|HTTP (?:402|406|429|503)/;
+const SHUT = /bot check|checking for bots|too many requests|wouldn’t let Ore in|HTTP (?:402|403|406|429|503)/;
 const queue = [...links];
-const one = async ({ kind, url, words: least }: (typeof links)[number]) => {
+const one = async ({ kind, url, words: least, why }: (typeof links)[number]) => {
   const t0 = Date.now();
   const r = await Promise.race([addSource(lib, url).then((item) => ({ item })), Bun.sleep(300_000).then(() => { throw new Error("TIMEOUT: nothing after five minutes"); })]).catch((e: Error) => ({ error: e.message }));
   const say = (ok: boolean, what: string) => {
@@ -39,10 +40,10 @@ const one = async ({ kind, url, words: least }: (typeof links)[number]) => {
   if ("error" in r) {
     const kept = kind !== "refused" && SHUT.test(r.error) && NEXT.test(r.error);
     if (kept) shut++;
-    return say(kept || (kind === "refused" && NEXT.test(r.error)), `${kept ? "kept out" : "refused"}: ${r.error}`);
+    return say(kept || (kind === "refused" && NEXT.test(r.error) && r.error.includes(why)), `${kept ? "kept out" : "refused"}: ${r.error}`);
   }
   const { meta, body, dir } = r.item;
-  const words = body.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+  const words = wordCount(body);
   const n = (re: RegExp) => (body.match(re) ?? []).length;
   const flags = audit(meta as unknown as Record<string, unknown>, body, dir);
   say(kind !== "refused" && words >= least, `${meta.type} · ${words} words · ${n(/^#{1,6} /gm)} headings · ${n(/!\[/g)} images · ${n(/^```/gm) / 2} code · ${n(/^\|[ :|-]+\|$/gm)} tables · “${meta.title}” · ${meta.author ?? "no author"} · ${meta.published ?? "no date"} · ${dir.slice(root.length + 1)} · ${readdirSync(dir).filter((f) => f !== "assets").join(" ")}${flags.map((f) => `\n       ${f.rule}: ${f.detail.slice(0, 160)}`).join("")}`);

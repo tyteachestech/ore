@@ -25,13 +25,13 @@ const KINDS: Record<string, { mark: object; numbers?: true }> = {
 const between = (xml: string, tag: string) => xml.match(new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)</${tag}>`))?.[1] ?? "";
 /** A title's words: its runs, or the cell it takes them from. */
 const words = (xml: string) => [...xml.matchAll(/<(?:t|v)\b[^>]*>([\s\S]*?)<\/(?:t|v)>/g)].map((m) => xmlText(m[1]!)).join("").replace(/\s+/g, " ").trim();
-/** A series' saved values by their place, dates read from Excel's day count. */
-function points(xml: string): Map<number, string> {
+/** A series' saved values by their place, dates read from Excel's day count (`epoch`: 1970's first day in it). */
+function points(xml: string, epoch: number): Map<number, string> {
   const code = between(xml, "formatCode");
   const bare = code.replace(/\[[^\]]*\]|"[^"]*"/g, "");
   const date = /[dy]|m{3}/i.test(bare) && !/general/i.test(code);
   // Names in levels (quarters under years), the inner first: an outer one stands for the places after it too.
-  const levels = [...xml.matchAll(/<lvl>([\s\S]*?)<\/lvl>/g)].map((m) => points(m[1]!));
+  const levels = [...xml.matchAll(/<lvl>([\s\S]*?)<\/lvl>/g)].map((m) => points(m[1]!, epoch));
   if (levels.length > 1) {
     const [inner, ...outer] = levels as [Map<number, string>, ...Map<number, string>[]];
     const over = (level: Map<number, string>, i: number) => [...level].filter(([k]) => k <= i).sort((a, b) => b[0] - a[0])[0]?.[1];
@@ -39,7 +39,7 @@ function points(xml: string): Map<number, string> {
   }
   return new Map([...xml.matchAll(/<pt\b[^>]*\bidx="(\d+)"[^>]*>\s*<v>([\s\S]*?)<\/v>/g)].map((m) => {
     const v = xmlText(m[2]!);
-    return [Number(m[1]), date && v && !Number.isNaN(Number(v)) ? new Date((Number(v) - 25569) * 86400000).toISOString().slice(0, /d/i.test(bare) ? 10 : 7) : v];
+    return [Number(m[1]), date && v && !Number.isNaN(Number(v)) ? new Date((Number(v) - epoch) * 86400000).toISOString().slice(0, /d/i.test(bare) ? 10 : 7) : v];
   }));
 }
 
@@ -47,20 +47,25 @@ function points(xml: string): Map<number, string> {
 const DAY = /^\d{4}-\d{2}(?:-\d{2})?$/;
 
 /** An Office chart part (`<c:chartSpace>`) as Markdown: its drawing, saved as `asset`,
- *  or a line that says a chart was here. */
-export async function officeChart(part: string): Promise<{ markdown: string; asset?: Asset }> {
+ *  or a line that says a chart was here. `epoch` is its workbook's, unless the chart says it counts from 1904. */
+export async function officeChart(part: string, epoch = 25569): Promise<{ markdown: string; asset?: Asset }> {
   const xml = part.replace(/<(\/?)[\w-]+:/g, "<$1");
+  if (/<date1904\b(?![^>]*val="(?:0|false)")/.test(xml)) epoch = 24107;
   const plot = between(xml, "plotArea");
   const kinds = Object.keys(KINDS).filter((k) => plot.includes(`<${k}`));
   const all = [...plot.matchAll(/<([a-zA-Z0-9]+Chart)\b/g)].length;
   const names = new Set<string>();
+  // A series whose numbers the file didn't save would be missing from the drawing without a word.
+  let whole = all === kinds.length;
   const layers = kinds.map((k) => {
     const body = between(plot, k);
     const rows: Row[] = [];
     for (const [n, m] of [...body.matchAll(/<ser>([\s\S]*?)<\/ser>/g)].entries()) {
       const s = words(between(m[1]!, "tx")) || `Series ${n + 1}`;
-      const xs = points(between(m[1]!, "cat") || between(m[1]!, "xVal"));
-      for (const [i, v] of points(between(m[1]!, "val") || between(m[1]!, "yVal"))) {
+      const xs = points(between(m[1]!, "cat") || between(m[1]!, "xVal"), epoch);
+      const values = between(m[1]!, "val") || between(m[1]!, "yVal");
+      if (!/<num(?:Cache|Lit)\b/.test(values)) whole = false;
+      for (const [i, v] of points(values, epoch)) {
         const x = xs.get(i) ?? String(i + 1);
         if (v === "" || Number.isNaN(Number(v))) continue;
         rows.push({ x: KINDS[k]!.numbers && !DAY.test(x) ? Number(x) : x, y: Number(v), s, i });
@@ -74,9 +79,9 @@ export async function officeChart(part: string): Promise<{ markdown: string; ass
   const axis = (tag: string) => words(between(between(plot, tag), "title")) || null;
   const [xTitle, yTitle] = kinds.includes("scatterChart") ? [...plot.matchAll(/<valAx>([\s\S]*?)<\/valAx>/g)].map((m) => words(between(m[1]!, "title")) || null) : [axis("catAx") ?? axis("dateAx"), axis("valAx")];
   const color = names.size > 1 ? { color: { field: "s", type: "nominal", title: null, sort: null } } : {};
-  // Every kind in it can be drawn, or the picture would leave some of the chart out.
+  // Every kind and series in it can be drawn, or the picture would leave some of the chart out.
   const asset =
-    all === kinds.length && layers.some((l) => l.rows.length)
+    whole && layers.some((l) => l.rows.length)
       ? await chartAsset({
           background: "white",
           width: 480,

@@ -204,8 +204,10 @@ export function pageAudio(html: string, url: string, player = false): string | u
   if (declared) return abs(declared);
   // A player's own og:audio is its episode, whatever its address looks like (as before D215).
   if (player && og) return og;
-  // WordPress's podcast plugin draws its player on an episode's own page, at any address (Lex Fridman's).
-  if (!player && !(/class="[^"]*\bpowerpress_player\b/.test(html) && new URL(url).pathname !== "/")) {
+  // WordPress's podcast plugin draws its player on an episode's own page, at any address (Lex Fridman's). One beside
+  // an article is the show's latest.
+  const drawn = () => /\bpowerpress_player\b/.test(html) && [...parseHTML(html).document.querySelectorAll(".powerpress_player")].some((p) => !p.closest('aside, nav, footer, [class*="sidebar" i], [id*="sidebar" i], [class*="widget" i]'));
+  if (!player && !(new URL(url).pathname !== "/" && drawn())) {
     const { hostname, pathname } = new URL(url);
     if (!EPISODE_PATH.test(pathname) && !(PODCAST_HOST.test(hostname) && pathname !== "/")) {
       if (!COMPOUND_EPISODE_PATH.test(pathname)) return undefined;
@@ -231,6 +233,8 @@ export function pageAudio(html: string, url: string, player = false): string | u
   add(og);
   const src = (tag: string) => tag.match(/\bsrc\s*=\s*["']([^"']+)["']/i)?.[1];
   for (const m of html.matchAll(/<audio\b([^>]*)>([\s\S]*?)<\/audio>/gi)) {
+    // A clip that asks for money (99% Invisible's thank-you) is not the episode.
+    if (/\b(?:id|class)\s*=\s*["'][^"']*donat/i.test(m[1]!)) continue;
     // One player: its own file, else the first of its sources the Mac hears.
     const own = abs(src(m[1]!));
     add(own && isAudio(own) ? own : (m[2]!.match(/<source\b[^>]*>/gi) ?? []).map((t) => abs(src(t))).find((u) => u && isAudio(u)));
@@ -256,6 +260,9 @@ export function pageAudio(html: string, url: string, player = false): string | u
     const stem = (u: string) => new URL(u).pathname.replace(/\.\w+$/, "").toLowerCase();
     const videos = new Set(links.filter((u) => /\.(?:mp4|m4v|mov|webm)$/i.test(new URL(u).pathname)).map(stem));
     for (const u of links) if (videos.has(stem(u))) add(u);
+    // Or as the page's own address with "/download" after it, which leads to the file.
+    const own = links.find((u) => stem(u).replace(/\/$/, "") === `${new URL(url).pathname.replace(/\/$/, "").toLowerCase()}/download`);
+    if (!found.size && own) return own;
   }
   return found.size === 1 ? [...found.values()][0] : undefined;
 }

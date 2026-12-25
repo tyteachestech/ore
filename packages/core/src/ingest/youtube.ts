@@ -272,6 +272,8 @@ export function videoError(stderr: string): string {
   // anyone can watch: it passes with time, so it says that, not that the video is private.
   if (/not a bot/i.test(why)) return "YouTube is checking for bots and wouldn’t hand over that video just now. Try again in a few minutes; if it has a transcript, you can copy it and paste it here instead.";
   if (/logged[- ]in|log ?in|sign in|registered users|--cookies|account credentials|members[- ]only/i.test(why)) return "That video needs a sign-in to watch, so Ore can’t get it. If it has a transcript, copy it and paste it here instead.";
+  const shut = why.match(/HTTP Error (40[13])/)?.[1];
+  if (shut) return `That video’s site wouldn’t let Ore in (HTTP ${shut}). If it plays in your browser and has a transcript, copy it and paste it here instead.`;
   return `Couldn’t get that video: ${why}. Check the link; if it plays in the browser, run \`brew upgrade yt-dlp\` and try again.`;
 }
 

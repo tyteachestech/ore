@@ -12,7 +12,8 @@ export function pdfPage(document: Document, html: string): { title?: string; mar
   // The screen's own rule for a class comes first; print's, in points, repeats it further on.
   const css = new Map<string, number>();
   for (const [, name, value] of html.matchAll(/\.((?:x|y|fs)[0-9a-f]+)\{(?:left|bottom|font-size):(-?[\d.]+)px/g)) if (!css.has(name!)) css.set(name!, Number(value));
-  const pages = Array.from(document.querySelectorAll(".pf")).map((page) => {
+  const sheets = Array.from(document.querySelectorAll(".pf"));
+  const pages = sheets.map((page) => {
     const lines: Line[] = [];
     for (const t of Array.from(page.querySelectorAll(".t"))) {
       const at = (kind: RegExp) => css.get(Array.from(t.classList).find((c) => kind.test(c)) ?? "") ?? 0;
@@ -49,10 +50,19 @@ export function pdfPage(document: Document, html: string): { title?: string; mar
   const out: string[] = [];
   let title: string | undefined;
   let before: (Line & { head: boolean }) | undefined;
-  for (const p of pages) {
+  for (const [n, p] of pages.entries()) {
+    // What a page draws is one picture as large as it is, laid behind its words: a figure can't be cut out of it, so
+    // its place says so.
+    const drawn = !!sheets[n]!.querySelector("img.bi");
+    let read = false;
     for (const [i, l] of p.entries()) {
       if ((i === 0 || i === p.length - 1) && ((ends.get(bare(l.text)) ?? 0) > 1 || /^\s*\d+\s*$/.test(l.text))) continue;
       const text = escapeMarkdown(l.text.trim());
+      read = true;
+      if (drawn && /^Fig(?:ure|\.)\s*[\dA-Z][\d.]*\s*:/.test(l.text)) {
+        out.push("[missing figure: it is in the original]");
+        before = undefined;
+      }
       const head = l.size > body * 1.1 && /^[\p{L}\p{N}].*\p{L}{3}/u.test(text) && text.length < 120;
       const gap = before && i ? before.bottom - l.bottom : step;
       if (head) {
@@ -65,6 +75,10 @@ export function pdfPage(document: Document, html: string): { title?: string; mar
         out[last] = /\p{Ll}-$/u.test(out[last]!) && /^\p{Ll}/u.test(text) ? out[last]!.slice(0, -1) + text : out[last]! + lineBreakSpace(out[last]!, text) + text;
       } else out.push(text);
       before = { ...l, head };
+    }
+    if (drawn && !read) {
+      out.push(`[missing figure: page ${n + 1} is a picture, in the original]`);
+      before = undefined;
     }
   }
   return { title, markdown: `${out.join("\n\n")}\n` };
