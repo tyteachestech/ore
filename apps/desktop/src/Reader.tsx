@@ -677,7 +677,7 @@ const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onRe
     });
     const moved = () => void (Math.abs(scroll.scrollTop - at) > 1 && stop());
     // The text above him laid out as it is drawn scrolls the page by itself (slabs.ts): not his move (F2267).
-    const laidOut = () => void (at = scroll.scrollTop);
+    const laidOut = (e: Event) => void (at += (e as CustomEvent<number | undefined>).detail ?? 0);
     const stop = () => (ro.disconnect(), scroll.removeEventListener("scroll", moved), doc.removeEventListener("slabs", laidOut));
     ro.observe(doc);
     doc.addEventListener("slabs", laidOut);
@@ -1778,12 +1778,14 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     };
     // The text above him can have grown since (a picture just loaded) and the watcher below not been told yet, which
     // comes last in a frame: taken as it stands, his place would be the passage the growth pushed there (F2264, F2267).
-    // So he is put back first, and then goes as far as he scrolled; a jump, half a view or more, was measured on the
-    // page as it is now.
+    // So he is put back first, and then goes as far as he scrolled. A scroll the app made (a jump, a new text size's
+    // own putting back) was measured on the page as it is now, and is his place as it stands.
+    let wheeled = -Infinity;
+    const wheel = () => void (wheeled = performance.now());
     const scrolled = () => {
       if (!was) return;
       const by = scroll.scrollTop - y;
-      if (shape() !== was && !unfolded.current && Math.abs(by) < scroll.clientHeight / 2) back(), (scroll.scrollTop += by);
+      if (shape() !== was && !unfolded.current && (Math.abs(by) < 1 || performance.now() - wheeled < 200)) back(), (scroll.scrollTop += by);
       take();
     };
     // A book's front matter opened for a passage in it (`unfold`) grows the page the same way.
@@ -1810,6 +1812,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // source's head changes height too, as the library is read again (F2236).
     if (docEl.current) ro.observe(docEl.current);
     if (pageRef.current) ro.observe(pageRef.current);
+    for (const hand of ["wheel", "touchmove"]) scroll.addEventListener(hand, wheel, { passive: true });
     scroll.addEventListener("scroll", scrolled, { passive: true });
     const doc = docEl.current;
     // And once the text he scrolled to is laid out (slabs.ts): taken on the scroll alone, a place in text still
@@ -1820,6 +1823,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       doc?.removeEventListener("slabs", laidOut);
       doc?.removeEventListener("unfold", onUnfold);
       ro.disconnect();
+      for (const hand of ["wheel", "touchmove"]) scroll.removeEventListener(hand, wheel);
       scroll.removeEventListener("scroll", scrolled);
     };
   }, [ready]);

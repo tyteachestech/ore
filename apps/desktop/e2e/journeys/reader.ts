@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { AGENTS, awayAndBack, BRIDGE, hold, isHeld, journey, LIB, loaded, openSource, ore, release, select, settled, TESTING, until } from "../harness";
+import { AGENTS, awayAndBack, BRIDGE, hold, isHeld, journey, LIB, loaded, openSource, ore, release, select, settled, TESTING, until, longPassages, textFile } from "../harness";
 
 journey("reader width: a recording's transcript keeps about the column an article gets in a narrow pane (D207)", async (page) => {
   await page.setViewportSize({ width: 1180, height: 800 });
@@ -1102,6 +1102,30 @@ journey("reader: his passage holds still while the text above it keeps growing a
   } finally {
     await ore("archive", made.id).catch(() => {});
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+journey("reader: bigger and smaller text keep the passage he is on where it is, near a source's start", async (page) => {
+  // The page is put back for the new size, and that scroll was then taken for his and made a second time (review of #917).
+  const made = (await ore("add", await textFile("sizes.md", longPassages("Passages at two sizes")), "--no-enrich")) as { id: string };
+  try {
+    await page.reload();
+    await openSource(page, "Passages at two sizes");
+    const passage = page.locator(".doc p", { hasText: "Passage 6 " });
+    const down = () => passage.evaluate((p) => Math.round(p.getBoundingClientRect().top - document.querySelector(".reader-scroll")!.getBoundingClientRect().top));
+    await passage.evaluate((p) => void (document.querySelector(".reader-scroll")!.scrollTop += p.getBoundingClientRect().top - document.querySelector(".reader-scroll")!.getBoundingClientRect().top - 2));
+    await page.waitForTimeout(300);
+    const was = await down();
+    for (const key of ["Meta+Equal", "Meta+Minus"]) {
+      const size = () => passage.evaluate((p) => getComputedStyle(p).fontSize);
+      const before = await size();
+      await page.keyboard.press(key);
+      await until("the text changes size", async () => (await size()) !== before);
+      await page.waitForTimeout(300); // what a late second move would take
+      if (Math.abs((await down()) - was) > 3) throw new Error(`${key} moved his passage from ${was}px to ${await down()}px down`);
+    }
+  } finally {
+    await ore("archive", made.id).catch(() => {});
   }
 });
 
