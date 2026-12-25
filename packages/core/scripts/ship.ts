@@ -14,7 +14,7 @@ import { join } from "node:path";
 export type Run = (cmd: string[], opts?: { cwd?: string; live?: boolean }) => { code: number; out: string };
 
 export const run: Run = (cmd, opts = {}) => {
-  const r = spawnSync(cmd[0]!, cmd.slice(1), { cwd: opts.cwd, encoding: "utf8", stdio: opts.live ? "inherit" : "pipe" });
+  const r = spawnSync(cmd[0]!, cmd.slice(1), { cwd: opts.cwd, encoding: "utf8", stdio: opts.live ? "inherit" : "pipe", maxBuffer: 1 << 28 }); // the whole suite's output passes the default 1 MB, which kills it
   // A command that worked answers on stdout; stderr joins only to say why one failed (gh 2.106 writes hints there).
   const code = r.status ?? 1;
   return { code, out: (code === 0 ? (r.stdout ?? "") : `${r.stdout ?? ""}${r.stderr ?? ""}`).trim() };
@@ -67,10 +67,10 @@ function diedSettingUp(sh: Run, jobs: string[]): string[] {
   return [...runs];
 }
 
-/** Whether a commit's checks have all finished and passed already. */
+/** Whether a commit's checks have all finished and passed already, test.yml's among them: a quicker workflow registers first. */
 function green(sh: Run, sha: string): boolean {
   const { rows, status, error } = read(sh, sha);
-  return !error && rows.length > 0 && rows.every(([, s, c]) => s === "completed" && PASSED.has(c)) && (status === "none" || status === "success");
+  return !error && rows.some(([name]) => name === "test") && rows.every(([, s, c]) => s === "completed" && PASSED.has(c)) && (status === "none" || status === "success");
 }
 
 /** A commit's check runs (name, status, conclusion, id) and its combined commit status. */
@@ -151,8 +151,8 @@ export async function ship({ sh, log, reviewed, wait = Bun.sleep, tries = 3, liv
     }
     must(["git", "push", "-q", "-u", "origin", branch], "git push failed.");
     log(`waiting for PR #${pr}'s checks…`);
-    await checks(sh, head(), wait, log);
   }
+  await checks(sh, head(), wait, log);
 
   for (let i = 0; i < tries; i++) {
     fetch();

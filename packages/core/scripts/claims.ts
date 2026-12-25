@@ -9,15 +9,21 @@ const REPO = "repos/{owner}/{repo}";
 
 /** Each open PR that adds or changes a matching row: its number and title, then those rows. */
 export function claims(sh: Run, words: string[] = []): string {
-  const api = (path: string, q: string) => {
-    const r = sh(["gh", "api", `${REPO}/${path}`, "-q", q]);
-    if (r.code !== 0) throw new Error(`Couldn't read the open PRs:\n${r.out}`);
-    return r.out.split("\n").filter(Boolean);
+  // Every page, asked for one by one: a PR's findings file can sit past the first 100, and `gh api --paginate` can stop early.
+  const all = (path: string, q: string) => {
+    const lines: string[] = [];
+    for (let page = 1; ; page++) {
+      const r = sh(["gh", "api", `${REPO}/${path}per_page=100&page=${page}`, "-q", `length, (.[] | ${q})`]);
+      if (r.code !== 0) throw new Error(`Couldn't read the open PRs:\n${r.out}`);
+      const [count, ...rest] = r.out.split("\n");
+      lines.push(...rest.filter(Boolean));
+      if (Number(count) < 100) return lines;
+    }
   };
   const wanted = words.map((w) => w.toLowerCase());
-  return api("pulls?state=open&per_page=100", '.[] | "\\(.number) \\(.title)"').flatMap((pr) => {
+  return all("pulls?state=open&", '"\\(.number) \\(.title)"').flatMap((pr) => {
     // GitHub leaves the patch out of a very large diff: said, not passed over.
-    const patch = api(`pulls/${pr.split(" ")[0]}/files?per_page=100`, `.[] | select(.filename == "${FINDINGS}") | .patch // "TOO LARGE"`);
+    const patch = all(`pulls/${pr.split(" ")[0]}/files?`, `select(.filename == "${FINDINGS}") | .patch // "TOO LARGE"`);
     if (patch[0] === "TOO LARGE") return [`#${pr}\n  changes the table, too much to show: read its diff`];
     const rows = patch.flatMap((line) => {
       const row = /^\+\| (F\S+) \| [^|]*\| (.*)/.exec(line);

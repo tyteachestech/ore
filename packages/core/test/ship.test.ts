@@ -119,12 +119,28 @@ test("a green PR keeps its green when master moves: tried on master here, pushed
   });
   f.setBehind([true]);
   expect(await go(f.sh)).toBe(431);
-  expect(f.calls.filter((c) => c.includes("/check-runs")).length).toBe(1);
+  expect(f.calls.filter((c) => c.includes("/check-runs")).length).toBe(3); // green, then seen finished twice, all before the mix
+  expect(f.calls.findLastIndex((c) => c.includes("/check-runs"))).toBeLessThan(f.calls.indexOf("git merge --no-edit origin/master"));
   const at = (s: string) => f.calls.findIndex((c) => c.startsWith(s));
   expect(at("git merge --no-edit")).toBeLessThan(at("bun run typecheck"));
   expect(at("bun run typecheck")).toBeLessThan(at("bun test"));
   expect(at("bun test")).toBeLessThan(at("git push"));
   expect(at("git push")).toBeLessThan(at("gh api -X PUT repos/{owner}/{repo}/pulls/431/merge -f merge_method=squash -f sha=h2"));
+});
+
+test("a quick workflow that passed before test.yml registered is not a green PR: ship waits for the tests", async () => {
+  const image = "image\tcompleted\tsuccess\t9";
+  const f = fake(answers(image, `${image}\n${RUNNING}`, `${image}\n${GREEN}`));
+  f.setBehind([true]);
+  expect(await go(f.sh)).toBe(431);
+  expect(f.calls.indexOf("git merge --no-edit origin/master")).toBeLessThan(f.calls.findIndex((c) => c.startsWith("git push")));
+  expect(f.calls.filter((c) => c.includes("/check-runs")).length).toBe(4);
+});
+
+test("a long output, such as the whole suite's, is not cut off and read as a failure", async () => {
+  const { run } = await import("../scripts/ship");
+  const r = run(["sh", "-c", "head -c 3000000 /dev/zero | tr '\\0' x"]);
+  expect([r.code, r.out.length]).toEqual([0, 3000000]);
 });
 
 test("a green PR whose tests fail on the moved master stops before anything is pushed", async () => {
