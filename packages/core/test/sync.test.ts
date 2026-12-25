@@ -1045,6 +1045,7 @@ describe("a library that lost its files", () => {
     expect(mac.text()).toEqual({ ...withCards, [note]: "new note" });
   });
 
+  // F-new-sync-arrival-masks-loss, found again by /code-review of #906.
   test.each(["cards/c3.md", "skills.yaml"])("an edit to %s the pull writes back into a lost folder is no sign it is there", async (edited) => {
     const small: Record<string, string> = { "skills.yaml": "skills: []\n", "cards/c1.md": "one\n", [note]: "a note\n" };
     const server = standIn();
