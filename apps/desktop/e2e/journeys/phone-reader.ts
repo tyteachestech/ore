@@ -812,7 +812,7 @@ journey("phone: a selection handle held at the bottom of the screen turns the pa
   });
 }, "phone");
 
-journey("phone: the highlight bar waits for a long press to lift (F-new-phone-long-press-low)", async (page) => {
+journey("phone: the highlight bar waits for a long press to lift (F2323)", async (page) => {
   // A long press held a second on a word low on the screen: the bar came up under the finger still down, the lift
   // landed on the bar, and iOS ran the selection from the word back to the start of the text.
   await phoneSource(page, TESTING);
@@ -836,7 +836,7 @@ journey("phone: the highlight bar waits for a long press to lift (F-new-phone-lo
   await bar.waitFor();
 }, "phone");
 
-journey("phone: a word selected where the highlight bar shows is moved clear of it, its end handle too (F-new-phone-long-press-low)", async (page) => {
+journey("phone: a word selected where the highlight bar shows is moved clear of it, its end handle too (F2323)", async (page) => {
   // A long press on a word low on the screen: the bar with the four kinds came up over the word and its handles,
   // so the selection couldn't be seen or changed, and a second press there made a highlight.
   await phoneSource(page, TESTING);
