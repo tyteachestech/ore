@@ -956,6 +956,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   // window instead of over an empty lower half. The iPhone and the quick quiz keep them under the answer: on the
   // phone the keyboard covers the foot of the screen, and the quick quiz's window is too short for two bars.
   const comparison = answer.trim() || (answerBar && skippedFact);
+  const fact = card?.kind === "card";
   const directAnswer = answerBar && card?.kind === "card" && !comparison;
   const controls = phase === "answer" && card && (
     <>
@@ -1075,7 +1076,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
 
       {/* VoiceOver hears each new card and the key points as marked (by the AI, or by him), not only the end screen. */}
       <div className="sr-only" aria-live="polite">
-        {card && !end && queue?.length ? `Exercise ${done + 1}. ${spoken(card.question)}${phase === "checked" ? (card.kind === "card" ? `. Answer: ${spoken(card.answer)}. Rate your recall.` : `. Answer: ${spoken(card.answer)}.${gradeError ? ` ${PHONE && gradeError !== KEY_POINTS_CHANGED ? "Checking answers runs on your Mac for now." : gradeError} Mark what you got, then rate your recall.` : ""}`) : ""}${marks?.some((m) => m !== undefined) ? `. Marked ${marks.filter(Boolean).length} of ${marks.length} key points` : ""}` : ""}
+        {card && !end && queue?.length ? `Exercise ${done + 1}. ${spoken(card.question)}${phase === "checked" ? (fact ? `. Answer: ${spoken(card.answer)}. Rate your recall.` : `. Answer: ${spoken(card.answer)}.${gradeError ? ` ${PHONE && gradeError !== KEY_POINTS_CHANGED ? "Checking answers runs on your Mac for now." : gradeError} Mark what you got, then rate your recall.` : ""}`) : ""}${marks?.some((m) => m !== undefined) ? `. Marked ${marks.filter(Boolean).length} of ${marks.length} key points` : ""}` : ""}
       </div>
       <div className="review-body">
         {error && (
