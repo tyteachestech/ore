@@ -1725,11 +1725,6 @@ body.resizing iframe { pointer-events: none; }
 .skill-importance:focus-visible, .skill-unarchive:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .skill-unarchive { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 6px; color: var(--muted); font-size: 13px; }
 .skill-unarchive:hover { color: var(--text); background: var(--bg-hover); }
-.skill-cols { flex: 1; min-height: 0; display: grid; padding: 0 32px; }
-/* The bar between the columns, like the source note's divider (D44): a line shows on hover. */
-.col-divider { position: relative; cursor: col-resize; }
-.col-divider::after { content: ""; position: absolute; top: 0; bottom: 40px; left: 9px; width: 2px; border-radius: 999px; background: transparent; transition: background var(--t-1) ease-out; }
-.col-divider:hover::after, .skill-cols.dragging .col-divider::after { background: var(--accent); }
 .skill-col { min-height: 0; overflow-y: auto; overscroll-behavior: none; padding-bottom: var(--mole-room); display: flex; flex-direction: column; }
 /* Room for the rows' 6px hover bleed (.fold-body), which would otherwise give the column a horizontal scrollbar. */
 .skill-col { padding-inline: 6px; margin-inline: -6px; }
@@ -1751,7 +1746,6 @@ body.resizing iframe { pointer-events: none; }
 .hero-strength:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .strength-pop { width: 320px; padding: 14px; }
 .hero-strength .home-meter { flex: none; }
-.strength-note { margin: 0; color: var(--muted); font-size: 12px; }
 /* Fixed line boxes so the badge spans the text's ink: its top meets the title's cap height, its bottom
    the subtitle's baseline. `normal` line-height left 7px of air above the title and pushed the subtitle low. */
 .skill-hero h1 { font-size: 28px; line-height: 34px; font-weight: 700; margin: 0; letter-spacing: -0.01em; overflow-wrap: anywhere; }
@@ -1879,9 +1873,6 @@ textarea.skill-goal.editing:focus-visible { border-color: var(--focus); }
 .home-level .near-goal { gap: 10px; font-size: 12px; margin-left: 6px; }
 .home-solid { color: var(--text); font-family: var(--round); font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .strength-big { font-family: var(--round); font-size: 30px; font-weight: 700; line-height: 1; color: var(--text); font-variant-numeric: tabular-nums; }
-.strength-sub { color: var(--muted); font-size: 13px; }
-.strength-sub b { color: var(--text); font-weight: 600; }
-.strength-back { color: var(--c-yellow); }
 .strength-legend { display: flex; flex-wrap: wrap; gap: 14px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .strength-depth { margin: 0; color: var(--muted); font-size: 12px; }
 .strength-depth b { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
@@ -1902,8 +1893,6 @@ textarea.skill-goal.editing:focus-visible { border-color: var(--focus); }
 @media (max-width: 1000px) {
   .skill-page { display: block; overflow-y: auto; }
   .skill-hero { padding: 20px 20px 16px; }
-  .skill-cols { display: flex; flex-direction: column; gap: 20px; padding: 0 20px var(--mole-room); }
-  .col-divider { display: none; }
   .skill-col { overflow: visible; padding-bottom: 0; }
 }
 .question { padding: 2px 0; }
@@ -2033,8 +2022,6 @@ button.try-card:hover { background: var(--bg-hover); }
   .forge-row .forge-pick { visibility: visible; }
 }
 .question-quote { position: relative; display: block; width: 100%; text-align: left; padding: 7px 8px 7px 34px; border-radius: 8px; }
-/* The same pixel ? as the Questions header, on the first line's midline. */
-.question-quote .question-mark { position: absolute; left: 10px; top: 10px; color: var(--question-solid); }
 .question-actions { padding-left: 26px; }
 /* In the panel a question is one compact row (D131, Tyler's pick A of five with E's circle): a purple circle at the
    left is Answered; the question one line, its source under it; a purple square at the right says a source may answer
@@ -2099,7 +2086,6 @@ button.try-card:hover { background: var(--bg-hover); }
 .skill-recall-close { margin-left: auto; width: 26px; height: 26px; border-radius: 6px; display: grid; place-items: center; color: var(--muted); }
 .skill-recall-close:hover { background: var(--bg-hover); color: var(--text); }
 .skill-recall h2 { font-size: 20px; margin: 0 0 4px; }
-.skill-recall .lede { color: var(--muted); margin: 0 0 14px; font-size: 14px; }
 .skill-recall textarea.field { width: 100%; min-height: 220px; max-height: 50vh; padding: 10px; line-height: 1.55; font-size: 15px; }
 .skill-recall-foot { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
 .skill-recall-foot button:not(.pill-btn) { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 6px; color: var(--muted); font-size: 13px; }
@@ -2491,7 +2477,6 @@ button.home-plan:hover { color: var(--text); }
 .home-level .home-solid { min-width: 2ch; text-align: right; }
 .home-lv { flex: none; font-size: 12px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
 .home-meter { flex: 1; height: 6px; border-radius: 4px; background: var(--bg-active); overflow: hidden; }
-.home-skill-foot { color: var(--faint); font-size: 12px; }
 .home-cont { border-radius: 12px; background: var(--bg-card); box-shadow: var(--lift); }
 .home-cont .home-h { margin: 8px 12px 4px; color: var(--text); font-size: 14px; font-weight: 600; }
 .home-reading { display: flex; flex-direction: column; }
@@ -2819,7 +2804,6 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .cart-ore { width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--c-green); }
 .cart-ore.rich { width: 12px; height: 12px; margin: -6px 0 0 -6px; background: var(--ore-rich); }
 .cart-ore-in.rich { fill: var(--ore-rich); }
-.rich-ore { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--ore-rich); vertical-align: 1px; }
 .cart-rough { margin: -9px 0 0 -9px; line-height: 0; }
 /* The mole asleep on the load (D255). Its wrapper's own point is the middle of his body: the foot of the head's box. */
 /* The ground he falls into: a clip set as he falls, so his body goes under the dirt line. */
@@ -3013,7 +2997,6 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .gem-cutting > i { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: color-mix(in oklab, var(--skill, var(--accent)), white 40%); pointer-events: none; animation: gem-burst var(--t-moment) var(--ease-out) both; }
 @keyframes gem-burst { from { transform: none; opacity: 1; } to { transform: translate(var(--x), var(--y)) scale(0.5); opacity: 0; } }
 @keyframes gem-in { from { opacity: 0; transform: translateY(8px) scale(0.7) rotate(-10deg); } to { opacity: 1; transform: none; } }
-.review-levelup { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; padding: 6px 12px 6px 8px; border-radius: 999px; background: color-mix(in srgb, var(--skill, var(--c-green)) 12%, transparent); color: var(--text); font-weight: 600; animation: pop var(--t-4) var(--ease-spring) 700ms both; }
 @keyframes pop { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: none; } }
 
 /* Ask about this (D61): a short thread under the card, ChatGPT-style, with one input. */
@@ -3113,7 +3096,7 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .reading-for-card ol { list-style: none; margin: 0; padding: 0; }
 .reading-for-card li { padding: 6px 0; font-size: 14px; line-height: 1.4; color: var(--text); overflow-wrap: anywhere; }
 .reading-for-card li span { margin-top: 2px; font-size: 12px; color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
-.collected-chip svg, .collected-tab svg, .collected-list [cmdk-item] svg { color: var(--hue); flex: none; }
+.collected-chip svg { color: var(--hue); flex: none; }
 .collected-chip.pop { animation: collected-pop var(--t-4) var(--ease-out) 800ms both; }
 .collected-chip .plus {
   position: absolute; left: 50%; top: -4px; transform: translateX(-50%); pointer-events: none;
@@ -3569,7 +3552,7 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 /* Even at the smallest Dynamic Type setting, iOS zooms into fields below 16px and stays zoomed. */
 .phone input, .phone textarea, .phone select { font-size: calc(max(16px, 16px * var(--type, 1))) !important; }
 /* iPhone audit (ios-check): no desktop key hints, 44pt tap targets, phone-width margins. */
-.phone kbd, .phone .hint-keys { display: none; }
+.phone kbd { display: none; }
 .phone .home { padding: 12px 16px 40px; }
 .phone .home-read .chips { display: none; }
 /* iPhone sizes, not the Mac's (Tyler 2026-11-13, option A, after Linear, Raycast and Grok on iOS): the bar's buttons
@@ -4978,7 +4961,7 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .mac.solo .skill-main { width: 100%; grid-column: 2; max-width: none; }
 .mac .skill-grid { position: relative; display: grid; grid-template-columns: var(--cols); justify-content: center; padding: 0 40px; flex: none; min-height: 0; }
 .mac .skill-bar::before { content: ""; position: absolute; z-index: -1; inset: 0 -8px 0 -30px; background: var(--bg); }
-.mac.solo .skill-parts, .mac.solo .skill-rail .skill-rail-lists:last-child { padding-bottom: 0; }
+.mac.solo .skill-rail .skill-rail-lists:last-child { padding-bottom: 0; }
 .mac.solo .skill-rail-lists { padding-inline: 16px; }
 .mac .skill-goal-row > :not(.skill-goal) { vertical-align: 1px; margin-left: 2px; }
 .skill-rail-toggle[aria-expanded="true"]:not(.open):not(:hover) { background: none; }
@@ -5019,10 +5002,6 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .mac .skill-rail .card-head :is(.icon-btn, .head-search) { opacity: 1; color: var(--faint); }
 .mac .skill-rail .skill-rail-lists[data-cut] { padding-bottom: 34px; -webkit-mask-image: linear-gradient(to top, transparent 0, transparent 6px, #000 34px); mask-image: linear-gradient(to top, transparent 0, transparent 6px, #000 34px); }
 .mac .skill-rail .skill-rail-lists:last-child { padding-bottom: var(--mole-room); }
-.mac .skill-parts { display: flex; flex-direction: column; max-height: none; padding-bottom: 12px; flex: 0 1000 auto; overflow: hidden; margin-top: 20px; min-height: 162px; }
-.mac .skill-rail .skill-rail-lists[data-cut] + .skill-parts { margin-top: 4px; }
-.mac .rail-label { flex: none; margin: 0 0 7px; height: 33px; display: flex; align-items: center; font-size: 13px; font-weight: 600; color: var(--muted); padding-left: 31px; margin-bottom: 8px; }
-.mac.solo .skill-parts { padding-bottom: 0; }
 .mac.solo .skill-rail .skill-rail-lists:last-child { padding-bottom: 0; }
 .mac .skill-rail .card-head > .icon-btn:last-child { margin-right: -6px; }
 .mac .skill-rail .skill-rail-lists { gap: 20px; padding-inline: 16px; margin-inline: -16px; flex: 0 1 auto; min-height: 120px; padding-bottom: 0; -webkit-mask-image: none; mask-image: none; overscroll-behavior: auto; }
@@ -5035,9 +5014,8 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 }
 @media (max-height: 600px) {
   .mac.solo .skill-rail { overflow-y: auto; overscroll-behavior: contain; }
-  .mac.solo .skill-rail .skill-rail-lists, .mac.solo .skill-parts, .mac.solo .skill-part-list { flex: none; max-height: none !important; overflow: visible; min-height: 0; -webkit-mask-image: none !important; mask-image: none !important; }
+  .mac.solo .skill-rail .skill-rail-lists, .mac.solo .skill-part-list { flex: none; max-height: none !important; overflow: visible; min-height: 0; -webkit-mask-image: none !important; mask-image: none !important; }
   .mac.solo .skill-rail .skill-rail-lists[data-cut] { padding-bottom: 0; }
-  .mac.solo .skill-rail .skill-rail-lists[data-cut] + .skill-parts { margin-top: 20px; }
   .mac.solo .skill-part-list { padding-bottom: 0; }
 }
 .mac .skill-rail .question-actions > button:not(:disabled):not(.more) { display: none; } /* the side column is too narrow for words over the question: its ⋯ and right-click hold them */
