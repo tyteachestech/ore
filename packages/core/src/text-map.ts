@@ -287,8 +287,7 @@ function readPassage(md: string, drawn: boolean, context?: Uint8Array): string {
     const tex = math.get(i);
     if (tex) {
       const words = md.slice(i + 2, i + tex - 2);
-      // A TeX comment ends with its line, which this text has none of.
-      out += drawn ? `\u0002${words.replace(/(?<!\\)%.*$/gm, "")}\u0003` : words;
+      out += drawn ? `\u0002${words}\u0003` : words;
     }
     if (mask[i]) continue;
     const c = md[i]!;
@@ -308,7 +307,8 @@ function readPassage(md: string, drawn: boolean, context?: Uint8Array): string {
     }
     out += sub.get(i)?.text ?? c;
   }
-  return out.replace(/\s+/g, " ").trim();
+  // One line, but for a drawn formula's own: a TeX comment ends with its line.
+  return out.replace(/\u0002[^\u0003]*\u0003|\s+/g, (m) => (m[0] === "\u0002" ? m : " ")).trim();
 }
 
 /** Skeleton of plain rendered text. Code keeps its literal punctuation, as the DOM index does. */

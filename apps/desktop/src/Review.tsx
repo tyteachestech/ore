@@ -428,7 +428,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
         if (at !== checks.turn) return;
         const read = passagesIn(s.body, true);
         if (c.evidence?.length)
-          return setPassage({ item: c.item, title: s.title, quotes: c.evidence.map((e) => ({ text: read(e.exact, e.start).replace(/\[[\d:.]+\]\s*/g, ""), at: `q:${e.start}:${e.end}`, time: stampBefore(s.body, e.start) })) });
+          return setPassage({ item: c.item, title: s.title, quotes: c.evidence.map((e) => ({ text: read(e.exact, e.start).replace(/\[\d+(:\d\d)+(\.\d+)?\]\s*/g, ""), at: `q:${e.start}:${e.end}`, time: stampBefore(s.body, e.start) })) });
         setPassage({ item: c.item, title: s.title, quotes: cardQuotes(c, s.annotations, read) });
       },
       (e) => {

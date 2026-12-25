@@ -90,6 +90,6 @@ test("a highlight's passage on one line draws its formulas", () => {
   expect(drawn("**Why** $$\\frac{dy}{dx}$$ is a ratio")).toMatch(/^Why <span><span class="katex">.*<\/span> is a ratio$/);
   expect(drawn("It costs $5 and $10.")).toBe("It costs $5 and $10.");
   // A TeX comment ends with its line: on one line it ate the rest of the formula.
-  expect(passageText("$$a + % the first\nb$$", true)).toBe("\u0002a + b\u0003");
+  expect(passageText("$$a + % the first\nb$$", true)).toBe("\u0002a + % the first\nb\u0003");
   expect(drawn("`echo $$` prints the shell, `kill $$` ends it")).toBe("echo $$ prints the shell, kill $$ ends it");
 });
