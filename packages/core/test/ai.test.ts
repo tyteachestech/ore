@@ -478,7 +478,7 @@ describe("AI adapter", () => {
     const { item } = await addSnippet(lib, { text: "Open on the moment of change. Then rewind to how we got there." });
     const t = addHighlight(findItem(lib, item.meta.id), { exact: "Open on the moment of change.", intent: "apply", note: "my next video" });
     await markTried(lib, t.id, { reflection: "Hooked people; the rewind ran long." });
-    const prompt = { annotation: t.id, from_notes: false, prequestion: null, kind: "prompt", content_type: "procedure", question: "You're opening a talk on budgeting. How would you open it, and what would you watch for?", answer: "Start on the moment things changed, then rewind briefly.", rubric: ["Open on the change", "Keep the rewind short"], topics: [] };
+    const prompt = { annotation: t.id, from_notes: false, prequestion: null, kind: "prompt", content_type: "procedure", question: "You're opening a talk on budgeting. How would you open it so it lands better than last time?", answer: "Start on the moment things changed, then rewind briefly.", rubric: ["Open on the change", "Keep the rewind short"], topics: [] };
     const out = (drafts: object[]) => ({ prequestions: ["Q one?", "Q two?"], skills: ["ai"], suggested_skill: null, topics: [{ slug: "openings", name: "Openings", summary: "" }], drafts });
     fakeClaude([out([]), out([prompt])]);
     const r = await enrichItem(lib, item.meta.id);
