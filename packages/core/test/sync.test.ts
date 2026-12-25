@@ -1047,7 +1047,7 @@ describe("a library that lost its files", () => {
 
   // F-new-sync-arrival-masks-loss, found again by /code-review of #906.
   test.each(["cards/c3.md", "skills.yaml"])("an edit to %s the pull writes back into a lost folder is no sign it is there", async (edited) => {
-    const small: Record<string, string> = { "skills.yaml": "skills: []\n", "cards/c1.md": "one\n", [note]: "a note\n" };
+    const small: Record<string, string> = { "skills.yaml": "skills: []\n", "AGENTS.md": "rules\n", "cards/c1.md": "one\n", [note]: "a note\n" };
     const server = standIn();
     const [mac, phone] = await devices(2, server.remote, [edited === "skills.yaml" ? small : withCards]);
     await sync(mac!.d);
@@ -1064,6 +1064,31 @@ describe("a library that lost its files", () => {
     phone!.d.remote = server.remote;
     await expect(sync(phone!.d)).rejects.toThrow(LIBRARY_GONE);
     expect(deletes(server)).toBe(0);
+  });
+
+  test("skills.yaml the pull just wrote, gone again before the push, still pauses sync", async () => {
+    const { server, mac, phone } = await linked();
+    mac.map.set("skills.yaml", enc.encode("skills: [learning]\n"));
+    await sync(mac.d);
+    phone.d.progress = () => void phone.map.delete("skills.yaml");
+    await expect(sync(phone.d)).rejects.toThrow(LIBRARY_GONE);
+    expect(deletes(server)).toBe(0);
+  });
+
+  test("his deletes of every source still go while the other device edits skills.yaml", async () => {
+    const start = { "skills.yaml": "skills: []\n", "AGENTS.md": "rules\n", "cards/c1.md": "one\n", [note]: "a note\n" };
+    const server = standIn();
+    const [mac, phone] = await devices(2, server.remote, [start]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    mac!.map.set("skills.yaml", enc.encode("skills: [learning]\n"));
+    await sync(mac!.d);
+    phone!.map.delete("cards/c1.md");
+    phone!.map.delete(note);
+    await sync(phone!.d);
+    await sync(phone!.d);
+    expect(deletes(server)).toBe(2);
+    expect(phone!.text()).toEqual({ "AGENTS.md": "rules\n", "skills.yaml": "skills: [learning]\n" });
   });
 
   test("files a pull cut off midway wrote into a lost folder are no sign it is there on the next sync", async () => {

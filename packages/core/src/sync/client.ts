@@ -265,16 +265,18 @@ function folderLost(state: State, list: string[]) {
   const listed = new Set(list);
   const unsure = new Set(state.unsure);
   const kept: string[] = [];
-  let settingsWritten = false;
+  let settings: "kept" | "written" | undefined;
   for (const [id, f] of Object.entries(state.files)) {
     if (f.hash === null) continue;
+    if (f.path === SETTINGS) settings = unsure.has(id) ? "written" : "kept";
     if (!unsure.has(id)) kept.push(f.path);
-    else if (f.path === SETTINGS) settingsWritten = true;
   }
   const inFolders = kept.filter((p) => p.includes("/"));
-  const lost = (kept.includes(SETTINGS) && !listed.has(SETTINGS))
+  // With skills.yaml just written, the folder's other top-level files (AGENTS.md, .gitignore) stand in for it.
+  const top = kept.filter((p) => !p.includes("/"));
+  const lost = (settings && !listed.has(SETTINGS))
     || (inFolders.length >= MANY && !inFolders.some((p) => listed.has(p)))
-    || (settingsWritten && kept.length > 0 && !kept.some((p) => listed.has(p)));
+    || (settings === "written" && top.length > 0 && !top.some((p) => listed.has(p)));
   if (lost) throw new Error(LIBRARY_GONE);
   delete state.unsure;
 }
