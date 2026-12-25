@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import { copyFileSync, cpSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { syncIndex } from "../src/db";
+import { cachedCatalog, sourceCatalog } from "../src/catalog";
+import { probeInterpreter } from "./helpers/read-probe";
 import { paths } from "../src/library";
 import { dueQueue } from "../src/study";
 import { addHighlight } from "../src/annotations";
@@ -57,4 +59,29 @@ test("F2225: a replaced archived document whose folder is then deleted leaves no
   dueQueue(lib);
   rmSync(old.dir, { recursive: true });
   expect(search(lib, "Pangolin")).toEqual([]);
+});
+
+// A list walk reads each folder, then saves what it read under the index's lock.
+test("F2222: a folder deleted by another process during a list walk is not kept in the saved list", async () => {
+  const lib = await tempLibrary();
+  await createItem(lib, { type: "markdown", title: "Stays", body: "Kept." });
+  const gone = await createItem(lib, { type: "markdown", title: "Deleted meanwhile", body: "Gone." });
+  sourceCatalog(lib);
+  writeFileSync(gone.docPath, readFileSync(gone.docPath, "utf8") + "\nEdited.");
+  // Another process deletes the folder just after this walk has read its doc.md.
+  const run = Bun.spawnSync([process.execPath, "--eval", `
+    import fs from "node:fs";
+    import { mock } from "bun:test";
+    const read = fs.readFileSync, rm = fs.rmSync;
+    let done = false;
+    mock.module("node:fs", () => ({ ...fs, readFileSync(p, ...a) {
+      const out = read(p, ...a);
+      if (!done && String(p) === ${JSON.stringify(gone.docPath)}) { done = true; rm(${JSON.stringify(gone.dir)}, { recursive: true }); }
+      return out;
+    } }));
+    const { sourceCatalog } = await import(${JSON.stringify(new URL("../src/catalog.ts", import.meta.url).pathname)});
+    sourceCatalog(${JSON.stringify(lib)});
+  `], { env: { ...process.env, ...probeInterpreter }, stderr: "pipe" });
+  expect(run.stderr.toString()).toBe("");
+  expect(cachedCatalog(lib)?.map((r) => r.meta.title)).toEqual(["Stays"]);
 });

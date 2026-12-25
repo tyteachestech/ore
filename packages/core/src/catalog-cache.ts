@@ -1,5 +1,5 @@
 import { Database } from "bun:sqlite";
-import { statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { bumpGeneration, generation, LISTING, realRoot } from "./index-meta.ts";
 import { validRevision, type Annotation } from "./annotations.ts";
@@ -251,7 +251,11 @@ export function saveListing(db: Database, lib: Library, rev: string, changed: (S
     // The queue's id on a row is the one the index read from the folder; only the index changes it.
     const write = db.query(`insert into sources (path, id, stamp, row) values (?,?,?,?) on conflict (path) do update set stamp = excluded.stamp,
       row = excluded.row, id = case when indexed = 1 then id else excluded.id end`);
-    for (const row of changed) write.run(relative(lib.root, row.dir), row.id, row.stamp, row.data);
+    // A folder another process deleted after the walk read it is not saved: the list would show it until the next walk (F2222).
+    for (const row of changed) {
+      if (existsSync(join(row.dir, "doc.md")) || existsSync(join(row.dir, ".doc.md.icloud"))) write.run(relative(lib.root, row.dir), row.id, row.stamp, row.data);
+      else db.run("update sources set stamp = null, row = null where path = ?", [relative(lib.root, row.dir)]);
+    }
     // A folder neither the list nor the queue has a use for.
     db.run("delete from sources where indexed = 0 and row is null");
     replaceListing(db, folders);
