@@ -30,7 +30,7 @@ journey("Tab shows a focus ring on a control whose hover is a fill (Home's gear)
   if (ring !== "solid") throw new Error(`the focused gear shows outline ${ring}`);
 });
 
-journey("the window takes the open skill's colour, and its source's; Home gives it back, and a tile has no arrow (D-new-ardia-look)", async (page) => {
+journey("the window takes the open skill's colour, and its source's; Home gives it back, and a tile has no arrow (D459)", async (page) => {
   const side = () => page.locator("nav.sidebar").evaluate((n) => getComputedStyle(n).backgroundColor);
   const arrow = () => page.locator(".side-cursor").evaluate((a) => getComputedStyle(a).visibility);
   await page.getByRole("button", { name: /^Home/ }).first().click();
@@ -756,7 +756,7 @@ journey("a11y: a row is one control with its actions beside it (axe nested-inter
   }
   await page.keyboard.press("ArrowDown");
   await until("↓ from Search reaches Home", async () => (await focused()).label === "Home");
-  // The places are a row of tiles (D-new-ardia-look): → and ← move along it, ↓ leaves it for the skills.
+  // The places are a row of tiles (D459): → and ← move along it, ↓ leaves it for the skills.
   await page.keyboard.press("ArrowRight");
   await until("→ moves to the next tile", async () => (await focused()).label === "Feed");
   await page.keyboard.press("ArrowLeft");
