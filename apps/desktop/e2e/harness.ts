@@ -72,7 +72,7 @@ function watchVite(vite: { stdout: ReadableStream<Uint8Array>; stderr: ReadableS
  *  (ORE_E2E_COVERAGE) reads the app module by module, so it runs on vite's dev server. */
 async function app(): Promise<() => void> {
   if (process.env.E2E_URL) return (url = process.env.E2E_URL), () => {};
-  const done = await build();
+  const done = await build(!COVERAGE);
   url = `http://localhost:${PORT}/`;
   if (!COVERAGE) {
     const server = serveBuilt(join(process.env.ORE_E2E_BUILT!, "mac"), PORT);
@@ -1273,8 +1273,9 @@ export async function run() {
   // The style rules a regex can't see (nested frames, off-ramp font sizes), on a fresh library of its own.
   if (!only && !onlyFile && !onlyNames && shard === shards && shut < 3) {
     const done = await library("");
-    const style = Bun.spawnSync(["bun", join(MOCK, "style-check.ts"), url], { env: { ...process.env, ORE_BRIDGE: String(BRIDGE) }, stdout: "inherit", stderr: "inherit" });
-    if (style.exitCode !== 0) { failed++; console.log("FAIL  style-check"); } else console.log("ok    style-check");
+    // Not spawnSync: this process serves the app the check opens.
+    const style = Bun.spawn(["bun", join(MOCK, "style-check.ts"), url], { env: { ...process.env, ORE_BRIDGE: String(BRIDGE) }, stdout: "inherit", stderr: "inherit" });
+    if ((await style.exited) !== 0) { failed++; console.log("FAIL  style-check"); } else console.log("ok    style-check");
     await done();
   }
   // This part's files in seconds, for e2e/timings.json.

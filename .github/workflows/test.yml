@@ -54,17 +54,16 @@ jobs:
       # The unit tests again where the day is not UTC's (F172 to F908: midnight bugs only sweeps found, since CI's day is
       # always UTC's). The zone is picked by the hour so the local day differs from the UTC day whenever it runs: before
       # 10:00 UTC, Pago Pago (UTC-11) is still on yesterday; after, Kiritimati (UTC+14) is on tomorrow. Fixed clocks at
-      # 23:59, 00:01 and the DST days are in `midnight.test.ts`.
-      - run: |
+      # 23:59, 00:01 and the DST days are in `midnight.test.ts`. Run whatever failed above, so one push shows both.
+      - if: ${{ !cancelled() }}
+        run: |
           if [ "$(date -u +%H)" -lt 10 ]; then tz=Pacific/Pago_Pago; else tz=Pacific/Kiritimati; fi
           echo "TZ=$tz: $(TZ=$tz date)"
           TZ=$tz bun test --parallel --timeout 20000
   # The journeys on ten runners, two lanes on each (e2e/lanes.ts): twenty parts of whole files (apps/desktop/e2e/journeys/),
-  # every file on its own fresh library, shared out by the time each took (e2e/timings.json). The repo is public, so
-  # runners cost no minutes, but it gets 20 at once, and what a push waits on is that line: with sixteen runners of one
-  # lane a push took 19 of them, so with several threads at work a push's parts sat queued for up to 14 min (2026-12-22,
-  # and worse on 2026-12-25). One lane left half the runner idle. A push now takes 12. A part that fails leaves the
-  # others running, so one run shows every failing journey.
+  # every file on its own fresh library, shared out by the time each took (e2e/timings.json). Ten, because the repo gets
+  # 20 runners at once: at 19 a push, the next one waited up to 14 min in line. A part that fails leaves the others
+  # running, so one run shows every failing journey.
   e2e:
     name: e2e (${{ matrix.shard }}/10)
     runs-on: ubuntu-latest

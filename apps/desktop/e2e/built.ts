@@ -8,14 +8,14 @@ import { join } from "node:path";
 import { $ } from "bun";
 import { compileCli } from "../scripts/compile-cli";
 
-/** Builds both into a folder of its own; the environment names it, so lanes started beside this one share it. */
-export async function build(): Promise<() => void> {
+/** Builds both (or the CLI alone) into a folder of its own; the environment names it, so lanes started beside this one share it. */
+export async function build(mac = true): Promise<() => void> {
   if (process.env.ORE_E2E_BUILT) return () => {};
   const dir = (process.env.ORE_E2E_BUILT = mkdtempSync(join(tmpdir(), "ore-e2e-built-")));
   await Promise.all([
     compileCli(join(dir, "ore")),
     // The ambience radio plays plain tones of its own (e2e/sounds), never the sounds on the Mac (D254).
-    $`bunx vite build --mode development --minify false --outDir ${join(dir, "mac")}`.cwd(join(import.meta.dir, "..")).env({ ...process.env, NODE_ENV: "development", ORE_SOUNDS: join(import.meta.dir, "sounds") }).quiet(),
+    mac && $`bunx vite build --mode development --minify false --outDir ${join(dir, "mac")}`.cwd(join(import.meta.dir, "..")).env({ ...process.env, NODE_ENV: "development", ORE_SOUNDS: join(import.meta.dir, "sounds") }).quiet(),
   ]);
   return () => rmSync(dir, { recursive: true, force: true });
 }
