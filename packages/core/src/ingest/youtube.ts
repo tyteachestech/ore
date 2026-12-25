@@ -176,7 +176,7 @@ interface Info {
 export function pickTrack(info: Pick<Info, "language" | "subtitles" | "automatic_captions">): Track | undefined {
   const manual = info.subtitles ?? {};
   const auto = info.automatic_captions ?? {};
-  const langs = Object.keys(manual).filter((k) => k !== "live_chat");
+  const langs = Object.keys(manual).filter((k) => manual[k]!.some((t) => t.ext === "vtt"));
   const own = (info.language ?? Object.keys(auto).find((k) => k.endsWith("-orig"))?.slice(0, -5) ?? (langs.length === 1 ? langs[0] : undefined))?.split("-")[0];
   const of = (lang: string) => [...langs.filter((k) => k === lang), ...langs.filter((k) => k.startsWith(lang + "-"))].map((k) => manual[k]);
   // For a video in another language, YouTube's automatic "en" is a machine translation: last, after its own captions.
@@ -225,6 +225,8 @@ export async function owedVideo(url: string): Promise<Pick<YoutubeDoc, "title" |
 export interface VideoOptions {
   /** Hear a video with no captions: download its sound and transcribe it on the Mac (D122). */
   listen?: boolean;
+  /** The same video's other address, read when the first can't be. */
+  or?: string;
   onProgress?: (done: number, label?: string) => void;
 }
 
@@ -233,14 +235,15 @@ export interface VideoOptions {
 export async function fetchYoutube(url: string, opts: VideoOptions = {}): Promise<YoutubeDoc> {
   const bin = ytDlp();
   if (!bin) throw new Error("Videos need yt-dlp, which isn’t installed. Run `brew install yt-dlp` in Terminal, then try again.");
-  const info = JSON.parse(await ytdlpRun(bin, ["-J", "--skip-download", "--no-warnings", "--no-playlist", url])) as Info;
+  const read = (u: string) => ytdlpRun(bin, ["-J", "--skip-download", "--no-warnings", "--no-playlist", u]);
+  const info = JSON.parse(await read(url).catch((e) => (opts.or ? read(opts.or).catch(() => Promise.reject(e)) : Promise.reject(e)))) as Info;
   const track = pickTrack(info);
   let vtt: string;
   if (track) {
     const res = await fetch(track.url);
     if (!res.ok) throw new Error(`Couldn’t download the captions (HTTP ${res.status}). Try again in a minute.`);
     vtt = await captions(await res.text(), track.url);
-  } else if (opts.listen) vtt = await listen(bin, info.webpage_url ?? url, info.language ?? undefined, opts.onProgress);
+  } else if (opts.listen) vtt = await listen(bin, info.webpage_url ?? url, info.language ?? titleLanguage(info), opts.onProgress);
   else throw new Error("This video has no captions, so there’s no transcript to read. If you have one, paste it here instead.");
   const d = info.upload_date;
   return {
@@ -252,6 +255,9 @@ export async function fetchYoutube(url: string, opts: VideoOptions = {}): Promis
     body: vttToBody(vtt, info.chapters ?? []) + description(info.description),
   };
 }
+
+/** The language of a Bilibili video, which names none: Chinese when its title is, never the Mac's own by default (F2192). */
+const titleLanguage = (info: Info) => (/bilibili\.com\//.test(info.webpage_url ?? "") && /\p{sc=Han}/u.test(info.title) ? "zh-CN" : undefined);
 
 async function ytdlpRun(bin: string, args: string[]): Promise<string> {
   const proc = Bun.spawn([bin, ...args], { stdout: "pipe", stderr: "pipe" });
