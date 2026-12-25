@@ -330,7 +330,7 @@
    (D369, Tyler's pick 2A of three, 2026-11-28: the menu had a border, a ring and a shadow all
    saying "I float"). Rows inside light one step brighter so they still show on the brighter fill. */
 :is(.popover, .panel, .reading-for-card, .pick-bar, .touch-highlight, .phone-tools, .tutor-mention) { border: 0; }
-.popover, .reading-for-card, .tutor-mention, .popup, .toast, .tip, .hint, .note-menu, .confirm, .quiz, .collected, .back-current, .outline-panel, .side-taken, .tutor-down, .tutor-sel, .skill-fan, .review-moment, .draw-quick, .draw-find, .listen-bar, .settings-sheet { background: var(--bg-float); --bg-hover: var(--float-hover); --bg-active: var(--float-active); }
+.popover, .reading-for-card, .tutor-mention, .popup, .toast, .tip, .hint, .note-menu, .quiz, .collected, .back-current, .outline-panel, .side-taken, .tutor-down, .tutor-sel, .skill-fan, .review-moment, .draw-quick, .draw-find, .listen-bar, .settings-sheet { background: var(--bg-float); --bg-hover: var(--float-hover); --bg-active: var(--float-active); }
 
 /* Increase Contrast: keep the same neutral surfaces and intent colours. Labels, pane boundaries and
    keyboard focus need to stand out even on a menu's brighter rows. The reading page can be light by itself. */
