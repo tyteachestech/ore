@@ -1515,11 +1515,13 @@ journey("tutor: put away with ⌘J while he types in the note, the words stay in
   await page.keyboard.press("Meta+j");
   await page.getByLabel("Message the tutor").waitFor();
   const note = page.locator(".note-editor [contenteditable=true]").first();
-  // To the note's end, seen there before he types: a key pressed in the same moment as the click was once taken back
-  // by the click's own placing of the caret (CI's WebKit), and the words went in where he had clicked.
+  // To the note's end, seen there before he types. 20 ms after a click gives the note focus, its editor puts the caret
+  // back where it last heard it was (ProseMirror's focus handler), so a key pressed in the same moment is taken back
+  // (F2205): looked at once those have passed.
   const toEnd = () => until("the caret is at the note's end", async () => {
     await page.keyboard.press(END);
-    return note.evaluate((e) => {
+    return note.evaluate(async (e) => {
+      await new Promise((ok) => setTimeout(ok, 40));
       const sel = getSelection();
       if (!sel?.focusNode || !e.contains(sel.focusNode)) return false;
       const rest = document.createRange();
