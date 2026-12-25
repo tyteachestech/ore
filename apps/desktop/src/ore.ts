@@ -292,7 +292,7 @@ export function cardQuotes(c: Pick<CardFull, "annotation" | "also">, annotations
   const ids = new Set([c.annotation, ...(c.also ?? [])].filter((id): id is string => !!id));
   return [...ids].flatMap((id) => {
     const a = annotations.find((x) => x.id === id && x.status !== "deleted");
-    return a ? [{ text: passageText(a.exact), at: a.id }] : [];
+    return a ? [{ text: passageText(a.exact, true), at: a.id }] : [];
   });
 }
 

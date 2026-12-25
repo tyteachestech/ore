@@ -6,6 +6,7 @@ import { Grow } from "./Grow";
 import { PixelGem } from "./PixelIcon";
 import { drafting } from "./drafting";
 import { ExerciseText } from "./ExerciseText";
+import { spoken } from "./math-md";
 import { Hint } from "./Hint";
 import { is } from "./keys";
 import { ore, opt, PHONE, whileOut, type Annotation, type Doc, type Evidence, type Feedback, type Notes, type Prequestion, type Skill } from "./ore";
@@ -634,7 +635,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
                     <li key={i} className={`${mark === false ? "missed" : mark ? "got" : ""}${current ? " on" : ""}`}>
                       {cov ? (
                         <Hint text={mark ? "Mark as missed" : "Mark as got"}>
-                          <button className="quiz-mark" aria-pressed={mark} aria-label={mark ? `Got: ${p.text}. Mark as missed` : `Missed: ${p.text}. Mark as got`} disabled={marking} onClick={() => void flip(i)}>
+                          <button className="quiz-mark" aria-pressed={mark} aria-label={mark ? `Got: ${spoken(p.text)}. Mark as missed` : `Missed: ${spoken(p.text)}. Mark as got`} disabled={marking} onClick={() => void flip(i)}>
                             {mark ? <Check size={14} weight="bold" /> : <Circle size={14} weight="bold" />}
                           </button>
                         </Hint>

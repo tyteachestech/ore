@@ -16,7 +16,8 @@ import ReactMarkdown from "react-markdown";
 import { mend } from "./mend";
 import { useSteady } from "./steady";
 import { CodeBlock } from "./Code";
-import { aiMath, reply as math, wholeFormulas } from "./math-md";
+import { aiMath, reply as math, spoken, wholeFormulas } from "./math-md";
+import { ExerciseText } from "./ExerciseText";
 import { Evidence } from "./Evidence";
 import { SkillIcon } from "./IconPicker";
 import { Grow } from "./Grow";
@@ -1012,8 +1013,8 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
                           </Hint>
                         )}
                         {t.card && (firstSource(t.citations) ?? t.item) && (
-                          <Hint text={t.kept && t.kept !== "adding" ? "In review from tomorrow" : t.card.question}>
-                            <button className={t.kept ? "done" : undefined} aria-label={t.kept ? "Exercise added" : `Add exercise: ${t.card.question}`} disabled={!!t.kept} onClick={(e) => {
+                          <Hint text={t.kept && t.kept !== "adding" ? "In review from tomorrow" : <ExerciseText text={t.card.question} inline />}>
+                            <button className={t.kept ? "done" : undefined} aria-label={t.kept ? "Exercise added" : `Add exercise: ${spoken(t.card.question)}`} disabled={!!t.kept} onClick={(e) => {
                               if (e.currentTarget === document.activeElement) field.current?.focus({ preventScroll: true });
                               void chat.keep(t.id);
                             }}>

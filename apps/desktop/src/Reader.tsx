@@ -9,7 +9,7 @@ import { Children, createContext, Fragment, isValidElement, lazy, memo, Suspense
 import { createPortal, flushSync } from "react-dom";
 import { prose, rehypeAutoDir } from "./prose";
 import ReactMarkdown, { type Components } from "react-markdown";
-import { rehypeMath, remarkPlugins } from "./math-md";
+import { rehypeMath, remarkPlugins, spoken } from "./math-md";
 import { withImages } from "./md-images";
 import { FigureView } from "./phone/FigureView";
 import { Collected, CollectedPanel, COLLECTED_ROW, ICON, LABEL, MEANS, type Fit } from "./Collected";
@@ -396,7 +396,7 @@ function FigureZoom({ fig, item, notify, onClose }: { fig: Zoomed; item: string;
           if (b && (b[2] * w < 6 || b[3] * h < 6)) setDraft(null); // a slip, not a box
         }}
       />
-      {shown && cards.map((c) => <div key={c.id} className="figure-box saved" style={place(c.box)} aria-label={`Exercise: ${c.answer}`} role="img" />)}
+      {shown && cards.map((c) => <div key={c.id} className="figure-box saved" style={place(c.box)} aria-label={`Exercise: ${spoken(c.answer)}`} role="img" />)}
       {shown && draft && <div className="figure-box draft" style={place(draft)} />}
       {shown && draft && !dragging && (
         <div className="popover figure-label" style={{ left: left + (draft[0] + draft[2] / 2) * w, top: below ? top + (draft[1] + draft[3]) * h + 8 : top + draft[1] * h - 8, translate: below ? "-50% 0" : "-50% -100%" }} onClick={stop}>
@@ -5166,7 +5166,7 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
                 className="field preq-input"
                 value={vals[i] ?? ""}
                 placeholder={PHONE ? "Your best guess, or ? for no idea" : "Your best guess…"}
-                aria-label={q.q}
+                aria-label={spoken(q.q)}
                 onChange={(e) => ((settled.current = false), edit(i, e.target.value))}
                 onFocus={() => (settled.current = false)}
                 onBlur={PHONE ? leave : undefined}

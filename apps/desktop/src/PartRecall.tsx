@@ -6,6 +6,7 @@ import { is, label, useKeymap } from "./keys";
 import { ore, opt, PHONE, type Item, type PartRecall as Recalled, type Passage, type Skill } from "./ore";
 import { errorText, kept, useFocusWhileMounted } from "./util";
 import { passageText } from "./text";
+import { Formulas } from "./ExerciseText";
 import { Working } from "./Working";
 
 /** What one run of recalls did, part after part, for the recap at its end. */
@@ -301,7 +302,7 @@ export function PartRecall({ skill, part, lines, at, next, blocked, add, onRun, 
                       {p.heading && <span className="quiet"> · {p.heading}</span>}
                     </button>
                   </Hint>
-                  <p className="part-passage">{passageText(p.text)}</p>
+                  <p className="part-passage"><Formulas text={passageText(p.text, true)} /></p>
                 </>
               ) : (
                 <p className="quiet">None of {skill.name}’s sources says this in so many words. Your note is where it lives.</p>
