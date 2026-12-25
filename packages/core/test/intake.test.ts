@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { cleanAuthor, cleanDate, cleanTitle, refusal, wordCount } from "../src/ingest/check.ts";
+import { cleanAuthor, cleanDate, cleanTitle, movedAway, refusal, wordCount } from "../src/ingest/check.ts";
 import { addPageText, addSource, addTab, addText, arxivListing, audioOf, fillOwed, hasPageText, peekLink, redoPageText, reimportSource, undoPageText, undoReimport } from "../src/ingest/index.ts";
 import { addCourse, planCourse } from "../src/ingest/course.ts";
 import { courseLessons } from "../src/courses.ts";
@@ -13,7 +13,7 @@ import { cutText } from "../src/cut.ts";
 import { createItem, findItem, listItems, setItemArchived } from "../src/items.ts";
 import { originalViewFile } from "../src/original-view.ts";
 import { doctor } from "../src/doctor.ts";
-import { frontTab } from "../src/ingest/tab.ts";
+import { frontTab, tabText } from "../src/ingest/tab.ts";
 import { ocrMarkdown, recognizedPages, UNSURE } from "../src/ingest/ocr.ts";
 import { openPdf, pageViews } from "../src/ingest/pdf.ts";
 import { regionsFrom, type PaddlePage } from "../src/ingest/paddle.ts";
@@ -553,6 +553,128 @@ describe("import coverage: web pages", () => {
     expect(b).toContain("\n\t- If your mind is gap in interleaving drill, it practice habit.\n\t- If not, your test step a pause");
     expect(b).toContain("a habit of interval.  \n\t\t[![exercise](");
     expect(b).not.toContain("Likes");
+  });
+
+  test("F2324: powers and indices keep their place, an ordinal and small print read as plain text, note marks stay marks", async () => {
+    const p = (s: string) => `<p>${s} and enough words around it that the page reads as an article, not a fragment of one.</p>`;
+    const page = `<html><head><title>Raised</title></head><body><article><h1>Raised</h1>${[
+      "A rate of 10<sup>−4</sup> per year",
+      "Water is H<sub>2</sub>O at x<sup>n</sup> and e<sup>(i+1)</sup>",
+      "On the 21<sup>st</sup> day the code<sup><strong>1</strong></sup> ran",
+      "A footnote<sup id=\"fnref-1\"><a href=\"#fn-1\">1</a></sup> stays a note and a mark<sup>α</sup> stays raised",
+      "<sub>1. This piece of code was written by someone else entirely.</sub>",
+    ].map(p).join("")}<ol class="footnotes"><li id="fn-1">The note itself, long enough to be read as one.</li></ol></article></body></html>`;
+    const md = (await htmlToDoc(page, "https://example.org/raised")).markdown;
+    expect(md).toContain("A rate of 10⁻⁴ per year");
+    expect(md).toContain("Water is H₂O at xⁿ and e⁽ⁱ⁺¹⁾");
+    expect(md).toContain("On the 21st day the code¹ ran");
+    expect(md).toContain("A footnote[^1] stays a note");
+    expect(md).toContain("a mark<sup>α</sup> stays raised");
+    expect(md).toContain("\n1\\. This piece of code was written by someone else entirely. and enough");
+    expect(md).not.toContain("<sub>");
+    // A long power is still a power, and e is a number: never set flat, which would say another formula.
+    const maths = (await htmlToDoc(`<html lang="en"><body><article><h1>Growth</h1>${["It grows as 2<sup>n log n + O(1)</sup>", "It doubles as 2<sup>e</sup>"].map(p).join("")}</article></body></html>`, "https://example.org/growth")).markdown;
+    expect(maths).toContain("2<sup>n log n + O(1)</sup>");
+    expect(maths).toContain("2<sup>e</sup>");
+    const fr = (await htmlToDoc(`<html lang="fr"><body><article><h1>Paris</h1>${p("Le 2<sup>e</sup> arrondissement")}</article></body></html>`, "https://example.org/paris")).markdown;
+    expect(fr).toContain("Le 2e arrondissement");
+  });
+
+  test("F2196: a PubMed Central article opens on its journal's citation, with no marks to a hidden list of affiliations", async () => {
+    // pmc-article.html: a real article's page (2026, CC BY), cut to its abstract, introduction, conclusion and references.
+    const url = "https://pmc.ncbi.nlm.nih.gov/articles/PMC11078833/";
+    serve({ [url]: { body: web("pmc-article.html"), type: HTML } });
+    const item = await addSource(await tempLibrary(), url);
+    expect(item.meta).toMatchObject({ title: "Systematic review of distributed practice and retrieval practice in health professions education", author: "Emma Trumble, Jason Lodge, Allison Mandrusiak, Roma Forbes", published: "2023-08-24" });
+    const b = item.body;
+    expect(b).toStartWith("Adv Health Sci Educ Theory Pract. 2023 Aug 24;29(2):689–714. doi:");
+    expect(b).toContain("\n\nPMCID: PMC11078833 PMID: [37615780](https://pubmed.ncbi.nlm.nih.gov/37615780/)\n\n## Abstract\n");
+    expect(b).not.toContain("Author information");
+    expect(b).toContain("## Introduction\n\nHealth professions education (such as medicine");
+    expect(b).not.toContain("<sup>");
+  });
+
+  test("F2197: a table of one column (the Feynman Lectures' summary) reads as its lines, not one run of words", async () => {
+    const rows = ["Science:", "We are not concerned with where a new idea comes from.", "Atoms:", "Things are made of myriads of particles.", "They stick together in complicated patterns."];
+    const page = `<html><head><title>Atoms in Motion</title></head><body><article><h1>Atoms in Motion</h1><div class="table"><div class="caption">Summary: <span>Atoms in Motion</span></div><table class="summary"><tbody>${rows.map((r) => `<tr><td>${r}</td></tr>`).join("")}</tbody></table></div><p>This two-year course in physics is presented from the point of view that you, the reader, are going to be a physicist, and enough words follow to make this an article.</p></article></body></html>`;
+    const md = (await htmlToDoc(page, "https://www.feynmanlectures.caltech.edu/I_01.html")).markdown;
+    expect(md).toContain("Science:\n\nWe are not concerned with where a new idea comes from.\n\nAtoms:\n\nThings are made of myriads of particles.\n\nThey stick");
+    expect(md).not.toContain("|");
+    const more = "<p>Enough words follow here that the page is read as an article and not as a fragment of one, whatever its tables hold.</p>".repeat(3);
+    // Its caption and the places links point at stay; a listing laid out one line to a row stays code.
+    const noted = (await htmlToDoc(`<html><body><article><h1>Notes</h1>${more}<p>A claim.<a href="#fn1"><sup>1</sup></a></p><table><caption>Key ideas</caption><tr><td>Space it.</td></tr><tr id="fn1"><td>1. The note.</td></tr></table></article></body></html>`, "https://example.org/notes")).markdown;
+    expect(noted).toContain("Key ideas\n\nSpace it.");
+    expect(noted).toMatch(/\[\^1\]: The note\.|1\\?\. The note\./);
+    const code = (await htmlToDoc(`<html><body><article><h1>Code</h1>${more}<table class="highlight"><tr><td class="blob-code">def f(x):</td></tr><tr><td class="blob-code">    return x*y*z</td></tr></table></article></body></html>`, "https://example.org/code")).markdown;
+    expect(code).toContain("```\ndef f(x):\n    return x*y*z\n```");
+    // A page's own "highlights" box is not a listing.
+    const box = (await htmlToDoc(`<html><body><article><h1>Box</h1>${more}<div class="article-highlights"><table class="highlights"><tr><td>Space it.</td></tr><tr><td>Test it.</td></tr></table></div></article></body></html>`, "https://example.org/box")).markdown;
+    expect(box).toContain("Space it.\n\nTest it.");
+  });
+
+  test("F2307: a site that hangs up on Ore, or never answers, is refused with the browser as the next step, not the connection", async () => {
+    const lib = await tempLibrary();
+    globalThis.fetch = (async () => {
+      throw Object.assign(new TypeError("ECONNRESET: The socket connection was closed unexpectedly."), { code: "ECONNRESET" });
+    }) as unknown as typeof fetch;
+    await expect(addSource(lib, "https://www.mckinsey.com/insights/strategy")).rejects.toThrow("www.mckinsey.com hung up on Ore: some sites only answer a web browser. Open the page in your browser and add it from the browser");
+    // One that holds the line open is given up on, not waited on for minutes.
+    globalThis.fetch = ((_: string, init?: RequestInit) => new Promise((_ok, fail) => init?.signal?.addEventListener("abort", () => fail(init.signal!.reason)))) as unknown as typeof fetch;
+    process.env.ORE_ANSWER_MS = "50";
+    try {
+      await expect(addSource(lib, "https://www.mckinsey.com/insights/strategy")).rejects.toThrow("www.mckinsey.com didn’t answer Ore: some sites only answer a web browser.");
+      // A slow Google export is not a deck he forgot to share.
+      await expect(addSource(lib, "https://docs.google.com/presentation/d/abcdefghijklmnopqrstuvwxyz0123456789/edit")).rejects.toThrow("docs.google.com didn’t answer Ore");
+    } finally {
+      delete process.env.ORE_ANSWER_MS;
+    }
+  });
+
+  test("F2308: a link that now redirects to a landing page is refused with where it leads, never saved as the page", async () => {
+    const asked = "https://appel.nasa.gov/2010/02/18/aa_2-7_f_thinking-html/";
+    const landed = "https://www.nasa.gov/learning-resources/for-professionals/appel/";
+    const page = `<html><head><title>APPEL Knowledge Services</title></head><body><main><h1>APPEL Knowledge Services</h1>${"<p>Courses, case studies and stories for the NASA workforce, with links to each programme.</p>".repeat(20)}</main></body></html>`;
+    globalThis.fetch = (async () => Object.defineProperty(new Response(page, { headers: { "content-type": HTML } }), "url", { value: landed })) as unknown as typeof fetch;
+    await expect(addSource(await tempLibrary(), asked)).rejects.toThrow("That link now leads to www.nasa.gov/learning-resources/for-professionals/appel/, not the page it named. Find the page on the site, or an archived copy at web.archive.org, and add that link instead.");
+    // The add box says so before he adds it.
+    expect(await peekLink(asked)).toEqual({ refused: expect.stringContaining("That link now leads to www.nasa.gov/") });
+    // Sent to a sign-in page: that is the reason, and his browser the next step.
+    globalThis.fetch = (async () => Object.defineProperty(new Response(page, { headers: { "content-type": HTML } }), "url", { value: "https://example.com/login" })) as unknown as typeof fetch;
+    await expect(addSource(await tempLibrary(), "https://example.com/my-great-article")).rejects.toThrow("example.com only shows this page to signed-in visitors. Open it in your browser and add it from the browser");
+    expect(movedAway("https://bit.ly/AbCdEf", "https://example.com/spaced-practice")).toBe(false);
+    expect(movedAway("https://tinyurl.com/learn-more", "https://example.com/spaced-practice")).toBe(false);
+    expect(movedAway("https://example.com/great-article", "https://example.com/great-article?utm_campaign=50%off")).toBe(false);
+    // A sign-in page that remembers where he was headed; a question renamed since, under its same number.
+    globalThis.fetch = (async () => Object.defineProperty(new Response(page, { headers: { "content-type": HTML } }), "url", { value: "https://example.com/login?next=/posts/my-great-article" })) as unknown as typeof fetch;
+    await expect(addSource(await tempLibrary(), "https://example.com/posts/my-great-article")).rejects.toThrow("only shows this page to signed-in visitors");
+    expect(movedAway("https://stackoverflow.com/questions/231767/what-does-yield-do", "https://stackoverflow.com/questions/231767/how-generators-work-python")).toBe(false);
+    // A short link, an id, a slug renamed but keeping a word, or the same page at https or with a slash, all pass.
+    expect(movedAway("https://bit.ly/3xYz9Q", "https://example.com/2024/05/spaced-practice")).toBe(false);
+    expect(movedAway("https://medium.com/p/a64152b37c35", "https://karpathy.medium.com/software-2-0-a64152b37c35")).toBe(false);
+    expect(movedAway("https://blog.example.com/posts/spaced-practice-works", "https://example.com/blog/why-spaced-practice-works")).toBe(false);
+    expect(movedAway("http://example.com/essays/forgetting", "https://www.example.com/essays/forgetting/")).toBe(false);
+    expect(movedAway("https://example.com/2019/old-article-title", "https://example.com/")).toBe(true);
+  });
+
+  test("F2195: a Stack Exchange question: the question, then every answer under its author, votes and date", async () => {
+    // stackoverflow-question.html: a real question's page (2026, CC BY-SA), cut to three of its answers, words rewritten.
+    const url = "https://stackoverflow.com/questions/231767/what-does-the-yield-keyword-do-in-python";
+    serve({ [url]: { body: web("stackoverflow-question.html"), type: HTML } });
+    const item = await addSource(await tempLibrary(), url);
+    expect(item.meta).toMatchObject({ title: 'What does the "yield" keyword do in Python?', author: "Alex. S.", published: "2008-10-23T22:21:11Z" });
+    const b = item.body;
+    expect(b).toStartWith("What ");
+    expect(count(b, /^## Answer by /gm)).toBe(3); // every answer on the page
+    expect(b).toContain("\n## Answer by Bite code\n\n18321 votes · accepted · [2008-10-23](https://stackoverflow.com/a/231855)\n");
+    expect(b).toContain("\n### Forgetting\n"); // an answer's own heading sits under it
+    expect(b).toContain("Later answers aren't here: [read them on Stack Overflow](https://stackoverflow.com/questions/231767/what-does-the-yield-keyword-do-in-python?page=2&tab=scoredesc#tab-top)");
+    for (const chrome of ["gold badges", "Want to improve this post", "\n13141\n", "+600", "asked Oct"]) expect(b).not.toContain(chrome);
+    // An answer whose own headings start at the top of the scale still sits whole under its name.
+    const top = (await htmlToDoc(web("stackoverflow-question.html").replace(/<h2>Forgetting<\/h2>/, "<h1>Forgetting</h1><h2>Why</h2>"), url)).markdown;
+    expect(top).toContain("\n### Forgetting\n\n#### Why\n");
+    // A question whose text Ore can't find is never passed off as whole by its answers.
+    const bare = (await htmlToDoc(web("stackoverflow-question.html").replace("js-post-body", "body"), url)).markdown;
+    expect(bare).not.toContain("## Answer by");
   });
 
   test("a Discourse topic's corners: later pages, a page that won't load, link previews, dates, a link partway in", async () => {
@@ -1640,6 +1762,34 @@ describe("import coverage: video", () => {
     expect(item.body).toBe("[00:02] Good morning. Creativity is as important as literacy.\n");
   });
 
+  test("F2194: a public vimeo.com link is read through Vimeo's player, which asks for no sign-in, with its date from Vimeo", async () => {
+    // yt-dlp asks for a sign-in on a vimeo.com page, never on its player's address.
+    const info = JSON.stringify({ title: "Why is Science Important?", uploader: "Alom Shaha", subtitles: { "en-x-autogen": [{ ext: "vtt", url: "https://captions.test/en.vtt" }] } });
+    writeFileSync(join(bin, "yt-dlp"), `#!/bin/sh\ncase "$*" in *player.vimeo.com/video/3531977*) cat <<'JSON'\n${info}\nJSON\n;; *) echo "ERROR: [vimeo] 3531977: The web client only works when logged-in. Use --cookies" >&2; exit 1;; esac\n`);
+    chmodSync(join(bin, "yt-dlp"), 0o755);
+    serve({
+      "https://captions.test/en.vtt": { body: VTT, type: "text/vtt" },
+      "https://vimeo.com/api/oembed.json?url=https%3A%2F%2Fvimeo.com%2F3531977": { body: JSON.stringify({ upload_date: "2009-03-09 10:03:19" }), type: "application/json" },
+    });
+    const item = await addSource(await tempLibrary(), "https://vimeo.com/3531977");
+    expect(item.meta).toMatchObject({ title: "Why is Science Important?", author: "Alom Shaha", published: "2009-03-09", url: "https://vimeo.com/3531977" });
+    expect(item.body).toContain("[00:00] Welcome to the talk.");
+    // The player answered, then its captions didn't: that is the reason he is given, not the page's sign-in.
+    serve({});
+    await expect(addSource(await tempLibrary(), "https://vimeo.com/3531977")).rejects.toThrow("Couldn’t download the captions (HTTP 404)");
+    // Neither address can be read: the player's reason, since the page always asks for a sign-in.
+    writeFileSync(join(bin, "yt-dlp"), `#!/bin/sh\ncase "$*" in *player.vimeo.com*) echo "ERROR: [vimeo] 3531977: This video does not exist" >&2;; *) echo "ERROR: [vimeo] 3531977: The web client only works when logged-in" >&2;; esac\nexit 1\n`);
+    await expect(addSource(await tempLibrary(), "https://vimeo.com/3531977")).rejects.toThrow("This video does not exist");
+  });
+
+  test("F2192: a Bilibili video comes in as a video, through yt-dlp, not as its page", async () => {
+    ytdlp({ title: "深度学习之神经网络的结构 Part 1", uploader: "3Blue1Brown", upload_date: "20171019", subtitles: { danmaku: [{ ext: "xml", url: "https://captions.test/danmaku.xml" }], "zh-Hans": [{ ext: "vtt", url: "https://captions.test/zh.vtt" }] } });
+    serve({ "https://captions.test/zh.vtt": { body: VTT, type: "text/vtt" } });
+    const item = await addSource(await tempLibrary(), "https://www.bilibili.com/video/BV1bx411M7Zx");
+    expect(item.meta).toMatchObject({ title: "深度学习之神经网络的结构 Part 1", author: "3Blue1Brown", published: "2017-10-19" });
+    expect(item.body).toContain("[00:00] Welcome to the talk.");
+  });
+
   test("a lesson with a VideoObject keeps the transcript and the written exercise", async () => {
     ytdlp({ title: "Drawing a leaf", webpage_url: "https://www.youtube.com/watch?v=oreGolden02", subtitles: { en: [{ ext: "vtt", url: "https://captions.test/en.vtt" }] } });
     const url = "https://example.com/notebook";
@@ -1851,6 +2001,27 @@ describe("import coverage: what the reader shows", () => {
 });
 
 describe("import coverage: EPUB", () => {
+  test("F2309: a pull quote floated inside a paragraph's words is taken out, and the words it split join again", async () => {
+    // Written for Ore, in the shape of a Calibre book (Good Strategy/Bad Strategy): the quote sits mid-word in the
+    // paragraph it repeats a sentence from. A box set mid-paragraph that repeats nothing goes after the paragraph.
+    const lib = await tempLibrary();
+    const xhtml = (body: string) => `<?xml version="1.0" encoding="utf-8"?>\n<html xmlns="http://www.w3.org/1999/xhtml"><head><title>t</title></head><body>${body}</body></html>`;
+    const epub = zipSync({
+      mimetype: strToU8("application/epub+zip"),
+      "META-INF/container.xml": strToU8(`<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`),
+      "OEBPS/content.opf": strToU8(`<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Strategy</dc:title></metadata>
+<manifest><item id="c1" href="ch1.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/></spine></package>`),
+      "OEBPS/ch1.xhtml": strToU8(xhtml(`<h1>One</h1><p class="calibre3">The first lesson is how much of it was “Busin<span class="calibre9"><span class="calibre10">Simple advice is surprisingly rare in practice.</span></span>ess 101” and yet simple advice is surprisingly rare in practice, as every reader of plans has found.</p><p>He called it<span class="italic"> the most important idea </span>in the book.</p><p class="calibre3">A second paragraph sets a box in the mid<span class="calibre9">A box of its own words, said nowhere else.</span>dle of its words.</p>`)),
+    });
+    const path = join(lib.root, "strategy.epub");
+    writeFileSync(path, epub);
+    const item = await addSource(lib, path);
+    expect(item.body).toContain("how much of it was “Business 101” and yet simple advice is surprisingly rare in practice, as every");
+    expect(item.body).toContain("A second paragraph sets a box in the middle of its words.\n\nA box of its own words, said nowhere else.");
+    expect(item.body).toContain("He called it the most important idea in the book."); // a styled phrase is the sentence's
+    expect(item.body.match(/Simple advice is surprisingly/gi)?.length).toBe(1); // the paragraph's own, not the quote
+  });
+
   test("EPUB: a link to another place in the book lands on the heading there; one with nowhere to land keeps its words (F1028)", async () => {
     const lib = await tempLibrary();
     const xhtml = (body: string) => `<?xml version="1.0" encoding="utf-8"?>\n<html xmlns="http://www.w3.org/1999/xhtml"><head><title>t</title></head><body>${body}</body></html>`;
@@ -2456,6 +2627,25 @@ describe("import coverage: from the browser tab", () => {
     expect(item.body.split("\n\n").length).toBeGreaterThanOrEqual(9);
   });
 
+  test("F2191: a tab's shown text starts at the page's own title and leaves the site's buttons out (Khan Academy, Quora)", async () => {
+    // Written for Ore, in the shape the row describes: Khan Academy's tab text opens on the site's skip link, sign-up
+    // and donation lines; Quora's keeps a vote button and a sponsor's line between answers.
+    serve({});
+    const para = (n: number) => `Paragraph ${n} of the lesson explains one step of how a cell turns sugar into usable energy, in plain words.`;
+    const khan = ["Skip to main content", "If you're seeing this message, it means we're having trouble loading external resources on our website.", "Donate", "Log in", "Sign up", "Search", "Biology library", "Course: Biology library", "Steps of cellular respiration", "Google Classroom", para(1), para(2), para(3), "Upvote", para(4), "Sponsored by Example Bank", "Open an account in minutes.", para(5), "Our mission is to provide a free, world-class education to anyone, anywhere."].join("\n");
+    const item = await addTab(await tempLibrary(), { tab: { browser: "Safari", url: "https://www.khanacademy.org/science/biology/a/steps-of-cellular-respiration", title: "Steps of cellular respiration (article) | Khan Academy", html: shell, text: khan } });
+    expect(item.meta.title).toBe("Steps of cellular respiration (article) | Khan Academy");
+    expect(item.body).toStartWith("Steps of cellular respiration\n\nGoogle Classroom\n\nParagraph 1 of the lesson");
+    for (const chrome of ["Skip to main content", "Donate", "Sign up", "Upvote", "Sponsored by"]) expect(item.body).not.toContain(chrome);
+    expect(item.body).toContain("Paragraph 5 of the lesson");
+    // Only an ad's own short line goes: a sentence that starts with the word, the text after an ad, and a heading in
+    // the page's text that a button could also be called, are the page.
+    const trial = "Sponsored by the Ministry of Health, the trial enrolled four hundred patients in nine hospitals over two years.";
+    const kept = tabText([para(1), trial, para(2), "Sponsored by Example Bank", para(3), "Sponsored by Example Bank", "What does the cell do next?", "Search", para(4)].join("\n"))!;
+    for (const said of [trial, para(2), para(3), "What does the cell do next?", "\n\nSearch\n\n"]) expect(kept).toContain(said);
+    expect(kept).not.toContain("Example Bank");
+  });
+
   test("a Notion page keeps its headings, images, code and tables", async () => {
     const url = "https://samheckle.notion.site/ICM-Notion-Blog-Notes-64ca302e57af4021840c045bfd750a39";
     serve({ "https://samheckle.notion.site/image/attachment%3Afigure.png?table=block&id=1": { body: readFileSync(file("screenshot.png")), type: "image/png" } });
@@ -2970,6 +3160,45 @@ describe("import coverage: audio and podcasts", () => {
       [feed]: { body: readFileSync(join(FIX, "audio", "same-title-feed.xml"), "utf8"), type: "application/rss+xml" },
     });
     expect((await episode(url)).audio).toBe("https://traffic.example.com/jan-1.mp3");
+  });
+
+  test("F2193: a Pocket Casts episode, whose page refuses Ore, comes from Pocket Casts' own list of the show's episodes", async () => {
+    const page = "https://pocketcasts.com/podcast/science-talks/c3013770-4267-0139-3353-0acc26574db2/episode-70-mentorship/186ac9d7-2562-4293-aa38-d56360adbe98";
+    const show = {
+      podcast: {
+        title: "Science Talks",
+        author: "University of Arizona, BIO5 Institute",
+        episodes: [
+          { uuid: "0000aaaa-0000-0000-0000-000000000000", title: "Another", url: "https://audio.test/other.m4a" },
+          { uuid: "186ac9d7-2562-4293-aa38-d56360adbe98", title: "Episode 70: Mentorship", url: "https://audio.test/ep70.m4a", published: "2025-12-16T01:09:51Z" },
+        ],
+      },
+    };
+    const fetcher = (async (input: string | URL | Request) => {
+      const url = String(input instanceof Request ? input.url : input);
+      // The short link lands on the episode's page, which answers anything but a browser with 403.
+      if (url === "https://pca.st/episode/186ac9d7-2562-4293-aa38-d56360adbe98" || url === page) return Object.defineProperty(new Response("Error 403 | Pocket Casts", { status: 403 }), "url", { value: page });
+      if (url === "https://podcast-api.pocketcasts.com/podcast/full/c3013770-4267-0139-3353-0acc26574db2") return new Response(JSON.stringify(show), { headers: { "content-type": "application/json" } });
+      // The show's public feed, found by its name, says what language it speaks.
+      if (url === "https://itunes.apple.com/search?media=podcast&entity=podcast&limit=10&term=Science%20Talks") return new Response(JSON.stringify({ results: [{ collectionName: "Science Talks", feedUrl: "https://feeds.test/talks" }] }));
+      if (url === "https://feeds.test/talks") return new Response("<rss><channel><language>es-mx</language><item></item></channel></rss>");
+      return new Response("not found", { status: 404 });
+    }) as typeof fetch;
+    for (const link of ["https://pca.st/episode/186ac9d7-2562-4293-aa38-d56360adbe98", page]) {
+      expect(await episode(link, fetcher)).toMatchObject({ audio: "https://audio.test/ep70.m4a", title: "Episode 70: Mentorship", show: "Science Talks", published: "2025-12-16T01:09:51Z", language: "es-MX" });
+    }
+    // Copied from the address bar or shared as a short link, the add box knows it as an episode.
+    globalThis.fetch = fetcher;
+    expect(await peekLink(page)).toEqual({ title: "Episode 70: Mentorship", author: "Science Talks", type: "article" });
+    // The show's language is a nicety: Apple's answer unread, the episode still comes in.
+    const broken = (async (u: string) => (String(u).startsWith("https://itunes.apple.com/") ? new Response("<html>") : fetcher(u))) as unknown as typeof fetch;
+    expect(await episode(page, broken)).toMatchObject({ audio: "https://audio.test/ep70.m4a" });
+    // No connection at all is said as that, not as audio missing from the page.
+    const offline = (async () => Promise.reject(new TypeError("Unable to connect"))) as unknown as typeof fetch;
+    await expect(episode("https://overcast.fm/+Offline", offline)).rejects.toThrow("Couldn’t reach overcast.fm. Check your connection and try again.");
+    // A player's page that won't open says so, not that the audio is missing from a page never read.
+    const refused = (async () => new Response("no", { status: 403 })) as unknown as typeof fetch;
+    await expect(episode("https://overcast.fm/+Refused", refused)).rejects.toThrow("overcast.fm wouldn’t open that page for Ore (it answered 403). Add the episode’s Apple Podcasts link, or its audio file, instead.");
   });
 
   test("an older Apple Podcasts episode is found when its feed quotes the audio's address with single quotes (F584)", async () => {
@@ -3509,6 +3738,17 @@ describe("import coverage: videos heard from their sound", () => {
     expect(readFileSync(join(item.dir, "source.vtt"), "utf8")).toBe(VTT);
     expect(readFileSync(join(dir, "args"), "utf8")).toMatch(/sound\.m4a en\n$/);
     expect(seen[0]).toMatch(/No captions, so listening/);
+  });
+
+  test("a Bilibili video is heard in Chinese when its title is, since Bilibili names no language (F2192)", async () => {
+    const info = join(dir, "bili.json");
+    serve({});
+    for (const [title, heard] of [["记忆是怎么形成的", "zh-CN"], ["How memory works", ""]]) {
+      writeFileSync(info, JSON.stringify({ title, webpage_url: "https://www.bilibili.com/video/BV1bx411M7Zx", subtitles: { danmaku: [{ ext: "xml", url: "https://captions.test/danmaku.xml" }] } }));
+      ytdlp(info);
+      await addSource(await tempLibrary(), "https://www.bilibili.com/video/BV1bx411M7Zx");
+      expect(readFileSync(join(dir, "args"), "utf8").trim().split("sound.m4a")[1]!.trim()).toBe(heard!);
+    }
   });
 
   test("a video in another language reads its own captions before listening", async () => {
