@@ -33,13 +33,13 @@ function fixture() {
     jobs: names.map((name) => ({ name, status: "completed", conclusion: "success" })),
   });
   const ci = {
-    master: sha,
+    master: "identical", // how master compares with the candidate, in GitHub's words
     test: result(["test", "test-tz", ...Array.from({ length: 16 }, (_, i) => `e2e (${i + 1}/16)`)]),
     bench: result(["bench", "stress"]),
     cloud: result(["image"]),
     missing: "",
   };
-  const local = { fail: "", moved: false, running: false, busy: false, checks: [] as string[] };
+  const local = { fail: "", rewritten: false, running: false, busy: false, checks: [] as string[] };
   const run: Run = (cmd, opts = {}) => {
     if (cmd[0] === "git") {
       const r = Bun.spawnSync(cmd, { cwd: opts.cwd, env });
@@ -47,7 +47,7 @@ function fixture() {
       return r.stdout.toString().trim();
     }
     if (cmd[0] === "gh") {
-      if (cmd[1] === "api" && cmd.includes("repos/tyteachestech/ore/commits/master")) return ci.master;
+      if (cmd[1] === "api" && cmd.includes(`repos/tyteachestech/ore/compare/${sha}...master`)) return ci.master;
       expect(cmd).toContain("github.com/tyteachestech/ore");
       if (cmd[2] === "list") {
         const workflow = cmd[cmd.indexOf("--workflow") + 1];
@@ -63,7 +63,7 @@ function fixture() {
     if (cmd[0] === "ditto") {
       if (local.fail === "copy") throw new Error("copy failed");
       cpSync(cmd[1]!, cmd[2]!, { recursive: true });
-      if (local.fail === "stale") ci.master = "b".repeat(40);
+      if (local.fail === "stale") ci.master = "diverged";
       if (local.fail === "tamper") writeFileSync(join(cmd[2]!, "Contents/MacOS/ore-cli"), "changed");
       return "";
     }
@@ -105,7 +105,7 @@ function fixture() {
         expect(readFileSync(join(cmd[2]!, "Contents/MacOS/ore-cli"), "utf8")).toContain("echo new");
         expect(readFileSync(cli, "utf8")).toBe("old");
         if (local.fail === "staged start") throw new Error("the helper failed in the staged copy");
-        if (local.fail === "moved during check") ci.master = "b".repeat(40);
+        if (local.fail === "rewritten during check") ci.master = "diverged";
         if (local.fail === "changed during check") writeFileSync(join(cmd[2]!, "Contents/MacOS/ore-cli"), "changed");
         local.checks.push("staged helper");
         return "";
@@ -121,20 +121,20 @@ function fixture() {
         const bin = step === "run release:check" ? build!.ORE_BRIDGE_BIN! : build!.ORE_BIN!;
         expect(Bun.spawnSync([bin], { cwd, env: build }).stdout.toString().trim()).toBe("new");
         local.checks.push(step);
-        if (local.moved) ci.master = "a".repeat(40);
+        if (local.rewritten) ci.master = "diverged";
         return "";
       }
     }
     throw new Error(`unexpected ${cmd.join(" ")}`);
   };
-  return { sha, ci, run, local, state, app, repo, read: () => readFileSync(cli, "utf8"), go: (...args: string[]) => promote(args, { repo, applications, state, run }) };
+  return { sha, ci, run, local, state, app, repo, git, read: () => readFileSync(cli, "utf8"), go: (...args: string[]) => promote(args, { repo, applications, state, run }) };
 }
 
 test("promotion requires an explicit full SHA and refuses a stale commit before building", async () => {
   const f = fixture();
   await expect(f.go("promote")).rejects.toThrow("full");
   await expect(f.go("promote", f.sha.slice(0, 8))).rejects.toThrow("full");
-  await expect(f.go("promote", "0".repeat(40))).rejects.toThrow("HEAD");
+  await expect(f.go("promote", "0".repeat(40))).rejects.toThrow("not on this checkout's master");
   expect(f.read()).toBe("old");
 });
 
@@ -164,7 +164,7 @@ test("a green PR, old run, missing shard or unfinished stress job cannot qualify
 test("a signed helper must work in the staged app before it can replace the current one", async () => {
   for (const [failure, reason] of [
     ["staged start", "helper failed"],
-    ["moved during check", "Master moved"],
+    ["rewritten during check", "not in master's history"],
     ["changed during check", "staged build changed"],
   ] as const) {
     const { sha, go, local, read } = fixture();
@@ -188,13 +188,38 @@ test("a WebKit smoke failure or a missed native timing leaves the working app al
 });
 
 // F1719
-test("check-only runs both local checks without installing, and movement during a build invalidates the result", async () => {
+test("check-only runs both local checks without installing, and a commit no longer in master's history invalidates the result", async () => {
   const { sha, local, go, read } = fixture();
   await go("promote", sha, "--check");
   expect(local.checks).toEqual(["run release:check", "run bench:ux --rounds 5"]);
   expect(read()).toBe("old");
-  local.moved = true;
-  await expect(go("promote", sha)).rejects.toThrow("Master moved");
+  local.rewritten = true;
+  await expect(go("promote", sha)).rejects.toThrow("not in master's history");
+  expect(read()).toBe("old");
+});
+
+test("merges go on while a tested build is promoted: newer commits on master neither stop it nor get into the build (#860)", async () => {
+  const { sha, ci, local, repo, git, go, read } = fixture();
+  writeFileSync(join(repo, "version"), "newer");
+  git("commit", "-qam", "a merge that landed since");
+  ci.master = "ahead";
+  await go("promote", sha); // each build step in the fixture expects the candidate's own "new"
+  expect(local.checks).toEqual(["run release:check", "run bench:ux --rounds 5", "staged helper"]);
+  expect(read()).toContain("new");
+  await go("rollback", sha);
+});
+
+test("a commit that reached master only inside a merged branch was never tested as master, and is refused", async () => {
+  const { ci, repo, git, go, read } = fixture();
+  git("checkout", "-qb", "side");
+  writeFileSync(join(repo, "side"), "x");
+  git("add", "side");
+  git("commit", "-qm", "side");
+  const side = git("rev-parse", "HEAD");
+  git("checkout", "-q", "master");
+  git("merge", "-q", "--no-ff", "--no-edit", "side");
+  ci.master = "ahead";
+  await expect(go("promote", side)).rejects.toThrow("not on this checkout's master");
   expect(read()).toBe("old");
 });
 
@@ -245,13 +270,13 @@ test("the command line cannot infer a build to install or to restore", () => {
   }
 });
 
-test("the final check refuses a changed CLI or a different master even during staging", async () => {
+test("the final check refuses a changed CLI or a commit gone from master's history even during staging", async () => {
   const { sha, go, local, read } = fixture();
   local.fail = "tamper";
   await expect(go("promote", sha)).rejects.toThrow("staged build changed");
   expect(read()).toBe("old");
   local.fail = "stale";
-  await expect(go("promote", sha)).rejects.toThrow("Master moved");
+  await expect(go("promote", sha)).rejects.toThrow("not in master's history");
   expect(read()).toBe("old");
 });
 
@@ -330,9 +355,11 @@ test("a cloud release needs the tested image, a current master and the full matc
   ci.bench.jobs[1]!.conclusion = "failure";
   expect(() => checkCloud(sha, sha, run)).toThrow("stress");
   ci.bench.jobs[1]!.conclusion = "success";
-  ci.master = "b".repeat(40);
+  ci.master = "diverged";
   expect(() => checkCloud(sha, sha, run)).toThrow("moved");
-  ci.master = sha;
+  ci.master = "ahead";
+  expect(() => checkCloud(sha, sha, run)).toThrow("moved");
+  ci.master = "identical";
   checkCloud(sha, sha, run);
 });
 

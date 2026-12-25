@@ -33,8 +33,12 @@ export function checkMaster(sha: string, run: Run, cloud = false) {
       if (jobs.length !== 1 || !complete(jobs[0])) throw new Error(`${workflow} needs a successful ${name} at ${sha}.`);
     }
   }
-  if (run(["gh", "api", "--hostname", "github.com", `repos/${repo}/commits/master`, "--jq", ".sha"]) !== sha)
-    throw new Error("Master moved. Check the new candidate before promoting it.");
+  // A Mac build may be older than master: its own green runs above prove it, so merges go on while it is checked
+  // (they once froze about 12 hours for one promotion, #860). It must still be in master's history. The service both
+  // clients share is published from master's tip only.
+  const against = run(["gh", "api", "--hostname", "github.com", `repos/${repo}/compare/${sha}...master`, "--jq", ".status"]);
+  if (against !== "identical" && (cloud || against !== "ahead"))
+    throw new Error(cloud ? "Master moved. Check the new candidate before publishing it." : `${sha} is not in master's history.`);
 }
 
 /** The workflow checks the selected SHA again against current master after the image and tests. */

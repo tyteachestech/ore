@@ -11,11 +11,23 @@ import { testSyncEnv } from "./mock/sync-env";
 export type { Run } from "./master-checks";
 type Machine = { repo: string; applications: string; state: string; run: Run };
 
+const git = (repo: string, run: Run, ...args: string[]) => run(["git", ...args], { cwd: repo });
+
+function clean(repo: string, run: Run) {
+  if (git(repo, run, "status", "--porcelain")) throw new Error("The checkout must be clean.");
+}
+
+// The checkout may have pulled newer merges since: the candidate only has to be one of master's own commits.
 function checkout(sha: string, { repo, run }: Machine) {
-  const git = (...args: string[]) => run(["git", ...args], { cwd: repo });
-  if (git("branch", "--show-current") !== "master" || git("rev-parse", "HEAD") !== sha)
-    throw new Error("Use the exact HEAD of master.");
-  if (git("status", "--porcelain")) throw new Error("The checkout must be clean.");
+  if (git(repo, run, "branch", "--show-current") !== "master") throw new Error("Run it from a checkout on master.");
+  if (!git(repo, run, "rev-list", "--first-parent", "HEAD").split("\n").includes(sha)) throw new Error(`${sha} is not on this checkout's master.`);
+  clean(repo, run);
+}
+
+// The build's own copy must be exactly the candidate, before and after building.
+function exact(sha: string, cwd: string, run: Run) {
+  if (git(cwd, run, "rev-parse", "HEAD") !== sha) throw new Error(`The build copy is not at ${sha}.`);
+  clean(cwd, run);
 }
 
 function evidence(sha: string, machine: Machine) {
@@ -36,15 +48,18 @@ function verify(app: string, run: Run) {
   return hashes.join(".");
 }
 
-// Clone just this revision. A normal checkout's ignored .env files, previous
+// Fetch just this revision. A normal checkout's ignored .env files, previous
 // dist, device fixtures and cached Nightly must not supply candidate evidence.
 function build(sha: string, scratch: string, machine: Machine) {
   const { repo, run } = machine;
   const cwd = join(scratch, "source"), home = join(scratch, "home");
   const lib = join(home, "library"), target = join(scratch, "target");
   mkdirSync(home);
-  run(["git", "clone", "--quiet", "--no-local", "--no-tags", "--depth=1", "--branch=master", "--", repo, cwd]);
-  checkout(sha, { ...machine, repo: cwd });
+  mkdirSync(cwd);
+  git(cwd, run, "init", "--quiet", "--initial-branch=master");
+  git(cwd, run, "fetch", "--quiet", "--no-tags", "--depth=1", "--", repo, sha);
+  git(cwd, run, "reset", "--quiet", "--hard", "FETCH_HEAD");
+  exact(sha, cwd, run);
   // Only carry the toolchain, browser location and app sounds across the boundary.
   const env = {
     PATH: process.env.PATH, HOME: home, TMPDIR: home, CI: "true", CARGO_TARGET_DIR: target,
@@ -64,7 +79,7 @@ function build(sha: string, scratch: string, machine: Machine) {
   // Check the release front-end before Nightly builds its own. Both use this exact CLI.
   run(["bun", "run", "release:check"], { ...opts, env: { ...env, ORE_BRIDGE_BIN: cli } });
   run(["bun", "run", "bench:ux", "--rounds", "5"], { ...opts, env: { ...env, ORE_BIN: cli } });
-  checkout(sha, { ...machine, repo: cwd });
+  exact(sha, cwd, run);
   // A copy has its own filesystem identity. Its signed helper must start from that exact location.
   const checkStaged = (copy: string) => run(["bun", "apps/desktop/scripts/check-bundle.ts", copy], opts);
   return { app, fingerprint, checkStaged };
