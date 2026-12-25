@@ -81,7 +81,7 @@ export const LIBRARY_GONE = "This library’s folder is missing its files. Ore S
 
 const SETTINGS = "skills.yaml";
 /** Files in folders that, all gone at once, mean the folder was lost and not that he deleted them. */
-const MANY = 10;
+export const MANY = 10;
 
 export const WRONG_KEY = "This device's recovery code doesn't open your synced library. Turn Ore Sync off here, then join with the code from your other device.";
 
@@ -239,14 +239,23 @@ export async function sync(device: Device): Promise<Result> {
   // Checked before the pull, so a pull never writes into a lost folder and makes it look alive, and again on the
   // listing push sends deletes from (F-new-sync-folder-rescan), against only files sync didn't write (F-new-sync-arrival-masks-loss).
   folderLost(device.state, await device.files.list());
-  for (let round = 0; round < ROUNDS; round++) {
-    await pull(device, result);
-    // The next upload can replace the server's only current pointer to the other note. Keep it locally
-    // before that PUT: after a lost reply, a fresh pull would see only our own edit (F1640).
-    if (result.conflicts.some(notePath)) await device.checkpoint?.();
-    const again = await push(device, result);
-    if (!again) break;
-    if (round === ROUNDS - 1) result.pending = true;
+  const { log, seq, files } = device.state;
+  const before = { log, seq, files: { ...files } };
+  try {
+    for (let round = 0; round < ROUNDS; round++) {
+      await pull(device, result);
+      // The next upload can replace the server's only current pointer to the other note. Keep it locally
+      // before that PUT: after a lost reply, a fresh pull would see only our own edit (F1640).
+      if (result.conflicts.some(notePath)) await device.checkpoint?.();
+      const again = await push(device, result);
+      if (!again) break;
+      if (round === ROUNDS - 1) result.pending = true;
+    }
+  } catch (e) {
+    // What this pull took went into the lost folder, not the one he will put back: taken again next time, or that
+    // folder's older copies would be sent over it (F-new-sync-restored-folder).
+    if (e instanceof Error && e.message === LIBRARY_GONE) Object.assign(device.state, before);
+    throw e;
   }
   // Show one actionable path at a time, alongside any server refusal.
   const problem = held.get(result)?.problem;

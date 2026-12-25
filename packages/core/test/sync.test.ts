@@ -1045,6 +1045,50 @@ describe("a library that lost its files", () => {
     expect(mac.text()).toEqual({ ...withCards, [note]: "new note" });
   });
 
+  test("the folder he puts back is brought up to date, not sent over what the other device changed meanwhile", async () => {
+    const { server, mac, phone } = await linked();
+    mac.map.set("cards/c3.md", enc.encode("edited on the Mac\n"));
+    mac.map.set(note, enc.encode("new note"));
+    await sync(mac.d);
+    // The phone's folder goes as the pull starts, so the edit and the note land in an empty one.
+    phone.d.remote = { ...server.remote, changes: async (since) => {
+      for (const path of phone.map.keys()) if (path.startsWith("cards/")) phone.map.delete(path);
+      return server.remote.changes(since);
+    } };
+    await expect(sync(phone.d)).rejects.toThrow(LIBRARY_GONE);
+    phone.d.remote = server.remote;
+    phone.map.clear();
+    for (const [path, text] of Object.entries(withCards)) phone.map.set(path, enc.encode(text));
+    await sync(phone.d);
+    await sync(mac.d);
+    const both = { ...withCards, "cards/c3.md": "edited on the Mac\n", [note]: "new note" };
+    expect(phone.text()).toEqual(both);
+    expect(mac.text()).toEqual(both);
+  });
+
+  test("the Mac's items folder gone while its other folders stand is never sent as deletes; one he emptied is", async () => {
+    const { mkdirSync, renameSync, rmSync, writeFileSync } = await import("node:fs");
+    const server = standIn();
+    const keys = await keysFrom(newLibraryKey());
+    const lib = await tempLibrary();
+    const state = emptyState();
+    const run = () => sync({ keys, remote: server.remote, files: folderFiles(lib, Object.values(state.files).flatMap((f) => (f.hash === null ? [] : [f.path]))), state });
+    mkdirSync(join(lib.root, "reviews"), { recursive: true });
+    writeFileSync(join(lib.root, "reviews/2026.jsonl"), "{}\n");
+    for (let i = 0; i < 12; i++) {
+      mkdirSync(join(lib.root, `items/s${i}`), { recursive: true });
+      writeFileSync(join(lib.root, `items/s${i}/doc.md`), `source ${i}\n`);
+    }
+    await run();
+    renameSync(join(lib.root, "items"), join(lib.root, ".ore/moved"));
+    await expect(run()).rejects.toThrow(LIBRARY_GONE);
+    expect(deletes(server)).toBe(0);
+    renameSync(join(lib.root, ".ore/moved"), join(lib.root, "items"));
+    for (let i = 0; i < 12; i++) rmSync(join(lib.root, `items/s${i}`), { recursive: true });
+    await run();
+    expect(deletes(server)).toBe(12);
+  });
+
   // F-new-sync-arrival-masks-loss, found again by /code-review of #906.
   test.each(["cards/c3.md", "skills.yaml"])("an edit to %s the pull writes back into a lost folder is no sign it is there", async (edited) => {
     const small: Record<string, string> = { "skills.yaml": "skills: []\n", "AGENTS.md": "rules\n", "cards/c1.md": "one\n", [note]: "a note\n" };
