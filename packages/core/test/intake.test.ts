@@ -588,6 +588,14 @@ describe("import coverage: web pages", () => {
     expect(b).not.toContain("<sup>");
   });
 
+  test("F2197: a table of one column (the Feynman Lectures' summary) reads as its lines, not one run of words", async () => {
+    const rows = ["Science:", "We are not concerned with where a new idea comes from.", "Atoms:", "Things are made of myriads of particles.", "They stick together in complicated patterns."];
+    const page = `<html><head><title>Atoms in Motion</title></head><body><article><h1>Atoms in Motion</h1><div class="table"><div class="caption">Summary: <span>Atoms in Motion</span></div><table class="summary"><tbody>${rows.map((r) => `<tr><td>${r}</td></tr>`).join("")}</tbody></table></div><p>This two-year course in physics is presented from the point of view that you, the reader, are going to be a physicist, and enough words follow to make this an article.</p></article></body></html>`;
+    const md = (await htmlToDoc(page, "https://www.feynmanlectures.caltech.edu/I_01.html")).markdown;
+    expect(md).toContain("Science:\n\nWe are not concerned with where a new idea comes from.\n\nAtoms:\n\nThings are made of myriads of particles.\n\nThey stick");
+    expect(md).not.toContain("|");
+  });
+
   test("F2195: a Stack Exchange question: the question, then every answer under its author, votes and date", async () => {
     // stackoverflow-question.html: a real question's page (2026, CC BY-SA), cut to three of its answers, words rewritten.
     const url = "https://stackoverflow.com/questions/231767/what-does-the-yield-keyword-do-in-python";

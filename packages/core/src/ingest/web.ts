@@ -351,6 +351,19 @@ function flatTables(document: Document) {
   }
   for (const table of Array.from(document.querySelectorAll("table"))) {
     const rows = Array.from(table.querySelectorAll("tr")).filter((tr) => tr.closest("table") === table);
+    // A table of one column is a list of lines (the Feynman Lectures' summaries, F2197): the reader ran its cells
+    // into one paragraph with no space between them.
+    // One with a header, or one that lays out other tables (Hacker News), is kept.
+    if (rows.length > 1 && !table.querySelector("th, table") && !table.closest("table table, td") && rows.every((tr) => tr.querySelectorAll(":scope > td").length <= 1)) {
+      const lines = rows.map((tr) => {
+        const cell = tr.querySelector("td");
+        const line = document.createElement(cell?.querySelector("p, div, table, ul, ol, pre, blockquote, h1, h2, h3, h4, h5, h6") ? "div" : "p");
+        line.append(...(cell?.childNodes ?? []));
+        return line;
+      }).filter((p) => p.textContent?.trim() || p.querySelector("img"));
+      table.replaceWith(...lines);
+      continue;
+    }
     if (!rows.some((tr) => Array.from(tr.children).some((c) => c.hasAttribute("rowspan") || c.hasAttribute("colspan")))) continue;
     const below: { col: number; cell: Element; left: number }[] = [];
     for (const tr of rows) {
