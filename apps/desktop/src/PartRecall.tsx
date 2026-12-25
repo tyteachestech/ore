@@ -3,7 +3,8 @@ import { ArrowLeft } from "./icons";
 import { Grow } from "./Grow";
 import { escTaken, Hint } from "./Hint";
 import { is, label, useKeymap } from "./keys";
-import { ore, opt, PHONE, type Item, type PartRecall as Recalled, type Passage, type Skill } from "./ore";
+import { ore, opt, PHONE, type Item, type PartRecall as Recalled, type Passage, type Skill, type Today } from "./ore";
+import { lastToday, rememberToday } from "./ReviewPick";
 import { errorText, kept, useFocusWhileMounted } from "./util";
 import { passageText } from "./text";
 import { Working } from "./Working";
@@ -359,6 +360,15 @@ export function RecallRecap({ skill, run, readNext, onDig, onReview, onOpenSourc
 }) {
   const first = useRef<HTMLButtonElement>(null);
   useFocusWhileMounted(first);
+  // How many of its exercises are due, so Review is offered only with something to review (F2300): offered with
+  // nothing due, it opened "All caught up". Until today's numbers answer, it is offered as before.
+  const dueOf = (t: Today | null) => t?.skills.find((x) => x.skill === skill.id)?.due;
+  const [due, setDue] = useState(() => dueOf(lastToday()));
+  useEffect(() => {
+    let live = true;
+    ore<Today>("today").then((t) => (rememberToday(t), live && setDue(dueOf(t))), () => {});
+    return () => void (live = false);
+  }, [skill.id]);
   const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
   const did = [
     ...(run.recalled.length ? [`Recalled ${list([...new Set(run.recalled)])} from memory, then compared with your note`] : ten ? [] : ["Nothing recalled this time. Your note is as you left it."]),
@@ -371,7 +381,7 @@ export function RecallRecap({ skill, run, readNext, onDig, onReview, onOpenSourc
   const choices = [
     onDig && skill.goal && { label: "Dig: write the whole skill from memory", why: "Against your goal. The AI marks which ideas came and asks about the rest. Never a grade.", go: onDig },
     readNext && { label: `Read next: ${readNext.title}`, why: [readNext.status === "reading" ? "Reading" : "Not started", readNext.author].filter(Boolean).join(" · "), go: () => onOpenSource(readNext.id) },
-    onReview && { label: `Review only ${skill.name}’s exercises`, why: run.missed.length ? "What you left out comes back best tested, not reread." : "Its exercises that are due.", go: onReview },
+    onReview && due !== 0 && { label: `Review only ${skill.name}’s exercises`, why: [run.missed.length ? "What you left out comes back best tested, not reread." : !due && "Its exercises that are due.", due && `${due} due now`].filter(Boolean).join(" · "), go: onReview },
     { label: "Back to the note", why: "", go: onClose },
   ].filter((c): c is { label: string; why: string; go: () => void } => !!c);
   useEffect(() => {
