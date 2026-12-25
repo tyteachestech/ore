@@ -191,8 +191,14 @@ journey("review: on a second try, Show answer shows the answer and keeps what he
     await find();
     const id = await page.locator(".review-card").getAttribute("data-id");
     await factGrade(page, 1);
-    await typeFact(page, "wrongword");
-    await page.locator(".review-retry").waitFor();
+    // With no pick of how sure he is, which the second try must not need either.
+    await page.getByLabel("Your answer").fill("wrongword");
+    await page.keyboard.down("Enter");
+    await page.locator("#review-retry", { hasText: "One more try" }).waitFor();
+    // Still held: its repeats don't spend the second try.
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    if (!(await page.locator("#review-retry").count())) throw new Error("a held ↵ showed the answer before the second try");
     // Left and started again: the same exercise is still on its second try, not given a fresh first one.
     await page.keyboard.press("Escape");
     await page.locator(".review").waitFor({ state: "detached" });
@@ -211,6 +217,7 @@ journey("review: on a second try, Show answer shows the answer and keeps what he
     await page.getByRole("button", { name: "Again", exact: true }).click();
     await until("the rating is sent", async () => calls.calls.some((a) => a[0] === "review" && a.includes("--rating=1")));
     if (calls.calls.some((a) => a[0] === "review" && a.includes("--retried"))) throw new Error("Show answer was logged as a second try");
+    if (calls.calls.some((a) => a[0] === "review" && a.some((x) => x.startsWith("--confidence")))) throw new Error("a confidence he never picked was logged");
   } finally {
     await page.evaluate(() => void delete (window as unknown as MockReplyWindow).__ORE_REPLY);
     await calls.undoAll();

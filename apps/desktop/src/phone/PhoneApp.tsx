@@ -12,7 +12,7 @@ import { Boundary } from "../Boundary";
 import { FillingLine, useFilling } from "../Filling";
 import { AddLink, WaitingLinks, macOnly, retryMessage, type Followed, type Waiting } from "./AddLink";
 import { PhoneFeed } from "./Feed";
-import { closeFeedPost, feedProof, type FeedPost } from "../feed-actions";
+import { closeFeedPost, dropFeedPost, feedProof, openFeedPost, type FeedPost } from "../feed-actions";
 import { useHorizontalDrag, useRowSwipe } from "./row-swipe";
 import { LongList, OnScreen } from "../Lite";
 import { lastToday } from "../ReviewPick";
@@ -960,11 +960,11 @@ function LibraryApp() {
     const request = { url: post.url, at: destination.current };
     openingPost.current = request;
     try {
-      const r = await ore<{ id: string; title: string; preview: boolean }>("feed", "open", post.url);
+      const r = await openFeedPost(() => ore<{ id: string; title: string; preview: boolean }>("feed", "open", post.url));
       const mine = openingPost.current === request;
       if (mine) openingPost.current = null;
       if (!mine || request.at !== destination.current) {
-        if (r.preview && openingPost.current?.url !== post.url && !previews.current.has(r.id)) void ore("feed", "close", r.id).catch(() => {});
+        if (r.preview && openingPost.current?.url !== post.url) dropFeedPost(previews.current, r.id, ore);
         return;
       }
       if (r.preview) previews.current.set(r.id, r.title);
@@ -1201,7 +1201,7 @@ function LibraryApp() {
               open(item, at);
             }}
             // Keep going after the mole's two minutes is a full session, as on the Mac.
-            onClose={(again) => (again ? setReviewing({ ...reviewing, short: false, run: reviewing.run + 1 }) : endReview())}
+            onClose={(again) => (again ? setReviewing({ ...again, run: reviewing.run + 1 }) : endReview())}
             // A rating undone after Review closed: Today, mounted under it all along, reads its numbers again (F159).
             onLogged={() => setTick((t) => t + 1)}
             notify={notify}

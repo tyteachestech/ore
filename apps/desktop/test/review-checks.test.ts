@@ -26,6 +26,15 @@ test("a first try belongs only to this Fact and returning restores only the save
   expect(calls).toBe(0);
 });
 
+test("a second try's new words never keep the first try's reading, and the same words do", async () => {
+  const checks = reviewChecks(() => {});
+  expect(await checks.fact(fact, async () => grade(1))).toMatchObject({ fresh: true, retry: true, read: { rating: 1 } });
+  // Right as code sees it, so the grader isn't asked: the miss it gave the first words is not this answer's.
+  expect(await checks.fact({ ...fact, typed: "A label", tried: true })).toMatchObject({ fresh: true, read: null });
+  expect(await checks.fact({ ...fact, tried: true })).toMatchObject({ fresh: false });
+  expect(await checks.fact({ ...fact, typed: "", tried: true, show: true })).toMatchObject({ fresh: false });
+});
+
 // F1684
 test("a late Fact cannot hold the next answer, clear its wait or supply its mark", async () => {
   const states: boolean[] = [];
@@ -50,11 +59,11 @@ test("a late Fact cannot hold the next answer, clear its wait or supply its mark
 test("a typo without a grader goes straight to comparison, without a verdict or a second try", async () => {
   const checks = reviewChecks(() => {});
   const typo = { ...fact, typed: "Retreval practice", expected: "Retrieval practice" };
-  expect(await checks.fact(typo)).toMatchObject({ retry: false, read: null, asked: false });
+  expect(await checks.fact(typo)).toMatchObject({ retry: false, read: null, fresh: true });
   expect(checks.firstTry).toBe("");
   expect(await checks.fact(typo, async () => null)).toMatchObject({ retry: false, read: null });
   expect(await checks.fact(typo, async () => grade(3))).toMatchObject({ retry: false, read: { rating: 3 } });
-  expect(await checks.fact({ ...fact, typed: "m/a", expected: "m*a" })).toMatchObject({ retry: true, asked: false });
+  expect(await checks.fact({ ...fact, typed: "m/a", expected: "m*a" })).toMatchObject({ retry: true, fresh: true });
 });
 
 test("a manual reveal cancels the outstanding check and an ungraded answer stays his to judge", async () => {
@@ -126,13 +135,13 @@ test("a failed wording check never suggests a rating (F1106)", async () => {
 test("compact formulas keep their operator and get the same retry as spaced formulas", async () => {
   for (const [expected, typed] of [["m/a", "m*a"], ["m/a", "m a"], ["x+y", "x y"], ["x +y", "x/y"], ["x+y.", "x y"]] as const) {
     const checks = reviewChecks(() => {});
-    expect(await checks.fact({ ...fact, expected, typed })).toMatchObject({ retry: true, asked: false });
+    expect(await checks.fact({ ...fact, expected, typed })).toMatchObject({ retry: true, fresh: true });
   }
 });
 
 test("slash abbreviations can still be answered in words", async () => {
   for (const [expected, typed] of [["N/A", "not applicable"], ["I/O", "input and output"], ["n/a", "not available"]] as const) {
     const checks = reviewChecks(() => {});
-    expect(await checks.fact({ ...fact, typed, expected }, async () => grade(3))).toMatchObject({ retry: false, asked: true });
+    expect(await checks.fact({ ...fact, typed, expected }, async () => grade(3))).toMatchObject({ fresh: true, retry: false, read: { rating: 3 } });
   }
 });

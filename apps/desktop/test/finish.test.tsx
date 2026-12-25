@@ -4,7 +4,8 @@ import { act } from "react";
 import type { Reveal } from "../src/Finish";
 import type { Doc } from "../src/ore";
 
-test("Finish links both key points to one shared passage (F905)", async () => {
+/** Finish on screen over a source with these questions; `ore` answers its commands. */
+async function finish(doc: Doc, ore: (args: string[]) => unknown, use: (t: { at: HTMLElement; reveals: Reveal[]; button: (text: string) => HTMLButtonElement; click: (text: string) => Promise<void> }) => Promise<void>) {
   const w = new Window();
   w.document.write("<!doctype html><html><body></body></html>");
   const globals = [
@@ -24,6 +25,32 @@ test("Finish links both key points to one shared passage (F905)", async () => {
   const [{ createRoot }, { Finish }, { HintProvider }] = await Promise.all([
     import("react-dom/client"), import("../src/Finish"), import("../src/Hint"),
   ]);
+  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (_cmd: string, { args }: { args: string[] }) => ore(args) } });
+  const at = document.createElement("div");
+  document.body.append(at);
+  const root = createRoot(at);
+  const reveals: Reveal[] = [];
+  const button = (text: string) => [...at.querySelectorAll("button")].find((el) => el.textContent?.startsWith(text))!;
+  const click = (text: string) => act(async () => { button(text).click(); });
+  try {
+    await act(async () => root.render(<HintProvider><Finish
+      doc={doc} blocked={false} setReveal={(r) => reveals.push(r)}
+      onCancel={() => {}} onDone={() => {}} flushNotes={async () => true} onNotes={() => {}}
+      notify={(message) => { throw new Error(message); }}
+    /></HintProvider>));
+    await use({ at, reveals, button, click });
+  } finally {
+    await act(async () => root.unmount());
+    for (const [i, key] of globals.entries()) {
+      const descriptor = previous[i];
+      if (descriptor) Object.defineProperty(g, key, descriptor);
+      else delete g[key];
+    }
+    await w.happyDOM.abort();
+  }
+}
+
+test("Finish links both key points to one shared passage (F905)", async () => {
   const shared = "Cuando era joven trabajó como enfermera en un hospital.";
   const other = "Ahora vive en Barcelona.";
   const body = `${shared}\n\n${other}`;
@@ -41,31 +68,16 @@ test("Finish links both key points to one shared passage (F905)", async () => {
     ],
   };
   const doc = { id: "finish-shared-passage", title: "Mi familia", body, skills: [], prequestions: [question] } as unknown as Doc;
-  Object.assign(w, {
-    __TAURI_INTERNALS__: {
-      invoke: async (_cmd: string, { args }: { args: string[] }) => {
-        if (args[0] === "prequestion") return question;
-        if (args[0] === "check") return { ...question, check: { covered: [true, true, true] } };
-        throw new Error(`Unexpected ore command: ${args[0]}`);
-      },
-    },
-  });
-  const at = document.createElement("div");
-  document.body.append(at);
-  const root = createRoot(at);
-  const reveals: Reveal[] = [];
-  const button = (text: string) => [...at.querySelectorAll("button")].find((el) => el.textContent?.startsWith(text))!;
-  const click = (text: string) => act(async () => { button(text).click(); });
-  const current = () => {
-    const reveal = reveals.at(-1);
-    return reveal?.quotes[reveal.at]?.exact;
+  const ore = (args: string[]) => {
+    if (args[0] === "prequestion") return question;
+    if (args[0] === "check") return { ...question, check: { covered: [true, true, true] } };
+    throw new Error(`Unexpected ore command: ${args[0]}`);
   };
-  try {
-    await act(async () => root.render(<HintProvider><Finish
-      doc={doc} blocked={false} setReveal={(r) => reveals.push(r)}
-      onCancel={() => {}} onDone={() => {}} flushNotes={async () => true} onNotes={() => {}}
-      notify={(message) => { throw new Error(message); }}
-    /></HintProvider>));
+  await finish(doc, ore, async ({ at, reveals, button, click }) => {
+    const current = () => {
+      const reveal = reveals.at(-1);
+      return reveal?.quotes[reveal.at]?.exact;
+    };
     await click("Skip to questions");
     await click("Check");
     expect(at.textContent).toContain("You got it");
@@ -78,13 +90,37 @@ test("Finish links both key points to one shared passage (F905)", async () => {
       await click(text);
       expect(current()).toBe(shared);
     }
-  } finally {
-    await act(async () => root.unmount());
-    for (const [i, key] of globals.entries()) {
-      const descriptor = previous[i];
-      if (descriptor) Object.defineProperty(g, key, descriptor);
-      else delete g[key];
-    }
-    await w.happyDOM.abort();
-  }
+  });
+});
+
+const question = (q: string) => ({ q, after: "Water moves up", points: [{ text: "Capillary action", evidence: [] }] });
+
+test("No idea after Sure is never told he was sure (F-new-finish-no-idea-sure)", async () => {
+  const doc = { id: "finish-no-idea-sure", title: "Plants", body: "Water moves up.", skills: [], prequestions: [question("How does water climb?")] } as unknown as Doc;
+  const ore = (args: string[]) => ({ ...question("How does water climb?"), after: "no idea", ...(args[0] === "check" && { check: { covered: [false] } }) });
+  await finish(doc, ore, async ({ at, click }) => {
+    await click("Skip to questions");
+    await click("Sure");
+    await click("No idea");
+    expect(at.textContent).toContain("Not yet");
+    expect(at.textContent).not.toContain("You were sure");
+  });
+});
+
+test("a check that fails after he has gone on is not the next question's failure (F-new-finish-check-earlier)", async () => {
+  const qs = [question("How does water climb?"), question("What pulls it?")];
+  const doc = { id: "finish-check-earlier", title: "Plants", body: "Water moves up.", skills: [], prequestions: qs } as unknown as Doc;
+  const fail: ((e: Error) => void)[] = [];
+  const ore = (args: string[]) => (args[0] === "check" ? new Promise((_, no) => fail.push(no)) : qs[Number(args[2]) - 1]);
+  await finish(doc, ore, async ({ at, click }) => {
+    await click("Skip to questions");
+    await click("Check");
+    await click("Next");
+    await click("Check");
+    expect(fail).toHaveLength(2);
+    await act(async () => fail[0]!(new Error("Claude is signed out.")));
+    expect(at.textContent).toContain("Checking your answer");
+    await act(async () => fail[1]!(new Error("Claude is signed out.")));
+    expect(at.textContent).toContain("Couldn’t check this one");
+  });
 });

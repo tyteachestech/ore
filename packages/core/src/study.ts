@@ -20,7 +20,7 @@ import { gemPast, growth, mergedReviews, SOLID_DAYS, strength } from "./today.ts
 
 export interface ReviewInput {
   rating: 1 | 2 | 3 | 4;
-  confidence: number;
+  confidence?: number;
   answer?: string;
   ai_rating?: number;
   /** Who suggested `ai_rating` (the stamp `ore grade` returned): all AI output records it. */

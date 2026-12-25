@@ -23,7 +23,7 @@ export const ReviewSchema = z.object({
   ts: z.string(),
   card: z.string(),
   session: z.string().optional(),
-  confidence: z.number().int().min(1).max(3),
+  confidence: z.number().int().min(1).max(3).optional(), // how sure he said he was, if he said (1 Guess, 2 Think so, 3 Sure)
   answer: z.string().optional(),
   ai_rating: z.number().int().min(1).max(4).optional(),
   ai: AiStamp.optional(), // who suggested ai_rating: vendor, model, prompt version

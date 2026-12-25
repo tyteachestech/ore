@@ -102,6 +102,37 @@ test("it starts a session, reads today and what is due, and names the session in
   expect(t.steps.map((x) => x.name)).toEqual(["Rating"]);
 });
 
+// F-new-review-keep-going: the button counts every exercise due, so it never opens a source with none left.
+test("Keep going stays on the source he reviewed while it has exercises left, then opens all that is due", async () => {
+  for (const left of [["b"], []]) {
+    const t = await open({ queue: [due("a"), ...left.map((id) => due(id))] });
+    t.s.source = "01S";
+    await t.rate("a");
+    if (left.length) await t.s.finish();
+    for (let i = 0; i < 9 && !t.s.end; i++) await tick();
+    expect(t.s.end?.again).toEqual({ pick: null, source: left.length ? "01S" : undefined });
+  }
+});
+
+test("Keep going after leaving a source's early practice opens what is due, not that source again (F-new-review-keep-going)", async () => {
+  const t = await open({ queue: [] });
+  t.s.source = "01S";
+  t.s.queue = [due("a"), due("b")];
+  Object.assign(t.s, { practising: true });
+  await t.rate("a");
+  await t.s.finish();
+  expect(t.s.end?.again).toEqual({ pick: null, source: undefined });
+});
+
+// F-new-review-sure-optional: how sure is his to say; one he never picked is never written as Think so.
+test("a rating with no confidence picked writes none, and one picked is written", async () => {
+  const t = await open();
+  await t.rate("a");
+  expect(t.wrote("review a")[0]).not.toContain("--confidence");
+  await t.s.rate({ card: card("b"), rating: 3, conf: 3, answer: "", grade: null, inHead: false, noteSeen: true });
+  expect(t.wrote("review b")[0]).toContain("--confidence=3");
+});
+
 // F2075
 test("a session uses only the first exercise returned for this queue, once", async () => {
   for (const quick of [false, true]) {

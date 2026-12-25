@@ -877,6 +877,8 @@ export const failNext = (page: Page, command: string, why: string | null) => pag
 export async function tap(page: Page, target: Locator) {
   const el = target.first();
   await el.scrollIntoViewIfNeeded();
+  // Review takes a tap this soon after its buttons changed as the last one's double.
+  if (await el.evaluate((e) => !!e.closest(".review-foot, .review-rate"))) await Bun.sleep(350);
   let b = await el.boundingBox();
   for (let i = 0; i < 20; i++) {
     await Bun.sleep(50);

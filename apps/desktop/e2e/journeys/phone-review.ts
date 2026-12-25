@@ -1189,3 +1189,30 @@ journey("phone: Ore Sync's recovery code field sits under its name, a 44 pt fiel
     });
   }
 }, "phone");
+
+journey("phone: a double tap in Review acts once: the second tap never presses what the next exercise or the answer puts there", async (page) => {
+  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: /^Start review/ }).last());
+  const full = page.locator(".phone-full");
+  const button = (name: string) => full.locator("button:visible").filter({ hasText: new RegExp(`^${name}`) });
+  const twice = async (name: string) => {
+    await page.waitForTimeout(500);
+    const b = (await button(name).boundingBox())!;
+    for (let n = 0; n < 2; n++) {
+      await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+      await page.waitForTimeout(120);
+    }
+  };
+  const card = () => full.locator(".review-card").getAttribute("data-id");
+  // No idea sits where Good comes: the answer shows, unrated.
+  await button("No idea").waitFor();
+  const first = await card();
+  await twice("No idea");
+  await page.waitForTimeout(400);
+  if ((await card()) !== first || !(await button("Good").count())) throw new Error("a double tap on No idea rated the exercise");
+  // Good sits where No idea comes on the next Fact: its answer stays hidden.
+  await twice("Good");
+  await until("the next exercise", async () => (await card()) !== first);
+  await page.waitForTimeout(400);
+  if (!(await button("No idea").count())) throw new Error("a double tap on Good showed the next exercise's answer");
+}, "phone");

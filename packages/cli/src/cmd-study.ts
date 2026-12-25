@@ -216,7 +216,7 @@ export const studyCommands: Record<string, Command> = {
   },
 
   review: {
-    usage: "<card> --rating 1-4 --confidence 1-3 [--answer a] [--ai-rating r --ai-by 'vendor model prompt@n'] [--elapsed-ms n] [--finishing] [--session id] [--variant v] [--in-head] [--cued 1-2] [--retried] | <card> --undo <ts>   --variant: the remixed version shown (D66); --in-head: answered in his head, self-marked (D68); --cued: how many hints he took first; --retried: a typed Fact's second try; --undo: takes back the card's latest review (its ts from the review's output)",
+    usage: "<card> --rating 1-4 [--confidence 1-3] [--answer a] [--ai-rating r --ai-by 'vendor model prompt@n'] [--elapsed-ms n] [--finishing] [--session id] [--variant v] [--in-head] [--cued 1-2] [--retried] | <card> --undo <ts>   --variant: the remixed version shown (D66); --in-head: answered in his head, self-marked (D68); --cued: how many hints he took first; --retried: a typed Fact's second try; --undo: takes back the card's latest review (its ts from the review's output)",
     options: {
       undo: { type: "string" },
       rating: { type: "string" }, confidence: { type: "string" }, answer: { type: "string" }, "ai-rating": { type: "string" }, "ai-by": { type: "string" },
@@ -230,10 +230,10 @@ export const studyCommands: Record<string, Command> = {
         return { data: { card: id, undone: f.undo }, text: `Took back the review of ${id} at ${f.undo}` };
       }
       const rating = need(int(f.rating, "rating"), "--rating");
-      const confidence = need(int(f.confidence, "confidence"), "--confidence");
+      const confidence = int(f.confidence, "confidence");
       const aiRating = int(f["ai-rating"], "ai-rating");
       if (rating < 1 || rating > 4) throw new Error("--rating must be 1-4");
-      if (confidence < 1 || confidence > 3) throw new Error("--confidence must be 1-3");
+      if (confidence !== undefined && (confidence < 1 || confidence > 3)) throw new Error("--confidence must be 1-3");
       if (aiRating !== undefined && (aiRating < 1 || aiRating > 4)) throw new Error("--ai-rating must be 1-4");
       // A proposed rating is AI output, so it records who proposed it (D21): no stamp, no proposal.
       if (aiRating !== undefined && !str(f["ai-by"])?.trim()) throw new Error('--ai-rating needs --ai-by "vendor model prompt@n", as `ore grade` prints them; leave both out when no AI proposed it');

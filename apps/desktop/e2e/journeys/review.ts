@@ -1,5 +1,5 @@
 import type { Page } from "playwright";
-import { withReviewExercise, armGood, failNext, hold, loaded, unhold, isFact, showAnswer, typeFact, journey, openSource, ore, oreCalls, reveal, startReview, TESTING, until } from "../harness";
+import { withReviewExercise, armGood, failNext, hold, loaded, unhold, isFact, showAnswer, journey, openSource, ore, oreCalls, reveal, startReview, TESTING, until } from "../harness";
 
 journey("Add, Settings and What to review: Tab and ⇧Tab stay inside the panel, as a Mac sheet's do", async (page) => {
   const inside = (sel: string) => page.evaluate((sel) => !!document.activeElement?.closest(sel), sel);
@@ -33,7 +33,7 @@ journey("Add, Settings and What to review: Tab and ⇧Tab stay inside the panel,
 
 // D359: a Fact exercise asked only how sure he was, then showed the answer, so recognising it could
 // pass for recalling it (the Learning Science guidebook, ch. 5: "Every review prompt should require generation").
-journey("review: a Fact exercise is typed: keys go in the box, ↵ asks how sure, and ↵ suggests Good only when it is the answer", async (page) => {
+journey("review: a Fact exercise is typed: keys go in the box, ↵ checks with no confidence picked, and ↵ suggests Good only when it is the answer", async (page) => {
   await page.getByRole("button", { name: "Start review" }).click();
   const pick = page.getByRole("dialog", { name: "What to review" });
   const q = page.locator(".review-q");
@@ -53,11 +53,8 @@ journey("review: a Fact exercise is typed: keys go in the box, ↵ asks how sure
   await page.keyboard.type("2 wrong guess");
   if ((await box.inputValue()) !== "2 wrong guess") throw new Error(`typed: ${await box.inputValue()}`);
   if (await page.locator(".review-answer").count()) throw new Error("a key showed the answer before he checked");
+  // How sure he is is his to say or leave (Tyler, 2026-12-25): ↵ checks at once.
   await page.keyboard.press("Enter");
-  await until("↵ asks how sure first", async () => (await page.locator("#review-sure.ask").count()) > 0);
-  // In words, not by colour alone (real-use rounds 10 and 13).
-  await until("and says to pick one", async () => (await page.locator("#review-sure").innerText()).includes("Pick one to check"));
-  await page.keyboard.press("2");
   await page.locator(".review-answer").waitFor();
   if (!(await page.locator(".quiz-yours").innerText()).includes("2 wrong guess")) throw new Error("his answer isn't shown beside the answer");
   if (await page.locator(".review-rate .suggested").count()) throw new Error("a wrong answer suggested a rating");
@@ -69,7 +66,18 @@ journey("review: a Fact exercise is typed: keys go in the box, ↵ asks how sure
     await until("the next exercise", async () => (await page.locator(".review-card").getAttribute("data-id")) !== was);
     if ((await isFact(page)) && (await page.locator(".review-card").getAttribute("data-id")) !== first && (await page.getByLabel("Your answer").count())) break;
   }
-  await typeFact(page);
+  // How sure by keyboard: ⇥, then 1 to 3, changed as he likes, and ↵ checks the answer from there.
+  const right = ((await ore("card", "show", (await page.locator(".review-card").getAttribute("data-id"))!)) as { answer: string }).answer;
+  await page.getByLabel("Your answer").fill(right);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("3");
+  await page.keyboard.press("2");
+  await until("Think so is picked", async () => (await page.getByRole("radio", { name: "Think so", exact: true }).getAttribute("aria-checked")) === "true");
+  // ⌥↵ is In my head, off once he has typed: it never checks what he wrote.
+  await page.keyboard.press("Alt+Enter");
+  await page.waitForTimeout(300);
+  if (await page.locator(".review-answer").count()) throw new Error("⌥↵ checked a typed answer");
+  await page.keyboard.press("Enter");
   await until("Good is suggested", async () => ((await page.getByRole("button", { name: "Good", exact: true }).getAttribute("class")) ?? "").includes("suggested"));
   await page.keyboard.press("Escape");
 });

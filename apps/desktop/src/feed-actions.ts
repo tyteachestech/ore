@@ -274,7 +274,33 @@ export const feedGroups = (feeds: FeedInfo[], shown: FeedPost[]) => feeds.map((f
 /** Leaving a post opened from the Feed (`previews`: the previews open, by id, with their titles): kept as a source if
  *  he highlighted or wrote in it, and said so; else dropped. Its note's last save lands first: one that failed keeps
  *  the preview and its draft, and leaving again retries. True once it is closed. */
-export async function closeFeedPost(previews: Map<string, string>, id: string, io: { notify: Notify; run: (...args: string[]) => Promise<unknown>; settle: (id: string) => Promise<boolean>; /** It became a source: the lists read again. */ kept: () => void }): Promise<boolean> {
+export function closeFeedPost(...args: Parameters<typeof closeNow>): Promise<boolean> {
+  return going(args[1], closeNow(...args));
+}
+
+/** The posts being closed, by id. */
+const closing = new Map<string, Promise<unknown>>();
+function going<T>(id: string, close: Promise<T>): Promise<T> {
+  closing.set(id, close);
+  void close.finally(() => closing.get(id) === close && closing.delete(id));
+  return close;
+}
+
+/** Opens a post, again once its own close has landed if that was out: its files went from under the reader, and a
+ *  note in it had nowhere to save. */
+export async function openFeedPost<T extends { id: string }>(open: () => Promise<T>): Promise<T> {
+  const out = new Map(closing);
+  const post = await open();
+  const close = out.get(post.id) ?? closing.get(post.id);
+  return close ? close.then(open) : post;
+}
+
+/** A post that loaded after he had gone elsewhere goes, unless he has it open by another ask. */
+export function dropFeedPost(previews: Map<string, string>, id: string, run: (...args: string[]) => Promise<unknown>) {
+  if (!previews.has(id)) void going(id, run("feed", "close", id).catch(() => {}));
+}
+
+async function closeNow(previews: Map<string, string>, id: string, io: { notify: Notify; run: (...args: string[]) => Promise<unknown>; settle: (id: string) => Promise<boolean>; /** It became a source: the lists read again. */ kept: () => void }): Promise<boolean> {
   const title = previews.get(id);
   if (title === undefined) return false;
   previews.delete(id);
