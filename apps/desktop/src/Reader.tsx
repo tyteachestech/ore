@@ -3669,7 +3669,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             const now = sel.rangeCount ? sel.getRangeAt(0) : null;
             const same = !!now && now.compareBoundaryPoints(Range.START_TO_START, range) === 0 && now.compareBoundaryPoints(Range.END_TO_END, range) === 0;
             // One that runs past the text is no drag in it (a triple click on the last paragraph, in WebKit): cleared too.
-            if (!now || same || !el.contains(now.startContainer) || !el.contains(now.endContainer)) sel.removeAllRanges();
+            // One wholly outside the text is his caret in a field, the popup's note already typed in: clearing it left
+            // the rest of his words going nowhere (F2266).
+            const past = !!now?.intersectsNode(el) && !(el.contains(now.startContainer) && el.contains(now.endContainer));
+            if (same || past) sel.removeAllRanges();
           }, 0);
         };
         if (e.detail === 2) {

@@ -229,6 +229,22 @@ journey("highlight popup: a click in the margin beside the text closes it and th
   await until("⌘Z takes it back", async () => Number(await keeps.innerText()) === before);
 });
 
+journey("words typed at once on a highlight just dragged all reach its note, however late the page tidies the selection (F2266)", async (page) => {
+  await openSource(page, TESTING);
+  // A busy Mac: what the page puts off to "right after this click" runs once he is already typing.
+  await page.evaluate(() => {
+    const real = window.setTimeout.bind(window);
+    window.setTimeout = ((f: TimerHandler, ms?: number, ...a: unknown[]) => real(f, ms || 400, ...a)) as typeof window.setTimeout;
+  });
+  await select(page, "Each successful retrieval changes the memory itself");
+  const popup = page.getByRole("dialog", { name: "Highlight" });
+  await popup.waitFor();
+  const words = "Look: cue, quiz, notes and one more line for good measure";
+  await page.keyboard.type(words, { delay: 15 });
+  const typed = await popup.getByLabel("Note").inputValue();
+  if (typed !== words) throw new Error(`the note says “${typed}”`);
+});
+
 journey("highlight popup open: typing writes the note, and no letter runs a shortcut (L, O, C, Q, N)", async (page) => {
   await openSource(page, TESTING);
   await select(page, "Each successful retrieval changes the memory itself");
