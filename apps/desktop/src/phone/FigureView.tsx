@@ -18,7 +18,7 @@ export function FigureView({ img, from, onClose }: { img: HTMLImageElement; from
   /** The last tap's time and place: a second one close by soon after is a double tap (Photos: zoom in there, or out). */
   const lastTap = useRef<{ t: number; x: number; y: number } | null>(null);
   /** Where the finger went down, and whether it has since moved past a tap's jitter (10 pt, as UIKit allows). */
-  const down = useRef<{ x: number; y: number; slid: { x: number; y: number } } | null>(null);
+  const down = useRef<{ x: number; y: number } | null>(null);
   const moved = useRef(false);
   /** A touch that is no tap of its own: the rest of the double tap that opened it, or a finger stopping a glide. */
   const idle = useRef(false);
@@ -62,12 +62,15 @@ export function FigureView({ img, from, onClose }: { img: HTMLImageElement; from
         const t = performance.now();
         idle.current = t - born.current < 350 || (zoomed && t - slid.current.t < 100);
         moved.current = e.touches.length > 1;
-        down.current = e.touches.length === 1 ? { x: e.touches[0]!.clientX, y: e.touches[0]!.clientY, slid: slid.current } : null;
+        down.current = e.touches.length === 1 ? { x: e.touches[0]!.clientX, y: e.touches[0]!.clientY } : null;
         swipe.current = !zoomed && e.touches.length === 1 ? { y: e.touches[0]!.clientY, t: e.timeStamp } : null;
       }}
-      onTouchMove={(e) => {
+      // On the way down: zoomed in, the picture's own drag keeps the moves from coming back up.
+      onTouchMoveCapture={(e) => {
         const t = e.touches[0];
         if (e.touches.length > 1 || !down.current || !t || Math.hypot(t.clientX - down.current.x, t.clientY - down.current.y) > 10) moved.current = true;
+      }}
+      onTouchMove={(e) => {
         if (!swipe.current || e.touches.length !== 1) return void (swipe.current = null, setDrag(0));
         setDrag(Math.max(0, e.touches[0]!.clientY - swipe.current.y));
       }}
@@ -76,7 +79,6 @@ export function FigureView({ img, from, onClose }: { img: HTMLImageElement; from
         swipe.current = null;
         // Taps are counted here, not from click: iOS sends no second click once the zoom has taken the touch.
         const p = e.changedTouches[0];
-        if (p && down.current && Math.hypot(p.clientX - down.current.x, p.clientY - down.current.y) > 10) moved.current = true;
         down.current = null;
         if (!moved.current && p && e.touches.length === 0) {
           e.preventDefault(); // no click follows: this handler is the tap
@@ -122,8 +124,6 @@ export function FigureView({ img, from, onClose }: { img: HTMLImageElement; from
           const { positionX: x, positionY: y, scale } = s;
           const was = slid.current;
           if (x !== was.x || y !== was.y || scale !== was.scale) slid.current = { t: performance.now(), x, y, scale }; // called on a touch that moves nothing, too
-          // Zoomed in, a drag's moves never reach onTouchMove: one that comes back to where it began has moved the picture.
-          if (down.current && Math.hypot(x - down.current.slid.x, y - down.current.slid.y) > 10) moved.current = true;
           setZoomed(s.scale > 1.01);
         }}
       >

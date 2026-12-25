@@ -60,12 +60,12 @@ export function sourceLists(io: Lists) {
   // Just added, and the AI is still filing it: that runs on its own and writes to the library with no word to the app,
   // so its row is read again until it lands. Without this "No skill" kept a source long filed, until a relaunch.
   const filing = new Map<string, number>(); // when each was added
-  let there: Set<string> | undefined; // in the library when the app opened: not just added
+  const opened = Date.now(); // one added before this is not just added
   let filingTimer: ReturnType<typeof setTimeout> | undefined;
   /** `rows` answer a read of `asked`: one asked for with no row has left the library. */
   const watchFiling = (rows: Item[], asked: Iterable<string>) => {
     for (const id of [...asked]) filing.delete(id);
-    for (const i of rows) if (there && !there.has(i.id) && !i.enriched_at && !i.enrich_error && !i.enrich_skipped && !i.archived_at && !i.preview) filing.set(i.id, Date.parse(i.captured_at));
+    for (const i of rows) if (Date.parse(i.captured_at) >= opened && !i.enriched_at && !i.enrich_error && !i.enrich_skipped && !i.archived_at && !i.preview) filing.set(i.id, Date.parse(i.captured_at));
     for (const [id, added] of filing) if (!(Date.now() - added < FILING)) filing.delete(id);
     if (filing.size) filingTimer ??= setTimeout(() => void readFiling(), 5000);
   };
@@ -155,7 +155,6 @@ export function sourceLists(io: Lists) {
       previewRead = undefined;
       show(rows.items, ids);
       watchFiling(rows.items, ids ?? filing.keys());
-      if (!ids) there ??= new Set(rows.items.map((i) => i.id));
       // A targeted read knows nothing about the other files that failed.
       if (!ids) {
         unavailable = rows.unavailable[0] ?? null;

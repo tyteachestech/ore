@@ -509,11 +509,10 @@ test("a just-added source's late answer never replaces rows read after it was as
     let hold: ((v: unknown) => void) | undefined;
     let items: Item[] = [];
     let polled = false;
-    let first = true;
     const lists = sourceLists({
       store: createStore(),
       ore: (async (...args: string[]) => {
-        if (args.includes("--all")) return { items: first ? [] : [library], unavailable: [] };
+        if (args.includes("--all")) return { items: [library], unavailable: [] };
         polled = true;
         return new Promise((ok) => { hold = ok; });
       }) as never,
@@ -521,8 +520,6 @@ test("a just-added source's late answer never replaces rows read after it was as
       archived: () => {}, error: () => {},
     });
     const land = async () => { for (let n = 0; n < 10; n++) await Promise.resolve(); };
-    await lists.refresh();
-    first = false;
     await lists.refresh();
     jest.advanceTimersByTime(5000);
     await land();
