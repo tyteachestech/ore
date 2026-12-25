@@ -6,7 +6,7 @@ import { codexUsage } from "../src/ai/adapter.ts";
 import { writeNewCard } from "../src/cards.ts";
 import { addSnippet } from "../src/ingest/index.ts";
 import { recordReview } from "../src/study.ts";
-import { baseline, type Case, kappa, loadCases, loadSets, OUTSIDE, resultPath, runVendor, setId, summarize, table, verdict, wilson } from "../eval/grade.ts";
+import { baseline, type Case, flawOf, kappa, loadCases, namesRating, loadSets, OUTSIDE, resultPath, runVendor, setId, summarize, table, verdict, wilson } from "../eval/grade.ts";
 import { allCases, inDev, METHODS, setOf, tierOf } from "../eval/race.ts";
 import { disagreements } from "../eval/mine.ts";
 import { tempLibrary } from "./helpers.ts";
@@ -45,6 +45,19 @@ describe("grading eval", () => {
     // String matching alone gets little more than "always wrong" would: the set needs a real grader.
     expect(baseline(cases).correct / cases.length).toBeLessThanOrEqual(0.6);
     for (const c of cases) if (c.kind === "prompt") expect(c.rubric.length).toBeGreaterThan(0);
+  });
+
+  test("a grade is a miss when its marks differ from the teacher's or its feedback names a rating by number, even with the right verdict (F2310)", () => {
+    const week = loadCases(join(import.meta.dir, "../eval/grade-week.json"));
+    expect(week.length).toBeGreaterThanOrEqual(3);
+    for (const c of week) expect(c.covered).toHaveLength(c.rubric.length);
+    const ok = { covered: [true, false], gaps: [], feedback: "Add why the second step matters." };
+    expect(flawOf({ covered: [true, false] }, ok)).toBeUndefined();
+    expect(flawOf({ covered: [true, true] }, ok)).toBe("marked Got/Missed, expected Got/Got");
+    expect(flawOf({}, { ...ok, feedback: "To get a 4, say explicitly that you're weighing the two." })).toBe("feedback names a rating by number");
+    for (const t of ["To get a 4, add the trade-off.", "That earns a 3.", "Rated 2 because…", "This is a 3/4 answer.", "a rating of 4"]) expect(namesRating(t)).toBe(true);
+    for (const t of ["Name the 3 parts of the kernel.", "The first 2 steps are right.", "After 4 days the curve flattens.", "Point 3 is missing."]) expect(namesRating(t)).toBe(false);
+    expect(() => loadSets([join(import.meta.dir, "../eval/grade-week.json"), join(import.meta.dir, "../eval/grade-cases.json")])).not.toThrow();
   });
 
   test("the outside slices load as cases: SAF 60 (20 correct, 20 partial, 20 incorrect), SciEntsBank 83 (20 each, 3 non_domain), ids unique across all sets, every label a reason", () => {
