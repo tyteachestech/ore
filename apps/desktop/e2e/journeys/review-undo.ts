@@ -76,27 +76,15 @@ journey("review sounds: showing the answer ticks and a rating shines, ⌘Z is si
   } finally {
     await sounds(true);
   }
-  // The mole has a switch of his own (D330): off, his pop is silent and the sound effects still play.
-  const play = (id: string) => page.evaluate(async (id) => ((await import("/src/sfx.ts" as string)) as { sfx: (id: string) => void }).sfx(id), id);
-  const voice = async (on: boolean) => {
+  // The mole has a switch of his own (D330), kept apart from the effects': what each silences is sfx.test.ts's.
+  const kept = () => page.evaluate(() => [localStorage.getItem("ore.voice"), localStorage.getItem("ore.sounds")].join(" "));
+  for (const on of [false, true]) {
     await page.keyboard.press("Meta+Comma");
-    const sw = page.getByRole("switch", { name: "Mole’s voice" });
-    if (((await sw.getAttribute("aria-checked")) === "true") !== on) await sw.click();
-    await until(`Mole’s voice is ${on ? "on" : "off"}`, async () => ((await sw.getAttribute("aria-checked")) === "true") === on);
+    await page.getByRole("switch", { name: "Mole’s voice" }).click();
+    await until(`Mole’s voice is kept ${on ? "on" : "off"}, Sound effects on`, async () => (await kept()) === `${on ? "on" : "off"} on`);
     await page.keyboard.press("Escape");
     await page.getByRole("dialog", { name: "Settings" }).waitFor({ state: "detached" });
-  };
-  await voice(false);
-  try {
-    await play("pop");
-    await play("cheer");
-    await play("done");
-    if ((await heard()) !== "tap right done") throw new Error(`with Mole’s voice off: “${await heard()}”`);
-  } finally {
-    await voice(true);
   }
-  await play("cheer");
-  if ((await heard()) !== "tap right done cheer") throw new Error(`with Mole’s voice on: “${await heard()}”`);
 });
 
 journey("review: at a session's end the cart tips its ore into the ring and leaves, the mole comes up after, and Reduce Motion skips it (D190)", async (page) => {

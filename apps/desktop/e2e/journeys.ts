@@ -6,7 +6,8 @@
 //   E2E_URL=http://localhost:1420/   use a mock already running (scripts/mock/README.md) instead: one library for every file, so pick a file or a name
 //   ORE_E2E_PORT=1490 ORE_E2E_MOCK_PORT=1491   vite's and the bridge's ports (1450, 1451), so runs side by side don't answer each other
 //   ORE_E2E_FILE=reader,highlights   only the journeys in e2e/journeys/reader.ts and highlights.ts
-//   ORE_E2E_SHARD=2/4                the second of four parts (CI runs sixteen side by side, shared out by e2e/timings.json); a part takes whole files
+//   ORE_E2E_SHARD=2/4                the second of four parts (CI runs twenty, two lanes on each of ten runners, shared out by e2e/timings.json); a part takes whole files
+//   ORE_E2E_LANES=2                  the run shared between two processes side by side, about half the time (as CI's parts do; lanes.ts)
 //   ORE_E2E_REPEAT=30                each picked journey that many times in a row, to catch a flaky one
 //   ORE_E2E_MAC=chromium             every Mac journey in Chromium, not WebKit (the Mac app's engine, the default)
 //   ORE_E2E_SLABS=1                  every source's text in slices of 400 characters, laid out half a view around him (slabs.ts): each journey on a long, mostly parked text
@@ -20,7 +21,11 @@
 // A new journey goes in the file of the screen it is about; a new file needs nothing but to be there.
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { from, run } from "./harness";
+import { lanes } from "./lanes";
+
+// Before the harness loads: it starts a browser as it does.
+if (Number(process.env.ORE_E2E_LANES) > 1) process.exit(await lanes(Number(process.env.ORE_E2E_LANES)));
+const { from, run } = await import("./harness");
 
 for (const f of readdirSync(join(import.meta.dir, "journeys")).filter((f) => f.endsWith(".ts")).sort()) {
   from(f.slice(0, -3));
