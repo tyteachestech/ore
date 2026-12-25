@@ -1955,3 +1955,23 @@ journey("phone: at the largest text a skill's Questions tabs hold their names on
   if (out.length) throw new Error(`a tab's name runs ${out.join(", ")} px out of its tab`);
   await page.evaluate(() => document.documentElement.style.setProperty("--type", "1"));
 }, "phone");
+
+journey("phone: a skill's name being renamed keeps its size and place (F-new-phone-skill-rename-size)", async (page) => {
+  // The phone's 16 px floor for fields (no zoom on focus) shrank the 34 px name to 16 as he renamed it.
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
+  const name = page.locator(".phone-full .skill-name button");
+  await name.waitFor();
+  await page.waitForTimeout(400);
+  const size = (of: Locator) => of.evaluate((el) => getComputedStyle(el).fontSize);
+  const goalAt = () => page.locator(".phone-full .skill-goal").evaluate((el) => Math.round(el.getBoundingClientRect().top));
+  const [was, at] = [await size(name), await goalAt()];
+  await tap(page, name);
+  const field = page.locator(".phone-full .skill-name input");
+  await field.waitFor();
+  if ((await size(field)) !== was) throw new Error(`the skill's name is ${was}; renamed, it is typed at ${await size(field)}`);
+  if ((await goalAt()) !== at) throw new Error(`renaming moved the line under the name from ${at} to ${await goalAt()}`);
+  await fits44(page, ".phone-full .skill-name input", "the skill's name being renamed");
+  await page.keyboard.press("Escape");
+  await name.waitFor();
+}, "phone");
