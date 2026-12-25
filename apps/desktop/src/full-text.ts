@@ -43,7 +43,7 @@ export function FullText() {
         const r = el.getBoundingClientRect();
         const s = getComputedStyle(el);
         // 6px of room either side, the box moved left by as much, so its text lands on the cut text's.
-        setShown({ text: el.textContent!.trim(), left: r.left - 6, top: r.top, font: s.font, color: s.color, pad: `${s.paddingTop} calc(${s.paddingRight} + 6px) ${s.paddingBottom} calc(${s.paddingLeft} + 6px)`, max: innerWidth - 16, spacing: s.letterSpacing, transform: s.textTransform });
+        setShown({ text: el.textContent.trim(), left: r.left - 6, top: r.top, font: s.font, color: s.color, pad: `${s.paddingTop} calc(${s.paddingRight} + 6px) ${s.paddingBottom} calc(${s.paddingLeft} + 6px)`, max: innerWidth - 16, spacing: s.letterSpacing, transform: s.textTransform });
       }, 400);
     };
     document.addEventListener("pointerover", over, true);

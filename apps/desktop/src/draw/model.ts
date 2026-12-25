@@ -346,7 +346,7 @@ export function toScene(els: Els, prev: Scene | null): Scene {
     version: 2,
     source: "ore",
     elements: synced.map((e) => compact({ ...e, boundElements: bound.get(e.id) ?? null })),
-    appState: { ...((prev?.appState as object) ?? {}), viewBackgroundColor: "#ffffff" },
+    appState: { ...(prev?.appState ?? {}), viewBackgroundColor: "#ffffff" },
     files: Object.fromEntries(Object.entries(files).filter(([k]) => used.has(k))),
   };
 }
@@ -874,12 +874,12 @@ export function snapBox(b: Box, others: Box[], tol: number, grid: number | null)
   if (gy) for (const [from, to] of gy.spans) guides.push({ axis: "x", at: moved.x + moved.w / 2, from, to, gap: true });
   const near = (v: number, w: number) => Math.abs(v - w) < 0.5;
   if (bx) {
-    const hit = others.filter((o) => [o.x, o.x + o.w / 2, o.x + o.w].some((v) => near(v, bx!.at)));
+    const hit = others.filter((o) => [o.x, o.x + o.w / 2, o.x + o.w].some((v) => near(v, bx.at)));
     const ys2 = [moved.y, moved.y + moved.h, ...hit.flatMap((o) => [o.y, o.y + o.h])];
     guides.push({ axis: "x", at: bx.at, from: Math.min(...ys2), to: Math.max(...ys2) });
   }
   if (by) {
-    const hit = others.filter((o) => [o.y, o.y + o.h / 2, o.y + o.h].some((v) => near(v, by!.at)));
+    const hit = others.filter((o) => [o.y, o.y + o.h / 2, o.y + o.h].some((v) => near(v, by.at)));
     const xs2 = [moved.x, moved.x + moved.w, ...hit.flatMap((o) => [o.x, o.x + o.w])];
     guides.push({ axis: "y", at: by.at, from: Math.min(...xs2), to: Math.max(...xs2) });
   }
@@ -965,7 +965,7 @@ export function flowDir(els: Els, node: El): Dir {
   const into = els.find((e) => e.type === "arrow" && e.endBinding?.elementId === node.id && e.startBinding);
   const from = into && els.find((e) => e.id === into.startBinding!.elementId);
   if (!from) return "right";
-  const fp = into!.startBinding!.fixedPoint;
+  const fp = into.startBinding!.fixedPoint;
   if (fp) return fp[1] === 1 ? "down" : fp[1] === 0 ? "up" : fp[0] === 0 ? "left" : "right";
   // the axis the two boxes are apart on, so a row of siblings below a node reads as "down"
   const [a, b] = [bounds(from), bounds(node)];
@@ -1292,7 +1292,7 @@ export function tidy(els: Els, ids: Set<string> = new Set()): El[] {
         if (move) break;
       }
       if (!move || !move.dy) break;
-      out = out.map((v) => (move!.ids.has(v.id) ? { ...v, y: v.y + move!.dy } : v));
+      out = out.map((v) => (move.ids.has(v.id) ? { ...v, y: v.y + move.dy } : v));
     }
     top = boundsOf(comp.map((n) => out.find((v) => v.id === n)!))!.y + boundsOf(comp.map((n) => out.find((v) => v.id === n)!))!.h + 64;
   }

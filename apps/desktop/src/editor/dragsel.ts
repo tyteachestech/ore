@@ -40,7 +40,7 @@ export const dragSelPlugin = $prose(() => {
   return new Plugin({
     filterTransaction: (tr) => !held || !tr.selectionSet || tr.docChanged || tr.getMeta(mine) === true,
     view: (view) => {
-      const host = () => (view.dom.closest(".note-editor") as HTMLElement | null) ?? (view.dom as HTMLElement);
+      const host = () => (view.dom.closest(".note-editor") as HTMLElement | null) ?? (view.dom);
       let drag: { x: number; y: number; from: number; text: boolean; page: boolean; on: boolean; box: HTMLElement | null } | null = null;
 
       const select = (y: number) => {

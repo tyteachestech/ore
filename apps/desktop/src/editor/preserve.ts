@@ -40,7 +40,7 @@ function blocks(md: string): Blocks {
   for (const n of nodes) {
     let start = n.position!.start.offset!;
     // A toggle's tag is a block of its own to the editor, also with no blank line before the next.
-    for (const part of n.type === "html" ? splitTags(md.slice(start, n.position!.end.offset!)) : [null]) {
+    for (const part of n.type === "html" ? splitTags(md.slice(start, n.position!.end.offset)) : [null]) {
       const end = part === null ? n.position!.end.offset! : start + part.length;
       gaps.push(md.slice(at, start));
       text.push(md.slice(start, end));
@@ -55,7 +55,7 @@ function blocks(md: string): Blocks {
 
 /** The link reference definitions of `md`, each as written. */
 function definitions(md: string): string[] {
-  return parse(md).children.filter(isDef).map((n) => md.slice(n.position!.start.offset!, n.position!.end.offset!));
+  return parse(md).children.filter(isDef).map((n) => md.slice(n.position!.start.offset, n.position!.end.offset));
 }
 
 /** `out` with every definition of `original` it lost added at the end, where unedited blocks still find them. */
