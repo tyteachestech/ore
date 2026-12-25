@@ -120,8 +120,18 @@ function asHeading(message: El): string {
 const outsideCode = (md: string, f: (text: string) => string) => md.split(/(^(?:```|~~~)[\s\S]*?^(?:```|~~~).*$)/m).map((part, i) => (i % 2 ? part : f(part))).join("");
 /** A reply's prose as the library writes it: a list's marker one space from its text (Turndown pads it to four
  *  columns), and its own headings two levels down, under the question it answers. */
-const replyMarkdown = (prose: El) =>
-  outsideCode(td.turndown(prose as unknown as HTMLElement).trim(), (text) => text.replace(/^(\s*(?:-|\d+\.)) {2,}/gm, "$1 ").replace(/^(#{1,6})(?= )/gm, (h) => "#".repeat(Math.min(6, h.length + 2))));
+export const replyMarkdown = (prose: El) => {
+  // A formula is drawn twice, for the screen and for a screen reader: only the second carries its TeX. A code block's
+  // Copy button and the name of its language over it are the page's, not the code's.
+  for (const n of [...prose.querySelectorAll(".katex-html, button")]) n.remove();
+  for (const code of prose.querySelectorAll("pre code[class*=language-]") as unknown as El[]) {
+    const lang = code.className.match(/language-(\S+)/)![1]!;
+    // Only in the block's own box: the reply's words may be the language's name too ("**Python**" over it in a list).
+    for (let box = code.parentElement; box?.parentElement && box.parentElement !== prose && !/^(?:LI|UL|OL|BLOCKQUOTE|TD|TH)$/.test(box.parentElement.tagName); box = box.parentElement)
+      for (const n of [...box.parentElement.children]) if (n !== box && oneLine(n.textContent ?? "").toLowerCase() === lang) n.remove();
+  }
+  return outsideCode(td.turndown(prose as unknown as HTMLElement).trim(), (text) => text.replace(/^(\s*(?:-|\d+\.)) {2,}/gm, "$1 ").replace(/^(#{1,6})(?= )/gm, (h) => "#".repeat(Math.min(6, h.length + 2))));
+};
 
 /** What a reply showed that the shared copy leaves out, said in its place so the text around it still reads
  *  ("Here's how a typical negotiation spreads out" with nothing after it would not). */

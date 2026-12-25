@@ -60,10 +60,12 @@ export function canTranscribe(): boolean {
 }
 
 /** A sound or video file on disk as WebVTT, without reading it into memory (a lecture video can be
- *  gigabytes). `language` is the speech's language when known (a video's, "es"); else the Mac's. */
+ *  gigabytes). `language` is the speech's language when known (a video's, "es"); else what the file itself names,
+ *  else the Mac's. */
 export async function transcribeFile(file: string, onProgress?: Progress, language?: string): Promise<string> {
   const bin = process.env.ORE_TRANSCRIBE ?? (process.platform === "darwin" ? await swiftHelper("transcribe") : null);
   if (!bin) throw new Error("Transcribing audio works on a Mac only. If it has a transcript, copy it and paste it here instead.");
+  language ??= (await import("./language.ts")).soundLanguage(file);
   const vtt = await run(bin, language ? [file, language] : [file], (line) => {
     const p = line.match(/^progress ([\d.]+)/);
     if (p) onProgress?.(Number(p[1]));

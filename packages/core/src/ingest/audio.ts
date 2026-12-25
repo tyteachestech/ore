@@ -2,6 +2,7 @@ import { pageNodes } from "./json-ld.ts";
 import { parseHTML } from "linkedom";
 import { cleanDate, unreachable } from "./check.ts";
 import { AUDIO_TYPES } from "./hear.ts";
+import { languageTag } from "./language.ts";
 import { episodeHeading } from "./web.ts";
 
 // Audio and podcast episodes (D96 phase 3): their pages and feeds. Hearing the speech itself is hear.ts.
@@ -21,14 +22,6 @@ export interface Episode {
   description?: string;
 }
 
-/** A feed's or page's language tag in its usual spelling ("en-us" → "en-US"); none when it isn't one. */
-function languageTag(tag: string | undefined): string | undefined {
-  try {
-    return tag?.trim() ? Intl.getCanonicalLocales(tag.trim())[0] : undefined;
-  } catch {
-    return undefined;
-  }
-}
 const feedLanguage = (xml: string) => {
   const tag = xml.match(/<(language|itunes:language)>([\s\S]*?)<\/\1>/i)?.[2];
   return languageTag(tag && decodeXml(tag.trim()));
@@ -211,7 +204,8 @@ export function pageAudio(html: string, url: string, player = false): string | u
   if (declared) return abs(declared);
   // A player's own og:audio is its episode, whatever its address looks like (as before D215).
   if (player && og) return og;
-  if (!player) {
+  // WordPress's podcast plugin draws its player on an episode's own page, at any address (Lex Fridman's).
+  if (!player && !(/class="[^"]*\bpowerpress_player\b/.test(html) && new URL(url).pathname !== "/")) {
     const { hostname, pathname } = new URL(url);
     if (!EPISODE_PATH.test(pathname) && !(PODCAST_HOST.test(hostname) && pathname !== "/")) {
       if (!COMPOUND_EPISODE_PATH.test(pathname)) return undefined;

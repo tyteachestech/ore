@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { cleanAuthor, cleanDate, cleanTitle, movedAway, refusal, wordCount } from "../src/ingest/check.ts";
+import { cleanAuthor, cleanDate, cleanTitle, forwardsTo, movedAway, refusal, wordCount } from "../src/ingest/check.ts";
 import { addPageText, addSource, addTab, addText, arxivListing, audioOf, fillOwed, hasPageText, peekLink, redoPageText, reimportSource, undoPageText, undoReimport } from "../src/ingest/index.ts";
 import { addCourse, planCourse } from "../src/ingest/course.ts";
 import { courseLessons } from "../src/courses.ts";
@@ -24,6 +24,9 @@ import { attachAudiobook } from "../src/audiobook.ts";
 import { absolutize, rewrite } from "../src/ingest/links.ts";
 import { cellBreaks, episodeHeading, htmlToDoc, inlineMath, shownDate } from "../src/ingest/web.ts";
 import { hasText } from "../src/ingest/page.ts";
+import { languageTag, scriptLanguage, textLanguage } from "../src/ingest/language.ts";
+import { officeChart } from "../src/ingest/office-charts.ts";
+import { replyMarkdown } from "../src/ingest/rendered.ts";
 import { faceOf } from "../src/ingest/pdf.ts";
 import { plainText } from "../src/ingest/plain.ts";
 import { mathmlToTex } from "../src/ingest/mathml.ts";
@@ -216,6 +219,7 @@ describe("import coverage: web pages", () => {
     const pages = readFileSync(file("standard-paged.txt"), "utf8").split("\f\n").map((p) => `<pre>${p.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</pre>`);
     const d = await htmlToDoc(`<html><head><title>KC 12: The Kiln Firing Schedule for Stoneware</title></head><body>${pages.join("<hr>")}</body></html>`, "https://kiln.example/kc/kc12.html");
     expect(d.title).toBe("The Kiln Firing Schedule for Stoneware");
+    expect(d).toMatchObject({ author: "R. Hale", published: "2026-05" });
     expect(d.markdown.match(/^#+ .*$/gm)).toHaveLength(7);
     expect(d.markdown).toContain("A firing has four stages: candling, the climb, the soak and the");
     expect(d.markdown).toContain("```\nschedule = stage *( \";\" stage )");
@@ -574,8 +578,8 @@ describe("import coverage: web pages", () => {
     expect(md).not.toContain("<sub>");
     // A long power is still a power, and e is a number: never set flat, which would say another formula.
     const maths = (await htmlToDoc(`<html lang="en"><body><article><h1>Growth</h1>${["It grows as 2<sup>n log n + O(1)</sup>", "It doubles as 2<sup>e</sup>"].map(p).join("")}</article></body></html>`, "https://example.org/growth")).markdown;
-    expect(maths).toContain("2<sup>n log n + O(1)</sup>");
-    expect(maths).toContain("2<sup>e</sup>");
+    expect(maths).toContain("2^(n log n + O(1))");
+    expect(maths).toContain("2ᵉ");
     const fr = (await htmlToDoc(`<html lang="fr"><body><article><h1>Paris</h1>${p("Le 2<sup>e</sup> arrondissement")}</article></body></html>`, "https://example.org/paris")).markdown;
     expect(fr).toContain("Le 2e arrondissement");
   });
@@ -750,6 +754,18 @@ describe("import coverage: web pages", () => {
       "\\frac{2}{4}",
       "\\tfrac{1}{4}",
     ]);
+  });
+
+  // F-new-raw-tex. Defuddle marks such TeX only where the page loads MathJax in its own HTML and has no formula drawn already.
+  test("TeX a page leaves in its text for MathJax to draw comes in as formulas, unescaped; prices and code stay", async () => {
+    const para = "The kiln is loaded from the back, the largest pots first, with a finger's width between them. ".repeat(3);
+    const html = `<html><head><title>Volumes</title></head><body><article><h1>Volumes</h1><p>${para}</p><p>A pot holds \\(V = \\pi r_1^2 h_1\\) and costs $5, or $6 with a lid, for $a_1 * b_1 &lt; c_1$ in $[-1, 1]$.</p><p>So \\[ V_1 &lt; V_2 \\] holds.</p><p>$$ x_1 * y_1 $$</p><p>\\begin{align} a_1 &amp;= b_1 \\\\ c &amp;= d \\end{align}</p><p>Write <code>\\(x\\)</code> for it.</p><p>${para}</p></article></body></html>`;
+    const { markdown } = await htmlToDoc(html, "https://kiln.example/volumes");
+    expect(markdown).toContain("A pot holds $$V = \\pi r_1^2 h_1$$ and costs $5, or $6 with a lid, for $$a_1 * b_1 < c_1$$ in $$[-1, 1]$$.");
+    expect(markdown).toMatch(/So\s+\$\$\nV_1 < V_2\n\$\$\s+holds\./);
+    expect(markdown).toContain("$$\nx_1 * y_1\n$$");
+    expect(markdown).toContain("$$\n\\begin{align} a_1 &= b_1 \\\\ c &= d \\end{align}\n$$");
+    expect(markdown).toContain("Write `\\(x\\)` for it.");
   });
 
   test("a Pandoc or Quarto page's formulas: inline and on their own line, not raw TeX", async () => {
@@ -1364,15 +1380,62 @@ describe("import coverage: files", () => {
       });
     const rows = '<x:row r="2"><x:c r="B2" t="s"><x:v>0</x:v></x:c><x:c r="C2" t="s"><x:v>1</x:v></x:c><x:c r="D2" t="s"><x:v>2</x:v></x:c><x:c r="Z2" s="1"/></x:row><x:row r="3"><x:c r="B3" s="1"><x:v>43894</x:v></x:c><x:c r="C3" s="2"><x:v>0.5208333333</x:v></x:c><x:c r="D3" s="3"><x:v>1.5</x:v></x:c></x:row>';
     const table = "## Log\n\n| Day | Start | Studied |\n| --- | --- | --- |\n| ROW |\n";
-    expect(xlsxToDoc(xml(rows)).body).toBe(table.replace("ROW", "2020-03-04 | 12:30 | 36:00"));
+    expect((await xlsxToDoc(xml(rows))).body).toBe(table.replace("ROW", "2020-03-04 | 12:30 | 36:00"));
     // Older Mac Excel counts days from 1904.
-    expect(xlsxToDoc(xml(rows, '<x:workbookPr date1904="1"/>')).body).toBe(table.replace("ROW", "2024-03-05 | 12:30 | 36:00"));
+    expect((await xlsxToDoc(xml(rows, '<x:workbookPr date1904="1"/>'))).body).toBe(table.replace("ROW", "2024-03-05 | 12:30 | 36:00"));
     // A cell says what the sheet shows: a percent as a percent, a sum without the float's last-digit noise.
     const shown = '<x:row r="2"><x:c r="B2" s="4"><x:v>0.25</x:v></x:c><x:c r="C2" s="5"><x:v>0.12345</x:v></x:c><x:c r="D2" s="6"><x:v>0.5</x:v></x:c><x:c r="E2"><x:v>0.30000000000000004</x:v></x:c><x:c r="F2"><x:v>12</x:v></x:c></x:row>';
-    expect(xlsxToDoc(xml(shown)).body).toBe("## Log\n\n| 25% | 12.35% | 50.0% | 0.3 | 12 |\n| --- | --- | --- | --- | --- |\n");
+    expect((await xlsxToDoc(xml(shown))).body).toBe("## Log\n\n| 25% | 12.35% | 50.0% | 0.3 | 12 |\n| --- | --- | --- | --- | --- |\n");
     // Half rounds away from zero, as Excel does, though 0.145 × 100 is 14.499999999999998 in a double.
     const half = '<x:row r="2"><x:c r="B2" s="4"><x:v>0.145</x:v></x:c><x:c r="C2" s="6"><x:v>0.0115</x:v></x:c><x:c r="D2" s="4"><x:v>-0.145</x:v></x:c></x:row>';
-    expect(xlsxToDoc(xml(half)).body).toBe("## Log\n\n| 15% | 1.2% | -15% |\n| --- | --- | --- |\n");
+    expect((await xlsxToDoc(xml(half))).body).toBe("## Log\n\n| 15% | 1.2% | -15% |\n| --- | --- | --- |\n");
+  });
+
+  // F-new-office-charts. The file keeps a chart's numbers and settings, not a picture of it, so it came in as nothing.
+  test("a sheet's charts are drawn and its pictures kept, where they sit; a chart Ore can't draw leaves a line", async () => {
+    const item = await addSource(await tempLibrary(), file("charts.xlsx"));
+    expect(item.meta).toMatchObject({ title: "A summer of firings", author: "Ore Sample" });
+    const [firings, cooling] = item.body.split("## Cooling");
+    expect(firings).toMatch(/^## Firings\n\n\| Month [\s\S]*\| August \| 58 \| 2 \|\n\n!\[Pots by month\]\(assets\/\w+\.svg\)\n\n!\[Share of the summer\]\(assets\/\w+\.svg\)\n\n!\[Picture\]\(assets\/\w+\.png\)\n\n\*A chart was here: Kilns compared\. Open the original to see it\.\*\n\n$/);
+    expect(cooling).toMatch(/\| 12 \| 190 \|\n\n!\[Cooling curve\]\(assets\/\w+\.svg\)\n$/);
+    const drawn = images(item.body).filter((i) => i.path.endsWith("svg")).map((i) => readFileSync(join(item.dir, i.path), "utf8"));
+    // Its series, its categories and its axes' names are in the drawing.
+    for (const word of ["Pots fired", "Pots cracked", "August", "Month", "Pots by month"]) expect(drawn[0]).toContain(word);
+    for (const word of ["May", "August"]) expect(drawn[1]).toContain(word);
+    for (const word of ["Hour", "Degrees"]) expect(drawn[2]).toContain(word);
+  });
+
+  // F-new-office-charts, in the two other kinds of Office file: the same chart part, in a slide's frame and in Word's text.
+  test("a chart on a PowerPoint slide or in a Word document is drawn in its place", async () => {
+    const chart = unzipSync(readFileSync(file("charts.xlsx")))["xl/charts/chart1.xml"]!;
+    const rel = (id: string, type: string, target: string) => `<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${type}" Target="${target}"/>`;
+    const rels = (...r: string[]) => strToU8(`<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${r.join("")}</Relationships>`);
+    const frame = '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rId7"/></a:graphicData></a:graphic>';
+    const lib = await tempLibrary();
+    const add = (name: string, files: Record<string, Uint8Array>) => {
+      const f = join(mkdtempSync(join(tmpdir(), "ore-chart-")), name);
+      writeFileSync(f, zipSync({ "[Content_Types].xml": strToU8('<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/></Types>'), ...files }));
+      return addSource(lib, f);
+    };
+    const line = (t: string) => `<p:sp><p:txBody><a:p><a:r><a:t>${t}</a:t></a:r></a:p></p:txBody></p:sp>`;
+    const deck = await add("firing.pptx", {
+      "ppt/presentation.xml": strToU8('<p:presentation><p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst></p:presentation>'),
+      "ppt/_rels/presentation.xml.rels": rels(rel("rId1", "slide", "slides/slide1.xml")),
+      "ppt/slides/slide1.xml": strToU8(`<p:sld>${line("Before the chart")}<p:graphicFrame>${frame}</p:graphicFrame>${line("After the chart")}</p:sld>`),
+      "ppt/slides/_rels/slide1.xml.rels": rels(rel("rId7", "chart", "../charts/chart1.xml")),
+      "ppt/charts/chart1.xml": chart,
+    });
+    expect(deck.body).toMatch(/- Before the chart\n\n!\[Pots by month\]\(assets\/\w+\.svg\)\n\n- After the chart/);
+    const para = (inner: string) => `<w:p><w:r>${inner}</w:r></w:p>`;
+    const text = (t: string) => para(`<w:t>${t}</w:t>`);
+    const doc = await add("firing.docx", {
+      "_rels/.rels": rels(rel("rId1", "officeDocument", "word/document.xml")),
+      "word/document.xml": strToU8(`<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${text("Before the chart")}${para(`<w:drawing><wp:inline>${frame}</wp:inline></w:drawing>`)}${text("After the chart")}</w:body></w:document>`),
+      "word/_rels/document.xml.rels": rels(rel("rId7", "chart", "charts/chart1.xml")),
+      "word/charts/chart1.xml": chart,
+    });
+    expect(doc.body).toMatch(/^Before the chart\n\n!\[Pots by month\]\(assets\/\w+\.svg\)\n\nAfter the chart\n$/);
+    for (const item of [deck, doc]) expect(readFileSync(join(item.dir, images(item.body)[0]!.path), "utf8")).toContain("Pots cracked");
   });
 
   test("CSV and TSV: a table, quotes, commas and line breaks inside cells, Excel's semicolons", async () => {
@@ -1521,7 +1584,8 @@ describe("import coverage: awkward files", () => {
   test("a book as plain text has its chapters as its outline, its own title and author, and no licence around it", async () => {
     const item = await addSource(await tempLibrary(), file("book-plain.txt"));
     expect(item.meta.title).toBe("The Kiln Year or A Potter's Seasons");
-    expect(item.meta.author).toBe("Ore Sample");
+    // The year it was first printed, not the day the e-book was made (2008).
+    expect(item.meta).toMatchObject({ author: "Ore Sample", published: "1911" });
     expect(item.body.match(/^#+ .*$/gm)).toEqual(["## Letter 1", "## Chapter 1", "## Chapter 2", "## Chapter the Last"]);
     expect(item.body).toContain("You will be glad to hear that the first firing of the year");
     expect(item.body).toContain("the last of the wood stacked for spring.");
@@ -1531,7 +1595,7 @@ describe("import coverage: awkward files", () => {
   // An RFC's .txt came in with its page header and footer on every page and no headings (F1363).
   test("a standard as paged plain text has its sections as its outline, no page heads or feet, and its grammar and drawing as written", async () => {
     const item = await addSource(await tempLibrary(), file("standard-paged.txt"));
-    expect(item.meta.title).toBe("The Kiln Firing Schedule for Stoneware");
+    expect(item.meta).toMatchObject({ title: "The Kiln Firing Schedule for Stoneware", author: "R. Hale", published: "2026-05" });
     expect(item.body.match(/^#+ .*$/gm)).toEqual(["## Abstract", "## Status of This Memo", "## 1. Introduction", "### 1.1. Words Used in This Document", "## 2. The Schedule", "## 3. Cooling", "## Author's Address"]);
     expect(item.body).not.toMatch(/\[Page \d\]|KC 12 +Kiln Firing|\f/);
     // A paragraph the page break cut in two is one again.
@@ -1539,6 +1603,18 @@ describe("import coverage: awkward files", () => {
     expect(item.body).toContain("```\nschedule = stage *( \";\" stage )\nstage    = rate \"/\" target\nrate     = 1*3DIGIT\n```");
     expect(item.body).toContain("| candle  | ---> | climb | ---> | soak |\n+---------+      +-------+      +------+\n```");
     expect(item.body).toContain("A day is\nthe least it takes; two is better for large pots.");
+  });
+
+  test("a table drawn in characters is a table: boxed, or in columns under a rule; a packet's layout and boxes with arrows stay drawings", () => {
+    const body = (t: string) => plainText(t).body;
+    const boxed = body("   The codes are these.\n\n   +------+----------------+\n   | Code | Meaning        |\n   +------+----------------+\n   | 200  | The pot is     |\n   |      | fired          |\n   | 404  | No pot | shelf |\n   +------+----------------+\n");
+    // The last row has a bar that is no column's edge: not a table Ore can be sure of, so it stays as drawn.
+    expect(boxed).toContain("```");
+    expect(body("   The codes are these.\n\n   +------+----------------+\n   | Code | Meaning        |\n   +------+----------------+\n   | 200  | The pot is     |\n   |      | fired          |\n   | 404  | No pot         |\n   +------+----------------+\n")).toContain("| Code | Meaning |\n| --- | --- |\n| 200 | The pot is fired |\n| 404 | No pot |");
+    expect(body("   Cones and their heat:\n\n   Cone    Degrees   Used for\n   ------  --------  ---------\n   06      999       earthenware\n   10      1285      stoneware and porcelain\n")).toContain("| Cone | Degrees | Used for |\n| --- | --- | --- |\n| 06 | 999 | earthenware |\n| 10 | 1285 | stoneware and porcelain |");
+    const packet = "    0                   1\n    0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5\n   +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+\n   |          Source Port          |\n   +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+\n";
+    expect(body(`   A header:\n\n${packet}`)).toContain("```\n");
+    expect(body(`   A header:\n\n${packet}`)).not.toContain("| --- |");
   });
 
   test("plain text: only layout that says so is read (code review of #803)", () => {
@@ -1806,7 +1882,7 @@ describe("import coverage: video", () => {
   test("Open edX: read every tab in order, without the player controls or raw markup", async () => {
     ytdlp({ title: "Reading the scale", webpage_url: "https://www.youtube.com/watch?v=oreGolden03", subtitles: { en: [{ ext: "vtt", url: "https://captions.test/en.vtt" }] } });
     const url = "https://example.com/courseware/cup";
-    serve({ [url]: { body: web("sequence.html"), type: HTML }, "https://captions.test/en.vtt": { body: VTT, type: "text/vtt" } });
+    serve({ [url]: { body: web("sequence.html"), type: HTML }, "https://captions.test/en.vtt": { body: VTT, type: "text/vtt" }, "https://example.com/assets/courseware/cup-curve.png": { body: readFileSync(file("screenshot.png")), type: "image/png" } });
     const item = await addSource(await tempLibrary(), url);
     expect(item.meta).toMatchObject({ type: "article", title: "Reading a measuring cup", video: "https://www.youtube.com/watch?v=oreGolden03" });
     expect(item.body).toContain("[00:00] Welcome to the talk.");
@@ -1816,7 +1892,19 @@ describe("import coverage: video", () => {
     expect(item.body).toContain("## Share your learning");
     expect(item.body).toContain("https://example.org/discuss");
     expect(item.body).not.toMatch(/data-block|<div|Hide captions|seq_contents/);
+    // A tab's formulas, figure, table and code (F-new-raw-tex: the formulas came in as `\\(r\_1\\)`).
+    expect(item.body).toContain("its volume is $$V = \\pi r_1^2 h_1$$, where $$r_1$$ is the radius:\n\n$$\nV = \\pi r_1^2 h_1\n$$");
+    expect(images(item.body)).toMatchObject([{ alt: "The curve of the water at the first mark" }]);
+    expect(item.body).toContain("| Mark | Water |\n| --- | --- |\n| 1 | 50 ml |\n| 2 | 100 ml |");
+    expect(item.body).toContain("```\ndef volume(r, h):\n    return 3.14 * r ** 2 * h\n```");
     expect(readFileSync(join(item.dir, "source.html"), "utf8")).toContain("seq_contents_1");
+  });
+
+  test("a translated Open edX lesson keeps its words", async () => {
+    const page = web("sequence.html").replace("Reading a measuring cup", "計量カップの読み方").replace("The first mark", "最初の目盛り").replace("Place the cup on a level surface.", "カップを平らな場所に置きます。").replace(/&lt;div data-block-type=&quot;video[\s\S]*?&lt;\/div&gt;&lt;\/div&gt;/, "");
+    const d = await htmlToDoc(page, "https://example.com/courseware/cup");
+    expect(d.title).toBe("計量カップの読み方");
+    expect(d.markdown).toStartWith("## 最初の目盛り\n\nカップを平らな場所に置きます。");
   });
 
   test("Open edX refuses an unreadable tab, missing video or failed player", async () => {
@@ -2614,7 +2702,8 @@ describe("import coverage: from the browser tab", () => {
     const url = "https://www.astralcodexten.com/p/the-psychopolitics-of-trauma";
     const item = await addTab(await tempLibrary(), { tab: { browser: "Safari", url, title: "x", html: web("substack.html") } });
     expect(item.meta.url).toBe(url);
-    expect(item.meta.title).toBe("The Psychopolitics Of Trauma");
+    expect(item.meta).toMatchObject({ title: "The Psychopolitics Of Trauma", author: "Scott Alexander" });
+    expect(item.meta.published).toStartWith("2024-01-25");
     expect(item.body).toContain("Research prompt teacher mind learn habit");
   });
 
@@ -2691,6 +2780,16 @@ describe("import coverage: from the browser tab", () => {
     expect(html).toContain("Cue 5 drill, lesson check, reading a spaced");
     expect(item.body).not.toContain("Cue 5 drill, lesson check");
     expect((await reimportSource(lib, item.meta.id, { local: true })).changed).toBe(false);
+  });
+
+  // F-new-chat-code. A formula is drawn twice (once for screen readers), and a code block has its language and a Copy
+  // button over it: both came in as words of the reply.
+  test("a shared chat's code and formulas come in once, as code and as formulas", async () => {
+    const { chatMarkdown } = await import("../src/ingest/rendered.ts");
+    const katex = (tex: string, shown: string, display = "") => `<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"${display}><semantics><mrow><mi>R</mi></mrow><annotation encoding="application/x-tex">${tex}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base">${shown}</span></span></span>`;
+    const code = '<div role="group" class="relative"><div class="sticky"><button type="button" aria-label="Copy to clipboard">Copy</button></div><div class="text-xs">python</div><div class="overflow-x-auto"><pre class="code-block__code"><code class="language-python"><span><span class="token">def</span><span> kept(t, s):\n</span></span><span><span>    </span><span class="token">return</span><span> 0.9 ** (t / s)</span></span></code></pre></div></div>';
+    const chat = chatMarkdown(`<span>Forgetting</span><div data-testid="transcript-list"><div data-testid="user-message"><p>How fast do I forget?</p></div><div data-testid="assistant-message"><div data-cds="Prose"><p>What is kept is ${katex("R = e^{-t/S}", "R=e−t/S")}, or:</p><span class="katex-display">${katex("R(t) = 0.9^{t/S}", "R(t)=0.9t/S", ' display="block"')}</span><h2>Python</h2>${code}<p>Run it.</p></div></div></div>`)!;
+    expect(chat.markdown).toBe("## How fast do I forget?\n\nWhat is kept is $$R = e^{-t/S}$$, or:\n\n$$\nR(t) = 0.9^{t/S}\n$$\n\n#### Python\n\n```python\ndef kept(t, s):\n    return 0.9 ** (t / s)\n```\n\nRun it.\n");
   });
 
   test("a long message in a shared chat is a heading cut at a word, then the message in full, quoted", async () => {
@@ -4289,6 +4388,47 @@ describe("import coverage: other languages", () => {
     const language = () => readFileSync(join(dir, "args"), "utf8").trim().split(" ").slice(1).join(" ");
     const feed = (lang: string, items = "") => `<?xml version="1.0"?><rss><channel><title>Radio Ambulante</title><language>${lang}</language>${items}</channel></rss>`;
 
+    // F-new-file-language. A file heard in the Mac's own language when it speaks another comes in as nonsense.
+    test("a recording on disk is heard in the language it names: its sound track's, its own tag, its title's script", async () => {
+      const lib = await tempLibrary();
+      const here = mkdtempSync(join(tmpdir(), "ore-spoken-"));
+      const heard = async (name: string, bytes: Uint8Array) => {
+        writeFileSync(join(here, name), bytes);
+        await addSource(lib, join(here, name));
+        return language();
+      };
+      const lecture = readFileSync(join(FIX, "audio/spanish-lecture.mp4"));
+      expect(await heard("lecture.mp4", lecture)).toBe("es");
+      expect(await heard("lecture.m4a", lecture)).toBe("es");
+      // "English" is what many recorders write whatever is spoken, and "und" is no language: the Mac's own is used.
+      const track = (code: string) => {
+        const copy = new Uint8Array(lecture);
+        const packed = [...code].reduce((n, c) => (n << 5) | (c.charCodeAt(0) - 96), 0);
+        for (let at = lecture.indexOf("mdhd"); at >= 0; at = lecture.indexOf("mdhd", at + 4)) new DataView(copy.buffer).setUint16(at + 24, packed);
+        return copy;
+      };
+      expect(await heard("english.mp4", track("eng"))).toBe("");
+      expect(await heard("unnamed.mp4", track("und"))).toBe("");
+      expect(await heard("german.mp4", track("ger"))).toBe("de");
+      // An MP3's language tag (ID3's TLAN).
+      const frame = (id: string, text: string) => strToU8(`${id}\0\0\0${String.fromCharCode(text.length + 1)}\0\0\0${text}`);
+      const frames = [...frame("TIT2", "La memoria"), ...frame("TLAN", "spa")];
+      expect(await heard("memoria.mp3", new Uint8Array([0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, frames.length, ...frames, ...new Uint8Array(2048)]))).toBe("es");
+      expect(await heard("第3回講義：記憶のしくみ.mov", new Uint8Array(64))).toBe("ja");
+      expect(await heard("기억의-원리.mp3", new Uint8Array(2048))).toBe("ko");
+      expect(await heard("lecture-3.mp3", new Uint8Array(2048))).toBe("");
+    });
+
+    test("a recording read again is heard in the language its title is in, though the kept file has another name", async () => {
+      const lib = await tempLibrary();
+      const path = join(mkdtempSync(join(tmpdir(), "ore-spoken-")), "기억의-원리.mp3");
+      writeFileSync(path, new Uint8Array(2048));
+      const item = await addSource(lib, path);
+      writeFileSync(join(dir, "args"), "not heard");
+      await reimportSource(lib, item.meta.id);
+      expect(language()).toBe("ko");
+    });
+
     test("a publisher's episode is heard in its declared spoken language from a link or tab (F123)", async () => {
       const url = "https://workshop.test/episodes/sundial";
       const html = readFileSync(join(FIX, "audio/episode-language.html"), "utf8");
@@ -4376,6 +4516,19 @@ describe("import coverage: other languages", () => {
       });
       await addSource(await tempLibrary(), "https://open.spotify.com/episode/abc");
       expect(language()).toBe("es");
+    });
+
+    test("an older Apple Podcasts episode is heard in its feed's language", async () => {
+      const url = "https://podcasts.apple.com/us/podcast/memoria/id42?i=1000000000001";
+      const audio = "https://media.example.com/OLD.mp3";
+      serve({
+        "https://itunes.apple.com/lookup?id=42&entity=podcastEpisode&limit=200": { body: JSON.stringify({ results: [{ wrapperType: "track", trackId: 42, collectionName: "Radio Ambulante", feedUrl: "https://feeds.example.com/ra" }] }), type: "application/json" },
+        [url]: { body: `<html><head><meta property="og:title" content="La memoria"><script type="application/ld+json">{"@type":"PodcastEpisode","datePublished":"2024-09-19","name":"La memoria","partOfSeries":{"@type":"CreativeWorkSeries","name":"Radio Ambulante"}}</script></head></html>`, type: HTML },
+        "https://feeds.example.com/ra": { body: feed("es-419", `<item><title>La memoria</title><pubDate>Thu, 19 Sep 2024 16:10:52 GMT</pubDate><enclosure url="${audio}" length="1" type="audio/mpeg"/></item>`), type: "application/rss+xml" },
+        [audio]: { body: new Uint8Array(4096), type: "audio/mpeg" },
+      });
+      expect((await addSource(await tempLibrary(), url)).meta.title).toBe("La memoria");
+      expect(language()).toBe("es-419");
     });
 
     test("another player's page is heard in the Mac's language, not the player's own", async () => {
@@ -4834,7 +4987,8 @@ describe("a Hugging Face Space that is an article", () => {
     expect(await peekLink(link)).toMatchObject({ title: "Cleaning web text", type: "article" });
     const lib = await tempLibrary();
     const item = await addSource(lib, link);
-    expect(item.meta).toMatchObject({ title: "Cleaning web text", url: link });
+    // Its authors and day are in the block of settings a Distill page keeps, not in its text.
+    expect(item.meta).toMatchObject({ title: "Cleaning web text", author: "Ada Reed and Ben Ortiz", published: "2026-05-28", url: link });
     expect(item.body).toContain("Duplicate pages teach a model");
     expect(item.body.match(/^## .+/gm)).toEqual(["## Why duplicates go first", "## A filter to try"]);
     expect(item.body).toMatch(/!\[Pages kept at each step\]\(assets\/[^)]+\.png\)/);
@@ -4856,5 +5010,316 @@ describe("a Hugging Face Space that is an article", () => {
     // Any other address is refused by this file's own fetch, which fails the test.
     serve({ [link]: { body: frame.replace(inner, "https://evil.example/static.hf.space/index.html"), type: HTML } });
     expect(await peekLink(link)).toMatchObject({ refused: expect.stringContaining("huggingface.co") });
+  });
+});
+
+// What a code review found those same rules reaching too far on (2026-12-25).
+describe("import rules stop where they should", () => {
+  const prose = (about: string, n = 6) => Array.from({ length: n }, (_, i) => `<p>Paragraph ${i + 1} about ${about} says one more thing worth keeping, in a sentence long enough to be read as prose and not as a menu.</p>`).join("\n");
+  const page = (title: string, body: string, head = "") => `<html><head><title>${title}</title>${head}</head><body>${body}</body></html>`;
+  const read = async (body: string, title = "A post", url = "https://post.example/a") => htmlToDoc(page(title, `<article><h1>${title}</h1>${body}</article>`), url);
+  const markdownFile = async (md: string) => {
+    const path = join(mkdtempSync(join(tmpdir(), "ore-md-")), "notes.md");
+    writeFileSync(path, md);
+    return (await addSource(await tempLibrary(), path)).body;
+  };
+
+  test("a sentence about iframes keeps its words, and a frame without its end takes nothing with it", async () => {
+    const doc = await read(`<p>The &lt;iframe&gt; tag embeds a page.</p><p>KEEP ME in between.</p><p>Close it with &lt;/iframe&gt; at the end.</p>${prose("frames")}`);
+    for (const s of ["tag embeds a page.", "KEEP ME in between.", "at the end."]) expect(doc.markdown).toContain(s);
+    const md = await markdownFile(`# Frames\n\n<iframe src="https://a.example/x" />\n\nA paragraph between.\n\n<iframe src="https://b.example/y"></iframe>\n`);
+    expect(md).toContain("[Interactive on a.example](https://a.example/x)\n\nA paragraph between.\n\n[Interactive on b.example](https://b.example/y)");
+  });
+
+  test("a short article beside a long list of other stories stays the article", async () => {
+    for (const cls of ["more", "post-list", "river"]) {
+      const list = Array.from({ length: 60 }, (_, i) => `<li><a href="/story/${i}">Another story number ${i}</a> It tells of something else entirely, in a blurb long enough to look like the text of a page.</li>`).join("");
+      const doc = await htmlToDoc(page("A short post", `<main><article><h1>A short post</h1>${prose("one thing", 5)}</article><section class="${cls}"><ul>${list}</ul></section></main>`), "https://post.example/short");
+      expect(doc.markdown).toContain("Paragraph 5 about one thing");
+      expect(doc.markdown).not.toContain("Another story number");
+    }
+  });
+
+  test("a blog's own name as the page's heading is not the post's title", async () => {
+    const doc = await htmlToDoc(page("On Learning - Quiet Thoughts", `<header><h1><a href="/">Quiet Thoughts</a></h1></header><article><h3>On Learning</h3>${prose("learning")}</article>`), "https://example.org/on-learning");
+    expect(doc.title).toBe("On Learning");
+  });
+
+  test("words about marks and prices are not formulas", async () => {
+    const doc = await read(`<p>In a pattern write \\( and \\) to group, and \\[ or \\] for a bracket. Prices: $ cheap, $$ fair, $$$ dear. The area is \\(\\pi r^2\\).</p>${prose("patterns")}`);
+    expect(doc.markdown.replace(/\\/g, "")).toContain("write ( and ) to group, and [ or ] for a bracket. Prices: $ cheap, $$ fair, $$$ dear.");
+    expect(doc.markdown).toContain("$$\\pi r^2$$");
+  });
+
+  test("raised words, prices and note numbers are not powers", async () => {
+    const doc = await read(`<p>The 21<sup>ST</sup> century, a 10<sup>TH</sup> prize, $19<sup>.99</sup> each, found in 2019<sup>12,13</sup> again.</p>${prose("prices")}`);
+    expect(doc.markdown).toContain("The 21ST century, a 10TH prize, $19.99 each, found in 2019¹²,¹³ again.");
+  });
+
+  test("code in a Markdown file is left as written, indented or in a list, and a README's links in code too", async () => {
+    const code = '1. Add the picture:\n\n    ```html\n    <img src="b.png">\n    <iframe src="https://a.example/"></iframe>\n    ```\n\nThen:\n\n    <div>\n    <img src="a.png" alt="x">\n\n    </div>\n';
+    const md = await markdownFile(`# Pictures\n\n<p>An HTML line.</p>\n\n${code}`);
+    expect(md).toContain(code.trim());
+    const readme = '```html\n<a href="about.html">About</a>\n```\n\n<a href="docs/a.md">Docs</a>';
+    expect(absolutize(readme, "https://raw.githubusercontent.com/a/b/HEAD/README.md")).toBe('```html\n<a href="about.html">About</a>\n```\n\n<a href="https://github.com/a/b/blob/HEAD/docs/a.md">Docs</a>');
+  });
+
+  test("Markdown inside an HTML table keeps its list, and a table never closed keeps what follows it", async () => {
+    const md = await markdownFile("# Notes\n\n<table><tr><td>\n\n- one\n- **two**\n\n</td></tr>\n\n# Never closed\n\nPara one.\n\nPara two.\n");
+    expect(md).toContain("- one\n- **two**");
+    expect(md).toContain("# Never closed\n\nPara one.\n\nPara two.");
+  });
+
+  test("a recording's language is a language, and a title's script is most of it", () => {
+    for (const no of ["English", "XXX", "und", "mul", "x"]) expect(languageTag(no)).toBeUndefined();
+    expect(["spa", "ger", "en-us", "pt-BR"].map(languageTag)).toEqual(["es", "de", "en-US", "pt-BR"]);
+    expect(scriptLanguage("Learn kanji: 日 explained in English")).toBeUndefined();
+    expect(["기억의 원리", "記憶のしくみ", "学习 JavaScript 教程", "How memory works"].map(scriptLanguage)).toEqual(["ko", "ja", "zh-CN", undefined]);
+    expect(textLanguage("기억은 다시 떠올릴 때 강해진다. ".repeat(40) + "の")).toBe("ko");
+    expect(textLanguage("记忆在回想时变得更牢固。".repeat(40) + "の")).toBe("zh-CN");
+  });
+
+  test("a drawn table with a total keeps a row for each line", () => {
+    const table = "+-------+-----+\n| Item  | Qty |\n+-------+-----+\n| pots  | 40  |\n| jugs  | 12  |\n| cups  | 9   |\n+-------+-----+\n| sum   | 61  |\n+-------+-----+";
+    expect(plainText(`The stock is counted once a week by hand.\n\n${table}\n`).body).toContain("| Item | Qty |\n| --- | --- |\n| pots | 40 |\n| jugs | 12 |\n| cups | 9 |\n| sum | 61 |");
+  });
+
+  test("a chart's dates, levels and shares are drawn as they are", async () => {
+    const pts = (values: (string | number)[]) => values.map((v, idx) => `<c:pt idx="${idx}"><c:v>${v}</c:v></c:pt>`).join("");
+    const nums = (tag: string, values: number[], code = "General") => `<c:${tag}><c:numRef><c:numCache><c:formatCode>${code}</c:formatCode>${pts(values)}</c:numCache></c:numRef></c:${tag}>`;
+    const draw = async (kind: string, inner: string) => new TextDecoder().decode((await officeChart(`<c:chartSpace><c:chart><c:plotArea><c:${kind}>${inner}</c:${kind}></c:plotArea></c:chart></c:chartSpace>`)).asset!.data);
+    const ser = (name: string, inner: string) => `<c:ser><c:tx><c:v>${name}</c:v></c:tx>${inner}</c:ser>`;
+    const dated = await draw("scatterChart", ser("Rain", nums("xVal", [45292, 45323, 45352], "m/d/yyyy") + nums("yVal", [1, 5, 3])));
+    expect(dated).not.toContain("NaN");
+    expect(dated).toContain("2024");
+    expect(await draw("lineChart", ser("Rain", nums("cat", [45292, 45323], "mmm") + nums("val", [1, 5])))).toContain("2024-02");
+    const levels = `<c:cat><c:multiLvlStrRef><c:multiLvlStrCache><c:lvl>${pts(["Q1", "Q2", "Q1", "Q2"])}</c:lvl><c:lvl><c:pt idx="0"><c:v>2023</c:v></c:pt><c:pt idx="2"><c:v>2024</c:v></c:pt></c:lvl></c:multiLvlStrCache></c:multiLvlStrRef></c:cat>`;
+    const leveled = await draw("barChart", ser("Sales", levels + nums("val", [1, 2, 3, 4])));
+    for (const l of ["2023 Q1", "2023 Q2", "2024 Q1", "2024 Q2"]) expect(leveled).toContain(l);
+    const share = await draw("barChart", `<c:grouping val="percentStacked"/>${ser("A", nums("val", [10, 200]))}${ser("B", nums("val", [30, 100]))}`);
+    expect(share).toContain("100%");
+    expect(share).not.toContain(">300<");
+  });
+
+  test("a chat's own words stay when they are the name of the code's language", () => {
+    const code = (lang: string, text: string) => `<div class="group"><div>${lang}</div><div><pre><code class="language-${lang}">${text}</code></pre></div></div>`;
+    const { document } = parseHTML(`<html><body><main><div data-testid="user-message"><p>Show me both</p></div><div data-testid="assistant-message"><div class="standard-markdown"><ol><li><p><strong>Python</strong></p>${code("python", "print(1)")}</li><li><p><strong>Bash</strong></p>${code("bash", "echo 1")}</li></ol></div></div></main></body></html>`);
+    const md = replyMarkdown(document.querySelector(".standard-markdown") as unknown as Parameters<typeof replyMarkdown>[0]);
+    expect(md).toContain("**Python**");
+    expect(md).toContain("**Bash**");
+    expect(md).not.toMatch(/^\s*python$/m);
+  });
+
+  test("a page's note to browsers without scripts forwards no one", () => {
+    expect(forwardsTo(page("App", `<div id="root"></div>`, `<noscript><meta http-equiv="refresh" content="0; url=/nojs"></noscript>`), "https://app.example/")).toBeUndefined();
+  });
+
+  test("a moved page keeps the link he added, once, and the Add box reads it too", async () => {
+    serve({
+      "https://moved.example/essay": { body: page("Moved", "", `<meta http-equiv="refresh" content="0; url=/essay/final">`), type: HTML },
+      "https://moved.example/essay/final": { body: page("Local files", `<article><h1>Local files</h1>${prose("files")}</article>`), type: HTML },
+    });
+    expect(await peekLink("https://moved.example/essay")).toMatchObject({ title: "Local files" });
+    const lib = await tempLibrary();
+    const item = await addSource(lib, "https://moved.example/essay");
+    expect(item.meta.url).toBe("https://moved.example/essay");
+    expect((await addSource(lib, "https://moved.example/essay")).meta.id).toBe(item.meta.id);
+    expect(listItems(lib)).toHaveLength(1);
+  });
+
+  test("a Drive file too big for Google to scan comes in, and one only he can open is read from his tab", async () => {
+    const drive = "https://drive.google.com/uc?export=download&id=1AbC-d_9";
+    const form = `<html><body><p>Google Drive can't scan this file for viruses.</p><form id="download-form" action="https://drive.usercontent.google.com/download" method="get"><input type="submit" value="Download anyway"/><input type="hidden" name="id" value="1AbC-d_9"><input type="hidden" name="export" value="download"><input type="hidden" name="confirm" value="t"></form></body></html>`;
+    serve({ [drive]: { body: form, type: HTML }, "https://drive.usercontent.google.com/download?id=1AbC-d_9&export=download&confirm=t": { body: readFileSync(file("textbook.pdf")), type: "application/octet-stream", headers: { "content-disposition": 'attachment; filename="Course reader.pdf"' } } });
+    expect((await addSource(await tempLibrary(), "https://drive.google.com/file/d/1AbC-d_9/view")).meta.type).toBe("pdf");
+    serve({ [drive]: { body: page("Sign in", "<p>Sign in to continue to Google Drive</p>"), type: HTML } });
+    const link = "https://colab.research.google.com/drive/1AbC-d_9";
+    const item = await addTab(await tempLibrary(), { tab: { browser: "Chrome", url: link, title: "My notebook", html: page("My notebook", `<article><h1>My notebook</h1>${prose("tensors")}</article>`), text: "My notebook" } });
+    expect(item.body).toContain("Paragraph 6 about tensors");
+  });
+
+  test("a podcast's front page with one player is not its episode", () => {
+    expect(pageAudio(page("The show", `<div class="powerpress_player"><audio><source src="https://media.show.example/9.mp3" /></audio></div>`), "https://show.example/")).toBeUndefined();
+  });
+});
+
+// What the live check of 218 real links found (2026-12-25): each page's shape, its words written for Ore.
+describe("shapes the live check found", () => {
+  const prose = (about: string, n = 6) => Array.from({ length: n }, (_, i) => `<p>Paragraph ${i + 1} about ${about} says one more thing worth keeping, in a sentence long enough to be read as prose and not as a menu.</p>`).join("\n");
+  const page = (title: string, body: string, head = "") => `<html><head><title>${title}</title>${head}</head><body>${body}</body></html>`;
+
+  test("a page that leaves out its html, head and body tags comes in whole", async () => {
+    const doc = await htmlToDoc(`<!doctype html>\n<meta charset="utf-8">\n<title>Higher-Order Functions :: Practical Script</title>\n<style>p { margin: 0 }</style>\n<article><h1>Higher-Order Functions</h1>\n${prose("functions")}\n<pre><code>let twice = f =&gt; x =&gt; f(f(x));</code></pre>\n<h2>Filtering arrays</h2>\n${prose("filters")}</article>`, "https://script.example/05");
+    expect(doc.title).toBe("Higher-Order Functions");
+    expect(doc.markdown).toContain("Paragraph 1 about functions");
+    expect(doc.markdown).toContain("## Filtering arrays");
+    expect(doc.markdown).toContain("Paragraph 6 about filters");
+    expect(doc.markdown).toContain("let twice = f => x => f(f(x));");
+  });
+
+  test("a page that only forwards is the page it leads to, and one that forwards home is refused", async () => {
+    const forward = (to: string) => ({ body: page("Moved", "", `<meta http-equiv="refresh" content="0; url=${to}">`), type: HTML });
+    serve({
+      "https://moved.example/essay": forward("/essays/local-files/"),
+      "https://moved.example/essays/local-files/": { body: page("Local files", `<article><h1>Local files</h1>${prose("files")}</article>`), type: HTML },
+      "https://moved.example/gone": forward("https://moved.example/"),
+      "https://moved.example/": { body: page("Home", `<article><h1>Home</h1>${prose("the studio")}</article>`), type: HTML },
+      "https://moved.example/loop": forward("/loop2"),
+      "https://moved.example/loop2": forward("/loop"),
+    });
+    const lib = await tempLibrary();
+    const item = await addSource(lib, "https://moved.example/essay");
+    expect(item.meta.title).toBe("Local files");
+    expect(item.body).toContain("Paragraph 6 about files");
+    await expect(addSource(lib, "https://moved.example/gone")).rejects.toThrow(/home page, not the page it named.*add that link instead/);
+    await expect(addSource(lib, "https://moved.example/loop")).rejects.toThrow(/open it in your browser/i);
+    expect(listItems(lib)).toHaveLength(1);
+  });
+
+  test("a title is the page's, not its site's, whichever side of the dash is longer", async () => {
+    const title = async (t: string, h1: string, url = "https://notes.example/page", h2 = "") => (await htmlToDoc(page(t, `<main><h1>${h1}</h1>${h2}${prose("the subject")}</main>`), url)).title;
+    expect(await title("Free Will | Internet Handbook of Philosophy", "Free Will")).toBe("Free Will");
+    expect(await title("Fast · Maya Reed", "Fast", "https://mayareed.example/fast")).toBe("Fast");
+    expect(await title("Scanning &middot; Building Interpreters", "Scanning", "https://buildinginterpreters.example/scanning")).toBe("Scanning");
+    expect(await title("LearnShaders - Hello Triangle", "Hello Triangle")).toBe("Hello Triangle");
+    expect(await title("A tour of C#", "A tour of C#")).toBe("A tour of C#");
+    // A dash of the title's own stays.
+    expect(await title("PEP 8 – Style Guide for Script Code", "PEP 8 – Style Guide for Script Code")).toBe("PEP 8 – Style Guide for Script Code");
+  });
+
+  test("a long page of numbered sections comes in whole, its cross-references with their words", async () => {
+    const section = (n: number) => `<section id="s${n}"><h2 id="n-${n}"><a href="#section-${n}" class="section-number selfRef">${n}. </a><a href="#n-${n}" class="section-name selfRef">Rule ${n}</a></h2>
+      <p id="p-${n}">Rule ${n} follows what <a href="#section-1" class="auto internal xref">Section 1</a> says about messages between a client and a server, and adds one case of its own.<a href="#p-${n}" class="pilcrow">¶</a></p>${prose(`rule ${n}`, 2)}</section>`;
+    const doc = await htmlToDoc(page("RFC 1: Messages", `<h1>Messages</h1><section id="section-abstract"><h2>Abstract</h2>${prose("the abstract", 3)}</section><div id="toc"><h2>Table of Contents</h2></div>${Array.from({ length: 20 }, (_, i) => section(i + 1)).join("\n")}`), "https://standards.example/rfc1.html");
+    for (const n of [1, 10, 20]) {
+      expect(doc.markdown).toContain(`## ${n}\\. Rule ${n}\n`);
+      expect(doc.markdown).toContain(`Paragraph 2 about rule ${n} says`);
+    }
+    expect(doc.markdown).toMatch(/Rule 20 follows what \[?Section 1/);
+    expect(doc.markdown).not.toContain("¶");
+  });
+
+  test("an article sent only as the page's data comes in, its code and lists whole", async () => {
+    const article = `## Step 1 — Log in\n\nLog in as the root user with the password you were sent.\n\n\`\`\`\nssh root@your_server_ip\n\`\`\`\n\n${"Each step leaves the server a little safer than the one before it, so take them in order. ".repeat(12)}\n\n## Step 2 — Add a user\n\n- Pick a name\n- Give it a password\n\n${"A daily account keeps one wrong command from breaking the whole machine. ".repeat(12)}`;
+    const row = `1a:T${new TextEncoder().encode(article).length.toString(16)},${article}`;
+    const doc = await htmlToDoc(page("Server Setup", `<main><h1>Server Setup</h1><p>By Ada Reed. This guide sets up a new server in two steps, and it takes about ten minutes from start to end.</p><p>${"The introduction says what the server is for and who should follow along. ".repeat(4)}</p></main><script>self.__next_f.push([1,${JSON.stringify(row)}])</script>`), "https://guides.example/server");
+    expect(doc.markdown).toContain("## Step 1 — Log in");
+    expect(doc.markdown).toContain("```\nssh root@your_server_ip\n```");
+    expect(doc.markdown).toContain("- Give it a password");
+    // A page that holds its own article keeps it, whatever else its data carries.
+    const own = await htmlToDoc(page("Keeping a server", `<article><h1>Keeping a server</h1>${prose("upkeep", 20)}</article><script>self.__next_f.push([1,${JSON.stringify(row)}])</script>`), "https://guides.example/upkeep");
+    expect(own.markdown).toContain("Paragraph 20 about upkeep");
+    expect(own.markdown).not.toContain("Log in as the root user");
+  });
+
+  test("a course's lecture page is its video and its description", async () => {
+    const link = "https://ocw.mit.edu/courses/18-00-lines-spring-2030/resources/lecture-1/";
+    const doc = await htmlToDoc(page("Lecture 1: Lines | Linear Things | Mathematics | MIT OpenCourseWare", `<div class="video-page"><h1>Linear Things</h1><h2>Lecture 1: Lines</h2><iframe src="https://www.youtube.com/embed/oreLecture1"></iframe><div class="description"><p>${"The first lecture draws two equations as two lines and asks where they meet. ".repeat(5)}</p></div></div><nav>${prose("the menu", 3)}</nav>`), link);
+    expect(doc.title).toBe("Lecture 1: Lines");
+    expect(doc.markdown).toContain("The first lecture draws two equations");
+    expect(doc.markdown).not.toContain("about the menu");
+  });
+
+  test("a PDF drawn as a web page reads as its PDF: paragraphs, headings and powers, no running heads", async () => {
+    const line = (x: string, y: string, fs: string, text: string) => `<div class="t m0 ${x} h1 ${y} ff1 ${fs} fc0">${text}</div>`;
+    const sheet = (n: number) => `<div id="pf${n}" class="pf w0 h0"><div class="pc">${line("x0", "y0", "fs0", `CHAPTER 1. INTRODUCTION`)}
+      ${n === 1 ? line("x0", "y1", "fs2", "Introduction") : line("x0", "y1", "fs1", `1.${n} More to learn`)}
+      ${line("x0", "y2", "fs0", `Page ${n} opens a sentence that runs over the end of its line and is bro-`)}${line("x0", "y3", "fs0", `ken there, then says that the cost grows as n`)}${line("x2", "y4", "fs3", "2")}
+      ${line("x1", "y5", "fs0", `A second paragraph on page ${n} starts set in from the margin.`)}${line("x0", "y6", "fs0", `${n}`)}</div></div>`;
+    const css = `.x0{left:100px;}.x1{left:118px;}.x2{left:400px;}.y0{bottom:700px;}.y1{bottom:660px;}.y2{bottom:620px;}.y3{bottom:604px;}.y4{bottom:610px;}.y5{bottom:588px;}.y6{bottom:40px;}.fs0{font-size:12px;}.fs1{font-size:16px;}.fs2{font-size:24px;}.fs3{font-size:8px;}`;
+    const doc = await htmlToDoc(page("", [1, 2, 3, 4].map(sheet).join(""), `<meta name="generator" content="pdf2htmlEX"/><style>${css}</style>`), "https://book.example/contents/intro.html");
+    expect(doc.title).toBe("Introduction");
+    expect(doc.markdown).toContain("Page 2 opens a sentence that runs over the end of its line and is broken there, then says that the cost grows as n²");
+    expect(doc.markdown).toContain("### 1.3 More to learn");
+    expect(doc.markdown).toMatch(/n²\n\nA second paragraph on page 4 starts/);
+    expect(doc.markdown).not.toContain("CHAPTER 1. INTRODUCTION");
+  });
+
+  test("a memo in one pre reads as text when the page's scripts are as long as it is", async () => {
+    const memo = Array.from({ length: 12 }, (_, i) => `${i + 1}.  Rule ${i + 1}\n\n   Rule ${i + 1} of the memo is set in from the margin and runs over two of its lines,\n   as every paragraph of a memo from those years does.`).join("\n\n");
+    const doc = await htmlToDoc(page("RFC 2 - Memos", `<script>${"var menu = 'settings';".repeat(300)}</script><nav>Menu</nav><pre class="newpage">${memo}</pre>`), "https://tracker.example/doc/html/rfc2");
+    expect(doc.markdown).toContain("## 12.  Rule 12".replace("  ", " "));
+    expect(doc.markdown).not.toContain("```");
+  });
+
+  test("a page set in another comes in as a link to it, and a Datawrapper chart as its picture", async () => {
+    const doc = await htmlToDoc(page("Circles", `<article><h1>Circles</h1>${prose("circles", 3)}<p><iframe src="https://demo.example/circles/?cycles=0,1" title="Demo: circles"></iframe></p>${prose("lines", 3)}<div><iframe src="https://datawrapper.dwcdn.net/ab12C/3/" title="Cost of an engine"></iframe></div><pre><code>&lt;iframe src="https://demo.example/"&gt;&lt;/iframe&gt;</code></pre></article>`), "https://circles.example/post");
+    expect(doc.markdown).toContain("[Demo: circles](https://demo.example/circles/?cycles=0,1)");
+    expect(doc.markdown).toContain("![Cost of an engine](https://datawrapper.dwcdn.net/ab12C/full.png)");
+    // Code that shows one is left as written.
+    expect(doc.markdown).toContain('<iframe src="https://demo.example/"></iframe>');
+  });
+
+  test("a formula inside a link and one with letters keep their raised and lowered parts", async () => {
+    const doc = await htmlToDoc(page("Leaves", `<article><h1>Leaves</h1><p>Leaves take in <a href="https://wiki.example/co2" title="Soil &amp; air">CO<sub>2</sub></a> until x<sub>max</sub> is reached, then slow as t<sup>−k</sup>, or as q<sup>α</sup>.<sup><a href="#cite-1">3</a></sup> Water, H<sub id="mwA1">2</sub>O, was named in 2008<sub><span title="2008 was 18 years ago.">18ya</span></sub>.</p>${prose("leaves")}</article>`), "https://leaves.example/");
+    expect(doc.markdown).toContain("[CO₂](https://wiki.example/co2");
+    expect(doc.markdown).toContain("until xₘₐₓ is reached, then slow as t⁻ᵏ, or as q^α.");
+    expect(doc.markdown).toContain("Water, H₂O, was named in 2008.");
+  });
+
+  test("a README's HTML pictures, tables and links are the reader's own, its code as written", async () => {
+    const raw = "https://raw.githubusercontent.com/acme/primer/HEAD/README.md";
+    const md = `<p align="center">\n  <img src="images/logo.png" alt="Logo">\n</p>\n\n<h3>The Primer</h3>\n\n# Contents\n\nHow to use a load balancer:\n\n<a href="https://primer.example/lb"><img src="images/balancer.png" alt="A load balancer"></a>\n\n<picture>\n  <source media="(prefers-color-scheme: dark)" srcset="images/dark.png">\n  <img src="images/chart.png" alt="A chart">\n</picture>\n\n<table>\n<tr><th>Layer</th><th>Job</th></tr>\n\n<tr><td>Cache</td><td>Remembers</td></tr>\n</table>\n\n\`\`\`html\n<img src="https://primer.example/example.png">\n\`\`\`\n`;
+    serve({ [raw]: { body: md, type: "text/plain" }, ...Object.fromEntries(["logo", "balancer", "chart"].map((n) => [`https://raw.githubusercontent.com/acme/primer/HEAD/images/${n}.png`, { body: readFileSync(file("screenshot.png")), type: "image/png" }])) });
+    const item = await addSource(await tempLibrary(), "https://github.com/acme/primer");
+    expect(item.meta.title).toBe("acme/primer");
+    expect(item.meta.author).toBe("acme");
+    expect(images(item.body).map((i) => i.alt)).toEqual(["Logo", "A load balancer", "A chart"]);
+    expect(item.body).toMatch(/\| Layer \| Job \|\n\|[ -]+\|[ -]+\|\n\| Cache \| Remembers \|/);
+    expect(item.body).toContain('```html\n<img src="https://primer.example/example.png">\n```');
+    expect(item.body.replace(/```[\s\S]*?```/g, "")).not.toMatch(/<(img|table|p|a|h3|picture|source)\b/);
+  });
+
+  test("a Colab notebook and a Drive file are read by what they show, and one not shared says how", async () => {
+    expect(rewrite("https://colab.research.google.com/github/acme/notes/blob/main/lines.ipynb")).toMatchObject({ url: "https://raw.githubusercontent.com/acme/notes/main/lines.ipynb" });
+    for (const link of ["https://drive.google.com/file/d/1AbC-d_9/view?usp=sharing", "https://drive.google.com/open?id=1AbC-d_9", "https://colab.research.google.com/drive/1AbC-d_9"]) expect(rewrite(link)).toMatchObject({ url: "https://drive.google.com/uc?export=download&id=1AbC-d_9" });
+    serve({});
+    await expect(addSource(await tempLibrary(), "https://drive.google.com/file/d/1AbC-d_9/view")).rejects.toThrow(/Drive file isn’t shared publicly.*Anyone with the link/);
+  });
+
+  test("a podcast's own page asks for an episode instead of saving its list", async () => {
+    const lib = await tempLibrary();
+    for (const link of ["https://podcasts.apple.com/us/podcast/the-show/id123456789", "https://open.spotify.com/show/4rOoJ6Egrf8K2IrywzwOMk"]) await expect(addSource(lib, link)).rejects.toThrow(/whole show, not one episode\. Open the episode/);
+    expect(listItems(lib)).toHaveLength(0);
+  });
+
+  test("a page that says One moment, please is a bot check, not an empty page", async () => {
+    serve({ "https://comics.example/one": { body: page("One moment, please...", "<div>Loader</div><p>Please wait while your request is being verified...</p>"), type: HTML } });
+    await expect(addSource(await tempLibrary(), "https://comics.example/one")).rejects.toThrow(/showed a bot check.*add it from the browser/);
+  });
+
+  test("a site that turns Ore away as HTTP 406 says to open it in the browser", async () => {
+    globalThis.fetch = (async () => new Response("Not acceptable", { status: 406 })) as unknown as typeof fetch;
+    await expect(addSource(await tempLibrary(), "https://journal.example/articles/1")).rejects.toThrow(/wouldn’t let Ore in \(HTTP 406\).*add it from the browser/);
+  });
+
+  test("an episode page with WordPress's podcast player is its episode at any address", () => {
+    const player = (n: number) => `<div class="powerpress_player" id="powerpress_player_${n}"><audio class="wp-audio-shortcode"><source type="audio/mpeg" src="https://media.show.example/${n}.mp3?_=1" /></audio></div>`;
+    expect(pageAudio(page("#94 - A guest", player(1)), "https://show.example/a-guest/")).toBe("https://media.show.example/1.mp3?_=1");
+    // The show's front page lists several.
+    expect(pageAudio(page("The show", player(1) + player(2)), "https://show.example/")).toBeUndefined();
+  });
+
+  test("a book of stories titled in capitals has an outline", () => {
+    const text = (names: string[]) => names.map((n) => `${n}\n\nI.\n\n${"It was a quiet evening, and nobody had called since the morning post came in.\n".repeat(4)}`).join("\n\n");
+    expect(plainText(text(["I. A SCANDAL IN THE HILLS", "II. THE GREY-HAIRED LEAGUE", "III. A CASE OF IDENTITY"])).body.match(/^## .+/gm)).toEqual(["## I. A SCANDAL IN THE HILLS", "## II. THE GREY-HAIRED LEAGUE", "## III. A CASE OF IDENTITY"]);
+    // An initial and a shout are not a book's stories.
+    expect(plainText(text(["I. ASIMOV WROTE THIS", "V. LOUD"])).body).not.toContain("## ");
+  });
+
+  test("a PDF is titled by its name, not by its chapter's number or its conference's cover sheet", async () => {
+    // Each page's lines as [size, words], from the top down.
+    const pdf = (pages: [number, string][][]) => {
+      const objects = ["<< /Type /Catalog /Pages 2 0 R >>", `<< /Type /Pages /Kids [${pages.map((_, i) => `${4 + i * 2} 0 R`).join(" ")}] /Count ${pages.length} >>`, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"];
+      for (const lines of pages) {
+        const text = lines.map(([size, words], i) => `BT /F1 ${size} Tf 72 ${720 - i * 40} Td (${words}) Tj ET`).join("\n");
+        objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents ${objects.length + 2} 0 R >>`, `<< /Length ${text.length} >>\nstream\n${text}\nendstream`);
+      }
+      return strToU8(`%PDF-1.4\n${objects.map((o, i) => `${i + 1} 0 obj\n${o}\nendobj\n`).join("")}trailer\n<< /Root 1 0 R >>\n%%EOF\n`);
+    };
+    const body: [number, string][] = Array.from({ length: 8 }, (_, i) => [10, `Line ${i + 1} of the text says something about running programs.`]);
+    expect((await pdfToDoc(pdf([[[21, "4"], [14, "The Abstraction: The Process"], ...body]]))).title).toBe("The Abstraction: The Process");
+    const cover: [number, string][] = [[18, "This paper is included in the Proceedings of the Annual Conference."], [18, "Open access is sponsored by the Conference."]];
+    expect((await pdfToDoc(pdf([cover, [[14, "Agreeing on a Log"], ...body]]))).title).toBe("Agreeing on a Log");
   });
 });

@@ -2,7 +2,10 @@ import { strFromU8 } from "fflate";
 import { unzip } from "./unzip.ts";
 import { posix } from "node:path";
 import { escapeMarkdown } from "./check.ts";
-import { coreProps, xmlText } from "./office.ts";
+import { coreProps, IMAGE_EXT, xmlText } from "./office.ts";
+import { assetName } from "./assets.ts";
+import { officeChart } from "./office-charts.ts";
+import type { Asset } from "../items.ts";
 
 // Spreadsheets (D122 gap 8): a vocabulary list, a glossary, a class's data. An Excel workbook comes
 // in as each sheet's table under the sheet's name; a CSV or TSV file as its one table.
@@ -14,6 +17,7 @@ export interface SheetDoc {
   title?: string;
   author?: string;
   body: string;
+  assets?: Asset[];
 }
 
 /** Rows as a GFM table: the first row is the header; empty rows, and empty columns at either edge,
@@ -104,8 +108,9 @@ function clock(days: number, elapsed: boolean): string {
   return `${Math.floor(secs / 3600)}:${pad(Math.floor(secs / 60) % 60)}${s ? `:${pad(s)}` : ""}`;
 }
 
-/** An Excel workbook's sheets, each as a table under its name; a hidden or empty sheet is left out. */
-export function xlsxToDoc(data: Uint8Array): SheetDoc {
+/** An Excel workbook's sheets, each as a table under its name, then its charts and pictures; a hidden or empty sheet
+ *  is left out. */
+export async function xlsxToDoc(data: Uint8Array): Promise<SheetDoc> {
   const files = unzip(data);
   const read = (p: string) => (files[p] ? bare(strFromU8(files[p])) : "");
   const rels = (part: string) => {
@@ -131,6 +136,33 @@ export function xlsxToDoc(data: Uint8Array): SheetDoc {
   // Days are counted from 1899-12-30, or from 1904-01-01 in older Mac Excel.
   const epoch = /<workbookPr\b[^>]*\bdate1904="(?:1|true)"/.test(book) ? 24107 : 25569;
   const sections: string[] = [];
+  const assets = new Map<string, Asset>();
+  // What a sheet draws over its cells, down the page: each anchor holds a picture or a chart.
+  const drawn = async (sheet: string): Promise<string[]> => {
+    const at = rels(sheet).find((r) => r.type.endsWith("/drawing"))?.path;
+    if (!at) return [];
+    const parts = rels(at);
+    const out: string[] = [];
+    const anchors = [...read(at).matchAll(/<(twoCellAnchor|oneCellAnchor|absoluteAnchor)\b[\s\S]*?<\/\1>/g)].map((m) => m[0]);
+    const row = (a: string) => Number(a.match(/<from>[\s\S]*?<row>(\d+)/)?.[1] ?? 0);
+    for (const a of anchors.sort((x, y) => row(x) - row(y))) {
+      const of = (tag: RegExp) => parts.find((r) => r.id === a.match(tag)?.[1])?.path;
+      const chart = of(/<chart\b[^>]*\br:id="([^"]+)"/);
+      const picture = of(/<blip\b[^>]*\br:embed="([^"]+)"/);
+      if (chart) {
+        const c = await officeChart(read(chart));
+        if (c.asset) assets.set(c.asset.name, c.asset);
+        out.push(c.markdown);
+      } else if (picture && files[picture]) {
+        const ext = IMAGE_EXT[posix.extname(picture).slice(1).toLowerCase()];
+        const alt = xmlText(attr(a.match(/<cNvPr\b[^>]*>/)?.[0] ?? "", "descr") ?? "").replace(/[\[\]\s]+/g, " ").trim();
+        const name = assetName(files[picture], ext ?? "");
+        if (ext) assets.set(name, { name, data: files[picture] });
+        out.push(ext ? `![${alt}](assets/${name})` : `*A picture was here${alt ? `: ${escapeMarkdown(alt)}` : ""}. It is in a format Ore can’t show; open the original to see it.*`);
+      }
+    }
+    return out;
+  };
   for (const s of book.matchAll(/<sheet\b[^>]*>/g)) {
     if (/hidden/i.test(attr(s[0], "state") ?? "")) continue;
     const sheet = parts.find((r) => r.id === attr(s[0], "r:id"));
@@ -167,8 +199,9 @@ export function xlsxToDoc(data: Uint8Array): SheetDoc {
       if (row.length) rows[Number(attr(r[1]!, "r") ?? rows.length + 1) - 1] = row;
     }
     const t = table(rows.filter(Boolean));
-    if (t) sections.push(`## ${xmlText(attr(s[0], "name") ?? "Sheet")}\n\n${t}`);
+    const shows = [...(t ? [t] : []), ...(await drawn(sheet.path))];
+    if (shows.length) sections.push(`## ${xmlText(attr(s[0], "name") ?? "Sheet")}\n\n${shows.join("\n\n")}`);
   }
   if (!sections.length) throw new Error("That workbook has no rows to read.");
-  return { ...coreProps(files), body: sections.join("\n\n") + "\n" };
+  return { ...coreProps(files), body: sections.join("\n\n") + "\n", ...(assets.size ? { assets: [...assets.values()] } : {}) };
 }

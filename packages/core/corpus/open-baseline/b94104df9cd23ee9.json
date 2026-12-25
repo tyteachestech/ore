@@ -7,7 +7,7 @@
   "title": "Pandoc User's Guide",
   "author": "John MacFarlane",
   "published": "2026-11-10",
-  "words": 40445,
+  "words": 40431,
   "headings": [
    "# Synopsis",
    "# Description",
@@ -305,7 +305,7 @@
   }
  ],
  "coverage": {
-  "lost": 0.009,
+  "lost": 0.01,
   "added": 0,
   "found": 0.983,
   "inOrder": 1
