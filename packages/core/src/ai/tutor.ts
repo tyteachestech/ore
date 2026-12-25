@@ -19,7 +19,7 @@ import { withLock } from "../lock.ts";
 import { paths } from "../library.ts";
 import { loadSkills } from "../skills.ts";
 import type { Library } from "../library.ts";
-import { addUsage, aiStampFor, chooseVendor, isWebUrl, partialReply, runAgent, samePage, type Usage, type WebSeen } from "./adapter.ts";
+import { addUsage, aiStampFor, chooseVendor, isWebUrl, partialReply, runAgent, samePage, type WebSeen } from "./adapter.ts";
 export { partialReply };
 import { nearestSentence, PASSAGES, passageCitation, passageText, plainText, retrieve, samePassage, splitPassages, type Citation, type Passage, type WebCitation } from "./ask.ts";
 import { quoteIn } from "./grade.ts";
@@ -54,8 +54,8 @@ function withoutLocalLinks(text: string): string {
   for (const link of links.reverse()) {
     const url = link.type === "link" ? link.url! : definitions.get(link.identifier!);
     if (url === undefined || isWebUrl(url) || /^#cite-\d+(?:,\d+)*$/.test(url)) continue;
-    const label = link.children?.length ? text.slice(link.children[0]!.position!.start.offset!, link.children.at(-1)!.position!.end.offset!) : "";
-    text = text.slice(0, link.position!.start.offset!) + label + text.slice(link.position!.end.offset!);
+    const label = link.children?.length ? text.slice(link.children[0]!.position!.start.offset, link.children.at(-1)!.position!.end.offset) : "";
+    text = text.slice(0, link.position!.start.offset) + label + text.slice(link.position!.end.offset);
   }
   return text;
 }
@@ -635,7 +635,7 @@ export async function tutor(lib: Library, message: string, { earlier = [], files
     // Each point of the committed card with its mark and the words of his that earned it (D162), as Review's
     // check shows them (D141): a quote is kept only for a covered point and only when it is in what he wrote.
     const marks = open && data.covered.length ? open.card.rubric.map((point, i) => ({ point, covered: data.covered[i]!, quote: data.covered[i] ? quoteIn(message.trim(), data.evidence[i] ?? "") : "" })) : [];
-    return { message: m, title: earlier.length ? "" : data.title.trim().slice(0, 80), reply: data.reply, citations, general: data.general ?? false, searched: web?.searched ?? false, hint: data.hint, exercise: data.exercise, steps: data.steps, card, marks, repaired, looked, ai, usage: usage as Usage };
+    return { message: m, title: earlier.length ? "" : data.title.trim().slice(0, 80), reply: data.reply, citations, general: data.general ?? false, searched: web?.searched ?? false, hint: data.hint, exercise: data.exercise, steps: data.steps, card, marks, repaired, looked, ai, usage: usage };
   };
   if (!live) return once(null);
   try {

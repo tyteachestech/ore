@@ -307,11 +307,6 @@ export async function restoreVariant(lib: Library, cardRef: string, variantRef: 
   });
 }
 
-/** E in review on a variant edits the variant, not the original (D66). */
-export async function setVariant(lib: Library, cardRef: string, variantRef: string, edit: CardEdit): Promise<Variant> {
-  return withLock(paths.lock(lib), () => writeVariantContent(lib, cardRef, variantRef, edit));
-}
-
 /** Like writeCardContent, the caller holds the lock through the read and the write. */
 export function writeVariantContent(lib: Library, cardRef: string, variantRef: string, edit: CardEdit): Variant {
   const v = findVariant(lib, cardRef, variantRef);
