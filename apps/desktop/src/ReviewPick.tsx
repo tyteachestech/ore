@@ -27,10 +27,22 @@ export function loadPick(): string[] | null {
 }
 const savePick = (skills: string[] | null) => save(PICK, JSON.stringify({ day: day(), skills }));
 
-/** Today's numbers as Home last read them, so ⌘R from anywhere opens the picker at once. */
+/** Today's numbers as last read, so ⌘R from anywhere opens the picker at once. Kept through a quit too: Home opens
+ *  on them, with Start review, while the library is still being read (1.5 s on a big one on the iPhone), and the
+ *  fresh ones replace them. On a later day the minutes start at none; with nothing due then, or in a new week, it waits. */
+const TODAY = "ore.today";
 let seen: Today | null = null;
-export const rememberToday = (t: Today) => void (seen = t);
-export const lastToday = () => seen;
+export const rememberToday = (t: Today) => (save(TODAY, JSON.stringify({ day: day(), today: t })), void (seen = t));
+export const lastToday = () => (seen ??= savedToday());
+function savedToday(): Today | null {
+  try {
+    const { day: on, today } = JSON.parse(load(TODAY) ?? "null") as { day: string; today: Today };
+    if (on === day()) return today;
+    return today.due && today.week.some((d) => d.date === day()) ? { ...today, active_ms: 0, met: false, caught_up: false, away: false } : null;
+  } catch {
+    return null;
+  }
+}
 
 /** Until the first Skills response, use the labels the queue actually read.
  *  A loaded list takes precedence, including deletions and archived skills. */

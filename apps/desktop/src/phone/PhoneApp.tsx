@@ -15,6 +15,7 @@ import { PhoneFeed } from "./Feed";
 import { closeFeedPost, feedProof, type FeedPost } from "../feed-actions";
 import { useHorizontalDrag, useRowSwipe } from "./row-swipe";
 import { LongList, OnScreen } from "../Lite";
+import { lastToday } from "../ReviewPick";
 import { usePullToSearch } from "./pull-search";
 import { EmptyStart, Home, rowLine } from "../Home";
 import type { Sub } from "../Forge";
@@ -698,8 +699,8 @@ function LibraryApp() {
   const [confirmed, setConfirmed] = useState(false);
   const [{ refresh, listChange: changeList, preview }] = useState(() => sourceLists({
     ore, items: setItems, archived: setArchived,
-    // Only the lists need a preview at launch. Today checks the current ratings first.
-    cached: start.tab === "sources" || start.tab === "archive",
+    // Every tab but Feed shows sources: the last list, until the files are read.
+    cached: start.tab !== "feed",
     error: (reason) => {
       setSourceError(reason);
       // A failed read cannot tell us the saved source is gone. Let the Reader explain (F128).
@@ -725,7 +726,7 @@ function LibraryApp() {
   // A place saved for a source that has since left the library (deleted on the Mac, or a new build) opens on
   // where he was before it, not on an error with the source's id.
   const loaded = items !== null;
-  const needsList = rootTab === "sources" || rootTab === "skills" || searching || !!skill || !!course;
+  const needsList = rootTab !== "feed" || searching || !!skill || !!course;
   useEffect(() => {
     if (!needsList) return;
     preview();
@@ -1312,6 +1313,8 @@ function LibraryApp() {
     }
   };
   const waitingForSkills = !skillsKnown && (rootTab === "skills" || rootTab === "today");
+  // Today opens on its last numbers (lastToday): a line over them would push them down until the list lands.
+  const homeShown = rootTab === "today" && !!lastToday();
   const readError = error && (
     <div className="phone-error">
       <p role="alert">{error}</p>
@@ -1320,7 +1323,7 @@ function LibraryApp() {
       </button>
     </div>
   );
-  const readStatus = error ? !searching && readError : (child ? childItems === null : !loaded || waitingForSkills) && (
+  const readStatus = error ? !searching && readError : (child ? childItems === null : !homeShown && (!loaded || waitingForSkills)) && (
     <p className="phone-empty phone-opening">
       <Working label="Opening your library" stage="read" />
     </p>

@@ -84,26 +84,27 @@ const PROBE = `
   wrap(); document.addEventListener("DOMContentLoaded", wrap);
   // From \`start\` to the first frame where \`check\` holds, or the end of the last frame over 100 ms within the 300 ms
   // after it: a screen that shows its rows and then hangs is not there yet (WebKit reports no long tasks).
-  const watchFrames = (start, check) => new Promise((ok) => {
+  const watchFrames = (start, check, settled) => new Promise((ok) => {
     ${stepBody(visibility)}
     const holds = new Function("shown", "seen", "return !!(" + check + ")");
     let ready = 0, before = performance.now();
     const frame = () => {
       const now = performance.now(), slow = now - before > 100;
       before = now;
-      if (!ready ? holds(shown, seen) : slow) ready = now;
+      if (!ready ? holds(shown, seen) : slow && settled) ready = now;
       if (ready && now - ready > 300) return ok(Math.round(ready - start));
       requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
   });
-  window.__fromLoad = (check) => watchFrames(0, check);
+  // A launch reads the library behind the screen it has shown: it counts to the screen.
+  window.__fromLoad = (check) => watchFrames(0, check, false);
   window.__fromPress = (check) => {
     window.__waited = new Promise((ok) => {
       const go = (e) => {
         if (e.type === "keydown" && e.key !== "Enter") return;
         removeEventListener("click", go, true); removeEventListener("keydown", go, true);
-        watchFrames(performance.now(), check).then(ok);
+        watchFrames(performance.now(), check, true).then(ok);
       };
       addEventListener("click", go, true); addEventListener("keydown", go, true);
     });
@@ -342,6 +343,14 @@ const phoneSteps: typeof steps = [
   ["iPhone: open the app", async (page) => {
     await page.goto(phoneUrl);
     return { ms: await page.evaluate(() => (window as any).__fromLoad('shown(".home .home-go")') as Promise<number>), calls: 0, cli: 0, long: 0 };
+  }],
+  // Every launch but the first: the index and Today's numbers are kept from the last one.
+  ["iPhone: open the app again", async (page) => {
+    await page.waitForTimeout(3500); // the index is saved a moment after Today paints (core.ts `rememberIndex`)
+    await page.goto(phoneUrl);
+    const ms = await page.evaluate(() => (window as any).__fromLoad('shown(".home .home-go")') as Promise<number>);
+    await measure(page, async () => {});
+    return { ms, calls: 0, cli: 0, long: 0 };
   }],
   ["iPhone: Sources list", (page) => waits(page, [[() => page.getByRole("navigation", { name: "Library" }).getByRole("button", { name: "Sources" }).tap(), 'shown(".phone-sources li button")']])],
   ["iPhone: open the 6 MB book", async (page) => measure(page, async () => {
