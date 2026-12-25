@@ -3,6 +3,8 @@
 import { expect, test } from "bun:test";
 import { ship, type Run } from "../scripts/ship";
 
+const TESTS = "bun test --parallel=4";
+
 function fake(over: (cmd: string) => { code?: number; out?: string } | undefined = () => undefined) {
   const calls: string[] = [];
   // Whether master holds something the branch lacks, asked in order: false once the list runs out.
@@ -47,8 +49,8 @@ test("rows are numbered only once master holds still, so master moving meanwhile
   f.setBehind([true, true, true, false]); // it moved, and moved again while the PR was tried on it
   expect(await go(f.sh)).toBe(431);
   expect(f.calls.filter((c) => c === "bun run ids").length).toBe(1);
-  expect(f.calls.filter((c) => c === "bun test").length).toBe(2);
-  expect(f.calls.indexOf("bun run ids")).toBeGreaterThan(f.calls.lastIndexOf("bun test"));
+  expect(f.calls.filter((c) => c === TESTS).length).toBe(2);
+  expect(f.calls.indexOf("bun run ids")).toBeGreaterThan(f.calls.lastIndexOf(TESTS));
 });
 
 test("a placeholder left after numbering stops it before the numbers are pushed and merged", async () => {
@@ -109,7 +111,7 @@ test("a PR with no checks yet, or a failed one, gets master brought in before th
     const merge = f.calls.indexOf("git merge --no-edit origin/master");
     expect(merge).toBeGreaterThan(-1);
     expect(f.calls.findIndex((c) => c.startsWith("git push"))).toBeGreaterThan(merge);
-    expect(f.calls).not.toContain("bun test");
+    expect(f.calls).not.toContain(TESTS);
   }
 });
 
@@ -118,7 +120,7 @@ test("ship stopped while it waited and run again waits on for the same checks: m
   f.setBehind([true]);
   expect(await go(f.sh)).toBe(431);
   expect(f.calls.indexOf("git merge --no-edit origin/master")).toBeGreaterThan(f.calls.findLastIndex((c) => c.includes("/check-runs")));
-  expect(f.calls).toContain("bun test");
+  expect(f.calls).toContain(TESTS);
 });
 
 test("a green PR keeps its green when master moves: tried on master here, pushed and merged, with no second wait for the checks (#780 went green six times)", async () => {
@@ -133,8 +135,8 @@ test("a green PR keeps its green when master moves: tried on master here, pushed
   expect(f.calls.findLastIndex((c) => c.includes("/check-runs"))).toBeLessThan(f.calls.indexOf("git merge --no-edit origin/master"));
   const at = (s: string) => f.calls.findIndex((c) => c.startsWith(s));
   expect(at("git merge --no-edit")).toBeLessThan(at("bun run typecheck"));
-  expect(at("bun run typecheck")).toBeLessThan(at("bun test"));
-  expect(at("bun test")).toBeLessThan(at("git push"));
+  expect(at("bun run typecheck")).toBeLessThan(at(TESTS));
+  expect(at(TESTS)).toBeLessThan(at("git push"));
   expect(at("git push")).toBeLessThan(at("gh api -X PUT repos/{owner}/{repo}/pulls/431/merge -f merge_method=squash -f sha=h2"));
 });
 
@@ -155,7 +157,7 @@ test("a long output, such as the whole suite's, is not cut off and read as a fai
 
 test("a green PR whose tests fail on the moved master stops before anything is pushed", async () => {
   for (const [over, why] of [
-    [{ "bun test": "1 fail" }, "`bun test` fails"],
+    [{ [TESTS]: "1 fail" }, `\`${TESTS}\` fails`],
     [{ "bun run typecheck": "error TS2345" }, "`bun run typecheck` fails"],
     [{ "git merge --no-edit origin/master": "CONFLICT" }, "doesn't merge in cleanly"],
   ] as const) {

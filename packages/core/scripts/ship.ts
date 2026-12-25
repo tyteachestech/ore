@@ -164,7 +164,8 @@ export async function ship({ sh, log, reviewed, wait = Bun.sleep, tries = 3, liv
       // tried here, on what a clash between two green changes breaks first, and master's own full run follows the merge.
       log("master moved: trying the PR on it here (typecheck, unit tests)…");
       mergeMaster();
-      for (const cmd of [["bun", "install", "--frozen-lockfile"], ["bun", "run", "typecheck"], ["bun", "test"]]) {
+      // Four test files at a time: one at a time took 6 minutes in the cloud, and master moved twice while #920 was tried.
+      for (const cmd of [["bun", "install", "--frozen-lockfile"], ["bun", "run", "typecheck"], ["bun", "test", "--parallel=4"]]) {
         const r = sh(cmd);
         if (r.code !== 0) throw new Error(`With master brought in, \`${cmd.join(" ")}\` fails: fix it, commit, and ship again.\n${r.out.slice(-4000)}`);
       }
