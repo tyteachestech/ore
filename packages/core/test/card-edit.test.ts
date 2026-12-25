@@ -3,7 +3,7 @@ import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gradeAnswer } from "../src/ai/grade.ts";
-import { blankProblem, findCard, targetProblem, writeCardContent, writeNewCard } from "../src/cards.ts";
+import { blankProblem, findCard, writeCardContent, writeNewCard } from "../src/cards.ts";
 import { addSnippet } from "../src/ingest/index.ts";
 import { tempLibrary } from "./helpers.ts";
 
@@ -91,19 +91,5 @@ describe("fill in the blank (D182)", () => {
     expect(blankProblem({ ...ok, question: "In JavaScript, `a ?? b` uses the ____ operator.", answer: "nullish coalescing" })).toBeNull();
     expect(blankProblem({ ...ok, kind: "prompt" })).toMatch(/Fact exercise/);
     expect(blankProblem({ ...ok, answer: "it tells the interpreter that a new function begins here" })).toMatch(/term, a number, a name/);
-  });
-  test("a drafted exercise asks one thing, and its key points ask only what the question asks (F2310)", () => {
-    const rubric = ["Actions conflict or chase unrelated challenges", "The fix is coordination from the centre"];
-    expect(targetProblem({ question: "Why do individually sensible actions often fail to add up to a strategy?", rubric })).toBeNull();
-    expect(targetProblem({ question: "Why do sensible actions fail to add up to a strategy, and what does Rumelt say fixes that?", rubric })).toMatch(/one thing/);
-    expect(targetProblem({ question: "What does spacing do? Why does it work?", rubric })).toMatch(/one thing/);
-    // One target with "and" inside it is fine: a comparison, a list of parts.
-    expect(targetProblem({ question: "What's the difference between what a diagnosis does and what a guiding policy does?", rubric })).toBeNull();
-    expect(targetProblem({ question: "Name the kernel's three parts and say what each one does.", rubric })).toBeNull();
-    const ford = [...rubric, "Gives Ford's acquisitions as an example: brand-building versus scale economies"];
-    expect(targetProblem({ question: "Why do individually sensible actions often fail to add up to a strategy?", rubric: ford })).toMatch(/example/);
-    expect(targetProblem({ question: "Why do sensible actions fail to add up to a strategy? Give an example.", rubric: ford })).toBeNull();
-    expect(targetProblem({ question: "With an example from the book, explain why sensible actions fail to add up to a strategy.", rubric: ford })).toBeNull();
-    expect(targetProblem({ question: "Why do sensible actions fail to add up?", rubric: [...rubric, "Optionally: gives an example such as Ford"] })).toBeNull();
   });
 });

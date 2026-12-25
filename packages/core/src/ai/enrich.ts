@@ -6,7 +6,7 @@ import { readAnnotations, type Annotation } from "../annotations.ts";
 import { reflections } from "../tries.ts";
 import { locate } from "../anchoring.ts";
 import { listQuestions } from "../questions.ts";
-import { blankProblem, cardTextProblem, ContentType, CardKind, listCards, rubricProblem, targetProblem, writeCardMeta, writeNewCard, type Card } from "../cards.ts";
+import { blankProblem, cardTextProblem, ContentType, CardKind, listCards, rubricProblem, writeCardMeta, writeNewCard, type Card } from "../cards.ts";
 import { stringifyFrontmatter } from "../frontmatter.ts";
 import { saveAutomaticUpdate } from "../feed-undo.ts";
 import { sha256 } from "../fsutil.ts";
@@ -276,7 +276,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
       if (ungrounded.length) return `drafts for point highlights need evidence: sentences copied exactly from the document (none found for ${ungrounded.join(", ")})`;
       // Only what the exercise file reads back as written is saved (a key point is one line).
       for (const x of d.drafts) x.rubric = x.rubric.map((p) => p.trim());
-      const unreadable = d.drafts.map((x) => cardTextProblem(x) ?? blankProblem(x) ?? (x.kind === "prompt" ? rubricProblem("prompt", x.rubric) : null) ?? targetProblem(x)).find(Boolean);
+      const unreadable = d.drafts.map((x) => cardTextProblem(x) ?? blankProblem(x) ?? (x.kind === "prompt" ? rubricProblem("prompt", x.rubric) : null)).find(Boolean);
       if (unreadable) return unreadable;
       const prompts = d.drafts.filter((x) => x.kind === "prompt" && (x.rubric.length < 2 || x.rubric.length > 4));
       if (prompts.length) return "every prompt draft needs 2–4 rubric points";

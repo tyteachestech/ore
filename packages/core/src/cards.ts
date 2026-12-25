@@ -98,19 +98,6 @@ export function blankProblem(c: { kind: CardKind; question: string; answer: stri
   return null;
 }
 
-/** Why a drafted exercise asks more than one thing, or null: two questions in one ("…, and what…", two question
- *  marks), or a key point asking for an example the question never asks for, which pulls a full answer down to
- *  Hard (F2310). A check on the AI's drafts; his own edits are his. */
-export function targetProblem(c: { question: string; rubric: string[] }): string | null {
-  const q = c.question.trim();
-  if ((q.match(/\?/g)?.length ?? 0) > 1 || /,\s+and\s+(?:what|why|how|which|when|where|who)\b/i.test(q))
-    return `Ask one thing: "${q}" joins two questions. Keep the more central one; the other can be a key point only if the question asks for it.`;
-  const asks = /\b(?:examples?|instances?|cases?|illustrat\w*)\b/i.test(q);
-  const unasked = c.rubric.find((p) => !/^optionally\b/i.test(p.trim()) && /^(?:gives|names|offers|cites|uses|mentions)\b[^:]*\b(?:examples?|instances?|cases?)\b/i.test(p.trim()));
-  if (unasked && !asks) return `The key point "${unasked}" asks for an example the question doesn't ask for: widen the question to ask for one, or drop the point.`;
-  return null;
-}
-
 export function renderCardBody(c: CardContent): string {
   const problem = cardTextProblem(c);
   if (problem) throw new Error(problem);
