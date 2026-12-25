@@ -26,7 +26,7 @@ installGlide();
  *  taken, so it stays open, unless the click lands on a surface registered here (the whole page). */
 function PopoverSurface() {
   const surface = useDismissableLayerSurface();
-  useEffect(() => surface(document.body as HTMLElement as HTMLDivElement), [surface]);
+  useEffect(() => surface(document.body as HTMLDivElement), [surface]);
   return null;
 }
 

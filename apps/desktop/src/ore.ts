@@ -271,7 +271,7 @@ const LAST_WIN_AT = 0.6;
 export function lastWin(queue: ReviewEntry[]): ReviewEntry[] | null {
   let best = -1;
   queue.slice(0, LAST_WIN_WINDOW).forEach((e, i) => {
-    if (!e.relearn && e.due && (e.retrievability ?? 0) >= LAST_WIN_AT && (best < 0 || e.retrievability! > queue[best]!.retrievability!)) best = i;
+    if (!e.relearn && e.due && (e.retrievability ?? 0) >= LAST_WIN_AT && (best < 0 || e.retrievability > queue[best]!.retrievability)) best = i;
   });
   return best < 0 ? null : [queue[best]!, ...queue.slice(0, best), ...queue.slice(best + 1)];
 }

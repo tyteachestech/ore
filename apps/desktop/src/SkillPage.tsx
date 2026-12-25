@@ -613,8 +613,8 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
     <PartRecall
             key={partAt}
             skill={skill}
-            part={noteParts_[partAt]!.heading}
-            lines={noteParts_[partAt]!.lines}
+            part={noteParts_[partAt].heading}
+            lines={noteParts_[partAt].lines}
             at={partAt}
             blocked={blocked}
             next={nextPart(partAt) >= 0 ? noteParts_[nextPart(partAt)]!.heading : undefined}
