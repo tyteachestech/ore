@@ -889,11 +889,14 @@ img.doc-thumb { cursor: zoom-in; }
 .code-block[data-lang]::after { content: attr(data-lang); position: absolute; top: 6px; right: 38px; height: 26px; padding: 0 4px; display: flex; align-items: center; font: 11px var(--mono); color: var(--faint); background: var(--bg-raised); opacity: 0; transition: opacity var(--t-1) ease-out; pointer-events: none; }
 .code-block:hover .code-copy, .code-copy:focus-visible, .code-block:hover::after, .code-block:focus-within::after { opacity: 1; }
 .code-copy:hover { color: var(--text); background: var(--bg-hover); }
-::highlight(code-comment) { color: var(--faint); }
-::highlight(code-keyword) { color: var(--c-pink); }
-::highlight(code-string) { color: var(--c-teal); }
-::highlight(code-number) { color: var(--c-orange); }
-::highlight(code-name) { color: var(--c-blue); }
+/* A global ::highlight resolves its colours on every element, including thousands of
+   unrelated source-list nodes. Limit each layer to where it paints (F-new-all-sources-highlight-cost).
+   Code blocks can appear in the Reader or in Tutor. */
+.code-block ::highlight(code-comment) { color: var(--faint); }
+.code-block ::highlight(code-keyword) { color: var(--c-pink); }
+.code-block ::highlight(code-string) { color: var(--c-teal); }
+.code-block ::highlight(code-number) { color: var(--c-orange); }
+.code-block ::highlight(code-name) { color: var(--c-blue); }
 /* A notebook cell's output, folded until he has guessed it (D199): a row the shape of the block it opens into. */
 .doc .output-fold { display: flex; align-items: center; gap: 6px; width: 100%; margin: 0 0 1.05em; padding: 6px 10px; border-radius: 8px; background: var(--bg-raised); color: var(--faint); font: 500 12px var(--font); text-align: left; }
 .doc .output-fold:hover { color: var(--text); background: var(--bg-hover); }
@@ -955,12 +958,12 @@ img.doc-thumb { cursor: zoom-in; }
 /* The note editor's root says `outline: none` with two classes: without the second selector the class changed nothing there, and Find's old marks stayed in the note (F1395). Two classes, so a second change within the frame is still a change (paint.ts). */
 .repaint, .note-editor .ProseMirror.repaint { outline: 1px solid transparent; }
 .repaint-b, .note-editor .ProseMirror.repaint-b { outline: 1px solid transparent; outline-offset: -1px; }
-::highlight(hl-keep) { background-color: var(--keep); color: var(--text); }
+.reader ::highlight(hl-keep) { background-color: var(--keep); color: var(--text); }
 /* D124: a key point is blue so it never reads as a plain highlight; its star in the margin says it comes back. */
-::highlight(hl-card) { background-color: var(--card); color: var(--text); }
-::highlight(hl-question) { background-color: var(--question); color: var(--text); }
-::highlight(hl-apply) { background-color: var(--apply); color: var(--text); }
-::highlight(hl-active), ::highlight(hl-lookup) { text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 4px; }
+.reader ::highlight(hl-card) { background-color: var(--card); color: var(--text); }
+.reader ::highlight(hl-question) { background-color: var(--question); color: var(--text); }
+.reader ::highlight(hl-apply) { background-color: var(--apply); color: var(--text); }
+.reader ::highlight(hl-active), .reader ::highlight(hl-lookup) { text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 4px; }
 
 /* Light reading page (D26, reading.ts): Apple Books' White theme for the source pane only; the sidebar
    and side panel stay dark. Tints are deeper than on dark so a pale wash still reads on white (≥3:1 for
@@ -1195,7 +1198,7 @@ body.resizing iframe { pointer-events: none; }
 }
 .doc .ts:hover { color: var(--text); background: var(--bg-hover); }
 .page.listening .doc { color: var(--faint); }
-::highlight(hl-spoken) { color: var(--text); }
+.reader ::highlight(hl-spoken) { color: var(--text); }
 .back-current {
   display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 14px;
   background: var(--bg-raised); color: var(--text-read); font-size: 12px; box-shadow: var(--float);
@@ -1205,7 +1208,7 @@ body.resizing iframe { pointer-events: none; }
 .follow-down { position: sticky; bottom: 22px; height: 0; max-width: var(--measure); display: flex; justify-content: center; z-index: 5; }
 .follow-down .back-current { transform: translateY(-100%); }
 /* Listen (D85): the spoken sentence underlined in the accent, the controls with the reader tools. */
-::highlight(hl-listen) { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.reader ::highlight(hl-listen) { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 5px; }
 .follow-up { position: sticky; top: 12px; height: 0; max-width: var(--measure); display: flex; justify-content: center; z-index: 5; }
 .listen-bar { display: flex; align-items: center; gap: 2px; padding: 2px 4px; border-radius: 999px; background: var(--bg-raised); box-shadow: var(--float); }
 .listen-bar .ctl { height: 26px; min-width: 26px; border-radius: 999px; }
@@ -1359,8 +1362,8 @@ body.resizing iframe { pointer-events: none; }
 .find-bar button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 /* Find's matches: orange like the quiz's "In the source" passages ("find on a page", D55), never an intent tint;
    the current one solid with dark text, as in Safari and the Claude app. */
-::highlight(find) { background-color: rgba(255, 166, 87, 0.3); color: var(--text); }
-::highlight(find-on) { background-color: var(--c-orange); color: #121316; }
+:is(.reader, .skill-page) ::highlight(find) { background-color: rgba(255, 166, 87, 0.3); color: var(--text); }
+:is(.reader, .skill-page) ::highlight(find-on) { background-color: var(--c-orange); color: #121316; }
 .width-toggle { display: grid; place-items: center; width: 26px; height: 24px; border-radius: 6px; color: var(--muted); }
 .width-toggle:hover, .width-toggle[aria-expanded="true"], .width-toggle.on { background: var(--bg-hover); color: var(--text); }
 /* Top right of Home and All sources, in the title bar (App.tsx). */
@@ -2164,8 +2167,8 @@ button.try-card:hover { background: var(--bg-hover); }
   display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
   background: color-mix(in srgb, var(--bg-raised) 92%, transparent); border: 1px solid transparent; color: var(--muted); font-size: 13px;
 }
-::highlight(hl-evidence) { background-color: rgba(255, 166, 87, 0.12); }
-::highlight(hl-evidence-on) { background-color: rgba(255, 166, 87, 0.45); color: var(--text); text-decoration: underline; text-decoration-color: var(--c-orange); text-underline-offset: 4px; }
+.reader ::highlight(hl-evidence) { background-color: rgba(255, 166, 87, 0.12); }
+.reader ::highlight(hl-evidence-on) { background-color: rgba(255, 166, 87, 0.45); color: var(--text); text-decoration: underline; text-decoration-color: var(--c-orange); text-underline-offset: 4px; }
 .quiz {
   --skill: var(--c-green);
   position: absolute; top: 10px; right: 16px; bottom: 16px; width: 392px; z-index: 8; display: flex; flex-direction: column;

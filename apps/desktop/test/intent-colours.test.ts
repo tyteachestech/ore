@@ -15,6 +15,14 @@ function ownsIntent(selector: string, intent: string) {
 }
 
 describe("highlight intent colours", () => {
+  // F-new-all-sources-highlight-cost. A bare highlight makes the browser resolve its
+  // colours for every element, even on a list with no highlighted text.
+  test("All sources does not pay for document-wide custom highlights", () => {
+    const global = rules.flatMap(({ r }) => r.split("{")[0]!.split(","))
+      .map((s) => s.trim()).filter((s) => /^\*?::highlight\(/.test(s));
+    expect(global).toEqual([]);
+  });
+
   test("every key point (card) rule uses the card tokens, never keep's gold", () => {
     const wrong = rules.filter(({ r }) => {
       const [selector = "", body = ""] = r.split("{");
