@@ -9,7 +9,7 @@
   - `ORE_E2E_SHARD=2/16` runs one part.
   - `ORE_E2E_FILE=reader` runs one file.
   - A part is no shorter than its longest file. Split a file by sub-screen when CI warns it took over 400 s, when it passes 3,000 lines, or when its journeys start to lean on each other (notes.ts at 666 s held every push at 15 min, 2026-12-03).
-  - After a split, refresh `timings.json` from a run's `timings:` lines.
+  - Once master has run a split or a new file, refresh `timings.json` with `bun apps/desktop/e2e/timings.ts` (medians of master's last green runs).
 - **Running in parallel:** two runs on one machine clash on ports 1450 and 1451. Give each its own `ORE_E2E_PORT`, `ORE_E2E_MOCK_PORT` and `ORE_E2E_PHONE_PORT`.
 - **WebKit in a cloud thread:** `bash apps/desktop/scripts/cloud-webkit.sh` installs it once per container.
 - **While you fix:** run the one file (`ORE_E2E_FILE`) or a name filter (`bun run e2e -- highlight`). Run the whole suite once, at the end: four whole runs of 25 min each, during one sweep, kept Tyler asking why it took so long (2026-11-29).
