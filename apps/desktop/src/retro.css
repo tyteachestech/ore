@@ -469,7 +469,8 @@ kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge:
 
 /* The Mac's window after Ardia (D-new-ardia-look, Tyler's pick of all three mocks, 2026-12-25): the places are tiles,
    the open skill's row is raised in the page's own material, the window takes that skill's colour, and the
-   Reader's page and side panel are two cards on it. */
+   Reader's page and side panel are two cards on it. A source beside the Feed's list, and one that failed to open,
+   stay on the one panel. */
 :root:not(.phone) { --raise: 0 0 0 1px var(--hair), 0 8px 30px rgba(0, 0, 0, 0.4); }
 :root[data-frame]:not(.phone) { --bg-side: color-mix(in srgb, var(--frame) 13%, #070708); }
 /* Fills in the sidebar are light over the window, so they sit right on any skill's colour. */
@@ -478,27 +479,30 @@ kbd { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); /* edge:
   /* Faint text keeps 4.5:1 on the lightest of the nine colours, a fill under it too. */
   :root[data-frame]:not(.phone) :is(.sidebar, .tutor) { --faint: #a0a0a8; }
 }
+:root { --tile-on: rgba(255, 255, 255, 0.16); }
+@media (prefers-contrast: more) { :root { --tile-on: rgba(255, 255, 255, 0.36); } }
 :root:not(.phone) .side-search { margin-bottom: 6px; }
 .side-places { display: flex; gap: 6px; margin: 0 4px 10px; }
-:root .side-places .side-tile { flex: 1; min-width: 0; height: 40px; padding: 0; justify-content: center; border-radius: 10px; background: var(--bg-hover); }
-:root .side-places .side-tile:hover { background: var(--bg-active); }
-:root .side-places .side-tile.on { background: rgba(255, 255, 255, 0.16); }
+:root .side-places .side-tile { flex: 1; min-width: 0; height: 40px; padding: 0; justify-content: center; border-radius: 10px; }
+:root .side-places .side-tile:not(.drop-on) { background: var(--bg-hover); }
+:root .side-places .side-tile:not(.drop-on):hover { background: var(--bg-active); }
+:root:not(.phone) .sidebar .side-places .side-tile.on:not(.drop-on) { background: var(--tile-on); }
 .side-tile .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 :root:not(.phone) .side-item:not(.side-tile) > .side-main { height: 34px; }
 :root:not(.phone) .side-item:not(.side-tile) { border-radius: 10px; margin-bottom: 2px; }
-:root:not(.phone) .side-item.on:not(.side-tile, .drop-on) { background: var(--bg-raised); box-shadow: 0 0 0 1px var(--hair), 0 2px 10px rgba(0, 0, 0, 0.55); /* edge: raised */ }
-:root:not(.phone) .side-item.on[data-color]:not(.drop-on) { background: var(--bg); }
-:root:not(.phone) .sidebar.within .side-item.on:not(.side-tile, .drop-on) { background: rgba(0, 0, 0, 0.3); box-shadow: 0 0 0 1px var(--hair); /* edge: raised */ }
+:root:not(.phone) .side-item.on:not(.side-tile, .drop-on, .slot) { background: var(--bg-raised); box-shadow: 0 0 0 1px var(--hair), 0 2px 10px rgba(0, 0, 0, 0.55); /* edge: raised */ }
+:root:not(.phone) .side-item.on[data-color]:not(.drop-on, .slot) { background: var(--bg); }
+:root:not(.phone) .sidebar.within .side-item.on:not(.side-tile, .drop-on, .slot, .side-lifted) { background: rgba(0, 0, 0, 0.3); box-shadow: 0 0 0 1px var(--hair); /* edge: raised */ }
 
-:root:not(.phone) .app > .main:has(> .reader) { background: none; box-shadow: none; overflow: visible; }
+:root:not(.phone) .app > .main:has(> .reader > .reader-pane) { background: none; box-shadow: none; overflow: visible; }
 :root:not(.phone) .main > .reader { gap: 8px; }
-:root:not(.phone) .reader > :is(.reader-pane, .mynotes) { background: var(--bg); border-radius: 10px; box-shadow: var(--raise); }
-:root:not(.phone) :is(.reader-scroll, .mynotes-text) { border-radius: 10px; }
-:root:not(.phone) .reader > .mynotes { border-left: 0; }
+:root:not(.phone) .main > .reader > :is(.reader-pane, .mynotes) { background: var(--bg); border-radius: 10px; box-shadow: var(--raise); }
+:root:not(.phone) .main > .reader :is(.reader-scroll, .mynotes-text) { border-radius: 10px; }
+:root:not(.phone) .main > .reader > .mynotes { border-left: 0; }
 /* The page between the cards is the handle that resizes them. */
-:root:not(.phone) .reader > .mynotes > .divider { left: -8px; width: 8px; }
+:root:not(.phone) .main > .reader > .mynotes > .divider { left: -8px; width: 8px; }
 /* The docked tutor sits on the window itself, as the sidebar does: the card beside it is the edge between them. */
 :root:not(.phone) .tutor:not(.float) { background: none; border-left: 0; }
 /* A light page is one light card, its toolbar's strip the card's top. */
-:root[data-page="light"]:not(.phone) .reader > .reader-pane { border-radius: 0 0 10px 10px; }
-:root[data-page="light"]:not(.phone) .reader-pane::before { border-radius: 10px 10px 0 0; }
+:root[data-page="light"]:not(.phone) .main > .reader > .reader-pane { border-radius: 0 0 10px 10px; }
+:root[data-page="light"]:not(.phone) .main > .reader > .reader-pane::before { border-radius: 10px 10px 0 0; }

@@ -48,6 +48,16 @@ journey("the window takes the open skill's colour, and its source's; Home gives 
   await until("All sources gives the colour back", async () => (await side()) === plain);
   await openSource(page, "Lecture 4");
   await until("a source open from there takes its skill's colour", async () => (await side()) !== plain);
+  // A post or a source with no skill open: the place it came from still shows (the quieter row rule once took its fill).
+  await page.getByRole("button", { name: /^Home/ }).first().click();
+  const [on, off] = await page.locator("nav.sidebar").evaluate((n) => {
+    n.classList.add("within");
+    const fill = (s: string) => getComputedStyle(n.querySelector(s)!).backgroundColor;
+    const both = [fill(".side-tile.on"), fill(".side-tile:not(.on)")];
+    n.classList.remove("within");
+    return both;
+  });
+  if (on === off) throw new Error(`with a source open, its place's tile looks like the others: ${on}`);
 });
 
 journey("⌘K groups commands by task before typing and ↵ on Home starts review, never flips a display setting", async (page) => {
