@@ -339,15 +339,18 @@ export function Sidebar({ skills, skill, within, onSearch, home, onHome, feed, o
             <span className="label">All sources</span>
           </button>
         </Hint>
-        {(loose || none) && (
-          <Hint text="No skill" side="bottom">
-            <button className={`side-item side-main side-tile${none ? " on" : ""}`} aria-pressed={none} onClick={onNoSkill}>
-              <FileText size={18} weight={none ? "fill" : "regular"} aria-hidden="true" />
-              <span className="label">No skill</span>
-            </button>
-          </Hint>
-        )}
       </div>
+      {/* A row, not a tile: it comes and goes with his unfiled sources, and a fourth tile moved the other three from under the pointer. */}
+      {(loose || none) && (
+        <button className={`side-item side-main${none ? " on" : ""}`} aria-pressed={none} onClick={onNoSkill}>
+          {marked && (
+            <span className="mark" aria-hidden="true">
+              <FileText size={15} weight={none ? "fill" : "regular"} />
+            </span>
+          )}
+          <span className="label">No skill</span>
+        </button>
+      )}
       <DndContext sensors={sensors} collisionDetection={collide} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd} onDragCancel={onDragCancel}>
         <SortableContext items={shown.map((g) => groupId(g.collection))} strategy={verticalListSortingStrategy}>
           {shown.map((g) => (

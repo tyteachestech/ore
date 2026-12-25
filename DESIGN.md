@@ -150,7 +150,7 @@ The look is "quiet terminal": a calm, modern Mac app with one dot-matrix signatu
 The shell has these parts:
 
 - A fixed 38px titlebar band, which is the drag region.
-- A 216px sidebar. Under Search, Home, the Feed, All sources and No skill are one row of icon tiles (40px tall, radius 10, 6px apart, white 7%, 16% when open, their names in a `Hint`; D459); a filled icon goes with the open one. Then the skills in 34px rows, radius 10, section headers in sentence case as he typed them (never all caps). Skill icons sit bare at 20px with `text-read` names (Dia, Notion), and the open skill's row is raised in the page's own black (`--bg`, the `--hair` edge, a soft shadow) on a window that takes its colour (D459); never a tile or ring behind a sidebar icon.
+- A 216px sidebar. Under Search, Home, the Feed and All sources are one row of icon tiles (40px tall, radius 10, 6px apart, white 7%, 16% when open, their names in a `Hint`; D459); a filled icon goes with the open one. Tiles never come, go or move; No skill, which comes with the first unfiled source, is a row over the skills. Then the skills in 34px rows, radius 10, section headers in sentence case as he typed them (never all caps). Skill icons sit bare at 20px with `text-read` names (Dia, Notion), and the open skill's row is raised in the page's own black (`--bg`, the `--hair` edge, a soft shadow) on a window that takes its colour (D459); never a tile or ring behind a sidebar icon.
 - A main pane:
   - **Lists** use 40px rows.
   - **The reader** centres the measure.

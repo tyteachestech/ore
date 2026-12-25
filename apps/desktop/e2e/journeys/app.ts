@@ -1,6 +1,6 @@
 import { type Locator } from "playwright";
 import { join } from "node:path";
-import { AGENTS, BRIDGE, failNext, foundOnScreen, hasCaret, highlightMenu, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, pickWithKeys, release, searchPick, select, settled, startReview, TESTING, textFile, until, typeFact, toRead } from "../harness";
+import { AGENTS, BRIDGE, failNext, FIXTURES, foundOnScreen, hasCaret, highlightMenu, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, pickWithKeys, release, searchPick, select, settled, startReview, TESTING, textFile, until, typeFact, toRead } from "../harness";
 import { MAC_WALK, stepBody } from "../../scripts/nightly-walk";
 import { skillReady, visibility } from "../../scripts/bench-ux";
 
@@ -58,6 +58,22 @@ journey("the window takes the open skill's colour, and its source's; Home gives 
     return both;
   });
   if (on === off) throw new Error(`with a source open, its place's tile looks like the others: ${on}`);
+});
+
+journey("the first source with no skill adds a row, and never moves the tiles from under the pointer (D459)", async (page) => {
+  const at = () => page.getByRole("button", { name: /^All sources/ }).boundingBox();
+  const noSkill = page.locator(".sidebar").getByRole("button", { name: "No skill", exact: true });
+  await until("All sources has its place", async () => !!(await at()));
+  if (await noSkill.count()) throw new Error("the library already has a source with no skill, so this proves nothing");
+  const before = await at();
+  const made = (await ore("add", join(FIXTURES, "textbook.pdf"), "--no-enrich")) as { id: string };
+  try {
+    await page.reload();
+    await noSkill.waitFor();
+    if (JSON.stringify(await at()) !== JSON.stringify(before)) throw new Error(`All sources moved from ${JSON.stringify(before)} to ${JSON.stringify(await at())}`);
+  } finally {
+    await ore("archive", made.id);
+  }
 });
 
 journey("⌘K groups commands by task before typing and ↵ on Home starts review, never flips a display setting", async (page) => {
