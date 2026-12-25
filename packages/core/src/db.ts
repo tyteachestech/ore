@@ -647,7 +647,9 @@ function indexChanges(db: Database, lib: Library, scope: Scope) {
   const ids = new Set(current.filter((f) => f.kind === "doc").map((f) => dirs.get(dirname(f.path))));
   const idOf = (dir: string) => {
     const now = dirs.get(dir), before = was.get(dir);
-    if (now === undefined) return [before ?? dir.slice(-26)];
+    // A folder gone is known by the id it was indexed under and by the id its name ends in: Review indexes a replaced
+    // doc.md's new id without its notes and highlights, which are still under the old one (F2225).
+    if (now === undefined) return [...new Set([before ?? dir.slice(-26), ...(ID_END.test(dir) && !ids.has(dir.slice(-26)) ? [dir.slice(-26)] : [])])];
     return before !== undefined && before !== now && !ids.has(before) ? [now, before] : [now];
   };
   const own = current.filter((f) => {
