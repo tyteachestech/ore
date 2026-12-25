@@ -55,8 +55,8 @@ describe("grading eval", () => {
     expect(flawOf({ covered: [true, false] }, ok)).toBeUndefined();
     expect(flawOf({ covered: [true, true] }, ok)).toBe("marked Got/Missed, expected Got/Got");
     expect(flawOf({}, { ...ok, feedback: "To get a 4, say explicitly that you're weighing the two." })).toBe("feedback names a rating by number");
-    for (const t of ["To get a 4, add the trade-off.", "That earns a 3.", "Rated 2 because…", "This is a 3/4 answer.", "a rating of 4", "To get a 4 you need to name it.", "To reach a 4 add the trade-off", "This is a 3.", "That would make it a 4.", "The rating is 3", "scored 3/4"]) expect(namesRating(t)).toBe(true);
-    for (const t of ["Name the 3 parts of the kernel.", "The first 2 steps are right.", "After 4 days the curve flattens.", "Point 3 is missing.", "Review it after a 4 day gap.", "About 1/4 is left after a month.", "About 3/4 of the moon is lit.", "It was tried with grade 3 students.", "A 1.5 ratio is right."]) expect(namesRating(t)).toBe(false);
+    for (const t of ["To get a 4, add the trade-off.", "That earns a 3.", "Rated 2 because…", "This is a 3/4 answer.", "a rating of 4", "To get a 4 you need to name it.", "To reach a 4 add the trade-off", "This is a 3.", "That would make it a 4.", "The rating is 3", "scored 3/4", "I'd give this a 3/4."]) expect(namesRating(t)).toBe(true);
+    for (const t of ["Name the 3 parts of the kernel.", "The first 2 steps are right.", "After 4 days the curve flattens.", "Point 3 is missing.", "Review it after a 4 day gap.", "About 1/4 is left after a month.", "About 3/4 of the moon is lit.", "It was tried with grade 3 students.", "A 1.5 ratio is right.", "You wrote a 2 instead of a 3.", "Box 1 holds a 2 or a 3."]) expect(namesRating(t)).toBe(false);
     expect(() => loadSets([join(import.meta.dir, "../eval/grade-week.json"), join(import.meta.dir, "../eval/grade-cases.json")])).not.toThrow();
   });
 

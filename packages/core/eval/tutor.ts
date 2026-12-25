@@ -59,11 +59,11 @@ const casesFile = (path = join(import.meta.dir, "tutor-cases.json")) => CasesFil
 export const loadTutorCases = (path?: string) => casesFile(path).cases;
 
 /** The golden docs in a library, with what he brings to the ones `learners` names. */
-export async function seeded(lib: Library, learners = casesFile().learners) {
+export async function seeded(lib: Library) {
   const names = await addGolden(lib);
   const id = (golden: string) => [...names].find(([, n]) => n === golden)?.[0];
   await addSkill(lib, "Learning"); // a new library has no skills (D455)
-  for (const [golden, l] of Object.entries(learners)) {
+  for (const [golden, l] of Object.entries(casesFile().learners)) {
     const item = id(golden);
     if (!item) throw new Error(`learners: no golden doc ${golden}`);
     if (l.note) await setNotes(lib, item, l.note);

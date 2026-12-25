@@ -48,15 +48,13 @@ export const setId = (cases: unknown[]) => createHash("sha256").update(JSON.stri
 
 /** Feedback that speaks of a rating by its number ("To get a 4…"): the buttons he presses carry words, not
  *  numbers, and a cap after a hint can make the number untrue (F2310). */
-export const namesRating = (text: string) => [
-  /\ban? [1-4](?=[,;:!?)]|\.(?!\d)|$| (?:you|say|add|name|need|and|or|but|by|because|instead|here|if|it|this|would|explain|mention|include|state|spell|give|with|rather|answer)\b)/i, // "To get a 4 you…", not "a 4 day gap"
-  /\b(?:rating|score|grade) (?:of|is|was) (?:an? )?[1-4]\b(?!\.\d)|\b(?:rating|score): ?[1-4]\b|\b(?:rated|scored|graded) (?:this |it )?(?:an? )?[1-4]\b(?!\.\d)/i, // not "grade 3 students"
-  /\ban? [1-4]\/4 (?:answer|rating|score|grade)\b/i, // not "about 1/4 is left"
-].some((r) => r.test(text));
+export const namesRating = (text: string) =>
+  /\b(?:(?:get|earn|reach|deserve|give|make)(?:s|es)?(?: this| it| that| you)?|this is|for) an? [1-4](?:\/4)?\b(?![-.]\w| (?:day|week|month|year|hour|minute|step|point|part)s?\b)|\b(?:rating|score)(?: (?:of|is|was)|:)? (?:an? )?[1-4]\b(?!\.\d)|\b(?:rated|scored|graded) (?:this |it )?(?:an? )?[1-4]\b(?!\.\d)|\ba [1-4]\/4 (?:answer|rating|score)\b/i.test(text);
 
 /** What a grade got wrong besides its verdict: marks unlike the teacher's, or feedback that names a rating. */
 export function flawOf(c: Pick<Case, "covered">, data: { covered: boolean[]; gaps: string[]; feedback: string }): string | undefined {
-  if (c.covered && c.covered.some((m, i) => data.covered[i] !== m)) return `marked ${data.covered.map((m) => (m ? "Got" : "Missed")).join("/")}, expected ${c.covered.map((m) => (m ? "Got" : "Missed")).join("/")}`;
+  const marks = (covered: boolean[]) => covered.map((m) => (m ? "Got" : "Missed")).join("/");
+  if (c.covered && marks(data.covered) !== marks(c.covered)) return `marked ${marks(data.covered)}, expected ${marks(c.covered)}`;
   if (namesRating([...data.gaps, data.feedback].join(" "))) return "feedback names a rating by number";
 }
 
