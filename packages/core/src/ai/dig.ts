@@ -53,7 +53,7 @@ export async function digAsk(lib: Library, skill: string): Promise<Dig> {
 export async function digAnswer(lib: Library, skill: string, answers: string[]): Promise<Dig> {
   const d = open(lib, skill);
   if (!d.asks) throw new Error("the mole has not read it yet: ore dig --ask");
-  const asks = d.asks.map((a, i) => ({ ...a, ...(answers[i]?.trim() ? { answer: answers[i]!.trim() } : {}) }));
+  const asks = d.asks.map((a, i) => ({ ...a, ...(answers[i]?.trim() ? { answer: answers[i].trim() } : {}) }));
   const answered = asks.filter((a) => a.answer);
   const n = (id: string) => d.ideas.findIndex((i) => i.id === id) + 1;
   let came = new Set<number>();
