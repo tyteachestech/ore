@@ -395,9 +395,24 @@ journey("in-place editors give focus back on Esc: the author, a skill's goal, a 
   await goal.focus();
   const was = (await goal.innerText()).trim();
   await page.keyboard.press("Enter");
-  await page.locator("textarea.skill-goal").waitFor();
+  const editor = page.locator("textarea.skill-goal");
+  await editor.waitFor();
+  // Escape can close the field before the every-control sweep sees its focus border.
+  const edge = await editor.evaluate((el) => {
+    const s = getComputedStyle(el);
+    if (!el.matches(":focus-visible") || s.outlineStyle !== "none" || s.borderTopStyle !== "solid")
+      throw new Error(`Goal editor needs just its focus border, got ${s.borderTop} and outline ${s.outline}`);
+    if (parseFloat(s.paddingLeft) <= 0 || s.paddingLeft !== s.paddingRight || s.cursor === "default")
+      throw new Error(`Goal editor inherited button styling: padding ${s.padding}, cursor ${s.cursor}`);
+    return s.borderTopColor;
+  });
   await page.keyboard.press("Escape");
   await until("focus is back on the goal", () => on(was));
+  const ring = await goal.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return s.outlineStyle === "solid" && s.outlineColor;
+  });
+  if (ring !== edge) throw new Error("The goal lost its focus ring after Escape");
   await page.getByRole("textbox", { name: "Skill note" }).waitFor({ state: "attached" });
   const add = page.getByRole("button", { name: "Add a question" });
   await add.focus();

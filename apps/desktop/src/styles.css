@@ -5105,8 +5105,8 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .mac .skill-goal-row > :not(.skill-goal) { vertical-align: 1px; margin-left: 2px; }
 .skill-rail-toggle[aria-expanded="true"]:not(.open):not(:hover) { background: none; }
 .mac .skill-bar .head-search { margin: 0; flex: 0 1 200px; width: auto; min-width: 90px; }
-.mac .skill-goal:hover { background: var(--bg-hover); }
-.mac .skill-goal:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.mac .skill-goal[role="button"]:hover { background: var(--bg-hover); }
+.mac .skill-goal[role="button"]:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .mac .skill-goal-row .pill-btn { vertical-align: 1px; }
 .mac .skill-col.note-page .note-editor :is(h1, h2, h3) { scroll-margin-top: 0; }
 .skill-page.mac { --note: 640px; --cols: 64px 14px minmax(0, var(--note)) var(--gut) var(--rail); --rail: clamp(240px, calc(23vw - 32px), 300px); --gut: clamp(40px, calc(9vw - 60px), 72px); }
@@ -5118,7 +5118,7 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .mac .skill-part[aria-current]::before { content: ""; position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--text); left: 8px; top: 10px; }
 .mac.solo .skill-rail { position: fixed; z-index: 60; top: 44px; right: 12px; width: 340px; border-radius: 12px; background: var(--bg-float); box-shadow: var(--float); padding: 12px 16px 12px 12px; height: auto; bottom: auto; max-height: calc(100vh - 56px); }
 .mac.solo .skill-part { max-width: none; }
-.mac .skill-goal { flex: 0 1 auto; align-items: flex-start; display: inline; padding: 3px 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone; padding-left: 0; cursor: default; }
+.mac .skill-goal[role="button"] { flex: 0 1 auto; align-items: flex-start; display: inline; padding: 3px 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone; padding-left: 0; cursor: default; }
 .mac .skill-rail .q-check { translate: 3px -3px; }
 .mac .skill-rail .try-now > .try-stone { position: absolute; right: -4px; top: 5px; }
 .mac .skill-goal svg { margin-top: 3px; display: inline; margin: 0 7px 0 0; vertical-align: -4px; margin-left: -27px; }
