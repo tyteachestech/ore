@@ -131,7 +131,7 @@
 /* Folder tabs (D226): a section's name is a tab drawn in the rule's own line, the rule broken under it. A
    section's other views are their icons; the one he clicks grows out to its name. */
 .skill-card .card-head, .list-bar { align-items: flex-end; padding-bottom: 0; }
-.skill-card .card-head > :is(.icon-btn, .head-search) { margin-bottom: 3px; }
+.skill-card .card-head > :not(.card-title, .fold-fill) { margin-bottom: 3px; }
 .card-title { align-self: flex-end; }
 .head-tabs { display: flex; align-items: flex-end; gap: 2px; }
 .head-tabs-list { display: contents; }
