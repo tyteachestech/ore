@@ -72,7 +72,8 @@ To reconcile a note, open Settings › Ore Cloud › Note history on the device 
 ### Restore
 The server keeps every replaced or deleted version for 30 days, so a sync that deleted or replaced the wrong thing is put right from the Mac:
 - `ore sync restore` lists what a sync replaced or deleted, newest first: when, the file's path and the version's name. The path comes from this Mac's own sync history, since the server holds no names; a file this Mac never synced is not listed.
-- `ore sync restore <name>` writes that version back into the library. `ore sync restore --deleted` brings back the newest version of every file that is gone, and never writes over a file that is there.
+- `ore sync restore <version>` writes that version at its original path. It can replace an existing file without the preview used for local note history.
+- `ore sync restore --deleted` takes the newest listed version of each path marked deleted. It skips paths where a local file exists.
 - A restore is an ordinary edit: the next sync sends it to the other devices. It holds sync's lock, refuses a version the server no longer lists and one whose sealed path is another file's, and leaves a file that changed meanwhile.
 - A copy a device set aside (Conflicts) is not on the server: it is in that device's `.ore/conflicts/`.
 
