@@ -8,11 +8,16 @@ export const execute: Run = (cmd, { cwd, env, live } = {}) => {
   return (r.stdout ?? "").trim();
 };
 
+const repo = "tyteachestech/ore";
+
+/** How GitHub's master compares with a commit: "identical" when it is the newest, "ahead" when master has moved on from it. */
+export const masterFrom = (sha: string, run: Run) =>
+  run(["gh", "api", "--hostname", "github.com", `repos/${repo}/compare/${sha}...master`, "--jq", ".status"]);
+
 // The PR and the last green run on a moving branch say nothing about this merge.
 // Request the latest attempt, including pending or cancelled ones. A successful
 // workflow can still contain skipped jobs, so require the jobs themselves.
 export function checkMaster(sha: string, run: Run, cloud = false) {
-  const repo = "tyteachestech/ore";
   const gh = (...args: string[]) => JSON.parse(run(["gh", "run", ...args, "--repo", `github.com/${repo}`]));
   const complete = (r?: { status: string; conclusion: string }) => r?.status === "completed" && r.conclusion === "success";
   const checks = {
@@ -36,7 +41,7 @@ export function checkMaster(sha: string, run: Run, cloud = false) {
   // A Mac build may be older than master: its own green runs above prove it, so merges go on while it is checked
   // (they once froze about 12 hours for one promotion, #860). It must still be in master's history. The service both
   // clients share is published from master's tip only.
-  const against = run(["gh", "api", "--hostname", "github.com", `repos/${repo}/compare/${sha}...master`, "--jq", ".status"]);
+  const against = masterFrom(sha, run);
   if (against !== "identical" && (cloud || against !== "ahead"))
     throw new Error(cloud ? "Master moved. Check the new candidate before publishing it." : `${sha} is not in master's history.`);
 }

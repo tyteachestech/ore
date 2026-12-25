@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 // Only the explicit command can replace Ore.app. No build, hook or updater invokes it.
-import { checkMaster, execute, type Run } from "./master-checks";
+import { checkMaster, execute, masterFrom, type Run } from "./master-checks";
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -31,6 +31,7 @@ function exact(sha: string, cwd: string, run: Run) {
 }
 
 // An older build could open a library the installed one has already written to. Going back is app:rollback's job.
+// Returns the installed build's hashes: it must still be that build when the new one takes its place.
 function notOlder(sha: string, { repo, applications, state, run }: Machine) {
   const installed = verify(join(applications, "Ore.app"), run);
   const from = readdirSync(state).find((name) => {
@@ -38,10 +39,11 @@ function notOlder(sha: string, { repo, applications, state, run }: Machine) {
     return /^[a-f0-9]{40}$/.test(name) && existsSync(receipt) && JSON.parse(readFileSync(receipt, "utf8")).after === installed;
   });
   // A build this command didn't install (a downloaded one) doesn't say its age, so only master's newest is surely not older.
-  if (!from && git(repo, run, "rev-parse", "HEAD") !== sha)
-    throw new Error("app:promote didn't install the current build, so it can't tell which is newer. Use the HEAD of master.");
+  if (!from && masterFrom(sha, run) !== "identical")
+    throw new Error("app:promote didn't install the current build, so it can't tell which is newer. Pull, and use the HEAD of master.");
   if (from && !git(repo, run, "rev-list", "--first-parent", sha).split("\n").includes(from))
     throw new Error(`The installed build, ${from}, is newer than ${sha}. To go back, use bun run app:rollback ${from}.`);
+  return installed;
 }
 
 function verify(app: string, run: Run) {
@@ -96,7 +98,7 @@ function build(sha: string, scratch: string, machine: Machine) {
 
 // The receipt and both complete bundles exist before the single atomic exchange.
 // After a crash the hashes tell us which side won. Never use a receipt to name a path.
-function exchange(sha: string, scratch: string, machine: Machine, candidate?: ReturnType<typeof build>) {
+function exchange(sha: string, scratch: string, machine: Machine, candidate?: ReturnType<typeof build>, installed?: string) {
   const { applications, state, run } = machine;
   const active = join(applications, "Ore.app"), dir = join(state, sha);
   const other = join(dir, "Ore.app"), receipt = join(dir, "receipt.json");
@@ -104,6 +106,7 @@ function exchange(sha: string, scratch: string, machine: Machine, candidate?: Re
   const inode = (path: string) => lstatSync(path, { bigint: true }).ino;
   const original = inode(active);
   const current = verify(active, run);
+  if (candidate && current !== installed) throw new Error("The installed app changed while the new build was checked. Start again.");
   if (!candidate || existsSync(dir)) {
     if (realpathSync(dir) !== dir || !lstatSync(receipt).isFile()) throw new Error(`Invalid rollback folder at ${dir}.`);
     const proof = JSON.parse(readFileSync(receipt, "utf8"));
@@ -163,11 +166,11 @@ export async function promote(args: string[], machine: Machine) {
       machine.run(["swiftc", join(import.meta.dir, "swap.swift"), "-o", join(scratch, "swap")]);
       if (action === "rollback") return exchange(sha, scratch, machine);
       checkout(sha, machine);
-      if (flag !== "--check") notOlder(sha, machine);
+      const installed = flag === "--check" ? undefined : notOlder(sha, machine);
       checkMaster(sha, machine.run);
       const candidate = build(sha, scratch, machine);
       if (flag === "--check") checkMaster(sha, machine.run);
-      else exchange(sha, scratch, machine, candidate);
+      else exchange(sha, scratch, machine, candidate, installed);
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }

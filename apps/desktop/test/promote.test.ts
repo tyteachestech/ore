@@ -227,11 +227,9 @@ test("merges go on while a tested build is promoted: newer commits on master nei
 });
 
 test("a build this command didn't install may be the newer one: only master's newest can replace it, and --check still checks any", async () => {
-  const { sha, ci, repo, app, git, go, read } = fixture();
-  writeFileSync(join(repo, "version"), "newer");
-  git("commit", "-qam", "a later merge");
-  ci.master = "ahead";
-  await expect(go("promote", sha)).rejects.toThrow("Use the HEAD of master");
+  const { sha, ci, app, go, read } = fixture();
+  ci.master = "ahead"; // master has moved on at GitHub; this checkout hasn't pulled it, so its HEAD is still the candidate
+  await expect(go("promote", sha)).rejects.toThrow("use the HEAD of master");
   expect(read()).toBe("old");
   rmSync(app, { recursive: true }); // nothing installed at all
   await go("promote", sha, "--check");
@@ -252,6 +250,13 @@ test("an older tested build cannot replace the newer one installed: going back i
   expect(read()).toContain("new");
   await go("rollback", newer);
   expect(read()).toBe("old");
+});
+
+test("an app put in place while the candidate was being checked is not overwritten", async () => {
+  const { sha, local, app, go, read } = fixture();
+  local.pull = () => writeFileSync(join(app, "Contents/MacOS/ore-cli"), "a newer download");
+  await expect(go("promote", sha)).rejects.toThrow("installed app changed");
+  expect(read()).toBe("a newer download");
 });
 
 test("a commit that reached master only inside a merged branch was never tested as master, and is refused", async () => {
