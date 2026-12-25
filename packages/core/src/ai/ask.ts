@@ -16,9 +16,10 @@ import { runAgent, type Usage } from "./adapter.ts";
 
 const STOP = new Set("a an and are as at be been but by can could did do does for from had has have how i if in into is it its me my of on or our so than that the their them then there these they this those to was we were what when where which who whom why will with would you your about tell explain say said says".split(" "));
 
-/** The words worth searching for, cut to a stem so "spacing" finds "spaced" and "space". */
+/** The words worth searching for, cut to a stem so "spacing" finds "spaced" and "space". A word keeps its marks: Hindi
+ *  writes most vowels as marks inside it (F1417). */
 export function queryTerms(text: string): string[] {
-  const words = (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => w.length > 1 && !STOP.has(w));
+  const words = (text.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).filter((w) => w.length > 1 && !STOP.has(w));
   return [...new Set(words.map(stem))];
 }
 /** A word cut to a stem matched as a prefix: "memories" and "memory" become "memor", "studying" and
@@ -180,7 +181,7 @@ export function retrieve(lib: Library, question: string, max = PASSAGES, only?: 
   if (!terms.length) return [];
   const ids = only === undefined ? withIndex(lib, index, (idx) => sourceCandidates(idx, question, terms)) : [only].flat();
   // Link targets and footnote marks aren't words he reads; a word in the title or heading counts as half a match.
-  const tokens = (s: string) => s.replace(/\]\([^)]*\)|\[\^\d+\]/g, " ").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  const tokens = (s: string) => s.replace(/\]\([^)]*\)|\[\^\d+\]/g, " ").toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
   const words = (s: string) => new Set(tokens(s));
   const cands: (Passage & { tf: Map<string, number>; len: number; around: Set<string>; note: boolean; archived: boolean })[] = [];
   for (const id of ids) {
@@ -266,7 +267,7 @@ export const plainText = (md: string) =>
  *  more (and numbers): "it is the … that" is in every sentence. Null when no sentence does (a made-up quote, or
  *  one stitched from two places). */
 export function nearestSentence(text: string, quote: string): string | null {
-  const words = (s: string) => new Set((plainText(s).toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => w.length > 3 || /\d/.test(w)));
+  const words = (s: string) => new Set((plainText(s).toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).filter((w) => w.length > 3 || /\d/.test(w)));
   const want = words(quote);
   let best: string | null = null;
   let top = 0;
