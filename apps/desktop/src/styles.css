@@ -2233,6 +2233,7 @@ button.try-card:hover { background: var(--bg-hover); }
 .quiz-feedback p { margin: 0 0 8px; }
 .quiz .loading { margin: 16px 0 0; font-size: 13px; }
 .feedback { font-size: 15px; line-height: 1.65; color: var(--text-read); user-select: text; -webkit-user-select: text; cursor: text; }
+.feedback .sections { color: var(--muted); font-size: 14px; }
 .feedback ul { padding-left: 20px; }
 .loading { color: var(--muted); font-size: 14px; }
 /* Working.tsx: the dot matrix before a wait's label (D146; .matrix in retro.css). */
