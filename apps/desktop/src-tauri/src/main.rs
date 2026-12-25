@@ -655,6 +655,12 @@ fn set_app_menu(app: AppHandle, window: tauri::WebviewWindow, menus: Vec<Value>)
                 sub.append(&item).map_err(e)?;
                 continue;
             }
+            // Brings the window back after ⌘W, as Mail's Message Viewer does (F1397).
+            if it["predef"].as_str() == Some("main") {
+                let name = app.config().product_name.clone().unwrap_or_else(|| "Ore".into());
+                sub.append(&MenuItem::with_id(&app, "ore:main", format!("Open {name}"), true, None::<&str>).map_err(e)?).map_err(e)?;
+                continue;
+            }
             let p = match it["predef"].as_str().unwrap_or("") {
                 "separator" => PredefinedMenuItem::separator(&app),
                 "about" => PredefinedMenuItem::about(&app, None, None),
@@ -760,6 +766,8 @@ fn main() {
             }
             if id == "ore:quit" {
                 app.exit(0);
+            } else if id == "ore:main" {
+                show_main(app);
             } else if id == "ore:quick-quiz" {
                 toggle_quiz(app);
             } else if let Some(w) = app.webview_windows().values().find(|w| w.is_focused().unwrap_or(false)) {
