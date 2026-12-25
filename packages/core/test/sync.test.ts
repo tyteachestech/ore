@@ -1056,6 +1056,16 @@ describe("a library that lost its files", () => {
       expect(deletes(server)).toBe(0);
     });
 
+    test("with one folder gone, a file of another can still be read and put back (ore sync restore)", async () => {
+      const { lib } = await linkedFolder();
+      const files = folderFiles(lib, Object.keys(start));
+      renameSync(join(lib.root, "items"), join(lib.root, ".ore/moved"));
+      rmSync(join(lib.root, "cards/s0/doc.md"));
+      await files.write("cards/s0/doc.md", enc.encode("back\n"), await files.read("cards/s0/doc.md"));
+      expect(await Bun.file(join(lib.root, "cards/s0/doc.md")).text()).toBe("back\n");
+      await expect(files.list()).rejects.toThrow(LIBRARY_GONE);
+    });
+
     test("sources he deleted, every one, still go, from here and from the other device", async () => {
       const { server, phone, lib, run } = await linkedFolder();
       for (let i = 0; i < 3; i++) rmSync(join(lib.root, `items/s${i}`), { recursive: true });

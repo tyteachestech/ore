@@ -56,13 +56,14 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
     for (let p = path; dirname(p) !== p; p = dirname(p)) if (offloaded.has(p)) return true;
     return false;
   };
-  // Asked before every read and write, so a pull never makes a lost folder again and its files then pass for deleted.
+  // Asked of a file's own folder and the settings before every read and write, so a pull never makes a lost folder again
+  // and its files then pass for deleted, and of all of them before sync looks for deletes.
   const had = new Set(known.map((p) => p.split("/")[0]!));
-  const whole = () => {
-    for (const top of OWN) if (had.has(top) && !existsSync(join(lib.root, top)) && !away(top) && !existsSync(standIn(join(lib.root, top)))) throw new Error(LIBRARY_GONE);
+  const whole = (tops = OWN) => {
+    for (const top of tops) if (OWN.includes(top) && had.has(top) && !existsSync(join(lib.root, top)) && !away(top) && !existsSync(standIn(join(lib.root, top)))) throw new Error(LIBRARY_GONE);
   };
   const at = (p: string) => {
-    whole();
+    whole(["skills.yaml", p.split("/")[0]!]);
     const full = join(lib.root, p);
     // Judged as the disk will read it (`a/../.git` is `.git`), not as it was spelled.
     const rel = relative(lib.root, full).split(sep).join("/");
