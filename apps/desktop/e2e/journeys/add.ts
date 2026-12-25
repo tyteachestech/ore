@@ -479,3 +479,22 @@ journey("add box: a skill found by typing and picked with ↵ closes the picker,
   const body = (await sent).postData() ?? "";
   if (!body.includes("teaching")) throw new Error(`the source went in without its skill: ${body}`);
 });
+
+// F2314: adding from inside a source filed under the skill picked in the sidebar started with no skill, so
+// every add from where he works needed Skill, type, ↵, Esc to file it there.
+journey("add: inside a source under the skill picked in the sidebar, Add starts with that skill (F2314)", async (page) => {
+  const sources = (await ore("ls")) as { title: string; skills: string[] }[];
+  const source = sources.find((s) => s.skills.includes("learning"))!;
+  await page.locator(".sidebar div.side-item .side-main").filter({ hasText: "Learning" }).first().click();
+  await toRead(page);
+  await page.locator(".skill-page .row").filter({ hasText: source.title }).first().click();
+  await page.locator(".doc-head").waitFor();
+  const box = page.getByRole("dialog", { name: "Add a source", exact: true });
+  await page.keyboard.press("Meta+KeyN");
+  await box.getByLabel("Link, file path or text").waitFor();
+  try {
+    await box.locator(".add-skills").filter({ hasText: "Learning" }).waitFor({ timeout: 3000 });
+  } finally {
+    await page.keyboard.press("Escape");
+  }
+});

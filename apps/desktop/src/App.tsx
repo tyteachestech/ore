@@ -590,8 +590,11 @@ export function App() {
     [notify, progress, refresh, skills, openSource, reloadSkills, reload],
   );
 
-  /** New sources go to the skill whose page is open, else no skill. */
-  const addTo = !openId && skill && skills.some((s) => s.id === skill) ? skill : null;
+  /** New sources go where he works: the skill whose page is open, or inside a source the skill it sits under in
+   *  the sidebar (`sideSkill` below; F2314), else no skill. */
+  const filed = openId ? (items ?? []).find((i) => i.id === openId)?.skills : undefined;
+  const here = !openId ? skill : !filed ? null : skill && filed.includes(skill) ? skill : filed.find((k) => skills.some((s) => s.id === k));
+  const addTo = here && skills.some((s) => s.id === here) ? here : null;
 
   const files = (paths: string[]): Entry[] => paths.map((path) => ({ kind: "file", path }));
   /** The files he picks in the system's Open panel; none when he cancels. */
