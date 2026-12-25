@@ -2564,6 +2564,19 @@ describe("import coverage: from the browser tab", () => {
     expect(item.body.split("\n\n").length).toBeGreaterThanOrEqual(9);
   });
 
+  test("F2191: a tab's shown text starts at the page's own title and leaves the site's buttons out (Khan Academy, Quora)", async () => {
+    // Written for Ore, in the shape the row describes: Khan Academy's tab text opens on the site's skip link, sign-up
+    // and donation lines; Quora's keeps a vote button and a sponsor's line between answers.
+    serve({});
+    const para = (n: number) => `Paragraph ${n} of the lesson explains one step of how a cell turns sugar into usable energy, in plain words.`;
+    const khan = ["Skip to main content", "If you're seeing this message, it means we're having trouble loading external resources on our website.", "Donate", "Log in", "Sign up", "Search", "Biology library", "Course: Biology library", "Steps of cellular respiration", "Google Classroom", para(1), para(2), para(3), "Upvote", para(4), "Sponsored by Example Bank", "Open an account in minutes.", para(5), "Our mission is to provide a free, world-class education to anyone, anywhere."].join("\n");
+    const item = await addTab(await tempLibrary(), { tab: { browser: "Safari", url: "https://www.khanacademy.org/science/biology/a/steps-of-cellular-respiration", title: "Steps of cellular respiration (article) | Khan Academy", html: shell, text: khan } });
+    expect(item.meta.title).toBe("Steps of cellular respiration (article) | Khan Academy");
+    expect(item.body).toStartWith("Steps of cellular respiration\n\nGoogle Classroom\n\nParagraph 1 of the lesson");
+    for (const chrome of ["Skip to main content", "Donate", "Sign up", "Upvote", "Sponsored by"]) expect(item.body).not.toContain(chrome);
+    expect(item.body).toContain("Paragraph 5 of the lesson");
+  });
+
   test("a Notion page keeps its headings, images, code and tables", async () => {
     const url = "https://samheckle.notion.site/ICM-Notion-Blog-Notes-64ca302e57af4021840c045bfd750a39";
     serve({ "https://samheckle.notion.site/image/attachment%3Afigure.png?table=block&id=1": { body: readFileSync(file("screenshot.png")), type: "image/png" } });

@@ -92,13 +92,23 @@ function osascript(script: string): Promise<string> {
   });
 }
 
+/** A site's own buttons and links read as lines of a tab's text: a skip link, sign-in, votes, sharing (F2191). */
+const CHROME = /^(?:skip to (?:main )?content|log ?in|sign ?(?:in|up)|donate|search|upvote|downvote|share|follow|reply|more|menu)$/i;
+
 /** The tab's visible text as paragraphs, for when its HTML holds no article (an app built in the
  *  browser): only when there is enough of it to read. */
-export function tabText(text: string | undefined): string | null {
-  const paras = (text ?? "")
+export function tabText(text: string | undefined, title?: string): string | null {
+  let paras = (text ?? "")
     .split(/\n\s*\n|\n(?=\S)/)
     .map((p) => p.replace(/[ \t]+/g, " ").trim())
-    .filter(Boolean);
+    .filter((p) => p && !CHROME.test(p));
+  // A sponsor's line goes with the one line under it (its pitch).
+  paras = paras.filter((p, i) => !/^Sponsored by\b/i.test(p) && !/^Sponsored by\b/i.test(paras[i - 1] ?? ""));
+  // The site's own lines above the page (its menu, a notice): the page starts at its title, the tab's title without
+  // the site's name, when that stands as a line of its own in the first half (F2191).
+  const own = title?.split(/\s+[|–—-]\s+|\s+\((?:article|video|lesson)\)/i)[0]?.trim().toLowerCase();
+  const start = own ? paras.findIndex((p) => p.toLowerCase() === own) : -1;
+  if (start > 0 && start < paras.length / 2) paras = paras.slice(start);
   const body = paras.join("\n\n");
   return wordCount(body) >= MIN_WORDS ? body + "\n" : null;
 }

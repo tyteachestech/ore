@@ -910,7 +910,7 @@ async function tabDraft(tab: Tab, host: string): Promise<NewItem> {
     }
   }
   // The page's HTML holds no article (an app built in the browser): its visible text is the content.
-  const body = tabText(tab.text);
+  const body = tabText(tab.text, tab.title);
   if (body) return { type: "article", title: tab.title || host, url: tab.url, body, source: tab.html ? { ext: "html", data: tab.html } : { ext: "md", data: body } };
   if (/feed/.test(why)) throw new Error(why);
   throw new Error(`${tab.browser} is showing almost no text on ${host}: it may still be loading, or need a sign-in. Sign in there, wait for the page to load, then add it again.`);
