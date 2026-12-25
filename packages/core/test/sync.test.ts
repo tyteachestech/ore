@@ -1091,6 +1091,19 @@ describe("a library that lost its files", () => {
     expect(phone!.text()).toEqual({ "AGENTS.md": "rules\n", "skills.yaml": "skills: [learning]\n" });
   });
 
+  test("his deletes of most exercises still go while the other device edits the rest", async () => {
+    const fifteen = { ...withCards, "cards/c12.md": "q\n", "cards/c13.md": "q\n", "cards/c14.md": "q\n" };
+    const server = standIn();
+    const [mac, phone] = await devices(2, server.remote, [fifteen]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    for (const i of [12, 13, 14]) mac!.map.set(`cards/c${i}.md`, enc.encode("edited\n"));
+    await sync(mac!.d);
+    for (let i = 0; i < 12; i++) phone!.map.delete(`cards/c${i}.md`);
+    await sync(phone!.d);
+    expect(deletes(server)).toBe(12);
+  });
+
   test("files a pull cut off midway wrote into a lost folder are no sign it is there on the next sync", async () => {
     const { server, mac, phone } = await linked();
     for (let i = 0; i < 12; i++) mac.map.set(`items/2026/n${i}/notes.md`, enc.encode(`note ${i}`));

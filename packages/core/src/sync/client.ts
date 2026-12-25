@@ -94,8 +94,8 @@ export interface State {
   /** Previous synced notes seen here. Only references, never a second copy of the text. */
   notes?: NoteVersion[];
   lastComplete?: number;
-  /** Files sync wrote here since it last saw the folder there: none is a sign the folder is (a pull into a lost
-   *  folder makes it again). Kept with the state, so a sync cut off mid-pull still knows. */
+  /** Paths sync created here (no file there before) since it last saw the folder whole: none is a sign the folder
+   *  is there, since a pull into a lost folder makes it again. Kept with the state, for the next sync. */
   unsure?: string[];
   files: Record<string, SyncedFile & {
     /** Before replacing a file, record which version the merged bytes will include. */
@@ -259,25 +259,15 @@ export async function sync(device: Device): Promise<Result> {
 /** A file that synced and is no longer listed is sent as a delete. A folder that lost everything (a volume not
  *  mounted, a restore cut off, a folder made again by `ore init`) would delete the library on every device, so sync
  *  stops instead. Every library has skills.yaml and nothing in Ore removes it; `ore init` writes only top-level files,
- *  so a fresh folder holds none of the rest. Only a file sync didn't write is a sign the folder is there; one the
- *  other device deleted is no longer expected. */
+ *  so a fresh folder holds none of the rest. A file sync created here (`unsure`) is no sign the folder is there; one
+ *  the other device deleted is no longer expected. */
 function folderLost(state: State, list: string[]) {
   const listed = new Set(list);
   const unsure = new Set(state.unsure);
-  const kept: string[] = [];
-  let settings: "kept" | "written" | undefined;
-  for (const [id, f] of Object.entries(state.files)) {
-    if (f.hash === null) continue;
-    if (f.path === SETTINGS) settings = unsure.has(id) ? "written" : "kept";
-    if (!unsure.has(id)) kept.push(f.path);
-  }
+  const kept = Object.values(state.files).filter((f) => f.hash !== null && !unsure.has(f.path)).map((f) => f.path);
   const inFolders = kept.filter((p) => p.includes("/"));
-  // With skills.yaml just written, the folder's other top-level files (AGENTS.md, .gitignore) stand in for it.
-  const top = kept.filter((p) => !p.includes("/"));
-  const lost = (settings && !listed.has(SETTINGS))
-    || (inFolders.length >= MANY && !inFolders.some((p) => listed.has(p)))
-    || (settings === "written" && top.length > 0 && !top.some((p) => listed.has(p)));
-  if (lost) throw new Error(LIBRARY_GONE);
+  const settings = Object.values(state.files).some((f) => f.hash !== null && f.path === SETTINGS);
+  if ((settings && !listed.has(SETTINGS)) || (inFolders.length >= MANY && !inFolders.some((p) => listed.has(p)))) throw new Error(LIBRARY_GONE);
   delete state.unsure;
 }
 
@@ -343,7 +333,6 @@ async function takeFile(d: Device, entry: Entry, result: Result): Promise<boolea
   const sent = theirs && bytes !== theirs.bytes ? await hashOf(theirs.bytes) : theirHash;
   const next = { path: path ?? "", version: entry.version, blob: entry.blob, hash: sent };
   const accept = (file: SyncedFile, conflict = false) => {
-    if (!d.state.unsure?.includes(entry.id)) (d.state.unsure ??= []).push(entry.id);
     if (conflict) {
       result.conflicts.push(file.path);
       remember(d.state, entry.id, file, true);
@@ -364,6 +353,8 @@ async function takeFile(d: Device, entry: Entry, result: Result): Promise<boolea
     result.pending = true;
     return false;
   }
+  // Nothing in Ore removes skills.yaml, and it was there as this sync began: gone now, the folder went with it.
+  if (path === SETTINGS && local === null && was?.hash) throw new Error(LIBRARY_GONE);
   // A crash can leave the merged file on disk with the old cursor. Verify the whole
   // replacement, allowing later appends here. If the server also moved on, merge
   // from the version already incorporated, not from the older common ancestor.
@@ -419,6 +410,8 @@ async function takeFile(d: Device, entry: Entry, result: Result): Promise<boolea
 
 /** False when the file changed here meanwhile: the version isn't taken, so the next sync merges again. */
 async function put(d: Device, path: string, bytes: Uint8Array | null, before: Uint8Array | null, result: Result): Promise<boolean> {
+  // A file written where none was can be a lost folder made again: no sign the folder is there (folderLost).
+  if (bytes && !before && !d.state.unsure?.includes(path)) (d.state.unsure ??= []).push(path);
   try {
     if (bytes) await d.files.write(path, bytes, before);
     else if (before) await d.files.remove(path, before);
