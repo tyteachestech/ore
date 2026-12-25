@@ -676,8 +676,11 @@ const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onRe
       at = scroll.scrollTop;
     });
     const moved = () => void (Math.abs(scroll.scrollTop - at) > 1 && stop());
-    const stop = () => (ro.disconnect(), scroll.removeEventListener("scroll", moved));
+    // The text above him laid out as it is drawn scrolls the page by itself (slabs.ts): not his move (F2267).
+    const laidOut = () => void (at = scroll.scrollTop);
+    const stop = () => (ro.disconnect(), scroll.removeEventListener("scroll", moved), doc.removeEventListener("slabs", laidOut));
     ro.observe(doc);
+    doc.addEventListener("slabs", laidOut);
     scroll.addEventListener("scroll", moved, { passive: true });
     return stop;
   }, []);
@@ -1763,12 +1766,26 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     let back = () => {};
     // How far down the page the text starts: what lies above it (the head, the prequestions) moves his place.
     const textTop = () => (docEl.current && pageRef.current ? docEl.current.getBoundingClientRect().top - pageRef.current.getBoundingClientRect().top : 0);
+    const shape = () => `${textTop()} ${docEl.current?.offsetHeight} ${scroll.clientWidth} ${scroll.clientHeight}`;
     let textAt = 0;
+    /** The page as it was laid out, and scrolled, when his place was last taken. */
+    let was = "", y = 0;
     const take = () => {
       if (docEl.current) back = placeOf(scroll, docEl.current);
       textAt = textTop();
+      was = shape();
+      y = scroll.scrollTop;
     };
-    take();
+    // The text above him can have grown since (a picture just loaded) and the watcher below not been told yet, which
+    // comes last in a frame: taken as it stands, his place would be the passage the growth pushed there (F2264, F2267).
+    // So he is put back first, and then goes as far as he scrolled; a jump, half a view or more, was measured on the
+    // page as it is now.
+    const scrolled = () => {
+      if (!was) return;
+      const by = scroll.scrollTop - y;
+      if (shape() !== was && !unfolded.current && Math.abs(by) < scroll.clientHeight / 2) back(), (scroll.scrollTop += by);
+      take();
+    };
     // A book's front matter opened for a passage in it (`unfold`) grows the page the same way.
     const onUnfold = () => {
       unfolded.current = true;
@@ -1776,6 +1793,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     };
     docEl.current?.addEventListener("unfold", onUnfold);
     const ro = new ResizeObserver((changed) => {
+      // Told once as it starts: the text's own hold (`Body`) has just put him in his place, so it is taken here, not as
+      // this effect runs, when something above him may already have grown.
+      if (!was) return take();
       // The page alone changed and the text starts where it did: the change is below him (room made for a jump).
       if (changed.every((c) => c.target === pageRef.current) && Math.abs(textTop() - textAt) < 1) return;
       // Not when the page grew because a folded transcript opened to show a passage: the passage is where he
@@ -1790,16 +1810,17 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // source's head changes height too, as the library is read again (F2236).
     if (docEl.current) ro.observe(docEl.current);
     if (pageRef.current) ro.observe(pageRef.current);
-    scroll.addEventListener("scroll", take, { passive: true });
+    scroll.addEventListener("scroll", scrolled, { passive: true });
     const doc = docEl.current;
     // And once the text he scrolled to is laid out (slabs.ts): taken on the scroll alone, a place in text still
     // parked was a guess, and the next reflow put the page there (F969).
-    doc?.addEventListener("slabs", take);
+    const laidOut = () => void (was && take());
+    doc?.addEventListener("slabs", laidOut);
     return () => {
-      doc?.removeEventListener("slabs", take);
+      doc?.removeEventListener("slabs", laidOut);
       doc?.removeEventListener("unfold", onUnfold);
       ro.disconnect();
-      scroll.removeEventListener("scroll", take);
+      scroll.removeEventListener("scroll", scrolled);
     };
   }, [ready]);
 

@@ -1059,6 +1059,52 @@ journey("reader: a source with pictures above his place reopens on the passage h
   }
 });
 
+// A picture above his place can take its height at any moment: before the page's own hold is set up, or between a frame's
+// layout and the page being told of it. Here the text above him grows a little every few milliseconds, so it falls in all
+// of them; first in a slab of the text drawn with his passage, then in one drawn after it, which moves the page by itself.
+journey("reader: his passage holds still while the text above it keeps growing as the source opens (F2264, F2267)", async (page) => {
+  const dir = mkdtempSync(join(tmpdir(), "ore-place-"));
+  const file = join(dir, "growing.md");
+  writeFileSync(file, `# Growing above the place\n\n${Array.from({ length: 300 }, (_, i) => `Passage ${i + 1} goes on about recall and spacing, long enough to wrap across a couple of lines of the reading column.`).join("\n\n")}\n`);
+  const made = (await ore("add", file, "--no-enrich")) as { id: string };
+  try {
+    await page.reload();
+    await openSource(page, "Growing above the place");
+    for (const n of [90, 120]) {
+      const passage = page.locator(".doc p", { hasText: `Passage ${n} ` });
+      const offset = () => passage.evaluate((p) => (p.getClientRects().length ? Math.round(p.getBoundingClientRect().top - document.querySelector(".reader-scroll")!.getBoundingClientRect().top) : 9999));
+      await until(`Passage ${n} is near the top`, async () => {
+        await passage.evaluate((p) => {
+          const pane = document.querySelector<HTMLElement>(".reader-scroll")!;
+          // Out of the page until he is near it (slabs.ts): down a view at a time.
+          pane.scrollTop += p.getClientRects().length ? p.getBoundingClientRect().top - pane.getBoundingClientRect().top - 20 : pane.clientHeight;
+        });
+        return Math.abs((await offset()) - 20) < 4;
+      });
+      await page.waitForTimeout(600); // the place is saved a moment after the scroll ends
+      const was = await offset();
+      await page.reload();
+      await page.evaluate(() => {
+        let px = 0;
+        const timer = setInterval(() => {
+          const first = document.querySelector<HTMLElement>(".reader-scroll .slab p");
+          if (!first) return;
+          first.style.paddingTop = `${(px += 10)}px`;
+          if (px < 1500) return;
+          clearInterval(timer);
+          requestAnimationFrame(() => requestAnimationFrame(() => (document.documentElement.dataset.grown = "1")));
+        }, 7);
+      });
+      await openSource(page, "Growing above the place");
+      await page.locator("html[data-grown]").waitFor({ state: "attached" });
+      if (Math.abs((await offset()) - was) > 4) throw new Error(`Passage ${n} went from ${was}px to ${await offset()}px down`);
+    }
+  } finally {
+    await ore("archive", made.id).catch(() => {});
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 // F902
 journey("Reader: keyboard passage selection exposes the named reader and the selected text (run 7)", async (page) => {
   const title = "Passage selection";
