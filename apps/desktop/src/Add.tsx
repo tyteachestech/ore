@@ -284,7 +284,7 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
           {busy ? <span><Working label={following ? "Following…" : "Adding…"} /></span> : error ? <span id="add-error" className="err" role="alert">{error}</span> : isFeed ? (
             <span className="add-kind">
               <Rss size={14} aria-hidden="true" />
-              Feed · {feed!.title} · {feedProof(feed!)}
+              Feed · {feed.title} · {feedProof(feed)}
             </span>
           ) : feed && (!peek || "refused" in peek || frontPage(one!)) ? (
             // The page has a feed: what it holds, so he can tell Follow will bring real posts.

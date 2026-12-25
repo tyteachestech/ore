@@ -57,7 +57,7 @@ const sameCase = (typed: string, answer: string) => {
     const [t, a] = [m[0], as[i]![0]];
     // Only a word the answer itself writes with a capital, or a unit after its number ("5 s" is not "5 S"): "Black
     // Cat" for "black cat" is his Shift key (code review).
-    const unit = /\d\s*$/.test(as[i]!.input!.slice(0, as[i]!.index));
+    const unit = /\d\s*$/.test(as[i]!.input.slice(0, as[i]!.index));
     if (a.length > 3 || t.length !== a.length || t === a || t === t.toLowerCase() || (a === a.toLowerCase() && !unit)) return true;
     // The capital that opens his answer.
     return m.index === 0 && t.slice(1) === a.slice(1) && t.slice(1) === t.slice(1).toLowerCase();

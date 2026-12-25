@@ -434,7 +434,7 @@ function Crumbs({ skill, here, onSub }: { skill: Skill; here: string; onSub: (s:
 function moveRow(e: ReactKeyboardEvent<HTMLElement>) {
   if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
   const rows = [...(e.currentTarget.closest(".forge")?.querySelectorAll<HTMLElement>(".forge-open") ?? [])];
-  const to = rows[rows.indexOf(e.currentTarget as HTMLElement) + (e.key === "ArrowDown" ? 1 : -1)];
+  const to = rows[rows.indexOf(e.currentTarget) + (e.key === "ArrowDown" ? 1 : -1)];
   if (!to) return;
   e.preventDefault();
   to.focus();

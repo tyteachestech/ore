@@ -136,7 +136,7 @@ export function Exercises({ of, sourceOf, notify, onClose }: { of: { item: strin
                         <span className="exercise-q">{c.question}</span>
                         <span className="exercise-a">{c.answer}</span>
                         {/* A skill's exercises come from many sources, some worded alike: which one a row is from. */}
-                        {"skill" in of && sourceOf?.(c.item ?? "") && <span className="exercise-from">{sourceOf(c.item!)}</span>}
+                        {"skill" in of && sourceOf?.(c.item ?? "") && <span className="exercise-from">{sourceOf(c.item)}</span>}
                       </button>
                     </WithMenu>
                   )}
