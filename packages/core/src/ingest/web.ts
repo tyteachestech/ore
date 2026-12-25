@@ -351,6 +351,32 @@ function flatTables(document: Document) {
   }
   for (const table of Array.from(document.querySelectorAll("table"))) {
     const rows = Array.from(table.querySelectorAll("tr")).filter((tr) => tr.closest("table") === table);
+    // A table of one column is a list of lines (the Feynman Lectures' summaries, F2197): the reader ran its cells
+    // into one paragraph with no space between them.
+    // One with a header, or one that lays out other tables (Hacker News), is kept.
+    const listing = [table, ...table.querySelectorAll("td")].some((e) => /(?:^|\s)(?:highlight|code|blob-code|hljs|listing)(?:\s|$)/i.test(e.className));
+    if (rows.length > 1 && !table.querySelector("th, table") && !table.closest("table table, td") && rows.every((tr) => tr.querySelectorAll(":scope > td").length <= 1)) {
+      // Code set a line to a row.
+      if (listing) {
+        const pre = document.createElement("pre");
+        pre.append(Object.assign(document.createElement("code"), { textContent: rows.map((tr) => (tr.textContent ?? "").replace(/^\n+|\s+$/g, "")).join("\n") }));
+        table.replaceWith(pre);
+        continue;
+      }
+      const lines = rows.map((tr) => {
+        const cell = tr.querySelector("td");
+        const line = document.createElement(cell?.querySelector("p, div, table, ul, ol, pre, blockquote, h1, h2, h3, h4, h5, h6") ? "div" : "p");
+        line.append(...(cell?.childNodes ?? []));
+        // Where a link to the row lands (a note kept in a table).
+        const id = tr.id || cell?.id;
+        if (id) line.id = id;
+        return line;
+      }).filter((p) => p.textContent?.trim() || p.querySelector("img"));
+      const caption = document.createElement("p");
+      caption.append(...(table.querySelector("caption")?.childNodes ?? []));
+      table.replaceWith(...(caption.textContent?.trim() ? [caption] : []), ...lines);
+      continue;
+    }
     if (!rows.some((tr) => Array.from(tr.children).some((c) => c.hasAttribute("rowspan") || c.hasAttribute("colspan")))) continue;
     const below: { col: number; cell: Element; left: number }[] = [];
     for (const tr of rows) {
@@ -623,6 +649,9 @@ function speakerDeck(html: string, url: string): WebDoc | undefined {
   return { title, author: cleanAuthor(talk.author?.name), published: cleanDate(talk.datePublished), markdown: parts.join("\n\n") + "\n" };
 }
 
+/** Makes elements of a document, with their text. */
+const maker = (doc: Document) => (tag: string, text?: string) => Object.assign(doc.createElement(tag), text === undefined ? {} : { textContent: text });
+
 /** Pages of a Discourse topic read, 20 replies each; past them (or a page that won't load) the doc
  *  says where the rest are. */
 const DISCOURSE_PAGES = 25;
@@ -648,14 +677,13 @@ async function discourse(doc: Document, url: string): Promise<string | undefined
     posts.push(...postsOf(page).filter((p) => !seen.has(position(p))));
     next = page.querySelector('link[rel="next"]')?.getAttribute("href");
   }
-  const el = (tag: string, text?: string) => Object.assign(doc.createElement(tag), text === undefined ? {} : { textContent: text });
+  const el = maker(doc);
   const name = (p: Element) => p.querySelector('[itemprop="author"] [itemprop="name"]')?.textContent?.trim() ?? "";
   const article = el("article");
   article.append(el("h1", doc.querySelector('meta[property="og:title"]')?.getAttribute("content") ?? doc.title));
   posts.forEach((p, i) => {
     const body = p.querySelector(".post")!;
-    const own = body.ownerDocument;
-    const mk = (tag: string, text?: string) => Object.assign(own.createElement(tag), text === undefined ? {} : { textContent: text });
+    const mk = maker(body.ownerDocument);
     const link = (text: string, href: string) => Object.assign(mk("a", text), { href });
     // An image's file name and size under it, and avatars, are the forum's chrome.
     for (const x of body.querySelectorAll(".lightbox-wrapper .meta, img.avatar, .quote-controls")) x.remove();
@@ -706,6 +734,95 @@ async function discourse(doc: Document, url: string): Promise<string | undefined
   return /^[\p{L}\p{N}_.-]{1,60}$/u.test(op) ? op : undefined;
 }
 
+/** A Stack Exchange question (Stack Overflow, Super User, Math…) as a Discourse topic comes in: the question as the
+ *  text, then every answer on the page under its author, with its votes, whether it was accepted and its date (F2195).
+ *  The reader kept about one answer in ten and the vote counts and badge tallies around them. Comments stay on the
+ *  site. Returns the asker's name. */
+function stackExchange(doc: Document, url: string): string | undefined {
+  const question = doc.querySelector(".question[data-questionid]");
+  const answers = [...doc.querySelectorAll(".answer[data-answerid]")];
+  if (!question || !doc.querySelector("#answers")) return undefined;
+  const mk = maker(doc);
+  const bodyOf = (post: Element) => post.querySelector(".js-post-body");
+  // A post whose words aren't where they were: the page's own reader has it, never the rest passed off as whole.
+  if (![question, ...answers].every(bodyOf)) return undefined;
+  for (const x of doc.querySelectorAll("aside.post-notice")) x.remove();
+  // A post's last signature is who wrote it and when; one before it, who edited it last.
+  const dateOf = (post: Element) => [...post.querySelectorAll(".post-signature .relativetime[title]")].pop()?.getAttribute("title") ?? undefined;
+  const site = doc.querySelector('meta[property="og:site_name"]')?.getAttribute("content")?.trim() || new URL(url).host;
+  const article = mk("article");
+  article.append(mk("h1", doc.querySelector("#question-header h1")?.textContent?.trim() ?? doc.title));
+  article.append(...bodyOf(question)!.childNodes);
+  for (const a of answers) {
+    const body = bodyOf(a)!;
+    // An answer's own headings sit under its name, its highest one level down.
+    const heads = [...body.querySelectorAll("h1, h2, h3, h4, h5, h6")];
+    const down = 3 - Math.min(3, ...heads.map((h) => Number(h.tagName[1])));
+    for (const h of down ? heads : []) {
+      const under = mk(`h${Math.min(6, Number(h.tagName[1]) + down)}`);
+      under.append(...h.childNodes);
+      h.replaceWith(under);
+    }
+    const who = a.getAttribute("data-author-username")?.trim();
+    article.append(mk("h2", who ? `Answer by ${who}` : "Answer"));
+    const line = mk("p");
+    const score = a.getAttribute("data-score");
+    const date = dateOf(a)?.slice(0, 10);
+    const said = [score && `${score} vote${score === "1" ? "" : "s"}`, a.classList.contains("accepted-answer") && "accepted"].filter(Boolean).join(" · ");
+    line.append(said);
+    if (date) line.append(said ? " · " : "", Object.assign(mk("a", date), { href: new URL(`/a/${a.getAttribute("data-answerid")}`, url).href }));
+    if (line.textContent) article.append(line);
+    article.append(...body.childNodes);
+  }
+  const next = doc.querySelector('#answers .s-pagination a[rel="next"]')?.getAttribute("href");
+  if (next) {
+    const rest = mk("p", "Later answers aren't here: ");
+    rest.append(Object.assign(mk("a", `read them on ${site}`), { href: new URL(next, url).href }));
+    article.append(rest);
+  }
+  // When it was asked: the page says it only beside the title and under the question, where no reader looks.
+  const asked = dateOf(question)?.replace(" ", "T").match(/^[\dT:.Z-]+$/)?.[0];
+  if (asked) doc.head?.insertAdjacentHTML("beforeend", `<meta property="article:published_time" content="${asked}">`);
+  doc.body.replaceChildren(article);
+  return question.getAttribute("data-author-username")?.trim() || undefined;
+}
+
+/** A PubMed Central article's head (F2196): the journal's name is a button that opens a menu, which the reader
+ *  drops, so the citation began ". 2023 Aug 24;…"; each author's raised marks point to affiliations the page keeps
+ *  folded away, so they go with the buttons that unfold them. */
+function pubMedCentral(doc: Document) {
+  for (const b of doc.querySelectorAll(".pmc-layout__citation .display-inline-block")) b.replaceWith(b.textContent?.trim() ?? "");
+  for (const m of doc.querySelectorAll(".front-matter .cg sup, .front-matter .d-buttons")) m.remove();
+}
+
+const RAISED: Record<string, string> = { sup: "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁻⁼⁽⁾ⁿⁱ", sub: "₀₁₂₃₄₅₆₇₈₉₊₋₋₌₍₎" };
+const PLAIN = "0123456789+−-=()ni";
+/** Raised and lowered text the reader can show: it shows no raw HTML, so `10<sup>−4</sup>` read "10−4" and
+ *  `H<sub>2</sub>O` "H2O". Digits and signs take their raised or lowered letters, as a PDF's powers do (D121); an
+ *  ordinal's letters (1<sup>st</sup>) and a line of small print (`<sub>1. This code was…</sub>`) are plain text.
+ *  A note's mark (a link, or the target of one) is left to the footnote readers. */
+function raisedText(doc: Document) {
+  const french = /^fr\b/i.test(doc.documentElement.getAttribute("lang") ?? "");
+  for (const el of [...doc.querySelectorAll("sup, sub")]) {
+    // Wikipedia's inline notices ("[neutrality is disputed]") are the site's, which the reader takes out.
+    if (el.closest("math, pre, code, .noprint")) continue;
+    const t = (el.textContent ?? "").trim();
+    const before = el.previousSibling?.textContent ?? "";
+    // Small print, links and all: never one set right against a word, a long power (2<sup>n log n + 1</sup>).
+    if (/\s/.test(t) && t.length > 12 && !/\S$/.test(before)) {
+      el.replaceWith(...el.childNodes);
+      continue;
+    }
+    if (!t || el.closest("a") || el.querySelector("a, [id], sup, sub, img") || el.id) continue;
+    const kind = el.tagName.toLowerCase() as "sup" | "sub";
+    const letters = [...t].map((c) => PLAIN.indexOf(c));
+    const mapped = (kind === "sub" ? letters.every((i) => i >= 0 && i < 16) : letters.every((i) => i >= 0)) && t.length <= 12;
+    if (mapped) el.replaceWith(doc.createTextNode([...t].map((_, i) => RAISED[kind]![letters[i]!]).join("")));
+    // "2e" is second only in French: elsewhere 2<sup>e</sup> is a power.
+    else if (/^(?:st|nd|rd|th|er|re|e|ème)$/.test(t) && (t !== "e" || french) && /\d$/.test(before)) el.replaceWith(...el.childNodes);
+  }
+}
+
 /** A Hacker News thread as Defuddle's reader for it expects: names marked `.hnuser` (HN dropped the
  *  class, so every comment read as "[deleted]"), and no site after the title ("(example.com)").
  *  Returns the poster's name. */
@@ -748,7 +865,7 @@ function videoCards(doc: Document) {
  *  of who said what, its pictures, the tweet it quotes, and its date linked to the tweet. Avatars and counts go. */
 function embeddedTweets(doc: Document) {
   const tok = (el: Element, prefix: string) => (el.getAttribute("class") ?? "").split(/\s+/).some((c) => c.startsWith(prefix));
-  const mk = (tag: string, text?: string) => Object.assign(doc.createElement(tag), text === undefined ? {} : { textContent: text });
+  const mk = maker(doc);
   // One tweet's own parts, not those of the tweet it quotes (in `.elevatedTheme-…`).
   const own = (root: Element, sel: string) => [...root.querySelectorAll(sel)].filter((e) => !e.parentElement?.closest('[class*="elevatedTheme"]') || root.closest('[class*="elevatedTheme"]'));
   const quote = (root: Element) => {
@@ -958,7 +1075,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
   templatePost(document as unknown as Document);
   headingNumbers(document as unknown as Document);
   // A forum's thread, rebuilt for the reader; a link partway into one is refused, not read as the page.
-  const poster = hackerNews(document as unknown as Document, url) ?? (await discourse(document as unknown as Document, url));
+  const poster = hackerNews(document as unknown as Document, url) ?? stackExchange(document as unknown as Document, url) ?? (await discourse(document as unknown as Document, url));
   // A byline only in the head's `<link rel="author" content="…">` (jaykmody.com), which the readers don't read (F162).
   const linked = document.querySelector('link[rel~="author"][content]')?.getAttribute("content") ?? undefined;
   try {
@@ -973,6 +1090,8 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     distillNotes(document as unknown as Document);
     footnoteLists(document as unknown as Document);
     crossRefs(document as unknown as Document);
+    pubMedCentral(document as unknown as Document);
+    raisedText(document as unknown as Document);
     inlineCustom(document as unknown as Document);
     sectionHeaders(document as unknown as Document);
     figureLinks(document as unknown as Document);

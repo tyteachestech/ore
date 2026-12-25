@@ -442,7 +442,46 @@ test("closed before the session began: it ends at once, by its id, when it has",
   t.s.leave();
   t.waiting[0]!.land();
   await tick();
-  expect(t.calls).toEqual(["session start", "session end S1"]);
+  expect(t.calls).toEqual(["session start", "due --review --start --with-today --with-first", "session end S1"]);
+  expect(t.ids()).toBeNull();
+});
+
+test("the queue is asked for beside the session's start, and shown only once the session has its id", async () => {
+  const t = await open({ slow: ["session"] });
+  expect(t.calls).toEqual(["session start", "due --review --start --with-today --with-first"]);
+  expect(t.ids()).toBeNull();
+  t.waiting[0]!.land();
+  await tick();
+  expect(t.ids()).toEqual(["a", "b", "c"]);
+  // A queue that fails to load says so, and Try again keeps the one session.
+  const broken = await open({ slow: ["due"] });
+  broken.waiting[0]!.fail("Library busy");
+  await tick();
+  expect(broken.s.error).toBe("Library busy");
+  broken.s.begin();
+  broken.waiting[1]!.land();
+  await tick();
+  expect([broken.ids(), broken.wrote("session start").length]).toEqual([["a", "b", "c"], 1]);
+});
+
+// F1837
+test("a session opens on the queue What to review asked for, and asks itself for any other", async () => {
+  const { askAhead } = await import("../src/ahead");
+  const { openingArgs, pickArgs } = await import("../src/review-session");
+  const w = g.window;
+  g.window = { __TAURI_INTERNALS__: { invoke: async () => ({ queue: [due("ahead")], today: today() }) } };
+  try {
+    askAhead(...openingArgs(pickArgs(null)));
+    const t = await open();
+    await tick();
+    expect(t.calls).toEqual(["session start"]);
+    expect(t.ids()).toEqual(["ahead"]);
+    askAhead(...openingArgs(pickArgs(["writing"])));
+    expect((await open()).ids()).toEqual(["a", "b", "c"]);
+    expect((await open()).wrote("due")).toHaveLength(1);
+  } finally {
+    g.window = w;
+  }
 });
 
 test("left before rating anything: it closes with no end screen, and with nothing due it says why", async () => {

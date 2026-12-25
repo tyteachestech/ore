@@ -26,12 +26,16 @@ const ease = () => getComputedStyle(document.documentElement).getPropertyValue("
 
 export function useGlide(list: RefObject<HTMLElement | null>, lines: unknown, view: string) {
   const last = useRef<{ view: string; at: Map<string, number> } | null>(null);
+  const measure = () => {
+    const rows = list.current?.querySelectorAll<HTMLElement>("[id^='row-']") ?? [];
+    const at = new Map<string, number>();
+    for (const r of rows) at.set(r.id, r.offsetTop);
+    return { rows, at };
+  };
   useLayoutEffect(() => {
     const el = list.current;
     if (!el) return;
-    const rows = el.querySelectorAll<HTMLElement>("[id^='row-']");
-    const at = new Map<string, number>();
-    for (const r of rows) at.set(r.id, r.offsetTop);
+    const { rows, at } = measure();
     const prev = last.current;
     last.current = { view, at };
     if (!prev || prev.view !== view || document.documentElement.hasAttribute("data-keys") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -63,4 +67,8 @@ export function useGlide(list: RefObject<HTMLElement | null>, lines: unknown, vi
     swapped.observe(el, { childList: true, subtree: true });
     setTimeout(() => swapped.disconnect(), 200);
   }, [lines, view]);
+  /** Rows of a long list that came in behind the first (LongList): measured, so the next change doesn't take them for new. */
+  return () => {
+    if (last.current) last.current.at = measure().at;
+  };
 }
