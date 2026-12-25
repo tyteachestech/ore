@@ -10,9 +10,10 @@ A merge updates the source checkout only. The everyday Mac app changes only on a
 - **Tyler questions a PR.** Make it a draft at once (`gh api -X POST repos/tyteachestech/ore/pulls/<n>/ccr/convert_to_draft`). Mark it ready only once his question is settled. Why: a thread merges on green, so a PR he pushed back on could land mid-answer.
 - **Old work.** Before reviving an old PR, branch or parked thread, run `.claude/skills/catch-up/`.
 - **Merge with `bun run ship --reviewed`** from the PR's worktree (`packages/core/scripts/ship.ts`), on the Mac or in the cloud; it speaks to GitHub only through `gh api`.
-  - It brings master in and pushes.
+  - It brings master in and pushes. A PR that is green already keeps its green.
   - It refuses while master's last finished test or bench run is red.
-  - It waits for every check, and starts again if master moved meanwhile.
+  - It waits for every check, and reruns once one that died before any test ran.
+  - If master moved meanwhile, it brings it in and runs typecheck and `bun test` here, not the full checks again (D-new-merge-rules).
   - It numbers new decisions and findings, pushes the numbers and squash-merges.
 
   Never merge or run `bun run ids` by hand: hand merges skipped the numbering and left placeholders on master twice (#881, #898).
