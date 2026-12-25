@@ -48,8 +48,11 @@ export const setId = (cases: unknown[]) => createHash("sha256").update(JSON.stri
 
 /** Feedback that speaks of a rating by its number ("To get a 4…"): the buttons he presses carry words, not
  *  numbers, and a cap after a hint can make the number untrue (F2310). */
-export const namesRating = (text: string) =>
-  /\b(?:rating|score|grade|rated|scored|graded)\s*(?:of|a|an|:)?\s*[1-4]\b|\b(?:gets?|earns?|reach(?:es)?|for|deserves?)\s+an?\s+[1-4](?!\s*[\w-])|\b[1-4]\s*\/\s*4\b/i.test(text);
+export const namesRating = (text: string) => [
+  /\ban? [1-4](?=[,;:!?)]|\.(?!\d)|$| (?:you|say|add|name|need|and|or|but|by|because|instead|here|if|it|this|would|explain|mention|include|state|spell|give|with|rather|answer)\b)/i, // "To get a 4 you…", not "a 4 day gap"
+  /\b(?:rating|score|grade) (?:of|is|was) (?:an? )?[1-4]\b(?!\.\d)|\b(?:rating|score): ?[1-4]\b|\b(?:rated|scored|graded) (?:this |it )?(?:an? )?[1-4]\b(?!\.\d)/i, // not "grade 3 students"
+  /\ban? [1-4]\/4 (?:answer|rating|score|grade)\b/i, // not "about 1/4 is left"
+].some((r) => r.test(text));
 
 /** What a grade got wrong besides its verdict: marks unlike the teacher's, or feedback that names a rating. */
 export function flawOf(c: Pick<Case, "covered">, data: { covered: boolean[]; gaps: string[]; feedback: string }): string | undefined {

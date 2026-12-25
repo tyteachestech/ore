@@ -55,9 +55,18 @@ describe("grading eval", () => {
     expect(flawOf({ covered: [true, false] }, ok)).toBeUndefined();
     expect(flawOf({ covered: [true, true] }, ok)).toBe("marked Got/Missed, expected Got/Got");
     expect(flawOf({}, { ...ok, feedback: "To get a 4, say explicitly that you're weighing the two." })).toBe("feedback names a rating by number");
-    for (const t of ["To get a 4, add the trade-off.", "That earns a 3.", "Rated 2 because…", "This is a 3/4 answer.", "a rating of 4"]) expect(namesRating(t)).toBe(true);
-    for (const t of ["Name the 3 parts of the kernel.", "The first 2 steps are right.", "After 4 days the curve flattens.", "Point 3 is missing."]) expect(namesRating(t)).toBe(false);
+    for (const t of ["To get a 4, add the trade-off.", "That earns a 3.", "Rated 2 because…", "This is a 3/4 answer.", "a rating of 4", "To get a 4 you need to name it.", "To reach a 4 add the trade-off", "This is a 3.", "That would make it a 4.", "The rating is 3", "scored 3/4"]) expect(namesRating(t)).toBe(true);
+    for (const t of ["Name the 3 parts of the kernel.", "The first 2 steps are right.", "After 4 days the curve flattens.", "Point 3 is missing.", "Review it after a 4 day gap.", "About 1/4 is left after a month.", "About 3/4 of the moon is lit.", "It was tried with grade 3 students.", "A 1.5 ratio is right."]) expect(namesRating(t)).toBe(false);
     expect(() => loadSets([join(import.meta.dir, "../eval/grade-week.json"), join(import.meta.dir, "../eval/grade-cases.json")])).not.toThrow();
+  });
+
+  test("the race's grade@4 methods keep the prompt their saved runs used when the app's prompt changes", () => {
+    for (const name of ["flagged", "doubt", "ruled"]) {
+      const { prompt } = METHODS.find((m) => m.name === name)!;
+      expect(prompt).toContain("version: 4\n");
+      expect(prompt).not.toContain("counts as optional");
+    }
+    expect(METHODS.find((m) => m.name === "doubt")!.prompt).toContain("An unsure tone"); // the doubt rule went in
   });
 
   test("the outside slices load as cases: SAF 60 (20 correct, 20 partial, 20 incorrect), SciEntsBank 83 (20 each, 3 non_domain), ids unique across all sets, every label a reason", () => {

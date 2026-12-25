@@ -69,18 +69,19 @@ const exercise = (c: Case) => createHash("sha256").update(`${c.question}\n${c.mo
 /** An exercise with knowledge points of its own keeps them; the rest get theirs drawn from the model answer. */
 const needsPoints = (c: Case) => !c.rubric.some((p) => !avoids(p));
 
-// The grading prompt as it was raced (grade@4): today's grade@5 (D400) without the doubt rule it gained after the race,
-// so "flagged", "doubt" and "ruled" keep scoring what their saved runs scored.
-const GRADE4 = readFileSync(join(HERE, "../src/ai/prompts/grade.md"), "utf8").replace(`\n\n${text("doubt.md").trim()}`, "").replace("version: 5", "version: 4");
+// The grading prompt as it was raced (grade@4), kept as its own file so "flagged", "doubt" and "ruled" stay on the
+// prompt their saved runs used when the app's prompt moves on.
+const GRADE4 = text("grade4.md");
 
 export const METHODS: Method[] = [
-  // Today's grader: one call, a 1 to 4 rating. Its saved runs of 2026-12-02 are grade@4; grade@5 is grade@4 plus the
-  // doubt rule (`race/doubt.md`, D400), so "doubt" below is what grade@5 scored before it shipped.
+  // The app's grader as it is now: one call, a 1 to 4 rating. Its saved runs of 2026-12-02 are grade@4, so start a new
+  // run number to race a later one. grade@5 is grade@4 plus the doubt rule (`race/doubt.md`, D400): "doubt" below is
+  // what it scored before it shipped. grade@6 (F2310) was not raced; its numbers are in docs/guides/grading-eval.md.
   { name: "holistic", grade: async (root, c) => {
     const r = await gradeShown({ root }, shown(c), c.answer);
     return { got: verdict(r.data.rating), detail: `rating ${r.data.rating}`, note: short(r.data.gaps), cost: r.usage.cost_usd };
   } },
-  // Today's grader with one more field: whether a careful teacher could have gone the other way (the "check this one" signal).
+  // grade@4 with one more field: whether a careful teacher could have gone the other way (the "check this one" signal).
   { name: "flagged", prompt: GRADE4.trimEnd() + `\n- sure: false when a careful teacher could reasonably have rated this on the other side of the line between 2 and 3; true otherwise.\n`, grade: async (root, c) => {
     const s = shown(c);
     const r = await runAgent({ root }, { prompt: "grade", cwd: root, schema: GradeOutput.extend({ sure: z.boolean() }), input: { ...s, answer: c.answer },
