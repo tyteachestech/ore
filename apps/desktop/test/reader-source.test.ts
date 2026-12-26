@@ -170,6 +170,21 @@ test("Try again checks the folder once before reopening, even when another wake 
 
 // Story 21 (spec #835): the lists and the Reader agree about the source open in it. Filed from the lists (or the
 // terminal's `ore`, or another window) while it is open, the Reader showed the skills it had read when it opened.
+test("an author typed while the page reads again after a rename stays on screen (month rehearsal, mind M33)", async () => {
+  const s = screen();
+  s.open();
+  await tick();
+  await s.answer(0, book({ title: "Renamed", author: "Deans for Impact" }));
+  s.open();
+  await tick();
+  await s.store.writing(["sources/book"], Promise.resolve());
+  await s.answer(1, book({ title: "Renamed" })); // asked before the author was saved
+  expect(s.doc()?.author).toBe("Deans for Impact");
+  // The row, read once the write lands, is what counts: here another screen's rename.
+  await s.answer(2, [book({ title: "Again", author: "Deans for Impact" })]);
+  expect(s.doc()).toMatchObject({ title: "Again", author: "Deans for Impact" });
+});
+
 test("a filing saved from another screen while the source is open shows in the Reader once it lands", async () => {
   const s = screen();
   s.open();

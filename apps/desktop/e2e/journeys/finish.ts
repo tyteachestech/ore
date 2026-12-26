@@ -219,6 +219,29 @@ journey("finish: a source that gave no exercises says so and what to mark, not t
   }
 });
 
+journey("finish: Just mark done never waits for the AI, and its own button shows the saving (month rehearsal, course M28)", async (page) => {
+  const item = ((await ore("ls")) as { id: string; title: string; status: string }[]).find((i) => i.title === AGENTS)!;
+  type Rigged = { __ORE_SLOW?: Record<string, number> };
+  await openSource(page, AGENTS);
+  await page.evaluate(() => void ((window as unknown as Rigged).__ORE_SLOW = { "key-points": 15000, status: 2000 }));
+  try {
+    await page.getByRole("button", { name: "Finish", exact: true }).click();
+    await page.getByLabel("Skip a part of this source?").fill("the examples");
+    const foot = page.locator(".quiz-foot button");
+    await page.getByRole("button", { name: "Just mark done" }).click();
+    await until("the button he pressed says Saving…, and not the one beside it", async () => (await foot.allInnerTexts()).join() === "Saving…,Skip to questions", 3000);
+    await page.getByText("Source finished").waitFor({ timeout: 8000 });
+    // What he left out is kept for the drafting.
+    const { leave_out } = (await ore("show", item.id)) as { leave_out?: { text: string } };
+    if (leave_out?.text !== "the examples") throw new Error(`left out: ${JSON.stringify(leave_out)}`);
+    await page.getByRole("button", { name: "Done", exact: true }).click();
+    await page.locator("section.quiz").waitFor({ state: "detached" });
+  } finally {
+    await page.evaluate(() => void ((window as unknown as Rigged).__ORE_SLOW = undefined));
+    await ore("status", item.id, item.status);
+  }
+});
+
 async function finishWithNothingDrafted(page: Page) {
   await openSource(page, AGENTS);
   await page.evaluate(() => ((window as unknown as { __ORE_REPLY: Record<string, unknown> }).__ORE_REPLY = { enrich: { item: "x", title: "x", prequestions: [], skills: [], topics: [], topics_created: [], cards: [] } }));
@@ -389,7 +412,7 @@ journey("finish: drafting the cards starts on Done, not after the moment, so clo
 journey("finish: with the tutor open its first question has the room, and the heading he stopped at reads as on the page", async (page) => {
   const more = "This paragraph is long enough to fill a few lines of the page and leave something unread. ".repeat(6);
   await page.getByRole("button", { name: "+ Add" }).click();
-  await page.getByLabel("Link, file path or text").fill(`# Stopped at a number\n\n## 2\\. Selectivity of *memory*\n\n${Array.from({ length: 30 }, (_, i) => `${i + 1} of thirty. ${more}`).join("\n\n")}`);
+  await page.getByLabel("Link, file path or text").fill(`# Stopped at a number\n\n## 2\\. Selectivity of *memory*\n\n${Array.from({ length: 30 }, (_, i) => `${i === 19 ? "## Timing\n\n" : ""}${i + 1} of thirty. ${more}`).join("\n\n")}`);
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("1 of thirty.", { exact: false }).first().hover();
   await page.mouse.wheel(0, 900);
@@ -400,6 +423,13 @@ journey("finish: with the tutor open its first question has the room, and the he
   await page.getByRole("button", { name: "Finish", exact: true }).click();
   await page.getByText("Everything up to “2. Selectivity of memory”, in your own words.").waitFor();
   await until("the tutor makes room", async () => (await tutor.count()) === 0, 3000);
+  // What he highlighted further on, on the iPhone, he has read too: the drafting counts it so.
+  const { id } = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === "Stopped at a number")!;
+  await ore("highlight", id, "--exact", "22 of thirty.", "--intent", "keep");
+  await page.reload();
+  await openSource(page, "Stopped at a number");
+  await page.getByRole("button", { name: "Finish", exact: true }).click();
+  await page.getByText("Everything up to “Timing”, in your own words.").waitFor();
 });
 
 journey("finish: drafting that fails after Done stays in front of “Finished” until he acts on it", async (page) => {

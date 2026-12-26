@@ -236,15 +236,20 @@ export function passageText(md: string, drawn = false): string {
 
 /** A line that is one link and nothing else, in a list or not. */
 const LINK_LINE = /^\s*(?:(?:[-*+]|\d+[.)])\s+)?\[(?:[^\]\n]|\](?!\())*\]\(\S+(?:\s+"[^"]*")?\)\s*$/;
+const HEADING = /^(?:#{1,6}\s|\*\*[^*]+\*\*\s*$)/;
+/** What heads the end of a paper or a wiki page: kept for the record, not read. */
+const RECORD = /^[#*\s\d.]*(?:references|bibliography|(?:works|literature) cited|(?:foot|end)notes|notes and references|acknowledge?ments?)[:.]?[*\s]*$/i;
 /** Whether a finish at `reached` stops partway (D100): more is left than the last few lines (credits, a sign-off).
- *  Lines that are only a link ("Other posts in this series") hold nothing to read, so they don't count. */
+ *  Lines that are only a link ("Other posts in this series"), references, footnotes and thanks hold nothing to read,
+ *  so they don't count. */
 export function stopsPartway(body: string, reached: number): boolean {
-  const from = body.lastIndexOf("\n", reached - 1) + 1;
   // Line by line, and no further than it takes: Finish asks at every draw, of a whole book.
-  for (let at = from, left = 0; at <= body.length; ) {
+  for (let at = 0, left = 0, record = false; at <= body.length; ) {
     const nl = body.indexOf("\n", at);
     const end = nl < 0 ? body.length : nl;
-    if (!LINK_LINE.test(body.slice(at, end))) left += end + 1 - Math.max(at, reached);
+    const line = body.slice(at, end);
+    if (HEADING.test(line)) record = RECORD.test(line);
+    if (end >= reached && !record && !LINK_LINE.test(line) && !/^\[\^[^\]\s]+\]:/.test(line)) left += end + 1 - Math.max(at, reached);
     if (left > 400) return true;
     at = end + 1;
   }

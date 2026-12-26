@@ -166,3 +166,20 @@ test.each([
     }
   }, reached);
 });
+
+// Month rehearsal: his answer was marked against text he had not read.
+test("a partway finish marks his answer on the key points he had read, and one found nowhere", async () => {
+  const [read, unread] = ["Spacing beats cramming.", "Sleep fixes what he learned."];
+  const body = `${read}\n\n${"More of the same to read. ".repeat(30)}\n\n${unread}`;
+  const at = (exact: string) => [{ exact, prefix: "", suffix: "", start: body.indexOf(exact), end: body.indexOf(exact) + exact.length }];
+  const q = { q: "How do you keep what you learn?", after: "Space it out", points: [{ text: "Space it", evidence: at(read) }, { text: "Sleep on it", evidence: at(unread) }, { text: "Keep at it", evidence: [] }] };
+  const doc = { id: "finish-unread-point", title: "Learning", body, skills: [], prequestions: [q] } as unknown as Doc;
+  const ore = (args: string[]) => (args[0] === "scope" ? { prequestions: [q] } : { ...q, ...(args[0] === "check" && { check: { covered: [true, false, true] } }) });
+  await finish(doc, ore, async ({ at, reveals, click }) => {
+    await click("Skip to questions");
+    await click("Check");
+    expect(at.textContent).toContain("You got it");
+    expect([...at.querySelectorAll(".quiz-points li")].map((li) => li.textContent)).toEqual(["Space it", "Keep at itNo passage found"]);
+    expect(reveals.at(-1)?.quotes.map((e) => e.exact)).toEqual([read]);
+  }, read.length);
+});

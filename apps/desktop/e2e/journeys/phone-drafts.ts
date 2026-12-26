@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { readdirSync, readFileSync } from "node:fs";
-import { itemFile, journey, macChanges, pasteInto, phoneReaderReady, phoneSource, tap, TESTING, until, tapFact, phoneTab, skillSheet } from "../harness";
+import { itemFile, journey, macChanges, pasteInto, phoneReaderReady, phoneSource, settled, tap, TESTING, until, tapFact, phoneTab, skillSheet } from "../harness";
 
 const RICH_TEXT = "Spacing in practice\nSpread reviews out\nMix the kinds\nconst gap = days(3);";
 
@@ -137,10 +137,23 @@ journey("phone: a relaunch once Finish has marked the source Done never opens Fi
   await tap(page, page.locator(".action-sheet button").filter({ hasText: "Finish" }));
   await tap(page, page.getByRole("button", { name: "Just mark done" }));
   await page.locator(".quiz-foot button").filter({ hasText: /^Done/ }).waitFor();
+  await settled(page); // Done is in the page's store: sooner, the reload drops it and the source is still To read
   await page.reload();
   await page.getByRole("button", { name: "Start review" }).waitFor(); // he is done with it: Today
   await Bun.sleep(500);
   if (await page.getByPlaceholder("In your own words…").count()) throw new Error("the relaunch opened Finish's Recall for a source already Done");
+  // The list hears of Done before Finish has saved its line, and he leaves in the second of "Source finished": still Today.
+  await phoneSource(page, "A very long title about the neuroscience of habit formation and why cue-routine-reward loops are harder to break than to build");
+  await tap(page, page.getByRole("button", { name: "Source actions" }));
+  await tap(page, page.locator(".action-sheet button").filter({ hasText: "Finish" }));
+  await tap(page, page.getByRole("button", { name: "Skip", exact: true }));
+  await tap(page, page.locator("#quiz-use"));
+  await page.keyboard.type("Plan next week with it");
+  await page.evaluate(() => Object.assign(window, { __ORE_SLOW: { notes: 1500 } }));
+  await tap(page, page.locator(".quiz-foot button").filter({ hasText: /^Done/ }));
+  await page.locator(".quiz-done.moment").waitFor();
+  await page.reload();
+  await page.getByRole("button", { name: "Start review" }).waitFor();
 }, "phone");
 
 journey("phone: Finish's closing card keeps its unsaved line through a failed save and a relaunch; Done recorded drops the recall", async (page) => {

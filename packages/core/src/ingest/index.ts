@@ -10,7 +10,7 @@ import { parseFrontmatter, stringifyFrontmatter } from "../frontmatter.ts";
 import { deviceName, latestRevs, realNow, sha256, subdirs, writeAtomic } from "../fsutil.ts";
 import { isUlid, localDay, nowIso, ulid } from "../ids.ts";
 import { THEIRS_FIRST_MS, importQueued } from "../inbox.ts";
-import { allItems, clearLaterAfterKeep, findItem, ItemMetaSchema, readItemDir, sourceFile, updateItemMeta, writeSource, type Asset, type Item, type ItemMeta, type ItemType, type NewItem } from "../items.ts";
+import { allItems, clearLaterAfterKeep, findItem, ItemMetaSchema, readItemDir, sourceFile, updateItemMeta, wordCount as listedWords, writeSource, type Asset, type Item, type ItemMeta, type ItemType, type NewItem } from "../items.ts";
 import { audiobookWords, type BookAudio } from "../audiobook.ts";
 import { paths, type Library } from "../library.ts";
 import { proseLines } from "../links.ts";
@@ -634,7 +634,9 @@ async function get(url: string, host: string, again = true): Promise<Response> {
           ? `${host} wouldn’t let Ore in (HTTP ${res.status}); it may need a sign-in. Open it in your browser and ${FROM_TAB}, or paste its text here instead.`
           : res.status === 429
             ? `${host} is getting too many requests right now (HTTP 429). Try again in a few minutes, or open it in your browser and ${FROM_TAB}.`
-            : `Couldn’t open that page (HTTP ${res.status} from ${host}). Check the link, or copy the page’s text and paste it here instead.`,
+            : res.status >= 500
+              ? `${host} isn’t working right now (HTTP ${res.status}). Try again later, or copy the page’s text and paste it here instead.`
+              : `Couldn’t open that page (HTTP ${res.status} from ${host}). Check the link, or copy the page’s text and paste it here instead.`,
     );
   }
   return res;
@@ -883,8 +885,11 @@ export async function peekLink(input: string, hops = 0): Promise<Peek | null> {
   // The paper behind its abstract's page is longer than the page.
   if ((await import("./web.ts")).abstractOf(html, at)) return { title: w.title, author: w.author, type: "article" };
   const why = refusal(w.title, w.markdown, host);
+  // A page that is a video with a few lines about it comes in as the video (page.ts).
+  const { embeddedVideo, hasText } = await import("./page.ts");
+  if (why && !hasText(w.markdown) && (w.lessonVideo ?? embeddedVideo(html))) return { title: w.title, author: w.author, type: "youtube" };
   // An episode's page reads as an article here: only its title and author are shown, as for an episode link.
-  return why ? { refused: why } : { title: w.title, author: w.author, words: wordCount(w.markdown), type: "article" };
+  return why ? { refused: why } : { title: w.title, author: w.author, words: listedWords(w.markdown), type: "article" };
 }
 
 /** A reader upgrade can change the extracted text of the very same book. For self-contained

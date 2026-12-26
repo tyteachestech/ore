@@ -137,20 +137,25 @@ export function cardsToRemix(lib: Library, cards: Card[]): string[] {
 }
 
 const words = (s: string) => s.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? [];
-/** The source's name, where the words beside it say it is one: "According to Daniel Kahneman", "Jason Wei et al.". */
-const NAMED = /[Aa]ccording to(?: \p{Lu}[\p{L}'’.-]*)+(?: et al\.?)?|\p{Lu}[\p{L}'’-]*(?: \p{Lu}[\p{L}'’.-]*)* et al\.?/u;
-const runs = (s: string, n: number) => new Set(s.split(NAMED).flatMap((part) => {
-  const w = words(part);
+const NAME = "\\p{Lu}[\\p{L}'’.-]*(?: (?:(?:for|of|and) )?\\p{Lu}[\\p{L}'’.-]*)*";
+/** A source's name, where the words beside it say it is one: "According to Daniel Kahneman", "Going by Deans for
+ *  Impact", "Jason Wei et al.", "Czyż and colleagues'". */
+const NAMED = new RegExp(`(?:[Aa]ccording to|[Gg]oing by|[Ff]ollowing|\\b[Bb]y) ${NAME}(?: et al\\.?| and colleagues['’]?)?|${NAME} (?:et al\\.?|and colleagues['’]?)`, "u");
+/** Where one sentence, or what leads up to a question ("…, what would you do?"), ends. */
+const STOP = /[.;:?!…—()]+(?=\s|$)|,(?= (?:what|how|why|which|who|when|where)\b)/iu;
+const runs = (s: string, n: number) => new Set(s.split(NAMED).flatMap((part) => part.split(STOP)).flatMap((clause) => {
+  const w = words(clause);
   return w.slice(0, Math.max(0, w.length - n + 1)).map((_, i) => w.slice(i, i + n).join(" "));
 }));
 
-/** A run of 5 or more words the variant's question shares with the original question or answer,
- *  or null. Catches the commonest failure: the original sentence with a new first line. The source's name doesn't
- *  count, since the version keeps it. */
+/** A run of 5 or more words the variant's question shares with the original question or answer (or the whole of a
+ *  question in shorter pieces), or null. Catches the commonest failure: the original sentence with a new first line.
+ *  The source's name doesn't count, since the version keeps it. */
 export function sharedRun(question: string, original: { question: string; answer: string }, n = 5): string | null {
   const theirs = new Set([...runs(original.question, n), ...runs(original.answer, n)]);
   for (const r of runs(question, n)) if (theirs.has(r)) return r;
-  return null;
+  const all = words(question).join(" ");
+  return all === words(original.question).join(" ") ? all : null;
 }
 
 const WriterOutput = z.strictObject({

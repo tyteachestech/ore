@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { copyFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { Page } from "playwright";
-import { AGENTS, FIXTURES, highlightMenu, hold, itemFile, journey, LIB, openSource, ore, pointAt, release, reveal, select, settled, TESTING, textFile, until } from "../harness";
+import { AGENTS, fadedEdges, FIXTURES, highlightMenu, hold, itemFile, journey, LIB, openSource, ore, pointAt, release, reveal, select, settled, TESTING, textFile, until } from "../harness";
 
 // F129
 journey("highlight popup: on a recording, each type's name stays on one line, and Play from here is on the highlight's right-click menu", async (page) => {
@@ -198,12 +198,18 @@ journey("a lesson's transcript in its own box: it opens where he left it, its fo
     return `${line?.textContent?.match(/Sentence \d+/)?.[0]}, page at ${Math.round(document.querySelector(".reader-scroll")!.scrollTop / 100)}`;
   });
   const frame = Bun.serve({ port: 0, fetch: () => new Response() });
-  const fades = () => box.evaluate((el) => { const m = getComputedStyle(el).maskImage; return m === "none" ? m : getComputedStyle(el).getPropertyValue("--more-r"); });
   try {
     await page.reload();
     await openSource(page, "A lesson with a talk");
     await box.waitFor();
-    await until("its foot fades: there is more", async () => (await fades()) === "32px");
+    // Past its middle too, up to its last line (month rehearsal, course M29).
+    for (const [part, fades] of [[0.7, true], [1, false], [0, true]] as const) {
+      await box.evaluate((el, part) => { el.scrollTop = (el.scrollHeight - el.clientHeight) * part; }, part);
+      await until(`${part * 100}% down the transcript, its foot ${fades ? "fades" : "is whole"}`, async () => (await fadedEdges(page, box)).includes("bottom") === fades);
+      // The talk read in its box is read: "min left" on Home stood still until the page itself moved (month rehearsal, course M33).
+      const read = () => page.evaluate((id) => Number(localStorage.getItem(`ore.pos.${id}`)), made.id);
+      if (part === 1) await until("the talk read to its end counts as read", async () => (await read()) > 0.3).catch(async () => { throw new Error(`the talk is read to its end, and he is ${await read()} of the way`); });
+    }
     // The Key point on the third sentence: its mark goes as the box scrolls it away.
     const text = page.locator(".reader-scroll");
     await text.evaluate((el) => { el.scrollTop = 200; });
@@ -216,10 +222,33 @@ journey("a lesson's transcript in its own box: it opens where he left it, its fo
       return m ? Math.round(m.top + m.height / 2 - p.top) : null;
     });
     await until("the mark moved with its sentence", async () => { const d = await off(); return d !== null && d > 0 && d < 30; });
+    // Its open popup and the edges to drag go with it too, and the edges not past the box: they stood where it had been,
+    // over other words (month rehearsal, course M34).
+    await page.locator(".mark-icon.card").first().click();
+    await page.locator(".grab-edge").first().waitFor();
+    const from = () => page.evaluate(() => {
+      const top = (el: Element) => el.getBoundingClientRect().top;
+      const line = top([...document.querySelectorAll(".vc-transcript p")].find((x) => x.textContent?.includes("Sentence 3 of"))!);
+      return [".popup", ".grab-edge.start", ".grab-edge.end"].map((q) => Math.round(top(document.querySelector(q)!) - line)).join(" ");
+    });
+    const stood = await from();
+    await page.waitForTimeout(500); // the page has come to rest on it
+    const edge = (await box.boundingBox())!;
+    const was = await box.evaluate((el) => el.scrollTop);
+    await page.mouse.move(edge.x + 40, edge.y + 60); // in the margin, clear of the popup
+    await page.mouse.wheel(0, 30);
+    await until("the box scrolled under the open popup", async () => (await box.evaluate((el) => el.scrollTop)) > was);
+    await page.waitForTimeout(200);
+    if ((await from()) !== stood) throw new Error(`the popup and the edges stood ${stood} px from their sentence, and ${await from()} px once the transcript scrolled`);
+    await page.mouse.wheel(0, 300);
+    await until("the edges are gone with their sentence", async () => !(await page.locator(".grab-edge").first().isVisible()));
+    await page.keyboard.press("Escape");
+    await page.mouse.wheel(0, -300);
     // He reads on in the box, and comes back to the same sentence, the page where it was.
     for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 120); await page.waitForTimeout(60); }
     await until("the mark went with its sentence", async () => (await off()) === null);
     await page.waitForTimeout(500);
+    if (await page.locator(".back-current").count()) throw new Error("Back to current shows over a talk never played");
     const left = await at();
     // A highlight he looks up from Collected is not where he was in the talk.
     await page.getByRole("tab", { name: /Collected/ }).click();
@@ -239,6 +268,19 @@ journey("a lesson's transcript in its own box: it opens where he left it, its fo
     await player("infoDelivery", { currentTime: 301, playerState: 2 });
     // The box moved on by the speaker, not by him: the page still opens where he left it.
     await box.evaluate((el) => { el.scrollTop += 900; });
+    // He scrolls past the words said: the way back up to them stands whole, on one line at the box's foot, on the iPhone's
+    // width too (month rehearsal, course M35).
+    const spot = (await box.boundingBox())!;
+    await page.mouse.move(spot.x + 300, spot.y + 60);
+    await page.mouse.wheel(0, -100);
+    await page.locator(".vc-foot .back-current.up").waitFor();
+    const pill = await page.locator(".vc-foot").evaluate((foot) => {
+      foot.style.width = "330px";
+      const at = foot.firstElementChild!.getBoundingClientRect(), [f, words] = [foot.getBoundingClientRect(), document.createRange()];
+      words.selectNodeContents(foot.firstElementChild!.lastChild!);
+      return { lines: words.getClientRects().length, off: Math.round(at.left + at.width / 2 - f.left - f.width / 2), under: Math.round(at.bottom - f.bottom) };
+    });
+    if (pill.lines !== 1 || pill.off || pill.under > 0) throw new Error(`Back to current stands wrong: ${JSON.stringify(pill)}`);
     await text.evaluate((el) => { el.scrollTop = 240; });
     await page.waitForTimeout(500);
     await page.getByRole("button", { name: /^All sources/ }).click();

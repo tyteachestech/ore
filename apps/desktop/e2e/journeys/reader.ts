@@ -1,8 +1,8 @@
 import { join } from "node:path";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { atRest, AGENTS, awayAndBack, BRIDGE, hold, isHeld, journey, LIB, loaded, openSource, ore, release, select, settled, TESTING, until, longPassages, textFile } from "../harness";
-import { type Page } from "playwright";
+import { atRest, fadedEdges, AGENTS, awayAndBack, BRIDGE, hold, isHeld, itemFile, journey, LIB, loaded, openSource, ore, release, select, settled, TESTING, until, longPassages, textFile } from "../harness";
+import { type Locator, type Page } from "playwright";
 
 journey("reader width: a recording's transcript keeps about the column an article gets in a narrow pane (D207)", async (page) => {
   await page.setViewportSize({ width: 1180, height: 800 });
@@ -950,6 +950,19 @@ journey("reader: a chapter's recall ends with Done and Back to the source as wel
     await until("the feedback came", async () => !(await isHeld(page, "recall")));
     await page.waitForTimeout(300);
     if (await page.locator(".chapter-fb").count()) throw new Error("feedback that came after he closed its panel opened it again");
+    // Opened another day, it is still there to read, until he dismisses it (month rehearsal, mind M38).
+    const md = itemFile(LIB, "a-book-in-two-chapters", "doc.md");
+    const feedback = JSON.stringify({ feedback: "Yesterday's reply.", missed: [], ai: { vendor: "claude", model: "m", prompt_version: "1", at: "2026-01-01T00:00:00Z" } });
+    writeFileSync(md, readFileSync(md, "utf8").replace(/^( +)at: .*$/m, (at, pad) => `${at}\n${pad}feedback: ${feedback}`)); // the journeys' AI saves nothing
+    await page.reload();
+    await openSource(page, "A book in two chapters");
+    await page.getByText("Yesterday's reply.").waitFor();
+    await page.getByRole("button", { name: "Dismiss the feedback" }).click();
+    await page.reload();
+    await openSource(page, "A book in two chapters");
+    await page.locator(".reader-scroll[data-whole]").waitFor();
+    await page.waitForTimeout(500);
+    if (await page.locator(".chapter-fb").count()) throw new Error("the feedback he dismissed is back");
   } finally {
     await ore("archive", made.id).catch(() => {});
   }
@@ -1709,23 +1722,17 @@ journey("Reader: a formula, a line of code and a table wider than the column fad
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("That is all.").waitFor();
   const formula = page.locator(".doc .katex-display");
-  // How far the fade reaches in from each side, as painted.
-  const fades = (at: number) => formula.nth(at).evaluate((el) => {
-    const s = getComputedStyle(el);
-    return s.maskImage === "none" ? "none" : `${parseFloat(s.getPropertyValue("--more-l"))} ${parseFloat(s.getPropertyValue("--more-r"))}`;
-  });
-  await until("the long formula fades on the right", async () => (await fades(0)) === "0 32");
-  if (process.env.ORE_E2E_SHOT) await page.screenshot({ path: process.env.ORE_E2E_SHOT });
-  if ((await fades(1)) !== "none") throw new Error(`a formula that fits is faded: ${await fades(1)}`);
-  await formula.first().evaluate((el) => { el.scrollLeft = el.scrollWidth; });
-  await until("at its end it fades on the left alone", async () => (await fades(0)) === "32 0");
-  // A long line of code read as a whole, wrong one too (course M21), and its language's name lay over it (M26).
-  const code = await page.locator(".doc pre.code-block").evaluate((el) => {
-    const [line, name] = [getComputedStyle(el.querySelector("code")!), getComputedStyle(el, "::after")];
-    return { mask: line.maskImage, right: line.getPropertyValue("--more-r"), nameEnds: parseFloat(name.top) + parseFloat(name.height) };
-  });
-  if (code.mask === "none" || code.right !== "32px") throw new Error(`a line of code wider than its box isn't faded: ${JSON.stringify(code)}`);
-  if (code.nameEnds > 0) throw new Error(`the language's name lies ${code.nameEnds}px into the code's box`);
+  const scrollTo = (box: Locator, part: number) => box.evaluate((el, part) => { el.scrollLeft = (el.scrollWidth - el.clientWidth) * part; }, part);
+  const code = page.locator(".doc pre.code-block > code");
+  // Past the middle too: the right edge was cut clean there, 90 px of code still to come (month rehearsal, course M29).
+  for (const box of [formula.first(), code]) for (const [part, fades] of [[0, "right"], [0.7, "left right"], [1, "left"]] as const) {
+    await scrollTo(box, part);
+    await until(`${part * 100}% along, it fades on the ${fades}`, async () => (await fadedEdges(page, box)) === fades);
+  }
+  if ((await fadedEdges(page, formula.nth(1))) !== "none") throw new Error("a formula that fits is faded");
+  // The language's name lay over a long line of code (course M26).
+  const nameEnds = await page.locator(".doc pre.code-block").evaluate((el) => { const name = getComputedStyle(el, "::after"); return parseFloat(name.top) + parseFloat(name.height); });
+  if (nameEnds > 0) throw new Error(`the language's name lies ${nameEnds}px into the code's box`);
   // A highlight's tint is as wide as its formula, and its number stays at the edge: the number was drawn over the formula.
   const clear = await formula.nth(1).evaluate((el) => {
     el.querySelector(".katex")!.setAttribute("data-tint", "hl-keep");
@@ -1735,12 +1742,10 @@ journey("Reader: a formula, a line of code and a table wider than the column fad
   if (!(clear > 20)) throw new Error(`the number of a highlighted formula stands ${clear}px after it`);
   // A wide table fades until its last column shows: it was unseen.
   const table = page.locator(".doc table");
-  const fade = (at: number) => table.nth(at).evaluate((el) => {
-    const s = getComputedStyle(el);
-    return s.maskImage === "none" ? "none" : parseFloat(s.getPropertyValue("--more-r"));
-  });
-  await until("the wide table fades on the right", async () => (await fade(0)) === 32);
-  if ((await fade(1)) !== "none") throw new Error("a table that fits is faded");
-  await table.first().evaluate((el) => { el.scrollLeft = el.scrollWidth; });
-  await until("at its last column it doesn't", async () => (await fade(0)) === 0);
+  for (const [part, fades] of [[0, "right"], [0.7, "right"], [1, "none"]] as const) {
+    await table.first().evaluate((el, part) => { el.scrollLeft = (el.scrollWidth - el.clientWidth) * part; }, part);
+    await until(`the wide table ${part * 100}% along, its faded edge: ${fades}`, async () => (await fadedEdges(page, table.first())) === fades);
+  }
+  await page.locator(".toast").waitFor({ state: "detached" }); // it lies by the narrow table's foot
+  if ((await fadedEdges(page, table.nth(1))) !== "none") throw new Error("a table that fits is faded");
 });

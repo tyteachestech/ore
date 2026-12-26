@@ -163,10 +163,13 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
   // No idea covers nothing, so there is nothing to ask the AI (F2315).
   const noIdea = q?.after === "no idea";
   const cov = q?.check?.covered ?? (noIdea ? q?.points?.map(() => false) : undefined);
-  // Passages for the checked question: missed points first once the marks are in (D54, D55).
+  // Passages for the checked question: missed points first once the marks are in (D54, D55). A point found only past
+  // where he stopped is no miss of his: it stays in the saved key, for a later finish.
   const order = useMemo(() => {
     if (!q?.points) return [];
-    const idx = q.points.map((_, i) => i);
+    const all = q.points.map((_, i) => i);
+    const read = all.filter((i) => !partway || !q.points![i]!.evidence.length || q.points![i]!.evidence.some((e) => e.start < reached!));
+    const idx = read.length ? read : all;
     const covered = q.check?.covered;
     return covered ? [...idx.filter((i) => !covered[i]), ...idx.filter((i) => covered[i])] : idx;
   }, [q?.points, q?.check?.covered]);
@@ -230,8 +233,9 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
   const goOn = useRef(() => {});
   const stuck = useLate(busy && step === 0 && scoped, OVER_MS);
   /** D100: before the questions, leave out the ones past where he stopped or that his note rules out
-   *  (that needs the key points, being found meanwhile). Returns how many questions are left. */
-  async function applyScope(): Promise<number | null> {
+   *  (that needs the key points, being found meanwhile). Returns how many questions are left. `quiz` false: none will be
+   *  asked, so where he stopped and his words are only saved, for the drafting, and nothing waits for the AI. */
+  async function applyScope(quiz = true): Promise<number | null> {
     if (!scoped) return n;
     const args = [doc.id, ...(partway ? [opt("reached", String(reached))] : []), ...(leave.trim() ? [opt("leave-out", leave.trim())] : [])];
     const job = `scope-${doc.id}`;
@@ -242,7 +246,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
     const goingOn = new Promise<null>((go) => (goOn.current = () => ((on = true), go(null))));
     let r: { prequestions: Prequestion[] };
     try {
-      r = await Promise.race([goingOn, (pointsRun.current ?? Promise.resolve()).then(() => (on ? null : oreJob<typeof r>(job, null, "scope", ...args)))])
+      r = (quiz ? await Promise.race([goingOn, (pointsRun.current ?? Promise.resolve()).then(() => (on ? null : oreJob<typeof r>(job, null, "scope", ...args)))]) : null)
         ?? (await cancelOre(job), await ore<typeof r>("scope", ...args, "--no-ai"));
     } catch (e) {
       // His recall and note stay; Continue tries again.
@@ -347,10 +351,12 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
   }
 
   /** "Just mark done": straight to the closing card; its Done drafts the cards. */
+  const [skipping, setSkipping] = useState(false);
   async function skipQuiz() {
     setBusy(true);
+    setSkipping(true);
     try {
-      const left = await applyScope();
+      const left = await applyScope(false);
       if (left === null) return;
       await markDone();
       onMarked?.(true);
@@ -359,6 +365,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
       notify(errorText(e), "error");
     } finally {
       setBusy(false);
+      setSkipping(false);
     }
   }
 
@@ -463,8 +470,8 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
   });
 
   const segments = [0, ...shown.map((_, k) => k + 1)].map((s) => (s < step || (s === step && isChecked) ? "done" : s === step ? "now" : ""));
-  const got = cov?.filter(Boolean).length ?? 0;
-  const verdict = !cov ? null : got === cov.length ? "yes" : got > 0 ? "part" : "no";
+  const got = order.filter((i) => cov?.[i]).length;
+  const verdict = !cov ? null : got === order.length ? "yes" : got > 0 ? "part" : "no";
   // The AI step failed (its error shows below): stop saying it is still working.
   const why = q?.points ? checkErrors[qi] : pointsError;
   const failed = !verdict && !!why;
@@ -499,12 +506,12 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
               <button className="quiz-ghost" onClick={() => goOn.current()}>Go on</button>
             ) : (!recall.trim() || recallFailed) && (
               <button className="quiz-ghost" onClick={() => void skipQuiz()} disabled={busy}>
-                {recall.trim() ? "Mark done without saving" : "Just mark done"}
+                {skipping ? <Working label="Saving…" /> : recall.trim() ? "Mark done without saving" : "Just mark done"}
               </button>
             )}
             <Hint text={recall.trim() ? "Save to your source note and continue" : "Skip the recall"} keys="finish" side="top">
               <button className="pill-btn quiz-go" onClick={primary} disabled={busy}>
-                {busy ? <Working label={leave.trim() ? "Leaving that out…" : scoped && finding ? "Finding the key points…" : "Saving…"} /> : recall.trim() ? "Continue" : n ? "Skip to questions" : "Skip"}
+                {busy && !skipping ? <Working label={leave.trim() ? "Leaving that out…" : scoped && finding ? "Finding the key points…" : "Saving…"} /> : recall.trim() ? "Continue" : n ? "Skip to questions" : "Skip"}
               </button>
             </Hint>
           </div>
@@ -573,7 +580,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
                 {verdict === "yes"
                   ? "Every key point is in your answer."
                   : verdict === "part"
-                    ? `${cov!.length - got === 1 ? "One point is" : "A few points are"} worth a second look.`
+                    ? `${order.length - got === 1 ? "One point is" : "A few points are"} worth a second look.`
                     : verdict === "no"
                       ? "Step through the passages below."
                       : failed && PHONE

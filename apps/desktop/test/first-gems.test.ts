@@ -15,5 +15,5 @@ test("nothing near yet, or a gem cut: the cut count and the level, as before", (
   expect(levelWords({ ...week1, ready: 0 })).toBe("Level 0 · 5 gems to level 1");
   expect(gemCount({ ...week1, solid: 1 })).toEqual({ kind: "cut", n: 1 });
   expect(levelWords({ ...week1, solid: 1 })).toBe("Level 0 · 4 gems to level 1");
-  expect(levelWords({ solid: 9, ready: 3, level: 1, next_level_at: 20 })).toBe("Level 1 · 4 since level 1");
+  expect(levelWords({ solid: 9, ready: 3, level: 1, next_level_at: 20 })).toBe("Level 1 · 4 gems since level 1");
 });

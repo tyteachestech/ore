@@ -173,6 +173,14 @@ describe("card remixing (D66)", () => {
     expect(sharedRun("A producer trusts the calmest voice. According to Elizabeth Loftus's research, what is wrong here?", loftus)).toBeNull();
     expect(sharedRun("Your routes grow. What would Jason Wei et al. call this?", { question: "What do Jason Wei et al. call this kind of generalization?", answer: "Length" })).toBeNull();
     expect(sharedRun("According to Elizabeth Loftus, how would you settle it?", loftus)).toBe("how would you settle it");
+    // Month rehearsal: any wording of whose idea it is, and words either side of a full stop.
+    const said = (question: string, theirs: string) => sharedRun(question, { question: theirs, answer: "" });
+    expect(said("Going by Deans for Impact, what would you try?", "Going by Deans for Impact, why ask first?")).toBeNull();
+    expect(said("By Dan Gilbert's argument, what will they feel?", "What, by Dan Gilbert's argument, what fades?")).toBeNull();
+    expect(said("In Czyż and colleagues' meta-analysis, who gained?", "What did tests in Czyż and colleagues' meta-analysis show?")).toBeNull();
+    expect(said("You try something new. How would you check?", "You learn something new. How would you begin?")).toBeNull();
+    // The same question in pieces too short to share a run is still the same question.
+    expect(said("You nap early. What fades?", "You nap early: what fades?")).toBe("you nap early what fades");
     // Other capitals are the question's own words: a copy of it is still one.
     const war = { question: "In World War Two the allies won by what?", answer: "" };
     expect(sharedRun(war.question, war)).toBe("in world war two the");
