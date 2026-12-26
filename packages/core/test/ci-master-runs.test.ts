@@ -12,7 +12,8 @@ test("a master run of the bench is in a group of its own; the tests' share one, 
   const whenPr = "${{ github.event_name == 'pull_request' }}";
   // A PR's runs share its number: the next push replaces them.
   expect(read("bench")).toEqual({ group: "bench-${{ github.event.pull_request.number || github.sha }}", "cancel-in-progress": whenPr });
-  expect(read("test")).toEqual({ group: "test-${{ github.event.pull_request.number || 'master' }}", "cancel-in-progress": whenPr });
+  // A run started again by hand is alone, so an old one can't take the newest's place in line.
+  expect(read("test")).toEqual({ group: "test-${{ github.event.pull_request.number || (github.run_attempt > 1 && github.sha) || 'master' }}", "cancel-in-progress": whenPr });
 });
 
 // 18 of 63 merged PRs left their last run going, up to 19 machines each, with other PRs waiting in line (2026-12-25).
