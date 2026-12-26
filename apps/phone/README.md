@@ -26,6 +26,6 @@ bun run phone:install --status       # reads the build number from a paired phon
 
 The bare installer refuses. The local build updates the generated Xcode project when its inputs change. Its build number is the checkout’s commit count, which different branches can share. A number alone cannot identify a rollback copy. Local packaging needs Xcode, CocoaPods and the paid Apple team for iCloud signing (`bundle.iOS.developmentTeam` in `tauri.conf.json`).
 
-After a bundle ID change, move the old generated `src-tauri/gen/apple` project aside before regenerating it (D104). Each build copies the icons from `src-tauri/icons/ios/` into the Xcode project. `apps/desktop/scripts/app-icon.ts` draws those files.
+After a bundle ID change, `bun run phone:install` replaces the old generated `src-tauri/gen/apple` project by itself (D104); running `ios:init` by hand, delete it first. Each build copies the icons from `src-tauri/icons/ios/` into the Xcode project. `apps/desktop/scripts/app-icon.ts` draws those files.
 
 In a browser at iPhone size: `cd apps/desktop && ORE_PHONE=1 ORE_PHONE_LIBRARY=/tmp/ore-mock bunx vite`.

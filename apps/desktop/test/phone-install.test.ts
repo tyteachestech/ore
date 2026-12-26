@@ -1,7 +1,10 @@
 // `bun run phone:install` (apps/phone/scripts/install.ts). Retro 2026-11-15: a stale Xcode project broke a phone
 // build, and version 0.1.0 never said which build the phone ran.
 import { expect, test } from "bun:test";
-import { describe as say, inputsStamp, mode, pickIphone } from "../../phone/scripts/install";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { clearProject, describe as say, inputsStamp, mode, pickIphone } from "../../phone/scripts/install";
 
 test("the Xcode project is rewritten when a Swift file is added or what ios:init reads changes", () => {
   const files: Record<string, string> = { "scripts/share-target.ts": "a", "src-tauri/Entitlements.ios.plist": "b", "src-tauri/tauri.conf.json": "c", "src-tauri/Cargo.toml": "d", "package.json": "e" };
@@ -39,4 +42,18 @@ test("an install is asked for by name, and the bare command still refuses", () =
   expect(mode(["--install"])).toBe("install");
   expect(() => mode([])).toThrow("--install");
   expect(() => mode(["--install", "--status"])).toThrow();
+});
+
+test("a rewritten Xcode project leaves no old copy behind, and takes the ones earlier installs left", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ore-gen-"));
+  const gen = join(dir, "apple");
+  for (const d of ["apple", "apple-old-1794958562116", "apple-old-1797882163617", "schemas"]) {
+    mkdirSync(join(dir, d, "build"), { recursive: true });
+    writeFileSync(join(dir, d, "build/x"), "x");
+  }
+  clearProject(gen);
+  expect(readdirSync(dir)).toEqual(["schemas"]);
+  expect(existsSync(join(dir, "schemas/build/x"))).toBe(true);
+  clearProject(gen); // the next run finds nothing to clear
+  expect(readdirSync(dir)).toEqual(["schemas"]);
 });
