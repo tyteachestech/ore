@@ -1,5 +1,5 @@
 import { Article, Book, BookOpenText, Check, Compass, GraduationCap, Headphones, PlayCircle, Scroll, Sparkle } from "./icons";
-import { forwardRef, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { ICON } from "./Collected";
 import { Hint } from "./Hint";
@@ -73,7 +73,8 @@ export const Explain = forwardRef<HTMLDivElement, ExplainProps>(function Explain
   const looked = p.dict ? entry(p.dict) : null;
   const again = againText(p.again);
 
-  useEffect(() => {
+  // With the change that shows it: drawn first, an Esc could close it and the focus it then took went with it.
+  useLayoutEffect(() => {
     rootRef.current?.focus({ preventScroll: true });
   }, [!!learn]);
 
