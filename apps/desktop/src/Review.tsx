@@ -238,7 +238,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   const lastTap = useRef({ at: -Infinity, x: 0, y: 0 });
   const oneTap = PHONE ? (e: React.MouseEvent) => {
     const was = lastTap.current, now = (lastTap.current = { at: performance.now(), x: e.clientX, y: e.clientY });
-    if (now.at - was.at < 350 && swappedAt.current > was.at && Math.hypot(now.x - was.x, now.y - was.y) < 44) e.stopPropagation();
+    if (now.at - was.at < 350 && swappedAt.current > was.at && Math.hypot(now.x - was.x, now.y - was.y) < 44) (e.preventDefault(), e.stopPropagation());
   } : undefined;
   const lastKey = useRef("");
   const field = useRef<HTMLTextAreaElement>(null);

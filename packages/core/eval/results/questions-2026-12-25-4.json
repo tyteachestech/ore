@@ -1,0 +1,316 @@
+{
+  "eval": "questions",
+  "date": "2026-12-25T19:02:48.005Z",
+  "set": "62908c3e",
+  "prompt": "enrich@17",
+  "runs": [
+    {
+      "vendor": "claude",
+      "model": "claude-sonnet-5-5",
+      "prompt_version": "enrich@17",
+      "judge": "opus",
+      "all": {
+        "passed": "12/15",
+        "rate": 0.8,
+        "ci95": [
+          0.5481406466534955,
+          0.9295257935638959
+        ]
+      },
+      "prequestions": {
+        "passed": "6/6",
+        "rate": 1,
+        "ci95": [
+          0.6096569663469354,
+          0.9999999999999999
+        ]
+      },
+      "cards": {
+        "passed": "6/9",
+        "rate": 0.6666666666666666,
+        "ci95": [
+          0.35419734749908977,
+          0.879418401317257
+        ]
+      },
+      "by_check": {
+        "rubric_fits": 2,
+        "no_giveaway": 1
+      },
+      "plan_failed": [],
+      "errors": 4,
+      "wall_s": 106.9,
+      "cost_usd": 0.3984936,
+      "judge_cost_usd": 0.1318468,
+      "input_tokens": 269181,
+      "output_tokens": 11876,
+      "cases": [
+        {
+          "id": "notes-graveyard",
+          "questions": [
+            {
+              "n": 1,
+              "kind": "prequestion",
+              "question": "Why might saving and highlighting lots of material leave you remembering very little of it?",
+              "case": "notes-graveyard",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 2,
+              "kind": "prequestion",
+              "question": "How should you spend the few minutes right after finishing an article so the idea sticks?",
+              "case": "notes-graveyard",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 3,
+              "kind": "prequestion",
+              "question": "What makes a large archive of unread notes a cost rather than an asset?",
+              "case": "notes-graveyard",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 1,
+              "kind": "prompt",
+              "question": "According to Natarajan, why can saving and highlighting lots of material leave you remembering very little of it?",
+              "answer": "Collecting takes almost no thought, yet it gives a feeling of completion. Text in front of you feels familiar, and familiarity is mistaken for knowing (the fluency illusion). Rereading highlights strengthens that feeling without strengthening the memory, so when you close the notes very little comes back.",
+              "rubric": [
+                "Collecting or highlighting takes little thought, yet feels like progress",
+                "Familiarity is mistaken for knowing (fluency illusion)",
+                "Rereading strengthens the feeling, not the memory"
+              ],
+              "from": "prequestion",
+              "case": "notes-graveyard",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 2,
+              "kind": "prompt",
+              "question": "You've just finished reading a long report for your work. According to Natarajan, what should you do right afterward so its ideas stick?",
+              "answer": "Close it and write three sentences from memory: the main claim, why it might be true, and where you would use it. Only then check against the report to see what you got wrong. This is retrieval practice, which makes the idea easier to find later, and the mistakes show what to revisit.",
+              "rubric": [
+                "Close the material and write from memory, not rereading",
+                "Cover the main claim, why it might be true, and where you would use it",
+                "Check afterward to find what you got wrong",
+                "Tying it to a use in your own work gives the idea somewhere to live"
+              ],
+              "from": "prequestion",
+              "case": "notes-graveyard",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 3,
+              "kind": "prompt",
+              "question": "According to Natarajan, why does a large archive of unread notes act as a cost rather than an asset?",
+              "answer": "It grows faster than anyone can read it, and each saved item is a promise to your future self. The pile feels like debt, so people avoid the place it is kept. Natarajan says carrying thousands of dead notes costs attention daily, while re-searching a fact costs a minute. Notes still belong in a searchable system for reference material; her argument is only that they are a poor way to learn ideas.",
+              "rubric": [
+                "Collections grow faster than they can be read",
+                "Each saved item is a promise that piles up like debt, leading to avoidance",
+                "Carrying dead notes costs attention daily, more than re-looking things up",
+                "Reference material still belongs in a searchable system"
+              ],
+              "from": "prequestion",
+              "case": "notes-graveyard",
+              "failed": [
+                "rubric_fits"
+              ],
+              "why": "rubric_fits: the point that reference material still belongs in a searchable system is a caveat, not a reason the archive is a cost, so the question doesn't ask for it."
+            }
+          ],
+          "plan_failed": [],
+          "ms": 39159,
+          "usage": {
+            "input_tokens": 75556,
+            "output_tokens": 3871,
+            "cost_usd": 0.09519830000000001
+          },
+          "judge_usage": {
+            "input_tokens": 12496,
+            "output_tokens": 1167,
+            "cost_usd": 0.0578266
+          },
+          "prompt_version": "enrich@17",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "id": "sourdough",
+          "questions": [],
+          "plan_failed": [],
+          "ms": 46947,
+          "usage": {
+            "input_tokens": 22764,
+            "output_tokens": 711,
+            "cost_usd": 0.0209692
+          },
+          "error": "claude returned invalid enrich output twice: Ask one thing: \"In bread making, what must dough be able to do with the gas yeast produces, and what happens if it can't?\" joins two questions. Keep the more central one; the other can be a key point only if the question asks for it."
+        },
+        {
+          "id": "feedback-talk",
+          "questions": [],
+          "plan_failed": [],
+          "ms": 38796,
+          "usage": {
+            "input_tokens": 22374,
+            "output_tokens": 502,
+            "cost_usd": 0.0174128
+          },
+          "error": "claude returned invalid enrich output twice: every key point needs a draft (annotation or also): 01MAQ981KE78MY54G08DX9S535"
+        },
+        {
+          "id": "spaced-repetition-wiki",
+          "questions": [],
+          "plan_failed": [],
+          "ms": 48705,
+          "usage": {
+            "input_tokens": 39048,
+            "output_tokens": 535,
+            "cost_usd": 0.0845987
+          },
+          "error": "claude returned invalid enrich output twice: Ask one thing: \"In spaced repetition, what would you predict about a schedule's benefit when every review is answered with almost no effort, and why?\" joins two questions. Keep the more central one; the other can be a key point only if the question asks for it."
+        },
+        {
+          "id": "python-classes",
+          "questions": [],
+          "plan_failed": [],
+          "ms": 39784,
+          "usage": {
+            "input_tokens": 35248,
+            "output_tokens": 686,
+            "cost_usd": 0.0710335
+          },
+          "error": "claude returned invalid enrich output twice: The key point \"Names that the list is a class variable, a single object shared by all instances\" asks for an example the question doesn't ask for: widen the question to ask for one, or drop the point."
+        },
+        {
+          "id": "git-undo",
+          "questions": [
+            {
+              "n": 1,
+              "kind": "prequestion",
+              "question": "Why might undoing a mistaken commit need a different approach on a branch teammates have already pulled than on one only you have?",
+              "case": "git-undo",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 2,
+              "kind": "prequestion",
+              "question": "What determines whether a Git undo command can lose your work?",
+              "case": "git-undo",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 3,
+              "kind": "prequestion",
+              "question": "If you amend or hard-reset a commit and it seems to vanish, how might you still get it back?",
+              "case": "git-undo",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 1,
+              "kind": "prompt",
+              "question": "In Git, why should you undo a bad commit differently on a branch teammates have already pulled than on a local-only branch?",
+              "answer": "Resetting moves the branch itself, so anyone who already has the old commits holds a history that disagrees with yours, and their next push or pull must reconcile the two. On a shared branch, use git revert instead: it adds a new commit that does the exact opposite of the bad one, so history only grows and nobody's copy is contradicted.",
+              "rubric": [
+                "A reset moves the branch, leaving teammates with a history that conflicts with yours",
+                "Revert adds an inverse commit rather than removing anything",
+                "History only grows, so nobody's copy is contradicted"
+              ],
+              "from": "prequestion",
+              "case": "git-undo",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 2,
+              "kind": "prompt",
+              "question": "In Git, what decides whether an undo command can permanently lose your work?",
+              "answer": "Whether Git ever saved the change. Edits that were never committed (for example discarded with git restore <file>) are gone for good, since Git never stored them. Changes that were committed stay recoverable: amend and reset leave the old commits behind, and --hard only removes changes from the index and working tree. The modes differ only in where stepped-over changes end up: --soft keeps them in the index, --mixed in the working tree, --hard in neither.",
+              "rubric": [
+                "Uncommitted, never-saved edits can be lost for real, such as with git restore <file>",
+                "Committed work is generally recoverable because Git keeps the commits",
+                "Reset modes differ in where the changes land: index, working tree, or neither for --hard"
+              ],
+              "from": "prequestion",
+              "case": "git-undo",
+              "failed": [
+                "rubric_fits"
+              ],
+              "why": "rubric_fits: the reset-modes point (where changes land) isn't what the question asks, which is what decides whether work can be lost."
+            },
+            {
+              "n": 3,
+              "kind": "prompt",
+              "question": "In Git, how can you get back a commit that seems to have vanished after an amend or a hard reset?",
+              "answer": "Every HEAD move is recorded in the reflog. Run git reflog, find the entry for the lost commit, and move back to it, for example with git reset --hard HEAD@{1}. The reflog is local and not permanent, so this only works on the same machine and before old entries are cleaned up.",
+              "rubric": [
+                "Use git reflog, the private log of where HEAD has been",
+                "Find the lost commit's entry and reset to it, e.g. git reset --hard HEAD@{1}",
+                "Notes that the abandoned commit is still there, just with no branch pointing to it"
+              ],
+              "from": "prequestion",
+              "case": "git-undo",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 4,
+              "kind": "card",
+              "question": "By default, how long does Git keep ordinary reflog entries before they can expire?",
+              "answer": "90 days (30 days for entries of commits no branch can reach).",
+              "rubric": [],
+              "from": "highlights",
+              "case": "git-undo",
+              "failed": [],
+              "why": ""
+            },
+            {
+              "n": 5,
+              "kind": "card",
+              "question": "In Git, to unstage a file while keeping your edits in the working tree, run `git restore ____ <file>`.",
+              "answer": "--staged",
+              "rubric": [],
+              "from": "highlights",
+              "case": "git-undo",
+              "failed": [
+                "no_giveaway"
+              ],
+              "why": "no_giveaway: the word \"unstage\" in the question strongly hints at --staged."
+            },
+            {
+              "n": 6,
+              "kind": "card",
+              "question": "In Git, what does it mean when you are in a \"detached HEAD\" state?",
+              "answer": "HEAD points directly at a commit rather than at a branch, e.g. after checking out a commit by hash or a tag.",
+              "rubric": [],
+              "from": "highlights",
+              "case": "git-undo",
+              "failed": [],
+              "why": ""
+            }
+          ],
+          "plan_failed": [],
+          "ms": 59904,
+          "usage": {
+            "input_tokens": 74191,
+            "output_tokens": 5571,
+            "cost_usd": 0.1092811
+          },
+          "judge_usage": {
+            "input_tokens": 13093,
+            "output_tokens": 1897,
+            "cost_usd": 0.0740202
+          },
+          "prompt_version": "enrich@17",
+          "model": "claude-sonnet-5-5"
+        }
+      ]
+    }
+  ]
+}
