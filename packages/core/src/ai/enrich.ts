@@ -16,7 +16,7 @@ import { paths, type Library } from "../library.ts";
 import { withLock } from "../lock.ts";
 import { pendingNotes } from "../notes.ts";
 import { cardPriority, loadSkills, matchSkill } from "../skills.ts";
-import { passagesIn, passageText } from "../text-map.ts";
+import { passagesIn } from "../text-map.ts";
 import { ensureTopic, listTopics } from "../topics.ts";
 import { addUsage, runAgent, type Usage } from "./adapter.ts";
 import { anchorEvidence, finishScope, prequestionEvidence } from "./check.ts";
@@ -117,7 +117,10 @@ function openQuestions(lib: Library, item: Item) {
   return qs
     .filter((q) => q.status === "open" && q.item !== item.meta.id)
     .slice(0, 30)
-    .map((q) => ({ id: q.id, question: q.note ?? passageText(q.exact), passage: q.note ? passageText(q.exact) : null }));
+    .map((q) => {
+      const passage = passagesIn(findItem(lib, q.item).body)(q.exact, q.start);
+      return { id: q.id, question: q.note ?? passage, passage: q.note ? passage : null };
+    });
 }
 
 // Prequestions (1-based) of a finished item that have no review item yet (D19).

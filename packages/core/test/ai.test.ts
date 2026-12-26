@@ -601,10 +601,14 @@ describe("AI adapter", () => {
     const id = (await createItem(lib, { type: "article", title: "Habit", body: "The great thing is to *make our nervous system our ally instead of our enemy*. Call `f(**kwargs)` to do it." })).meta.id;
     const cut = addHighlight(findItem(lib, id), { exact: "our ally instead of our enemy*.", intent: "card" });
     const code = addHighlight(findItem(lib, id), { exact: "f(**kwargs)", intent: "card" });
+    // A question he asked at code elsewhere, too.
+    const asked = await createItem(lib, { type: "article", title: "Arguments", body: "Call `f(**kwargs, *rest, **more)` *when you can*." });
+    addHighlight(asked, { exact: "**kwargs, *rest, **more", intent: "question", note: "What do the stars do?" });
     fakeClaude([enrichOut(["Q1?", "Q2?"], [{ ...draft(cut.id), question: "In habit forming, what should our nervous system be?" }, { ...draft(code.id), question: "In this API, how do you call f?" }])]);
     await enrichItem(lib, id);
     const sent = JSON.parse(inputOf(0).slice(inputOf(0).indexOf("{"), inputOf(0).lastIndexOf("}") + 1));
     expect(sent.highlights.map((h: { text: string }) => h.text)).toEqual(["our ally instead of our enemy.", "f(**kwargs)"]);
+    expect(sent.open_questions).toMatchObject([{ question: "What do the stars do?", passage: "**kwargs, *rest, **more" }]);
     expect(lookedAt()).toContain("instead of our enemy.");
     expect(lookedAt()).not.toContain("enemy*");
   });
