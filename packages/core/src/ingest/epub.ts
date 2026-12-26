@@ -110,9 +110,11 @@ function linkedNote(a: Element, target: Element, from: string, at: string): Elem
   // Numbered labels only: a lettered link in a note is as often a pointer to another note ("as note [A]").
   const labels = (e: Element) => Array.from(e.querySelectorAll("a[href*='#']")).filter((b) => into((b.getAttribute("href") ?? "").split("#")[0]) && MARK.test(b.textContent?.trim().replace(/[.)]$/, "") ?? "")).length;
   if (labels(note) > 1) return undefined;
-  // A note of several paragraphs in a box of its own (Project Gutenberg's <div class="footnote">) is the whole box.
+  // A note of several paragraphs in a box of its own (Project Gutenberg's <div class="footnote">) is the whole box,
+  // unless another paragraph in it opens with a label of its own ("[B]").
   const box = note.parentElement;
-  if (box?.matches('div[class~="footnote"], aside[class~="footnote"]') && box.firstElementChild === note && labels(box) < 2) note = box;
+  const opens = (e: Element) => Array.from(e.querySelectorAll("a[href*='#']")).some((b) => into((b.getAttribute("href") ?? "").split("#")[0]) && isMark(b) && e.textContent!.trim().startsWith(b.textContent!.trim()));
+  if (box?.matches('div[class~="footnote"], aside[class~="footnote"]') && box.firstElementChild === note && labels(box) < 2 && !Array.from(box.children).some((e) => e !== note && opens(e))) note = box;
   // A label set in a paragraph of its own, its words in the next: nothing to take.
   const words = (note.textContent ?? "").replace(backs.map((b) => b.textContent ?? "").join(""), "");
   if (!/[\p{L}\p{N}]/u.test(words.replace(/^[\s.):\][]+/, ""))) return undefined;

@@ -134,6 +134,38 @@ describe("reading page", () => {
     expect(placeIn(place, ["One is a power.", "Two is a sum.", lines.slice(2, 4).join("\n\n").replace("$", "$$x$$")])).toBe(place);
     expect(toPlace(scroll, draw([["All of it was written anew."]]), place)).toBe(false);
   });
+
+  test("a place on a picture or a formula stays on it when text comes in above, never on the words after it", () => {
+    const scroll = document.createElement("div");
+    scroll.getBoundingClientRect = () => ({ top: 0, bottom: 100, height: 100 }) as DOMRect;
+    let top = 0;
+    Object.defineProperty(scroll, "scrollTop", { get: () => top, set: (v: number) => (top = v) });
+    /** Each text a 100 px paragraph; "<>" a picture, "$" a formula. */
+    const draw = (lines: string[]) => {
+      const doc = document.createElement("article");
+      lines.forEach((line, i) => {
+        const p = document.createElement("p");
+        p.innerHTML = line.replace("<>", "<img>").replace("$", '<span class="katex">x</span>');
+        for (const el of [p, ...p.querySelectorAll("img")]) el.getBoundingClientRect = () => ({ top: i * 100 - top, bottom: i * 100 + 100 - top, height: 100 }) as DOMRect;
+        doc.append(p);
+      });
+      return doc;
+    };
+    const was = ["Before the picture.", "<>", "<>", "After the picture.", "$", "After the formula."];
+    const now = draw(["A new line.", "Another one.", ...was]);
+    for (const from of [25, 125, 225, 325, 425, 525]) {
+      top = from;
+      const place = placeAt(scroll, draw(was))!;
+      expect(toPlace(scroll, now, place)).toBe(true);
+      expect(top).toBe(from + 200);
+    }
+    // A paragraph less above: the block of that count is the picture, which the words also follow.
+    top = 325;
+    const words = placeAt(scroll, draw(was))!;
+    expect(toPlace(scroll, draw(was.slice(1)), words)).toBe(true);
+    expect(top).toBe(225);
+  });
+
   // Folded text (a chapter's notes, a book's back matter) is on the page with no place: every block of it measures
   // as zero. Halfway down a book that read as "above the view", and the place under the search was never found.
   test("a place past folded notes is kept: the blocks under a shut row count as at the row", () => {

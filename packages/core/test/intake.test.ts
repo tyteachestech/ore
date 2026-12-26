@@ -3629,6 +3629,19 @@ describe("import coverage: EPUB", () => {
     expect(chapters[3]).toMatch(/each day\.\s+\[\^2\]: Noon loses a third of it\.\s+\[\^3\]: Wet leaves rot\./);
   });
 
+  test("EPUB: lettered notes that share a box are each a note of their own, a note's later paragraph with it", () => {
+    const files = unzipSync(readFileSync(file("gutenberg-talks.epub")));
+    const page = Object.keys(files).find((f) => strFromU8(files[f]!).includes("Wider beds are trodden on."))!;
+    const mark = (n: string) => `<a id="mark${n}" href="#note${n}">[${n}]</a>`;
+    const note = (n: string, text: string) => `<p><a id="note${n}" href="#mark${n}">[${n}]</a> ${text}</p>`;
+    files[page] = strToU8(strFromU8(files[page]!).replace("Wider beds are trodden on.", `$& Paths are cut in March${mark("A")} and edged in June.${mark("B")} Stones line them.${mark("C")}</p><div class="footnote">${note("A", "Or in a dry February.")}${note("B", "With a flat spade.")}</div><div class="footnote">${note("C", "From the quarry.")}<p>See note <a href="#noteA">[A]</a> for the month.</p></div><p>`));
+    const { body } = epubToDoc(zipSync(files));
+    const [, a, b, c] = /March\[\^(\d+)\] and edged in June\.\[\^(\d+)\] Stones line them\.\[\^(\d+)\]/.exec(body) ?? [];
+    expect(body).toContain(`[^${a}]: Or in a dry February.\n`);
+    expect(body).toContain(`[^${b}]: With a flat spade.\n`);
+    expect(body).toMatch(new RegExp(`\\[\\^${c}\\]: From the quarry\\. See note .*A.* for the month\\.`));
+  });
+
   test("EPUB: a Project Gutenberg book's foreword, introduction or epilogue is a chapter of its own, never folded with the title page", async () => {
     // The same book with its preface named otherwise: only "preface" was known as the author's text.
     for (const name of ["PREFACE", "A FOREWORD", "INTRODUCTION", "EPILOGUE"]) {
