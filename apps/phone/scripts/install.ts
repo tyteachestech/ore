@@ -3,9 +3,9 @@
 // A build number can match another branch's commit count. It cannot prove what's safe to restore, and no way back is kept.
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { check } from "../../desktop/scripts/mac-load";
 
 const phone = resolve(import.meta.dir, "..");
@@ -19,6 +19,13 @@ export function inputsStamp(read: (path: string) => string, list: (dir: string) 
     h.update(`${f}\n${read(f)}\n`);
   for (const d of ["ios", "share"]) h.update(`${d}: ${list(d).sort().join(",")}\n`);
   return h.digest("hex");
+}
+
+/** Removes the generated Xcode project and the old copies earlier installs kept beside it: 0.5 GB each, used by nothing. */
+export function clearProject(gen: string) {
+  const dir = dirname(gen), name = basename(gen);
+  if (!existsSync(dir)) return;
+  for (const f of readdirSync(dir)) if (f === name || f.startsWith(`${name}-old-`)) rmSync(join(dir, f), { recursive: true, force: true });
 }
 
 type Device = { identifier: string; hardwareProperties: { reality: string; platform: string; deviceType: string; udid: string }; deviceProperties: { name: string }; connectionProperties: { pairingState: string } };
@@ -82,11 +89,8 @@ function main() {
   const stamp = inputsStamp((f) => readFileSync(join(phone, f), "utf8"), (d) => readdirSync(join(phone, d)));
   const stampFile = join(gen, ".ore-inputs");
   if (!existsSync(stampFile) || readFileSync(stampFile, "utf8") !== stamp) {
-    if (existsSync(gen)) {
-      const old = `${gen}-old-${Date.now()}`;
-      renameSync(gen, old);
-      console.log(`The Xcode project was older than what shapes it: moved it to ${old} and writing a new one.`);
-    }
+    if (existsSync(gen)) console.log("The Xcode project was older than what shapes it: writing a new one.");
+    clearProject(gen);
     sh(["env", "CI=true", "bun", "run", "ios:init"], phone, true);
     writeFileSync(stampFile, stamp);
   }
