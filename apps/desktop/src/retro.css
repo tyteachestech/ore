@@ -386,8 +386,8 @@
    draw it this way): the sidebar is the window itself, the panel a step lighter with round corners and a faint edge.
    The edge is the one line this look adds: it is drawn only where one surface is raised over another (the panel, a
    floating layer, a field, a key cap), never round a thing that lies flat on its surface. */
-/* Not the quick quiz: its window is see-through round one card (styles.css, `html:has(.quick)`). */
-:root:not(.phone):not(:has(.quick)), :root:not(.phone):not(:has(.quick)) body { background: var(--bg-side); }
+/* Not the quick quiz: its window is see-through round one card (styles.css, `html.quiz-window`). */
+:root:not(.phone):not(.quiz-window), :root:not(.phone):not(.quiz-window) body { background: var(--bg-side); }
 /* The iPhone and the quick quiz have no window behind the work: one ground, so nothing of theirs stands on a darker band. */
 :root.phone, .quick { --bg-side: var(--bg); }
 :root:not(.phone) .app > .main {

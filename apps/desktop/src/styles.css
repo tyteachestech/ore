@@ -3210,6 +3210,7 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .quiz-ghost.small { height: 28px; padding: 0 10px; font-weight: 500; }
 .danger-btn { height: 28px; padding: 0 12px; border-radius: 999px; background: var(--error); color: #0d1117; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
 .danger-btn:hover:not(:disabled) { filter: brightness(1.08); }
+.danger-btn:focus-visible { outline-offset: 2px; }
 /* 0.8, not 0.6: at 11 px the key read 3.4:1 on either button (F1580). */
 .danger-btn kbd, .quiz-ghost.small kbd { background: transparent; color: inherit; box-shadow: none; opacity: 0.8; }
 .foot-danger { margin-left: -6px; padding: 2px 6px; border-radius: 6px; color: var(--muted); }
@@ -3331,7 +3332,8 @@ input.sync-code { min-width: 0; flex: 1; }
 .settings-clear:hover { background: var(--bg-hover); color: var(--text); }
 
 /* The quick quiz window (D76): transparent and borderless, so the panel draws its own rounded edge. */
-html:has(.quick), html:has(.quick) body { background: transparent; }
+html.quiz-window, html.quiz-window body { background: transparent; }
+html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; background: var(--bg); }
 .quick { position: fixed; inset: 0; border-radius: 14px; border: 1px solid var(--border); /* edge: pane */ background: var(--bg); overflow: hidden; }
 .quick .review { position: absolute; border-radius: inherit; }
 .quick .review-head { height: 40px; padding: 8px 12px 0 18px; }

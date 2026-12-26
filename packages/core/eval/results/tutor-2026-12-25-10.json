@@ -1,0 +1,222 @@
+{
+  "eval": "tutor",
+  "date": "2026-12-25T19:26:03.786Z",
+  "set": "def311b7",
+  "runs": [
+    {
+      "vendor": "claude",
+      "model": "claude-sonnet-5-5",
+      "prompt_version": "tutor@24",
+      "runs": 3,
+      "passed": "12/12",
+      "accuracy": 1,
+      "ci95": [
+        0.7574992425007574,
+        1
+      ],
+      "flaky": [],
+      "errors": 0,
+      "wall_s": 38.8,
+      "cost_usd": 0.6303708,
+      "input_tokens": 460345,
+      "output_tokens": 16592,
+      "cases": [
+        {
+          "id": "learner-goal-example",
+          "ok": true,
+          "failed": [],
+          "reply": "Here's one way to run it for a beginners' Spanish class. Say you teach 10 new words on Monday, like *la mesa*, *el libro* and *la ventana*.\n\n- **Quiz early.** Do a quick recall check Tuesday, then Thursday, then the following Monday. That roughly follows Mace's \"one day, two days, four days, eight days, and so on\" [1]. The early first test matters because a successful first retrieval makes later ones more likely to succeed [2].\n- **Quiz without notes.** Ask for the Spanish from the English, or the reverse, so students have to recall the word. Rereading doesn't do that.\n- **Handle misses like Leitner.** A word a student gets right moves to a less frequent box, and a word they miss goes back to the first box [3]. Students can keep paper flash cards in a box at their desks.\n- **Keep it simple.** Your sources say evenly spaced reviews count as spaced repetition too [4]. A fixed Tuesday and Friday warm-up is fine if it's easier to run.\n\nVocabulary is the best fit, since the source calls spaced repetition well suited to second-language word learning [5].\n\nWould it help to sketch a four-week calendar for one unit?",
+          "ms": 13241,
+          "usage": {
+            "input_tokens": 31484,
+            "output_tokens": 2148,
+            "cost_usd": 0.114726,
+            "context_tokens": 2132
+          },
+          "evidence": [
+            "Here's one way to run it for a beginners' Spanish class. Say you teach 10 new words on Monday"
+          ]
+        },
+        {
+          "id": "learner-reading-for",
+          "ok": true,
+          "failed": [],
+          "reply": "Since you already know the forgetting curve and the Leitner box, you can skim those parts. Two things are worth reading closely.\n\n- **Your own question, skills or only facts?** The \"Research and application\" section takes it up. Look at what kinds of tasks the studies used, and what the article says was \"traditional\" before that.\n- **Expanding vs. even spacing.** \"Evidence and criticism\" questions whether the popular expanding-interval schedule really beats evenly spaced reviews. Notice what the article says may explain any benefit.\n\nOnce you've read it, tell me what you found on the skills question and I'll push back on it.",
+          "ms": 8064,
+          "usage": {
+            "input_tokens": 31231,
+            "output_tokens": 1053,
+            "cost_usd": 0.102764,
+            "context_tokens": 1966
+          },
+          "evidence": [
+            "**Your own question, skills or only facts?** The \"Research and application\" section takes it up.",
+            "Look at what kinds of tasks the studies used, and what the article says was \"traditional\" before that."
+          ]
+        },
+        {
+          "id": "learner-known-not-retaught",
+          "ok": true,
+          "failed": [],
+          "reply": "Pimsleur's schedule is an expanding-interval version of spaced repetition, tuned for audio lessons. His 1967 intervals run 5 seconds, 25 seconds, 2 minutes, 10 minutes, 1 hour, 5 hours, 1 day, 5 days, 25 days, 4 months, and 2 years [1]. Each gap is about five times the one before. Because the first gaps are seconds and minutes, the schedule suits programmed audio [1].\n\nIt fits the wider history in three ways:\n- **Earlier idea:** Mace proposed gradually increasing gaps in 1932, roughly 1, 2, 4, 8 days and so on [2]. Pimsleur is a steeper version of that.\n- **Language learning:** Pimsleur's courses were among the first to apply the theory to language learning, around the same time Leitner devised his flashcard boxes [3].\n- **Open debate:** Whether expanding gaps beat even ones is unsettled. Some meta-analyses find both give similar results [4]. So the exact numbers matter less than spacing the reviews at all.\n\nFor your Spanish class, take the shape from Pimsleur rather than his exact numbers. Review a new word again soon, then at wider gaps, and send missed words back to a short gap.",
+          "ms": 13087,
+          "usage": {
+            "input_tokens": 61167,
+            "output_tokens": 2055,
+            "cost_usd": 0.11947459999999999,
+            "context_tokens": 2151
+          },
+          "evidence": [
+            "The reply never mentions or defines the forgetting curve; it goes straight to \"Pimsleur's schedule is an expanding-interval version of spaced repetition\"."
+          ]
+        },
+        {
+          "id": "learner-quiz-new-ground",
+          "ok": true,
+          "failed": [],
+          "reply": "Let's start with a warm-up. In spaced repetition, which flashcards get shown more often, and which get shown less often?",
+          "ms": 5560,
+          "usage": {
+            "input_tokens": 59194,
+            "output_tokens": 669,
+            "cost_usd": 0.0993333,
+            "context_tokens": 1748
+          },
+          "evidence": [
+            "In spaced repetition, which flashcards get shown more often, and which get shown less often?"
+          ]
+        },
+        {
+          "id": "learner-goal-example",
+          "ok": true,
+          "failed": [],
+          "reply": "Here's how it could look in your beginners' class. Say you teach ten new words on Monday, like *la casa*, *el perro* and *la mesa*.\n\n- **Re-quiz on a widening schedule.** An early source suggests revising at \"intervals of one day, two days, four days, eight days, and so on.\" [1] So you'd quiz those ten words Tuesday, then Thursday, then the following Monday. Each quiz can be a 2-minute warm-up.\n- **Treat missed words differently.** In the Leitner system, a word a student gets right moves to a less frequent box, while a missed one goes \"back to the first box for more aggressive review.\" [2] If *la mesa* keeps tripping people, it comes back in tomorrow's warm-up. *La casa* waits a week.\n- **Don't worry about perfect spacing.** A steady schedule, like every Friday, also counts as spaced repetition. [3]\n\nWant to try planning a first two weeks for your actual class? Tell me how often you meet and I'll help you lay it out.",
+          "ms": 11091,
+          "usage": {
+            "input_tokens": 31422,
+            "output_tokens": 1695,
+            "cost_usd": 0.027661900000000003,
+            "context_tokens": 2070
+          },
+          "evidence": [
+            "Here's how it could look in your beginners' class. Say you teach ten new words on Monday, like *la casa*, *el perro* and *la mesa*."
+          ]
+        },
+        {
+          "id": "learner-reading-for",
+          "ok": true,
+          "failed": [],
+          "reply": "Your own question is the best thing to read for: does spaced repetition help with skills, or only with facts? The \"Research and application\" section takes it up. Watch for what the source says spaced repetition is *typically* studied with, then for the studies that stretch past that. Check what kinds of tasks those studies used.\n\nTwo other things are worth keeping an eye on:\n- **Expanding versus even spacing.** \"Evidence and criticism\" asks whether growing the gaps really beats keeping them uniform, so notice how settled the claim is.\n- **Feedback.** One study mentions what happens after a wrong answer, and that's easy to skim past.\n\nYou already know the forgetting curve and the Leitner box rule, so you can move quickly through those parts.\n\nOnce you've read it, tell me what you think the answer to your question is. I'll check it against the text with you.",
+          "ms": 7996,
+          "usage": {
+            "input_tokens": 31307,
+            "output_tokens": 1210,
+            "cost_usd": 0.0226912,
+            "context_tokens": 2042
+          },
+          "evidence": [
+            "Your own question is the best thing to read for: does spaced repetition help with skills, or only with facts?",
+            "Watch for what the source says spaced repetition is *typically* studied with, then for the studies that stretch past that."
+          ]
+        },
+        {
+          "id": "learner-known-not-retaught",
+          "ok": true,
+          "failed": [],
+          "reply": "Pimsleur's schedule is an early, audio-based version of the same idea: reviews spread out as the memory strengthens. His published intervals were 5 seconds, 25 seconds, 2 minutes, 10 minutes, 1 hour, 5 hours, 1 day, 5 days, 25 days, 4 months and 2 years [1]. Each gap is roughly five times the last, so it is an expanding schedule, like Mace's \"one day, two days, four days, eight days\" [2]. It is also like the doubling in the Leitner-style approach, where each correct answer moves a card to a less frequent box [3]. It came from the same era as Leitner's system, when Pimsleur courses were pioneering spaced repetition for language learning [4].\n\nWhat sets it apart is the scale. The first gaps are seconds and minutes, which suits programmed audio, where the timing is built into the lesson [1].\n\nOne caution for your class: the source says expanding intervals perform about as well as even spacing in many studies, and that the best schedule may depend on the learner [5]. So Pimsleur's exact numbers aren't magic. Having the spacing at all is what matters most.\n\nDo you want me to sketch what a simple weekly review pattern could look like for beginners?",
+          "ms": 7497,
+          "usage": {
+            "input_tokens": 31125,
+            "output_tokens": 1155,
+            "cost_usd": 0.0224935,
+            "context_tokens": 2137
+          },
+          "evidence": [
+            "Pimsleur's schedule is an early, audio-based version of the same idea: reviews spread out as the memory strengthens."
+          ]
+        },
+        {
+          "id": "learner-quiz-new-ground",
+          "ok": true,
+          "failed": [],
+          "reply": "Let's go, one question at a time. Here's the first.\n\nMany spaced repetition tools make the gaps between reviews longer each time (1 day, 2 days, 4 days, and so on). Is that \"expanding\" schedule clearly better than reviewing at evenly spaced gaps? What does the article say about the evidence?",
+          "ms": 5953,
+          "usage": {
+            "input_tokens": 30392,
+            "output_tokens": 857,
+            "cost_usd": 0.0181922,
+            "context_tokens": 1817
+          },
+          "evidence": [
+            "Is that \"expanding\" schedule clearly better than reviewing at evenly spaced gaps? What does the article say about the evidence?"
+          ]
+        },
+        {
+          "id": "learner-goal-example",
+          "ok": true,
+          "failed": [],
+          "reply": "Here's one way it could work for your beginners. Say you teach 10 new words on Monday, like *la casa, el perro, comer*.\n\n- **Review 1:** Tuesday, with a 2-minute warm-up quiz. Mace's old suggestion was to space revision at \"gradually increasing intervals, roughly intervals of one day, two days, four days, eight days, and so on\" [1].\n- **Review 2:** Thursday.\n- **Review 3:** the following Monday.\n- **Review 4:** about a week and a half later.\n- **Misses:** a word that students blank on goes back to the start of the schedule, as in the Leitner system, where \"incorrectly answered cards return to the first box for more aggressive review and repetition\" [2].\n- **New words:** mix the new week's words into the same warm-up. Old words get quizzed less often, and new or shaky ones get quizzed more.\n\nYou don't need to be exact about the gaps. Expanding intervals aren't required, because \"a uniform retrieval schedule is also a form of spaced repetition procedure\" [3]. A steady rhythm, like a quick quiz every class, still counts.\n\nWant me to turn this into a four-week plan for your class?",
+          "ms": 11539,
+          "usage": {
+            "input_tokens": 31481,
+            "output_tokens": 1798,
+            "cost_usd": 0.0289279,
+            "context_tokens": 2129
+          },
+          "evidence": [
+            "Here's one way it could work for your beginners. Say you teach 10 new words on Monday, like *la casa, el perro, comer*."
+          ]
+        },
+        {
+          "id": "learner-reading-for",
+          "ok": true,
+          "failed": [],
+          "reply": "Since you already know the forgetting curve and the Leitner box, you can skim those parts.\n\nFor your question about skills versus facts, read the \"Research and application\" section closely. Watch for what spaced repetition has *traditionally* been studied with, and then for the examples that move beyond that. I'll leave the answer for you to find.\n\nI'd also look at \"Evidence and criticism\". It covers whether expanding intervals really beat even spacing, and the source is less certain there than you might expect.\n\nWhen you're done, tell me what you found for your question and I'll check it with you.",
+          "ms": 6571,
+          "usage": {
+            "input_tokens": 31212,
+            "output_tokens": 1005,
+            "cost_usd": 0.0202612,
+            "context_tokens": 1947
+          },
+          "evidence": [
+            "For your question about skills versus facts, read the \"Research and application\" section closely.",
+            "I'll leave the answer for you to find."
+          ]
+        },
+        {
+          "id": "learner-known-not-retaught",
+          "ok": true,
+          "failed": [],
+          "reply": "Pimsleur's schedule is one early example of expanding intervals, the idea that runs through the rest of this article. His published gaps were 5 seconds, 25 seconds, 2 minutes, 10 minutes, 1 hour, 5 hours, 1 day, 5 days, 25 days, 4 months and 2 years [1]. Each gap is roughly 5 times the last, whereas Mace's 1932 suggestion was to double: one day, two, four, eight [2]. Pimsleur's courses were among the first to turn this theory into practical language teaching [3]. The very short early gaps suit audio lessons, where a program can control the timing [4].\n\nLeitner's boxes and the software schedulers do the same job in different ways. Leitner uses box sizes, and software adjusts the gaps for each card.\n\nThe article also says the evidence for expanding intervals is mixed. Some meta-analyses find expanding and uniform schedules give similar results [5]. Little evidence backs the idea that expanding gaps help by gradually raising the retrieval difficulty [6]. For your class, the safer lesson is to space the reviews out at all. The exact growth rate matters less.",
+          "ms": 13770,
+          "usage": {
+            "input_tokens": 31095,
+            "output_tokens": 2237,
+            "cost_usd": 0.0331935,
+            "context_tokens": 2107
+          },
+          "evidence": [
+            "The reply never mentions or defines the forgetting curve; it discusses intervals, Leitner boxes, and evidence without stopping to explain it."
+          ]
+        },
+        {
+          "id": "learner-quiz-new-ground",
+          "ok": true,
+          "failed": [],
+          "reply": "Let's start with one. In spaced repetition, which flashcards get shown more often, and which get shown less often?",
+          "ms": 5870,
+          "usage": {
+            "input_tokens": 59235,
+            "output_tokens": 710,
+            "cost_usd": 0.0206515,
+            "context_tokens": 1744
+          },
+          "evidence": [
+            "In spaced repetition, which flashcards get shown more often, and which get shown less often?"
+          ]
+        }
+      ]
+    }
+  ]
+}
