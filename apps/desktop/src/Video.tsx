@@ -329,10 +329,12 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
     const last = () => !line.current || n >= line.current.files.length - 1;
     // Only once the file is read: before then currentTime is 0, not where he stopped.
     let loaded = false;
-    // Where a move still under way is going (F2263): a second L before the first has landed counts from there, not
-    // from a clock the player has not moved yet.
+    // Where a move is going, until the player's word that it landed (F2263): a second L before then counts from there,
+    // not from a clock the player has not moved yet, or has moved to the wrong place.
     let aim: number | null = null;
-    now.current = () => (coming.current ? coming.current.to : aim !== null && a.seeking ? aim : !(a.duration || moved.current) ? from : line.current ? lineTime(line.current, n, a.currentTime) : a.currentTime);
+    // When he asked for a move while another was under way; null for one alone, and once it has been asked for again.
+    let asked: number | null = null;
+    now.current = () => (coming.current ? coming.current.to : aim !== null ? aim : !(a.duration || moved.current) ? from : line.current ? lineTime(line.current, n, a.currentTime) : a.currentTime);
     const persist = () => loaded && save(posKey, String(resumeAt(now.current!(), total(), a.ended && last())));
     // A file that never comes (a stalled disk or address, a part not yet synced) says so after a video's wait,
     // with Try again (Codex sweep 5).
@@ -354,7 +356,11 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
       const to = Math.max(0, all ? Math.min(t, all.length) : Math.min(t, a.duration || t));
       setElapsed(Math.floor(to));
       if (all && (coming.current || partAt(all, to) !== n)) part(partAt(all, to), to, coming.current ? coming.current.play : !a.paused);
-      else (a.currentTime = to - off()), (aim = to);
+      else {
+        asked = aim !== null ? performance.now() : null;
+        a.currentTime = to - off();
+        aim = a.seeking ? to : null; // Before the file is read nothing moves yet, and no word comes.
+      }
       if (!look && (all || a.duration)) save(posKey, String(resumeAt(to, total(), false)));
     };
     const on: Record<string, () => void> = {
@@ -362,7 +368,7 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
         setDuration(total());
         const local = coming.current ? coming.current.to - off() : from && !moved.current ? from - off() : 0;
         const play = coming.current?.play;
-        if (local > 0 && local < a.duration) a.currentTime = local;
+        if (local > 0 && local < a.duration) (a.currentTime = local), (aim = a.seeking ? local + off() : null);
         coming.current = null;
         loaded = true;
         setReady(true);
@@ -370,8 +376,16 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
         if (play) void a.play().catch(() => setPlaying(false));
       },
       // The move has landed: the player's own clock is right again, also for a move made some other way. While another
-      // is under way, this is the word of the one before it, come late.
-      seeked: () => void (a.seeking || (aim = null)),
+      // is under way, this is the word of the one before it, come late. Skips pressed quickly can lose
+      // the last: WebKit says it landed, at the place of the one before. It is asked for once more.
+      seeked: () => {
+        if (a.seeking || aim === null) return;
+        const past = a.currentTime + off() - aim;
+        const played = a.paused || asked === null ? 0 : ((performance.now() - asked) / 1000) * a.playbackRate;
+        if (asked === null || (past >= -1 && past <= 1 + played)) return void (aim = null);
+        asked = null;
+        a.currentTime = aim - off();
+      },
       // A pause while the sound is still starting is undone by WebKit, which hears late that it plays: pause it again.
       // Every play he asks for comes through `press`; one the system makes itself (after a call) follows no Pause of his.
       play: () => (stopped.current ? a.pause() : (setPlaying(true), setStarted(true), setEnded(false))),

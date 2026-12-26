@@ -49,9 +49,11 @@ const keyboardDown = (page: Page) =>
     vv.dispatchEvent(new Event("resize"));
   });
 
-/** Why a focused field is out of sight with a keyboard `kb` tall: under it, above the screen or under a header; "" when in sight. */
+/** Why a focused field is out of sight with a keyboard `kb` tall: under it, above the screen or under a header; "" when in sight.
+ *  The page scrolls to the field on its next frame, so it looks after two, however long a busy machine takes over them. */
 const outOfSight = (f: Locator, kb: number) =>
-  f.evaluate((el, kb) => {
+  f.evaluate(async (el, kb) => {
+    await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
     const r = el.getBoundingClientRect();
     const line = Math.min(r.height, 24); // a tall field shows at least its first line
     if (r.top + line > innerHeight - kb + 0.5) return `under the keyboard (top ${Math.round(r.top)}, keyboard from ${innerHeight - kb})`;
