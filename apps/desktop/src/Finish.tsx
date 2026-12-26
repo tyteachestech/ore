@@ -9,6 +9,7 @@ import { ExerciseText } from "./ExerciseText";
 import { Hint } from "./Hint";
 import { is } from "./keys";
 import { ore, opt, PHONE, whileOut, type Annotation, type Doc, type Evidence, type Feedback, type Notes, type Prequestion, type Skill } from "./ore";
+import { passageText } from "./text";
 import { stampBefore } from "./transcript";
 import { errorText, focusPicked, kept, stepLabel, type Notify } from "./util";
 import { Matrix, OVER_MS, useLate, Working } from "./Working";
@@ -194,7 +195,11 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
     const byStart = new Map<number, { e: Evidence; points: Set<number> }>();
     for (const i of order) for (const e of q!.points![i]!.evidence) {
       const passage = byStart.get(e.start);
-      if (passage) passage.points.add(i);
+      if (passage) {
+        passage.points.add(i);
+        // Two points can quote from one start: the longer quote holds the words of both.
+        if (e.end > passage.e.end) passage.e = e;
+      }
       else byStart.set(e.start, { e, points: new Set([i]) });
     }
     return [...byStart.values()];
@@ -657,7 +662,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
           )}
           {passages.length > 0 && <Stepper at={at} total={passages.length} go={go} keyPoint={keyPoint} />}
           {/* The iPhone's panel covers the source, so the passage is read here. */}
-          {PHONE && passages[at] && <p className="quiz-passage"><ExerciseText text={passages[at].e.exact} inline /></p>}
+          {PHONE && passages[at] && <p className="quiz-passage"><ExerciseText text={passageText(passages[at].e.exact.replace(/\[[\d:.]+\]\s*/g, ""))} inline /></p>}
           <div className="quiz-grow" />
           <div className="quiz-foot">
             <Hint text={step < n ? "Next question · the source hides again" : "Last step"} keys="finish" side="top">

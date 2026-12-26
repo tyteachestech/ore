@@ -1164,12 +1164,12 @@ journey("phone: Finish holds the questions it has no key points for: the recall 
 
 journey("phone: after No idea in Finish, a tap on a missed key point opens its passage (F-new-phone-point-tap)", async (page) => {
   const { createItem, updateItemMeta } = (await import(join(import.meta.dir, "../../../../packages/core/src/index.ts"))) as typeof import("../../../../packages/core/src/index.ts");
-  const body = "Roots pull water in.\n\nLeaves let water out, which draws more up.";
+  const body = "Roots pull water in.\n\nLeaves let [0:12] water out, which draws more up.";
   const at = (exact: string) => ({ exact, prefix: "", suffix: "", start: body.indexOf(exact), end: body.indexOf(exact) + exact.length });
   const lib = { root: PHONE_LIB };
   await phoneWith(page, async () => {
     const item = await createItem(lib, { type: "article", title: "How plants drink", body });
-    const points = [{ text: "Roots take it in", evidence: [at("Roots pull water in.")] }, { text: "Leaves draw it up", evidence: [at("Leaves let water out, which draws more up.")] }];
+    const points = [{ text: "Roots take it in", evidence: [at("Roots pull water in."), at("Leaves let")] }, { text: "Leaves draw it up", evidence: [at("Leaves let [0:12] water out, which draws more up.")] }];
     await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, prequestions: [{ q: "How does water climb a plant?", points }] }));
     return item.dir;
   }, async () => {

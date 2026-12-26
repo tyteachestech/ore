@@ -3825,7 +3825,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 /* A key point ticks from anywhere on its row, as a Reminders row does, not only from its 28pt circle. */
 .phone .quiz-points li { position: relative; min-height: 44px; align-items: center; }
 .phone .quiz-points button.quiz-mark::before { content: ""; position: absolute; inset: 0; }
-.phone .quiz-points span.quiz-mark + .quiz-point { min-height: 44px; }
+.phone .quiz-points span.quiz-mark + button.quiz-point { min-height: 44px; }
 .phone .quiz-stepper button { width: 44px; height: 44px; }
 .quiz-passage { margin: 12px 0 0; line-height: 1.5; }
 /* A long title stops at four lines, as Books does; a tap on it shows the rest (the Sources row cuts it too). */

@@ -11,12 +11,15 @@ import { $prose } from "@milkdown/kit/utils";
 export const focusSelectionPlugin = $prose(() => {
   /** He has pressed or typed in the note since it last lost focus, so the caret is where he put it. */
   let his = false;
-  const mine = () => void (his = true);
   return new Plugin({
     props: {
       handleDOMEvents: {
-        mousedown: mine,
-        keydown: mine,
+        mousedown(view) {
+          his = true;
+          // A press that takes no focus (a to-do's box) placed no caret.
+          setTimeout(() => void (his &&= view.hasFocus()));
+        },
+        keydown: () => void (his = true),
         blur: () => void (his = false),
         focus(view) {
           // `domObserver` is internal, so its type is left out of the package's.
