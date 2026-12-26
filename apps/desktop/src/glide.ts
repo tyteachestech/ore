@@ -21,7 +21,7 @@ export function glidePlan(before: Map<string, number>, after: Map<string, number
  *  8px into view. Only rows in view move; not from the keyboard (data-keys), nor under Reduce Motion, nor
  *  when the view changed (`view`: the tab, skill and filter). */
 /** A motion token in ms, and the curve every everyday move uses (DESIGN.md "Motion"). */
-const token = (name: string, fallback: number) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || fallback;
+export const motionMs = (name: string, fallback: number) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || fallback;
 const ease = () => getComputedStyle(document.documentElement).getPropertyValue("--ease-out").trim() || "ease-out";
 
 export function useGlide(list: RefObject<HTMLElement | null>, lines: unknown, view: string) {
@@ -50,7 +50,7 @@ export function useGlide(list: RefObject<HTMLElement | null>, lines: unknown, vi
     };
     for (const [id, dy] of plan.moved) {
       if (!seen(id)) continue;
-      document.getElementById(id)?.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: token("--t-4", 300), delay: plan.removed ? 60 : 0, easing: ease(), fill: "backwards" });
+      document.getElementById(id)?.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: motionMs("--t-4", 300), delay: plan.removed ? 60 : 0, easing: ease(), fill: "backwards" });
     }
     const arriving = plan.added.filter(seen);
     if (!arriving.length) return;
@@ -59,7 +59,7 @@ export function useGlide(list: RefObject<HTMLElement | null>, lines: unknown, vi
     const start = performance.now();
     const rise = (r: Element | null) => {
       if (!r) return;
-      const a = r.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: token("--t-3", 200), easing: ease() });
+      const a = r.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: motionMs("--t-3", 200), easing: ease() });
       a.currentTime = performance.now() - start;
     };
     arriving.forEach((id) => rise(document.getElementById(id)));

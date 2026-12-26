@@ -46,14 +46,14 @@ const moved = (v: View) => v.x !== 0 || v.y !== 0 || v.z !== 1;
 export function board(
   dom: HTMLElement,
   inner: HTMLElement,
-  opts: { size: () => Size | null; resize: (s: Size | null) => void; commit: (s: Size | null) => void; fitIcon: string },
+  opts: { size: () => Size | null; resize: (s: Size | null) => void; commit: (s: Size | null) => void; fitIcon: Promise<string> },
 ) {
   let view = HOME;
   const fit = document.createElement("button");
   fit.className = "note-diagram-fit";
   fit.setAttribute("aria-label", "Show the whole diagram");
   fit.tabIndex = -1;
-  fit.innerHTML = opts.fitIcon;
+  void opts.fitIcon.then((svg) => (fit.innerHTML = svg), () => {});
   const set = (v: View) => {
     view = v;
     inner.style.transform = moved(v) ? `translate(${v.x}px, ${v.y}px) scale(${v.z})` : "";
