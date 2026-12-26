@@ -152,7 +152,7 @@ journey("review: at a session's end the cart tips its ore into the ring and leav
   // Set back whatever happens, or every journey after a failure here would run with Reduce Motion on.
   const still = await (async () => {
     await finish();
-    // The ring lights a frame after the screen is up (Ring.tsx), and a busy machine can look before that (F-new-end-ring-frame).
+    // The ring lights a frame after the screen is up (Ring.tsx), and a busy machine can look before that (F2395).
     await until("the ring is lit", async () => (await page.locator(".review-end .end-ring > .ring .dot-ring .on").count()) >= after.on);
     return page.evaluate(() => ({ cart: !!document.querySelector(".cart-tip"), mole: !!document.querySelector(".review-mole .mole"), on: document.querySelectorAll(".review-end .end-ring > .ring .dot-ring .on").length }));
   })().finally(() => page.emulateMedia({ reducedMotion: null }));
