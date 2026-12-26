@@ -1522,7 +1522,7 @@ export function App() {
   }, [onSkillPage, skill, overlay]);
 
   // The row he moved to stays in view, and a new search or filter starts at its first row. Never just because the library
-  // was read again: each read makes its rows anew, and one that came while he scrolled took him back up (F-new-list-jumps-back).
+  // was read again: each read makes its rows anew, and one that came while he scrolled took him back up (F2402).
   // Pinned, unpinned or moved among the pins, his row goes elsewhere in the list: it stays in view there too.
   const movedTo = cursor && currentLine && `${lineKey(currentLine)} ${current?.pinned_at}`;
   useEffect(() => {

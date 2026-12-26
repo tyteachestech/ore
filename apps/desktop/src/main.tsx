@@ -40,7 +40,7 @@ const startOver = () => {
 };
 
 // The same page serves the quick quiz window (D76). Said on the page itself, for its see-through ground: asked of what the
-// page holds (`:has(.quick)`), it was worked out again as a long list's rows came in (F-new-look-slow-lists).
+// page holds (`:has(.quick)`), it was worked out again as a long list's rows came in (F2399).
 const quiz = !PHONE && getCurrentWindow().label === "quiz";
 document.documentElement.classList.toggle("quiz-window", quiz);
 

@@ -1657,7 +1657,7 @@ journey("All sources: a source with no picture shows its kind's icon bare, in th
   if (Math.abs(look.width - (look.picture ?? 28)) > 1) throw new Error(`titles no longer line up: ${JSON.stringify(look)}`);
 });
 
-journey("All sources: scrolled down, he stays where he is when the library is read again (F-new-list-jumps-back)", async (page) => {
+journey("All sources: scrolled down, he stays where he is when the library is read again (F2402)", async (page) => {
   const made: string[] = [];
   try {
     for (let n = 1; n <= 12; n++) made.push(((await ore("add", await textFile(`stay-${n}.md`, `# Stay put ${n}\n\nOne of many.`), "--no-enrich")) as { id: string }).id);
@@ -1695,7 +1695,7 @@ journey("All sources: scrolled down, he stays where he is when the library is re
   }
 });
 
-journey("sidebar: No skill pressed as Ore opens, before the sources are read, lists them on the tab that holds them (F-new-no-skill-late)", async (page) => {
+journey("sidebar: No skill pressed as Ore opens, before the sources are read, lists them on the tab that holds them (F2398)", async (page) => {
   const noSkill = page.locator(".sidebar .side-item", { hasText: "No skill" });
   const made = (await ore("add", await textFile("unfiled.md", "# An unfiled source\n\nNo skill yet."), "--no-enrich")) as { id: string };
   try {

@@ -564,7 +564,7 @@ journey("review: changing an Explain card's key points after it was checked keep
   const suggested = page.locator(".review-rate .suggested");
   await until("the AI marked both points", async () => (await points.locator("li.got").count()) === 2);
   await suggested.waitFor();
-  // The passage it came from lands above Edit exercise and pushes it down: pressed as that happens, the click is lost (F-new-edit-pushed-down).
+  // The passage it came from lands above Edit exercise and pushes it down: pressed as that happens, the click is lost (F2404).
   await loaded(page);
   await page.getByRole("button", { name: "Edit exercise" }).click();
   const field = page.getByRole("textbox", { name: "Key points" });

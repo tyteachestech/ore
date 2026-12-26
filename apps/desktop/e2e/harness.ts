@@ -252,7 +252,7 @@ async function open(url: string, engine: Engine): Promise<Page> {
   await page.addInitScript(CHECKED_IN);
   await page.addInitScript(() => {
     // The last presses the page heard, for a failure's report: a click lost at launch, or landing on what had moved
-    // under it, looks the same in a screenshot as one that was never made (F-new-launch-click).
+    // under it, looks the same in a screenshot as one that was never made (F2403).
     const heard: string[] = ((window as unknown as { __PRESSES: string[] }).__PRESSES = []);
     for (const type of ["pointerdown", "pointerup", "pointercancel", "click"])
       addEventListener(type, (e) => {
