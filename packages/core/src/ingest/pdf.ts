@@ -92,6 +92,8 @@ interface Line {
   code?: { raw: string; cw: number };
   /** The page reader's word on whether this line is a heading, and which (Item.head). */
   head?: number;
+  /** A space wider than one between words stands in it, as between a running head and its page number. */
+  spaced?: boolean;
 }
 
 /** Control characters, and marks with no width, that a PDF's fonts and its metadata leave in the text. The joiners stay: Persian and emoji need them. */
@@ -272,6 +274,7 @@ function pageLines(items: Item[]): Line[] {
     // A line starts where its first kept text is, so a dropped margin note never moves it.
     if (it.str.trim()) {
       cur ??= { text: "", y: it.y, x: it.x, end: it.end, size: 0, head: it.head, font: it.font, code: { raw: "", cw: it.mono ? (it.end - it.x) / it.str.length : 0 } };
+      if (it.x > cur.end + it.size * 0.5) cur.spaced = true;
       if (it.font !== cur.font || it.x > cur.end + it.size * 2) cur.font = undefined;
       cur.end = Math.max(cur.end, it.end);
       if (!it.mono) cur.code = undefined;
@@ -391,9 +394,14 @@ function dropRunning(pages: Line[][], body: number, typical: number, again = fal
   });
   const onPages = count(candidates.flatMap((c) => [...new Set([...c].map(same))]));
   const stamp = (l: Line, n: number) => pages.length >= 4 && candidates[n]!.has(l) && (onPages.get(same(l)) ?? 0) >= Math.max(4, pages.length * 0.6);
-  // Under a running head stands another, the same on each page or with a number at its start or end (or a printer's
-  // "Frm 00003") that counts with the pages, or the text's own: a heading ("Lesson 3"), an answer ("10 square meters").
-  const paged = (l: Line | undefined, n: number) => (l && !/^(?!page)\p{L}+ \d+$/iu.test(same(l)) ? [same(l), ...(same(l).match(/^\d+|\b0\d+|\d+$/g) ?? []).map((d) => `${key(l)}#${Number(d) - n}`)] : []);
+  // Under a running head stands another, the same on each page, or a name of some words with the page's number set apart
+  // from it ("56  Psychology and the Real World"), or a printer's stamp ("Frm 00003"). Any other number that counts with
+  // the pages is the text's own: a heading ("Lesson 3"), an answer ("Answer: 10", "10 square meters").
+  const paged = (l: Line | undefined, n: number) => {
+    if (!l) return [];
+    const d = same(l).match(/(?<=\bFrm )\d{1,5}\b/) ?? (l.spaced && / .* /.test(same(l)) ? same(l).match(/^\d{1,4}(?= \p{L})|(?<=\p{L} )\d{1,4}$/u) : null);
+    return [same(l), ...(d ? [`${key(l)}#${Number(d) - n}`] : [])];
+  };
   const own = count(again ? pages.flatMap((p, n) => [...paged(top(p), n), ...paged(bottom(p), n)]) : []);
   const out = pages.map((page, n) => {
     const lines = page.filter((l) => again || (!stamp(l, n) && !BLANK.test(plain(l.text))));
@@ -748,12 +756,13 @@ function plainFaces(pages: Item[][]): void {
   }
 }
 
-/** A raised mark, and the notes it names: "1-3" is 1, 2 and 3. */
+/** A raised mark, and the notes it names: "1-3" is 1, 2 and 3. One with a range of over 50, or none ("5-3"), names none. */
 const CITED = /\uE010([^\uE011]+)\uE011/g;
-const cited = (t: string) => [...t.matchAll(/(\d+)(?: ?[–-] ?(\d+))?/g)].flatMap(([, a, b]) => {
-  const span = Number(b) - Number(a);
-  return span > 0 && span < 50 ? Array.from({ length: span + 1 }, (_, k) => String(Number(a) + k)) : [a!, ...(b ? [b] : [])];
-});
+const cited = (t: string) => {
+  const parts = [...t.matchAll(/(\d+)(?: ?[–-] ?(\d+))?/g)].map(([, a, b = a]) => ({ a: Number(a), span: Number(b) - Number(a), range: a !== b }));
+  if (parts.some((p) => p.range && !(p.span > 0 && p.span < 50))) return [];
+  return parts.flatMap((p) => Array.from({ length: p.span + 1 }, (_, k) => String(p.a + k)));
+};
 
 /** Footnotes as Markdown's: a mark in the text ("rational²") becomes `[^2]` when its page, or the
  *  next one (a paragraph joined across the break), has that note, and the note becomes `[^2]: …`.

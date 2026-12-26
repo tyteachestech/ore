@@ -1798,6 +1798,9 @@ describe("import coverage: files", () => {
     expect(body).toMatch(/Rest helps the hands¹¹⁻¹³ ?and/);
     expect(body).toMatch(/It was so in 1950\.¹⁴,¹⁵ ?and/);
     expect(body).toMatch(/Rest helps the hands¹² ?and/);
+    // A range too long to be one, or none, is no two notes, though the page has them.
+    const odd = (await pdfToDoc(drawn([[...dusk(4), ...["1-51", "2,1-51", "2-1"].flatMap((t) => cited("Rest helps the hands", t, 166)), ...cited("Rest helps the hands", "1,2", 166), ...dusk(4), [7, "1 Okafor kept the first board.", { down: 40 }], [7, "2 Reyes kept the next one."], [7, "51 Bell kept the last one."]]]))).body;
+    for (const kept of ["¹⁻⁵¹", "²,¹⁻⁵¹", "²⁻¹", "[^1][^2]"]) expect(odd).toMatch(new RegExp(`hands${kept.replace(/[[\]^]/g, "\\$&")} ?and`));
   });
 
   // Speech and Language Processing's "log₂ P" read as "log² P": its line starts on the foot of a fraction, lower than the 2.
@@ -1969,6 +1972,17 @@ describe("import coverage: files", () => {
     const { body } = await pdfToDoc(drawn([1, 2, 3, 4].map(page)));
     expect(body).not.toMatch(/Knots for crews|^\d$|VerDate/m); // the Government Printing Office's stamp counts in its middle
     for (const n of [1, 2, 3, 4]) for (const said of [`Exercise ${n}`, `Answer: ${n + 9} square meters`]) expect(body).toContain(said);
+  });
+
+  // A second review of #963: "Answer: 10", "Answer: 11" and "Answer: 12" went with the page numbers.
+  test("PDF: only a page number set apart from a running head's name goes with it, never an answer or a numbered heading", async () => {
+    const own = (n: number) => [`Exercise set ${n}`, `Answer: ${n + 9}`, `Answer: 0${n + 9} square meters`, `${n + 9} square meters`, `The total is ${n + 9}`];
+    for (const i of own(0).keys()) {
+      const page = (n: number): Drawn[] => [[8, "Knots for crews", { down: 0 }], [9, String(n), { down: 30 }], [9, "Harbours and the Real World", { down: 0, x: 90 }], [10, DUSK, { down: 30 }], ...dusk(9), [10, own(n)[i]!, { down: 40 }], [8, String(n), { down: 40 }]];
+      const { body } = await pdfToDoc(drawn([1, 2, 3, 4].map(page)));
+      expect(body).not.toMatch(/Knots for crews|Real World|^\d$/m);
+      for (const n of [1, 2, 3, 4]) expect(body).toContain(own(n)[i]!);
+    }
   });
 
   test("PDF: code stays code in slides whose other letters can't be read", async () => {
