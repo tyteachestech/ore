@@ -410,7 +410,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
 
   // The palette ranks rows itself: search hits arrive after the query changes, and cmdk's own
   // sort (which reorders DOM nodes on each keystroke) misses groups that mount later.
-  const group = (heading: string, rows: Row[], fixed?: number, max = Infinity) => rankGroup(heading, rows, query, fixed, max);
+  const group = (heading: string, rows: Row[], fixed?: number) => rankGroup(heading, rows, query, fixed);
   /** A match in the text as a row; `under` is one folded under its source's row: no picture or title again. */
   const hitRow = (h: Hit, under = false): Row => {
     const item = h.item ? byId.get(h.item) : undefined;

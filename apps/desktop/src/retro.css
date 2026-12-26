@@ -103,7 +103,7 @@
 .skill-page .skill-card .card-head { border-bottom: 0; margin-bottom: 8px; }
 /* The iPhone keeps the room the line took: a head's 44pt taps reach below it, clear of the first row only so. */
 :root.phone .skill-page .skill-card .card-head { margin-bottom: 15px; }
-.skill-page :is(.head-tab, .head-tab.on, .head-tab-after) { border-color: transparent; background: none; }
+.skill-page :is(.head-tab, .head-tab.on) { border-color: transparent; background: none; }
 .skill-page .head-tab.on .head-tab-btn { padding-left: 0; }
 
 /* Home is an open page (Style rules: one level of boxes): sections are a label set apart by space (D329), skills are rows. */
@@ -131,14 +131,12 @@
 /* Folder tabs (D226): a section's name is a tab drawn in the rule's own line, the rule broken under it. A
    section's other views are their icons; the one he clicks grows out to its name. */
 .skill-card .card-head, .list-bar { align-items: flex-end; padding-bottom: 0; }
-.skill-card .card-head > .icon-btn, .skill-card .card-head .fold-action > *, .skill-card .card-head > .fold-head { margin-bottom: 3px; }
+.skill-card .card-head > :not(.card-title, .fold-fill) { margin-bottom: 3px; }
 .card-title { align-self: flex-end; }
 .head-tabs { display: flex; align-items: flex-end; gap: 2px; }
 .head-tabs-list { display: contents; }
-.head-tab, .head-tab-after { display: flex; align-items: center; height: 34px; margin-bottom: -1px; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; }
+.head-tab { display: flex; align-items: center; height: 34px; margin-bottom: -1px; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; }
 /* The open tab's ▾ is its right end: the tab's outline carries on around it. */
-.head-tab-after { margin-left: -2px; padding-right: 4px; border-color: var(--border); /* edge: tab */ border-left: 0; border-top-left-radius: 0; background: var(--bg); }
-.head-tabs.with-after .head-tab.on { border-right: 0; border-top-right-radius: 0; padding-right: 0; }
 .head-tab.on { border-color: var(--border); /* edge: tab */ background: var(--bg); padding-right: 4px; }
 .head-tabs, .head-tab.on { flex: none; } /* the search gives way in a narrow window, never the open tab's name */
 .head-tab-btn { display: flex; align-items: center; height: 100%; padding: 0 7px; border-radius: 8px 8px 0 0; color: var(--faint); }
@@ -152,7 +150,6 @@
 .head-tab.on .head-tab-name > * { padding-left: 8px; opacity: 1; }
 [data-tone="done"] .card-icon { color: var(--c-green); }
 [data-tone="archived"] .card-icon { color: var(--muted); }
-.head-tab-after .view-menu { width: 22px; height: 22px; margin: 0; padding: 0; justify-content: center; }
 .list-bar { margin: 0 max(22px, calc((100% - 880px) / 2)) 6px; padding: 6px 0 0; border-bottom: 1px solid var(--border); /* edge: shelf */ }
 .list-bar > :not(.head-tabs) { margin-bottom: 4px; }
 /* All sources has space to name the reading lists. The check by itself looked like Finish. */
@@ -204,8 +201,6 @@
 .dot-bar { display: flex; align-items: center; gap: 2px; height: 6px; border-radius: 0; background: none; overflow: visible; --fill: var(--c-green); }
 .dot-bar i { flex: none; width: 4px; height: 4px; border-radius: 50%; background: color-mix(in oklab, var(--bg-active), var(--text) 10%); transform: scale(0.65); }
 .dot-bar i.on { background: var(--fill); transform: none; }
-.home-meter.small { --fill: var(--paper); }
-.home-meter.small { display: flex; width: auto; height: 6px; background: none; overflow: visible; }
 .gem-ring-lv { font-weight: 400; }
 
 /* Selection in lists: neutral grey with a white bar on the left edge. */
@@ -335,7 +330,7 @@
    (D369, Tyler's pick 2A of three, 2026-11-28: the menu had a border, a ring and a shadow all
    saying "I float"). Rows inside light one step brighter so they still show on the brighter fill. */
 :is(.popover, .panel, .reading-for-card, .pick-bar, .touch-highlight, .phone-tools, .tutor-mention) { border: 0; }
-.popover, .reading-for-card, .tutor-mention, .popup, .toast, .tip, .hint, .note-menu, .confirm, .quiz, .collected, .back-current, .outline-panel, .side-taken, .tutor-down, .tutor-sel, .skill-fan, .review-moment, .draw-quick, .draw-find, .listen-bar, .settings-sheet { background: var(--bg-float); --bg-hover: var(--float-hover); --bg-active: var(--float-active); }
+.popover, .reading-for-card, .tutor-mention, .popup, .toast, .tip, .hint, .note-menu, .quiz, .collected, .back-current, .outline-panel, .side-taken, .tutor-down, .tutor-sel, .skill-fan, .review-moment, .draw-quick, .draw-find, .listen-bar, .settings-sheet { background: var(--bg-float); --bg-hover: var(--float-hover); --bg-active: var(--float-active); }
 
 /* Increase Contrast: keep the same neutral surfaces and intent colours. Labels, pane boundaries and
    keyboard focus need to stand out even on a menu's brighter rows. The reading page can be light by itself. */
