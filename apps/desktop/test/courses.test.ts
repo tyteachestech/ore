@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { lessonsOf, nextLesson, searchFields, searchFieldsOf, type Item } from "../src/ore";
+import { courseAuthor, lessonsOf, nextLesson, searchFields, searchFieldsOf, type Item } from "../src/ore";
 import { rankScore } from "../src/match";
 
 const lesson = (id: string, part: number, status: Item["status"], course = "c1"): Item => ({
@@ -13,6 +13,13 @@ describe("courses in lists (D79)", () => {
     expect(lessonsOf(items, "c1").map((l) => l.id)).toEqual(["a", "b", "c"]);
     expect(nextLesson(lessonsOf(items, "c1"))?.id).toBe("b");
     expect(nextLesson([lesson("a", 1, "done")])).toBeNull();
+  });
+
+  test("a course has an author only when its lessons share one: a playlist of six speakers is no one speaker's", () => {
+    const by = (author?: string) => ({ ...lesson("a", 1, "inbox"), author });
+    expect(courseAuthor([by("Chimamanda Ngozi Adichie"), by("Andrew Stanton")])).toBeUndefined();
+    expect(courseAuthor([by(), by("3Blue1Brown"), by("3Blue1Brown")])).toBe("3Blue1Brown");
+    expect(courseAuthor([by()])).toBeUndefined();
   });
 
   test("a lesson he is in the middle of comes before an earlier one he only looked at (month rehearsal, course M39)", () => {

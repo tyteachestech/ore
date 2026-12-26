@@ -40,9 +40,9 @@ import { COMEBACK_KEEP_MS, comebackDue } from "./comeback-due";
 
 /** Sources whose opening asked where he stopped, kept past a remount of the reader (comeback-due.ts). */
 const comebacks = new Map<string, { to: number; at: number }>();
-import { bigger, keepPlace, placeAt, placeHeld, placeOf, slabOfPlace, smaller, toPlace } from "./reading";
+import { bigger, keepPlace, placeAt, placeHeld, placeIn, placeOf, slabOfPlace, smaller, toPlace } from "./reading";
 import { afterPaint, slicesFor } from "./pace";
-import { ask as drawNext, drawn as slabDrawn, enter, fill, rectOf, reveal as layOut, isParked, slabAt, slabsIn, tend, tending, wanted, holding as drawHeld } from "./slabs";
+import { ask as drawNext, blockBefore, drawn as slabDrawn, enter, fill, rectOf, reveal as layOut, isParked, slabAt, slabsIn, tend, tending, wanted, holding as drawHeld } from "./slabs";
 import { againIn, define, lookable, wordAt } from "./lookup";
 import { Explain } from "./Explain";
 import { citeQuote, citeSources, copyCited, type Cited } from "./cite";
@@ -59,7 +59,7 @@ import { sourceActions } from "./list-actions";
 import { awayOf, onHisScroll, pull, third } from "./follow";
 import { draftKey, FIELDS, highlights, type Field } from "./highlights";
 import { hasMark, marksOf, markText, withMarks, withMarkText } from "../../../packages/core/src/marks";
-import { readTo } from "../../../packages/core/src/text-map";
+import { lineFor, readTo } from "../../../packages/core/src/text-map";
 import { headingFor, lookedUp } from "./heading-link";
 import { motionMs } from "./glide";
 import { keptPostHistory } from "./import-actions";
@@ -648,7 +648,7 @@ type VideoCard = { head: ReactNode; foot?: ReactNode; box: RefObject<HTMLDivElem
 /** The document body, rendered in slices so a 100k-word book stays responsive while it mounts. With a
  *  video card, the transcript before VIDEO_END goes in the card and the page's text follows it. */
 /** `place`: where he left this text (`placeAt`); `onPlaced` once the page is there, before the rest is drawn. */
-const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onReady, card, place, onPlaced, onDrawn }: { markdown: string; video: boolean; dir: string; cells?: boolean; pages?: boolean; book?: boolean; onReady: (el: HTMLElement) => void; card?: VideoCard; place?: string; onPlaced?: (hold: () => void) => void; onDrawn?: (el: HTMLElement) => void }) {
+const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onReady, card, place: left, onPlaced, onDrawn }: { markdown: string; video: boolean; dir: string; cells?: boolean; pages?: boolean; book?: boolean; onReady: (el: HTMLElement) => void; card?: VideoCard; place?: string; onPlaced?: (hold: () => void) => void; onDrawn?: (el: HTMLElement) => void }) {
   // A book's front matter (its title page, copyright, contents) folds under one row, shut, so it opens on its text;
   // the publisher's last pages (also by, about the author) fold the same way under the text.
   // Drawing another slice must not scan the entire book again for the two fold markers.
@@ -668,6 +668,7 @@ const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onRe
       return from;
     });
   }, [markdown, rest, split]);
+  const place = useMemo(() => placeIn(left, rest), [left, rest]);
   // Which slices are drawn, counted from the first of `top` through `rest` to `tail`. It opens on the slice his place
   // is in (`place`), or the first two; then the ones near the view, then the rest from the top.
   const start = useMemo(() => {
@@ -3576,11 +3577,17 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       const byId = (from && (id.startsWith("fnref-") ? ids.findLast((n) => n.compareDocumentPosition(from) & Node.DOCUMENT_POSITION_FOLLOWING) : noteFor(from))) || ids[0];
       const heads = !byId && el ? Array.from(el.querySelectorAll("h1, h2, h3, h4, h5, h6")) : [];
       const heading = heads[headingFor(heads.map((h) => h.textContent ?? ""), dec(id))];
-      if (byId || heading) {
-        markPlace(hasPlace() && (!!byId || lookedUp(heading!.textContent ?? "")));
-        unfold(byId ?? heading);
-        layOut(byId ?? heading);
-        return (byId ?? heading)!.scrollIntoView({ block: heading ? "start" : "center" });
+      // A book's link to a page or a figure names the line there by its first words.
+      const lines = !byId && !heading && el ? Array.from(el.querySelectorAll("p, li:not(:has(> p))")) : [];
+      const line = lines[lineFor(lines.map((l) => l.textContent ?? ""), dec(id))];
+      let to = byId ?? heading ?? line;
+      // A figure's caption shows under its picture (or pictures), not alone.
+      if (line && /^.{0,20}\bfig/i.test(line.textContent!)) for (let b; (b = blockBefore(to!)) && b.querySelector("img") && !b.textContent!.trim(); ) to = b;
+      if (to) {
+        markPlace(hasPlace() && (to !== heading || lookedUp(heading!.textContent ?? "")));
+        unfold(to);
+        layOut(to);
+        return to.scrollIntoView({ block: to === byId || to === line ? "center" : "start" });
       }
       // The phone can't reimport (D78): the step is the Mac's.
       return p.notify(`That part of the page wasn’t saved with it.${doc?.reimport ? (PHONE ? " Reimport the source on your Mac to fetch it again." : " Reimport the source from its ⋯ menu to fetch it again.") : ""}`, "error");

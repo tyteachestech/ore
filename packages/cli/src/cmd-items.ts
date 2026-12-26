@@ -26,7 +26,7 @@ import {
   redoPageText,
   enrichLogs, listCards, markEnrichSkipped, needsExercises, type Item, type Library,
   acceptSuggestedSkill, keepPreview, addHighlight, addPoint, backfillSource, courseCoverFile, makeCourseCover, thumbnailFile, addSnippet, addSource, addTab, addText, anchorAnnotations, AnnotationStatus, dismissSuggestedSkill, findAnnotation, findItem, Intent, ItemStatus, ItemType, undoSuggestedSkill,
-  addCourse, type CourseAdded, courseLessons, isCourseUrl, peekLink, planCourse, renameCourse, setCourseArchived, setCourseSkills,
+  addCourse, type CourseAdded, courseLessons, isCourseUrl, isPlaylistUrl, peekLink, planCourse, renameCourse, setCourseArchived, setCourseSkills,
   appendNote, attachToNote, backlinks, getDiagram, getNotes, linkDiagram, movedDiagram, newDiagram, renameDiagram, setDiagram, listItems, answerQuestion, matchQuestion, questionFor, checkSkills, listQuestions, listTries, tryingNow, tryLine, markTried, planTry, addTry, useCount, loadSkills, libraryRoot, openLibrary, setSkillLook, archiveSkill, addSkill, arrangeSkills, SkillLayoutSchema, removeSkill, restoreSkill, renameItem, setItemAuthor, setItemPriority, checkPriority, setItemArchived, setItemPinned, fileItemSkills, SkillColor, sourceFile, reviseAnnotation, highlightMove, setItemStatus, markOpened, transcriptOf, attachAudiobook, removeAudiobook, restoreAudiobook, setNotes, setPrequestionAttempt, stringifyFrontmatter, audioOf,
   type AnchoredAnnotation, type Annotation, type AnnotationPatch, type PlanInput,
 } from "@ore/core";
@@ -139,7 +139,7 @@ async function importedInbox(lib: Library, owe: boolean) {
     // A playlist or a course the phone queued comes in here as a course, a lesson per video (D79): its own
     // add refuses one, which the phone says the Mac does (Codex UX sweep 8). The phone (--owe) can't.
     // A playlist only: an Academy lesson's own link stays one source, as the phone adds it.
-    if (!owe && isCourseUrl(url) && /youtube\.com\/playlist\?/i.test(url)) {
+    if (!owe && isPlaylistUrl(url)) {
       const c = await addCourse(lib, await planCourse(url), { skills });
       const missing = c.failed[0];
       const retry = missing && `Lesson ${missing.part}${c.failed.length > 1 ? ` and ${c.failed.length - 1} more` : ""} failed. ${missing.error} Ore will retry the missing lessons.`;
@@ -299,7 +299,7 @@ export const itemCommands: Record<string, Command> = {
       const lib = openLibrary();
       if (sub === "preview") {
         const url = need(ref, "<url>");
-        if (!isCourseUrl(url)) throw new Error("That link isn’t a course Ore can read (a Claude Academy course or a YouTube playlist).");
+        if (!isCourseUrl(url)) throw new Error("That link isn’t a course Ore can read (a Claude Academy course, or a YouTube or TED playlist).");
         const plan = await planCourse(url);
         return { data: plan, text: [`${plan.title} · ${plan.lessons.length} lessons`, ...plan.lessons.map((l, i) => `  ${i + 1}. ${l.title}${l.video ? " (video)" : ""}`)].join("\n") };
       }

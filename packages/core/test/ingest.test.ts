@@ -70,6 +70,15 @@ describe("ingest", () => {
     expect(vttToBody(vtt)).toBe("[00:01] Good morning. Schools were built for an industrial age. We teach the same way.\n");
   });
 
+  test("a one-line cue sent again after a later one comes in once (TED's Kahneman talk)", () => {
+    const cue = (from: string, to: string, text: string) => `00:00:${from} --> 00:00:${to}\n${text}\n`;
+    const edge = [cue("05.000", "06.500", "Now, the remembering self"), cue("06.500", "08.000", "is a storyteller.")];
+    const vtt = ["WEBVTT\n", cue("01.000", "04.000", "Everybody talks about happiness."), ...edge, ...edge, cue("08.500", "10.000", "It really is.")].join("\n");
+    expect(vttToBody(vtt)).toBe("[00:01] Everybody talks about happiness. Now, the remembering self is a storyteller. It really is.\n");
+    // The words' times go forward with them.
+    expect(vttWords(vtt)).toHaveLength(14);
+  });
+
   test("youtubeId reads watch, youtu.be, shorts and live URLs", () => {
     expect(youtubeId("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10")).toBe("dQw4w9WgXcQ");
     expect(youtubeId("https://youtu.be/dQw4w9WgXcQ?si=x")).toBe("dQw4w9WgXcQ");

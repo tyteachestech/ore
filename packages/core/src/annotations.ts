@@ -6,7 +6,7 @@ import { appendJsonl, deviceLog, latestRevs, localStat, logFiles, readJsonl, rea
 import { isUlid, nowIso, ulid } from "./ids.ts";
 import { AiStamp, findItem, itemFolders, readItemDir, sourceWaiting, updateItemMeta, type Item } from "./items.ts";
 import type { Library } from "./library.ts";
-import { anchor, locate, quoteSelector, type Anchor } from "./anchoring.ts";
+import { anchor, locate, quoteSelector, wordAnchor, type Anchor } from "./anchoring.ts";
 
 export const Intent = z.enum(["keep", "card", "question", "apply"]);
 export type Intent = z.infer<typeof Intent>;
@@ -330,8 +330,8 @@ export interface AnchoredAnnotation extends Annotation {
 
 // Re-anchor every annotation against the current body. Cheap when the body
 // hash is unchanged (position check succeeds).
-export function anchorAnnotations(item: Item): AnchoredAnnotation[] {
-  return readAnnotations(item).map((a) => ({ ...a, anchor: anchor(item.body, a) }));
+export function anchorAnnotations(item: Item, byWords?: ReturnType<typeof wordAnchor>): AnchoredAnnotation[] {
+  return readAnnotations(item).map((a) => ({ ...a, anchor: anchor(item.body, a, byWords) }));
 }
 
 export interface ReanchorReport {
@@ -351,11 +351,11 @@ export async function reanchorItem(lib: Library, item: Item): Promise<ReanchorRe
 }
 
 /** The annotation part of reanchoring, for a source rewrite already holding the library lock.
- * The caller records the new body hash with its metadata before releasing that lock. */
-export function reanchorAnnotations(item: Item): ReanchorReport {
+ * The caller records the new body hash with its metadata before releasing that lock. `was` is the text it replaced. */
+export function reanchorAnnotations(item: Item, was = ""): ReanchorReport {
   const report: ReanchorReport = { item: item.meta.id, hashChanged: sha256(item.body) !== item.meta.text_sha256, moved: [], orphaned: [] };
   if (!report.hashChanged) return report;
-  for (const a of anchorAnnotations(item)) {
+  for (const a of anchorAnnotations(item, wordAnchor(item.body, was))) {
     if (!a.anchor) report.orphaned.push(a.id);
     else {
       const { anchor: found, ...current } = a;

@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from "react";
+import { MATH, wordMap } from "../../../packages/core/src/text-map";
 import { rectOf, reveal, slabOf } from "./slabs";
+import { indexText, skeletonOffset } from "./text";
 import { load, save } from "./util";
 
 /** How the reading page looks (Apple Books, Readwise Reader): column width, text size and a light or
@@ -161,6 +163,8 @@ function topBlock(scroll: HTMLElement, doc: HTMLElement): { el: HTMLElement; ind
   }
   // Under a shut row he is reading the text before it.
   while (found >= 0 && blocks[found]!.closest("[hidden]")) found--;
+  // A picture among a paragraph's words (a formula, in a book) is no place of its own: the paragraph is.
+  while (blocks[found]?.tagName === "IMG" && blocks[found]!.parentElement?.closest(BLOCKS)?.textContent.trim()) found--;
   const el = blocks[found];
   // Above every block that shows (a book's folded front matter): no place to keep.
   if (!el) return null;
@@ -199,32 +203,71 @@ export function placeHeld(scroll: HTMLElement, doc: HTMLElement): { back: () => 
   return { back: () => void (b && toBlock(scroll, b.el, b.at)), put: () => void (b && reveal(b.el), (scroll.scrollTop = top())), top };
 }
 
+/** How many letters of the text from his place on are saved with it. */
+const WORDS = 80;
+
 /** His place in a source, to save: the block at the top of the view and how far into it. A passage, never a
  *  distance down the page: pictures above it change that distance as they load (F444). In a long text the block is
  *  counted within its slab, "s<slab>.<index>:<at>", so the page can go there before the slabs above it are drawn
- *  (slabs.ts); elsewhere, down the whole text, "<index>:<at>". */
+ *  (slabs.ts); elsewhere, down the whole text, "<index>:<at>". The text's letters from that block on follow it: the
+ *  count is of the text as it was, and a reimport writes another. */
 export function placeAt(scroll: HTMLElement, doc: HTMLElement): string | null {
   const b = topBlock(scroll, doc);
   if (!b) return null;
   const slab = slabOf(b.el);
   const at = +b.at.toFixed(3);
-  return slab?.dataset.slab ? `s${slab.dataset.slab}.${[...slab.querySelectorAll(BLOCKS)].indexOf(b.el)}:${at}` : `${b.index}:${at}`;
+  const words = lettersFrom(doc, b.el);
+  return `${slab?.dataset.slab ? `s${slab.dataset.slab}.${[...slab.querySelectorAll(BLOCKS)].indexOf(b.el)}` : b.index}:${at}${words && ` ${words}`}`;
 }
 
-const PLACE = /^(?:s(\d+)\.)?(\d+):([\d.]+)$/;
+/** The first letters of the text from `el` on (to the end of its slab or fold), formulas left out: a reimport may
+ *  write those anew. */
+function lettersFrom(doc: HTMLElement, el: Element): string {
+  const index = indexText(slabOf(el) ?? el.closest<HTMLElement>("section") ?? doc);
+  return index.chars.slice(skeletonOffset(index, el, 0)).replaceAll(MATH, "").slice(0, WORDS);
+}
+
+/** The block of the text that starts with `words`. */
+function blockSaying(doc: HTMLElement, words: string): HTMLElement | null {
+  const { chars, nodes, node } = indexText(doc);
+  const at = chars.replaceAll(MATH, "").indexOf(words);
+  if (at < 0) return null;
+  let i = 0;
+  for (let n = -1; i < chars.length; i++) if (chars[i] !== MATH && ++n === at) break;
+  return nodes[node[i]!]!.parentElement!.closest<HTMLElement>(BLOCKS);
+}
+
+const PLACE = /^(?:s(\d+)\.)?(\d+):([\d.]+)(?: (.+))?$/;
 /** The slab a saved place is in, when it says. */
 export const slabOfPlace = (place: string | null | undefined): number | null => {
   const m = place?.match(PLACE);
   return m?.[1] ? +m[1] : null;
 };
 
-/** Scrolls to a place `placeAt` saved; false when the text has no such block (nothing saved, a shorter text now, or
- *  its slab not drawn yet). */
+/** `place` with the slab its words are in now: the text may have been read again since it was saved (a reimport),
+ *  with longer or shorter slices (`slices`, each slab's Markdown). Of several alike, the nearest to where it was. */
+export function placeIn(place: string | undefined, slices: string[]): string | undefined {
+  const [, slab, , , words] = place?.match(PLACE) ?? [];
+  if (!slab || !words) return place;
+  const says = (md: string | undefined) => !!md && wordMap(md).words.includes(words);
+  if (says(slices[+slab])) return place;
+  const found = slices.map((_, i) => i).sort((a, b) => Math.abs(a - +slab) - Math.abs(b - +slab)).find((i) => says(slices[i]));
+  return found === undefined ? place : place!.replace(/^s\d+/, `s${found}`);
+}
+
+/** Scrolls to a place `placeAt` saved; false when the text has no such block (nothing saved, a shorter text now, its
+ *  words gone, or its slab not drawn yet). */
 export function toPlace(scroll: HTMLElement, doc: HTMLElement, place: string): boolean {
-  const m = place.match(PLACE);
-  const within = m?.[1] ? doc.querySelector(`:scope > [data-slab="${m[1]}"]`) : doc;
-  const el = m && within && blocksIn(within)[+m[2]!];
-  return !!m && !!el && toBlock(scroll, el, +m[3]!);
+  const [, slab, index, at, words] = place.match(PLACE) ?? [];
+  const box = slab ? doc.querySelector<HTMLElement>(`:scope > [data-slab="${slab}"]`) : doc;
+  if (!index) return false;
+  const counted = box && blocksIn(box)[+index];
+  if (counted && (!words || lettersFrom(doc, counted) === words)) return toBlock(scroll, counted, +at!);
+  // Words that stand more than once are first the ones in his own slab.
+  const says = (some: string) => (box && blockSaying(box, some)) || blockSaying(doc, some);
+  // All of them, else the first: a reimport may mend a word or a note's mark among them.
+  const moved = words && (says(words) || says(words.slice(0, 30)));
+  return !!moved && toBlock(scroll, moved, +at!);
 }
 
 /** The reading looks now, outside React. */

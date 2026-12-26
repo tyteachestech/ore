@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { Window } from "happy-dom";
 
 const w = new Window();
-for (const k of ["document", "HTMLElement", "Element", "Range", "Node", "localStorage"] as const) (globalThis as Record<string, unknown>)[k] = (w as unknown as Record<string, unknown>)[k];
-const { DEFAULT_SIZE, placeOf, placeAt, toPlace, readingNow, setSpacing, SIZES, stepSize } = await import("../src/reading");
+for (const k of ["document", "HTMLElement", "Element", "Range", "Node", "NodeFilter", "localStorage"] as const) (globalThis as Record<string, unknown>)[k] = (w as unknown as Record<string, unknown>)[k];
+const { DEFAULT_SIZE, placeOf, placeAt, placeIn, toPlace, readingNow, setSpacing, SIZES, stepSize } = await import("../src/reading");
 
 describe("reading page", () => {
   test("text size steps and holds at the ends", () => {
@@ -73,6 +73,66 @@ describe("reading page", () => {
     // A place the text no longer has (reimported shorter), or nothing saved: left to the caller.
     expect(toPlace(scroll, doc, "9:0.5")).toBe(false);
     expect(toPlace(scroll, doc, "")).toBe(false);
+  });
+
+  // Reimported while he read Chapter VI, a book whose formulas had been pictures got shorter slices, and the place, a
+  // count of blocks in the third slab, was three chapters further on.
+  test("a saved place is found by its words once the text was read again with other slabs and formulas", () => {
+    const scroll = document.createElement("div");
+    scroll.getBoundingClientRect = () => ({ top: 0, bottom: 100, height: 100 }) as DOMRect;
+    let top = 0;
+    Object.defineProperty(scroll, "scrollTop", { get: () => top, set: (v: number) => (top = v) });
+    /** Each inner list a slab, each text a 100 px block: "$" a formula. */
+    const draw = (slabs: string[][]) => {
+      const doc = document.createElement("article");
+      let y = 0;
+      for (const [n, texts] of slabs.entries()) {
+        const slab = document.createElement("div");
+        slab.className = "slab";
+        slab.dataset.slab = String(n);
+        for (const text of texts) {
+          const p = document.createElement("p");
+          const at = 100 * y++;
+          p.innerHTML = text.replace("$", '<span class="katex">x</span>');
+          p.getBoundingClientRect = () => ({ top: at - top, bottom: at + 100 - top, height: 100 }) as DOMRect;
+          slab.append(p);
+        }
+        doc.append(slab);
+      }
+      scroll.replaceChildren(doc);
+      return doc;
+    };
+    const lines = ["One is a power.", "Two is a sum.", "The rule for <img> quotients is $ tedious.", "Four is a product.", "Five is a chain.", "Six is a curve."];
+    const was = draw([lines.slice(0, 1), lines.slice(1, 2), lines.slice(2, 4), lines.slice(4)]);
+    top = 225;
+    const place = placeAt(scroll, was)!;
+    expect(place).toStartWith("s2.0:0.25 Theruleforquotientsistedious.");
+    const now = draw([["A new line stands first.", ...lines.slice(0, 4)], lines.slice(4), ["Seven is a sphere."]]);
+    const slices = ["A new line stands first.\n\nOne is a power.\n\nTwo is a sum.\n\nThe rule for ![a](b.svg) quotients is $$x$$ tedious.\n\nFour is a product.", "Five is a chain.\n\nSix is a curve.", "Seven is a sphere."];
+    const there = placeIn(place, slices)!;
+    expect(there).toStartWith("s0.0:0.25 ");
+    top = 0;
+    expect(toPlace(scroll, now, there)).toBe(true);
+    expect(top).toBe(325);
+    // A line that stands in each slab: the copy in the slab he was reading, not the first.
+    const drill = "Differentiate the following:";
+    const copies = draw([["One is a power.", drill], ["Two is a sum.", drill], ["Three is a product.", drill]]);
+    top = 520;
+    const third = placeAt(scroll, copies)!;
+    const again = draw([["A new line.", "One is a power.", drill], ["A new line.", "Two is a sum.", drill], ["A new line.", "Three is a product.", drill]]);
+    top = 0;
+    expect(toPlace(scroll, again, third)).toBe(true);
+    expect(top).toBe(820);
+    // The passage's own end was mended (a footnote's mark, a joined word): its first letters still find it.
+    top = 125;
+    const mended = placeAt(scroll, draw([["One is a power.", "Two is a sum of all that stands before it, less what was taken away."]]))!;
+    const after = draw([["A new line.", "Another one.", "One is a power.", "Two is a sum of all that stands before it, less whatever was taken away."]]);
+    top = 0;
+    expect(toPlace(scroll, after, mended)).toBe(true);
+    expect(top).toBe(325);
+    // The same text again goes by its count; one whose words are gone is left to the caller.
+    expect(placeIn(place, ["One is a power.", "Two is a sum.", lines.slice(2, 4).join("\n\n").replace("$", "$$x$$")])).toBe(place);
+    expect(toPlace(scroll, draw([["All of it was written anew."]]), place)).toBe(false);
   });
   // Folded text (a chapter's notes, a book's back matter) is on the page with no place: every block of it measures
   // as zero. Halfway down a book that read as "above the view", and the place under the search was never found.

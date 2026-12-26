@@ -27,7 +27,12 @@ const MAX_WIDTH = 1400;
 type M = [number, number, number, number, number, number];
 const mul = (m: M, n: M): M => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
 
-/** The page's figures as RGBA, and whether an image covers most of the page. */
+/** Where a page draws text no one sees: `font|baseline` of what falls outside the box of the figure placed there. */
+const spot = (font: string, y: number) => `${font}|${Math.round(y)}`;
+export const unseenText = (unseen: Set<string>, font: string, y: number) => [-0.5, 0, 0.5].some((d) => unseen.has(spot(font, y + d)));
+
+/** The page's figures as RGBA, whether an image covers most of the page, and the text a placed figure's box hides (its
+ *  own PDF's page around it, a draft's). */
 export async function pageFigures(page: PDFPageProxy) {
   const ops = await page.getOperatorList();
   const [left = 0, bottom = 0, right = 0, top = 0] = page.view;
@@ -39,12 +44,29 @@ export async function pageFigures(page: PDFPageProxy) {
   let ctm: M = [1, 0, 0, 1, 0, 0];
   const stack: M[] = [];
   let maskDepth = 0;
+  let font = "";
+  const unseen = new Set<string>(), seen = new Set<string>();
+  /** The start of the line being drawn, and the boxes of the forms it is drawn in. */
+  let line: M = [1, 0, 0, 1, 0, 0];
+  let leading = 0;
+  const forms: number[][] = [];
   for (let i = 0; i < ops.fnArray.length; i++) {
     const fn = ops.fnArray[i];
     const args = ops.argsArray[i];
     // PDF.js draws a soft-mask group into a separate buffer to define transparency, not onto the page.
     if (fn === OPS.beginGroup && args[0]?.smask) maskDepth++;
     if (fn === OPS.endGroup && args[0]?.smask) maskDepth--;
+    if (fn === OPS.setFont) font = args[0];
+    if (fn === OPS.setLeading) leading = args[0];
+    if (fn === OPS.setLeadingMoveText) leading = -args[1];
+    if (fn === OPS.beginText) line = [1, 0, 0, 1, 0, 0];
+    else if (fn === OPS.setTextMatrix) line = Object.values(args.length === 1 ? args[0] : args) as M;
+    else if (fn === OPS.moveText || fn === OPS.setLeadingMoveText) line = mul(line, [1, 0, 0, 1, args[0], args[1]]);
+    else if (fn === OPS.nextLine) line = mul(line, [1, 0, 0, 1, 0, -leading]);
+    else if (fn === OPS.showText) {
+      const y = mul(ctm, line)[5];
+      (forms.some((f) => y < Math.min(...f) - 1 || y > Math.max(...f) + 1) ? unseen : seen).add(spot(font, y));
+    }
     if (maskDepth > 0) continue;
     if (fn === OPS.save) stack.push(ctm);
     else if (fn === OPS.restore) ctm = stack.pop() ?? ctm;
@@ -53,7 +75,10 @@ export async function pageFigures(page: PDFPageProxy) {
       // A form (a figure placed as one object) carries its own matrix.
       stack.push(ctm);
       if (Array.isArray(args[0]) && args[0].length === 6) ctm = mul(ctm, args[0] as M);
-    } else if (fn === OPS.paintFormXObjectEnd) ctm = stack.pop() ?? ctm;
+      const [x0 = 0, y0 = 0, x1 = 0, y1 = 0] = Object.values((args[1] ?? {}) as Record<string, number>);
+      const b = mul(ctm, [1, 0, 0, 1, x0, y0])[5], t = mul(ctm, [1, 0, 0, 1, x1, y1])[5];
+      forms.push(args[1] ? [b, t] : [-Infinity, Infinity]);
+    } else if (fn === OPS.paintFormXObjectEnd) (ctm = stack.pop() ?? ctm), forms.pop();
     else if (fn === OPS.paintImageXObject || fn === OPS.paintInlineImageXObject) {
       const pic = (fn === OPS.paintInlineImageXObject ? args[0] : await resolve(page, args[0])) as Picture | null;
       if (!pic?.data || ![1, 2, 3].includes(pic.kind)) continue;
@@ -71,7 +96,9 @@ export async function pageFigures(page: PDFPageProxy) {
       placed.push({ box, pic });
     }
   }
-  return { figures: groups(placed).map(draw), pageImage: pageImage || covered > scanArea };
+  // `unseenText` looks half a point up and down, so what is drawn on the next point over is seen too.
+  for (const s of seen) for (const d of [-1, 0, 1]) unseen.delete(s.replace(/-?\d+$/, (y) => String(Number(y) + d)));
+  return { figures: groups(placed).map(draw), pageImage: pageImage || covered > scanArea, unseen };
 }
 
 function resolve(page: PDFPageProxy, name: unknown): Promise<Picture | null> {

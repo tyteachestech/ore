@@ -162,6 +162,35 @@ journey("reimport twice, then ⌘Z twice: each Undo puts back the version its re
   await settled(page);
 });
 
+journey("reimport while reading: the page stays on the sentence he was reading, though the text above it is now shorter", async (page) => {
+  // A book three times as long above him as its new text: the place, a count of blocks, was chapters further on.
+  const part = (n: number, words: number) => `## Part ${n}\n\n${Array.from({ length: 12 }, (_, i) => `Part ${n}, line ${i + 1}: ${"a little at a time ".repeat(words)}`).join("\n\n")}`;
+  const nb = (words: number) => JSON.stringify({ cells: [{ cell_type: "markdown", metadata: {}, source: `# Reimport place study\n\n${Array.from({ length: 8 }, (_, i) => part(i + 1, i < 5 ? words : 40)).join("\n\n")}` }], metadata: {}, nbformat: 4, nbformat_minor: 5 });
+  const file = join(mkdtempSync(join(tmpdir(), "ore-e2e-nb-")), "reimport-place-study.ipynb");
+  writeFileSync(file, nb(60));
+  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByLabel("Link, file path or text").fill(file);
+  await page.keyboard.press("Enter");
+  const line = page.locator(".doc p", { hasText: "Part 6, line 4:" });
+  await line.waitFor({ state: "attached" });
+  const top = () => line.evaluate((el) => el.getBoundingClientRect().top - el.closest(".reader-scroll")!.getBoundingClientRect().top);
+  await line.evaluate((el) => {
+    const scroll = el.closest(".reader-scroll")!;
+    scroll.scrollTop = (scroll.scrollHeight * 6) / 8;
+  });
+  await until("the line comes to the top", async () => {
+    await line.evaluate((el) => (el.closest(".reader-scroll")!.scrollTop += el.getBoundingClientRect().top - el.closest(".reader-scroll")!.getBoundingClientRect().top + 20));
+    await page.waitForTimeout(300);
+    return Math.abs((await top()) + 20) < 3;
+  });
+  const item = ((await ore("ls")) as { title: string; dir: string }[]).find((i) => i.title === "Reimport place study")!;
+  writeFileSync(join(item.dir, "source.ipynb"), nb(15));
+  await page.getByRole("button", { name: "Source actions" }).first().click();
+  await page.getByRole("menuitem", { name: "Reimport" }).click();
+  await page.locator(".toast", { hasText: "Reimported" }).waitFor();
+  await until("the same line is at the top", async () => (await line.count()) === 1 && Math.abs((await top()) + 20) < 3);
+});
+
 journey("reader: the outline opens after a short rest, and ⌘[ after an outline jump goes back to where he was, ⌘] to the jump again, before leaving the source", async (page) => {
   const part = (n: number) => `## Part ${n}\n\n` + `Part ${n} says one thing at length, so the source runs long enough to scroll. `.repeat(12);
   await page.getByRole("button", { name: "+ Add" }).click();

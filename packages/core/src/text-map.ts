@@ -228,6 +228,22 @@ export function sourceSkeleton(md: string): Skeleton {
   return { chars: parts.join(""), map, refs };
 }
 
+/** A text's words alone: its skeleton without the formulas and pictures, whose places are `objects`. */
+export type WordMap = { words: string; map: number[]; end: (at: number) => number; objects: { start: number; end: number }[] };
+
+export function wordMap(md: string): WordMap {
+  // A picture stands as one object, as a formula does: written as a formula of the same length, every offset holds.
+  const { chars, map, refs } = sourceSkeleton(md.replace(IMAGE, (m) => "$$" + "x".repeat(m.length - 4) + "$$"));
+  const end = (at: number) => at + (refs.get(at) ?? 1);
+  const objects: WordMap["objects"] = [];
+  const at: number[] = [];
+  for (let i = 0; i < chars.length; i++) {
+    if (chars[i] === MATH) objects.push({ start: map[i]!, end: end(map[i]!) });
+    else at.push(map[i]!);
+  }
+  return { words: chars.replaceAll(MATH, ""), map: at, end, objects };
+}
+
 /** A passage's Markdown as it reads on the page, on one line (a highlight in a list): `a [link](…)` is
  *  "a link", `\#` "#", `**bold**` "bold"; code keeps every character. A formula is its TeX, or with `drawn` its
  *  TeX between two marks (`FORMULA`) for a screen that draws it: a `$$` there could as well be code's own. */
@@ -351,3 +367,15 @@ export function plainSkeleton(text: string, code = false): string {
   return out;
 }
 
+
+/** The letters and figures a line starts with, as a `#` link to it is matched. */
+export const lineStart = (text: string) => text.slice(0, 400).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+/** Which of `texts`, a source's lines (its paragraphs and list items) as they show, a `#` link's id means, or -1: the
+ *  first one that starts with its words, or with `~3` at its end the third. Import writes the id (`lineLinks`,
+ *  ingest/markdown.ts). */
+export function lineFor(texts: string[], id: string): number {
+  const [words = "", nth = "1"] = id.split("~");
+  const want = lineStart(words);
+  let n = Number(nth);
+  return want ? texts.findIndex((t) => lineStart(t).startsWith(want) && --n === 0) : -1;
+}

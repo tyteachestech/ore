@@ -13,9 +13,10 @@ export function inlineMath(md: string): string {
     .map((line) => {
       if (/^\s*(```|~~~)/.test(line)) fence = !fence;
       if (fence || !line.includes("$")) return line;
-      // Inline code keeps its dollars too (a shell path in backticks): only the text between code spans is read.
+      // Inline code keeps its dollars too (a shell path in backticks), and so does a web address (Substack's pictures):
+      // only the text between them is read.
       return line
-        .split(/(`+[^`]*`+)/)
+        .split(/(`+[^`]*`+|\]\(https?:[^)\s]*\))/)
         .map((part, i) => (i % 2 ? part : part.replace(/(^|[^$\\])\$(?!\$)(\S(?:[^$\n]*?\S)?)\$(?![$\d])/g, (all, pre, tex) => (priced(tex) ? all : `${pre}$$${tex}$$`))))
         .join("");
     })

@@ -4,14 +4,14 @@ type: pdf
 title: How Plants Make Food
 author: Tomas Ferreira
 captured_at: <time>
-text_sha256: baa6ae40ed776e8091fa864b499628189a22f98f265fe936b7c7bc3307a7785b
+text_sha256: e56ee060007014f265b96c19ce47344e272ca82552e9ae72989bc444d3a1aac7
 status: inbox
 skills: []
 topics: []
 ---
 <!-- page 1 -->
 
-**How Plants Make Food**
+## How Plants Make Food
 
 ### Light into sugar
 

@@ -1,6 +1,7 @@
 import TurndownService from "turndown";
 import { flattenRuby, outsideCode } from "./check.ts";
 import { mathmlToTex } from "./mathml.ts";
+import { lineStart, passageText } from "../text-map.ts";
 
 // Plain HTML → Markdown (turndown, the converter Defuddle uses), without
 // Defuddle's article heuristics, which drop chapter headings and short chapters.
@@ -25,6 +26,14 @@ td.addRule("mathml", {
     return (n as HTMLElement).getAttribute("display") === "block" ? `\n\n$$\n${tex}\n$$\n\n` : `$$${tex}$$`;
   },
 });
+// A formula kept as its TeX (`picturedMath`), also in a table the web reader left as HTML.
+td.addRule("tex", {
+  filter: (n) => n.nodeName === "SPAN" && isTex(n),
+  replacement: (_c, n) => {
+    const tex = (n as HTMLElement).getAttribute("data-latex")!;
+    return (n as HTMLElement).classList.contains("math-display") ? `\n\n$$\n${tex}\n$$\n\n` : `$$${tex}$$`;
+  },
+});
 /** A code block whose fence is longer than any run of backticks inside it. */
 export const fenced = (lang: string, text: string) => {
   const fence = "`".repeat(Math.max(3, ...[...text.matchAll(/`+/g)].map((m) => m[0].length + 1)));
@@ -40,28 +49,231 @@ td.addRule("bare-pre", {
 export const LINK_TO = "data-ore-to";
 /** A heading's words as the Reader matches a `#` link to it. */
 export const headingSlug = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+export const BLOCK = "p, div, h1, h2, h3, h4, h5, h6, li, blockquote, section, header";
+/** Where a link to a place in `page` lands: the heading its target is, holds or sits just before, else the last one above
+ *  it, by the words a `#` link names it with (a second "Summary" is `summary-1`; `seen` counts them over a book's pages).
+ *  Under a heading, `line` is the line of text it is in, holds or sits before (a figure's is its caption). */
+export function headingPlaces(page: Document, seen = new Map<string, number>()): (target: Element) => { head: Element; slug: string; line?: Element } | undefined {
+  // The page's elements in reading order, so "before" and "between" are numbers: a book's index has thousands of links.
+  const all = Array.from(page.querySelectorAll("*"));
+  const at = new Map(all.map((e, n) => [e, n]));
+  const heads = all.filter((h) => /^h[1-6]$/i.test(h.tagName) && !h.closest("figure, div.figure, nav") && headingSlug(h.textContent ?? ""));
+  const LINE = `${BLOCK}, figcaption, dt, dd, td, th, pre`;
+  // The lines of text: one between an anchor and the next heading, or the anchor itself, means it is not that heading's.
+  const texts = all.filter((b) => b.matches(LINE) && !b.querySelector(LINE) && !!b.textContent?.trim());
+  const slugs = new Map<Element, string>();
+  for (const h of heads) {
+    const slug = headingSlug(h.textContent ?? "");
+    const n = seen.get(slug) ?? 0;
+    seen.set(slug, n + 1);
+    slugs.set(h, n ? `${slug}-${n}` : slug);
+  }
+  return (target) => {
+    const t = at.get(target);
+    if (t === undefined) return undefined;
+    // The heading the target is, holds or is in, or the first one after it.
+    const within = target.closest("h1, h2, h3, h4, h5, h6");
+    const next = heads.find((h) => h === within) ?? heads.find((h) => at.get(h)! >= t);
+    const n = next ? at.get(next)! : -1;
+    const own = !!next && (next.contains(target) || target.contains(next));
+    // An anchor in a line of text is under the heading above it; one set just before a heading names that heading.
+    const line = target.closest("p, li, blockquote, td, dd, dt");
+    const inText = !!line && line !== target && !!line.textContent?.trim();
+    const head = own || (next && !inText && !texts.some((b) => at.get(b)! >= t && at.get(b)! < n)) ? next : heads.findLast((h) => at.get(h)! < t);
+    if (!head || head === next) return head && { head, slug: slugs.get(head)! };
+    const around = target.closest(LINE);
+    const text = around && texts.includes(around) ? around : texts.find((b) => at.get(b)! >= t);
+    return { head, slug: slugs.get(head)!, line: text?.closest("table, pre, h1, h2, h3, h4, h5, h6") ? undefined : text };
+  };
+}
+/** A text's links to places in itself (`[words](#id)`), outside its code: each with the id `to` answers, or as its words. */
+export const placeLinks = (body: string, to: (id: string) => string | undefined): string =>
+  body.replace(/^[\s>]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n[\s>]*\1|`[^`\n]+`|(?<![!\\])\[((?:`[^`\n]*`|!\[[^\]\n]*\]\([^)\n]*\)|\\.|[^[\]\\\n`])+)\]\(#([^)\s]+)(?:\s+"(?:\\.|[^"\\])*")?\)/gm, (all, _, words: string | undefined, id: string) => {
+    if (words === undefined) return all;
+    const place = to(id);
+    return place ? `[${words}](#${place})` : words;
+  });
+/** Put at the end of a line a link lands on, until the text is whole and the line can be named. */
+export const lineMark = (n: number) => `ORELINE${n}ORELINE`;
+/** A text whose links go to marked lines (`#ORELINE3ORELINE`): each goes to its line by the line's first words instead,
+ *  as `lineFor` (text-map.ts) reads them, or to the heading `head` knows for it. A line with no words to name it by ("(6)" and a
+ *  formula) is the nearest one above that has some. `ids` holds the ones written. */
+export function lineLinks(body: string, head: (n: number) => string | undefined): { body: string; ids: Set<string> } {
+  const ids = new Set<string>();
+  if (!body.includes("ORELINE")) return { body, ids };
+  const MARK = / *ORELINE(\d+)ORELINE/g;
+  // The text's lines as the Reader has them, paragraphs and list items; "" stands for a heading or a table.
+  const texts: string[] = [];
+  const marked = new Map<number, number>();
+  let fence = "";
+  let inside = false;
+  for (const line of body.split("\n")) {
+    const tick = line.match(/^[\s>]*(`{3,}|~{3,})/)?.[1];
+    if (tick && (!fence || tick.startsWith(fence))) fence = fence ? "" : tick;
+    if (tick || fence || !line.replace(/^[\s>]+/, "")) {
+      inside = false;
+      continue;
+    }
+    const alone = /^[\s>]*(?:#{1,6}\s|\||<!--)/.test(line);
+    if (alone) texts.push("");
+    // Only its words up to a formula or a note's mark, which the page shows in other letters; a note opens with its number.
+    else if (!inside || /^[\s>]*(?:[-*+]|\d+\.)\s/.test(line)) texts.push(passageText(line.replace(/^\[\^([^\]]+)\]: /, "$1 ").replaceAll(MARK, "").split(/\$\$|\[\^/)[0]!) || " ");
+    inside = !alone;
+    for (const m of line.matchAll(MARK)) if (!line.slice(0, m.index).endsWith("(#")) marked.set(Number(m[1]), texts.length - 1);
+  }
+  const starts = texts.map(lineStart);
+  const named = new Map<number, string | undefined>();
+  const name = (n: number) => {
+    let i = marked.get(n) ?? -1;
+    while (texts[i] && !/\p{L}{3}/u.test(texts[i]!)) i--;
+    if (!texts[i]) return head(n);
+    const id = headingSlug(texts[i]!.split(/\s+/).slice(0, 8).join(" "));
+    // How many lines down to it start so.
+    const want = lineStart(id);
+    const nth = starts.slice(0, i + 1).filter((t) => t.startsWith(want)).length;
+    const own = nth > 1 ? `${id}~${nth}` : id;
+    ids.add(own);
+    return own;
+  };
+  const linked = placeLinks(body, (id) => {
+    const n = id.match(/^ORELINE(\d+)ORELINE$/)?.[1];
+    if (!n) return id;
+    if (!named.has(+n)) named.set(+n, name(+n));
+    return named.get(+n);
+  });
+  return { body: linked.replaceAll(MARK, ""), ids };
+}
+/** A text with each `#` link that has no heading to land on (a book's page was left out: a cover, a notes page
+ *  emptied when its notes moved under their chapters) back to plain words. Read as the Reader reads one
+ *  (`headingFor`, apps/desktop/src/heading-link.ts). `to` names the heading a page's own `#id` lands on. A link to one
+ *  of `lines` (`lineLinks`) stays. */
+export function liveLinks(body: string, to: (id: string) => string | undefined = (id) => id, lines?: Set<string>): string {
+  const slugs = [...body.matchAll(/^#{1,6}\s+(.+)$/gm)].map((m) => headingSlug(m[1]!.replace(/\]\(#[^)\s]*\)/g, "")));
+  const lands = (id: string) => {
+    if (slugs.includes(id) || lines?.has(id)) return true;
+    const m = /^(.+)-(\d+)$/.exec(id);
+    return !!m && slugs.filter((s) => s === m[1]).length > Number(m[2]);
+  };
+  return placeLinks(body, (id) => {
+    const place = to(id);
+    return place && lands(place) ? place : undefined;
+  });
+}
+
+/** Blocks a link can't cross in Markdown. */
+export const LINKED = "p, div, h1, h2, h3, h4, h5, h6, ul, ol, li, dl, dt, dd, figure, figcaption, blockquote, section, article, header, footer";
+/** A link around whole blocks (a card: `<a><p>Title</p><p>By…</p></a>`) as a link on each block's words: around them
+ *  it read as "[", the title and "](address)", a paragraph each. A card with a heading is linked there. */
+export function spreadLink(text: string, href: string): string {
+  const blocks = text.replace(/^\s*\n|\s+$/g, "").split(/\n(?:[ \t]*\n)+/).filter((b) => b.trim());
+  const headed = blocks.some((b) => /^\s*#{1,6}\s/.test(b));
+  const one = (block: string) => {
+    const [, lead, words] = block.match(/^(\s*(?:(?:[-*+]|\d+\.|#{1,6}|>)\s+)*)([\s\S]*)$/)!;
+    return words!.trim() && (!headed || lead!.includes("#")) ? `${lead}[${words!.trim()}](${href})` : block;
+  };
+  return blocks
+    .map((b, i) => (i ? b : b.trimStart()))
+    // A table, code or a rule can't be a link's words; a list's items are linked each.
+    .map((b) => (/^\s*(?:\||`{3}|~{3}|\${2}\n|(?:[-*_] ?){3,}$)/.test(b) ? b : b.split("\n").every((l) => /^\s*(?:[-*+]|\d+\.)\s/.test(l)) ? b.split("\n").map(one).join("\n") : one(b)))
+    .join("\n\n");
+}
+td.addRule("block-link", {
+  filter: (n) => n.nodeName === "A" && /^https?:/i.test(n.getAttribute("href") ?? "") && !!n.querySelector(LINKED),
+  replacement: (content, n) => (content.trim() ? `\n\n${spreadLink(content, (n as HTMLElement).getAttribute("href")!.replace(/ /g, "%20").replace(/\(/g, "%28").replace(/\)/g, "%29"))}\n\n` : ""),
+});
 // Any other link that is not a web address has nowhere to land in doc.md: its words stay.
 td.addRule("internal-link", {
   filter: (n) => n.nodeName === "A" && !/^https?:/i.test(n.getAttribute("href") ?? ""),
   replacement: (content, n) => {
     const to = (n as HTMLElement).getAttribute(LINK_TO);
-    return to && content.trim() ? `[${content}](#${to})` : content;
+    return to && content.trim() ? (/\n\s*\n/.test(content) ? `\n\n${spreadLink(content, `#${to}`)}\n\n` : `[${content}](#${to})`) : content;
   },
 });
+// React's pages write `colSpan`.
+const spans = (c: Element, by: "colspan" | "rowspan") => Math.min(50, Math.max(1, Number(c.getAttribute(by) ?? c.getAttribute(by.replace("span", "Span"))) || 1));
+/** How many of a table's first rows are its header. */
+function headRows(rows: Element[][]): number {
+  const said = (c: Element) => !!c.textContent?.trim();
+  const th = (r: Element[]) => r.filter(said).every((c) => c.nodeName === "TH");
+  const [top, next] = rows as [Element[], Element[]];
+  const filled = top.filter(said);
+  // A title over the whole table is no part of its columns' names; one over all but the first is ("Number of Examples").
+  if (filled.length < 2 && !(filled.length && spans(filled[0]!, "colspan") > 1 && !said(top[0]!))) return 1;
+  const thead = rows.filter((r) => r[0]?.parentElement?.closest("thead")).length;
+  // Results marked as a header (LaTeX's converter guesses): its first row is. A count is one from three digits on, a year not.
+  const results = (r: Element[]) => r.filter((c) => /^\W*(?:\d+\.\d|(?!(?:19|20)\d\d\W*$)\d[\d,]{2,}\W*$)/.test(c.textContent ?? "")).length > r.filter(said).length / 2;
+  if (rows.slice(1, thead).some(results)) return 1;
+  // LaTeX sets a second line of the header ("Sequential / Operations") as a row of its own, its first column empty.
+  let n = thead > 1 || !next.some(said) || !th(next) || said(next[0]!) ? thead : 2;
+  // Groups over their columns, the columns' own names set as the table's first rows: under no row's name, and only words.
+  const names = (r: Element[] | undefined) => !!r && r.length > 2 && !said(r[0]!) && r.slice(1).every((c) => /^\P{N}*\p{L}/u.test((c.textContent ?? "").trim()));
+  if (thead === 1 && !said(top[0]!) && filled.every((c) => spans(c, "colspan") > 1)) while (n < 4 && names(rows[n])) n++;
+  if (thead) return n;
+  // No <thead>: its first row says so, its cells reaching down past the row under it.
+  const deep = Math.max(...top.map((c) => spans(c, "rowspan")));
+  const under = rows.slice(1, deep);
+  if (deep > 1 && deep < 4) {
+    if (th(top) && under.every(th)) return deep;
+    const wide = filled.filter((c) => spans(c, "rowspan") > 1 || spans(c, "colspan") > 1);
+    return top[0]!.closest(".ltx_tabular") && wide.length > filled.length / 2 && !under.flat().some((c) => /^[\s\d.,%±+-]*\d[\s\d.,%±+-]*$/.test(c.textContent ?? "")) ? deep : 1;
+  }
+  return deep === 1 && top.some((c) => spans(c, "colspan") > 1) && th(top) && next.some(said) && th(next) && next.length > top.length ? 2 : 1;
+}
+/** A header of two or more rows as one, each column named by all that stands over it ("BLEU EN-DE"): Markdown's tables
+ *  have one header row, so the second read as the table's first line, and its columns went by "BLEU" and nothing. */
+export function joinHeads(doc: Document): void {
+  for (const table of Array.from(doc.querySelectorAll("table"))) {
+    if (table.querySelector("table") || table.closest("pre, code")) continue;
+    const trs = Array.from(table.querySelectorAll("tr"));
+    const rows = trs.map((tr) => children(tr, /^t[hd]$/i));
+    if (rows.length < 3 || !rows[0]!.length || !rows[1]!.length) continue;
+    const n = headRows(rows);
+    if (n < 2 || n > 4 || n >= rows.length) continue;
+    // A cell that reaches past the header is a row's.
+    if (rows.slice(0, n).some((r, y) => r.some((c) => y + spans(c, "rowspan") > n))) continue;
+    // Not a header's words: a layout table, or rows of text.
+    if (rows.slice(0, n).flat().some((c) => (c.textContent ?? "").length > 120 || c.querySelector("img, ul, ol, pre"))) continue;
+    const columns: Element[][] = [];
+    const taken = new Set<string>();
+    rows.slice(0, n).forEach((cells, y) => {
+      let x = 0;
+      for (const c of cells) {
+        while (taken.has(`${x},${y}`)) x++;
+        for (let i = 0; i < spans(c, "colspan"); i++, x++) {
+          (columns[x] ??= []).push(c);
+          for (let j = 1; j < spans(c, "rowspan"); j++) taken.add(`${x},${y + j}`);
+        }
+      }
+    });
+    const head = Array.from(columns, (over = []) => {
+      const cell = doc.createElement("th");
+      for (const c of over) if (c.textContent?.trim()) cell.append(cell.childNodes.length ? " " : "", ...Array.from(c.childNodes, (k) => k.cloneNode(true)));
+      return cell;
+    });
+    trs[0]!.replaceChildren(...head);
+    for (const tr of trs.slice(1, n)) tr.remove();
+  }
+}
 // Tables as GFM tables (the first row is the header), each cell's text on one line. Only the table's
 // own rows and cells count: a table nested in a cell (a layout table) is that cell's text, not more rows.
 const children = (el: Element, names: RegExp) => Array.from(el.children).filter((c) => names.test(c.nodeName));
+const isTex = (n: Node) => (n.nodeName === "SPAN" && (n as Element).classList.contains("math") && (n as Element).hasAttribute("data-latex")) || /^(?:\w+:)?math$/i.test(n.nodeName);
+/** A formula in a cell, in its line. A `|` in it would end the cell, and escaped it is TeX's `‖`: both by name. */
+const cellTex = (el: Element) => {
+  const tex = td.turndown(el.outerHTML);
+  return tex.startsWith("$$") ? tex.replace(/\\\|/g, "\\Vert ").replace(/\|/g, "\\vert ") : tex;
+};
 /** A cell's text, with a space where its blocks (a nested table's cells, lines, list items) meet. A link keeps
  *  where it goes: a cell that is one link (a notebook's "Run in Google Colab") was its words alone. */
 const cellText = (el: Element): string =>
   Array.from(el.childNodes)
-    .map((n) => (n.nodeType === 3 ? n.textContent ?? "" : n.nodeName === "IMG" ? ` ${td.turndown((n as Element).outerHTML)} ` : n.nodeName === "A" && /^(?:https?:|mailto:)/i.test((n as Element).getAttribute("href") ?? "") && !(n as Element).querySelector("img") && cellText(n as Element).trim() ? `[${cellText(n as Element).replace(/\s+/g, " ").trim().replace(/([[\]])/g, "\\$1")}](${(n as Element).getAttribute("href")!.replace(/ /g, "%20").replace(/\(/g, "%28").replace(/\)/g, "%29")})` : n.nodeType === 1 ? (/^(td|th|tr|p|div|li|br)$/i.test(n.nodeName) ? ` ${cellText(n as Element)} ` : cellText(n as Element)) : ""))
+    .map((n) => (n.nodeType === 3 ? n.textContent ?? "" : isTex(n) ? cellTex(n as Element) : n.nodeName === "IMG" ? ` ${td.turndown((n as Element).outerHTML)} ` : n.nodeName === "A" && /^(?:https?:|mailto:)/i.test((n as Element).getAttribute("href") ?? "") && !(n as Element).querySelector("img") && cellText(n as Element).trim() ? `[${cellText(n as Element).replace(/\s+/g, " ").trim().replace(/([[\]])/g, "\\$1")}](${(n as Element).getAttribute("href")!.replace(/ /g, "%20").replace(/\(/g, "%28").replace(/\)/g, "%29")})` : n.nodeName === "A" && (n as Element).hasAttribute(LINK_TO) ? td.turndown((n as Element).outerHTML) : n.nodeType === 1 ? (/^(td|th|tr|p|div|li|br)$/i.test(n.nodeName) ? ` ${cellText(n as Element)} ` : cellText(n as Element)) : ""))
     .join("");
 td.addRule("table", {
   filter: "table",
   replacement: (_c, node) => {
     const table = node as HTMLTableElement;
-    const trs = [...children(table, /^tr$/i), ...children(table, /^(thead|tbody|tfoot)$/i).flatMap((g) => children(g, /^tr$/i))];
+    const trs = children(table, /^(tr|thead|tbody|tfoot)$/i).flatMap((g) => (g.nodeName.toLowerCase() === "tr" ? [g] : children(g, /^tr$/i)));
     // Lines laid out in a table (a play's verse beside its line numbers) aren't data: a table cell holds one line,
     // so a cell of several lines makes the table its cells' text in order, each line kept (deep import pass).
     const cells = trs.flatMap((tr) => children(tr, /^(th|td)$/i));
@@ -137,7 +349,7 @@ export function htmlBlocksToMarkdown(md: string, before: (html: string) => strin
   return out.join("\n");
 }
 
-const attr = (tag: string, name: string) => tag.match(new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, "i"))?.slice(1).find((v) => v !== undefined)?.replace(/&amp;/g, "&").replace(/&quot;/g, '"').trim() ?? "";
+const attr = (tag: string, name: string) => tag.match(new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, "i"))?.slice(1).find((v) => v !== undefined)?.replace(/&(?:amp|#38);/g, "&").replace(/&(?:quot|#34);/g, '"').replace(/&(?:#39|apos);/g, "'").trim() ?? "";
 /** Another page set in this one (a simulation, a chart) as a link to it where it stood: the reader shows no raw HTML, so
  *  "Try toggling the green checkbox" had nothing above it. `keep` holds the link back from what reads the text next. */
 export const frameLinks = (md: string, keep = (link: string) => link): string =>

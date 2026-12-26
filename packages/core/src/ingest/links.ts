@@ -1,6 +1,6 @@
 // Links whose page is not the thing to read, pointed at what is: a GitHub repo at its README, a
 // file on GitHub, nbviewer or Colab at its raw text, a shared Google Doc, Drive file, Slides deck or Sheet at its export, an
-// arXiv abstract at the paper's full HTML. Others pass through.
+// arXiv abstract or PDF at the paper's full HTML, a Project Gutenberg book's page at its EPUB. Others pass through.
 
 import { outsideCode } from "./check.ts";
 
@@ -20,7 +20,11 @@ const GDRIVE = /^https?:\/\/(?:drive\.google\.com\/(?:file\/d\/|open\?(?:[^#]*&)
 const GDOC = /^https?:\/\/docs\.google\.com\/document\/d\/([\w-]+)/;
 const GSLIDES = /^https?:\/\/docs\.google\.com\/presentation\/d\/([\w-]+)/;
 const GSHEETS = /^https?:\/\/docs\.google\.com\/spreadsheets\/d\/([\w-]+)/;
-const ARXIV = /^https?:\/\/(?:www\.)?arxiv\.org\/abs\/([\w.\/-]+?)(?:v\d+)?\/?(?:[?#].*)?$/;
+/** The paper an arXiv link names: its abstract, its PDF or its page, in any version, with or without an old paper's
+ *  subject (`math.GT/0309136` is `math/0309136`, the one arXiv's listing knows). */
+export const arxivId = (url: string): string | undefined =>
+  url.match(/^https?:\/\/(?:www\.)?arxiv\.org\/(?:abs|pdf|html)\/((?:\d{4}\.\d{4,5})|(?:[a-z-]+(?:\.[A-Za-z-]+)?\/\d{7}))(?:v\d+)?(?:\.pdf)?\/?(?:[?#].*)?$/)?.[1]!.replace(/\.[A-Za-z-]+\//, "/");
+const GUTENBERG = /^https?:\/\/(?:(?:www|m)\.)?gutenberg\.org\/ebooks\/(\d+)\/?(?:[?#].*)?$/;
 /** github.com paths that are site pages, not repos. */
 const GH_PAGES = new Set(["orgs", "topics", "settings", "marketplace", "explore", "features", "pricing", "sponsors", "collections", "trending"]);
 
@@ -36,7 +40,11 @@ export function rewrite(url: string): Rewrite | null {
   if ((m = url.match(GSLIDES))) return { kind: "fetch", url: `https://docs.google.com/presentation/d/${m[1]}/export/pptx` };
   if ((m = url.match(GSHEETS))) return { kind: "fetch", url: `https://docs.google.com/spreadsheets/d/${m[1]}/export?format=xlsx` };
   if ((m = url.match(GDRIVE))) return { kind: "fetch", url: `https://drive.google.com/uc?export=download&id=${m[1]}` };
-  if ((m = url.match(ARXIV))) return { kind: "fetch", url: `https://arxiv.org/html/${m[1]}` };
+  // Its page has the figures, tables and formulas its PDF only draws; a link to one version, that version's.
+  const paper = /\/(?:abs|pdf)\//.test(url) && arxivId(url);
+  if (paper) return { kind: "fetch", url: `https://arxiv.org/html/${paper}${url.match(/(?<=\d)v\d+(?=(?:\.pdf)?\/?(?:[?#]|$))/)?.[0] ?? ""}` };
+  // The page lists the book's downloads: the one with its pictures and chapters.
+  if ((m = url.match(GUTENBERG))) return { kind: "fetch", url: `https://www.gutenberg.org/ebooks/${m[1]}.epub3.images` };
   return null;
 }
 

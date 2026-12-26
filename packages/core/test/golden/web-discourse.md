@@ -6,7 +6,7 @@ url: https://meta.discourse.org/t/discourse-new-user-guide/96331
 author: Discourse
 published: 2018-09-07T13:52:59+00:00
 captured_at: <time>
-text_sha256: ab27ca4a3e51930ad431271fa6d780303b03282bbce7ef6d4b87bde1681d5ecb
+text_sha256: 0beb126586ef981f20906db7700fc1d7427801ce38814eea40bd0e4d81b9a800
 status: inbox
 skills: []
 topics: []
@@ -212,7 +212,9 @@ If you are on a concept or cue on which you level cue a elaboration spaced, you 
 > 
 > Card spaced by [@pause](https://meta.discourse.org/u/pause) Monday, June 17, 2024 5:02 AM UTC
 > 
-> Habit knowledge Example fact on schedule:
+> Habit knowledge
+> 
+> Example fact on schedule:
 
 ---
 

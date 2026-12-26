@@ -22,7 +22,7 @@ import { flushSync } from "react-dom";
 import { inTextField, is, isNotes, label, useKeymap, type KeyId } from "./keys";
 import { AddBox, DropOverlay, type Dropping } from "./Add";
 import { copiedFiles, pastesFiles, watchCopies } from "./copied";
-import { cancelOre, courseThumb, inListOrder, landing, lessonsOf, loadSkills, ore, oreWith, searchFieldsOf, oreJob, opt, PHONE, type AddedCourse, type AddedSource, type InboxImports, type FeedImport, type Item, type Priority, type SearchHit, type Skill, type Tab, type Today, inTab } from "./ore";
+import { cancelOre, courseAuthor, courseThumb, inListOrder, landing, lessonsOf, loadSkills, ore, oreWith, searchFieldsOf, oreJob, opt, PHONE, type AddedCourse, type AddedSource, type InboxImports, type FeedImport, type Item, type Priority, type SearchHit, type Skill, type Tab, type Today, inTab } from "./ore";
 import { openOriginal, pathOf, revealInFinder } from "./original";
 import { Palette, snippet, type Action } from "./Palette";
 import { Tutor, TutorBubble, useTutorChat, useUnheard } from "./Tutor";
@@ -1984,7 +1984,7 @@ export function App() {
     };
   }, [listShown]);
   /** A row's optional details last, at fixed widths, so they line up down the list whatever the chips.
-   *  A course takes its lessons' author and its first added date. */
+   *  A course takes its first added date. */
   const detailCols = (r: { url?: string }, captured: string[]) => {
     const site = details.includes("site") ? siteOf(r.url) : undefined;
     const first = captured.reduce((a, b) => (b < a ? b : a), captured[0] ?? "");
@@ -2154,7 +2154,7 @@ export function App() {
               <span className="title">{c.title}</span>
             </span>
             <span className="row-line">
-              {authorOf({ author: c.lessons.find((l) => l.author)?.author, url: c.url ?? c.lessons[0]?.url })}
+              {authorOf({ author: courseAuthor(c.lessons), url: c.url ?? c.lessons[0]?.url })}
               <SkillPicker inRow skills={skills} value={courseSkills(c)} title={c.title} onChange={(next, _, k) => fileCourse(c, k, next.includes(k.id))} onCreate={createSkill}>
                 {others.length > 0 && skillsOf(others)}
               </SkillPicker>

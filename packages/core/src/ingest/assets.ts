@@ -23,7 +23,7 @@ const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "
 /** The file name an image is saved under: its content's hash, so the same image is stored once. */
 export const assetName = (data: Uint8Array, ext: string) => `${createHash("sha256").update(data).digest("hex").slice(0, 16)}.${ext}`;
 
-const IMAGE = /(!\[(?:\\.|[^\]\\\n])*\]\()((?:https?|file):\/\/[^)\s]+)((?:\s+"[^"\n]*")?\))/g;
+const IMAGE = /(!\[(?:\\.|[^\]\\\n])*\]\()((?:(?:https?|file):\/\/|data:image\/[\w.+-]+;base64,)[^)\s]+)((?:\s+"[^"\n]*")?\))/g;
 const FILE_EXT: Record<string, string> = { png: "png", jpg: "jpg", jpeg: "jpg", gif: "gif", webp: "webp", svg: "svg", avif: "avif" };
 
 /** A saved web page's own image (its `_files` folder beside it), read from disk; null when it isn't one,
@@ -54,11 +54,14 @@ export async function saveImages(body: string, opts: { referer?: string; local?:
   const one = async (url: string) => {
     const host = site(url);
     if (busy.has(host)) return;
-    if (url.startsWith("file:")) {
-      const data = localImage(url, opts.within);
-      if (!data || data.length < MIN_IMAGE || total + data.length > MAX_TOTAL) return;
+    // One written into the page itself (every chart of a post made from a notebook), or a file beside a saved page.
+    const written = /^data:([^;]+);base64,(.+)$/.exec(url);
+    if (written || url.startsWith("file:")) {
+      const data = written ? new Uint8Array(Buffer.from(written[2]!, "base64")) : localImage(url, opts.within);
+      const ext = written ? EXT[written[1]!] : FILE_EXT[extname(url).slice(1).toLowerCase()];
+      if (!data || !ext || data.length < MIN_IMAGE || data.length > MAX_IMAGE || total + data.length > MAX_TOTAL) return;
       total += data.length;
-      return void saved.set(url, { name: assetName(data, FILE_EXT[extname(url).slice(1).toLowerCase()]!), data });
+      return void saved.set(url, { name: assetName(data, ext), data });
     }
     const res = await fetch(url, { headers: opts.referer ? { referer: opts.referer } : {}, signal: AbortSignal.timeout(15000) }).catch(() => null);
     if (res?.status === 429) {

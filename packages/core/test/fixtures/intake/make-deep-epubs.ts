@@ -16,11 +16,16 @@
 // - files/gutenberg.epub: a book in Project Gutenberg's EPUB markup: its licence header before the book in the same
 //   page (<header class="pg-boilerplate">), its licence on a page of its own after it (<footer class="pg-boilerplate">),
 //   and its package's date the e-book's release, not the book's (F2295).
+// - files/gutenberg-talks.epub: a Project Gutenberg book cut into files by size, in the middle of its second talk, whose
+//   contents name the talks: a title page of headings, a part's title over its first talk, a note of three paragraphs
+//   in a box of its own and two notes in one box.
 // - files/bold-heads.epub: chapter headings set in bold with a line break between the chapter's number and its name
 //   (`<h2><b>CHAPTER ONE<br/>GOOD PLANS ARE RARE</b></h2>`, as Calibre's EPUB of Good Strategy/Bad Strategy sets every one).
+// - files/tex-pictures.epub: web/tex-pictures.html as the book's EPUB: Project Gutenberg's pictures of formulas with their
+//   TeX in data-tex, and its title page's lines joined with " / " as the title.
 // The text is written for Ore and is AGPL like the rest of the repo. Run: bun make-deep-epubs.ts
 import { strToU8, zipSync } from "fflate";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const PNG = (n: number) => {
@@ -127,7 +132,30 @@ book("gutenberg.epub", "The Small Garden", [
 ], (manifest, spine) => `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">http://www.gutenberg.org/99999</dc:identifier><dc:title>The Small Garden</dc:title><dc:creator>Ore Fixtures</dc:creator><dc:language>en</dc:language><dc:date>2012-05-04</dc:date><dc:source>https://www.gutenberg.org/files/99999/99999-h/99999-h.htm</dc:source></metadata>
 <manifest>${manifest}</manifest><spine>${spine}</spine></package>`);
 
+const talk = (n: number, name: string) => `<h2 id="t${n}">${name}</h2>`;
+book("gutenberg-talks.epub", "Talks to Gardeners", [
+  { id: "h0", href: "h-0.xhtml", type: x, spine: true, body: page(`<header class="pg-boilerplate pgheader" id="pg-header"><h2>The Project Gutenberg eBook of Talks to Gardeners</h2></header><h1 id="t0">TALKS TO GARDENERS</h1>
+<h3>BY ADA M. LEARNER</h3>
+<h4>COPYRIGHT, 1899</h4>
+${talk(1, "PREFACE.")}<p>These talks were given in a shed, to people who had soil on their boots.</p>
+<div class="part">${talk(2, "TALKS IN SPRING")}</div><div class="chapter">${talk(3, "I. BEDS")}<p>A bed is as wide as two arms can reach from its two sides.<a id="FNanchor_A_1" href="#Footnote_A_1" class="fnanchor">[A]</a> Wider beds are trodden on.</p>
+<div class="footnote"><p><a id="Footnote_A_1" href="#FNanchor_A_1"><span class="label">[A]</span></a> An old gardener put it so:</p><p>"Kneel at the path, and touch the middle with a flat hand.</p><p>"If you cannot, the bed is too wide."</p></div></div>
+<div class="chapter">${talk(4, "II. WATER")}<p>Water at the roots in the morning.<a id="FNanchor_1" href="#Footnote_1" class="fnanchor">[1]</a> The leaves dry before night.<a id="FNanchor_2" href="#Footnote_2" class="fnanchor">[2]</a></p>
+<div class="footnote"><p><a id="Footnote_1" href="#FNanchor_1">[1]</a> Noon loses a third of it.</p><p><a id="Footnote_2" href="#FNanchor_2">[2]</a> Wet leaves rot.</p></div></div>`) },
+  { id: "h1", href: "h-1.xhtml", type: x, spine: true, body: page(`<p>A deep watering once a week beats a shallow one each day.</p><div class="chapter">${talk(5, "III. SEEDS")}<p>Sow a seed as deep as it is wide.</p></div>`) },
+  { id: "ncx", href: "toc.ncx", type: "application/x-dtbncx+xml", body: `<?xml version="1.0"?><ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><navMap>${["TALKS TO GARDENERS", "PREFACE.", "TALKS IN SPRING", "I. BEDS", "II. WATER", "III. SEEDS"].map((label, i) => `<navPoint id="n${i}"><navLabel><text>${label}</text></navLabel><content src="h-${i === 5 ? 1 : 0}.xhtml#t${i}"/></navPoint>`).join("")}</navMap></ncx>` },
+], (manifest, spine) => `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">http://www.gutenberg.org/99997</dc:identifier><dc:title>Talks to Gardeners</dc:title><dc:creator>Ada M. Learner</dc:creator><dc:language>en</dc:language></metadata>
+<manifest>${manifest}</manifest><spine toc="ncx">${spine}</spine></package>`);
+
 book("bold-heads.epub", "Plans", [
   { id: "c1", href: "c1.xhtml", type: x, spine: true, body: page(`<h2 class="chapter"><b>CHAPTER ONE<br/>GOOD PLANS ARE RARE</b></h2><p>Most plans are lists of goals.</p><h4><strong>THE KERNEL</strong></h4><p>A plan names the problem first.</p>`) },
   { id: "c2", href: "c2.xhtml", type: x, spine: true, body: page(`<h2 class="chapter"><b>CHAPTER TWO<br/>FLUFF</b></h2><p>Fluff restates the obvious in grand words.</p>`) },
 ]);
+
+const steps = readFileSync(join(import.meta.dir, "web/tex-pictures.html"), "utf8").match(/<body>([\s\S]*)<\/body>/)![1]!;
+book("tex-pictures.epub", "", [
+  { id: "c1", href: "h-0.xhtml", type: x, spine: true, body: page(steps.replace(/&(?!\w+;)/g, "&amp;").replace(/(<img [^>]*)>/g, "$1/>")) },
+  { id: "square", href: "images/square.png", type: "image/png", body: PNG(1) },
+  { id: "f0", href: "images/0.svg", type: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0h10v10z"/></svg>` },
+], (manifest, spine) => `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">http://www.gutenberg.org/99998</dc:identifier><dc:title>Small Steps / Being a short walk through the first rule of the calculus</dc:title><dc:creator>Ada M. Learner</dc:creator><dc:language>en</dc:language></metadata>
+<manifest>${manifest}</manifest><spine>${spine}</spine></package>`);

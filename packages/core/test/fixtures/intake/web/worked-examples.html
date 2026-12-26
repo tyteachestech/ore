@@ -1,0 +1,26 @@
+<!-- Written for Ore, in the markup of worked-example pages whose formulas MathJax draws: answers behind "Show Solution" buttons, a price written \$ beside $x$, a formula closed after a space, a number that starts with its point, bold set twice, a wiki's indented line. -->
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Slices of Cake</title>
+<script>MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], processEscapes: true } };</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js" async></script></head>
+<body><article>
+<h1>Slices of Cake</h1>
+<p>A baker cuts a round cake for people who each want a fair share, and the price of a share depends on how many come.</p>
+<p>A whole cake costs \$2.25 to bake. One slice of $n$ costs a part of that, and the baker still earns \$1.25 on a cake.</p>
+<p><strong><strong>Cutting shows you what a fraction is.</strong></strong> When we write $c/n$, the number $n $is how many came, and half a cake is .5 of one.</p>
+<h2>Four people</h2>
+<p>Then the share of each is</p>
+<dl><dd>$s = c / 4$</dd></dl>
+<h2>Try it</h2>
+<ol><li>\(\displaystyle \int{{s\,dn}}\)</li><li>\(\displaystyle \int{{dn}}\)</li></ol>
+<p><span role="button" tabindex="0">Show All Solutions</span>&nbsp;<span role="button" tabindex="0">Hide All Solutions</span></p>
+<details><summary><span>Show Discussion</span></summary><div><p>Add the slices up one at a time, and write “+\(c\)” at the end for the cake that was there before.</p></div></details>
+<br><br>
+<details><summary><span>a</span> \(\displaystyle \int{{s\,dn}}\) <span>Show Solution</span></summary><div><p>The share stays as it is while the people change:</p>\[\int{{s\,dn}} = sn + c\]
+</div></details>
+<br>
+<details><summary><span>b</span> \(\displaystyle \int{{dn}}\) <span>Show Solution</span></summary><div><p>With nothing in front of it, this counts the people: \(n + c\)</p></div></details>
+<br>
+<iframe title="Sharing &#38; counting" src="https://slices.example.org/play" width="640" height="360"></iframe>
+<p>Both answers hold for any cake that is cut by the same rule from its first slice to its last.</p>
+</article></body></html>

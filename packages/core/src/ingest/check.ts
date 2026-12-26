@@ -172,6 +172,8 @@ export function authorList(creators: string[], { field = false } = {}): string |
   const sorted = (c: string, given: string) => !field || c.includes(";") || /(?:^|\s)\p{Lu}\.(?:\s|$)/u.test(given);
   const names = creators
     .flatMap((c) => c.split(/\s*;\s*/).map((n) => [c, n] as const))
+    // A library's heading for a person, "Thompson, Silvanus P. (Silvanus Phillips), 1851-1916" (Project Gutenberg's pages).
+    .map(([c, n]) => [c, n.replace(/(?:\s*\([^()]*\))?,\s*(?:(?:active|approximately|ca\.|b\.|d\.)\s*)?\d{3,4}\??(?:\s*-\s*(?:\d{3,4}\??)?)?(?:\s*(?:BCE?|CE|AD))?\.?$/i, "")] as const)
     .map(([c, n]) => {
       const m = /^([\p{Lu}][\p{L}'’-]+),\s*([\p{Lu}][\p{L}.'’ -]*?)$/u.exec(n.trim());
       return m && m[2]!.split(" ").length <= 3 && sorted(c, m[2]!) && !/^(?:jr|sr|ii|iii|iv|md|phd|inc|ltd|llc)\.?$/i.test(m[2]!) ? `${m[2]} ${m[1]}` : n.trim();
@@ -202,8 +204,10 @@ export function cleanTitle(t: string | undefined, { numbers = false } = {}): str
   // ASCII only: a long Chinese or Japanese title has no spaces either, and may hold a number.
   if (/^[\x21-\x7e]{25,}$/.test(s) && /[\d?&=_]/.test(s)) return undefined;
   // A file's name left in the title field ("MIT6_0001F16_Welcome", lecture slides saved as a PDF): one word
-  // with an underscore and a number.
-  if (/^[\x21-\x7e]+$/.test(s) && /_/.test(s) && /\d/.test(s)) return undefined;
+  // with an underscore and a number, or its first word has two ("MIT6_0002F16_Lecture 4").
+  if (/^(?=\S*\d)(?:[\x21-\x7e]*_[\x21-\x7e]*$|\w+_\w+_)/.test(s)) return undefined;
+  // Or a name with spaces that ends as a working copy's does ("how to give a tedx talk final copy_em", "Summary1_A4").
+  if (/(?:final|copy|draft|v\d+)_\w{1,4}$|_(?:final|copy|draft|v\d+|a4)$/i.test(s)) return undefined;
   const junk = /^(?:\d+|[\w.-]+\.(?:docx?|pptx?|pdf|dvi|e?ps|tex|indd|qxd|qxp|p65|md|txt|pages|key|xlsx?|csv|numbers|png|jpe?g|tiff?|svg)|arxiv:\S+.*|book\s*\d+|sheet\s*\d+|microsoft (?:word|powerpoint) - .*|powerpoint presentation|untitled(?:[ -]+(?:document|presentation|deck|\d+))*|(?:new )?(?:document|presentation|slide)\s*\d*)$/i;
   return junk.test(s) ? undefined : s;
 }
@@ -211,7 +215,7 @@ export function cleanTitle(t: string | undefined, { numbers = false } = {}): str
 /** A date as a page gives one, or undefined unless it is one real date ("1 month ago", "Elapsed00:00" and lists are dropped). */
 export function cleanDate(d: string | undefined): string | undefined {
   const s = d?.trim();
-  if (!s || s.length > 40 || (s.match(/\d{4}/g) ?? []).length !== 1 || Number.isNaN(Date.parse(s))) return undefined;
+  if (!s || s.length > 40 || (s.replace(/(:\d\d(?:\.\d+)?) ?[+-]\d{4}$/, "$1").match(/\d{4}/g) ?? []).length !== 1 || Number.isNaN(Date.parse(s))) return undefined;
   return s;
 }
 

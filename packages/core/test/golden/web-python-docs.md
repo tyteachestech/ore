@@ -4,7 +4,7 @@ type: article
 title: 9. Classes
 url: https://docs.python.org/3/tutorial/classes.html
 captured_at: <time>
-text_sha256: f4c594393d33c7075ebf656504a7182ff2fe2f3a49c199234fae69a175af3e24
+text_sha256: 41421671e2e125c1e03d97e8006afd9c9010db5bd99107c858a6ad625f825f89
 status: inbox
 skills: []
 topics: []
@@ -13,7 +13,7 @@ Classes provide a means of bundling data and functionality together. Creating a 
 
 Compared with other programming languages, Python’s class mechanism adds classes with a minimum of new syntax and semantics. It is a mixture of the class mechanisms found in C++ and Modula-3. Python classes provide all the standard features of Object Oriented Programming: the class inheritance mechanism allows multiple base classes, a derived class can override any methods of its base class or classes, and a method can call the method of a base class with the same name. Objects can contain arbitrary amounts and kinds of data. As is true for modules, classes partake of the dynamic nature of Python: they are created at runtime, and can be modified further after creation.
 
-In C++ terminology, normally class members (including the data members) are *public* (except see below [Private Variables](#tut-private)), and all member functions are *virtual*. As in Modula-3, there are no shorthands for referencing the object’s members from its methods: the method function is declared with an explicit first argument representing the object, which is provided implicitly by the call. As in Smalltalk, classes themselves are objects. This provides semantics for importing and renaming. Unlike C++ and Modula-3, built-in types can be used as base classes for extension by the user. Also, like in C++, most built-in operators with special syntax (arithmetic operators, subscripting etc.) can be redefined for class instances.
+In C++ terminology, normally class members (including the data members) are *public* (except see below [Private Variables](#9-6-private-variables)), and all member functions are *virtual*. As in Modula-3, there are no shorthands for referencing the object’s members from its methods: the method function is declared with an explicit first argument representing the object, which is provided implicitly by the call. As in Smalltalk, classes themselves are objects. This provides semantics for importing and renaming. Unlike C++ and Modula-3, built-in types can be used as base classes for extension by the user. Also, like in C++, most built-in operators with special syntax (arithmetic operators, subscripting etc.) can be redefined for class instances.
 
 (Lacking universally accepted terminology to talk about classes, I will make occasional use of Smalltalk and C++ terms. I would use Modula-3 terms, since its object-oriented semantics are closer to those of Python than C++, but I expect that few readers have heard of it.)
 
@@ -232,7 +232,7 @@ class Dog:
 'Buddy'
 ```
 
-As discussed in [A Word About Names and Objects](#tut-object), shared data can have possibly surprising effects involving [mutable](https://docs.python.org/3/glossary.html#term-mutable) objects such as lists and dictionaries. For example, the *tricks* list in the following code should not be used as a class variable because just a single list would be shared by all *Dog* instances:
+As discussed in [A Word About Names and Objects](#9-1-a-word-about-names-and-objects), shared data can have possibly surprising effects involving [mutable](https://docs.python.org/3/glossary.html#term-mutable) objects such as lists and dictionaries. For example, the *tricks* list in the following code should not be used as a class variable because just a single list would be shared by all *Dog* instances:
 
 ```
 class Dog:
@@ -385,7 +385,8 @@ In some cases multiple inheritance is not allowed; see [Multiple inheritance](ht
 
 Since there is a valid use-case for class-private members (namely to avoid name clashes of names with names defined by subclasses), there is limited support for such a mechanism, called *name mangling*. Any identifier of the form `__spam` (at least two leading underscores, at most one trailing underscore) is textually replaced with `_classname__spam`, where `classname` is the current class name with leading underscore(s) stripped. This mangling is done without regard to the syntactic position of the identifier, as long as it occurs within the definition of a class.
 
-> [!note] See also
+> **See also**
+>
 > The [private name mangling specifications](https://docs.python.org/3/reference/expressions.html#private-name-mangling) for details and special cases.
 
 Name mangling is helpful for letting subclasses override methods without breaking intraclass method calls. For example:

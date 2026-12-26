@@ -5,8 +5,9 @@ import { posix } from "node:path";
 import type { Asset } from "../items.ts";
 import { assetName } from "./assets.ts";
 import { authorList, cleanDate, cleanTitle } from "./check.ts";
-import { BACK_START, FRONT_END, backPages, frontPages, type PageFacts } from "./front-matter.ts";
-import { headingSlug, LINK_TO, td } from "./markdown.ts";
+import { BACK_START, FRONT_END, backPages, frontPages, pageKind, type PageFacts } from "./front-matter.ts";
+import { BLOCK, headingPlaces, joinHeads, LINK_TO, lineLinks, lineMark, liveLinks, td } from "./markdown.ts";
+import { drawnMath, picturedMath } from "./mathml.ts";
 
 export interface EpubDoc {
   title?: string;
@@ -59,7 +60,7 @@ function linkedNote(a: Element, target: Element, from: string, at: string): Elem
   const mark = a.parentElement && /^(?:SUP|SPAN|SMALL)$/.test(a.parentElement.tagName) && a.parentElement.textContent?.trim() === a.textContent?.trim() ? a.parentElement : a;
   // Words before the mark in its block: it is inside a sentence.
   const block = mark.closest("p, li, div, blockquote, td, dd");
-  if (!block || mark.closest("h1, h2, h3, h4, h5, h6")) return undefined;
+  if (!block || mark.closest(HEADS)) return undefined;
   let before = "";
   const walk = (n: Node): boolean => {
     if (n === mark) return true;
@@ -78,7 +79,7 @@ function linkedNote(a: Element, target: Element, from: string, at: string): Elem
   if (!ids.size) return undefined;
   let note = target.textContent?.trim() && !/^(?:A|SPAN|SUP)$/.test(target.tagName) ? target : target.closest("p, li, div, aside, blockquote, dd");
   // A heading is a chapter's title, linked back from its contents page, never a note.
-  if (!note || note.tagName === "BODY" || note.closest("h1, h2, h3, h4, h5, h6") || note.querySelector("h1, h2, h3, h4, h5, h6")) return undefined;
+  if (!note || note.tagName === "BODY" || note.closest(HEADS) || note.querySelector(HEADS)) return undefined;
   const into = (file: string | undefined): boolean => {
     try {
       return (file ? posix.normalize(posix.join(posix.dirname(at), decodeURIComponent(file))) : at) === from;
@@ -107,8 +108,11 @@ function linkedNote(a: Element, target: Element, from: string, at: string): Elem
   }
   // One note per block: a block with the labels of several notes (links back into the text) is a run of notes.
   // Numbered labels only: a lettered link in a note is as often a pointer to another note ("as note [A]").
-  const labels = Array.from(note.querySelectorAll("a[href*='#']")).filter((b) => into((b.getAttribute("href") ?? "").split("#")[0]) && MARK.test(b.textContent?.trim().replace(/[.)]$/, "") ?? ""));
-  if (labels.length > 1) return undefined;
+  const labels = (e: Element) => Array.from(e.querySelectorAll("a[href*='#']")).filter((b) => into((b.getAttribute("href") ?? "").split("#")[0]) && MARK.test(b.textContent?.trim().replace(/[.)]$/, "") ?? "")).length;
+  if (labels(note) > 1) return undefined;
+  // A note of several paragraphs in a box of its own (Project Gutenberg's <div class="footnote">) is the whole box.
+  const box = note.parentElement;
+  if (box?.matches('div[class~="footnote"], aside[class~="footnote"]') && box.firstElementChild === note && labels(box) < 2) note = box;
   // A label set in a paragraph of its own, its words in the next: nothing to take.
   const words = (note.textContent ?? "").replace(backs.map((b) => b.textContent ?? "").join(""), "");
   if (!/[\p{L}\p{N}]/u.test(words.replace(/^[\s.):\][]+/, ""))) return undefined;
@@ -140,9 +144,9 @@ function floatedQuotes(document: Document) {
 /** A chapter as Markdown, its images pointed at saved copies; `image` saves one by its path in the book
  *  (undefined: not one to keep, null: the book names it but doesn't hold it).
  *  A link to a note (`note` finds it, in this file or the book's endnotes) becomes a Markdown footnote,
- *  numbered from `next`, and the note is written under the chapter. `pictures`: the page holds only pictures,
+ *  numbered from `next`; `notes` are written under the chapter. `pictures`: the page holds only pictures,
  *  saved or missing (a cover, a plate), and no text. */
-function chapterMarkdown(document: Document, image: (src: string) => string | null | undefined, note: (a: Element) => Element | undefined, next: () => number): { md: string; pictures: boolean } {
+function chapterMarkdown(document: Document, image: (src: string) => string | null | undefined, note: (a: Element) => Element | undefined, next: () => number): { md: string; notes: string[]; pictures: boolean } {
   floatedQuotes(document);
   // An SVG wrapper around a cover or plate (<svg><image xlink:href>) becomes a plain image.
   for (const svg of Array.from(document.querySelectorAll("svg"))) {
@@ -180,6 +184,16 @@ function chapterMarkdown(document: Document, image: (src: string) => string | nu
     p.append(...Array.from(h.childNodes));
     h.replaceWith(p);
   }
+  // A summary the book prints in its margin (Project Gutenberg's `sidenote`) opens the paragraph it stands beside, in bold:
+  // on a line of its own it read as a broken sentence of the text, on nearly every page of Dewey's How We Think.
+  for (const note of Array.from(document.querySelectorAll("div.sidenote")).reverse()) {
+    const own = document.createElement("strong");
+    own.append(...Array.from(note.childNodes));
+    let p = note.nextElementSibling;
+    if (p?.tagName !== "P") note.after((p = document.createElement("p")));
+    p.prepend(own, " ");
+    note.remove();
+  }
   // A line break inside a heading is how the book set it, not a second line: Markdown would end the heading there
   // ("# THE" over "ELEMENTS OF STYLE", a heading of one word in the outline).
   for (const br of Array.from(document.querySelectorAll("h1 br, h2 br, h3 br, h4 br, h5 br, h6 br"))) br.replaceWith(document.createTextNode(" "));
@@ -211,13 +225,13 @@ function chapterMarkdown(document: Document, image: (src: string) => string | nu
   // Mostly notes, then: two taken for each line left, so a short page (a poem) that gave up one note stays.
   const taken = Number(document.body?.getAttribute(EMPTIED) ?? 0);
   const BLOCKS = "p, li, td, blockquote, div, dd, dt, section, aside";
-  const left = taken ? Array.from(document.body!.querySelectorAll(BLOCKS)).filter((e) => !e.querySelector(BLOCKS) && !e.closest("h1, h2, h3, h4, h5, h6") && e.textContent?.trim()) : [];
-  if (taken && !notes.length && taken >= 2 * left.length && !left.some((e) => (e.textContent?.match(/\S+/g) ?? []).length > 4)) return { md: "", pictures: true };
+  const left = taken ? Array.from(document.body!.querySelectorAll(BLOCKS)).filter((e) => !e.querySelector(BLOCKS) && !e.closest(HEADS) && e.textContent?.trim()) : [];
+  if (taken && !notes.length && taken >= 2 * left.length && !left.some((e) => (e.textContent?.match(/\S+/g) ?? []).length > 4)) return { md: "", notes, pictures: true };
   const raw = td.turndown(document.body as unknown as HTMLElement).trim();
   const pictures = !notes.length && !raw.replace(/!\[[^\]]*\]\([^)]*\)|OREGAP\d+OREGAP/g, "").trim();
   // A mark the book sets in brackets ("[12]", Designing for Behavior Change) is a raised number like any other.
   const md = raw.replace(/ ?\\\[ORENOTE(\d+)ORENOTE\\\]/g, "ORENOTE$1ORENOTE").replace(/ORENOTE(\d+)ORENOTE/g, "[^$1]").replace(/OREGAP(\d+)OREGAP/g, (_, i) => gaps[Number(i)]!);
-  return { md: notes.length ? `${md}\n\n${notes.join("\n\n")}` : md, pictures };
+  return { md, notes, pictures };
 }
 
 /** Each class rule's font size in the book's CSS (`h1.name` or `.name` → em), and whether it is set not bold. */
@@ -239,8 +253,8 @@ function classSizes(sheets: string[]): Map<string, { size: number; plain: boolea
   return sizes;
 }
 
+const HEADS = "h1, h2, h3, h4, h5, h6";
 const squash = (s: string | null | undefined) => (s ?? "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-const BLOCK = "p, div, h1, h2, h3, h4, h5, h6, li, blockquote, section, header";
 
 /** A chapter's number set as a heading of its own over its title ("1" or "CHAPTER 1", in its own box or not;
  *  then "The Long Game", and maybe a subtitle heading) is one heading: worded as the book's contents words it
@@ -248,9 +262,9 @@ const BLOCK = "p, div, h1, h2, h3, h4, h5, h6, li, blockquote, section, header";
  *  "1. The Long Game". About 40 of Tyler's 323 books came in split (corpus run 2026-11-29). */
 // A Roman number is a well-formed one up to 399 (no book has more parts): any run of its letters read "Mix",
 // "Vivid" and "Did" as numbers, and joined each to the subtitle heading under it (F960).
-const NUMBERED = /^(?:(?:chapter|part|book)\s+)?(?:\d+|(?=[ivxlc])c{0,3}(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3}))\.?$/i;
+// In words only after "Chapter" ("CHAPTER TWENTY-ONE"): alone, "One" is as likely a title.
+const NUMBERED = /^(?:(?:(?:chapter|part|book)\s+)?(?:\d+|(?=[ivxlc])c{0,3}(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3}))|(?:chapter|part|book)\s+(?:(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)[-\s]?)?(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen)?)\.?$/i;
 function joinNumbered(docs: Map<string, Document>, toc: { file: string; label: string }[]): void {
-  const HEADS = "h1, h2, h3, h4, h5, h6";
   for (const [file, page] of docs) {
     const body = page.body;
     if (!body) continue;
@@ -282,11 +296,11 @@ function joinNumbered(docs: Map<string, Document>, toc: { file: string; label: s
       }
       const level = Math.min(...[h, title].map((e) => Number(e.tagName[1])));
       const one = page.createElement(`h${level}`);
-      const id = h.getAttribute("id") ?? title.getAttribute("id");
-      if (id) one.setAttribute("id", id);
       const text = words ?? `${x}. ${(title.textContent ?? "").replace(/\s+/g, " ").trim()}`;
       // The number as a text of its own, so "1. Title" isn't escaped as if it started a list ("1\. Title").
       one.append(...(text.match(/^(\d+)(\..*)$/s)?.slice(1) ?? [text]));
+      // The places links land on, in either heading.
+      for (const e of [h, ...used]) for (const at of [e, ...Array.from(e.querySelectorAll("[id]"))]) if (at.id) one.append(Object.assign(page.createElement("a"), { id: at.id }));
       h.replaceWith(one);
       for (const e of used) e.remove();
     }
@@ -297,42 +311,15 @@ function joinNumbered(docs: Map<string, Document>, toc: { file: string; label: s
  *  plain words, since doc.md has no anchors (F1028). It lands on a heading instead: the one its target
  *  is, holds or sits just before, else the last one above it. The link is written `[words](#heading)`,
  *  which the Reader follows; a heading whose words an earlier one already has is `#heading-1`, `-2`, ….
+ *  One to a place in the text under a heading (a page, a figure, an index's entry) goes to the line there, marked at its
+ *  end until the book's text is whole (`lineLinks`); the answer has the heading for each mark, should its line go.
  *  A link in a heading (a chapter title that leads back to the contents), around a picture, or to a
  *  place under no heading keeps its words only, as before. Notes are taken before this is read. */
-/** The book's text with each `#` link that has no heading to land on (its page was left out: a cover, a notes page
- *  emptied when its notes moved under their chapters) back to plain words. Read as the Reader reads one
- *  (`headingFor`, apps/desktop/src/heading-link.ts). */
-export function liveLinks(body: string): string {
-  const slugs = [...body.matchAll(/^#{1,6}\s+(.+)$/gm)].map((m) => headingSlug(m[1]!));
-  const lands = (id: string) => {
-    if (slugs.includes(id)) return true;
-    const m = /^(.+)-(\d+)$/.exec(id);
-    return !!m && slugs.filter((s) => s === m[1]).length > Number(m[2]);
-  };
-  return body.replace(/(?<!!)\[([^\]\n]+)\]\(#([^)\s]+)\)/g, (all, words: string, id: string) => (lands(id) ? all : words));
-}
-
-function linkPlaces(docs: Map<string, Document>): void {
-  const HEADS = "h1, h2, h3, h4, h5, h6";
+function linkPlaces(docs: Map<string, Document>): string[] {
   const seen = new Map<string, number>();
-  const slugs = new Map<Element, string>();
-  // Each page's elements in reading order, so "before" and "between" are numbers: a book's index has
-  // thousands of links.
-  const pages = new Map<Document, { at: Map<Element, number>; heads: Element[]; lines: number[] }>();
-  for (const page of docs.values()) {
-    const all = Array.from(page.querySelectorAll("*"));
-    const at = new Map(all.map((e, n) => [e, n]));
-    const heads = all.filter((h) => /^h[1-6]$/i.test(h.tagName) && !h.closest("figure, div.figure, nav") && headingSlug(h.textContent ?? ""));
-    // The lines of text that are not headings: one between an anchor and the next heading means the anchor is not that heading's.
-    const lines = all.filter((b) => b.matches(BLOCK) && !/^h[1-6]$/i.test(b.tagName) && !b.querySelector(BLOCK) && !!b.textContent?.trim()).map((b) => at.get(b)!);
-    pages.set(page, { at, heads, lines });
-    for (const h of heads) {
-      const slug = headingSlug(h.textContent ?? "");
-      const n = seen.get(slug) ?? 0;
-      seen.set(slug, n + 1);
-      slugs.set(h, n ? `${slug}-${n}` : slug);
-    }
-  }
+  const pages = new Map([...docs.values()].map((page) => [page, headingPlaces(page, seen)]));
+  const lines = new Map<Element, number>();
+  const heads: string[] = [];
   for (const [from, page] of docs) {
     for (const a of Array.from(page.querySelectorAll("a[href]"))) {
       const href = a.getAttribute("href")!;
@@ -346,20 +333,18 @@ function linkPlaces(docs: Map<string, Document>): void {
       } catch {
         continue;
       }
-      const { at, heads, lines } = (to && pages.get(to)) || {};
-      const t = target && at?.get(target);
-      if (!target || !at || !heads || !lines || t == null) continue;
-      // The heading the target is or holds, or the first one after it.
-      const next = heads.find((h) => at.get(h)! >= t);
-      const n = next ? at.get(next)! : -1;
-      const own = !!next && (next === target || target.contains(next));
-      // An anchor in a line of text is under the heading above it; one set just before a heading names that heading.
-      const line = target.closest("p, li, blockquote, td, dd, dt");
-      const inText = !!line && line !== target && !!line.textContent?.trim();
-      const head = own || (next && !inText && !lines.some((l) => l > t && l < n)) ? next : heads.findLast((h) => at.get(h)! < t);
-      if (head && !head.contains(a)) a.setAttribute(LINK_TO, slugs.get(head)!);
+      const place = target && pages.get(to!)!(target);
+      if (!place || place.head.contains(a)) continue;
+      if (!place.line || place.line.contains(a)) {
+        a.setAttribute(LINK_TO, place.slug);
+        continue;
+      }
+      if (!lines.has(place.line)) lines.set(place.line, heads.push(place.slug) - 1);
+      a.setAttribute(LINK_TO, lineMark(lines.get(place.line)!));
     }
   }
+  for (const [line, n] of lines) line.append(lineMark(n));
+  return heads;
 }
 
 /** A book that sets its chapter titles as styled paragraphs (`<p class="ct">Book 10</p>`), not headings,
@@ -376,7 +361,7 @@ function outlineFromToc(docs: Map<string, Document>, toc: { file: string; id?: s
     if (want.length < 1 || want.length > 200) continue;
     // A chapter's number and its title as two headings ("1", then "The Roots of Artificial Intelligence") that
     // the contents names as one ("1. The Roots of Artificial Intelligence") are one heading, as the contents says.
-    for (const h of Array.from(body.querySelectorAll("h1, h2, h3, h4, h5, h6"))) {
+    for (const h of Array.from(body.querySelectorAll(HEADS))) {
       const next = h.nextElementSibling;
       const [a, b] = [squash(h.textContent), squash(next?.textContent)];
       if (!next || !/^h[1-6]$/i.test(next.tagName) || !a || !b || a + b !== want) continue;
@@ -386,7 +371,7 @@ function outlineFromToc(docs: Map<string, Document>, toc: { file: string; id?: s
       next.remove();
       break;
     }
-    if (Array.from(body.querySelectorAll("h1, h2, h3, h4, h5, h6")).some((h) => squash(h.textContent) === want || (squash(h.textContent).length > 2 && want.includes(squash(h.textContent))))) continue;
+    if (Array.from(body.querySelectorAll(HEADS)).some((h) => squash(h.textContent) === want || (squash(h.textContent).length > 2 && want.includes(squash(h.textContent))))) continue;
     // Where the entry points: its anchor, or the page's start; then the next few lines from there, each a
     // block with text and no block inside it.
     // An anchor the page doesn't hold (a Kindle conversion's "#filepos2048") is read as the page's start.
@@ -409,6 +394,66 @@ function outlineFromToc(docs: Map<string, Document>, toc: { file: string; id?: s
     while (box.parentElement && box.parentElement !== body && /^(?:blockquote|div)$/i.test(box.parentElement.tagName) && squash(box.parentElement.textContent) === squash(hit.textContent)) box = box.parentElement;
     box.replaceWith(h);
   }
+}
+
+/** One chapter of a book: its page's file, and whether it goes on from the chapter before. */
+interface Page { path: string; page: Document; label?: string; goesOn?: boolean }
+interface Entry { file: string; id?: string; label: string; depth: number }
+
+/** The contents' own entries for chapters, each once (a book often holds its contents in two files): its top ones, and
+ *  those under a title or a part that say they are one. */
+const chapterEntries = (toc: Entry[]) => toc.filter((e, i) => (e.depth === 1 || /^(?:(?:an? |the )?(?:preface|foreword|introduction|prologue|epilogue)|chapter|book|part|[ivxlc]+\.|\d+\.?(?=\s|$))(?!\w)/i.test(e.label)) && toc.findIndex((x) => x.file === e.file && x.id === e.id) === i);
+
+/** Project Gutenberg cuts a book into files by size, in the middle of a chapter: "Recall this chapter" stood between two
+ *  paragraphs of talk XI and asked for eleven talks. Its chapters are where its contents says one starts, a file that
+ *  starts at none goes on from the one before, and headings over nothing ("PART ONE") go with the chapter under them,
+ *  but for a title page's lines (`front`). */
+function contentsPages(pages: Page[], entries: Entry[], front: (text: string) => boolean): Page[] {
+  const out: Page[] = [];
+  for (const { path, page } of pages) {
+    const body = page.body;
+    if (!body) continue;
+    const starts = new Map<Element, string>();
+    for (const e of entries.filter((x) => x.file === path)) {
+      const at = (e.id && page.getElementById(e.id)) || Array.from(body.querySelectorAll(HEADS)).find((h) => squash(h.textContent) === squash(e.label));
+      if (at && at !== body && body.contains(at)) starts.set(at.closest(HEADS) ?? at, e.label);
+    }
+    const order = Array.from(body.querySelectorAll("*"));
+    // The page from `at` on moves to a page of its own, inside the boxes it stood in.
+    const cut = (at: Element): Document => {
+      const rest = parse("<html><body></body></html>");
+      let inner: Element | undefined;
+      for (let node = at, parent; node !== body; node = parent) {
+        parent = node.parentElement!;
+        const box = parent.cloneNode(false) as Element;
+        const after: Node[] = [];
+        for (let n: Node | null = inner ? node.nextSibling : node; n; n = n.nextSibling) after.push(n);
+        box.append(...(inner ? [inner] : []), ...after);
+        inner = box;
+      }
+      // Copied in: a moved node still says it belongs to the page it left.
+      rest.body.replaceWith(rest.importNode(inner!, true));
+      return rest;
+    };
+    // Last first, so each cut takes one chapter.
+    const cuts: Page[] = [];
+    for (const [at, label] of [...starts].sort((a, b) => order.indexOf(b[0]) - order.indexOf(a[0]))) cuts.unshift({ path, page: cut(at), label });
+    if (body.textContent?.trim() || body.querySelector("img, svg")) out.push({ path, page, goesOn: out.length > 0 });
+    out.push(...cuts);
+  }
+  const chapters: Page[] = [];
+  let over: Page | undefined;
+  for (const p of out) {
+    const body = p.page.body!;
+    const bare = !body.querySelector("img, svg") && squash(body.textContent) === Array.from(body.querySelectorAll(HEADS)).map((h) => squash(h.textContent)).join("");
+    if (over && (bare || !front(over.page.body!.textContent ?? ""))) body.prepend(...Array.from(over.page.body!.childNodes, (n) => p.page.importNode(n, true)));
+    else if (over) chapters.push(over);
+    if (over) p.goesOn = over.goesOn;
+    over = bare ? p : undefined;
+    if (!bare) chapters.push(p);
+  }
+  if (over) chapters.push(over);
+  return chapters;
 }
 
 export function epubToDoc(data: Uint8Array): EpubDoc {
@@ -447,6 +492,10 @@ export function epubToDoc(data: Uint8Array): EpubDoc {
     .filter((item) => (/html/.test(item.type) && !item.nav) || /^image\//.test(item.type))
     .map((item) => ({ path: posix.join(dir, decodeURIComponent(item.href.split("#")[0]!)), picture: /^image\//.test(item.type) }));
   const docs = new Map(spine.map(({ path, picture }) => [path, parse(picture ? `<html><body><img src="${encodeURIComponent(posix.basename(path))}"/></body></html>` : read(path))]));
+  for (const page of docs.values()) {
+    picturedMath(page);
+    joinHeads(page);
+  }
   // Project Gutenberg's licence, before the book and after it, is not the book (F2295: The
   // Elements of Style came in with 3,000 words of it). Its EPUBs mark both parts `pg-boilerplate`.
   let gutenberg = false;
@@ -486,7 +535,7 @@ export function epubToDoc(data: Uint8Array): EpubDoc {
       // In document order (linkedom's compareDocumentPosition misses a line in a <header> before one outside it).
       const lines = Array.from(page.querySelectorAll("p, h1, h2, h3, h4, h5, h6"));
       const texts = new Set(lines.filter((x) => x.textContent?.trim()));
-      for (const h of Array.from(page.querySelectorAll("h1, h2, h3, h4, h5, h6"))) {
+      for (const h of Array.from(page.querySelectorAll(HEADS))) {
         const style = styleOf(h);
         // Or a little under the text's size, plain and set in line with it: a label over a quoted story ("Original
         // story:", 0.85em over 0.92em text, justified), where the book's real small heads are centred (0.896em).
@@ -590,9 +639,20 @@ export function epubToDoc(data: Uint8Array): EpubDoc {
   }
   joinNumbered(docs, toc);
   outlineFromToc(docs, toc);
-  linkPlaces(docs);
+  const heads = linkPlaces(docs);
+  const creators = text("dc:creator");
+  // Gutenberg writes a title page's lines as one title: "Calculus Made Easy / Being a very-simplest introduction to…".
+  const title = gutenberg ? text("dc:title")[0]?.split(" / ")[0] : text("dc:title")[0];
+  const names = [title, title?.split(/[:\u2014(]/)[0], ...creators].filter((s): s is string => !!s);
   const facts: PageFacts[] = [];
-  let notes = 0;
+  let pages: Page[] = spine.map(({ path }) => ({ path, page: docs.get(path)! }));
+  // A contents that names few of the chapters (Leonardo's notebooks: 1 of 22) leaves the files as they are.
+  const entries = gutenberg ? chapterEntries(toc) : [];
+  const byContents = entries.length > 0 && entries.length * 2 >= pages.length;
+  if (byContents) pages = contentsPages(pages, entries, (words) => pageKind({ types: [], labels: [], text: words, links: 0, linkWords: 0 }, names) === "fold");
+  // A chapter's notes, written under it once it is whole.
+  const notes: string[][] = [];
+  let noted = 0;
   // Picture pages before the first page of words: a title plate or two is not the book, but a run of them
   // (a comic, a picture book) is: past PLATES they come in as the book's first pages (deep import pass).
   const PLATES = 2;
@@ -602,10 +662,11 @@ export function epubToDoc(data: Uint8Array): EpubDoc {
       for (const page of leading) for (const [k, v] of page.used) assets.set(k, v);
       facts.push({ types: [], labels: [], text: "", links: 0, linkWords: 0 });
       chapters.push(`<!-- chapter ${chapters.length + 1} -->\n\n${leading.map((p) => p.md).join("\n\n")}`);
+      notes.push([]);
     }
     leading = [];
   };
-  for (const { path } of spine) {
+  for (const { path, page, label, goesOn } of pages) {
     const image = (src: string) => {
       const file = posix.normalize(posix.join(posix.dirname(path), decodeURIComponent(src.split("#")[0]!)));
       const ext = IMAGE_EXT[posix.extname(file).slice(1).toLowerCase()];
@@ -627,7 +688,8 @@ export function epubToDoc(data: Uint8Array): EpubDoc {
       let target: Element | null | undefined;
       try {
         at = file ? posix.normalize(posix.join(posix.dirname(path), decodeURIComponent(file))) : path;
-        target = docs.get(at)?.getElementById(decodeURIComponent(id));
+        const to = decodeURIComponent(id);
+        target = docs.get(at)?.getElementById(to) ?? pages.find((p) => p.path === at && p.page.getElementById(to))?.page.getElementById(to);
       } catch {
         return undefined;
       }
@@ -635,12 +697,11 @@ export function epubToDoc(data: Uint8Array): EpubDoc {
       if (NOTE.test(kind(target))) return target;
       return linkedNote(a, target, path, at);
     };
-    const page = docs.get(path)!;
     // The page's own kind, from its body and the blocks that hold it: a heading marked "title" names the heading, not the page.
-    const own = Array.from(page.querySelectorAll(":is(body, section, article, div, nav, aside)[epub\\:type], :is(body, section, article, div, nav, aside)[role]")).flatMap((e) => kind(e).replace(/\bdoc-/g, "").split(/\s+/).filter(Boolean));
+    const types = Array.from(page.querySelectorAll(":is(body, section, article, div, nav, aside)[epub\\:type], :is(body, section, article, div, nav, aside)[role]")).flatMap((e) => kind(e).replace(/\bdoc-/g, "").split(/\s+/).filter(Boolean));
     const anchors = Array.from(page.querySelectorAll("a[href]"));
-    const fact: PageFacts = { types: [...own, ...(kinds.get(path) ?? [])], labels: labels.get(path) ?? [], text: page.body?.textContent ?? "", links: anchors.length, linkWords: anchors.reduce((n, a) => n + (a.textContent?.match(/\S+/g) ?? []).length, 0) };
-    const { md, pictures } = chapterMarkdown(page, image, note, () => ++notes);
+    const fact: PageFacts = { types: [...types, ...(byContents ? [] : (kinds.get(path) ?? []))], labels: byContents ? (label ? [label] : []) : (labels.get(path) ?? []), text: page.body?.textContent ?? "", links: anchors.length, linkWords: anchors.reduce((n, a) => n + (a.textContent?.match(/\S+/g) ?? []).length, 0) };
+    const { md, notes: own, pictures } = chapterMarkdown(page, image, note, () => ++noted);
     if (pictures) {
       // A page with only an image before the text begins (the cover, a title plate), or one the book marks
       // as its cover, is not part of the book to read. One after the text has begun is an illustration on a
@@ -658,8 +719,14 @@ export function epubToDoc(data: Uint8Array): EpubDoc {
     }
     if (leading.length) keepLeading();
     for (const [k, v] of used) assets.set(k, v);
+    if (goesOn && chapters.length) {
+      chapters[chapters.length - 1] += `\n\n${md}`;
+      notes.at(-1)!.push(...own);
+      continue;
+    }
     facts.push({ ...fact, heading: md.match(/^#{1,6}[ \t]+(.+)$/m)?.[1]?.replace(/[*_`\\]/g, "") });
     chapters.push(`<!-- chapter ${chapters.length + 1} -->\n\n${md}`);
+    notes.push(own);
   }
   if (!chapters.length) {
     // A book of only pictures, however few, is its pictures.
@@ -668,15 +735,14 @@ export function epubToDoc(data: Uint8Array): EpubDoc {
     if (chapters.length) chapters[0] = chapters[0]!.replace(/\n\n+$/, "");
   }
   if (!chapters.length) throw new Error("This EPUB has no text Ore can read: it may be locked with DRM, or its pages may be drawn as pictures Ore can't see. If you bought it, export a DRM-free copy from the store's app or add the book's PDF instead.");
-  const creators = text("dc:creator");
+  notes.forEach((own, i) => own.length && (chapters[i] += `\n\n${own.join("\n\n")}`));
   // The publisher's pages before the text stay, in their place; the mark after them lets the reader fold them.
-  const title = text("dc:title")[0];
-  const names = [title, title?.split(/[:\u2014(]/)[0], ...creators].filter((s): s is string => !!s);
   const front = frontPages(facts, names);
   const back = backPages(facts, names, front);
   if (back < chapters.length) chapters[back] = `${BACK_START}\n\n${chapters[back]}`;
   if (front) chapters[front] = `${FRONT_END}\n\n${chapters[front]}`;
   // Gutenberg's date is the e-book's release (2011 for Strunk's 1918 book), not the book's: none is better.
   const published = gutenberg ? undefined : cleanDate(text("dc:date")[0]);
-  return { title: cleanTitle(text("dc:title")[0], { numbers: true }), author: authorList(creators), published, body: liveLinks(chapters.join("\n\n") + "\n"), assets: [...assets.values()] };
+  const { body, ids } = lineLinks(drawnMath(chapters.join("\n\n")) + "\n", (n) => heads[n]);
+  return { title: cleanTitle(title, { numbers: true }), author: authorList(creators), published, body: liveLinks(body, undefined, ids), assets: [...assets.values()] };
 }

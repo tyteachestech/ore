@@ -1,5 +1,5 @@
 import search from "approx-string-match";
-import { MATH, plainSkeleton, sourceSkeleton } from "./text-map";
+import { MATH, plainSkeleton, sourceSkeleton, wordMap, type WordMap } from "./text-map";
 
 // W3C-style selectors over the doc body: TextQuoteSelector (exact, prefix,
 // suffix) + TextPositionSelector (start, end). Re-anchoring follows the
@@ -108,12 +108,75 @@ export const MIN_FUZZY_WINDOW = 0.85;
 export const SURE_FUZZY_LENGTH = 120;
 export const SURE_FUZZY_ERROR_RATE = 0.1;
 
-export function anchor(text: string, sel: Selector): Anchor | null {
+/** How many letters of the text around a passage tell its copies apart in `wordAnchor`. */
+const WORD_CONTEXT = 120;
+
+/** Finds a passage in `text` by its words alone, whatever its formulas and pictures became: a better reader
+ *  turns a formula's picture into TeX, or its TeX into other TeX, and leaves every word as it was. `was` is the
+ *  text the passage was marked in; one that no longer holds it is judged by its own quote and context. */
+export function wordAnchor(text: string, was: string): (sel: Selector) => Anchor | null {
+  let maps: [WordMap, WordMap] | undefined;
+  return (sel) => {
+    const [now, then] = (maps ??= [wordMap(text), wordMap(was)]);
+    const held = was.slice(sel.start, sel.end) === sel.exact;
+    const old = held ? then : wordMap(sel.prefix + sel.exact + sel.suffix);
+    const start = held ? sel.start : sel.prefix.length;
+    const end = start + sel.exact.length;
+    const from = (at: number) => {
+      const i = old.map.findIndex((m) => m >= at);
+      return i < 0 ? old.map.length : i;
+    };
+    const [first, last] = [from(start), from(end)];
+    if (first === last) return null; // formulas or pictures alone: no words to go by
+    const words = old.words.slice(first, last);
+    const before = old.words.slice(Math.max(0, first - WORD_CONTEXT), first);
+    const after = old.words.slice(last, last + WORD_CONTEXT);
+    // The quote as he marked it, its formulas too, over any line that shares its words alone.
+    const same = (i: number) => text.startsWith(sel.exact, now.map[i]! - (old.map[first]! - start));
+    // The one place that has the quote and all its surroundings needs no weighing: "he" stands ten thousand times in
+    // a long novel, and weighing each held the library for twenty seconds.
+    const line = before + words + after;
+    const only = now.words.indexOf(line) + before.length;
+    const sure = only >= before.length && now.words.indexOf(line, only - before.length + 1) < 0 && same(only);
+    const best = (sure ? [only] : occurrences(now.words, words))
+      .map((i) => {
+        const l = similarity(before, now.words.slice(Math.max(0, i - before.length), i));
+        const r = similarity(after, now.words.slice(i + words.length, i + words.length + after.length));
+        // Between copies whose surroundings agree alike, the one as far through the text as it was.
+        const far = held ? Math.abs(i / now.words.length - first / old.words.length) : 0;
+        return { i, side: Math.max(l, r), score: 20 * (l + r) - 2 * far + (same(i) ? 100 : 0) };
+      })
+      .sort((a, b) => b.score - a.score)[0];
+    if (!best) return null;
+    const at = now.map[best.i]!;
+    const verbatim = at - (old.map[first]! - start);
+    if (text.startsWith(sel.exact, verbatim)) return { start: verbatim, end: verbatim + sel.exact.length, method: "exact" };
+    // A few words around other formulas can be another sentence written alike ("so $$a$$ is larger"): then the
+    // text on one side has to read as it did (as for F567).
+    if (words.length < SURE_FUZZY_LENGTH && best.side < MIN_FUZZY_CONTEXT) return null;
+    // A formula at the passage's edge is part of it.
+    const objects = (map: WordMap, a: number, b: number) => map.objects.filter((o) => o.start >= a && o.start < b);
+    const stop = now.map[best.i + words.length - 1]!;
+    const lead = objects(old, start, old.map[first]!).length;
+    const trail = objects(old, old.map[last - 1]!, end).length;
+    const left = lead ? objects(now, now.map[best.i - 1] ?? 0, at).slice(-lead)[0] : undefined;
+    const right = objects(now, stop, now.map[best.i + words.length] ?? text.length).slice(0, trail).at(-1);
+    return { start: left?.start ?? at, end: right?.end ?? now.end(stop), method: "fuzzy" };
+  };
+}
+
+export function anchor(text: string, sel: Selector, byWords?: (sel: Selector) => Anchor | null): Anchor | null {
   if (!sel.exact) return null;
   const atOld = text.slice(sel.start, sel.end) === sel.exact;
   // The quote and its context where they were: nothing elsewhere can match better.
   if (atOld && text.slice(sel.start - sel.prefix.length, sel.start) === sel.prefix && text.slice(sel.end, sel.end + sel.suffix.length) === sel.suffix)
     return { start: sel.start, end: sel.end, method: "position" };
+  // After a reimport, the one place that has the quote with its context as they were needs no weighing by words.
+  const line = sel.prefix + sel.exact + sel.suffix;
+  const at = byWords && line !== sel.exact ? text.indexOf(line) : -1;
+  if (at >= 0 && text.indexOf(line, at + 1) < 0) return { start: at + sel.prefix.length, end: at + sel.prefix.length + sel.exact.length, method: "exact" };
+  const moved = byWords?.(sel);
+  if (moved) return moved;
 
   // A quote found more than once goes to the copy whose context matches best; the old offset only
   // breaks a tie (contextScore's position term), so a reworded copy left there doesn't keep it.
