@@ -2172,10 +2172,14 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     else if (!PHONE) void feedbackFor(end.n, title, last.at, true);
   }, [spots]);
   const dismissFb = () => {
+    const fb = chapterFb;
+    setChapterFb(null);
     // Only a reply he has seen: the wait put away, it still shows once it has come. An older chapter's reply put away
     // later leaves the newest one put away.
-    if (chapterFb?.feedback) save(dismissedKey, [load(dismissedKey) ?? "", doc?.chapter_recalls?.find((c) => c.n === chapterFb.n)?.at ?? ""].sort()[1]!);
-    setChapterFb(null);
+    if (!fb?.feedback) return;
+    const was = load(dismissedKey) ?? "";
+    save(dismissedKey, [was, doc?.chapter_recalls?.find((c) => c.n === fb.n)?.at ?? ""].sort()[1]!);
+    p.notify("Feedback dismissed", "info", async () => (save(dismissedKey, was), setChapterFb(fb)));
   };
   // It sits under the whole note: the wait comes into view as he presses Done, and the feedback with it, unless he
   // has scrolled up from the wait since.

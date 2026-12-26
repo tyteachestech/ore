@@ -1005,6 +1005,11 @@ journey("reader: a chapter's recall ends with Done and Back to the source as wel
     await openSource(page, "A book in two chapters");
     await page.getByText("Yesterday's reply.").waitFor();
     await page.getByRole("button", { name: "Dismiss the feedback" }).click();
+    // The × is a small one, and what it took was gone for good (F-new-feedback-undo).
+    await page.locator(".toast", { hasText: "Feedback dismissed" }).getByRole("button", { name: /^Undo/ }).click();
+    await page.getByText("Yesterday's reply.").waitFor();
+    if (await page.evaluate((id) => localStorage.getItem(`ore.recall-dismissed.${id}`), made.id)) throw new Error("Undo left the feedback dismissed for the next time he opens the source");
+    await page.getByRole("button", { name: "Dismiss the feedback" }).click();
     await page.reload();
     await openSource(page, "A book in two chapters");
     await page.locator(".reader-scroll[data-whole]").waitFor();
