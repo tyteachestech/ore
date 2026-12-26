@@ -15,9 +15,10 @@ function identity(path: string) {
   const s = lstatSync(path, { bigint: true });
   return [s.dev, s.ino, s.birthtimeNs].join(":");
 }
+const past = (id: string) => id.slice(id.indexOf(":"));
 /** Whether this is the folder or link a receipt recorded. The disk's number is left out: macOS hands it out as disks
  *  mount, so a restart can change it, and the receipt then refused the library it had named for good. */
-const same = (path: string, saved: string) => identity(path).split(":").slice(1).join() === saved.split(":").slice(1).join();
+const same = (path: string, saved: string) => past(identity(path)) === past(saved);
 
 // The receipt sits with this Mac's sync state, outside both libraries. A name alone never proves a directory
 // is the verified copy. If the process died just before rename, only the original link may retry the move.
@@ -29,9 +30,11 @@ export function linkedFolder(root: string, receipt: string): "icloud" | "local" 
       const saved = JSON.parse(readFileSync(receipt, "utf8"));
       if (target === original() && same(root, saved.before)) return "icloud";
       // A restore (Time Machine, a new Mac) gives the same folder a new inode (F2166): once the move is complete,
-      // the id written inside it then, at the receipt's own path, proves it as well. Never while a move is pending.
-      if (target && dirname(target) === copies() && target === saved.local && realpathSync(root) === target
-        && (same(target, saved.directory) ? !saved.before || same(root, saved.pending) : !saved.before && !!saved.id && idOf(target) === saved.id)) return "local";
+      // the id written inside it then, at the receipt's own path, decides. Never while a move is pending.
+      if (target && dirname(target) === copies() && target === saved.local && realpathSync(root) === target) {
+        const id = !saved.before && saved.id && idOf(target);
+        if (id ? id === saved.id : same(target, saved.directory) && (!saved.before || same(root, saved.pending))) return "local";
+      }
     } catch { /* A bad receipt never authorizes a different folder. */ }
     throw new Error("Ore can’t find the verified local library. Restore the ~/Ore link to its original local folder before syncing.");
   }
@@ -45,10 +48,11 @@ function idOf(local: string) {
 }
 /** Gives a completed move its id, in the library's own unsynced folder and in the receipt, while the proof it
  *  was made with still holds. A refused write changes nothing: the next move or sync tries again. */
-export function adopt(root: string, receipt: string) {
+function adopt(root: string, receipt: string) {
   try {
     const saved = JSON.parse(readFileSync(receipt, "utf8"));
-    if (saved.before || linkedFolder(root, receipt) !== "local") return;
+    // Never through an .ore that is a link: sync refuses that library, and the id would land outside it.
+    if (saved.before || linkedFolder(root, receipt) !== "local" || !lstatSync(dirname(idFile(saved.local))).isDirectory()) return;
     const id = idOf(saved.local) ?? crypto.randomUUID();
     if (saved.id === id && same(saved.local, saved.directory)) return;
     writeAtomic(idFile(saved.local), id);
@@ -122,7 +126,7 @@ function finishReceipt(root: string, receipt: string, local: string, directory: 
 
 // Once ~/Ore is the verified local copy, the iCloud original says so, so nothing opens it as the live library
 // again (D435). Written last and only there; a refused write (iCloud gone, read-only) changes nothing else.
-export function retire(local: string) {
+function retire(local: string) {
   try {
     if (existsSync(join(original(), ".ore")) && !existsSync(retiredMark(original()))) {
       writeAtomic(retiredMark(original()), JSON.stringify({ movedTo: local, at: new Date().toISOString() }));
@@ -130,15 +134,21 @@ export function retire(local: string) {
   } catch { /* the next move or sync tries again */ }
 }
 
+/** What a completed move still owes, at once or at the next sync of a Mac an older Ore moved or a crash stopped: its
+ *  receipt finished, the iCloud original marked retired, and the library's id (F2166). Answers the library's folder. */
+export function settle(root: string, receipt: string): string {
+  const saved = JSON.parse(readFileSync(receipt, "utf8"));
+  if (saved.before) finishReceipt(root, receipt, saved.local, saved.directory);
+  retire(saved.local);
+  adopt(root, receipt);
+  return saved.local;
+}
+
 export async function copyLocal(root: string, known: string[], receipt: string) {
   const folder = linkedFolder(root, receipt);
   if (folder === "local") {
     // The switch may have completed just before the process died. Finish the receipt without copying again.
-    const saved = JSON.parse(readFileSync(receipt, "utf8"));
-    if (saved.before) finishReceipt(root, receipt, saved.local, saved.directory);
-    retire(saved.local);
-    adopt(root, receipt);
-    return { local: saved.local as string, original: original() };
+    return { local: settle(root, receipt), original: original() };
   }
   if (folder !== "icloud" || realpathSync(root) !== original()) {
     throw new Error("Only the ~/Ore link to Ore’s iCloud Drive folder can be switched. Check the folder in Finder.");
@@ -183,9 +193,7 @@ export async function copyLocal(root: string, known: string[], receipt: string) 
       try { if (readlinkSync(link) === local) unlinkSync(link); } catch { /* The temporary link was replaced. */ }
       throw e;
     }
-    finishReceipt(root, receipt, local, directory);
-    retire(local);
-    adopt(root, receipt);
+    settle(root, receipt);
     return { local, original: lib.root, files: before.files.size };
   }));
 }

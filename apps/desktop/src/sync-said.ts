@@ -29,16 +29,18 @@ export function syncAttempt(report: ReturnType<typeof syncTeller>): typeof repor
 
 export function syncTeller(device: string, say: SyncSay) {
   const told = new Set<string>();
+  /** The failures said since the last good sync: each once, so an earlier one never hides the next. */
+  const failed = new Set<string>();
   return (r: Pick<Result, "changed" | "conflicts" | "replaced" | "refused" | "pending"> | Error) => {
     problem = r instanceof Error ? r.message : r.refused || (r.pending ? "Some changes are waiting. Ore will retry automatically." : "");
     if (typeof window !== "undefined") window.dispatchEvent(new window.Event(SYNC_UPDATED));
     if (r instanceof Error) {
       // Offline is ordinary and loses nothing: no toast, and Settings › Ore Cloud says it (D422).
       if (OFFLINE.test(r.message)) return;
-      if (!told.has("failed")) (told.add("failed"), say(`Ore Sync couldn’t sync: ${r.message}`, "error"));
+      if (!failed.has(r.message)) (failed.add(r.message), say(`Ore Sync couldn’t sync: ${r.message}`, "error"));
       return;
     }
-    told.delete("failed");
+    failed.clear();
     for (const p of r.conflicts) say(/^(?:items|skills)\/.+\/notes\.md$/.test(p)
       ? "Both devices edited this note. See Note history in Settings › Ore Cloud."
       : `Changed on both devices: kept ${device}’s, the other is a version. ${p.split("/").pop()}`, "info");

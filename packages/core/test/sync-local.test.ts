@@ -442,7 +442,7 @@ test("a library restored to the same place (Time Machine, a new Mac) is still th
 });
 // F-new-sync-stops-after-restart. His Mac, 2026-12-18: moved out of iCloud before the move wrote an id (F2166), restarted, never synced again.
 test("a Mac's restart, which gives its disk another number, never stops Ore Sync on a library moved before it had an id (F-new-sync-stops-after-restart)", async () => {
-  const { home, ore } = await mac();
+  const { home, root, ore } = await mac();
   const { local } = ore("local", "--confirm");
   const receipt = join(home, "sync-local.json");
   const [dev, ino, born] = identityOf(local).split(":");
@@ -454,6 +454,25 @@ test("a Mac's restart, which gives its disk another number, never stops Ore Sync
   writeFileSync(join(home, "cloud-session"), "a session");
   expect(() => ore()).toThrow(/Can’t reach Ore Cloud/);
   expect(readFileSync(join(local, ".ore/library-id"), "utf8")).toBe(JSON.parse(readFileSync(receipt, "utf8")).id);
+  // A library with another id is another library, whatever its numbers say.
+  const settled = readFileSync(receipt, "utf8");
+  writeFileSync(join(local, ".ore/library-id"), "another library");
+  expect(() => ore("status")).toThrow(/verified local library/);
+  writeFileSync(join(local, ".ore/library-id"), JSON.parse(settled).id);
+  // A crash just after the switch: the next sync finishes the move, id and all.
+  rmSync(join(local, ".ore/library-id"));
+  writeFileSync(receipt, JSON.stringify({ before: "1:2:3", pending: identityOf(root), local, directory: identityOf(local) }));
+  expect(() => ore()).toThrow(/Can’t reach Ore Cloud/);
+  expect(JSON.parse(readFileSync(receipt, "utf8"))).toEqual({ local, directory: identityOf(local), id: readFileSync(join(local, ".ore/library-id"), "utf8") });
+  // An .ore that points out of the library is never written through.
+  rmSync(join(local, ".ore/library-id"));
+  renameSync(join(local, ".ore"), join(home, "elsewhere"));
+  symlinkSync(join(home, "elsewhere"), join(local, ".ore"));
+  moved(identityOf(local));
+  expect(() => ore()).toThrow();
+  expect(existsSync(join(home, "elsewhere/library-id"))).toBe(false);
+  rmSync(join(local, ".ore"));
+  renameSync(join(home, "elsewhere"), join(local, ".ore"));
   // Another folder at the same place is still refused, whatever its disk.
   moved([dev, BigInt(ino!) + 1n, born].join(":"));
   expect(() => ore("status")).toThrow(/verified local library/);
