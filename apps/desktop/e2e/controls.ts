@@ -230,14 +230,14 @@ export function sweep(phone: boolean) {
       const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       if (at && !(at === el || el.contains(at) || at.contains(el)) && getComputedStyle(el).pointerEvents !== "none") continue;
       const low = faint(el);
-      // Dimmed by an opacity, it may be a fade that WebKit no longer lists as running (a popover's pop-in seen at 0.74,
-      // F2217): a finding only if it is still faint once any fade has had time to end, as `stillCut` waits.
-      if (low && low.o < 1) {
-        if (!dim.has(el)) dim.set(el, later(400).then(() => {
-          const again = el.isConnected && el.getClientRects().length && opacity(el) >= 0.05 ? faint(el) : null; // a fade out has gone
-          if (again) add("low contrast", el, again.why);
-        }));
-      } else if (low) add("low contrast", el, low.why);
+      // It may be a fade that WebKit no longer lists as running: a popover's pop-in seen at 0.74 (F2217), a picked
+      // button's fill half way to its new colour. A finding only if still faint once any fade has had time to end,
+      // as `stillCut` waits.
+      if (low && !dim.has(el)) dim.set(el, later(400).then(() => {
+        dim.delete(el);
+        const again = el.isConnected && el.getClientRects().length && opacity(el) >= 0.05 ? faint(el) : null; // a fade out has gone
+        if (again) add("low contrast", el, again.why);
+      }));
     }
   };
   const dim = new Map<Element, Promise<void>>();
@@ -251,7 +251,7 @@ export function sweep(phone: boolean) {
     const px = parseFloat(s.fontSize);
     const need = px >= 24 || (px >= 18.66 && Number(s.fontWeight) >= 700) ? 3 : 4.5;
     const got = ratio(drawn, bg);
-    return got < need ? { o, why: `${got.toFixed(2)}:1, under ${need}:1 (${s.color}${o < 1 ? ` at ${o.toFixed(2)} opacity` : ""} on rgb(${bg.map(Math.round).join(", ")}), ${px} px)` } : null;
+    return got < need ? { why: `${got.toFixed(2)}:1, under ${need}:1 (${s.color}${o < 1 ? ` at ${o.toFixed(2)} opacity` : ""} on rgb(${bg.map(Math.round).join(", ")}), ${px} px)` } : null;
   };
   // Cut in height, or run out of the control they are in: a button whose words no longer fit (F100).
   const cutText = (el: Element) => {
