@@ -20,7 +20,7 @@ import { createFiledItem, fileItemSkills, type ImportFiling } from "../skills.ts
 import { localImageSaves, saveImages, withImages } from "./assets.ts";
 import { recordEnd } from "../cut.ts";
 import { chapterLines } from "../ai/recall.ts";
-import { BOT, byline, cleanAuthor, cleanDate, elsewhere, forwardsTo, FROM_TAB, refusal, unanswered, wordCount } from "./check.ts";
+import { abstractOf, BOT, byline, cleanAuthor, cleanDate, elsewhere, forwardsTo, FROM_TAB, refusal, unanswered, wordCount } from "./check.ts";
 import { academyVideo, isCourseUrl, lessonDraft, planCourse, type CourseLesson } from "./course.ts";
 import { dropTitle, hasText, pageDraft } from "./page.ts";
 import type { Tab } from "./tab.ts";
@@ -457,6 +457,19 @@ function pastScan(html: string): string | undefined {
   return action && `${action}?${new URLSearchParams(fields)}`;
 }
 
+/** The paper a page of its abstract leads to: its page, else its PDF (a new preprint has that first). Refused when neither
+ *  is there for Ore, as with a journal's subscribers' papers: the abstract is never saved as the paper. */
+async function wholePaper(paper: { full?: string; pdf?: string }, opts: AddOptions, hops = 0): Promise<NewItem> {
+  // A paper's own page that answers with the abstract again comes back here, one hop on.
+  if (hops < 3) {
+    const page = paper.full && (await fromUrl(paper.full, opts, 3).catch(() => null));
+    if (page) return page;
+    const pdf = paper.pdf && (await fromUrl(paper.pdf, opts, 3).catch(() => null));
+    if (pdf && pdf.type === "pdf") return pdf;
+  }
+  throw new Error(`That page holds only the paper’s abstract, and Ore couldn’t fetch the rest. Open ${paper.full ?? paper.pdf} in your browser and add that page.`);
+}
+
 async function fromUrl(url: string, opts: AddOptions, hops = 0): Promise<NewItem> {
   if (opts.type === "youtube" || (!opts.type && isYoutubeUrl(url))) {
     // No yt-dlp and no way to get it (the iPhone): the video now, its transcript owed (D227).
@@ -541,6 +554,8 @@ async function fromUrl(url: string, opts: AddOptions, hops = 0): Promise<NewItem
     // Kept under the link he added, as a redirect's page is, so that link added again finds it. A video plays by its own.
     return page.source && "data" in page.source && page.source.ext === "vtt" ? page : { ...page, url };
   }
+  const paper = kind === "html" ? abstractOf(decodeText(bytes), res.url || url) : undefined;
+  if (paper) return { ...(await wholePaper(paper, opts, hops)), url };
   const article = kind === "html" ? (await import("./links.ts")).spaceArticle(decodeText(bytes), res.url || url) : undefined;
   if (article) {
     const inner = await get(article, new URL(article).host);
@@ -864,6 +879,8 @@ export async function peekLink(input: string, hops = 0): Promise<Peek | null> {
   // A page Ore finds no article in at all (drawn by its scripts) is refused by the add in these same words.
   const w = await (await import("./web.ts")).htmlToDoc(html, at).catch(said);
   if ("refused" in w) return w;
+  // The paper behind its abstract's page is longer than the page.
+  if (abstractOf(html, at)) return { title: w.title, author: w.author, type: "article" };
   const why = refusal(w.title, w.markdown, host);
   // An episode's page reads as an article here: only its title and author are shown, as for an episode link.
   return why ? { refused: why } : { title: w.title, author: w.author, words: wordCount(w.markdown), type: "article" };
@@ -962,6 +979,8 @@ export async function addTab(lib: Library, opts: AddOptions & { tab?: Tab } = {}
 async function tabDraft(tab: Tab, host: string): Promise<NewItem> {
   const { tabText } = await import("./tab.ts");
   let why = "";
+  const paper = tab.html && abstractOf(tab.html, tab.url);
+  if (paper) return { ...(await wholePaper(paper, {})), url: tab.url };
   if (tab.html) {
     try {
       const d = await fromBytes(new TextEncoder().encode(tab.html), "html", host, tab.url);

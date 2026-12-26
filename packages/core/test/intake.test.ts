@@ -5343,6 +5343,92 @@ describe("shapes the live check found", () => {
     expect(await title("PEP 8 – Style Guide for Script Code", "PEP 8 – Style Guide for Script Code")).toBe("PEP 8 – Style Guide for Script Code");
   });
 
+  // HighWire serves bioRxiv, medRxiv and many journals: the paper sits in ".fulltext-view", among the site's own panels.
+  const paper = (body: string, n = 6) => {
+    const cite = (i: number) => `<li><span class="ref-label">[${i}].</span><a class="rev-xref-ref" href="#xref-ref-${i}-1" title="View reference [${i}] in text" id="ref-${i}">\u21B5</a><div class="cit ref-cit ref-journal" id="cit-7.${i}" data-doi="10.1/${i}"><div class="cit-metadata"><cite><span class="cit-auth"><span class="cit-name-surname">Reed</span> <span class="cit-name-given-names">M</span></span> (<span class="cit-pub-date">2020</span>) <span class="cit-article-title">Finding number ${i} about folds</span>. <abbr class="cit-jnl-abbrev">J Fold</abbr> <span class="cit-vol">${i}</span>:<span class="cit-fpage">12</span>.</cite></div><div class="cit-extra"><a href="{openurl}?query=rft.jtitle%253DJ%2BFold" class="cit-ref-sprinkles cit-ref-sprinkles-openurl"><span>OpenUrl</span></a><a href="/lookup/external-ref?access_num=${i}&amp;link_type=MED" class="cit-ref-sprinkles"><span>PubMed</span></a></div></div></li>`;
+    const author = (given: string, sur: string) => `<span class="highwire-citation-author"><a href="http://orcid.org/0000" class="hw-author-orcid-logo link-icon"><span class="title element-invisible">View ORCID Profile</span></a><span class="nlm-given-names">${given}</span> <span class="nlm-surname">${sur}</span></span>`;
+    return page("How folds form | bioRxiv", `<div id="page"><nav><a href="/">Home</a><a href="/about">About</a></nav>
+      <h1 class="highwire-cite-title" id="page-title">How folds form</h1><div class="highwire-cite-authors"><span class="highwire-citation-authors">${author("Maya", "Reed")}, ${author("Tom", "Ode")}</span></div>
+      <div class="highwire-markup"><div class="content-block-markup"><div class="article fulltext-view "><div class="section abstract" id="abstract-1"><h2>Abstract</h2>${prose("the abstract", 2)}<p>It builds on earlier work [<a id="xref-ref-1-0" class="xref-bibr" href="#ref-1">1</a>].</p></div>
+      <div class="section"><h2>Results</h2>${prose("folds", n)}<p>Folds were seen before (<a id="xref-ref-1-1" class="xref-bibr" href="#ref-1">1</a>, <a id="xref-ref-2-1" class="xref-bibr" href="#ref-2">2</a>) and since [<a id="xref-ref-3-1" class="xref-bibr" href="#ref-3">3</a>].</p>${body}</div>
+      <div class="section ref-list" id="ref-list-1"><h2>References</h2><ol class="cit-list ref-use-labels">${[1, 2, 3].map(cite).join("")}</ol></div></div></div></div>
+      <div class="panel-pane pane-highwire-back-to-top"><a href="#page" class="back-to-top">Back to top</a></div>
+      <div class="sidebar-right-wrapper"><div class="panel-pane"><h2 class="pane-title">Subject Area</h2><ul>${["Biochemistry", "Bioinformatics", "Cell Biology", "Genetics"].map((s) => `<li><a href="/collection/${s}">${s}</a> (8396)</li>`).join("")}</ul></div></div></div>`,
+      '<meta name="HW.identifier" content="/biorxiv/early/2022/03/10/7.atom" /><meta name="DC.Contributor" content="Maya Reed" /><meta name="DC.Contributor" content="Tom Ode" /><meta property="article:published_time" content="2022-01-01" />');
+  };
+
+  test("a bioRxiv paper keeps its references' words, its authors and its tables, and none of the site's buttons and menus", async () => {
+    const picture = (src: string, alt: string) => `<span class="hw-responsive-img"><img class="highwire-fragment lazyload" alt="${alt}" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="${src}"/><noscript><img class="highwire-fragment" alt="${alt}" src="${src}"/></noscript></span>`;
+    const files = "https://www.biorxiv.org/content/biorxiv/early/2022/03/10/7";
+    const doc = await htmlToDoc(paper(`
+      <p>The loss is defined as: <span class="disp-formula" id="disp-formula-1">${picture("https://www.biorxiv.org/embed/graphic-1.gif", "Embedded Image").replaceAll("highwire-fragment", "highwire-embed").replaceAll("hw-responsive-img", "highwire-responsive-lazyload")}</span> where every fold counts once.</p>
+      <div id="F1" class="fig pos-float type-figure odd"><div class="highwire-figure"><div class="fig-inline-img-wrapper"><div class="fig-inline-img"><a href="${files}/F1.large.jpg?width=800" title="A fold" class="highwire-fragment fragment-images colorbox-load" data-figure-caption="A fold">${picture(`${files}/F1.medium.gif`, "A fold")}</a></div></div><ul class="highwire-figure-links inline"><li class="download-fig"><a href="${files}/F1.large.jpg?download=true">Download figure</a></li><li class="new-tab"><a href="${files}/F1.large.jpg">Open in new tab</a></li></ul></div><div class="fig-caption"><span class="fig-label">Fig. 1.</span> <span class="caption-title">A fold, drawn twice.</span></div></div>
+      <div id="T1" class="table pos-float"><div class="table-inline table-callout-links"><div class="callout"><span>View this table:</span><ul class="callout-links"><li class="view-inline first"><a href="" class="table-expand-inline" data-table-url="/highwire/markup/9/expansion?table-expand-inline=1">View inline</a></li><li class="view-popup"><a href="/highwire/markup/9/expansion?width=1000" class="table-expand-popup">View popup</a></li></ul></div></div><div class="table-caption"><span class="table-label">Table 1.</span> <span class="caption-title">Folds by length</span></div></div>`), "https://www.biorxiv.org/content/10.1101/7v2.full");
+    expect(doc.title).toBe("How folds form");
+    expect(doc.author).toBe("Maya Reed and Tom Ode");
+    expect(doc.published).toBe("2022-01-01");
+    expect(doc.markdown).toStartWith("## Abstract");
+    // Each reference once, in its own words, and each mark in the text jumps to one.
+    for (const i of [1, 2, 3]) expect(doc.markdown).toMatch(new RegExp(`^\\[\\^${i}\\]: Reed M \\(2020\\) Finding number ${i} about folds\\. J Fold ${i}:12\\.$`, "m"));
+    expect(doc.markdown).toMatch(/seen before \(\[\^1\], ?\[\^2\]\) and since \\?\[\[\^3\]\\?\]/);
+    // A table the page only links to is its picture, where the page has it, above its caption.
+    expect(doc.markdown).toContain(`![](${files}/T1.large.jpg)\n\nTable 1. Folds by length`);
+    expect(doc.markdown).toContain("A fold, drawn twice.");
+    expect(doc.markdown).toContain("defined as:\n\n![](https://www.biorxiv.org/embed/graphic-1.gif)\n\nwhere every fold counts once.");
+    // A figure is the full picture, with its caption said once.
+    expect(doc.markdown).toContain(`![](${files}/F1.large.jpg)\n\nFig. 1.`);
+    expect(doc.markdown.match(/A fold/g)).toHaveLength(1);
+    // Added from a saved file, a picture still has the site's address; with none to be had, a line stands for the table.
+    const table = '<div id="T1" class="table pos-float"><div class="table-inline table-callout-links"><div class="callout"><span>View this table:</span><ul class="callout-links"><li class="view-popup"><a href="/highwire/markup/9/expansion">View popup</a></li></ul></div></div><div class="table-caption">Table 1. Folds</div></div>';
+    const saved = paper(table).replace("<meta ", '<meta name="citation_full_html_url" content="https://www.biorxiv.org/content/10.1101/7v2.full" /><meta ');
+    expect((await htmlToDoc(saved, "file:///paper.html")).markdown).toContain(`](${files}/T1.large.jpg)`);
+    const bare = (await htmlToDoc(paper(table).replace(/<meta name="HW.identifier"[^>]*>/, ""), "https://www.biorxiv.org/content/10.1101/7v2.full")).markdown;
+    expect(bare).toContain("A table was here. Open the original page to see it.");
+    expect(bare).not.toContain("View");
+    expect(doc.markdown).not.toMatch(/OpenUrl|PubMed|openurl|ORCID|Download figure|new tab|View (?:this|inline|popup)|Embedded Image|Back to top|Subject Area|Genetics/);
+  });
+
+  test("a journal page's reference the text names only inside a range keeps its number, and one named by its authors keeps its words", async () => {
+    // "(1–3)" links 1 and 3: reference 2 has no way back to the text, and 3 became 2 without it.
+    const ranged = paper("").replace(/, <a id="xref-ref-2-1"[^>]*>2<\/a>/, "").replace(/<a class="rev-xref-ref"[^>]*id="ref-2">↵<\/a>/, "");
+    const doc = await htmlToDoc(ranged, "https://www.biorxiv.org/content/10.1101/7v2.full");
+    for (const i of [1, 2, 3]) expect(doc.markdown).toMatch(new RegExp(`^\\[\\^${i}\\]: .*Finding number ${i} about folds`, "m"));
+    // "(Reed, 2020)" is the sentence's own words: as a footnote's mark it was "()".
+    const named = await htmlToDoc(paper("").replace(/(class="xref-bibr"[^>]*>)(\d)</g, "$1Reed et al., 202$2<"), "https://www.biorxiv.org/content/10.1101/7v2.full");
+    expect(named.markdown).toContain("seen before (Reed et al., 2021, Reed et al., 2022) and since");
+    expect(named.markdown).toContain("## References");
+    for (const i of [1, 2, 3]) expect(named.markdown).toMatch(new RegExp(`^${i}\\. .*Finding number ${i} about folds`, "m"));
+    expect(named.markdown).not.toMatch(/↵|\(#ref/);
+    // Marks that share one raised number each jump to their own; one that is a range, or named among numbers, is words.
+    const mark = (n: number, text: string) => `<a class="xref-bibr" href="#ref-${n}">${text}</a>`;
+    const raised = await htmlToDoc(paper(`<p>Seen twice<sup>${mark(1, "1")},${mark(3, "3")}</sup> then ${mark(1, "1–3")} and ${mark(2, "Reed et al. (2)")} again.</p>`), "https://www.biorxiv.org/content/10.1101/7v2.full");
+    expect(raised.markdown).toContain("Seen twice[^1],[^3] then 1–3 and Reed et al. (2) again.");
+  });
+
+  test("a link to a paper's abstract page brings in the whole paper, from the browser too, or says where the paper is", async () => {
+    const link = "https://www.biorxiv.org/content/10.1101/7v2";
+    const abstract = paper("").replace("article fulltext-view", "article abstract-view").replace(/<div class="section"><h2>Results[\s\S]*?<\/ol><\/div>/, "").replace("<meta ", `<meta name="citation_full_html_url" content="${link}.full" /><meta name="citation_pdf_url" content="https://www.biorxiv.org/content/7.full.pdf" /><meta `);
+    serve({ [link]: { body: abstract, type: HTML }, [`${link}.full`]: { body: paper(""), type: HTML } });
+    const item = await addSource(await tempLibrary(), link);
+    expect(item.body).toContain("## Results");
+    expect(item.meta.url).toBe(link);
+    const tab = { browser: "Safari" as const, url: link, title: "x", html: abstract };
+    expect((await addTab(await tempLibrary(), { tab })).body).toContain("## Results");
+    // A paper the journal keeps to its subscribers answers with its abstract again.
+    serve({ [link]: { body: abstract, type: HTML }, [`${link}.full`]: { body: abstract, type: HTML } });
+    const why = `only the paper’s abstract, and Ore couldn’t fetch the rest. Open ${link}.full in your browser and add that page.`;
+    await expect(addSource(await tempLibrary(), link)).rejects.toThrow(why);
+    // The site lets his browser in and not Ore: "add it from the browser" would only bring him back here.
+    serve({});
+    await expect(addTab(await tempLibrary(), { tab })).rejects.toThrow(why);
+    // A new preprint has its PDF before its page.
+    serve({ [link]: { body: abstract, type: HTML }, "https://www.biorxiv.org/content/7.full.pdf": { body: readFileSync(file("paper.pdf")), type: "application/pdf" } });
+    const early = await addSource(await tempLibrary(), link);
+    expect(early.meta).toMatchObject({ type: "pdf", url: link });
+    // The Add box names the paper without fetching it.
+    expect(await peekLink(link)).toEqual({ title: "How folds form", author: "Maya Reed and Tom Ode", type: "article" });
+  });
+
   test("a long page of numbered sections comes in whole, its cross-references with their words", async () => {
     const section = (n: number) => `<section id="s${n}"><h2 id="n-${n}"><a href="#section-${n}" class="section-number selfRef">${n}. </a><a href="#n-${n}" class="section-name selfRef">Rule ${n}</a></h2>
       <p id="p-${n}">Rule ${n} follows what <a href="#section-1" class="auto internal xref">Section 1</a> says about messages between a client and a server, and adds one case of its own.<a href="#p-${n}" class="pilcrow">¶</a></p>${prose(`rule ${n}`, 2)}</section>`;

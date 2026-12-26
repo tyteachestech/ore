@@ -76,6 +76,18 @@ export function forwardsTo(html: string, url: string): string | undefined {
   return at && /^https?:$/.test(at.protocol) && at.href.replace(/#.*/, "") !== url.replace(/#.*/, "") ? at.href : undefined;
 }
 
+/** Where the whole paper is, on a HighWire journal's page of its abstract (the page a DOI opens; bioRxiv, medRxiv): its
+ *  page and its PDF. None on any other page. */
+export function abstractOf(html: string, url: string): { full?: string; pdf?: string } | undefined {
+  if (!/class="article abstract-view\b/.test(html)) return undefined;
+  const at = (name: string) => {
+    const named = html.match(new RegExp(`<meta name="citation_${name}_url" content="([^"]+)"`))?.[1];
+    return named && URL.parse(named, url)?.href;
+  };
+  const [full, pdf] = [at("full_html"), at("pdf")];
+  return full || pdf ? { full, pdf } : undefined;
+}
+
 /** Who wrote a paper, as it is cited: "A", "A and B", or "A et al." past two. */
 export const byline = (names: string[]): string | undefined => (names.length > 2 ? `${names[0]} et al.` : names.join(" and ") || undefined);
 

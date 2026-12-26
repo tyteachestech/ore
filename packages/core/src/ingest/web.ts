@@ -872,6 +872,66 @@ function pubMedCentral(doc: Document) {
   for (const m of doc.querySelectorAll(".front-matter .cg sup, .front-matter .d-buttons")) m.remove();
 }
 
+const JOURNAL_TEXT = ".highwire-markup .fulltext-view, .highwire-markup .abstract-view";
+
+/** A paper on HighWire (bioRxiv, medRxiv and many journals), whose text is one block among the site's panels.
+ *  Each reference is its citation, without the site's search buttons, and a list the marks in the text jump to. A table
+ *  is only a link there ("View this table"); the site keeps each one's picture beside the figures'. */
+function highWire(doc: Document, url: string): { author?: string } | undefined {
+  const text = doc.querySelector(JOURNAL_TEXT);
+  if (!text) return undefined;
+  const picture = (src: string) => {
+    const line = doc.createElement("p");
+    line.appendChild(doc.createElement("img")).setAttribute("src", src);
+    return line;
+  };
+  for (const x of text.querySelectorAll(".cit-extra, .ref-label, .highwire-figure-links")) x.remove();
+  // A mark that is one number is a footnote's. Any other ("Reed et al., 2020", "1–3") is the sentence's own words, and
+  // where most are, or on the abstract's page, which has no list, they all are, and the list stays a list.
+  const marks = [...text.querySelectorAll("a.xref-bibr")];
+  const words = marks.filter((m) => !/^\[?\d{1,3}\]?$/.test(m.textContent?.trim() ?? ""));
+  const named = !text.querySelector("ol.cit-list") || words.length * 2 > marks.length;
+  for (const m of named ? marks : words) m.replaceWith(...m.childNodes);
+  // The reader takes a raised number for one mark, and kept the first of several.
+  for (const sup of text.querySelectorAll("sup")) if (sup.querySelectorAll("a.xref-bibr").length > 1) sup.replaceWith(...sup.childNodes);
+  for (const [i, item] of [...text.querySelectorAll("ol.cit-list > li")].entries()) {
+    const back = item.querySelector(".rev-xref-ref");
+    // One the text names only inside a range ("9–11") has no way back, and still holds its number.
+    if (!named) item.id = back?.id || `ref-in-range-${i + 1}`;
+    if (named) back?.remove();
+    else back?.removeAttribute("id");
+  }
+  // The reader takes blocks classed "ref-list" and "cit-metadata" for the page's own: the notes came in empty.
+  for (const x of text.querySelectorAll(".ref-list, .ref-list [class]")) x.removeAttribute("class");
+  // A figure shows a small copy, linked to the full one, with its whole caption as the copy's description and the link's.
+  for (const link of text.querySelectorAll(".fig-inline-img > a[href]")) {
+    link.replaceWith(picture(link.getAttribute("href")!.replace(/\?.*$/, "")));
+  }
+  // A picture that waits for the page's script (an equation's), with a second copy for a reader with none.
+  for (const wait of text.querySelectorAll("img.lazyload[data-src]")) {
+    const img = doc.createElement("img");
+    img.setAttribute("src", wait.getAttribute("data-src")!);
+    if (wait.nextElementSibling?.tagName === "NOSCRIPT") wait.nextElementSibling.remove();
+    wait.replaceWith(img);
+  }
+  const files = doc.querySelector('meta[name="HW.identifier"]')?.getAttribute("content")?.match(/^(\/.+)\.atom$/)?.[1];
+  // A page added from a saved file names its own address.
+  const site = [url, doc.querySelector('meta[name="citation_full_html_url"]')?.getAttribute("content")].find((u) => /^https?:/.test(u ?? ""));
+  for (const links of text.querySelectorAll(".table[id] > .table-callout-links")) {
+    const gone = doc.createElement("p");
+    gone.appendChild(doc.createElement("em")).textContent = "A table was here. Open the original page to see it.";
+    links.replaceWith(files && site ? picture(new URL(`/content${files}/${links.parentElement!.id}.large.jpg`, site).href) : gone);
+  }
+  // An equation set on its own line is a span mid-paragraph: the paragraph is cut around it.
+  for (const x of text.querySelectorAll("p > span.disp-formula")) {
+    const [line, rest] = [doc.createElement("p"), doc.createElement("p")];
+    while (x.nextSibling) rest.append(x.nextSibling);
+    x.parentElement!.after(line, rest);
+    line.append(x);
+  }
+  return { author: byline([...doc.querySelectorAll('meta[name="DC.Contributor"]')].map((m) => m.getAttribute("content")?.trim() ?? "").filter(Boolean)) };
+}
+
 /** Raised and lowered text the reader can show: it shows no raw HTML, so `10<sup>−4</sup>` read "10−4" and
  *  `H<sub>2</sub>O` "H2O". Digits and signs take their raised or lowered letters, as a PDF's powers do (D121); an
  *  ordinal's letters (1<sup>st</sup>) and a line of small print (`<sub>1. This code was…</sub>`) are plain text.
@@ -1270,6 +1330,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     flatTables(document as unknown as Document);
     plainNotes(document as unknown as Document);
     distillNotes(document as unknown as Document);
+    const journal = highWire(document as unknown as Document, url);
     footnoteLists(document as unknown as Document);
     crossRefs(document as unknown as Document);
     pubMedCentral(document as unknown as Document);
@@ -1289,7 +1350,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     charts.push(...drawings(document as unknown as Document, url, charts.reduce((n, a) => n + a.data.length, 0)));
     const named = names(document as unknown as Document, url);
     const front = distillFront(document as unknown as Document);
-    const paper = paperAuthors(document as unknown as Document) ?? front.author;
+    const paper = paperAuthors(document as unknown as Document) ?? front.author ?? journal?.author;
     // linkedom's window is the real one where there is one (the iPhone's web view), and its
     // getComputedStyle throws on a parsed element: without a window Defuddle reads styles as it does on the Mac.
     // Defuddle takes out of the text the picture the page names as its share image (og:image), as a cover said
@@ -1300,9 +1361,9 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     document.head?.insertAdjacentHTML("afterbegin", '<meta property="og:image" content="https://ore.invalid/none">');
     Object.defineProperty(document, "defaultView", { value: null });
     // Every tab is part of a lesson, even short tabs that look like related links or a share footer.
-    const keepTabs = sequence ? { contentSelector: "article", removeExactSelectors: false, removePartialSelectors: false, removeLowScoring: false, removeContentPatterns: false } : lecture ? { contentSelector: ".video-page .description" } : {};
+    const keepTabs = sequence ? { contentSelector: "article", removeExactSelectors: false, removePartialSelectors: false, removeLowScoring: false, removeContentPatterns: false } : lecture ? { contentSelector: ".video-page .description" } : journal ? { contentSelector: JOURNAL_TEXT } : {};
     const read = (over = {}) => quiet(() => Defuddle(document as unknown as Document, url, { markdown: true, ...keepTabs, ...over }));
-    const prose = sequence || lecture ? undefined : proseOf(document as unknown as Document);
+    const prose = sequence || lecture || journal ? undefined : proseOf(document as unknown as Document);
     let r = await read();
     // The reader scores one block above the rest, and a long page cut into many sections gave one of them (RFC 9110's
     // 1% as its "article"; a podcast's page, its notes without the transcript). Its answer, checked against what the page
