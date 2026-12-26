@@ -1156,6 +1156,19 @@ export function App() {
   const pageSkill = onSkillPage && (items ?? []).some((i) => i.skills.includes(skill)) ? skill : null;
   pageSkillRef.current = pageSkill ? skills.find((s) => s.id === pageSkill) : undefined;
   const sideSkill = !openItem ? skill : skill && openItem.skills.includes(skill) ? skill : (openItem.skills.find((k) => skills.some((s) => s.id === k)) ?? null);
+  // The window round the page takes the open skill's colour (D460), so he sees which skill he is in
+  // from the edge of his eye. Before paint: the page and its frame change as one.
+  const frame = skills.find((s) => s.id === sideSkill)?.color;
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    if (!frame) return;
+    root.dataset.frame = frame;
+    root.style.setProperty("--frame", `var(--c-${frame})`);
+    return () => {
+      delete root.dataset.frame;
+      root.style.removeProperty("--frame");
+    };
+  }, [frame]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // Review and its picker handle their own keys; ⌘K and ⌘/ still open over Review (controls-08).

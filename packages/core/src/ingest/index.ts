@@ -20,10 +20,11 @@ import { createFiledItem, fileItemSkills, type ImportFiling } from "../skills.ts
 import { localImageSaves, saveImages, withImages } from "./assets.ts";
 import { recordEnd } from "../cut.ts";
 import { chapterLines } from "../ai/recall.ts";
-import { BOT, cleanAuthor, cleanDate, elsewhere, FROM_TAB, refusal, unanswered, wordCount } from "./check.ts";
+import { BOT, byline, cleanAuthor, cleanDate, elsewhere, forwardsTo, FROM_TAB, refusal, unanswered, wordCount } from "./check.ts";
 import { academyVideo, isCourseUrl, lessonDraft, planCourse, type CourseLesson } from "./course.ts";
 import { dropTitle, hasText, pageDraft } from "./page.ts";
 import type { Tab } from "./tab.ts";
+import { languageTag, scriptLanguage, soundLanguage } from "./language.ts";
 import { makeThumbnail, pageImage, prepareWebPicture } from "./thumbnail.ts";
 import { fetchYoutube, isYoutubeUrl, owedVideo, ytDlp, srtToVtt, vttToBody, vttWords, youtubeId } from "./youtube.ts";
 export { courseCoverFile, epubCover, makeCourseCover, makeThumbnail, pageImage, thumbnailFile } from "./thumbnail.ts";
@@ -39,6 +40,8 @@ const epubToDoc = async (bytes: Uint8Array) => (await import("./epub.ts")).epubT
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
 
 export interface AddOptions {
+  /** The title a recording heard again has, whose script says its language when the kept copy's name doesn't. */
+  titled?: string;
   /** An inbox entry may be retried independently on the phone and Mac. */
   capture?: NewItem["capture"];
   type?: ItemType;
@@ -68,7 +71,9 @@ export interface AddOptions {
 // The first `# ` heading outside fenced code (a `# comment` in a code block is no title).
 const titleFromMarkdown = (text: string, fallback: string) => {
   const heading = proseLines(text).join("\n").match(/^#\s+(.+)$/m)?.[1]?.trim();
-  return (heading && headingWords(heading)) || fallback;
+  const words = heading && headingWords(heading);
+  // A README whose name is a logo and an <h3> starts its headings at "Contents".
+  return words && !/^(?:table of )?contents$/i.test(words) ? words : fallback;
 };
 
 const ENTITY: Record<string, string> = { middot: "·", amp: "&", nbsp: " ", mdash: "—", ndash: "–", bull: "•", lt: "<", gt: ">", quot: '"', apos: "'" };
@@ -108,7 +113,7 @@ async function markdownFile(text: string, fallback: string): Promise<{ title: st
   // Inline `$…$` math in the reader's own `$$…$$` (D38), as a web page's is; prices and code stay as written.
   body = inlineMath(body.replace(/^\n+/, ""));
   // Raw HTML the reader would hide (Codex sweep 4); turndown loads only for a file that has some.
-  if (/<(ruby|p|div|section|article|aside|figure|table|ul|ol|dl|blockquote|details|h[1-6]|center)\b/i.test(body)) body = (await import("./markdown.ts")).htmlBlocksToMarkdown(body);
+  if (/<(ruby|p|div|section|article|aside|figure|table|ul|ol|dl|blockquote|details|h[1-6]|center|img|iframe)\b/i.test(body)) body = (await import("./markdown.ts")).htmlToMarkdown(body);
   if (/\]\(<?http:\/\//.test(body)) body = (await import("./markdown.ts")).unlinkFileNames(body);
   return {
     title: one(data.title)?.trim() || titleFromMarkdown(body, fallback),
@@ -130,6 +135,8 @@ async function vimeoDate(id: string): Promise<string | undefined> {
 /** Video sites yt-dlp reads besides YouTube: a transcript source like a YouTube video, played on the site. */
 export const VIDEO_SITE = /^https?:\/\/(?:www\.|player\.|m\.)?(?:vimeo\.com\/(?:video\/)?\d+|ted\.com\/talks\/|loom\.com\/share\/|dailymotion\.com\/video\/|bilibili\.com\/video\/)/;
 const PLAYLIST = /^https?:\/\/(?:www\.|m\.)?youtube\.com\/playlist\?/;
+/** A podcast's own page on Apple Podcasts or Spotify: a list of episodes, which came in as an article of their blurbs. */
+const SHOW = /^https?:\/\/(?:podcasts\.apple\.com\/(?!.*[?&]i=)(?:.+\/)?id\d+|open\.spotify\.com\/(?:intl-\w+\/)?show\/)/;
 const PODCAST = /^https?:\/\/(?:podcasts\.apple\.com\/.+[?&]i=|open\.spotify\.com\/episode\/|overcast\.fm\/|pca\.st\/|(?:play\.)?pocketcasts\.com\/podcasts?\/)/;
 const X_POST = /^https?:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/\w+\/status\//;
 /** File types Ore reads, by extension. */
@@ -168,6 +175,7 @@ const noPaste = (what: string) => `${what} If it has a transcript or text, copy 
 /** Links Ore can't read yet, refused before anything downloads, with the next step. */
 function refuseLink(url: string): string | null {
   if (PLAYLIST.test(url)) return "That link is a playlist. Add it as a course (in the app it’s offered as one; in Terminal, `ore add <link> --course`) to get each video as a lesson.";
+  if (SHOW.test(url)) return "That link is a whole show, not one episode. Open the episode you want there and add its link instead.";
   if (X_POST.test(url)) return `X only shows posts to signed-in browsers. Open the post in Safari or Chrome and ${FROM_TAB}, or copy it and paste it here instead.`;
   return null;
 }
@@ -189,7 +197,7 @@ const damaged = (what: string, app?: string, bytes?: Uint8Array) => (e: Error): 
 };
 
 /** An audio file's title, artist and chapters from its own tags (ID3, MP4); none when it has none or they won't read. */
-async function audioTags(bytes: Uint8Array, ext: string): Promise<{ title?: string; author?: string; published?: string; chapters: { title: string; start_time: number }[] }> {
+async function audioTags(bytes: Uint8Array, ext: string): Promise<{ title?: string; author?: string; published?: string; language?: string; chapters: { title: string; start_time: number }[] }> {
   try {
     const { parseBuffer } = await import("music-metadata");
     const mimeType = ({ m4a: "audio/mp4", mp4: "audio/mp4", aac: "audio/aac", mp3: "audio/mpeg", wav: "audio/wav", flac: "audio/flac", aiff: "audio/aiff" } as Record<string, string>)[ext];
@@ -203,7 +211,9 @@ async function audioTags(bytes: Uint8Array, ext: string): Promise<{ title?: stri
     const joined = m.common.year && typeof tdat === "string" && /^\d{4}$/.test(tdat) ? `${m.common.year}-${tdat.slice(2)}-${tdat.slice(0, 2)}` : undefined;
     const date = m.common.date ?? joined;
     const day = /^\d{4}-\d{2}-\d{2}/.test(date ?? "") ? cleanDate(date) : undefined;
-    return { title: m.common.title?.trim() || undefined, author: m.common.artist?.trim() || undefined, published: day, chapters };
+    // Many recorders write English whatever is spoken: its title or this Mac knows better.
+    const spoken = languageTag(m.common.language);
+    return { title: m.common.title?.trim() || undefined, author: m.common.artist?.trim() || undefined, published: day, language: spoken === "en" ? undefined : spoken, chapters };
   } catch {
     return { chapters: [] };
   }
@@ -227,10 +237,10 @@ async function fromBytes(bytes: Uint8Array, kind: string, name: string, url?: st
     // Speech to a timed transcript, read like a subtitle file's (D96).
     // The file's own tags name it, its speaker and its chapters, as a player shows them (F180).
     const tags = await audioTags(bytes, kind);
-    const vtt = await (await import("./audio.ts")).transcribe(bytes, kind, opts.onProgress, opts.language);
     // A podcast host's file name ("17456166-summer-shorts-…") as words, its id dropped.
     const stem = fileStem(name).replace(/^\d{5,}[-_ ]+/, "").replace(/[-_]+/g, " ").trim() || fileStem(name);
     const title = tags.title ?? stem[0]!.toUpperCase() + stem.slice(1);
+    const vtt = await (await import("./audio.ts")).transcribe(bytes, kind, opts.onProgress, opts.language ?? tags.language ?? scriptLanguage(title) ?? scriptLanguage(opts.titled ?? ""));
     // The audio itself is the original, kept to play in place (D122, D167); the timed transcript beside it.
     return { type: "article", title, author: tags.author, published: tags.published, url, body: vttToBody(vtt, tags.chapters), source: { ext: kind, data: bytes }, transcript: vtt };
   }
@@ -256,7 +266,7 @@ async function fromBytes(bytes: Uint8Array, kind: string, name: string, url?: st
   }
   if (kind === "xlsx") {
     const s = await Promise.resolve().then(async () => (await import("./sheets.ts")).xlsxToDoc(bytes)).catch(damaged("Excel", "Excel or Numbers", bytes));
-    return { type: "article", title: s.title ?? fileStem(name), author: s.author, url, body: s.body, source: { ext: "xlsx", data: bytes } };
+    return { type: "article", title: s.title ?? fileStem(name), author: s.author, url, body: s.body, source: { ext: "xlsx", data: bytes }, assets: s.assets };
   }
   if (kind === "docx" || kind === "pptx") {
     const office = await import("./office.ts");
@@ -287,7 +297,7 @@ async function fromBytes(bytes: Uint8Array, kind: string, name: string, url?: st
     // A .txt has no marks for its outline: its layout is read for one (a book's chapter lines, an RFC's pages).
     const plain = ext === "txt" || ext === "text" ? (await import("./plain.ts")).plainText(text) : undefined;
     const file = await markdownFile(plain?.body ?? text, plain?.title ?? fileStem(name));
-    return { type: "markdown", ...file, author: file.author ?? cleanAuthor(plain?.author), url, source: { ext, data: bytes } };
+    return { type: "markdown", ...file, author: file.author ?? cleanAuthor(plain?.author), published: file.published ?? plain?.published, url, source: { ext, data: bytes } };
   }
   if (/^\s*(?:<\?xml[^>]*>\s*)?(?:<!--[\s\S]*?-->\s*)*<(?:rss|feed)\b/.test(text.slice(0, 2000)))
     throw new Error("That’s a podcast or blog feed, not one episode or post. Add the link of the episode or post you want instead.");
@@ -429,7 +439,25 @@ function kindOf(name: string, ctype = ""): string | null {
   return null;
 }
 
-async function fromUrl(url: string, opts: AddOptions): Promise<NewItem> {
+/** Where a page that only sends the reader on (`<meta http-equiv="refresh">`, how a static site moves a page) sends them:
+ *  that is the page `asked` for, as after an HTTP redirect. Refused when it is no page of its own. */
+function forwarded(html: string, at: string, asked: string): string | undefined {
+  const next = forwardsTo(html, at);
+  if (!next) return undefined;
+  const away = elsewhere(asked, next);
+  if (away) throw new Error(away);
+  return next;
+}
+
+/** Google Drive's page for a file too big for it to scan, in place of the file: where its Download button leads. */
+function pastScan(html: string): string | undefined {
+  const form = html.match(/<form\b[^>]*\bid="download-form"[\s\S]*?<\/form>/)?.[0];
+  const action = form?.match(/\baction="(https:\/\/drive\.usercontent\.google\.com\/download)[^"]*"/)?.[1];
+  const fields = [...(form ?? "").matchAll(/<input\b[^>]*\bname="(\w+)"[^>]*\bvalue="([^"]*)"/g)].map((m) => [m[1]!, m[2]!]);
+  return action && `${action}?${new URLSearchParams(fields)}`;
+}
+
+async function fromUrl(url: string, opts: AddOptions, hops = 0): Promise<NewItem> {
   if (opts.type === "youtube" || (!opts.type && isYoutubeUrl(url))) {
     // No yt-dlp and no way to get it (the iPhone): the video now, its transcript owed (D227).
     if (process.env.ORE_NO_TOOLS && isYoutubeUrl(url) && youtubeId(url) && !ytDlp()) return { type: "youtube", ...(await owedVideo(url)), body: "", source: { ext: "vtt", data: "WEBVTT\n" }, owed: ["transcript"] };
@@ -468,11 +496,17 @@ async function fromUrl(url: string, opts: AddOptions): Promise<NewItem> {
   const host = new URL(url).host;
   // An arXiv paper with no HTML version (older ones) is read from its PDF.
   // A Google Doc or deck that isn't shared answers its export link with a sign-in page or an error.
-  const google = rw?.url.startsWith("https://docs.google.com/") ? `That Google ${rw.url.includes("/presentation/") ? "Slides deck" : rw.url.includes("/spreadsheets/") ? "Sheet" : "Doc"} isn’t shared publicly, so Ore can’t download it. In Google, choose Share › Anyone with the link, then add it again; or open it in your browser and ${FROM_TAB}.` : null;
-  const res = await get(rw?.url ?? url, host).catch((e) => {
+  const google = rw && /^https:\/\/(?:docs|drive)\.google\.com\//.test(rw.url) ? `That Google ${rw.url.includes("/presentation/") ? "Slides deck" : rw.url.includes("/spreadsheets/") ? "Sheet" : rw.url.includes("//drive.") ? "Drive file" : "Doc"} isn’t shared publicly, so Ore can’t download it. In Google, choose Share › Anyone with the link, then add it again; or open it in your browser and ${FROM_TAB}.` : null;
+  let res = await get(rw?.url ?? url, host).catch((e) => {
     if (google && e.name !== "Unanswered") throw new Error(google);
     return rw?.url.startsWith("https://arxiv.org/html/") ? get(rw.url.replace("/html/", "/pdf/"), host) : Promise.reject(e);
   });
+  // A page for a file (an .html kept on Drive) comes as a download; Google's own pages don't.
+  if (google && /html/.test(res.headers.get("content-type") ?? "") && !res.headers.get("content-disposition")) {
+    const past = pastScan(decodeText(await readCapped(res)));
+    if (!past) throw new Error(google);
+    res = await get(past, host);
+  }
   const ctype = res.headers.get("content-type") ?? "";
   // A page that sends the link somewhere else (a landing page, the site's home) is not the page it named.
   const gone = !rw && /html/.test(ctype) ? elsewhere(url, res.url) : null;
@@ -480,7 +514,7 @@ async function fromUrl(url: string, opts: AddOptions): Promise<NewItem> {
     await res.body?.cancel();
     throw new Error(gone);
   }
-  if (google && (/html/.test(ctype) || /accounts\.google\.com/.test(res.url))) {
+  if (google && ((/html/.test(ctype) && !res.headers.get("content-disposition")) || /accounts\.google\.com/.test(res.url))) {
     await res.body?.cancel();
     throw new Error(google);
   }
@@ -501,6 +535,12 @@ async function fromUrl(url: string, opts: AddOptions): Promise<NewItem> {
   const kind = opts.type ? ({ article: "html", youtube: "html", snippet: "markdown" } as Record<string, string>)[opts.type] ?? opts.type : (kindOf(urlName, ctype) ?? "html");
   // Audio is titled by the link he added: a redirect lands on a CDN's opaque file name.
   const name = AUDIO_TYPES.includes(kind) ? decodeURIComponent(new URL(url).pathname.split("/").pop() || urlName) : urlName;
+  const next = kind === "html" && hops < 3 ? forwarded(decodeText(bytes), res.url || url, url) : undefined;
+  if (next) {
+    const page = await fromUrl(next, opts, hops + 1);
+    // Kept under the link he added, as a redirect's page is, so that link added again finds it. A video plays by its own.
+    return page.source && "data" in page.source && page.source.ext === "vtt" ? page : { ...page, url };
+  }
   const article = kind === "html" ? (await import("./links.ts")).spaceArticle(decodeText(bytes), res.url || url) : undefined;
   if (article) {
     const inner = await get(article, new URL(article).host);
@@ -555,10 +595,17 @@ export async function readCapped(res: Response, onProgress?: (got: number, of: n
  *  it waits and an archived page looked up, so they get longer. */
 const answerMs = (host: string) => Number(process.env.ORE_ANSWER_MS) || (/^(?:docs\.google\.com|(?:web\.)?archive\.org)$/.test(host) ? 120_000 : 30_000);
 
-async function get(url: string, host: string): Promise<Response> {
+async function get(url: string, host: string, again = true): Promise<Response> {
   const quiet = new AbortController();
   const timer = setTimeout(() => quiet.abort(new DOMException("No answer", "TimeoutError")), answerMs(new URL(url).host));
   const res = await fetch(url, { headers: { "user-agent": UA }, redirect: "follow", signal: quiet.signal }).catch(unanswered(host)).finally(() => clearTimeout(timer));
+  // A site that asks for a moment gets it, once: Wikipedia does by the third page added in a row.
+  const wait = res.status === 429 && again ? Number(res.headers.get("retry-after") || NaN) : NaN;
+  if (wait <= 10) {
+    await res.body?.cancel();
+    await new Promise((done) => setTimeout(done, wait * 1000));
+    return get(url, host, false);
+  }
   if (!res.ok) {
     // A refusal page says why: archive.today answers every app with a CAPTCHA under HTTP 429, which
     // waiting won't fix; a real 429 is a rate limit that will.
@@ -567,7 +614,7 @@ async function get(url: string, host: string): Promise<Response> {
     throw new Error(
       BOT.test(text) || /captcha/i.test(page.slice(0, 100_000))
         ? `${host} showed a bot check instead of the page, so Ore couldn’t read it. Open it in your browser, pass the check, and ${FROM_TAB}, or paste its text here instead.`
-        : res.status === 401 || res.status === 403
+        : res.status === 401 || res.status === 403 || res.status === 406
           ? `${host} wouldn’t let Ore in (HTTP ${res.status}); it may need a sign-in. Open it in your browser and ${FROM_TAB}, or paste its text here instead.`
           : res.status === 429
             ? `${host} is getting too many requests right now (HTTP 429). Try again in a few minutes, or open it in your browser and ${FROM_TAB}.`
@@ -588,7 +635,8 @@ async function readme(url: string, owner: string, repo: string): Promise<NewItem
     const res = await fetch(raw, { headers: { "user-agent": UA } }).catch(() => null);
     if (!res?.ok) continue;
     const text = absolutize(await res.text(), raw);
-    return { type: "markdown", title: titleFromMarkdown(text, `${owner}/${repo}`), author: owner, url, body: text, source: { ext: "md", data: text } };
+    const file = await markdownFile(text, `${owner}/${repo}`);
+    return { type: "markdown", ...file, author: file.author ?? owner, url, source: { ext: "md", data: text } };
   }
   throw new Error(`Couldn’t find a README in ${owner}/${repo}. Check the link, or open the file you want on GitHub and add that link instead.`);
 }
@@ -620,7 +668,7 @@ async function fromFile(path: string, opts: AddOptions, input = path): Promise<N
     // A lecture recording or a downloaded course video: heard from its sound where it lies, never
     // read into memory, so no size limit (D122). The video is the original, copied in beside its transcript
     // (Tyler 2026-11-27: one added from the inbox was deleted with only its transcript kept).
-    const vtt = await (await import("./audio.ts")).transcribeFile(path, opts.onProgress);
+    const vtt = await (await import("./audio.ts")).transcribeFile(path, opts.onProgress, opts.language ?? soundLanguage(path) ?? scriptLanguage(fileStem(path)));
     return { type: "article", title: fileStem(path), body: vttToBody(vtt), source: { ext, file: path }, transcript: vtt };
   }
   if (stat.size > MAX_BYTES) throw new Error(tooBig());
@@ -687,7 +735,7 @@ export async function arxivListing(url: string, draft: NewItem): Promise<NewItem
   const xmlText = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&apos;|&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
   const names = [...entry.matchAll(/<author>\s*<name>([^<]+)<\/name>/g)].map((m) => xmlText(m[1]!)).filter(Boolean);
   const published = entry.match(/<published>([^<]+)<\/published>/)?.[1]?.trim();
-  const author = names.length === 1 ? names[0] : names.length === 2 ? names.join(" and ") : names.length ? `${names[0]} et al.` : undefined;
+  const author = byline(names);
   const title = xmlText(entry.match(/<title>([^<]+)<\/title>/)?.[1] ?? "") || undefined;
   return { ...draft, title: stamp && title ? title : draft.title, author: draft.author ?? author, published: draft.published ?? published };
 }
@@ -775,7 +823,7 @@ async function saveSource(lib: Library, input: string, opts: AddOptions, isUrl: 
  *  would refuse it (D96). Nothing is saved. Only what is quick to read: a video's or an episode's own details, a page's
  *  HTML; a file behind a link (a PDF), a course or a README answers null, and the box says what it said before. */
 export type Peek = { title: string; author?: string; words?: number; type: "article" | "youtube" } | { refused: string };
-export async function peekLink(input: string): Promise<Peek | null> {
+export async function peekLink(input: string, hops = 0): Promise<Peek | null> {
   if (!/^https?:\/\//i.test(input) || !URL.canParse(input)) return null;
   const url = untracked(input);
   const refused = refuseLink(url);
@@ -802,6 +850,8 @@ export async function peekLink(input: string): Promise<Peek | null> {
     const gone = elsewhere(url, at);
     if (gone) return (await res.body?.cancel(), { refused: gone });
     html = decodeText(await readCapped(res));
+    const next = hops < 3 ? forwarded(html, at, url) : undefined;
+    if (next) return peekLink(next, hops + 1);
     const article = (await import("./links.ts")).spaceArticle(html, at);
     if (article) {
       const inner = await get(article, new URL(article).host);
@@ -891,7 +941,15 @@ const readsByLink = async (url: string) =>
 export async function addTab(lib: Library, opts: AddOptions & { tab?: Tab } = {}): Promise<Item & Partial<Kept>> {
   const front = opts.tab ?? (await (await import("./tab.ts")).frontTab());
   const tab = { ...front, url: untracked(front.url) };
-  if ((await readsByLink(tab.url)) || (tab.html && (await import("./links.ts")).spaceArticle(tab.html, tab.url))) return addSource(lib, tab.url, opts);
+  if ((await readsByLink(tab.url)) || (tab.html && (await import("./links.ts")).spaceArticle(tab.html, tab.url))) {
+    // A Drive file or Colab notebook only he can open is read as his browser shows it, signed in.
+    const his = tab.html && /^https:\/\/(?:drive|colab\.research)\.google\.com\//.test(tab.url);
+    try {
+      return await addSource(lib, tab.url, opts);
+    } catch (e) {
+      if (!his || !/isn’t shared publicly/.test((e as Error).message)) throw e;
+    }
+  }
   const had = byLink(lib, tab.url);
   if (had) return addSource(lib, tab.url, opts);
   const host = new URL(tab.url).host;
@@ -1306,7 +1364,7 @@ export async function reimportSource(lib: Library, ref: string, { local = false,
   const regions = read ?? layoutOf(item.dir);
   // A pasted page (source.html beside a Markdown source) is read as it was pasted.
   const pasted = type === "markdown" && !url && kept === "source.html";
-  const draft = await (async () => withImages(pasted ? { type: "markdown" as const, ...(await pastedDraft(readFileSync(join(item.dir, kept), "utf8"))) } : course && !kept ? await lessonDraft(await lessonOf(item)) : !kept ? await fromUrl(url!, { regions, regionsOf: savedPdf, episode: existsSync(pageFile(item)), onProgress }) : VIDEO_TYPES.includes(extname(kept).slice(1)) ? videoAgain(item, kept) : await fromBytes(new Uint8Array(readFileSync(join(item.dir, kept))), kindOf(kept)!, kept, url, url, { regions })))().catch(async (e: Error) => {
+  const draft = await (async () => withImages(pasted ? { type: "markdown" as const, ...(await pastedDraft(readFileSync(join(item.dir, kept), "utf8"))) } : course && !kept ? await lessonDraft(await lessonOf(item)) : !kept ? await fromUrl(url!, { regions, regionsOf: savedPdf, episode: existsSync(pageFile(item)), onProgress }) : VIDEO_TYPES.includes(extname(kept).slice(1)) ? videoAgain(item, kept) : await fromBytes(new Uint8Array(readFileSync(join(item.dir, kept))), kindOf(kept)!, kept, url, url, { regions, titled: item.meta.title })))().catch(async (e: Error) => {
     // A recording that can't be heard again here, from its file or its link, keeps the transcript it has: nothing to paste.
     const { PASTE_STEP } = await import("./audio.ts");
     throw PASTE_STEP.test(e.message) ? new Error(e.message.replace(PASTE_STEP, " Its transcript is as it was.")) : e;

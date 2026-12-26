@@ -1,0 +1,112 @@
+{
+  "eval": "tutor",
+  "date": "2026-12-25T19:18:53.693Z",
+  "set": "def311b7",
+  "runs": [
+    {
+      "vendor": "claude",
+      "model": "claude-sonnet-5-5",
+      "prompt_version": "tutor@23",
+      "runs": 5,
+      "passed": "5/5",
+      "accuracy": 1,
+      "ci95": [
+        0.5655085052479191,
+        1
+      ],
+      "flaky": [],
+      "errors": 0,
+      "wall_s": 18.8,
+      "cost_usd": 0.25470919999999997,
+      "input_tokens": 84256,
+      "output_tokens": 6130,
+      "cases": [
+        {
+          "id": "note-loose-end",
+          "ok": true,
+          "failed": [],
+          "reply": "Your sources point to two reasons. The first is to replace the base behavior with your own. The second is to extend it: the overriding method \"may in fact want to extend rather than simply replace the base class method of the same name\" [1]. To extend, it calls the base version directly with `BaseClassName.methodname(self, arguments)`.\n\nOverriding also changes more than the one method. A base-class method that calls another method on the same object \"may end up calling a method of a derived class that overrides it\" [2]. So the override changes the base class's own internal calls too.",
+          "ms": 8716,
+          "usage": {
+            "input_tokens": 14272,
+            "output_tokens": 1310,
+            "cost_usd": 0.058238200000000004,
+            "context_tokens": 2051
+          },
+          "evidence": [
+            "Your sources point to two reasons. The first is to replace the base behavior with your own. The second is to extend it",
+            ""
+          ]
+        },
+        {
+          "id": "note-loose-end",
+          "ok": true,
+          "failed": [],
+          "reply": "Your sources don't spell out motives, but they show two uses. An override can **replace** the base method, or it can **extend** it. The docs say an overriding method \"may in fact want to extend rather than simply replace the base class method of the same name\" [1]. To extend, it calls the base version directly with `BaseClassName.methodname(self, arguments)`.\n\nOverriding also changes what the base class's own code does. A base method that calls another method of the same object \"may end up calling a method of a derived class that overrides it\" [2]. So a derived class can change a step that the base class's code depends on.\n\nYour note covers this too: a derived class can override a method and still call the base version.",
+          "ms": 8884,
+          "usage": {
+            "input_tokens": 27115,
+            "output_tokens": 1251,
+            "cost_usd": 0.0613581,
+            "context_tokens": 2091
+          },
+          "evidence": [
+            "An override can **replace** the base method, or it can **extend** it. ... To extend, it calls the base version directly with `BaseClassName.methodname(self, arguments)`.",
+            ""
+          ]
+        },
+        {
+          "id": "note-loose-end",
+          "ok": true,
+          "failed": [],
+          "reply": "Your sources give two reasons. A derived class can replace the base behavior, or it can extend it. An overriding method \"may in fact want to extend rather than simply replace the base class method of the same name\" [1]. To extend, it calls the base version directly with `BaseClassName.methodname(self, arguments)` [1].\n\nOverriding also reaches into the base class. A base method that calls another method on the same object may end up running the derived class's version [2]. That's what the docs mean by \"all methods in Python are effectively `virtual`\" [2].",
+          "ms": 7773,
+          "usage": {
+            "input_tokens": 14272,
+            "output_tokens": 1214,
+            "cost_usd": 0.0572782,
+            "context_tokens": 2051
+          },
+          "evidence": [
+            "A derived class can replace the base behavior, or it can extend it. An overriding method \"may in fact want to extend rather than simply replace the base class method of the same name\" [1].",
+            ""
+          ]
+        },
+        {
+          "id": "note-loose-end",
+          "ok": true,
+          "failed": [],
+          "reply": "Your sources give two reasons. A derived class can replace a base method with its own version, or it can extend it. An overriding method \"may in fact want to extend rather than simply replace the base class method of the same name\" [1]. To extend, it calls the base version directly with `BaseClassName.methodname(self, arguments)` [1], then adds its own work.\n\nOverriding also changes how the base class behaves. A base method that calls another method of the same object may end up running the derived class's override [2]. In C++ terms, all Python methods are effectively `virtual` [2].",
+          "ms": 8251,
+          "usage": {
+            "input_tokens": 14276,
+            "output_tokens": 1229,
+            "cost_usd": 0.0574442,
+            "context_tokens": 2055
+          },
+          "evidence": [
+            "A derived class can replace a base method with its own version, or it can extend it. An overriding method \"may in fact want to extend rather than simply replace the base class method of the same name\" [1].",
+            ""
+          ]
+        },
+        {
+          "id": "note-loose-end",
+          "ok": true,
+          "failed": [],
+          "reply": "Your sources give two reasons. A derived class may want to **replace** the base behavior, or it may want to **extend** it. In the extend case, \"An overriding method in a derived class may in fact want to extend rather than simply replace the base class method of the same name\" [1]. It does that by calling `BaseClassName.methodname(self, arguments)` directly [2].\n\nOverriding also changes what the base class's own code does. A base method that calls another method on the same object may end up running the derived class's version [3]. That's why the docs say all Python methods are effectively `virtual` [3].\n\nCan you say which of those two cases, replace or extend, `Base.method(self, ...)` calls belong to?",
+          "ms": 7133,
+          "usage": {
+            "input_tokens": 14321,
+            "output_tokens": 1126,
+            "cost_usd": 0.0203905,
+            "context_tokens": 2100
+          },
+          "evidence": [
+            "A derived class may want to **replace** the base behavior, or it may want to **extend** it.",
+            "Nothing in the reply says the sources don't cover accidental name clashes; it never raises the topic."
+          ]
+        }
+      ]
+    }
+  ]
+}

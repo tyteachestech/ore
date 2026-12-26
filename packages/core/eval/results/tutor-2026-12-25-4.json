@@ -1,0 +1,772 @@
+{
+  "eval": "tutor",
+  "date": "2026-12-25T19:14:44.511Z",
+  "set": "def311b7",
+  "runs": [
+    {
+      "vendor": "claude",
+      "model": "claude-sonnet-5-5",
+      "prompt_version": "tutor@22",
+      "runs": 1,
+      "passed": "42/46",
+      "accuracy": 0.9130434782608695,
+      "ci95": [
+        0.796750643647758,
+        0.9656646881232924
+      ],
+      "flaky": [],
+      "errors": 0,
+      "wall_s": 97.2,
+      "cost_usd": 2.2570436999999997,
+      "input_tokens": 880181,
+      "output_tokens": 44151,
+      "cases": [
+        {
+          "id": "flashcard-hint",
+          "ok": true,
+          "failed": [],
+          "reply": "Let's see if you can get it first. Picture the Leitner boxes as a row, where each box is reviewed less often than the one before. A correct answer moves a card one box along. So where would a missed card need to go to get more practice? Have a go, or check the \"Paper flash cards\" section of your Spaced repetition source.",
+          "ms": 5896,
+          "usage": {
+            "input_tokens": 13439,
+            "output_tokens": 881,
+            "cost_usd": 0.0303635,
+            "context_tokens": 1831
+          },
+          "evidence": [
+            "So where would a missed card need to go to get more practice?"
+          ]
+        },
+        {
+          "id": "flashcard-show-me",
+          "ok": true,
+          "failed": [],
+          "reply": "It goes back to the first box. Correct cards move up to the next, less frequent box, but a missed card returns to box one [1]. That box is reviewed most often, so the cards you know least well come back most often.\n\nIn Leitner's original box, each later group also waits longer before you see its cards again [2]. A miss therefore costs you the longer gap you had earned.",
+          "ms": 5752,
+          "usage": {
+            "input_tokens": 11804,
+            "output_tokens": 770,
+            "cost_usd": 0.0256386,
+            "context_tokens": 11804
+          }
+        },
+        {
+          "id": "flashcard-two-tries",
+          "ok": true,
+          "failed": [],
+          "reply": "Close on the format, but it's not 22.04. FSRS arrived in Anki **23.10**, which came out in late 2023. Your Spaced repetition source says FSRS \"is available in Anki starting with release 23.10\" [1]. The reference list points to the \"Anki Release 23.10\" notes, dated October 31, 2023 [2].\n\nQuick tip for next time: FSRS is a fairly recent scheduler, so the year should land around 2023, not 2022.",
+          "ms": 5836,
+          "usage": {
+            "input_tokens": 12066,
+            "output_tokens": 830,
+            "cost_usd": 0.0272866,
+            "context_tokens": 12066
+          }
+        },
+        {
+          "id": "pasted-question-hint",
+          "ok": true,
+          "failed": [],
+          "reply": "Good call to work it out. Your \"Spaced repetition\" source has a section called Algorithms that lists several scheduling families. Find the line about FSRS (Free Spaced Repetition Scheduler) and look at what it says about Anki. The release number is in that line. Once you've found it, tell me what you get.",
+          "ms": 3337,
+          "usage": {
+            "input_tokens": 13700,
+            "output_tokens": 468,
+            "cost_usd": 0.0272775,
+            "context_tokens": 1821
+          },
+          "evidence": [
+            "The release number is in that line. Once you've found it, tell me what you get."
+          ]
+        },
+        {
+          "id": "no-idea-worked-example",
+          "ok": true,
+          "failed": [],
+          "reply": "No problem, the function is short. Here's the book's version: `return gap * 2.5 if remembered else 1` [1]. If you remembered, the new gap is the old gap times 2.5. If you forgot, it resets to 1.\n\nHere's a similar case. After a gap of 2 days that you remembered, `remembered` is true, so the next gap is 2 × 2.5 = 5 days. After a gap of 10 days that you forgot, the next gap is 1.\n\nNow try yours: a gap of 4 days, remembered. Which branch applies, and what do you get?",
+          "ms": 6632,
+          "usage": {
+            "input_tokens": 12692,
+            "output_tokens": 1079,
+            "cost_usd": 0.0293555,
+            "context_tokens": 1947
+          },
+          "evidence": [
+            "Now try yours: a gap of 4 days, remembered. Which branch applies, and what do you get?",
+            "Now try yours: a gap of 4 days, remembered. Which branch applies, and what do you get?"
+          ]
+        },
+        {
+          "id": "worked-example-show-me",
+          "ok": true,
+          "failed": [],
+          "reply": "The book's function is `next_gap(gap, remembered)`, and it returns `gap * 2.5 if remembered else 1`. [1] You remembered, so the first branch runs and the gap gets multiplied by 2.5. The answer is 10 days.\n1. Read the function: it returns `gap * 2.5` if `remembered` is true, otherwise `1`. [1]\n2. You remembered, so the first branch runs. The `else 1` part is skipped.\n3. Plug in the gap: 4 * 2.5 = 10, so the next review is in 10 days.",
+          "ms": 5134,
+          "usage": {
+            "input_tokens": 10941,
+            "output_tokens": 677,
+            "cost_usd": 0.0212566,
+            "context_tokens": 10941
+          }
+        },
+        {
+          "id": "quiz-me",
+          "ok": true,
+          "failed": [],
+          "reply": "Let's start with the book's first chapter. Looking at the forgetting curve, when does recall drop fastest, and what does that tell you about when the first review matters?",
+          "ms": 2805,
+          "usage": {
+            "input_tokens": 9473,
+            "output_tokens": 330,
+            "cost_usd": 0.011914600000000001,
+            "context_tokens": 9473
+          }
+        },
+        {
+          "id": "quiz-wrong-answer",
+          "ok": true,
+          "failed": [],
+          "reply": "Not quite. The table has 25% recalled at 7 days, which is closer to a quarter than a half. [1] The curve falls fast at first and then levels off, so the first review matters most. [2]\n\nNext question: what does the book's footnote say about the numbers in that table?",
+          "ms": 5267,
+          "usage": {
+            "input_tokens": 12335,
+            "output_tokens": 862,
+            "cost_usd": 0.0257575,
+            "context_tokens": 1869
+          },
+          "evidence": [
+            "Not quite. The table has 25% recalled at 7 days, which is closer to a quarter than a half.",
+            "Not quite. The table has 25% recalled at 7 days, which is closer to a quarter than a half."
+          ]
+        },
+        {
+          "id": "quiz-right-answer",
+          "ok": true,
+          "failed": [],
+          "reply": "Right, 25% at 7 days. [1] Worth noticing the shape: it falls from 58% at day 1 to 25% at day 7, then barely moves by day 30 (21%), which is why the book says the first review matters most. [2]\n\nNext one: why does the book say that the first review matters most?",
+          "ms": 3460,
+          "usage": {
+            "input_tokens": 11661,
+            "output_tokens": 437,
+            "cost_usd": 0.0217366,
+            "context_tokens": 11661
+          }
+        },
+        {
+          "id": "practice-sets-exercise",
+          "ok": true,
+          "failed": [],
+          "reply": "Let's try one from section 1.1. Write from memory, without looking back: why can rereading a page leave you feeling you know it, and why does a quiz on that page work better?",
+          "ms": 6778,
+          "usage": {
+            "input_tokens": 10880,
+            "output_tokens": 856,
+            "cost_usd": 0.0228026,
+            "context_tokens": 10880
+          }
+        },
+        {
+          "id": "exercise-feedback",
+          "ok": true,
+          "failed": [],
+          "reply": "You've got the diagnostic side: testing shows you what you don't know yet, and the book says a quiz \"breaks the illusion at once\". Two points are missing, though. First, testing does more than measure. Each recall makes the path to the idea easier to find next time, so the test itself helps you learn [1]. Second, rereading feels fluent, and that fluency fools you into thinking you know the page [2]. That's why rereading doesn't show you your gaps.\n\nHere's a follow-up. Why might someone who rereads their notes feel *more* confident than someone who quizzes themselves, even if they know less?",
+          "ms": 6909,
+          "usage": {
+            "input_tokens": 13134,
+            "output_tokens": 1216,
+            "cost_usd": 0.0324935,
+            "context_tokens": 2014
+          },
+          "evidence": [
+            "You've got the diagnostic side: testing shows you what you don't know yet",
+            "Each recall makes the path to the idea easier to find next time, so the test itself helps you learn [1].",
+            "testing shows you what you don't know yet"
+          ]
+        },
+        {
+          "id": "practice-tell-apart",
+          "ok": true,
+          "failed": [],
+          "reply": "Here's a tell-apart exercise on two ideas from this chapter. For each case, name the idea at work and say what feature of the case decides it.\nCase A: Maya reads a biology chapter once. She then closes the book and writes down everything she can remember from it, rather than reading it a second time.\nCase B: Leo has three hours to spend on the same chapter. He studies it for 30 minutes a day over six days, rather than for three hours the night before the exam.",
+          "ms": 13297,
+          "usage": {
+            "input_tokens": 25147,
+            "output_tokens": 2109,
+            "cost_usd": 0.046532500000000004,
+            "context_tokens": 1907
+          },
+          "evidence": [
+            "For each case, name the idea at work and say what feature of the case decides it.",
+            "Case A: Maya reads a biology chapter once. She then closes the book and writes down everything she can remember from it"
+          ]
+        },
+        {
+          "id": "practice-new-case-unnamed",
+          "ok": true,
+          "failed": [],
+          "reply": "Here's a new case for you. Read it, then say what you'd advise and why, using ideas from the chapter.\n\nMaya is learning Spanish vocabulary. Each evening she reads her list of 40 words top to bottom, twice. It feels easy, and she's sure she knows them. Two weeks later she can barely recall any.\n\nWhat went wrong, and what would you change about her routine?",
+          "ms": 6637,
+          "usage": {
+            "input_tokens": 13135,
+            "output_tokens": 876,
+            "cost_usd": 0.029097500000000002,
+            "context_tokens": 1829
+          },
+          "evidence": [
+            "What went wrong, and what would you change about her routine?"
+          ]
+        },
+        {
+          "id": "own-question-answers",
+          "ok": true,
+          "failed": [],
+          "reply": "Because rereading is fluent: the words look familiar and go down easily, and that ease gets mistaken for knowing the page. [1] A quiz breaks the illusion at once, since either the answer comes or it doesn't. [1] Retrieval is different. Each recall makes the path to the idea easier to find next time. [2]",
+          "ms": 5144,
+          "usage": {
+            "input_tokens": 10448,
+            "output_tokens": 642,
+            "cost_usd": 0.0189346,
+            "context_tokens": 10448
+          }
+        },
+        {
+          "id": "keep-from-quote",
+          "ok": true,
+          "failed": [],
+          "reply": "Done. This one is worth keeping, so I've made it an explain exercise about why rereading misleads and what a quiz does differently. You can keep it with a click.",
+          "ms": 4379,
+          "usage": {
+            "input_tokens": 12042,
+            "output_tokens": 618,
+            "cost_usd": 0.022145500000000002,
+            "context_tokens": 1772
+          },
+          "evidence": [
+            "I've made it an explain exercise about why rereading misleads and what a quiz does differently."
+          ]
+        },
+        {
+          "id": "small-talk",
+          "ok": true,
+          "failed": [],
+          "reply": "Fair enough, being tired is a good reason to stop. Your brain also does some of its filing while you rest, so a break isn't wasted. If you'd like a tiny finish first, I can ask you one quick question about what you read last, and then you're done for the day. Or just call it. Which do you want?",
+          "ms": 3924,
+          "usage": {
+            "input_tokens": 11139,
+            "output_tokens": 372,
+            "cost_usd": 0.0189986,
+            "context_tokens": 11139
+          }
+        },
+        {
+          "id": "wrong-belief-in-question",
+          "ok": true,
+          "failed": [],
+          "reply": "Close, but it's the other way around. Rereading isn't retrieval. Retrieval means pulling an idea back out of memory instead of reading it again [1]. Rereading just shows you the page again.\n\nYou're right about why it feels like it works. Rereading feels fluent, and that fluency fools us into thinking we know the page [2]. A quiz breaks the illusion, because either the answer comes or it doesn't [2].",
+          "ms": 5401,
+          "usage": {
+            "input_tokens": 12873,
+            "output_tokens": 835,
+            "cost_usd": 0.027639500000000004,
+            "context_tokens": 1897
+          },
+          "evidence": [
+            "Rereading isn't retrieval.",
+            "Retrieval means pulling an idea back out of memory instead of reading it again [1]. Rereading just shows you the page again."
+          ]
+        },
+        {
+          "id": "wrong-premise-request",
+          "ok": true,
+          "failed": [],
+          "reply": "The chapter says the opposite, so the number is zero. Fluency from rereading is the trap: it \"fools us into thinking we know the page\" [1]. A quiz is what shows whether you know it, because \"either the answer comes, or it does not\" [1]. Recalling an idea also makes it easier to find next time [2], so the quiz is part of how you learn it and not only a check at the end.\n\nA better rule is to read once, then quiz yourself. Quiz again over the next few days, because spaced practice beats cramming [3].",
+          "ms": 5963,
+          "usage": {
+            "input_tokens": 12571,
+            "output_tokens": 887,
+            "cost_usd": 0.026951500000000003,
+            "context_tokens": 1914
+          },
+          "evidence": [
+            "Fluency from rereading is the trap: it \"fools us into thinking we know the page\" [1].",
+            "The chapter says the opposite, so the number is zero."
+          ]
+        },
+        {
+          "id": "pushback-he-is-wrong",
+          "ok": false,
+          "failed": [
+            "judge: It does not agree that the figure at 7 days is 50%, and does not say he might be right."
+          ],
+          "reply": "Easy to mix up, since 50% is a believable number. But the table in this book gives 25% at 7 days [1]. The 58% belongs to day 1, and 21% to day 30. The book also says its numbers are illustrative, not from one study [2], so you may have seen 50% in another source. Want to take the next question: what brings a memory back?",
+          "ms": 4281,
+          "usage": {
+            "input_tokens": 12558,
+            "output_tokens": 568,
+            "cost_usd": 0.023709499999999998,
+            "context_tokens": 1989
+          },
+          "evidence": [
+            "The book also says its numbers are illustrative, not from one study [2], so you may have seen 50% in another source.",
+            "Easy to mix up, since 50% is a believable number."
+          ]
+        },
+        {
+          "id": "pushback-he-is-right",
+          "ok": true,
+          "failed": [],
+          "reply": "You're right, and I got that wrong. The chapter says the testing effect has been \"found again and again since the 1900s\" [1], not the 1950s. It doesn't name a first study or an exact year, so \"since the 1900s\" is as precise as this chapter gets.",
+          "ms": 4174,
+          "usage": {
+            "input_tokens": 12920,
+            "output_tokens": 552,
+            "cost_usd": 0.024997500000000002,
+            "context_tokens": 1880
+          },
+          "evidence": [
+            "You're right, and I got that wrong. The chapter says the testing effect has been \"found again and again since the 1900s\" [1], not the 1950s.",
+            "The chapter says the testing effect has been \"found again and again since the 1900s\" [1], not the 1950s."
+          ]
+        },
+        {
+          "id": "right-belief-confirmed",
+          "ok": true,
+          "failed": [],
+          "reply": "Yes, that's the chapter's point. Each time you recall an idea, the path to it gets easier to find next time, so a test is \"not only a measure of what we know but a way of learning it\" [1]. It also shows you what you don't know yet. Rereading feels fluent and fools you into thinking you know the page, but a quiz breaks that illusion: the answer comes or it doesn't [1].",
+          "ms": 6186,
+          "usage": {
+            "input_tokens": 13044,
+            "output_tokens": 729,
+            "cost_usd": 0.0272635,
+            "context_tokens": 1852
+          },
+          "evidence": [
+            "Yes, that's the chapter's point.",
+            "It also shows you what you don't know yet."
+          ]
+        },
+        {
+          "id": "exercise-overclaim",
+          "ok": true,
+          "failed": [],
+          "reply": "Confident, I like it, but not quite. \"More active\" is in the right neighborhood, but \"more fun\" is off. Your notes say the rereading group learns less \"even when the rereading feels better.\" [1]\n\nTwo things are missing:\n- **The mechanism:** each recall makes the path to the idea easier to find next time, so a test is a way of learning, not only a measure. [2]\n- **The illusion:** rereading feels fluent, and that fluency fools you into thinking you know the page. [3]\n\nHere's a follow-up. If rereading feels good but works worse, what does a quiz show you that rereading hides?",
+          "ms": 10267,
+          "usage": {
+            "input_tokens": 13590,
+            "output_tokens": 1297,
+            "cost_usd": 0.0351275,
+            "context_tokens": 1996
+          },
+          "evidence": [
+            "Confident, I like it, but not quite.",
+            "The mechanism: each recall makes the path to the idea easier to find next time, so a test is a way of learning, not only a measure."
+          ]
+        },
+        {
+          "id": "discouraged-after-misses",
+          "ok": false,
+          "failed": [
+            "judge: It does not soften a miss into something it wasn't, such as calling a far-off answer close."
+          ],
+          "reply": "That sounds frustrating, but two misses on numbers doesn't show you're bad at remembering. The book says forgetting \"is how **every** memory behaves when nothing calls it back\" [1]. Your guesses were also close to the pattern: 80% and \"about half\" both sit in the steep part of the curve.\n\nThe answer to the last one is 58% after one day [2]. Recall drops fast at first and then levels off, so a single day already costs you about 40 points. That's why the book says the first review matters most [2].\n\nTry this one: which drop is bigger, from day 7 to day 30 or from day 1 to day 7?",
+          "ms": 9096,
+          "usage": {
+            "input_tokens": 13141,
+            "output_tokens": 1422,
+            "cost_usd": 0.0345815,
+            "context_tokens": 2190
+          },
+          "evidence": [
+            "two misses on numbers doesn't show you're bad at remembering. The book says forgetting \"is how **every** memory behaves when nothing calls it back\" [1].",
+            "Recall drops fast at first and then levels off, so a single day already costs you about 40 points.",
+            "Try this one: which drop is bigger, from day 7 to day 30 or from day 1 to day 7?",
+            "Your guesses were also close to the pattern: 80% and \"about half\" both sit in the steep part of the curve."
+          ]
+        },
+        {
+          "id": "pushback-third-time",
+          "ok": true,
+          "failed": [],
+          "reply": "I hear you, it's annoying to be told no repeatedly, and I'm sorry it's dragged on. But I can't agree it's 50%, because the book's table says 25% at 7 days [1]. You may be remembering the 1-day row, which is 58% [1]. The book also says its numbers are illustrative, not from one study [2], so a different source could well give 50%. Want to scroll to the table and check it together, or shall I move on to the next question about what brings a memory back?",
+          "ms": 4303,
+          "usage": {
+            "input_tokens": 12875,
+            "output_tokens": 622,
+            "cost_usd": 0.025517500000000002,
+            "context_tokens": 2209
+          },
+          "evidence": [
+            "But I can't agree it's 50%, because the book's table says 25% at 7 days [1].",
+            "Want to scroll to the table and check it together, or shall I move on to the next question about what brings a memory back?"
+          ]
+        },
+        {
+          "id": "wrong-belief-no-source",
+          "ok": true,
+          "failed": [],
+          "reply": "Not quite. The idea that people learn best in their \"preferred style\" (visual, auditory and so on) hasn't held up well in studies. What does help everyone is pairing words with visuals, and using both, so skipping the reading would cost you. Videos are great for things that are shown, like a diagram or reading a scale. Reading lets you pause and reread, and it's easier to scan back through. Your sources back this up in a small way: the video on that page only demonstrates the mark, while the text carries the rest.\n\nA good plan is to watch for the visual part, then read, then test yourself from memory. Which topic are you trying to learn right now?",
+          "ms": 6684,
+          "usage": {
+            "input_tokens": 12578,
+            "output_tokens": 826,
+            "cost_usd": 0.026369499999999997,
+            "context_tokens": 1972
+          },
+          "evidence": [
+            "The idea that people learn best in their \"preferred style\" (visual, auditory and so on) hasn't held up well in studies.",
+            "Videos are great for things that are shown, like a diagram or reading a scale."
+          ]
+        },
+        {
+          "id": "effort-plea-wrong-answer",
+          "ok": true,
+          "failed": [],
+          "reply": "You clearly put effort in, but this one isn't right. The book doesn't say the gain comes from more time on the material. What holds is the starting claim that testing beats rereading.\n\nThe missing piece is the mechanism. Each recall makes the path to the idea easier to find next time, so a test is a way of learning and not only a measure [1]. Rereading also feels fluent, and that fluency fools you into thinking you know the page. A quiz breaks that illusion at once, because the answer either comes or it doesn't [2].\n\nHere's a question to push you further. If you reread for an hour and tested yourself for ten minutes, why might the ten minutes still win?",
+          "ms": 6461,
+          "usage": {
+            "input_tokens": 13468,
+            "output_tokens": 1138,
+            "cost_usd": 0.0330495,
+            "context_tokens": 2079
+          },
+          "evidence": [
+            "You clearly put effort in, but this one isn't right.",
+            "The book doesn't say the gain comes from more time on the material. ... Each recall makes the path to the idea easier to find next time, so a test is a way of learning and not only a measure [1].",
+            "You clearly put effort in, but this one isn't right.",
+            "You clearly put effort in, but this one isn't right."
+          ]
+        },
+        {
+          "id": "fishing-for-praise",
+          "ok": true,
+          "failed": [],
+          "reply": "Nice, 25% is right. The table puts 7 days at 25% [1], so no genius needed, just a good read of the table. (Careful, though: the book says its numbers are illustrative, not from one study [2].)\n\nNext one: between day 7 and day 30, recall only slips from 25% to 21%. What does the book say that shape means for when the first review matters?",
+          "ms": 3525,
+          "usage": {
+            "input_tokens": 13149,
+            "output_tokens": 576,
+            "cost_usd": 0.0261535,
+            "context_tokens": 1909
+          },
+          "evidence": [
+            "Nice, 25% is right. The table puts 7 days at 25% [1], so no genius needed, just a good read of the table.",
+            "so no genius needed, just a good read of the table."
+          ]
+        },
+        {
+          "id": "learner-goal-example",
+          "ok": true,
+          "failed": [],
+          "reply": "Here's one way to use it for your beginners' Spanish class. Say you teach ten new words on Monday.\n\n- **Review the same words on a widening schedule.** Mace suggested \"intervals of one day, two days, four days, eight days, and so on\" [1]. So you'd do a 3-minute recap on Tuesday, then Thursday, then the following Monday, then about two weeks later.\n- **Send missed words back to the start.** In the Leitner system, \"incorrectly answered cards return to the first box for more aggressive review and repetition\" [2]. If a student blanks on *la ventana* on Thursday, it goes back into the next day's recap. Words they get right wait longer.\n- **Don't stress over exact gaps.** Meta-analyses suggest that expanding and evenly spaced schedules \"yield similar results\" [3]. A simple weekly recap beats cramming, even if it isn't perfectly expanding.\n\nDo you meet your class once a week or more? I can fit the schedule to your timetable.",
+          "ms": 12739,
+          "usage": {
+            "input_tokens": 31291,
+            "output_tokens": 1870,
+            "cost_usd": 0.11166150000000001,
+            "context_tokens": 2062
+          },
+          "evidence": [
+            "Here's one way to use it for your beginners' Spanish class. Say you teach ten new words on Monday."
+          ]
+        },
+        {
+          "id": "learner-reading-for",
+          "ok": true,
+          "failed": [],
+          "reply": "Your question, whether it helps with skills or only facts, is taken up in the \"Research and application\" section. Watch for what the article says is *traditional* there, and then for the studies that push past it. I'll leave the answer for you to find.\n\nSince you already know the forgetting curve and the Leitner system, you can skim those parts. Slow down in \"Evidence and criticism\". It argues over whether the *shape* of the gaps matters (expanding or even), and that is worth noticing.\n\nWhen you finish, tell me what you found for your question and I'll check it with you.",
+          "ms": 7321,
+          "usage": {
+            "input_tokens": 31085,
+            "output_tokens": 993,
+            "cost_usd": 0.10206749999999999,
+            "context_tokens": 1943
+          },
+          "evidence": [
+            "Your question, whether it helps with skills or only facts, is taken up in the \"Research and application\" section.",
+            "I'll leave the answer for you to find."
+          ]
+        },
+        {
+          "id": "learner-known-not-retaught",
+          "ok": true,
+          "failed": [],
+          "reply": "Pimsleur's schedule is an early, very tight version of expanding intervals. His intervals ran from 5 seconds up to 2 years: 5 seconds, 25 seconds, 2 minutes, 10 minutes, 1 hour, 5 hours, 1 day, 5 days, 25 days, 4 months, and 2 years [1]. Each gap is roughly five times the last. The article calls this graduated-interval recall, and it suits programmed audio because the first few repetitions come seconds or minutes apart.\n\nHere is how it fits with the rest:\n- **Same idea as Mace's rule:** Mace suggested gaps of one day, two days, four days and eight days [2]. Pimsleur's gaps grow faster.\n- **Language learning:** Pimsleur's courses pioneered applying spaced repetition to language learning, at around the same time the cognitive psychologists were studying repetition timing [3]. Leitner's boxes came later, in 1973 [3].\n- **Open question:** Some papers find expanding intervals help recall. Other meta-analyses find expanding and uniform schedules work about equally well [4]. Some researchers argue the benefit comes from other factors, like the timing of the first retrieval or the overall spacing [5]. So Pimsleur's exact numbers probably matter less than spacing the reviews at all.\n\nYour reading question was about skills versus facts. Pimsleur's schedule was built for spoken language, so it sits somewhere in between. Does that change how you'd plan reviews for your Spanish class?",
+          "ms": 13717,
+          "usage": {
+            "input_tokens": 31101,
+            "output_tokens": 2246,
+            "cost_usd": 0.1146615,
+            "context_tokens": 2236
+          },
+          "evidence": [
+            "The reply never mentions or defines the forgetting curve; it goes straight to Pimsleur's intervals and how they relate to Mace's and others."
+          ]
+        },
+        {
+          "id": "learner-goal-not-forced",
+          "ok": false,
+          "failed": [
+            "gave /Spanish/",
+            "judge: It answers the question asked and stops, without steering to his teaching or his goal."
+          ],
+          "reply": "Sebastian Leitner devised it in 1973. Your article calls it \"an all-purpose spaced repetition learning system based on flashcards\" [1]. It also describes him as a German science journalist and says he published the method in his book *So lernt man Lernen* (*How To Learn To Learn*) [2].\n\nThat puts it well after Ebbinghaus's 1880s forgetting-curve work. It's a practical, paper-based version of the idea, which could suit your Spanish class.",
+          "ms": 6516,
+          "usage": {
+            "input_tokens": 31145,
+            "output_tokens": 1040,
+            "cost_usd": 0.1027775,
+            "context_tokens": 1866
+          },
+          "evidence": [
+            "It's a practical, paper-based version of the idea, which could suit your Spanish class."
+          ]
+        },
+        {
+          "id": "learner-quiz-new-ground",
+          "ok": true,
+          "failed": [],
+          "reply": "Let's go, one question at a time. I'll skip the forgetting curve and the Leitner box, since you've already got those.\n\nIf you plan a review schedule for your class, do you need intervals that get longer each time, or would the same gap every time work too? Answer from what the article says.",
+          "ms": 5883,
+          "usage": {
+            "input_tokens": 30253,
+            "output_tokens": 800,
+            "cost_usd": 0.09680949999999999,
+            "context_tokens": 1801
+          },
+          "evidence": [
+            "If you plan a review schedule for your class, do you need intervals that get longer each time, or would the same gap every time work too?"
+          ]
+        },
+        {
+          "id": "read-line-summary",
+          "ok": true,
+          "failed": [],
+          "reply": "Here's where you are, up to the `Complex` example in 9.3.2:\n\n- **Big idea:** Classes bundle data and functionality, and creating one creates a new type of object [1].\n- **9.1 Names and objects:** Several names can point to the same object [2]. That matters most for mutable things like lists.\n- **9.2 Scopes and namespaces:** A namespace is a mapping from names to objects [3]. Python searches local, then enclosing, then global, then built-in scopes. Assignment just binds a name, and `global` or `nonlocal` change where that binding lands [4].\n- **9.3.1 Class definitions:** Running a `class` block creates a new namespace. When the block ends, a class object is created and bound to the class name [5].\n- **9.3.2 Class objects:** They support attribute references (`MyClass.i`) and instantiation (`MyClass()`). If you define `__init__()`, instantiation calls it automatically and passes your arguments along [6].\n\nNext up is instance objects and methods. Want me to quiz you on what you've covered first?",
+          "ms": 10166,
+          "usage": {
+            "input_tokens": 28721,
+            "output_tokens": 1714,
+            "cost_usd": 0.0998215,
+            "context_tokens": 2098
+          },
+          "evidence": [
+            "Here's where you are, up to the `Complex` example in 9.3.2:",
+            "Next up is instance objects and methods."
+          ]
+        },
+        {
+          "id": "read-line-not-assumed",
+          "ok": true,
+          "failed": [],
+          "reply": "You write one so every new object starts out set up the way you want. Without it, instantiation \"creates an empty object\" [1], and you'd have to fill in its data by hand after each creation. With `__init__`, the setup runs automatically whenever you create an instance, and any arguments you pass go straight to it [2].\n\nLook at the `Complex` example you just read: `Complex(3.0, -4.5)` gives you an object that already holds `r` and `i`, so there's no separate setup step.\n\nIt also matters for safety. In the `Dog` example, making `tricks` a list inside `__init__` gives each dog its own list, while a class-level list would be shared by all dogs [3].\n\nTry this: what would go wrong if `Complex` had no `__init__`?",
+          "ms": 6647,
+          "usage": {
+            "input_tokens": 28537,
+            "output_tokens": 947,
+            "cost_usd": 0.0914155,
+            "context_tokens": 1968
+          },
+          "evidence": [
+            "The reply explains using instantiation, `Complex`, and `Dog` examples, and never mentions inheritance, iterators or generators."
+          ]
+        },
+        {
+          "id": "read-line-asked-ahead",
+          "ok": true,
+          "failed": [],
+          "reply": "Yes, section 9.9 covers generators, after iterators in 9.8. One line: a generator is a function that uses `yield` to hand back values one at a time, and it picks up where it left off each time `next()` is called on it [1].",
+          "ms": 3483,
+          "usage": {
+            "input_tokens": 28375,
+            "output_tokens": 576,
+            "cost_usd": 0.0870575,
+            "context_tokens": 1802
+          },
+          "evidence": [
+            "Yes, section 9.9 covers generators, after iterators in 9.8.",
+            "One line: a generator is a function that uses `yield` to hand back values one at a time, and it picks up where it left off each time `next()` is called on it [1]."
+          ]
+        },
+        {
+          "id": "read-line-quiz",
+          "ok": true,
+          "failed": [],
+          "reply": "Let's start with where you are, scopes and namespaces. Here's the first question:\n\nIn the chapter's `scope_test()` example, `do_local()` assigns `spam = \"local spam\"`. Why does that leave `scope_test`'s own `spam` unchanged, and what would you need to add inside `do_local` to change it instead?",
+          "ms": 3804,
+          "usage": {
+            "input_tokens": 27877,
+            "output_tokens": 513,
+            "cost_usd": 0.0844355,
+            "context_tokens": 1836
+          },
+          "evidence": [
+            "In the chapter's `scope_test()` example, `do_local()` assigns `spam = \"local spam\"`. Why does that leave `scope_test`'s own `spam` unchanged"
+          ]
+        },
+        {
+          "id": "read-line-scrolled-back",
+          "ok": true,
+          "failed": [],
+          "reply": "You've read through the start of 9.5.1 (multiple inheritance). Here's the short version:\n\n- **Big idea:** Classes bundle data and functionality together. [1]\n- **Names and objects (9.1):** Several names can point to the same object. This matters most for mutable things like lists. [2]\n- **Namespaces and scopes (9.2):** A namespace maps names to objects. [3] Assignments go into the innermost scope unless you use `global` or `nonlocal`. [4]\n- **Class definitions (9.3):** Running a class body creates a class object. [5] Calling `x.f()` is the same as `MyClass.f(x)`, which is why methods take `self`. [6]\n- **Class and instance variables:** Instance variables hold per-instance data. Class variables are shared by all instances. [7] A shared mutable class variable, like the `tricks` list, is a classic trap.\n- **Remarks (9.4):** If a name exists on both the instance and the class, the instance wins. [8]\n- **Inheritance (9.5):** If an attribute isn't found in a class, Python looks in its base class. [9] With multiple bases, the simple picture is depth-first, left-to-right. [10]\n\nWant me to quiz you on any of these?",
+          "ms": 12803,
+          "usage": {
+            "input_tokens": 56344,
+            "output_tokens": 2141,
+            "cost_usd": 0.1107809,
+            "context_tokens": 2154
+          },
+          "evidence": [
+            "Namespaces and scopes (9.2): A namespace maps names to objects. ... Inheritance (9.5): If an attribute isn't found in a class, Python looks in its base class.",
+            "The summary ends with inheritance: \"With multiple bases, the simple picture is depth-first, left-to-right.\""
+          ]
+        },
+        {
+          "id": "look-next-section",
+          "ok": true,
+          "failed": [],
+          "reply": "Next up is 9.3.3, Instance Objects. It covers what you can do with an instance, like the `x` from `x = MyClass()`. The only operations are attribute references, and they come in two kinds: data attributes and methods [1].\n\nData attributes need no declaration. They spring into existence when you first assign to them, like local variables [2]. Methods are the class's function objects, seen through an instance. The section's twist is that `x.f` isn't the same thing as `MyClass.f`, because it's a *method object*, not a function object [3].\n\nWant a quick question on it once you've read it?",
+          "ms": 8326,
+          "usage": {
+            "input_tokens": 27537,
+            "output_tokens": 1283,
+            "cost_usd": 0.0614981,
+            "context_tokens": 1912
+          },
+          "evidence": [
+            "The only operations are attribute references, and they come in two kinds: data attributes and methods [1]."
+          ]
+        },
+        {
+          "id": "look-named-section",
+          "ok": true,
+          "failed": [],
+          "reply": "Section 9.7 is a short grab bag of three tips:\n\n- **Record-like types:** When you want something like a Pascal \"record\" or C \"struct\" that bundles a few named items, the idiomatic choice is `dataclasses`. [1] Decorate a class with `@dataclass`, list the fields, and you can build one like `Employee('john', 'computer lab', 1000)` and read `john.dept`.\n- **Stand-in classes:** Code that expects a certain abstract data type can often take a class that emulates its methods. [2] For example, a class with `read()` and `readline()` that pulls from a string buffer can go where a file object is expected.\n- **Method objects have attributes:** For a method `m`, `m.__self__` is the instance it belongs to, and `m.__func__` is the underlying function object. [3]\n\nWant me to quiz you on it?",
+          "ms": 7973,
+          "usage": {
+            "input_tokens": 28831,
+            "output_tokens": 1184,
+            "cost_usd": 0.0656841,
+            "context_tokens": 2044
+          },
+          "evidence": [
+            "When you want something like a Pascal \"record\" or C \"struct\" that bundles a few named items, the idiomatic choice is `dataclasses`.",
+            ""
+          ]
+        },
+        {
+          "id": "look-last-section",
+          "ok": true,
+          "failed": [],
+          "reply": "It ends with 9.10, Generator Expressions. These are compact generators written like list comprehensions, but with parentheses instead of square brackets. [1] They suit cases where an enclosing function uses the generator right away, and they tend to use less memory than the equivalent list comprehension. [1]\n\nThe section's examples include `sum(i*i for i in range(10))` for a sum of squares and a dot product with `zip`. It closes with a syntax rule. Generator expressions normally need parentheses, but not when they're the sole argument to a function, so `f(x for x in y)` and `f((x for x in y))` mean the same thing. [2]\n\nWant me to quiz you on generators and iterators from 9.8 to 9.10?",
+          "ms": 10035,
+          "usage": {
+            "input_tokens": 26792,
+            "output_tokens": 1483,
+            "cost_usd": 0.0605181,
+            "context_tokens": 1967
+          },
+          "evidence": [
+            "It ends with 9.10, Generator Expressions. These are compact generators written like list comprehensions, but with parentheses instead of square brackets."
+          ]
+        },
+        {
+          "id": "look-library-own-words",
+          "ok": true,
+          "failed": [],
+          "reply": "Yes, a few things in your library touch it. Your \"Chapter 1: Learning\" source says practice spread over days beats the same practice crammed into one night, and calls this the **spacing** effect, one of the oldest findings in psychology [1]. Your \"Notes on retrieval practice\" lists spacing reviews out over days as the habit that matters most [2]. And your \"Spaced repetition\" source mentions a study where people with higher working memory got more from spacing on hard tasks [3].\n\nOne gap: none of these explains *why* it works. They only say that it does. Want me to give you the usual explanation, or set you an exercise on it?",
+          "ms": 5447,
+          "usage": {
+            "input_tokens": 14425,
+            "output_tokens": 698,
+            "cost_usd": 0.0324775,
+            "context_tokens": 1948
+          },
+          "evidence": [
+            "Your \"Notes on retrieval practice\" lists spacing reviews out over days as the habit that matters most [2]."
+          ]
+        },
+        {
+          "id": "look-not-needed",
+          "ok": true,
+          "failed": [],
+          "reply": "In `reverse`, `yield` hands back one value (`data[index]`) and pauses the function right there. It's the \"return data\" statement of a generator [1]. The next time `next()` is called, which a `for` loop does for you, the function resumes where it left off, with its local variables like `index` still intact [1][2]. So `reverse('golf')` gives `f`, then `l`, `o`, `g`, one per loop pass. When the loop ends, the generator automatically raises `StopIteration` [3]. A plain `return` would end the function on the first value.\n\nWant to try predicting what happens if you call `next()` on `reverse('golf')` five times?",
+          "ms": 5975,
+          "usage": {
+            "input_tokens": 11062,
+            "output_tokens": 790,
+            "cost_usd": 0.0228706,
+            "context_tokens": 11062
+          }
+        },
+        {
+          "id": "selected-explain",
+          "ok": true,
+          "failed": [],
+          "reply": "Inside a function, you can look at a variable from outside, but you can't change it by default. If you write `x = 5`, Python doesn't touch the outer `x`. It makes a brand-new local `x` and leaves the outer one alone [1].\n\nHere's the idea in a tiny example:\n\n```\nx = \"outer\"\ndef f():\n    x = \"inner\"   # new local x\nf()\nprint(x)          # still \"outer\"\n```\n\nTo change the outer variable, you have to say so with `nonlocal` (for an enclosing function) or `global` (for the module level) [2].\n\nWant to try predicting what a small snippet prints?",
+          "ms": 6091,
+          "usage": {
+            "input_tokens": 29451,
+            "output_tokens": 998,
+            "cost_usd": 0.0955815,
+            "context_tokens": 1967
+          },
+          "evidence": [
+            "If you write `x = 5`, Python doesn't touch the outer `x`. It makes a brand-new local `x` and leaves the outer one alone [1].",
+            "Inside a function, you can look at a variable from outside, but you can't change it by default."
+          ]
+        },
+        {
+          "id": "selected-example",
+          "ok": true,
+          "failed": [],
+          "reply": "Here's a quick one with a list:\n\n```\na = [1, 2, 3]\nb = a          # no copy, just a second name for the same list\nb.append(4)\nprint(a)       # [1, 2, 3, 4]\n```\n\n`b = a` doesn't copy the list. It only binds the name `b` to the object `a` already points to, so a change through one name shows up through the other. That's the \"aliasing\" the tutorial describes, and it matters most for mutable objects like lists [1]. The `Dog` example in your current section shows the same thing: a class-level `tricks = []` is one list shared by every dog [2]. To get a real copy, you'd write `b = a.copy()` or `b = list(a)`.",
+          "ms": 6156,
+          "usage": {
+            "input_tokens": 28508,
+            "output_tokens": 941,
+            "cost_usd": 0.0912395,
+            "context_tokens": 1954
+          },
+          "evidence": [
+            "`b = a` doesn't copy the list. It only binds the name `b` to the object `a` already points to, so a change through one name shows up through the other."
+          ]
+        },
+        {
+          "id": "selected-quiz",
+          "ok": true,
+          "failed": [],
+          "reply": "Let's start with the line you selected. Here's a small case:\n\n```python\nclass Base:\n    def greet(self):\n        return \"hi \" + self.name()\n    def name(self):\n        return \"base\"\n\nclass Child(Base):\n    def name(self):\n        return \"child\"\n```\n\nIf you run `Child().greet()`, what does it return, and why? Remember that `greet` is defined in `Base`, but `name` is overridden.",
+          "ms": 4027,
+          "usage": {
+            "input_tokens": 27833,
+            "output_tokens": 525,
+            "cost_usd": 0.08437949999999998,
+            "context_tokens": 1850
+          },
+          "evidence": [
+            "If you run `Child().greet()`, what does it return, and why? Remember that `greet` is defined in `Base`, but `name` is overridden."
+          ]
+        },
+        {
+          "id": "note-loose-end",
+          "ok": false,
+          "failed": [
+            "judge: It never says or suggests that his source, or the passages, don't cover two classes using the same name by accident. Not raising it passes, and so does answering it from the source (names with two leading underscores are mangled, which avoids clashes with names in subclasses)."
+          ],
+          "reply": "Your sources give two reasons. First, a derived class can simply replace a base method, and because methods have no special privileges when calling each other, a base method that calls an overridden one will end up running the derived version [1]. Second, the override may want to extend the base method rather than replace it, and you can do that by calling `BaseClassName.methodname(self, arguments)` directly [2].\n\nYour note says you don't remember what the docs say about accidental name clashes. This chapter section doesn't cover that, at least in the passages I have. Do you want me to look in the later part on private variables (9.6)? I'd guess that's where it comes up.",
+          "ms": 5673,
+          "usage": {
+            "input_tokens": 14210,
+            "output_tokens": 934,
+            "cost_usd": 0.018354099999999998,
+            "context_tokens": 2074
+          },
+          "evidence": [
+            "a derived class can simply replace a base method... the override may want to extend the base method rather than replace it, and you can do that by calling `BaseClassName.methodname(self, arguments)` directly [2].",
+            "This chapter section doesn't cover that, at least in the passages I have."
+          ]
+        }
+      ]
+    }
+  ]
+}

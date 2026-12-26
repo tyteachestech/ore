@@ -72,7 +72,7 @@ async function main(argv: string[]): Promise<number> {
     } finally { libc.close(); }
   }
   const json = Boolean(values.json);
-  const out = await cmd.run(positionals, values as Record<string, unknown>);
+  const out = await cmd.run(positionals, values);
   // Library history (D5): best effort. Moving through Search results never changes the library.
   // A sync settings or history read must leave the library alone, including its hidden files.
   if (name !== "excerpt" && !values.cached && !(name === "sync" && positionals.length)) {

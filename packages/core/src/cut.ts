@@ -54,7 +54,7 @@ export function blocks(body: string): Block[] {
     const f = FENCE.exec(l.text);
     const h = HEADING.exec(l.text);
     // A new block starts at a fence, a heading, a list item, after a heading, or after a blank line.
-    const starts = f || h || LIST.test(l.text) || !cur || (cur as Block).level > 0 || gap || l.text === VIDEO_END;
+    const starts = f || h || LIST.test(l.text) || !cur || cur.level > 0 || gap || l.text === VIDEO_END;
     gap = false;
     if (starts) {
       close(l.start);
