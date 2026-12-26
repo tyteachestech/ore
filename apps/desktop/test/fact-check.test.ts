@@ -217,6 +217,9 @@ test("a formula typed as plain text is its LaTeX answer: spaces, times signs, po
   expect(factMatches("(a+b)/2", "$\\frac{a+b}{2}$")).toBe(true);
   expect(factMatches("x^(1/2)", "$x^{\\frac{1}{2}}$")).toBe(true);
   expect(factMatches("m*a", "$m \\cdot a$")).toBe(true);
+  for (const t of ["2 pi r", "2*pi*r", "2pir"]) expect(factMatches(t, "$2\\pi r$")).toBe(true);
+  expect(factMatches("sin(x)", "$\\sin(x)$")).toBe(true);
+  expect(factMatches("5ms", "$5 ms$")).toBe(true);
 });
 
 test("another formula is still not the answer, however it is typed", () => {
@@ -231,6 +234,8 @@ test("another formula is still not the answer, however it is typed", () => {
   // A phone's capital opens a word; a symbol's own two capitals are its name (megawatt, milliwatt).
   for (const [t, a] of [["MW", "mW"], ["MA", "mA"], ["PH", "pH"], ["KW", "kW"]] as const) expect(factMatches(t, `$${a}$`)).toBe(false);
   expect(factMatches("x/ab/c", "$x/(ab)/c$")).toBe(false);
+  // A name of several letters, a unit and two numbers apart are not letters multiplied, nor one number.
+  for (const [t, a] of [["p*i", "\\pi"], ["p i", "\\pi"], ["s*i*n(x)", "\\sin(x)"], ["5 m*s", "5 ms"], ["5 m*s", "5\\,ms"], ["1  2", "12"]] as const) expect(factMatches(t, `$${a}$`)).toBe(false);
   // Code keeps its own signs.
   expect(factMatches("\\d(3)", "`\\d{3}`")).toBe(false);
   expect(factMatches("^\\d(3)$", "^\\d{3}$")).toBe(false);

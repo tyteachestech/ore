@@ -30,8 +30,10 @@ function matches(typed: string, answer: string): boolean {
  *  "\frac{dy}{dx}". Only the writing is read alike: another order, sign or grouping is still another formula. */
 const sameFormula = (typed: string, answer: string) => {
   const a = plainFormula(answer);
+  // A name of several letters (π, sin) or a unit after its number is typed as one: "p*i" is not π, "5 m*s" not 5 ms.
+  const names = [...answer.matchAll(/\\(?![dt]?frac|cdot|times|div|left|right)([a-z]+)|\d(?:\s|\\[,;:! ])+(\p{L}{2,})/giu)].map((m) => m[1] ?? m[2]!);
   // The capital a phone opens a line with is not a name of its own; two capitals are ("MW" is not "mW").
-  return [typed, typed.replace(/^\p{Lu}(?!\p{Lu})/u, (c) => c.toLowerCase())].some((t) => plainFormula(t) === a);
+  return [typed, typed.replace(/^\p{Lu}(?!\p{Lu})/u, (c) => c.toLowerCase())].some((t) => plainFormula(t) === a && names.every((n) => t.includes(n)));
 };
 const TERM = String.raw`(?:[^()+\-=/]|\([^()]*\))+`;
 const plainFormula = (s: string) => {
@@ -46,7 +48,7 @@ const plainFormula = (s: string) => {
   for (let was = ""; was !== f; )
     [was, f] = [f, f.replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, "(($1)/($2))").replace(/([\^_]|\\(?![dt]?frac)[a-z]+)\s*\{([^{}]*)\}/gi, "$1($2)")];
   return f
-    .replace(/(?<!\d)\s+|\s+(?!\d)/g, "")
+    .replace(/(?<![\d\s])\s+|\s+(?![\d\s])/g, "")
     .replace(/\\(?=[a-z])/gi, "")
     .replace(/\.$/, "")
     // A power's end is marked, so "x^2 * 3" is never "x^23".
