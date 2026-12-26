@@ -7,6 +7,8 @@ import { cancelOre, ore, oreJob, type SyncCode, type SyncMove, type SyncResult, 
 import { syncAttempt, syncTeller, type SyncSay } from "./sync-said";
 
 const EVERY = 60_000;
+/** The library's own refusals (core's sync/local.ts). */
+const UNVERIFIED = /^Ore can’t (find the verified|verify this) local /;
 /** How long a folder watch that failed at once waits before it is tried again. */
 const WATCH_REST = 10 * 60_000;
 
@@ -55,8 +57,12 @@ export function keepInSync(changed: () => void, say: SyncSay): () => void {
     const tell = syncAttempt(report);
     again = false;
     try {
-      // No answer about whether it's on (an older `ore`, the browser's stand-in library) is off.
-      const status = await ore<SyncStatus>("sync", "status").catch(() => null);
+      // No answer about whether it's on (an older `ore`, the browser's stand-in library) is off. But a library that
+      // can't be verified refuses only a sync that is on: taken for off, it hid eight days without one.
+      const status = await ore<SyncStatus>("sync", "status").catch((e) => {
+        if (UNVERIFIED.test(e instanceof Error ? e.message : String(e))) throw e;
+        return null;
+      });
       if (!status?.on || !status.signedIn) {
         unwatch();
         if (manual) tell(new Error("Check that Ore Sync is on and you’re signed in."));
