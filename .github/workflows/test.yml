@@ -17,6 +17,8 @@ concurrency:
 # Read only: nothing here writes to the repo or uses a secret.
 permissions:
   contents: read
+  actions: read
+  pull-requests: read
 jobs:
   test:
     if: github.event.action != 'closed'
@@ -82,31 +84,39 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 2
-      # A PR that changes only docs (docs/, a top-level .md, .claude/) changes nothing the journeys see, so they are
-      # skipped there; the test job still runs every unit test, the findings and decisions tables' too. Master always
-      # runs them. Each part still reports, so the checks a merge waits on are the same.
+      # The journeys are skipped where they can find nothing new: on a PR that changes only docs (docs/, a top-level .md,
+      # .claude/), and on master when the merge is the code its PR's checks passed on (.github/scripts/already-passed.sh:
+      # 30 of 45 merges to 2026-12-26). A docs-only merge runs them: its PR did not. The test job always runs. Each part
+      # still reports, so the checks a merge waits on are the same.
       - id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          [ "${{ github.event_name }}" = pull_request ] || exit 0
           # Fails closed: a diff that can't be read stops the job rather than passing the journeys unrun.
           files=$(git diff --name-only HEAD^1 HEAD)
-          if [ -n "$files" ] && ! grep -qvE '^(docs/|\.claude/|[^/]+\.md$)' <<< "$files"; then
-            echo "docs=true" >> "$GITHUB_OUTPUT"
-            echo "::notice::only docs changed: the journeys are skipped"
+          if [ -z "$files" ] || grep -qvE '^(docs/|\.claude/|[^/]+\.md$)' <<< "$files"; then docs=; else docs=1; fi
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            [ -z "$docs" ] || why="only docs changed"
+          elif [ -z "$docs" ] && [ "$(.github/scripts/already-passed.sh "${{ github.repository }}")" = yes ]; then
+            why="this code passed on its pull request"
           fi
-      - if: steps.scope.outputs.docs != 'true'
+          if [ -n "${why:-}" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::$why: the journeys are skipped"
+          fi
+      - if: steps.scope.outputs.skip != 'true'
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
-      - if: steps.scope.outputs.docs != 'true'
+      - if: steps.scope.outputs.skip != 'true'
         run: bun install --frozen-lockfile
       # WebKit runs the Mac journeys (the Mac app's engine, WKWebView) and the iPhone's; Chromium the few that need it.
       # From the cache when it has them, so a run doesn't wait on Ubuntu's mirrors (.github/actions/playwright).
-      - if: steps.scope.outputs.docs != 'true'
+      - if: steps.scope.outputs.skip != 'true'
         uses: ./.github/actions/playwright
         with:
           browsers: chromium webkit
-      - if: steps.scope.outputs.docs != 'true'
+      - if: steps.scope.outputs.skip != 'true'
         run: bun run e2e
         env:
           ORE_E2E_SHARD: ${{ matrix.shard }}/10
@@ -120,5 +130,5 @@ jobs:
       # The release build under the release CSP, in WebKit (apps/desktop/e2e/release-check.ts): what only the installed
       # app breaks, which the journeys' build never sees. On one shard, where WebKit is already installed: the
       # last, which also runs the style check (harness.ts); the two add about 20 s.
-      - if: matrix.shard == 10 && steps.scope.outputs.docs != 'true'
+      - if: matrix.shard == 10 && steps.scope.outputs.skip != 'true'
         run: bun run --cwd apps/desktop build && bun run release:check

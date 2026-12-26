@@ -6,26 +6,28 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const RUNS = 6;
-const gh = (path: string) => {
-  const out = Bun.spawnSync(["gh", "api", path]);
-  if (out.exitCode !== 0) throw new Error(`gh api ${path}: ${out.stderr.toString()}`);
-  return out.stdout.toString();
+const gh = async (path: string) => {
+  const p = Bun.spawn(["gh", "api", path], { stderr: "pipe" });
+  const [out, err] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]);
+  if (await p.exited) throw new Error(`gh api ${path}: ${err}`);
+  return out;
 };
-const runs = JSON.parse(gh(`repos/tyteachestech/ore/actions/workflows/test.yml/runs?branch=master&status=success&per_page=${RUNS}`)).workflow_runs as { id: number }[];
+const runs = JSON.parse(await gh("repos/tyteachestech/ore/actions/workflows/test.yml/runs?branch=master&status=success&per_page=60")).workflow_runs as { id: number }[];
 const seen: Record<string, number[]> = {};
 let set = "", used = 0;
 for (const run of runs) {
-  const times: [string, number][] = [];
-  const jobs = JSON.parse(gh(`repos/tyteachestech/ore/actions/runs/${run.id}/jobs?per_page=100`)).jobs as { id: number; name: string }[];
-  for (const job of jobs.filter((j) => j.name.startsWith("e2e"))) {
-    // One line from each of the job's lanes.
-    for (const line of gh(`repos/tyteachestech/ore/actions/jobs/${job.id}/logs`).split("\n").filter((l) => l.includes("timings: {")))
-      times.push(...Object.entries(JSON.parse(line.slice(line.indexOf("{"))) as Record<string, number>));
-  }
+  if (used === RUNS) break;
+  const jobs = JSON.parse(await gh(`repos/tyteachestech/ore/actions/runs/${run.id}/jobs?per_page=100`)).jobs as { id: number; name: string }[];
+  const logs = await Promise.all(jobs.filter((j) => j.name.startsWith("e2e")).map((j) => gh(`repos/tyteachestech/ore/actions/jobs/${j.id}/logs`)));
+  // One line from each of a job's lanes.
+  const times = logs.flatMap((log) => log.split("\n")).filter((l) => l.includes("timings: {"))
+    .flatMap((line) => Object.entries(JSON.parse(line.slice(line.indexOf("{"))) as Record<string, number>));
+  // Master skips the journeys on code its PR passed on: such a run has no times.
+  if (!times.length) continue;
   // Only runs of the same files as the newest: one from before a split has the whole file's time under the name that
-  // now holds a part of it.
+  // now holds a part of it, and so has every run before that one.
   const files = times.map(([f]) => f).sort().join();
-  if (files !== (set ||= files)) continue;
+  if (files !== (set ||= files)) break;
   used++;
   for (const [file, s] of times) (seen[file] ??= []).push(s);
 }
@@ -37,4 +39,4 @@ const files = readdirSync(join(import.meta.dir, "journeys")).filter((f) => f.end
 const guess = (f: string) => 6 * readFileSync(join(import.meta.dir, "journeys", `${f}.ts`), "utf8").split(/^journey\(/m).slice(1).length;
 const timings = Object.fromEntries(files.map((f) => [f, seen[f] ? median(seen[f]) : was[f] ?? guess(f)]));
 writeFileSync(join(import.meta.dir, "timings.json"), `{\n${Object.entries(timings).map(([f, s]) => `${JSON.stringify(f)}: ${s}`).join(",\n")}\n}\n`);
-console.log(`${Object.keys(timings).length} files from ${used} of ${runs.length} runs`);
+console.log(`${Object.keys(timings).length} files from ${used} runs`);
