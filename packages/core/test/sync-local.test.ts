@@ -450,11 +450,19 @@ test("a Mac's restart, which gives its disk another number, never stops Ore Sync
   rmSync(join(local, ".ore/library-id"));
   moved([BigInt(dev!) + 4n, ino, born].join(":"));
   expect(ore("status").folder).toBe("local");
+  // An ordinary sync, even one that can't reach the server, gives it its id.
+  writeFileSync(join(home, "cloud-session"), "a session");
+  expect(() => ore()).toThrow(/Can’t reach Ore Cloud/);
+  expect(readFileSync(join(local, ".ore/library-id"), "utf8")).toBe(JSON.parse(readFileSync(receipt, "utf8")).id);
   // Another folder at the same place is still refused, whatever its disk.
   moved([dev, BigInt(ino!) + 1n, born].join(":"));
   expect(() => ore("status")).toThrow(/verified local library/);
   moved([dev, ino, BigInt(born!) + 1n].join(":"));
   expect(() => ore("status")).toThrow(/verified local library/);
+  // With Ore Sync off there is no sync to refuse: turning it on says it, not every launch.
+  renameSync(join(home, "sync-key"), join(home, "sync-key-off"));
+  expect(ore("status").on).toBe(false);
+  expect(() => ore("on")).toThrow(/verified local library/);
 });
 function identityOf(path: string) {
   const s = lstatSync(path, { bigint: true });
