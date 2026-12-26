@@ -977,3 +977,32 @@ for (const queued of [true, false]) test(`a note written during a failed phone s
     doc: "document", original: [1,0,255], note: "my note",
   });
 });
+
+test("F-new-phone-new-code-cut-off: the first sync with a new code, cut off part way, remembers what the server took, so a file deleted next stays deleted", async () => {
+  const out = await phone(`
+    const { rmSync } = await import("./src/phone/fs.ts");
+    store.set("ore.sync-state", JSON.stringify({ seq: 5, log: "Z", files: {}, owner: "the code before" }));
+    const notes = "skills/one/notes.md";
+    for (const path of ["skills.yaml", notes, "skills/two/notes.md"]) writeFileSync("/lib/" + path, path);
+    const blobs = new Map(), entries = [], sent = [];
+    // The Mac wrote between this phone's pull and its first upload, so no upload is next in the phone's log.
+    let seq = 0, cut = true;
+    remote = (path, method, body) => {
+      if (path.startsWith("/sync/blobs/")) return blobs.get(path.split("/").pop());
+      if (method === "GET") return Response.json({ seq, entries, log: "L" });
+      if (cut && sent.length === 2) throw new Error("the connection dropped");
+      sent.push(method);
+      const url = new URL("https://x" + path), base = Number(url.searchParams.get("base"));
+      const entry = { id: url.pathname.split("/").pop(), seq: (seq ||= 1, ++seq), version: base + 1, size: 40, blob: method === "PUT" ? "b" + seq : null };
+      if (entry.blob) blobs.set(entry.blob, new Uint8Array(body));
+      entries.push(entry);
+      return Response.json({ entry });
+    };
+    await run();
+    cut = false;
+    rmSync("/lib/" + notes);
+    await run();
+    console.log(JSON.stringify({ back: existsSync("/lib/" + notes), sent }));
+  `);
+  expect(out).toEqual({ back: false, sent: ["PUT", "PUT", "DELETE", "PUT"] });
+});

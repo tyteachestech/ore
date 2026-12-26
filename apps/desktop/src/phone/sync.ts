@@ -272,8 +272,9 @@ const flight = singleFlight(async (): Promise<Result | null> => {
         r = await sync({ keys, remote: httpRemote("https://sync", "", request, pushDevice()?.device), files, state, checkpoint: save, progress });
       } catch (e) {
         // A different code tried offline, or refused by the library, must not replace a
-        // paused device’s last good history with an untouched cursor.
-        if (saved || state.seq) await save();
+        // paused device’s last good history with an untouched cursor. Files the server took count
+        // too: another device's write in between leaves the cursor where it was.
+        if (saved || state.seq || Object.keys(state.files).length) await save();
         throw e;
       }
       await save();

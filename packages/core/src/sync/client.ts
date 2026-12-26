@@ -27,8 +27,9 @@ export type Put =
   | { ok: true; entry: Entry }
   /** Another device wrote first: `current` is the server's newest version, to merge with. */
   | { ok: false; current: Entry }
-  /** The server won't keep it (the library is over its room): said in words to show. */
-  | { ok: false; refused: string };
+  /** The server won't keep it (the library is over its room): said in words to show. `wait`: nor anything else for
+   *  now (past an hour's writes), so the push stops until a later sync. */
+  | { ok: false; refused: string; wait?: true };
 
 export class SyncError extends Error {
   constructor(
@@ -460,7 +461,10 @@ async function push(d: Device, result: Result): Promise<boolean> {
     } else if ("current" in res) {
       await take(d, res.current, result);
       again = true;
-    } else result.refused = res.refused;
+    } else {
+      result.refused = res.refused;
+      if (res.wait) return false;
+    }
   }
   return again;
 }
