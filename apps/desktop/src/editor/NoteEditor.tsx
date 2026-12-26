@@ -297,8 +297,13 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
         pos += line.nodeSize;
       }
       tr.setMeta(ghosts, DecorationSet.create(tr.doc, decos)).setMeta(blockStart, kept?.at ?? at);
-      v.dispatch(tr.setSelection(TextSelection.create(tr.doc, at + (head?.nodeSize ?? 0) + 1)).scrollIntoView());
+      v.dispatch(tr.setSelection(TextSelection.create(tr.doc, at + (head?.nodeSize ?? 0) + 1)));
       v.focus();
+      // The block opens at the top of the note, with room to write under it (`.block-end`): under earlier chapters'
+      // recalls its prompts stood on the last line or out of sight.
+      const pane = v.dom.closest<HTMLElement>(".mynotes-text");
+      const top = v.nodeDOM(kept?.at ?? at);
+      if (pane && top instanceof HTMLElement) pane.scrollTop += top.getBoundingClientRect().top - pane.getBoundingClientRect().top - parseFloat(getComputedStyle(pane).paddingTop);
     });
 
   useEffect(() => {

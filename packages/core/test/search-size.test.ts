@@ -48,3 +48,21 @@ test("sources left out of a search give their places to the rest", async () => {
   expect(index.search("retrieval", 3, false, undefined, named.map((n) => n.meta.id)).map((h) => h.item)).toEqual([other.meta.id]);
   index.close();
 });
+
+// "self-consistency" was asked as two words: a paper was found for "self-regulation" and opened there.
+test("a hyphenated word is searched as one word, in a short source and a long one, by its start too", async () => {
+  const lib = await tempLibrary();
+  const text = "Working memory helps self-regulation. Consistency matters.\n\nWe also build a self-consistency baseline.\n";
+  await createItem(lib, { type: "article", title: "Short", body: text });
+  await createItem(lib, { type: "article", title: "Long", body: text + "\n" + "Filler words here.\n\n".repeat(6000) });
+  await createItem(lib, { type: "article", title: "Apart", body: "Few-shot self-rationalization. Consistency.\n" });
+  const index = openIndex(lib);
+  for (const q of ["self-consistency", "self-consis", "self\u2011consistency"]) {
+    const hits = index.search(q);
+    expect(hits.map((h) => h.title).sort()).toEqual(["Long", "Short"]);
+    for (const h of hits) expect(h.snippet.replace(/[[\]]/g, "")).toContain("a self-consistency baseline");
+  }
+  expect(index.search("few-shot baseline")).toEqual([]);
+  expect(index.search("self-").length).toBe(3);
+  index.close();
+});

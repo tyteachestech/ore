@@ -254,7 +254,7 @@ describe("Ask your library: his own notes (F1009)", () => {
     fakeClaude([{ found: true, answer: "In the hallway drawer [1].", citations: [{ passage: "P1", quote: "the copper compass lives in the hallway drawer" }] }]);
     const r = await askLibrary(lib, "Where is my copper compass?");
     expect(r.citations[0]).toMatchObject({ item: a.meta.id, from: "note", text: "the copper compass lives in the hallway drawer" });
-    expect(sent()[0]!.passages[0]).toMatchObject({ source: "Flashcard boxes", heading: "Your note" });
+    expect(sent()[0]!.passages[0]).toMatchObject({ source: "Flashcard boxes", heading: "Your note", what: "his own note, not the source's text" });
   });
 
   test("a note is still found when a much-highlighted source shares a word with the question (real-use round 5)", async () => {

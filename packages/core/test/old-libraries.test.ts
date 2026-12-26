@@ -149,7 +149,7 @@ describe.each(dates)("a library Ore wrote on %s", (date) => {
     // Each exercise comes back on the day its last review set, not before.
     for (const card of [explain, fact]) {
       const due = new Date(reviews.findLast((r) => r.card === card.meta.id)!.state_after.due);
-      expect(dueQueue(lib, new Date(due.getTime() - 3600e3)).map((e) => e.id)).not.toContain(card.meta.id);
+      expect(dueQueue(lib, new Date(new Date(due).setHours(0, 0, 0, -1))).map((e) => e.id)).not.toContain(card.meta.id);
       expect(dueQueue(lib, new Date(due.getTime() + 3600e3)).map((e) => e.id)).toContain(card.meta.id);
     }
 

@@ -5,8 +5,8 @@ import { writeNewCard } from "../src/cards.ts";
 import { openIndex, syncIndex } from "../src/db.ts";
 import { addSnippet } from "../src/ingest/index.ts";
 import { appendReview, appendUndo, lineId, readReviews, reviewLogFiles, type FsrsState, type Review } from "../src/reviews.ts";
-import { emptyState, nextState, replay, zoneOf } from "../src/scheduler.ts";
-import { recordReview } from "../src/study.ts";
+import { emptyState, nextState, replay, retrievability, zoneOf } from "../src/scheduler.ts";
+import { dueQueue, recordReview } from "../src/study.ts";
 import { tempLibrary } from "./helpers.ts";
 
 // F1369 (D419): the days between two reviews are counted on his clock, as every other day in
@@ -156,4 +156,26 @@ test("an older index with a stale review day repairs itself without rereading th
   const next = syncIndex(lib);
   try { expect(next.report.changed).toBe(0); }
   finally { next.index.close(); }
+});
+
+test("an exercise missed last night has lost most of its chance of recall by the morning (month rehearsal, papers M40)", () => {
+  // Under 24 hours counted as no time at all, a chance of 100%, so a session opened on it as his likeliest win.
+  process.env.TZ = "America/Los_Angeles";
+  const missed = (iso: string) => {
+    const learnt = nextState(emptyState(new Date("2026-12-01T18:00:00Z")), new Date("2026-12-01T18:00:00Z"), 1, 0.9);
+    return nextState(learnt, new Date(iso), 1, 0.9);
+  };
+  const morning = new Date("2026-12-11T15:00:00Z"); // 7:00 his time
+  expect(retrievability(missed("2026-12-11T04:30:00Z"), morning, 0.9)).toBeLessThan(0.8); // 20:30 the evening before
+  expect(retrievability(missed("2026-12-11T14:00:00Z"), morning, 0.9)).toBe(1); // the same morning
+});
+
+test("an exercise rated just after midnight on the 25-hour day the clocks go back is due the next day, not again that day", async () => {
+  const { lib, card } = await exercise();
+  const rated = at("America/Los_Angeles", "2026-11-01T00:15:00");
+  const { due_next } = await recordReview(lib, card, { rating: 2, confidence: 2, now: rated });
+  expect(new Date(due_next)).toEqual(new Date("2026-11-01T23:15:00"));
+  const due = (when: string) => dueQueue(lib, new Date(when)).map((e) => e.id);
+  expect(due("2026-11-01T00:16:00")).toEqual([]);
+  expect(due("2026-11-02T00:01:00")).toEqual([card]);
 });

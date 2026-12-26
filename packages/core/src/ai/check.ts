@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { locate, quoteSelector } from "../anchoring.ts";
 import { sentenceAt } from "../annotations.ts";
+import { passageText, stopsPartway } from "../text-map.ts";
 import { findItem, updateItemMeta, updatePrequestion, type AiStamp, type Evidence, type Item, type KeyPoint } from "../items.ts";
 import type { Library } from "../library.ts";
 import { runAgent } from "./adapter.ts";
@@ -108,13 +109,12 @@ export async function setCovered(lib: Library, ref: string, n: number, covered: 
 const LeaveOutOutput = z.strictObject({ drop: z.array(z.number().int().positive()) });
 
 /** D100: what a finish covers. `reached` (a body offset) drops prequestions whose every key-point passage
- *  lies past it; `leaveOut`, his own words, has the AI drop the ones it rules out. Each call starts over,
- *  so finishing again after reading further brings questions back. */
-export async function scopeFinish(lib: Library, ref: string, opts: { reached?: number; leaveOut?: string }) {
+ *  lies past it; `leaveOut`, his own words, has the AI drop the ones it rules out (`ai: false` only saves them).
+ *  Each call starts over, so finishing again after reading further brings questions back. */
+export async function scopeFinish(lib: Library, ref: string, opts: { reached?: number; leaveOut?: string; ai?: boolean }) {
   const item = findItem(lib, ref);
   const qs = item.meta.prequestions ?? [];
-  // The last few lines (credits, a sign-off) left unread still count as the whole.
-  const reached = opts.reached !== undefined && item.body.length - opts.reached > 400 ? opts.reached : undefined;
+  const reached = opts.reached !== undefined && stopsPartway(item.body, opts.reached) ? opts.reached : undefined;
   const past = (p: (typeof qs)[number]) => {
     const ev = (p.points ?? []).flatMap((k) => k.evidence);
     return reached !== undefined && ev.length > 0 && ev.every((e) => e.start >= reached);
@@ -123,7 +123,7 @@ export async function scopeFinish(lib: Library, ref: string, opts: { reached?: n
   const open = qs.map((p, i) => ({ n: i + 1, q: p.q })).filter((_, i) => !past(qs[i]!));
   let drop = new Set<number>();
   let ai: AiStamp | undefined;
-  if (text && open.length) {
+  if (text && open.length && opts.ai !== false) {
     const want = new Set(open.map((p) => p.n));
     const r = await runAgent(lib, {
       prompt: "leave-out",
@@ -153,5 +153,5 @@ export function finishScope(item: Item): { stopped_after: string | null; leave_o
   const { reached, leave_out } = item.meta;
   if (reached === undefined && !leave_out) return null;
   const s = reached === undefined ? null : sentenceAt(item.body, Math.max(0, reached - 1));
-  return { stopped_after: s ? item.body.slice(s.start, s.end) : null, leave_out: leave_out?.text ?? null };
+  return { stopped_after: s ? passageText(item.body.slice(s.start, s.end)) : null, leave_out: leave_out?.text ?? null };
 }

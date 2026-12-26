@@ -3,6 +3,7 @@ import { Hint } from "./Hint";
 import { Grow } from "./Grow";
 import { keepKeysIn } from "./keys";
 import { PHONE, type Skill, type Try } from "./ore";
+import { Formulas } from "./ExerciseText";
 import { passageText } from "./text";
 import { kept, useFocusWhileMounted } from "./util";
 
@@ -74,14 +75,14 @@ export function Rehearsal({ t, skill, onPlan, onClose }: {
     onClose();
   }
 
-  const idea = t.point ? t.note : passageText(t.exact) || t.note;
+  const idea = t.point ? t.note : passageText(t.exact, true) || t.note;
   const prompts = [
     "What technique would you use? Recall it from memory.",
     "Check your answer against the idea. Why would it work here?",
     "What exactly would you say or do first?",
     t.obstacle ? "How would you adjust your approach?" : "You have half the time you expected. What would you change, and what would you keep?",
   ];
-  const context = [t.when || skill.name, idea, skill.goal || t.when || t.note || skill.name, t.obstacle];
+  const context = [t.when || skill.name, idea, t.when || skill.goal || t.note || skill.name, t.obstacle];
   const cue = context[step];
   return (
     <section ref={panel} className="rehearsal" aria-label="Rehearsal" onKeyDown={(e) => {
@@ -132,7 +133,7 @@ export function Rehearsal({ t, skill, onPlan, onClose }: {
         </>
       ) : (
         <>
-          {cue && <p className="rehearsal-cue">{cue}</p>}
+          {cue && <p className="rehearsal-cue"><Formulas text={cue} /></p>}
           {(step === 1 || step === 3) && <dl><dt>{step === 1 ? "Your answer" : "Your first move"}</dt><dd>{answers[step - 1]}</dd></dl>}
           <label key={step}>{prompts[step]}
             <Grow ref={field} className="field" value={answers[step]} placeholder="In your own words"

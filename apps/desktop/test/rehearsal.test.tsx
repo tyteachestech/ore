@@ -57,7 +57,8 @@ test("rehearsing a try is closed book first, survives leaving, and never counts 
     await show();
     expect(field().value).toBe("Price pressure goes down");
     await click("Next");
-    expect(host.textContent).toContain("Protect our margin");
+    // The first move is this try's, at its own moment, not the whole skill's goal (month rehearsal, mind M14).
+    expect(host.querySelector(".rehearsal-cue")?.textContent).toBe(t.when);
     await type("Offer basic or full support");
     await click("Next");
     expect(host.textContent).toContain(t.obstacle);

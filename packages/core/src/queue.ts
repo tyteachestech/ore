@@ -95,19 +95,7 @@ export function placeRetries(queue: QueueEntry[], retries: QueueEntry[], reviews
   return out;
 }
 
-// Only definitions and concepts can form a block. Facts and procedures each
-// stand alone, so a large backlog of those needs no map entry per exercise.
-function singleUnits(ordered: QueueEntry[]) {
-  const size = new Map<string, number>();
-  for (const e of ordered) {
-    const key = blockKey(e);
-    if (key) size.set(key, (size.get(key) ?? 0) + 1);
-  }
-  return (e: QueueEntry) => {
-    const key = blockKey(e);
-    return !key || size.get(key) === 1;
-  };
-}
+const sameBlock = (a?: QueueEntry, b?: QueueEntry) => !!a && !!b && !!blockKey(a) && blockKey(a) === blockKey(b);
 
 /** How far down the queue the opening card may come from. */
 const WIN_WINDOW = 10;
@@ -116,15 +104,17 @@ const WIN_WINDOW = 10;
 // backlog back to back at the start, which is what makes people stop (Kang, Daniels & Schweitzer 2022).
 // So the likeliest recall among the first ten comes first; the rest keep their order, and nothing about
 // any card's schedule changes (D22). A card served in a block (confusables, one source's definitions)
-// stays in its block.
+// stays in its block, which comes with it: left where it was, most of a library of papers could not be put
+// first, and a session opened on the exercise he always misses.
 export function winFirst(ordered: QueueEntry[]): QueueEntry[] {
-  const single = singleUnits(ordered);
-  let best = -1;
+  let best = 0;
   ordered.slice(0, WIN_WINDOW).forEach((e, i) => {
-    if (single(e) && (best < 0 || e.retrievability > ordered[best]!.retrievability)) best = i;
+    if (e.retrievability > ordered[best]!.retrievability) best = i;
   });
-  if (best <= 0 || ordered[best]!.retrievability <= ordered[0]!.retrievability) return ordered;
-  return [ordered[best]!, ...ordered.slice(0, best), ...ordered.slice(best + 1)];
+  if (!best) return ordered;
+  const win = ordered[best]!;
+  const rest = ordered.filter((e) => e !== win);
+  return [win, ...rest.filter((e) => sameBlock(e, win)), ...rest.filter((e) => !sameBlock(e, win))];
 }
 
 /** Below this chance of recall an exercise is a likely miss. For now: a coin flip. */
@@ -141,7 +131,7 @@ const MISS_RUN = 2;
 // misses run on. `already`: the misses he has just made in a row (today's last ratings), so a fetch
 // mid-session, the quick quiz's or `/ore`'s next batch, carries the run on instead of starting it at none.
 export function pace(ordered: QueueEntry[], already = 0): QueueEntry[] {
-  const single = ordered.map(singleUnits(ordered));
+  const single = ordered.map((e, i) => !sameBlock(ordered[i - 1], e) && !sameBlock(e, ordered[i + 1]));
   const miss = (e: QueueEntry) => e.retrievability < LIKELY_MISS;
   // The likely recalls that may move, in queue order: `win` walks them once, so the whole pass is linear.
   const wins = ordered.flatMap((e, i) => (single[i] && !miss(e) ? [i] : []));

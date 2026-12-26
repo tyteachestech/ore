@@ -46,6 +46,22 @@ test("Today carries the current picker labels only for skills with exercises due
   expect(choices()).toEqual([]);
 });
 
+// Month rehearsal: what he rated at 9:09 last Monday came due at 9:09 today. His 9:00 review never offered it, and
+// at 9:09 Home took back "today counts".
+test("an exercise is due from the start of its day, so a day that counted stays counted", async () => {
+  const { lib, cards } = await library(2);
+  const at = (days: number, h: number, m = 0) => new Date(new Date(T().getTime() + days * 864e5).setHours(h, m, 0, 0));
+  const [late, other] = cards.map((c) => c.meta.id) as [string, string];
+  const { due_next } = await recordReview(lib, late, { rating: 3, confidence: 2, now: at(0, 21, 30) });
+  await recordReview(lib, other, { rating: 3, confidence: 2, now: at(0, 21, 31) });
+  const due = new Date(due_next);
+  const morning = new Date(new Date(due).setHours(0, 1, 0, 0));
+  expect(dueQueue(lib, new Date(new Date(due).setHours(0, 0, -60, 0))).map((e) => e.id)).toEqual([]);
+  expect(dueQueue(lib, morning).map((e) => e.id).sort()).toEqual([late, other].sort());
+  for (const id of [late, other]) await recordReview(lib, id, { rating: 3, confidence: 2, now: morning });
+  for (const now of [morning, new Date(due.getTime() + 60_000)]) expect(today(lib, now)).toMatchObject({ met: true, caught_up: true, due: 0 });
+});
+
 /** A second device: a copy of the library that hasn't seen the first's reviews since. Its logs come back with `merge`. */
 function offline(lib: { root: string }) {
   const phone = { root: `${lib.root}-phone` };

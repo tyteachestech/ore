@@ -207,6 +207,10 @@ describe("Card here: a card from a typed line", () => {
     expect(body.slice(...Object.values(sentenceAt(body, at)) as [number, number])).toBe("The first reason is security.");
     expect(body.slice(...Object.values(sentenceAt(body, 2)) as [number, number])).toBe("So why not talk to the database directly?");
     expect(body.slice(...Object.values(sentenceAt(body, body.length - 2)) as [number, number])).toBe("The second reason is that it's modular.");
+    // A sentence ending in a closing quote ends there from the next one too.
+    const said = `He said "Stop." Then he left. (She stayed.) It rained.`;
+    const from = (w: string) => said.slice(...(Object.values(sentenceAt(said, said.indexOf(w) + 1)) as [number, number]));
+    expect(["Stop", "Then", "stayed", "rained"].map(from)).toEqual([`He said "Stop."`, "Then he left.", "(She stayed.)", "It rained."]);
   });
 
   test("addPoint anchors his line at the sentence where he was, marked point; it re-anchors like any highlight", async () => {

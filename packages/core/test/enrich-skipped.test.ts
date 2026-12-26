@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { updateItemMeta } from "../src/items.ts";
 import { tempLibrary } from "./helpers.ts";
 
 const cli = join(import.meta.dir, "../../cli/src/ore.ts");
@@ -35,4 +36,12 @@ test("ls and show say why a source's last enrich failed, from the logs read once
   expect(listed.find((i: { id: string }) => i.id === b.id).enrich_error).toBeUndefined();
   expect(listed.find((i: { id: string }) => i.id === b.id).enrich_skipped).toBe(true);
   expect((await ore(lib.root, ["show", a.id])).enrich_error).toBe("Claude is signed out.");
+  // Enriched as it was added, then finished: the failure is its exercises' (month rehearsal, course M27).
+  await updateItemMeta(lib, a.id, (m) => ({ ...m, enriched_at: "2026-12-26T09:00:00Z" }));
+  expect((await ore(lib.root, ["show", a.id])).enrich_error).toBeUndefined();
+  await ore(lib.root, ["status", a.id, "done"]);
+  const undrafted = async () => (await ore(lib.root, ["ls"])).find((i: { id: string }) => i.id === a.id).undrafted;
+  expect(await undrafted()).toBeUndefined(); // nothing marked or asked: no exercise is missing
+  await ore(lib.root, ["highlight", a.id, "--exact", "Its enrich died.", "--intent", "card"]);
+  expect(await undrafted()).toBe("Claude is signed out.");
 });
