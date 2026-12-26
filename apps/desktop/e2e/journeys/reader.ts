@@ -1181,7 +1181,8 @@ journey("reader: a section picked from the outline stays under the top while the
     await page.keyboard.press("Meta+k");
     const palette = page.getByRole("dialog", { name: "Command palette" });
     await palette.locator("input").fill("Later 9 goes on about recall");
-    await palette.getByRole("option", { name: /Pictures above a section/ }).last().click(); // the highlight, under the match in the text
+    await palette.getByRole("button", { name: /matches, show all$/ }).click();
+    await palette.locator(".palette-hit.under").click(); // the highlight, under the match in the text
     await until("the pictures above the result load", async () => (await loaded()) === 6);
     await page.waitForTimeout(300);
     if (await page.locator(".reader-scroll[data-whole]").count()) throw new Error("the text was whole before the pictures loaded: this checks nothing");
