@@ -4,7 +4,7 @@ import { act } from "react";
 import type { Item, SearchHit } from "../src/ore";
 
 const w = new Window();
-const keys = ["window", "document", "HTMLElement", "HTMLInputElement", "Element", "Node", "NodeFilter", "Event", "CustomEvent", "navigator", "localStorage", "CSS", "ResizeObserver", "MutationObserver", "getComputedStyle", "addEventListener", "removeEventListener", "requestAnimationFrame", "cancelAnimationFrame", "matchMedia", "IS_REACT_ACT_ENVIRONMENT"];
+const keys = ["window", "document", "HTMLElement", "HTMLInputElement", "KeyboardEvent", "Element", "Node", "NodeFilter", "Event", "CustomEvent", "navigator", "localStorage", "CSS", "ResizeObserver", "MutationObserver", "getComputedStyle", "addEventListener", "removeEventListener", "requestAnimationFrame", "cancelAnimationFrame", "matchMedia", "IS_REACT_ACT_ENVIRONMENT"];
 const g = globalThis as Record<string, unknown>;
 const before = keys.map((k) => Object.getOwnPropertyDescriptor(g, k));
 for (const k of keys) {
@@ -57,6 +57,64 @@ test("⌘K lists a source that matches only in its text, however many matches th
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
     expect(document.querySelectorAll("[cmdk-item] .palette-hit")).toHaveLength(0);
+  } finally {
+    await act(async () => root.unmount());
+    at.remove();
+  }
+});
+
+// F1294
+test("⌘K lists a source once for its matches in the text, so one with many never hides the others; → shows the rest, ← folds them", async () => {
+  const [{ createRoot }, { Palette }] = await Promise.all([import("react-dom/client"), import("../src/Palette")]);
+  const item = (id: string, title: string) => ({ id, title, type: "article", status: "reading", skills: [], captured_at: "2026-11-01T00:00:00Z" }) as unknown as Item;
+  const items = [item("book", "A long book"), ...Array.from({ length: 30 }, (_, i) => item(`t${i}`, `Turing essay ${i}`))];
+  const hit = (kind: string, ref: string, of: string) => ({ kind, ref, item: of, title: "card: passage", snippet: `on [intelligence] ${ref}` }) as unknown as SearchHit;
+  const found = [...Array.from({ length: 25 }, (_, i) => hit("annotation", `h${i}`, "book")), ...Array.from({ length: 30 }, (_, i) => hit("item", `t${i}`, `t${i}`))];
+  Object.assign(w, {
+    __TAURI_INTERNALS__: {
+      convertFileSrc: (p: string) => p,
+      invoke: async (_: string, { args }: { args: string[] }) => (args[0] === "search" ? found.slice(0, Number(args[args.indexOf("--limit") + 1])) : []),
+    },
+  });
+  const at = document.createElement("div");
+  document.body.append(at);
+  const root = createRoot(at);
+  const opened: (string | undefined)[][] = [];
+  const none = () => {};
+  await act(async () => root.render(<Palette actions={[]} recent={[]} items={items} retrySources={async () => {}} skills={[]} skill={null} onSkill={none} onSkillNote={none} onOpen={(...a) => opened.push(a as string[])} onCreated={none} onClose={none} />));
+  try {
+    const input = document.querySelector<HTMLInputElement>("[cmdk-input]")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")!.set!.call(input, "intelligence");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(() => new Promise<void>((r) => setTimeout(r, 250)));
+    const rows = () => [...document.querySelectorAll("[cmdk-item]:has(.palette-hit)")];
+    const selected = () => document.querySelector('[cmdk-item][data-selected="true"]')!.textContent ?? "";
+    const press = (key: string) => act(async () => void input.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+    expect(rows()).toHaveLength(20);
+    expect(rows().filter((r) => r.textContent!.includes("A long book"))).toHaveLength(1);
+    expect(rows()[1]!.textContent).toContain("Turing essay 0");
+    expect(rows()[0]!.querySelector("button")!.getAttribute("aria-label")).toBe("25 matches, show all");
+    expect(selected()).toContain("A long book");
+    // The caret still moves through his words: → is the list's only past the last of them.
+    input.setSelectionRange(3, 3);
+    await press("ArrowRight");
+    expect(rows()).toHaveLength(20);
+    input.setSelectionRange(12, 12);
+    await press("ArrowRight");
+    expect(rows()).toHaveLength(44);
+    // ← from a match under it folds them and goes back to the source's row.
+    await press("ArrowDown");
+    expect(selected()).toContain("h1");
+    await press("ArrowLeft");
+    expect(rows()).toHaveLength(20);
+    expect(selected()).toContain("A long book");
+    await press("ArrowRight");
+    await press("ArrowDown");
+    await press("Enter");
+    await act(() => new Promise<void>((r) => setTimeout(r, 0)));
+    expect(opened).toEqual([["book", "ann:h1"]]);
   } finally {
     await act(async () => root.unmount());
     at.remove();
