@@ -20,8 +20,8 @@ import { localDay } from "../../../packages/core/src/ids";
 import { Roll } from "./Roll";
 import { count, errorText, load, typedLast, useKeptScroll, useDay, useLibraryChanges, type Notify } from "./util";
 import { focusQuietly } from "./focus-near";
-import { DndContext, useDraggable, useSensor, useSensors, type DragMoveEvent } from "@dnd-kit/core";
-import { RowSensor } from "./drag";
+import { DndContext, useDraggable, useSensor, useSensors } from "@dnd-kit/core";
+import { pointer, RowSensor, skillUnder } from "./drag";
 import { TitleField } from "./TitleField";
 import { pickRun, typeSelect } from "./typeahead";
 import { keepFocusNear } from "./focus-near";
@@ -324,11 +324,6 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, recen
   const [drag, setDrag] = useState<{ items: Item[]; at: { x: number; y: number } } | null>(null);
   // A skill lit by a drag goes dark if Home leaves mid-drag (dnd-kit then fires neither end nor cancel).
   useEffect(() => () => onDragSkill?.(null), [onDragSkill]);
-  const under = (e: DragMoveEvent) => {
-    const start = e.activatorEvent as PointerEvent;
-    const at = { x: start.clientX + e.delta.x, y: start.clientY + e.delta.y };
-    return { at, skill: document.elementFromPoint(at.x, at.y)?.closest<HTMLElement>("[data-drop-skill]")?.dataset.dropSkill || null };
-  };
 
   // The source lists' keys on Continue reading (D232, D234): ⇧↑↓ grow the pick from where it started,
   // the first letters of a title select its tile or row (Finder), and Rename, Pin, Archive, Open original,
@@ -572,13 +567,12 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, recen
               const p = e.activatorEvent as PointerEvent;
               if (i) setDrag({ items: pick.length > 1 && picked.includes(i.id) ? pick : [i], at: { x: p.clientX, y: p.clientY } });
             }}
-            onDragMove={(e) => {
-              const u = under(e);
-              setDrag((d) => d && { ...d, at: u.at });
-              onDragSkill?.(u.skill);
+            onDragMove={() => {
+              setDrag((d) => d && { ...d, at: pointer! });
+              onDragSkill?.(skillUnder());
             }}
-            onDragEnd={(e) => {
-              const { skill } = under(e);
+            onDragEnd={() => {
+              const skill = skillUnder();
               if (drag && skill) (onDropOnSkill?.(drag.items, skill), setPicked([]));
               setDrag(null);
               onDragSkill?.(null);

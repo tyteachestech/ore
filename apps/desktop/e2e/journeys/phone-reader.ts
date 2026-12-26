@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { readFileSync } from "node:fs";
 import { type Locator, type Page } from "playwright";
 import { $ } from "bun";
-import { atRest, AGENTS, doubleTap, askFieldIsPlain, finger, fits44, itemFile, journey, keyboardUp, layout, longPassages, macChanges, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press as hold, slid, swipe, tap, TESTING, until, phoneTab, skillSheet } from "../harness";
+import { atRest, AGENTS, doubleTap, askFieldIsPlain, finger, fits44, itemFile, journey, keyboardUp, layout, longPassages, macChanges, PHONE_LIB, phoneReaderReady, pictureOpen, phoneSource, phoneWith, pointAt, press as hold, slid, swipe, tap, TESTING, until, phoneTab, skillSheet } from "../harness";
 
 // iPhone sizes, not the Mac's (Tyler 2026-11-13, option A): list titles 17 pt, every tap 44 pt, the bar's buttons round.
 journey("phone: Finish comes straight after a source's text, with the room for the bars under it (F88)", async (page) => {
@@ -737,7 +737,7 @@ journey("phone: a picture in a source opens over the whole screen, and a tap put
   await until("the saved picture loads from the library", () => img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0));
   await tap(page, img);
   const big = page.locator(".figure-view img");
-  await big.waitFor();
+  await pictureOpen(page);
   await until("it opens edge to edge", async () => Math.round((await big.boundingBox())?.width ?? 0) === 390);
   await page.touchscreen.tap(195, 120);
   await page.locator(".figure-view").waitFor({ state: "detached" });
