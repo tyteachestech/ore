@@ -96,6 +96,8 @@ journey("Home: missing due skills leave focus on the review plan", async (page) 
     await route.fulfill({ response, json: { ...(await response.json()), due: 1, skills: [{ skill: "missing-skill", due: 1 }] } });
   });
   try {
+    // Without the numbers saved last time (#918), which open Home on Start review: when that goes, focus lands on the first row (F401).
+    await page.evaluate(() => localStorage.removeItem("ore.today"));
     await page.reload();
     const plan = page.locator(".home").getByRole("button", { name: /Plan when you review|^After .* I review\.$/ });
     await until("the review plan has focus", () => plan.evaluate((el) => el === document.activeElement));
