@@ -70,10 +70,11 @@ journey("Home: focus starts at Start review, returns there from a palette-opened
     const response = await route.fetch();
     await route.fulfill({ response, json: { ...(await response.json()), due: 0 } });
   });
-  // A launch with no numbers saved: on saved ones Start review shows, and takes the focus, until these land.
-  await page.addInitScript('localStorage.removeItem("ore.today")');
   let fallback;
   try {
+    await page.reload();
+    // This launch opens on the last numbers it read, with Start review, until these land; the next one on these.
+    await start.waitFor({ state: "detached" });
     await page.reload();
     await home.getByRole("button", { name: /Plan when you review|^After .* I review\.$/ }).waitFor();
     fallback = await focused();
@@ -94,9 +95,9 @@ journey("Home: missing due skills leave focus on the review plan", async (page) 
     const response = await route.fetch();
     await route.fulfill({ response, json: { ...(await response.json()), due: 1, skills: [{ skill: "missing-skill", due: 1 }] } });
   });
-  // A launch with no numbers saved, as in the journey above (F-new-week-dots-read-early).
-  await page.addInitScript('localStorage.removeItem("ore.today")');
   try {
+    // Without the numbers saved last time (#918), which open Home on Start review: when that goes, focus lands on the first row (F401).
+    await page.evaluate(() => localStorage.removeItem("ore.today"));
     await page.reload();
     const plan = page.locator(".home").getByRole("button", { name: /Plan when you review|^After .* I review\.$/ });
     await until("the review plan has focus", () => plan.evaluate((el) => el === document.activeElement));
@@ -151,7 +152,7 @@ journey("Home: 9 minutes 33 seconds shows 9 of 10 min (F877) in one accessible h
   await page.reload();
   const goal = page.locator(".home-goal");
   const heading = goal.locator("h1");
-  // Home opens on its last saved numbers, and the ones above replace them a moment later (F-new-week-dots-read-early).
+  // Home opens on its last saved numbers, and the ones above replace them a moment later (#918).
   await until('Home says "9 of 10 min"', async () => (await heading.innerText()).replace(/\s+/g, " ").trim() === "9 of 10 min");
   if (await goal.getByRole("img", { name: /minutes today$/ }).count()) throw new Error("The ring repeats the goal as a second accessible item");
   const plan = goal.locator("button.home-plan");

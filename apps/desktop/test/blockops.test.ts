@@ -23,7 +23,7 @@ beforeAll(async () => {
 type View = import("@milkdown/kit/prose/view").EditorView;
 
 /** Opens `md`, finds the block whose text starts with `start`, runs `act` on it and returns the new Markdown. */
-async function act(md: string, start: string, run: (v: View, b: import("../src/editor/blockops").Block) => import("@milkdown/kit/prose/state").Transaction | null) {
+async function act(md: string, start: string, run: (v: View, b: import("../src/editor/blockops").Block, at: number) => import("@milkdown/kit/prose/state").Transaction | null) {
   const root = document.createElement("div");
   document.body.appendChild(root);
   const editor = await ed.createEditor(root as unknown as HTMLElement, md, () => {});
@@ -37,7 +37,7 @@ async function act(md: string, start: string, run: (v: View, b: import("../src/e
     });
     if (at < 0) throw new Error(`no block starts with ${start}`);
     const b = ops.blockAt(v.state.doc, at)!;
-    const tr = run(v, b);
+    const tr = run(v, b, at);
     if (tr) v.dispatch(tr);
   });
   out = ed.markdownOf(editor);
@@ -112,6 +112,26 @@ describe("block actions (⋮⋮ handle)", () => {
     // A line turned into a list item beside a list joins it, as in Notion: one list, not two.
     expect(await act(NOTE, "Last", (v, b) => ops.turnInto(v.state, b, "bullet"))).toContain("- Plum\n- Last line.\n");
     expect(await act("Top\n\n- One\n", "Top", (v, b) => ops.turnInto(v.state, b, "bullet"))).toBe("- Top\n- One\n");
+  });
+
+  test("turn into keeps the words selected in the block selected, so the key typed next replaces them (F2376)", async () => {
+    // The caret went to the block's start: with "line" selected and Heading 2 picked, a Z typed next read "ZFirst line.".
+    for (const [start, word, kind] of [["First", "line", "h2"], ["Pear", "Pea", "h2"], ["First", "First", "todo"], ["Apple", "ppl", "text"], ["Last", "line", "quote"]] as const) for (const byKeys of [false, true]) {
+      let got = "";
+      await act(NOTE, start, (v, b, at) => {
+        const from = at + v.state.doc.resolve(at).parent.textContent.indexOf(word);
+        v.dispatch(v.state.tr.setSelection(core0.TextSelection.create(v.state.doc, from, from + word.length)));
+        const tr = (byKeys ? ops.turnAtCaret(v.state, kind) : ops.turnInto(v.state, b, kind))!;
+        got = tr.selection.empty ? `the caret at ${tr.selection.$from.parentOffset}` : tr.doc.textBetween(tr.selection.from, tr.selection.to);
+        return tr;
+      });
+      expect(`${start} → ${kind}: ${got}`).toBe(`${start} → ${kind}: ${word}`);
+    }
+    // Code keeps the words and drops their bold.
+    expect(await act("Some **bold** words.\n", "Some", (v, _, at) => {
+      v.dispatch(v.state.tr.setSelection(core0.TextSelection.create(v.state.doc, at + 5, at + 9)));
+      return ops.turnAtCaret(v.state, "code")!.insertText("Z");
+    })).toContain("Some Z words.");
   });
 
   test("kindOf names what Turn into marks", async () => {
