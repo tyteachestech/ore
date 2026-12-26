@@ -65,7 +65,7 @@ Reply with your answer. How sure you are is optional: 1: low, 2: medium or 3: su
 ```
 Show the `Reply:` line on the first item only. Use the presentation's `question`. Keep its answer and rubric hidden until his attempt. If it has a `figure`, display `figure_file` with an opaque box over `figure.box` ([x, y, width, height], fractions of the image size); reveal the uncovered image only after his attempt. If you cannot display the covered figure, say so and ask him to review it in Ore; do not grade or log a text-only substitute. Remember the `date +%s` printed by the command that ran just before this probe as `t0`.
 
-**Answer turn.** `1:`, `2:` or `3:` at the start is his confidence; a number without the colon is part of the answer. With none, log no `--confidence` (D-new-sure-optional). "no idea" alone = confidence 1, proposed rating 1, skip `ore grade`, and log it without `--ai-rating` and `--ai-by`. Otherwise:
+**Answer turn.** `1:`, `2:` or `3:` at the start is his confidence; a number without the colon is part of the answer. With none, log no `--confidence` (D462). "no idea" alone = confidence 1, proposed rating 1, skip `ore grade`, and log it without `--ai-rating` and `--ai-by`. Otherwise:
 ```bash
 date +%s
 ANS='<shell-escaped text>'

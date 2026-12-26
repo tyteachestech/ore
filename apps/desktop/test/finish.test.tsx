@@ -95,7 +95,7 @@ test("Finish links both key points to one shared passage (F905)", async () => {
 
 const question = (q: string) => ({ q, after: "Water moves up", points: [{ text: "Capillary action", evidence: [] }] });
 
-test("No idea after Sure is never told he was sure (F-new-finish-no-idea-sure)", async () => {
+test("No idea after Sure is never told he was sure (F2421)", async () => {
   const doc = { id: "finish-no-idea-sure", title: "Plants", body: "Water moves up.", skills: [], prequestions: [question("How does water climb?")] } as unknown as Doc;
   const ore = (args: string[]) => ({ ...question("How does water climb?"), after: "no idea", ...(args[0] === "check" && { check: { covered: [false] } }) });
   await finish(doc, ore, async ({ at, click }) => {
@@ -107,7 +107,7 @@ test("No idea after Sure is never told he was sure (F-new-finish-no-idea-sure)",
   });
 });
 
-test("a check that fails after he has gone on is not the next question's failure (F-new-finish-check-earlier)", async () => {
+test("a check that fails after he has gone on is not the next question's failure (F2422)", async () => {
   const qs = [question("How does water climb?"), question("What pulls it?")];
   const doc = { id: "finish-check-earlier", title: "Plants", body: "Water moves up.", skills: [], prequestions: qs } as unknown as Doc;
   const fail: ((e: Error) => void)[] = [];
