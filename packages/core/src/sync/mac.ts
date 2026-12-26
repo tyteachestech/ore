@@ -10,7 +10,7 @@ import { folderFiles } from "./folder.ts";
 import { httpRemote } from "./http.ts";
 import { listenLive, type Had } from "./live.ts";
 import { restorable, restore } from "./restore.ts";
-import { adopt, copyLocal, linkedFolder, retire } from "./local.ts";
+import { copyLocal, linkedFolder, settle } from "./local.ts";
 
 // Ore Sync on the Mac (docs/design/ore-sync.md): the library key, this Mac's sync state and the Ore Cloud session,
 // all beside the app's own data, outside the library (which may still sit in iCloud Drive), in files only he can
@@ -72,10 +72,7 @@ function checkLibrary(root: string) {
 function requireLocal(root: string) {
   const folder = linkedFolder(root, receipt());
   if (folder === "icloud") throw new Error("First copy and verify your iCloud library on this Mac. Choose Copy and switch in Settings or run ore sync local --confirm.");
-  if (folder === "local") {
-    retire(realpathSync(root)); // a Mac moved before the mark existed gets it at its next sync
-    adopt(root, receipt()); // and its library's id, which a restore keeps (F2166)
-  }
+  if (folder === "local") settle(root, receipt());
   // ORE_LIBRARY can also point straight at iCloud or through a second link.
   const path = existsSync(root) ? realpathSync(root) : resolve(root);
   if (path.startsWith(join(homedir(), "Library/Mobile Documents") + "/")) throw new Error("This library is in iCloud Drive. Use the ~/Ore link to copy and verify it before turning on Ore Sync.");
@@ -92,7 +89,13 @@ export function showCode(root = libraryRoot()): string {
 }
 
 /** On only for the library it was turned on for (`root`, the library `ore` is pointed at). */
-export const syncStatus = (root = libraryRoot()): SyncStatus => ({ on: !!read(KEY) && mine(root), signedIn: !!read(SESSION), folder: linkedFolder(root, receipt()) });
+export function syncStatus(root = libraryRoot()): SyncStatus {
+  const on = !!read(KEY) && mine(root);
+  let folder: SyncStatus["folder"];
+  // A library that can't be verified stops a sync that is on. With it off there is none: turning it on says it.
+  try { folder = linkedFolder(root, receipt()); } catch (e) { if (on) throw e; }
+  return { on, signedIn: !!read(SESSION), folder };
+}
 
 export function moveLocal(root = libraryRoot()) {
   return exclusive(() => {
@@ -206,6 +209,7 @@ async function transfer(lib: Library, go: typeof fetch): Promise<Result> {
   // A stale process must never follow a replacement link into someone else's library (F1644).
   // Pin all file work to the physical folder and check our authority again at each round trip and checkpoint.
   const root = realpathSync(lib.root);
+  if (linkedFolder(lib.root, receipt()) === "local") settle(lib.root, receipt());
   const current = () => {
     if (realpathSync(lib.root) !== root || showCode(lib.root) !== code || read(SESSION) !== session) {
       throw new Error("Your library or account changed during sync. Check the active library, then try again.");
