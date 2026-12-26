@@ -554,7 +554,7 @@ journey("explain: a term he looked up stays a plain highlight marked looked up, 
   const id = ((await ore(["ls"])) as { id: string; title: string }[]).find((i) => i.title === AGENTS)!.id;
   const looked = async (exact: string) => ((await ore(["show", id])) as { annotations: { exact: string; intent: string; looked_up?: boolean }[] }).annotations.find((a) => a.exact === exact);
   await openSource(page, AGENTS);
-  // Esc the moment Explain is there, before the page has drawn it: it closes Explain, not the source (F-new-esc-explain).
+  // Esc the moment Explain is there, before the page has drawn it: it closes Explain, not the source (F2593).
   await page.evaluate(() => new MutationObserver((_, seen) => {
     if (!document.querySelector('[role=dialog][aria-label^="Explain "]')) return;
     seen.disconnect();
