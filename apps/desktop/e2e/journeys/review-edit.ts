@@ -1,7 +1,7 @@
 // Review's exercise once answered: its passage, editing it, key points, retiring, failures to load, and the try check-in.
 import { type Page } from "playwright";
 import type { ReviewOpening } from "../../src/ore";
-import { ownClock, answered, duringReply, settled, typeFact, awayAndBack, hold, isHeld, journey, openSource, ore, oreCalls, passageIn, release, reveal, startReview, TESTING, type TryRec, until } from "../harness";
+import { ownClock, answered, duringReply, settled, typeFact, awayAndBack, hold, isHeld, journey, loaded, openSource, ore, oreCalls, passageIn, release, reveal, startReview, TESTING, type TryRec, until } from "../harness";
 
 for (const ratedBefore of [false, true]) journey(`review: a Tutor card with no passage still offers Open in source after the answer, and it opens that source; ${ratedBefore ? "earned end screen" : "no ratings"} (F107)`, async (page) => {
   const log = oreCalls(page);
@@ -564,6 +564,8 @@ journey("review: changing an Explain card's key points after it was checked keep
   const suggested = page.locator(".review-rate .suggested");
   await until("the AI marked both points", async () => (await points.locator("li.got").count()) === 2);
   await suggested.waitFor();
+  // The passage it came from lands above Edit exercise and pushes it down: pressed as that happens, the click is lost (F-new-edit-pushed-down).
+  await loaded(page);
   await page.getByRole("button", { name: "Edit exercise" }).click();
   const field = page.getByRole("textbox", { name: "Key points" });
   const was = await field.inputValue();
