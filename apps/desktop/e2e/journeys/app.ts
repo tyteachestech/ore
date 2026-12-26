@@ -1176,7 +1176,7 @@ journey("speed check: the Mac skill page is ready by the measure app:promote wai
   await until("the speed check sees the skill page ready", () => page.evaluate(`(() => { ${stepBody(visibility)}; return !!(${skillReady}); })()`) as Promise<boolean>);
 });
 
-journey("⌘K pressed the moment the window draws opens the palette (F-new-first-key-lost)", async (page) => {
+journey("⌘K pressed the moment the window draws opens the palette (F2443)", async (page) => {
   await page.addInitScript(() => {
     const drawn = new MutationObserver(() => {
       if (!document.querySelector(".side-item")) return;

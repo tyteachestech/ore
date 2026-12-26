@@ -46,7 +46,7 @@ const quiz = !PHONE && getCurrentWindow().label === "quiz";
 document.documentElement.classList.toggle("quiz-window", quiz);
 
 // Drawn with its effects run: left for later, the keys were listened for up to 0.4 s after the window showed, and the
-// first one he pressed was lost (F-new-first-key-lost).
+// first one he pressed was lost (F2443).
 flushSync(() => createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <PopoverSurface />
