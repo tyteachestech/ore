@@ -588,8 +588,9 @@ async function fromUrl(url: string, opts: AddOptions, hops = 0): Promise<NewItem
     if (arxivPdf && kind === "html") return pdf().catch(() => Promise.reject(e));
     throw e;
   });
-  // A page that names the PDF pages it left out ("See pages 1-60 of system-card.pdf") is not the whole paper.
-  if (arxivPdf && kind === "html" && /^See pages\b.{0,30}\bof\b.{1,300}\.pdf/m.test(draft.body)) return pdf().catch(() => draft);
+  // A page that names the PDF pages it left out ("See pages 1-60 of system-card.pdf") is not the whole paper. With no PDF either it
+  // is refused: a paper imported again would lose its text, and the highlights on it, to such a page.
+  if (arxivPdf && kind === "html" && /^See pages\b.{0,30}\bof\b.{1,300}\.pdf/m.test(draft.body)) return pdf();
   if (rw?.kind !== "fetch") return draft;
   // A GitHub link to a code file is code: one fenced block, titled by its file name (F178).
   const lang = rw.base && draft.type === "markdown" ? CODE_EXT[extname(urlName).slice(1).toLowerCase()] : undefined;

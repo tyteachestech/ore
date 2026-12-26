@@ -190,6 +190,15 @@ export function mathmlToTex(math: Element): string | null {
   return t === null ? null : t.replace(/\s+/g, " ").trim();
 }
 
+/** A formula as the converters read one. With its TeX as text in it, one that is the only thing in its line stays. */
+export function mathSpan(doc: Document, tex: string, display: boolean): HTMLElement {
+  const math = doc.createElement("span");
+  math.className = display ? "math math-display" : "math math-inline";
+  math.setAttribute("data-latex", tex);
+  math.textContent = tex;
+  return math;
+}
+
 /** Pictures of formulas that carry their TeX (`<img alt="d x" data-tex="\({d x}\)" src="….svg">`, MathJax's SVGs in
  *  Project Gutenberg's books and pages) as the formula, in the shape the converters read as math: the pictures came
  *  in as black glyphs as big as a figure in an EPUB and not at all from a page. */
@@ -203,11 +212,7 @@ export function picturedMath(doc: Document): void {
     if (!tex) continue;
     // In a heading, a table or a link it stays in its line.
     const block = own !== undefined && !img.closest("h1, h2, h3, h4, h5, h6, table, a");
-    const math = doc.createElement("span");
-    math.className = block ? "math math-display" : "math math-inline";
-    math.setAttribute("data-latex", tex);
-    math.textContent = tex;
-    img.replaceWith(math);
+    img.replaceWith(mathSpan(doc, tex, block));
   }
 }
 
