@@ -217,4 +217,16 @@ describe("anchoring", () => {
     const hit = wordAnchor(same, old)(sel)!;
     expect(same.slice(hit.start, hit.end)).toBe("So $$\\alpha$$ is larger.");
   });
+
+  test("by its words: a few words before a formula never land on others alike, however little stood around them", () => {
+    const old = "The $$x$$ is always positive for large sample sizes when the curves meet.";
+    const now = "Other domains have the same logic. The conclusion is easy to see.";
+    for (const head of ["", "# Sizes\n\n"]) {
+      const sel = selectorFor(head + old, "The $$x$$");
+      expect(anchor(head + now, sel, wordAnchor(head + now, head + old))).toBeNull();
+      const better = head + old.replace("$$x$$", () => "$$\\bar{x}$$");
+      const hit = anchor(better, sel, wordAnchor(better, head + old))!;
+      expect(better.slice(hit.start, hit.end)).toBe("The $$\\bar{x}$$");
+    }
+  });
 });

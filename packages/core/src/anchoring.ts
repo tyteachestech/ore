@@ -1,5 +1,5 @@
 import search from "approx-string-match";
-import { MATH, plainSkeleton, sourceSkeleton, wordMap, type WordMap } from "./text-map";
+import { MATH, plainSkeleton, sourceIndex, sourceSkeleton, wordMap, type WordMap } from "./text-map";
 
 // W3C-style selectors over the doc body: TextQuoteSelector (exact, prefix,
 // suffix) + TextPositionSelector (start, end). Re-anchoring follows the
@@ -110,6 +110,9 @@ export const SURE_FUZZY_ERROR_RATE = 0.1;
 
 /** How many letters of the text around a passage tell its copies apart in `wordAnchor`. */
 const WORD_CONTEXT = 120;
+/** How many letters a passage and the text on one side of it need to say it is this passage: "The" under the same
+ *  heading, or at the text's start, says nothing. */
+const WORD_EVIDENCE = 24;
 
 /** Finds a passage in `text` by its words alone, whatever its formulas and pictures became: a better reader
  *  turns a formula's picture into TeX, or its TeX into other TeX, and leaves every word as it was. `was` is the
@@ -122,11 +125,7 @@ export function wordAnchor(text: string, was: string): (sel: Selector) => Anchor
     const old = held ? then : wordMap(sel.prefix + sel.exact + sel.suffix);
     const start = held ? sel.start : sel.prefix.length;
     const end = start + sel.exact.length;
-    const from = (at: number) => {
-      const i = old.map.findIndex((m) => m >= at);
-      return i < 0 ? old.map.length : i;
-    };
-    const [first, last] = [from(start), from(end)];
+    const [first, last] = [sourceIndex(old.map, start), sourceIndex(old.map, end)];
     if (first === last) return null; // formulas or pictures alone: no words to go by
     const words = old.words.slice(first, last);
     const before = old.words.slice(Math.max(0, first - WORD_CONTEXT), first);
@@ -144,7 +143,8 @@ export function wordAnchor(text: string, was: string): (sel: Selector) => Anchor
         const r = similarity(after, now.words.slice(i + words.length, i + words.length + after.length));
         // Between copies whose surroundings agree alike, the one as far through the text as it was.
         const far = held ? Math.abs(i / now.words.length - first / old.words.length) : 0;
-        return { i, side: Math.max(l, r), score: 20 * (l + r) - 2 * far + (same(i) ? 100 : 0) };
+        const told = (side: string, agrees: number) => (words.length + side.length < WORD_EVIDENCE ? 0 : agrees);
+        return { i, side: Math.max(told(before, l), told(after, r)), score: 20 * (l + r) - 2 * far + (same(i) ? 100 : 0) };
       })
       .sort((a, b) => b.score - a.score)[0];
     if (!best) return null;

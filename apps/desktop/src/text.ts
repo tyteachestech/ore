@@ -1,5 +1,5 @@
 // DOM half of highlight mapping. Markdown interpretation lives in core for every caller.
-import { MATH, plainSkeleton, skipped, sourceSkeleton, type Skeleton } from "../../../packages/core/src/text-map";
+import { MATH, plainSkeleton, skipped, sourceIndex, sourceSkeleton, type Skeleton } from "../../../packages/core/src/text-map";
 export { cellsOnLine, FORMULA, passageText, passagesIn, plainSkeleton, sourceSkeleton, type Skeleton } from "../../../packages/core/src/text-map";
 import { SLICE } from "./slabs";
 
@@ -95,18 +95,6 @@ export function skeletonOffset(idx: TextIndex, node: Node, offset: number, end =
   return lo < idx.nodes.length ? idx.first.get(idx.nodes[lo]!)! : idx.chars.length;
 }
 
-/** The skeleton index of the first source character at or after body offset `at`. */
-function sourceIndex(src: Skeleton, at: number): number {
-  let lo = 0;
-  let hi = src.map.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (src.map[mid]! < at) lo = mid + 1;
-    else hi = mid;
-  }
-  return lo;
-}
-
 /** Roughly where in the body a rendered selection starts, for when it can't be quoted exactly: the core
  *  then saves the match nearest it, not the first in the source. */
 export function sourceHint(src: Skeleton, idx: TextIndex, sel: Range): number {
@@ -160,12 +148,12 @@ export function rangeFor(idx: TextIndex, src: Skeleton, body: string, q: Quote, 
   // A quote that moved (text changed before it) is mapped where it now is, as one still in place: code stays code.
   let start = !q.exact ? -1 : body.startsWith(q.exact, q.start) ? q.start : movedTo(body, q);
   // Words found again only where nothing shows (a link's address) are looked for as they read instead.
-  if (start >= 0 && start !== q.start && sourceIndex(src, start) === sourceIndex(src, start + q.exact.length)) start = -1;
+  if (start >= 0 && start !== q.start && sourceIndex(src.map, start) === sourceIndex(src.map, start + q.exact.length)) start = -1;
   if (start >= 0) {
-    let a = sourceIndex(src, start);
+    let a = sourceIndex(src.map, start);
     // A quote starting inside a formula's TeX (saved before formulas were whole) is on that formula.
     if (a > 0 && src.chars[a - 1] === MATH && src.map[a - 1]! + src.refs.get(src.map[a - 1]!)! > start) a--;
-    const b = sourceIndex(src, start + q.exact.length);
+    const b = sourceIndex(src.map, start + q.exact.length);
     needle = src.chars.slice(a, b);
     pre = src.chars.slice(Math.max(0, a - 24), a);
     suf = src.chars.slice(b, b + 24);
@@ -202,7 +190,7 @@ export function wholeMath(sel: Range): Range {
 /** The rendered text node holding the first character at or after source offset `at` (e.g. just
  *  past a `<!-- chapter N -->` marker, which never renders), or null when it cannot be mapped. */
 export function renderedNodeAt(src: Skeleton, idx: TextIndex, at: number): Text | null {
-  const lo = sourceIndex(src, at);
+  const lo = sourceIndex(src.map, at);
   if (lo >= src.chars.length) return null;
   const hint = (lo / Math.max(1, src.chars.length)) * idx.chars.length;
   const pre = src.chars.slice(Math.max(0, lo - 24), lo);

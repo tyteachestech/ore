@@ -228,6 +228,18 @@ export function sourceSkeleton(md: string): Skeleton {
   return { chars: parts.join(""), map, refs };
 }
 
+/** The index in a skeleton's `map` of the first source character at or after `at`. */
+export function sourceIndex(map: number[], at: number): number {
+  let lo = 0;
+  let hi = map.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (map[mid]! < at) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
 /** A text's words alone: its skeleton without the formulas and pictures, whose places are `objects`. */
 export type WordMap = { words: string; map: number[]; end: (at: number) => number; objects: { start: number; end: number }[] };
 
