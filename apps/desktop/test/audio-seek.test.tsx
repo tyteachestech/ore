@@ -285,8 +285,8 @@ test("a second skip while the first move is still under way counts from where th
       super(src);
       Object.defineProperty(this, "currentTime", { get: () => this.at, set: (t: number) => ((this.to = t), (this.seeking = true)) });
     }
-    land() {
-      this.at = this.to;
+    land(at = this.to) {
+      this.at = at;
       this.seeking = false;
       this.dispatchEvent(new Event("seeked"));
     }
@@ -311,6 +311,18 @@ test("a second skip while the first move is still under way counts from where th
     act(() => player!.skip(-15));
     act(() => a.land());
     expect(player!.time()).toBe(75);
+    // Skips pressed quickly can lose the last one: the player says it landed, at the place of the one before (WebKit, 1 of
+    // 120 tries on a busy machine; L after J J J went on from 0:15). It is asked for again, once.
+    act(() => player!.skip(-60));
+    act(() => player!.skip(30));
+    act(() => a.land(15));
+    expect([a.seeking, player!.time()]).toEqual([true, 45]);
+    act(() => a.land());
+    expect(a.currentTime).toBe(45);
+    act(() => player!.skip(30));
+    act(() => a.land(15));
+    act(() => a.land(15));
+    expect([a.seeking, player!.time()]).toEqual([false, 15]);
     act(() => root.unmount());
   } finally {
     (globalThis as Record<string, unknown>).Audio = FakeAudio;

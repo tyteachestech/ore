@@ -332,6 +332,8 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
     // Where a move still under way is going (F2263): a second L before the first has landed counts from there, not
     // from a clock the player has not moved yet.
     let aim: number | null = null;
+    // When he asked for it; null once it has been asked for again.
+    let asked: number | null = null;
     now.current = () => (coming.current ? coming.current.to : aim !== null && a.seeking ? aim : !(a.duration || moved.current) ? from : line.current ? lineTime(line.current, n, a.currentTime) : a.currentTime);
     const persist = () => loaded && save(posKey, String(resumeAt(now.current!(), total(), a.ended && last())));
     // A file that never comes (a stalled disk or address, a part not yet synced) says so after a video's wait,
@@ -354,7 +356,7 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
       const to = Math.max(0, all ? Math.min(t, all.length) : Math.min(t, a.duration || t));
       setElapsed(Math.floor(to));
       if (all && (coming.current || partAt(all, to) !== n)) part(partAt(all, to), to, coming.current ? coming.current.play : !a.paused);
-      else (a.currentTime = to - off()), (aim = to);
+      else (a.currentTime = to - off()), (aim = to), (asked = performance.now());
       if (!look && (all || a.duration)) save(posKey, String(resumeAt(to, total(), false)));
     };
     const on: Record<string, () => void> = {
@@ -370,8 +372,16 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
         if (play) void a.play().catch(() => setPlaying(false));
       },
       // The move has landed: the player's own clock is right again, also for a move made some other way. While another
-      // is under way, this is the word of the one before it, come late.
-      seeked: () => void (a.seeking || (aim = null)),
+      // is under way, this is the word of the one before it, come late. Skips pressed quickly can lose
+      // the last: WebKit says it landed, at the place of the one before. It is asked for once more.
+      seeked: () => {
+        if (a.seeking || aim === null) return;
+        const past = a.currentTime + off() - aim;
+        const played = a.paused || asked === null ? 0 : ((performance.now() - asked) / 1000) * a.playbackRate;
+        if (asked === null || (past >= -1 && past <= 1 + played)) return void (aim = null);
+        asked = null;
+        a.currentTime = aim - off();
+      },
       // A pause while the sound is still starting is undone by WebKit, which hears late that it plays: pause it again.
       // Every play he asks for comes through `press`; one the system makes itself (after a call) follows no Pause of his.
       play: () => (stopped.current ? a.pause() : (setPlaying(true), setStarted(true), setEnded(false))),
