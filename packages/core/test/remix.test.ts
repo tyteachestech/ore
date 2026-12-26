@@ -179,6 +179,8 @@ describe("card remixing (D66)", () => {
     expect(said("By Dan Gilbert's argument, what will they feel?", "What, by Dan Gilbert's argument, what fades?")).toBeNull();
     expect(said("In Czyż and colleagues' meta-analysis, who gained?", "What did tests in Czyż and colleagues' meta-analysis show?")).toBeNull();
     expect(said("You try something new. How would you check?", "You learn something new. How would you begin?")).toBeNull();
+    // A day after "by" is no one's name.
+    expect(said("By Friday the team must deliver.", "By Friday the team must deliver what?")).toBe("by friday the team must");
     // The same question in pieces too short to share a run is still the same question.
     expect(said("You nap early. What fades?", "You nap early: what fades?")).toBe("you nap early what fades");
     // Other capitals are the question's own words: a copy of it is still one.

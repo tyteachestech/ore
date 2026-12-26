@@ -88,7 +88,10 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
   /** Marked done by "Just mark done"; otherwise the closing card asks, Done or Keep reading (2026-10-31). */
   const [marked, setMarked] = useState(false);
   const [checked, setChecked] = useState<boolean[]>(() => qs.map(() => false));
-  const [busy, setBusy] = useState(false);
+  const [saving, setBusy] = useState(false);
+  /** "Just mark done" is saving: its own button says so. */
+  const [skipping, setSkipping] = useState(false);
+  const busy = saving || skipping;
   const [pointsError, setPointsError] = useState<string | null>(null);
   const [checking, setChecking] = useState<Set<number>>(new Set());
   /** Why a question's check failed, by question: one that fails after he has moved on is not the next one's. */
@@ -150,7 +153,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
     ).finally(() => setChecking((s) => (s.delete(i), new Set(s))));
   };
   useEffect(() => {
-    if (qi < 0 || !isChecked || !q?.points?.length || q.check || q.after === "no idea" || checking.has(qi)) return;
+    if (qi < 0 || !isChecked || !q || !order.length || q.check || q.after === "no idea" || checking.has(qi)) return;
     runCheck(qi);
   }, [qi, isChecked, q?.points, q?.check]);
 
@@ -167,9 +170,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
   // where he stopped is no miss of his: it stays in the saved key, for a later finish.
   const order = useMemo(() => {
     if (!q?.points) return [];
-    const all = q.points.map((_, i) => i);
-    const read = all.filter((i) => !partway || !q.points![i]!.evidence.length || q.points![i]!.evidence.some((e) => e.start < reached!));
-    const idx = read.length ? read : all;
+    const idx = q.points.map((_, i) => i).filter((i) => !partway || !q.points![i]!.evidence.length || q.points![i]!.evidence.some((e) => e.start < reached!));
     const covered = q.check?.covered;
     return covered ? [...idx.filter((i) => !covered[i]), ...idx.filter((i) => covered[i])] : idx;
   }, [q?.points, q?.check?.covered]);
@@ -351,9 +352,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
   }
 
   /** "Just mark done": straight to the closing card; its Done drafts the cards. */
-  const [skipping, setSkipping] = useState(false);
   async function skipQuiz() {
-    setBusy(true);
     setSkipping(true);
     try {
       const left = await applyScope(false);
@@ -364,7 +363,6 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
     } catch (e) {
       notify(errorText(e), "error");
     } finally {
-      setBusy(false);
       setSkipping(false);
     }
   }
@@ -471,12 +469,14 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
 
   const segments = [0, ...shown.map((_, k) => k + 1)].map((s) => (s < step || (s === step && isChecked) ? "done" : s === step ? "now" : ""));
   const got = order.filter((i) => cov?.[i]).length;
-  const verdict = !cov ? null : got === order.length ? "yes" : got > 0 ? "part" : "no";
+  /** Its key points came after the scope was set (Go on), and all lie past where he stopped: nothing to mark. */
+  const ahead = !!q?.points?.length && !order.length;
+  const verdict = !cov || ahead ? null : got === order.length ? "yes" : got > 0 ? "part" : "no";
   // The AI step failed (its error shows below): stop saying it is still working.
   const why = q?.points ? checkErrors[qi] : pointsError;
   const failed = !verdict && !!why;
   // Still waiting on the AI: the badge spins, and past 5 s it says how long this takes.
-  const waiting = isChecked && !verdict && !failed;
+  const waiting = isChecked && !verdict && !failed && !ahead;
   const late = useLate(waiting);
   const over = useLate(waiting, OVER_MS);
 
@@ -511,7 +511,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
             )}
             <Hint text={recall.trim() ? "Save to your source note and continue" : "Skip the recall"} keys="finish" side="top">
               <button className="pill-btn quiz-go" onClick={primary} disabled={busy}>
-                {busy && !skipping ? <Working label={leave.trim() ? "Leaving that out…" : scoped && finding ? "Finding the key points…" : "Saving…"} /> : recall.trim() ? "Continue" : n ? "Skip to questions" : "Skip"}
+                {saving ? <Working label={leave.trim() ? "Leaving that out…" : scoped && finding ? "Finding the key points…" : "Saving…"} /> : recall.trim() ? "Continue" : n ? "Skip to questions" : "Skip"}
               </button>
             </Hint>
           </div>
@@ -575,9 +575,11 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
               {verdict === "yes" ? <Check size={16} weight="bold" /> : verdict === "part" ? <CircleHalf size={16} weight="fill" /> : waiting ? <Matrix /> /* never the check pattern here: in this badge a check means he got it */ : <MagnifyingGlass size={15} weight="bold" />}
             </span>
             <div>
-              <b>{verdict === "yes" ? "You got it" : verdict === "part" ? "Partly there" : verdict === "no" ? "Not yet. Here’s where it is" : failed ? (PHONE ? "Not checked here" : "Couldn’t check this one") : q.points ? "Checking your answer…" : "Finding the key points…"}</b>
+              <b>{ahead ? "Not in what you read yet" : verdict === "yes" ? "You got it" : verdict === "part" ? "Partly there" : verdict === "no" ? "Not yet. Here’s where it is" : failed ? (PHONE ? "Not checked here" : "Couldn’t check this one") : q.points ? "Checking your answer…" : "Finding the key points…"}</b>
               <span>
-                {verdict === "yes"
+                {ahead
+                  ? "Its answer is past where you stopped."
+                  : verdict === "yes"
                   ? "Every key point is in your answer."
                   : verdict === "part"
                     ? `${order.length - got === 1 ? "One point is" : "A few points are"} worth a second look.`
@@ -608,7 +610,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
           {verdict && verdict !== "yes" && conf[qi] === 3 && <p className="quiz-sure-miss">You were sure about this one. Worth a careful look.</p>}
           <div className="quiz-mini"><ExerciseText text={q.q} inline /></div>
           <p className="quiz-yours">{q.after}</p>
-          {q.points && (
+          {order.length > 0 && (
             <>
               <div className="quiz-kicker">Key points</div>
               <ul className="quiz-points">

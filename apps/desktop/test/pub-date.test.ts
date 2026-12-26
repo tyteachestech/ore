@@ -15,8 +15,14 @@ test("a source's published date reads as a date, never a wrong one", () => {
   const zone = process.env.TZ;
   process.env.TZ = "America/Los_Angeles";
   expect(pubDate("Mon, 21 Feb 2022 00:00:00 GMT")).toBe("Feb 21, 2022");
+  expect(pubDate("Apr 5, 2024 UTC")).toBe("Apr 5, 2024");
   if (zone === undefined) delete process.env.TZ;
   else process.env.TZ = zone;
+  // The year after the time, as Unix writes a date.
+  expect(pubDate("Fri Oct 25 12:32:37 2024")).toBe("Oct 25, 2024");
+  expect(pubDate("Fri Oct 25 12:32:37 +0000 2024")).toBe("Oct 25, 2024");
+  expect(pubDate("Oct 25")).toBeNull(); // no year said, none shown
+  expect(pubDate("Feb 30, 2024")).toBeNull();
   expect(pubDate("8/7/2024")).toBeNull();
   expect(pubDate("yesterday")).toBeNull();
   expect(pubDate(undefined)).toBeNull();

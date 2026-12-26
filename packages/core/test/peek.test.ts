@@ -18,86 +18,59 @@ function site() {
       if (pathname === "/shell") return new Response(`<html><head><title>An interactive</title></head><body><div id="app"></div><script src="app.js"></script></body></html>`, { headers: { "content-type": "text/html" } });
       if (pathname === "/paper") return new Response(new ReadableStream({ pull: (c) => c.enqueue(new Uint8Array(1e5)) }), { headers: { "content-type": "application/pdf" } });
       if (pathname === "/list") return new Response(article.replace("</article>", `<ul>${"<li>Speed — more than any other trait.</li>".repeat(40)}</ul></article>`), { headers: { "content-type": "text/html" } });
-      if (pathname === "/lecture") return new Response(`<html><head><title>Lecture 7: Confidence Intervals</title></head><body><article><h1>Lecture 7: Confidence Intervals</h1><p>Prof. Guttag on how sure a simulation can be.</p><iframe src="https://www.youtube.com/embed/oreLecture7"></iframe></article></body></html>`, { headers: { "content-type": "text/html" } });
+      if (pathname.startsWith("/lecture")) return new Response(`<html><head><title>Lecture 7: Confidence Intervals</title></head><body><article><h1>Lecture 7: Confidence Intervals</h1><p>Prof. Guttag on how sure a simulation can be.${pathname === "/lecture" ? "" : " He starts with a wheel of chance.".repeat(8)}</p><iframe src="https://www.youtube.com/embed/oreLecture7"></iframe></article></body></html>`, { headers: { "content-type": "text/html" } });
       if (pathname === "/down") return new Response("Service unavailable", { status: 503 });
       return new Response("gone", { status: 404 });
     },
   });
-  return { base: `http://localhost:${server.port}`, stop: () => server.stop(true) };
+  return { base: `http://localhost:${server.port}`, [Symbol.dispose]: () => void server.stop(true) };
 }
 
 describe("peekLink", () => {
   test("an article: its title, author and length, as the add would read them", async () => {
-    const s = site();
-    try {
-      const p = await peekLink(`${s.base}/post`);
-      expect(p).toMatchObject({ title: "How to Move Fast", author: "NFX", type: "article" });
-      expect(p && "words" in p && p.words).toBeGreaterThan(900);
-    } finally {
-      s.stop();
-    }
+    using s = site();
+    const p = await peekLink(`${s.base}/post`);
+    expect(p).toMatchObject({ title: "How to Move Fast", author: "NFX", type: "article" });
+    expect(p && "words" in p && p.words).toBeGreaterThan(900);
   });
 
   // The box said "18 min", and Home "20 min" of the same page once it was in.
   test("its length is the one the lists count once it is in (month rehearsal, course M41)", async () => {
-    const s = site();
-    try {
-      const { words } = (await peekLink(`${s.base}/list`)) as { words: number };
-      expect(words).toBe(wordCount((await addSource(await tempLibrary(), `${s.base}/list`)).body));
-    } finally {
-      s.stop();
-    }
+    using s = site();
+    const { words } = (await peekLink(`${s.base}/list`)) as { words: number };
+    expect(words).toBe(wordCount((await addSource(await tempLibrary(), `${s.base}/list`)).body));
   });
 
   test("a page Ore would refuse says why before he adds it", async () => {
-    const s = site();
-    try {
-      expect(await peekLink(`${s.base}/wall`)).toMatchObject({ refused: expect.stringContaining("bot check") });
-      expect(await peekLink(`${s.base}/missing`)).toMatchObject({ refused: expect.stringContaining("HTTP 404") });
-    } finally {
-      s.stop();
-    }
+    using s = site();
+    expect(await peekLink(`${s.base}/wall`)).toMatchObject({ refused: expect.stringContaining("bot check") });
+    expect(await peekLink(`${s.base}/missing`)).toMatchObject({ refused: expect.stringContaining("HTTP 404") });
   });
 
   test("a site that is down is said to be down, not a wrong link (month rehearsal, science M33)", async () => {
-    const s = site();
-    try {
-      const { refused } = (await peekLink(`${s.base}/down`)) as { refused: string };
-      expect(refused).toContain("isn’t working right now (HTTP 503). Try again later");
-      expect(refused).not.toContain("Check the link");
-    } finally {
-      s.stop();
-    }
+    using s = site();
+    const { refused } = (await peekLink(`${s.base}/down`)) as { refused: string };
+    expect(refused).toContain("isn’t working right now (HTTP 503). Try again later");
+    expect(refused).not.toContain("Check the link");
   });
 
   // The box said "almost no text" to itself and showed the site's feed of 2,283 posts in the lecture's place.
   test("a page that is a video with a few lines about it is named as the video the add brings in (month rehearsal, course M39)", async () => {
-    const s = site();
-    try {
-      expect(await peekLink(`${s.base}/lecture`)).toEqual({ title: "Lecture 7: Confidence Intervals", type: "youtube" });
-    } finally {
-      s.stop();
-    }
+    using s = site();
+    expect(await peekLink(`${s.base}/lecture`)).toEqual({ title: "Lecture 7: Confidence Intervals", type: "youtube" });
+    expect(await peekLink(`${s.base}/lecture-long`)).toEqual({ title: "Lecture 7: Confidence Intervals", type: "youtube" }); // a longer blurb is one too
   });
 
   // F1565: the FT's and Diffusion Explainer's pages are drawn by scripts; the look said nothing, then the add refused them.
   test("a page drawn by scripts, with no text in it, says why before he adds it", async () => {
-    const s = site();
-    try {
-      expect(await peekLink(`${s.base}/shell`)).toMatchObject({ refused: expect.stringContaining("built in the browser") });
-    } finally {
-      s.stop();
-    }
+    using s = site();
+    expect(await peekLink(`${s.base}/shell`)).toMatchObject({ refused: expect.stringContaining("built in the browser") });
   });
 
   test("a file behind a link is not downloaded to look at it", async () => {
-    const s = site();
-    try {
-      // Its body never ends: read, it would run to the size cap and answer "too big", not null.
-      expect(await peekLink(`${s.base}/paper`)).toBeNull();
-    } finally {
-      s.stop();
-    }
+    using s = site();
+    // Its body never ends: read, it would run to the size cap and answer "too big", not null.
+    expect(await peekLink(`${s.base}/paper`)).toBeNull();
   });
 
   test("anything but a web link is left alone", async () => {

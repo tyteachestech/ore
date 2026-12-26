@@ -19,7 +19,7 @@ import { cardPriority, loadSkills, matchSkill } from "../skills.ts";
 import { passagesIn } from "../text-map.ts";
 import { ensureTopic, listTopics } from "../topics.ts";
 import { addUsage, runAgent, type Usage } from "./adapter.ts";
-import { anchorEvidence, finishScope, prequestionEvidence } from "./check.ts";
+import { anchorEvidence, finishScope, mayLeaveOut, prequestionEvidence } from "./check.ts";
 
 export const EnrichOutput = z.strictObject({
   prequestions: z.array(z.string().min(1)).min(2).max(4),
@@ -284,6 +284,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
   const plainIds = new Set(plain.map((a) => a.id));
   const keyIds = pending.filter((a) => a.intent === "card" || a.intent === "question").map((a) => a.id);
   const preqNs = preqs.map((p) => p.n);
+  const optional = new Set(preqNs.filter((n) => mayLeaveOut(item, item.meta.prequestions![n - 1]!)));
   const first = needsQuestions(item);
   const questions = first ? openQuestions(lib, item) : [];
   const questionIds = new Set(questions.map((q) => q.id));
@@ -328,8 +329,8 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
       const fromPreq = d.drafts.filter((x) => x.prequestion !== null);
       if (fromPreq.some((x) => x.from_notes || x.annotation !== null || x.kind !== "prompt")) return "prequestion drafts must be prompts with annotation null and from_notes false";
       const got = fromPreq.map((x) => x.prequestion!).sort((a, b) => a - b);
-      // A partway finish (D100): one with no draft lies past where he stopped, or in what he left out.
-      if (got.join() !== preqNs.filter((n) => !told.scope || got.includes(n)).join()) return `exactly one prompt per number in prequestions_to_draft (${preqNs.join(", ") || "none"}); got ${got.join(", ") || "none"}`;
+      const due = preqNs.filter((n) => !optional.has(n) || got.includes(n));
+      if (got.join() !== due.join()) return `exactly one prompt per number in prequestions_to_draft (${due.join(", ") || "none"}); got ${got.join(", ") || "none"}`;
       const bad = d.drafts.flatMap((x) => (!x.from_notes && x.prequestion === null ? [x.annotation ?? ""] : [])).filter((id) => !pendingIds.has(id));
       if (bad.length) return `drafts reference unknown highlight ids: ${bad.join(", ")}`;
       // A mistyped id in `also` is dropped, not a failed run; a key point it should have named is still checked below.
@@ -404,6 +405,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
       });
       if (found.length) meta = { ...meta, question_matches: [...(meta.question_matches ?? []), ...found] };
     }
+    // A partway finish (D100): one with no draft lies past where he stopped, or in what he left out.
     const outside = new Set(preqs.filter((p) => !data.drafts.some((d) => d.prequestion === p.n)).map((p) => p.q));
     if (outside.size && JSON.stringify(finishScope(fresh)) === JSON.stringify(told.scope)) meta = { ...meta, prequestions: meta.prequestions?.map((p) => (outside.has(p.q) ? { ...p, skipped: told.scope!.leave_out ? "left_out" : "past" } : p)) };
     if (notes !== null) meta = { ...meta, notes_drafted: sha256(notes) };

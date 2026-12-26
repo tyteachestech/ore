@@ -59,6 +59,7 @@ import { sourceActions } from "./list-actions";
 import { awayOf, onHisScroll, pull, third } from "./follow";
 import { draftKey, FIELDS, highlights, type Field } from "./highlights";
 import { hasMark, marksOf, markText, withMarks, withMarkText } from "../../../packages/core/src/marks";
+import { readTo } from "../../../packages/core/src/text-map";
 import { headingFor, lookedUp } from "./heading-link";
 import { motionMs } from "./glide";
 import { keptPostHistory } from "./import-actions";
@@ -2165,12 +2166,13 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const end = last && spots.find((c) => c.n === last.n);
     if (!end) return;
     const title = end.title ?? `Chapter ${end.n}`;
-    if (last.feedback) load(dismissedKey) !== last.at && setChapterFb({ n: end.n, title, quiet: true, feedback: last.feedback });
+    if (last.feedback) last.at > (load(dismissedKey) ?? "") && setChapterFb({ n: end.n, title, quiet: true, feedback: last.feedback });
     else if (!PHONE) void feedbackFor(end.n, title, last.at, true);
   }, [spots]);
   const dismissFb = () => {
-    // Only a reply he has seen: the wait put away, it still shows once it has come.
-    if (chapterFb?.feedback) save(dismissedKey, doc?.chapter_recalls?.find((c) => c.n === chapterFb?.n)?.at ?? "");
+    // Only a reply he has seen: the wait put away, it still shows once it has come. An older chapter's reply put away
+    // later leaves the newest one put away.
+    if (chapterFb?.feedback) save(dismissedKey, [load(dismissedKey) ?? "", doc?.chapter_recalls?.find((c) => c.n === chapterFb.n)?.at ?? ""].sort()[1]!);
     setChapterFb(null);
   };
   // It sits under the whole note: the wait comes into view as he presses Done, and the feedback with it, unless he
@@ -5107,7 +5109,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           doc={doc}
           skills={p.skills}
           // A chat he had elsewhere he was in to its end, however far he has scrolled it here; what he highlighted he read.
-          reached={doc.chat ? undefined : Math.max(Number(load(`ore.reached.${p.id}`)) || Infinity, ...anns.filter(visible).map((a) => a.end))}
+          reached={doc.chat ? undefined : readTo(doc.body, Number(load(`ore.reached.${p.id}`)) || Infinity, anns.filter(visible))}
           blocked={p.blocked}
           setReveal={setReveal}
           keyPoint={passage ? { on: passageKey, toggle: keyPassage } : undefined}

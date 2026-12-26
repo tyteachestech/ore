@@ -847,7 +847,7 @@ journey("reader: a chapter's recall ends with Done and Back to the source as wel
   const dir = mkdtempSync(join(tmpdir(), "ore-chapters-"));
   const file = join(dir, "chapters.md");
   const para = (c: number, i: number) => `Paragraph ${i} of part ${c} says that spacing practice over days beats cramming it into one night, and that recall beats rereading. `.repeat(3);
-  writeFileSync(file, `# A book in two chapters\n\n${[1, 2].map((c) => `<!-- chapter ${c} -->\n\n## Part ${c}\n\n${Array.from({ length: 14 }, (_, i) => para(c, i)).join("\n\n")}`).join("\n\n")}\n`);
+  writeFileSync(file, `# A book in two chapters\n\n${[1, 2].map((c) => `<!-- chapter ${c} -->\n\n## Part ${c}\n\n${Array.from({ length: 14 }, (_, i) => para(c, i)).join("\n\n")}`).join("\n\n")}\n\n<!-- chapter 3 -->\n\nThanks for reading.\n`);
   const made = (await ore("add", file, "--no-enrich")) as { id: string };
   // A note of earlier chapters' recalls, longer than the panel: the feedback was out of sight under it (month rehearsal, book M34).
   await ore("notes", made.id, `--set=${Array.from({ length: 30 }, (_, i) => `Earlier line ${i + 1}.`).join("\n\n")}`);
@@ -963,6 +963,19 @@ journey("reader: a chapter's recall ends with Done and Back to the source as wel
     await page.locator(".reader-scroll[data-whole]").waitFor();
     await page.waitForTimeout(500);
     if (await page.locator(".chapter-fb").count()) throw new Error("the feedback he dismissed is back");
+    // The reply to an older chapter's recall, dismissed after it, doesn't bring it back.
+    const older = (more = "") => `chapter_recalls:\n  - { n: 2, text: Cramming fades., at: "2020-01-01T00:00:00Z"${more} }`;
+    writeFileSync(md, readFileSync(md, "utf8").replace("chapter_recalls:", older()));
+    await page.reload();
+    await openSource(page, "A book in two chapters");
+    await page.getByText("You left out that recall beats rereading.").waitFor();
+    await page.getByRole("button", { name: "Dismiss the feedback" }).click();
+    writeFileSync(md, readFileSync(md, "utf8").replace(older(), older(`, feedback: ${feedback}`)));
+    await page.reload();
+    await openSource(page, "A book in two chapters");
+    await page.locator(".reader-scroll[data-whole]").waitFor();
+    await page.waitForTimeout(500);
+    if (await page.locator(".chapter-fb").count()) throw new Error("dismissing an older chapter's feedback brought the newest back");
   } finally {
     await ore("archive", made.id).catch(() => {});
   }

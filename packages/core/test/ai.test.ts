@@ -1594,8 +1594,11 @@ describe("a partway finish (D100)", () => {
     expect(r.prequestions.map((p) => p.skipped ?? null)).toEqual([null, null, null]);
     expect(finishScope(findItem(lib, id))!.stopped_after).toBe(code);
     // One made after the finish counts too.
-    addHighlight(findItem(lib, id), { exact: body.trimEnd().slice(-24), start: body.trimEnd().length - 24, intent: "keep" });
+    const last = addHighlight(findItem(lib, id), { exact: body.trimEnd().slice(-24), start: body.trimEnd().length - 24, intent: "keep" });
     expect(finishScope(findItem(lib, id))).toBeNull();
+    // Words a reimport lost keep the place they had in the longer text: they say nothing of what he read in this one.
+    reviseAnnotation(findItem(lib, id), last, { exact: "Words this text no longer has." });
+    expect(finishScope(findItem(lib, id))!.stopped_after).toBe(code);
   });
 
   test("with only references, footnotes and thanks left, he read it all; a section after them is still to read", async () => {
@@ -1616,6 +1619,9 @@ describe("a partway finish (D100)", () => {
     expect(await made(`**Funding**\n\nAsk.\n\n**Hiring**\n\n${more}`)).not.toBeNull();
     expect(await made(`## References\n\n${refs}\n\n**Appendix A**\n\n${more}`)).not.toBeNull();
     expect(await made(`## Acknowledgments\n\nThanks.\n\n**Chapter 1**\n\n${more}`, "Thanks.")).not.toBeNull();
+    // A book's next chapter may open with no heading, and a comment in code is none.
+    expect(await made(`## References\n\n${refs}\n\n<!-- chapter 2 -->\n\n${more}`)).not.toBeNull();
+    expect(await made(`\`\`\`python\n# References\n\`\`\`\n\n${more}`)).not.toBeNull();
   });
 
   test("where he stopped is never a scrap a figure's number cut off", async () => {
@@ -1665,6 +1671,18 @@ describe("a partway finish (D100)", () => {
     expect(listCards(lib).map((c) => c.meta.prequestion)).toEqual([1]);
     expect(findItem(lib, id).meta.prequestions!.map((p) => p.skipped ?? null)).toEqual([null, "past", "left_out"]);
     expect(needsEnrich(findItem(lib, id), listCards(lib))).toBe(false);
+  });
+
+  test("a partway finish's drafting must cover each question whose answer he read; one that may lie past there can go without", async () => {
+    const { lib, id } = await finishing();
+    await scopeFinish(lib, id, { reached: body.indexOf(code) - 10 });
+    await updateItemMeta(lib, id, (m) => ({ ...m, status: "done", enriched_at: "2026-10-25T00:00:00Z" }));
+    const out = (drafts: unknown[]) => ({ prequestions: [], skills: ["ai"], suggested_skill: null, topics: [{ slug: "apis", name: "APIs", summary: "" }], drafts });
+    const drafted = { annotation: null, from_notes: false, prequestion: 1, kind: "prompt", content_type: "concept", question: "In web development, why an API?", answer: "Security and modularity.", rubric: ["Security", "Modularity"], topics: [] };
+    fakeClaude([out([]), out([drafted])]);
+    await enrichItem(lib, id);
+    expect(calls()).toBe(2);
+    expect(findItem(lib, id).meta.prequestions!.map((p) => p.skipped ?? null)).toEqual([null, "past", "past"]);
   });
 });
 
