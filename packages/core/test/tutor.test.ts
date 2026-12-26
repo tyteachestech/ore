@@ -187,7 +187,7 @@ describe("tutor: replies", () => {
     expect(readFileSync(join(binDir, "msgs.jsonl"), "utf8")).toContain("citations are missing");
   });
 
-  test("passages from across a long book never include its front or back matter, praise and also by (F-new-tutor-praise-pages)", async () => {
+  test("passages from across a long book never include its front or back matter, praise and also by (F2472)", async () => {
     const lib = await tempLibrary();
     const chapters = Array.from({ length: 60 }, (_, i) => `## Chapter ${i + 1}\n\n${`Chapter ${i + 1} sentence about topic${i + 1}. `.repeat(60)}`).join("\n\n");
     const body = `# Praise for the book\n\n"A triumph," says a reviewer.\n\n${FRONT_END}\n\n${chapters}\n\n${BACK_START}\n\n## Also by the author\n\nThe workbook.\n`;
