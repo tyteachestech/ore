@@ -1725,6 +1725,15 @@ journey("sidebar: No skill pressed as Ore opens, before the sources are read, li
     await unhold(page, "ls --all");
     await page.getByRole("tab", { name: "Done", selected: true }).waitFor();
     await page.locator(".row", { hasText: "An unfiled source" }).waitFor();
+    // A tab he picks himself while the sources are still being read stays his.
+    await page.reload();
+    await noSkill.click();
+    await unhold(page, "ls --cached");
+    await page.locator(".row", { hasText: "An unfiled source" }).waitFor();
+    await page.getByRole("tab", { name: "To read" }).click();
+    await unhold(page, "ls --all");
+    await loaded(page);
+    await page.getByRole("tab", { name: "To read", selected: true }).waitFor();
   } finally {
     await ore("archive", made.id).catch(() => {});
   }

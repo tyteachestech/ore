@@ -1129,20 +1129,27 @@ export function App() {
     listSkill.current = null;
     setQuery("");
     setFilters([{ field: "skill", values: [NO_SKILL] }]);
-    if (items) toLooseTab();
-    pickLooseTab.current = !sourcesReady;
+    const tab = looseTab();
+    setStatus(tab);
+    pickedTab.current = sourcesReady ? null : { tab, fromSaved: !!items };
   };
-  const toLooseTab = () => {
+  const looseTab = (): Tab => {
     const has = (t: Tab) => looseOnes.some((i) => inTab(i.status, t));
-    if (looseOnes.length && !has(status)) setStatus(has("toread") ? "toread" : "done");
+    return !looseOnes.length || has(status) ? status : has("toread") ? "toread" : "done";
   };
-  /** Pressed as Ore opens, before the sources are read, the tab is picked once they are: from the last list saved, then
-   *  again from the sources as they are now (one finished on the iPhone since is in Done). */
-  const pickLooseTab = useRef(false);
+  /** Pressed as Ore opens, before the sources are read, the tab is picked again when they are: from the last list saved,
+   *  then once more from the sources as they are now (one finished on the iPhone since is in Done). Anything he does
+   *  in between (another tab, a source opened, a row finished) ends it: the tab on screen is then his. */
+  const pickedTab = useRef<{ tab: Tab; fromSaved: boolean } | null>(null);
   useEffect(() => {
-    if (!items || !pickLooseTab.current) return;
-    if (sourcesReady) pickLooseTab.current = false;
-    if (onlyNoSkill(filters)) toLooseTab();
+    const was = pickedTab.current;
+    if (!items || !was) return;
+    pickedTab.current = null;
+    const still = place === "sources" && !openId && !skill && onlyNoSkill(filters) && status === was.tab;
+    if (!still || (was.fromSaved && !sourcesReady)) return;
+    const tab = looseTab();
+    setStatus(tab);
+    if (!sourcesReady) pickedTab.current = { tab, fromSaved: true };
   }, [items, sourcesReady]);
   /** All sources, whole: from the No skill list its tag goes too, or the click would change nothing. */
   const openAll = () => {
