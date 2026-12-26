@@ -4,17 +4,15 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { parse } from "yaml";
 
-// F1400: `cancel-in-progress: false` keeps a running run, but GitHub still keeps only one
-// *waiting* run per group and cancels the older one. With one group for all of master, a push that arrived while
-// an earlier run was going replaced the run waiting behind it, so most master runs ended "cancelled" with no job run.
-test("a master run of the tests or the bench is in a group of its own, so the next push can't cancel it while it waits", () => {
-  for (const name of ["test", "bench"]) {
-    const yml = readFileSync(join(import.meta.dir, `../../../.github/workflows/${name}.yml`), "utf8");
-    const group = /^concurrency:\n  group: (.+)$/m.exec(yml)?.[1] ?? "";
-    // A PR's runs share its number (the next push replaces them); every other run is alone under its own commit.
-    expect(group).toBe(`${name}-\${{ github.event.pull_request.number || github.sha }}`);
-    expect(yml).toContain("cancel-in-progress: ${{ github.event_name == 'pull_request' }}");
-  }
+// F1400: `cancel-in-progress: false` keeps a running run, but GitHub still keeps only one *waiting* run per group and
+// cancels the older one. The bench measures each merge, so its master runs are each alone in a group. The tests' share
+// one on purpose since 2026-12-26: the newest merge holds the code of those it replaces, and a run once going finishes.
+test("a master run of the bench is in a group of its own; the tests' share one, where only a waiting run gives way to a newer", () => {
+  const read = (name: string) => parse(readFileSync(join(import.meta.dir, `../../../.github/workflows/${name}.yml`), "utf8")).concurrency;
+  const whenPr = "${{ github.event_name == 'pull_request' }}";
+  // A PR's runs share its number: the next push replaces them.
+  expect(read("bench")).toEqual({ group: "bench-${{ github.event.pull_request.number || github.sha }}", "cancel-in-progress": whenPr });
+  expect(read("test")).toEqual({ group: "test-${{ github.event.pull_request.number || 'master' }}", "cancel-in-progress": whenPr });
 });
 
 // 18 of 63 merged PRs left their last run going, up to 19 machines each, with other PRs waiting in line (2026-12-25).
