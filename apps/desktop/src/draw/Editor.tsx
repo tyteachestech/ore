@@ -21,6 +21,7 @@ import {
   measureText, minLabelWidth, MONO, move, nearestIn, nextCell, pickSet, remove, reorder, reroute, resize, resizeMany, rot, rotate, route, SANS, setLabel, setMeasure,
   setText, shape, snapBox, snapPoint, STROKES, syncAll, text, topAt, ungroup, uid, union, withLabels, withPoints, wrap, describe, sameDrawing,
   type Box, type Dir, type El, type Guide, type Handle, type Pt, type Shape, type Style, type Tool,
+  contains, midpoint,
 } from "./model";
 import { dark, Defs, Element, fontOf } from "./render";
 import { copyPng, svgMarkup } from "./export";
@@ -152,7 +153,7 @@ function handlesOf(sel: El[], zoom: number): { box: Box; angle: number; at: { h:
 
 export default function Editor({ initial, files: initialFiles, name, history, notify, onChange, onDone, onLink, expand }: {
   /** Names this drawing among the app's (its note and its name): its undo steps outlive the sheet under it. */
-  history?: string;
+  history: string;
   onLink: (href: string) => void;
   initial: El[];
   files: Files;
@@ -193,7 +194,6 @@ export default function Editor({ initial, files: initialFiles, name, history, no
   // The quick style picker (S): opens at the pointer, Apple Pencil's palette by the hand rather than a
   // panel across the canvas. `more` shows the rarer rows; `held` is when S went down, to close on release.
   const [quick, setQuick] = useState<{ x: number; y: number; more: boolean } | null>(null);
-  const quickRef = useRef<HTMLDivElement>(null);
   const pointer = useRef<[number, number] | null>(null);
   const held = useRef(0);
   const [, force] = useState(0);
@@ -207,15 +207,14 @@ export default function Editor({ initial, files: initialFiles, name, history, no
   /** It held something when it opened, or its steps came from an earlier opening: a saved drawing, not a new one. */
   const saved = useRef(initial.length > 0);
   useState(() => {
-    const was = history ? histories.get(history) : undefined;
+    const was = histories.get(history);
     if (was && was.ids === sameDrawing(initial)) (hist.current = { past: was.past, future: was.future }), (saved.current = true);
   });
   // A new drawing left empty keeps none: it leaves no file, and the next new one takes its name. A saved one he
   // emptied keeps its steps, so opening it again can still bring its shapes back (real-use round 9).
   useEffect(() => {
-    if (history) openHists.set(history, hist);
+    openHists.set(history, hist);
     return () => {
-      if (!history) return;
       if (openHists.get(history) === hist) openHists.delete(history);
       // Its steps were just put onto the merged drawing, for the editor that takes over: not written over here.
       if (rebased.delete(history)) return;
@@ -1059,7 +1058,7 @@ export default function Editor({ initial, files: initialFiles, name, history, no
     }
     // select
     const plus = (handlesOf(selected.filter((x) => !isLabel(x)), live.current.view.zoom) ? plusesOf(selected.filter((x) => !isLabel(x)), live.current.view.zoom, live.current.els) : []).find((x) => Math.abs(x.p[0] - p[0]) <= 9 / live.current.view.zoom && Math.abs(x.p[1] - p[1]) <= 9 / live.current.view.zoom);
-    if (plus && tool === "select") return child(plus.dir);
+    if (plus) return child(plus.dir);
     const axis = elbowAt(p);
     if (axis !== null) {
       g.current = { kind: "elbow", before: els, id: selected[0]!.id, axis };
@@ -1100,7 +1099,7 @@ export default function Editor({ initial, files: initialFiles, name, history, no
       ids = pick.some((id) => live.current.sel.includes(id)) ? live.current.sel : pick;
       setSel(ids);
     }
-    let before = els;
+    const before = els;
     let moving = new Set(ids);
     if (e.altKey) {
       // ⌥-drag leaves a copy behind and moves the original's twin, as in Figma.
@@ -1108,7 +1107,6 @@ export default function Editor({ initial, files: initialFiles, name, history, no
       setEls(d.els);
       moving = new Set(d.ids);
       setSel(d.ids);
-      before = els;
     }
     const all = withLabels(live.current.els, moving);
     const box = boundsOf(live.current.els.filter((x) => all.has(x.id)))!;
@@ -1165,7 +1163,7 @@ export default function Editor({ initial, files: initialFiles, name, history, no
     if (cur.kind === "marquee") {
       cur.end = p;
       const box = rectOf(cur.start, p);
-      const inBox = els.filter((x) => !isLabel(x) && !x.locked && containsBox(box, bounds(x)));
+      const inBox = els.filter((x) => !isLabel(x) && !x.locked && contains(box, bounds(x)));
       const ids = new Set(cur.add);
       for (const x of inBox) for (const id of pickSet(els, x, entered)) ids.add(id);
       return setSel([...ids]);
@@ -1178,7 +1176,7 @@ export default function Editor({ initial, files: initialFiles, name, history, no
       let next: El[];
       if (single) next = [resize(single, single, cur.handle, sp.p, keep && !(single.type === "image" && e.shiftKey) ? true : keep, e.altKey, isShape(single) ? minLabelWidth(cur.before, single) : 0)];
       else {
-        const pseudo = { ...single ?? cur.starts[0]!, type: "rectangle", x: cur.box.x, y: cur.box.y, width: cur.box.w, height: cur.box.h, angle: 0, points: undefined } as El;
+        const pseudo = { ...cur.starts[0]!, type: "rectangle", x: cur.box.x, y: cur.box.y, width: cur.box.w, height: cur.box.h, angle: 0, points: undefined } as El;
         const r = resize(pseudo, pseudo, cur.handle, sp.p, e.shiftKey, e.altKey);
         next = resizeMany(cur.starts, cur.box, { x: r.x, y: r.y, w: r.width, h: r.height });
       }
@@ -1576,12 +1574,10 @@ export default function Editor({ initial, files: initialFiles, name, history, no
               </>
             )}
             {rest && (
-              <>
-                <Row label="Corners">
-                  <Seg on={!value("roundness")} onPick={() => setProp({ roundness: null })} label="Sharp"><span className="corner sharp" /></Seg>
-                  <Seg on={!!value("roundness")} onPick={() => setProp({ roundness: { type: 3 } })} label="Round"><span className="corner round" /></Seg>
-                </Row>
-              </>
+              <Row label="Corners">
+                <Seg on={!value("roundness")} onPick={() => setProp({ roundness: null })} label="Sharp"><span className="corner sharp" /></Seg>
+                <Seg on={!!value("roundness")} onPick={() => setProp({ roundness: { type: 3 } })} label="Round"><span className="corner round" /></Seg>
+              </Row>
             )}
           </>
         )}
@@ -1695,7 +1691,7 @@ export default function Editor({ initial, files: initialFiles, name, history, no
       const w = labelWidth(e);
       const wrapped = wrap(draft || " ", w, fs, fam);
       const lines = wrapped.split("\n").length;
-      const c = isLinear(e) ? midOfPts(absPoints(e)) : centre(e);
+      const c = isLinear(e) ? midpoint(absPoints(e)) : centre(e);
       if (e.type === "rectangle" && lbl?.verticalAlign === "top") c[1] = lbl.y + (lines * lh) / 2;
       // An empty link label is as wide as its cue (drawn at three quarters of the size).
       const width = isLinear(e) ? Math.max(60, measureText(wrapped, fs, fam).width + 12, draft || !editing.then ? 0 : measureText(LINK_CUE, fs * 0.75, fam).width + 4) : w;
@@ -1751,9 +1747,8 @@ export default function Editor({ initial, files: initialFiles, name, history, no
     const rows = live.current.sel.length
       ? pick(["cut", "copy", "paste", "edit", "child", "sibling", "link", "url", "shape", "duplicate", "copy-style", "paste-style", "add-row", "add-col", "tidy", "group", "ungroup", "forward", "backward", "front", "back", "align-left", "align-hcenter", "align-right", "align-top", "align-vcenter", "align-bottom", "dist-h", "dist-v", "flip-h", "flip-v", "lock", "style", "fit-sel", "png", "svg", "txt", "delete"])
       : pick(["paste", "map", "matrix", "all", "lock", "style", "tidy", "fit", "grid", "snap", "png", "svg", "txt"]);
-    const groupOf = (c: Cmd) => c.group;
     const sys: Record<string, string> = { cut: "⌘X", copy: "⌘C", paste: "⌘V" };
-    return rows.map((c, i) => ({ id: c.id, label: c.label, hint: c.key ? hintKeys(c.key) : sys[c.id], danger: c.id === "delete", divider: i > 0 && groupOf(rows[i - 1]!) !== groupOf(c), run: c.run }));
+    return rows.map((c, i) => ({ id: c.id, label: c.label, hint: c.key ? hintKeys(c.key) : sys[c.id], danger: c.id === "delete", divider: i > 0 && rows[i - 1]!.group !== c.group, run: c.run }));
   };
 
   const arrowHeads = ["arrow", "triangle", "dot", "bar", null] as const;
@@ -1882,7 +1877,7 @@ export default function Editor({ initial, files: initialFiles, name, history, no
         </div>
       )}
       {quick && (
-        <QuickStyle at={quick} avoid={selBox()} box={quickRef} root={root} onMore={() => setQuick({ ...quick, more: !quick.more })}>
+        <QuickStyle at={quick} avoid={selBox()} root={root} onMore={() => setQuick({ ...quick, more: !quick.more })}>
           {styleRows(true, "main")}
           {quick.more && styleRows(false, "rest")}
         </QuickStyle>
@@ -1980,23 +1975,7 @@ export default function Editor({ initial, files: initialFiles, name, history, no
 const isShapeTool = (t: Tool) => t === "rectangle" || t === "ellipse" || t === "diamond";
 const keepFocus = (e: React.MouseEvent) => e.preventDefault();
 const midOf = (a: Pt, b: Pt): Pt => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-const midOfPts = (pts: Pt[]) => {
-  let best = pts[0]!;
-  const total = pts.slice(1).reduce((s, p, i) => s + dist(p, pts[i]!), 0);
-  let half = total / 2;
-  for (let i = 1; i < pts.length; i++) {
-    const l = dist(pts[i - 1]!, pts[i]!);
-    if (half <= l) {
-      const t = l ? half / l : 0;
-      return [pts[i - 1]![0] + (pts[i]![0] - pts[i - 1]![0]) * t, pts[i - 1]![1] + (pts[i]![1] - pts[i - 1]![1]) * t] as Pt;
-    }
-    half -= l;
-    best = pts[i]!;
-  }
-  return best;
-};
 const rectOf = (a: Pt, b: Pt): Box => ({ x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), w: Math.abs(a[0] - b[0]), h: Math.abs(a[1] - b[1]) });
-const containsBox = (o: Box, b: Box) => b.x >= o.x && b.y >= o.y && b.x + b.w <= o.x + o.w && b.y + b.h <= o.y + o.h;
 /** Within 4° of a multiple of 45°, an angle lands on it, so straight and diagonal take no Shift (Tyler, 2026-11-11). */
 const SOFT = (4 * Math.PI) / 180;
 const softAngle = (a: number): number | null => {
@@ -2195,7 +2174,8 @@ function Seg({ on, onPick, label, children, badge, keys }: { on: boolean; onPick
 
 /** The quick style picker: a small popover by the pointer, kept inside the canvas. It never takes
  *  focus, so its keys and the canvas's stay live while it is open. */
-function QuickStyle({ at, avoid, box, root, onMore, children }: { at: { x: number; y: number; more: boolean }; avoid: Box | null; box: React.RefObject<HTMLDivElement | null>; root: React.RefObject<HTMLDivElement | null>; onMore: () => void; children: ReactNode }) {
+function QuickStyle({ at, avoid, root, onMore, children }: { at: { x: number; y: number; more: boolean }; avoid: Box | null; root: React.RefObject<HTMLDivElement | null>; onMore: () => void; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number; origin: string } | null>(null);
   const key = avoid ? `${Math.round(avoid.x)},${Math.round(avoid.y)},${Math.round(avoid.w)},${Math.round(avoid.h)}` : "";
   useLayoutEffect(() => {
@@ -2204,7 +2184,7 @@ function QuickStyle({ at, avoid, box, root, onMore, children }: { at: { x: numbe
     if (!el || !r) return;
     setPos(placeQuick(at, avoid, { w: el.offsetWidth, h: el.offsetHeight }, { w: r.width, h: r.height }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [at.x, at.y, at.more, key, box, root]);
+  }, [at.x, at.y, at.more, key, root]);
   return (
     <div
       ref={box}

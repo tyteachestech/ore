@@ -1142,6 +1142,12 @@ export function PlanField({ plan, onSave }: { plan: string; onSave: (v: string) 
       setText(latest.current);
     });
   };
+  const commit = () => {
+    const v = text.trim().replace(/[.,;]+$/, "");
+    setText(v);
+    if (v !== plan) save(v);
+    else kept.current = null;
+  };
   /** Enter or Esc already settled it: the blur their focus move causes saves nothing more. */
   const settled = useRef(false);
   // Leaving the field hands focus to the sheet, not the page under it, so the next Esc closes Settings.
@@ -1166,18 +1172,12 @@ export function PlanField({ plan, onSave }: { plan: string; onSave: (v: string) 
         onBlur={() => {
           if (settled.current) return;
           if (!document.hasFocus()) return;
-          const v = text.trim().replace(/[.,;]+$/, "");
-          setText(v);
-          if (v !== plan) save(v);
-          else kept.current = null;
+          commit();
         }}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault();
-            const v = text.trim().replace(/[.,;]+$/, "");
-            setText(v);
-            if (v !== plan) save(v);
-            else kept.current = null;
+            commit();
             settled.current = true;
             done(e.currentTarget);
           } else if (e.key === "Escape") {

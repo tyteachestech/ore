@@ -1,4 +1,4 @@
-import { Archive, ArrowLeft, BookOpen, CaretRight, Check, ListBullets, Pickaxe, Plus, Question as QuestionIcon, SidebarRight, Target, X } from "./icons";
+import { Archive, ArrowLeft, BookOpen, Check, ListBullets, Pickaxe, Plus, Question as QuestionIcon, SidebarRight, Target, X } from "./icons";
 import { createPortal } from "react-dom";
 import { PhoneSheet } from "./phone/PhoneSheet";
 import { ranked } from "./match";
@@ -23,7 +23,7 @@ import { DotRing } from "./Ring";
 import { Gem, GEM_WORD, gemCount, gemHint, GemRing, levelRing, levelWords, NearGoal, type GemKind } from "./Gem";
 import { change, valueChange } from "./change";
 import { addedAgain, importHistory } from "./import-actions";
-import { depthText, levelProgress, ore, opt, PHONE, type AddedSource, type Item, type PartRecall as Recalled, type Question, type Research, type Skill, type SkillStats } from "./ore";
+import { depthText, levelProgress, ore, opt, PHONE, type AddedSource, type Item, type PartRecall as Recalled, type Question, type Research, type Skill, type SkillStats, type Tab } from "./ore";
 import { AnswerBox, AskQuestion, announce, questionText, typedQuestion, useQuestionEdits, useQuestions } from "./Questions";
 import { SkillChip, SkillName } from "./Skills";
 import { Roll } from "./Roll";
@@ -41,10 +41,8 @@ import { store } from "./store";
 
 type Props = {
   skill: Skill;
-  /** The list's title: which sources it shows (To read, Done, Archived). */
-  view: ReactNode;
   /** The Mac's page tabs beside Note (D437): which list of sources shows, whether Archived has any, how to change it, and the rows' details menu. */
-  sources?: { status: string; archived: boolean; go: (s: never, focusList?: boolean) => void; details: ReactNode };
+  sources?: { status: string; archived: boolean; go: (s: Tab, focusList?: boolean) => void; details: ReactNode };
   /** The sources' search (D203): what is typed narrows the list below; `keys` moves from the field into the rows. */
   search: { value: string; set: (v: string) => void; keys: (e: ReactKeyboardEvent<HTMLInputElement>) => void };
   targets: LinkTarget[];
@@ -93,7 +91,7 @@ type Props = {
 /** A skill's page (D46). On the Mac the note is the page (D437): one tab row, Note beside the
  *  lists of sources, over a single scroll; his try, his questions (D47) and the note's outline sit in a quiet side
  *  column he can hide. The iPhone keeps its one column, the note behind its own row. */
-export function SkillPage({ skill, view, sources, search, targets, blocked, onOpen, onQuestion, onMatches, onReview, onOpenSource, onOpenAt, onAdded, onAddSource, onSkillChanged, importance, onBringBack, notify, findInNote, onFound, children, shelf, onReviewSkill, phone, sub, onSub }: Props) {
+export function SkillPage({ skill, sources, search, targets, blocked, onOpen, onQuestion, onMatches, onReview, onOpenSource, onOpenAt, onAdded, onAddSource, onSkillChanged, importance, onBringBack, notify, findInNote, onFound, children, shelf, onReviewSkill, phone, sub, onSub }: Props) {
   const tries = useTries(skill.id, notify, typeof sub === "string" && sub.startsWith("try:") ? sub.slice(4) : undefined);
   const ref = useMemo(() => ({ skill: skill.id }), [skill.id]);
   const notes = useNotes(ref, notify);
@@ -204,9 +202,9 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
       tries={tries}
       onSub={onSub}
       head={(action, actions, body) => (
-        <Fold id="tries" title="Trying now" icon={PixelTry} tone="apply" action={action} actions={actions}>
+        <Section title="Trying now" icon={PixelTry} tone="apply" action={action} actions={actions}>
           {body}
-        </Fold>
+        </Section>
       )}
     />
   );
@@ -230,7 +228,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
     // From the note, the list takes the keys: the note is leaving the page, and focus in it would fall to the window
     // (in WebKit a click gives the row he clicked no focus) (F2182).
     const fromNote = !!noteCol.current?.contains(document.activeElement) || document.activeElement === document.body;
-    if (v !== sources?.status || fromNote) sources?.go(v as never, fromNote);
+    if (v !== sources?.status || fromNote) sources?.go(v as Tab, fromNote);
   };
   const tabList: [string, string, string, "notes" | "go-toread" | "go-done" | undefined][] = [
     ["toread", "To read", "Sources to read", "go-toread"],
@@ -285,13 +283,6 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
         const ends = [...box.querySelectorAll<HTMLElement>(".question, .try-now, p.quiet")].map((r) => r.getBoundingClientRect().bottom).filter((b) => b <= limit + 2);
         if (ends.length) box.style.maxHeight = `${Math.round(Math.max(...ends) - top + 34)}px`;
       }
-    }
-    // The outline too: whole rows, the next one fading.
-    const list = el.querySelector<HTMLElement>(".skill-part-list");
-    const row = list?.querySelector<HTMLElement>(".skill-part")?.offsetHeight ?? 0;
-    if (list && row) {
-      list.style.maxHeight = "";
-      if (list.scrollHeight > list.clientHeight + 6) list.style.maxHeight = `${Math.floor((list.clientHeight - 22) / row) * row + 22}px`;
     }
     if (el.scrollTop >= head - 1) el.style.setProperty("--col-min", `${el.clientHeight - 32}px`);
     else if (el.scrollTop <= 0) el.style.setProperty("--col-min", "0px");
@@ -402,7 +393,6 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
     if (railShown && wantRail.current) railRef.current?.querySelector<HTMLElement>("button:not([tabindex='-1'])")?.focus({ preventScroll: true });
     wantRail.current = false;
   }, [railShown]);
-  /** The caret into the note once its editor is drawn: on a tab just switched to Note it mounts a few frames later. */
   /** Back on the note, the caret goes into it where he was reading, once his place is back: the editor's own focus
    *  scrolled to its caret at the top, and on a slow machine it landed after the place was put back (F2186). */
   const focusNote = () => {
@@ -438,17 +428,6 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
   };
   const pinned = useRef(0);
   const [part, setPart] = useState(0);
-  // The current part stays in sight in a side column scrolled or too short to show it.
-  useEffect(() => {
-    const r = railRef.current;
-    const row = r?.querySelector<HTMLElement>(".skill-part[aria-current]");
-    const box = r?.querySelector<HTMLElement>(".skill-part-list");
-    if (!row || !box || box.matches(":hover")) return;
-    // Only the outline's own list moves: his try and questions stay where he put them.
-    const a = row.getBoundingClientRect(), b = box.getBoundingClientRect();
-    if (a.bottom > b.bottom) box.scrollTop += a.bottom - b.bottom + 28;
-    else if (a.top < b.top) box.scrollTop -= b.top - a.top + 28;
-  }, [part, railShown, narrow, tab]);
   const spy = (el: HTMLElement) => {
     if (pinned.current && Date.now() - pinned.current < 400) return;
     pinned.current = 0;
@@ -838,7 +817,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
           )}
         </div>
       )}
-      {recalling === "warm" && <SkillRecall skill={skill} blocked={blocked} append={append} notify={notify} onClose={() => setRecalling(null)} />}
+      {recalling === "warm" && <SkillRecall skill={skill} blocked={blocked} append={append} onClose={() => setRecalling(null)} />}
       {recalling === "goal" && skill.goal && <DigPopup skill={skill} blocked={blocked} append={append} notify={notify} onPassage={onQuestion} onClose={() => setRecalling(null)} />}
     </div>
   );
@@ -924,54 +903,23 @@ function initial(name: string): string {
   return [...new Intl.Segmenter().segment(name)][0]?.segment ?? "";
 }
 
-const FOLDS = "ore.skill-folds";
-function foldedIds(): string[] {
-  try {
-    const v: unknown = JSON.parse(load(FOLDS) ?? "[]");
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
-  } catch {
-    return [];
-  }
-}
-
-/** A section that folds to its header (Notion's toggle heading); folds are remembered for every skill. Its
- *  title is a folder tab, or with `menu` the tabs of its views; the caret at the far right folds it. `summary`
- *  stays in the header so a folded section still says what is in it. `actions`: its right-click menu (its
- *  create action), which unfolds it first, as its + does. */
-function Fold({ id, title, icon: I, tone, summary, summaryFolded = false, menu, action, actions = [], children }: { id: string; title: string; icon: typeof PixelBook; tone: string; summary?: ReactNode; summaryFolded?: boolean; menu?: ReactNode; action?: ReactNode; actions?: MenuAction[]; children: ReactNode }) {
-  // On the iPhone a section is a sheet's or the page's, always open (D438).
-  const [open, setOpen] = useState(() => PHONE || !foldedIds().includes(id));
-  const toggle = () => {
-    const next = !open;
-    setOpen(next);
-    const rest = foldedIds().filter((x) => x !== id);
-    save(FOLDS, JSON.stringify(next ? rest : [...rest, id]));
-  };
+/** A section of the side column. Its title is a folder tab, or with `menu` the tabs of its views. `actions`: its
+ *  right-click menu, the Mac's; on the iPhone they are the buttons in its head, and the menu library's own touch
+ *  timer opened it over a held row's menu (F46). */
+function Section({ title, icon: I, tone, menu, action, actions, children }: { title: string; icon: typeof PixelBook; tone: string; menu?: ReactNode; action?: ReactNode; actions: MenuAction[]; children: ReactNode }) {
   return (
-    // A section's right-click menu is the Mac's. On the iPhone its actions are the buttons in its head, and the
-    // menu library's own touch timer opened it over a held row's menu (F46).
-    <WithMenu actions={PHONE ? [] : actions.map((a) => ({ ...a, run: () => (open || toggle(), a.run()) }))}>
+    <WithMenu actions={PHONE ? [] : actions}>
     <section className="skill-card fold" data-tone={tone}>
       <div className="card-head">
-        {/* Picking a view of a folded section opens it, or the pick would show nothing. */}
-        <span className="card-title" onClickCapture={() => menu && !open && toggle()}>{menu ?? <HeadTab icon={I} tone={tone}>{title}</HeadTab>}</span>
-        {summary && !(summaryFolded && open) ? <span className="fold-sum">{summary}</span> : <span className="fold-fill" />}
-        {/* Its + adds into the body, so a folded card opens first, or the new row would be hidden. */}
-        {action && <span className="fold-action" onClickCapture={() => !open && toggle()}>{action}</span>}
-        {/* At the far right, past the section's actions (D226, Tyler 2026-11-12): beside the tabs it read as one more view. */}
-        {!PHONE && <Hint text={open ? "Fold" : "Unfold"}>
-          <button className="fold-head caret-only" aria-expanded={open} aria-label={`${open ? "Fold" : "Unfold"} ${title}`} onClick={toggle}>
-            <CaretRight className="caret" size={10} weight="bold" aria-hidden="true" />
-          </button>
-        </Hint>}
+        <span className="card-title">{menu ?? <HeadTab icon={I} tone={tone}>{title}</HeadTab>}</span>
+        <span className="fold-fill" />
+        {action}
       </div>
-      {open && <div className="fold-body">{children}</div>}
+      <div className="fold-body">{children}</div>
     </section>
     </WithMenu>
   );
 }
-
-
 
 /** `ore stats --skill`: the D23 numbers, strength and its growth line, read again when the library changes under the
  *  open page (an exercise retired in Review over it) and once a write to its `questions` saved (store.ts): a read
@@ -1311,8 +1259,7 @@ function ReadNext({ skill, shelf, onOpenSource, onAddSource, onMore }: { skill: 
   const more = shelf.toread.length - first.length;
   const rest: [string, string] | null = more > 0 ? ["toread", "Everything else to read"] : shelf.finished ? ["done", "Finished"] : shelf.archived ? ["archived", "Archived"] : null;
   return (
-    <Fold
-      id="read-next"
+    <Section
       title="Read next"
       icon={PixelBook}
       tone="read"
@@ -1337,7 +1284,7 @@ function ReadNext({ skill, shelf, onOpenSource, onAddSource, onMore }: { skill: 
           <span className="t">{rest[1]}</span>
         </button>
       )}
-    </Fold>
+    </Section>
   );
 }
 
@@ -1466,13 +1413,10 @@ function Questions({ skill, onMatches, onQuestion, onOpenSource, onAdded, notify
   /** The Answered tab is there once a question is answered; a search looks through both, so it shows one tab. */
   const byStatus = answered.length > 0 && !find;
   return (
-    <Fold
-      id="questions"
+    <Section
       title="Questions"
       icon={PixelQuestion}
       tone="question"
-      summary={open.length && !find ? `${open.length} open` : null}
-      summaryFolded
       menu={<HeadTabs label="Questions shown" tabs={byStatus ? QUESTION_TABS : QUESTION_TABS.slice(0, 1)} value={byStatus && showAnswered ? "answered" : "open"} onChange={(v) => setShowAnswered(v === "answered")} />}
       actions={[{ id: "search", label: "Search questions", run: () => setSearching(true) }, { id: "ask", label: "Add a question", run: () => setAsking(true) }]}
       action={<>
@@ -1526,7 +1470,7 @@ function Questions({ skill, onMatches, onQuestion, onOpenSource, onAdded, notify
       )}
       {(find ? true : byStatus && showAnswered) &&
         answered.map((q) => <QuestionRow key={q.id} q={q} skill={skill} onQuestion={onQuestion} onOpenSource={onOpenSource} onAdded={onAdded} onStatus={setStatus} onRemove={remove} onChanged={reload} onWriting={writing} notify={notify} />)}
-    </Fold>
+    </Section>
   );
 }
 
@@ -1719,7 +1663,7 @@ const recallDrafts = kept<string>("ore.skill-recall-drafts", 30 * 24 * 3600_000)
 /** D41: a closed-book recall across what he has read, saved as the skill note's first draft. A popup
  *  over the page, which is blurred out of reading range while he writes (D34.4); Close, Esc or a click
  *  outside goes back (D34.5), and a click outside never drops text he has written. */
-function SkillRecall({ skill, blocked, append, onClose }: { skill: Skill; blocked: boolean; append: (t: string, heading: string) => Promise<boolean>; notify: Notify; onClose: () => void }) {
+function SkillRecall({ skill, blocked, append, onClose }: { skill: Skill; blocked: boolean; append: (t: string, heading: string) => Promise<boolean>; onClose: () => void }) {
   const keys = useKeymap();
   const key = skill.id;
   // Esc or Close keeps what he wrote as a draft for this skill until it is saved (as the finish quiz does).
