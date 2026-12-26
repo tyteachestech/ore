@@ -68,7 +68,7 @@ export async function pageFigures(page: PDFPageProxy) {
     else if (fn === OPS.showText) {
       const y = mul(ctm, line)[5];
       (forms.some((f) => y < Math.min(...f) - 1 || y > Math.max(...f) + 1) ? unseen : seen).add(spot(font, y));
-      for (const g of args[0]) if (g?.unicode === "\ufffd" && page.commonObjs.has(font)) {
+      for (const g of args[0] ?? []) if (g?.unicode === "\ufffd" && page.commonObjs.has(font)) {
         const f = page.commonObjs.get(font), code: number = g.originalCharCode;
         const c = !f.composite && !f.isSymbolicFont && !f.differences?.[code] && code > 32 && code < 127 ? String.fromCharCode(code) : "\ufffd";
         unnamed.set(font, (unnamed.get(font) ?? c) === c ? c : "\ufffd");

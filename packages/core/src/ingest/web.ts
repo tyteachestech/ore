@@ -1858,7 +1858,11 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
   try {
     // Project Gutenberg's licence, before the book and after it, as in its EPUBs (F2295); Our World in Data's sign-up
     // boxes, list of its other charts and logo.
-    for (const e of document.querySelectorAll('.pg-boilerplate, .topic-newsletter-card, [class*="__subscribe-banner"], .article-block__all-charts, #article-licence img')) e.remove();
+    for (const e of document.querySelectorAll('.pg-boilerplate, .topic-newsletter-card, [class*="__subscribe-banner"], .article-block__all-charts, #article-licence img, [data-elementor-type="header"], [data-elementor-type="footer"], [data-elementor-type="popup"]')) e.remove();
+    // On a WordPress site built with Elementor a post is one box, and what its theme sets after it is the site's ("Like
+    // this article?", its logo); its hidden pop-ups, a page of testimonials, outweighed the post.
+    const posts = document.querySelectorAll(".elementor-widget-theme-post-content");
+    if (posts.length === 1) for (const w of document.querySelectorAll(".elementor-widget")) if (!posts[0]!.contains(w) && posts[0]!.compareDocumentPosition(w) & 4) w.remove();
     // A printed book's page numbers set in its text (Project Gutenberg's `<span class="pagenum">{ix}</span>`): they
     // read as words mid-sentence and, where a chapter starts a page, as its heading.
     for (const n of document.querySelectorAll(".pagenum, .pageno, .page-number")) if (/^[[{(]?\s*(?:p(?:age|g)?\.?\s*)?[\divxlc]+\s*[\]})]?$/i.test(n.textContent?.trim() ?? "")) n.remove();
@@ -1874,6 +1878,16 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     for (const a of document.querySelectorAll("a[href]")) if (/^(?:mailto|tel):$/i.test(a.getAttribute("href")!.trim())) a.replaceWith(...a.childNodes);
     // Bold inside bold is one bold: its marks doubled read "****Writing helps you think****".
     for (const b of document.querySelectorAll(":is(strong, b) :is(strong, b), :is(em, i) :is(em, i)")) b.replaceWith(...b.childNodes);
+    // Bold that runs out of italics into the words after them ("<i>z<b>σ</b></i><b>, …") can't be written in Markdown,
+    // nor can two runs of one kind that touch: they are one.
+    for (const b of document.querySelectorAll(":is(em, i) > :is(strong, b):last-child")) {
+      const on = b.nextSibling ? null : b.parentNode!.nextSibling;
+      if (on && /^(?:strong|b)$/i.test(on.nodeName)) for (const x of [b, on]) x.replaceWith(...x.childNodes);
+    }
+    for (const x of document.querySelectorAll(":is(em, i) + :is(em, i), :is(strong, b) + :is(strong, b)")) {
+      const before = x.previousElementSibling!;
+      if (before === x.previousSibling && before.textContent && x.textContent) before.append(...x.childNodes), x.remove();
+    }
     joinHeads(document as unknown as Document);
     flatTables(document as unknown as Document);
     plainNotes(document as unknown as Document);

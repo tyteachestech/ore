@@ -1280,6 +1280,26 @@ describe("import coverage: web pages", () => {
     expect(b).toContain("### Endnotes\n\n[^1]: Marsh A.");
   });
 
+  test("a post on a site built with Elementor ends where the post does, without the theme's logo, share box and pop-ups", async () => {
+    // mannerofspeaking.org: the site's thirteen testimonials, in a hidden pop-up, came in longer than the post.
+    const widget = (kind: string, html: string) => `<div class="elementor-element elementor-widget elementor-widget-${kind}"><div class="elementor-widget-container">${html}</div></div>`;
+    const words = "<p>Steep roads have a ramp of loose gravel where a truck with no brakes can stop, and a talk wants one too, says its speaker.</p>";
+    const praise = "<p>She spoke to eighty of our people about the ramp, and every one of them went home wanting to speak better than before.</p>";
+    const b = (await htmlToDoc(`<html><head><title>Build a ramp</title></head><body><div data-elementor-type="header" class="elementor">${widget("image", '<a href="/"><img src="/logo.png" alt="The site\'s logo"></a>')}</div>
+      <div data-elementor-type="single-post" class="elementor post-1 post type-post hentry"><section class="elementor-section">${widget("theme-post-featured-image", '<img src="/ramp.jpg" alt="A ramp">')}${widget("theme-post-content", `${words.repeat(4)}<h2>Plan it</h2>${words.repeat(3)}`)}${widget("heading", "<h4>Like this article?</h4>")}</section></div>
+      <div data-elementor-type="popup" class="elementor"><section class="elementor-section">${widget("heading", "<h2>Testimonials</h2>")}${widget("testimonial", praise.repeat(4)).repeat(13)}</section></div></body></html>`, "https://talks.example/ramp")).markdown;
+    expect(b.match(/^#+ .*/gm)).toEqual(["## Plan it"]);
+    expect(b).not.toMatch(/logo|eighty/);
+    expect(b).toContain("![A ramp]");
+    expect(b.match(/loose gravel/g)).toHaveLength(7);
+  });
+
+  test("bold that runs out of italics into the words after them leaves no stars in the text", async () => {
+    // Wikipedia's "CI = (−zσ, zσ)", its marks set wrong on the page itself.
+    const b = await kites("<p>The span is (−<i>z'<b>σ</b></i><b>, <i>z'</i></b><i>σ</i>), as <i>a <b>bold</b></i> one and <i>b</i> <b>c</b> are.</p>");
+    expect(b).toContain("(− *z'σ*, *z'σ*), as *a **bold*** one and *b* **c** are.");
+  });
+
   test("a Wikipedia article is dated by its last edit, not its first version", async () => {
     const page = (generator: string) => `<html><head><title>Kiln</title><meta name="generator" content="${generator}"><script type="application/ld+json">{"@type":"Article","datePublished":"2001-08-09T02:05:34Z","dateModified":"2026-10-06T12:38:10Z"}</script></head><body><article>${"<p>A kiln is an oven that fires clay until it hardens, and it holds its heat for hours.</p>".repeat(8)}</article></body></html>`;
     const date = async (generator: string) => (await htmlToDoc(page(generator), "https://en.wikipedia.org/wiki/Kiln")).published?.slice(0, 10);
@@ -1944,6 +1964,12 @@ describe("import coverage: files", () => {
   });
 
   // Real-use month: a PLOS paper's doc.md held NUL characters for its minus signs, and its author invisible marks.
+  test("PDF: a contents page whose dots run up to the page number keeps one entry per line", async () => {
+    // The Dietary Guidelines for Americans: three of its contents pages in four came in as paragraphs of dots.
+    const { body } = await pdfToDoc(drawn([[[16, "Table of Contents"], [10, "Setting the Boats Out ...................... 3", { down: 30 }], ...["Who Counts the Boats", "What the Board Is For"].map((t, i): Drawn => [10, `${t} ......................${i + 11}`, { x: 84 }]), [10, "Closing the Harbour ......................14"]], dusk(9)]));
+    expect(body).toContain("- Setting the Boats Out ...................... 3\n  - Who Counts the Boats ......................11\n  - What the Board Is For ......................12\n- Closing the Harbour ......................14\n");
+  });
+
   test("PDF: a full stop the file's own table can't name is read by its place in the font", async () => {
     // The Dietary Guidelines for Americans: every bold "." of its headings came in as "\ufffd" ("U\ufffdS\ufffd-Style").
     const table = "/CIDInit /ProcSet findresource begin begincmap 1 begincodespacerange <00> <FF> endcodespacerange 1 beginbfrange <20> <7E> <0020> endbfrange 1 beginbfchar <2E> <FFFD> endbfchar endcmap end";
@@ -3588,6 +3614,9 @@ describe("import coverage: EPUB", () => {
       // A number in words is one only after "Chapter"; and the summaries the book prints in its margin.
       ["e", "One", `<h1>One</h1><h2>The First Pot</h2>${para("A pot of blue")}`],
       ["f", "CHAPTER TWENTY-ONE", `<h2><a id="c21"/>CHAPTER TWENTY-ONE</h2><h4 id="light">WHERE THE LIGHT GOES</h4><div class="sidenote">Light\nfades</div><div class="sidenote">as <i>blue</i>\nfirst</div>${para("At dusk")}<div class="sidenote">The last word</div>`],
+      // One chapter of thirty-one in The Art of Public Speaking has its name as a plain paragraph in capitals.
+      ["g", "CHAPTER XXII", `<h2>CHAPTER XXII</h2><p>DRYING, AND WAITING</p>${para("Paint dries")}`],
+      ["h", "CHAPTER XXIII", `<h2>CHAPTER XXIII</h2><p>IT RAINED.</p>${para("Then")}`],
     ];
     const epub = zipSync({
       mimetype: strToU8("application/epub+zip"),
@@ -3601,10 +3630,10 @@ describe("import coverage: EPUB", () => {
     const path = join(lib.root, "paint.epub");
     writeFileSync(path, epub);
     const body = (await addSource(lib, path)).body;
-    expect(body.split("\n").filter((l) => /^#{1,6} /.test(l))).toEqual(["# Mix", "## How Colours Meet", "# Vivid", "## What the Eye Keeps", "# Did", "## The Day After", "# XII. Varnish", "# One", "## The First Pot", "## CHAPTER TWENTY-ONE. WHERE THE LIGHT GOES"]);
+    expect(body.split("\n").filter((l) => /^#{1,6} /.test(l))).toEqual(["# Mix", "## How Colours Meet", "# Vivid", "## What the Eye Keeps", "# Did", "## The Day After", "# XII. Varnish", "# One", "## The First Pot", "## CHAPTER TWENTY-ONE. WHERE THE LIGHT GOES", "## CHAPTER XXII. DRYING, AND WAITING", "## CHAPTER XXIII"]);
     // A link to either line lands on the heading they made.
     expect(body).toContain("[dusk](#chapter-twenty-one-where-the-light-goes), or [later](#chapter-twenty-one-where-the-light-goes)");
-    expect(body).toEndWith("WHERE THE LIGHT GOES\n\n**Light fades** **as *blue* first** At dusk The tide came in slowly over the flat grey sand of the bay.\n\n**The last word**\n");
+    expect(body).toContain("WHERE THE LIGHT GOES\n\n**Light fades** **as *blue* first** At dusk The tide came in slowly over the flat grey sand of the bay.\n\n**The last word**\n");
   });
 
   test("EPUB: a small section head the book's styles call plain but sets in bold (a <strong> round it, or a bold class) stays a heading", async () => {

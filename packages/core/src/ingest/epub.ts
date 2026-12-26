@@ -284,7 +284,8 @@ function joinNumbered(docs: Map<string, Document>, toc: { file: string; label: s
     const after = (h: Element): Element | undefined => {
       for (const x of order.slice(order.indexOf(h) + 1)) {
         if (h.contains(x)) continue;
-        if (/^h[1-6]$/i.test(x.tagName)) return x;
+        // A chapter's name may stand in capitals as a plain paragraph ("SUBJECT AND PREPARATION" under "CHAPTER XVIII").
+        if (/^h[1-6]$/i.test(x.tagName) || (/^p$/i.test(x.tagName) && /^chapter/i.test(h.textContent!.trim()) && /^(?=.*\p{Lu}{3})[^\p{Ll}]{4,80}(?<![.:;,!?—])$/u.test(x.textContent!.trim()))) return x;
         if (x.textContent?.trim()) return undefined;
       }
     };
@@ -304,7 +305,7 @@ function joinNumbered(docs: Map<string, Document>, toc: { file: string; label: s
           break;
         }
       }
-      const level = Math.min(...[h, title].map((e) => Number(e.tagName[1])));
+      const level = Math.min(...[h, title].map((e) => Number(e.tagName[1]) || 6));
       const one = page.createElement(`h${level}`);
       const text = words ?? `${x}. ${(title.textContent ?? "").replace(/\s+/g, " ").trim()}`;
       // The number as a text of its own, so "1. Title" isn't escaped as if it started a list ("1\. Title").

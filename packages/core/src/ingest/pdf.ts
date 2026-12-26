@@ -455,7 +455,7 @@ const LABELLED = /^(?:[\uE100-\uF8FF]\s*)?(?:\uE000[^\uE000\uE001]+\uE001|\uE002
 const FOOTNOTE = /^(?:\d{1,3}|[*†‡§])\s+\S/;
 
 /** A contents entry's last line ends in its page number: "Beyond Happiness 8", "Methods . . . 12". */
-const ENTRY = /\S[\s.·…]*\s\d{1,4}$/;
+const ENTRY = /\S[\s.·…]*(?:\s|[.·…]{4})\d{1,4}$/;
 
 /** A contents page's entries from line `i`: three or more in a row, set close, each a line or two
  *  ending in a page number and starting in capitals, as prose that wraps does not. One entry per
