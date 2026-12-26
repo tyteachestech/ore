@@ -250,6 +250,17 @@ async function open(url: string, engine: Engine): Promise<Page> {
   await page.addInitScript(controlsScript(false));
   if (process.env.ORE_E2E_SLABS) await page.addInitScript(`window.__ORE_SLABS = { slice: 400, reach: 0.5 }`);
   await page.addInitScript(CHECKED_IN);
+  await page.addInitScript(() => {
+    // The last presses the page heard, for a failure's report: a click lost at launch, or landing on what had moved
+    // under it, looks the same in a screenshot as one that was never made (F2403).
+    const heard: string[] = ((window as unknown as { __PRESSES: string[] }).__PRESSES = []);
+    for (const type of ["pointerdown", "pointerup", "pointercancel", "click"])
+      addEventListener(type, (e) => {
+        const at = (e.target as Element).closest?.("button, a, [role], .row") ?? (e.target as Element);
+        heard.push(`${Math.round(performance.now())} ${type} ${(at.getAttribute?.("aria-label") ?? at.textContent ?? "").trim().slice(0, 24)}`);
+        if (heard.length > 8) heard.shift();
+      }, true);
+  });
   if (process.env.ORE_E2E_SLOW) await page.addInitScript(`window.__ORE_SLOW = ${process.env.ORE_E2E_SLOW}`);
   if (process.env.ORE_E2E_CPU && engine === "chromium") await (await page.context().newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: Number(process.env.ORE_E2E_CPU) });
   await page.goto(url);
@@ -669,7 +680,7 @@ export async function foundOnScreen(page: Page, words: string, within: string) {
 /** Waits until every `ore` call the page made has answered and what came back is drawn, three frames running
  *  with none outstanding (the mock counts them in `window.__ORE_PENDING`). A skill page draws its sources before
  *  its stats and note arrive, which then push them down: a press measured before that lands above the list. */
-export async function loaded(page: Page) {
+export async function loaded(page: Page, ms = 5000) {
   await until("the page has loaded what it asked for", () => page.evaluate(() => new Promise<boolean>((done) => {
     let frames = 0;
     const look = () => {
@@ -678,7 +689,7 @@ export async function loaded(page: Page) {
       requestAnimationFrame(() => setTimeout(look));
     };
     look();
-  })));
+  })), ms);
 }
 
 /** The `ore` CLI through the bridge, as the app calls it. */
@@ -871,7 +882,43 @@ export type Rigged = { __ORE_FAIL?: Record<string, string>; __ORE_SLOW?: Record<
 
 export const failNext = (page: Page, command: string, why: string | null) => page.evaluate(([c, why]) => void ((window as unknown as Rigged).__ORE_FAIL = why ? { [c!]: why } : {}), [command, why] as const);
 
+/** The page's clock in the journey's hands, from its next load on. Something has twice handed clearTimeout a frame's handle under
+ *  it, and Playwright's error names nobody (F2231): this one says who asked for the frame and who cleared it. */
+export async function ownClock(page: Page, time?: Date | number) {
+  await page.clock.install(time === undefined ? undefined : { time });
+  await page.addInitScript(() => {
+    const { requestAnimationFrame: ask, clearTimeout: clear } = window;
+    const asked = new Map<number, string>();
+    const who = () => (new Error().stack ?? "").split("\n").slice(2, 7).join(" < ");
+    window.requestAnimationFrame = (f) => {
+      const id: number = ask((t) => (asked.delete(id), f(t)));
+      return asked.set(id, who()), id;
+    };
+    window.clearTimeout = (id) => {
+      if (typeof id === "number" && asked.has(id)) throw new Error(`clearTimeout was given a frame's handle by ${who()}; the frame was asked for by ${asked.get(id)}`);
+      clear(id as number);
+    };
+  });
+}
+
 // —— the iPhone build (D78): WebKit at 390×844, every press a real touch ——
+
+/** Whether what the locator finds, all it holds and all it is in have stopped moving (an endless spinner aside). WebKit
+ *  calls an animation over by the clock, up to a frame before the box is drawn where it ends: 19 of 40 sheets that had
+ *  "risen" still stood hundreds of points low (F1405). So a frame is drawn between the end and the answer. */
+const resting = (target: Locator) => target.evaluateAll(async (els) => {
+  const goes = (a: Animation) => a.playState === "running" && a.effect?.getComputedTiming().endTime !== Infinity;
+  const moving = () => els.some((el) => {
+    for (let up = el.parentElement; up; up = up.parentElement) if (up.getAnimations().some(goes)) return true;
+    return el.getAnimations({ subtree: true }).some(goes);
+  });
+  if (moving()) return false;
+  await new Promise((drawn) => requestAnimationFrame(() => setTimeout(drawn)));
+  return !moving();
+});
+
+/** Waits until what the locator finds stands still: measure, touch or drag it only after this. */
+export const atRest = (target: Locator) => until(`${target} has stopped moving`, () => resting(target));
 
 /** A real touch on the middle of what the locator finds, once it has stopped moving (a page or sheet sliding in). */
 export async function tap(page: Page, target: Locator) {
@@ -880,8 +927,9 @@ export async function tap(page: Page, target: Locator) {
   let b = await el.boundingBox();
   for (let i = 0; i < 20; i++) {
     await Bun.sleep(50);
+    const still = await resting(el);
     const now = await el.boundingBox();
-    if (now && b && now.x === b.x && now.y === b.y) break;
+    if (still && now && b && now.x === b.x && now.y === b.y) break;
     b = now;
   }
   if (!b) throw new Error(`nothing on screen to tap: ${target}`);
@@ -1134,7 +1182,7 @@ export async function swipe(page: Page, from: [number, number], to: [number, num
 
 /** A pushed screen has finished sliding in (D331): measure where things are only after this. */
 export function slid(page: Page) {
-  return until("the screen has slid in", () => page.evaluate(() => ![...document.querySelectorAll(".phone-full, .phone-shell")].some((el) => el.getAnimations().length)));
+  return atRest(page.locator(".phone-full, .phone-shell"));
 }
 
 /** A new question typed in Collected sits where its row will: no line above it, no box around it, and the Questions
@@ -1243,9 +1291,9 @@ export async function run() {
         // The `ore` calls still out and the last ones answered: a step that timed out behind a slow or failed call
         // says so, where a screenshot alone left the cause open (F142, F651).
         const calls = await page?.evaluate(() => {
-          const w = window as unknown as { __ORE_INFLIGHT?: string[]; __ORE_LOG?: string[]; __TAPS?: string[] };
+          const w = window as unknown as { __ORE_INFLIGHT?: string[]; __ORE_LOG?: string[]; __TAPS?: string[]; __PRESSES?: string[] };
           // A double tap's touches and the scrolls around them, in ms of the page's clock (`doubleTap`, F856).
-          return `ore in flight: ${JSON.stringify(w.__ORE_INFLIGHT ?? [])}; last answered: ${JSON.stringify(w.__ORE_LOG ?? [])}${w.__TAPS ? `; last double tap: ${w.__TAPS.join(" ")}` : ""}`;
+          return `ore in flight: ${JSON.stringify(w.__ORE_INFLIGHT ?? [])}; last answered: ${JSON.stringify(w.__ORE_LOG ?? [])}; last presses: ${JSON.stringify(w.__PRESSES ?? [])}${w.__TAPS ? `; last double tap: ${w.__TAPS.join(" ")}` : ""}`;
         }).catch(() => "");
         // The error's first two lines, then the end of Playwright's call log: what was in the way of a click that timed out.
         const lines = (e as Error).message.split("\n").filter((l) => l.trim());
