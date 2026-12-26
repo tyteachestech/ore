@@ -39,6 +39,7 @@ export function httpRemote(server: string, session: string, go: typeof fetch = f
       if (res.ok && body.entry) return { ok: true, entry: body.entry };
       if (res.status === 409 && body.current) return { ok: false, current: body.current };
       if (res.status === 507 && body.refused) return { ok: false, refused: body.refused };
+      if (res.status === 429 && body.error) return { ok: false, refused: body.error, wait: true };
       // Cloudflare's own 413 (over its 100 MB) carries none of Ore's words.
       if (res.status === 413) return { ok: false, refused: body.refused ?? TOO_BIG };
       throw new SyncError(body.error ?? `Ore Sync answered ${res.status}.`, res.status);

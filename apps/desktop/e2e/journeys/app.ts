@@ -718,6 +718,35 @@ journey("undo that fails, quiet step: a rename's failed ⌘Z stays on the histor
   await until("⌘Z again takes it back", async () => (await title()) === AGENTS);
 });
 
+journey("a side pane sliding shut never holds up the next press or key, and leaves nothing behind (D461)", async (page) => {
+  // Long enough that no machine is slow enough to outlast it: only the next press or key ends a slide here.
+  await page.addStyleTag({ content: ":root { --t-4: 60s !important; }" });
+  const moving = () => page.locator("[data-leaving]:visible").count();
+  const hide = page.getByRole("button", { name: "Hide sidebar" });
+  await hide.click();
+  if (!(await moving())) throw new Error("the sidebar went without sliding, so this checks nothing");
+  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByLabel("Link, file path or text").waitFor();
+  if (!(await moving())) throw new Error("the slide was over before the press landed, so this checks nothing");
+  await page.keyboard.press("Escape");
+  // Resting on the button floats the sidebar out; the click docks it where it already is, never from off screen again.
+  await page.getByRole("button", { name: "Show sidebar" }).hover();
+  await page.locator(".sidebar.peek").waitFor();
+  await page.getByRole("button", { name: "Show sidebar" }).click();
+  await page.locator(".app > .sidebar:not(.peek, [data-leaving], [hidden])").waitFor();
+  if ((await page.locator(".app > .sidebar:not([data-leaving])").boundingBox())!.x < 0) throw new Error("the floated sidebar slid in again from off screen");
+  // Closed with the pointer, then ⌘J in the same moment: the key opens the tutor again, not a second close.
+  await page.locator(".tutor-bubble").click();
+  await page.locator(".app > .tutor").waitFor();
+  await page.evaluate(() => {
+    document.querySelector<HTMLElement>('.app > .tutor [aria-label="Close the tutor"]')!.click();
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "j", code: "KeyJ", metaKey: true, bubbles: true, cancelable: true }));
+  });
+  await page.locator(".app > .tutor:not([data-leaving])").waitFor();
+  await page.keyboard.press("Meta+j");
+  await until("the slide's own pieces are gone", async () => (await page.locator("[data-leaving], .morph-sheet, [data-morph]").count()) === 0);
+});
+
 journey("a11y: a row is one control with its actions beside it (axe nested-interactive), and the sidebar is one Tab stop", async (page) => {
   // axe-core (MPL-2.0) runs in the page on the rules a row's shape can break: a button inside a button or an
   // option, and a grid's rows and cells. The whole app under every rule is another pass (keyboard-a11y memo).

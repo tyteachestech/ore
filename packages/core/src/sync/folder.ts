@@ -43,9 +43,9 @@ function onDisk<T>(path: string, operation: () => T): T {
   }
 }
 
-/** Settings, sources, exercises, reviews and skill notes. Ore never removes these, and its deletes leave the folders
- *  standing, empty: one that is gone was moved or lost. */
-const OWN = ["skills.yaml", "items", "cards", "reviews", "skills"];
+/** Settings, sources, exercises, reviews, session times and skill notes. Ore never removes these, and its deletes
+ *  leave the folders standing, empty: one that is gone was moved or lost. */
+const OWN = ["skills.yaml", "items", "cards", "reviews", "sessions", "skills"];
 
 export function folderFiles(lib: Library, known: string[] = []): Files {
   if (lstatSync(join(lib.root, ".ore"), { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error("Check the .ore folder in your library. Ore Sync can’t use a link for its lock.");
@@ -59,6 +59,9 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
   // Asked of a file's own folder and the settings before every read and write, so a pull never makes a lost folder again
   // and its files then pass for deleted, and of all of them before sync looks for deletes.
   const had = new Set(known.map((p) => p.split("/")[0]!));
+  // A file read or written now is known from now on: a first pull that finds the same file here takes it without a write.
+  const seen = new Set(known);
+  const see = (p: string) => (seen.add(p), had.add(p.split("/")[0]!));
   const whole = (tops = OWN) => {
     for (const top of tops) if (OWN.includes(top) && had.has(top) && !existsSync(join(lib.root, top)) && !away(top) && !existsSync(standIn(join(lib.root, top)))) throw new Error(LIBRARY_GONE);
   };
@@ -132,18 +135,20 @@ export function folderFiles(lib: Library, known: string[] = []): Files {
       walk(lib.root, out);
       whole();
       // An offloaded directory hides its children. They did not disappear from the other device.
-      return offloaded.size ? [...new Set([...out, ...known.filter(away)])] : out;
+      return offloaded.size ? [...new Set([...out, ...[...seen].filter(away)])] : out;
     },
     read: async (p) => {
       const full = at(p);
       if (onDisk(p, () => unavailable(p, true))) throw new Away(p);
-      return onDisk(p, () => now(full));
+      const bytes = onDisk(p, () => now(full));
+      if (bytes) see(p);
+      return bytes;
     },
     write: (p, bytes, before) =>
       withLock(paths.lock(lib), () => {
         const full = unchanged(p, before);
         onDisk(p, () => writeAtomic(full, bytes));
-        had.add(p.split("/")[0]!);
+        see(p);
       }),
     remove: (p, before) =>
       withLock(paths.lock(lib), () => {

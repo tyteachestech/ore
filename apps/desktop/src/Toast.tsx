@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { backgroundFailed, callsOut, callsSettled, ore, PHONE, type BackgroundFailure, type BackgroundRetry } from "./ore";
+import { motionMs } from "./glide";
 import { History, ownsUndo, type Step } from "./history";
 import { CHECK, CROSS, Matrix, Sprite } from "./Working";
 import { Hint } from "./Hint";
@@ -49,6 +50,7 @@ export function useToast() {
   const [said, setSaid] = useState("");
   const list = useRef<Toast[]>([]);
   const timers = useRef(new Map<number, number>());
+  const sinking = useRef(new Map<number, Animation>());
   const held = useRef(false);
   const next = useRef(0);
   /** An undo or redo whose write failed: its toast turns into why, and the step stays where it was. */
@@ -63,13 +65,24 @@ export function useToast() {
     setToasts(ts);
   }, []);
   const drop = useCallback((id: number) => commit(list.current.filter((t) => t.id !== id)), [commit]);
+  /** Its time is up: it sinks away as it came, then goes. One he presses goes at once. */
+  const sink = useCallback((id: number) => {
+    const el = document.querySelector<HTMLElement>(`.toast[data-id="${id}"]`);
+    if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches) return drop(id);
+    const away = el.animate({ opacity: 0, translate: "0 12px" }, { duration: motionMs("--t-2", 150), easing: "ease-out", fill: "forwards" });
+    sinking.current.set(id, away);
+    away.onfinish = () => (sinking.current.delete(id), drop(id));
+  }, [drop]);
   const arm = useCallback(
     (t: Toast, ms = life(t)) => {
       clearTimeout(timers.current.get(t.id));
       timers.current.delete(t.id);
-      if (t.kind !== "progress" && !t.stay && !held.current) timers.current.set(t.id, window.setTimeout(() => drop(t.id), ms));
+      // Held, or given new words, while it sank: it comes back up and its time starts over.
+      sinking.current.get(t.id)?.cancel();
+      sinking.current.delete(t.id);
+      if (t.kind !== "progress" && !t.stay && !held.current) timers.current.set(t.id, window.setTimeout(() => sink(t.id), ms));
     },
-    [drop],
+    [sink],
   );
   /** Puts a toast in place of the one `over` picks (by default a long step's still running), or on top. */
   const show = useCallback(
