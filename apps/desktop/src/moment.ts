@@ -13,29 +13,34 @@ export const MOMENT_MOOD = { cut: "proud", won: "laugh", polished: "wink", deep:
 const TONE = { cut: "cut", won: "cut", polished: "cut", deep: "deep", miss: "miss" } as const satisfies Record<Moment["kind"], Moment["tone"]>;
 const moment = (kind: Moment["kind"], m: Omit<Moment, "kind" | "tone">): Moment => ({ ...m, kind, tone: TONE[kind] });
 
-/** A recall that adds this many days of memory is a moment even on a gem already cut: three weeks, a cut gem's worth. */
+/** A recall that adds this many days of memory is a moment even on a gem already cut: three weeks, a cut gem's worth.
+ *  Only across his longest gap yet (D-new-true-endings): in a grown library an on-time review of any old gem adds that much. */
 const DEEP_DAYS = 21;
 const DAY = 86_400_000;
 
-const ago = (ts: string | undefined, now: number): string => {
-  const days = ts ? Math.round((now - Date.parse(ts)) / DAY) : 0;
-  return days >= 2 ? `last seen ${days} days ago` : "";
+/** Whole days since he last saw it; 0 for one he never has. */
+export const daysSince = (history: CardHistory | undefined, now: number): number => {
+  const ts = history?.reviews.at(-1)?.ts;
+  return ts ? Math.floor((now - Date.parse(ts)) / DAY) : 0;
 };
 
-/** `sure`: he said he was sure before the answer showed. `remix`: he answered a new case of it (D66). */
-export function momentFor(history: CardHistory | undefined, rating: 1 | 2 | 3 | 4, o: { sure?: boolean; remix?: boolean; now?: number } = {}): Moment | null {
+/** `longest`: the longest gap he recalled something across earlier this session, which the history of an exercise
+ *  fetched ahead may not have yet. `sure`: he said he was sure before the answer showed. `remix`: he answered a new case of it (D66). */
+export function momentFor(history: CardHistory | undefined, rating: 1 | 2 | 3 | 4, o: { sure?: boolean; remix?: boolean; now?: number; longest?: number } = {}): Moment | null {
   const gem = history?.gem;
   if (!gem) return null;
   const { days, ...after } = gem.after[rating];
   const from: CardGem = { kind: gem.kind, seam: gem.seam, polished: gem.polished };
   const polished = after.kind === "cut" && (after.polished || (!!o.remix && rating >= 3));
   const to: CardGem = { ...after, ...(polished ? { polished: true } : {}) };
-  const seen = ago(history.reviews.at(-1)?.ts, o.now ?? Date.now());
+  const gap = daysSince(history, o.now ?? Date.now());
+  const seen = gap >= 2 ? `last seen ${gap} days ago` : "";
   if (gem.kind === "cut" && to.kind === "dull")
     return moment("miss", { from, to, days: 0, line: "Came loose" });
   if (gem.kind !== "cut" && to.kind === "cut")
     return moment(gem.kind === "dull" ? "won" : "cut", { from, to, days, line: gem.kind === "dull" ? "Won back" : ["Cut", seen].filter(Boolean).join(" · ") });
   if (to.kind === "cut" && polished && !gem.polished) return moment("polished", { from, to, days, line: "Polished" });
-  if (to.kind === "cut" && days >= DEEP_DAYS && seen) return moment("deep", { from, to, days, line: seen[0]!.toUpperCase() + seen.slice(1) });
+  if (to.kind === "cut" && days >= DEEP_DAYS && gap >= 2 && gap > Math.max(history.longest_days, o.longest ?? 0))
+    return moment("deep", { from, to, days, line: `Longest gap yet · ${gap} days` });
   return null;
 }

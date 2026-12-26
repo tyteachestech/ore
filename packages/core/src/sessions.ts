@@ -43,6 +43,9 @@ export interface SessionReceipt {
   /** The longest gap, in whole days, between a card he passed this session and when he last saw it (D177):
    *  the end screen names it, so spacing's delayed gain is something he sees. */
   longest_days?: number;
+  /** That exercise's question, in the words he was asked, so the mole can name it (D-new-true-endings). Absent for a
+   *  figure exercise, whose question means nothing without its picture. */
+  longest_question?: string;
   /** Nothing was left to review when the session ended (D60). A later Undo can revoke daily goal credit. */
   caught_up?: boolean;
   /** Then and now (D248), at most once every four weeks: an exercise he missed or guessed three weeks
@@ -273,8 +276,21 @@ function receipt(lib: Library, now: Date, caughtUp: boolean, id: string | null, 
       }
     }
   }
-  const gaps = kept.flatMap((x) => (x.state_before.reps > 0 && x.state_before.last_review ? [Math.floor((Date.parse(x.ts) - Date.parse(x.state_before.last_review)) / 864e5)] : []));
-  const longest = Math.max(0, ...gaps);
+  let longest = 0, longestOf: (typeof kept)[number] | undefined;
+  for (const x of kept) {
+    if (!(x.state_before.reps > 0 && x.state_before.last_review)) continue;
+    const gap = Math.floor((Date.parse(x.ts) - Date.parse(x.state_before.last_review)) / 864e5);
+    if (gap > longest) (longest = gap), (longestOf = x);
+  }
+  let longestQuestion: string | undefined;
+  if (longestOf) {
+    try {
+      const c = findCard(lib, longestOf.card);
+      if (!c.meta.figure) longestQuestion = longestOf.variant ? findVariant(lib, longestOf.card, longestOf.variant).question : c.question;
+    } catch {
+      // its file is gone since: the gap is still true, with nothing to name
+    }
+  }
   const bySkill = new Map<string, number>();
   for (const x of kept) {
     const skill = skillOf(x.card);
@@ -285,7 +301,7 @@ function receipt(lib: Library, now: Date, caughtUp: boolean, id: string | null, 
   const fed = [...new Set([...kept.map((x) => x.card), ...changed.filter((c) => c.after && (!c.before || (c.before !== "polished" && c.after === "polished"))).map((c) => c.card)])];
   const firsts = new Set(fed.map(skillOf));
   const others = [...new Set(fed.flatMap(skillsOf))].filter((k) => !firsts.has(k)).sort();
-  const r: EndReceipt = { type: "end", id, ts: nextEndingTime(lib, id, now), ...(thenNow ? { then_now: thenNow } : {}), reviews: own.length, kept: kept.length, rescued: rescued.length, cut, ...(grades.some((g) => g !== "cut") ? { grades } : {}), ...(polished.length ? { polished } : {}), ...(depth > 0 ? { depth_days: depth } : {}), ...(extra > 0 ? { depth_extra_days: extra } : {}), ...(longest > 0 ? { longest_days: longest } : {}), ...(keptSkills.length ? { kept_skills: keptSkills } : {}), ...(others.length ? { other_skills: others } : {}), ...(caughtUp ? { caught_up: true } : {}) };
+  const r: EndReceipt = { type: "end", id, ts: nextEndingTime(lib, id, now), ...(thenNow ? { then_now: thenNow } : {}), reviews: own.length, kept: kept.length, rescued: rescued.length, cut, ...(grades.some((g) => g !== "cut") ? { grades } : {}), ...(polished.length ? { polished } : {}), ...(depth > 0 ? { depth_days: depth } : {}), ...(extra > 0 ? { depth_extra_days: extra } : {}), ...(longest > 0 ? { longest_days: longest, ...(longestQuestion ? { longest_question: longestQuestion } : {}) } : {}), ...(keptSkills.length ? { kept_skills: keptSkills } : {}), ...(others.length ? { other_skills: others } : {}), ...(caughtUp ? { caught_up: true } : {}) };
   const ids = openSessionIds(lib);
   appendJsonl(deviceLog(paths.sessionLog(lib, new Date(r.ts))), r);
   if (ids.includes(id)) {

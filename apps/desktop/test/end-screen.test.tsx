@@ -345,10 +345,18 @@ test("the end screen is one emblem over one row of results (D242, D252): the gem
   const back = end([]) as unknown as { session: Record<string, unknown> };
   Object.assign(back.session, { rescued: 2 });
   const b = await mount(back as never);
-  // Memories pulled back in time need a sentence, so they are never a number in the row; this session met the day's goal, so the mole says that.
+  // Memories pulled back in time need a sentence, so they are never a number in the row: the mole says it, on the day the goal is met too (D-new-true-endings).
   expect(b.q('.end-tally [data-rare="rescued"]')).toBe(0);
-  expect(b.body.querySelector(".end-says")!.textContent).toContain("Goal met.");
+  expect(b.body.querySelector(".end-says")!.textContent).toMatch(/2 pulled back|Dug 2 out/);
+  expect(b.q(".says-about")).toBe(0);
   await b.done();
+  // A long gap names its exercise under his words, a fill-in's blank at one length.
+  const gap = end([]) as unknown as { session: Record<string, unknown> };
+  Object.assign(gap.session, { longest_days: 53, longest_question: "A stone is `cut` at __________ days." });
+  const g = await mount(gap as never);
+  expect(g.body.querySelector(".end-says .says-line")!.textContent).toMatch(/^53 days/);
+  expect(g.body.querySelector(".end-says .says-about")!.textContent).toBe("A stone is cut at ____ days.");
+  await g.done();
   // A session of misses has no count to stand anywhere: the mole says why it was worth it (D62).
   const missed = end([]) as unknown as { session: Record<string, unknown> };
   missed.session.kept = 0;
@@ -645,9 +653,25 @@ test("on the full end screen the mole never says a number the row under the ring
   expect(endTiles(gap).map((t) => t.key)).toEqual(["kept", "depth"]);
   expect(endSays(gap)[0]!.text).toBe("18 days gone and you still had it.");
   expect(endSays({ ...base, session: session({ rescued: 2 }) })[0]!.text).toBe("2 pulled back just before you’d have lost them.");
-  // The session that met the day's goal says so in words, whatever else was rare.
-  expect(endSays({ ...gap, closed: true })[0]!.text).toBe("Goal met. You rock.");
-  expect(endSays({ ...base, closed: true, session: session({ rescued: 2 }) })[0]!.text).toBe("Goal met. You rock.");
+  // On the day the goal is met too (D-new-true-endings): "Goal met" stands beside the ring, so he says what it can't.
+  expect(endSays({ ...gap, closed: true })[0]!.text).toBe("18 days gone and you still had it.");
+  expect(endSays({ ...base, closed: true, session: session({ rescued: 2 }) })[0]!.text).toBe("2 pulled back just before you’d have lost them.");
+  // With both true the roll picks which, and how it is said, so a grown library doesn't end every day on one sentence.
+  const firsts = new Set(Array.from({ length: 40 }, (_, i) => endSays({ ...base, closed: true, roll: i / 40, session: session({ longest_days: 18, rescued: 2 }) })[0]!.text));
+  expect(firsts.size).toBe(5);
+  expect([...firsts].every((t) => /18 days|2 /.test(t))).toBe(true);
+  // The exercise he recalled is named with the long gap, and with nothing else.
+  const q = { longest_days: 18, longest_question: "Why space it?" };
+  expect(endSays({ ...base, closed: true, session: session(q) })[0]!.question).toBe("Why space it?");
+  expect(endSays({ ...base, closed: true, session: session({ ...q, longest_days: 3 }) })[0]!.question).toBeUndefined();
+  // More missed than kept: he says so and why it was worth it, never a cheer, and never aloud. A level still leads.
+  const { endMood, endVoice } = await import("../src/end-says");
+  const miss = (n: number) => Array.from({ length: n }, (_, i) => ({ card: `c${i}`, question: "q", answer: "a" }));
+  const hard = { ...base, closed: true, session: session({ kept: 3, missed: miss(10), longest_days: 18, cut: ["ai"] }) };
+  expect(endSays(hard)[0]!.text).toBe("Schist happens. Every miss comes back sooner.");
+  expect([endMood(endSays(hard)[0], hard), endVoice(endSays(hard)[0], hard)]).toEqual(["nod", null]);
+  expect(endSays({ ...hard, ups: [{ skill: "ai", name: "AI", level: 3 }] })[0]!.text).toBe("AI hit level 3.");
+  expect(endSays({ ...hard, session: session({ kept: 5, missed: miss(5) }) })[0]!.text).toBe("Goal met. You rock.");
   // The level leads a long gap.
   expect(endSays({ ...base, ups: [{ skill: "ai", name: "AI", level: 3 }], session: session({ longest_days: 18 }) })[0]!.text).toBe("AI hit level 3.");
   // Then and now is never in the row.

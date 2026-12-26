@@ -34,7 +34,7 @@ import { beforeFlushKept, DRAFT_MS, errorText, focusPicked, missedOf, kept, LIBR
 import { useLate, Working } from "./Working";
 import { Timeline } from "./Timeline";
 import { ExerciseText } from "./ExerciseText";
-import { MOMENT_MOOD, momentFor, type Moment } from "./moment";
+import { daysSince, MOMENT_MOOD, momentFor, type Moment } from "./moment";
 import { Trap } from "./Trap";
 import { waiting } from "./Home";
 import { stampBefore } from "./transcript";
@@ -629,6 +629,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   // A rating waits only for what the marks say now: when they change, it stops waiting.
   useEffect(() => setGuard(undefined), [suggested]);
 
+  /** The longest gap he has recalled something across since Review opened (`momentFor`). */
+  const longest = useRef(0);
   const rate = (rating: number) => {
     if (!card || phase !== "checked" || s.busy) return;
     // D237: his rating is the one recorded (D21), but Good or Easy over a miss, by his own marks, takes a second
@@ -639,13 +641,15 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       if (guard !== rating) guardAt.current = Date.now();
       return void setGuard(rating);
     }
-    const after = momentFor(card.history, rating as 1 | 2 | 3 | 4, { sure: conf === 3, remix: !!card.variant });
+    const after = momentFor(card.history, rating as 1 | 2 | 3 | 4, { sure: conf === 3, remix: !!card.variant, longest: longest.current });
+    const gap = rating > 1 ? daysSince(card.history, Date.now()) : 0;
     const color = entry ? skillOf(entry.skills[0] ?? "").color : undefined;
     void s.rate({
       card, rating, conf, answer, grade: grade ?? read, inHead, cued, retried: tried && answer.trim() !== checks.firstTry.trim(),
       noteSeen: !moment,
       saved: () => {
         tick.rate();
+        longest.current = Math.max(longest.current, gap);
         // An everyday rating leaves a moment still showing to run its time.
         if (after) setMoment({ ...after, n: Date.now(), color });
         drafts.delete(card.id);
@@ -1960,7 +1964,11 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
           <div className="end-emblem" data-glint={(closed && full) || undefined}>
             <span className="review-mole">{up && <Mole bare size={96} mood={mood} />}{up && <Mound />}</span>
             {/* D243, D252: the mole says one line, the rarest true thing or his verdict; the numbers are the row's. */}
-            {speaks && <MoleSays className="end-says" lines={lines} blip={!aloud} />}
+            {speaks && (
+              <MoleSays className="end-says" lines={lines} blip={!aloud}>
+                {lines[0]?.question && <p className="says-about"><ExerciseText text={lines[0].question.replace(/_{4,}/g, "____")} inline /></p>}
+              </MoleSays>
+            )}
             <div className="end-ring" data-staged={!!staged || onStage === -3 || undefined}>
               {ring}
               {away ? <LapCentre min={lap.min} under={under} today={end.turned} /> : cluster}

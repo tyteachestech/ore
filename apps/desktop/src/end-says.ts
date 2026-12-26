@@ -5,8 +5,9 @@ import { depthParts, depthText, longGapText, rescuedWorthSaying, type ReviewProg
 /** One of the end screen's results (D252): a number, what it counts, and for a rare one what kind. */
 export type Tile = { key: "kept" | "depth"; value: string; label: string; hint?: string };
 
-/** A line of the mole's. `rare`: a thing most sessions don't have, which leads and wears its own mark (D247). */
-export type Said = { text: string; hint?: string; verdict?: true; rare?: { kind: "level"; skill: string } | { kind: "then" } | { kind: "long" } | { kind: "rescued" } };
+/** A line of the mole's. `rare`: a thing most sessions don't have, which leads and wears its own mark (D247).
+ *  `question`: the exercise a long gap is about, shown under his words (D-new-true-endings). */
+export type Said = { text: string; hint?: string; question?: string; verdict?: true; rare?: { kind: "level"; skill: string } | { kind: "then" } | { kind: "long" } | { kind: "rescued" } };
 
 /** The skills that reached a new level in this session. Only skills it moved: a level synced in from another
  *  device while it ran isn't this session's. A level counts an exercise in every skill it is filed under, so
@@ -19,6 +20,9 @@ export function levelUps(s: SessionEnd, t: Today, b: ReviewProgress | null): Tod
 /** How many lines a session's end may say (Tyler: "keep it to 2, maybe 3 max"). */
 const SAID_MAX = 3;
 
+/** He missed more than he kept, each exercise by its first answer. */
+const hardDay = (s: SessionEnd) => (s.missed?.length ?? 0) > s.kept;
+
 export const recallLine = (ts: string) => `${weeksAgo(ts)} later, you remembered it.`;
 
 /** What the mole says at a session's end (D243), three lines at most (D247). The full end screen has him say
@@ -29,16 +33,17 @@ export const recallLine = (ts: string) => `${weeksAgo(ts)} later, you remembered
  *  nothing rare the verdict opens, and a session of misses always opens with why it was worth it (D62).
  *  His voice is an old miner's: short, dry, fond of a pun, and only ever what the numbers say, never about the person. */
 export function endSays(o: { session: SessionEnd; today: Today; closed: boolean; short: boolean; ups: { skill?: string; name: string; level: number }[]; minutesLeft: string | null; roll?: number; plain?: boolean; napped?: boolean; row?: boolean }): Said[] {
-  const s = o.session;
+  const s = o.session, roll = o.roll ?? 0;
+  const hard = !!o.row && hardDay(s);
   // His verdict is a corny mining pun (Tyler, 2026-11-13), one of a few per case so it isn't the same every day.
   // `plain`: the quick quiz has no mole, so its one verdict (a session of misses) stays in plain words.
-  const verdict: Said = { verdict: true, text: o.plain && s.kept === 0 ? "Every miss comes back sooner. That’s how they stick." : pick(s.kept === 0 ? PUNS.missed : o.closed ? (o.napped ? PUNS.nappedClosed : PUNS.closed) : o.short ? PUNS.short : o.napped ? PUNS.napped : PUNS.plain, o.roll ?? 0) };
+  const verdict: Said = { verdict: true, text: o.plain && s.kept === 0 ? "Every miss comes back sooner. That’s how they stick." : pick(s.kept === 0 || hard ? PUNS.missed : o.closed ? (o.napped ? PUNS.nappedClosed : PUNS.closed) : o.short ? PUNS.short : o.napped ? PUNS.napped : PUNS.plain, roll) };
   const rare: Said[] = [
     ...o.ups.map((k): Said => ({ text: `${k.name} hit level ${k.level}.`, rare: { kind: "level", skill: k.skill ?? "" } })),
     // Then and now (D248): name the milestone even if the answers stay closed.
     ...(s.then_now ? [{ text: recallLine(s.then_now.then_ts), rare: { kind: "then" } } satisfies Said] : []),
-    ...(longGapText(s) ? [{ text: `${s.longest_days} days gone and you still had it.`, rare: { kind: "long" } } satisfies Said] : []),
-    ...(rescuedWorthSaying(s) ? [{ text: `${s.rescued} pulled back just before you’d have lost ${s.rescued === 1 ? "it" : "them"}.`, rare: { kind: "rescued" } } satisfies Said] : []),
+    ...(longGapText(s) ? [{ text: pick(LONG, (roll * 2) % 1)(s.longest_days!), ...(s.longest_question ? { question: s.longest_question } : {}), rare: { kind: "long" } } satisfies Said] : []),
+    ...(rescuedWorthSaying(s) ? [{ text: pick(RESCUED, (roll * 2) % 1)(s.rescued), rare: { kind: "rescued" } } satisfies Said] : []),
   ];
   const extra = s.depth_extra_days ?? 0;
   const depth: Said[] = (s.depth_days ?? 0) > 0
@@ -47,16 +52,19 @@ export function endSays(o: { session: SessionEnd; today: Today; closed: boolean;
   // `row` (the full end screen, F138): its numbers stand in the row under the ring, so he never says one of them
   // again. He keeps a rare thing the row had no room for, and then and now, which is never a number there.
   if (o.row) {
-    // The session that met the day's goal says so in words. Only two things lead it: a skill's new level, the
-    // rarest thing a session has and small on its line under the ring (Tyler, 2026-11-19: "go" to his saying it
-    // again), and then and now, which points at what stands under the ring.
-    rare.splice(0, rare.length, ...rare.filter((l) => !o.closed || l.rare!.kind === "level" || l.rare!.kind === "then"));
+    // On the day the goal is met too: "Goal met" stands beside the ring, so he says what it can't (D-new-true-endings).
+    // A new level and then and now lead; after them a hard day says so and why it was worth it. Else a long gap or
+    // memories pulled back, and with both true the roll picks which: a grown library has both nearly every day.
+    const lead = rare.filter((l) => l.rare!.kind === "level" || l.rare!.kind === "then");
+    const recalled = hard ? [] : rare.filter((l) => !lead.includes(l));
+    if (roll >= 0.5) recalled.reverse();
+    rare.splice(0, rare.length, ...lead, ...recalled);
     depth.length = 0;
   }
   const common: Said[] = o.minutesLeft ? [{ text: `${o.minutesLeft} min to today’s goal. Your call.` }] : [];
   // The verdict opens unless something rare does; then it is one more everyday line.
   const opens = rare.length && s.kept > 0 ? [] : [verdict];
-  const rest = shuffled(opens.length ? common : [verdict, ...common], o.roll ?? 0);
+  const rest = shuffled(opens.length ? common : [verdict, ...common], roll);
   const lead = [...opens, ...rare].slice(0, SAID_MAX - depth.length);
   return [...lead, ...depth, ...rest].slice(0, SAID_MAX);
 }
@@ -66,10 +74,11 @@ export function endSays(o: { session: SessionEnd; today: Today; closed: boolean;
  *  already startled, so a long gap gets his nod. `still` (Reduce Motion): he holds one pose for as long as the
  *  screen is up, so it is a resting one, never a start, a question or a frown. */
 export function endMood(first: Said | undefined, o: { session: SessionEnd; closed: boolean; napped?: boolean; still?: boolean }): Mood {
-  if (o.still) return o.session.kept === 0 ? "idle" : "happy";
+  const hard = o.session.kept === 0 || (!!first?.verdict && hardDay(o.session));
+  if (o.still) return hard ? "idle" : "happy";
   const rare = first?.rare?.kind;
   if (rare) return rare === "level" ? "cheer" : rare === "then" ? "curious" : rare === "long" ? (o.napped ? "nod" : "surprised") : "proud";
-  if (o.session.kept === 0) return "nod";
+  if (hard) return "nod";
   return o.session.cut?.length || o.closed ? "happy" : "nod";
 }
 
@@ -108,7 +117,14 @@ export const PUNS = {
   nappedClosed: ["Goal met. I supervised.", "Goal met. Slept right through it.", "Goal met. Wake me tomorrow."],
   missed: ["Schist happens. Every miss comes back sooner.", "Rocky one. Every miss comes back sooner."],
 } as const;
-const pick = (xs: readonly string[], roll: number) => xs[Math.min(xs.length - 1, Math.floor(roll * xs.length))]!;
+/** What he says of a long gap and of memories pulled back, one of a few ways each, so the same true thing on two days
+ *  running isn't the same sentence. */
+const LONG = [(n: number) => `${n} days gone and you still had it.`, (n: number) => `${n} days buried and still solid.`, (n: number) => `${n} days down there. Not a scratch.`];
+const RESCUED = [
+  (n: number) => `${n} pulled back just before you’d have lost ${n === 1 ? "it" : "them"}.`,
+  (n: number) => `Dug ${n} out just before ${n === 1 ? "it was" : "they were"} gone.`,
+];
+const pick = <T>(xs: readonly T[], roll: number): T => xs[Math.min(xs.length - 1, Math.floor(roll * xs.length))]!;
 
 /** `xs` in an order picked by `roll` (0 to 1): the same roll, the same order. */
 function shuffled<T>(xs: T[], roll: number): T[] {

@@ -264,12 +264,17 @@ describe("review loop", () => {
     await startSession(lib, day(30));
     await recordReview(lib, a.meta.id, { rating: 3, confidence: 2, now: day(30) }); // 30 days since he last saw it
     await recordReview(lib, b.meta.id, { rating: 1, confidence: 2, now: day(30) }); // a miss is no recall
-    expect((await endSession(lib, day(30))).longest_days).toBe(30);
+    const end = await endSession(lib, day(30));
+    expect(end.longest_days).toBe(30);
+    // The mole names it (D-new-true-endings), in the words he was asked.
+    expect(end.longest_question).toBe(a.question);
     // A session of first answers only has no gap to name.
     const { lib: lib2, a: c } = await setup();
     await startSession(lib2, day(0));
     await recordReview(lib2, c.meta.id, { rating: 3, confidence: 2, now: day(0) });
-    expect((await endSession(lib2, day(0))).longest_days).toBeUndefined();
+    const none = await endSession(lib2, day(0));
+    expect(none.longest_days).toBeUndefined();
+    expect(none.longest_question).toBeUndefined();
   });
 
   test("a miss keeps its relearn pass when the session ends right after it (the goal closed, or Esc then ⌘R)", async () => {

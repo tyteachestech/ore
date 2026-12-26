@@ -3739,6 +3739,10 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 }
 .review-end[data-ending="daily"] .says.end-says::after { left: -5px; top: calc(50% - 4px); bottom: auto; background: var(--bg-raised); border: 0; }
 .review-end[data-ending="daily"] .says-line { color: var(--muted); font: 400 15px/1.4 var(--font); letter-spacing: normal; }
+/* The exercise a long gap is about, under his words: three lines at most, so a long question never pushes the ring down
+   the screen. It holds its place, unseen, until he has said the line. */
+.says-about { margin: 4px 0 2px; font: 400 13px/1.4 var(--font); color: var(--faint); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+.says[data-typing] .says-about { visibility: hidden; }
 .end-summary { grid-area: 2 / 2; text-align: left; overflow-wrap: anywhere; }
 .end-summary h2 { margin: 0; font: 650 24px/1.15 var(--font); letter-spacing: -0.025em; text-wrap: balance; }
 .end-summary p { margin: 7px 0 0; font: 400 15px/1.4 var(--font); color: var(--muted); }
