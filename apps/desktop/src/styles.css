@@ -5250,6 +5250,7 @@ button.ten-seg:focus-visible { outline: 2px solid var(--focus); outline-offset: 
 :root[data-morph] :is(.app > .sidebar:not(.peek), .app > .tutor:not(.float), .mynotes) { z-index: 2; }
 :root[data-morph] :is(.app > .sidebar:not(.peek), .app > .tutor:not(.float)) { background: var(--bg-side); }
 :root[data-morph] .app > .sidebar:not(.peek, [data-leaving]) { position: relative; }
+:root[data-morph] .app > .sidebar[data-leaving] { display: block; }
 :root[data-morph] .app [data-leaving] { position: fixed; z-index: 2; margin: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
   .overlay, .overlay .panel, .review, .main > *, .preq-body, .front-body { transition: none !important; }

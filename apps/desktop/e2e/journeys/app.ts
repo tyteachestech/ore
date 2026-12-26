@@ -719,8 +719,9 @@ journey("undo that fails, quiet step: a rename's failed ⌘Z stays on the histor
 });
 
 journey("a side pane sliding shut never holds up the next press or key, and leaves nothing behind (D-new-everyday-motion)", async (page) => {
-  await page.addStyleTag({ content: ":root { --t-4: 3s !important; }" });
-  const moving = () => page.locator("[data-leaving]").count();
+  // Long enough that no machine is slow enough to outlast it: only the next press or key ends a slide here.
+  await page.addStyleTag({ content: ":root { --t-4: 60s !important; }" });
+  const moving = () => page.locator("[data-leaving]:visible").count();
   const hide = page.getByRole("button", { name: "Hide sidebar" });
   await hide.click();
   if (!(await moving())) throw new Error("the sidebar went without sliding, so this checks nothing");

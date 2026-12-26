@@ -12,9 +12,7 @@ const parts = (el: Element): Element[] => [...el.children].flatMap((c) => (c.mat
 
 function pictureOf(pane: HTMLElement) {
   const el = pane.cloneNode(true) as HTMLElement;
-  el.inert = true;
   el.setAttribute("aria-hidden", "true");
-  el.dataset.leaving = "";
   for (const x of el.querySelectorAll("[id]")) x.removeAttribute("id");
   const tops = [pane, ...pane.querySelectorAll("*")].map((x) => x.scrollTop);
   return { el, scroll: () => [el, ...el.querySelectorAll("*")].forEach((x, i) => tops[i] && (x.scrollTop = tops[i]!)) };
@@ -22,7 +20,8 @@ function pictureOf(pane: HTMLElement) {
 
 /** A side pane opens or closes (the sidebar, the Reader's panel, the tutor): the pane slides in from its edge or off
  *  it, and the page glides to its new width beside it. The change itself lands at once, laid out one time, so a click
- *  or a key while it moves does what it always does. A pane that closed slides away as a picture of itself, inert.
+ *  or a key while it moves does what it always does, and a key ends the slide. The sidebar, only hidden when it
+ *  closes, slides away itself; a pane that is gone does so as a picture of itself. Either is inert.
  *  From the keyboard and under Reduce Motion nothing moves (DESIGN.md "Motion"). */
 export function morph(change: () => void) {
   settle?.();
@@ -30,7 +29,7 @@ export function morph(change: () => void) {
   if (root.hasAttribute("data-keys") || root.classList.contains("phone") || matchMedia("(prefers-reduced-motion: reduce)").matches) return change();
   const page = card();
   const was = page?.getBoundingClientRect();
-  const open = new Map([...document.querySelectorAll<HTMLElement>(PANES)].map((el) => [el, { box: el.getBoundingClientRect(), home: el.parentElement!, picture: pictureOf(el) }]));
+  const open = new Map([...document.querySelectorAll<HTMLElement>(PANES)].map((el) => [el, { box: el.getBoundingClientRect(), home: el.parentElement!, top: el.scrollTop, picture: el.matches(".sidebar") ? null : pictureOf(el) }]));
   /** Floated out by the pointer, the sidebar is already in view where it docks. */
   const floated = !!document.querySelector(".app > .sidebar.peek");
   flushSync(change);
@@ -46,13 +45,23 @@ export function morph(change: () => void) {
   const rest: Keyframe = { opacity: 1, transform: "none" };
 
   for (const el of now) if (!open.has(el) && !(floated && el.matches(".sidebar"))) moves.push(el.animate([away(el, el.getBoundingClientRect()), rest], timing));
-  for (const [el, { box, home, picture }] of open) {
-    if (now.has(el)) continue;
-    home.append(picture.el);
-    Object.assign(picture.el.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` });
-    picture.scroll();
-    moves.push(picture.el.animate([rest, away(el, box)], { ...timing, fill: "forwards" }));
-    undo.push(() => picture.el.remove());
+  for (const [el, { box, home, top, picture }] of open) {
+    if (now.has(el) || (!picture && !el.isConnected)) continue;
+    const leaving = picture?.el ?? el;
+    if (picture) home.append(leaving);
+    leaving.inert = true;
+    leaving.dataset.leaving = "";
+    const place = { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` };
+    Object.assign(leaving.style, place);
+    if (picture) picture.scroll();
+    else leaving.scrollTop = top;
+    moves.push(leaving.animate([rest, away(el, box)], { ...timing, fill: "forwards" }));
+    undo.push(() => {
+      if (picture) return leaving.remove();
+      leaving.inert = false;
+      delete leaving.dataset.leaving;
+      for (const p of Object.keys(place)) leaving.style.removeProperty(p);
+    });
   }
 
   const end = page?.isConnected ? page.getBoundingClientRect() : null;
@@ -74,11 +83,13 @@ export function morph(change: () => void) {
   const done = () => {
     if (settle !== done) return;
     settle = null;
+    removeEventListener("keydown", done, true);
     delete root.dataset.morph;
     for (const m of moves) m.cancel();
     for (const f of undo) f();
   };
   settle = done;
+  addEventListener("keydown", done, true);
   // Pressed again before it lands, the first is settled at once and the next starts from there.
   void Promise.allSettled(moves.map((m) => m.finished)).then(done);
 }
