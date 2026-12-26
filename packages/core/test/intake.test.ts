@@ -5461,13 +5461,13 @@ describe("shapes the live check found", () => {
   test("a site that asks for a moment between pictures gets it once, and every picture is saved", async () => {
     const PNG = Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), Buffer.alloc(200, 1)]);
     const pictures = Array.from({ length: 13 }, (_, i) => `<figure><img src="https://site.example/${i}.png" alt="Picture ${i}"></figure>`).join("");
-    const answer = (after: string | undefined, calls: string[]) => {
+    const answer = (after: string, calls: string[], last = "https://site.example/12.png") => {
       globalThis.fetch = (async (input: string | URL | Request) => {
         const url = String(input instanceof Request ? input.url : input);
-        if (!url.endsWith(".png")) return new Response(page("Many pictures", `<h1>Many pictures</h1>${prose("pictures", 6)}${pictures}`), { headers: { "content-type": HTML } });
+        if (!url.endsWith(".png")) return new Response(page("Many pictures", `<h1>Many pictures</h1>${prose("pictures", 6)}${pictures.replace("https://site.example/12.png", last)}`), { headers: { "content-type": HTML } });
         calls.push(url);
-        if (calls.length <= 6 || calls.length > 12) return new Response(Buffer.concat([PNG, Buffer.from(url)]), { headers: { "content-type": "image/png" } });
-        return new Response("Too Many Requests", { status: 429, headers: { "content-type": "text/plain", ...(after ? { "retry-after": after } : {}) } });
+        if (calls.length <= 6 || calls.length > 12 || url.includes("other")) return new Response(Buffer.concat([PNG, Buffer.from(url)]), { headers: { "content-type": "image/png" } });
+        return new Response("Too Many Requests", { status: 429, headers: { "content-type": "text/plain", "retry-after": after } });
       }) as typeof fetch;
     };
     const calls: string[] = [];
@@ -5476,10 +5476,12 @@ describe("shapes the live check found", () => {
     expect(images(item.body)).toHaveLength(13);
     // Asked no more once it says so: six came, the next six were refused, and the last waits with them.
     expect(calls).toHaveLength(6 + 6 + 7);
-    // One that asks for longer than he would wait keeps its links.
+    // One that asks for longer than he would wait keeps its links, and holds up no other site's pictures.
     calls.length = 0;
-    answer("3600", calls);
-    expect((await addSource(await tempLibrary(), "https://site.example/many")).body).toContain("](https://site.example/12.png)");
+    answer("3600", calls, "https://other.example/12.png");
+    const kept = (await addSource(await tempLibrary(), "https://site.example/many")).body;
+    expect(kept).toContain("](https://site.example/11.png)");
+    expect(kept).not.toContain("other.example");
   });
 
   test("a long page of numbered sections comes in whole, its cross-references with their words", async () => {
