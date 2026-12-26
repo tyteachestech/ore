@@ -146,7 +146,8 @@ describe("reading page", () => {
       lines.forEach((line, i) => {
         const p = document.createElement("p");
         p.innerHTML = line.replace("<>", "<img>").replace("$", '<span class="katex">x</span>');
-        for (const el of [p, ...p.querySelectorAll("img")]) el.getBoundingClientRect = () => ({ top: i * 100 - top, bottom: i * 100 + 100 - top, height: 100 }) as DOMRect;
+        if (line.startsWith("Quoted")) p.innerHTML = `<blockquote><p>${line}</p></blockquote>`;
+        for (const el of [p, ...p.querySelectorAll("img, blockquote, p")]) el.getBoundingClientRect = () => ({ top: i * 100 - top, bottom: i * 100 + 100 - top, height: 100 }) as DOMRect;
         doc.append(p);
       });
       return doc;
@@ -164,6 +165,22 @@ describe("reading page", () => {
     const words = placeAt(scroll, draw(was))!;
     expect(toPlace(scroll, draw(was.slice(1)), words)).toBe(true);
     expect(top).toBe(225);
+    const goes = (from: number, texts: string[]) => {
+      top = from;
+      const place = placeAt(scroll, draw(was))!;
+      top = 0;
+      expect(toPlace(scroll, draw(texts), place)).toBe(true);
+      return top;
+    };
+    // A formula written in after the pictures, with and without a line more above; and one between them.
+    const more = (k: number, line: string) => [...was.slice(0, k), line, ...was.slice(k)];
+    expect([goes(125, more(3, "$")), goes(225, more(3, "$")), goes(125, ["A new line.", ...more(3, "$")]), goes(225, ["A new line.", ...more(3, "$")])]).toEqual([125, 225, 225, 325]);
+    expect([goes(125, ["A new line.", ...more(2, "$")]), goes(225, ["A new line.", ...more(2, "$")])]).toEqual([225, 425]);
+    // One picture fewer: the one left. None: the words after them, never a picture further up.
+    expect(goes(125, ["A new line.", "<>", ...was.slice(0, 1), ...was.slice(2)])).toBe(325);
+    expect(goes(125, ["A new line.", "<>", "Before a <> picture.", ...was.slice(3)])).toBe(300);
+    was[3] = "Quoted after the picture.";
+    expect([goes(125, ["A new line.", ...was]), goes(225, ["A new line.", ...was])]).toEqual([225, 325]);
   });
 
   // Folded text (a chapter's notes, a book's back matter) is on the page with no place: every block of it measures

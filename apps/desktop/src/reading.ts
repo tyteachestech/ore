@@ -219,8 +219,17 @@ export function placeAt(scroll: HTMLElement, doc: HTMLElement): string | null {
   return `${slab?.dataset.slab ? `s${slab.dataset.slab}.${[...slab.querySelectorAll(BLOCKS)].indexOf(b.el)}` : b.index}:${at}${tailFrom(doc, b.el)}`;
 }
 
+/** A block with no words of its own: a picture "!", a formula "^", or neither ".". Null when it has some. */
+function wordless(el: HTMLElement): string | null {
+  const picture = el.tagName === "IMG";
+  const own = ((picture && el.parentElement?.closest(BLOCKS)) || el).cloneNode(true) as HTMLElement;
+  const formulas = own.querySelectorAll(".katex, .katex-error");
+  formulas.forEach((f) => f.remove());
+  return own.textContent.trim() ? null : picture ? "!" : formulas.length ? "^" : ".";
+}
+
 /** What a place says of the text from `el` on: its first letters (to the end of its slab or fold), formulas left out, as
- *  a reimport may write those anew. A picture or a formula has none of its own: "^2" is the second block before them. */
+ *  a reimport may write those anew. A picture or a formula has none of its own: "!2" is the second picture before them. */
 function tailFrom(doc: HTMLElement, el: HTMLElement): string {
   const index = indexText(slabOf(el) ?? el.closest<HTMLElement>("section") ?? doc);
   let from = skeletonOffset(index, el, 0);
@@ -229,8 +238,9 @@ function tailFrom(doc: HTMLElement, el: HTMLElement): string {
   while (index.chars[from] === MATH) from++;
   const blocks = [...blocksIn(doc)];
   const said = index.nodes[index.node[from]!]!.parentElement!.closest<HTMLElement>(BLOCKS);
-  const before = said ? blocks.indexOf(said) - blocks.indexOf(el) : 0;
-  return `${before > 0 ? `^${before}` : ""} ${words}`;
+  const kind = wordless(el);
+  const before = said && kind ? blocks.slice(blocks.indexOf(el), blocks.indexOf(said)).filter((b) => wordless(b) === kind).length : 0;
+  return `${before ? `${kind}${before}` : ""} ${words}`;
 }
 
 /** The block of the text that starts with `words`. */
@@ -243,7 +253,7 @@ function blockSaying(doc: HTMLElement, words: string): HTMLElement | null {
   return nodes[node[i]!]!.parentElement!.closest<HTMLElement>(BLOCKS);
 }
 
-const PLACE = /^(?:s(\d+)\.)?(\d+):([\d.]+)(?:(?:\^(\d+))? (.+))?$/;
+const PLACE = /^(?:s(\d+)\.)?(\d+):([\d.]+)(?:(?:([!^.])(\d+))? (.+))?$/;
 /** The slab a saved place is in, when it says. */
 export const slabOfPlace = (place: string | null | undefined): number | null => {
   const m = place?.match(PLACE);
@@ -253,7 +263,7 @@ export const slabOfPlace = (place: string | null | undefined): number | null => 
 /** `place` with the slab its words are in now: the text may have been read again since it was saved (a reimport),
  *  with longer or shorter slices (`slices`, each slab's Markdown). Of several alike, the nearest to where it was. */
 export function placeIn(place: string | undefined, slices: string[]): string | undefined {
-  const [, slab, , , , words] = place?.match(PLACE) ?? [];
+  const [, slab, , , , , words] = place?.match(PLACE) ?? [];
   if (!slab || !words) return place;
   const says = (md: string | undefined) => !!md && wordMap(md).words.includes(words);
   if (says(slices[+slab])) return place;
@@ -264,7 +274,7 @@ export function placeIn(place: string | undefined, slices: string[]): string | u
 /** Scrolls to a place `placeAt` saved; false when the text has no such block (nothing saved, a shorter text now, its
  *  words gone, or its slab not drawn yet). */
 export function toPlace(scroll: HTMLElement, doc: HTMLElement, place: string): boolean {
-  const [, slab, index, at, before, words] = place.match(PLACE) ?? [];
+  const [, slab, index, at, kind, before, words] = place.match(PLACE) ?? [];
   const box = slab ? doc.querySelector<HTMLElement>(`:scope > [data-slab="${slab}"]`) : doc;
   if (!index) return false;
   const counted = box && blocksIn(box)[+index];
@@ -274,8 +284,12 @@ export function toPlace(scroll: HTMLElement, doc: HTMLElement, place: string): b
   // All of them, else the first: a reimport may mend a word or a note's mark among them.
   const moved = words && (says(words) || says(words.slice(0, 30)));
   if (!moved) return false;
+  if (!kind) return toBlock(scroll, moved, +at!);
+  // Back from the words over what has none, to the picture or formula it was; with none left, the words.
   const blocks = [...blocksIn(slabOf(moved) ?? doc)];
-  const own = before ? blocks[blocks.indexOf(moved) - +before] : moved;
+  const above = blocks.slice(0, blocks.indexOf(moved)).filter((b) => !b.contains(moved)).reverse();
+  const end = above.findIndex((b) => !wordless(b));
+  const own = above.slice(0, end < 0 ? undefined : end).filter((b) => wordless(b) === kind).slice(0, +before!).at(-1);
   return own ? toBlock(scroll, own, +at!) : toBlock(scroll, moved, 0);
 }
 
