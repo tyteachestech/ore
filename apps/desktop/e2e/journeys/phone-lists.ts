@@ -1,10 +1,11 @@
 import { type Page, type Route } from "playwright";
 import { join } from "node:path";
-import { AGENTS, fits44, journey, keyboardUp, PHONE_LIB, phoneSource, phoneWith, press, settled, swipe, tap, TESTING, until, tapFact, phoneTab, skillSheet } from "../harness";
+import { ownClock, atRest, slid, AGENTS, fits44, journey, keyboardUp, PHONE_LIB, phoneSource, phoneWith, press, settled, swipe, tap, TESTING, until, tapFact, phoneTab, skillSheet } from "../harness";
 
 journey("phone: Today still shows progress when the lists load before the goal (F1324)", async (page) => {
-  // A first launch: later ones open on the last numbers Today read.
-  await page.addInitScript("window.__ORE_SLOW = { today: 1800 }; localStorage.removeItem('ore.today')");
+  // A first launch: later ones open on the last numbers Today read. The goal is held until the check is made: 1.8 s
+  // late, it was there first on a slow launch (CI).
+  await page.addInitScript("window.__ORE_SLOW = { today: new Promise((ok) => (window.__GOAL = ok)) }; localStorage.removeItem('ore.today')");
   await page.reload();
   await page.locator(".home").waitFor();
   await page.locator(".phone-opening").waitFor({ state: "detached" });
@@ -12,6 +13,7 @@ journey("phone: Today still shows progress when the lists load before the goal (
   const goal = page.locator(".home-goal");
   await status.or(goal).first().waitFor();
   if (!await status.isVisible()) throw new Error("Today stayed blank after the library loaded");
+  await page.evaluate(() => (window as unknown as { __GOAL: () => void }).__GOAL());
   await goal.waitFor();
   if (await status.isVisible()) throw new Error("Today still says it is opening after the goal arrived");
 }, "phone");
@@ -588,11 +590,37 @@ journey("phone: a double tap on an open picture zooms it, and keeps it open (Pho
   await view.waitFor({ state: "detached" });
 }, "phone");
 
+journey("phone: a slow double tap on an open picture zooms it: the first tap's close waits while a finger is down (F896)", async (page) => {
+  // The second finger down in time and up late: the first tap's close ran under it, its way back stopped by the
+  // finger, so the picture never left and an unseen layer took every touch after.
+  await phoneSource(page, AGENTS);
+  const img = page.locator(".phone-reader .doc img").first();
+  await until("the saved picture loads from the library", () => img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0));
+  await tap(page, img);
+  const view = page.locator(".figure-view");
+  await page.locator(".figure-view.open").waitFor();
+  await atRest(view);
+  await view.evaluate(async (v) => {
+    const send = (type: string) => {
+      const t = { clientX: 195, clientY: 422, target: v, identifier: 1 };
+      v.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), { touches: type === "touchend" ? [] : [t], changedTouches: [t] }));
+    };
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    send("touchstart");
+    send("touchend");
+    await wait(150);
+    send("touchstart");
+    await wait(250);
+    send("touchend");
+  });
+  await until("the double tap zooms in", () => view.locator(".react-transform-component").evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a > 1.5));
+}, "phone");
+
 journey("phone: Today starts the new day at midnight without a reload (F172)", async (page) => {
   // Left open overnight, Home kept yesterday's minutes (and "All caught up" with no Start review) until a reload.
   const late = new Date();
   late.setHours(23, 50, 0, 0);
-  await page.clock.install({ time: late });
+  await ownClock(page, late);
   await page.reload();
   await page.locator(".phone-opening").waitFor({ state: "detached" });
   const ring = page.locator(".home-goal [aria-label$='minutes today']").first();
@@ -826,7 +854,7 @@ journey("phone: a screen he opens slides in from the right and Back slides it aw
   await tap(page, page.locator(".home-read .home-open").first());
   await page.locator(".phone-source .doc").first().waitFor();
   if (String(await pushes(page)) !== "true") throw new Error(`a source opened with a tap did not slide in: ${await pushes(page)}`);
-  await until("the slide has ended", () => page.evaluate(() => !document.querySelector(".phone-full")!.getAnimations().length && !document.querySelector(".phone-shell")!.getAnimations().length));
+  await slid(page);
   // Back: the screen is still there, on its way out, then gone, and Today is back where it was.
   await tap(page, page.locator(".phone-full .phone-back"));
   const leaving = await page.evaluate(() => document.querySelector(".phone-full")?.getAnimations().length ?? 0);
@@ -1211,7 +1239,7 @@ journey("every-control sweep: a control cut by the side of the screen only for a
   // Twice on CI the sweep caught Review in the last frames of its slide over Today and called their buttons cut. Cut
   // for a moment is on its way somewhere; a bug is a control still cut once a slide would have ended. The review
   // journeys fake the clock, which fires the page's own timers early, so the clock is faked here too.
-  await page.clock.install();
+  await ownClock(page);
   await page.reload();
   await page.locator(".phone-app").waitFor();
   const put = (name: string, top: number) => page.evaluate(([name, top]) => {

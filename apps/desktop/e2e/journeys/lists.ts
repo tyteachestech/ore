@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { writeFileSync } from "node:fs";
 import { type Locator, type Page } from "playwright";
-import { AGENTS, answered, BRIDGE, failNext, foundOnScreen, hasCaret, hold, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, oreCalls, pickWithKeys, release, settled, TESTING, textFile, toRead, unhold, until } from "../harness";
+import { AGENTS, answered, atRest, awayAndBack, BRIDGE, failNext, foundOnScreen, hasCaret, hold, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, oreCalls, pickWithKeys, release, settled, TESTING, textFile, toRead, unhold, until } from "../harness";
 
 /** The text of the focused control, or null with focus on <body>. */
 const focusedOn = (page: Page) => page.evaluate(() => (document.activeElement === document.body ? null : (document.activeElement?.textContent ?? "").trim()));
@@ -176,12 +176,13 @@ journey("All sources: a row dragged from a long list he has scrolled down still 
     await page.setViewportSize({ width: size.width, height: 460 });
     await page.getByRole("button", { name: /^All sources/ }).click();
     await page.locator(".row").first().waitFor();
+    // The list first shows the library as it was last read, then the fresh read replaces it, and a row only the old
+    // read had goes: measured before that, the last row had no box (F2247), or the press landed under the last one.
+    await loaded(page);
     const row = page.locator(".row:not(.lesson)").last();
     // Scrolled with the wheel, as he does: a scroll from script is not his, so the list's own putting back of
     // where it was left (a place kept by a journey above, the list still loading) takes it back in WebKit.
     await page.locator(".list").hover();
-    // The list first shows the library as it was last read, then the fresh read replaces it: a row only the
-    // old read had goes, so the last row measured mid-swap can be gone (no box). Wheel on until one holds.
     await until("the list is scrolled to its last row", async () => {
       await page.mouse.wheel(0, 2000);
       const r = await row.boundingBox();
@@ -244,7 +245,7 @@ journey("pinned sources: Move up and a drag put them in his order; ⌘Z takes a 
     // A pinned row says so with a mark beside its title, and only a pinned row does.
     if ((await page.getByRole("img", { name: "Pinned" }).count()) !== 2 || (await page.locator(".row:not(.pinned) .pin-mark").count()) !== 0) throw new Error("a pinned row has no pin mark, or an unpinned one has it");
     await menu(TESTING, "Move up");
-    await loaded(page); // every slowed read has answered: one read before the move would have landed by now
+    await loaded(page, 15_000); // every slowed read has answered (one after the other on a slow machine): one read before the move would have landed by now
     await page.evaluate(() => ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = undefined));
     await until("Move up puts it first", async () => (await pinned()).join("|") === [TESTING, AGENTS].join("|"));
     await page.waitForTimeout(300);
@@ -1654,4 +1655,50 @@ journey("All sources: a source with no picture shows its kind's icon bare, in th
   // Beside a picture it keeps the picture's width, so titles line up (D77.3); in a list with no picture at all it
   // takes only its own, so the title sits beside it.
   if (Math.abs(look.width - (look.picture ?? 28)) > 1) throw new Error(`titles no longer line up: ${JSON.stringify(look)}`);
+});
+
+journey("All sources: scrolled down, he stays where he is when the library is read again (F-new-list-jumps-back)", async (page) => {
+  const made: string[] = [];
+  try {
+    for (let n = 1; n <= 12; n++) made.push(((await ore("add", await textFile(`stay-${n}.md`, `# Stay put ${n}\n\nOne of many.`), "--no-enrich")) as { id: string }).id);
+    await page.reload();
+    await page.setViewportSize({ width: 1280, height: 460 });
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await page.locator(".row").first().waitFor();
+    await loaded(page);
+    const top = () => page.locator(".list").evaluate((el) => Math.round(el.scrollTop));
+    await page.locator(".list").hover();
+    await page.mouse.wheel(0, 400);
+    await atRest(page.locator(".list"));
+    await until("the list is scrolled", async () => (await top()) === 400);
+    // A source renamed elsewhere (the terminal, the iPhone) while he looks.
+    await ore("edit", made[3]!, "--title=Renamed elsewhere");
+    await awayAndBack(page);
+    await page.locator(".row", { hasText: "Renamed elsewhere" }).waitFor({ state: "attached" });
+    await settled(page);
+    if ((await top()) !== 400) throw new Error(`reading the library again took him from 400 px down to ${await top()}`);
+  } finally {
+    for (const id of made) await ore("archive", id).catch(() => {});
+    await page.setViewportSize({ width: 1280, height: 800 });
+  }
+});
+
+journey("sidebar: No skill pressed as Ore opens, before the sources are read, lists them on the tab that holds them (F-new-no-skill-late)", async (page) => {
+  const noSkill = page.locator(".sidebar .side-item", { hasText: "No skill" });
+  const made = (await ore("add", await textFile("unfiled.md", "# An unfiled source\n\nNo skill yet."), "--no-enrich")) as { id: string };
+  try {
+    await ore("status", made.id, "done");
+    await page.reload();
+    await noSkill.waitFor();
+    await loaded(page);
+    await page.addInitScript('window.__ORE_HOLD = { "ls --cached": Array(8).fill("manual"), "ls --all": Array(8).fill("manual") }');
+    await page.reload();
+    await noSkill.click();
+    if (!(await isHeld(page, "ls --cached"))) throw new Error("the sources were already read: this step needs them on their way");
+    await unhold(page, "ls --cached");
+    await unhold(page, "ls --all");
+    await page.locator(".row", { hasText: "An unfiled source" }).waitFor();
+  } finally {
+    await ore("archive", made.id).catch(() => {});
+  }
 });

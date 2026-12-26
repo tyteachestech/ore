@@ -105,10 +105,18 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
   // A skill always opens on its note.
   const [tab, setTabState] = useState<"read" | "note">("note");
   const setTab = (t: "read" | "note") => {
-    // Measured now, while the old tab is still there: a scroll the page has not heard of yet (a jump just made, a slow
-    // machine) must still hold the column tall, or the short list lets the page fall to its top (F2177).
-    fitRail();
+    leaving();
     setTabState(t);
+  };
+  /** Before the tab changes, while the old one is still there: a scroll the page has not heard of yet (a jump just made,
+   *  a slow machine) must still hold the column tall, or the short list lets the page fall to its top (F2177), and still
+   *  be the place the note comes back to (F2186). */
+  const leaving = () => {
+    fitRail();
+    const el = pageRef.current;
+    // A note still on its way leaves the page too short for his place: its top is not where he was.
+    const there = !!el && el.scrollHeight - el.clientHeight >= Number(load(noteScroll) ?? 0);
+    if (!phone && tab === "note" && there && !restoring.current) save(noteScroll, String(Math.round(el.scrollTop)));
   };
   /** True while the saved place is being put back: those scrolls aren't his. */
   const restoring = useRef(false);
@@ -225,7 +233,7 @@ export function SkillPage({ skill, view, sources, search, targets, blocked, onOp
     // A search belongs to the list it was typed over.
     if (v !== cur) (search.set(""), setSearching(false));
     if (v === "note") return void setTab("note");
-    fitRail(); // as in setTab (F2177)
+    leaving(); // as in setTab
     setTabState("read");
     // From the note, the list takes the keys: the note is leaving the page, and focus in it would fall to the window
     // (in WebKit a click gives the row he clicked no focus) (F2182).

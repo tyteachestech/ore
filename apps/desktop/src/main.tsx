@@ -39,13 +39,17 @@ const startOver = () => {
   location.reload();
 };
 
+// The same page serves the quick quiz window (D76). Said on the page itself, for its see-through ground: asked of what the
+// page holds (`:has(.quick)`), it was worked out again as a long list's rows came in (F-new-look-slow-lists).
+const quiz = !PHONE && getCurrentWindow().label === "quiz";
+document.documentElement.classList.toggle("quiz-window", quiz);
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <PopoverSurface />
     <HintProvider>
-      {/* The same page serves the quick quiz window (D76). */}
       <Boundary what="Ore" action={PHONE ? "Back to Today" : "Reload"} onBack={startOver}>
-        {PHONE ? <PhoneApp /> : getCurrentWindow().label === "quiz" ? <QuickQuiz /> : <App />}
+        {PHONE ? <PhoneApp /> : quiz ? <QuickQuiz /> : <App />}
       </Boundary>
     </HintProvider>
   </StrictMode>,

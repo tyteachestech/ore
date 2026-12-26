@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { readFileSync } from "node:fs";
 import { type Locator, type Page } from "playwright";
 import { $ } from "bun";
-import { AGENTS, doubleTap, askFieldIsPlain, fits44, itemFile, journey, keyboardUp, layout, longPassages, macChanges, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press as hold, slid, swipe, tap, TESTING, until, phoneTab, skillSheet } from "../harness";
+import { atRest, AGENTS, doubleTap, askFieldIsPlain, fits44, itemFile, journey, keyboardUp, layout, longPassages, macChanges, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press as hold, slid, swipe, tap, TESTING, until, phoneTab, skillSheet } from "../harness";
 
 // iPhone sizes, not the Mac's (Tyler 2026-11-13, option A): list titles 17 pt, every tap 44 pt, the bar's buttons round.
 journey("phone: Finish comes straight after a source's text, with the room for the bars under it (F88)", async (page) => {
@@ -382,7 +382,7 @@ journey("phone: closing Add during a batch keeps progress, reports unreadable fi
   // Finish in the same turn as the release, before the sheet has finished sliding offscreen.
   await page.emulateMedia({ reducedMotion: "no-preference" });
   const sheet = page.locator(".add-link");
-  await until("Add is in place for a swipe", () => sheet.evaluate((el) => !el.getAnimations().some((a) => a.playState === "running")));
+  await atRest(sheet);
   const header = (await sheet.locator("header").boundingBox())!;
   await sheet.evaluate((el) => el.addEventListener("touchend", () => {
     if ((el as HTMLElement).dataset.going) (window as Pick).failPick!();
@@ -651,7 +651,7 @@ journey("phone: a bottom sheet covers the reader's bar, the pill and a toast", a
   await phoneSource(page, TESTING);
   const check = async (what: string) => {
     // The sheet rises for 300ms (D331): a fixed wait of the same length can sample it still moving under load (it did on #475).
-    await until("the sheet has risen", () => page.evaluate(() => ![...document.querySelectorAll('[role="dialog"].sheet, [role="dialog"].review-pick, .overlay')].some((el) => el.getAnimations().some((x) => x.playState === "running"))));
+    await atRest(page.locator('[role="dialog"].sheet, [role="dialog"].review-pick, .overlay'));
     const covered = await coveredRows(page);
     if (covered.length) throw new Error(`${what}: rows under something else: ${covered.join("; ")}`);
   };

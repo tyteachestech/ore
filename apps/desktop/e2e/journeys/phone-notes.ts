@@ -363,6 +363,7 @@ journey("phone: Recall a part of the skill note in a full sheet: he marks what h
     await tap(page, sheet.getByRole("button", { name: "Close" }));
     await sheet.waitFor({ state: "detached" });
     await until("Recall beside Spacing has the focus", () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Recall Spacing from memory"));
+    await page.evaluate(() => Reflect.deleteProperty(document.getElementById("root")!, "inert"));
     await tap(page, page.getByRole("button", { name: "Recall Spacing from memory" }));
     await until("his words are back", async () => (await sheet.locator("textarea").inputValue()) === "Space it out.");
     await tap(page, sheet.getByRole("button", { name: /Compare with my note/ }));

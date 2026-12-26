@@ -386,8 +386,9 @@ export async function run<T>(args: string[], input: string | null): Promise<T> {
     return out;
   } finally {
     // Delay the answer, even a refusal, outside the exclusive write (a user can leave before it lands).
-    const slow = import.meta.env.DEV && (globalThis as { __ORE_SLOW?: Record<string, number> }).__ORE_SLOW?.[args[0]!];
-    if (slow) await new Promise((ok) => setTimeout(ok, slow));
+    // By some ms, or until a promise a test holds is kept.
+    const slow = import.meta.env.DEV && (globalThis as { __ORE_SLOW?: Record<string, number | Promise<void>> }).__ORE_SLOW?.[args[0]!];
+    if (slow) await (typeof slow === "number" ? new Promise((ok) => setTimeout(ok, slow)) : slow);
     // What this command wrote is in the folder before it answers, a refusal too (fs.ts `landed`).
     await landed(mark);
     void saved().finally(() => w.__ORE_PENDING!--);

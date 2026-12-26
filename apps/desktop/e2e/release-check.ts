@@ -45,6 +45,8 @@ let bridge: ReturnType<typeof Bun.spawn> | undefined;
 let server: ReturnType<typeof Bun.serve> | undefined;
 let browser: Browser | undefined;
 let at = "the start";
+/** The page is being sent away: what it was reading is cut. */
+let leaving = false;
 let shown: (() => Promise<string>) | undefined; // the screen the walk is on, so a timeout says where
 try {
   lib = mkdtempSync(join(tmpdir(), "ore-release-"));
@@ -84,7 +86,7 @@ try {
   page.on("pageerror", (e) => problems.push(`page error: ${e.message}`));
   page.on("requestfailed", (r) => {
     // With the step and, for an `ore` call, its words (F2270): a cut-off call names what cut it.
-    if (!ours(r.url())) return;
+    if (!ours(r.url()) || (leaving && /cancel/.test(r.failure()?.errorText ?? ""))) return;
     let call = "";
     try {
       if (r.url().endsWith("/ore")) call = ` (ore ${(JSON.parse(r.postData() ?? "{}").args ?? []).slice(0, 2).join(" ")})`;
@@ -133,9 +135,11 @@ try {
   at = "a scan's Original";
   const scan = join(import.meta.dir, "../../../packages/core/test/fixtures/intake/files/laplace-scan-pages19-20.pdf");
   const added = (await (await fetch(`${bridgeOrigin}/ore`, { method: "POST", body: JSON.stringify({ args: ["add", scan, "--no-enrich"] }) })).json()) as { title: string };
-  // Nothing in flight as the page reloads, or the cut-off call reads as a failed load.
+  // A read the page begins as it is sent away is cut, and is no failed load (F2270).
   await page.waitForFunction(() => !(window as unknown as { __ORE_PENDING?: number }).__ORE_PENDING);
+  leaving = true;
   await page.goto(`${origin}/`);
+  leaving = false;
   await page.locator(".side-item").first().waitFor();
   await page.getByRole("button", { name: /^All sources/ }).click();
   await page.locator(".row", { hasText: added.title.slice(0, 30) }).first().click();
