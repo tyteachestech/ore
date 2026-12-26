@@ -116,9 +116,11 @@ test("⌘K lists a source once for its matches in the text, so one with many nev
     expect(rows()).toHaveLength(44);
     await press("ArrowRight");
     expect(rows()).toHaveLength(20);
-    // A key the input method is still using is not the list's.
-    await act(async () => void input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", isComposing: true, bubbles: true, cancelable: true })));
-    expect(rows()).toHaveLength(20);
+    // Not the list's: a key the input method is still using, or one held to run the caret to the end.
+    for (const held of [{ isComposing: true }, { repeat: true }]) {
+      await act(async () => void input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", ...held, bubbles: true, cancelable: true })));
+      expect(rows()).toHaveLength(20);
+    }
     await press("ArrowRight");
     await press("ArrowDown");
     await press("Enter");

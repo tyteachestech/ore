@@ -331,18 +331,17 @@ export class LibraryIndex {
     };
     const match = terms.map((t) => (spacedOut(t) ? ask(t) : /[+#]$/.test(t) ? `"${t.replace(/[+#]+$/, "")}"` : `"${t}"*`)).join(" ");
     const spelled = literal.map((t) => new RegExp(`(?<![\\p{L}\\p{N}_])${t.replace(/\+/g, "\\+")}(?![+#])`, "iu"));
-    // The body is read only to check a spelled-out term or cut a snippet around an unspaced word. A snippet
+    // The body is read only to check a spelled-out term, or, of a match kept, to cut a snippet around an unspaced word. A snippet
     // costs about a millisecond on a long source, so only the matches kept get one, and by source only the
     // best SNIPPETS: a list's search of a common word ("a", every source) took a second for 877 of them.
-    const needBody = spelled.length > 0 || unspaced.length > 0;
     const capped = !spelled.length && !bySource && !within && !without?.length && !fold && !only;
     // A hit in the title counts five times one in the body (bm25 weights by column). Archived sources,
     // unsaved Feed previews and everything in them stay out.
     const rows = this.db
-      .query<Omit<SearchHit, "snippet"> & { id: number; body?: string; annotation: string | null }, [string, string, number]>(
-        `select rowid as id, kind, ref, item, title${needBody ? ", body" : ""}, case when kind = 'card' then (select annotation from cards where cards.id = fts.ref) end as annotation from fts where fts match ? and (item is null or item not in (select id from sources where indexed = 1 and (archived = 1 or preview = 1))) order by (kind = 'item' and title = ? collate nocase) desc, bm25(fts, 0, 0, 0, 5, 1, 1) limit ?`,
+      .query<Omit<SearchHit, "snippet"> & { id: number; body?: string; annotation: string | null }, (string | number)[]>(
+        `select rowid as id, kind, ref, item, title${spelled.length ? ", body" : ""}, case when kind = 'card' then (select annotation from cards where cards.id = fts.ref) end as annotation from fts where fts match ?${only ? " and item = ?" : ""} and (item is null or item not in (select id from sources where indexed = 1 and (archived = 1 or preview = 1))) order by (kind = 'item' and title = ? collate nocase) desc, bm25(fts, 0, 0, 0, 5, 1, 1) limit ?`,
       )
-      .all(match, query.trim().normalize("NFC"), capped ? limit : -1);
+      .all(match, ...(only ? [only] : []), query.trim().normalize("NFC"), capped ? limit : -1);
     const seen = new Set<string>();
     // Each source's places, by kind and id: a copied folder has every one of them twice.
     const places = new Map<string, Set<string>>();
@@ -352,7 +351,6 @@ export class LibraryIndex {
       .filter((r) => !r.item || !without?.includes(r.item))
       .filter((r) => spelled.every((re) => re.test(r.title) || re.test(r.body!)))
       .filter((r) => !(bySource || within) || (r.item !== null && !seen.has(r.item) && !!seen.add(r.item)))
-      .filter((r) => !only || r.item === only)
       .filter((r) => {
         if (!fold || !r.item) return true;
         const of = places.get(r.item);
@@ -381,8 +379,9 @@ export class LibraryIndex {
     // A copied source folder has a row of its own under the same id: one that reads the same is not listed again
     // (it still takes one of the `limit` places).
     const listed = new Set<string>();
-    return kept.map(({ id, body, annotation, ...hit }) => {
-      const snippet = (unspaced.length ? around(body!, unspaced[0]!) : undefined) ?? snips.get(id) ?? "";
+    const bodyOf = (id: number) => this.db.query<{ body: string }, [number]>("select body from fts where rowid = ?").get(id)!.body;
+    return kept.map(({ id, body: _, annotation, ...hit }) => {
+      const snippet = (unspaced.length ? around(bodyOf(id), unspaced[0]!) : undefined) ?? snips.get(id) ?? "";
       const matches = hit.item ? places.get(hit.item)?.size : undefined;
       return { ...hit, snippet, ...(annotation && { annotation }), ...(matches && { matches }) };
     }).filter((h) => {

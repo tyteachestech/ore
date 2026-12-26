@@ -339,6 +339,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
         (rows) => {
           if (!live) return;
           setMatches(toHits(rows));
+          setUnfolded(new Set());
           setError(null);
         },
         (e) => {
@@ -431,7 +432,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
           <span className={`palette-hit${under ? " under" : ""}`}>
             {PHONE && h.what && <small className="palette-kind">{h.what}</small>}
             {!under && <span className="title"><Marked text={h.title} query={query} />{!PHONE && h.what && ` · ${h.what.toLowerCase()}`}</span>}
-            {text && <span className="sub" dir="auto">{under && !PHONE && h.what && `${h.what} · `}{snippet(text, query)}</span>}
+            {text && <span className="sub" dir="auto">{under && !PHONE && h.what && <bdi>{h.what} · </bdi>}{snippet(text, query)}</span>}
             {detail && <span className="palette-detail">{detail}</span>}
           </span>
         </>
@@ -452,6 +453,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
         const others = toHits(await ore<SearchHit[]>("search", opt("query", query), opt("only", id), "--limit", "500"));
         if (inputRef.current?.value !== q) return;
         setMatches((m) => [...(m ?? []), ...others.filter((o) => !m?.some((h) => h.key === o.key))]);
+        setError(null);
       } catch (e) {
         if (inputRef.current?.value === q) setError(`Couldn’t search the text: ${errorText(e)}`);
         return;
@@ -679,7 +681,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
             e.stopPropagation();
             setNumbers(false);
             pick(n);
-          } else if (!PHONE && matching && e.key === "ArrowRight" && !e.nativeEvent.isComposing && e.keyCode !== 229 && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && inputRef.current!.selectionStart === q.length && !RTL_END.test(q)) {
+          } else if (!PHONE && matching && e.key === "ArrowRight" && !e.repeat && !e.nativeEvent.isComposing && e.keyCode !== 229 && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && inputRef.current!.selectionStart === q.length && !RTL_END.test(q)) {
             // Once the caret is past his last word, where → does nothing else. ← stays the caret's, to go back into it.
             e.preventDefault();
             void fold(matching);
