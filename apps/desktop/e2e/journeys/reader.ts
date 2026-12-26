@@ -312,8 +312,11 @@ journey("reader: after a jump or a long scroll a chip goes back to where he was,
   // A long scroll in one move is a trip too; scrolling back himself ends it. It is a move of its own once the page has
   // heard no scroll for a while: counted from here, a return heard late ran into it.
   await page.evaluate(() => new Promise<void>((quiet) => {
-    let t = setTimeout(quiet, 500);
-    document.querySelector(".reader-scroll")!.addEventListener("scroll", () => (clearTimeout(t), (t = setTimeout(quiet, 500))));
+    const pane = document.querySelector(".reader-scroll")!;
+    const heard = () => (clearTimeout(t), (t = setTimeout(done, 500)));
+    const done = () => (pane.removeEventListener("scroll", heard), quiet());
+    let t = setTimeout(done, 500);
+    pane.addEventListener("scroll", heard);
   }));
   await page.mouse.move(420, 300);
   await page.mouse.wheel(0, 6000);
@@ -1206,10 +1209,10 @@ async function picturesComeLate(page: Page, title: string, count: number, pictur
       await passage(n).evaluate((p) => {
         const pane = document.querySelector<HTMLElement>(".reader-scroll")!;
         const box = (p.closest(".slab.away") ?? p).getBoundingClientRect(); // parked: its slab first
-        // Heard, not only made: until then the Reader still holds the place before it. (No scroll at all when he is there.)
-        const heard = new Promise<void>((done) => (pane.addEventListener("scroll", () => done(), { once: true }), setTimeout(done, 2000)));
+        const from = pane.scrollTop;
         pane.scrollTop += box.top - pane.getBoundingClientRect().top - 20;
-        return heard;
+        // Heard, not only made: until then the Reader still holds the place before it.
+        if (pane.scrollTop !== from) return new Promise<void>((heard) => pane.addEventListener("scroll", () => heard(), { once: true }));
       });
       await page.waitForTimeout(400);
     }
