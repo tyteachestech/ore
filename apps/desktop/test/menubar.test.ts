@@ -36,6 +36,11 @@ describe("menu bar", () => {
     expect(row("review").enabled).toBe(true);
   });
 
+  test("Window ▸ Open Ore is there to bring the window back after ⌘W, wherever he is (F1397)", () => {
+    const window = menuSpec(keymap, { reader: false, review: false }).find((m) => m.role === "window")!;
+    expect(window.items.at(-1)).toEqual({ predef: "main" });
+  });
+
   // The real menu bar read "Copy link to original" beside "Copy Path", and "Find: filter sources, or search the
   // open source": the keymap's labels are written for the shortcuts sheet (F756).
   test("every menu item is worded as a Mac menu item: title case, no explanation after a colon or in brackets", () => {
