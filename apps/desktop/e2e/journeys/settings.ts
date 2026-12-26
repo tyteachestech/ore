@@ -521,7 +521,7 @@ journey("Settings: a Model menu opened before the models have come keeps the key
     await settings.getByRole("tab", { name: "AI" }).click();
     const model = settings.getByRole("button", { name: "Model", exact: true });
     // Pressed a moment long, as every press is on a busy machine: letting go where he pressed never picks the row that
-    // came up under the pointer, which shut the menu at once (F-new-menu-long-press).
+    // came up under the pointer, which shut the menu at once (F2378).
     await model.click({ delay: 400 });
     const menu = page.getByRole("menu");
     await menu.waitFor();

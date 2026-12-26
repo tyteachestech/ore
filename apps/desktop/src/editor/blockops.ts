@@ -245,7 +245,7 @@ export function turnInto(state: EditorState, b: Block, kind: Kind): Transaction 
 }
 
 /** Words selected in the block stay selected in what it becomes, as in Notion, so the key typed next replaces them:
- *  the caret went to the block's start (F-new-phone-turn-into-caret). */
+ *  the caret went to the block's start (F2376). */
 function keepWords(state: EditorState, tr: Transaction) {
   const s = state.selection;
   if (!(s instanceof TextSelection) || s.empty || !s.$from.sameParent(s.$to) || !s.$from.parent.isTextblock) return;

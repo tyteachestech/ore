@@ -114,7 +114,7 @@ describe("block actions (⋮⋮ handle)", () => {
     expect(await act("Top\n\n- One\n", "Top", (v, b) => ops.turnInto(v.state, b, "bullet"))).toBe("- Top\n- One\n");
   });
 
-  test("turn into keeps the words selected in the block selected, so the key typed next replaces them (F-new-phone-turn-into-caret)", async () => {
+  test("turn into keeps the words selected in the block selected, so the key typed next replaces them (F2376)", async () => {
     // The caret went to the block's start: with "line" selected and Heading 2 picked, a Z typed next read "ZFirst line.".
     for (const [start, word, kind] of [["First", "line", "h2"], ["Pear", "Pea", "h2"], ["First", "First", "todo"], ["Apple", "ppl", "text"], ["Last", "line", "quote"]] as const) for (const byKeys of [false, true]) {
       let got = "";

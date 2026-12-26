@@ -1373,7 +1373,7 @@ journey("phone: at the largest text a skill's Questions tabs hold their names on
   await page.evaluate(() => document.documentElement.style.setProperty("--type", "1"));
 }, "phone");
 
-journey("phone: a skill's name being renamed keeps its size and place (F-new-phone-skill-rename-size)", async (page) => {
+journey("phone: a skill's name being renamed keeps its size and place (F2375)", async (page) => {
   // The phone's 16 px floor for fields (no zoom on focus) shrank the 34 px name to 16 as he renamed it.
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));

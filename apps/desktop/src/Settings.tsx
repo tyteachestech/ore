@@ -1232,7 +1232,7 @@ function SelectMenu({ label, value, options, disabled, onChange }: { label: stri
   const button = useRef<HTMLButtonElement>(null);
   /** When it opened: the pointer-up of the click that opened it lands on the row moved under the pointer,
    *  and Radix picks a row on a pointer-up it never saw go down, so a quick click would pick the current choice.
-   *  So does a slower one let go where it was pressed, as every click is on a busy machine (F-new-menu-long-press). */
+   *  So does a slower one let go where it was pressed, as every click is on a busy machine (F2378). */
   const opened = useRef(0);
   const pressed = useRef({ x: 0, y: 0 });
   const open = (o: boolean) => {
