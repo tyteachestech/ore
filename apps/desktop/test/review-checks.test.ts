@@ -66,6 +66,14 @@ test("a typo without a grader goes straight to comparison, without a verdict or 
   expect(await checks.fact({ ...fact, typed: "m/a", expected: "m*a" })).toMatchObject({ retry: true, fresh: true });
 });
 
+test("a sentence with code in it is read by the grader; code alone must match as written", async () => {
+  const checks = reviewChecks(() => {});
+  const tuple = { ...fact, typed: "('North')", expected: "`('North',)` or just `'North',`: the comma after the value makes it a tuple, and parentheses alone would not." };
+  expect(await checks.fact(tuple, async () => grade(1))).toMatchObject({ retry: false, read: { rating: 1 } });
+  expect(await checks.fact({ ...fact, typed: "zip(table)", expected: "`list(zip(*table))`" }, async () => grade(3))).toMatchObject({ read: null });
+  expect(await checks.fact({ ...fact, typed: "sum(items)", expected: "for name, price in items: total = total + price" }, async () => grade(3))).toMatchObject({ read: null });
+});
+
 test("a manual reveal cancels the outstanding check and an ungraded answer stays his to judge", async () => {
   const checks = reviewChecks(() => {}, 15);
   const a = waiting();

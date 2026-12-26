@@ -3863,10 +3863,10 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 
 /* A level earned in this session turns on the miner's lamp. A static pool of
    light also works with Reduce Motion. The mole names the skill and level. */
-[data-ending="spotlight"] .end-emblem {
-  background: radial-gradient(ellipse 50% 68% at 50% 26%, color-mix(in srgb, var(--c-orange) 22%, transparent), transparent);
+[data-ending="spotlight"] .end-emblem::before {
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--c-orange) 33%, transparent) 1px, transparent 1.5px), radial-gradient(ellipse 60% 60% at 50% 35%, color-mix(in srgb, var(--c-orange) 30%, transparent), transparent);
+  background-size: 9px 9px, 100% 100%;
 }
-[data-ending="spotlight"] .end-emblem::before { background-image: radial-gradient(circle, color-mix(in srgb, var(--c-orange) 33%, transparent) 1px, transparent 1.5px); }
 [data-ending="spotlight"] .end-ring > .review-cut { scale: 0.78; }
 [data-ending="spotlight"] .end-lap-n .dot-number { width: auto; max-width: 132px; height: 46px; }
 [data-ending="spotlight"] .end-stage-mid { scale: 0.8; }
@@ -3931,6 +3931,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
   .phone :is(.home-skill, .home-read, .pick-row, .phone-sources li button):hover:not(:active) { background: transparent; }
   .phone .quiz-sure button:hover { background: none; color: var(--muted); }
   .phone .front-head:hover:not(:active) { color: var(--muted); }
+  .phone :is(.quiz-ghost, .quiz-close):hover:not(:active, :focus-visible, .then-now *) { background: none; color: var(--muted); }
 }
 .doc-empty { color: var(--muted); margin: 24px 0; }
 /* A source this device is still filling in (D227): what it is doing, how far, and the toast's bar under it. */
