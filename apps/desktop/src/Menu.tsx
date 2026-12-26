@@ -2,6 +2,7 @@ import { CaretLeft, CaretRight, DotsThree, Tick } from "./icons";
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { Hint } from "./Hint";
 import { more } from "./more";
 import { keepKeysIn } from "./keys";
@@ -311,7 +312,7 @@ export const askFirst = (a: MenuAction, sure: string): MenuAction => (PHONE ? { 
  *  action sheets): the actions as 44pt rows, each with its icon as in the Mac's menus (menu-icons.ts), and a submenu ("Skills") swaps into the same sheet behind a
  *  back row, the sheet's height easing between the two, instead of a menu over a menu. Shortcuts stay off
  *  it. A pick closes the sheet and runs; a `keep` tick stays. Swipe down, a tap outside or Esc closes it. */
-function ActionSheet({ label, actions, className, icon, open: controlled, onOpenChange, onPointerDown, keepFocus }: { label: string; actions: Actions; className: string; icon?: ReactNode; open?: boolean; onOpenChange?: (open: boolean) => void; onPointerDown?: (e: PointerEvent<HTMLButtonElement>) => void; keepFocus?: boolean }) {
+export function ActionSheet({ label, actions, className, icon, open: controlled, onOpenChange, onPointerDown, keepFocus }: { label: string; actions: Actions; className: string; icon?: ReactNode; open?: boolean; onOpenChange?: (open: boolean) => void; onPointerDown?: (e: PointerEvent<HTMLButtonElement>) => void; keepFocus?: boolean }) {
   const [own, setOwn] = useState(false);
   const open = controlled ?? own;
   // The press that opens it keeps focus where it is (a note's text under the keyboard bar), as Radix's
@@ -392,8 +393,10 @@ function ActionSheet({ label, actions, className, icon, open: controlled, onOpen
     if (a.sub) return setStepId(a.id);
     if (a.keep) return a.run();
     picked.current = true;
-    close();
-    setTimeout(a.run, 0);
+    // Closed first, so focus is back before it runs, and within the tap: on a timer, a ⌘Z pressed next took back the
+    // change before this one (F2433), and iOS raises no keyboard for a field focused after the tap is over.
+    flushSync(close);
+    a.run();
   };
   return (
     <>

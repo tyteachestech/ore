@@ -171,7 +171,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
     ).finally(() => setChecking((s) => (s.delete(i), new Set(s))));
   };
   useEffect(() => {
-    if (qi < 0 || !isChecked || !q?.points?.length || q.check || checking.has(qi)) return;
+    if (qi < 0 || !isChecked || !q?.points?.length || q.check || q.after === "no idea" || checking.has(qi)) return;
     runCheck(qi);
   }, [qi, isChecked, q?.points, q?.check]);
 
@@ -181,13 +181,15 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
     runCheck(qi);
   };
 
+  // No idea covers nothing, so there is nothing to ask the AI (F2315).
+  const noIdea = q?.after === "no idea";
+  const cov = useMemo(() => q?.check?.covered ?? (noIdea ? q?.points?.map(() => false) : undefined), [q?.points, q?.check?.covered, noIdea]);
   // Passages for the checked question: missed points first once the marks are in (D54, D55).
   const order = useMemo(() => {
     if (!q?.points) return [];
     const idx = q.points.map((_, i) => i);
-    const cov = q.check?.covered;
     return cov ? [...idx.filter((i) => !cov[i]), ...idx.filter((i) => cov[i])] : idx;
-  }, [q?.points, q?.check?.covered]);
+  }, [q?.points, cov]);
   const passages = useMemo(() => {
     const byStart = new Map<number, { e: Evidence; points: Set<number> }>();
     for (const i of order) for (const e of q!.points![i]!.evidence) {
@@ -486,7 +488,6 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
   });
 
   const segments = [0, ...shown.map((_, k) => k + 1)].map((s) => (s < step || (s === step && isChecked) ? "done" : s === step ? "now" : ""));
-  const cov = q?.check?.covered;
   const got = cov?.filter(Boolean).length ?? 0;
   const verdict = !cov ? null : got === cov.length ? "yes" : got > 0 ? "part" : "no";
   // The AI step failed (its error shows below): stop saying it is still working.
@@ -633,12 +634,14 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
                   const current = passages[at]?.points.has(i);
                   return (
                     <li key={i} className={`${mark === false ? "missed" : mark ? "got" : ""}${current ? " on" : ""}`}>
-                      {cov ? (
+                      {q.check ? (
                         <Hint text={mark ? "Mark as missed" : "Mark as got"}>
                           <button className="quiz-mark" aria-pressed={mark} aria-label={mark ? `Got: ${p.text}. Mark as missed` : `Missed: ${p.text}. Mark as got`} disabled={marking} onClick={() => void flip(i)}>
                             {mark ? <Check size={14} weight="bold" /> : <Circle size={14} weight="bold" />}
                           </button>
                         </Hint>
+                      ) : cov ? (
+                        <span className="quiz-mark" role="img" aria-label="Missed"><Circle size={14} weight="bold" /></span>
                       ) : (
                         <span className="quiz-mark wait" aria-hidden="true" />
                       )}

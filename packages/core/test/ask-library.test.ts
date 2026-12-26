@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { addHighlight } from "../src/annotations.ts";
 import { notesPath, skillNotesPath } from "../src/notes.ts";
 import { addSkill } from "../src/skills.ts";
+import { BACK_START, FRONT_END } from "../src/ingest/front-matter.ts";
 import { askLibrary, NOT_FOUND, queryTerms, retrieve, splitPassages } from "../src/ai/ask.ts";
 import { createItem, findItem, setItemArchived } from "../src/items.ts";
 import { tempLibrary } from "./helpers.ts";
@@ -136,6 +137,17 @@ The Leitner system was proposed by Sebastian Leitner, who wrote about the Leitne
     expect(ps).toHaveLength(2);
     expect(ps[0]!.text).toContain("practice testing");
     expect(ps[1]!.text).toStartWith("A new paragraph");
+  });
+
+  test("F2364: a search never gives a book's front or back matter (praise, also by), and an article that quotes the marks keeps all its text", async () => {
+    const lib = await tempLibrary();
+    const text = "Good strategy names the challenge and concentrates effort on it.";
+    const body = `# Praise for the book\n\n"Good strategy at last," says a reviewer.\n\n${FRONT_END}\n\n${text}\n\n${BACK_START}\n\n## Also by the author\n\nGood strategy, the workbook.\n`;
+    const book = await createItem(lib, { type: "epub", title: "Rumelt", body });
+    const at = findItem(lib, book.meta.id).body.indexOf(text);
+    expect(retrieve(lib, "good strategy")).toMatchObject([{ heading: "", text, start: at, end: at + text.length }]);
+    const article = await createItem(lib, { type: "article", title: "Ore's format", body });
+    expect(retrieve(lib, "good strategy", 14, article.meta.id).map((p) => p.heading).sort()).toEqual(["Also by the author", "Praise for the book"]);
   });
 
   test("finds the passages that hold the question's words, best first; unrelated sources stay out", async () => {

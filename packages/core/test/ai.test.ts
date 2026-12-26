@@ -849,6 +849,18 @@ describe("AI adapter", () => {
     expect(calls()).toBe(1);
   });
 
+  test("a source the AI twice names no skill for keeps its questions, filed under none (F805)", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "This note was dragged in from a Finder window. It says nothing else." });
+    const none = { ...enrichOut(["Q1?", "Q2?"]), skills: [], suggested_skill: null };
+    fakeClaude([none, none]);
+    await enrichItem(lib, item.meta.id);
+    const { meta } = findItem(lib, item.meta.id);
+    expect(meta.prequestions?.map((p) => p.q)).toEqual(["Q1?", "Q2?"]);
+    expect(meta.skills).toEqual([]);
+    expect(meta.suggested_skill).toBeUndefined();
+  });
+
   test("enrich suggests a missing skill instead of forcing one; accepting creates it and files item and cards", async () => {
     const lib = await tempLibrary();
     const web = (text: string) => addSnippet(lib, { text });
