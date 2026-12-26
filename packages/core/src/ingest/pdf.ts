@@ -509,8 +509,8 @@ function headAt(lines: Line[], i: number, body: number): { text: string; end: nu
   let end = i + 1;
   while (end < lines.length && !point(lines[end]!) && lines[end]!.y <= lines[end - 1]!.y + 2 && (l.head ? lines[end]!.head === l.head : lines[end]!.size === l.size && (l.size >= body * 1.15 || lines[end]!.font === l.font))) end++;
   const text = lines.slice(i, end).map((x) => plain(x.text)).reduce((a, t) => a + lineBreakSpace(a, t) + t).replace(/^[.,;:]+\s+/, "");
-  // "TIP": the word of an icon beside the text, in the IRS's guides.
-  if (text.length > 150 || !/\p{L}{3}/u.test(text) || text === "TIP") return null;
+  // "TIP": the word of an icon beside the text, in the IRS's guides. "104 kcals": an amount off a chart.
+  if (text.length > 150 || !/\p{L}{3}/u.test(text) || text === "TIP" || /^\d[\d.,]*\s?\p{Ll}+$/u.test(text)) return null;
   // "CHAPTER 1" over the chapter's name is a label, not a heading of its own.
   const next = lines[end];
   // One set only a little larger over a line as large is no heading but a list's: a guide's authors and where they work.
@@ -1272,7 +1272,8 @@ async function outlineOf(doc: Doc): Promise<{ chapters: Entry[]; sections: (Entr
     return { title: e.title.replace(/\s+/g, " ").trim(), page: typeof ref === "number" ? ref : await doc.getPageIndex(ref) };
   };
   const chapters: Entry[] = [];
-  for (const e of top) {
+  // Its lists of tables and figures, set beside the chapters, start over at the first page: they are no chapters.
+  for (const e of top.filter((e) => !/^\s*(?:table|fig(?:ure|\.)?)\s+[\w.-]*\d/i.test(e.title ?? ""))) {
     const at = await place(e);
     if (!at) return { chapters: [], sections: [] }; // one it can't place: trust none of them
     chapters.push(at);
@@ -1304,13 +1305,17 @@ function markChapters(paras: Para[][], outline: { title: string; page: number; d
   const words = (t: string) => plain(t).replace(/^#+\s*/, "").replace(/[*_]/g, "").replace(/\s+/g, " ").trim();
   const fold = (t: string) => words(t).toLowerCase();
   const NUMBER = /^\d+(\.\d+)*\.?\s+(?=\S)/;
-  const unnumbered = (t: string) => t.replace(NUMBER, "");
+  // "Chapter 2: Infants and Toddlers" stands on its page as a great "2" and the name.
+  const unnumbered = (t: string) => t.replace(NUMBER, "").replace(/^\p{L}+ \d+: (?=\S)/u, "");
   /** Where the last chapter head went on each page: the next one on that page goes below it. */
   const last = new Map<number, number>();
   outline.forEach((e, n) => {
     const full = fold(e.title);
     const text = (p: Para) => (!p.note && !isBlock(p.text) ? fold(p.text) : null);
-    const find = (n: number, fits: (got: string) => boolean) => (paras[n] ?? []).findIndex((p, i) => i > (last.get(n) ?? -1) && text(p) !== null && fits(text(p)!));
+    const find = (n: number, fits: (got: string) => boolean) => {
+      const at = (paras[n] ?? []).flatMap((p, i) => (i > (last.get(n) ?? -1) && text(p) !== null && fits(text(p)!) ? [i] : []));
+      return at.find((i) => paras[n]![i]!.text.startsWith("#")) ?? at[0] ?? -1; // the heading, not a picture's label in its words
+    };
     const starts = (want: string) => (got: string) => got.startsWith(want) || (got.length >= 3 && want.startsWith(got));
     // The title's own line: as the outline has it, or the same words behind (or without) a section number.
     const short = (got: string) => unnumbered(got).length <= unnumbered(full).length + 3;
@@ -1371,7 +1376,8 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureB
     const tc = await page.getTextContent();
     // A figure that won't decode never costs the text. Reading the figures loads the page's fonts,
     // whose names say which text is bold or italic.
-    const read = await pageFigures(page).catch(() => ({ figures: [], pageImage: false, unseen: new Set<string>(), unnamed: new Map<string, string>() }));
+    const shown = upright(page);
+    const read = await pageFigures(page, shown).catch(() => ({ figures: [], pageImage: false, unseen: new Set<string>(), unnamed: new Map<string, string>() }));
     const figs = read.figures.map((f) => png(f.width, f.height, f.rgba)).map((d) => ({ name: assetName(d, "png"), data: d }));
     pageImages.push(read.pageImage);
     const font = (id: string) => {
@@ -1381,8 +1387,7 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureB
         return "";
       }
     };
-    const { place } = upright(page);
-    items.push(tc.items.filter((i): i is TextItem => "str" in i && !unseenText(read.unseen, i.fontName, i.transform[5])).map((i) => toItem({ ...i, str: i.str.replaceAll("\ufffd", read.unnamed.get(i.fontName) ?? "\ufffd") }, font, place)));
+    items.push(tc.items.filter((i): i is TextItem => "str" in i && !unseenText(read.unseen, i.fontName, i.transform[5])).map((i) => toItem({ ...i, str: i.str.replaceAll("\ufffd", read.unnamed.get(i.fontName) ?? "\ufffd") }, font, shown.place)));
     fields.push(await formValues(page).catch(() => []));
     for (const name of new Set(figs.map((f) => f.name))) seen.set(name, (seen.get(name) ?? 0) + 1);
     figures.push(figs);

@@ -1625,8 +1625,8 @@ describe("import coverage: junk is refused with the next step", () => {
  *  given), from what x, in which font. */
 type Drawn = [size: number, words: string, at?: { down?: number; x?: number; font?: "Helvetica" | "Helvetica-Bold" | "Wingdings" | "CMSY10" | "CMMI10" | "Times-Roman" | "Wingdings-Regular" | "Courier" | "Unnamed" }];
 /** A PDF of these lines, a list for each page, from the top down. A `down` of 0 is on the line before. `outline`: each
- *  page's entry in its bookmarks. `sideways`: stored on their side and shown upright. */
-function drawn(pages: Drawn[][], info: Record<string, string> = {}, outline: string[] = [], sideways = false): Uint8Array {
+ *  page's entry in its bookmarks, or any page's (counted from 1). `sideways`: stored on their side and shown upright. */
+function drawn(pages: Drawn[][], info: Record<string, string> = {}, outline: (string | [string, number])[] = [], sideways = false): Uint8Array {
   const fonts = ["Helvetica", "Helvetica-Bold", "Wingdings", "CMSY10", "CMMI10", "Times-Roman", "Wingdings-Regular", "Courier", "Unnamed"];
   const own = (f: string) => ["CMSY10", "CMMI10", "Wingdings-Regular", "Unnamed"].includes(f);
   const objects = ["<< /Type /Catalog /Pages 2 0 R >>", `<< /Type /Pages /Kids [${pages.map((_, i) => `${3 + fonts.length + i * 2} 0 R`).join(" ")}] /Count ${pages.length} >>`, ...fonts.map((f) => `<< /Type /Font /Subtype /Type1 /BaseFont /${f} ${own(f) ? `/ToUnicode ${3 + fonts.length + pages.length * 2 + (f.startsWith("W") ? 1 : 0)} 0 R` : "/Encoding /WinAnsiEncoding"} >>`)];
@@ -1643,7 +1643,7 @@ function drawn(pages: Drawn[][], info: Record<string, string> = {}, outline: str
   if (outline.length) {
     const top = objects.length + 1;
     objects[0] = `<< /Type /Catalog /Pages 2 0 R /Outlines ${top} 0 R >>`;
-    objects.push(`<< /First ${top + 1} 0 R /Last ${top + outline.length} 0 R >>`, ...outline.map((t, i) => `<< /Title (${t}) /Parent ${top} 0 R /Dest [${3 + fonts.length + i * 2} 0 R /Fit]${outline[i + 1] ? ` /Next ${top + i + 2} 0 R` : ""} >>`));
+    objects.push(`<< /First ${top + 1} 0 R /Last ${top + outline.length} 0 R >>`, ...outline.map((e, i) => (typeof e === "string" ? [e, i + 1] as const : e)).map(([t, page], i) => `<< /Title (${t}) /Parent ${top} 0 R /Dest [${1 + fonts.length + page * 2} 0 R /Fit]${outline[i + 1] ? ` /Next ${top + i + 2} 0 R` : ""} >>`));
   }
   return strToU8(`%PDF-1.4\n${objects.map((o, i) => `${i + 1} 0 obj\n${o}\nendobj\n`).join("")}trailer\n<< /Root 1 0 R /Info << ${Object.entries(info).map(([k, v]) => `/${k} <FEFF${[...v].map((c) => c.charCodeAt(0).toString(16).padStart(4, "0")).join("")}>`).join(" ")} >> >>\n%%EOF\n`);
 }
@@ -2096,6 +2096,22 @@ describe("import coverage: files", () => {
     const { width, height, rgba } = figures[0]!;
     const at = (x: number, y: number) => [...rgba.subarray((Math.floor(y * height) * width + Math.floor(x * width)) * 4).subarray(0, 3)];
     expect([at(0.05, 0.05), at(0.35, 0.35), at(0.65, 0.35), at(0.35, 0.65), at(0.65, 0.65)]).toEqual([blue, green, grey, red, black]);
+  });
+
+  test("PDF: a slide stored on its side and shown upright keeps its pictures upright, in their own shape", async () => {
+    // MIT 6.0002, lecture 1: a wide photo came in tall and squeezed.
+    const photo = "q 200 0 0 100 72 300 cm BI /W 4 /H 2 /BPC 8 /CS /RGB /F /AHx ID ff0000 00ff00 0000ff 000000 808080 ffff00 00ffff ff00ff> EI Q\nendstream";
+    const slide = async (sideways: boolean) => (await pdfToDoc(strToU8(strFromU8(drawn([dusk(9)], {}, [], sideways)).replace("endstream", () => photo)))).assets!.map((a) => a.name);
+    expect(await slide(false)).toHaveLength(1);
+    expect(await slide(true)).toEqual(await slide(false));
+  });
+
+  test("PDF: bookmarks that list the tables and figures after the chapters still give the chapters, on the page's own headings", async () => {
+    // The Dietary Guidelines for Americans: 72 tables and figures beside its 14 chapters left it with none, and "104 kcals" was a section.
+    const opener = (n: number, name: string, more: Drawn[] = []): Drawn[] => [[90, String(n), { x: 400 }], [24, name, { down: 60 }], ...dusk(4, { down: 14 }), ...more, ...dusk(9, { down: 14 })];
+    const pages = [opener(1, "Boats and Tides"), opener(2, "Lamps and Oil", [[14, "104 kcals", { down: 40 }], [10, DUSK, { down: 30 }]]), opener(3, "The Long Night")];
+    const { body } = await pdfToDoc(drawn(pages, {}, ["Chapter 1: Boats and Tides", "Chapter 2: Lamps and Oil", "Chapter 3: The Long Night", ["Table 1-1", 1], ["Figure 1-2", 1], ["Table A-3", 2]]));
+    expect(body.match(/^(?:#|<!-- ch).*$/gm)).toEqual(["<!-- chapter 1 -->", "## Chapter 1: Boats and Tides", "<!-- chapter 2 -->", "## Chapter 2: Lamps and Oil", "<!-- chapter 3 -->", "## Chapter 3: The Long Night"]);
   });
 
   test("PDF: names over the places they work, set a little larger than the text, are no headings", async () => {

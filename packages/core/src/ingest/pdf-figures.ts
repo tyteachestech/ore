@@ -35,10 +35,10 @@ export const unseenText = (unseen: Set<string>, font: string, y: number) => [-0.
 
 /** The page's figures as RGBA, whether an image covers most of the page, the text a placed figure's box hides (its
  *  own PDF's page around it, a draft's), and the character each font's own table can't name ("\ufffd" for a full stop)
- *  where its place in a plain font says which it is. */
-export async function pageFigures(page: PDFPageProxy) {
+ *  where its place in a plain font says which it is. `shown`: the page as it is shown, when it is stored on its side. */
+export async function pageFigures(page: PDFPageProxy, shown: { view: number[]; place: (at: number[]) => number[] } = { view: page.view, place: (at) => at }) {
   const ops = await page.getOperatorList();
-  const [left = 0, bottom = 0, right = 0, top = 0] = page.view;
+  const [left = 0, bottom = 0, right = 0, top = 0] = shown.view;
   const scanArea = (right - left) * (top - bottom) * 0.8;
   const placed: Placed[] = [];
   let pageImage = false;
@@ -91,8 +91,9 @@ export async function pageFigures(page: PDFPageProxy) {
     else if (fn === OPS.paintImageXObject || fn === OPS.paintInlineImageXObject) {
       const pic = (fn === OPS.paintInlineImageXObject ? args[0] : await resolve(page, args[0])) as Picture | null;
       if (!pic?.data || ![1, 2, 3].includes(pic.kind)) continue;
-      const xs = [ctm[4], ctm[4] + ctm[0], ctm[4] + ctm[2], ctm[4] + ctm[0] + ctm[2]];
-      const ys = [ctm[5], ctm[5] + ctm[1], ctm[5] + ctm[3], ctm[5] + ctm[1] + ctm[3]];
+      const at = shown.place(ctm) as M;
+      const xs = [at[4], at[4] + at[0], at[4] + at[2], at[4] + at[0] + at[2]];
+      const ys = [at[5], at[5] + at[1], at[5] + at[3], at[5] + at[1] + at[3]];
       const box: Placed["box"] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
       if (box[2] - box[0] < MIN_SIDE || box[3] - box[1] < MIN_SIDE) continue;
       const w = Math.max(0, Math.min(right, box[2]) - Math.max(left, box[0]));
@@ -102,7 +103,7 @@ export async function pageFigures(page: PDFPageProxy) {
         if (w * h > scanArea) pageImage = true;
         continue; // the page's scan is not a figure
       }
-      placed.push({ box, pic, at: ctm });
+      placed.push({ box, pic, at });
     }
   }
   // `unseenText` looks half a point up and down, so what is drawn on the next point over is seen too.
