@@ -1096,6 +1096,12 @@ describe("import coverage: web pages", () => {
     expect(b).toContain("| Lift | ![L=cv^2](https://a.com/eq/displayformula.svg) |");
     expect(b).toContain("| Drag | not known |");
     expect(b).toContain("The line ![](https://a.com/eq/inlineformula.svg) is taut, and $$v^2$$ grows.");
+    expect(await kites(`<p>Take ${pic("inlineformula", 'alt="x squared" data-tex=""')} here.</p>`)).toContain("Take x squared here.");
+    // Only a table that is a numbered formula's own layout goes: one that holds anything else stays.
+    expect(await kites(`<table><tr><td><span class="scrollable-matrix-equation">${pic("numberedequation", 'alt="m=n"')}</span></td><td><div class="eqnum">(8)</div></td></tr></table>`)).toContain("\n\n![m=n](https://a.com/eq/numberedequation.svg) (8)\n\n");
+    const beside = await kites(`<table><tr><th><a href="https://a.com/control">(control)</a></th><td>${pic("inlineformula")}</td></tr></table><table><tr><td><span class="math" data-latex="y"></span></td><td>${pic("inlineformula")}</td></tr></table>`);
+    expect(beside).toContain("| [(control)](https://a.com/control) | ![](https://a.com/eq/inlineformula.svg) |");
+    expect(beside).toContain("| $$y$$ | ![](https://a.com/eq/inlineformula.svg) |");
   });
 
   test("a table's first rows are joined only when they are its header", async () => {
@@ -1145,6 +1151,9 @@ describe("import coverage: web pages", () => {
     expect(b).toContain("See [the results](#results-of-the-day), [what we saw](#what-we-saw), [the setup](#setup) and the rest.");
     const menu = await htmlToDoc(`<title>Kites</title><div class="sidebar"><h3>Setup</h3><ul><li><a href="/a">A</a></li></ul></div><article><h1>Kites</h1><p>See <a href="#setup">the setup</a>.</p>${HAND}<h2 id="setup">Setup</h2>${HAND}</article>`, "https://a.com/kites");
     expect(menu.markdown).toContain("See [the setup](#setup).");
+    // A form's field has a name too, and an id wins over any name.
+    const field = await kites(`<p>See <a href="#results">it</a> and <a href="#then">that</a>.</p><h2 id="results">Results</h2>${HAND}<h2 id="then">Then</h2><p><input id="other" name="results">${HAND.slice(3)}<a name="results"></a><h2>Last</h2>`);
+    expect(field).toContain("See [it](#results) and [that](#then).");
   });
 
   test("the pieces of a tall brace a page sets in the Symbol font are its own, not the reader's marks", async () => {
@@ -1155,6 +1164,19 @@ describe("import coverage: web pages", () => {
     const b = await kites('<p>As in <a href="#r1">1</a>.</p><ol class="references"><li id="r1">Ann. Book.</li><li id="r2"><b>1998.</b> Bob. Paper.</li></ol>');
     expect(b).toContain("[^1]: Ann. Book.\n\n[^2]: **1998.** Bob. Paper.");
     expect(b).not.toContain("Not in the page\u2019s list.");
+    // No entry is left out, whatever the labels say, and one the text names by its number keeps it.
+    const list = async (said: string, ...entries: string[]) => (await kites(`<p>As in ${said.replace(/(\d+)>(\d+)/g, '<a href="#c$2">$1</a>')}.</p><ul class="ref-list">${entries.map((e, i) => `<li id="c${i + 1}">${e}</li>`).join("")}</ul>`)).match(/As in .*|^\[\^.*/gm);
+    expect(await list("1>1 and 4>3", "Ann. Book.", "<b>3.</b> Bob. Paper.", "<b>4.</b> Carl. Study.")).toEqual(["As in [^1] and [^4].", "[^1]: Ann. Book.", "[^2]: Not in the page\u2019s list.", "[^3]: Bob. Paper.", "[^4]: Carl. Study."]);
+    expect(await list("1>1 and 3>3", "<b>1.</b> Ann.", "<b>1998.</b> Bob.", "<b>3.</b> Carl.", "<b>2.</b> Dan.")).toEqual(["As in [^1] and [^3].", "[^1]: Ann.", "[^2]: **1998.** Bob.", "[^3]: Carl.", "[^4]: **2.** Dan."]);
+    // The text's numbers are not the list's: each still leads to its entry, by its place.
+    expect(await list("1>1 and 9>3", "Ann.", "Bob <b>2.</b> 14.", "Carl.")).toEqual(["As in [^1] and [^3].", "[^1]: Ann.", "[^2]: Bob **2.** 14.", "[^3]: Carl."]);
+  });
+
+  test("a formula in a heading stays in its line, whatever class its MathML has", async () => {
+    const { td } = await import("../src/ingest/markdown.ts");
+    const x = (more: string) => `<math ${more}><mi>x</mi></math>`;
+    expect(td.turndown(`<h2>On ${x('class="math-display" display="inline"')} alone</h2>`)).toBe("## On $$x$$ alone");
+    expect(td.turndown(`<p>So</p>${x('display="block"')}<span class="math math-display" data-latex="y">y</span>`)).toBe("So\n\n$$\nx\n$$\n\n$$\ny\n$$");
   });
 
   test("an appendix's sections keep their names on a page whose headings are two links (an RFC)", async () => {

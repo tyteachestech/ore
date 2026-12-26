@@ -22,9 +22,10 @@ td.addRule("math", {
   filter: (n) => isTex(n),
   replacement: (_c, n) => {
     const el = n as HTMLElement;
-    const tex = el.nodeName === "SPAN" ? el.getAttribute("data-latex") : mathmlToTex(el);
+    const span = el.nodeName === "SPAN";
+    const tex = span ? el.getAttribute("data-latex") : mathmlToTex(el);
     if (!tex) return el.textContent ?? "";
-    return el.classList.contains("math-display") || el.getAttribute("display") === "block" ? `\n\n$$\n${tex}\n$$\n\n` : `$$${tex}$$`;
+    return (span ? el.classList.contains("math-display") : el.getAttribute("display") === "block") ? `\n\n$$\n${tex}\n$$\n\n` : `$$${tex}$$`;
   },
 });
 /** A code block whose fence is longer than any run of backticks inside it. */

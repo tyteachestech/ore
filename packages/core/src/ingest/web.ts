@@ -273,27 +273,29 @@ function numberedReferences(document: Document) {
   if (!links.length) return;
   for (const list of Array.from(document.querySelectorAll('ol[class*="ref"], ul[class*="ref"]'))) {
     const items = Array.from(list.children).filter((li) => li.tagName === "LI");
-    // An entry printed with its number may follow a gap: a review on PubMed Central has no 817.
-    const printed = items.map((li) => li.firstElementChild?.textContent?.trim().match(/^(\d{1,4})\.$/)?.[1]);
-    const labels = printed.every(Boolean) ? printed : [];
-    const number = new Map<string, number>();
-    items.forEach((li, i) => [li, ...li.querySelectorAll("a[id]")].forEach((e) => number.set(`#${e.id}`, Number(labels[i] ?? i + 1))));
-    const marks = links.filter((a) => number.has(a.getAttribute("href")!));
-    const own = (a: Element) => a.textContent!.trim().match(/^\[?(\d{1,4})\]?$/)?.[1] === String(number.get(a.getAttribute("href")!));
-    if (!marks.length || !marks.every(own) || links.some((a) => list.contains(a))) continue;
+    const entry = new Map(items.flatMap((li, i) => [li, ...li.querySelectorAll("a[id]")].map((e): [string, number] => [`#${e.id}`, i])));
+    const marks = links.filter((a) => entry.has(a.getAttribute("href")!));
+    const said = (a: Element) => Number(a.textContent!.trim().match(/^\[?(\d{1,4})\]?$/)?.[1]);
+    if (!marks.length || !marks.every(said) || links.some((a) => list.contains(a))) continue;
+    // The number an entry opens with is its own where it goes on from the one before, a short gap allowed (a review on
+    // PubMed Central has no 817): a year is none. Where the text's numbers are not these, an entry's is its place.
+    const labels = items.map((li) => Number(li.textContent!.trim().startsWith(li.firstElementChild?.textContent?.trim() || " ") && li.firstElementChild!.textContent!.trim().match(/^(\d{1,4})\.$/)?.[1]));
+    let last = 0;
+    let numbers = labels.map((n) => (last = n > last && n <= last + 10 ? n : last + 1));
+    if (marks.some((a) => said(a) !== numbers[entry.get(a.getAttribute("href")!)!])) numbers = items.map((_, i) => i + 1);
     for (const a of marks) {
       a.classList.add("footnote-anchor");
       // Of several raised together the reader keeps the marks without what stands between them: "23–25" read "23 25".
       const sup = a.closest("sup");
       if (sup && sup.querySelectorAll("a").length > 1) sup.replaceWith(...sup.childNodes);
     }
-    const ids = new Map(marks.map((a) => [number.get(a.getAttribute("href")!)!, a.getAttribute("href")!.slice(1)]));
+    const ids = new Map(marks.map((a) => [numbers[entry.get(a.getAttribute("href")!)!]!, a.getAttribute("href")!.slice(1)]));
     const notes = document.createElement("ol");
     items.forEach((li, i) => {
       // Its number, which the note has.
-      if (labels[i]) li.firstElementChild!.remove();
-      while (notes.children.length + 1 < Number(labels[i] ?? 0)) notes.appendChild(Object.assign(document.createElement("li"), { id: `reference-${notes.children.length + 1}`, textContent: "Not in the page’s list." }));
-      li.id = ids.get(notes.children.length + 1) ?? `reference-${notes.children.length + 1}`;
+      if (labels[i] === numbers[i]) li.firstElementChild!.remove();
+      while (notes.children.length + 1 < numbers[i]!) notes.appendChild(Object.assign(document.createElement("li"), { id: `reference-${notes.children.length + 1}`, textContent: "Not in the page’s list." }));
+      li.id = ids.get(numbers[i]!) ?? `reference-${numbers[i]}`;
       notes.appendChild(li);
     });
     list.replaceWith(notes);
@@ -713,7 +715,8 @@ function linkedPlaces(doc: Document): { places: Map<string, string>; heads: stri
   const links = Array.from(doc.querySelectorAll('a[href^="#"]'));
   if (!links.length) return { places, heads };
   const place = headingPlaces(doc);
-  const ids = new Map(Array.from(doc.querySelectorAll("a[name], [id]")).flatMap((e) => [e.getAttribute("name"), e.id].filter(Boolean).map((id): [string, Element] => [id!, e])));
+  // An id wins over an `<a name>`.
+  const ids = new Map(["name", "id"].flatMap((by) => Array.from(doc.querySelectorAll(by === "id" ? "[id]" : "a[name]"), (e): [string, Element] => [e.getAttribute(by)!, e])));
   const marks = new Map<Element, string>();
   for (const a of links) {
     const id = a.getAttribute("href")!.slice(1);
@@ -1892,12 +1895,12 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     foldOuts(document as unknown as Document);
     // MathWorld's formulas are pictures so small that the extractor took them for icons ("analytic everywhere except at,,,"):
     // one in a line is the words the page gives for it, and one on its own, or with no words, stays a picture.
-    for (const img of document.querySelectorAll("img.inlineformula:not([data-tex])")) if (img.getAttribute("alt")?.trim()) img.replaceWith(img.getAttribute("alt")!.trim());
+    for (const img of document.querySelectorAll("img.inlineformula")) if (img.getAttribute("alt")?.trim() && !img.getAttribute("data-tex")?.trim()) img.replaceWith(img.getAttribute("alt")!.trim());
     for (const img of document.querySelectorAll("img.inlineformula, img.displayformula, img.numberedequation")) {
       for (const size of ["width", "height"]) img.removeAttribute(size);
-      // A table that holds only it and its number.
+      // A numbered one's table, which holds only it and its number.
       const table = img.closest("table");
-      if (!table || table.querySelectorAll("img, tr").length !== 2 || !/^(?:\(\S+\))?$/.test(table.textContent!.trim())) continue;
+      if (!table || !/^(?:TBODY )?TR TD (?:SPAN )?IMG TD DIV$/.test(Array.from(table.querySelectorAll("*"), (e) => e.tagName).join(" ")) || !/^\(\S+\)$/.test(table.textContent!.trim())) continue;
       const p = document.createElement("p");
       p.append(img, ` ${table.textContent!.trim()}`);
       table.replaceWith(p);
