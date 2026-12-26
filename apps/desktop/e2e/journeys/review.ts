@@ -699,6 +699,10 @@ journey("what a rating won shows as a chip in the head bar, its days in dots (F1
     await page.keyboard.press("3");
     await moment.waitFor();
     if (!(await moment.innerText()).includes("Longest gap yet")) throw new Error(`rated again, the chip says: ${await moment.innerText()}`);
+    // Taken back again: the journeys after this one review the same exercise.
+    await page.keyboard.press("Meta+z");
+    await moment.waitFor({ state: "detached" });
+    await page.locator(".review-rate").waitFor();
   } finally {
     // Waits for a reply still being rewritten: ⌘Z reads the exercise again, and a plain unroute left that reply to fail as "Route is already handled" (F957).
     await page.unrouteAll({ behavior: "wait" });
