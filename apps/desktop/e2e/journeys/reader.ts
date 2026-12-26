@@ -1181,9 +1181,9 @@ journey("reader: bigger and smaller text keep the passage he is on where it is, 
 
 /** Three pictures come before passage `pictures` of `count`, he is on passage `at` (by way of the passages `by`), and
  *  they get their height. A scroll event comes with it, before the page has been measured again, as WebKit's own did:
- *  the place taken then was the one the pictures had already pushed down. `walked`: in steps too short to be a trip,
- *  so the way-back chip is down, and stays down. */
-async function picturesComeLate(page: Page, title: string, count: number, pictures: number, at: number, by: number[] = [], walked = false) {
+ *  the place taken then was the one the pictures had already pushed down. `near`: he is under two screens down, so
+ *  he made no trip, and the way-back chip stays down (in steps with pauses, a slow machine heard two as one, F-new-chip-journey). */
+async function picturesComeLate(page: Page, title: string, count: number, pictures: number, at: number, by: number[] = [], near = false) {
   await page.route("https://pictures.test/**", (r) =>
     r.fulfill({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="700"><rect width="600" height="700" fill="#345"/></svg>` }));
   const dir = mkdtempSync(join(tmpdir(), "ore-late-"));
@@ -1213,7 +1213,7 @@ async function picturesComeLate(page: Page, title: string, count: number, pictur
     }
     const was = await offset();
     if (Math.abs(was - 20) > 4) throw new Error(`Passage ${at} is ${was}px down before the pictures have a height, not 20`);
-    if (walked && (await page.locator(".way-back").count())) throw new Error("short steps to the passage brought up Back to where you were");
+    if (near && (await page.locator(".way-back").count())) throw new Error("going to a passage under two screens down brought up Back to where you were");
     await page.locator(".reader-scroll").evaluate((pane) => {
       // The chip coming up, if only for a moment.
       const up = () => !!document.querySelector(".way-back");
@@ -1223,7 +1223,7 @@ async function picturesComeLate(page: Page, title: string, count: number, pictur
     });
     await page.waitForTimeout(300);
     if (Math.abs((await offset()) - was) > 4) throw new Error(`Passage ${at} was ${was}px down, and is ${await offset()}px down once the pictures above it loaded`);
-    if (walked && (await page.locator("html[data-flashed]").count())) throw new Error("the pictures pushing the page brought up Back to where you were");
+    if (near && (await page.locator("html[data-flashed]").count())) throw new Error("the pictures pushing the page brought up Back to where you were");
   } finally {
     await ore("archive", made.id).catch(() => {});
     rmSync(dir, { recursive: true, force: true });
@@ -1231,7 +1231,7 @@ async function picturesComeLate(page: Page, title: string, count: number, pictur
   }
 }
 
-journey("reader: a picture above his place that loads as the page scrolls never moves the passage he is on (F2267)", (page) => picturesComeLate(page, "Pictures that come late", 80, 1, 60, [15, 30, 45], true));
+journey("reader: a picture above his place that loads as the page scrolls never moves the passage he is on (F2267)", (page) => picturesComeLate(page, "Pictures that come late", 80, 1, 15, [], true));
 
 journey("reader: nor in a long text, where the same scroll parks text around him (F2267)", (page) => picturesComeLate(page, "Pictures that come late in a long text", 1200, 600, 623, [660, 660]));
 
