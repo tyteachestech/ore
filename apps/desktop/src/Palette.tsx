@@ -207,13 +207,13 @@ export function orderGroups<R>(groups: { heading: string; rows: R[]; scores: num
   return runs;
 }
 /** A match in the text: `what` names a match that isn't in the source's own text; `at` is where it lands (Reader's `jumpTo`). */
-type Hit = { key: string; item?: string; skill?: string; title: string; what?: string; at?: string; snippet?: string };
+type Hit = { key: string; item?: string; skill?: string; title: string; what?: string; at?: string; snippet?: string; matches?: number };
 /** A naming step, Raycast-style: the input names the thing, ↵ makes it, Esc goes back. */
 type Page = { kind: "skill"; collection: string } | { kind: "collection" } | { kind: "source"; id: string; title: string };
 /** The source a row stands for, if it is one: a title match, a recent one, or a match in its text. */
 const sourceOf = (value: string, hits: Hit[]) => (value.startsWith("source ") ? value.slice(7) : hits.find((h) => h.key === value)?.item);
 
-/** Matches in the text, a list per source (or skill note), in the order the first of each came: the phone lists a
+/** Matches in the text, a list per source (or skill note), in the order the first of each came: ⌘K lists a
  *  source once with how many places match, its other matches folded under it (Obsidian's search), so a long title
  *  isn't repeated for every key point that holds the words (Tyler 2026-12-09). */
 export function bySource<H extends Pick<Hit, "key" | "item" | "skill">>(hits: H[]): H[][] {
@@ -226,6 +226,8 @@ export function bySource<H extends Pick<Hit, "key" | "item" | "skill">>(hits: H[
 }
 
 const TITLES = 8;
+/** Text that ends in a script read right to left, where → is the key back into the word. */
+const RTL_END = /[\p{sc=Arabic}\p{sc=Hebrew}\p{sc=Syriac}\p{sc=Thaana}\p{sc=Nko}][^\p{L}]*$/u;
 
 const titledIn = (listed: Pick<Item, "id" | "title">[], query: string) => listed.filter((i) => nameRank(i.title, query) > 0).map((i) => i.id);
 
@@ -276,7 +278,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
   const hits = matches ?? [];
   /** The sources listed by title for what is typed. */
   const titled = useRef<string[]>([]);
-  /** The sources whose other matches in the text he unfolded (phone). */
+  /** The sources whose other matches in the text he unfolded. */
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
   // A phone tap opens a result directly. Only draw the keyboard selection once he uses the arrows.
   const [arrowing, setArrowing] = useState(false);
@@ -302,36 +304,42 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
   const sheet = useRef<HTMLDivElement>(null);
   useSwipeDown(sheet, onClose, PHONE);
 
+  /** One row per match, each landing on its own place: the words in the text, a highlight's popup,
+   *  the words in a source note or a skill note. */
+  const toHits = (rows: SearchHit[]): Hit[] => {
+    const out: Hit[] = [];
+    for (const r of rows) {
+      if (r.kind === "skill-notes") {
+        out.push({ key: `skill notes ${r.ref}`, skill: r.ref, title: names.get(r.ref) ?? r.title, what: "Skill note", snippet: r.snippet });
+        continue;
+      }
+      const item = r.item ?? (r.kind === "item" ? r.ref : undefined);
+      if (!item) continue;
+      const intent = r.kind === "annotation" ? r.title.split(":")[0]?.split(",").map((key) => LABEL[key as Intent] ?? "Highlight").join(" · ") : undefined;
+      out.push({
+        key: `text ${r.kind} ${r.ref}`,
+        item,
+        title: byId.get(item)?.title ?? r.title,
+        what: intent ? intent : r.kind === "notes" ? "Source note" : r.kind === "card" ? "Exercise" : undefined,
+        at: landing(r, query),
+        snippet: r.snippet,
+        matches: r.matches,
+      });
+    }
+    return out;
+  };
+
   useEffect(() => {
     if (page || query.length < 2) return;
     let live = true;
     const t = setTimeout(() => {
       // The Mac leaves out the sources it lists by title in the search itself: taken out of the 20 that came back,
       // theirs could be all of them and "In the text" came up empty.
-      ore<SearchHit[]>("search", opt("query", query), "--limit", PHONE ? "500" : "20", ...(PHONE || !titled.current.length ? [] : [opt("without", titled.current.join(","))])).then(
+      ore<SearchHit[]>("search", opt("query", query), ...(PHONE ? ["--limit", "500"] : ["--fold"]), ...(PHONE || !titled.current.length ? [] : [opt("without", titled.current.join(","))])).then(
         (rows) => {
           if (!live) return;
-          // One row per match, each landing on its own place: the words in the text, a highlight's popup,
-          // the words in a source note or a skill note.
-          const out: Hit[] = [];
-          for (const r of rows) {
-            if (r.kind === "skill-notes") {
-              out.push({ key: `skill notes ${r.ref}`, skill: r.ref, title: names.get(r.ref) ?? r.title, what: "Skill note", snippet: r.snippet });
-              continue;
-            }
-            const item = r.item ?? (r.kind === "item" ? r.ref : undefined);
-            if (!item) continue;
-            const intent = r.kind === "annotation" ? r.title.split(":")[0]?.split(",").map((key) => LABEL[key as Intent] ?? "Highlight").join(" · ") : undefined;
-            out.push({
-              key: `text ${r.kind} ${r.ref}`,
-              item,
-              title: byId.get(item)?.title ?? r.title,
-              what: intent ? intent : r.kind === "notes" ? "Source note" : r.kind === "card" ? "Exercise" : undefined,
-              at: landing(r, query),
-              snippet: r.snippet,
-            });
-          }
-          setMatches(out);
+          setMatches(toHits(rows));
+          setUnfolded(new Set());
           setError(null);
         },
         (e) => {
@@ -424,7 +432,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
           <span className={`palette-hit${under ? " under" : ""}`}>
             {PHONE && h.what && <small className="palette-kind">{h.what}</small>}
             {!under && <span className="title"><Marked text={h.title} query={query} />{!PHONE && h.what && ` · ${h.what.toLowerCase()}`}</span>}
-            {text && <span className="sub" dir="auto">{snippet(text, query)}</span>}
+            {text && <span className="sub" dir="auto">{under && !PHONE && h.what && <bdi>{h.what} · </bdi>}{snippet(text, query)}</span>}
             {detail && <span className="palette-detail">{detail}</span>}
           </span>
         </>
@@ -432,6 +440,32 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
       run: h.skill ? () => onSkillNote(h.skill!, query) : () => onOpen(h.item!, h.at),
     };
   };
+
+  // The Mac's search answers with each source's best match and how many it has (a book's own highlights hid every
+  // other source, F1294); the phone's holds them all. The phone's SQLite has no bm25 (phone/sqlite.ts), so its hits come last touched first.
+  const inText = bySource(textHits(PHONE ? [...hits].sort((a, b) => (touchedAt.get(b.item ?? "") ?? "").localeCompare(touchedAt.get(a.item ?? "") ?? "")) : hits, listed, query));
+  const placesOf = (l: Hit[]) => l[0]!.matches ?? l.length;
+  const fold = async (l: Hit[]) => {
+    const id = l[0]!.item!;
+    if (unfolded.has(id)) return setUnfolded(new Set([...unfolded].filter((x) => x !== id)));
+    if (l.length < placesOf(l)) {
+      try {
+        const others = toHits(await ore<SearchHit[]>("search", opt("query", query), opt("only", id)));
+        if (inputRef.current?.value !== q) return;
+        // Null: he changed the words and back meanwhile, so a new search is on its way.
+        setMatches((m) => m && [...m, ...others.filter((o) => !m.some((h) => h.key === o.key))]);
+        setError(null);
+      } catch (e) {
+        if (inputRef.current?.value === q) setError(`Couldn’t search the text: ${errorText(e)}`);
+        return;
+      }
+    }
+    setUnfolded((u) => new Set([...u, id]));
+  };
+  // The first match he opened comes into view: under the list's last row nothing seemed to happen.
+  useEffect(() => {
+    if (!PHONE && unfolded.size) sheet.current?.querySelector('[cmdk-item][data-selected="true"] + [cmdk-item]:has(.under)')?.scrollIntoView({ block: "nearest" });
+  }, [unfolded]);
 
   const collections = [...new Set(skills.flatMap((s) => (s.collection ? [s.collection] : [])))];
   /** The text search for these words has not answered yet. */
@@ -539,34 +573,34 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
       // so a title match is never pushed down by a word deep in a long source.
       group(
         "In the text",
-        // The phone's SQLite has no bm25 (phone/sqlite.ts), so its hits come last touched first.
-        PHONE
-          ? bySource(textHits([...hits].sort((a, b) => (touchedAt.get(b.item ?? "") ?? "").localeCompare(touchedAt.get(a.item ?? "") ?? "")), listed, query)).flatMap(([h, ...more]): Row[] => {
-              if (!more.length) return [hitRow(h!)];
-              const open = unfolded.has(h!.item!);
-              return [
-                {
-                  ...hitRow(h!),
-                  // How many places match, and the way to see the others (Obsidian's count and chevron).
-                  extra: (
-                    <button
-                      className={`palette-more${open ? " open" : ""}`}
-                      aria-expanded={open}
-                      aria-label={`${more.length + 1} matches${open ? "" : ", show all"}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setUnfolded((u) => (u.has(h!.item!) ? new Set([...u].filter((x) => x !== h!.item)) : new Set([...u, h!.item!])));
-                      }}
-                    >
-                      {more.length + 1}
-                      <CaretRight size={12} aria-hidden="true" />
-                    </button>
-                  ),
-                },
-                ...(open ? more.map((m) => ({ ...hitRow(m, true), value: m.key })) : []),
-              ];
-            })
-          : textHits(hits, listed, query).map((h) => hitRow(h)),
+        inText.flatMap((l): Row[] => {
+          const [h, ...more] = l;
+          if (placesOf(l) < 2) return [hitRow(h!)];
+          const open = unfolded.has(h!.item!);
+          return [
+            {
+              ...hitRow(h!),
+              // How many places match, and the way to see the others (Obsidian's count and chevron).
+              extra: (
+                <button
+                  className={`palette-more${open ? " open" : ""}`}
+                  aria-expanded={open}
+                  aria-label={`${placesOf(l)} matches${open ? "" : ", show all"}`}
+                  // The Mac's caret stays in the field, so the arrows and his next word still go to it.
+                  onMouseDown={(e) => !PHONE && e.preventDefault()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void fold(l);
+                  }}
+                >
+                  {placesOf(l)}
+                  <CaretRight size={12} aria-hidden="true" />
+                </button>
+              ),
+            },
+            ...(open ? more.map((m) => hitRow(m, true)) : []),
+          ];
+        }),
         0.5,
       ),
       // Ask your library (Notion's "Ask AI" in search): first when the query reads as a question, else last.
@@ -599,6 +633,9 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
   const pick = (r: Row) => (page?.kind !== "source" && (r.value === "create" || /^New (skill|collection)…$/.test(r.value)) ? r.run() : run(r.run));
   /** The source under the highlight, when its row has an action page to step into. */
   const stepInto = !page && sourceActions ? byId.get(sourceOf(selected, hits) ?? "") : undefined;
+  /** The matches of the source under the highlight, when there are others to show or fold. */
+  const matching = page ? undefined : inText.find((l) => placesOf(l) > 1 && l[0]!.key === selected);
+  const matchesOpen = !!matching && unfolded.has(matching[0]!.item!);
   const checking = retrying || (!!error && searching);
   const retryButton = (
     <button ref={retryRef} className="pill-btn" disabled={checking} aria-keyshortcuts={PHONE ? undefined : "Shift+Tab"} aria-label={checking ? "Checking…" : undefined} onClick={retry}>
@@ -645,6 +682,10 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
             e.stopPropagation();
             setNumbers(false);
             pick(n);
+          } else if (!PHONE && matching && e.key === "ArrowRight" && !e.repeat && !e.nativeEvent.isComposing && e.keyCode !== 229 && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && inputRef.current!.selectionStart === q.length && !RTL_END.test(q)) {
+            // Once the caret is past his last word, where → does nothing else. ← stays the caret's, to go back into it.
+            e.preventDefault();
+            void fold(matching);
           } else if (e.key === "Tab" && (!searchError || (!PHONE && !e.altKey && !e.metaKey && !e.ctrlKey))) {
             // Tab on a source always opens its actions (D302). ⇧Tab reaches Try again,
             // as does Tab with no source. WebKit skips buttons unless we focus them.
@@ -745,6 +786,11 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
                 {groups.some((g) => g.rows.length > 0) && (
                   <span>
                     <kbd>↵</kbd> {/^(source |course |text |skill notes |Go to skill|All sources)/.test(selected) ? "Open" : selected === "ask" ? "Ask" : "Run"}
+                  </span>
+                )}
+                {!PHONE && matching && (
+                  <span>
+                    <kbd>→</kbd> {matchesOpen ? "Fold" : "More matches"}
                   </span>
                 )}
                 {stepInto && (

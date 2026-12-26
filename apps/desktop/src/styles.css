@@ -3427,12 +3427,15 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 /* Matched words on a gold background use full text contrast (F1576). */
 .phone :is(.palette-result, .palette-hit) mark { background: none; color: color-mix(in srgb, var(--keep-solid) 42%, var(--text)); }
 .phone :is(.palette-passage, .palette-hit .sub) mark { color: var(--text); background: color-mix(in srgb, var(--keep) 55%, transparent); border-radius: 2px; }
-/* A source's other matches in the text, folded under its row: the count of places and a caret, a 44 pt target. */
-.palette-more { align-self: center; display: flex; align-items: center; justify-content: flex-end; gap: 2px; flex: none; min-width: 44px; height: 44px; margin: -8px -10px -8px auto; padding: 0 10px; background: none; border: 0; color: var(--muted); font: inherit; font-size: calc(13px * var(--type, 1)); font-variant-numeric: tabular-nums; }
+/* A source's other matches in the text, folded under its row: the count of places and a caret, a 44 pt target on the phone. */
+.palette-more { align-self: center; display: flex; align-items: center; justify-content: flex-end; gap: 2px; flex: none; min-width: 28px; height: 28px; margin: -4px -6px -4px auto; padding: 0 6px; border-radius: 6px; background: none; border: 0; color: var(--muted); font: inherit; font-size: calc(13px * var(--type, 1)); font-variant-numeric: tabular-nums; }
+.palette-more:hover { background: var(--bg-active); color: var(--text); }
+.phone .palette-more { min-width: 44px; height: 44px; margin: -8px -10px -8px auto; padding: 0 10px; background: none; color: var(--muted); }
 .palette-more svg { transition: transform var(--t-1) var(--ease-out); }
 .palette-more.open svg { transform: rotate(90deg); }
 /* Under its source: in line with the title above, past where the picture sits. */
-.palette-hit.under { padding-left: 32px; }
+.palette-hit.under { padding-left: 42px; }
+.phone .palette-hit.under { padding-left: 32px; }
 .phone .palette-kind { font-size: calc(12px * var(--type, 1)); color: var(--muted); }
 .phone .overlay .panel .panel-foot:not(:has(.err)) { display: none; }
 .phone .overlay .panel .panel-foot .right { display: none; }

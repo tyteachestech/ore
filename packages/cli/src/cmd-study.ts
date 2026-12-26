@@ -426,18 +426,18 @@ export const studyCommands: Record<string, Command> = {
   },
 
   search: {
-    usage: "<query> [--limit N] [--without <ids>] [--sources [--within]]   full-text search over docs, annotations, the source note, cards, topics; --query=<words> in place of <query> for words that start with \"-\"; --sources: each source's best match, every source unless --limit, the first 60 with a snippet; --within: only the sources whose ids are on stdin, one per line, in that order (a list's rows as it shows them); --without: none of these sources, ids split by commas",
-    options: { limit: { type: "string" }, sources: { type: "boolean" }, within: { type: "boolean" }, without: { type: "string" }, query: { type: "string" } },
+    usage: "<query> [--limit N] [--fold | --only <id>] [--without <ids>] [--sources [--within]]   full-text search over docs, annotations, the source note, cards, topics; --query=<words> in place of <query> for words that start with \"-\"; --sources: each source's best match, every source unless --limit, the first 60 with a snippet; --within: only the sources whose ids are on stdin, one per line, in that order (a list's rows as it shows them); --without: none of these sources, ids split by commas; --fold: a source's best match stands for all of them, with how many; --only: every match of that one source, unless --limit",
+    options: { limit: { type: "string" }, fold: { type: "boolean" }, only: { type: "string" }, sources: { type: "boolean" }, within: { type: "boolean" }, without: { type: "string" }, query: { type: "string" } },
     async run(positionals, f) {
       const lib = openLibrary();
       // --query=<words>: the app sends what he typed this way, so "-ing" or "--force" is searched for, not read as flags.
       const query = need((str(f.query) || positionals.join(" ")).trim() || undefined, "<query>");
-      const limit = int(f.limit, "limit") ?? (f.sources ? Infinity : 20);
+      const limit = int(f.limit, "limit") ?? (f.sources || f.only ? Infinity : 20);
       if (limit < 1) throw new Error("--limit must be 1 or more");
       const within = f.within ? (await readStdin()).split("\n").map((l) => l.trim()).filter(Boolean) : undefined;
       const index = openIndex(lib);
       try {
-        const hits = index.search(query, limit, !!f.sources, within, str(f.without)?.split(","));
+        const hits = index.search(query, limit, !!f.sources, within, str(f.without)?.split(","), { fold: !!f.fold, only: str(f.only) });
         const text = hits.length ? hits.map((h) => `${h.kind.padEnd(10)} ${h.ref}  ${oneLine(h.title, 60)}\n    ${oneLine(h.snippet, 110)}`).join("\n") : "No matches.";
         return { data: hits, text };
       } finally {
