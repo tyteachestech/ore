@@ -175,3 +175,19 @@ test("rehearsal conflict actions are separated, wrap and stay reachable at large
   expect(style.gap).toBe("12px");
   w.close();
 });
+
+// Month rehearsal, papers M2: a paper's figures are black lines on nothing, and on the dark page they vanished.
+test("a figure with a see-through background keeps its black lines readable, in the text, enlarged and in Review", () => {
+  const w = screen();
+  const d = w.document;
+  for (const page of ["dark", "light"]) {
+    d.documentElement.dataset.page = page;
+    for (const at of ["reader-pane|doc", "figure-zoom|x", "figure-view|x", "review|review-q", "review|review-answer", "review|review-figure"]) {
+      const [outer, inner] = at.split("|");
+      d.body.innerHTML = `<div class="${outer}"><div class="${inner}"><img alt="A figure"></div></div>`;
+      const s = w.getComputedStyle(d.querySelector("img")!);
+      const behind = Bun.color(s.backgroundColor || "transparent", "[rgba]")?.[3] ? s.backgroundColor : page === "light" && outer === "reader-pane" ? "#fbfbfa" : "#111111";
+      expect({ page, at, readable: contrast("#000000", behind) >= 4.5 }).toEqual({ page, at, readable: true });
+    }
+  }
+});

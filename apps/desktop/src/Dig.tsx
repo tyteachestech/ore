@@ -9,6 +9,8 @@ import { Mole } from "./Mole";
 import { ore, opt, PHONE, type Skill } from "./ore";
 import { SkillChip } from "./Skills";
 import { passageText } from "./text";
+import { Formulas } from "./ExerciseText";
+import { spokenPassage } from "./math-md";
 import { Trap } from "./Trap";
 import { errorText, kept, useFocusWhileMounted, type Notify } from "./util";
 
@@ -259,8 +261,8 @@ export function DigPopup({ skill, blocked, append, notify, onPassage, onClose }:
                       <small>{v.source}</small>
                       <span>
                         {v.ideas.map((i) => (
-                          <Hint key={i.id} text={`${STATE[i.state!]}: “${passageText(i.text)}”`}>
-                            <button className="dig-idea" data-state={i.state} aria-label={`${STATE[i.state!]}: ${passageText(i.text)}`} onClick={() => (close(), onPassage({ item: i.item, id: i.id }))}>
+                          <Hint key={i.id} text={<>{STATE[i.state!]}: “<Formulas text={passageText(i.text, true)} />”</>}>
+                            <button className="dig-idea" data-state={i.state} aria-label={`${STATE[i.state!]}: ${spokenPassage(i.text)}`} onClick={() => (close(), onPassage({ item: i.item, id: i.id }))}>
                               <Stone size={16} uses={i.state === "own" ? 2 : 0} waiting={i.state === "missed"} />
                             </button>
                           </Hint>

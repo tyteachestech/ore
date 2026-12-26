@@ -473,7 +473,12 @@ journey("sidebar: a skill dragged into another collection, ⌘Z puts it back", a
   await page.mouse.move(from.x + 40, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(from.x + 40, from.y - 10, { steps: 4 });
-  await page.mouse.move(to.x + 40, to.y + to.height * 0.75, { steps: 10 });
+  // The last move and the release, before the page has drawn the move: a quick hand, or a busy machine (CI on #921).
+  await page.evaluate(({ x, y }) => {
+    const at = { clientX: x, clientY: y, bubbles: true, isPrimary: true, pointerId: 1 };
+    document.elementFromPoint(x, y)!.dispatchEvent(new PointerEvent("pointermove", { ...at, buttons: 1 }));
+    document.elementFromPoint(x, y)!.dispatchEvent(new PointerEvent("pointerup", at));
+  }, { x: to.x + 40, y: to.y + to.height * 0.75 });
   await page.mouse.up();
   await until("it moved to Craft", async () => (await inGroup("Craft", "Habits")) === 1);
   await page.waitForTimeout(300);

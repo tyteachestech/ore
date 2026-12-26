@@ -1,3 +1,4 @@
+import { ExerciseText } from "./ExerciseText";
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { change } from "./change";
 import { escTaken, Hint } from "./Hint";
@@ -133,8 +134,8 @@ export function Exercises({ of, sourceOf, notify, onClose }: { of: { item: strin
                   ) : (
                     <WithMenu actions={() => actions(c)}>
                       <button className="exercise-row" onClick={() => edit(c)}>
-                        <span className="exercise-q">{c.question}</span>
-                        <span className="exercise-a">{c.answer}</span>
+                        <span className="exercise-q"><ExerciseText text={c.question} inline /></span>
+                        <span className="exercise-a"><ExerciseText text={c.answer} inline /></span>
                         {/* A skill's exercises come from many sources, some worded alike: which one a row is from. */}
                         {"skill" in of && sourceOf?.(c.item ?? "") && <span className="exercise-from">{sourceOf(c.item)}</span>}
                       </button>

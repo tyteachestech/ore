@@ -33,7 +33,7 @@ import { Did, Forge, Tools, TryingNow, TryPage, tryLabel, useTries, type Sub } f
 import { afterStep, MINUTES, pickPart, planTen, type Ten, type TenStep } from "./ten-minutes";
 import { askable, markAsked, useAskable } from "./try-asked";
 import { passageText } from "./text";
-import { ExerciseText } from "./ExerciseText";
+import { ExerciseText, Formulas } from "./ExerciseText";
 import { askDig, digLeft, DigPopup, useDigAsked } from "./Dig";
 import { dropHeld, newRun, PartRecall, RecallRecap, useHeld, type RecallRun } from "./PartRecall";
 import { noteParts, type NotePart } from "../../../packages/core/src/note-parts";
@@ -213,7 +213,8 @@ export function SkillPage({ skill, sources, search, targets, blocked, onOpen, on
       )}
     />
   );
-  const questions = <Questions skill={skill} onMatches={onMatches} onQuestion={onQuestion} onOpenSource={onOpenSource} onAdded={onAdded} notify={notify} />;
+  // Its passage, with the highlight's popup open on it: that is where the question is (Reader.tsx `jumpTo`).
+  const questions = <Questions skill={skill} onMatches={onMatches} onQuestion={(q) => onQuestion({ ...q, id: `ann:${q.id}` })} onOpenSource={onOpenSource} onAdded={onAdded} notify={notify} />;
   // Back on the note, it is where he left it.
   useLayoutEffect(() => {
     const el = phone ? null : pageRef.current;
@@ -1517,7 +1518,7 @@ function QuestionRow({ q, skill, onQuestion, onOpenSource, onAdded, onStatus, on
   const done = q.status === "done";
   const own = typedQuestion(q);
   // A typed question is his own text, kept as typed; a highlight's passage reads as the page shows it.
-  const exact = own ? q.exact.replace(/\s+/g, " ").trim() : passageText(q.exact);
+  const exact = own ? q.exact.replace(/\s+/g, " ").trim() : passageText(q.exact, true);
   // Sources that may answer it and that he hasn't written from yet (D75).
   const credited = new Set(q.answers.map((c) => c.item));
   const maybe = q.matches.filter((m) => !credited.has(m.item));
@@ -1580,9 +1581,9 @@ function QuestionRow({ q, skill, onQuestion, onOpenSource, onAdded, onStatus, on
         </button>
       ) : (
         // The passage it came from is in the hint and one click away; the row keeps to the question and its source.
-        <Hint text={q.note ? `“${exact}”` : "Open this passage"}>
+        <Hint text={q.note ? <>“<Formulas text={exact} />”</> : "Open this passage"}>
           <button className="question-quote" data-find="" onKeyDown={moveRow} onClick={() => onQuestion(q)}>
-            <span className={q.note ? "note" : "note passage"}>{q.note || exact}</span>
+            <span className={q.note ? "note" : "note passage"}>{q.note || <Formulas text={exact} />}</span>
             <span className="from">{q.item_title}</span>
           </button>
         </Hint>

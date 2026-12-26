@@ -69,6 +69,18 @@ function draftSource(a: Annotation): Annotation | undefined {
   if (hasMark(a, "keep")) return a;
 }
 
+/** `now` is the row the draft was written from. The mole's line on a use may have been added since: saving how a try
+ *  went starts that line and this draft together, and the line is no part of what was sent. */
+function stillAsSent(then: Annotation, now: Annotation): boolean {
+  if (JSON.stringify(then) === JSON.stringify(now)) return true;
+  const split = ({ rev, ts, line, uses, ...a }: Annotation) => ({
+    his: JSON.stringify([a, uses?.map(({ line, ...u }) => u)]),
+    lines: JSON.stringify([line, uses?.map((u) => u.line)]),
+  });
+  const [a, b] = [split(then), split(now)];
+  return a.his === b.his && a.lines !== b.lines;
+}
+
 // Highlights that should become review items and have none yet (D19, D118): a key point (`card` intent
 // in the files) at once, a question he answered with "Answered + card" (D75), and every plain highlight
 // the plan has not weighed yet, once the source is finished or, while he is still reading it, rested
@@ -347,8 +359,8 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
     // its Key point was turned off, its question changed or its plan was undone.
     // Two devices can write the same revision number, even within one millisecond.
     // Compare the complete saved row before projecting it to the prompt.
-    const sent = new Map(submitted.map((a) => [a.id, JSON.stringify(a)]));
-    const liveHighlights = new Set(readAnnotations(fresh).filter((a) => sent.has(a.id) && sent.get(a.id) === JSON.stringify(a)).map((a) => a.id));
+    const sent = new Map(submitted.map((a) => [a.id, a]));
+    const liveHighlights = new Set(readAnnotations(fresh).filter((a) => sent.has(a.id) && stillAsSent(sent.get(a.id)!, a)).map((a) => a.id));
     const firstRun = needsQuestions(fresh);
     const created: string[] = [];
     const slugs = data.topics.map((t) => {

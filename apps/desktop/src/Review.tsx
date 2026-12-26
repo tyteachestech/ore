@@ -2,7 +2,7 @@ import { motionMs } from "./glide";
 import { Archive, ArrowCounterClockwise, ArrowSquareOut, CaretLeft, CaretRight, ChatCircleDots, Check, Circle, Clock, PencilSimple, ThumbsDown, Trash, X } from "./icons";
 import { listen } from "@tauri-apps/api/event";
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
-import { Children, useEffect, useImperativeHandle, useReducer, useRef, useState, type MutableRefObject } from "react";
+import { Children, useEffect, useImperativeHandle, useMemo, useReducer, useRef, useState, type MutableRefObject } from "react";
 import { flushSync } from "react-dom";
 import { Grow } from "./Grow";
 import { reviewChecks, suggestedRating } from "./review-checks";
@@ -34,12 +34,13 @@ import { SkillChip } from "./Skills";
 import { beforeFlushKept, DRAFT_MS, errorText, focusPicked, missedOf, kept, LIBRARY_BACK, useDay, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
 import { useLate, Working } from "./Working";
 import { Timeline } from "./Timeline";
-import { ExerciseText } from "./ExerciseText";
+import { ExerciseText, Formulas } from "./ExerciseText";
+import { spoken } from "./math-md";
 import { daysSince, MOMENT_MOOD, momentFor, type Moment } from "./moment";
 import { Trap } from "./Trap";
 import { waiting } from "./Home";
 import { stampBefore } from "./transcript";
-import { passageText } from "./text";
+import { passagesIn } from "./text";
 import { Evidence } from "./Evidence";
 import { Occluded } from "./Occluded";
 import { cue, cueLevels, cueSource } from "./cue";
@@ -436,9 +437,10 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     ore<{ title: string; body: string; annotations: Annotation[] }>("show", c.item).then(
       (s) => {
         if (at !== checks.turn) return;
+        const read = passagesIn(s.body, true);
         if (c.evidence?.length)
-          return setPassage({ item: c.item, title: s.title, quotes: c.evidence.map((e) => ({ text: passageText(e.exact.replace(/\[[\d:.]+\]\s*/g, "")), at: `q:${e.start}:${e.end}`, time: stampBefore(s.body, e.start) })) });
-        setPassage({ item: c.item, title: s.title, quotes: cardQuotes(c, s.annotations) });
+          return setPassage({ item: c.item, title: s.title, quotes: c.evidence.map((e) => ({ text: read(e.exact, e.start).replace(/\[\d+(:\d\d)+(\.\d+)?\]\s*/g, ""), at: `q:${e.start}:${e.end}`, time: stampBefore(s.body, e.start) })) });
+        setPassage({ item: c.item, title: s.title, quotes: cardQuotes(c, s.annotations, read) });
       },
       (e) => {
         if (at !== checks.turn) return;
@@ -951,6 +953,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   // window instead of over an empty lower half. The iPhone and the quick quiz keep them under the answer: on the
   // phone the keyboard covers the foot of the screen, and the quick quiz's window is too short for two bars.
   const comparison = answer.trim() || (answerBar && skippedFact);
+  const fact = card?.kind === "card";
+  const said = useMemo(() => ({ question: spoken(card?.question ?? ""), answer: spoken(card?.answer ?? "") }), [card?.question, card?.answer]);
   const directAnswer = answerBar && card?.kind === "card" && !comparison;
   const controls = phase === "answer" && card && (
     <>
@@ -1068,7 +1072,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
 
       {/* VoiceOver hears each new card and the key points as marked (by the AI, or by him), not only the end screen. */}
       <div className="sr-only" aria-live="polite">
-        {card && !end && queue?.length ? `Exercise ${done + 1}. ${card.question.replace(/_{4,}/g, "blank")}${phase === "checked" ? (card.kind === "card" ? `. Answer: ${card.answer}. Rate your recall.` : `. Answer: ${card.answer}.${gradeError ? ` ${PHONE && gradeError !== KEY_POINTS_CHANGED ? "Checking answers runs on your Mac for now." : gradeError} Mark what you got, then rate your recall.` : ""}`) : ""}${marks?.some((m) => m !== undefined) ? `. Marked ${marks.filter(Boolean).length} of ${marks.length} key points` : ""}` : ""}
+        {card && !end && queue?.length ? `Exercise ${done + 1}. ${said.question}${phase === "checked" ? (fact ? `. Answer: ${said.answer}. Rate your recall.` : `. Answer: ${said.answer}.${gradeError ? ` ${PHONE && gradeError !== KEY_POINTS_CHANGED ? "Checking answers runs on your Mac for now." : gradeError} Mark what you got, then rate your recall.` : ""}`) : ""}${marks?.some((m) => m !== undefined) ? `. Marked ${marks.filter(Boolean).length} of ${marks.length} key points` : ""}` : ""}
       </div>
       <div className="review-body">
         {error && (
@@ -1230,7 +1234,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                                   onFocus={() => setFocusPoint(i)}
                                   onBlur={() => setFocusPoint(null)}
                                   aria-pressed={mark}
-                                  aria-label={mark ? `Got: ${p}${quote ? `, from “${quote}”` : ""}. Mark as missed` : mark === false ? `Missed: ${p}. Mark as got` : `${p}. Mark as got`}
+                                  aria-label={mark ? `Got: ${spoken(p)}${quote ? `, from “${quote}”` : ""}. Mark as missed` : mark === false ? `Missed: ${spoken(p)}. Mark as got` : `${spoken(p)}. Mark as got`}
                                   onClick={() => (setRemark(false), setMarks((m) => m!.map((x, j) => (j === i ? !x : x))))}
                                 >
                                   {mark ? <Check size={14} weight="bold" /> : <Circle size={14} weight="bold" />}
@@ -1278,7 +1282,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                             <CaretLeft size={14} weight="bold" aria-hidden="true" />
                           </button>
                         </Hint>
-                        <blockquote>{passage.quotes[quoteAt]!.text}</blockquote>
+                        <blockquote><Formulas text={passage.quotes[quoteAt]!.text} /></blockquote>
                         <Hint text="Next passage" keys="passage-next" side="top">
                           <button aria-label="Next passage" disabled={quoteAt === passage.quotes.length - 1} onClick={() => setQuoteAt(quoteAt + 1)}>
                             <CaretRight size={14} weight="bold" aria-hidden="true" />
@@ -1286,7 +1290,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                         </Hint>
                       </div>
                     ) : (
-                      passage.quotes[0] && <blockquote>{passage.quotes[0].text}</blockquote>
+                      passage.quotes[0] && <blockquote><Formulas text={passage.quotes[0].text} /></blockquote>
                     )}
                     <figcaption>
                       <span>
@@ -1569,7 +1573,7 @@ function ThenNow({ pair, showInterval }: { pair: NonNullable<End["session"]["the
   return (
     <section className="then-now" aria-label="Then and now" data-expanded={expanded || undefined}>
       {showInterval && <p className="then-now-interval">{recallLine(pair.then_ts)}</p>}
-      <p className="then-now-q">{pair.question.replace(/_{4,}/g, "____")}</p>
+      <p className="then-now-q"><ExerciseText text={pair.question.replace(/_{4,}/g, "____")} inline /></p>
       <button type="button" className="quiz-ghost" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
         {expanded ? "Hide answers" : "Compare answers"}
       </button>

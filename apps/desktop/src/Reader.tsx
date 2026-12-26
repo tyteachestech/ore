@@ -9,7 +9,7 @@ import { Children, createContext, Fragment, isValidElement, lazy, memo, Suspense
 import { createPortal, flushSync } from "react-dom";
 import { prose, rehypeAutoDir } from "./prose";
 import ReactMarkdown, { type Components } from "react-markdown";
-import { rehypeMath, remarkPlugins } from "./math-md";
+import { rehypeMath, remarkPlugins, spoken } from "./math-md";
 import { withImages } from "./md-images";
 import { FigureView } from "./phone/FigureView";
 import { Collected, CollectedPanel, COLLECTED_ROW, ICON, LABEL, MEANS, type Fit } from "./Collected";
@@ -402,7 +402,7 @@ function FigureZoom({ fig, item, notify, onClose }: { fig: Zoomed; item: string;
           if (b && (b[2] * w < 6 || b[3] * h < 6)) setDraft(null); // a slip, not a box
         }}
       />
-      {shown && cards.map((c) => <div key={c.id} className="figure-box saved" style={place(c.box)} aria-label={`Exercise: ${c.answer}`} role="img" />)}
+      {shown && cards.map((c) => <div key={c.id} className="figure-box saved" style={place(c.box)} aria-label={`Exercise: ${spoken(c.answer)}`} role="img" />)}
       {shown && draft && <div className="figure-box draft" style={place(draft)} />}
       {shown && draft && !dragging && (
         <div className="popover figure-label" style={{ left: left + (draft[0] + draft[2] / 2) * w, top: below ? top + (draft[1] + draft[3]) * h + 8 : top + draft[1] * h - 8, translate: below ? "-50% 0" : "-50% -100%" }} onClick={stop}>
@@ -1733,20 +1733,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     }
   }, [ready, drawnTick, anns, body, popup?.id, hidden, writing, noteOver, repaint, p.jumpTo]);
   useEffect(() => () => unpaintAll(), []);
-  // In something that plays, the player goes to the passage's moment too, paused: Play then starts at the words an
-  // exercise or a citation sent him to, not where he last listened (real-use round 4). Once per jump, when the
-  // word times and the player are both there (they come after the text).
   const toMoment = useRef<{ at: string; range: Range } | null>(null);
-  useEffect(() => {
-    const m = toMoment.current;
-    if (!m || !words || !idx.current || !player.ready) return;
-    toMoment.current = null;
-    if (m.at !== p.jumpTo) return;
-    const w = wordAtOffset(words, skeletonOffset(idx.current, m.range.startContainer, m.range.startOffset));
-    // Only a recording at rest: one that plays keeps playing where it is, and YouTube's player starts by itself
-    // on a seek before its first Play.
-    if (w >= 0 && audio && !player.playing) player.seek(words.time[w]!, true);
-  }, [words, player.ready, p.jumpTo, drawnTick, ready]);
   // A ⌘K match in a highlight or its note: land on it with its popup open, once its range is painted.
   const landed = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -1760,9 +1747,23 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const range = rangeOf(id);
     if (!range && mark?.anchor !== null) return;
     landed.current = at;
+    if (range) toMoment.current = { at, range };
     if (range && jumped.current === at) openPopup(id, range);
     else jumpToHighlight(id);
   }, [painted, p.jumpTo, ready]);
+  // In something that plays, the player goes to the passage's moment too, paused: Play then starts at the words an
+  // exercise or a citation sent him to, not where he last listened (real-use round 4). Once per jump, when the
+  // word times and the player are both there (they come after the text).
+  useEffect(() => {
+    const m = toMoment.current;
+    if (!m || !words || !idx.current || !player.ready) return;
+    toMoment.current = null;
+    if (m.at !== p.jumpTo) return;
+    const w = wordAtOffset(words, skeletonOffset(idx.current, m.range.startContainer, m.range.startOffset));
+    // Only a recording at rest: one that plays keeps playing where it is, and YouTube's player starts by itself
+    // on a seek before its first Play.
+    if (w >= 0 && audio && !player.playing) player.seek(words.time[w]!, true);
+  }, [words, player.ready, p.jumpTo, drawnTick, ready, painted]);
 
   // A new text size or width reflows the page: keep the passage at the top where it was (Books).
   useEffect(() => keepPlace(() => {
@@ -5258,7 +5259,7 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
                 className="field preq-input"
                 value={vals[i] ?? ""}
                 placeholder={PHONE ? "Your best guess, or ? for no idea" : "Your best guess…"}
-                aria-label={q.q}
+                aria-label={spoken(q.q)}
                 onChange={(e) => ((settled.current = false), edit(i, e.target.value))}
                 onFocus={() => (settled.current = false)}
                 onBlur={PHONE ? leave : undefined}

@@ -530,6 +530,25 @@ describe("AI adapter", () => {
     expect(lookedAt()).toBe(""); // his own words: the second look has only the source to judge them by
   });
 
+  test("the mole's line on a use, written while its exercise is drafted, doesn't throw the exercise away", async () => {
+    const lib = await tempLibrary();
+    const item = await addText(lib, "# Openings\n\nOpen on the moment of change. Then rewind.");
+    const t = addHighlight(findItem(lib, item.meta.id), { exact: "Open on the moment of change.", intent: "apply", note: "my next video" });
+    await markTried(lib, t.id, { reflection: "Hooked people.", again: true });
+    fakeClaude([{ prequestions: ["Q one?", "Q two?"], skills: ["ai"], suggested_skill: null, topics: [{ slug: "openings", name: "Openings", summary: "" }],
+      drafts: [{ annotation: t.id, from_notes: false, prequestion: null, kind: "prompt", content_type: "procedure", question: "How would you open a talk?", answer: "On the change.", rubric: ["Open on the change", "Then rewind"], topics: [] }] }]);
+    // Saving how it went starts both: the line comes back first.
+    writeFileSync(join(binDir, "while.js"), `
+      const { findAnnotation, reviseAnnotation } = require(${JSON.stringify(join(import.meta.dir, "../src/annotations.ts"))});
+      const { item, annotation: a } = findAnnotation(${JSON.stringify(lib)}, ${JSON.stringify(t.id)});
+      reviseAnnotation(item, a, { uses: [{ ...a.uses[0], line: { text: "Keep it.", ai: { vendor: "claude", model: "m", prompt_version: "try-line@1" } } }] });
+    `);
+    await enrichItem(lib, item.meta.id);
+    expect(findAnnotation(lib, t.id).annotation.uses![0]!.line!.text).toBe("Keep it.");
+    expect(listCards(lib).map((c) => c.meta.annotation)).toEqual([t.id]);
+    expect(pendingHighlights(findItem(lib, item.meta.id), listCards(lib))).toEqual([]);
+  });
+
   const enrichOut = (prequestions: string[], drafts: object[] = []) => ({
     prequestions, skills: ["ai"], suggested_skill: null, topics: [{ slug: "agent-workflows", name: "Agent workflows", summary: "" }], drafts,
   });

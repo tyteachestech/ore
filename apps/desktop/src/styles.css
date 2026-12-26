@@ -902,6 +902,9 @@ img.doc-thumb { cursor: zoom-in; }
 .doc .output-fold:hover { color: var(--text); background: var(--bg-hover); }
 .doc pre:has(+ .output-fold), .doc pre:has(+ pre.output) { margin-bottom: 6px; }
 .doc img { max-width: 100%; height: auto; border-radius: 6px; }
+/* A source's picture was drawn for a white page: a see-through figure's black lines and labels need one behind them
+   here too, wherever it shows. An opaque picture covers it; a missing one's description is dark on it. */
+.doc img, .figure-zoom img, .figure-view img, :is(.review-q, .review-answer, .review-figure) img { background: #fff; color: #17181b; }
 /* Figure zoom (D143): a figure in the text shows it opens; open, it fills the window over the page's own
    colour. It grows from its place (a move on screen: strong ease-in-out, 250ms) as the page fades (ease-out);
    reduced motion opens and closes it at once. A click anywhere puts it back. */
@@ -1458,6 +1461,10 @@ body.resizing iframe { pointer-events: none; }
 .cp-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cp-row:not(.point) .cp-text { color: var(--muted); }
 .cp-time { flex: none; font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; }
+/* His note on a plain highlight, on its own line under the passage. */
+.cp-row.noted { flex-wrap: wrap; row-gap: 4px; }
+.cp-note { flex: 0 0 100%; box-sizing: border-box; font-size: 13px; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.in-context .cp-note { padding-left: 28px; } /* under the words, past the mark's icon */
 .cp-add { padding: 0; }
 /* A new key point or question is typed where its row will sit, as a new line in Notes or Reminders: no box, the caret marks it. */
 .cp-input, .cp .q-ask .field { width: 100%; height: auto; min-height: 30px; padding: 6px 8px; border: 0; border-radius: 8px; background: none; box-shadow: none; color: var(--text); font: inherit; line-height: 1.4; transition: none; }
@@ -3875,6 +3882,7 @@ html.quiz-window .boundary { position: fixed; inset: 0; border-radius: 14px; bac
 /* A narrow screen cuts one line after a few words, so a row runs to three (Books' highlight list). */
 .phone .cp :is(.cp-row:not(.cp-add), .qp-row) { padding-block: 10px; }
 .phone .cp :is(.cp-text, .qp-text) { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; }
+.phone .cp-note { font-size: 15px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 .phone .cp .qp-q.open .qp-text { -webkit-line-clamp: none; }
 .phone .cp .qp-sub { padding-left: 8px; }
 .phone :is(.cp-row, .qp-row):active { background: var(--bg-hover); }

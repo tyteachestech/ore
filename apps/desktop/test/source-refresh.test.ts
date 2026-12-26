@@ -1,7 +1,8 @@
-import { expect, test } from "bun:test";
+import { expect, jest, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { sourceLists } from "../src/source-rows";
 import { sourceActions } from "../src/list-actions";
+import { createStore } from "../src/store";
 import type { Item } from "../src/ore";
 
 const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
@@ -419,4 +420,116 @@ test("an iPhone inbox retry follows the latest refresh without holding navigatio
   s.held[0]!();
   await retry;
   expect(s.state().error).toBe("Cannot read sources");
+});
+
+// Month rehearsal: "No skill" stayed in the sidebar, and the row kept no skill, until a relaunch.
+test("a source the AI files after the add loses No skill by itself, and its row is then left alone", async () => {
+  jest.useFakeTimers();
+  try {
+    const saved = { id: "a", title: "A", skills: [] as string[], status: "inbox", captured_at: new Date().toISOString(), enriched_at: undefined as string | undefined };
+    const old = { ...saved, id: "old", captured_at: "2026-01-01T00:00:00Z" };
+    const calls: string[] = [];
+    let added = false;
+    let items: Item[] = [];
+    const lists = sourceLists({
+      store: createStore(),
+      ore: (async (...args: string[]) => {
+        calls.push(args.join(" "));
+        return structuredClone(args.includes("--all") ? { items: added ? [saved, old] : [old], unavailable: [] } : [saved]);
+      }) as never,
+      items: (v) => { items = typeof v === "function" ? v(items) : v; },
+      archived: () => {}, error: () => {},
+    });
+    await lists.refresh();
+    added = true;
+    await lists.refresh();
+    expect(items[0]!.skills).toEqual([]);
+    saved.skills = ["math"];
+    saved.enriched_at = new Date().toISOString();
+    jest.advanceTimersByTime(5000);
+    for (let n = 0; n < 10; n++) await Promise.resolve();
+    expect(items.map((i) => i.skills)).toEqual([["math"], []]);
+    jest.advanceTimersByTime(60_000);
+    expect(calls).toEqual(["ls --all", "ls --all", "ls --ids a"]);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test("reading a just-added source again fails quietly and is tried again, and one gone from the library is dropped", async () => {
+  jest.useFakeTimers();
+  try {
+    const saved = { id: "a", title: "A", skills: [], status: "inbox", captured_at: new Date().toISOString() };
+    const calls: string[] = [];
+    const errors: (string | null)[] = [];
+    let fail = false;
+    let library: (typeof saved)[] = [];
+    const lists = sourceLists({
+      store: createStore(),
+      ore: (async (...args: string[]) => {
+        calls.push(args.join(" "));
+        if (fail) throw new Error("still in iCloud");
+        return structuredClone(args.includes("--all") ? { items: library, unavailable: [] } : library);
+      }) as never,
+      items: () => {}, archived: () => {}, error: (e) => void errors.push(e),
+    });
+    const wait = async (ms: number) => {
+      jest.advanceTimersByTime(ms);
+      for (let n = 0; n < 10; n++) await Promise.resolve();
+    };
+    await lists.refresh();
+    library = [saved];
+    await lists.refresh();
+    calls.shift();
+    // Another source read again meanwhile (a rename, an archive) never puts it off.
+    await wait(3000);
+    await lists.refresh(["b"]);
+    await wait(2000);
+    expect(calls).toEqual(["ls --all", "ls --ids b", "ls --ids a"]);
+    calls.length = 1;
+    fail = true;
+    await wait(5000);
+    expect({ calls: calls.length, shown: errors.filter(Boolean) }).toEqual({ calls: 2, shown: [] });
+    fail = false;
+    library = [];
+    await wait(5000);
+    expect(calls.length).toBe(3);
+    await wait(60_000);
+    expect(calls.length).toBe(3);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test("a just-added source's late answer never replaces rows read after it was asked", async () => {
+  jest.useFakeTimers();
+  try {
+    const row = (title: string, skills: string[], enriched_at?: string) => ({ id: "a", title, skills, status: "inbox", captured_at: new Date().toISOString(), enriched_at });
+    let library = row("Old", []);
+    let hold: ((v: unknown) => void) | undefined;
+    let items: Item[] = [];
+    let polled = false;
+    const lists = sourceLists({
+      store: createStore(),
+      ore: (async (...args: string[]) => {
+        if (args.includes("--all")) return { items: [library], unavailable: [] };
+        polled = true;
+        return new Promise((ok) => { hold = ok; });
+      }) as never,
+      items: (v) => { items = typeof v === "function" ? v(items) : v; },
+      archived: () => {}, error: () => {},
+    });
+    const land = async () => { for (let n = 0; n < 10; n++) await Promise.resolve(); };
+    await lists.refresh();
+    jest.advanceTimersByTime(5000);
+    await land();
+    expect(polled).toBe(true);
+    library = row("Renamed on the iPhone", ["math"], new Date().toISOString());
+    await lists.refresh();
+    hold!([row("Old", [])]);
+    await land();
+    expect(items.map((i) => [i.title, i.skills])).toEqual([["Renamed on the iPhone", ["math"]]]);
+  } finally {
+    jest.useRealTimers();
+  }
 });

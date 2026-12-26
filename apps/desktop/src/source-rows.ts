@@ -22,6 +22,9 @@ export class SavedPin {
   constructor(readonly id: string, readonly at: Item["pinned_at"]) {}
 }
 
+/** How long after an add the AI may still be filing it: past this the run has died (as the Reader's own wait has it). */
+const FILING = 20 * 60_000;
+
 type SetRows = (rows: Item[] | ((before: Item[] | null) => Item[])) => void;
 type Lists = {
   ore: typeof ore;
@@ -54,7 +57,34 @@ export function sourceLists(io: Lists) {
   let previewRead: ReturnType<typeof guard.begin> | undefined;
   let unavailable: string | null = null;
   const unconfirmed = new Map<string, Item>();
+  // Just added, and the AI is still filing it: that runs on its own and writes to the library with no word to the app,
+  // so its row is read again until it lands. Without this "No skill" kept a source long filed, until a relaunch.
+  const filing = new Map<string, number>(); // when each was added
+  const opened = Date.now(); // one added before this is not just added
+  let filingTimer: ReturnType<typeof setTimeout> | undefined;
+  /** `rows` answer a read of `asked`: one asked for with no row has left the library. */
+  const watchFiling = (rows: Item[], asked: Iterable<string>) => {
+    for (const id of [...asked]) filing.delete(id);
+    for (const i of rows) if (Date.parse(i.captured_at) >= opened && !i.enriched_at && !i.enrich_error && !i.enrich_skipped && !i.archived_at && !i.preview) filing.set(i.id, Date.parse(i.captured_at));
+    for (const [id, added] of filing) if (!(Date.now() - added < FILING)) filing.delete(id);
+    if (filing.size) filingTimer ??= setTimeout(() => void readFiling(), 5000);
+  };
+  const polls = store.reader();
+  /** A read of its own, beside the lists' reads: no one asked for it, so it never holds one up or shows its failure. */
+  const readFiling = async () => {
+    filingTimer = undefined;
+    const ids = [...filing.keys()];
+    if (!ids.length) return;
+    const read = polls.begin(["sources"]);
+    const at = shown;
+    const rows = await io.ore<Item[]>("ls", "--ids", ids.join(",")).catch(() => null);
+    const lands = !!rows && read.unchanged() && at === shown; // rows a list read showed meanwhile are newer
+    if (lands) show(rows, ids);
+    watchFiling(lands ? rows : [], lands ? ids : []);
+  };
+  let shown = 0;
   const show = (rows: Item[], ids?: readonly string[], preview = false) => {
+    shown++;
     if (ids) for (const id of ids) unconfirmed.delete(id);
     else unconfirmed.clear();
     for (const row of rows) if (preview || row.unavailable) unconfirmed.set(row.id, { ...row });
@@ -124,6 +154,7 @@ export function sourceLists(io: Lists) {
       opening = "current";
       previewRead = undefined;
       show(rows.items, ids);
+      watchFiling(rows.items, ids ?? filing.keys());
       // A targeted read knows nothing about the other files that failed.
       if (!ids) {
         unavailable = rows.unavailable[0] ?? null;
