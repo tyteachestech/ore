@@ -249,8 +249,6 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   const keymap = useKeymap();
 
   // What a Later keeps for ⌘Z, and where a waiting ⌘Z or the history's own keys are sent on.
-  /** The gap each exercise was recalled across since Review opened (`momentFor`); a rating taken back takes its own. */
-  const recalled = useRef(new Map<string, number>());
   const shownNowRef = useRef<() => { id: string; shown: Shown; answered?: boolean } | null>(() => null);
   s.screen = {
     notify,
@@ -263,7 +261,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       // The clock moving does not renew the draft's day.
       if (active?.text === answer) drafts.set(card.id, { ...active, elapsedMs }, at);
     },
-    unrated: (id) => (setMoment(null), void recalled.current.delete(id)),
+    unrated: () => setMoment(null),
     press: (key) => document.body.dispatchEvent(typeof key === "string" ? keydownFor(keymap[key]) : new KeyboardEvent("keydown", { ...key, bubbles: true, cancelable: true })),
   };
   s.pick = pick;
@@ -641,15 +639,14 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       if (guard !== rating) guardAt.current = Date.now();
       return void setGuard(rating);
     }
-    const after = momentFor(card.history, rating as 1 | 2 | 3 | 4, { sure: conf === 3, remix: !!card.variant, longest: Math.max(0, ...recalled.current.values()) });
-    const gap = rating > 1 ? daysSince(card.history, Date.now()) : 0;
+    const after = momentFor(card.history, rating as 1 | 2 | 3 | 4, { sure: conf === 3, remix: !!card.variant, longest: s.longestGap });
     const color = entry ? skillOf(entry.skills[0] ?? "").color : undefined;
     void s.rate({
       card, rating, conf, answer, grade: grade ?? read, inHead, cued, retried: tried && answer.trim() !== checks.firstTry.trim(),
       noteSeen: !moment,
+      gap: rating > 1 ? daysSince(card.history, Date.now()) : 0,
       saved: () => {
         tick.rate();
-        recalled.current.set(card.id, gap);
         // An everyday rating leaves a moment still showing to run its time.
         if (after) setMoment({ ...after, n: Date.now(), color });
         drafts.delete(card.id);
