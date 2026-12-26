@@ -29,7 +29,7 @@ test("a failure that follows another is said too, so a library that can't be ver
   for (const m of ["busy", "no library", "busy", "no library"]) tell(new Error(m));
   expect(said).toEqual(["Ore Sync couldn’t sync: busy", "Ore Sync couldn’t sync: no library"]);
   // The same failure names another temporary file each time.
-  for (const m of ["open '/a/.1.tmp'", "open '/a/.2.tmp'"]) tell(new Error(m));
+  for (const m of ["open '/a/.Tyler's chart.png.1.tmp'", "open '/a/.Tyler's chart.png.2.tmp'"]) tell(new Error(m));
   expect(said).toHaveLength(3);
   // A sync that is still waiting is no good sync yet.
   tell({ changed: 0, conflicts: [], pending: true });
