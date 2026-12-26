@@ -5,7 +5,7 @@ import { withRoot } from "./fixtures/root";
 import { Swatches } from "../src/IconPicker";
 import type { SkillColor } from "../src/ore";
 
-test("a quick arrow tap on a skill's colours picks the one it moves to, also when the app is too busy to act before the key is up (F-new-arrow-tap-picks)", () => withRoot(async (w, slot, root) => {
+test("a quick arrow tap on a skill's colours picks the one it moves to, also when the app is too busy to act before the key is up (F2421)", () => withRoot(async (w, slot, root) => {
   const picks: string[] = [];
   function Row() {
     const [color, setColor] = useState<SkillColor | "">("");
