@@ -319,7 +319,7 @@ test("a second skip while the first move is still under way counts from where th
 
 // Space just after a stamp's click: the recording was still starting, and the player's late word that it plays started it
 // again after the pause, so it went on talking (WebKit, 3 of 40 tries; F1022's journey on CI, 2026-12-26).
-test("a recording he pauses while it is still starting stays paused, and plays again when he asks (F-new-pause-undone)", () => {
+test("a recording he pauses while it is still starting stays paused, and plays again when he asks (F2440)", () => {
   let player: ReturnType<typeof useAudio> | undefined;
   const App = () => ((player = useAudio("data:audio/mpeg;base64,", "undone")), null);
   const root = createRoot(document.createElement("div"));

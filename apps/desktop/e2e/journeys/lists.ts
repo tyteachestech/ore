@@ -240,7 +240,7 @@ journey("All sources: a row dragged from a long list he has scrolled down still 
   }
 });
 
-journey("All sources, scrolled to its end: a source archived there leaves the rows under it where they are, never down and back up (F-new-glide-at-the-end)", async (page) => {
+journey("All sources, scrolled to its end: a source archived there leaves the rows under it where they are, never down and back up (F2441)", async (page) => {
   const size = page.viewportSize()!;
   try {
     await page.setViewportSize({ width: size.width, height: 300 });
@@ -317,7 +317,7 @@ journey("pinned sources: Move up and a drag put them in his order; ⌘Z takes a 
   }
 });
 
-journey("pinned sources: one let go quickly lands where he let go, and the line that showed the place goes (F-new-quick-drop)", async (page) => {
+journey("pinned sources: one let go quickly lands where he let go, and the line that showed the place goes (F2436)", async (page) => {
   await page.getByRole("button", { name: /^All sources/ }).click();
   const row = (t: string) => page.locator(".row").filter({ hasText: t }).first();
   const pinned = async () => (await page.locator(".row.pinned .title").allInnerTexts()).join("|");

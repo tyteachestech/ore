@@ -1295,7 +1295,7 @@ export async function run() {
         await page?.screenshot({ path: shot }).catch(() => {});
         // The `ore` calls still out and the last ones answered: a step that timed out behind a slow or failed call
         // says so, where a screenshot alone left the cause open (F142, F651).
-        // A page that has died says that, and is not waited for: its click only read "Timeout" (F-new-page-died).
+        // A page that has died says that, and is not waited for: its click only read "Timeout" (F2437).
         const calls = page && await Promise.race([Bun.sleep(5000).then(() => "the page stopped answering"), page.evaluate(() => {
           const w = window as unknown as { __ORE_INFLIGHT?: string[]; __ORE_LOG?: string[]; __TAPS?: string[]; __PRESSES?: string[] };
           // A double tap's touches and the scrolls around them, in ms of the page's clock (`doubleTap`, F856).
