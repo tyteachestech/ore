@@ -629,8 +629,9 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   // A rating waits only for what the marks say now: when they change, it stops waiting.
   useEffect(() => setGuard(undefined), [suggested]);
 
-  /** The longest gap he has recalled something across since Review opened (`momentFor`). */
-  const longest = useRef(0);
+  /** The gap each exercise was last recalled across since Review opened (`momentFor`). By exercise, so one rated
+   *  again after an Undo is never held against itself. */
+  const recalled = useRef(new Map<string, number>());
   const rate = (rating: number) => {
     if (!card || phase !== "checked" || s.busy) return;
     // D237: his rating is the one recorded (D21), but Good or Easy over a miss, by his own marks, takes a second
@@ -641,7 +642,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       if (guard !== rating) guardAt.current = Date.now();
       return void setGuard(rating);
     }
-    const after = momentFor(card.history, rating as 1 | 2 | 3 | 4, { sure: conf === 3, remix: !!card.variant, longest: longest.current });
+    const after = momentFor(card.history, rating as 1 | 2 | 3 | 4, { sure: conf === 3, remix: !!card.variant, longest: Math.max(0, ...[...recalled.current].flatMap(([id, d]) => (id === card.id ? [] : [d]))) });
     const gap = rating > 1 ? daysSince(card.history, Date.now()) : 0;
     const color = entry ? skillOf(entry.skills[0] ?? "").color : undefined;
     void s.rate({
@@ -649,7 +650,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       noteSeen: !moment,
       saved: () => {
         tick.rate();
-        longest.current = Math.max(longest.current, gap);
+        recalled.current.set(card.id, gap);
         // An everyday rating leaves a moment still showing to run its time.
         if (after) setMoment({ ...after, n: Date.now(), color });
         drafts.delete(card.id);

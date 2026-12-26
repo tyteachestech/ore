@@ -223,6 +223,8 @@ describe("review loop", () => {
     await recordReview(lib, a.meta.id, { rating: 1, confidence: 2, variant: "V1" });
     await recordReview(lib, fig.meta.id, { rating: 1, confidence: 2 });
     expect(sessionMissed(lib, s.id)).toEqual([{ card: a.meta.id, question: "Which practice beats rereading?", answer: "Testing yourself" }]);
+    // The list leaves the figure out; the receipt's count, which says whether the day was hard, doesn't.
+    expect(await endSession(lib)).toMatchObject({ kept: 0, missed_count: 2 });
   });
 
   test("a rating taken back on the end screen reopens its session; the next end's receipt replaces the first", async () => {

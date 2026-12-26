@@ -666,12 +666,11 @@ test("on the full end screen the mole never says a number the row under the ring
   expect(endSays({ ...base, closed: true, session: session({ ...q, longest_days: 3 }) })[0]!.question).toBeUndefined();
   // More missed than kept: he says so and why it was worth it, never a cheer, and never aloud. A level still leads.
   const { endMood, endVoice } = await import("../src/end-says");
-  const miss = (n: number) => Array.from({ length: n }, (_, i) => ({ card: `c${i}`, question: "q", answer: "a" }));
-  const hard = { ...base, closed: true, session: session({ kept: 3, missed: miss(10), longest_days: 18, cut: ["ai"] }) };
+  const hard = { ...base, closed: true, session: session({ kept: 3, missed_count: 10, longest_days: 18, cut: ["ai"] }) };
   expect(endSays(hard)[0]!.text).toBe("Schist happens. Every miss comes back sooner.");
   expect([endMood(endSays(hard)[0], hard), endVoice(endSays(hard)[0], hard)]).toEqual(["nod", null]);
   expect(endSays({ ...hard, ups: [{ skill: "ai", name: "AI", level: 3 }] })[0]!.text).toBe("AI hit level 3.");
-  expect(endSays({ ...hard, session: session({ kept: 5, missed: miss(5) }) })[0]!.text).toBe("Goal met. You rock.");
+  expect(endSays({ ...hard, session: session({ kept: 5, missed_count: 5 }) })[0]!.text).toBe("Goal met. You rock.");
   // The level leads a long gap.
   expect(endSays({ ...base, ups: [{ skill: "ai", name: "AI", level: 3 }], session: session({ longest_days: 18 }) })[0]!.text).toBe("AI hit level 3.");
   // Then and now is never in the row.

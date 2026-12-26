@@ -20,6 +20,9 @@ export interface SessionReceipt {
    *  own target (see `rescuedAt`). */
   kept?: number;
   rescued?: number;
+  /** Cards whose first answer this session was a miss, when any. The end screen's list (`sessionMissed`) leaves
+   *  out what it can't show, so its length is no count (D-new-true-endings). */
+  missed_count?: number;
   /** Cards that became solid memories this session (stability reached 21 days, D90), as each card's
    *  first skill, so the end screen can show one cut gem in that skill's colour. */
   cut?: string[];
@@ -301,7 +304,7 @@ function receipt(lib: Library, now: Date, caughtUp: boolean, id: string | null, 
   const fed = [...new Set([...kept.map((x) => x.card), ...changed.filter((c) => c.after && (!c.before || (c.before !== "polished" && c.after === "polished"))).map((c) => c.card)])];
   const firsts = new Set(fed.map(skillOf));
   const others = [...new Set(fed.flatMap(skillsOf))].filter((k) => !firsts.has(k)).sort();
-  const r: EndReceipt = { type: "end", id, ts: nextEndingTime(lib, id, now), ...(thenNow ? { then_now: thenNow } : {}), reviews: own.length, kept: kept.length, rescued: rescued.length, cut, ...(grades.some((g) => g !== "cut") ? { grades } : {}), ...(polished.length ? { polished } : {}), ...(depth > 0 ? { depth_days: depth } : {}), ...(extra > 0 ? { depth_extra_days: extra } : {}), ...(longest > 0 ? { longest_days: longest, ...(longestQuestion ? { longest_question: longestQuestion } : {}) } : {}), ...(keptSkills.length ? { kept_skills: keptSkills } : {}), ...(others.length ? { other_skills: others } : {}), ...(caughtUp ? { caught_up: true } : {}) };
+  const r: EndReceipt = { type: "end", id, ts: nextEndingTime(lib, id, now), ...(thenNow ? { then_now: thenNow } : {}), reviews: own.length, kept: kept.length, rescued: rescued.length, ...(first.size > kept.length ? { missed_count: first.size - kept.length } : {}), cut, ...(grades.some((g) => g !== "cut") ? { grades } : {}), ...(polished.length ? { polished } : {}), ...(depth > 0 ? { depth_days: depth } : {}), ...(extra > 0 ? { depth_extra_days: extra } : {}), ...(longest > 0 ? { longest_days: longest, ...(longestQuestion ? { longest_question: longestQuestion } : {}) } : {}), ...(keptSkills.length ? { kept_skills: keptSkills } : {}), ...(others.length ? { other_skills: others } : {}), ...(caughtUp ? { caught_up: true } : {}) };
   const ids = openSessionIds(lib);
   appendJsonl(deviceLog(paths.sessionLog(lib, new Date(r.ts))), r);
   if (ids.includes(id)) {

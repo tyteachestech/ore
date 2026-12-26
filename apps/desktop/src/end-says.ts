@@ -21,7 +21,7 @@ export function levelUps(s: SessionEnd, t: Today, b: ReviewProgress | null): Tod
 const SAID_MAX = 3;
 
 /** He missed more than he kept, each exercise by its first answer. */
-const hardDay = (s: SessionEnd) => (s.missed?.length ?? 0) > s.kept;
+const hardDay = (s: SessionEnd) => (s.missed_count ?? 0) > s.kept;
 
 export const recallLine = (ts: string) => `${weeksAgo(ts)} later, you remembered it.`;
 
