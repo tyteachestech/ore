@@ -34,7 +34,7 @@ function fixture() {
   });
   const ci = {
     master: sha,
-    test: result(["test", "test-tz", ...Array.from({ length: 16 }, (_, i) => `e2e (${i + 1}/16)`)]),
+    test: result(["test", ...Array.from({ length: 10 }, (_, i) => `e2e (${i + 1}/10)`)]),
     bench: result(["bench", "stress"]),
     cloud: result(["image"]),
     missing: "",
@@ -156,7 +156,7 @@ test("a green PR, old run, missing shard or unfinished stress job cannot qualify
   await expect(go("promote", sha)).rejects.toThrow("stress");
   ci.bench.jobs[1]!.conclusion = "success";
   ci.test.jobs.pop();
-  await expect(go("promote", sha)).rejects.toThrow("e2e (16/16)");
+  await expect(go("promote", sha)).rejects.toThrow("e2e (10/10)");
   expect(read()).toBe("old");
 });
 

@@ -8,6 +8,7 @@
 // F1695, F1929
 //   bun run --cwd apps/desktop build && bun run release:check
 //   ORE_RELEASE_PORT=1632 ORE_RELEASE_MOCK_PORT=1633   the page's and the bridge's ports (free ones by default)
+import { serveBuilt } from "./built";
 import { newMutedPage } from "./test-page";
 import { chromium, webkit, type Browser } from "playwright";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
@@ -49,14 +50,7 @@ try {
   lib = mkdtempSync(join(tmpdir(), "ore-release-"));
   await $`bun ${join(MOCK, "seed.ts")} ${lib}`.quiet();
   bridge = Bun.spawn(["bun", join(MOCK, "bridge.ts")], { env: { ...process.env, ORE_LIBRARY: lib, PORT: String(BRIDGE), ORE_MOCK_AI: join(import.meta.dir, "ai"), ORE_MOCK_DELAY: "50" }, stdout: "ignore", stderr: "inherit" });
-  server = Bun.serve({
-    port: Number(process.env.ORE_RELEASE_PORT ?? 0),
-    async fetch(req) {
-      const path = new URL(req.url).pathname;
-      const file = Bun.file(join(DIST, path === "/" || path.includes("..") ? "index.html" : path));
-      return (await file.exists()) ? new Response(file, { headers: { "content-security-policy": csp } }) : new Response("not found", { status: 404 });
-    },
-  });
+  server = serveBuilt(DIST, Number(process.env.ORE_RELEASE_PORT ?? 0), { "content-security-policy": csp });
   const origin = `http://localhost:${server.port}`;
 
   try {
