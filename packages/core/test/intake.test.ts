@@ -1729,6 +1729,19 @@ describe("import coverage: files", () => {
     expect(body).toMatch(/Rest helps the hands\[\^2\]\[\^3\] ?and the effect was n ?p² ?= 0\.12 in all\./);
   });
 
+  test("PDF: a raised range or list of citations is every note it names, and stays as printed where the page has no such notes", async () => {
+    // The Science of Learning (Deans for Impact): "2,3,4" after a sentence, its references at the end, went altogether.
+    const cited = (words: string, mark: string, x: number): Drawn[] => [[10, words], [6, mark, { down: -4, x }], [10, "and the crews agreed.", { down: 4, x: x + 30 }]];
+    const { body } = await pdfToDoc(drawn([
+      [...dusk(4), ...cited("Rest helps the hands", "1-3", 166), ...dusk(4), [7, "1 Okafor kept the first board.", { down: 40 }], [7, "2 Reyes kept the next one."], [7, "3 Bell kept the last one."]],
+      [...dusk(4), ...cited("Rest helps the hands", "11-13", 166), ...cited("It was so in 1950.", "14,15", 150), ...dusk(4)],
+    ]));
+    expect(body).toMatch(/Rest helps the hands\[\^1\]\[\^2\]\[\^3\] ?and/);
+    for (const note of ["[^1]: Okafor", "[^2]: Reyes", "[^3]: Bell"]) expect(body).toContain(note);
+    expect(body).toMatch(/Rest helps the hands¹¹⁻¹³ ?and/);
+    expect(body).toMatch(/It was so in 1950\.¹⁴,¹⁵ ?and/);
+  });
+
   test("PDF: a term in bold that opens its line after a sentence's end opens a paragraph", async () => {
     // Word: six techniques, one under the other with no gap between, were one paragraph.
     const term = (words: string, rest: string): Drawn[] => [[10, words, { font: "Helvetica-Bold" }], [10, rest, { down: 0, x: 170 }], [10, "ask each crew to say what they saw, and write it on the board."]];
@@ -1875,6 +1888,13 @@ describe("import coverage: files", () => {
     const { body } = await pdfToDoc(drawn(Array.from({ length: 10 }, (_, i) => page(i + 1))));
     expect(body).not.toContain("Knots for crews");
     expect([...body.matchAll(/^## .*$/gm)].map(String)).toEqual([1, 3, 5, 7, 9].flatMap((n) => [`## Lesson ${n}`, "## Worked example"]));
+  });
+
+  test("PDF: a worksheet's own numbers that happen to count up with its pages stay, over the page number", async () => {
+    const page = (n: number): Drawn[] => [[8, `Knots for crews ${n}`, { down: 0 }], [10, `Exercise ${n}`, { down: 40 }], [10, DUSK, { down: 30 }], ...dusk(9), [10, `Answer: ${n + 9} square meters`, { down: 40 }], [8, String(n), { down: 40 }], [6, `VerDate Dec 13 2002 Jkt 087103 Frm 0000${n} Fmt 5904`, { down: 40 }]];
+    const { body } = await pdfToDoc(drawn([1, 2, 3, 4].map(page)));
+    expect(body).not.toMatch(/Knots for crews|^\d$|VerDate/m); // the Government Printing Office's stamp counts in its middle
+    for (const n of [1, 2, 3, 4]) for (const said of [`Exercise ${n}`, `Answer: ${n + 9} square meters`]) expect(body).toContain(said);
   });
 
   test("PDF: code stays code in slides whose other letters can't be read", async () => {

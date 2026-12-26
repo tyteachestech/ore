@@ -214,6 +214,7 @@ function splitMargins(items: Item[], body: number): { items: Item[]; notes: stri
 }
 
 const SUPER: Record<string, string> = { "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹", "−": "⁻", "-": "⁻", "+": "⁺" };
+const raise = (t: string) => [...t].map((c) => SUPER[c] ?? c).join("");
 
 /** Small digits raised above the line: a power after a number or a lone letter ("10¹¹", "d²"),
  *  or a lowered letter (`low`: "ηp²"), else a footnote's mark after a word ("rational²"), kept apart as REF…END until its note is
@@ -226,9 +227,8 @@ function raised(cur: Line, it: Item, after: boolean, low: boolean): { text: stri
   // A mark sits right after a word or its punctuation; a raised number after a space (a fraction's
   // top, "¹⁄₂") is left as it is.
   if (/\s$/.test(text) && !after) return null;
-  if (marks && !low && /\p{L}{2}[^\p{L}\d]*$/u.test(text)) return { text: t.replace(/\d+/g, REF + "$&" + END).replace(/(?<=\uE011)[^\uE010]+/g, ""), power: false };
-  const power = after || low || /[−+-]/.test(t) || /[\d/|‖∥]$/.test(text) || /(?:^|[^\p{L}])\p{L}$/u.test(text);
-  return power ? { text: [...t].map((c) => SUPER[c] ?? c).join(""), power } : { text: /^\d{1,3}$/.test(t) ? REF + t + END : "", power };
+  const power = !(marks && !low && /\p{L}{2}[^\p{L}\d]*$/u.test(text)) && (after || low || /[−+-]/.test(t) || /[\d/|‖∥]$/.test(text) || /(?:^|[^\p{L}])\p{L}$/u.test(text));
+  return { text: power ? raise(t) : marks || /^\d{1,3}$/.test(t) ? REF + t + END : "", power };
 }
 
 /** An item's text with its bold or italic run marked, spaces kept outside the marks. */
@@ -388,8 +388,9 @@ function dropRunning(pages: Line[][], body: number, typical: number, again = fal
   });
   const onPages = count(candidates.flatMap((c) => [...new Set([...c].map(same))]));
   const stamp = (l: Line, n: number) => pages.length >= 4 && candidates[n]!.has(l) && (onPages.get(same(l)) ?? 0) >= Math.max(4, pages.length * 0.6);
-  // Under a running head stands another, the same on each page or with a number that counts with the pages, or a heading ("Lesson 3").
-  const paged = (l: Line | undefined, n: number) => (l ? [same(l), ...(same(l).match(/\d+/g) ?? []).map((d) => `${key(l)}#${Number(d) - n}`)] : []);
+  // Under a running head stands another, the same on each page or with a number at its start or end (or a printer's
+  // "Frm 00003") that counts with the pages, or the text's own: a heading ("Lesson 3"), an answer ("10 square meters").
+  const paged = (l: Line | undefined, n: number) => (l && !/^(?!page)\p{L}+ \d+$/iu.test(same(l)) ? [same(l), ...(same(l).match(/^\d+|\b0\d+|\d+$/g) ?? []).map((d) => `${key(l)}#${Number(d) - n}`)] : []);
   const own = count(again ? pages.flatMap((p, n) => [...paged(top(p), n), ...paged(bottom(p), n)]) : []);
   const out = pages.map((page, n) => {
     const lines = page.filter((l) => again || (!stamp(l, n) && !BLANK.test(plain(l.text))));
@@ -744,19 +745,32 @@ function plainFaces(pages: Item[][]): void {
   }
 }
 
+/** A raised mark, and the notes it names: "1-3" is 1, 2 and 3. */
+const CITED = /\uE010([^\uE011]+)\uE011/g;
+const cited = (t: string) => [...t.matchAll(/(\d+)(?: ?[–-] ?(\d+))?/g)].flatMap(([, a, b]) => {
+  const span = Number(b) - Number(a);
+  return span > 0 && span < 50 ? Array.from({ length: span + 1 }, (_, k) => String(Number(a) + k)) : [a!, ...(b ? [b] : [])];
+});
+
 /** Footnotes as Markdown's: a mark in the text ("rational²") becomes `[^2]` when its page, or the
  *  next one (a paragraph joined across the break), has that note, and the note becomes `[^2]: …`.
- *  A mark with no note found is dropped, and a note no mark points to stays as it was printed. */
+ *  A mark with no note found is dropped, a range or list of them ("1-3") stays as it was printed, and so does a note
+ *  no mark points to. */
 function footnotes(paras: Para[][]): (text: string, page: number) => string {
   const label = (p: Para) => (p.note ? plain(p.text).match(/^(\d{1,3})\s+[^\s).,;]/)?.[1] : undefined);
   const defs = paras.map((page) => new Set(page.map(label).filter(Boolean)));
-  const refs = paras.map((page) => new Set(page.filter((p) => !p.note).flatMap((p) => [...p.text.matchAll(/\uE010(\d+)\uE011/g)].map((m) => m[1]!))));
+  const refs = paras.map((page) => new Set(page.filter((p) => !p.note).flatMap((p) => [...p.text.matchAll(CITED)].flatMap((m) => cited(m[1]!)))));
   return (text, page) => {
     const n = text.match(/^[\uE000-\uE005]*(\d{1,3})[\uE000-\uE005]*\s+/);
     if (n && defs[page]!.has(n[1]!) && (refs[page]!.has(n[1]!) || refs[page - 1]?.has(n[1]!)) && plain(text).startsWith(n[1]!)) {
       if (paras[page]!.some((p) => p.note && p.text === text)) text = `[^${n[1]}]: ` + text.slice(n[0].length);
     }
-    return emphasis(text.replace(/\uE010(\d+)\uE011/g, (_, l: string) => (defs[page]!.has(l) || defs[page + 1]?.has(l) ? `[^${l}]` : "")));
+    return emphasis(text.replace(CITED, (_, t: string) => {
+      const has = (l: string) => defs[page]!.has(l) || defs[page + 1]?.has(l);
+      const all = cited(t);
+      if (!all.some(has)) return /^\d+$/.test(t) ? "" : raise(t);
+      return all.map((l) => (has(l) ? `[^${l}]` : raise(l))).join(",").replace(/(?<=\]),|,(?=\[)/g, "");
+    }));
   };
 }
 
@@ -1477,7 +1491,7 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = [], figureB
       // A page it read and found no words on says so too, never left empty unsaid.
       const words = (recognized && recognized[i]?.trim()) || PAGE_UNREAD;
       const own = unread[page - 1] && words !== PAGE_UNREAD ? pages[page - 1]!.match(/^!\[\]\(.*$/gm)?.join("\n\n") : pages[page - 1];
-      if (words) pages[page - 1] = [words, own].filter(Boolean).join("\n\n");
+      pages[page - 1] = [words, own].filter(Boolean).join("\n\n");
     });
   }
   // A metadata title that is only a file or tool name ("1706", "Microsoft Word - draft.docx") loses to page 1's.
