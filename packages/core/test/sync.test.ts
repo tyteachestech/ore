@@ -1027,7 +1027,7 @@ describe("a library that lost its files", () => {
   // The Mac's real folder. A pull that wrote into a lost one made it again, and the rest of it then passed for deleted.
   describe("on the Mac", async () => {
     const { mkdirSync, renameSync, rmSync, writeFileSync } = await import("node:fs");
-    const start: Record<string, string> = { "skills.yaml": "skills: []\n", "reviews/2026.jsonl": "{}\n" };
+    const start: Record<string, string> = { "skills.yaml": "skills: []\n", "reviews/2026.jsonl": "{}\n", "sessions/2026-12.jsonl": "{}\n" };
     for (const top of ["items", "cards"]) for (let i = 0; i < 3; i++) start[`${top}/s${i}/doc.md`] = `${top} ${i}\n`;
     async function linkedFolder() {
       const server = standIn();
@@ -1045,7 +1045,7 @@ describe("a library that lost its files", () => {
       return { server, phone: phone!, lib, run };
     }
 
-    test.each([["items", "items/s1/doc.md"], ["cards", "cards/s1/doc.md"], ["reviews", "reviews/2026.jsonl"], ["skills.yaml", "skills.yaml"]])("a pull never writes into a folder whose %s went, and brings it up to date once it is back", async (top, edited) => {
+    test.each([["items", "items/s1/doc.md"], ["cards", "cards/s1/doc.md"], ["reviews", "reviews/2026.jsonl"], ["sessions", "sessions/2026-12.jsonl"], ["skills.yaml", "skills.yaml"]])("a pull never writes into a folder whose %s went, and brings it up to date once it is back", async (top, edited) => {
       const { server, phone, lib, run } = await linkedFolder();
       phone.map.set(edited, enc.encode("edited on the phone\n"));
       phone.map.set("items/new/doc.md", enc.encode("new\n"));
@@ -1079,16 +1079,20 @@ describe("a library that lost its files", () => {
       expect(deletes(server)).toBe(0);
     });
 
-    test("F-new-same-files-folder-lost: a folder that goes during a first pull that found the same files here is never sent as deletes", async () => {
+    test("F-new-same-files-folder-lost: a folder that goes, or that iCloud takes off the disk, during a first pull that found the same files here is never sent as deletes", async () => {
       const server = standIn();
       const [phone] = await devices(1, server.remote, [start]);
       await sync(phone!.d);
-      const lib = await tempLibrary();
-      for (const [path, text] of Object.entries(start)) await Bun.write(join(lib.root, path), text);
-      const progress = (done: number, of: number) => {
-        if (done === of) renameSync(join(lib.root, "items"), join(lib.root, ".ore/moved"));
+      const firstSync = async (to: string) => {
+        const lib = await tempLibrary();
+        for (const [path, text] of Object.entries(start)) await Bun.write(join(lib.root, path), text);
+        const progress = (done: number, of: number) => {
+          if (done === of) renameSync(join(lib.root, "items"), join(lib.root, to));
+        };
+        return sync({ keys: phone!.d.keys, remote: server.remote, files: folderFiles(lib), state: emptyState(), progress });
       };
-      await expect(sync({ keys: phone!.d.keys, remote: server.remote, files: folderFiles(lib), state: emptyState(), progress })).rejects.toThrow(LIBRARY_GONE);
+      await expect(firstSync(".ore/moved")).rejects.toThrow(LIBRARY_GONE);
+      expect((await firstSync(".items.icloud")).pending).toBe(true);
       expect(deletes(server)).toBe(0);
     });
 
