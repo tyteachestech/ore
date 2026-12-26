@@ -1459,31 +1459,29 @@ function diagramView(live: Live, name: string, node: PmNode, view: EditorView, g
   show(sizeOf(alt));
   const key = `${live.current.p.dir}/${name}`;
   let gone = false;
-  let wired = false;
+  // The phone's preview stays a picture: a drag there scrolls the note, a tap opens it. Wired before the file is read:
+  // a press while it still says "…" moves as the previews above are drawn, too (F2367).
+  if (!PHONE)
+    board(dom, inner, {
+      size: () => sizeOf(alt),
+      resize: show,
+      // One editor step, so ⌘Z takes a resize back; the link keeps the size (Obsidian's `|WxH`).
+      commit: (s) => {
+        const pos = getPos();
+        if (pos === undefined || gone) return;
+        const n = view.state.doc.nodeAt(pos);
+        if (!n) return;
+        const tr = view.state.tr.setNodeMarkup(pos, undefined, { ...n.attrs, alt: withSize(String(n.attrs.alt ?? ""), s) });
+        // It stays picked, with the note's keys, so ⌘Z is right there (Notion's image).
+        view.dispatch(closeHistory(tr.setSelection(NodeSelection.create(tr.doc, pos))));
+        view.focus();
+      },
+      fitIcon: import("../Diagram").then((m) => m.FIT_ICON),
+    });
   const draw = () =>
     Promise.all([import("../Diagram"), ore<Diagram>("diagram", ...live.current.p.noteArgs, name)])
       .then(([m, d]) => {
         lastRead.set(key, d);
-        // The phone's preview stays a picture: a drag there scrolls the note, a tap opens it.
-        if (!wired && !PHONE) {
-          wired = true;
-          board(dom, inner, {
-            size: () => sizeOf(alt),
-            resize: show,
-            // One editor step, so ⌘Z takes a resize back; the link keeps the size (Obsidian's `|WxH`).
-            commit: (s) => {
-              const pos = getPos();
-              if (pos === undefined || gone) return;
-              const n = view.state.doc.nodeAt(pos);
-              if (!n) return;
-              const tr = view.state.tr.setNodeMarkup(pos, undefined, { ...n.attrs, alt: withSize(String(n.attrs.alt ?? ""), s) });
-              // It stays picked, with the note's keys, so ⌘Z is right there (Notion's image).
-              view.dispatch(closeHistory(tr.setSelection(NodeSelection.create(tr.doc, pos))));
-              view.focus();
-            },
-            fitIcon: m.FIT_ICON,
-          });
-        }
         return d.scene && d.scene.elements.length ? m.preview(d.scene) : null;
       })
       .then(

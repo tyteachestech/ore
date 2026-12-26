@@ -13,18 +13,28 @@ const gh = (path: string) => {
 };
 const runs = JSON.parse(gh(`repos/tyteachestech/ore/actions/workflows/test.yml/runs?branch=master&status=success&per_page=${RUNS}`)).workflow_runs as { id: number }[];
 const seen: Record<string, number[]> = {};
+let set = "", used = 0;
 for (const run of runs) {
+  const times: [string, number][] = [];
   const jobs = JSON.parse(gh(`repos/tyteachestech/ore/actions/runs/${run.id}/jobs?per_page=100`)).jobs as { id: number; name: string }[];
   for (const job of jobs.filter((j) => j.name.startsWith("e2e"))) {
-    const line = gh(`repos/tyteachestech/ore/actions/jobs/${job.id}/logs`).split("\n").findLast((l) => l.includes("timings: {"));
-    if (!line) continue;
-    for (const [file, s] of Object.entries(JSON.parse(line.slice(line.indexOf("{"))) as Record<string, number>)) (seen[file] ??= []).push(s);
+    // One line from each of the job's lanes.
+    for (const line of gh(`repos/tyteachestech/ore/actions/jobs/${job.id}/logs`).split("\n").filter((l) => l.includes("timings: {")))
+      times.push(...Object.entries(JSON.parse(line.slice(line.indexOf("{"))) as Record<string, number>));
   }
+  // Only runs of the same files as the newest: one from before a split has the whole file's time under the name that
+  // now holds a part of it.
+  const files = times.map(([f]) => f).sort().join();
+  if (files !== (set ||= files)) continue;
+  used++;
+  for (const [file, s] of times) (seen[file] ??= []).push(s);
 }
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]!;
-// A file master hasn't run yet (a split not merged) keeps the number it has; one no longer there goes.
+// A file master hasn't run yet (a split not merged) keeps the number it has, or 6 s a journey, as the harness guesses;
+// one no longer there goes.
 const was: Record<string, number> = JSON.parse(readFileSync(join(import.meta.dir, "timings.json"), "utf8"));
 const files = readdirSync(join(import.meta.dir, "journeys")).filter((f) => f.endsWith(".ts")).map((f) => f.slice(0, -3)).sort();
-const timings = Object.fromEntries(files.map((f) => [f, seen[f] ? median(seen[f]) : was[f] ?? 0]));
+const guess = (f: string) => 6 * readFileSync(join(import.meta.dir, "journeys", `${f}.ts`), "utf8").split(/^journey\(/m).slice(1).length;
+const timings = Object.fromEntries(files.map((f) => [f, seen[f] ? median(seen[f]) : was[f] ?? guess(f)]));
 writeFileSync(join(import.meta.dir, "timings.json"), `{\n${Object.entries(timings).map(([f, s]) => `${JSON.stringify(f)}: ${s}`).join(",\n")}\n}\n`);
-console.log(`${Object.keys(timings).length} files from ${runs.length} runs`);
+console.log(`${Object.keys(timings).length} files from ${used} of ${runs.length} runs`);
