@@ -21,7 +21,8 @@ export function reviewChecks(reading: (busy: boolean) => void, limit = 12_000) {
   async function fact({ typed, expected, tried, show }: Fact, check?: () => Promise<Grade | null>) {
     if (pending) return;
     // Equations and code must match as written. A second try with unchanged words keeps its first reading.
-    const ask = check && typed.trim() && typed !== firstTry && !factMatches(typed, expected) && !exactOnly(expected);
+    const fresh = !!typed.trim() && typed !== firstTry;
+    const ask = check && fresh && !factMatches(typed, expected) && !exactOnly(expected);
     let read: Grade | null = null;
     if (ask) {
       let cancel!: () => void;
@@ -44,7 +45,8 @@ export function reviewChecks(reading: (busy: boolean) => void, limit = 12_000) {
     // Only a graded miss or an exact exercise warrants another try (D372, D388).
     const retry = !show && !tried && (read ? read.rating < 3 : exactOnly(expected)) && secondTry(typed, expected);
     if (retry) firstTry = typed;
-    return { retry, read, asked: !!ask };
+    // `fresh`: words not read before, so an earlier reading isn't of them.
+    return { retry, read, fresh };
   }
 
   async function explain(points: number, check: () => Promise<Grade>) {

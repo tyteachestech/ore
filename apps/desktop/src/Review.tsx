@@ -3,6 +3,7 @@ import { Archive, ArrowCounterClockwise, ArrowSquareOut, CaretLeft, CaretRight, 
 import { listen } from "@tauri-apps/api/event";
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import { Children, useEffect, useImperativeHandle, useReducer, useRef, useState, type MutableRefObject } from "react";
+import { flushSync } from "react-dom";
 import { Grow } from "./Grow";
 import { reviewChecks, suggestedRating } from "./review-checks";
 import { Ask, type useAskChats } from "./Ask";
@@ -20,7 +21,7 @@ import { inTextField, is, label, reviewDigit, useKeymap, type KeyId } from "./ke
 import { keydownFor } from "./menubar";
 import { ownsUndo } from "./history";
 import { change } from "./change";
-import { nothingDue, ReviewSession, variantOpt, type End } from "./review-session";
+import { nothingDue, ReviewSession, variantOpt, type End, type KeepGoing } from "./review-session";
 import { cardQuotes, ore, opt, PHONE, rereadLocal, rescuedWorthSaying, type Annotation, type CardFull, type CardGem, type Grade, type Skill, type ReviewProgress } from "./ore";
 import { tick } from "./phone/haptics";
 import { Stone } from "./Forge";
@@ -131,7 +132,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   onOpenSource: (item: string, at?: string) => void;
   /** Ends the session and opens that skill's Dig. */
   onDig?: (skill: string) => void;
-  onClose: (again?: boolean) => void;
+  onClose: (again?: KeepGoing) => void;
   /** A rating taken back (⌘Z) or given again after Review closed: today's numbers changed. */
   onLogged?: () => void;
   notify: Notify;
@@ -156,7 +157,6 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   // No idea keeps a partial Fact for comparison only. The review itself still has no answer.
   const [skippedFact, setSkippedFact] = useState<string>();
   const [conf, setConf] = useState<number | undefined>();
-  const [askSure, setAskSure] = useState(false);
   const [grade, setGrade] = useState<Grade | null>(null);
   /** The key point under the pointer, and the one whose mark has focus: its evidence is marked in his answer (D141). */
   const [hoverPoint, setHoverPoint] = useState<number | null>(null);
@@ -231,6 +231,15 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   /** When the answer showed: the same key again right after it is the confidence key pressed twice, not a rating.
    *  Another key is his rating, however fast (F1005: ⌘⌫ then 1 lost the 1). */
   const shownAnswerAt = useRef(0);
+  /** The second tap of a double tap, in the same place, lands on what the first put there: No idea where Good was showed
+   *  the next exercise's answer, and Done where Hard was closed the end screen. On the Mac, keys have their own guard
+   *  (`shownAnswerAt`). */
+  const swappedAt = useRef(-Infinity);
+  const lastTap = useRef({ at: -Infinity, x: 0, y: 0 });
+  const oneTap = PHONE ? (e: React.MouseEvent) => {
+    const was = lastTap.current, now = (lastTap.current = { at: performance.now(), x: e.clientX, y: e.clientY });
+    if (now.at - was.at < 350 && swappedAt.current > was.at && Math.hypot(now.x - was.x, now.y - was.y) < 44) (e.preventDefault(), e.stopPropagation());
+  } : undefined;
   const lastKey = useRef("");
   const field = useRef<HTMLTextAreaElement>(null);
   const line = useRef<HTMLInputElement>(null);
@@ -309,6 +318,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     if (changes) s.settingsChanged();
   }, [changes]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => void (swappedAt.current = performance.now()), [card, phase, tried, end]);
+
   /** A fresh start on a card: no answer, no marks, its clock not yet started. */
   const reset = () => {
     checks.reset();
@@ -316,7 +327,6 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     setAnswer("");
     setSkippedFact(undefined);
     setConf(undefined);
-    setAskSure(false);
     setGrade(null);
     setHoverPoint(null);
     setFocusPoint(null);
@@ -393,7 +403,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
         setAnswer(draft?.text ?? "");
         setConf(draft?.conf);
         // A second try he left is still his one second try when the exercise comes back.
-        if (draft?.firstTry && draft.conf !== undefined) {
+        if (draft?.firstTry) {
           setTried(true);
           checks.restore(draft.firstTry);
         }
@@ -438,18 +448,9 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     );
   };
 
-  /** What a confidence pick finishes when ⌘↵ or ⌥↵ asked for it first. */
-  const pending = useRef<"check" | "head">("check");
-
   /** ⌥↵ on a card he has passed twice (D68): show the answer and key points for him to mark. */
   const answerInHead = () => {
     if (!card || phase !== "answer" || !card.in_head_ok) return;
-    if (conf === undefined) {
-      pending.current = "head";
-      setAskSure(true);
-      sureRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
-      return;
-    }
     setAnswer("");
     checks.cancelFact();
     setInHead(true);
@@ -466,18 +467,11 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     if (show && !answer.trim()) setAnswer(checks.firstTry);
     // ⌘↵ with nothing typed does what the disabled Check button does: nothing (⌘⌫ is No idea).
     if (!noIdea && !show && !answer.trim()) return;
-    if (!noIdea && conf === undefined && !tried) {
-      // ⌘↵ before saying how sure: ask, and 1–3 then checks.
-      pending.current = "check";
-      setAskSure(true);
-      sureRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
-      return;
-    }
     if (!noIdea && card.kind === "card") {
       const result = await checks.fact({ typed: answer, expected: card.answer, show, tried },
         PHONE ? undefined : () => ore<Grade | null>("grade", card.id, opt("answer", answer), ...variantOpt(card)));
       if (!result || now.current.phase !== "answer") return;
-      if (result.asked) setRead(result.read);
+      if (result.fresh) setRead(result.read);
       if (result.retry) {
         setTried(true);
         keepDraft(card, answer, conf, answer);
@@ -591,7 +585,6 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
             const draft = on ? restored : before;
             setAnswer(draft.text);
             setConf(draft.conf);
-            setAskSure(on ? false : askSure);
             (card.kind === "prompt" ? field.current : line.current)?.focus({ preventScroll: true });
           },
           write: async (on) => {
@@ -790,11 +783,6 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   const pickSure = (n: number) => {
     setConf(n);
     if (card) keepDraft(card, answer, n);
-    if (askSure) {
-      setAskSure(false);
-      // Check (or reveal for an in-head answer) with the confidence just picked.
-      setTimeout(() => document.getElementById(pending.current === "head" ? "review-head" : "review-check")?.click());
-    }
   };
 
   // A later check-in has no session to finish. Release the old handler on unmount.
@@ -874,7 +862,9 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       return;
     }
     const digit = reviewDigit(e);
+    const plain = !e.metaKey && !e.ctrlKey && !e.altKey;
     if (phase === "answer") {
+      if (e.repeat && (is(e, "no-idea") || is(e, "in-head") || is(e, "finish"))) return e.preventDefault(); // one press, one check
       if (is(e, "hint") && hints > 0) {
         e.preventDefault();
         // A held ⌘' gives one hint, never both at once.
@@ -884,19 +874,23 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
         void check(!tried, tried);
       } else if (is(e, "in-head") && card.in_head_ok) {
         e.preventDefault();
-        answerInHead();
+        if (!answer.trim()) answerInHead(); // as its button: off once he has typed
       } else if (is(e, "finish")) {
         e.preventDefault();
         void check();
       } else if (!inTextField(e) && digit !== null && digit <= 3) {
         e.preventDefault();
-        pickSure(digit);
+        flushSync(() => pickSure(digit));
+        sureRef.current?.querySelectorAll("button")[digit - 1]?.focus();
+      } else if (plain && e.key === "Enter" && (e.target as Element).matches('.quiz-sure [aria-checked="true"]')) {
+        // On the choice he picked, ↵ goes on to Check; on another, it picks that one.
+        e.preventDefault();
+        if (!e.repeat) void check();
       }
       return;
     }
     if (inTextField(e)) return;
     if (e.repeat || (e.key === was && Date.now() - shownAnswerAt.current < 300)) return;
-    const plain = !e.metaKey && !e.ctrlKey && !e.altKey;
     if (digit !== null) {
       e.preventDefault();
       void rate(digit);
@@ -967,16 +961,14 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
         <p className="review-retry" id="review-retry" role="status">Not a match. One more try.</p>
       ) : (
         <>
-          <div className={`quiz-label${askSure ? " ask" : ""}`} id="review-sure">
-            {askSure ? SURE_FIRST : "How sure are you?"}
-          </div>
+          <div className="quiz-label" id="review-sure">How sure are you?</div>
           <Sure refEl={sureRef} conf={conf} onPick={(n) => (conf === n ? (setConf(undefined), keepDraft(card, answer)) : pickSure(n))} />
         </>
       )}
       <div className="review-foot">
         {card.kind === "prompt" && card.in_head_ok && (
           <Hint text="Answered in my head" keys="in-head" side="top">
-            <button id="review-head" className="quiz-ghost" onClick={answerInHead}>
+            <button id="review-head" className="quiz-ghost" disabled={!!answer.trim()} onClick={answerInHead}>
               In my head{shortcut("in-head")}
             </button>
           </Hint>
@@ -1008,7 +1000,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     // A full-window sheet: Tab and ⇧Tab stay on the card, never in the hidden app behind it. Let go while a
     // layer sits over it (⌘K, ⌘/) or it is paused on a source, so that layer owns focus and Esc.
     <Trap off={paused || under}>
-    <div className="review" ref={root} tabIndex={-1} role="dialog" aria-modal={!paused} aria-label="Review" hidden={paused} data-gives-back="" data-done={done} data-steps={done + left}>
+    <div className="review" ref={root} onClickCapture={oneTap} tabIndex={-1} role="dialog" aria-modal={!paused} aria-label="Review" hidden={paused} data-gives-back="" data-done={done} data-steps={done + left}>
       <div className="review-head" data-tauri-drag-region>
         {moment && !end && (
           // D271: a chip in the head bar, clear of the question and of every button he presses.
@@ -1117,7 +1109,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
             </MoleSays>
           </div>
         )}
-        {end && <EndScreen end={end} skills={skills} quick={quick} onDone={() => onClose()} onAgain={() => onClose(true)} onDig={onDig} />}
+        {end && <EndScreen end={end} skills={skills} quick={quick} onDone={() => onClose()} onAgain={() => onClose(end.again)} onDig={onDig} />}
 
         {!end && card && entry && (
           <div className="review-card" data-kind={card.kind} data-id={card.id} key={`${card.id}-${done}-${left}`}>
@@ -1199,6 +1191,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                   onKeyDown={(e) => {
                     if (e.key !== "Enter" || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
                     e.preventDefault();
+                    if (e.repeat) return; // held past a miss, ↵ showed the answer before his second try
                     // On a second try an emptied box shows the answer, with his first try as his.
                     void check(!tried && !answer.trim(), tried);
                   }}
@@ -1394,7 +1387,7 @@ function KeyFoot({ phase, kind, hint, inHead, tried }: { phase: Phase; kind: Car
     phase === "edit"
       ? [[k("finish"), "Save"], ["Esc", "Cancel"]]
       : kind === "prompt"
-        ? // No "1 2 3" here: digits type into the answer; ⌘↵ asks how sure, and then 1–3 work.
+        ? // No "1 2 3" here: digits type into the answer; ⇥ goes to How sure, and then 1–3 work.
           [[k("finish"), "Check"], ...(inHead ? [[k("in-head"), "In my head"] as [string, string]] : []), ...(hint ? [[k("hint"), "Hint"] as [string, string]] : []), [k("no-idea"), "No idea"], [k("later"), "Later"], ["Esc", "Leave"]]
         : // A Fact's one line (D359): ↵ checks, and on an empty box is No idea.
           [["↵", "Check"], ...(hint ? [[k("hint"), "Hint"] as [string, string]] : []), [k("no-idea"), tried ? "Show answer" : "No idea"], [k("later"), "Later"], ["Esc", "Leave"]];
@@ -2063,10 +2056,6 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
   );
 }
 
-
-/** Check pressed with no confidence picked: the label says what is missing.
- *  Orange alone read as nothing happening (real-use rounds 10 and 13). */
-const SURE_FIRST = "How sure are you? Pick one to check.";
 
 export function Review(props: Parameters<typeof Session>[0]) {
   const session = <Session {...props} />;

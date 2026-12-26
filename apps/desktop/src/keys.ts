@@ -180,7 +180,7 @@ export const FIXED: { label: string; group: string; keys: string }[] = [
   { label: "Highlight a sentence · its paragraph · one word", group: "Reader", keys: "double-click · triple-click · ⌥ double-click" },
   { label: "Save note", group: "Highlight", keys: "↵" },
   { label: "Close", group: "Highlight", keys: "Esc" },
-  { label: "How sure: Guess, Think so, Sure", group: "Review", keys: "1 2 3" },
+  { label: "How sure: Guess, Think so, Sure", group: "Review", keys: "⇥, then 1 2 3" },
   { label: "Rate: Again, Hard, Good, Easy", group: "Review", keys: "1 2 3 4" },
   { label: "Accept the suggested rating", group: "Review", keys: "↵" },
   { label: "Leave review (ratings are saved)", group: "Review", keys: "Esc" },

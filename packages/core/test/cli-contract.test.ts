@@ -226,6 +226,18 @@ echo "Edited" >> "$1"
     for (const args of [["--review"], []]) expect(JSON.parse((await ore(lib.root, ["card", "show", card.meta.id, ...args, "--json"])).out).evidence).toEqual(evidence);
   });
 
+  test("a review with no confidence records none, as a valid line", async () => {
+    const lib = await tempLibrary();
+    const item = await addText(lib, "# Spacing\n\nSpaced practice beats massed practice.");
+    const card = writeNewCard(lib, { kind: "card", item: item.meta.id, skills: [], topics: [], content_type: "fact", question: "Q?", answer: "A", rubric: [] });
+    expect((await ore(lib.root, ["review", card.meta.id, "--rating", "3", "--json"])).code).toBe(0);
+    const [r] = readReviews(lib);
+    expect(r!.rating).toBe(3);
+    expect("confidence" in r!).toBe(false);
+    expect((await doctor(lib)).issues.filter((i) => i.message.includes("valid review"))).toEqual([]);
+    expect((await ore(lib.root, ["review", card.meta.id, "--rating", "3", "--confidence", "4", "--json"])).code).not.toBe(0);
+  });
+
   // F332: Review shows what `card set` answers, so it carries what `card show --review`
   // does, or an edit drops the history dots and "next in …" until the exercise is reopened.
   test("an exercise edited in review keeps its history: card set and card show answer as card show --review does", async () => {
