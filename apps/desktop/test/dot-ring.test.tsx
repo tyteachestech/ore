@@ -32,7 +32,7 @@ test("a ring shows its lit dots, then today's dimmer ones, then the track", () =
 });
 
 test("a bar is whole dots: a sliver of progress lights one, and no dot is ever cut (D184)", () => {
-  const bar = (share: number) => renderToStaticMarkup(<DotBar className="home-meter small" share={share} n={10} />);
+  const bar = (share: number) => renderToStaticMarkup(<DotBar className="home-meter" share={share} n={10} />);
   expect(bar(0.02).match(/<i/g)?.length).toBe(10);
   expect(bar(0.02).match(/class="on"/g)?.length).toBe(1);
   expect(bar(0.5).match(/class="on"/g)?.length).toBe(5);

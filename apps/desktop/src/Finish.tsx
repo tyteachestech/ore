@@ -784,19 +784,15 @@ function Stepper({ at, total, go, keyPoint }: { at: number; total: number; go: (
 }
 
 /** The floating panel at the right of the reader (D52), with the step bar and a close button. */
-function QuizPanel({ segments, onClose, panelRef, children }: { segments?: string[]; onClose: () => void; panelRef?: React.RefObject<HTMLElement | null>; children: ReactNode }) {
+function QuizPanel({ segments, onClose, panelRef, children }: { segments: string[]; onClose: () => void; panelRef: React.RefObject<HTMLElement | null>; children: ReactNode }) {
   return (
     <section className="quiz" aria-label="Quiz" ref={panelRef} tabIndex={-1}>
       <div className="quiz-head">
-        {segments ? (
-          <div className="quiz-steps" role="img" aria-label={stepLabel(segments)}>
-            {segments.map((s, i) => (
-              <span key={i} className={s} />
-            ))}
-          </div>
-        ) : (
-          <div className="quiz-grow" />
-        )}
+        <div className="quiz-steps" role="img" aria-label={stepLabel(segments)}>
+          {segments.map((s, i) => (
+            <span key={i} className={s} />
+          ))}
+        </div>
         <Hint text="Close; your answers are kept">
           <button className="quiz-close" aria-label="Close quiz" onClick={onClose}>
             <X size={14} weight="bold" />

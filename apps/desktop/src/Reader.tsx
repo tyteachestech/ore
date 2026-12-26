@@ -60,6 +60,7 @@ import { awayOf, onHisScroll, pull, third } from "./follow";
 import { draftKey, FIELDS, highlights, type Field } from "./highlights";
 import { hasMark, marksOf, markText, withMarks, withMarkText } from "../../../packages/core/src/marks";
 import { headingFor } from "./heading-link";
+import { motionMs } from "./glide";
 import { keptPostHistory } from "./import-actions";
 import { INTENTS, ore, opt, PHONE, rereadLocal, visible, whileOut, type Annotation, type CardFull, type ChapterFeedback, type Doc, type Intent, type Item, type KeptPost, type Priority, type Skill } from "./ore";
 import { SkillChip, skillMade, SkillPicker } from "./Skills";
@@ -679,8 +680,11 @@ const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onRe
     onPlaced?.(hold);
     const ro = new ResizeObserver(hold);
     const moved = () => void (Math.abs(scroll.scrollTop - at) > 1 && stop());
-    const stop = () => ((on = false), ro.disconnect(), scroll.removeEventListener("scroll", moved));
+    // The text above him laid out as it is drawn scrolls the page by itself (slabs.ts): not his move (F2264).
+    const laidOut = (e: Event) => void (at += (e as CustomEvent<number | undefined>).detail ?? 0);
+    const stop = () => ((on = false), ro.disconnect(), scroll.removeEventListener("scroll", moved), doc.removeEventListener("slabs", laidOut));
     ro.observe(doc);
+    doc.addEventListener("slabs", laidOut);
     scroll.addEventListener("scroll", moved, { passive: true });
     return stop;
   }, []);
@@ -2238,7 +2242,6 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     }
   }
 
-  const motionMs = (name: string, or: number) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || or;
 
   /** The vein (D240, Tyler's pick A + C, 2026-11-13): a new highlight's colour arrives as rows of dots that sweep
    *  along its lines, swell and join into the tint. An inert overlay over the lines; the real tint is held back
@@ -2312,7 +2315,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   }
 
   /** Where the popup sits for a highlight, in the page's coordinates, kept inside the page. */
-  function placeFor(range: Range, room = 160) {
+  function placeFor(range: Range, room: number) {
     const page = pageRef.current;
     if (!page) return null;
     const rect = range.getClientRects()[0] ?? range.getBoundingClientRect();
@@ -2722,7 +2725,6 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     return done;
   }
 
-  const annStep = hl.step;
 
   function moveBetween(id: string, from: Range, to: Range) {
     return (on: boolean) => {
@@ -2934,7 +2936,6 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     else if (popup) closePopup();
   }
 
-  const markLookedUp = hl.lookedUp;
 
   /** Explain (D97) on a word: a term he had to look up is one he didn't know, so it stays highlighted,
    *  marked looked up, and the plan weighs it at the finish (D318). With no highlight there
@@ -2944,7 +2945,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (from) {
       ann = from.id;
       closePopup();
-      if (!annOf(from.id)?.looked_up) void realId(from.id).then((id) => markLookedUp(id));
+      if (!annOf(from.id)?.looked_up) void realId(from.id).then((id) => hl.lookedUp(id));
     } else if (!holderOf(range)) {
       // Inside a passage he highlighted, no second highlight is stacked on it (the passage is his mark).
       ann = createHighlight(range, "keep", undefined, false, true) ?? null;
@@ -3016,7 +3017,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       ranges.current.set(ann.id, range);
       setAnns((l) => [...l.filter((a) => a.id !== ann.id), ann]);
       setLookup((cur) => cur && cur.range === range ? { ...cur, ann: ann.id } : cur);
-      const s = annStep(ann.id);
+      const s = hl.step(ann.id);
       p.notify("Question added", "quiet", s.remove, s.bring);
       return ann.id;
     } catch (e) {
@@ -3663,7 +3664,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             const now = sel.rangeCount ? sel.getRangeAt(0) : null;
             const same = !!now && now.compareBoundaryPoints(Range.START_TO_START, range) === 0 && now.compareBoundaryPoints(Range.END_TO_END, range) === 0;
             // One that runs past the text is no drag in it (a triple click on the last paragraph, in WebKit): cleared too.
-            if (!now || same || !el.contains(now.startContainer) || !el.contains(now.endContainer)) sel.removeAllRanges();
+            // One wholly outside the text is his caret in a field, the popup's note already typed in: clearing it left
+            // the rest of his words going nowhere (F2266).
+            const past = !!now?.intersectsNode(el) && !(el.contains(now.startContainer) && el.contains(now.endContainer));
+            if (same || past) sel.removeAllRanges();
           }, 0);
         };
         if (e.detail === 2) {
@@ -3928,8 +3932,6 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     change: (c) => change(p.notify, { out: (w) => windowStore.writing(sourceKeys(c.sources ?? [p.id]), w), ...c, write: (on) => c.write(on).then(() => setFiled((n) => n + 1)) }),
     reloadSkills: p.onSkillsChanged,
   });
-  /** Saves a new title in place (Notion's page title). */
-  const retitle = sourceList.retitle;
 
   /** Sets the author by hand, in place where the byline sits (Readwise Reader's "Edit metadata"): one
    *  that ingest and its PDF metadata missed. Empty clears it. Optimistic, on the history. */
@@ -4426,7 +4428,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             {doc.thumbnail && (doc.type === "pdf" || doc.type === "epub" || (!doc.transcript && !!doc.owed?.length)) && <Thumb item={doc} className="doc-thumb" />}
             {doc.course && p.lessons && p.lessons.length > 1 && <CourseLine id={doc.id} course={doc.course} lessons={p.lessons} onOpen={p.onOpenLesson} />}
             {renaming ? (
-              <TitleField className="title-edit" value={doc.title} onSave={(t) => retitle(doc.id, doc.title, t)} onClose={() => setRenaming(false)} />
+              <TitleField className="title-edit" value={doc.title} onSave={(t) => sourceList.retitle(doc.id, doc.title, t)} onClose={() => setRenaming(false)} />
             ) : (
               <WithMenu actions={PHONE ? [] : shownActions}>
                 {/* One click renames it in place, as the skill page's name does (Notion's page title);
@@ -4557,7 +4559,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             </div>
           )}
           <TableCtx.Provider value={tables}>
-            <Body key={doc.id} place={savedPlace} onPlaced={onPlaced} onDrawn={onDrawn} markdown={shownBody ?? ""} video={asTranscript} dir={doc.dir} cells={/\.ipynb$/i.test(doc.source_file ?? "")} pages={!!pdf || !!deck} book={doc.type === "epub"} onReady={onReady} card={cardMode ? videoCard : undefined} />
+            <Body key={doc.id} place={savedPlace} onPlaced={onPlaced} onDrawn={onDrawn} markdown={shownBody ?? ""} video={asTranscript} dir={doc.dir} cells={/\.ipynb$/i.test(doc.source_file ?? "")} pages={!!pdf || !!deck} book={doc.type === "epub"} onReady={onReady} card={videoCard} />
           </TableCtx.Provider>
           {!doc.body.trim() && (
             <p className="doc-empty">
@@ -5000,7 +5002,7 @@ function phoneSourceActions(actions: MenuAction[], url: boolean): MenuAction[] {
   const study: MenuAction[] = [], source: MenuAction[] = [], tools: MenuAction[] = [], archive: MenuAction[] = [];
   for (const action of actions) {
     const { id } = action;
-    if (["reveal", "path", "questions", "pin"].includes(id) || (id === "original" && !url)) continue;
+    if (["reveal", "path", "pin"].includes(id) || (id === "original" && !url)) continue;
     if (id === "archive") {
       archive.push(action);
       continue;
