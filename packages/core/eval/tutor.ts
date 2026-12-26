@@ -14,7 +14,7 @@ import { addGolden } from "./ask.ts";
 import { findCard, writeCardMeta, writeNewCard } from "../src/cards.ts";
 import { findItem, updateItemMeta } from "../src/items.ts";
 import { setNotes } from "../src/notes.ts";
-import { addSkill, setItemSkills, setSkillLook } from "../src/skills.ts";
+import { addSkill, fileItemSkills, setSkillLook } from "../src/skills.ts";
 import { recordReview } from "../src/study.ts";
 import { columns, costText, pct, pool, range, resultPath, setId, vendorsFrom, wilson, withVendor } from "./grade.ts";
 
@@ -67,7 +67,7 @@ export async function seeded(lib: Library) {
     const item = id(golden);
     if (!item) throw new Error(`learners: no golden doc ${golden}`);
     if (l.note) await setNotes(lib, item, l.note);
-    if (l.goal || l.known) await setItemSkills(lib, item, ["learning"]);
+    if (l.goal || l.known) await fileItemSkills(lib, item, ["learning"]);
     if (l.goal) await setSkillLook(lib, "learning", { goal: l.goal });
     if (l.reading_for) await updateItemMeta(lib, item, (m) => ({ ...m, prequestions: l.reading_for!.map((q) => ({ q })) }));
     for (const question of l.known ?? []) {

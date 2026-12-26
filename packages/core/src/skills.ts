@@ -576,7 +576,7 @@ export function checkItemSkills(lib: Library, ids: string[], cards?: Record<stri
   checkSkills(lib, [...ids, ...Object.values(cards ?? {}).flat()]);
 }
 
-/** Each of a source's cards and its skills: what `setItemSkills` takes back to put them as they were (Undo). */
+/** Each of a source's cards and its skills: what `fileItemSkills` takes back to put them as they were (Undo). */
 export function itemCardSkills(lib: Library, itemId: string): Record<string, string[]> {
   return Object.fromEntries(listCards(lib, itemId).map((c) => [c.meta.id, c.meta.skills]));
 }
@@ -598,13 +598,6 @@ function keepSkillPeaks(lib: Library, ids: string[]): void {
     }
   }
   if (changed) writeAtomic(paths.skills(lib), doc.toString({ lineWidth: 0 }));
-}
-
-/** Files a source under exactly `ids`; its cards and topics follow (a card gains each added skill and
- *  loses each removed one). `cards` (an Undo, from `itemCardSkills` taken before) puts each card listed
- *  back to exactly its skills instead, so a card that never had an added skill doesn't gain it. */
-export async function setItemSkills(lib: Library, ref: string, ids: string[], cards?: Record<string, string[]>): Promise<ItemMeta> {
-  return (await fileItemSkills(lib, ref, ids, cards)).meta;
 }
 
 /** The filing and position changes on one existing source or lesson. */
