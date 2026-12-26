@@ -6,8 +6,6 @@
 
 /** Scroll events closer together than this are one move of the hand (a flick and its glide, a held key). */
 const GAP_MS = 300;
-/** A busy page may tell of a jump's own scroll this much later still. */
-const LATE_MS = 1000;
 /** One move this many screens long is a trip, not reading. */
 const FAR = 2;
 /** And that far within this long: a move that never stops but goes slower (a wheel nudged as he reads, a slow drag,
@@ -49,7 +47,7 @@ export function wayBack(screen: () => number) {
     jump(top: number, now: number) {
       if (from === null) from = top;
       last = landing = top;
-      lastAt = now + LATE_MS;
+      lastAt = now;
       move = { start: top, far: true };
     },
     /** The page was put at `top` by something other than him (it opened at his place, the text reflowed, the

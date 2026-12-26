@@ -302,7 +302,6 @@ journey("reader: after a jump or a long scroll a chip goes back to where he was,
     for (const end = performance.now() + 400; performance.now() < end; );
     document.querySelector(".reader-scroll")!.scrollTop += 6000;
   });
-  await page.waitForTimeout(500);
   await chip.click();
   await until("a flick right after going back goes back there too", isBack);
 
@@ -1182,8 +1181,9 @@ journey("reader: bigger and smaller text keep the passage he is on where it is, 
 
 /** Three pictures come before passage `pictures` of `count`, he is on passage `at` (by way of the passages `by`), and
  *  they get their height. A scroll event comes with it, before the page has been measured again, as WebKit's own did:
- *  the place taken then was the one the pictures had already pushed down. */
-async function picturesComeLate(page: Page, title: string, count: number, pictures: number, at: number, by: number[] = []) {
+ *  the place taken then was the one the pictures had already pushed down. `walked`: in steps too short to be a trip,
+ *  so the way-back chip is down, and stays down. */
+async function picturesComeLate(page: Page, title: string, count: number, pictures: number, at: number, by: number[] = [], walked = false) {
   await page.route("https://pictures.test/**", (r) =>
     r.fulfill({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="700"><rect width="600" height="700" fill="#345"/></svg>` }));
   const dir = mkdtempSync(join(tmpdir(), "ore-late-"));
@@ -1213,16 +1213,17 @@ async function picturesComeLate(page: Page, title: string, count: number, pictur
     }
     const was = await offset();
     if (Math.abs(was - 20) > 4) throw new Error(`Passage ${at} is ${was}px down before the pictures have a height, not 20`);
+    if (walked && (await page.locator(".way-back").count())) throw new Error("short steps to the passage brought up Back to where you were");
     await page.locator(".reader-scroll").evaluate((pane) => {
-      // The chip coming up, if only for a moment (it is up already after the long way to a passage in the long text).
+      // The chip coming up, if only for a moment.
       const up = () => !!document.querySelector(".way-back");
-      if (!up()) new MutationObserver(() => up() && (document.documentElement.dataset.flashed = "1")).observe(document.body, { childList: true, subtree: true });
+      new MutationObserver(() => up() && (document.documentElement.dataset.flashed = "1")).observe(document.body, { childList: true, subtree: true });
       for (const img of pane.querySelectorAll<HTMLImageElement>(".doc img")) img.style.display = "";
       pane.dispatchEvent(new Event("scroll"));
     });
     await page.waitForTimeout(300);
     if (Math.abs((await offset()) - was) > 4) throw new Error(`Passage ${at} was ${was}px down, and is ${await offset()}px down once the pictures above it loaded`);
-    if (await page.locator("html[data-flashed]").count()) throw new Error("the pictures pushing the page brought up Back to where you were");
+    if (walked && (await page.locator("html[data-flashed]").count())) throw new Error("the pictures pushing the page brought up Back to where you were");
   } finally {
     await ore("archive", made.id).catch(() => {});
     rmSync(dir, { recursive: true, force: true });
@@ -1230,7 +1231,7 @@ async function picturesComeLate(page: Page, title: string, count: number, pictur
   }
 }
 
-journey("reader: a picture above his place that loads as the page scrolls never moves the passage he is on (F2267)", (page) => picturesComeLate(page, "Pictures that come late", 80, 1, 60, [15, 30, 45]));
+journey("reader: a picture above his place that loads as the page scrolls never moves the passage he is on (F2267)", (page) => picturesComeLate(page, "Pictures that come late", 80, 1, 60, [15, 30, 45], true));
 
 journey("reader: nor in a long text, where the same scroll parks text around him (F2267)", (page) => picturesComeLate(page, "Pictures that come late in a long text", 1200, 600, 623, [660, 660]));
 
