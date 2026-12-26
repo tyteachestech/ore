@@ -231,10 +231,15 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   /** When the answer showed: the same key again right after it is the confidence key pressed twice, not a rating.
    *  Another key is his rating, however fast (F1005: ⌘⌫ then 1 lost the 1). */
   const shownAnswerAt = useRef(0);
-  /** The second tap of a double tap lands on what the first put there: No idea where Good was showed the next exercise's
-   *  answer. On the Mac, keys have their own guard (`shownAnswerAt`). */
+  /** The second tap of a double tap, in the same place, lands on what the first put there: No idea where Good was showed
+   *  the next exercise's answer, and Done where Hard was closed the end screen. On the Mac, keys have their own guard
+   *  (`shownAnswerAt`). */
   const swappedAt = useRef(-Infinity);
-  const oneTap = PHONE ? (e: React.MouseEvent) => void (performance.now() - swappedAt.current < 350 && e.stopPropagation()) : undefined;
+  const lastTap = useRef({ at: -Infinity, x: 0, y: 0 });
+  const oneTap = PHONE ? (e: React.MouseEvent) => {
+    const was = lastTap.current, now = (lastTap.current = { at: performance.now(), x: e.clientX, y: e.clientY });
+    if (now.at - was.at < 350 && swappedAt.current > was.at && Math.hypot(now.x - was.x, now.y - was.y) < 44) e.stopPropagation();
+  } : undefined;
   const lastKey = useRef("");
   const field = useRef<HTMLTextAreaElement>(null);
   const line = useRef<HTMLInputElement>(null);
@@ -313,7 +318,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     if (changes) s.settingsChanged();
   }, [changes]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => void (swappedAt.current = performance.now()), [card, phase, tried]);
+  useEffect(() => void (swappedAt.current = performance.now()), [card, phase, tried, end]);
 
   /** A fresh start on a card: no answer, no marks, its clock not yet started. */
   const reset = () => {
@@ -923,7 +928,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   // shown, on the Mac and the iPhone (D364, F887): nothing that loads above them, the passage first, can move them.
   const rateRow = phase === "checked" && card && entry && !end && (
     <>
-      <div className="review-rate" onClickCapture={oneTap} role="group" aria-label="How well did you remember it?" onMouseLeave={() => setPreview(undefined)} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setPreview(undefined)}>
+      <div className="review-rate" role="group" aria-label="How well did you remember it?" onMouseLeave={() => setPreview(undefined)} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setPreview(undefined)}>
         {RATINGS.map((r, i) => (
           <Hint key={r} text={<>{i + 1 === suggested ? `${r}, suggested` : r} <kbd>{i + 1}</kbd>{i + 1 === suggested && <kbd>↵</kbd>}</>} side="top">
             <button className={`rate-${i + 1}${i + 1 === suggested ? " suggested" : ""}`} data-armed={guard === i + 1 || undefined} disabled={busy} onClick={() => void rate(i + 1)} onMouseEnter={() => setPreview(i + 1)} onFocus={() => setPreview(i + 1)}>
@@ -959,7 +964,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
           <Sure refEl={sureRef} conf={conf} onPick={(n) => (conf === n ? (setConf(undefined), keepDraft(card, answer)) : pickSure(n))} />
         </>
       )}
-      <div className="review-foot" onClickCapture={oneTap}>
+      <div className="review-foot">
         {card.kind === "prompt" && card.in_head_ok && (
           <Hint text="Answered in my head" keys="in-head" side="top">
             <button id="review-head" className="quiz-ghost" disabled={!!answer.trim()} onClick={answerInHead}>
@@ -994,7 +999,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     // A full-window sheet: Tab and ⇧Tab stay on the card, never in the hidden app behind it. Let go while a
     // layer sits over it (⌘K, ⌘/) or it is paused on a source, so that layer owns focus and Esc.
     <Trap off={paused || under}>
-    <div className="review" ref={root} tabIndex={-1} role="dialog" aria-modal={!paused} aria-label="Review" hidden={paused} data-gives-back="" data-done={done} data-steps={done + left}>
+    <div className="review" ref={root} onClickCapture={oneTap} tabIndex={-1} role="dialog" aria-modal={!paused} aria-label="Review" hidden={paused} data-gives-back="" data-done={done} data-steps={done + left}>
       <div className="review-head" data-tauri-drag-region>
         {moment && !end && (
           // D271: a chip in the head bar, clear of the question and of every button he presses.
