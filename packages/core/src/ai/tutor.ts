@@ -21,7 +21,7 @@ import { loadSkills } from "../skills.ts";
 import type { Library } from "../library.ts";
 import { addUsage, aiStampFor, chooseVendor, isWebUrl, partialReply, runAgent, samePage, type WebSeen } from "./adapter.ts";
 export { partialReply };
-import { nearestSentence, PASSAGES, passageCitation, passageText, plainText, retrieve, samePassage, splitPassages, type Citation, type Passage, type WebCitation } from "./ask.ts";
+import { nearestSentence, PASSAGES, passageCitation, passageText, plainText, retrieve, samePassage, sourcePassages, splitPassages, type Citation, type Passage, type WebCitation } from "./ask.ts";
 import { quoteIn } from "./grade.ts";
 import { anchorEvidence } from "./check.ts";
 
@@ -292,7 +292,8 @@ export function tutorPassages(lib: Library, query: string, focus: TutorFocus = {
     for (const id of focused) {
       let it: Item;
       try { it = findItem(lib, id); } catch (e) { if (explicit.has(id)) throw e; continue; } // gone since indexing
-      const all = () => splitPassages(it.body).map((p) => ({ ...p, id: "", item: it.meta.id, title: it.meta.title }));
+      const cited = (ps: ReturnType<typeof splitPassages>) => ps.map((p) => ({ ...p, id: "", item: it.meta.id, title: it.meta.title }));
+      const all = () => cited(splitPassages(it.body));
       const words = wordCount(it.body);
       if (id === focus.item ? words <= wholeUpTo(it, focus.wholeWords) : !explicit.has(id) && words <= wholeRoom) {
         whole = true;
@@ -317,7 +318,7 @@ export function tutorPassages(lib: Library, query: string, focus: TutorFocus = {
       }
       let ps = retrieve(lib, query, each, id);
       if (!ps.length) {
-        const every = all();
+        const every = cited(sourcePassages(it));
         const n = Math.min(each, every.length);
         ps = Array.from({ length: n }, (_, i) => every[Math.floor((i * every.length) / n)]!);
       }
