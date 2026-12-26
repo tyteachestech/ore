@@ -261,3 +261,15 @@ describe("Ask your library: his own notes (F1009)", () => {
     expect(retrieve(lib, "which knots should I practise, bowline?")[0]).toMatchObject({ item: "", title: "Seafaring", heading: "Your note", from: "skill", ref: skill.id });
   });
 });
+
+// F1417: Hindi writes most vowels as marks inside a word (अंतराल, पुनरावृत्ति); split at every mark, a question kept
+// only one-letter scraps and two-letter pieces of other words.
+test("F1417: a question in Hindi looks up its whole words and finds the passage that answers it", async () => {
+  expect(queryTerms("अंतराल पुनरावृत्ति क्या है?")).toEqual(["अंतराल", "पुनरावृत्ति", "क्या", "है"]);
+  const lib = await tempLibrary();
+  await createItem(lib, { type: "markdown", title: "याद रखना", body: "## अंतराल\n\nअंतराल पुनरावृत्ति में हम दिनों के अंतर पर दोहराते हैं।\n\n## नींद\n\nनींद याददाश्त को पक्का करती है।" });
+  expect(retrieve(lib, "अंतराल पुनरावृत्ति क्या है?")[0]!.heading).toBe("अंतराल");
+  // One letter typed two ways is one word: \u0958 in the question, \u0915\u093c in the source.
+  await createItem(lib, { type: "markdown", title: "इमारतें", body: "## नदी\n\nनदी बहती है।\n\n## \u0915\u093cिला\n\n\u0915\u093cिला पहाड़ पर है।" });
+  expect(retrieve(lib, "\u0958िला?")[0]?.text).toContain("\u0915\u093cिला पहाड़");
+});
