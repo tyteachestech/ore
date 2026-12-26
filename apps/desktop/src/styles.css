@@ -970,7 +970,7 @@ img.doc-thumb { cursor: zoom-in; }
 /* A formula or a line of code wider than the column fades at the edge that hides more of it: cut clean there, it read as
    a whole, wrong one. Run by its own sideways scroll, so one that fits has no fade; before Safari 26 none has (without the @supports the
    animation runs once by the clock there and leaves every formula faded). The mask moves and is never redrawn: WebKit
-   jumps from one gradient to another half way, where the fade was lost (F-new-fade-gone-half-way). */
+   jumps from one gradient to another half way, where the fade was lost (F2594). */
 @supports (animation-timeline: scroll(self inline)) {
   :is(.doc, .ask-text, .review-q, .review-answer) .katex-display, .math-fit, .code-block > code { animation: more-sides linear both; animation-timeline: scroll(self inline); }
   /* So does a wide table's right edge, whose cut last column was missed; not its left, where the first column stays in view. */
