@@ -450,7 +450,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
     if (unfolded.has(id)) return setUnfolded(new Set([...unfolded].filter((x) => x !== id)));
     if (l.length < placesOf(l)) {
       try {
-        const others = toHits(await ore<SearchHit[]>("search", opt("query", query), opt("only", id), "--limit", "500"));
+        const others = toHits(await ore<SearchHit[]>("search", opt("query", query), opt("only", id)));
         if (inputRef.current?.value !== q) return;
         // Null: he changed the words and back meanwhile, so a new search is on its way.
         setMatches((m) => m && [...m, ...others.filter((o) => !m.some((h) => h.key === o.key))]);
