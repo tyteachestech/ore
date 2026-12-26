@@ -291,7 +291,7 @@ const toward = (p: Pt, q: Pt, d: number): Pt => {
 };
 
 /** The middle of a polyline by length, where its label sits. */
-function midpoint(pts: Pt[]): Pt {
+export function midpoint(pts: Pt[]): Pt {
   if (pts.length < 2) return pts[0] ?? [0, 0];
   const lens = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i]![0], p[1] - pts[i]![1]));
   let half = lens.reduce((a, b) => a + b, 0) / 2;
@@ -952,8 +952,8 @@ export function setText(els: Els, id: string, value: string): El[] {
 }
 
 /** A bound arrow from `a` to `b`. */
-export function connect(els: Els, a: El, b: El, style: Style, elbowed = false): El {
-  const arrow = linear("arrow", [centre(a), centre(b)], { ...style, elbowed, startArrowhead: null, endArrowhead: style.endArrowhead ?? "arrow" });
+export function connect(els: Els, a: El, b: El, style: Style): El {
+  const arrow = linear("arrow", [centre(a), centre(b)], { ...style, elbowed: false, startArrowhead: null, endArrowhead: style.endArrowhead ?? "arrow" });
   return route({ ...arrow, startBinding: { elementId: a.id, focus: 0, gap: GAP }, endBinding: { elementId: b.id, focus: 0, gap: GAP } }, byId([...els, a, b]));
 }
 
@@ -993,15 +993,11 @@ export function addChild(els: Els, parent: El, dir: Dir, style: Style): { els: E
     if (vx) y += h + 24;
     else x += w + 24;
   }
-  const node: El = {
-    ...shape(kind, { x, y, w, h }, { ...style, strokeColor: parent.strokeColor, backgroundColor: isShape(parent) ? parent.backgroundColor : style.backgroundColor, fillStyle: parent.fillStyle, strokeWidth: isShape(parent) ? parent.strokeWidth : style.strokeWidth, strokeStyle: isShape(parent) ? parent.strokeStyle : "solid", roundness: isShape(parent) ? parent.roundness : style.roundness }),
-    groupIds: [],
-  };
+  const node = shape(kind, { x, y, w, h }, { ...style, strokeColor: parent.strokeColor, backgroundColor: isShape(parent) ? parent.backgroundColor : style.backgroundColor, fillStyle: parent.fillStyle, strokeWidth: isShape(parent) ? parent.strokeWidth : style.strokeWidth, strokeStyle: isShape(parent) ? parent.strokeStyle : "solid", roundness: isShape(parent) ? parent.roundness : style.roundness });
   // the link leaves from the side the children grow on, so links to a row of children never cross a sibling
-  const [fx, fy] = VEC[dir];
   const port = (sx: number, sy: number): [number, number] => [0.5 + sx / 2, 0.5 + sy / 2];
   const plain = connect(els, parent, node, style);
-  const arrow = route({ ...plain, startBinding: { ...plain.startBinding!, fixedPoint: port(fx, fy) }, endBinding: { ...plain.endBinding!, fixedPoint: port(-fx, -fy) } }, byId([...els, node]));
+  const arrow = route({ ...plain, startBinding: { ...plain.startBinding!, fixedPoint: port(vx, vy) }, endBinding: { ...plain.endBinding!, fixedPoint: port(-vx, -vy) } }, byId([...els, node]));
   return { els: [...els, node, arrow], node, arrow };
 }
 

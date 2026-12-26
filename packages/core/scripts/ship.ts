@@ -190,7 +190,8 @@ export async function ship({ sh, log, reviewed, wait = Bun.sleep, tries = 3, liv
       for (let t = 0; ; t++) {
         const m = sh(["gh", "api", `${REPO}/pulls/${pr}`, "-q", ".mergeable"]).out;
         if (m === "true") break;
-        if (m === "false") throw new Error(`PR #${pr} conflicts with master: merge master in and ship again.`);
+        // Its no can be about the push before (#922: "conflicts" with a master the branch already held).
+        if (m === "false" && (fetch(), behind())) throw new Error(`PR #${pr} conflicts with master: merge master in and ship again.`);
         if (t >= 30) throw new Error(`GitHub hadn't said whether PR #${pr} merges after 5 minutes.`);
         await wait(10_000);
       }

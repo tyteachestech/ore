@@ -16,7 +16,7 @@ export function checkMaster(sha: string, run: Run, cloud = false) {
   const gh = (...args: string[]) => JSON.parse(run(["gh", "run", ...args, "--repo", `github.com/${repo}`]));
   const complete = (r?: { status: string; conclusion: string }) => r?.status === "completed" && r.conclusion === "success";
   const checks = {
-    "test.yml": ["test", "test-tz", ...Array.from({ length: 16 }, (_, i) => `e2e (${i + 1}/16)`)],
+    "test.yml": ["test", ...Array.from({ length: 10 }, (_, i) => `e2e (${i + 1}/10)`)],
     "bench.yml": ["bench", "stress"],
     ...(cloud ? { "cloud.yml": ["image"] } : {}),
   };

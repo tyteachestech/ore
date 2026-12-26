@@ -530,7 +530,6 @@ export function DeleteSkill({ skill, sources, onDone, onChanged, onFailed, notif
   const [archive, setArchive] = useState(false);
   const [busy, setBusy] = useState(false);
   const keepRef = useRef<HTMLInputElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
   const choice = sources.all > 0 && sources.only > 0;
   useFocusWhileMounted(keepRef);
   const n = (k: number) => count(k, "source");
@@ -573,7 +572,6 @@ export function DeleteSkill({ skill, sources, onDone, onChanged, onFailed, notif
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onDone(false)}>
       <Trap>
       <div
-        ref={panelRef}
         tabIndex={-1}
         className="panel skill-edit skill-delete"
         role="alertdialog"
@@ -590,25 +588,23 @@ export function DeleteSkill({ skill, sources, onDone, onChanged, onFailed, notif
         }}
       >
         <h2>Delete {skill.name}?</h2>
-        {choice ? (
-          <fieldset className="delete-choice">
-            <legend>Its {n(sources.all)}{alsoArchived}</legend>
-            <label>
-              <input ref={keepRef} type="radio" name="sources" checked={!archive} onChange={() => setArchive(false)} />
-              <span>
-                Keep them
-                <small>They stay in All sources, without this skill.</small>
-              </span>
-            </label>
-            <label>
-              <input type="radio" name="sources" checked={archive} onChange={() => setArchive(true)} />
-              <span>
-                Archive them
-                <small>{sources.only === sources.all ? "Hidden from lists and search." : `The ${n(sources.only)} in no other skill. Hidden from lists and search.`}</small>
-              </span>
-            </label>
-          </fieldset>
-        ) : null}
+        <fieldset className="delete-choice">
+          <legend>Its {n(sources.all)}{alsoArchived}</legend>
+          <label>
+            <input ref={keepRef} type="radio" name="sources" checked={!archive} onChange={() => setArchive(false)} />
+            <span>
+              Keep them
+              <small>They stay in All sources, without this skill.</small>
+            </span>
+          </label>
+          <label>
+            <input type="radio" name="sources" checked={archive} onChange={() => setArchive(true)} />
+            <span>
+              Archive them
+              <small>{sources.only === sources.all ? "Hidden from lists and search." : `The ${n(sources.only)} in no other skill. Hidden from lists and search.`}</small>
+            </span>
+          </label>
+        </fieldset>
         <p className="quiet">Its exercises stay and keep coming up in review.</p>
         <div className="skill-edit-foot">
           <span className="right">

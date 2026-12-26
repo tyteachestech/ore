@@ -91,7 +91,12 @@ Eleven new cases and four tightened ones (D313): a wrong idea in his question, a
 - Blind comparison against tutor@15 (2 runs): new 22, old 20, same 12. Even, and the old wins are spread over 14 cases with no shared reason.
 - Seen once and now checked: a far-off answer called "close" (50% for 25%) to a discouraged learner.
 
-
 ## tutor@17 (2026-11-20): one session per chat
 
 tutor@17 changes no teaching instruction: only the description of what a message carries (the conversation is above in the session; `earlier`, `before`, the whole source and old passages arrive only when a chat is handed over). The set, which runs each case as a single message with no session: 53/54 over 2 runs (90–100%), $1.63. The one miss is `discouraged-after-misses` on one run of two ("your guesses were reasonable"), the case that has swung before. What a session changes is measured apart, in D338: on a 43-turn chat the session recalled its own early replies and the old way did not.
+
+## tutor@23 (2026-12-25): what nobody looked for isn't missing
+
+In the learning week the tutor told him his sources don't frame coordination as a cost; one of them has a paragraph on it (F2311). Passages are found with the words of his message, and the tutor had taken up something else and read their silence as an answer. `note-loose-end` rebuilds it: his note on the source ends on an open question, his message asks about something nearby, and the section that settles the note's question is not among the passages. tutor@22 raised the note's question unasked and said the source doesn't cover it 5 times in 5 on Sonnet. One line in rule 2 (answer it, look for it, or leave it out) makes that 5 of 5 right; on Opus 2 of 5 became 4, and the miss left is another one (it said the source gives no reason to override). The full set on Sonnet: 42/46 before, 43/46 after, $2.25 a run.
+
+The set had not run since D455 gave a new library no skills: its setup named one. `eval-tutor.test.ts` now runs the setup without any AI.

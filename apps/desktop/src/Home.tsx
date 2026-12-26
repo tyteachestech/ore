@@ -610,7 +610,6 @@ export function Home({ onAdd, items, empty, skills, skillsLoading = false, recen
                   )}
                   <span className="home-text">
                   {renaming === i.id ? (
-                    // Focus goes back to the row once it closes, as after any pick from its menu (keepFocusNear).
                     <TitleField value={i.title} onSave={(t) => onRename!(i, t)} onClose={() => {
                       // Focus goes back to the row the field stood in, not to the page (Finder, the lists).
                       flushSync(() => setRenaming(null));

@@ -2,6 +2,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameS
 import { basename, extname, join, resolve } from "node:path";
 import { sha256, writeAtomic } from "./fsutil.ts";
 import { AUDIO_TYPES, canTranscribe, PASTE_STEP, transcribeFile, VIDEO_TYPES } from "./ingest/hear.ts";
+import { spokenLanguage } from "./ingest/language.ts";
 import { vttWords } from "./ingest/youtube.ts";
 import { findItem, sourceFile, type Item } from "./items.ts";
 import { type Library } from "./library.ts";
@@ -226,16 +227,22 @@ export async function attachAudiobook(lib: Library, ref: string, from: string | 
   if (item.meta.type === "youtube" || item.meta.video || item.meta.owed?.length || (own && [...AUDIO_TYPES, ...VIDEO_TYPES].includes(extname(own).slice(1).toLowerCase()))) throw new Error(`${item.meta.title} already has its own recording.`);
   if (item.meta.preview) throw new Error(`Keep ${item.meta.title} first: a preview has no text to read along with yet.`);
   if (!canTranscribe()) throw new Error("Matching an audiobook to its text needs a Mac on macOS 26 or later. Add it there, and it plays here once it has synced.");
+  // The words heard are matched to the book's words, which Chinese, Japanese and Thai don't set apart: said now, not
+  // after an hour of listening.
+  const unspaced = item.body.match(/[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Thai}]/gu)?.length ?? 0;
+  if (unspaced > (item.body.match(/\p{L}/gu)?.length ?? 0) / 2) throw new Error(`Ore can’t yet match a recording to ${item.meta.title}: its language is written without spaces between words. Add the recording as its own source instead, and it comes in with a timed transcript.`);
+  const language = spokenLanguage(item.body);
   const hearing = join(lib.root, ".index", "audiobooks", "hearing");
   const vtts: string[] = [];
   for (const [i, file] of files.entries()) {
     const s = statSync(file);
-    const kept = join(hearing, `${sha256(`${file}\n${s.size}\n${s.mtimeMs}`)}.vtt`);
+    // What was heard in another language is not this book's.
+    const kept = join(hearing, `${sha256([file, s.size, s.mtimeMs, ...(language ? [language] : [])].join("\n"))}.vtt`);
     if (files.length > 1 && existsSync(kept)) {
       vtts.push(readFileSync(kept, "utf8"));
       continue;
     }
-    const vtt = await transcribeFile(file, (done, label) => onProgress?.((i + done) / files.length, label)).catch((e: Error) => {
+    const vtt = await transcribeFile(file, (done, label) => onProgress?.((i + done) / files.length, label), language).catch((e: Error) => {
       throw new Error(e.message.replace(PASTE_STEP, ""));
     });
     if (files.length > 1) writeAtomic(kept, vtt);

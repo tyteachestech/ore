@@ -1,7 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { asSeen, failures, loadTutorCases, summary, tally, unblind, type TutorResult } from "../eval/tutor.ts";
+import { withVendor } from "../eval/grade.ts";
+import { asSeen, failures, loadTutorCases, seeded, summary, tally, unblind, type TutorResult } from "../eval/tutor.ts";
 import { loadPrompt, usePromptText } from "../src/ai/prompts.ts";
 import { withSteps } from "../src/ai/tutor.ts";
+import { findItem } from "../src/items.ts";
+import { readNotes } from "../src/notes.ts";
 
 const reply = (over: object = {}) => ({ reply: "Think about which box the hard cards go to?", hint: true, exercise: false, steps: 0, cited: 0, searched: false, ...over });
 
@@ -14,6 +17,16 @@ describe("tutor pedagogy eval", () => {
       for (const p of [...(c.expect.gives ?? []), ...(c.expect.withholds ?? [])]) expect(() => new RegExp(p)).not.toThrow();
       expect(Object.keys(c.expect).length).toBeGreaterThan(0);
     }
+  });
+
+  test("the library the cases run in can be set up, with what he brings to each doc (it named a skill a new library no longer has, F2365)", async () => {
+    await withVendor("claude", undefined, async (root) => { // the eval's own library: no skills
+      const lib = { root };
+      const id = await seeded(lib);
+      expect(readNotes(findItem(lib, id("web-python-docs")!))).toContain("accidentally using the same name");
+      expect(findItem(lib, id("web-wikipedia")!).meta.skills).toEqual(["learning"]);
+      expect(findItem(lib, id("web-python-docs")!).meta.skills).toEqual([]);
+    });
   });
 
   test("a hint that holds the answer back passes; one that gives it away, or searches, fails", () => {

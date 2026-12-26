@@ -102,16 +102,22 @@ journey("All sources: a slow first read after Try again keeps the wait visible t
   await list.getByText(/Nothing in To read matches/).waitFor();
 });
 
-journey("skill page: To read's and Questions' heads line up, caret over caret and icon over icon", async (page) => {
+journey("skill page: To read's and Questions' heads line up, icon over icon", async (page) => {
   await page.getByRole("button", { name: /^Learning/ }).first().click();
   await page.locator(".skill-col.side .card-head .card-icon").nth(1).waitFor();
   const xs = await page.evaluate(() =>
-    [...document.querySelectorAll(".skill-col.side .card-head")].map((h) => [".caret", ".card-icon"].map((s) => Math.round(h.querySelector(s)!.getBoundingClientRect().left))),
+    [...document.querySelectorAll(".skill-col.side .card-head")].map((h) => Math.round(h.querySelector(".card-icon")!.getBoundingClientRect().left)),
   );
-  if (new Set(xs.map((x) => x.join())).size !== 1) throw new Error(`heads don't line up: ${JSON.stringify(xs)}`);
-  // The fold caret is the head's last control, at the far right: beside the tabs it read as one more view (D226).
-  const last = await page.evaluate(() => [...document.querySelectorAll(".skill-col.side .card-head")].every((h) => [...h.querySelectorAll("button")].at(-1)?.classList.contains("fold-head")));
-  if (!last) throw new Error("the fold caret is not the last control of its section's head");
+  if (new Set(xs).size !== 1) throw new Error(`heads don't line up: ${JSON.stringify(xs)}`);
+});
+
+journey("skill page: a section folded before its caret went shows its rows again", async (page) => {
+  // The caret that folded a section went from sight on 2026-12-17, and what it had folded stayed shut with no way to open it.
+  await page.evaluate(() => localStorage.setItem("ore.skill-folds", JSON.stringify(["tries", "questions", "read-next"])));
+  await page.getByRole("button", { name: /^Learning/ }).first().click();
+  const side = page.locator(".skill-col.side");
+  await side.locator(".question").first().waitFor();
+  await side.locator(".read-next-row").first().waitFor();
 });
 
 journey("skill page search: the magnifying glass in To read and Questions opens a field; a typo still finds the row, ↓ moves into it, Esc clears then closes (D203)", async (page) => {

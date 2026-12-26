@@ -508,20 +508,19 @@ export function useTutorChat(notify: Notify) {
   const [attaching, setAttaching] = useState(0);
   const attach = async (from: (string | { name: string; data: string })[]) => {
     setAttaching((n) => n + 1);
-    try { await attachEach(from); } finally { setAttaching((n) => n - 1); }
-  };
-  const attachEach = async (from: (string | { name: string; data: string })[]) => {
-    for (const f of from) {
-      if ((draftNow.current.files?.length ?? 0) >= MAX_FILES) return notify(`A message takes up to ${MAX_FILES} files`, "info");
-      try {
-        const r = typeof f === "string" ? await ore<ChatFile & { root: string }>("chat", opt("attach", f)) : await oreWith<ChatFile & { root: string }>(f.data, "chat", "--attach", "-", opt("name", f.name));
-        libraryRoot = r.root;
-        const file = { name: r.name, path: r.path, kind: r.kind };
-        setDraft((d) => (d.files?.some((x) => x.path === file.path) ? d : { ...d, files: [...(d.files ?? []), file] }));
-      } catch (e) {
-        notify(errorText(e, "attach that"), "error");
+    try {
+      for (const f of from) {
+        if ((draftNow.current.files?.length ?? 0) >= MAX_FILES) return notify(`A message takes up to ${MAX_FILES} files`, "info");
+        try {
+          const r = typeof f === "string" ? await ore<ChatFile & { root: string }>("chat", opt("attach", f)) : await oreWith<ChatFile & { root: string }>(f.data, "chat", "--attach", "-", opt("name", f.name));
+          libraryRoot = r.root;
+          const file = { name: r.name, path: r.path, kind: r.kind };
+          setDraft((d) => (d.files?.some((x) => x.path === file.path) ? d : { ...d, files: [...(d.files ?? []), file] }));
+        } catch (e) {
+          notify(errorText(e, "attach that"), "error");
+        }
       }
-    }
+    } finally { setAttaching((n) => n - 1); }
   };
   /** A web page a reply cites, in his browser. */
   const openLink = (url: string) => void openUrl(url).catch((e) => notify(`Couldn’t open the link: ${errorText(e)}`, "error"));

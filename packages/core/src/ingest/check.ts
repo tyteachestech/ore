@@ -30,9 +30,10 @@ const plainPath = (s: string) => {
 };
 
 /** Whether a link was sent away from what it named: its last part named the page in words ("thinking-big" in
- *  /2010/02/18/thinking-big/) and the address it landed on keeps none of them, no deeper in the site (F2308: an old
+ *  /2010/02/18/thinking-big/) and the address it landed on keeps none of them, higher in the site (F2308: an old
  *  NASA article now redirects to a landing page, saved as the source). An id, one word (as likely a code: "AbCdEf"), a
- *  short link's own name for another site's page (tinyurl.com/learn-more) or a renamed slug that keeps a word passes. */
+ *  short link's own name for another site's page (tinyurl.com/learn-more), a renamed slug that keeps a word, or a page
+ *  as deep in the site as it was ("/docs/setup-ssh" to "/docs/installation") passes. */
 export function movedAway(asked: string, landed: string): boolean {
   if (!landed || landed === asked) return false;
   const a = new URL(asked), l = new URL(landed);
@@ -45,7 +46,7 @@ export function movedAway(asked: string, landed: string): boolean {
   if (!slug.length || !/[-_ ]/.test(last)) return false;
   if (parts(a).length === 1 && parts(l).length && a.host.replace(/^www\./, "") !== l.host.replace(/^www\./, "")) return false;
   const there = plainPath(l.pathname + l.search);
-  return !slug.some((w) => there.includes(w)) && parts(l).length <= parts(a).length;
+  return !slug.some((w) => there.includes(w)) && parts(l).length < parts(a).length;
 }
 
 const signedInOnly = (host: string) => `${host} only shows this page to signed-in visitors. Open it in your browser and ${FROM_TAB}, or paste its text here instead.`;
@@ -54,11 +55,29 @@ const signedInOnly = (host: string) => `${host} only shows this page to signed-i
 export function elsewhere(asked: string, landed: string): string | null {
   if (!URL.canParse(landed)) return null;
   const at = new URL(landed), from = new URL(asked);
-  const SIGN_IN = /\/(?:log-?in|sign-?in|sso)(?:[/.]|$)/i;
+  // The page's own name (or a step of it, "/u/login/identifier"), or the part of the site it is in: a guide may have a chapter on it ("/docs/sso/how-it-works").
+  const SIGN_IN = /^\/(?:log-?in|sign-?in|sso)(?:[/.]|$)|\/(?:log-?in|sign-?in|sso)(?:\.\w+|\/(?:identifier|password|challenge|authorize|oauth2?))?\/?$/i;
   if (SIGN_IN.test(at.pathname) && !SIGN_IN.test(from.pathname)) return signedInOnly(from.host);
-  if (!movedAway(asked, landed)) return null;
-  return `That link now leads to ${at.host}${at.pathname === "/" ? "" : at.pathname}, not the page it named. Find the page on the site, or an archived copy at web.archive.org, and add that link instead.`;
+  const site = (u: URL) => u.host.replace(/^www\./, "");
+  // The site's front page, unless he asked for it under another of its names ("/index.html", "/en") or it says which page to show.
+  const home = at.pathname === "/" && !at.search && site(at) === site(from) && !/^\/(?:(?:index|home|default)(?:\.\w+)?|[a-z]{2}(?:-[a-z]{2})?)?\/?$/i.test(from.pathname);
+  if (!home && !movedAway(asked, landed)) return null;
+  return `That link now leads to ${at.host}${at.pathname === "/" ? "’s home page" : at.pathname}, not the page it named. Find the page on the site, or an archived copy at web.archive.org, and add that link instead.`;
 }
+
+/** Where a page that is only a forwarding note sends the reader (`<meta http-equiv="refresh" content="0; url=…">`); none
+ *  when it holds text of its own (a live blog that reloads itself) or names no other web address. */
+export function forwardsTo(html: string, url: string): string | undefined {
+  // A page's note to browsers with scripts off (`<noscript>`) sends no one else.
+  const tag = (html.slice(0, 20_000).replace(/<noscript\b[\s\S]*?<\/noscript>|<!--[\s\S]*?-->/gi, "").match(/<meta\b[^>]*>/gi) ?? []).find((m) => /http-equiv\s*=\s*["']?refresh\b/i.test(m));
+  const to = tag?.match(/\bcontent\s*=\s*(["'])\s*[0-5](?:\.\d+)?\s*[;,]\s*url\s*=\s*['"]?(.*?)['"]?\s*\1/i)?.[2]?.replace(/&amp;/g, "&");
+  if (!to || html.replace(/<(script|style|noscript|title)\b[\s\S]*?<\/\1>|<[^>]+>/gi, " ").trim().length > 500) return undefined;
+  const at = URL.parse(to, url);
+  return at && /^https?:$/.test(at.protocol) && at.href.replace(/#.*/, "") !== url.replace(/#.*/, "") ? at.href : undefined;
+}
+
+/** Who wrote a paper, as it is cited: "A", "A and B", or "A et al." past two. */
+export const byline = (names: string[]): string | undefined => (names.length > 2 ? `${names[0]} et al.` : names.join(" and ") || undefined);
 
 /** Below this many words a page is not something to read: a wall, a shell built in the browser. */
 export const MIN_WORDS = 50;
@@ -89,10 +108,36 @@ export const lineBreakSpace = (before: string, after: string): string => (CJK_EN
  *  open math, a doubled `~` strikethrough or a code fence. */
 export const escapeMarkdown = (s: string) => s.replace(/([\\`*_[\]<>])/g, "\\$1").replace(/([$~])(?=\1)/g, "\\$1");
 
+/** Changes a Markdown text, its code left as written: fenced or indented, in a list or not, and inline. */
+export function outsideCode(md: string, change: (text: string) => string): string {
+  const { fromMarkdown } = require("mdast-util-from-markdown") as typeof import("mdast-util-from-markdown");
+  type Node = { type: string; children?: Node[]; position?: { start: { offset?: number }; end: { offset?: number } } };
+  let out = "", at = 0;
+  const walk = (n: Node) => {
+    if (n.type === "code" || n.type === "inlineCode") {
+      const { start, end } = n.position!;
+      out += change(md.slice(at, start.offset!)) + md.slice(start.offset!, end.offset!);
+      at = end.offset!;
+    }
+    n.children?.forEach(walk);
+  };
+  walk(fromMarkdown(md));
+  return out + change(md.slice(at));
+}
+
+const SET = "0123456789+−–-=()abcdefghijklmnopqrstuvwxyz";
+const RAISED = { sup: "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁻⁻⁼⁽⁾ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿᵒᵖ ʳˢᵗᵘᵛʷˣʸᶻ", sub: "₀₁₂₃₄₅₆₇₈₉₊₋₋₋₌₍₎ₐ   ₑ  ₕᵢⱼₖₗₘₙₒₚ ᵣₛₜᵤᵥ ₓ  " };
+/** A short power or index in the letters that are set raised or lowered; none when one of its characters has none. */
+export function raised(kind: "sup" | "sub", text: string): string | undefined {
+  // The numbers of several notes ("12,13") stay apart.
+  const letters = [...text].map((c) => (/[,\s]/.test(c) ? c : RAISED[kind][SET.indexOf(c)]?.trim()));
+  return text && text.length <= 12 && letters.every(Boolean) ? letters.join("") : undefined;
+}
+
 /** The next step for a page only his browser can open (D96). */
 export const FROM_TAB = "add it from the browser (Browser tab in the add box, or `ore add --tab`)";
 
-export const BOT = /client challenge|just a moment|attention required|verify (?:to continue|you are human)|are you a (?:robot|human)|checking (?:if the site connection is secure|your browser)|security check|access denied|enable javascript and cookies|a required part of this site couldn.t load/i;
+export const BOT = /client challenge|just a moment|one moment, please|attention required|verify (?:to continue|you are human)|are you a (?:robot|human)|checking (?:if the site connection is secure|your browser)|security check|access denied|enable javascript and cookies|a required part of this site couldn.t load/i;
 const LOGIN = /\b(?:log ?in|sign ?in|sign up|create (?:an|your) account|subscribe to (?:continue|read))\b/i;
 
 /** Why a page can't be kept, as the message to show, or null when it reads as content. */

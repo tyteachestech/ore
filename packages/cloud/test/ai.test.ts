@@ -137,7 +137,7 @@ test("tasks sent together can't each slip under a cap: what is still running cou
     const held = new Promise<void>((r) => (free = r));
     const s = server({ ...caps, ask: async () => (await held, said("{}")) });
     const first = s.as("001.a", task);
-    await Bun.sleep(10);
+    while (!s.asked.length) await Bun.sleep(1); // the first one is running, however busy the machine is
     const second = await s.as("allowance" in caps ? "001.a" : "001.b", task);
     expect(second.status).toBe("allowance" in caps ? 429 : 503);
     expect(s.asked).toHaveLength(1);
@@ -187,7 +187,7 @@ test("so many a minute, and one person's tasks only so many at once", async () =
   const held = new Promise<void>((r) => (free = r));
   const slow = server({ ask: async () => (await held, said("{}")) });
   const running = Array.from({ length: AI.atOnce }, () => slow.as("001.a", task));
-  await Bun.sleep(10);
+  while (slow.asked.length < AI.atOnce) await Bun.sleep(1);
   expect((await slow.as("001.a", task)).status).toBe(429);
   free();
   for (const r of await Promise.all(running)) expect(r.status).toBe(200);

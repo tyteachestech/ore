@@ -244,6 +244,10 @@ journey("two devices: an article the scan couldn't check holds only itself, and 
     const alert = phone.locator(".phone-reader [role=alert]");
     await alert.waitFor({ timeout: 3500 });
     if (/back to sources|Finder/i.test(await alert.innerText())) throw new Error("The phone reader showed Mac instructions");
+    // Sources, behind the reader, has said so too, on the source's row when it still knows its title from last time: the
+    // reader's Try again takes that back as well, as he sees on going Back (its rows wait for that behind the reader).
+    const said = phone.locator(".phone-root").getByText(/could not be read on this iPhone|^Unavailable$/).first();
+    await said.waitFor({ state: "attached" });
     await phone.evaluate(() => sessionStorage.setItem("arrived", "yes"));
     const again = alert.getByRole("button", { name: "Try again" });
     const target = (await again.boundingBox())!;
@@ -253,7 +257,9 @@ journey("two devices: an article the scan couldn't check holds only itself, and 
     if (text !== ink) throw new Error(`The reader's message uses ${text} on a page with ${ink} text`);
     await tap(phone, again);
     await note.waitFor();
-    await phone.locator(".phone-error").waitFor({ state: "detached" });
+    await tap(phone, phone.locator(".phone-source .phone-back"));
+    await tap(phone, phone.locator(".phone-source .phone-back"));
+    await said.waitFor({ state: "detached" });
 
     // A saved Review this source needs the same confirmation before it's discarded.
     await phone.evaluate((id) => {

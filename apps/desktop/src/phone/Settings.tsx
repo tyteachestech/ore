@@ -65,8 +65,8 @@ function PhoneSwitch({ id, checked, onCheckedChange }: { id: string; checked: bo
   );
 }
 
-/** `reload`: the Mac's changes came in, read again; `onPulled`: Check now brought some. */
-export function PhoneSettings({ reload, onPulled, notify, switching }: { switching: boolean; reload: number; onPulled: () => void; notify: Notify }) {
+/** `reload`: the Mac's changes came in, read again. */
+export function PhoneSettings({ reload, notify, switching }: { switching: boolean; reload: number; notify: Notify }) {
   const [review, setReview] = useState<Review | null>(null);
   const [error, setError] = useState<string | null>(null);
   const sounds = useSounds(), voice = useVoice();

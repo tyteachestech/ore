@@ -21,7 +21,6 @@ export function PhoneSheet({ label, title, head, large, onLarge, onClose, classN
   children: ReactNode;
 }) {
   const box = useRef<HTMLElement>(null);
-  const body = useRef<HTMLDivElement>(null);
   const scrim = useRef<HTMLDivElement>(null);
   /** It goes down the way it came, the dimming clearing with it (D331), then closes. */
   const shut = () => {
@@ -82,7 +81,7 @@ export function PhoneSheet({ label, title, head, large, onLarge, onClose, classN
           </div>
         </div>
         {/* Scrolled at its medium height, it grows to full height, as iOS's sheets do. */}
-        <div className="sheet-body" ref={body} onScroll={(e) => !large && e.currentTarget.scrollTop > 24 && onLarge(true)}>
+        <div className="sheet-body" onScroll={(e) => !large && e.currentTarget.scrollTop > 24 && onLarge(true)}>
           {children}
         </div>
       </section>
