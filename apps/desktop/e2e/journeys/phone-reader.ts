@@ -1162,6 +1162,30 @@ journey("phone: Finish holds the questions it has no key points for: the recall 
   await page.locator(".mynotes").filter({ hasText: "Testing yourself beats rereading" }).waitFor({ timeout: 5000 });
 }, "phone");
 
+journey("phone: after No idea in Finish, a tap on a missed key point opens its passage (F2449)", async (page) => {
+  const { createItem, updateItemMeta } = (await import(join(import.meta.dir, "../../../../packages/core/src/index.ts"))) as typeof import("../../../../packages/core/src/index.ts");
+  const body = "Roots pull water in.\n\nLeaves let [0:12] water out, which draws more up.";
+  const at = (exact: string) => ({ exact, prefix: "", suffix: "", start: body.indexOf(exact), end: body.indexOf(exact) + exact.length });
+  const lib = { root: PHONE_LIB };
+  await phoneWith(page, async () => {
+    const item = await createItem(lib, { type: "article", title: "How plants drink", body });
+    const points = [{ text: "Roots take it in", evidence: [at("Roots pull water in."), at("Leaves let")] }, { text: "Leaves draw it up", evidence: [at("Leaves let [0:12] water out, which draws more up.")] }];
+    await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, prequestions: [{ q: "How does water climb a plant?", points }] }));
+    return item.dir;
+  }, async () => {
+    await phoneSource(page, "How plants drink");
+    await tap(page, page.getByRole("button", { name: "Source actions" }));
+    await tap(page, page.locator(".action-sheet button").filter({ hasText: /^Finish/ }));
+    await tap(page, page.getByRole("button", { name: "Skip to questions" }));
+    await tap(page, page.getByRole("button", { name: "No idea" }));
+    const second = page.locator(".quiz-points li").nth(1);
+    await tap(page, second.locator(".quiz-point"));
+    await until("the second point's passage is the one shown", async () => (await second.getAttribute("class"))!.includes("on"));
+    // The panel covers the source: the passage's words are on it.
+    await page.locator(".quiz-passage", { hasText: "Leaves let water out, which draws more up." }).waitFor();
+  });
+}, "phone");
+
 journey("phone: a hold on a table's covered value offers its exercise, and one on an open value leaves iOS's own press alone, never an empty menu (real-use round 16)", async (page) => {
   const { createItem } = (await import(join(import.meta.dir, "../../../../packages/core/src/index.ts"))) as { createItem: (lib: { root: string }, d: object) => Promise<{ dir: string }> };
   const body = "How the draw is made.\n\n| Setting | What it changes | Range |\n|---|---|---|\n| Temperature | How flat the odds are | 0 to 1.5 |\n| Top-p | How much of the tail stays | 0.8 to 1 |\n\nChange one at a time.";

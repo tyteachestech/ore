@@ -364,9 +364,15 @@ export class LibraryIndex {
         return [id, spaced.length ? snippetIn(row.body, spaced) || snippetIn(row.title, spaced) : ""] as const;
       }),
     ]);
+    // A copied source folder has a row of its own under the same id: one that reads the same is not listed again
+    // (it still takes one of the `limit` places).
+    const listed = new Set<string>();
     return kept.map(({ id, body, annotation, ...hit }) => {
       const snippet = (unspaced.length ? around(body!, unspaced[0]!) : undefined) ?? snips.get(id) ?? "";
       return annotation ? { ...hit, snippet, annotation } : { ...hit, snippet };
+    }).filter((h) => {
+      const row = JSON.stringify([h.kind, h.ref, h.title, h.snippet]);
+      return !listed.has(row) && !!listed.add(row);
     });
   }
 

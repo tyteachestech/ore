@@ -10,6 +10,7 @@ import { spoken } from "./math-md";
 import { Hint } from "./Hint";
 import { is } from "./keys";
 import { ore, opt, PHONE, whileOut, type Annotation, type Doc, type Evidence, type Feedback, type Notes, type Prequestion, type Skill } from "./ore";
+import { passageText } from "./text";
 import { stampBefore } from "./transcript";
 import { errorText, focusPicked, kept, stepLabel, type Notify } from "./util";
 import { Matrix, OVER_MS, useLate, Working } from "./Working";
@@ -172,7 +173,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
     ).finally(() => setChecking((s) => (s.delete(i), new Set(s))));
   };
   useEffect(() => {
-    if (qi < 0 || !isChecked || !q?.points?.length || q.check || checking.has(qi)) return;
+    if (qi < 0 || !isChecked || !q?.points?.length || q.check || q.after === "no idea" || checking.has(qi)) return;
     runCheck(qi);
   }, [qi, isChecked, q?.points, q?.check]);
 
@@ -182,18 +183,24 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
     runCheck(qi);
   };
 
+  // No idea covers nothing, so there is nothing to ask the AI (F2315).
+  const noIdea = q?.after === "no idea";
+  const cov = useMemo(() => q?.check?.covered ?? (noIdea ? q?.points?.map(() => false) : undefined), [q?.points, q?.check?.covered, noIdea]);
   // Passages for the checked question: missed points first once the marks are in (D54, D55).
   const order = useMemo(() => {
     if (!q?.points) return [];
     const idx = q.points.map((_, i) => i);
-    const cov = q.check?.covered;
     return cov ? [...idx.filter((i) => !cov[i]), ...idx.filter((i) => cov[i])] : idx;
-  }, [q?.points, q?.check?.covered]);
+  }, [q?.points, cov]);
   const passages = useMemo(() => {
     const byStart = new Map<number, { e: Evidence; points: Set<number> }>();
     for (const i of order) for (const e of q!.points![i]!.evidence) {
       const passage = byStart.get(e.start);
-      if (passage) passage.points.add(i);
+      if (passage) {
+        passage.points.add(i);
+        // Two points can quote from one start: the longer quote holds the words of both.
+        if (e.end > passage.e.end) passage.e = e;
+      }
       else byStart.set(e.start, { e, points: new Set([i]) });
     }
     return [...byStart.values()];
@@ -487,7 +494,6 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
   });
 
   const segments = [0, ...shown.map((_, k) => k + 1)].map((s) => (s < step || (s === step && isChecked) ? "done" : s === step ? "now" : ""));
-  const cov = q?.check?.covered;
   const got = cov?.filter(Boolean).length ?? 0;
   const verdict = !cov ? null : got === cov.length ? "yes" : got > 0 ? "part" : "no";
   // The AI step failed (its error shows below): stop saying it is still working.
@@ -634,12 +640,14 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
                   const current = passages[at]?.points.has(i);
                   return (
                     <li key={i} className={`${mark === false ? "missed" : mark ? "got" : ""}${current ? " on" : ""}`}>
-                      {cov ? (
+                      {q.check ? (
                         <Hint text={mark ? "Mark as missed" : "Mark as got"}>
                           <button className="quiz-mark" aria-pressed={mark} aria-label={mark ? `Got: ${spoken(p.text)}. Mark as missed` : `Missed: ${spoken(p.text)}. Mark as got`} disabled={marking} onClick={() => void flip(i)}>
                             {mark ? <Check size={14} weight="bold" /> : <Circle size={14} weight="bold" />}
                           </button>
                         </Hint>
+                      ) : cov ? (
+                        <span className="quiz-mark" role="img" aria-label="Missed"><Circle size={14} weight="bold" /></span>
                       ) : (
                         <span className="quiz-mark wait" aria-hidden="true" />
                       )}
@@ -654,6 +662,8 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
             </>
           )}
           {passages.length > 0 && <Stepper at={at} total={passages.length} go={go} keyPoint={keyPoint} />}
+          {/* The iPhone's panel covers the source, so the passage is read here. */}
+          {PHONE && passages[at] && <p className="quiz-passage"><ExerciseText text={passageText(passages[at].e.exact.replace(/\[[\d:.]+\]\s*/g, ""))} inline /></p>}
           <div className="quiz-grow" />
           <div className="quiz-foot">
             <Hint text={step < n ? "Next question · the source hides again" : "Last step"} keys="finish" side="top">
