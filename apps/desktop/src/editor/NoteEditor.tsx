@@ -1460,7 +1460,7 @@ function diagramView(live: Live, name: string, node: PmNode, view: EditorView, g
   const key = `${live.current.p.dir}/${name}`;
   let gone = false;
   // The phone's preview stays a picture: a drag there scrolls the note, a tap opens it. Wired before the file is read:
-  // a press while it still says "…" moves as the previews above are drawn, too (F-new-press-unread-drawing).
+  // a press while it still says "…" moves as the previews above are drawn, too (F2367).
   if (!PHONE)
     board(dom, inner, {
       size: () => sizeOf(alt),

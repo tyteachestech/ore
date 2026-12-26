@@ -69,7 +69,7 @@ journey("diagram: opens in a sheet centred over the window, ⇧⌘↵ gives it t
   await page.mouse.up();
   await page.evaluate(() => void (document.querySelector<HTMLElement>(".note-editor .note-diagram")!.style.marginTop = ""));
   await sheet.waitFor({ timeout: 3000 });
-  // And one whose own file is still being read when he presses, as the previews above land (F-new-press-unread-drawing).
+  // And one whose own file is still being read when he presses, as the previews above land (F2367).
   await keys();
   await page.keyboard.press("Escape");
   await until("Esc closes it", async () => (await page.locator(".diagram").count()) === 0);
