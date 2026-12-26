@@ -194,4 +194,8 @@ test("a folded search gives a source one place, its best match and how many it h
   const own = search(500, { only: book.meta.id });
   expect(own).toHaveLength(31);
   expect(new Set(own.map((h) => h.item))).toEqual(new Set([book.meta.id]));
+  // A highlight is listed under its source's title: that word is the source's one match, not one in every highlight.
+  const called = (query: string, one: { fold?: boolean; only?: string }) => withIndex(lib, undefined, (i) => i.search(query, 500, false, undefined, undefined, one));
+  expect(called("long book", { fold: true }).map((h) => [h.item, h.matches])).toEqual([[book.meta.id, 1]]);
+  expect(called("book quernstone", { only: book.meta.id })).toHaveLength(31);
 });

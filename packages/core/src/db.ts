@@ -335,13 +335,16 @@ export class LibraryIndex {
     // costs about a millisecond on a long source, so only the matches kept get one, and by source only the
     // best SNIPPETS: a list's search of a common word ("a", every source) took a second for 877 of them.
     const capped = !spelled.length && !bySource && !within && !without?.length && !fold && !only;
+    // A highlight's row, and a source note's, borrows its source's title. A place in the source has at least one of the
+    // words itself, or a title's word counted every highlight. A word in a script without spaces isn't told apart (`chars`).
+    const own = (fold || only) && !unspaced.length ? `{body} : (${terms.map(ask).map((t) => `(${t})`).join(" OR ")})` : undefined;
     // A hit in the title counts five times one in the body (bm25 weights by column). Archived sources,
     // unsaved Feed previews and everything in them stay out.
     const rows = this.db
       .query<Omit<SearchHit, "snippet"> & { id: number; body?: string; annotation: string | null }, (string | number)[]>(
-        `select rowid as id, kind, ref, item, title${spelled.length ? ", body" : ""}, case when kind = 'card' then (select annotation from cards where cards.id = fts.ref) end as annotation from fts where fts match ?${only ? " and item = ?" : ""} and (item is null or item not in (select id from sources where indexed = 1 and (archived = 1 or preview = 1))) order by (kind = 'item' and title = ? collate nocase) desc, bm25(fts, 0, 0, 0, 5, 1, 1) limit ?`,
+        `select rowid as id, kind, ref, item, title${spelled.length ? ", body" : ""}, case when kind = 'card' then (select annotation from cards where cards.id = fts.ref) end as annotation from fts where fts match ?${only ? " and item = ?" : ""}${own ? " and (kind not in ('annotation', 'notes') or rowid in (select rowid from fts where fts match ?))" : ""} and (item is null or item not in (select id from sources where indexed = 1 and (archived = 1 or preview = 1))) order by (kind = 'item' and title = ? collate nocase) desc, bm25(fts, 0, 0, 0, 5, 1, 1) limit ?`,
       )
-      .all(match, ...(only ? [only] : []), query.trim().normalize("NFC"), capped ? limit : -1);
+      .all(match, ...(only ? [only] : []), ...(own ? [own] : []), query.trim().normalize("NFC"), capped ? limit : -1);
     const seen = new Set<string>();
     // Each source's places, by kind and id: a copied folder has every one of them twice.
     const places = new Map<string, Set<string>>();

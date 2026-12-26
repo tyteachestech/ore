@@ -452,7 +452,8 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
       try {
         const others = toHits(await ore<SearchHit[]>("search", opt("query", query), opt("only", id), "--limit", "500"));
         if (inputRef.current?.value !== q) return;
-        setMatches((m) => [...(m ?? []), ...others.filter((o) => !m?.some((h) => h.key === o.key))]);
+        // Null: he changed the words and back meanwhile, so a new search is on its way.
+        setMatches((m) => m && [...m, ...others.filter((o) => !m.some((h) => h.key === o.key))]);
         setError(null);
       } catch (e) {
         if (inputRef.current?.value === q) setError(`Couldn’t search the text: ${errorText(e)}`);
