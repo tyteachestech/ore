@@ -1147,6 +1147,19 @@ journey("speed check: the Mac skill page is ready by the measure app:promote wai
   await until("the speed check sees the skill page ready", () => page.evaluate(`(() => { ${stepBody(visibility)}; return !!(${skillReady}); })()`) as Promise<boolean>);
 });
 
+journey("⌘K pressed the moment the window draws opens the palette (F-new-first-key-lost)", async (page) => {
+  await page.addInitScript(() => {
+    const drawn = new MutationObserver(() => {
+      if (!document.querySelector(".side-item")) return;
+      drawn.disconnect();
+      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "k", code: "KeyK", metaKey: true, bubbles: true, cancelable: true }));
+    });
+    drawn.observe(document, { childList: true, subtree: true });
+  });
+  await page.reload();
+  await page.locator("[cmdk-input]").waitFor();
+});
+
 journey("⌘K right after launch: a title typed and Enter before the sources are in never asks the tutor; the source opens once they are (F993)", async (page) => {
   // Once, for this reload only: the sources' list and the search of their text wait until the journey lets them in.
   await page.addInitScript(() => {
