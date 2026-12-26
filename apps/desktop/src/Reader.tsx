@@ -19,7 +19,7 @@ import { FindBar, onceFound } from "./Find";
 import { backStart, frontEnd, unfold, unfoldAcross, unfoldFor } from "./front";
 import { SearchButton, SearchField } from "./HeadSearch";
 import { blocksOf, FocusBox, startBlock, textRange } from "./Focus";
-import { paragraphRange, sentenceRange, snapRange } from "./snap";
+import { paragraphRange, pastStamp, sentenceRange, snapRange } from "./snap";
 import { Grab } from "./Grab";
 import { still } from "./SideCursor";
 import { Marks, type Mark } from "./Marks";
@@ -59,7 +59,7 @@ import { sourceActions } from "./list-actions";
 import { awayOf, onHisScroll, pull, third } from "./follow";
 import { draftKey, FIELDS, highlights, type Field } from "./highlights";
 import { hasMark, marksOf, markText, withMarks, withMarkText } from "../../../packages/core/src/marks";
-import { headingFor } from "./heading-link";
+import { headingFor, lookedUp } from "./heading-link";
 import { motionMs } from "./glide";
 import { keptPostHistory } from "./import-actions";
 import { INTENTS, ore, opt, PHONE, rereadLocal, visible, whileOut, type Annotation, type CardFull, type ChapterFeedback, type Doc, type Intent, type Item, type KeptPost, type Priority, type Skill } from "./ore";
@@ -94,6 +94,8 @@ const keepsEnd = (a: Range, b: Range) => a.compareBoundaryPoints(Range.START_TO_
 
 /** Enrichment runs he started with Try again, by source, so leaving and opening it again never starts a second. */
 const enriching = new Map<string, Promise<unknown>>();
+/** Chapter recalls whose feedback is on its way, by source and the recall's time, kept the same way. */
+const asking = new Map<string, Promise<ChapterFeedback>>();
 /** Listening speed, kept apart from a video's (D50): a voice and a speaker don't match at 1x. */
 const LISTEN_RATE = "ore.listen.rate";
 /** The chapter block's prompts (D115): shown on empty lines, never saved. */
@@ -616,6 +618,27 @@ const Slab = memo(function Slab({ n, full, md, from, video, dir, cells }: { n: n
 /** Where a page-with-video's transcript ends and the page's text starts (D92, `VIDEO_END` in core). */
 const VIDEO_END = "<!-- end of video transcript -->";
 
+/** Puts the page back with `put` each time its text changes height, until he moves it. `hold` does it now. */
+function heldUntilMoved(scroll: HTMLElement, doc: HTMLElement, put: () => void) {
+  let at = scroll.scrollTop;
+  let on = true;
+  const hold = () => {
+    if (!on) return;
+    if (Math.abs(scroll.scrollTop - at) > 1) return stop();
+    put();
+    at = scroll.scrollTop;
+  };
+  const ro = new ResizeObserver(hold);
+  const moved = () => void (Math.abs(scroll.scrollTop - at) > 1 && stop());
+  // The text above him laid out as it is drawn scrolls the page by itself (slabs.ts): not his move (F2264).
+  const laidOut = (e: Event) => void (at += (e as CustomEvent<number | undefined>).detail ?? 0);
+  const stop = () => ((on = false), ro.disconnect(), scroll.removeEventListener("scroll", moved), doc.removeEventListener("slabs", laidOut));
+  ro.observe(doc);
+  doc.addEventListener("slabs", laidOut);
+  scroll.addEventListener("scroll", moved, { passive: true });
+  return { hold, stop };
+}
+
 /** A page with its video (D92): the player and its following transcript in one card where the video
  *  sits on the page. `head` is the card's bar and player, outside the text index; `box` holds the
  *  transcript, folded away when `transcript` is off; `open` off folds the whole card to its bar. */
@@ -674,23 +697,8 @@ const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onRe
     const scroll = ref.current?.closest<HTMLElement>(".reader-scroll");
     const doc = ref.current;
     if (!place || slabOfPlace(place) === null || !scroll || !doc || !toPlace(scroll, doc, place)) return;
-    let at = scroll.scrollTop;
-    let on = true;
-    const hold = () => {
-      if (!on) return;
-      if (Math.abs(scroll.scrollTop - at) > 1) return stop();
-      toPlace(scroll, doc, place);
-      at = scroll.scrollTop;
-    };
+    const { hold, stop } = heldUntilMoved(scroll, doc, () => toPlace(scroll, doc, place));
     onPlaced?.(hold);
-    const ro = new ResizeObserver(hold);
-    const moved = () => void (Math.abs(scroll.scrollTop - at) > 1 && stop());
-    // The text above him laid out as it is drawn scrolls the page by itself (slabs.ts): not his move (F2264).
-    const laidOut = (e: Event) => void (at += (e as CustomEvent<number | undefined>).detail ?? 0);
-    const stop = () => ((on = false), ro.disconnect(), scroll.removeEventListener("scroll", moved), doc.removeEventListener("slabs", laidOut));
-    ro.observe(doc);
-    doc.addEventListener("slabs", laidOut);
-    scroll.addEventListener("scroll", moved, { passive: true });
     return stop;
   }, []);
   useEffect(() => {
@@ -1037,7 +1045,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** The eye (⌥H): the source hidden while he writes, remembered. A chapter block turns it on and puts it back after. */
   const [hideSource, setHideSource] = useState(() => load("ore.hidesource") === "1");
   const hideBefore = useRef<boolean | null>(null);
-  const [chapterFb, setChapterFb] = useState<{ n: number; title: string; feedback?: ChapterFeedback; error?: string } | null>(null);
+  const [chapterFb, setChapterFb] = useState<{ n: number; title: string; /** Asked for by itself as the source opened: his note stays where it is. */ quiet?: boolean; feedback?: ChapterFeedback; error?: string } | null>(null);
   const margin = useRef<MarginHandle | null>(null);
   const notesField = useRef<NoteEditorHandle>(null);
   const sideBody = useRef<HTMLDivElement>(null);
@@ -1178,6 +1186,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   }, [body]);
   const scrollKey = `ore.scroll.${p.id}`;
   const placeKey = `ore.place.${p.id}`;
+  const talkKey = `ore.talk.${p.id}`;
 
   // Video sources (D48 to D50): the player, transcript words located in the rendered text, and
   // following. `following` is a ref so scroll handlers see it at once; `away` drives the pill.
@@ -1217,12 +1226,17 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const currentWord = useRef(-2);
   const fresh = useRef<string | null>(null);
   const words = useMemo(() => (ready && idx.current && video?.words.length ? alignWords(idx.current, video.words, !!audio?.book) : null), [ready, video]);
-  /** In a video, when a highlight is spoken: the right edge of its row in the Collected tab. */
+  /** In a video, when a highlight is spoken, in seconds; null in text that isn't said. */
+  const spokenAt = (id: string) => {
+    const r = words && rangeOf(id);
+    const i = r && idx.current ? wordAtOffset(words, skeletonOffset(idx.current, r.startContainer, r.startOffset)) : -1;
+    return i >= 0 ? words!.time[i]! : null;
+  };
+  /** The same, at the right edge of its row in the Collected tab. */
   const timeOf = words
     ? (a: Annotation) => {
-        const r = rangeOf(a.id);
-        const i = r && idx.current ? wordAtOffset(words, skeletonOffset(idx.current, r.startContainer, r.startOffset)) : -1;
-        return i >= 0 ? clock(words.time[i]!) : null;
+        const t = spokenAt(a.id);
+        return t === null ? null : clock(t);
       }
     : undefined;
 
@@ -1342,6 +1356,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   };
   const follow = () => {
     following.current = true;
+    save(talkKey, "");
     setAway(null);
     requestAnimationFrame(() => (words ? sync(true) : showSentence(true)));
   };
@@ -1371,6 +1386,26 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!el || (!words && !listen)) return;
     return onHisScroll(el, () => void (following.current = false));
   }, [words, !!listen, cardMode, vc.open, vc.transcript]);
+
+  // Where he scrolled the card's transcript to himself is kept, as his place in the page is: it opened at the top each
+  // time. Following the speaker, the player's own time says where he is; Play follows them again.
+  const reopened = useRef(false);
+  useEffect(() => {
+    if (player.playing && reopened.current) (reopened.current = false), follow();
+  }, [player.playing]);
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    if (!ready || !cardMode || !box) return;
+    if (!p.jumpTo && toPlace(box, box, load(talkKey) ?? "")) (following.current = false), (reopened.current = true);
+    let his = false;
+    const off = onHisScroll(box, () => void (his = true));
+    const keep = () => {
+      const at = his && !following.current && placeAt(box, box);
+      if (at) save(talkKey, at);
+    };
+    box.addEventListener("scroll", keep, { passive: true });
+    return () => (off(), box.removeEventListener("scroll", keep));
+  }, [ready, cardMode, talkKey]);
 
   // The finish step and the eye hide the video too (D34.4); stop the sound with it.
   useEffect(() => {
@@ -1526,6 +1561,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const placed = useRef("");
   /** Puts the page back at that place, while he has not moved from it. */
   const holdPlaced = useRef(() => {});
+  const stopHold = useRef(() => {});
+  useEffect(() => () => stopHold.current(), []);
   const onPlaced = useCallback((hold: () => void) => void ((placed.current = placeKey), (holdPlaced.current = hold)), [placeKey]);
   const onReady = useCallback((el: HTMLElement) => {
     docEl.current = el;
@@ -1570,7 +1607,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   };
   const jumpMark = useRef<{ range: Range; tick: number; ready: boolean } | null>(null);
   /** Where he was before a jump made while the text was still being drawn, for the way back once it is whole. */
-  const earlyFrom = useRef<ReturnType<typeof placeHeld> | null>(null);
+  const earlyFrom = useRef<{ was: ReturnType<typeof placeHeld>; look: boolean } | null>(null);
 
   useEffect(() => {
     if (!ready) return;
@@ -1585,6 +1622,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     else if (p.jumpTo?.startsWith("note:")) {
       const query = p.jumpTo.slice(5);
       p.onShowSide("note", true);
+      // An exercise made from the note: no words to find in it.
+      if (!query) return;
       return onceFound(() => readerRef.current?.querySelector<HTMLElement>(".mynotes-text"), query, () => setFind((f) => ({ open: true, focus: f.focus + 1, query, note: true })));
     }
   }, [ready, p.jumpTo]);
@@ -1618,17 +1657,17 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (before) {
       // He jumped while the text was being drawn: if he is still away, the way back starts from where he was
       // then. The page and ⌘[ ⌘] are left as they are.
-      const from = before.top();
+      const from = before.was.top();
       const here = scrollRef.current.scrollTop;
       if (Math.abs(here - from) >= scrollRef.current.clientHeight / 2) {
         const now = performance.now();
         way.current.put(from, now);
-        way.current.jump(from, now);
+        way.current.jump(from, now, before.look);
         way.current.scroll(here, now);
-        origin.current = before;
+        origin.current = before.was;
         setBackTo(way.current.dir(here));
       }
-    } else if (y > 0 && jumps) markPlace();
+    } else if (y > 0 && jumps) markPlace(true);
     // A long text is drawn in slices, and can be ready a second after it opened: a click into the note meanwhile keeps
     // the keys there, or what he types next lands in the source (CI, F396).
     if (clicked.current && document.activeElement && document.activeElement !== document.body) return;
@@ -1725,8 +1764,14 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const el = scrollRef.current;
     if (jump && el) {
       jumped.current = p.jumpTo;
-      markPlace();
+      markPlace(hasPlace());
       toThird(jump);
+      // The page's own hold starts once the text is ready: until then a picture loading above pushed the words away.
+      if (!ready && drawing.current) {
+        const { hold, stop } = heldUntilMoved(el, drawing.current, () => toThird(jump));
+        holdPlaced.current = hold;
+        stopHold.current = stop;
+      }
       paint("hl-active", [jump], MARKS);
       jumpMark.current = { range: jump, tick: drawnTick, ready };
       if (target === p.jumpTo) toMoment.current = { at: p.jumpTo!, range: jump };
@@ -2040,8 +2085,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       return !v;
     });
   };
-  /** Chapters whose recall was taken back while its feedback was on the way: that feedback is dropped. */
-  const undoneChapters = useRef(new Set<number>());
+  /** Each chapter's recall now (its time): feedback still on the way for one taken back or written anew is dropped. */
+  const recallAt = useRef(new Map<number, string>());
   async function endBlock(record: boolean) {
     const c = block;
     if (!c || !doc) return;
@@ -2060,7 +2105,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     }
     const title = c.title ?? `Chapter ${c.n}`;
     if (!record || !text) return void scrollRef.current?.focus({ preventScroll: true });
-    setChapterFb({ n: c.n, title });
+    if (!PHONE) setChapterFb({ n: c.n, title }); // the phone has no feedback to wait for: it speaks once the recall is saved
+    let at: string;
     try {
       // The recall comes back inside the note's text: never over a draft that failed to save.
       if (!(await notes.flush())) throw new Error("your note’s last edit isn’t saved yet.");
@@ -2069,40 +2115,62 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         const r = await ore<{ recall: { text: string; at: string }; notes: string }>("recall", id, opt("chapter", String(c.n)), opt("text", text), opt("heading", title));
         notes.apply(r.notes);
         setDoc((cur) => cur && cur.id === id ? { ...cur, chapter_recalls: [...(cur.chapter_recalls ?? []).filter((x) => x.n !== c.n), { n: c.n, ...r.recall }] } : cur);
+        return r.recall.at;
       };
       // Not a `change` (change.ts): its failure is said in its own words, and closes the feedback.
-      await whileOut(record());
+      at = await whileOut(record());
       // On the history (Codex UX sweep 7): ⌘Z offers the chapter again; what he wrote stays in his note. A feedback
       // still on its way for it is dropped; ⇧⌘Z records it again and asks for feedback again.
       p.notify(`Recalled “${title}”`, "quiet", () => {
-        undoneChapters.current.add(c.n);
+        recallAt.current.delete(c.n);
         return ore("recall", id, opt("chapter", String(c.n)), "--undo").then(() => {
           setChapterFb((f) => (f?.n === c.n ? null : f));
           setDoc((cur) => cur && cur.id === id ? { ...cur, chapter_recalls: (cur.chapter_recalls ?? []).filter((x) => x.n !== c.n) } : cur);
         });
-      }, () => record().then(() => void feedbackFor(c.n, title)));
+      }, () => record().then((at) => void feedbackFor(c.n, title, at)));
     } catch (e) {
       p.notify(`Recall not saved: ${errorText(e)}`, "error");
       setChapterFb(null);
       return;
     }
-    await feedbackFor(c.n, title);
+    await feedbackFor(c.n, title, at);
   }
-  async function feedbackFor(n: number, title: string) {
+  async function feedbackFor(n: number, title: string, at: string, quiet = false) {
     if (!doc) return;
-    undoneChapters.current.delete(n);
-    setChapterFb({ n, title });
+    recallAt.current.set(n, at);
+    setChapterFb({ n, title, quiet });
+    if (PHONE) return; // no AI runs there (D78.3): the line says so
+    const key = `${doc.id} ${at}`;
     try {
-      const f = await ore<ChapterFeedback>("recall", doc.id, opt("chapter", String(n)), "--feedback");
-      if (undoneChapters.current.has(n)) return;
-      setChapterFb({ n, title, feedback: f });
+      // One ask a recall, though he leaves the source and opens it again meanwhile.
+      if (!asking.has(key)) asking.set(key, ore<ChapterFeedback>("recall", doc.id, opt("chapter", String(n)), "--feedback").finally(() => asking.delete(key)));
+      const f = await asking.get(key)!;
+      if (recallAt.current.get(n) !== at) return;
+      setChapterFb({ n, title, quiet, feedback: f });
       // The answer comes without the AI stamp the file keeps; the next read of the source brings it, and nothing here reads it.
       setDoc((cur) => cur && { ...cur, chapter_recalls: (cur.chapter_recalls ?? []).map((x) => (x.n === n ? { ...x, feedback: f as NonNullable<typeof x.feedback> } : x)) });
     } catch (e) {
-      if (undoneChapters.current.has(n)) return;
-      setChapterFb({ n, title, error: errorText(e) });
+      if (recallAt.current.get(n) !== at) return;
+      setChapterFb({ n, title, quiet, error: errorText(e) });
     }
   }
+  // A recall written on the phone, or whose feedback had not come when Ore closed, never got any and nothing said so
+  // (month rehearsal). The Mac asks when he opens the source: the latest one without, so it is about what he read last.
+  const askedAgain = useRef(false);
+  useEffect(() => {
+    if (PHONE || !spots || askedAgain.current) return;
+    askedAgain.current = true;
+    const last = doc?.chapter_recalls?.filter((c) => !c.feedback).sort((a, b) => b.at.localeCompare(a.at))[0];
+    const end = last && spots.find((c) => c.n === last.n);
+    if (end) void feedbackFor(end.n, end.title ?? `Chapter ${end.n}`, last.at, true);
+  }, [spots]);
+  // It sits under the whole note: the wait comes into view as he presses Done, and the feedback with it, unless he
+  // has scrolled up from the wait since.
+  const fbBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = fbBox.current, side = sideBody.current;
+    if (box && side && !chapterFb?.quiet && (!chapterFb?.feedback || box.getBoundingClientRect().top < side.getBoundingClientRect().bottom)) box.scrollIntoView({ block: "nearest" });
+  }, [chapterFb]);
   /** The passage selected when he pressed Q: it goes with what he writes toward an answer (D75). */
   const [sideQuote, setSideQuote] = useState<string | null>(null);
   /** Collected's filter (D219), cleared for each source. */
@@ -2380,7 +2448,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     return { top: at.y - box.top, left: leftFor(at.x, box), below: at.below, pointer: undefined };
   }
 
-  /** Where the pointer was when the popup opened, kept so a reflow moves it the same way. */
+  /** Where the pointer was when the popup opened, its `y` down the page, kept so a reflow moves it the same way. */
   const aimRef = useRef<Aim>({});
 
   function openPopup(id: string, range: Range, aim: Aim = {}) {
@@ -2388,7 +2456,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // opened unseen, to take his keys.
     if (!ready) return;
     if (popup && popup.id !== id) keepNote();
-    aimRef.current = aim;
+    aimRef.current = aim.y === undefined || !pageRef.current ? aim : { ...aim, y: aim.y - pageRef.current.getBoundingClientRect().top };
     const at = popupAt(range, aim);
     if (!at) return;
     const a = annOf(id);
@@ -2411,8 +2479,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!popup?.id || !page) return;
     const reposition = () => {
       const range = rangeOf(popup.id);
-      // The text moved under the pointer: keep the side, centre on the passage again.
-      const at = range && popupAt(range, { up: aimRef.current.up });
+      // The text moved under the pointer: keep the side, centre on the passage again. A passage taller than the view
+      // keeps it by the pointer: this runs as it opens too, and put it at the passage's end, off the phone's screen.
+      const { up, y } = aimRef.current;
+      const at = range && popupAt(range, { up, y: y === undefined ? y : y + page.getBoundingClientRect().top });
       if (at) setPopup((cur) => (cur && sameId(cur.id, popup.id) ? { ...cur, ...at } : cur));
     };
     const obs = new ResizeObserver(reposition);
@@ -2446,7 +2516,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!el || !index || body === undefined || !src) return;
     const r = rangeFor(index, src, body, { exact: m.quote, prefix: "", suffix: "", start: m.start ?? 0 });
     if (!r) return p.notify("Couldn’t find that passage in the text any more.", "error");
-    markPlace();
+    markPlace(true);
     toThird(r, "smooth");
     paint("hl-evidence-on", [r], UNDER);
     window.setTimeout(() => unpaint("hl-evidence-on"), 2400);
@@ -2468,7 +2538,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       if (annOf(id)?.anchor === null) p.notify("The passage it was marked on is no longer in this source. Find the words and mark them again.", "error", undefined, undefined, undefined, false, "unplaced-passage");
       return;
     }
-    markPlace();
+    markPlace(true);
     toThird(range);
     fresh.current = null;
     openPopup(id, range);
@@ -2563,20 +2633,21 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   function createHighlight(sel: Range, intent: Intent = "keep", aim?: Aim, popupToo = true, lookedUp = false): string | undefined {
     const index = idx.current;
     if (!doc || !src || !index) return;
-    const range = wholeMath(sel); // a formula is highlighted whole, as it is saved
+    const range = pastStamp(wholeMath(sel)); // a formula is highlighted whole, as it is saved, and a transcript's time is not
     const text = range.toString();
     if (!text.trim()) return;
     unfoldAcross(range); // notes folded between its ends are in it: he sees what it holds
     const q = sourceQuote(src, doc.body, index, range);
-    const args = ["highlight", p.id, opt("exact", q?.exact ?? text.trim()), "--intent", intent];
+    const exact = q?.exact ?? text.trim();
+    // Never without a place: the core saves the match nearest it, not the first one in the source; Collected lists it under its heading at once.
+    const start = q?.start ?? sourceHint(src, index, range);
+    const args = ["highlight", p.id, opt("exact", exact), "--intent", intent, "--start", String(start)];
     if (lookedUp) args.push("--looked-up");
-    // Never without a place: the core saves the match nearest it, not the first one in the source.
-    args.push("--start", String(q ? q.start : sourceHint(src, index, range)));
     const tmp = hl.standIn();
     ranges.current.set(tmp, range);
     vein(range, intent);
     let moveRange: ((on: boolean) => void) | undefined;
-    hl.create(args, { id: tmp, item: doc.id, ts: "", rev: 0, intent, exact: text, prefix: "", suffix: "", start: 0, end: 0, status: "open", ...(lookedUp && { looked_up: true }) }, {
+    hl.create(args, { id: tmp, item: doc.id, ts: "", rev: 0, intent, exact, prefix: "", suffix: "", start, end: start + exact.length, status: "open", ...(lookedUp && { looked_up: true }) }, {
       moved: (on) => moveRange?.(on),
       // The save is back: the passage's place moves to the saved id, before the list does.
       saved: (ann, was) => {
@@ -2626,7 +2697,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
 
   /** A passage chosen with the mouse or the keyboard: inside a highlight he already made, that one opens
    *  (with the type he keyed) instead of stacking a second; otherwise it becomes a new highlight. */
-  const holderOf = (r: Range) => holding(ranges.current, r);
+  const holderOf = (r: Range) => holding(ranges.current, pastStamp(r));
   function highlightRange(r: Range, intent?: Intent, aim?: Aim, snap = false) {
     const inside = holderOf(r);
     if (inside) {
@@ -2742,7 +2813,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
 
   /** An edge let go: the passage is saved where it now ends, and the popup comes back beside it. */
   async function dropEdge(id: string, edge: Range, was: Range) {
-    const range = wholeMath(edge); // an edge let go in a formula takes all of it, as it is saved
+    const range = pastStamp(wholeMath(edge)); // an edge let go in a formula takes all of it, as it is saved
     const index = idx.current;
     const a = annOf(id);
     const same = range.compareBoundaryPoints(Range.START_TO_START, was) === 0 && range.compareBoundaryPoints(Range.END_TO_END, was) === 0;
@@ -2888,7 +2959,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const cut = !!el && (!asTranscript || cardMode) && !el.closest(".video-card") && !annOf(id)?.point;
     return [
       ...(pdf ? [{ id: "page", label: "Show on the page", run: () => showOnPage(range) }] : []),
-      ...(video && words ? [{ id: "play-here", label: "Play from here", run: () => startHere(id) }] : []),
+      ...(spokenAt(id) !== null ? [{ id: "play-here", label: "Play from here", run: () => startHere(id) }] : []),
       ...(lookable(range.toString()) ? [{ id: "look-up", label: "Explain", hint: label(keys["look-up"]), run: () => lookUp(range, { id }) }] : []),
       { id: "copy-highlight", label: "Copy with source", hint: label(keys.copy), run: () => copyHighlight(id) },
       ...quoteAction(id),
@@ -2932,12 +3003,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** "Start from here" (D49): plays from the highlight's first word. A fresh, untouched selection
    *  was only a way to point, so its Keep highlight goes; an existing highlight stays. */
   function startHere(id = popup?.id) {
-    const range = id && rangeOf(id);
-    if (!id || !range || !words || !idx.current) return;
-    const i = wordAtOffset(words, skeletonOffset(idx.current, range.startContainer, range.startOffset));
+    const t = id ? spokenAt(id) : null;
+    if (!id || t === null) return;
     const ann = annOf(id);
     const drop = popup?.id === id && sameId(fresh.current, id) && ann?.intent === "keep" && !written(ann, popup);
-    if (i >= 0) seekTo(words.time[i]!, true);
+    seekTo(t, true);
     if (drop) void remove(false);
     else if (popup) closePopup();
   }
@@ -3329,7 +3399,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     savePlace.current = () => {
       scrollTimer.current = 0;
       const el = scrollRef.current;
-      if (!el) return;
+      if (!el || way.current.looking || earlyFrom.current?.look) return;
       // A long text still being drawn behind what he reads: his place is kept all the same, where it can be told
       // without the text above it (a block counted within its slab).
       const text = docEl.current ?? el.querySelector<HTMLElement>("article.doc");
@@ -3486,7 +3556,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       const heads = !byId && el ? Array.from(el.querySelectorAll("h1, h2, h3, h4, h5, h6")) : [];
       const heading = heads[headingFor(heads.map((h) => h.textContent ?? ""), dec(id))];
       if (byId || heading) {
-        markPlace();
+        markPlace(hasPlace() && (!!byId || lookedUp(heading!.textContent ?? "")));
         unfold(byId ?? heading);
         layOut(byId ?? heading);
         return (byId ?? heading)!.scrollIntoView({ block: heading ? "start" : "center" });
@@ -3514,8 +3584,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // there and ⌘] to the jump again before they leave the source, as Safari's anchor history and Books'
   // Back to page do. Caught first, so the app's view history only takes over once these run out.
   /** Each a passage, not a distance down the page: the text above it can be laid out at another height since (slabs.ts). */
-  type Stop = { at: number; put: () => void };
-  const stop = (el: HTMLElement): Stop => ({ at: el.scrollTop, ...((docEl.current ?? drawing.current) ? { put: placeHeld(el, (docEl.current ?? drawing.current)!).put } : { put: ((y) => () => void (el.scrollTop = y))(el.scrollTop) }) });
+  type Stop = { at: number; /** He was there to look something up: going to it again is no more. */ look: boolean; put: () => void };
+  const stop = (el: HTMLElement): Stop => ({ at: el.scrollTop, look: way.current.looking, ...((docEl.current ?? drawing.current) ? { put: placeHeld(el, (docEl.current ?? drawing.current)!).put } : { put: ((y) => () => void (el.scrollTop = y))(el.scrollTop) }) });
   const places = useRef<{ back: Stop[]; fwd: Stop[] }>({ back: [], fwd: [] });
   // Reader handles Go before the library does. Publish both the passage stack and
   // the return chip so the native menu never takes a working shortcut away.
@@ -3526,13 +3596,16 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     forward: !!places.current.fwd.length,
   });
   useEffect(() => { publishPlaces(); }, [backTo, onPassages, p.id]);
-  const markPlace = () => {
+  /** He has read here before: a passage looked up in a source he never opened is where he starts. */
+  const hasPlace = () => Number(load(scrollKey) ?? 0) > 0;
+  /** `look`: the jump is to look something up, so his reading place stays (`way-back.ts`). */
+  const markPlace = (look = false) => {
     const el = scrollRef.current;
     if (!el) return;
     if (places.current.back.at(-1)?.at !== el.scrollTop) places.current = { back: [...places.current.back, stop(el)], fwd: [] };
     // Before a long text is whole there is no way back to keep yet: where he was is kept for it (the first jump's).
-    if (!docEl.current && drawing.current) earlyFrom.current ??= placeHeld(el, drawing.current);
-    leave();
+    if (!docEl.current && drawing.current) earlyFrom.current = { was: earlyFrom.current?.was ?? placeHeld(el, drawing.current), look };
+    leave(look);
     publishPlaces();
   };
   // Back to where you were (D375, `way-back.ts`): the place a trip through the source started from
@@ -3549,11 +3622,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     setBackTo(el && origin.current && way.current.from !== null ? way.current.dir(el.scrollTop) : null);
   };
   /** Just before the page jumps. */
-  const leave = () => {
+  const leave = (look = false) => {
     const el = scrollRef.current;
     if (!el || !docEl.current) return;
     if (!way.current.going) origin.current = placeHeld(el, docEl.current);
-    way.current.jump(el.scrollTop, performance.now());
+    way.current.jump(el.scrollTop, performance.now(), look);
   };
   /** The page was put back in place after a reflow: no move of his. */
   const wayPut = () => scrollRef.current && way.current.put(scrollRef.current.scrollTop, performance.now(), origin.current?.top());
@@ -3620,10 +3693,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       e.stopImmediatePropagation();
       // The chip's key: all the way back to where the trip started, not one stop at a time.
       if (chip) return goBackRef.current();
-      leave();
-      const other = by === "back" ? "fwd" : "back";
-      places.current[other].push(stop(el));
-      places.current[by].pop()!.put();
+      const to = places.current[by].pop()!;
+      places.current[by === "back" ? "fwd" : "back"].push(stop(el));
+      leave(to.look);
+      to.put();
       publishPlaces();
     };
     window.addEventListener("keydown", onKey, true);
@@ -3650,6 +3723,14 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const stamp = video && (e.target as HTMLElement).closest?.<HTMLElement>(".ts");
     if (stamp) return seekTo(Number(stamp.dataset.t), true);
     const sel = window.getSelection();
+    // A drag begun in the card's transcript and let go past its edge ends at the last line he sees there: beyond it is
+    // the rest of the talk, out of sight.
+    const box = followBox();
+    const b = box?.getBoundingClientRect();
+    if (sel && !sel.isCollapsed && b && box!.contains(sel.anchorNode) && (e.clientY > b.bottom || e.clientY < b.top)) {
+      const c = e.clientY > b.bottom ? document.caretRangeFromPoint(b.right - 20, b.bottom - 6) : document.caretRangeFromPoint(b.left + 90, b.top + 6);
+      if (c && box!.contains(c.startContainer)) sel.extend(c.startContainer, c.startOffset);
+    }
     if (sel && !sel.isCollapsed && sel.rangeCount) {
       const r = sel.getRangeAt(0);
       if (el.contains(r.startContainer) && el.contains(r.endContainer)) {
@@ -4465,7 +4546,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           onClose={closeFind}
           onJump={() => {
             if (words) following.current = false;
-            if (!findMarked.current) markPlace();
+            // A search result's own words, not a Find he typed here.
+            if (!findMarked.current) markPlace(hasPlace() && !!find.query && !!p.jumpTo?.startsWith(`find:${find.query}`));
             findMarked.current = true;
           }}
         />
@@ -4779,7 +4861,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                       </button>
                     )}
                   </Hint>
-                  {video && words && (
+                  {spokenAt(popup.id) !== null && (
                     <Hint text="Play from here" side="right">
                       <button tabIndex={-1} className="intent icon extra" aria-label="Play from here" onClick={() => startHere()}>
                         <Play size={14} aria-hidden="true" />
@@ -4825,7 +4907,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         </WithMenu>
       </div>
       {/* After the text, so Tab reaches the outline once the source's own head is behind him. */}
-      {!closedBook && !asTranscript && !PHONE && <Position scroll={scrollRef} doc={docEl.current} ready={ready} onJump={markPlace} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
+      {!closedBook && !asTranscript && !PHONE && <Position scroll={scrollRef} doc={docEl.current} ready={ready} onJump={() => markPlace()} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
       {tip && !popup && (
         // A preview stays on screen at a phone's width too. A highlight note's is at most six lines
         // (styles.css), above the pointer when there is no room below; a footnote's is whole, below its
@@ -4842,7 +4924,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       )}
       {PHONE && !closedBook && !find.open && (
         <div className="phone-tools" role="group" aria-label="Reading tools" inert={barsHidden || !!touchSel}>
-          {!asTranscript && <ReadingSections scroll={scrollRef} doc={docEl.current} ready={ready} onJump={markPlace} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
+          {!asTranscript && <ReadingSections was={Number(load(`ore.pos.${p.id}`)) || 0} scroll={scrollRef} doc={docEl.current} ready={ready} onJump={() => markPlace()} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
           {collected}
           <button className={`phone-note-tool${notes.text?.trim() ? " has" : ""}`} onClick={() => p.onShowSide("note")}>
             <NotePencil size={16} aria-hidden="true" />Note
@@ -4919,7 +5001,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                   </div>
                 )}
                 {chapterFb && (
-                  <div className="chapter-fb" role="status">
+                  <div ref={fbBox} className="chapter-fb" role="status">
                     <div className="quiz-kicker">
                       {chapterFb.title}
                       <Hint text="Dismiss">
@@ -4928,15 +5010,17 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                         </button>
                       </Hint>
                     </div>
-                    {!chapterFb.feedback && !chapterFb.error && (
+                    {!chapterFb.feedback && !chapterFb.error && (PHONE ? (
+                      <p className="quiet">Your recall is saved. Feedback comes when you open this on your Mac.</p>
+                    ) : (
                       <p className="loading">
                         <Working stage="read" label="Reading your recall against the chapter…" />
                       </p>
-                    )}
+                    ))}
                     {chapterFb.error && (
                       <p className="err">
                         Feedback failed: {chapterFb.error}
-                        <button className="retry" onClick={() => void feedbackFor(chapterFb.n, chapterFb.title)}>
+                        <button className="retry" onClick={() => void feedbackFor(chapterFb.n, chapterFb.title, recallAt.current.get(chapterFb.n)!)}>
                           Retry
                         </button>
                       </p>
@@ -5363,7 +5447,8 @@ function CourseLine({ id, course, lessons, onOpen }: { id: string; course: NonNu
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
       <span className="course-at">
-        Lesson {at + 1} of {lessons.length}
+        {/* Its number as the lessons' menu and the course itself have it: counted here, a lesson that didn't come in moved the rest up. */}
+        Lesson {course.part} of {lessons.at(-1)!.course!.part}
       </span>
       <span className="course-step">
         <Hint text={prev ? `Previous: ${prev.title}` : "First lesson"} keys="lesson-prev">

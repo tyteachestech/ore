@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { type Page } from "playwright";
 import { addHighlight, createItem, openLibrary, setNotes } from "../../../../packages/core/src/index";
-import { AGENTS, answered, askFieldIsPlain, FIXTURES, highlightMenu, hold, isHeld, journey, LIB, longPassages, openSource, ore, pointAt, release, select, settled, TESTING, until } from "../harness";
+import { AGENTS, answered, askFieldIsPlain, FIXTURES, highlightMenu, hold, isHeld, journey, LIB, longPassages, openSource, ore, pointAt, release, select, settled, TESTING, unhold, until } from "../harness";
 
 journey("highlight: it shows, survives a reload, and ⌘Z takes it back", async (page) => {
   await openSource(page, TESTING);
@@ -326,6 +326,18 @@ journey("Collected: marks wrap under their own heading in reading order, with th
   await panel.getByRole("textbox", { name: "Your answer to Does this hold for kids?" }).waitFor();
   await page.keyboard.press("Escape");
   await until("closing the answer returns to the question", () => question.evaluate((el) => document.activeElement === el));
+  // A new highlight is listed under its own heading at once, not over the whole list until it is saved (month rehearsal, mind M2).
+  if (await clear.count()) await clear.click();
+  await hold(page, "highlight");
+  try {
+    await select(page, "mix topics together");
+    await panel.locator(".cp-row").filter({ hasText: "mix topics together" }).waitFor();
+    if (!(await last.locator(".cp-row").filter({ hasText: "mix topics together" }).count())) throw new Error("a highlight being saved is not under its heading");
+  } finally {
+    await unhold(page, "highlight");
+  }
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Meta+z");
 });
 
 journey("Collected row menu: change a highlight's type and remove it without opening it, ⌘Z takes each back", async (page) => {
@@ -475,6 +487,12 @@ journey("Collected shows a plain highlight's note under its passage, and a filte
   await until("the filter leaves the noted highlight alone", async () => (await page.locator(".cp-row").count()) === 1 && (await row.isVisible()));
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
+  // Month rehearsal, 2026-12-25: made a Key point, it listed his note alone.
+  await row.click();
+  await popup.getByRole("button", { name: "Key point" }).click();
+  await page.keyboard.press("Escape");
+  const point = page.locator(".cp-row", { has: page.locator(".cp-symbol.card") });
+  await until("a Key point's note stands under its passage in Collected", async () => /^The path between any two positions is constant\.\s*Quokkas hop: one step, not n\.$/.test((await point.innerText()).trim()));
 });
 
 journey("highlight: a selection snaps to whole words and the full stop, ⌥ keeps it exact", async (page) => {
@@ -516,6 +534,20 @@ journey("highlight: a double click keeps its sentence in one step, ⌥ double cl
   await page.keyboard.up("Alt");
   await popup.waitFor();
   await until("⌥ keeps just the word", async () => (await active()) === "Effortful");
+  await page.keyboard.press("Escape");
+});
+
+// Month rehearsal, 2026-12-25: a talk's page holds its times as words, and a paragraph taken whole saved "05:13] Just…".
+journey("highlight: a talk's paragraph taken whole leaves its time out of the saved text", async (page) => {
+  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByLabel("Link, file path or text").fill("# A talk about yet\n\n[04:30] They ran from difficulty.\n\n[05:13] Just the words not yet give kids greater confidence.");
+  await page.keyboard.press("Enter");
+  await page.locator(".doc").getByText("Just the words not yet").waitFor();
+  const saved = page.waitForResponse((r) => (r.request().postData() ?? "").includes('"highlight"'));
+  const at = await pointAt(page, "greater");
+  await page.mouse.click(at.x, at.y, { clickCount: 3 });
+  const { exact } = await (await saved).json() as { exact: string };
+  if (exact !== "Just the words not yet give kids greater confidence.") throw new Error(`the highlight reads “${exact}”`);
   await page.keyboard.press("Escape");
 });
 

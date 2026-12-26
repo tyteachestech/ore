@@ -302,7 +302,10 @@ test("when missing lessons fail a course add still reports the lessons restored 
       restored: [saved.meta.id], filings: [{ id: saved.meta.id, filed: ["teaching"] }],
     });
     const nothing = await commands.add!.run([plan.url], { course: true, "no-enrich": true, json: true });
-    expect(nothing.exitCode).toBe(1);
+    // Nothing came in at all: the reasons still reach the Mac, and Terminal gets the failure (month rehearsal, course M1).
+    expect(nothing.exitCode).toBe(0);
+    expect((nothing.data as { failed: { error: string }[] }).failed[0]!.error).toContain("503");
+    expect((await commands.add!.run([plan.url], { course: true, "no-enrich": true })).exitCode).toBe(1);
   } finally {
     if (before === undefined) delete process.env.ORE_LIBRARY;
     else process.env.ORE_LIBRARY = before;

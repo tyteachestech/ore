@@ -29,14 +29,14 @@ import { SkillChip, SkillName } from "./Skills";
 import { Roll } from "./Roll";
 import { errorText, focusQuietly, kept, load, save, usable, useFocusBack, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
 import { Trap } from "./Trap";
-import { Did, Forge, Tools, TryingNow, TryPage, tryLabel, useTries, type Sub } from "./Forge";
+import { Did, Forge, Tools, TryingNow, TryPage, TryLine, useTries, type Sub } from "./Forge";
 import { afterStep, MINUTES, pickPart, planTen, type Ten, type TenStep } from "./ten-minutes";
 import { askable, markAsked, useAskable } from "./try-asked";
 import { passageText } from "./text";
 import { ExerciseText, Formulas } from "./ExerciseText";
-import { askDig, digLeft, DigPopup, useDigAsked } from "./Dig";
+import { askDig, digLeft, DigPopup, digResult, useDigAsked } from "./Dig";
 import { dropHeld, newRun, PartRecall, RecallRecap, useHeld, type RecallRun } from "./PartRecall";
-import { noteParts, type NotePart } from "../../../packages/core/src/note-parts";
+import { DIG, noteParts, type NotePart } from "../../../packages/core/src/note-parts";
 import { store } from "./store";
 
 type Props = {
@@ -125,7 +125,7 @@ export function SkillPage({ skill, sources, search, targets, blocked, onOpen, on
   }, [loaded, noteScroll]);
   const editor = useRef<NoteEditorHandle>(null);
   // The closed-book popup: the D41 warm-up, or the Dig at his goal (D325).
-  const [recalling, setRecalling] = useState<"warm" | "goal" | null>(null);
+  const [recalling, setRecalling] = useState<"warm" | "goal" | null>(() => (digResult(skill.id) ? "goal" : null));
   /** The part of the note he is writing from memory (D440), by its place among the parts. */
   const [partAt, setPartAt] = useHeld<number | null>(`${skill.id} part`, null);
   /** One run of recalls, part after part, and whether its recap shows. */
@@ -285,7 +285,7 @@ export function SkillPage({ skill, sources, search, targets, blocked, onOpen, on
         box.dataset.cut = "1";
         const top = box.getBoundingClientRect().top;
         const limit = box.getBoundingClientRect().bottom - 34;
-        const ends = [...box.querySelectorAll<HTMLElement>(".question, .try-now, p.quiet")].map((r) => r.getBoundingClientRect().bottom).filter((b) => b <= limit + 2);
+        const ends = [...box.querySelectorAll<HTMLElement>(".question, .try-now, p.quiet, .card-head, .read-next-row")].map((r) => r.getBoundingClientRect().bottom).filter((b) => b <= limit + 2);
         if (ends.length) box.style.maxHeight = `${Math.round(Math.max(...ends) - top + 34)}px`;
       }
     }
@@ -557,7 +557,7 @@ export function SkillPage({ skill, sources, search, targets, blocked, onOpen, on
           ) : ten.at === "try" && nowTry ? (
             <section className="part-recall ten-try" aria-labelledby="part-recall-title">
               <p className="eyebrow">{tenStep(ten, "try")} · Your try</p>
-              <h2 id="part-recall-title">{tryLabel(nowTry)}</h2>
+              <h2 id="part-recall-title"><TryLine t={nowTry} /></h2>
               {nowTry.when && <p className="quiet">{nowTry.when}</p>}
               <p className="part-ask">Did you try it since last time? How did it go?</p>
               <Did
@@ -1048,11 +1048,9 @@ function headH(page: HTMLElement): number {
   return main ? Math.round(main.getBoundingClientRect().top - page.getBoundingClientRect().top + page.scrollTop) : 0;
 }
 
-const GOAL_TRY = /^## (?:Goal try|Dig), (\d{4}-\d{2}-\d{2})\s*$/gm;
 /** The date of his latest dig at the goal, from the skill note's "Dig, <date>" headings ("Goal try" before D325). */
 function lastGoalTry(text: string | null): string | null {
-  const all = [...(text ?? "").matchAll(GOAL_TRY)].map((m) => m[1]!).sort();
-  return all.at(-1) ?? null;
+  return noteParts(text ?? "").flatMap((p) => DIG.exec(p.heading)?.[1] ?? []).sort().at(-1) ?? null;
 }
 function shortDate(day: string): string {
   return new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
@@ -1262,7 +1260,7 @@ const READ_SHOWN = 3;
 function ReadNext({ skill, shelf, onOpenSource, onAddSource, onMore }: { skill: Skill; shelf: NonNullable<Props["shelf"]>; onOpenSource: (id: string) => void; onAddSource: () => void; onMore: (status: string) => void }) {
   const first = shelf.toread.slice(0, READ_SHOWN);
   const more = shelf.toread.length - first.length;
-  const rest: [string, string] | null = more > 0 ? ["toread", "Everything else to read"] : shelf.finished ? ["done", "Finished"] : shelf.archived ? ["archived", "Archived"] : null;
+  const rest: [string, string] | null = more > 0 ? ["toread", "Everything else to read"] : shelf.finished ? ["done", "Finished sources"] : shelf.archived ? ["archived", "Archived sources"] : null;
   return (
     <Section
       title="Read next"
@@ -1277,7 +1275,7 @@ function ReadNext({ skill, shelf, onOpenSource, onAddSource, onMore }: { skill: 
         </Hint>
       }
     >
-      {!first.length && !rest && <p className="quiet">Nothing to read yet. Add a source with +, or file one here from All sources.</p>}
+      {!first.length && <p className="quiet">{rest ? "Nothing left to read." : "Nothing to read yet."} Add a source with +, or file one here from All sources.</p>}
       {first.map((i) => (
         <button key={i.id} className="read-next-row" data-find="" onKeyDown={moveRow} onClick={() => onOpenSource(i.id)}>
           <span className="t">{i.title}</span>

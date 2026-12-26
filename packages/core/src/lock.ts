@@ -89,6 +89,11 @@ function takeOver(path: string): boolean {
   } finally { release(guard, owner); }
 }
 
+/** Another live run holds `path`. */
+export class Locked extends Error {
+  constructor(readonly path: string) { super(`library is locked (${path}); retry, or delete it if no ore process is running`); }
+}
+
 /** Synchronous best-effort work: skip a busy library without touching its files. */
 export function tryWithLock<T>(path: string, fn: () => T): T | undefined {
   mkdirSync(dirname(path), { recursive: true });
@@ -108,7 +113,7 @@ export async function withLock<T>(path: string, fn: () => T | Promise<T>, timeou
     owner = acquire(path);
     if (owner) break;
     if (lockStale(path) && takeOver(path)) continue;
-    if (Date.now() > deadline) throw new Error(`library is locked (${path}); retry, or delete it if no ore process is running`);
+    if (Date.now() > deadline) throw new Locked(path);
     await Bun.sleep(50);
   }
   try { return await fn(); }

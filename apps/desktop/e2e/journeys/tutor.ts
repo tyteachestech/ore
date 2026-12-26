@@ -276,7 +276,7 @@ journey("tutor citation: a numbered source in a reply opens that source at the q
     // Saved before the source was reimported (F589): one quote now sits elsewhere, one is gone.
     const moved = { ...cite, n: 3, start: start2, end: start2 + quote.length };
     const gone = { ...cite, n: 4, quote: "Words this source no longer holds.", text: "Words this source no longer holds." };
-    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ reply: "Retrieval changes the memory [1]. Confidence counts too [2]. Moved [3]. Gone [4].", citations: [cite, cite2, moved, gone], general: false, hint: false, exercise: null, card: null, ai: { vendor: "claude", model: "mock", prompt_version: "tutor@4" } }) });
+    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ reply: "Retrieval changes the memory [1]. Confidence counts too [2]. Moved [3]. Gone [4].", citations: [cite, cite2, moved, gone], general: true, hint: false, exercise: null, card: null, ai: { vendor: "claude", model: "mock", prompt_version: "tutor@4" } }) });
   });
   try {
     await page.keyboard.press("Meta+j");
@@ -285,6 +285,8 @@ journey("tutor citation: a numbered source in a reply opens that source at the q
     if (await fresh.isEnabled()) await fresh.click();
     await page.getByRole("textbox", { name: "Message the tutor" }).fill("Why does testing work?");
     await page.keyboard.press("Enter");
+    // Part from his sources, part from what the tutor knows: "Not from your sources" under its own pills denied them.
+    await tutor.getByText("Not all from your sources", { exact: true }).waitFor();
     await tutor.getByRole("button", { name: `Source 1: ${TESTING}` }).click();
     await page.locator(".doc-head").filter({ hasText: TESTING }).waitFor();
     const active = () => page.evaluate(() => [...(CSS.highlights.get("hl-active") ?? [])].map((r) => r.toString()).join("|"));
@@ -1188,6 +1190,9 @@ journey("tutor hints and cards: Show me answers the hint, + Exercise keeps the c
   const kept = page.waitForResponse((r) => (r.request().postData() ?? "").includes('"tutor-card"'));
   await tutor.getByRole("button", { name: /^Add exercise:/ }).click();
   await tutor.getByRole("button", { name: "Exercise added" }).waitFor();
+  // Month rehearsal, 2026-12-25: "Exercise added" never said which question it had put in his reviews.
+  await tutor.getByText("In Roediger and Karpicke (2006), which group remembered more after a week?").waitFor().catch(() => { throw new Error("the reply doesn't show the question + Exercise added"); });
+  if (process.env.ORE_E2E_SHOT) await tutor.screenshot({ path: process.env.ORE_E2E_SHOT });
   const { id } = await (await kept).json() as { id: string };
   const saved = await ore("card", "show", id, "--review") as { evidence?: { exact: string; start: number; end: number }[] };
   if (!saved.evidence?.some((e) => e.exact === quote && e.start === start && e.end === cite.end)) throw new Error("+ Exercise saved no anchor for the cited passage");
@@ -1196,6 +1201,49 @@ journey("tutor hints and cards: Show me answers the hint, + Exercise keeps the c
   await tutor.getByRole("button", { name: /^Add exercise:/ }).waitFor();
   await page.unroute(/\/ore$/);
   await page.keyboard.press("Meta+j");
+});
+
+// Month rehearsal, 2026-12-25: Next step's reply put a source chip under the resting pointer, and its card covered the step.
+journey("tutor: a source chip that comes under a still pointer stays shut, and opens once the pointer moves on it", async (page) => {
+  const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === TESTING)!;
+  const quote = "Testing is a powerful means of improving learning";
+  const reply = Array.from({ length: 40 }, (_, i) => `Line ${i + 1} of the reply${i === 25 ? " [1]" : ""}.`).join("\n\n");
+  await page.route(/\/ore$/, async (route) => {
+    if (!(route.request().postData() ?? "").includes('"tutor",')) return route.fallback();
+    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ reply, citations: [{ n: 1, item: item.id, title: TESTING, heading: "", quote, text: quote, start: 0, end: 10 }], general: false, hint: false, exercise: null, card: null, ai: { vendor: "claude", model: "mock", prompt_version: "tutor@1" } }) });
+  });
+  try {
+    await page.keyboard.press("Meta+j");
+    const tutor = page.getByRole("complementary", { name: "Tutor" });
+    const fresh = tutor.getByRole("button", { name: "New chat" });
+    if (await fresh.isEnabled()) await fresh.click();
+    await page.getByRole("textbox", { name: "Message the tutor" }).fill("Which group did better?");
+    await page.keyboard.press("Enter");
+    const chip = tutor.locator(".cite");
+    await chip.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const box = (await chip.boundingBox())!;
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    // The pointer rests where the chip is about to be, and the reply moves under it.
+    const scroll = (by: number) => chip.evaluate((el, by) => {
+      let log = el.parentElement!;
+      while (log.scrollHeight <= log.clientHeight + 1 || !/auto|scroll/.test(getComputedStyle(log).overflowY)) log = log.parentElement!;
+      log.scrollTop += by;
+    }, by);
+    await scroll(-60);
+    await page.mouse.move(x, y);
+    await page.waitForTimeout(300);
+    if (await page.locator(".cite-card").count()) throw new Error("the chip was open before it came under the pointer");
+    await scroll(60);
+    await until("the chip is under the pointer", async () => chip.evaluate((el) => el.matches(":hover")));
+    await page.waitForTimeout(500);
+    if (await page.locator(".cite-card").count()) throw new Error("the chip opened under a pointer that had not moved");
+    await page.mouse.move(x + 3, y);
+    await page.locator(".cite-card").waitFor();
+  } finally {
+    await page.unroute(/\/ore$/);
+  }
+  await page.mouse.move(5, 5);
+  await page.keyboard.press("Escape");
 });
 
 // F894
@@ -2090,7 +2138,10 @@ journey("tutor citation: a quote from his own source note opens that note with t
     if (await fresh.isEnabled()) await fresh.click();
     await page.getByRole("textbox", { name: "Message the tutor" }).fill("Where is my copper compass?");
     await page.keyboard.press("Enter");
-    await tutor.getByRole("button", { name: `Source 1: ${TESTING}` }).click();
+    // His own words are named as his: the pill read as the source's title (month rehearsal).
+    const named = await tutor.locator(".cite").first().innerText();
+    if (named !== "Your note") throw new Error(`his note's pill reads "${named}"`);
+    await tutor.getByRole("button", { name: `Source 1: Your note, ${TESTING}` }).click();
     await page.locator(".doc-head").filter({ hasText: TESTING }).waitFor();
     await until("the source note is open on the words", async () => ((await page.locator(".mynotes-text").innerText().catch(() => "")) ?? "").includes("copper compass"));
     if (await page.evaluate(() => (CSS.highlights.get("hl-active")?.size ?? 0) > 0)) throw new Error("a note's quote marked words in the source's own text");
@@ -2102,11 +2153,11 @@ journey("tutor citation: a quote from his own source note opens that note with t
     await page.keyboard.press("Escape");
     await page.locator(".find-bar").waitFor({ state: "detached" });
     await page.keyboard.press("Meta+j");
-    await tutor.getByRole("button", { name: `Source 1: ${TESTING}` }).click();
+    await tutor.getByRole("button", { name: `Source 1: Your note, ${TESTING}` }).click();
     await page.locator(".find-bar").waitFor();
     await tutor.waitFor({ state: "detached" });
     await page.keyboard.press("Meta+j");
-    await tutor.getByRole("button", { name: "Source 2: Habits" }).click();
+    await tutor.getByRole("button", { name: "Source 2: Your note, Habits" }).click();
     await until("the skill's note is open on the words", async () => ((await page.locator(".skill-note").first().innerText().catch(() => "")) ?? "").includes("bowline"));
     if (await page.locator(".doc-head").count()) throw new Error("a skill note's quote left the source open");
   } finally {
@@ -2131,12 +2182,12 @@ journey("tutor citation: one to a highlight he has since removed says the highli
     if (await fresh.isEnabled()) await fresh.click();
     await page.getByRole("textbox", { name: "Message the tutor" }).fill("What prop does my silver acorn demo use?");
     await page.keyboard.press("Enter");
-    await tutor.getByRole("button", { name: `Source 1: ${TESTING}` }).click();
+    await tutor.getByRole("button", { name: `Source 1: Your highlight, ${TESTING}` }).click();
     await page.locator(".doc-head").filter({ hasText: TESTING }).waitFor();
     await page.locator(".toast", { hasText: "highlight was removed" }).waitFor({ timeout: 5000 });
     // Asked again once the message has gone, it says so again.
     await page.locator(".toast", { hasText: "highlight was removed" }).waitFor({ state: "detached", timeout: 15000 });
-    await tutor.getByRole("button", { name: `Source 1: ${TESTING}` }).click();
+    await tutor.getByRole("button", { name: `Source 1: Your highlight, ${TESTING}` }).click();
     await page.locator(".toast", { hasText: "highlight was removed" }).waitFor({ timeout: 5000 });
   } finally {
     await page.unroute(path);

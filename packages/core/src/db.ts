@@ -199,7 +199,8 @@ const LONG_ROW = 100_000;
 export function snippetIn(body: string, terms: string[]): string {
   const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const W = "[\\p{L}\\p{M}\\p{N}_]";
-  const alt = terms.map((t) => (/[+#]$/.test(t) ? `${esc(fold(t))}(?![+#])` : `${esc(fold(t))}${W}*`)).join("|");
+  const spelt = (t: string) => esc(fold(t)).replace(/[-\u2010\u2011]/g, "[^\\p{L}\\p{N}_]+");
+  const alt = terms.map((t) => (/[+#]$/.test(t) ? `${spelt(t)}(?![+#])` : `${spelt(t)}${W}*`)).join("|");
   const word = new RegExp(`(?<!${W})(?:${alt})`, "giu");
   // Matched in the text folded letter for letter (é to e, the same length), so a place there is a place in the text.
   const folded = fold(body);
@@ -243,6 +244,8 @@ export interface SearchHit {
   snippet: string;
   /** A card's: the highlight it was made from, where ⌘K lands. */
   annotation?: string;
+  /** A card's with no highlight (`ore search`): its passage in the source, or the source's note, where ⌘K lands. */
+  origin?: { exact: string; start: number; end: number } | "note";
 }
 
 export class LibraryIndex {
@@ -316,7 +319,9 @@ export class LibraryIndex {
   private hits(query: string, limit: number, bySource: boolean, within?: string[], without?: string[]): SearchHit[] {
     // FTS5 drops "+" and "#" from words, so "c++" would find every word starting with c. A term that ends
     // in them ("c++", "c#", "f#") asks the index for the bare word and keeps only rows that spell it out.
-    const terms = query.normalize("NFC").match(/[\p{L}\p{M}\p{N}_]+[+#]*/gu) ?? [];
+    // A hyphenated word is one term, which FTS5 reads as its parts side by side: "self-consistency" asked as two
+    // words found "self-regulation".
+    const terms = query.normalize("NFC").match(/[\p{L}\p{M}\p{N}_]+(?:[-\u2010\u2011][\p{L}\p{M}\p{N}_]+)*[+#]*/gu) ?? [];
     if (!terms.length) return [];
     const literal = terms.filter((t) => /[+#]$/.test(t));
     // A word in a script without spaces is its letters side by side in `chars`; any other letters in it ask as usual.
@@ -349,12 +354,13 @@ export class LibraryIndex {
       .sort(order ? (a, b) => order.get(a.item!)! - order.get(b.item!)! : () => 0)
       .slice(0, limit);
     if (!kept.length) return [];
+    // A highlight's or a note's title is Ore's label ("card: Retrieval"), so its snippet is its own words.
     // A word found in `chars` gets the body's snippet, never the spaced letters (and its own, below, where the body holds it).
     const shown = kept.slice(0, bySource || within ? SNIPPETS : undefined).map((r) => r.id).join(",");
     const long = new Set(this.db.query<{ id: number }, []>(`select rowid as id from fts where rowid in (${shown}) and length(body) > ${LONG_ROW}`).all().map((r) => r.id));
     const snips = new Map([
       ...this.db
-        .query<{ id: number; snippet: string }, [string]>(`select rowid as id, snippet(fts, ${unspaced.length ? 4 : -1}, '[', ']', '…', 12) as snippet from fts where fts match ? and rowid in (${shown})${long.size ? ` and rowid not in (${[...long].join(",")})` : ""}`)
+        .query<{ id: number; snippet: string }, [string]>(`select rowid as id, case when ${unspaced.length ? "1" : "kind in ('annotation', 'notes', 'skill-notes')"} then snippet(fts, 4, '[', ']', '…', 12) else snippet(fts, -1, '[', ']', '…', 12) end as snippet from fts where fts match ? and rowid in (${shown})${long.size ? ` and rowid not in (${[...long].join(",")})` : ""}`)
         .all(match)
         .map((r) => [r.id, r.snippet] as const),
       ...[...long].map((id) => {

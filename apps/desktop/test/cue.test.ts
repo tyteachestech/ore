@@ -43,5 +43,16 @@ describe("a fading hint before No idea", () => {
     expect(cueLevels("")).toBe(0);
   });
 
+  // Rehearsal, book M29: its TeX was masked letter by letter ("$(x + 1) \\c___ 2_$").
+  test("a formula is hidden or shown whole, never its TeX with holes", () => {
+    const point = "Start with the bottom times the top: $(x + 1) \\cdot 2x$";
+    expect(cue(point, 1)).toBe("S____ w___ t__ b_____ t____ t__ t__: ____");
+    expect(cue(point, 2)).toBe("Start with the bottom t____ t__ t__: ____");
+    expect(cue("$x^2$ over the bottom squared", 2)).toBe("\u0002x^2\u0003 over the b_____ s______");
+    expect(cue("It is \\(2x\\) here", 1)).toBe("I_ i_ ____ h___");
+    expect(cue("$5 and $10", 1)).toBe("$5 a__ $1_");
+    expect(cueLevels("$nx^{n-1}$")).toBe(0); // hidden whole, it says nothing
+  });
+
   test("there are two hints, then No idea", () => expect(CUE_LEVELS).toBe(2));
 });

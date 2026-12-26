@@ -7,6 +7,9 @@ import { SkillIcon } from "./IconPicker";
 import { isOther } from "../../../packages/core/src/collection-name";
 import { LABEL } from "./Collected";
 import { courseThumb, landing, lessonsOf, nextLesson, ore, opt, PHONE, rereadLocal, searchFieldsOf, touched, type Intent, type Item, type SearchHit, type Skill, type SourceExcerpt } from "./ore";
+import { Formulas } from "./ExerciseText";
+import { aiMath } from "./math-md";
+import { cellsOnLine, FORMULA } from "./text";
 import { Thumb } from "./Thumb";
 import { stampBefore } from "./transcript";
 import { kindLabel, kindOf } from "./filters";
@@ -59,17 +62,25 @@ type Props = {
 };
 
 type Source = Pick<Item, "id" | "title" | "type" | "thumbnail">;
-/** A name with the words he typed marked in it, so he sees why it came up (Obsidian's search). */
+/** A line with each of its formulas (`FORMULA`) held as one character, so the line is matched and cut as words are,
+ *  and none is cut through. `put` marks them again; a piece is then drawn by `Formulas`. */
+function holdFormulas(text: string) {
+  const tex: string[] = [];
+  const line = text.replace(FORMULA, (m) => String.fromCharCode(0xe800 + tex.push(m) - 1));
+  return { line, put: (s: string) => (tex.length ? s.replace(/[\ue800-\uefff]/g, (c) => tex[c.charCodeAt(0) - 0xe800] ?? c) : s) };
+}
+
+/** A name with the words he typed marked in it, so he sees why it came up (Obsidian's search); a passage's formulas are drawn. */
 const Marked = ({ text, query }: { text: string; query: string }) => {
-  const spans = query ? matchSpans(text, query) : [];
-  if (!spans.length) return <>{text}</>;
+  const { line, put } = holdFormulas(text);
+  const drawn = (key: number, s: string) => <Formulas key={key} text={put(s)} />;
   const out: ReactNode[] = [];
   let from = 0;
-  for (const [a, b] of spans) {
-    out.push(text.slice(from, a), <mark key={a}>{text.slice(a, b)}</mark>);
+  for (const [a, b] of query ? matchSpans(line, query) : []) {
+    out.push(drawn(-a - 1, line.slice(from, a)), <mark key={a}>{line.slice(a, b)}</mark>);
     from = b;
   }
-  out.push(text.slice(from));
+  out.push(drawn(-line.length - 1, line.slice(from)));
   return <>{out}</>;
 };
 /** A source row: its picture (D77), as in every list of sources, then its title. */
@@ -96,34 +107,38 @@ function excerptOf(item: Item | undefined, words: string) {
   return { time, text };
 }
 
-/** The Mac asks for its selected source, the phone for its eight title matches at most. Reuse
- *  the current rows as he narrows the query. Reading the list again gives new Item objects. */
-function useExcerpts(shown: Item[] | null) {
+/** The Mac asks for its selected source (`near`: the line its match in the text showed), the phone for its eight title
+ *  matches at most. Reuse the current rows as he narrows the query. Reading the list again gives new Item objects. */
+function useExcerpts(shown: Item[] | null, near?: string) {
   const [read, setRead] = useState(() => new Map<Item, SourceExcerpt | null>());
+  const line = useRef(near); // the one `read` is for: a new line reads again, the last passage standing until it lands
   useEffect(() => {
-    const missing = shown?.filter((i) => !read.has(i));
+    const missing = shown?.filter((i) => !read.has(i) || line.current !== near);
     if (!shown || !missing?.length) return;
     let live = true;
     const show = (rows: SourceExcerpt[]) => {
-      if (live) setRead(new Map(shown.map((i) => [i, read.get(i) ?? rows?.find((r) => r.id === i.id) ?? null])));
+      if (!live) return;
+      line.current = near;
+      setRead(new Map(shown.map((i) => [i, (missing.includes(i) ? rows?.find((r) => r.id === i.id) : read.get(i)) ?? null])));
     };
     // Skip any rows the pointer passes over within a frame. A missing passage never takes
     // the title or its action away, and a late answer can't paint the next choice.
     const frame = requestAnimationFrame(() => {
-      ore<SourceExcerpt[]>("excerpt", ...missing.map((i) => i.path)).then(show, () => show([]));
+      ore<SourceExcerpt[]>("excerpt", ...missing.map((i) => i.path), ...(near ? [opt("near", near)] : [])).then(show, () => show([]));
     });
     return () => {
       live = false;
       cancelAnimationFrame(frame);
     };
-  }, [shown, read]);
+  }, [shown, read, near]);
   return read;
 }
 
 const sentences = new Intl.Segmenter(undefined, { granularity: "sentence" });
 /** A phone result has room for one sentence. Lead with the match if it is in the opening paragraph. */
 function phoneSourceLabel(item: Item, query: string, skills: SkillNames, passage: SourceExcerpt | null | undefined) {
-  const { text, time } = excerptOf(item, passage?.text ?? "");
+  const { text: read, time } = excerptOf(item, passage?.text ?? "");
+  const { line: text, put } = holdFormulas(read);
   const at = matchSpans(text, query)[0]?.[0] ?? 0;
   const sentence = sentences.segment(text).containing(at);
   let line = sentence?.segment.trim() ?? "";
@@ -137,23 +152,32 @@ function phoneSourceLabel(item: Item, query: string, skills: SkillNames, passage
       <Thumb item={item} format={kindOf(item)} iconSize={16} />
       <span className="palette-result">
         <span className="palette-title" dir="auto"><Marked text={item.title} query={query} /></span>
-        {line && <span className="palette-passage" dir="auto"><Marked text={line} query={query} /></span>}
+        {line && <span className="palette-passage" dir="auto"><Marked text={put(line)} query={query} /></span>}
         {detail && <span className="palette-detail">{detail}</span>}
       </span>
     </>
   );
 }
 
-/** The field, arrows and Enter never wait on a preview. */
-function SourcePreview({ item, skills }: { item: Item; skills: SkillNames }) {
+/** An exercise's row: its question, then the words found in its answer, which alone don't say which exercise it is. */
+export const exerciseLine = (question: string, found: string) =>
+  bare(question).includes(bare(found)) ? found : `${question} ${found}`;
+/** Without the brackets and … a search puts in, which a question may hold too. */
+const bare = (s: string) => s.replace(/[[\]…]/g, "").replace(/\s+/g, " ").trim();
+
+/** The field, arrows and Enter never wait on a preview. A match (`hit`) previews the passage it is in; one in his own
+ *  highlight, note or exercise is its words. */
+function SourcePreview({ item, skills, hit, query }: { item: Item; skills: SkillNames; hit?: Hit; query: string }) {
   const shown = useMemo(() => [item], [item]);
-  const passage = useExcerpts(shown).get(item);
+  const own = hit?.what && hit.snippet;
+  const read = useExcerpts(own ? null : shown, hit?.snippet).get(item);
+  const passage = own ? { text: own } : read;
   const waiting = useLate(passage === undefined, 400);
   const { text, time } = excerptOf(item, passage?.text ?? "");
   return (
     <aside className="palette-preview" aria-label="Source preview">
       <div className="preview-meta">{[kindLabel(kindOf(item)), skillNames(item, skills).join(", "), time?.padStart(5, "0")].filter(Boolean).join("  ·  ")}</div>
-      {passage ? <div className="preview-text" dir="auto">{text}</div>
+      {passage ? <div className="preview-text" dir="auto">{own ? snippet(own, query) : <Marked text={text} query={query} />}</div>
         : passage === null ? "Preview unavailable"
         : waiting && <Working label="Loading preview…" stage="read" />}
     </aside>
@@ -328,7 +352,8 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
               title: byId.get(item)?.title ?? r.title,
               what: intent ? intent : r.kind === "notes" ? "Source note" : r.kind === "card" ? "Exercise" : undefined,
               at: landing(r, query),
-              snippet: r.snippet,
+              // An exercise's formulas are written as an AI writes them, `$x$`.
+              snippet: r.kind === "card" ? aiMath(exerciseLine(r.title, r.snippet)) : r.snippet,
             });
           }
           setMatches(out);
@@ -726,7 +751,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
           ))}
         </Command.List>
         {PHONE && searchError && <div className="phone-error"><p role="alert">{searchError}</p>{retryButton}</div>}
-        {!PHONE && query && stepInto && <SourcePreview key={stepInto.id + stepInto.text_sha256} item={stepInto} skills={names} />}
+        {!PHONE && query && stepInto && <SourcePreview key={selected + stepInto.text_sha256} item={stepInto} skills={names} hit={hits.find((h) => h.key === selected)} query={query} />}
         <div className="panel-foot">
           {page && error && <span className="err">{error}</span>}
           {!PHONE && searchError && <><span className="err" role="alert">{searchError}</span>{retryButton}</>}
@@ -834,26 +859,47 @@ const LINK = new RegExp(String.raw`!?\[` + LABEL_AND_ADDRESS, "g");
 const CUT_LINK = new RegExp("^" + LABEL_AND_ADDRESS);
 
 /** One line of a search snippet: FTS5 brackets the matched words; a bracket around anything else is the
- *  source's own and stays, but a link or image reads as its words. The marks Markdown adds around the words are taken out. */
+ *  source's own and stays, but a link or image reads as its words. The marks Markdown adds around the words are taken out,
+ *  a formula is drawn (one the line's edge cuts goes), and a table's bars are dots. */
 export function snippet(text: string, query: string): ReactNode {
   const terms = query.toLowerCase().match(/[\p{L}\p{N}_]+/gu) ?? [];
   const isHit = (s: string) => !s.includes("[") && terms.some((t) => s.toLowerCase().startsWith(t));
   // What the source's Markdown adds around the words is not why it matched (F380): page markers
   // and other comments (whole, or a page marker cut by the snippet's edge; an arrow in his own words stays), heading and quote marks, code fences, bold and
   // code ticks, a link's brackets and address (whole, or cut by either edge), and the \\ before a mark that is the word's own.
-  const line = text
+  const table = /^\s*\||(?<!\|)\|\s*$|\|\s+\|/m.test(text);
+  const { line: held, put } = holdFormulas(wholeFormulasIn(text, (s) => s.replace(/\[([^[\]]+)\]/g, (m, w: string) => (isHit(w) ? w : m))));
+  const line = (table ? cellsOnLine(held) : held)
     .replace(/<!--.*?-->|^[\w ]{0,12}-->|<!--[^>]*$/gs, " ")
     // The search's own brackets hold one matched word ("[softmax](x)"); a link's label holds them inside its own.
     .replace(LINK, (m, label: string) => (isHit(label) ? m : label))
     .replace(CUT_LINK, "$1")
     .replace(/^…?[^\s()]*\/[^\s()]*\.[^\s()]*\)/, "…")
+    // Footnote marks, and what a cut left of one; then the stars of italics, on one side of a word (a star between two is the words' own).
+    .replace(/\s*\[\^[^[\]\s…]*(?:\]|(?=…$))|(?<=^…)\d+\]/g, "")
     .replace(/```[\w-]*|`|\*\*/g, "")
+    .replace(/(?<=^|[\s(…"“])\*(?=[\p{L}\p{N}[])|(?<=[\p{L}\p{N}\].,!?])\*(?=$|[\s).,;:!?…"”])/gu, "")
     .replace(/^[ \t]*(?:#{1,6}|>)[ \t]+/gm, "")
     .replace(/\s+/g, " ")
-    .replace(/^[#>*\-\s]+/, "")
-    .replace(/\\([*_#>~])/g, "$1");
-  const parts = line.split(/\[([^[\]]+)\]/);
+    .replace(/^[#>*\-\s]+/, "");
+  // A mark the import escaped is the word's own, and an escaped bracket is never the search's.
+  const own = (s: string) => put(s.replace(/\\([!-/:-@[-`{-~])/g, "$1"));
+  const parts = line.split(/(?<!\\)\[([^[\]]+)(?<!\\)\]/);
   return parts.map((p, i) =>
-    i % 2 === 0 ? p : isHit(p) ? <mark key={i}>{p}</mark> : `[${p}]`,
+    i % 2 === 0 ? <Formulas key={i} text={own(p)} /> : isHit(p) ? <mark key={i}>{own(p)}</mark> : own(`[${p}]`),
   );
+}
+
+/** A line's `$$` formulas as `Formulas` draws them, `tex` putting right what is inside (it takes the search's brackets
+ *  off a match). One the line's edge cuts has half its TeX, so it goes, or stays as words when it holds the match: at
+ *  the end when the last `$$` stays open, at the start when words follow the first and either one is left over or what
+ *  stands before it reads as cut TeX. */
+function wholeFormulasIn(text: string, tex: (s: string) => string): string {
+  const parts = text.split("$$");
+  const words = (s: string) => /\p{L}{2}.* .*\p{L}{2}/su.test(s);
+  const left = (s: string) => (tex(s) === s ? "…" : s);
+  const [before, after] = parts as [string, string?];
+  if (after && !after.includes("\\") && words(after) && (parts.length % 2 === 0 || (before.startsWith("…") && (/[\\{}^]/.test(before) || !words(before))))) parts.splice(0, 2, left(before) + after);
+  if (parts.length % 2 === 0) parts.splice(-2, 2, parts.at(-2) + left(parts.at(-1)!));
+  return parts.map((s, i) => (i % 2 ? `\u0002${tex(s)}\u0003` : s)).join("");
 }

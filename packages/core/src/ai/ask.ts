@@ -56,6 +56,9 @@ export const samePassage = (a: Passage, b: Passage) => a.item === b.item && a.st
 /** What a note's passages are filed under, in the list he reads and for the AI. */
 export const NOTE_HEADING = "Your note";
 
+/** A passage as the AI gets it: one of his notes says so, or his own question came back to him as the source's words. */
+export const given = ({ id, title, heading, text, from }: Passage) => ({ id, source: title, heading, ...(from ? { what: "his own note, not the source's text" } : {}), text });
+
 /** The text a passage was cut from, as it reads now ("" once it is gone). */
 export function passageText(lib: Library, p: Pick<Passage, "item" | "from" | "ref">): string {
   try {
@@ -309,7 +312,7 @@ export async function askLibrary(lib: Library, question: string, earlier: AskTur
     prompt: "ask-library",
     cwd: lib.root,
     schema: AskLibraryOutput,
-    input: { question: q, earlier: recent, passages: passages.map(({ id, title, heading, text }) => ({ id, source: title, heading, text })) },
+    input: { question: q, earlier: recent, passages: passages.map(given) },
     check: (d) => {
       if (!d.found) return d.citations.length ? "citations must be empty when found is false" : null;
       if (!d.citations.length) return "an answer needs at least one citation";

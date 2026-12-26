@@ -1,7 +1,7 @@
 import { join } from "node:path";
-import { copyFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { Page } from "playwright";
-import { AGENTS, FIXTURES, highlightMenu, hold, journey, LIB, openSource, ore, pointAt, release, reveal, select, settled, TESTING, until } from "../harness";
+import { AGENTS, FIXTURES, highlightMenu, hold, itemFile, journey, LIB, openSource, ore, pointAt, release, reveal, select, settled, TESTING, textFile, until } from "../harness";
 
 // F129
 journey("highlight popup: on a recording, each type's name stays on one line, and Play from here is on the highlight's right-click menu", async (page) => {
@@ -178,6 +178,94 @@ journey("a recording whose file is slow says it is loading, and one that never c
   if (await player.locator(".video-error").count()) throw new Error("a message stayed once the recording loaded");
   const ready = await at();
   if (loading !== ready || failed !== ready) throw new Error(`the transcript moved from ${loading} to ${failed} to ${ready}`);
+});
+
+// Month rehearsal, 2026-12-26, course M4, M5, M6, M7 and M9: a course lesson, whose transcript scrolls in a box of its own.
+journey("a lesson's transcript in its own box: it opens where he left it, its foot fades while there is more, marks move with it, a drag let go under it stops at its last line, and the page's own text has no time", async (page) => {
+  const said = Array.from({ length: 40 }, (_, i) => `Sentence ${i + 1} of the talk is spoken slowly here, so that the transcript runs on for some lines.`);
+  const stamp = (i: number, dot = "") => `${String(Math.floor(i / 6)).padStart(2, "0")}:${String((i % 6) * 10).padStart(2, "0")}${dot}`;
+  const file = await textFile("lesson.md", `# A lesson with a talk\n\n${said.map((t, i) => `[${stamp(i)}] ${t}`).join("\n\n")}\n\n<!-- end of video transcript -->\n\n${Array.from({ length: 20 }, (_, i) => `Written part ${i + 1} is the page's own text, which nobody says in the talk. `.repeat(5)).join("\n\n")}\n`);
+  const made = (await ore("add", file, "--no-enrich")) as { id: string };
+  await ore("highlight", made.id, "--exact", "Sentence 3 of the talk is spoken", "--intent", "card");
+  const doc = itemFile(LIB, "a-lesson-with-a-talk", "doc.md");
+  writeFileSync(doc, readFileSync(doc, "utf8").replace(/^id: .*$/m, (l) => `${l}\nvideo: https://www.youtube.com/watch?v=4szRHy_CT7s`));
+  writeFileSync(join(doc, "../transcript.vtt"), `WEBVTT\n\n${said.map((t, i) => `00:${stamp(i, ".000")} --> 00:${stamp(i, ".900")}\n${t}`).join("\n\n")}\n`);
+  const box = page.locator(".vc-transcript");
+  /** The sentence at the top of the box, and how far the page is scrolled. */
+  const at = () => page.evaluate(() => {
+    const box = document.querySelector(".vc-transcript")!, top = box.getBoundingClientRect().top;
+    const line = [...box.querySelectorAll("p")].find((p) => p.getBoundingClientRect().bottom > top + 12);
+    return `${line?.textContent?.match(/Sentence \d+/)?.[0]}, page at ${Math.round(document.querySelector(".reader-scroll")!.scrollTop / 100)}`;
+  });
+  const frame = Bun.serve({ port: 0, fetch: () => new Response() });
+  const fades = () => box.evaluate((el) => { const m = getComputedStyle(el).maskImage; return m === "none" ? m : getComputedStyle(el).getPropertyValue("--more-b"); });
+  try {
+    await page.reload();
+    await openSource(page, "A lesson with a talk");
+    await box.waitFor();
+    await until("its foot fades: there is more", async () => (await fades()) === "32px");
+    // The Key point on the third sentence: its mark goes as the box scrolls it away.
+    const text = page.locator(".reader-scroll");
+    await text.evaluate((el) => { el.scrollTop = 200; });
+    const mid = (await box.boundingBox())!;
+    await page.mouse.move(mid.x + 300, mid.y + 60);
+    await page.mouse.wheel(0, 60);
+    const off = () => page.evaluate(() => {
+      const m = document.querySelector(".mark-icon.card")?.getBoundingClientRect();
+      const p = [...document.querySelectorAll(".vc-transcript p")].find((x) => x.textContent?.includes("Sentence 3 of"))!.getBoundingClientRect();
+      return m ? Math.round(m.top + m.height / 2 - p.top) : null;
+    });
+    await until("the mark moved with its sentence", async () => { const d = await off(); return d !== null && d > 0 && d < 30; });
+    // He reads on in the box, and comes back to the same sentence, the page where it was.
+    for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 120); await page.waitForTimeout(60); }
+    await until("the mark went with its sentence", async () => (await off()) === null);
+    await page.waitForTimeout(500);
+    const left = await at();
+    await page.evaluate((port) => { (window as unknown as { __ORE_PLAYER_PORT: number }).__ORE_PLAYER_PORT = port; }, frame.port!); // to play from, below
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await openSource(page, "A lesson with a talk");
+    await box.waitFor();
+    await until("it opens where he left it", async () => (await at()) === left).catch(async () => { throw new Error(`left at ${left}, opened at ${await at()}`); });
+    // Play: the box follows the speaker again, from wherever he had scrolled it to.
+    const player = (event: string, info: unknown) => page.evaluate((data) => window.dispatchEvent(new MessageEvent("message", { data, source: document.querySelector<HTMLIFrameElement>(".reader-scroll iframe")!.contentWindow })), JSON.stringify({ event, info }));
+    await page.locator(".reader-scroll iframe").waitFor();
+    await player("infoDelivery", { currentTime: 300, playerState: 1 });
+    await until("Play follows the speaker", async () => /Sentence (2[7-9]|3[01]),/.test(await at())).catch(async () => { throw new Error(`playing Sentence 31, the box shows ${await at()}`); });
+    await player("infoDelivery", { currentTime: 301, playerState: 2 });
+    // The box moved on by the speaker, not by him: the page still opens where he left it.
+    await box.evaluate((el) => { el.scrollTop += 900; });
+    await text.evaluate((el) => { el.scrollTop = 240; });
+    await page.waitForTimeout(500);
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await openSource(page, "A lesson with a talk");
+    await box.waitFor();
+    const down = () => text.evaluate((el) => Math.round(el.scrollTop));
+    await until("the page opens where he left it too", async () => Math.abs((await down()) - 240) < 5).catch(async () => { throw new Error(`the page was left at 240 and opened at ${await down()}`); });
+    // A drag from a line in the box, let go in the gap under it.
+    await text.evaluate((el) => { el.scrollTop = 200; });
+    await page.waitForTimeout(300);
+    const b = (await box.boundingBox())!;
+    await page.mouse.move(b.x + 200, b.y + b.height - 60);
+    await page.mouse.down();
+    await page.mouse.move(b.x + 260, b.y + b.height - 20, { steps: 4 });
+    await page.mouse.move(b.x + 260, b.y + b.height + 14, { steps: 4 });
+    await page.mouse.up();
+    const longest = async () => Math.max(...((await ore("show", made.id)) as { annotations: { exact: string }[] }).annotations.map((a) => a.exact.length));
+    await until("the drag made a highlight", async () => ((await ore("show", made.id)) as { annotations: unknown[] }).annotations.length === 2);
+    if ((await longest()) > 500) throw new Error(`a drag let go just under the box highlighted ${await longest()} characters`);
+    await page.keyboard.press("Escape");
+    // The page's own text has no time of the talk.
+    await select(page, "Written part 2 is the page's own");
+    await page.keyboard.press("Escape");
+    await page.getByRole("tab", { name: /Collected/ }).click();
+    const row = page.locator(".cp-line").filter({ hasText: "Written part 2" });
+    await row.waitFor();
+    if (await row.locator(".cp-time").count()) throw new Error(`a highlight in the page's own text says it is spoken at ${await row.locator(".cp-time").innerText()}`);
+    await page.locator(".cp-line").filter({ hasText: "Sentence 3 of" }).locator(".cp-time").waitFor();
+  } finally {
+    frame.stop();
+    await ore("archive", made.id).catch(() => {});
+  }
 });
 
 journey("a recording: a finger's scroll away from the spoken line stops following it, as the wheel does, and Back to current shows (D49)", async (page) => {

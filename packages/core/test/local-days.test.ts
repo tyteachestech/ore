@@ -5,7 +5,7 @@ import { writeNewCard } from "../src/cards.ts";
 import { openIndex, syncIndex } from "../src/db.ts";
 import { addSnippet } from "../src/ingest/index.ts";
 import { appendReview, appendUndo, lineId, readReviews, reviewLogFiles, type FsrsState, type Review } from "../src/reviews.ts";
-import { emptyState, nextState, replay, zoneOf } from "../src/scheduler.ts";
+import { emptyState, nextState, replay, retrievability, zoneOf } from "../src/scheduler.ts";
 import { recordReview } from "../src/study.ts";
 import { tempLibrary } from "./helpers.ts";
 
@@ -156,4 +156,16 @@ test("an older index with a stale review day repairs itself without rereading th
   const next = syncIndex(lib);
   try { expect(next.report.changed).toBe(0); }
   finally { next.index.close(); }
+});
+
+test("an exercise missed last night has lost most of its chance of recall by the morning (month rehearsal, papers M40)", () => {
+  // Under 24 hours counted as no time at all, a chance of 100%, so a session opened on it as his likeliest win.
+  process.env.TZ = "America/Los_Angeles";
+  const missed = (iso: string) => {
+    const learnt = nextState(emptyState(new Date("2026-12-01T18:00:00Z")), new Date("2026-12-01T18:00:00Z"), 1, 0.9);
+    return nextState(learnt, new Date(iso), 1, 0.9);
+  };
+  const morning = new Date("2026-12-11T15:00:00Z"); // 7:00 his time
+  expect(retrievability(missed("2026-12-11T04:30:00Z"), morning, 0.9)).toBeLessThan(0.8); // 20:30 the evening before
+  expect(retrievability(missed("2026-12-11T14:00:00Z"), morning, 0.9)).toBe(1); // the same morning
 });

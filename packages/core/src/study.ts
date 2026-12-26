@@ -226,7 +226,8 @@ export function selectDueFrom(inputs: ReturnType<typeof dueInputs>, opts: QueueO
     // later one today: the session ending as the goal closes (D65), or Esc then ⌘R, doesn't drop it.
     const own = ownToday.get(c.id);
     const relearn = own?.length === 1 && own[0]!.rating === 1;
-    const ready = !c.fsrs || Date.parse(c.fsrs.due) <= now.getTime();
+    // Due from the start of its day (D60): at the minute he last rated it, tonight's exercises undid a morning that counted.
+    const ready = !c.fsrs || localDay(c.fsrs.due) <= today;
     if (opts.early ? ready || relearn : !ready && !relearn) continue;
     if (relearn) retries.push(c);
     else if (c.fsrs) due.push(c);

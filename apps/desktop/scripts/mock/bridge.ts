@@ -1,6 +1,7 @@
 // Stand-in for the Tauri `ore` command when the UI runs in a plain browser (screenshots, Playwright).
 // POST /ore {args, stdin, job} -> runs the real ore CLI against $ORE_LIBRARY, returns its JSON (or 500 with the error line).
 // POST /cancel {job} stops that run with SIGTERM, as the app's ore_cancel does.
+import { rmSync } from "node:fs";
 import { callsAi } from "../../src/ai-commands";
 import { testSyncEnv } from "./sync-env";
 const CLI = `${import.meta.dir}/../../../../packages/cli/src/ore.ts`;
@@ -64,6 +65,8 @@ async function answer(req: Request): Promise<Response> {
       const stepped = process.env.ORE_MOCK_AI && Bun.file(`${process.env.ORE_MOCK_AI}/${args[0]}.${flag}.json`);
       const canned = stepped && (await stepped.exists()) ? stepped : process.env.ORE_MOCK_AI && Bun.file(`${process.env.ORE_MOCK_AI}/${args[0]}.json`);
       if (canned && (await canned.exists())) return new Promise((ok) => setTimeout(async () => ok(new Response(await canned.text(), { headers: h })), Number(process.env.ORE_MOCK_DELAY ?? 600)));
+      // A draft that worked clears its source's last failure, as the real one does.
+      if (args[0] === "enrich") rmSync(`${process.env.ORE_LIBRARY}/.ore/logs/enrich-${args[1]}.error`, { force: true });
       return new Response(JSON.stringify(null), { headers: h });
     }
     // No background enrichment unless ORE_MOCK_ENRICH=1: `ore add` would start the real claude or codex CLI and spend real usage.

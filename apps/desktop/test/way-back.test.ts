@@ -31,8 +31,8 @@ function reader() {
       w.scroll(top, (now += 16));
     },
     /** A jump (a highlight, a section, a link): told first, then the page moves at once. */
-    jump(to: number) {
-      w.jump(top, now);
+    jump(to: number, look = false) {
+      w.jump(top, now, look);
       w.scroll((top = to), (now += 16));
     },
   };
@@ -177,4 +177,26 @@ test("a slow steady scroll is reading however long it runs, and a flick out of i
   for (let i = 0; i < 30; i++) w.scroll((top += 80), (now += 16));
   expect(w.from).not.toBeNull();
   expect(Math.abs(w.from! - began)).toBeLessThan(SCREEN);
+});
+
+test("a jump to look something up is told from one to a section he picks, and ends when he reads on or is back", () => {
+  // A look, then a long flick to look around it: still a look.
+  const s = reader();
+  s.read(1200);
+  s.jump(9000, true);
+  s.rest();
+  s.glide(12000);
+  s.rest();
+  expect(s.w.looking).toBe(true);
+  // Reading on from there makes it his place; so does picking a section.
+  s.read(12000 + 3.5 * SCREEN);
+  expect(s.w.looking).toBe(false);
+  s.jump(1200, true);
+  expect(s.w.looking).toBe(true);
+  s.jump(5000);
+  expect(s.w.looking).toBe(false);
+  // A long scroll of his own is no look.
+  const t = reader();
+  t.glide(9000);
+  expect([t.w.going, t.w.looking]).toEqual([true, false]);
 });

@@ -291,7 +291,8 @@ export function sweep(phone: boolean) {
     if (!el || el === document.body || !el.matches(CONTROLS) || !live(el) || moving(el)) return;
     let shown = false;
     try { shown = el.matches(":focus-visible"); } catch { /* an engine without it */ }
-    if (!shown) return;
+    // The iPhone rings nothing until a key is pressed: focus a screen handed on is VoiceOver's to show (styles.css).
+    if (!shown || document.documentElement.matches(".phone:not([data-keys])")) return;
     // A field's caret is its mark.
     if (el.matches("input:not([type='checkbox'], [type='radio'], [type='range'], [type='button'], [type='submit']), textarea, [contenteditable='true']")) return;
     // A row of a menu or a list he arrows through is lit as the row he is on (Radix, cmdk), not ringed.

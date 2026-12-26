@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { headingSlug } from "../../../packages/core/src/ingest/markdown.ts";
-import { headingFor, slug } from "../src/heading-link.ts";
+import { headingFor, lookedUp, slug } from "../src/heading-link.ts";
 
 test("a # link finds its heading by its words; a book's second \"Summary\" is #summary-1 (F1028)", () => {
   const heads = ["Prologue: The First Evening", "Summary", "2. Hills", "Summary", "Chapter 1"];
@@ -13,4 +13,9 @@ test("a # link finds its heading by its words; a book's second \"Summary\" is #s
   expect(headingFor(heads, "")).toBe(-1);
   // Import writes the link with the rule the Reader reads it by.
   for (const h of heads) expect(headingSlug(h)).toBe(slug(h));
+});
+
+test("a link to the references or the notes is a look-up; one to a chapter is where he goes to read", () => {
+  for (const h of ["References", "7. References", "Notes and references", "Works Cited", "Endnotes"]) expect([h, lookedUp(h)]).toEqual([h, true]);
+  for (const h of ["Chapter 1", "Introduction", "References to power", "Notes from underground", "Index funds"]) expect([h, lookedUp(h)]).toEqual([h, false]);
 });

@@ -31,6 +31,9 @@ export const Marks = memo(function Marks({ marks }: { marks: Mark[] }) {
       for (const m of marks) {
         const r = m.range.getClientRects()[0];
         if (!r || !r.height) continue;
+        // In a video's transcript, which scrolls in its own box: a mark shows only while its line does.
+        const inner = m.range.startContainer.parentElement?.closest(".vc-transcript")?.getBoundingClientRect();
+        if (inner && (r.top + r.height / 2 < inner.top || r.top + r.height / 2 > inner.bottom)) continue;
         const top = r.top - b.top + r.height / 2;
         const row = rows.filter((t) => Math.abs(t - top) < 4).length;
         // Show the other marks where the margin has room. A single button still
@@ -48,8 +51,12 @@ export const Marks = memo(function Marks({ marks }: { marks: Mark[] }) {
     // A slice of a long text laid out or parked (slabs.ts) moves no box, but its marks now have a place, or none.
     const again = () => (frame ||= requestAnimationFrame(measure));
     article.addEventListener("slabs", again);
+    // The transcript's own scroll, which doesn't bubble.
+    const inner = article.querySelector(".vc-transcript");
+    inner?.addEventListener("scroll", again, { passive: true });
     return () => {
       article.removeEventListener("slabs", again);
+      inner?.removeEventListener("scroll", again);
       ro.disconnect();
       cancelAnimationFrame(frame);
     };

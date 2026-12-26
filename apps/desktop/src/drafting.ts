@@ -1,4 +1,5 @@
-import { errorText, type Notify } from "./util";
+import type { Item } from "./ore";
+import { errorText, load, save, wakeOpenScreens, type Notify } from "./util";
 // The sources whose exercises are being drafted right now, after Finish (it can take a minute or two, with him
 // already elsewhere). Review this source asks it, so "nothing is due" is never said of a source whose exercises
 // are on their way (the newcomer of the 2026-11-25 simulated learner run looked for them for 82 s).
@@ -18,20 +19,68 @@ export function drafting<T>(id: string, run: Promise<T>): Promise<T> {
 
 export const isDrafting = (id: string) => out.has(id);
 
-/** A finished source's exercises drafted when asked again (Review this source on one whose drafting failed and was
- *  never tried again: the failure's own Try again lives only until the app closes; real-use round 12). Says that it
- *  runs, then how it went, in the drafting toast's place; a failure keeps the way back. */
-export function draftAgain(id: string, title: string, run: (...args: string[]) => Promise<unknown>, notify: Notify): void {
-  const say = (text: string, kind: "info" | "error" | "progress", again?: () => void) => void notify(text, kind, undefined, undefined, again, !!again, "drafting");
-  say(`Drafting exercises for “${title}”…`, "progress");
-  void drafting(id, run("enrich", id) as Promise<{ item?: unknown; cards?: unknown[]; skipped?: string } | null>).then(
-    (r) => {
-      // The same reading of the answer as Finish's own run.
-      if (!r || (!r.skipped && (typeof r.item !== "string" || !Array.isArray(r.cards)))) return fail(new TypeError("ore enrich gave no drafting result"));
-      if (r.skipped || !r.cards?.length) return say(`No exercises came from “${title}”: mark a Key point to draft some.`, "info");
-      say(`Exercises for “${title}” drafted. They start tomorrow.`, "info");
-    },
-    (e) => fail(e),
-  );
-  const fail = (e: unknown) => say(`Exercises for “${title}” weren’t drafted: ${errorText(e)}`, "error", () => draftAgain(id, title, run, notify));
+type Ore = (...args: string[]) => Promise<unknown>;
+/** Sources by id, each with its title. */
+type Sources = Map<string, string>;
+
+/** Sources whose exercises failed to draft: one toast says them all (the latest reason), and its Try again drafts
+ *  them all, so a second failure never hides the first one's way back. */
+const undrafted: Sources = new Map();
+const named = (titles: string[]) => (titles.length === 1 ? `xercises for “${titles[0]}”` : `xercises for ${titles.length} sources`);
+function sayUndrafted(these: Sources, why: string, ore: Ore, notify: Notify) {
+  notify(`E${named([...these.values()])} weren’t drafted: ${why}`, "error", undefined, undefined, () => void redraft(these, ore, notify), true, "drafting");
+}
+// He asked for this one, so it shows while it runs and says when it's done (rehearsal 2026-11-15); a
+// failure takes the same slot with its own Try again. One run at a time: a week's failures are a lot of AI at once.
+async function redraft(these: Sources, ore: Ore, notify: Notify) {
+  const runs = [...these];
+  const what = named(runs.map(([, title]) => title));
+  these.clear();
+  notify(`Drafting e${what}…`, "progress", undefined, undefined, undefined, false, "drafting");
+  let some = false, why = "";
+  let last: Promise<unknown> = Promise.resolve();
+  for (const [id, title] of runs)
+    last = drafting(id, last.then(() => draft(id, title, ore, notify)).then((drafted) => void (some ||= drafted), (e) => void (these.set(id, title), (why = errorText(e)))));
+  await last;
+  if (why) sayUndrafted(these, why, ore, notify);
+  // Only what was drafted is called drafted: a run that had nothing to draft from says so itself, in this slot.
+  else if (some && !these.size) notify(`E${what} drafted.`, "info", undefined, undefined, undefined, false, "drafting");
+}
+
+/** One source's run: whether it had something to draft from (or was rightly skipped). What it says waits for `back`. */
+async function draft(id: string, title: string, ore: Ore, notify: Notify, back: Promise<unknown> = Promise.resolve()): Promise<boolean> {
+  const r = (await ore("enrich", id)) as { item?: unknown; cards?: unknown[]; skipped?: string } | null;
+  // An answer that is no drafting result (real-use round 8) is a failure, with its Try again, never "drafted".
+  // (No answer at all is the mock with its AI off; the CLI always prints one.)
+  if (r && !r.skipped && (typeof r.item !== "string" || !Array.isArray(r.cards))) throw new TypeError("ore enrich gave no drafting result");
+  undrafted.delete(id);
+  // A run with something to draft from that drafted nothing: say so, and what gives it something.
+  const none = !!r && !r.skipped && !r.cards?.length;
+  if (none) void back.then(() => notify(`No exercises came from “${title}”: mark a Key point to draft some.`, "info", undefined, undefined, undefined, false, "drafting"));
+  else wakeOpenScreens(); // Home counts what starts tomorrow
+  return !none;
+}
+
+/** Drafts a finished source's exercises. `back`: what it has to say waits for this (Finish still in front). */
+export function draftExercises(id: string, title: string, ore: Ore, notify: Notify, back: Promise<unknown> = Promise.resolve()): Promise<unknown> {
+  return drafting(id, draft(id, title, ore, notify, back)).catch((e) => {
+    undrafted.set(id, title);
+    void back.then(() => sayUndrafted(undrafted, errorText(e), ore, notify));
+  });
+}
+
+/** Review this source on a finished one with no exercises (real-use round 12): this one alone. */
+export const draftAgain = (id: string, title: string, ore: Ore, notify: Notify) => void redraft(new Map([[id, title]]), ore, notify);
+
+/** The failure's toast lasts only until Ore closes, and the day's catch-up fails with no window to say it in: as Ore
+ *  opens, the finished sources whose exercises are still missing say why, or he takes their key points as being
+ *  reviewed. Once for each failure: he may have let it go. */
+export function tellUndrafted(items: Pick<Item, "id" | "title" | "undrafted">[], ore: Ore, notify: Notify): void {
+  const failed = items.filter((i) => i.undrafted);
+  const said = load("ore.undrafted") ?? "";
+  const key = (i: (typeof failed)[number]) => `${i.id} ${errorText(i.undrafted)}`;
+  const news = failed.filter((i) => !said.includes(key(i)));
+  save("ore.undrafted", failed.map(key).join("\n"));
+  for (const { id, title } of news) undrafted.set(id, title);
+  if (news.length) sayUndrafted(undrafted, errorText(news.at(-1)!.undrafted), ore, notify);
 }

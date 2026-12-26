@@ -15,7 +15,7 @@ import { CartTip, oreFor } from "./CartTip";
 import { layer, sfx, type Sound } from "./sfx";
 import { still } from "./SideCursor";
 import { addsNothing } from "./adds-nothing";
-import { Hint } from "./Hint";
+import { Hint, onlyMoved } from "./Hint";
 import { askFirst, MoreButton } from "./Menu";
 import { inTextField, is, label, reviewDigit, useKeymap, type KeyId } from "./keys";
 import { keydownFor } from "./menubar";
@@ -602,7 +602,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
 
   const cueLine = card && cued > 0 && (
     <p className="review-cue" aria-label="Hint" aria-live="polite">
-      {cue(cueSource(card), cued)}
+      <Formulas text={cue(cueSource(card), cued)} />
     </p>
   );
   // Plain Return checks a typed Fact even after a rebind. On a blank line it reveals the answer.
@@ -934,7 +934,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       <div className="review-rate" role="group" aria-label="How well did you remember it?" onMouseLeave={() => setPreview(undefined)} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setPreview(undefined)}>
         {RATINGS.map((r, i) => (
           <Hint key={r} text={<>{i + 1 === suggested ? `${r}, suggested` : r} <kbd>{i + 1}</kbd>{i + 1 === suggested && <kbd>↵</kbd>}</>} side="top">
-            <button className={`rate-${i + 1}${i + 1 === suggested ? " suggested" : ""}`} data-armed={guard === i + 1 || undefined} disabled={busy} onClick={() => void rate(i + 1)} onMouseEnter={() => setPreview(i + 1)} onFocus={() => setPreview(i + 1)}>
+            <button className={`rate-${i + 1}${i + 1 === suggested ? " suggested" : ""}`} data-armed={guard === i + 1 || undefined} disabled={busy} onClick={() => void rate(i + 1)} onPointerMove={(e) => (onlyMoved(e), e.defaultPrevented || setPreview(i + 1))} onFocus={() => setPreview(i + 1)}>
               <span className="rate-dot" aria-hidden="true" />
               {r}
             </button>

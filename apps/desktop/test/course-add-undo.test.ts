@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { importHistory } from "../src/import-actions";
+import { courseAdded, importHistory } from "../src/import-actions";
 import type { AddedCourse } from "../src/ore";
 
 // One add can supply lessons, fill an old lesson's text, or just find ones already
@@ -42,3 +42,15 @@ for (const branch of ["added", "filled", "kept", "partial"]) {
     expect([...skills.values()]).toEqual([["ai", "learning"], ["teaching", "ai", "learning"], ["habits"]]);
   });
 }
+
+test("a course whose every lesson failed is not called already here, and the failure names it", () => {
+  const none: AddedCourse = {
+    course: { id: "course", title: "Study", url: "https://example.com/course" },
+    lessons: [], filled: [], failed: [1, 2].map((part) => ({ part, title: `Part ${part}`, error: "Offline." })),
+    kept: 0, restored: [], revived: [], skills: [], filed: [], enrich: "skipped", first: undefined, filings: [],
+  };
+  expect(courseAdded(none, [], [])).toEqual({ added: "", here: false, failure: "“Study”: Lesson 1 and 1 more failed: Offline. Add the link again to retry just those." });
+  // Some of it is here from before: found again, and still what failed.
+  const again = courseAdded({ ...none, first: { id: "old", title: "Old", status: "inbox" } }, [], []);
+  expect(again).toEqual({ added: "“Study” is already here", here: true, failure: "“Study” is already here. Lesson 1 and 1 more failed: Offline. Add the link again to retry just those." });
+});

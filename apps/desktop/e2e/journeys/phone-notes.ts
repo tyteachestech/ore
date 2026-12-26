@@ -204,9 +204,9 @@ journey("phone: text added, undone and added again says it is back from Archived
 journey("phone: a skill's page is its note, its questions and sources a sheet each, and a course is one card on the shelf that opens its lessons (D228)", async (page) => {
   // Tyler 2026-11-12, iPhone parity phase 4: the phone's skill page listed only sources and a note row.
   // D438: the note is the page; Sources and Questions open as sheets from its toolbar.
-  const lesson = (part: number) => `topics: []\ncourse:\n  id: memory-101\n  title: Memory 101\n  part: ${part}\n`;
-  await macChanges((lib) => itemFile(lib, "lecture-4-the-testing-effect", "doc.md"), "topics: []\n", lesson(1), () =>
-    macChanges((lib) => itemFile(lib, "the-testing-effect", "doc.md"), "topics: []\n", lesson(2), async () => {
+  const lesson = (part: number) => `topics: []\ncourse:\n  id: memory-101\n  title: Memory 101 for people who teach\n  part: ${part}\n`;
+  await macChanges((lib) => itemFile(lib, "lecture-4-the-testing-effect", "doc.md"), "topics: []\n", lesson(10), () =>
+    macChanges((lib) => itemFile(lib, "the-testing-effect", "doc.md"), "topics: []\n", lesson(11), async () => {
       await page.reload();
       await phoneTab(page, "Skills");
       await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
@@ -241,8 +241,15 @@ journey("phone: a skill's page is its note, its questions and sources a sheet ea
       // A relaunch comes back to the course's lessons, as to any screen he was on.
       await page.reload();
       await lessons.waitFor();
-      await tap(page, lessons.locator("li button").first());
+      await tap(page, lessons.locator("li button").nth(1));
       await phoneReaderReady(page);
+      // Its number in the course, as the lessons' list has it (nine of them didn't come in), on one line (month rehearsal, course M2, M12).
+      const place = await page.locator(".course-at").evaluate((el) => {
+        const r = document.createRange();
+        r.selectNodeContents(el);
+        return `${el.textContent} on ${new Set([...r.getClientRects()].map((b) => Math.round(b.top))).size}`;
+      });
+      if (place !== "Lesson 11 of 11 on 1") throw new Error(`the lesson's place in its course reads: ${place} line(s)`);
     }),
   );
 }, "phone");

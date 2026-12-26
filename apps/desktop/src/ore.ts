@@ -231,20 +231,24 @@ export function searchFieldsOf(items: Item[], skills: Pick<Skill, "id" | "name">
 /** A site as searched: its name without the ending ("nytimes" for nytimes.com, "bbc.co" for bbc.co.uk), or
  *  "com" would find nearly every web page as one types "Complete" (bench "filter sources"). */
 const siteName = (site?: string) => site?.replace(/\.[^.]+$/, "");
-/** The lesson to open next: the first one not done (null when all are). */
-export const nextLesson = (lessons: Item[]): Item | null => lessons.find((l) => l.status !== "done") ?? null;
+/** The lesson to open next: the one he is in, by when each was last opened, else the first one not done (null when all
+ *  are). He skipped lesson 3 for lesson 4, and Home, Today and Sources kept offering lesson 3 (course M39). */
+export const nextLesson = (lessons: Item[]): Item | null =>
+  lessons.filter((l) => l.status === "reading").sort((a, b) => touched(b).localeCompare(touched(a)))[0] ?? lessons.find((l) => l.status !== "done") ?? null;
 
 export const SKILL_COLORS = ["gray", "red", "orange", "yellow", "green", "teal", "blue", "purple", "pink"] as const satisfies readonly SkillColor[];
 
 /** Where a search match lands in its source (Reader's `jumpTo`), for ⌘K and a list's search alike: the words in
  *  its text (those its snippet shows, then the passage they sit in on a line of its own: `foundIn`), a
- *  highlight's popup, the words in its source note; an exercise at the highlight it was made from. */
+ *  highlight's popup, the words in its source note; an exercise at what it was made from (a highlight, a
+ *  passage, the source note). */
 const inText = (h: SearchHit, query: string) => {
   const { words, near } = foundIn(h.snippet ?? "", query);
   return `find:${words}${near ? `\n${near}` : ""}`;
 };
 export const landing = (h: SearchHit, query: string): string | undefined =>
-  h.kind === "item" ? inText(h, query) : h.kind === "notes" ? `note:${query}` : h.kind === "annotation" ? `ann:${h.ref}` : h.annotation && `ann:${h.annotation}`;
+  h.kind === "item" ? inText(h, query) : h.kind === "notes" ? `note:${foundIn(h.snippet ?? "", query).words}` : h.kind === "annotation" ? `ann:${h.ref}`
+    : h.annotation ? `ann:${h.annotation}` : h.origin && (h.origin === "note" ? "note:" : `q:${h.origin.start}:${h.origin.end}\n${h.origin.exact}`);
 
 export const loadSkills = () => ore<Skill[]>("skills");
 
@@ -328,3 +332,16 @@ export function depthParts(days: number): { n: string; unit: string } {
 
 /** When he last added or opened a source: To read lists the last touched first (D110). */
 export const touched = (i: Pick<Item, "captured_at" | "opened_at">) => (i.opened_at && i.opened_at > i.captured_at ? i.opened_at : i.captured_at);
+/** A source list's order on both devices: pinned first, in the order he pinned them (Raycast), then last touched first
+ *  (D110). Listed one by one (a skill page, a filtered list), a course's lessons keep the places they have between
+ *  them, in course order: added first to last, they stood last lesson first. */
+export function inListOrder(items: Item[]): Item[] {
+  const order = [...items].sort((a, b) => Number(!a.pinned_at) - Number(!b.pinned_at) || (a.pinned_at ?? "").localeCompare(b.pinned_at ?? "") || touched(b).localeCompare(touched(a)));
+  const lessons = new Map<string, Item[]>();
+  return order.map((i) => {
+    if (!i.course || i.pinned_at) return i;
+    const { id } = i.course;
+    if (!lessons.has(id)) lessons.set(id, lessonsOf(order, id).filter((l) => !l.pinned_at));
+    return lessons.get(id)!.shift()!;
+  });
+}

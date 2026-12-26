@@ -202,7 +202,7 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
   onKind: (kind: Intent | null) => void;
   fit: Fit;
 }) {
-  const headings = useMemo(() => PHONE ? [] : sourceHeadings(body), [body]);
+  const headings = useMemo(() => PHONE ? [] : sourceHeadings(body, true), [body]);
   const read = useMemo(() => passagesIn(body, true), [body]);
   const passage = (a: Annotation) => read(a.exact, a.anchor?.start ?? a.start);
   const questionProps = { ...questions, annotations: anns, filter, read };
@@ -268,9 +268,9 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
     </h3>
   );
   const row = (i: "keep" | "card" | "apply") => (a: Annotation) => {
-    const text = i === "apply" ? markText(a, "apply") : i === "card" || a.point ? markText(a, "keep") : "";
-    // A plain highlight is its passage, with what he wrote on it under it (D64).
-    const note = i === "keep" && !text ? markText(a, "keep").trim() : "";
+    const text = i === "apply" ? markText(a, "apply") : a.point ? markText(a, "keep") : "";
+    // A highlight, Key point or not, is its passage, with what he wrote on it under it (D64).
+    const note = i !== "apply" && !text ? markText(a, "keep").trim() : "";
     const t = timeOf?.(a);
     const Glyph = ICON[i];
     return (
@@ -311,7 +311,7 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
       }
       return [...sections].map(([key, { title, rows }]) => (
         <section className="cp-section" key={key}>
-          {title && <h3>{title}</h3>}
+          {title && <h3><Formulas text={title} /></h3>}
           {rows}
         </section>
       ));

@@ -31,6 +31,11 @@ test("landing carries the passage after the words, on a line of its own", () => 
   expect(landing(hit("## [Why] it [works]"), "why works")).toBe("find:Why it works\nWhy it works");
   expect(landing(hit(""), "plain")).toBe("find:plain");
   expect(landing({ ...hit("x"), kind: "notes" }, "q")).toBe("note:q");
+  // In his note too, the words it holds: his query as one phrase found nothing there when it holds them apart.
+  expect(landing({ ...hit("we judge [odds] by what [comes]"), kind: "notes" }, "odds comes")).toBe("note:odds by what comes");
+  // An exercise with no highlight: the passage it was drafted from, or the note.
+  expect(landing({ ...hit("x"), kind: "card", origin: { exact: "comes to mind", start: 5, end: 18 } }, "q")).toBe("q:5:18\ncomes to mind");
+  expect(landing({ ...hit("x"), kind: "card", origin: "note" }, "q")).toBe("note:");
 });
 
 test("a match found without its accent lands Find on the word as the source spells it (F591)", () => {

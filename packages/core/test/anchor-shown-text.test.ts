@@ -31,3 +31,9 @@ test("a formula's placeholder cannot make a different formula match (F6)", () =>
   expect(locate(body, "Result $$x-y$$ follows.")).toEqual({ start: body.lastIndexOf("Result"), end: body.length });
   expect(locate(body, "Result $$x * y$$ follows.")).toBeNull();
 });
+
+// arXiv sets "i.e. " with a thin space: the AI quotes it with a plain one, and the passage was "not found".
+test("a quote matches a passage whose spaces are thin or wide ones", () => {
+  const body = "Back off when fewer than $$n/2$$ agree (i.e.\u2009memory is unsure),\u2003then search.";
+  expect(locate(body, "fewer than $$n/2$$ agree (i.e. memory is unsure), then search.")).toEqual({ start: body.indexOf("fewer"), end: body.length });
+});

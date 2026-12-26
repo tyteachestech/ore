@@ -24,6 +24,9 @@ export function wayBack(screen: () => number) {
   let away = false;
   /** Where the last trip put him down: reading on is measured from here. */
   let landing = 0;
+  /** The trip is to look something up (a passage from a question, an exercise or search, a link in the text): his
+   *  reading place stays where it started until he reads on (month rehearsal). A section picked is where he goes to read. */
+  let look = false;
   let last = 0;
   let lastAt = -Infinity;
   /** The move under way: where it began, and whether it is a trip. */
@@ -41,11 +44,16 @@ export function wayBack(screen: () => number) {
     get going() {
       return from !== null;
     },
+    /** He is away only to look something up. */
+    get looking() {
+      return from !== null && look;
+    },
     /** Which way that place is from `top`. */
     dir: (top: number): "up" | "down" => ((from ?? 0) < top ? "up" : "down"),
-    /** Before the page jumps from `top`, at time `now` (ms). */
-    jump(top: number, now: number) {
+    /** Before the page jumps from `top`, at time `now` (ms). `toLook`: a jump to look something up. */
+    jump(top: number, now: number, toLook = false) {
       if (from === null) from = top;
+      look = toLook;
       last = landing = top;
       lastAt = now;
       move = { start: top, far: true };
@@ -75,7 +83,7 @@ export function wayBack(screen: () => number) {
       const h = screen();
       if (!move.far && Math.abs(top - move.start) >= FAR * h) {
         move.far = true;
-        if (from === null) from = move.start;
+        if (from === null) (from = move.start), (look = false);
       }
       if (from === null) return;
       if (move.far) landing = top;

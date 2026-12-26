@@ -17,6 +17,8 @@ export interface TryView extends Annotation {
   item_title: string;
   /** The heading its passage sits under in the source, when there is one. */
   section?: string;
+  /** The note he wrote on the passage itself: here `note` is the plan. */
+  passage_note?: string;
   /** With a skill: the one try of that skill he is trying now. */
   active?: boolean;
   /** Trying now: the visible skill where this try is active, even for a plan without a source. */
@@ -43,7 +45,8 @@ export const useCount = (a: Annotation): number => (a.uses?.length ?? 0) + (mark
 
 /** The same source context for a listed try and a just-saved one. */
 export function tryView(item: Item, annotation: Annotation): TryView {
-  return { ...markView(annotation, "apply"), item_title: item.meta.title, ...(annotation.point ? {} : { section: sectionAt(item.body, annotation.start) }) };
+  const own = markText(annotation, "keep");
+  return { ...markView(annotation, "apply"), item_title: item.meta.title, ...(own && { passage_note: own }), ...(annotation.point ? {} : { section: sectionAt(item.body, annotation.start) }) };
 }
 
 export function triesIn(item: Item, marks = readAnnotations(item)): TryView[] {

@@ -39,7 +39,7 @@ test("one passage can have an answered question and an open plan, preserving ans
   const { question } = await answerQuestion(lib, a.id, { text: "Daily", card: true });
   expect(question).toMatchObject({ questionText: "How often?", questionStatus: "done", note: "My note" });
   expect(listQuestions(lib)[0]).toMatchObject({ note: "How often?", status: "done" });
-  expect(listTries(lib)[0]).toMatchObject({ id: a.id, status: "open" });
+  expect(listTries(lib)[0]).toMatchObject({ id: a.id, status: "open", passage_note: "My note" });
   const { tried } = await planTry(lib, a.id, { plan: "Sketch", pick: true });
   expect(tried.plan).toBe("Sketch");
   await markTried(lib, a.id, { reflection: "Worked", next: "Recall" });

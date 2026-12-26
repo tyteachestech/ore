@@ -24,7 +24,7 @@ import {
   hasPageText,
   undoPageText,
   redoPageText,
-  enrichLogs, markEnrichSkipped, type Item, type Library,
+  enrichLogs, listCards, markEnrichSkipped, needsExercises, type Item, type Library,
   acceptSuggestedSkill, keepPreview, addHighlight, addPoint, backfillSource, courseCoverFile, makeCourseCover, thumbnailFile, addSnippet, addSource, addTab, addText, anchorAnnotations, AnnotationStatus, dismissSuggestedSkill, findAnnotation, findItem, Intent, ItemStatus, ItemType, undoSuggestedSkill,
   addCourse, type CourseAdded, courseLessons, isCourseUrl, peekLink, planCourse, renameCourse, setCourseArchived, setCourseSkills,
   appendNote, attachToNote, backlinks, getDiagram, getNotes, linkDiagram, movedDiagram, newDiagram, renameDiagram, setDiagram, listItems, answerQuestion, matchQuestion, questionFor, checkSkills, listQuestions, listTries, tryingNow, tryLine, markTried, planTry, addTry, useCount, loadSkills, libraryRoot, openLibrary, setSkillLook, archiveSkill, addSkill, arrangeSkills, SkillLayoutSchema, removeSkill, restoreSkill, renameItem, setItemAuthor, setItemPriority, checkPriority, setItemArchived, setItemPinned, fileItemSkills, SkillColor, sourceFile, reviseAnnotation, highlightMove, setItemStatus, markOpened, transcriptOf, attachAudiobook, removeAudiobook, restoreAudiobook, setNotes, setPrequestionAttempt, stringifyFrontmatter, audioOf,
@@ -50,6 +50,12 @@ const INTENTS = Intent.options;
 /** `enrich_error`: why background enrich failed, for a source it never enriched (the reader shows it at once);
  *  `enrich_skipped`: it was added with no enrich on its way, so nothing is writing its prequestions. */
 const enrichFailure = (logs: ReturnType<typeof enrichLogs>, i: Pick<Item, "meta">) => (i.meta.enriched_at ? {} : logs(i.meta.id));
+/** Why a finished source's exercises weren't drafted, while some are still missing. */
+function undrafted(lib: Library, logs: ReturnType<typeof enrichLogs>, row: SourceRow): { undrafted?: string } {
+  const { id, status } = row.meta;
+  const why = status === "done" && !row.unavailable ? logs(id).enrich_error : undefined;
+  return why && needsExercises(row, listCards(lib, id)) ? { undrafted: why } : {};
+}
 
 const originalView = (item: Item) => {
   const original_view = originalViewFile(item);
@@ -155,8 +161,8 @@ async function importedInbox(lib: Library, owe: boolean) {
 export type InboxImports = Awaited<ReturnType<typeof importedInbox>>;
 
 /** `ore ls`: one source as a list row. */
-const listedJson = (logs: ReturnType<typeof enrichLogs>, row: SourceRow) => ({
-  ...row.meta, ...row.details, dir: row.dir, ...enrichFailure(logs, row),
+const listedJson = (lib: Library, logs: ReturnType<typeof enrichLogs>, row: SourceRow) => ({
+  ...row.meta, ...row.details, dir: row.dir, ...enrichFailure(logs, row), ...undrafted(lib, logs, row),
   ...(row.unavailable && { unavailable: row.unavailable }),
 });
 export type ListedSource = ReturnType<typeof listedJson>;
@@ -184,10 +190,11 @@ const brief = (a: { id: string; exact: string; intent: string }) => ({ id: a.id,
 
 export const itemCommands: Record<string, Command> = {
   excerpt: {
-    usage: "<path>…                      opening words for up to eight sources (paths from ls); skips unavailable ones",
-    async run(files) {
+    usage: "<path>… [--near <line>]     opening words for up to eight sources (paths from ls); skips unavailable ones; --near: a line `search` gave for the source, for the paragraph it is from",
+    options: { near: { type: "string" } },
+    async run(files, f) {
       const lib = openLibrary();
-      const data = files.slice(0, 8).flatMap((path) => sourceExcerpt(lib, path) ?? []);
+      const data = files.slice(0, 8).flatMap((path) => sourceExcerpt(lib, path, str(f.near)) ?? []);
       return { data, text: data.map((e) => e.text).join("\n") };
     },
   },
@@ -209,7 +216,8 @@ export const itemCommands: Record<string, Command> = {
         return {
           data,
           text: [`Added ${lessons.length} lesson${lessons.length === 1 ? "" : "s"} of ${r.course.title} (${r.course.id})${r.kept ? `; ${r.kept} already here` : ""}${filled.length ? `; added the page text to ${filled.length}` : ""}`, ...(failed.length ? ["Failed (run the same command again to retry just these):", ...failed] : [])].join("\n"),
-          exitCode: r.failed.length && !lessons.length && !filled.length && !r.restored.length && !r.filings.length ? 1 : 0,
+          // The app reads the answer only from a run that ends well: the reasons are in it.
+          exitCode: !f.json && r.failed.length && !lessons.length && !filled.length && !r.restored.length && !r.filings.length ? 1 : 0,
         };
       }
       // Transcribing audio takes minutes: it reports how far it has got (the app shows it on the add bar).
@@ -351,7 +359,7 @@ export const itemCommands: Record<string, Command> = {
       const items = listed.filter((i) =>
         (f.all || f.ids !== undefined || !!i.meta.archived_at === !!f.archived) && (!status || i.meta.status === status) &&
         (!f.skill || i.meta.skills.includes(f.skill as string)) && (!f.topic || i.meta.topics.includes(f.topic as string)),
-      ).map((i) => listedJson(logs, i));
+      ).map((i) => listedJson(lib, logs, i));
       const text = items.length
         ? table(items.map((i) => [i.id, i.status, i.type, i.enriched_at ? "enriched" : "-", i.title]))
         : f.archived ? "No archived sources." : f.ids !== undefined || status || f.skill || f.topic ? "No sources match."

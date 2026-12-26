@@ -41,6 +41,11 @@ const asking = kept<{ dig: string; answers: string[]; answer: string }>("ore.dig
 /** Digs he closed here: one is still being ended in the library for a moment (the mole reads his answers), and
  *  opening the Dig again meanwhile must not bring it back at its questions. */
 const closed = new Set<string>();
+/** A result he left to read a missed idea's passage: Back shows it again, for the next one. In memory only, and only
+ *  while he stays with that skill: opened again later, its page is not covered by an old Dig. */
+let result: { skill: string; dig: Dig } | null = null;
+export const digResult = (skill: string) => (result?.skill === skill ? result.dig : null);
+export const useDigResult = (skill: string | null) => useEffect(() => void (result?.skill !== skill && (result = null)), [skill]);
 /** Whether a Dig of this skill waits half done on this device: words in its explanation, or answers to the mole. */
 export const digLeft = (skill: string): boolean => {
   const a = asking.get(skill);
@@ -56,7 +61,7 @@ export function DigPopup({ skill, blocked, append, notify, onPassage, onClose }:
   const keys = useKeymap();
   const [text, setTextState] = useState(() => drafts.get(skill.id) ?? "");
   const setText = (t: string) => (setTextState(t), drafts.set(skill.id, t));
-  const [dig, setDig] = useState<Dig | null>(null);
+  const [dig, setDig] = useState<Dig | null>(() => digResult(skill.id));
   const [busy, setBusy] = useState<"save" | "read" | null>(null);
   /** The step that failed, to run again. */
   const [failed, setFailed] = useState<(() => void) | null>(null);
@@ -92,7 +97,7 @@ export function DigPopup({ skill, blocked, append, notify, onPassage, onClose }:
       setAnswers(all);
       setAnswer(mine?.answer ?? "");
       // Every answer was given and the app quit as they left: they go again.
-      if (last.asks.length && all.length === last.asks.length) send(all);
+      if (last.asks.length && all.length === last.asks.length) send(all, last);
     }, () => {}).finally(() => gone.current || setLooked(true));
   }, []);
   useEffect(() => {
@@ -148,8 +153,14 @@ export function DigPopup({ skill, blocked, append, notify, onPassage, onClose }:
     setAnswer("");
     if (all.length >= dig!.asks!.length) send(all);
   };
-  const send = (all: string[]) => {
+  /** His answers go in the note under what he explained, each below the mole's question; one already there is not written twice. */
+  const keepAnswers = (d: Dig, all: string[]) => {
+    const said = all.flatMap((a, i) => (a ? [`> ${d.asks![i]!.q}\n\n${a}`] : []));
+    if (said.length) void append(said.join("\n\n"), `Dig, ${localDay(new Date(d.at))}`);
+  };
+  const send = (all: string[], d = dig!) => {
     sent.current = true;
+    keepAnswers(d, all);
     mole(() => (all.some(Boolean) ? ore<Dig | null>("dig", skill.id, ...all.map((x) => opt("answer", x))) : ore<Dig>("dig", skill.id, "--done")));
   };
 
@@ -168,13 +179,13 @@ export function DigPopup({ skill, blocked, append, notify, onPassage, onClose }:
     // sent, and the mole reads them after he has gone (real-use round 14). All sent already: that read is on its way.
     const all = said.current.map((x) => x.trim());
     const ended = () => ore("dig", skill.id, "--done").catch(() => {});
-    const tell = () => notify("Dig kept. What you explained is in your note under today’s date", "quiet", () => ore("dig", skill.id, opt("drop", d.id)));
+    const tell = () => notify("Dig kept. What you explained is in your note under today’s date", "quiet", () => ((result = null), ore("dig", skill.id, opt("drop", d.id))));
     if (d.done_at || done.current) return tell();
     // The mole's read of his answers can take a quarter of a minute: the word that it is kept does not wait for it.
-    if (all.some(Boolean) && !sent.current) return void ore("dig", skill.id, ...all.map((x) => opt("answer", x))).catch(ended), tell();
+    if (all.some(Boolean) && !sent.current) return keepAnswers(dig!, all), void ore("dig", skill.id, ...all.map((x) => opt("answer", x))).catch(ended), tell();
     void ended().then(tell);
   };
-  const close = () => (left(), onClose());
+  const close = () => ((result = null), left(), onClose());
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -262,7 +273,7 @@ export function DigPopup({ skill, blocked, append, notify, onPassage, onClose }:
                       <span>
                         {v.ideas.map((i) => (
                           <Hint key={i.id} text={<>{STATE[i.state!]}: “<Formulas text={passageText(i.text, true)} />”</>}>
-                            <button className="dig-idea" data-state={i.state} aria-label={`${STATE[i.state!]}: ${spokenPassage(i.text)}`} onClick={() => (close(), onPassage({ item: i.item, id: i.id }))}>
+                            <button className="dig-idea" data-state={i.state} aria-label={`${STATE[i.state!]}: ${spokenPassage(i.text)}`} onClick={() => (close(), (result = { skill: skill.id, dig: dig! }), onPassage({ item: i.item, id: i.id }))}>
                               <Stone size={16} uses={i.state === "own" ? 2 : 0} waiting={i.state === "missed"} />
                             </button>
                           </Hint>

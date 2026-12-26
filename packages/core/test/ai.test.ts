@@ -595,6 +595,20 @@ describe("AI adapter", () => {
     expect(pendingHighlights(findItem(lib, id), listCards(lib)).map((x) => x.id)).toEqual([late.id]);
   });
 
+  // Month rehearsal, 2026-12-26: "…instead of our enemy*." went to the AI with the file's own asterisk.
+  test("a highlight whose edge cuts through italics is sent as it reads, and its code keeps its asterisks", async () => {
+    const lib = await tempLibrary();
+    const id = (await createItem(lib, { type: "article", title: "Habit", body: "The great thing is to *make our nervous system our ally instead of our enemy*. Call `f(**kwargs)` to do it." })).meta.id;
+    const cut = addHighlight(findItem(lib, id), { exact: "our ally instead of our enemy*.", intent: "card" });
+    const code = addHighlight(findItem(lib, id), { exact: "f(**kwargs)", intent: "card" });
+    fakeClaude([enrichOut(["Q1?", "Q2?"], [{ ...draft(cut.id), question: "In habit forming, what should our nervous system be?" }, { ...draft(code.id), question: "In this API, how do you call f?" }])]);
+    await enrichItem(lib, id);
+    const sent = JSON.parse(inputOf(0).slice(inputOf(0).indexOf("{"), inputOf(0).lastIndexOf("}") + 1));
+    expect(sent.highlights.map((h: { text: string }) => h.text)).toEqual(["our ally instead of our enemy.", "f(**kwargs)"]);
+    expect(lookedAt()).toContain("instead of our enemy.");
+    expect(lookedAt()).not.toContain("enemy*");
+  });
+
   test("D318: a term he opened Explain on stays a plain highlight, waits for the finish and is sent as looked up", async () => {
     const lib = await tempLibrary();
     const id = (await createItem(lib, { type: "article", title: "Agents", body: "Agents use an orchestrator. The orchestrator splits the task into subtasks." })).meta.id;
@@ -1488,6 +1502,28 @@ describe("a partway finish (D100)", () => {
     expect(finishScope(findItem(lib, id))).toBeNull();
   });
 
+  // Month rehearsal: "[Analogy: The Calculus Camera](https://betterexplained." was sent as where he stopped.
+  test("where he stopped is a whole sentence as it reads, never its Markdown", async () => {
+    const lib = await tempLibrary();
+    const line = "Read [the **Calculus** Camera](https://betterexplained.com/camera/) at 3.5 frames a second.";
+    const at = `# Film\n\n${line}`;
+    const id = (await createItem(lib, { type: "markdown", title: "Film", body: `${at}\n\n${"More on film. ".repeat(40)}\n` })).meta.id;
+    await scopeFinish(lib, id, { reached: at.indexOf("Camera") });
+    expect(finishScope(findItem(lib, id))!.stopped_after).toBe("Read the Calculus Camera at 3.5 frames a second.");
+  });
+
+  test("with only a list of links left (Other posts in this series), he read it all", async () => {
+    const lib = await tempLibrary();
+    const links = Array.from({ length: 12 }, (_, i) => `${i + 1}. [Post ${i} (part ${i})](https://example.com/articles/post-${i}/ "Post ${i} (part ${i})")`).join("\n");
+    const text = "# Film\n\nHappy math.";
+    const id = (await createItem(lib, { type: "markdown", title: "Film", body: `${text}\n\n## Other posts\n\n${links}\n` })).meta.id;
+    const mid = findItem(lib, id).body.indexOf("post-4");
+    for (const reached of [text.length, mid]) expect((await scopeFinish(lib, id, { reached })).reached).toBeNull();
+    // Links with words of their own are text he has not read.
+    const said = (await createItem(lib, { type: "markdown", title: "Said", body: `${text}\n\n${links.replace(/\)$/gm, ") on how film works, and why")}\n` })).meta.id;
+    expect((await scopeFinish(lib, said, { reached: text.length })).reached).toBe(text.length);
+  });
+
   test("his leave-out note has the AI drop what it rules out, with its stamp; numbers it can't have are retried", async () => {
     const { lib, id } = await finishing();
     fakeClaude([{ drop: [9] }, { drop: [3] }]);
@@ -1497,6 +1533,15 @@ describe("a partway finish (D100)", () => {
     expect(r.leave_out).toEqual({ text: "the coding part", ai: { vendor: "claude", model: "claude-fake-1", prompt_version: "leave-out@2" } });
     const [args] = readFileSync(join(binDir, "args.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as string[]);
     expect(args!.join(" ")).not.toContain("How do you start a Flask app?"); // already out: not sent
+  });
+
+  test("going on without the AI still keeps where he stopped and his words, for the drafting", async () => {
+    const { lib, id } = await finishing();
+    fakeClaude([]);
+    const r = await scopeFinish(lib, id, { reached: body.indexOf(code) - 10, leaveOut: "the coding part", ai: false });
+    expect(calls()).toBe(0);
+    expect(r.prequestions.map((p) => p.skipped ?? null)).toEqual([null, "past", null]);
+    expect(finishScope(findItem(lib, id))).toEqual({ stopped_after: expect.stringContaining("Filler about the theory."), leave_out: "the coding part" });
   });
 });
 

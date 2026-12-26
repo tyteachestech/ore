@@ -1,5 +1,7 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { type Page } from "playwright";
-import { AGENTS, BRIDGE, hold, isHeld, journey, loaded, openSource, ore, release, type Rigged, select, TESTING, until } from "../harness";
+import { AGENTS, BRIDGE, hold, isHeld, journey, LIB, loaded, openSource, ore, release, type Rigged, select, TESTING, until } from "../harness";
 
 journey("Done source with prequestions he never answered: Move to To read from its menu keeps the reader open, the questions back (real-use round 5)", async (page) => {
   const item = ((await ore("ls")) as { id: string; title: string; status: string }[]).find((i) => i.title === AGENTS)!;
@@ -60,7 +62,16 @@ journey("prequestion: a guess typed and then a click into the text stores it, as
   await line.fill(guess);
   await page.locator(".doc p").first().click();
   await until("the guess is stored in the source", async () => (await before()) === guess, 4000);
-  await page.locator(".preq-row.done").filter({ hasText: q }).waitFor();
+  const done = page.locator(".preq-row.done").filter({ hasText: q });
+  await done.waitFor();
+  // Saved, not checked: its tick is never the green of a key point he got (month rehearsal, mind M9).
+  const [tick, green] = await done.locator(".preq-icon").evaluate((e) => {
+    const probe = document.body.appendChild(document.createElement("i"));
+    probe.style.color = "var(--c-green)";
+    const c = [getComputedStyle(e).color, getComputedStyle(probe).color];
+    return probe.remove(), c;
+  });
+  if (tick === green) throw new Error("a guess no one checked has the green tick of a right answer");
 });
 
 journey("prequestion: a visible No idea and Save & next advance once, like ? and Return, and focus follows the active question", async (page) => {
@@ -226,6 +237,12 @@ journey("finish: when drafting the cards fails, a toast says why and Try again d
   await page.getByRole("button", { name: "Done", exact: true }).click();
   const toast = page.locator(".toast").filter({ hasText: "weren’t drafted: Claude is signed out." });
   await toast.waitFor();
+  // Quit without trying again: Ore says it as it opens the next day too (month rehearsal, course M27).
+  const { id } = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === AGENTS)!;
+  mkdirSync(join(LIB, ".ore", "logs"), { recursive: true });
+  writeFileSync(join(LIB, ".ore", "logs", `enrich-${id}.error`), "Claude is signed out.");
+  await page.reload();
+  await toast.waitFor();
   await page.evaluate(() => {
     const w = window as unknown as { __ORE_FAIL: Record<string, string>; __ORE_SLOW?: Record<string, number> };
     w.__ORE_FAIL = {};
@@ -367,6 +384,24 @@ journey("finish: drafting the cards starts on Done, not after the moment, so clo
   if (await page.locator(".toast").filter({ hasText: "Finished “Drafting at once”" }).count()) throw new Error("drafting started only after the moment");
 });
 
+// Month rehearsal, 2026-12-26, course M15 and science M5: the floating tutor lay over Finish's panel with the answer
+// still showing, and the heading he stopped at was named with the file's own backslash (“2\\. Selectivity”).
+journey("finish: with the tutor open its first question has the room, and the heading he stopped at reads as on the page", async (page) => {
+  const more = "This paragraph is long enough to fill a few lines of the page and leave something unread. ".repeat(6);
+  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByLabel("Link, file path or text").fill(`# Stopped at a number\n\n## 2\\. Selectivity of *memory*\n\n${Array.from({ length: 30 }, (_, i) => `${i + 1} of thirty. ${more}`).join("\n\n")}`);
+  await page.keyboard.press("Enter");
+  await page.locator(".doc").getByText("1 of thirty.", { exact: false }).first().hover();
+  await page.mouse.wheel(0, 900);
+  await until("how far he read is kept", () => page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("ore.reached.") && Number(localStorage.getItem(k)) > 500)));
+  await page.getByRole("button", { name: "Open the tutor" }).click();
+  const tutor = page.locator("aside.tutor");
+  await tutor.waitFor();
+  await page.getByRole("button", { name: "Finish", exact: true }).click();
+  await page.getByText("Everything up to “2. Selectivity of memory”, in your own words.").waitFor();
+  await until("the tutor makes room", async () => (await tutor.count()) === 0, 3000);
+});
+
 journey("finish: drafting that fails after Done stays in front of “Finished” until he acts on it", async (page) => {
   await page.getByRole("button", { name: "+ Add" }).click();
   await page.getByLabel("Link, file path or text").fill("# Drafting that fails\n\nA short page whose cards can't be drafted, because the AI is down.");
@@ -473,6 +508,8 @@ journey("quiz check that fails says why, as Review does, with try again", async 
   const verdict = page.locator(".quiz-verdict").filter({ hasText: "Couldn’t check this one" });
   await verdict.waitFor();
   if (!(await verdict.innerText()).includes(why)) throw new Error(`no reason: “${await verdict.innerText()}”`);
+  // With no key points there is no passage to go to: the page is still where he stopped, and the words say so.
+  if (!(await verdict.innerText()).includes("The source is open where you stopped")) throw new Error(`sent to a passage the page isn't at: “${await verdict.innerText()}”`);
   await page.evaluate(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = {}));
   await verdict.getByRole("button", { name: "try again" }).click();
   await page.locator(".quiz-verdict").filter({ hasNotText: "Couldn’t check this one" }).waitFor();
@@ -606,6 +643,15 @@ journey("finish: feedback on the recall starts once the quiz's answers are saved
   const answers = calls.flatMap((c, i) => (c.includes('"prequestion",') && c.includes("--after") ? [i] : []));
   if (!answers.length) throw new Error("no quiz answer was saved");
   if (feedback < answers.at(-1)!) throw new Error(`the recall's feedback started before the quiz's last answer was saved: ${calls.map((c) => JSON.parse(c).args.slice(0, 3).join(" ")).join(" | ")}`);
+  // In a window the feedback fills, Done stays in sight at the foot (month rehearsal, mind M10).
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: size.width, height: 360 });
+  try {
+    const [done, panel] = await Promise.all([page.locator(".quiz-foot"), page.locator("section.quiz")].map(async (l) => (await l.boundingBox())!));
+    if (done!.y + done!.height > panel!.y + panel!.height + 1) throw new Error("Done is under the panel's edge");
+  } finally {
+    await page.setViewportSize(size);
+  }
   await page.getByRole("button", { name: "Keep reading", exact: true }).click();
 });
 

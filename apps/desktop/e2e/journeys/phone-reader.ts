@@ -217,6 +217,9 @@ journey("phone: a long title on Today and in Sources shows on two lines, with th
     await page.evaluate((t) => document.documentElement.style.setProperty("--type", String(t)), t);
     // The text itself: the cut is on the button's span, since WebKit draws a clamped <button> whole.
     await check(`Today at ${t.toFixed(2)}`, ".home-read", ".title > span");
+    // A skill's name was cut at one line beside room for its count (month rehearsal, science M3).
+    const cut = await page.locator(".home-skill-name").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
+    if (cut.length) throw new Error(`Today at ${t.toFixed(2)}: a skill's name is cut on one line: ${cut.join("; ")}`);
   }
   const meter = await page.locator(".home-read:has(.thumb-line)").first().evaluate((row) => {
     const pic = row.querySelector(".thumb")!.getBoundingClientRect();
@@ -246,6 +249,31 @@ journey("phone: reopening on a source that left the library lands on Today, not 
   await page.getByRole("button", { name: "Start review" }).waitFor();
   await Bun.sleep(300);
   if (await page.locator(".phone-reader").count() || await page.getByText(/no item matches/).count()) throw new Error("the missing source's error is on screen");
+}, "phone");
+
+journey("phone: reopening on a source finished since (on the Mac) lands on Today; one still being read opens where he was (month rehearsal)", async (page) => {
+  const { createItem, openLibrary, setItemStatus } = await import("../../../../packages/core/src/index");
+  const lib = openLibrary(PHONE_LIB);
+  let id = "";
+  await phoneWith(page, async () => {
+    const made = await createItem(lib, { type: "markdown", title: "A talk watched on both", body: "Spacing beats cramming." });
+    id = made.meta.id;
+    return made.dir;
+  }, async () => {
+    await phoneSource(page, "A talk watched on both");
+    await page.reload();
+    await phoneReaderReady(page);
+    await setItemStatus(lib, id, "done");
+    await page.reload();
+    await page.getByRole("button", { name: "Start review" }).waitFor();
+    await Bun.sleep(500);
+    if (await page.locator(".phone-reader").count()) throw new Error("the app opened in the source he had finished");
+    // Today's tab has the focus for VoiceOver, and no ring he never asked for (month rehearsal, course M13); keys bring it back.
+    const ring = () => page.evaluate(() => `${document.activeElement?.closest(".phone-tabs") ? "tab" : "elsewhere"} ${getComputedStyle(document.activeElement!).outlineStyle}`);
+    if ((await ring()) !== "tab none") throw new Error(`reopened on Today, the focus and its ring are: ${await ring()}`);
+    await page.keyboard.press("ArrowDown");
+    if ((await ring()) !== "tab solid") throw new Error(`with a key pressed, the focus and its ring are: ${await ring()}`);
+  });
 }, "phone");
 
 // F1731
@@ -466,6 +494,22 @@ journey("phone: a double tap highlights the paragraph and opens it, a heading an
   if ((await kept()).length !== count) throw new Error("a double tap on a highlight stacked a second one");
 }, "phone");
 
+// Month rehearsal, 2026-12-26, science M4: a paper's paragraph is taller than the phone, and its popup opened two screens down.
+journey("phone: a double tap on a paragraph taller than the screen opens its popup by the finger", async (page) => {
+  const words = "A time dependency of the effects of sleep on memory formation was found in many studies of recall. ".repeat(20).trim();
+  const { createItem } = (await import(join(import.meta.dir, "../../../../packages/core/src/index.ts"))) as { createItem: (lib: { root: string }, d: object) => Promise<{ dir: string }> };
+  await phoneWith(page, async () => (await createItem({ root: PHONE_LIB }, { type: "article", title: "A long paragraph", body: `Before it.\n\n${words}\n\nAfter it.\n` })).dir, async () => {
+    await phoneSource(page, "A long paragraph");
+    await atRest(page.locator(".phone-full, .phone-shell"));
+    await doubleTap(page, 180, 420);
+    const popup = page.getByRole("dialog", { name: "Highlight" });
+    await popup.waitFor();
+    await page.waitForTimeout(500);
+    const box = (await popup.boundingBox())!;
+    if (box.y < 420 || box.y > 460) throw new Error(`tapped at 420, the popup is at ${Math.round(box.y)}`);
+  });
+}, "phone");
+
 journey("phone: a tap on a source's cut-off title shows all of it", async (page) => {
   // Found in the Simulator: the title stopped at four lines and nothing showed the rest (the Sources row cuts it too).
   await phoneSource(page, "A very long title about the neuroscience");
@@ -618,6 +662,15 @@ journey("phone: the small controls of a source answer a 44pt touch", async (page
   await tap(page, page.locator("aside.mynotes button").filter({ hasText: "after one week" }));
   await page.locator(".popup .field").waitFor();
   await fits(".popup .field", "the highlight's note field");
+  // With a Question on it too, each label stands on the first line of its own field: they stood 7 pt above (month rehearsal, book M39).
+  if (await page.locator(".popup .highlight-fields label").count() < 2) await tap(page, page.locator(".popup").getByRole("button", { name: /^Question/ }));
+  await page.locator(".popup .highlight-fields label").nth(1).waitFor();
+  const off = await page.locator(".popup .highlight-fields label").evaluateAll((ls) => ls.map((l) => {
+    const middle = (e: Element) => { const s = getComputedStyle(e); return e.getBoundingClientRect().top + parseFloat(s.paddingTop) + parseFloat(s.borderTopWidth) + (parseFloat(s.lineHeight) || e.getBoundingClientRect().height) / 2; };
+    return Math.round((middle(l.querySelector("span")!) - middle(l.querySelector("textarea")!)) * 10) / 10;
+  }));
+  if (process.env.ORE_E2E_SHOT) await page.screenshot({ path: `${process.env.ORE_E2E_SHOT}.png` });
+  if (off.some((x) => Math.abs(x) > 2)) throw new Error(`the popup's labels stand off their fields' first lines: ${off.join(", ")} pt`);
   await page.touchscreen.tap(195, 120);
   await page.locator(".popup").waitFor({ state: "detached" });
   await tap(page, page.getByRole("button", { name: "Source actions" }));
@@ -954,7 +1007,9 @@ journey("phone: a PDF's own page opens from Source actions, turns, and Back retu
   }, async () => {
     await phoneSource(page, "Chapter 1");
     await tap(page, page.getByRole("button", { name: "Source actions" }));
-    await tap(page, page.locator(".action-sheet button").filter({ hasText: "Original page" }));
+    const row = page.locator(".action-sheet button").filter({ hasText: "Original page" });
+    if (!(await row.locator("svg").count())) throw new Error("Original page has no icon, unlike the rows around it"); // month rehearsal, science M11
+    await tap(page, row);
     await page.locator(".original canvas[data-page]").waitFor({ timeout: 15000 });
     const pager = page.locator(".original-pager span");
     const at = await pager.textContent();
@@ -1438,4 +1493,91 @@ journey("phone: a delayed skills list and a failed source list each keep their o
   }
   await page.reload();
   await sources.locator(".phone-sources li button").first().waitFor();
+}, "phone");
+
+journey("phone: a chapter's recall is saved with a calm word that feedback comes on the Mac, no failure and no Retry (month rehearsal)", async (page) => {
+  const { createItem, openLibrary, setNotes } = await import("../../../../packages/core/src/index");
+  const title = "A book for the phone";
+  await phoneWith(page, async () => {
+    const lib = openLibrary(PHONE_LIB);
+    const item = await createItem(lib, {
+      type: "markdown", title,
+      body: [1, 2].map((c) => `<!-- chapter ${c} -->\n\n## Part ${c}\n\n${Array.from({ length: 60 }, () => "Spacing practice over days beats one long night. ".repeat(6)).join("\n\n")}`).join("\n\n"),
+    });
+    await setNotes(lib, item.meta.id, Array.from({ length: 40 }, (_, i) => `Earlier line ${i + 1}.`).join("\n\n"));
+    return item.dir;
+  }, async () => {
+    await phoneSource(page, title);
+    await tap(page, page.getByRole("button", { name: /Recall this chapter/ }).first());
+    // The prompts stand above the keyboard, though a note of earlier chapters is longer than the screen (book M38).
+    const at = () => page.locator(".note-editor .ghost").evaluateAll((gs) => gs.map((g) => Math.round(g.getBoundingClientRect().bottom)));
+    await until("the prompts are in view above the keyboard", async () => { const y = await at(); return y.length === 3 && y.every((v) => v > 60 && v < 844 - 336); }).catch(async (e: Error) => { throw new Error(`${e.message}: ${await at()}`); });
+    await page.waitForTimeout(700); // and stay there: the note's own scroll is put back as it opens
+    if (process.env.ORE_E2E_SHOT) await page.screenshot({ path: `${process.env.ORE_E2E_SHOT}.png` });
+    if ((await at()).some((v) => v < 60 || v > 844 - 336)) throw new Error(`the prompts left the view: ${await at()}`);
+    await page.keyboard.type("Spacing beats cramming.");
+    const said = page.locator(".chapter-fb");
+    // Said only once it is saved: the line stood there while a save that failed was still on its way.
+    type W = { __ORE_FAIL: object; __said?: boolean };
+    await page.evaluate(() => {
+      (window as unknown as W).__ORE_FAIL = { recall: "The disk is full." };
+      new MutationObserver(() => { if (document.querySelector(".chapter-fb")) (window as unknown as W).__said = true; }).observe(document.body, { childList: true, subtree: true });
+    });
+    await tap(page, page.getByRole("button", { name: "Done", exact: true }));
+    await page.getByText("Recall not saved: The disk is full.").first().waitFor();
+    if (await page.evaluate(() => (window as unknown as W).__said)) throw new Error("it said the recall is saved, and it was not");
+    await page.evaluate(() => ((window as unknown as W).__ORE_FAIL = {}));
+    await tap(page, page.locator(".phone-back:visible").first());
+    await tap(page, page.getByRole("button", { name: /Recall this chapter/ }).first());
+    await page.locator(".note-editor .ghost").first().waitFor();
+    await page.keyboard.type("Recall beats rereading.");
+    await tap(page, page.getByRole("button", { name: "Done", exact: true }));
+    await said.getByText("Your recall is saved. Feedback comes when you open this on your Mac.").waitFor();
+    if (await said.getByRole("button", { name: "Retry" }).count()) throw new Error("Retry is offered where no AI runs");
+    // Left at its end and opened again, the foot never says "0% read" while the text comes (book M48).
+    await tap(page, page.locator(".phone-back:visible").first());
+    await page.locator(".phone-reader .reader-scroll").evaluate((e) => e.scrollTo(0, e.scrollHeight));
+    await page.waitForTimeout(600); // the place is saved a moment after the scroll ends
+    await tap(page, page.locator(".phone-source .phone-back"));
+    await page.evaluate(() => {
+      const w = window as unknown as { __read: string[] };
+      w.__read = [];
+      new MutationObserver(() => { const e = document.querySelector(".read-sections"), l = e?.tagName === "BUTTON" ? e.getAttribute("aria-label") : e?.textContent; if (l && w.__read.at(-1) !== l) w.__read.push(l); }).observe(document.body, { childList: true, subtree: true, attributes: true });
+    });
+    await phoneSource(page, title);
+    const read = await page.evaluate(() => (window as unknown as { __read: string[] }).__read);
+    if (!read.length || read.some((l) => /^\d% read/.test(l))) throw new Error(`the foot of a source left at its end said: ${read.join(" → ")}`);
+  });
+}, "phone");
+
+// Month rehearsal, 2026-12-25: a math book's sentence with one wide formula slid the whole page sideways (404 pt on 390),
+// and a comma after a formula began the next line.
+journey("phone: a wide formula in a sentence breaks or scrolls on its own, never the page, and keeps its comma", async (page) => {
+  const { createItem } = (await import(join(import.meta.dir, "../../../../packages/core/src/index.ts"))) as { createItem: (lib: { root: string }, d: object) => Promise<{ dir: string }> };
+  const series = "$${u=1+x+\\dfrac{x^{2}}{1 \\times 2}+\\dfrac{x^{3}}{1 \\times 2 \\times 3}+\\cdots}$$";
+  const fraction = "$$\\dfrac{\\text{Rate of change of } P \\text{ when } t \\text{ varies}}{\\text{Rate of change of } P \\text{ when } D \\text{ varies}}$$";
+  // The same formula after a longer and longer start, so in some of them the line ends at it.
+  const ends = Array.from({ length: 24 }, (_, i) => `W${"o".repeat(i + 1)}rds such as $$ax^4$$, and we go on.`).join("\n\n");
+  await phoneWith(page, async () => (await createItem({ root: PHONE_LIB }, { type: "article", title: "Formulas on the phone", body: `Take ${series}.\n\nThen ${fraction}, as before.\n\n${ends}` })).dir, async () => {
+    await phoneSource(page, "Formulas on the phone");
+    await page.locator(".phone-reader .katex").first().waitFor();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    if (process.env.ORE_E2E_SHOT) await page.screenshot({ path: `${process.env.ORE_E2E_SHOT}.phone.png` });
+    const wide = await page.locator(".phone-reader .reader-scroll").evaluate((e) => e.scrollWidth - e.clientWidth);
+    if (wide > 1) throw new Error(`the page runs ${wide}pt past the screen's edge`);
+    if (!(await page.locator(".phone-reader .math-fit").evaluateAll((els) => els.some((e) => e.scrollWidth > e.clientWidth + 1)))) throw new Error("the long fraction doesn't scroll on its own");
+    const fell = await page.locator(".phone-reader .doc p").evaluateAll((ps) => ps.flatMap((p) => {
+      const bases = p.querySelectorAll(".katex-base");
+      const words = document.createTreeWalker(p, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.parentElement!.closest(".katex") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+      while (words.nextNode()) {
+        if (!/^[,.]/.test(words.currentNode.nodeValue!)) continue;
+        const mark = document.createRange();
+        mark.setStart(words.currentNode, 0);
+        mark.setEnd(words.currentNode, 1);
+        if (mark.getBoundingClientRect().left < bases[bases.length - 1]!.getBoundingClientRect().left) return [p.textContent!.slice(0, 30)];
+      }
+      return [];
+    }));
+    if (fell.length) throw new Error(`the mark after the formula starts the next line in ${fell.length}: ${fell[0]}`);
+  });
 }, "phone");

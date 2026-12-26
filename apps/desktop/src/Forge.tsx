@@ -12,6 +12,7 @@ import { Mole } from "./Mole";
 import { change, valueChange, type Change } from "./change";
 import { ore, opt, removeEntry, rereadLocal, PHONE, type CardFull, type SavedTry, type Skill, type Try, type TryList } from "./ore";
 import { useLate, Working } from "./Working";
+import { spokenPassage } from "./math-md";
 import { passageText } from "./text";
 import { ExerciseText, Formulas } from "./ExerciseText";
 import { errorText, kept, useFocusWhileMounted, useLibraryChanges, wakeOnLanding, type Notify } from "./util";
@@ -23,8 +24,10 @@ import { errorText, kept, useFocusWhileMounted, useLibraryChanges, wakeOnLanding
 /** Where the skill page is: itself, its Forge, or one try's page. */
 export type Sub = null | "forge" | `try:${string}`;
 
-/** A try in a line: what he'll do, else the passage he marked. */
-export const tryLabel = (t: Try): string => t.note || passageText(t.exact);
+/** A try in a line: what he'll do, else the passage he marked, its formulas drawn. */
+export const TryLine = ({ t }: { t: Try }) => <>{t.note || <Formulas text={passageText(t.exact, true)} />}</>;
+/** The same where it is said and not drawn (a button's name). */
+export const tryLabel = (t: Try): string => t.note || spokenPassage(t.exact);
 /** Times he has used it: the rounds he closed, and the last one once it is his. */
 export const usesOf = (t: Try): number => (t.uses?.length ?? 0) + (t.status === "done" ? 1 : 0);
 /** Uses before "It's mine" is offered: this one would be the third. */
@@ -197,7 +200,7 @@ export function useTries(skill: string, notify: Notify, openId?: string) {
     ts, open, error, retrying, retry: () => reload(true),
     pick: (t: Try) => {
       let undo = "";
-      return step("Trying this now", async () => {
+      return step(ts?.some((x) => x.active) ? "Trying this now. The one before is back in Waiting" : "Trying this now", async () => {
         undo = (await ore<SavedTry>("try", t.id, "--pick")).undoPick ?? "";
       }, () => ore("try", t.id, opt("undo-pick", undo)).catch(e => {
         // A later pick cannot be undone by this step. A failed read or save can be retried.
@@ -374,7 +377,7 @@ export function TryingNow({ tries, onSub, head }: { tries: Tries; onSub: (s: Sub
           </Hint>
           <Hint text="Open its plan">
             <button className="try-line" data-find="" onClick={() => onSub(`try:${now.id}`)}>
-              <span className="try-do">{tryLabel(now)}</span>
+              <span className="try-do"><TryLine t={now} /></span>
               {now.when && <span className="try-when">{now.when}</span>}
             </button>
           </Hint>
@@ -389,7 +392,7 @@ export function TryingNow({ tries, onSub, head }: { tries: Tries; onSub: (s: Sub
       {waiting.length > 0 && (
         <div className="try-stones">
           {waiting.slice(0, 8).map((t) => (
-            <Hint key={t.id} text={`Waiting: ${tryLabel(t)}`}>
+            <Hint key={t.id} text={<>Waiting: <TryLine t={t} /></>}>
               <button className="try-stone" aria-label={`Waiting: ${tryLabel(t)}`} onClick={() => onSub(`try:${t.id}`)}><Stone waiting /></button>
             </Hint>
           ))}
@@ -407,7 +410,7 @@ export function Tools({ tries, onSub }: { tries: Tries; onSub: (s: Sub) => void 
   return (
     <span className="tools">
       {mine.slice(0, 8).map((t) => (
-        <Hint key={t.id} text={`Yours: ${tryLabel(t)}`}>
+        <Hint key={t.id} text={<>Yours: <TryLine t={t} /></>}>
           <button className="tool-btn" aria-label={`Yours: ${tryLabel(t)}`} onClick={() => onSub(`try:${t.id}`)}><Pick fresh={fresh.has(t.id)} /></button>
         </Hint>
       ))}
@@ -462,7 +465,7 @@ export function Forge({ skill, tries, onSub }: { skill: Skill; tries: Tries; onS
         <div className="forge-row" data-state={t.status === "done" ? "mine" : t.active ? "now" : "waiting"}>
           <button className="forge-open" data-find="" onClick={open} onKeyDown={moveRow}>
             {t.status === "done" ? <Pick /> : <Stone uses={usesOf(t)} waiting={!t.active} />}
-            <span className="try-do">{tryLabel(t)}</span>
+            <span className="try-do"><TryLine t={t} /></span>
             {t.when && <span className="try-when">{t.when}</span>}
           </button>
           {t.status === "open" && !t.active && <button className="settings-btn forge-pick" onClick={() => void tries.pick(t)}>Try this now</button>}
@@ -683,7 +686,7 @@ export function TryPage({ skill, t, tries, onSub, onPassage, onReview }: { skill
       ) : (
       <div className="try-cols">
         <div className="try-main" ref={main}>
-          <h1 className="try-title">{tryLabel(t)}</h1>
+          <h1 className="try-title"><TryLine t={t} /></h1>
           <Path t={t} fresh={forged} />
           {!mine && !did && (
             <Hint text="Practice from memory before you try this for real">
@@ -747,6 +750,7 @@ export function TryPage({ skill, t, tries, onSub, onPassage, onReview }: { skill
             <Hint text="Open this passage">
               <button className="try-passage" data-find="" onClick={() => onPassage(t)}>
                 <span className="exact">“<Formulas text={passageText(t.exact, true)} />”</span>
+                {t.passage_note && <span className="try-note">{t.passage_note}</span>}
                 <small>{t.item_title}{t.section && t.section !== t.item_title ? ` › ${t.section}` : ""}</small>
               </button>
             </Hint>

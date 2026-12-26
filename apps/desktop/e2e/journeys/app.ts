@@ -1149,8 +1149,15 @@ journey("⌘K: a match in a source's text opens it at the passage the result sho
   await page.keyboard.press("Escape");
   // Two words far apart in one sentence, the first of them also earlier in the source: Find starts in the result's sentence.
   await page.keyboard.press("Meta+k");
-  await page.keyboard.type("retrieval gains");
-  await page.locator("[cmdk-item]").filter({ hasText: "produces larger" }).first().click();
+  await page.keyboard.type("retrieval");
+  await page.locator("[cmdk-item]").filter({ hasText: TESTING }).last().hover();
+  await page.locator(".palette-preview .preview-text").waitFor();
+  await page.keyboard.type(" gains");
+  const match = page.locator("[cmdk-item]").filter({ hasText: "produces larger" }).first();
+  await match.hover();
+  // The preview under the list is the paragraph the match is in, not the source's opening.
+  await page.locator(".palette-preview .preview-text").filter({ hasText: "produces larger" }).waitFor();
+  await match.click();
   await until("Find starts past the first match", async () => {
     const m = ((await count.textContent().catch(() => "")) ?? "").match(/^(\d+)\/(\d+)$/);
     return !!m && +m[1]! > 1;

@@ -16,6 +16,7 @@ import { paths, type Library } from "../library.ts";
 import { withLock } from "../lock.ts";
 import { pendingNotes } from "../notes.ts";
 import { cardPriority, loadSkills, matchSkill } from "../skills.ts";
+import { passagesIn, passageText } from "../text-map.ts";
 import { ensureTopic, listTopics } from "../topics.ts";
 import { addUsage, runAgent, type Usage } from "./adapter.ts";
 import { anchorEvidence, finishScope, prequestionEvidence } from "./check.ts";
@@ -86,7 +87,7 @@ function stillAsSent(then: Annotation, now: Annotation): boolean {
 // the plan has not weighed yet, once the source is finished or, while he is still reading it, rested
 // (D180). They are signals: the plan groups them into ideas, so one card can come from several and most
 // plain ones get none.
-export function pendingHighlights(item: Item, cards: Card[], now = new Date()): Annotation[] {
+export function pendingHighlights(item: Pick<Item, "meta" | "dir">, cards: Card[], now = new Date()): Annotation[] {
   const drafted = new Set(cards.flatMap((c) => [c.meta.annotation, ...(c.meta.also ?? [])]).filter(Boolean));
   const planned = new Set(item.meta.planned ?? []);
   const anns = readAnnotations(item);
@@ -116,12 +117,12 @@ function openQuestions(lib: Library, item: Item) {
   return qs
     .filter((q) => q.status === "open" && q.item !== item.meta.id)
     .slice(0, 30)
-    .map((q) => ({ id: q.id, question: q.note ?? q.exact, passage: q.note ? q.exact : null }));
+    .map((q) => ({ id: q.id, question: q.note ?? passageText(q.exact), passage: q.note ? passageText(q.exact) : null }));
 }
 
 // Prequestions (1-based) of a finished item that have no review item yet (D19).
 // Never before the finish: until then they are still being answered.
-export function pendingPrequestions(item: Item, cards: Card[]): { n: number; q: string }[] {
+export function pendingPrequestions(item: Pick<Item, "meta">, cards: Card[]): { n: number; q: string }[] {
   if (item.meta.status !== "done") return [];
   const drafted = new Set(cards.filter((c) => c.meta.item === item.meta.id && c.meta.from === "prequestion").map((c) => c.meta.prequestion));
   // A prequestion left out of a partway finish (D100) gets no card.
@@ -135,11 +136,12 @@ function needsQuestions({ meta }: Item): boolean {
     && meta.prequestions.every((p) => !p.skipped && placeholder(p.q)));
 }
 
-// Also true when the source note changed since the last enrich drafted from it,
-// or a finished item has prequestions without a review item.
-export function needsEnrich(item: Item, cards: Card[], now = new Date()): boolean {
-  return needsQuestions(item) || pendingHighlights(item, cards, now).length > 0 || pendingNotes(item) !== null || pendingPrequestions(item, cards).length > 0;
+/** A highlight, a source note changed since the last enrich drafted from it, or a finished item's prequestion
+ *  has no review item yet. */
+export function needsExercises(item: Pick<Item, "meta" | "dir">, cards: Card[], now = new Date()): boolean {
+  return pendingHighlights(item, cards, now).length > 0 || pendingNotes(item) !== null || pendingPrequestions(item, cards).length > 0;
 }
+export const needsEnrich = (item: Item, cards: Card[], now = new Date()): boolean => needsQuestions(item) || needsExercises(item, cards, now);
 
 export interface EnrichResult {
   item: string;
@@ -228,6 +230,7 @@ async function secondLook(lib: Library, item: Item, written: Draft[], pending: A
   const looked = written.filter((d) => !d.from_notes && !of(d).some((a) => a.point || a.intent === "question" || a.intent === "apply"));
   if (!looked.length) return { drafts: written };
   try {
+    const read = passagesIn(item.body);
     const { data, ai, usage } = await runAgent(lib, {
       prompt: "enrich-check",
       cwd: lib.root,
@@ -235,7 +238,7 @@ async function secondLook(lib: Library, item: Item, written: Draft[], pending: A
       schema: SecondLook,
       input: {
         title: item.meta.title, author: item.meta.author, ...told,
-        drafts: looked.map((d, i) => ({ n: i + 1, kind: d.kind, question: d.question, answer: d.answer, rubric: d.rubric, highlights: of(d).map((a) => ({ text: a.exact, key_point: a.intent === "card" })) })),
+        drafts: looked.map((d, i) => ({ n: i + 1, kind: d.kind, question: d.question, answer: d.answer, rubric: d.rubric, highlights: of(d).map((a) => ({ text: read(a.exact, a.start), key_point: a.intent === "card" })) })),
       },
       check: (d) => (d.drafts.length === looked.length && d.drafts.every((x, i) => x.n === i + 1) ? null : `one entry per draft, in order: n from 1 to ${looked.length}`),
     });
@@ -276,6 +279,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
   const questions = needsQuestions(item) ? openQuestions(lib, item) : [];
   const questionIds = new Set(questions.map((q) => q.id));
   const told = { scope: finishScope(item), skill_cards: skillCards(allCards, item) };
+  const read = passagesIn(item.body);
   const { data, ai, usage } = await runAgent(lib, {
     prompt: "enrich",
     cwd: lib.root,
@@ -290,7 +294,8 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
         annotation: a.id,
         intent: a.intent === "card" ? "key_point" : a.intent === "keep" ? "highlight" : a.intent,
         note: a.note ?? null,
-        text: a.exact,
+        // As he read it; the context keeps the file's own characters, to find it there.
+        text: read(a.exact, a.start),
         context: `${a.prefix}[[${a.exact}]]${a.suffix}`,
         answer: a.intent === "question" ? (a.answers ?? []).map((c) => c.text).join("\n") : null,
         point: a.point ?? false,

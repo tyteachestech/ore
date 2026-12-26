@@ -78,7 +78,7 @@ describe.each([
       for (let n = 0; queue.length && n < budget; n++) {
         const e = queue[0]!;
         // Only what is due, new or owed a retry is asked.
-        expect(e.relearn || !e.due || new Date(e.due) <= now).toBe(true);
+        expect(e.relearn || !e.due || localDay(e.due) <= localDay(now)).toBe(true);
         const recall = e.due ? e.retrievability : 0.7;
         const rating = rnd() < recall ? (rnd() < 0.1 ? 4 : rnd() < 0.15 ? 2 : 3) : 1;
         now = new Date(now.getTime() + 20_000 + Math.floor(rnd() * 600_000)); // up to ten minutes on one: a session can cross a midnight

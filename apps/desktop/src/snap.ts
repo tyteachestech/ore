@@ -158,3 +158,32 @@ export function paragraphRange(node: Node): Range | null {
     }
   return trimmed(at, text, 0, z);
 }
+
+/** A transcript paragraph's time, as an article's text holds it (a talk's page, no player). */
+const STAMP = /^\s*\[(?:\d+:)?\d+:\d{2}\]\s*/;
+
+/** A highlight's range without a transcript's time: a start in the time a paragraph opens with goes on to its first
+ *  word, an end in one goes back before the paragraph. The time is never part of what was said. */
+export function pastStamp(r: Range): Range {
+  const out = r.cloneRange();
+  // Where a text point stands in its block's opening time, if it does: the block, and its first words after it.
+  const inStamp = (node: Node | null | undefined, offset: number) => {
+    const block = node?.nodeType === Node.TEXT_NODE && node.parentElement?.closest(BLOCK);
+    if (!block) return null;
+    const { text, at } = blockText(node as Text);
+    // The player's own time (.ts) reads as spaces here, and holds no point of the text.
+    const end = STAMP.exec(text)?.[0].length ?? (block.querySelector(":scope > .ts") ? text.search(/\S|$/) : 0);
+    const from = at.get(node as Text) ?? (node!.parentElement!.closest(".ts") ? 0 : end);
+    return from + offset < end ? { block, words: pointAt(at, end, "start") } : null;
+  };
+  let first: Node | null = r.startContainer;
+  if (first.nodeType !== Node.TEXT_NODE) {
+    const child = first.childNodes[r.startOffset];
+    first = child?.nodeType === Node.TEXT_NODE ? child : child ? document.createTreeWalker(child, NodeFilter.SHOW_TEXT).nextNode() : null;
+  }
+  const start = inStamp(first, first === r.startContainer ? r.startOffset : 0);
+  const end = inStamp(r.endContainer, r.endOffset);
+  if (start?.words) out.setStart(...start.words);
+  if (end) out.setEnd(end.block, 0);
+  return out;
+}

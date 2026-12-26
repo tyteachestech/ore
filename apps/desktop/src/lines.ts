@@ -1,4 +1,4 @@
-import { lessonsOf, nextLesson, type Item, type Tab } from "./ore";
+import { inListOrder, inTab, lessonsOf, nextLesson, type Item, type Tab } from "./ore";
 import type { Filter } from "./filters";
 
 /** A line of a source list: a source, or a course (D79) standing for its lessons, listed under it when open. */
@@ -39,4 +39,10 @@ export function courseGroups(items: Item[], rows: Item[], status: Tab, filters: 
     out.push([head]);
   }
   return out;
+}
+
+/** One tab of `list` as the iPhone lists it, in the list's order. Ordered after the filter, as on the Mac: a finished
+ *  lesson had taken the place its course's open lesson was touched in, and the course sank down To read. */
+export function linesOf(list: Item[], status: "toread" | "done", filters: Filter[] = []): Line[] {
+  return courseGroups(list, inListOrder(list.filter((i) => inTab(i.status, status))), status, filters).flat();
 }
