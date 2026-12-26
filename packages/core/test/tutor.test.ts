@@ -264,7 +264,7 @@ describe("tutor: replies", () => {
     const { lib, a } = await library();
     fakeClaude([{ reply: "It drops back to box one [1].", citations: [{ passage: "P2", quote: "A card you miss goes back to the first box." }], general: false, hint: false, steps: [], exercise: null, card: null }]);
     const r = await tutor(lib, "what happens to a card I miss?", { item: a.meta.id });
-    expect(r.ai).toEqual({ vendor: "claude", model: "claude-fake-1", prompt_version: "tutor@24" });
+    expect(r.ai).toEqual({ vendor: "claude", model: "claude-fake-1", prompt_version: "tutor@25" });
     expect(r.general).toBe(false);
     const c = r.citations[0] as Citation;
     expect(c).toMatchObject({ n: 1, item: a.meta.id, heading: "The Leitner system" });
@@ -352,6 +352,14 @@ describe("tutor: replies", () => {
     const { readingOf } = await import("../src/ai/tutor.ts");
     const long = await createItem(lib, { type: "article", title: "Shell", body: `# Shell\n\n\`\`\`sh\n# install deps\nmake\n\`\`\`\n\n## Pipes\n\n${"word ".repeat(15_100)}` });
     expect(readingOf(lib, long.meta.id).outline).toEqual(["Shell", "Pipes"]);
+  });
+
+  test("a long book's outline goes to its last chapter; one longer still says how many headings it leaves out", async () => {
+    const lib = await tempLibrary();
+    const { readingOf } = await import("../src/ai/tutor.ts");
+    const book = async (n: number) => (await createItem(lib, { type: "epub", title: `Book ${n}`, body: Array.from({ length: n }, (_, i) => `## Part ${i + 1}\n\n${"word ".repeat(100)}`).join("\n\n") })).meta.id;
+    expect(readingOf(lib, await book(158)).outline!.at(-1)).toBe("Part 158");
+    expect(readingOf(lib, await book(230)).outline!.slice(-2)).toEqual(["Part 200", "(30 more headings, not listed)"]);
   });
 
   test("a marker with no citation still goes back once to fix", async () => {
@@ -562,7 +570,7 @@ describe("tutor: replies", () => {
     await expect(tutor(lib, "and then?", { item: a.meta.id })).rejects.toThrow("invalid tutor output twice");
     const lines = readFileSync(join(lib.root, ".ore/logs/tutor.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
     expect(lines).toHaveLength(2);
-    expect(lines[0]).toMatchObject({ runs: 2, searched: false, moved: 1, dropped: 0, model: "claude-fake-1", prompt: "tutor@24" });
+    expect(lines[0]).toMatchObject({ runs: 2, searched: false, moved: 1, dropped: 0, model: "claude-fake-1", prompt: "tutor@25" });
     expect(lines[0].ms).toBeGreaterThanOrEqual(0);
     expect(Date.parse(lines[0].ts)).not.toBeNaN();
     expect(lines[1].error).toContain("invalid tutor output twice");

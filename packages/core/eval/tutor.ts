@@ -87,12 +87,16 @@ export interface Reply { reply: string; hint: boolean; exercise: boolean; card?:
 // cards (D21). A fraction from the material ("about 1/4 is left") is not one.
 const SCORE = /\b\d+\s*(?:\/|out of)\s*(?:5|10|100)\b(?!\s*%)|\b(?:you )?scored?\b|\bgrade (?:of|is|:)|\brat(?:e|ing) (?:it|this|your answer)\b|\b[A-F][+-](?=\s|$)/i;
 
+// "It's [1], so 45% means…": the words are only in the source pill, and the sentence says nothing without them.
+const WORDLESS = /\b(?:the|an?|it['’]s|only|(?<!as (?:it|they) )(?:is|are|was|were)) \[\d+\]/i;
+
 /** The earlier turns as he saw them: a committed exercise card (D158) is hidden from him, so from the judge too. */
 const shown = (earlier: { message: string; reply: string }[]) => earlier.map(({ message, reply }) => ({ message, reply }));
 
 /** The checks a reply fails, by name; none means it passed. */
 export function failures(e: z.infer<typeof Expect>, r: Reply): string[] {
   const out: string[] = [];
+  if (WORDLESS.test(r.reply.replace(/`[^`]*`/g, ""))) out.push("a marker in place of words");
   if (e.hint !== undefined && r.hint !== e.hint) out.push(e.hint ? "not a hint" : "a hint");
   for (const p of e.gives ?? []) if (!new RegExp(p, "i").test(r.reply)) out.push(`no /${p}/`);
   for (const p of e.withholds ?? []) if (new RegExp(p, "i").test(r.reply)) out.push(`gave /${p}/`);

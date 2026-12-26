@@ -36,6 +36,12 @@ describe("tutor pedagogy eval", () => {
     expect(failures(e, reply({ hint: false, searched: true }))).toEqual(["not a hint", "searched the web"]);
   });
 
+  test("a reply whose marker stands where its words belong fails, whatever the case checks", () => {
+    for (const said of ["It's [1], so 45% means a bit under half.", "It is wide because only [2] fed that number.", "The authors note the results were [3]."])
+      expect(failures({}, reply({ reply: said }))).toEqual(["a marker in place of words"]);
+    expect(failures({}, reply({ reply: "It's the share of the spread that is real [1]. Only ten studies fed it [2], the outer one stays as it was [1], and `the [3]` is code." }))).toEqual([]);
+  });
+
   test("a worked answer is checked with its steps, where Show me puts the answer (D142)", () => {
     const show = loadTutorCases().find((c) => c.id === "flashcard-show-me")!.expect;
     const said = withSteps({ reply: "Here's how it works.", steps: ["A card you miss drops a box.", "It goes back to the first box [1]."] });

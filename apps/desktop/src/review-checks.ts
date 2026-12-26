@@ -49,12 +49,15 @@ export function reviewChecks(reading: (busy: boolean) => void, limit = 12_000) {
     return { retry, read, fresh };
   }
 
+  /** Whether a grade marks the key points he was shown: another device may have changed them meanwhile. */
+  const fits = (grade: Grade, points: number) => Array.isArray(grade.covered) && grade.covered.length === points && grade.covered.every((m) => typeof m === "boolean");
+
   async function explain(points: number, check: () => Promise<Grade>) {
     const at = ++grading;
     try {
       const grade = await check();
       if (at !== grading) return;
-      if (!Array.isArray(grade.covered) || grade.covered.length !== points || grade.covered.some((m) => typeof m !== "boolean"))
+      if (!fits(grade, points))
         return { error: "Couldn’t check this one: the marks didn’t match the key points." };
       return { grade };
     } catch (e) {
@@ -65,7 +68,7 @@ export function reviewChecks(reading: (busy: boolean) => void, limit = 12_000) {
   }
 
   return {
-    fact, explain, cancelFact,
+    fact, explain, fits, cancelFact,
     get firstTry() { return firstTry; },
     get turn() { return turn; },
     restore(typed: string) { firstTry = typed; },

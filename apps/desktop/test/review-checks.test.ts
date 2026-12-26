@@ -95,6 +95,8 @@ test("Explain accepts only the latest grade for exactly the current key points",
   prior.reply(grade(4, [true, true]));
   expect(await first).toBeUndefined();
   expect(await checks.explain(2, async () => grade(4, [true]))).toMatchObject({ error: expect.stringContaining("key points") });
+  // Nor is such a grade added to a rating given before it came (F2306).
+  expect([checks.fits(grade(4, [true]), 2), checks.fits(grade(4, [true, false]), 2)]).toEqual([false, true]);
   const pending = waiting();
   const earlier = checks.explain(2, pending.check);
   checks.reset();

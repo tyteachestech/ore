@@ -239,3 +239,28 @@ test("a try from a passage with a formula shows it drawn, and says it in words, 
   const src = new URL("../src/", import.meta.url).pathname;
   for (const f of new Bun.Glob("**/*.tsx").scanSync(src)) expect((await Bun.file(src + f).text()).includes(">{tryLabel("), f).toBe(false);
 });
+
+test("asked again about a try he wrote up, he sees what he wrote and can end it with It's mine", async () => {
+  const { Did } = await import("../src/Forge");
+  const at = document.createElement("div");
+  document.body.append(at);
+  const root = createRoot(at);
+  const saved: [string, boolean][] = [];
+  const show = (uses: { ts: string; plan?: string; reflection?: string }[], skip?: string) =>
+    act(async () => root.render(<TooltipProvider><Did key={`${uses.length} ${skip}`} t={{ id: "t", status: "open", uses } as never} skip={skip} onSave={async (...a) => (saved.push(a), true)} onClose={() => {}} /></TooltipProvider>));
+  const mine = () => [...at.querySelectorAll("button")].find((b) => b.textContent === "It’s mine");
+  const used = [{ ts: "2026-12-01", reflection: "Asked my sister first; it went well." }, { ts: "2026-12-05" }];
+  await show(used, "Not yet");
+  expect(at.textContent).toContain("Asked my sister first; it went well.");
+  await act(async () => mine()!.click());
+  expect(saved).toEqual([["", true]]);
+  // The first time it is asked there is nothing to show; the try's own page lists its uses, and offers it from the third.
+  await show([], "Not yet");
+  expect(at.querySelector(".try-last")).toBeNull();
+  expect(mine()).toBeDefined();
+  await show(used.slice(0, 1));
+  expect(at.querySelector(".try-last")).toBeNull();
+  expect(mine()).toBeUndefined();
+  await act(async () => root.unmount());
+  at.remove();
+});

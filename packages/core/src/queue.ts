@@ -28,8 +28,12 @@ function compare(a: QueueEntry, b: QueueEntry): number {
   return score(b) - score(a) || a.priority.localeCompare(b.priority) || (a.due ?? "").localeCompare(b.due ?? "") || a.id.localeCompare(b.id);
 }
 
-// A unit is served as one block: all concepts of a topic (confusables
-// adjacent), all definitions from one source item, or a single item.
+/** How many concepts of a topic come side by side before another topic's turn. For now: three, enough to tell
+ *  confusables apart (D24). All of them at once made a session after days away one paper long. */
+const SIDE_BY_SIDE = 3;
+
+// What a block is made of: concepts of a topic (confusables adjacent, three
+// at a time), all definitions from one source item, or a single item.
 function blockKey(e: QueueEntry): string | undefined {
   if (e.content_type === "definition") return `def:${e.item}`;
   if (e.content_type === "concept") return `concept:${primaryTopic(e)}`;
@@ -43,8 +47,11 @@ function orderGroup(entries: QueueEntry[]): QueueEntry[] {
     if (u) u.push(e);
     else units.set(k, [e]);
   }
-  for (const unit of units.values()) if (unit.length > 1) unit.sort(compare);
-  const sortedUnits = [...units.values()].sort((a, b) => compare(a[0]!, b[0]!));
+  const sortedUnits = [...units.values()].flatMap((unit) => {
+    unit.sort(compare);
+    const size = unit[0]!.content_type === "concept" ? SIDE_BY_SIDE : unit.length;
+    return Array.from({ length: Math.ceil(unit.length / size) }, (_, i) => unit.slice(i * size, (i + 1) * size));
+  }).sort((a, b) => compare(a[0]!, b[0]!));
 
   // Round-robin over topics: each turn serves the next unit of each topic.
   const byTopic = new Map<string, QueueEntry[][]>();
@@ -112,9 +119,31 @@ export function winFirst(ordered: QueueEntry[]): QueueEntry[] {
     if (e.retrievability > ordered[best]!.retrievability) best = i;
   });
   if (!best) return ordered;
-  const win = ordered[best]!;
-  const rest = ordered.filter((e) => e !== win);
-  return [win, ...rest.filter((e) => sameBlock(e, win)), ...rest.filter((e) => !sameBlock(e, win))];
+  let from = best, to = best + 1;
+  while (sameBlock(ordered[from - 1], ordered[best])) from--;
+  while (sameBlock(ordered[best], ordered[to])) to++;
+  // Of a topic's concepts with nothing left between them, its own three.
+  if (ordered[best]!.content_type === "concept") {
+    from = best - ((best - from) % SIDE_BY_SIDE);
+    to = Math.min(from + SIDE_BY_SIDE, to);
+  }
+  // The same topic's block that opened the session takes the place this one leaves, so the two never run on.
+  let lead = 0;
+  while (lead < from && sameBlock(ordered[lead], ordered[best])) lead++;
+  const block = [...ordered.slice(from, best), ...ordered.slice(best + 1, to)];
+  const before = [...ordered.slice(lead, from), ...ordered.slice(0, lead)];
+  // Two blocks of one topic it stood between don't run on either: the rest of its block stays there, and with none, the
+  // next other exercises come between. When nothing else is left, they do.
+  const parts = sameBlock(before.at(-1), ordered[to]) && !sameBlock(ordered[best], ordered[to]);
+  const out = parts ? [ordered[best]!, ...before, ...block] : [ordered[best]!, ...block, ...before];
+  const held: QueueEntry[][] = [];
+  for (let i = to, end = to; i < ordered.length; i = end) {
+    while (++end < ordered.length && sameBlock(ordered[i], ordered[end]));
+    const run = ordered.slice(i, end);
+    if (sameBlock(out.at(-1), run[0])) held.push(run);
+    else out.push(...run, ...(held.shift() ?? []));
+  }
+  return [...out, ...held.flat()];
 }
 
 /** Below this chance of recall an exercise is a likely miss. For now: a coin flip. */
@@ -133,8 +162,9 @@ const MISS_RUN = 2;
 export function pace(ordered: QueueEntry[], already = 0): QueueEntry[] {
   const single = ordered.map((e, i) => !sameBlock(ordered[i - 1], e) && !sameBlock(e, ordered[i + 1]));
   const miss = (e: QueueEntry) => e.retrievability < LIKELY_MISS;
-  // The likely recalls that may move, in queue order: `win` walks them once, so the whole pass is linear.
-  const wins = ordered.flatMap((e, i) => (single[i] && !miss(e) ? [i] : []));
+  // The likely recalls that may move, in queue order: `win` walks them once, so the whole pass is linear. One that
+  // keeps two blocks of a topic apart stays.
+  const wins = ordered.flatMap((e, i) => (single[i] && !miss(e) && !sameBlock(ordered[i - 1], ordered[i + 1]) ? [i] : []));
   const taken = new Set<number>();
   const out: QueueEntry[] = [];
   let run = already, win = 0;

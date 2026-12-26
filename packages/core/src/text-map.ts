@@ -34,7 +34,8 @@ const DEFINITION = new RegExp(String.raw`^ {0,3}\[(${LABEL})\]:[ \t]*(?:<[^<>\n]
 const mark = (c: string) => String.raw`${c}(?<=(?<!\\)(?:\\\\)*${c})`;
 const FULL_REF = new RegExp(String.raw`${mark("\\[")}(${LABEL})\]\[(${LABEL})\]`, "g");
 const REFERENCE = new RegExp(String.raw`${mark("&")}(?:#\d{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});`, "g");
-const FOOTNOTE_REF = /\[\^[^\]\s]+\]/g;
+/** A footnote's mark, also one the passage's end cuts through. */
+const FOOTNOTE_REF = new RegExp(String.raw`${mark("\\[")}\^[^\]\s]+(?:\]|$)`, "g");
 const WORD = /[\p{L}\p{N}]/u;
 const SPACE = /\s/;
 
@@ -267,7 +268,7 @@ export function passageText(md: string, drawn = false): string {
 }
 
 /** A line that is one link and nothing else, in a list or not. */
-const LINK_LINE = /^\s*(?:(?:[-*+]|\d+[.)])\s+)?\[(?:[^\]\n]|\](?!\())*\]\(\S+(?:\s+"[^"]*")?\)\s*$/;
+export const LINK_LINE = /^\s*(?:(?:[-*+]|\d+[.)])\s+)?\[(?:[^\]\n]|\](?!\())*\]\(\S+(?:\s+"[^"]*")?\)\s*$/;
 /** What starts a new part: a heading, or a book's next chapter. */
 const HEADING = /^(?:#{1,6}\s|\*\*[^*]+\*\*\s*$|<!-- chapter \d+ -->)/;
 /** What heads the end of a paper or a wiki page: kept for the record, not read. */
@@ -310,14 +311,16 @@ export function passagesIn(body: string, drawn = false) {
     const key = start + ":" + md;
     let text = cache.get(key);
     if (text === undefined) {
-      const context = start !== undefined && start >= 0 && body.startsWith(md, start) ? (code ??= codeOf(body)).subarray(start, start + md.length) : undefined;
-      cache.set(key, text = readPassage(md, drawn, context));
+      const here = start !== undefined && start >= 0 && body.startsWith(md, start);
+      const end = here ? start + md.length : 0;
+      cache.set(key, text = readPassage(md, drawn, here ? (code ??= codeOf(body)).subarray(start, end) : undefined, here ? body.slice(end, end + 40) : ""));
     }
     return text;
   };
 }
 
-function readPassage(md: string, drawn: boolean, context?: Uint8Array): string {
+/** `next`: what the body goes on with after the passage. */
+function readPassage(md: string, drawn: boolean, context?: Uint8Array, next = ""): string {
   const { code, mask, sub, math } = shown(md, context);
   // Cut from the body, a passage has no definitions: `[text][label]` shows its text alone, and a
   // footnote mark (a raised number on the page) goes; a note's own "[^3]:" shows its number.
@@ -328,6 +331,7 @@ function readPassage(md: string, drawn: boolean, context?: Uint8Array): string {
   for (const m of md.matchAll(FOOTNOTE_REF)) {
     if (code[m.index] === 1 || mask[m.index]) continue;
     const end = m.index + m[0].length;
+    if (md[end - 1] !== "]" && !/^[^\]\s]*\]/.test(next)) continue;
     if (md[end] === ":") {
       mask.fill(1, m.index, m.index + 2);
       mask[end - 1] = 1;

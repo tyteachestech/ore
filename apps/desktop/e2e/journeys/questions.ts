@@ -2,10 +2,20 @@ import { matchQuestion, openLibrary } from "../../../../packages/core/src/index"
 import { BRIDGE, failNext, FIXTURES, hold, isHeld, journey, LIB, loaded, openSource, ore, select, settled, TESTING, unhold, until } from "../harness";
 
 journey("skill page Questions: each row is one Tab stop then its ⋯, and ↑ ↓ move between rows", async (page) => {
+  // Trying now, above Questions, grows a line when his tries land. A press on + begun before that ended 19 px above
+  // the button, so no click came and no field: + is there to press only once it stays put (F2258, F2262).
+  await hold(page, "tries");
+  // Its first second, however slow this machine is.
+  await page.addStyleTag({ content: ".skill-rail-lists > * { animation-play-state: paused !important }" });
   await page.getByRole("button", { name: /^Learning/ }).first().click();
-  // Once the page has what it asked for: Trying now, above Questions, grows a line when his tries land, and a press
-  // on + that began before it was let go 19 px above the button, so no click came and no field (F2258).
+  await until("his tries are asked for", () => isHeld(page, "tries"));
+  const add = page.locator(".skill-rail button[aria-label='Add a question']");
+  await add.waitFor({ state: "attached" });
+  const early = (await add.isVisible()) ? (await add.boundingBox())!.y : null;
+  await unhold(page, "tries");
   await loaded(page);
+  const y = (await add.boundingBox())!.y;
+  if (early !== null && early !== y) throw new Error(`Add a question moved ${y - early} px when his tries landed`);
   for (const q of ["Does spacing help with skills, not just facts?", "How long should a quiz gap be?"]) {
     await page.getByRole("button", { name: "Add a question" }).first().click();
     await page.getByLabel("New question").fill(q);

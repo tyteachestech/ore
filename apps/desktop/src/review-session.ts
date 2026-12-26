@@ -33,6 +33,8 @@ export type Answer = {
   conf?: number;
   answer: string;
   grade: Grade | null;
+  /** The check still out as he rated: its grade is added to the rating once it lands (F2306). */
+  late?: Promise<Grade | null> | null;
   inHead: boolean;
   /** Hints he took before answering (D358); 0 for none. */
   cued?: number;
@@ -74,6 +76,9 @@ export const pickArgs = (pick: string[] | null, source?: string) => [...(pick ??
 
 /** The command a review opens with. */
 export const openingArgs = (pick: string[], quick = false) => ["due", "--review", ...(quick ? [] : ["--start"]), "--with-today", "--with-first", ...pick];
+
+/** The AI's rating goes with its stamp or not at all (D21; the CLI refuses one without the other). */
+const gradeArgs = (g: Grade | null | undefined) => (g?.ai ? [opt("ai-rating", String(g.rating)), opt("ai-by", `${g.ai.vendor} ${g.ai.model} ${g.ai.prompt_version}`)] : []);
 
 /** The remixed version shown, for the CLI calls that act on it (D66). */
 export const variantOpt = (c: CardFull) => (c.variant ? [opt("variant", c.variant)] : []);
@@ -616,8 +621,7 @@ export class ReviewSession<S> {
         opt("rating", String(rating)),
         ...(a.conf ? [opt("confidence", String(a.conf))] : []),
         ...(a.answer.trim() ? [opt("answer", a.answer)] : []),
-        // The AI's rating goes with its stamp or not at all (D21; the CLI refuses one without the other).
-        ...(a.grade?.ai ? [opt("ai-rating", String(a.grade.rating)), opt("ai-by", `${a.grade.ai.vendor} ${a.grade.ai.model} ${a.grade.ai.prompt_version}`)] : []),
+        ...gradeArgs(a.grade),
         opt("elapsed-ms", String(elapsed)),
         ...variantOpt(card),
         ...(a.inHead ? ["--in-head"] : []),
@@ -625,7 +629,7 @@ export class ReviewSession<S> {
         ...(a.retried ? ["--retried"] : []),
         ...(this.session ? [opt("session", this.session.id)] : []),
       ];
-      await this.submit(args, rating, elapsed, a.gap ?? 0);
+      await this.submit(args, rating, elapsed, a.gap ?? 0, undefined, a.late);
       saved = true;
       // Its sound, once it is saved: a rating that failed to save is silent.
       rated(rating);
@@ -709,7 +713,7 @@ export class ReviewSession<S> {
 
   /** Writes a rating and moves on. The first time (`again` absent) it goes on the app history, so
    *  ⌘Z takes it back and ⇧⌘Z gives it again: the same rating, answer and time. Throws if the write fails. */
-  private async submit(args: string[], rating: number, elapsed: number, gap: number, again?: Again) {
+  private async submit(args: string[], rating: number, elapsed: number, gap: number, again?: Again, late?: Answer["late"]) {
     const { run } = this;
     const was = { queue: this.queue ?? [], done: this.done, activeMs: this.activeMs, off: new Set(this.off), won: this.wonLast, told: this.goalTold };
     // An Undo on the end screen whose reopen failed (F618): open the session again before the next rating. If
@@ -733,6 +737,12 @@ export class ReviewSession<S> {
     let ts = r.ts;
     again?.setTs(ts);
     const setTs = (t: string) => void (ts = t);
+    // Taken back by the time it lands, the log refuses it; given again (⇧⌘Z), the rating carries it.
+    late?.then((g) => {
+      const grade = gradeArgs(g);
+      args.push(...grade);
+      return grade.length ? run("review", id, opt("grade", ts), ...grade) : null;
+    }).catch(() => {});
     const forget: Forget =
       again?.forget ??
       this.screen.notify(

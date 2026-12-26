@@ -1,4 +1,4 @@
-import { hasMark, markStatus, markText } from "../marks.ts";
+import { askedText, hasMark, markStatus, markText } from "../marks.ts";
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
@@ -63,7 +63,7 @@ export const READING_REST_MS = 6 * 3_600_000;
 // Project just the chosen words into the existing, single-purpose prompt.
 function draftSource(a: Annotation): Annotation | undefined {
   if (hasMark(a, "question") && a.card && markStatus(a, "question") === "done" && a.answers?.length)
-    return { ...a, intent: "question", note: markText(a, "question") || undefined };
+    return { ...a, intent: "question", note: askedText(a) || undefined };
   if (hasMark(a, "apply") && reflections(a).length)
     return { ...a, intent: "apply", note: markText(a, "apply") || undefined };
   if (hasMark(a, "card")) return { ...a, intent: "card" };
@@ -246,7 +246,7 @@ async function secondLook(lib: Library, item: Item, written: Draft[], pending: A
       schema: SecondLook,
       input: {
         title: item.meta.title, author: item.meta.author, ...told,
-        drafts: looked.map((d, i) => ({ n: i + 1, kind: d.kind, question: d.question, answer: d.answer, rubric: d.rubric, highlights: of(d).map((a) => ({ text: read(a.exact, a.start), key_point: a.intent === "card" })) })),
+        drafts: looked.map((d, i) => ({ n: i + 1, kind: d.kind, question: d.question, answer: d.answer, rubric: d.rubric, highlights: of(d).map((a) => ({ text: read(a.exact, a.start), key_point: a.intent === "card", note: a.note ?? null })) })),
       },
       check: (d) => (d.drafts.length === looked.length && d.drafts.every((x, i) => x.n === i + 1) ? null : `one entry per draft, in order: n from 1 to ${looked.length}`),
     });

@@ -29,6 +29,10 @@ export function markText(a: Marked & Pick<Annotation, "note" | "questionText" | 
   return (kind === "keep" ? a.note : kind === "question" ? a.questionText : a.plan) ?? "";
 }
 
+/** The question he asked on a passage: one typed in its note counts, unless it is a Key point too. */
+export const askedText = (a: Marked & Pick<Annotation, "note" | "questionText" | "plan">): string =>
+  markText(a, "question").trim() || (hasMark(a, "card") ? "" : a.note?.trim() ?? "");
+
 export function markStatus(a: Marked & Pick<Annotation, "status" | "questionStatus" | "tryStatus">, kind: "question" | "apply"): AnnotationStatus {
   if (a.status === "deleted") return "deleted";
   if (!a.marks) return a.intent === kind ? a.status : "open";
@@ -57,7 +61,7 @@ export function withMarkText<T extends Annotation>(a: T, kind: MarkField, text: 
 
 /** For the Questions and Forge views only. Writers always use the full highlight from findAnnotation. */
 export function markView(a: Annotation, kind: "question" | "apply"): Annotation {
-  return { ...a, note: markText(a, kind) || undefined, status: markStatus(a, kind) };
+  return { ...a, note: (kind === "question" ? askedText(a) : markText(a, kind)) || undefined, status: markStatus(a, kind) };
 }
 
 /** Search and Ask share these words, in this order, so a citation's offsets agree.

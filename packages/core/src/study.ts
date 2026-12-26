@@ -10,7 +10,7 @@ import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
 import { orderQueue, pace, placeRetries, winFirst, type QueueEntry } from "./queue.ts";
 import { findVariant } from "./remix.ts";
-import { appendReview, appendUndo, lineId, questionHash, readReviews, reviewTimes, type FsrsState, type Review } from "./reviews.ts";
+import { appendLateGrade, appendReview, appendUndo, lineId, questionHash, readReviews, reviewTimes, type FsrsState, type Review } from "./reviews.ts";
 import { emptyState, loadParams, merged, nextState, replay, retrievability, zoneOf } from "./scheduler.ts";
 import { NO_SKILL } from "./no-skill.ts";
 import { openSessionId, openSessionIds, readSessions, type SessionReceipt } from "./sessions.ts";
@@ -120,18 +120,33 @@ export async function undoReview(lib: Library, cardRef: string, ts: string, now 
     const card = findCard(lib, cardRef);
     const own = readReviews(lib).filter((r) => r.card === card.meta.id);
     const since = own.filter((r) => r.ts > ts && Date.parse(r.ts) <= now.getTime());
-    let at = own.filter((r) => r.ts === ts);
-    // In his words: the app shows this after "Couldn't undo “Rating”" (a log restored from the history drops ratings).
-    if (!at.length) throw new Error("that rating is no longer in the library");
+    const of = lineAt(lib, own, ts);
     if (since.length) throw new Error("it was rated again after that");
-    // Another device rated it in the same millisecond, offline (Codex deep scan 3): the one taken back is the one
-    // given here, in this device's own log, and the other stands.
-    if (at.length > 1) {
-      const mine = new Set(readJsonl<Review>(deviceLog(paths.reviewLog(lib, new Date(ts)))).map((r) => JSON.stringify(r)));
-      at = at.filter((r) => mine.has(JSON.stringify(r)));
-      if (at.length !== 1) throw new Error(`${card.meta.id} has two reviews at ${ts} from other devices; neither was given here`);
-    }
-    appendUndo(lib, { ts: nowIso(now), card: card.meta.id, undo: ts, of: lineId(at[0]!) });
+    appendUndo(lib, { ts: nowIso(now), card: card.meta.id, undo: ts, of });
+  });
+}
+
+/** The line of the rating given here at `ts`, of one card's reviews. */
+function lineAt(lib: Library, own: Review[], ts: string): string {
+  let at = own.filter((r) => r.ts === ts).map(lineId);
+  // In his words: the app shows this after "Couldn't undo “Rating”" (a log restored from the history drops ratings).
+  if (!at.length) throw new Error("that rating is no longer in the library");
+  // Another device rated it in the same millisecond, offline (Codex deep scan 3): the one meant is the one
+  // given here, in this device's own log, and the other stands.
+  if (at.length > 1) {
+    const mine = new Set(readJsonl<Review>(deviceLog(paths.reviewLog(lib, new Date(ts)))).map(lineId));
+    at = at.filter((l) => mine.has(l));
+    if (at.length !== 1) throw new Error(`${own[0]!.card} has two reviews at ${ts} from other devices; neither was given here`);
+  }
+  return at[0]!;
+}
+
+/** The AI's rating of an answer he rated before the check landed (D237): kept with that rating, which stays his (D21). */
+export async function gradeReview(lib: Library, cardRef: string, ts: string, ai_rating: number, ai: AiStamp): Promise<void> {
+  return withLock(paths.lock(lib), () => {
+    const card = findCard(lib, cardRef).meta.id;
+    const grade = lineAt(lib, readReviews(lib).filter((r) => r.card === card), ts);
+    appendLateGrade(lib, { ts: nowIso(new Date()), card, grade, ai_rating, ai });
   });
 }
 

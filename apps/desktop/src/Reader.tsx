@@ -51,7 +51,7 @@ import { findChapterEnds, Margin, type ChapterEnd, type MarginHandle } from "./M
 import type { LinkTarget, NoteEditorHandle, SourceQuote } from "./editor/NoteEditor";
 import { headingAt, sourceHeadings } from "./source-headings";
 import { CodeBlock } from "./Code";
-import { clickBelow, SidePanel, SidePanelFrame, SourceNoteBody, useSourceNote, type SideTab } from "./Notes";
+import { clickBelow, noteWritten, SidePanel, SidePanelFrame, SourceNoteBody, useSourceNote, type SideTab } from "./Notes";
 import { Position, ReadingSections } from "./Outline";
 import { openOriginal, playerLink, originalLabel, pathOf, pubDate, revealInFinder } from "./original";
 import { change } from "./change";
@@ -2116,8 +2116,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       if (!(await notes.flush())) throw new Error("your note’s last edit isn’t saved yet.");
       const id = doc.id;
       const record = async () => {
-        const r = await ore<{ recall: { text: string; at: string }; notes: string }>("recall", id, opt("chapter", String(c.n)), opt("text", text), opt("heading", title));
-        notes.apply(r.notes);
+        const r = await ore<{ recall: { text: string; at: string } }>("recall", id, opt("chapter", String(c.n)), opt("text", text), opt("heading", title));
+        noteWritten(id);
         setDoc((cur) => cur && cur.id === id ? { ...cur, chapter_recalls: [...(cur.chapter_recalls ?? []).filter((x) => x.n !== c.n), { n: c.n, ...r.recall }] } : cur);
         return r.recall.at;
       };
@@ -5129,7 +5129,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           nextLesson={nextUp && { title: nextUp.title, open: () => (p.onChanged(), p.onOpenLesson(nextUp.id)) }}
           notify={p.notify}
           flushNotes={notes.flush}
-          onNotes={notes.apply}
+          onNotes={() => noteWritten(doc.id)}
           highlightsSaved={hl.allSaved}
         />
       ) : null}

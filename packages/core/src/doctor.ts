@@ -13,7 +13,7 @@ import { recoverReimport, reimportRecovery } from "./ingest/index.ts";
 import { lockStale, tryWithLock, withLock } from "./lock.ts";
 import { paths, type Library } from "./library.ts";
 import { VariantSchema } from "./remix.ts";
-import { reviewLogFiles, ReviewSchema, UndoSchema } from "./reviews.ts";
+import { LateGradeSchema, reviewLogFiles, ReviewSchema, UndoSchema } from "./reviews.ts";
 import { loadParams } from "./scheduler.ts";
 import { loadSkills, skillsFileProblems } from "./skills.ts";
 import { readTopic } from "./topics.ts";
@@ -172,7 +172,7 @@ export async function doctor(lib: Library, opts: { fix?: boolean } = {}): Promis
     for (const l of readJsonlLines(f)) {
       if (l.error) add("error", f, `line ${l.line}: ${CUT}`);
       else {
-        if (UndoSchema.safeParse(l.value).success) continue;
+        if (UndoSchema.safeParse(l.value).success || LateGradeSchema.safeParse(l.value).success) continue;
         const r = ReviewSchema.safeParse(l.value);
         if (!r.success) add("error", f, `line ${l.line}: not a valid review (${errorLine(r.error)}), so it is skipped; fix or delete that line`);
         else if (!cardIds.has(r.data.card)) add("warn", f, `line ${l.line}: card ${r.data.card} not found`);

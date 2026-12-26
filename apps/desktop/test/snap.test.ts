@@ -151,6 +151,28 @@ describe("a selection on the page snaps across inline marks", () => {
       expect(range(before, 7, dot, 3)).toContain("05:13");
     }
   });
+  // Month rehearsal, 2026-12-26 (food M5): a double tap on a paragraph that ends in a reference kept "newborns.[^5".
+  test("a highlight's edge is never in a footnote's mark, also where two marks stand together", () => {
+    const mark = (n: number) => `<a class="fn"><span>^</span>${n}</a>`;
+    const el = html(`<p>For newborns.${mark(5)}</p><p>In the${mark(3)} bone marrow.${mark(17)}${mark(18)} Zinc helps too.</p>`);
+    expect(pastStamp(paragraphRange(textAt(el, "newborns")[0])!).toString()).toBe("For newborns.");
+    const [bone] = textAt(el, "marrow"), [zinc] = textAt(el, "Zinc");
+    const range = (a: Node, ao: number, z: Node, zo: number) => {
+      const r = document.createRange();
+      r.setStart(a, ao);
+      r.setEnd(z, zo);
+      return pastStamp(r).toString();
+    };
+    const [last] = textAt(el, "18");
+    expect(range(bone, 1, last, 2)).toBe("bone marrow.");
+    expect(range(bone, 1, last, 1)).toBe("bone marrow.");
+    expect(range(textAt(el, "17")[0], 1, zinc, 11)).toBe(" Zinc helps");
+    // The next sentence, by a double click: the system reads the marks before it as its start.
+    expect(pastStamp(sentenceRange(word(el, "Zinc"))).toString().trim()).toBe("Zinc helps too.");
+    // A mark inside the passage stays: it is whole there.
+    expect(range(textAt(el, "In the")[0], 0, bone, 12)).toBe("In the^3 bone marrow");
+    expect(range(last, 0, last, 2)).toBe("");
+  });
   test("a time in code, or alone among a page's paragraphs, is what the text says", () => {
     for (const inside of ["<pre><code>[1:10] every tenth</code></pre>", "<ul><li>[1:10] every tenth</li></ul>", "<p><code>[1:10]</code> every tenth</p><p>[2:20] And.</p>", "<p>[1:10] every tenth</p>"]) {
       const [node] = textAt(html(`<p>Slices:</p>${inside}`), "[1:10]");

@@ -64,6 +64,15 @@ test("one passage can have an answered question and an open plan, preserving ans
   await expect(answerQuestion(lib, a.id, { done: true })).rejects.toThrow(/not a question/);
 });
 
+test("a question typed in a highlight's note is the question his lists show, unless the highlight is a Key point too", async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "markdown", title: "Greedy", body: "Sort by cost. Take the best first." });
+  const mark = (exact: string, marks: ("card" | "question")[], note: string) => reviseAnnotation(item, addHighlight(item, { exact, intent: "question" }), { marks, note });
+  mark("Sort by cost.", ["question"], "Why 1/cost?");
+  mark("Take the best first.", ["card", "question"], "The core of it");
+  expect(listQuestions(lib).map((q) => [q.exact, q.note]).sort()).toEqual([["Sort by cost.", "Why 1/cost?"], ["Take the best first.", undefined]]);
+});
+
 test("saving a full edited highlight whose first mark is a question still writes its independent note", async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "markdown", title: "Practice", body: "Try retrieval." });

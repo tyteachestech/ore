@@ -11,7 +11,8 @@ import { paths, type Library } from "./library.ts";
 // A source's display row, beside its queue columns in the index's `sources` table. No body, review state or
 // write goes through it. A new format invalidates just the display rows, leaving search and the review queue alone.
 // 8: one table with the queue, keyed by the folder's place in the library, the row's paths relative to its folder.
-export const FORMAT = "8";
+// 9: a question typed in a highlight's note.
+export const FORMAT = "9";
 /** `dir` is the folder as this process spells it; `data` the row as saved, its paths relative (`encode`). */
 export type Stored = { dir: string; stamp: string; data: string };
 

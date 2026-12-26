@@ -1,7 +1,7 @@
 import { History } from "../src/history";
 import { expect, setSystemTime, test } from "bun:test";
 import * as fc from "fast-check";
-import type { CardFull, ReviewEntry, SessionEnd, Today } from "../src/ore";
+import type { CardFull, Grade, ReviewEntry, SessionEnd, Today } from "../src/ore";
 import type { Forget } from "../src/util";
 
 // A review session (review-session.ts) through what the screen calls, with no screen: when one rating becomes the
@@ -100,6 +100,25 @@ test("it starts a session, reads today and what is due, and names the session in
   expect(t.ids()).toEqual(["b", "c"]);
   expect([t.s.done, t.s.reviewed, t.s.canUndo, t.s.busy]).toEqual([1, 1, true, false]);
   expect(t.steps.map((x) => x.name)).toEqual(["Rating"]);
+});
+
+// F2306: a rating pressed while the check is still out was logged with no grade, so AI agreement never saw it.
+test("a grade that lands after the rating is added to it, after Review closed too; one given again carries it", async () => {
+  const t = await open();
+  let land!: (g: Grade) => void;
+  const late = new Promise<Grade>((ok) => void (land = ok));
+  await t.s.rate({ card: card("a"), rating: 3, answer: "mine", grade: null, late, inHead: false, noteSeen: true });
+  expect(t.wrote("review a")).toHaveLength(1);
+  expect(t.wrote("review a")[0]).not.toContain("--ai-rating");
+  t.s.leave();
+  t.stop();
+  land({ rating: 2, ai: { vendor: "claude", model: "m", prompt_version: "grade@5" } } as Grade);
+  await tick();
+  expect(t.wrote("review a")[1]).toBe("review a --grade=t1 --ai-rating=2 --ai-by=claude m grade@5");
+  await t.steps[0]!.undo!();
+  await t.steps[0]!.redo!();
+  expect(t.wrote("review a").at(-1)).toContain("--rating=3 --answer=mine");
+  expect(t.wrote("review a").at(-1)).toContain("--ai-rating=2 --ai-by=claude m grade@5");
 });
 
 // F2428: the button counts every exercise due, so it never opens a source with none left.
@@ -1158,7 +1177,7 @@ test("RATING_GONE matches both of core's words for a rating Undo that can never 
   const { RATING_GONE } = await import("../src/review-session");
   const core = await Bun.file(new URL("../../../packages/core/src/study.ts", import.meta.url)).text();
   const said = [...core.slice(core.indexOf("export async function undoReview")).matchAll(/throw new Error\("([^"]+)"\)/g)].slice(0, 2).map((m) => m[1]!);
-  expect(said).toEqual(["that rating is no longer in the library", "it was rated again after that"]);
+  expect(said.sort()).toEqual(["it was rated again after that", "that rating is no longer in the library"]);
   for (const s of said) expect(RATING_GONE.test(s)).toBe(true);
 });
 

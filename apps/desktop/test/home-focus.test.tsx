@@ -60,7 +60,8 @@ test("Home opens the newest active plan in its own Forge, even the day it was ma
   expect(body.textContent).not.toContain("Read something new");
   expect(body.textContent).not.toContain("Another plan");
   const button = [...body.querySelectorAll("button")].find((b) => b.textContent?.includes(plan.note))!;
-  expect(button.textContent).toContain("Writing");
+  // The skill ends its line: a "· Forge" after it was cut to "Fo…" (month rehearsal, food M3).
+  expect(button.firstElementChild!.textContent).toBe("All caught up. Trying now · Writing");
   await act(async () => button.click());
   expect(opened).toEqual(["writing", "try:new"]);
   await act(async () => root.render(null));

@@ -799,7 +799,7 @@ function HomeTry({ skills, reload, open, notify, restore }: {
     <div className="home-try" data-try={plan.id}>
       {hidden ? <p>{READ_NEW}</p> : (
         <button ref={restore} className="home-try-open" onClick={openPlan}>
-          <span>All caught up. Trying now · {skill.name} · Forge</span>
+          <span>All caught up. Trying now · {skill.name}</span>
           <span><TryLine t={plan} /></span>
         </button>
       )}

@@ -164,10 +164,22 @@ export function paragraphRange(node: Node): Range | null {
 const STAMP = /^\s*\[(?:\d+:)?\d+:\d{2}\]\s*/;
 const timed = (p: Element | null | undefined) => !!p?.matches("p") && !(p.firstChild as Element | null)?.matches?.(RAW) && STAMP.test(p.textContent ?? "");
 
-/** A highlight's range without a transcript's time: a start in the time a paragraph opens with goes on to its first
- *  word, an end in one goes back before the paragraph. The time is never part of what was said. */
-export function pastStamp(r: Range): Range {
+/** A range with neither edge in a footnote's mark (`a.fn`): its number is no word of the passage, and an edge in one
+ *  saved half of it, "newborns.[^5". Marks that stand together count as one. */
+function pastMarks(r: Range): Range {
   const out = r.cloneRange();
+  const mark = (n: Node | null | undefined) => (n?.nodeType === Node.TEXT_NODE ? n.parentElement : (n as Element | null | undefined))?.closest?.("a.fn");
+  const { startContainer: a, endContainer: z } = r;
+  for (let m = mark(z.nodeType === Node.TEXT_NODE ? z : z.childNodes[r.endOffset - 1]); m; m = mark(m.previousSibling)) out.setEndBefore(m);
+  if (out.collapsed) return out;
+  for (let m = mark(a.nodeType === Node.TEXT_NODE ? a : a.childNodes[r.startOffset]); m; m = mark(m.nextSibling)) out.setStartAfter(m);
+  return out;
+}
+
+/** A highlight's range without a transcript's time or a footnote's mark at its edge: a start in the time a paragraph
+ *  opens with goes on to its first word, an end in one goes back before the paragraph. Neither is part of what was said. */
+export function pastStamp(range: Range): Range {
+  const r = pastMarks(range);
   // Where a text point stands in its block's opening time, if it does: the block, and its first words after it.
   const inStamp = (node: Node | null | undefined, offset: number) => {
     const block = node?.nodeType === Node.TEXT_NODE && node.parentElement?.closest(BLOCK);
@@ -186,7 +198,7 @@ export function pastStamp(r: Range): Range {
   }
   const start = inStamp(first, first === r.startContainer ? r.startOffset : 0);
   const end = inStamp(r.endContainer, r.endOffset);
-  if (start?.words) out.setStart(...start.words);
-  if (end) out.setEnd(end.block, 0);
-  return out;
+  if (start?.words) r.setStart(...start.words);
+  if (end) r.setEnd(end.block, 0);
+  return r;
 }

@@ -530,3 +530,69 @@ test("ore sync restore lists what a sync deleted or replaced and brings it back 
   expect(readFileSync(b.file("items/2026/lesson/notes.md"), "utf8")).toBe("first");
   expect(await a.ore("sync", "restore", "--deleted")).toEqual({ restored: [] });
 });
+
+test("a synced library that was moved, or whose disk isn't there, is never replaced by an empty one whose sync deletes it everywhere (F2372)", async () => {
+  const a = await mac();
+  const b = await mac("other");
+  const { code } = await a.ore("sync", "on");
+  mkdirSync(a.file("items/lesson"));
+  writeFileSync(a.file("items/lesson/notes.md"), "my lesson");
+  await a.ore("sync");
+  await b.ore("sync", "join", code);
+  await b.ore("sync");
+  const notes = () => [a, b].map((m) => existsSync(m.file("items/lesson/notes.md")) && readFileSync(m.file("items/lesson/notes.md"), "utf8"));
+  const away = a.root + "-moved";
+  renameSync(a.root, away);
+  // What the app does when it opens and finds no library, then its next sync.
+  const opens = async () => {
+    await expect(a.ore("init")).rejects.toThrow(/Your library isn’t at .*Ore Sync is on/);
+    await expect(a.ore("sync")).rejects.toThrow(/no library/);
+  };
+  await opens();
+  expect(existsSync(a.root)).toBe(false);
+  // ~/Ore links to a folder on a disk that isn't connected, or in iCloud Drive before it is there.
+  symlinkSync(join(a.home, "disk"), a.root);
+  await opens();
+  // The folder is there and nothing is in it yet.
+  mkdirSync(join(a.home, "disk"));
+  await opens();
+  rmSync(a.root);
+  renameSync(away, a.root);
+  await a.ore("init");
+  await a.ore("sync");
+  await b.ore("sync");
+  expect(notes()).toEqual(["my lesson", "my lesson"]);
+
+  // The same after a first sync that stopped part way: files came, with no place in the log yet.
+  const state = join(a.home, "sync-state.json");
+  const whole = readFileSync(state, "utf8");
+  const part = JSON.parse(whole);
+  part.state.seq = 0;
+  writeFileSync(state, JSON.stringify(part));
+  renameSync(a.root, away);
+  await opens();
+  renameSync(away, a.root);
+  writeFileSync(state, whole);
+
+  // With Ore Sync off he may start again at the same place. Turned on later, the synced library comes back into it.
+  await a.ore("sync", "off");
+  // A library that couldn't be made (its disk is away) leaves the sync history as it was.
+  writeFileSync(a.file("items/lesson/notes.md"), "my lesson, and more");
+  renameSync(a.root, away);
+  writeFileSync(a.root, "");
+  await expect(a.ore("init")).rejects.toThrow();
+  rmSync(a.root);
+  renameSync(away, a.root);
+  await a.ore("sync", "on");
+  await a.ore("sync");
+  await b.ore("sync");
+  expect(notes()).toEqual(["my lesson, and more", "my lesson, and more"]);
+
+  await a.ore("sync", "off");
+  renameSync(a.root, away);
+  await a.ore("init");
+  await a.ore("sync", "on");
+  await a.ore("sync");
+  await b.ore("sync");
+  expect(notes()).toEqual(["my lesson, and more", "my lesson, and more"]);
+}, 60_000);

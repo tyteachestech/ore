@@ -477,7 +477,7 @@ describe("AI adapter", () => {
       const lib = await tempLibrary();
       const { item } = await addSnippet(lib, { text: "Agents direct their own tool use. Workflows follow fixed paths. Keep it simple." });
       const it = findItem(lib, item.meta.id);
-      const ids = ["Agents direct their own tool use.", "Workflows follow fixed paths.", "Keep it simple."].map((exact) => addHighlight(it, { exact, intent: "card" }).id);
+      const ids = ["Agents direct their own tool use.", "Workflows follow fixed paths.", "Keep it simple."].map((exact) => addHighlight(it, { exact, intent: "card", note: "Mine: numpy's ddof=1" }).id);
       fakeClaude([{ prequestions: ["What do agents direct?", "What do workflows follow?"], skills: ["ai"], suggested_skill: null, topics: [{ slug: "agents", name: "Agents", summary: "s" }], drafts: ids.map((id, i) => draft(i + 1, id)) }]);
       secondLook(look);
       await enrichItem(lib, item.meta.id);
@@ -490,12 +490,13 @@ describe("AI adapter", () => {
     ] });
     expect(a!.question).toBe("Why, and by what two steps, does 1 differ?");
     expect(a!.rubric).toEqual(["Step one", "Step two"]);
-    expect(a!.meta.ai).toEqual({ vendor: "claude", model: "claude-look-1", prompt_version: "enrich-check@2" }); // who wrote what he reads
+    expect(a!.meta.ai).toEqual({ vendor: "claude", model: "claude-look-1", prompt_version: "enrich-check@3" }); // who wrote what he reads
     expect(b!.question).toBe("Why does 2 differ?");
     expect(b!.meta.ai).toMatchObject({ prompt_version: "enrich@18" });
     expect(c!.rubric).toEqual(["First reason", "An unasked example"]);
     expect(lookedAt()).toContain("An unasked example"); // it was shown the drafts, and what each must keep covering
     expect(lookedAt()).toContain("key_point");
+    expect(lookedAt()).toContain("Mine: numpy's ddof=1"); // his note, which a draft may lean on where the document says nothing
     for (const card of await drafted({ nonsense: true })) expect(card.meta.ai).toMatchObject({ prompt_version: "enrich@18" });
     // Numbered from 0, a fix would land on the wrong exercise: the whole look is dropped.
     const [first] = await drafted({ drafts: [0, 1, 2].map((n) => ({ n, problem: "p", fix: fix(`Fixed ${n}?`, ["One", "Two"]) })) });
@@ -754,6 +755,29 @@ describe("AI adapter", () => {
     const input = JSON.stringify(readFileSync(join(binDir, "args.jsonl"), "utf8"));
     expect(input).toContain(q1.id);
     expect(findItem(lib, item.meta.id).meta.question_matches).toEqual([{ question: q1.id, quote: "Agents direct their own tool use.", start: 40 }]);
+  });
+
+  test("a question typed in the note of a passage marked Question is what the AI is asked, with the passage beside it", async () => {
+    const lib = await tempLibrary();
+    const { meta: { id } } = await createItem(lib, { type: "article", title: "Greedy", skills: ["ai"], body: "Sort by lambda x: 1 over the cost. A greedy algorithm takes the best item first." });
+    await updateItemMeta(lib, id, (m) => ({ ...m, enriched_at: "2026-10-25T00:00:00Z" }));
+    const mark = (exact: string, marks: ("card" | "question")[], note: string) => {
+      const item = findItem(lib, id);
+      return reviseAnnotation(item, addHighlight(item, { exact, intent: "question" }), { marks, note });
+    };
+    const q = mark("lambda x: 1 over the cost", ["question"], "Why 1/cost?");
+    const k = mark("takes the best item first", ["card", "question"], "The core of it"); // a Key point's note is no question
+    const { item } = await addSnippet(lib, { text: "Agents direct their own tool use.", skills: ["ai"] });
+    fakeClaude([enrichOut(["Q1?", "Q2?"]), { sources: [1, 2, 3].map((n) => ({ title: `S${n}`, url: `https://example.com/${n}`, site: "Ex", type: "article", why: "w" })) }, enrichOut([], [draft(q.id), draft(k.id)])]);
+    await enrichItem(lib, item.meta.id);
+    await research(lib, q.id);
+    reviseAnnotation(findItem(lib, id), findAnnotation(lib, q.id).annotation, { questionStatus: "done", card: true, answers: [{ ts: q.ts, text: "Cheapest first." }] });
+    await enrichItem(lib, id);
+    const [matched, researched, drafted] = readFileSync(join(binDir, "args.jsonl"), "utf8").trim().split("\n").map((l) => (JSON.parse(l) as string[]).join("\n"));
+    expect(matched).toMatch(/"question": "Why 1\/cost\?",\s+"passage": "lambda x: 1 over the cost"/);
+    expect(matched).toMatch(/"question": "takes the best item first",\s+"passage": null/);
+    expect(researched).toContain(`"note": "Why 1/cost?"`);
+    expect(drafted).toContain(`"note": "Why 1/cost?"`);
   });
 
   test("Answered + card: enrich drafts one card from his answer", async () => {
@@ -1630,6 +1654,19 @@ describe("a partway finish (D100)", () => {
     const id = (await createItem(lib, { type: "article", title: "Spacing", body: `${at}\n\n${"More on gaps. ".repeat(40)}\n` })).meta.id;
     await scopeFinish(lib, id, { reached: at.length });
     expect(finishScope(findItem(lib, id))!.stopped_after).toBe("The best gap comes from two assumptions (FIG. 1f).");
+  });
+
+  test("where he stopped is the last thing he read, never the next section's heading or a picture or link above it", async () => {
+    const lib = await tempLibrary();
+    const read = "# Diet\n\nA healthy diet costs more than a filling one.";
+    const at = `${read}\n\n[View original](https://example.com/diet)\n\n![](assets/a.png)\n\n## All charts (19 charts)`;
+    const id = (await createItem(lib, { type: "article", title: "Diet", body: `${at}\n\n${"More on charts. ".repeat(40)}\n` })).meta.id;
+    for (const reached of [at.length, at.length - 8, read.length]) {
+      await scopeFinish(lib, id, { reached });
+      expect(finishScope(findItem(lib, id))!.stopped_after).toBe("A healthy diet costs more than a filling one.");
+    }
+    await scopeFinish(lib, id, { reached: 4 }); // in the title, with nothing read
+    expect(finishScope(findItem(lib, id))!.stopped_after).toBe("Diet");
   });
 
   test("with only a list of links left (Other posts in this series), he read it all", async () => {

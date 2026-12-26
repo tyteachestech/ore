@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import {
-  checkAiModel, prequestionEvidence,
+  checkAiModel, bestFirst, prequestionEvidence,
   AiStamp, CardState, cardStates, calibration, raterStats, loadParams, addCellCard, addFigureCard, figureFile, findItem, findItemDir, firstEndThisWeek, readReviews, doctor, findVariant, inHeadOk, cardHistory, loadSkills, rejectVariant, remixPending, restoreVariant, remixStats, reviewVersion, writeVariantContent, dueQueue, reviewOpening, endSession, sessionMissed, findCard, libraryStats, skillReport, listCards, openIndex, openLibrary, optimize, paths,
-  mergedReviews, readCardFile, rebuildIndex, recordReview, reminderNote, reviewSettings, skillsFileProblems, setAiVendor, setAiModel, setJobAi, jobAi, AI_JOBS, savedModel, listModels, chooseVendor, setReviewSettings, snapshot, historyPaused, startSession, reopenSession, today, undoReview, withLock, writeCardContent, writeCardMeta, type AiJob, type Card, type Library, type QueueEntry, type EndReceipt, type SearchHit, type Variant,
+  mergedReviews, readCardFile, rebuildIndex, recordReview, reminderNote, reviewSettings, skillsFileProblems, setAiVendor, setAiModel, setJobAi, jobAi, AI_JOBS, savedModel, listModels, chooseVendor, setReviewSettings, snapshot, historyPaused, startSession, reopenSession, today, undoReview, gradeReview, withLock, writeCardContent, writeCardMeta, type AiJob, type Card, type Library, type QueueEntry, type EndReceipt, type SearchHit, type Variant,
 } from "@ore/core";
 import { retryResult, startCatchUp, startRemix, studyResult } from "./background.ts";
 import type { Command } from "./types.ts";
@@ -39,13 +39,14 @@ const shownJson = (lib: Library, c: Card, v?: Variant | null, { state, history, 
   ...sourceDir(lib, c),
   ...passages(lib, c),
 });
-/** An exercise drafted from a prequestion before it kept its passages has none of its own: its prequestion's are
- *  read from the source, so the ones already in his library quote and open their passage too (real-use round 7). */
+/** The passages of an exercise drafted from a prequestion, the one it asks about first (F2571). One drafted before
+ *  they were kept has none of its own: its prequestion's are read from the source, so the ones already in his
+ *  library quote and open their passage too (real-use round 7). */
 const passages = (lib: Library, c: Card) => {
-  if (c.meta.evidence?.length || c.meta.from !== "prequestion" || !c.meta.prequestion) return {};
+  if (c.meta.from !== "prequestion" || !c.meta.prequestion) return {};
   try {
-    const evidence = prequestionEvidence(findItem(lib, c.meta.item), c.meta.prequestion);
-    return evidence.length ? { evidence } : {};
+    const evidence = c.meta.evidence?.length ? c.meta.evidence : prequestionEvidence(findItem(lib, c.meta.item), c.meta.prequestion);
+    return evidence.length ? { evidence: bestFirst(evidence, `${c.question} ${c.answer}`) } : {};
   } catch {
     return {}; // its source is gone
   }
@@ -56,7 +57,7 @@ const withOrigin = (lib: Library, h: SearchHit): SearchHit => {
   if (h.kind !== "card" || h.annotation) return h;
   try {
     const c = findCard(lib, h.ref);
-    const passage = (c.meta.evidence ?? passages(lib, c).evidence)?.[0];
+    const passage = (passages(lib, c).evidence ?? c.meta.evidence)?.[0];
     return passage ? { ...h, origin: { exact: passage.exact, start: passage.start, end: passage.end } } : c.meta.from === "notes" ? { ...h, origin: "note" } : h;
   } catch {
     return h; // its file is named by another id: one such exercise never fails the search
@@ -228,9 +229,9 @@ export const studyCommands: Record<string, Command> = {
   },
 
   review: {
-    usage: "<card> --rating 1-4 [--confidence 1-3] [--answer a] [--ai-rating r --ai-by 'vendor model prompt@n'] [--elapsed-ms n] [--finishing] [--session id] [--variant v] [--in-head] [--cued 1-2] [--retried] | <card> --undo <ts>   --variant: the remixed version shown (D66); --in-head: answered in his head, self-marked (D68); --cued: how many hints he took first; --retried: a typed Fact's second try; --undo: takes back the card's latest review (its ts from the review's output)",
+    usage: "<card> --rating 1-4 [--confidence 1-3] [--answer a] [--ai-rating r --ai-by 'vendor model prompt@n'] [--elapsed-ms n] [--finishing] [--session id] [--variant v] [--in-head] [--cued 1-2] [--retried] | <card> --undo <ts> | <card> --grade <ts> --ai-rating r --ai-by '…'   --variant: the remixed version shown (D66); --in-head: answered in his head, self-marked (D68); --cued: how many hints he took first; --retried: a typed Fact's second try; --undo: takes back the card's latest review (its ts from the review's output); --grade: adds the AI's rating to a review logged before it landed",
     options: {
-      undo: { type: "string" },
+      undo: { type: "string" }, grade: { type: "string" },
       rating: { type: "string" }, confidence: { type: "string" }, answer: { type: "string" }, "ai-rating": { type: "string" }, "ai-by": { type: "string" },
       "elapsed-ms": { type: "string" }, finishing: { type: "boolean" }, session: { type: "string" }, variant: { type: "string" }, "in-head": { type: "boolean" }, cued: { type: "string" }, retried: { type: "boolean" },
     },
@@ -241,11 +242,7 @@ export const studyCommands: Record<string, Command> = {
         await undoReview(lib, id, str(f.undo)!);
         return { data: { card: id, undone: f.undo }, text: `Took back the review of ${id} at ${f.undo}` };
       }
-      const rating = need(int(f.rating, "rating"), "--rating");
-      const confidence = int(f.confidence, "confidence");
       const aiRating = int(f["ai-rating"], "ai-rating");
-      if (rating < 1 || rating > 4) throw new Error("--rating must be 1-4");
-      if (confidence !== undefined && (confidence < 1 || confidence > 3)) throw new Error("--confidence must be 1-3");
       if (aiRating !== undefined && (aiRating < 1 || aiRating > 4)) throw new Error("--ai-rating must be 1-4");
       // A proposed rating is AI output, so it records who proposed it (D21): no stamp, no proposal.
       if (aiRating !== undefined && !str(f["ai-by"])?.trim()) throw new Error('--ai-rating needs --ai-by "vendor model prompt@n", as `ore grade` prints them; leave both out when no AI proposed it');
@@ -253,8 +250,17 @@ export const studyCommands: Record<string, Command> = {
       // The model is whatever sits between the two (a name with a space, or none): a rating is never lost to its stamp.
       const by = str(f["ai-by"])?.trim().split(/\s+/);
       if (by && by.length < 2) throw new Error('--ai-by takes "vendor model prompt@n", as `ore grade` prints them');
+      const ai = by && { vendor: by[0]!, model: by.slice(1, -1).join(" "), prompt_version: by.at(-1)! };
+      if (f.grade !== undefined) {
+        await gradeReview(lib, id, str(f.grade)!, need(aiRating, "--ai-rating"), ai!);
+        return { data: { card: id, graded: f.grade }, text: `Added the AI's rating ${aiRating} to the review of ${id} at ${f.grade}` };
+      }
+      const rating = need(int(f.rating, "rating"), "--rating");
+      const confidence = int(f.confidence, "confidence");
+      if (rating < 1 || rating > 4) throw new Error("--rating must be 1-4");
+      if (confidence !== undefined && (confidence < 1 || confidence > 3)) throw new Error("--confidence must be 1-3");
       const r = await recordReview(lib, id, {
-        rating: rating as 1 | 2 | 3 | 4, confidence, answer: str(f.answer), ai_rating: aiRating, ai: by && { vendor: by[0]!, model: by.slice(1, -1).join(" "), prompt_version: by.at(-1)! },
+        rating: rating as 1 | 2 | 3 | 4, confidence, answer: str(f.answer), ai_rating: aiRating, ai,
         elapsed_ms: int(f["elapsed-ms"], "elapsed-ms"), finishing: Boolean(f.finishing), session: str(f.session), variant: str(f.variant), in_head: Boolean(f["in-head"]), cued: int(f.cued, "cued"), retried: Boolean(f.retried),
       });
       // A card that just became remixable, or used up its variants, gets new ones written ahead.
