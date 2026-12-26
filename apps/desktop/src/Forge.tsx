@@ -305,7 +305,7 @@ export function Did({ t, onSave, onClose, onAgain, skip, onEscape }: { t: Try; o
       if (!mine) onAgain?.();
     });
   };
-  // Asked "Did you try it?", a thing done once can end there too, and what he wrote last time is in front of him (D-new-one-off-try).
+  // Asked "Did you try it?", a thing done once can end there too, and what he wrote last time is in front of him (D465).
   const canMine = !!skip || usesOf(t) >= MINE_FROM;
   const last = skip && t.uses?.findLast((u) => u.reflection)?.reflection;
   return (
