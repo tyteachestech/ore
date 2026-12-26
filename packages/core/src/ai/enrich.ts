@@ -13,13 +13,13 @@ import { sha256 } from "../fsutil.ts";
 import { nowIso, slugify } from "../ids.ts";
 import { findItem, hasAttempts, listItems, parseItemMeta, type AiStamp, type Item } from "../items.ts";
 import { paths, type Library } from "../library.ts";
-import { withLock } from "../lock.ts";
+import { Locked, withLock } from "../lock.ts";
 import { pendingNotes } from "../notes.ts";
 import { cardPriority, loadSkills, matchSkill } from "../skills.ts";
 import { passagesIn } from "../text-map.ts";
 import { ensureTopic, listTopics } from "../topics.ts";
 import { addUsage, runAgent, type Usage } from "./adapter.ts";
-import { anchorEvidence, finishScope, prequestionEvidence } from "./check.ts";
+import { anchorEvidence, finishScope, mayLeaveOut, prequestionEvidence } from "./check.ts";
 
 export const EnrichOutput = z.strictObject({
   prequestions: z.array(z.string().min(1)).min(2).max(4),
@@ -100,12 +100,13 @@ export function pendingHighlights(item: Pick<Item, "meta" | "dir">, cards: Card[
   });
 }
 
-// D118: what the skills already ask, so the plan never writes a card twice. Newest first, a cap for the prompt.
+// D118: what the skills already ask, so the plan never writes a card twice. The source's own, then newest first,
+// with a cap for the prompt.
 function skillCards(cards: Card[], item: Item): string[] {
   const mine = new Set(item.meta.skills);
   return cards
     .filter((c) => c.meta.state !== "retired" && (c.meta.item === item.meta.id || c.meta.skills.some((s) => mine.has(s))))
-    .sort((a, b) => b.meta.created.localeCompare(a.meta.created))
+    .sort((a, b) => Number(b.meta.item === item.meta.id) - Number(a.meta.item === item.meta.id) || b.meta.created.localeCompare(a.meta.created))
     .slice(0, 80)
     .map((c) => c.question);
 }
@@ -195,14 +196,18 @@ export function enrichLogs(lib: Library): (id: string) => { enrich_error?: strin
   };
 }
 
-export async function enrichItem(lib: Library, ref: string, now = new Date()): Promise<EnrichResult> {
-  const id = findItem(lib, ref).meta.id;
+/** One run at a time for a source: Finish and the day's catch-up both asked for the same drafts. The second waits for
+ *  the first, as long as one AI run may take, then drafts only what is still missing. */
+export async function enrichItem(lib: Library, ref: string, now = new Date(), waitMs = 15 * 60_000): Promise<EnrichResult> {
+  const { id, title } = findItem(lib, ref).meta;
+  const lock = join(lib.root, ".ore", `enrich-${id}.lock`);
   rmSync(skipFile(lib, id), { force: true });
   try {
-    const r = await enrichOnce(lib, id, now);
+    const r = await withLock(lock, () => enrichOnce(lib, id, now), waitMs, 500);
     rmSync(errorFile(lib, id), { force: true });
     return r;
   } catch (e) {
+    if (e instanceof Locked && e.path === lock) return { item: id, title, skipped: "still being drafted", prequestions: [], skills: [], topics: [], topics_created: [], cards: [] };
     mkdirSync(paths.logs(lib), { recursive: true });
     writeFileSync(errorFile(lib, id), e instanceof Error ? e.message : String(e));
     throw e;
@@ -279,7 +284,9 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
   const plainIds = new Set(plain.map((a) => a.id));
   const keyIds = pending.filter((a) => a.intent === "card" || a.intent === "question").map((a) => a.id);
   const preqNs = preqs.map((p) => p.n);
-  const questions = needsQuestions(item) ? openQuestions(lib, item) : [];
+  const optional = new Set(preqNs.filter((n) => mayLeaveOut(item, item.meta.prequestions![n - 1]!)));
+  const first = needsQuestions(item);
+  const questions = first ? openQuestions(lib, item) : [];
   const questionIds = new Set(questions.map((q) => q.id));
   const told = { scope: finishScope(item), skill_cards: skillCards(allCards, item) };
   const read = passagesIn(item.body);
@@ -287,7 +294,8 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
     prompt: "enrich",
     cwd: lib.root,
     files: [item.docPath],
-    schema: EnrichOutput,
+    // A source with its prequestions is asked for no new ones: they would be thrown away.
+    schema: first ? EnrichOutput : EnrichOutput.extend({ prequestions: z.array(z.string()) }),
     input: {
       item: { id: item.meta.id, title: item.meta.title, type: item.meta.type, url: item.meta.url, author: item.meta.author },
       item_skills: item.meta.skills,
@@ -308,6 +316,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
       open_questions: questions,
       notes,
       notes_cards: notes === null ? [] : allCards.filter((c) => c.meta.item === item.meta.id && c.meta.from === "notes").map((c) => c.question),
+      prequestions: first ? [] : base.prequestions,
       prequestions_to_draft: preqs,
       missed: preqs.length || plain.length ? (item.meta.recall?.feedback?.missed ?? []) : [],
       ...told,
@@ -320,7 +329,8 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
       const fromPreq = d.drafts.filter((x) => x.prequestion !== null);
       if (fromPreq.some((x) => x.from_notes || x.annotation !== null || x.kind !== "prompt")) return "prequestion drafts must be prompts with annotation null and from_notes false";
       const got = fromPreq.map((x) => x.prequestion!).sort((a, b) => a - b);
-      if (got.join() !== preqNs.join()) return `exactly one prompt per number in prequestions_to_draft (${preqNs.join(", ") || "none"}); got ${got.join(", ") || "none"}`;
+      const due = preqNs.filter((n) => !optional.has(n) || got.includes(n));
+      if (got.join() !== due.join()) return `exactly one prompt per number in prequestions_to_draft (${due.join(", ") || "none"}); got ${got.join(", ") || "none"}`;
       const bad = d.drafts.flatMap((x) => (!x.from_notes && x.prequestion === null ? [x.annotation ?? ""] : [])).filter((id) => !pendingIds.has(id));
       if (bad.length) return `drafts reference unknown highlight ids: ${bad.join(", ")}`;
       // A mistyped id in `also` is dropped, not a failed run; a key point it should have named is still checked below.
@@ -369,7 +379,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
     // Compare the complete saved row before projecting it to the prompt.
     const sent = new Map(submitted.map((a) => [a.id, a]));
     const liveHighlights = new Set(readAnnotations(fresh).filter((a) => sent.has(a.id) && stillAsSent(sent.get(a.id)!, a)).map((a) => a.id));
-    const firstRun = needsQuestions(fresh);
+    const firstRun = first && needsQuestions(fresh);
     const created: string[] = [];
     const slugs = data.topics.map((t) => {
       const { topic, created: isNew } = ensureTopic(lib, { slug: slugify(t.slug), name: t.name, status: "active", skills: skillIds, summary: t.summary, ai });
@@ -395,6 +405,9 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
       });
       if (found.length) meta = { ...meta, question_matches: [...(meta.question_matches ?? []), ...found] };
     }
+    // A partway finish (D100): one with no draft lies past where he stopped, or in what he left out.
+    const outside = new Set(preqs.filter((p) => !data.drafts.some((d) => d.prequestion === p.n)).map((p) => p.q));
+    if (outside.size && JSON.stringify(finishScope(fresh)) === JSON.stringify(told.scope)) meta = { ...meta, prequestions: meta.prequestions?.map((p) => (outside.has(p.q) ? { ...p, skipped: told.scope!.leave_out ? "left_out" : "past" } : p)) };
     if (notes !== null) meta = { ...meta, notes_drafted: sha256(notes) };
     if (plain.length) meta = { ...meta, planned: [...new Set([...(meta.planned ?? []), ...plain.filter((a) => liveHighlights.has(a.id)).map((a) => a.id)])] };
     if (meta !== fresh.meta) {

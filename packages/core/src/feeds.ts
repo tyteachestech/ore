@@ -322,9 +322,10 @@ export async function findFeed(url: string): Promise<Found> {
   if (/<meta\b(?=[^>]*\bname=["']generator["'])(?=[^>]*\bcontent=["']MediaWiki)/i.test(got.text))
     throw new Error(`Found no feed on ${host(got.url)}: a wiki's feeds list its edits, not articles to read.`);
   const tried = new Set<string>();
+  // A library's catalog entry (OPDS, a Project Gutenberg book's page) is Atom too: it lists a book's files, not posts.
   const named = [...got.text.matchAll(/<link\b[^>]*>/gi)]
     .map((m) => m[0])
-    .filter((tag) => /rel=["']?alternate/i.test(tag) && /type=["']?application\/(rss|atom)\+xml/i.test(tag))
+    .filter((tag) => /rel=["']?alternate/i.test(tag) && /type=["']?application\/(rss|atom)\+xml/i.test(tag) && !/opds/i.test(tag))
     .map((tag) => /href=["']([^"']+)["']/i.exec(tag)?.[1])
     .filter((h): h is string => !!h)
     // Comment feeds come after the posts' own.

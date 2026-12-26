@@ -395,6 +395,23 @@ journey("⌘K: a match in a highlight's note opens that highlight; one in the so
   await page.keyboard.press("Escape");
 });
 
+journey("⌘K: under a long title each match still says what it is (month rehearsal, science M35)", async (page) => {
+  const long = "The role of the practice order: a systematic review about contextual interference in children and adolescents";
+  const { id } = (await ore("add", await textFile("long-title.md", `# ${long}\n\nA page about the order of practice.\n`), "--no-enrich")) as { id: string };
+  await ore("notes", id, "--set", "Bring up the pendulum swimmers on Friday.");
+  try {
+    await page.keyboard.press("Meta+k");
+    await page.locator("[cmdk-input]").fill("pendulum swimmers");
+    const what = page.locator("[cmdk-item] .title", { hasText: long }).locator(".what", { hasText: "source note" });
+    const past = await what.evaluate((w) => w.getBoundingClientRect().right - w.parentElement!.getBoundingClientRect().right);
+    if (past >= 1) throw new Error(`“source note” runs ${past} px past the row`);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+  } finally {
+    await ore("archive", id);
+  }
+});
+
 journey("⌘K: a match in a skill note opens the skill's note scrolled to the words", async (page) => {
   await searchPick(page, "first coffee", "Habits · skill note");
   await page.locator(".skill-page").waitFor();
@@ -899,6 +916,28 @@ journey("a11y: gem counts say their meaning and reveal hints by keyboard (F114)"
   await page.keyboard.press("Escape");
   await pop.waitFor({ state: "hidden" });
   await until("closing it puts focus back on the line", async () => await trigger.evaluate((e) => e === document.activeElement));
+});
+
+journey("skill page: the strength line stands clear of the mole, and its panel stays in a short window (month rehearsal, science M39, mind M35)", async (page) => {
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 1280, height: 460 });
+  try {
+    await page.getByRole("button", { name: "Learning", exact: true }).first().click();
+    const line = page.locator(".skill-strength-line");
+    const [at, mole] = [(await line.boundingBox())!, (await page.locator(".tutor-bubble").boundingBox())!];
+    if (at.x + at.width > mole.x) throw new Error(`the level line runs under the mole: it ends at ${at.x + at.width}, he starts at ${mole.x}`);
+    await line.click();
+    const pop = page.getByRole("dialog", { name: "How strong Learning is" });
+    await pop.waitFor();
+    await until("the panel is in the window, top and foot", async () => {
+      const b = (await pop.boundingBox())!;
+      return b.y >= 0 && b.y + b.height <= 460;
+    });
+    await page.keyboard.press("Escape");
+    await pop.waitFor({ state: "hidden" });
+  } finally {
+    await page.setViewportSize(size);
+  }
 });
 
 // F2319 (master's CI, run 50974849158): Tab onto Home's gem count when it sat a few pixels past the

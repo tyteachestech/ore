@@ -456,7 +456,7 @@ export function Palette({ actions, recent, items, loading, sourceError, retrySou
           {h.item && !under && <Thumb item={item ?? { type: "article", thumbnail: undefined }} format={PHONE && item ? kindOf(item) : undefined} />}
           <span className={`palette-hit${under ? " under" : ""}`}>
             {PHONE && h.what && <small className="palette-kind">{h.what}</small>}
-            {!under && <span className="title"><Marked text={h.title} query={query} />{!PHONE && h.what && ` · ${h.what.toLowerCase()}`}</span>}
+            {!under && <span className="title"><span><Marked text={h.title} query={query} /></span>{!PHONE && h.what && <span className="what">{` · ${h.what.toLowerCase()}`}</span>}</span>}
             {text && <span className="sub" dir="auto">{under && !PHONE && h.what && <bdi>{h.what} · </bdi>}{snippet(text, query)}</span>}
             {detail && <span className="palette-detail">{detail}</span>}
           </span>

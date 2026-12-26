@@ -289,6 +289,8 @@ function SwipeRow({ id, item, row, onOpen }: { id: string; item: Item; row: RowA
               {line && <small>{line}</small>}
             </span>
           )}
+          {/* A finished lesson's tick, as in the Mac's list of a course. */}
+          {item.course && item.status === "done" && <Check className="done-mark" size={14} weight="bold" aria-label="Done" />}
           {mine.length > 0 && (
             <span className="phone-row-skills" aria-hidden="true">
               {mine.slice(0, 2).map((k) => <SkillIcon key={k.id} icon={k.icon} color={k.color} dot />)}
@@ -670,7 +672,7 @@ function LibraryApp() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(PLACE, JSON.stringify({ tab, skill, skillSub, course, settings, openId, preview: (openId && previews.current.get(openId)) || undefined, done: items ? items.some((i) => i.id === openId && i.status === "done") : start.done, noting, side, finishing: finishing && !recorded, review: reviewing && { pick: reviewing.pick, source: reviewing.source, short: reviewing.short } } satisfies Place));
+      localStorage.setItem(PLACE, JSON.stringify({ tab, skill, skillSub, course, settings, openId, preview: (openId && previews.current.get(openId)) || undefined, done: items ? !recorded && items.some((i) => i.id === openId && i.status === "done") : start.done, noting, side, finishing: finishing && !recorded, review: reviewing && { pick: reviewing.pick, source: reviewing.source, short: reviewing.short } } satisfies Place));
     } catch {}
   }, [tab, skill, skillSub, course, settings, openId, noting, side, finishing, recorded, reviewing]);
   /** The Mac's changes have come in: every screen reads again, and the reminders follow a goal met there. */

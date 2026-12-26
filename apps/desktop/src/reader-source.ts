@@ -4,6 +4,9 @@ import { visible, type Doc, type Item } from "./ore";
 import { store as windowStore, type Store } from "./store";
 import { errorText } from "./util";
 
+/** What he sets by hand in the page's head: his until the write that crossed a read is in. */
+const head = (d: Pick<Item, "title" | "author" | "skills">) => ({ title: d.title, author: d.author, skills: d.skills });
+
 /** One open document on either device. A wake can cross a filing, a highlight edit, a download or
  *  leaving the page entirely. Only the latest read may touch the page or stamp it as opened. */
 export function readerSource(io: {
@@ -58,7 +61,7 @@ export function readerSource(io: {
           if (again && opened!.body !== d.body) return page.reload();
           unread = "";
           io.error(null);
-          io.show((cur) => cur?.id === id && !filing.unchanged() ? { ...d, skills: cur.skills } : d);
+          io.show((cur) => cur?.id === id && !filing.unchanged() ? { ...d, ...head(cur) } : d);
           if (!d.enriched_at && !d.prequestions?.length && (d.enrich_error || d.enrich_skipped || Date.now() - Date.parse(d.captured_at) > 20 * 60_000)) io.giveUp();
           const server = (d.annotations ?? []).filter(visible);
           hl.read(server, again, since);
@@ -100,9 +103,9 @@ export function readerSource(io: {
     const rows = await io.run<Item[]>("ls", "--ids", id).catch(() => []);
     if (at !== generation || !filing.newest() || opened?.id !== id) return;
     const d = rows.find((i) => i.id === id);
-    // Filed meanwhile, from here or another screen: the skills as saved, unless a write to it is still out.
-    // Only when they differ: a new doc for the same skills redraws the page under a click.
-    if (d && filing.unchanged()) io.show((cur) => (cur && cur.skills.join() !== d.skills.join() ? { ...cur, skills: d.skills } : cur));
+    // Filed or renamed meanwhile, from here or another screen: its head as saved, unless a write to it is still out.
+    // Only when they differ: a new doc for the same head redraws the page under a click.
+    if (d && filing.unchanged()) io.show((cur) => (cur && JSON.stringify(head(cur)) !== JSON.stringify(head(d)) ? { ...cur, ...head(d) } : cur));
     if (filed) return;
     if (d && (d.enriched_at || d.prequestions?.length)) {
       io.show((cur) => cur && { ...cur, prequestions: d.prequestions ?? [], skills: filing.unchanged() ? d.skills : cur.skills, suggested_skill: d.suggested_skill, enriched_at: d.enriched_at });

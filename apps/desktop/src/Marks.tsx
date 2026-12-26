@@ -10,6 +10,15 @@ import type { Intent } from "./ore";
 
 export type Mark = { key: string; kinds?: Intent[]; kind: Intent | "evidence"; range: Range; open: () => void };
 
+/** Where a line of a lesson's transcript can show: the box the transcript scrolls in. None in any other text. */
+export const talkBox = (at: Range) => at.startContainer.parentElement?.closest(".vc-transcript") ?? null;
+/** Whether a line, by its middle, is in sight in its transcript's box; in any other text, always. */
+export const inTalk = (line: { top: number; height: number }, at: Range) => {
+  const box = talkBox(at)?.getBoundingClientRect();
+  const mid = line.top + line.height / 2;
+  return !box || (mid >= box.top && mid <= box.bottom);
+};
+
 const STEP = 20; // icons that start on the same line sit side by side, leftwards, one 20px button apart (F21)
 
 // Memo: the reader re-renders on every cursor step, and a source can carry hundreds of marks.
@@ -32,8 +41,7 @@ export const Marks = memo(function Marks({ marks }: { marks: Mark[] }) {
         const r = m.range.getClientRects()[0];
         if (!r || !r.height) continue;
         // In a video's transcript, which scrolls in its own box: a mark shows only while its line does.
-        const inner = m.range.startContainer.parentElement?.closest(".vc-transcript")?.getBoundingClientRect();
-        if (inner && (r.top + r.height / 2 < inner.top || r.top + r.height / 2 > inner.bottom)) continue;
+        if (!inTalk(r, m.range)) continue;
         const top = r.top - b.top + r.height / 2;
         const row = rows.filter((t) => Math.abs(t - top) < 4).length;
         // Show the other marks where the margin has room. A single button still

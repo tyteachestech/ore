@@ -599,6 +599,23 @@ export async function until(what: string, ok: () => Promise<boolean>, ms = 5000)
 
 // —— what several files of journeys share ——
 
+/** Which edges of a box fade as painted, not as its styles say: its strip at each edge against its middle, over plain red. */
+export async function fadedEdges(page: Page, box: Locator): Promise<string> {
+  await box.scrollIntoViewIfNeeded();
+  const style = await page.addStyleTag({ content: "[data-red] { background: red !important; } [data-red] * { visibility: hidden !important; }" });
+  await box.evaluate((el) => el.toggleAttribute("data-red", true));
+  const { x, y, width: w, height: h } = (await box.boundingBox())!;
+  const at = (x: number, y: number) => page.screenshot({ clip: { x: Math.round(x), y: Math.round(y), width: 2, height: 2 } });
+  const [cx, cy] = [x + w / 2, y + h / 2];
+  const middle = await at(cx, cy);
+  const edges = { left: [x + 2, cy], right: [x + w - 5, cy], bottom: [cx, y + h - 5] } as const;
+  const faded: string[] = [];
+  for (const [side, [ex, ey]] of Object.entries(edges)) if (!(await at(ex, ey)).equals(middle)) faded.push(side);
+  await box.evaluate((el) => el.removeAttribute("data-red"));
+  await style.evaluate((el) => (el as Element).remove());
+  return faded.join(" ") || "none";
+}
+
 /** The middle of a phrase in the reader, scrolled into view. */
 export async function pointAt(page: Page, phrase: string, root = ".doc") {
   return (await page.evaluate(({ phrase, root }) => {
