@@ -4,9 +4,7 @@ import { followTextSize } from "./dynamic-type";
 if (import.meta.env.VITE_PHONE === "1") {
   const g = globalThis as unknown as { process?: { env: Record<string, string> } };
   g.process ??= { env: { NODE_ENV: import.meta.env.PROD ? "production" : "development" } };
-}
-// `.phone` on <html> styles the phone build, popovers included: they render outside the screens.
-if (import.meta.env.VITE_PHONE === "1") {
+  // `.phone` on <html> styles the phone build, popovers included: they render outside the screens.
   document.documentElement.classList.add("phone");
   // An app, not a page: no pinch zoom, and content may run under the notch (the screens pad for it).
   document.querySelector('meta[name="viewport"]')?.setAttribute("content", "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover");

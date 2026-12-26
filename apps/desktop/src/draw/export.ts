@@ -10,10 +10,10 @@ type Files = Record<string, { dataURL?: string }>;
 const PAD = 16;
 
 /** The scene drawn on the dark page, cropped to its content. `background` paints the page colour. */
-export function svgMarkup(els: Els, files: Files = {}, opts: { background?: boolean; fonts?: string } = {}): string {
+export function svgMarkup(els: Els, files: Files, opts: { background?: boolean; fonts?: string } = {}): string {
   const b = boundsOf(els) ?? { x: 0, y: 0, w: 0, h: 0 };
   const [x, y, w, h] = [b.x - PAD, b.y - PAD, b.w + PAD * 2, b.h + PAD * 2];
-  const body = renderToStaticMarkup(
+  return renderToStaticMarkup(
     createElement(
       "svg",
       { xmlns: "http://www.w3.org/2000/svg", viewBox: `${x} ${y} ${w} ${h}`, width: w, height: h, style: { "--draw-ground": "#141413" } as never },
@@ -23,7 +23,6 @@ export function svgMarkup(els: Els, files: Files = {}, opts: { background?: bool
       createElement(Elements, { els: els as El[], files }),
     ),
   );
-  return body;
 }
 
 async function inline(url: string): Promise<string> {

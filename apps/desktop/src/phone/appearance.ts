@@ -19,17 +19,16 @@ export function followAppearance(call: typeof invoke = invoke, inApp = isTauri()
   };
   ask();
   // Back from the Settings app, iOS's first answer is still the old Bold Text (Codex verify 2026-11-20): ask again a moment later.
-  const page = document;
   let again: ReturnType<typeof setTimeout> | undefined;
   const back = () => {
-    if (page.visibilityState !== "visible") return;
+    if (document.visibilityState !== "visible") return;
     ask();
     again = setTimeout(ask, 1000);
   };
-  page.addEventListener("visibilitychange", back);
-  const every = setInterval(() => page.visibilityState === "visible" && light(), 2000);
+  document.addEventListener("visibilitychange", back);
+  const every = setInterval(() => document.visibilityState === "visible" && light(), 2000);
   return () => {
-    page.removeEventListener("visibilitychange", back);
+    document.removeEventListener("visibilitychange", back);
     clearTimeout(again);
     clearInterval(every);
   };

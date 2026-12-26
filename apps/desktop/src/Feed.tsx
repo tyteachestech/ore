@@ -654,8 +654,8 @@ function MuteWords({ feed, at, align, onMute, onClose }: { feed: FeedInfo; at: D
 /** Recent or By feed, and Unread or All for both: the list title's menu, as Linear's view menu. */
 function FeedViewMenu({ view, show, setView, setShow, onPick, check }: { view: View; show: Show; setView: (v: View) => void; setShow: (s: Show) => void; onPick: () => void; /** Checks the feeds for new posts now; none while a check runs. */ check?: () => void }) {
   const choseView = useRef(false);
-  const item = (value: string, text: string) => (
-    <DropdownMenu.RadioItem value={value} className="menu-item check">
+  const item = (value: string, text: string, onSelect?: (e: Event) => void) => (
+    <DropdownMenu.RadioItem value={value} className="menu-item check" onSelect={onSelect}>
       <span className="menu-tick">
         <DropdownMenu.ItemIndicator>
           <Tick />
@@ -695,16 +695,8 @@ function FeedViewMenu({ view, show, setView, setShow, onPick, check }: { view: V
           {view !== "later" && <DropdownMenu.Separator className="menu-sep" />}
           {/* Toggling keeps the menu open so he sees the list change (Linear's display options). */}
           {view !== "later" && <DropdownMenu.RadioGroup value={show} onValueChange={(v) => setShow(v as Show)}>
-            {(["unread", "all"] as const).map((v) => (
-              <DropdownMenu.RadioItem key={v} value={v} className="menu-item check" onSelect={(e) => e.preventDefault()}>
-                <span className="menu-tick">
-                  <DropdownMenu.ItemIndicator>
-                    <Tick />
-                  </DropdownMenu.ItemIndicator>
-                </span>
-                <span className="menu-label">{v === "unread" ? "Unread" : "All"}</span>
-              </DropdownMenu.RadioItem>
-            ))}
+            {item("unread", "Unread", (e) => e.preventDefault())}
+            {item("all", "All", (e) => e.preventDefault())}
           </DropdownMenu.RadioGroup>}
           <DropdownMenu.Separator className="menu-sep" />
           <DropdownMenu.Item className="menu-item check" disabled={!check} onSelect={check}>

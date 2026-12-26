@@ -398,8 +398,8 @@ img.thumb { filter: brightness(0.86); }
 /* The empty-state block is `.empty-state`, never bare `.empty`: `empty` is a modifier (`.home-plan.empty`, `.skill-goal.empty`), and a global `.empty` gave those its 18vh margin. */
 /* Keep a short question or instruction together when it wraps. Long passages, code
    and line breaks in the learner's answers keep the source's own layout. */
-:is(.empty-state, .review-q, .then-now-q, .try-title, .rehearsal > label, .rehearsal > p, .confirm > p) { text-wrap: balance; }
-:is(.empty-state, .rehearsal, .then-now-q, .confirm, .toast-msg) { overflow-wrap: anywhere; }
+:is(.empty-state, .review-q, .then-now-q, .try-title, .rehearsal > label, .rehearsal > p) { text-wrap: balance; }
+:is(.empty-state, .rehearsal, .then-now-q, .toast-msg) { overflow-wrap: anywhere; }
 :is(.rehearsal textarea, .review-q pre, .review-q code, .review-q .katex) { text-wrap-style: auto; }
 .empty-state { color: var(--muted); max-width: 46ch; margin: 18vh auto 0; text-align: center; line-height: 1.7; }
 .empty-state b { color: var(--text); font-weight: 600; }
@@ -551,7 +551,6 @@ img.thumb { filter: brightness(0.86); }
 .phone .picker-cell { height: 44px; font-size: 24px; }
 .picker-note { display: block; padding: 24px 12px; color: var(--muted); text-align: center; }
 .keys-head { display: flex; align-items: center; gap: 4px; height: 50px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--border); /* edge: divider */ }
-.keys-head h2 { font-size: 15px; font-weight: 600; margin: 0; }
 .keys-search { flex: 1; min-width: 0; height: 100%; background: none; border: 0; font-size: 15px; color: var(--text); }
 .keys-search:focus { outline: none; }
 .keys-search::placeholder { color: var(--faint); }
@@ -673,7 +672,6 @@ body:has(aside.tutor:not(.float)) .toasts { max-width: min(70vw, 420px, calc(100
 .add-dest { display: inline-flex; align-items: center; gap: 6px; max-width: 180px; height: 24px; padding: 0 8px; border-radius: 999px; background: var(--bg-hover); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .add-dest .mark { flex: none; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; }
 .add-dest .mark.tile { background: color-mix(in srgb, var(--skill) 22%, transparent); }
-.add-dest .skill-icon { font-size: 11px; }
 .side-item.drop-on, .side-item.on.drop-on[data-color] { background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--text); }
 /* Files dragged over the window (ChatGPT's "Add anything"): the main pane dims, a stack of source tiles
    rises and fans out (the front tile is the kind being dragged), then the target and what letting go does.
@@ -1376,7 +1374,6 @@ body.resizing iframe { pointer-events: none; }
 /* Dragged past its narrowest: what letting go will hide shows dimmed (D304, VS Code and Linear). */
 .app.folding .sidebar > *, .mynotes.folding > :not(.divider) { opacity: 0.35; transition: opacity var(--t-1) var(--ease-out); }
 .mynotes-head { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 12px; flex: none; }
-.mynotes-head h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
 .mynotes-text {
   flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: none; margin: 0; padding: 12px 20px var(--mole-room) 26px; /* the left room holds the ⋮⋮ block handle */
 }
@@ -1739,13 +1736,11 @@ body.resizing iframe { pointer-events: none; }
 [data-tone="read"] .card-icon { color: var(--card-solid); }
 [data-tone="question"] .card-icon { color: var(--question-solid); }
 [data-tone="apply"] .card-icon { color: var(--apply-solid); }
-.skill-note .card-head .card-title { margin-right: auto; }
 /* It loads after the page: the negative margin keeps it inside the header's own height, so nothing below jumps when it lands (F36). */
 .hero-strength { margin: -9px 0 -9px auto; flex: none; display: flex; align-items: center; gap: 14px; padding: 10px 12px; border-radius: 10px; text-align: left; }
 .hero-strength:hover, .hero-strength[aria-expanded="true"] { background: var(--bg-hover); }
 .hero-strength:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .strength-pop { width: 320px; padding: 14px; }
-.hero-strength .home-meter { flex: none; }
 /* Fixed line boxes so the badge spans the text's ink: its top meets the title's cap height, its bottom
    the subtitle's baseline. `normal` line-height left 7px of air above the title and pushed the subtitle low. */
 .skill-hero h1 { font-size: 28px; line-height: 34px; font-weight: 700; margin: 0; letter-spacing: -0.01em; overflow-wrap: anywhere; }
@@ -1790,18 +1785,9 @@ body:has(.hint) .full-text { display: none; }
 .q-ask { padding: 4px 8px 8px; }
 .q-ask .field { width: 100%; height: 32px; padding: 0 10px; }
 .ask-err { margin-top: 4px; color: var(--error); font-size: 12px; }
-.fold-head { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 30px; margin-left: -6px; padding: 0 6px; border-radius: 6px; text-align: left; }
-.fold-head:hover { background: var(--bg-hover); }
-.fold-action { display: contents; }
 /* A section's search (D203): the header's magnifying glass, opened into a field the height of the buttons beside it. */
 .head-search { flex: none; margin-left: 0; width: min(200px, 45%); height: 26px; padding: 0 8px; gap: 6px; }
-.fold-head .caret { flex: none; color: var(--faint); transform: rotate(90deg); transition: transform var(--t-1) ease; }
-.fold-head[aria-expanded="false"] .caret { transform: none; }
-/* The caret sits on the rule's start and the icon after it, as in a fold whose whole head is the button. */
-.fold-head.caret-only { flex: none; width: 30px; justify-content: center; margin: 0 -6px 0 0; padding: 0; }
-.fold-head.caret-only .caret { margin-top: 2px; }
 .fold-fill { flex: 1; }
-.fold-sum { margin-left: auto; display: flex; gap: 10px; color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fold-body { margin: 0 -6px; }
 .fold-body > .quiet { color: var(--faint); margin: 4px 8px; }
 /* His goal under the skill's name (D103, in place of the why), edited in place like a Notion page description;
@@ -2054,11 +2040,10 @@ button.try-card:hover { background: var(--bg-hover); }
 .skill-col.side .question:hover .question-actions, .skill-col.side .question:focus-within .question-actions { visibility: visible; }
 .skill-col.side .question-actions button { border-color: transparent; }
 .question-quote:hover { background: var(--bg-hover); }
-.question-quote .exact { display: block; color: var(--text-read); line-height: 1.5; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 .question-quote .note { display: block; color: var(--text); margin-top: 2px; }
 .question-quote .note.passage { color: var(--muted); }
 .question-quote .from { display: block; color: var(--faint); font-size: 12px; margin-top: 2px; }
-.question.done .exact, .question.done .note { color: var(--faint); }
+.question.done .note { color: var(--faint); }
 .question-actions { display: flex; gap: 6px; margin: 0 0 6px; }
 .question-actions button, .found button, .answered-toggle { font-size: 12px; color: var(--muted); padding: 2px 8px; border-radius: 6px; }
 .question-actions button:hover, .found button:hover, .answered-toggle:hover { color: var(--text); background: var(--bg-hover); }
@@ -2247,8 +2232,6 @@ button.try-card:hover { background: var(--bg-hover); }
 .quiz-feedback { margin-top: 12px; font-size: 14px; line-height: 1.6; }
 .quiz-feedback p { margin: 0 0 8px; }
 .quiz .loading { margin: 16px 0 0; font-size: 13px; }
-.confirm { margin-top: 18px; padding: 12px 14px; border-radius: 8px; background: var(--bg-card); display: flex; gap: 16px; align-items: center; box-shadow: var(--lift); }
-.confirm .right { margin-left: auto; display: flex; gap: 14px; color: var(--faint); font-size: 12px; }
 .feedback { font-size: 15px; line-height: 1.65; color: var(--text-read); user-select: text; -webkit-user-select: text; cursor: text; }
 .feedback .sections { color: var(--muted); font-size: 14px; }
 .feedback ul { padding-left: 20px; }
@@ -3529,7 +3512,6 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone .home-text > :is(.title, .row-rename) { flex: none; }
 .phone .home-meta { display: flex; flex-wrap: wrap; height: 1.4em; overflow: hidden; color: var(--muted); font-size: 13px; line-height: 1.4; white-space: nowrap; }
 .phone .home-meta > span { flex: none; max-width: 100%; font-size: inherit; overflow: hidden; text-overflow: ellipsis; }
-.phone .home-meta > :is(.chips-button, .chips-add) { display: none; }
 /* The clamp is on the button's text: WebKit draws a clamped <button> whole. */
 .phone .home-read .title { white-space: normal; line-height: 1.3; }
 .phone .home-read .title > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
@@ -3554,7 +3536,6 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 /* iPhone audit (ios-check): no desktop key hints, 44pt tap targets, phone-width margins. */
 .phone kbd { display: none; }
 .phone .home { padding: 12px 16px 40px; }
-.phone .home-read .chips { display: none; }
 /* iPhone sizes, not the Mac's (Tyler 2026-11-13, option A, after Linear, Raycast and Grok on iOS): the bar's buttons
    are 44 pt rounds with a soft fill and Back is only its chevron (iOS 26); list titles are iOS's 17 pt body in 60 pt
    rows (pictures keep their own shape: a square would crop them, Tyler); section heads are small grey mono, as the group labels in Skills; the main
@@ -3588,7 +3569,7 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 /* Taller than wide: doubled to outweigh the `.skill-name button` in the list above. */
 .phone :is(.phone-skill, .phone-skill-sheet) .head-tab-btn.head-tab-btn::after { inset: -10px -4px; }
 /* A tab grows with his text size: at the largest its name needs 38 px, more than the Mac's 34 (F2293). */
-.phone :is(.head-tab, .head-tab-after, .head-tab-btn) { height: auto; min-height: 34px; }
+.phone :is(.head-tab, .head-tab-btn) { height: auto; min-height: 34px; }
 /* The head's name and goal line are 44 pt rows of their own (Tyler 2026-11-29, F941): stacked closer, each one's
    unseen margin took taps from the next. */
 .phone :is(.phone-skill, .phone-skill-sheet) :is(.skill-name button, .skill-name input, .skill-goal) { min-height: 44px; } /* the name's rename field too (F2290: it was 43 pt, the goal line under it took the rest) */
@@ -3614,7 +3595,6 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 /* The reader's Aa (ReadingLooks.tsx, D311): Books' Themes & Settings in one sheet, the text
    left in view above it to judge each tap by. */
 .looks-sheet { display: grid; gap: 12px; padding-inline: 16px !important; }
-.looks-sheet h2 { margin: 0 0 2px; }
 .looks-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .looks-pair > button { display: block; padding: 0; }
 .looks-pair > button > .looks-tile { width: 100%; }
@@ -3706,7 +3686,6 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .kb-scroll[data-more] { mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
 .phone .kb-hide { flex: none; width: 44px; }
 .phone .quiz-close { min-width: 44px; min-height: 44px; }
-.phone .review-tools button { min-width: 44px; min-height: 44px; }
 /* Thumb reach (F137): what he taps on every exercise sits at the foot of the screen, over the home indicator, as
    Apple puts an app's main actions: how sure he is on an exercise he answers in his head, and the ratings once the
    answer is out. A typed answer keeps its buttons under the field, which the keyboard already lifts to the thumb. */
@@ -4092,7 +4071,6 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .phone :is(.phone-skill, .phone-skill-sheet) .phone-sources > .quiet { margin: 4px 2px; color: var(--faint); }
 .phone :is(.phone-skill, .phone-skill-sheet) .answered-toggle { min-height: 44px; }
 /* No folding on the phone: one scrolling page, as Notes' folder is. */
-.phone :is(.phone-skill, .phone-skill-sheet) .fold-head.caret-only { display: none; }
 /* Keep the entire Add target inside the page padding, clear of the scroll bar. */
 .phone :is(.phone-skill, .phone-skill-sheet) .card-head .icon-btn { width: 44px; height: 44px; margin: -9px 0; }
 .phone :is(.phone-skill, .phone-skill-sheet) :is(.q-check, .try-check) { position: relative; }
@@ -4921,10 +4899,7 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 /* The skill page on the Mac (D437): the note is the page. */
 .mac .skill-hero { display: grid; grid-template-columns: var(--cols); justify-content: center; align-items: start; gap: 0; padding: 22px 40px 28px; }
 .mac .skill-hero > .skill-badge { grid-column: 1; }
-.mac .skill-hero > .skill-title { grid-column: 3; }
-.mac .skill-hero > .hero-strength { grid-column: 5; justify-self: end; margin: -9px -14px -9px 0; }
 .mac.solo .skill-hero > .skill-badge { justify-self: end; margin-right: 14px; }
-.mac.solo .skill-hero > .skill-title { grid-column: 2; }
 .mac .skill-main { grid-column: 3; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
 .mac .skill-bar > .icon-btn:last-child { margin-right: -6px; }
 .mac .skill-bar .view-menu { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 6px; color: var(--faint); }
@@ -4934,12 +4909,8 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .mac .skill-col.note-page .ProseMirror > :first-child { margin-top: 0; }
 .skill-rail-toggle { position: fixed; z-index: 6; top: 6px; right: 12px; color: var(--muted); }
 .mac.solo .skill-rail .skill-rail-lists { padding-bottom: 28px; }
-.mac .skill-rail .fold-head.caret-only { display: none; }
 .mac .skill-rail .forge-door { margin-right: -14px; }
 .mac .skill-rail .skill-card:is(:hover, :focus-within) .card-head :is(.icon-btn, .head-search) { opacity: 1; }
-.mac .skill-part:hover { color: var(--text); background: var(--bg-hover); }
-.mac .skill-part[aria-current] { color: var(--text); }
-.mac .skill-part:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--focus); }
 .mac .skill-rail .try-now { position: relative; align-items: start; }
 .mac .skill-rail .try-now .try-check { margin-top: 10px; }
 .mac .skill-rail :is(.try-check, .q-check) { translate: 3px 0; }
@@ -4947,7 +4918,6 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .mac .skill-rail .try-do, .mac .skill-rail .try-when { white-space: normal; overflow: visible; max-width: none; }
 .mac .skill-rail .try-do, .mac .skill-rail .question-quote .note { color: var(--text-read); }
 .mac .skill-col.side.skill-rail-lists .question-quote .note { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 19px; }
-.mac.solo .skill-hero > .hero-strength { grid-column: 3; justify-self: start; margin: -9px 0 -9px 24px; margin-left: 2px; }
 .mac .skill-tabs button { padding: 0 12px; font-size: 13px; white-space: nowrap; }
 .mac .skill-tabs > span:first-child button { margin-right: 6px; }
 .skill-rail-toggle[aria-expanded="true"] { color: var(--text); }
@@ -4957,7 +4927,6 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .mac .skill-hero > .skill-head-main { grid-column: 3 / -1; min-width: 0; display: flex; align-items: flex-start; gap: 24px; }
 .mac.solo .skill-hero > .skill-head-main { grid-column: 2; }
 .mac .skill-head-main > .skill-title { flex: 1 1 0; min-width: 0; }
-.mac .skill-head-main > .hero-strength { flex: none; margin: -9px -14px -9px 0; }
 .mac.solo .skill-main { width: 100%; grid-column: 2; max-width: none; }
 .mac .skill-grid { position: relative; display: grid; grid-template-columns: var(--cols); justify-content: center; padding: 0 40px; flex: none; min-height: 0; }
 .mac .skill-bar::before { content: ""; position: absolute; z-index: -1; inset: 0 -8px 0 -30px; background: var(--bg); }
@@ -4975,10 +4944,7 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .mac .skill-main > .skill-col { overflow-y: auto; padding-bottom: var(--mole-room); flex: none; overflow: visible; -webkit-mask-image: none; mask-image: none; padding-top: 26px; min-height: var(--col-min, 0px); }
 .mac .skill-main > .skill-col.skill-sources { padding-top: 22px; }
 .mac .skill-rail { grid-column: 5; min-height: 0; display: flex; flex-direction: column; position: sticky; top: 6px; align-self: start; height: var(--rail-h, 400px); margin-top: -2px; }
-.mac .skill-part[data-depth="3"] { padding-left: 43px; }
-.mac .skill-part[aria-current]::before { content: ""; position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--text); left: 8px; top: 10px; }
 .mac.solo .skill-rail { position: fixed; z-index: 60; top: 44px; right: 12px; width: 340px; border-radius: 12px; background: var(--bg-float); box-shadow: var(--float); padding: 12px 16px 12px 12px; height: auto; bottom: auto; max-height: calc(100vh - 56px); }
-.mac.solo .skill-part { max-width: none; }
 .mac .skill-goal { flex: 0 1 auto; align-items: flex-start; display: inline; padding: 3px 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone; padding-left: 0; cursor: default; }
 .mac .skill-rail .q-check { translate: 3px -3px; }
 .mac .skill-rail .try-now > .try-stone { position: absolute; right: -4px; top: 5px; }
@@ -4993,8 +4959,6 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .mac .skill-col.note-page .note-editor :is(h1, h2, h3), .mac .skill-sources .row { scroll-margin-top: 54px; }
 .mac .skill-main > .skill-col.note-page.long { padding-bottom: calc(100vh - 220px); }
 .mac .skill-bar::after { content: ""; position: absolute; left: -30px; right: -8px; top: 100%; background: linear-gradient(var(--bg), transparent); pointer-events: none; height: 24px; }
-.mac .skill-part-list { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; overflow-y: auto; margin-inline: 0; overscroll-behavior: auto; padding-bottom: 26px; -webkit-mask-image: linear-gradient(to top, transparent 0, transparent 6px, #000 26px); mask-image: linear-gradient(to top, transparent 0, transparent 6px, #000 26px); }
-.mac .skill-part { flex: none; position: relative; text-align: left; border-radius: 6px; font-size: 13px; line-height: 18px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 34px; padding-right: 8px; padding: 4px 8px 4px 31px; cursor: default; max-width: calc(100% - 30px); }
 .mac .skill-tabs { height: 32px; margin-left: 1px; }
 .mac .skill-sources .row .thumb { margin-left: -3px; }
 .mac .skill-name-row { margin-left: -8px; }
@@ -5003,10 +4967,8 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .mac .skill-rail .skill-rail-lists[data-cut] { padding-bottom: 34px; -webkit-mask-image: linear-gradient(to top, transparent 0, transparent 6px, #000 34px); mask-image: linear-gradient(to top, transparent 0, transparent 6px, #000 34px); }
 .mac .skill-rail .skill-rail-lists:last-child { padding-bottom: var(--mole-room); }
 .mac.solo .skill-rail .skill-rail-lists:last-child { padding-bottom: 0; }
-.mac .skill-rail .card-head > .icon-btn:last-child { margin-right: -6px; }
 .mac .skill-rail .skill-rail-lists { gap: 20px; padding-inline: 16px; margin-inline: -16px; flex: 0 1 auto; min-height: 120px; padding-bottom: 0; -webkit-mask-image: none; mask-image: none; overscroll-behavior: auto; }
 @media (max-width: 880px) {
-  .mac.solo .hero-strength .strength-side { display: none; }
   .skill-page.mac.solo { --cols: minmax(78px, 1fr) minmax(0, var(--note)) minmax(0, 1fr); }
   .mac .skill-bar:has(.head-search) .skill-tabs { display: none; }
   .mac .skill-bar:has(.head-search) .head-search { flex: 1; }
@@ -5014,9 +4976,8 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 }
 @media (max-height: 600px) {
   .mac.solo .skill-rail { overflow-y: auto; overscroll-behavior: contain; }
-  .mac.solo .skill-rail .skill-rail-lists, .mac.solo .skill-part-list { flex: none; max-height: none !important; overflow: visible; min-height: 0; -webkit-mask-image: none !important; mask-image: none !important; }
+  .mac.solo .skill-rail .skill-rail-lists { flex: none; max-height: none !important; overflow: visible; min-height: 0; -webkit-mask-image: none !important; mask-image: none !important; }
   .mac.solo .skill-rail .skill-rail-lists[data-cut] { padding-bottom: 0; }
-  .mac.solo .skill-part-list { padding-bottom: 0; }
 }
 .mac .skill-rail .question-actions > button:not(:disabled):not(.more) { display: none; } /* the side column is too narrow for words over the question: its ⋯ and right-click hold them */
 .skill-head-phone { display: contents; }
@@ -5081,7 +5042,6 @@ textarea.field.note-version { display: block; width: 100%; min-height: 160px; ma
 .phone .phone-sheet .phone-sources { padding: 0; }
 /* Questions in a sheet: its own head (tabs, search, +) is the sheet's title row's job, under it. */
 .phone .phone-sheet .skill-card.fold { margin: 0; }
-.phone .phone-sheet .fold-head.caret-only { display: none; }
 .phone .phone-sheet .question .question-actions { display: none; }
 .phone .phone-sheet .card-head .icon-btn { width: 44px; height: 44px; margin: -9px 0; }
 .phone .phone-sheet .answered-toggle { min-height: 44px; }
